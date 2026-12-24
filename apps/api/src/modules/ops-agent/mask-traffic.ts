@@ -25,6 +25,8 @@ export interface AgentTrafficHourDto {
 
 export interface AgentTrafficDayDto extends AgentTrafficCounts {
   day: string;
+  /** The minutes whose requests were read; with none, its counts say nothing. */
+  read: number | null;
   peakHour: string | null;
   peakRequests: number | null;
   cpu: number | null;
@@ -109,6 +111,7 @@ function dayOf(row: Fields): AgentTrafficDayDto[] {
   return [
     {
       day,
+      read: whole(row['read']),
       ...counts,
       peakHour: isoTime(row['peakHour']),
       peakRequests: whole(row['peakRequests']),
@@ -128,7 +131,7 @@ function strainOf(row: Fields, told: WakeNotices): AgentStrainDto[] {
       to,
       minutes: whole(row['minutes']),
       reasons: REASONS.filter((reason) => given.includes(reason)),
-      told: wasTold(told, { from: Date.parse(from), to: Date.parse(to) }),
+      told: wasTold(told, from),
     },
   ];
 }

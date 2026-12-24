@@ -60,14 +60,24 @@ describe('the figures', () => {
     }
   });
 
-  it('a strain over an hour’s end marks both hours, and its day is the one it began in', () => {
+  it('a strain over midnight marks both hours, and both days', () => {
     const late = strain({ from: '2026-12-19T22:50:00.000Z', to: '2026-12-19T23:05:00.000Z' });
     const part = trafficPart(trafficAnswer((a) => (a.strains = [late])));
     assert.equal(part.hours.filter((row) => row.strained).length, 2);
+    // 22:50 to 23:05 UTC is 23:50 to 00:05 in Paris: neither day "coped".
     assert.deepEqual(
       part.days.map((day) => day.strained),
-      [0, 0, 12, 0],
+      [0, 0, 10, 5],
     );
+  });
+
+  it('a day whose requests were never read has no counts, never 0', () => {
+    const part = trafficPart(
+      calmAnswer((a) => Object.assign(a.days[1], { read: 0, peakHour: null })),
+    );
+    const { requests, errors, peakRequests, slowPercent, cpu } = part.days[1];
+    assert.deepEqual([requests, errors, peakRequests, cpu], [null, null, null, 15]);
+    assert.equal(slowPercent, 0.1);
   });
 
   it('nothing read is `failed`', () => {
@@ -114,6 +124,20 @@ describe('the page’s sentences', () => {
       [blind.tone, blind.verdict],
       ['neutral', 'Not known: the load of the server was not read.'],
     );
+    // Read for 40 hours of the week; and for each of the 20 hours since it began to count.
+    const some = words(calmAnswer((a) => (a.hours = a.hours.slice(-40))));
+    assert.deepEqual(
+      [some.tone, some.verdict],
+      ['neutral', 'No strain in the 40 hours that were read, of 168.'],
+    );
+    const young = (n) =>
+      words(
+        calmAnswer((a) => {
+          a.since = hourAgo(19);
+          a.hours = a.hours.slice(-n);
+        }),
+      ).tone;
+    assert.deepEqual([young(20), young(18), young(17)], ['ok', 'ok', 'neutral']);
     const first = words(calmAnswer((a) => (a.hours = [])));
     assert.equal(first.lead, 'No request was counted yet.');
   });

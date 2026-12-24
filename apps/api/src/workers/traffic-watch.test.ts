@@ -69,6 +69,18 @@ describe('a strain of the server', () => {
     expect(call).toHaveBeenCalledTimes(2);
   });
 
+  it('a second one that ends within the 3 hours was not told: the daily email says it', async () => {
+    const { watch, runner, call, store } = build();
+    runner.answer = strain(START, START + 11 * MINUTE);
+    await watch.tick(START + 11 * MINUTE);
+    const second = START + 90 * MINUTE;
+    runner.answer = strain(second, second + 50 * MINUTE);
+    await expect(watch.tick(second + 50 * MINUTE)).resolves.toBe('nothing');
+    expect(call).toHaveBeenCalledOnce();
+    const state = JSON.parse(store.get(TRAFFIC_STATE_KEY)!) as never;
+    expect([wasTold(state, iso(START)), wasTold(state, iso(second))]).toEqual([true, false]);
+  });
+
   it('a call that fails is made again, three times, and then left to the daily run', async () => {
     for (const status of [500, null]) {
       const { watch, runner, call } = build({ status });
@@ -104,24 +116,19 @@ describe('a strain of the server', () => {
 });
 
 describe('told of a strain', () => {
-  const state = (...times: (number | null)[]) =>
-    Object.fromEntries(
-      times.map((at, i) => [
-        `${i}`,
-        { toldAt: at === null ? null : iso(at), tries: 0, triedAt: '' },
-      ]),
-    );
-  const morning = { from: START, to: START + 20 * MINUTE };
-
-  it('during it, or a little after its end; never by a call that failed', () => {
-    expect(wasTold(state(START + 11 * MINUTE), morning)).toBe(true);
-    expect(wasTold(state(START + 40 * MINUTE), morning)).toBe(true);
-    expect(wasTold(state(null), morning)).toBe(false);
-    expect(wasTold({}, morning)).toBe(false);
+  const at = (time: number | null) => ({
+    toldAt: time === null ? null : iso(time),
+    tries: 0,
+    triedAt: '',
   });
+  const morning = iso(START);
 
-  it('not by the alarm of a later one', () => {
-    expect(wasTold(state(START + 6 * HOUR), morning)).toBe(false);
+  it('is of that strain alone: a silent one, and one whose call failed, are left to the email', () => {
+    expect(wasTold({ [morning]: at(START + 11 * MINUTE) }, morning)).toBe(true);
+    expect(wasTold({ [morning]: at(null) }, morning)).toBe(false);
+    // The alarm of another strain, just before or just after, tells nothing of this one.
+    expect(wasTold({ [iso(START - HOUR)]: at(START - HOUR / 2) }, morning)).toBe(false);
+    expect(wasTold({ [iso(START + HOUR)]: at(START + HOUR) }, morning)).toBe(false);
   });
 });
 

@@ -31,10 +31,21 @@ function voice(warn) {
   };
 }
 
+/**
+ * Whether a restore of this runner, or a deploy, runs now. A `restore.sh` started by hand on the server
+ * is neither, and counts.
+ */
+export async function jobRuns(operations, deployRunning) {
+  const restore = [...operations].some((op) => op.kind === 'restore' && op.status === 'running');
+  return restore || (await deployRunning());
+}
+
 /** Reads one minute, each part on its own (`traffic-strain.mjs` says what a minute is). */
 function minuteReader({ readMetrics, readLoad, marked, say }) {
   let last = null;
   let first = true;
+  /** A deploy or a restore ran since the last minute that was read whole and clear of it. */
+  let tail = false;
 
   /**
    * The requests since the last good reading. After more than 10 minutes without one, what came in
@@ -58,7 +69,11 @@ function minuteReader({ readMetrics, readLoad, marked, say }) {
     // The first reading has nothing to compare with.
     say('the containers', load.containers !== null || first);
     first = false;
-    return { slot, marked: busy, ...load, sites: sitesSince(series, slot) };
+    // The answer is of this instant, at the end of the minute: a job that ended in it ran in it too.
+    // And the requests of minutes that Traefik did not answer come with this one.
+    const during = busy || tail;
+    tail = busy || (tail && series === null);
+    return { slot, marked: during, ...load, sites: sitesSince(series, slot) };
   };
 }
 

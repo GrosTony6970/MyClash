@@ -14,6 +14,8 @@ const HOUR = 60 * MINUTE;
 const WEEK_HOURS = 168;
 /** A strain is news for this long: the daily run may start late. */
 const NEWS_HOURS = 26;
+/** The share of the week that must be read before the page says "coped": an evening of deploys may miss. */
+const MOST = 0.9;
 /** A strain whose last minute is this close to the reading still goes on. */
 const GOES_ON_MS = 10 * MINUTE;
 
@@ -42,10 +44,11 @@ const CLOCK = { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' };
 const weekday = paris({ weekday: 'long' });
 const clock = paris(CLOCK);
 const date = paris({ day: 'numeric', month: 'short' });
-const dayKey = (time) =>
-  new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', dateStyle: 'short' }).format(
-    Date.parse(time),
-  );
+const dayFormat = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Europe/Paris',
+  dateStyle: 'short',
+});
+const dayKey = (ms) => dayFormat.format(ms);
 /** Thousands apart with a narrow space, as the page writes them. */
 const thousands = (n) => n.toLocaleString('en-GB').replaceAll(',', '\u202f');
 const many = (n, one) => `${thousands(n)} ${one}${n === 1 ? '' : 's'}`;
@@ -79,11 +82,28 @@ function hourRow(row, strains) {
   };
 }
 
-function dayRow({ slow, gets, ...day }, strains) {
-  const minutes = strains
-    .filter((strain) => dayKey(strain.from) === day.day)
-    .reduce((sum, strain) => sum + (strain.minutes ?? 0), 0);
-  return { ...day, slowPercent: percentOf(slow, gets), strained: minutes };
+/** The strained minutes of a day: a strain that went over midnight is in both. */
+function minutesOn(day, strain) {
+  const [from, to] = [Date.parse(strain.from), Date.parse(strain.to)];
+  const days = [dayKey(from), dayKey(to - 1)];
+  if (!days.includes(day)) return 0;
+  if (days[0] === days[1]) return strain.minutes ?? 0;
+  let minutes = 0;
+  for (let at = from; at < to; at += MINUTE) if (dayKey(at) === day) minutes += 1;
+  return minutes;
+}
+
+/** One day: its counts are null when no minute's requests were read. */
+function dayRow({ read, slow, gets, requests, errors, peakRequests, ...day }, strains) {
+  const counted = read > 0;
+  return {
+    ...day,
+    requests: counted ? requests : null,
+    errors: counted ? errors : null,
+    peakRequests: counted ? peakRequests : null,
+    slowPercent: percentOf(slow, gets),
+    strained: strains.reduce((sum, strain) => sum + minutesOn(day.day, strain), 0),
+  };
 }
 
 function siteRows(hours) {
@@ -132,8 +152,13 @@ const why = (reasons) => reasons.map((reason) => REASONS[reason]).join(', and ')
 const strainedFor = ({ minutes }) =>
   minutes === null ? 'Strained' : `Strained for ${many(minutes, 'minute')}`;
 
+/** The hours there were to read: 168, or fewer in the first week. */
+const hoursDue = ({ since, generatedAt }) =>
+  Math.min(WEEK_HOURS, Math.ceil((Date.parse(generatedAt) - Date.parse(since ?? '')) / HOUR));
+
 /** The verdict of the whole week: green only when there was no strain at all, and it was looked at. */
-function verdictOf({ strains, hours }) {
+function verdictOf(part) {
+  const { strains, hours } = part;
   if (strains.length > 0) {
     const longest = strains.toSorted((a, b) => (b.minutes ?? 0) - (a.minutes ?? 0))[0];
     const others = strains.length - 1;
@@ -144,8 +169,15 @@ function verdictOf({ strains, hours }) {
       verdict: `${strainedFor(longest)}, ${when}: ${why(longest.reasons)}.${more}`,
     };
   }
-  if (!hours.some((row) => row.cpu !== null))
+  const looked = hours.filter((row) => row.cpu !== null).length;
+  if (looked === 0)
     return { tone: 'neutral', verdict: 'Not known: the load of the server was not read.' };
+  const due = hoursDue(part);
+  if (looked < due * MOST)
+    return {
+      tone: 'neutral',
+      verdict: `No strain in the ${many(looked, 'hour')} that ${looked === 1 ? 'was' : 'were'} read, of ${due}.`,
+    };
   return { tone: 'ok', verdict: 'The server coped.' };
 }
 

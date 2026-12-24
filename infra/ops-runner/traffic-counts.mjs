@@ -47,6 +47,7 @@ const LINE =
   /^traefik_(entrypoint|router)_(requests_total|request_duration_seconds_bucket|request_duration_seconds_count)\{([^}]*)\} (\S+)$/u;
 /** Always in a whole answer, a Traefik that served nothing yet included. */
 const SENTINEL = /^traefik_config_reloads_total /mu;
+const STARTED = /^process_start_time_seconds (\S+)$/mu;
 
 const labelsOf = (text) =>
   Object.fromEntries([...text.matchAll(/(\w+)="([^"]*)"/gu)].map(([, key, value]) => [key, value]));
@@ -69,11 +70,14 @@ function addsOf(figure, labels) {
 }
 
 /**
- * Traefik's text as the counters we use, by line. Throws on a text that is not whole.
- * @returns {Map<string, { place: string, adds: object, value: number }>}
+ * Traefik's text as the counters we use, by line, and when it started. Throws on a text that is not
+ * whole.
+ * @returns {{ startedAt: number, series: Map<string, { place: string, adds: object, value: number }> }}
  */
 export function parseMetrics(text) {
-  if (!SENTINEL.test(text) || !text.endsWith('\n')) throw new Error('not Traefik’s counters');
+  const startedAt = Number(STARTED.exec(text)?.[1] ?? Number.NaN);
+  if (!SENTINEL.test(text) || !text.endsWith('\n') || !Number.isFinite(startedAt))
+    throw new Error('not Traefik’s counters');
   const series = new Map();
   for (const line of text.split('\n')) {
     const match = LINE.exec(line);
@@ -86,20 +90,21 @@ export function parseMetrics(text) {
     if (adds && Number.isFinite(value))
       series.set(`${kind} ${figure} ${rawLabels}`, { place, adds, value });
   }
-  return series;
+  return { startedAt, series };
 }
 
 export const noCounts = () => ({ requests: 0, gets: 0, slow: 0, errors: 0 });
 
 /**
- * The requests between two readings, by site. A counter only grows: a smaller one, or one that was
- * not there, started again from 0 (Traefik restarted, or dropped the counters of a router whose
- * container was away).
+ * The requests between two readings, by site. After a restart of Traefik every counter started again
+ * from 0. So did one alone that is smaller, or that was not there: Traefik drops the counters of a
+ * router whose container was away.
  */
 export function countsBetween(before, after) {
+  const known = before.startedAt === after.startedAt ? before.series : new Map();
   const places = Object.fromEntries(['entry', ...SITES].map((place) => [place, noCounts()]));
-  for (const [key, { place, adds, value }] of after) {
-    const was = before.get(key)?.value ?? 0;
+  for (const [key, { place, adds, value }] of after.series) {
+    const was = known.get(key)?.value ?? 0;
     const grown = value >= was ? value - was : value;
     for (const [figure, sign] of Object.entries(adds)) places[place][figure] += sign * grown;
   }

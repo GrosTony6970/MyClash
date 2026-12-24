@@ -42,7 +42,7 @@ import {
 import { createUploadSessions } from './upload-chunks.mjs';
 import { handleUploadSessions, readJsonBody, sendError, sendJson } from './upload-routes.mjs';
 import { createLoadReader } from './traffic-load.mjs';
-import { createTraffic } from './traffic.mjs';
+import { createTraffic, jobRuns } from './traffic.mjs';
 import {
   badRequest,
   listUploadArtifacts,
@@ -160,9 +160,7 @@ const containerActions = createContainerActions({
 const traffic = createTraffic({
   rootDir: ROOT_DIR,
   readLoad: createLoadReader({ run: spawnCaptureWithTimeout }),
-  marked: async () =>
-    [...operations.values()].some((op) => op.kind === 'restore' && op.status === 'running') ||
-    (await deployRunning()),
+  marked: () => jobRuns(operations.values(), deployRunning),
   timeZone: process.env.TZ || 'Europe/Paris',
   warn: (line) => console.warn(`[traffic] ${line}`),
 });

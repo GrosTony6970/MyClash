@@ -1,3 +1,4 @@
+process_start_time_seconds 1.79810146676e+09
 traefik_config_reloads_total 1
 traefik_entrypoint_request_duration_seconds_bucket{code="0",entrypoint="websecure",method="GET",protocol="websocket",le="1"} 0
 traefik_entrypoint_request_duration_seconds_bucket{code="0",entrypoint="websecure",method="GET",protocol="websocket",le="+Inf"} 1

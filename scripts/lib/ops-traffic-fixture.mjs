@@ -35,6 +35,7 @@ const hourOf = (hour) => ({
 });
 const dayOf = (day, more = {}) => ({
   day,
+  read: 1440,
   requests: 14_400,
   gets: 14_400,
   slow: 14,

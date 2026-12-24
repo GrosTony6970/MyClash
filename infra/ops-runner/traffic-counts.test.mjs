@@ -9,7 +9,8 @@ import { describe, it } from 'node:test';
 import { SITES, SITE_OF_ROUTER, countsBetween, parseMetrics } from './traffic-counts.mjs';
 
 const TEXT = readFileSync(new URL('./traffic-metrics.fixture.txt', import.meta.url), 'utf8');
-const NOTHING = new Map();
+const STARTED = 1.79810146676e9;
+const NOTHING = { startedAt: STARTED, series: new Map() };
 const counts = (requests, gets, slow, errors) => ({ requests, gets, slow, errors });
 const ZERO = counts(0, 0, 0, 0);
 const PUBLIC =
@@ -46,10 +47,19 @@ describe('Traefik’s counters', () => {
     assert.deepEqual([pages.requests, other.requests], [3, 1]);
   });
 
-  it('start again from 0 when Traefik restarted, or dropped a router and took it back', () => {
+  it('all start again from 0 when Traefik restarted, even one that is not smaller', () => {
     const before = parseMetrics(TEXT);
-    const restarted = countsBetween(before, change([`${PUBLIC} 9`, `${PUBLIC} 4`]));
-    assert.equal(restarted.public.requests, 4);
+    const again = change([
+      'process_start_time_seconds 1.7981',
+      'process_start_time_seconds 1.7982',
+    ]);
+    assert.deepEqual(countsBetween(before, again), countsBetween(NOTHING, before));
+  });
+
+  it('start again from 0 when Traefik dropped a router and took it back', () => {
+    const before = parseMetrics(TEXT);
+    const smaller = countsBetween(before, change([`${PUBLIC} 9`, `${PUBLIC} 4`]));
+    assert.equal(smaller.public.requests, 4);
     const without = change([`${PUBLIC} 9\n`, '']);
     assert.equal(countsBetween(before, without).public.requests, 0);
     assert.equal(countsBetween(without, before).public.requests, 9);
@@ -66,10 +76,12 @@ describe('Traefik’s counters', () => {
       '<html>',
       TEXT.slice(0, -40),
       TEXT.replace(/^traefik_config.*\n/mu, ''),
+      TEXT.replace(/^process_start.*\n/mu, ''),
     ])
       assert.throws(() => parseMetrics(text), /not Traefik/u);
     // A Traefik that served nothing yet is whole.
-    assert.equal(parseMetrics('traefik_config_reloads_total 1\n').size, 0);
+    const empty = 'process_start_time_seconds 1.7e+09\ntraefik_config_reloads_total 1\n';
+    assert.deepEqual(parseMetrics(empty), { startedAt: 1.7e9, series: new Map() });
   });
 
   it('place every router of the compose file, and no other', () => {

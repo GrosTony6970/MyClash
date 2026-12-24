@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { AgentTrafficService } from './agent-traffic.service';
 import { maskTraffic } from './mask-traffic';
@@ -28,6 +29,7 @@ const HOUR = {
 };
 const DAY = {
   day: '2026-12-19',
+  read: 1440,
   ...counts(90_000),
   peakHour: HOUR.hour,
   peakRequests: 9000,
@@ -56,8 +58,11 @@ describe('maskTraffic', () => {
       read: 'ok',
       strains: [{ ...STRAIN, told: false }],
     });
-    const told = { x: { toldAt: '2026-12-19T09:35:00.000Z', tries: 0, triedAt: '' } };
-    expect(mask(ANSWER, told).strains[0]!.told).toBe(true);
+    const notice = { toldAt: '2026-12-19T09:35:00.000Z', tries: 0, triedAt: '' };
+    expect(mask(ANSWER, { [FROM]: notice }).strains[0]!.told).toBe(true);
+    // An alarm for another strain, however close, tells nothing of this one (ruling 1635).
+    expect(mask(ANSWER, { '2026-12-19T09:00:00.000Z': notice }).strains[0]!.told).toBe(false);
+    expect(mask(ANSWER, { [FROM]: { ...notice, toldAt: null } }).strains[0]!.told).toBe(false);
   });
 
   it('passes no field it does not know, at any depth', () => {
@@ -91,7 +96,7 @@ describe('maskTraffic', () => {
 
   it('knows the sites and the reasons of the runner, word for word', () => {
     const source = (file: string) =>
-      readFileSync(new URL(`../../../../../infra/ops-runner/${file}`, import.meta.url), 'utf8');
+      readFileSync(path.resolve(__dirname, '../../../../../infra/ops-runner', file), 'utf8');
     const sites = /SITES = Object\.freeze\(\[([^\]]*)\]/.exec(source('traffic-counts.mjs'))![1]!;
     expect([...sites.matchAll(/'(\w+)'/g)].map((m) => m[1])).toEqual(Object.keys(HOUR.sites));
     const reasons = [...source('traffic-strain.mjs').matchAll(/&& '(\w+)'/g)].map((m) => m[1]);
@@ -117,7 +122,7 @@ describe('AgentTrafficService', () => {
   }
 
   it('asks the runner, and says who was told', async () => {
-    const state = { x: { toldAt: TO, tries: 0, triedAt: TO } };
+    const state = { [FROM]: { toldAt: TO, tries: 0, triedAt: TO } };
     const { service, fetchImpl } = build(ANSWER, { read: 'ok', state });
     const answer = await service.read(NOW);
     expect(String(fetchImpl.mock.calls[0]![0])).toBe('http://runner/traffic');

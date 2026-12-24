@@ -180,6 +180,13 @@ describe('the tables', () => {
     assert.equal(days.at(-1).at(-1), 'not known');
   });
 
+  it('a day whose requests were not read is not among the busiest, and shows no 0', () => {
+    const p = page(calmAnswer((a) => Object.assign(a.days[1], { read: 0, peakHour: null })));
+    assert.equal(rows(p, 'mc-traffic-busiest').length, 3);
+    const [, , day] = rows(p, 'mc-traffic-days');
+    assert.deepEqual([day[0], day[1], day[2], day[6]], ['Fri 18 Dec 2026', '—', '—', '—']);
+  });
+
   it('the sites', () => {
     assert.deepEqual(rows(page(), 'mc-traffic-sites').slice(0, 3), [
       ['Public site', '72 800', '0.6 %', '3'],

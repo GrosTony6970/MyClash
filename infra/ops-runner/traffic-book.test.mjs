@@ -4,7 +4,15 @@ import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, it } from 'node:test';
-import { addMinute, bookPath, emptyBook, openStrain, readBook, saveBook } from './traffic-book.mjs';
+import {
+  addMinute,
+  asidePath,
+  bookPath,
+  emptyBook,
+  openStrain,
+  readBook,
+  saveBook,
+} from './traffic-book.mjs';
 import { MINUTE, SLOT, calm, isoOf, run, sites } from './traffic.fixtures.mjs';
 
 const PARIS = 'Europe/Paris';
@@ -42,6 +50,7 @@ describe('the hours and the days', () => {
     assert.deepEqual(book.days, [
       {
         day: '2026-12-19',
+        read: 3,
         requests: 160,
         gets: 140,
         slow: 4,
@@ -165,7 +174,7 @@ describe('the file', () => {
     assert.deepEqual([said, readdirSync(path.join(dir, 'data'))], [[], ['traffic.json']]);
   });
 
-  it('starts again when it is cut or of another shape, and says so', async () => {
+  it('starts again when it is cut or of another shape, says so, and keeps the old one aside', async () => {
     const dir = temp();
     await saveBook(dir, bookOf([calm(SLOT)]));
     const whole = readFileSync(bookPath(dir), 'utf8');
@@ -177,7 +186,10 @@ describe('the file', () => {
       writeFileSync(bookPath(dir), text);
       const said = [];
       assert.deepEqual(await readBook(dir, (line) => said.push(line)), emptyBook());
-      assert.deepEqual(said, ['its file was not whole: counting starts again']);
+      assert.deepEqual(said, [
+        'its file could not be read, and was put aside: counting starts again',
+      ]);
+      assert.equal(readFileSync(asidePath(dir), 'utf8'), text);
     }
   });
 });

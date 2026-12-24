@@ -1,4 +1,4 @@
-import { TRAFFIC_STATE_KEY, wasTold } from '../modules/admin/runtime-health/traffic-state';
+import { TRAFFIC_STATE_KEY, isQuiet, wasTold } from '../modules/admin/runtime-health/traffic-state';
 import { WakeNoticeBook, type NoticeOutcome, type WakeNoticesDeps } from './wake-notices';
 
 /** What the run is told. No figure: the run reads them through the door. */
@@ -13,9 +13,9 @@ export interface TrafficWatchDeps extends WakeNoticesDeps {
 
 /**
  * The 5-minute look at whether the server copes (rulings 1635, 1639, 1640): a strain that lasted 10
- * minutes wakes the ops agent, once per strain and at most once in 3 hours (`wasTold`). The runner
- * says what a strain is, and leaves out a deploy and a restore. A read that fails wakes nobody and
- * forgets nothing.
+ * minutes wakes the ops agent, once per strain (`wasTold`) and at most once in 3 hours (`isQuiet`): one
+ * that was kept silent is in the next daily email. The runner says what a strain is, and leaves out a
+ * deploy and a restore. A read that fails wakes nobody and forgets nothing.
  */
 export class TrafficWatch {
   private readonly notices: WakeNoticeBook;
@@ -37,19 +37,19 @@ export class TrafficWatch {
       return 'not-read';
     }
     if (!strain) return 'nothing';
-    const key = new Date(strain.from).toISOString();
-    return this.notices.tell((told) => (wasTold(told, strain) ? [] : [key]), now);
+    return this.notices.tell(
+      (told) => (wasTold(told, strain) || isQuiet(told, now) ? [] : [strain]),
+      now,
+    );
   }
 
-  /** The strain that is not over yet, or null: there is none. Why it was not read is never logged. */
-  private async strain(): Promise<{ from: number; to: number } | null | 'not-read'> {
+  /** When the strain that is not over yet began (ISO), or null: there is none. A fault is never quoted. */
+  private async strain(): Promise<string | null> {
     try {
       const answer = (await this.deps.readNow()) as { strain?: Record<string, unknown> | null };
       if (answer.strain === null) return null;
-      const [from, to] = [answer.strain?.['from'], answer.strain?.['to']].map((time) =>
-        Date.parse(String(time)),
-      ) as [number, number];
-      return Number.isFinite(from) && Number.isFinite(to) ? { from, to } : 'not-read';
+      const from = Date.parse(String(answer.strain?.['from']));
+      return Number.isFinite(from) ? new Date(from).toISOString() : 'not-read';
     } catch {
       return 'not-read';
     }

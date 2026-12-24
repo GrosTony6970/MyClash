@@ -39,6 +39,7 @@ const newHour = (hour) => ({
 });
 const newDay = (day) => ({
   day,
+  read: 0,
   ...noCounts(),
   peakHour: null,
   peakRequests: 0,
@@ -62,6 +63,7 @@ function dayOf(ms, timeZone) {
 
 function addCounts(hour, day, sites) {
   hour.read += 1;
+  day.read += 1;
   for (const site of SITES)
     for (const figure of Object.keys(noCounts())) {
       hour.sites[site][figure] += sites[site][figure];
@@ -125,23 +127,35 @@ export function openStrain(book, slot) {
 
 export const bookPath = (rootDir) => path.join(rootDir, 'data', 'traffic.json');
 
-/** The book, or an empty one when there is none yet. One that cannot be read is said, and lost. */
+/** Where a file that could not be read waits: a year of days is worth a look by hand. */
+export const asidePath = (rootDir) => path.join(rootDir, 'data', 'traffic.unread.json');
+
+/** The book, or an empty one when there is none yet. One that cannot be read is said, and put aside. */
 export async function readBook(rootDir, warn) {
   let text;
   try {
     text = await readFile(bookPath(rootDir), 'utf8');
   } catch (error) {
-    if (error?.code !== 'ENOENT') warn('its file could not be opened: counting starts again');
-    return emptyBook();
+    return error?.code === 'ENOENT' ? emptyBook() : startAgain(rootDir, warn);
   }
   try {
     const book = JSON.parse(text);
     const whole = ['hours', 'days', 'strains'].every((key) => Array.isArray(book[key]));
     if (book.version === VERSION && whole) return book;
   } catch {
-    // Said below, as for a file of another shape.
+    // Put aside below, as a file of another shape is.
   }
-  warn('its file was not whole: counting starts again');
+  return startAgain(rootDir, warn);
+}
+
+async function startAgain(rootDir, warn) {
+  const kept = await rename(bookPath(rootDir), asidePath(rootDir)).then(
+    () => true,
+    () => false,
+  );
+  warn(
+    `its file could not be read, ${kept ? 'and was put aside' : 'nor put aside'}: counting starts again`,
+  );
   return emptyBook();
 }
 

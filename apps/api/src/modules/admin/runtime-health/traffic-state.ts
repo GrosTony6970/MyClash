@@ -10,14 +10,12 @@ const HOUR_MS = 60 * 60 * 1000;
 /** At most one alarm in this time, however often the server goes in and out of strain. */
 const QUIET_MS = 3 * HOUR_MS;
 
+/** Whether the ops agent was woken for the strain that began at `from` (ISO, as the runner writes it). */
+export const wasTold = (state: WakeNotices, from: string): boolean => !!state[from]?.toldAt;
+
 /**
- * Whether the operator was told of a strain: during it (the check comes a little after its end), or
- * less than 3 hours before its end. A strain that still lasts 3 hours after the last alarm is news
- * again; an alarm for a later strain tells nothing of one whose own call failed.
+ * Whether an alarm was given less than 3 hours ago: the next strain then waits, and is news again if it
+ * still lasts after that. It was not told, so the next daily email says it.
  */
-export function wasTold(state: WakeNotices, { from, to }: { from: number; to: number }): boolean {
-  return Object.values(state).some(({ toldAt }) => {
-    const told = Date.parse(toldAt ?? '');
-    return (told >= from && told <= to + HOUR_MS) || (told <= to && to - told < QUIET_MS);
-  });
-}
+export const isQuiet = (state: WakeNotices, now: number): boolean =>
+  Object.values(state).some(({ toldAt }) => now - Date.parse(toldAt ?? '') < QUIET_MS);

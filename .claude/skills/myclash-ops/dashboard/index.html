@@ -1565,8 +1565,8 @@
   const DAY_LONG = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
   const trafficDay = (d) => ({
     key: d.day, day: DAY_LONG.format(Date.parse(d.day)).replace(',', ''),
-    peak: d.peakHour ? `${thousands(d.peakRequests)} at ${inParis(d.peakHour, { hour: '2-digit', minute: '2-digit' })}` : null,
-    requests: thousands(d.requests), cpu: orDash(d.cpu, percentText), memory: orDash(d.memory, percentText), slow: orDash(d.slowPercent, percentText), errors: thousands(d.errors),
+    peak: d.peakHour && num(d.peakRequests) !== null ? `${thousands(d.peakRequests)} at ${inParis(d.peakHour, { hour: '2-digit', minute: '2-digit' })}` : null,
+    requests: orDash(d.requests, thousands), cpu: orDash(d.cpu, percentText), memory: orDash(d.memory, percentText), slow: orDash(d.slowPercent, percentText), errors: orDash(d.errors, thousands),
     strained: d.strained > 0, verdict: d.strained > 0 ? `strained ${d.strained} min` : num(d.cpu) === null ? 'not known' : 'coped',
   });
   const trafficDays = (snapshot) => (ok(trafficOf(snapshot)) ? trafficOf(snapshot).days : []);
@@ -1574,7 +1574,7 @@
     inputs: ['snapshot'],
     title: 'The busiest days',
     description: 'The 20 days of the last year with the busiest hour, the busiest first, and whether the server coped.',
-    fn: (snapshot) => [...trafficDays(snapshot)].sort((a, b) => b.peakRequests - a.peakRequests).slice(0, 20).map(trafficDay),
+    fn: (snapshot) => trafficDays(snapshot).filter((d) => num(d.peakRequests) !== null).sort((a, b) => b.peakRequests - a.peakRequests).slice(0, 20).map(trafficDay),
   });
   dash.calc('trafficDays', {
     inputs: ['snapshot'],

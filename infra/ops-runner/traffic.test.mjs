@@ -6,13 +6,15 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, it } from 'node:test';
 import { parseMetrics } from './traffic-counts.mjs';
-import { createTraffic } from './traffic.mjs';
+import { createTraffic, jobRuns } from './traffic.mjs';
 import { MINUTE, SLOT, isoOf } from './traffic.fixtures.mjs';
 
 const ENTRY =
   'traefik_entrypoint_requests_total{code="200",entrypoint="websecure",method="GET",protocol="http"}';
 const metrics = (requests) =>
-  parseMetrics(`traefik_config_reloads_total 1\n${ENTRY} ${requests}\n`);
+  parseMetrics(
+    `process_start_time_seconds 1\ntraefik_config_reloads_total 1\n${ENTRY} ${requests}\n`,
+  );
 
 /** A runner whose clock and readings the test moves. `at` is the clock, in minutes. */
 function runner(rootDir = mkdtempSync(path.join(tmpdir(), 'traffic-'))) {
@@ -112,6 +114,52 @@ describe('once a minute', () => {
     await nowhere.traffic.tick();
     await nowhere.pass(1);
     assert.equal(nowhere.said.filter((line) => line === 'its file: not read').length, 1);
+  });
+});
+
+describe('a deploy', () => {
+  it('that ended in the middle of a minute ran in that minute too', async () => {
+    const { state, traffic, pass } = runner();
+    state.cpu = 5;
+    await traffic.tick();
+    Object.assign(state, { cpu: 97, marked: true });
+    await pass(100);
+    // It ends at 20 seconds of this minute: the reading at its end sees no deploy.
+    state.marked = false;
+    await pass(100);
+    state.cpu = 12;
+    await pass(100);
+    const [hour] = (await traffic.answer()).hours;
+    assert.deepEqual([hour.marked, hour.cpu], [2, 12]);
+  });
+
+  it('during which Traefik did not answer leaves its requests to a marked minute', async () => {
+    const { state, traffic, pass, counted } = runner();
+    await traffic.tick();
+    Object.assign(state, { cpu: 97, marked: true, traefik: false });
+    await pass(100);
+    state.marked = false;
+    await pass(100);
+    await pass(100);
+    // These 400 requests are the deploy's too.
+    state.traefik = true;
+    await pass(100);
+    assert.equal((await traffic.answer()).hours[0].marked, 4);
+    assert.equal(await counted(), 400);
+    await pass(100);
+    assert.equal((await traffic.answer()).hours[0].marked, 4);
+  });
+
+  it('or a restore of this runner marks the minute, and no other job does', async () => {
+    const job = (kind, status) => [
+      { kind: 'backup', status: 'running' },
+      { kind, status },
+    ];
+    const no = async () => false;
+    assert.equal(await jobRuns(job('restore', 'running'), no), true);
+    assert.equal(await jobRuns(job('restore', 'success'), no), false);
+    assert.equal(await jobRuns([], no), false);
+    assert.equal(await jobRuns([], async () => true), true);
   });
 });
 
