@@ -1,4 +1,4 @@
-import { Body, Controller, HttpCode, HttpStatus, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Post } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { Test } from '@nestjs/testing';
@@ -18,6 +18,11 @@ import { throttlerOptions } from './throttler-options';
  */
 @Controller('t')
 class ProbeController {
+  @Get('event')
+  event(): { ok: true } {
+    return { ok: true };
+  }
+
   @Post('login')
   @HttpCode(HttpStatus.OK)
   @Throttle(AUTH_ACTION_THROTTLE)
@@ -180,6 +185,50 @@ describe('auth-mail throttler (wired): the mailing doors count apart (rulings 56
 
     for (let i = 0; i < 11; i++) await post('/t/login', bob, `10.11.0.${i}`);
     expect(await post('/t/mail', bob, '10.11.1.1')).toBe(200);
+  });
+});
+
+describe('what our own servers read to draw a page (ruling 1764)', () => {
+  /** 300 people open the Event's pages in one minute: how many of the reads behind them fail? */
+  const refused = async (how: {
+    method?: 'GET' | 'POST';
+    url?: string;
+    from?: string;
+    via?: string;
+  }) => {
+    delete process.env.THROTTLE_IP_WHITELIST;
+    const { method = 'GET', url = '/t/event', from, via } = how;
+    let count = 0;
+    for (let i = 0; i < 300; i++) {
+      const res = await app.inject({
+        method,
+        url,
+        remoteAddress: from,
+        headers: via ? { 'x-forwarded-for': via } : {},
+      });
+      if (res.statusCode === 429) count += 1;
+    }
+    return count;
+  };
+
+  it('is not counted: it comes from a container, with no word of a visitor', async () => {
+    expect(await refused({ from: '172.19.0.7' })).toBe(0);
+  });
+
+  it('a visitor who asks the API himself is counted, through Traefik in its container', async () => {
+    expect(await refused({ from: '172.19.0.2', via: '203.0.113.9' })).toBe(180);
+  });
+
+  it('and so is one on the network of the hall, whose own address is a local one', async () => {
+    expect(await refused({ from: '172.19.0.2', via: '192.168.1.20' })).toBe(180);
+  });
+
+  it('a caller from outside is counted, whatever it leaves out', async () => {
+    expect(await refused({ from: '198.51.100.4' })).toBe(180);
+  });
+
+  it('a write is counted, whoever sends it', async () => {
+    expect(await refused({ from: '172.19.0.8', method: 'POST', url: '/t/unmarked' })).toBe(180);
   });
 });
 

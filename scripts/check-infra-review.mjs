@@ -1435,6 +1435,26 @@ requireContains(devComposeText, 'dev supabase-auth', 'GOTRUE_CORS_ALLOWED_HEADER
 assertGoTruePasswordPolicy(composeText, 'infra/docker-compose.prod.yml');
 assertGoTruePasswordPolicy(devComposeText, 'infra/docker-compose.dev.yml');
 
+// The API's rate limit does not count a GET with no X-Forwarded-For from a local address: our own
+// servers' reads (ruling 1764, throttle-own-servers.ts). That is safe while Traefik is the only door to
+// the API and writes the header itself: a published port, or a Traefik that trusts or omits a client's
+// header, would let anybody read with no limit.
+for (const [label, serviceMap] of [
+  ['infra/docker-compose.prod.yml', services],
+  ['infra/docker-compose.dev.yml', devServices],
+]) {
+  if (/^ {4}ports:/mu.test(serviceMap.get('api') ?? '')) {
+    errors.push(
+      `${label}: the api service must publish no port: Traefik is its only door (ruling 1764).`,
+    );
+  }
+  if (/forwardedheaders|fastproxy|notappendxforwardedfor/iu.test(serviceMap.get('traefik') ?? '')) {
+    errors.push(
+      `${label}: Traefik must write X-Forwarded-For itself, trusting no client's (ruling 1764).`,
+    );
+  }
+}
+
 // GoTrue's own POST /auth/v1/signup stores the password it is given before the
 // mailbox is proven; our sign-ups store none (the password is chosen after the
 // mail). The edge refuses that door for everyone, so a stranger cannot plant a

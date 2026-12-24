@@ -271,8 +271,8 @@ const KEPT_AT = 'x-kept-at';
 /** How long a page may take while the phone holds a copy of it (ruling 1762). */
 const COPY_AFTER_MS = 5_000;
 /**
- * A page reached by a tap is read once more to keep it, and not again within this time: a hall of phones
- * shares one server, and one count of its reads (`docs/ARCHITECTURE.md` §14.3).
+ * A page reached by a tap is read once more to keep it, and not again within this time: each read is one
+ * more page for the server to draw, and a hall of phones shares it.
  */
 const FRESH_MS = 600_000;
 

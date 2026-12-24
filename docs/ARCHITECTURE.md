@@ -146,7 +146,7 @@ file with no build step) puts each address in one of three groups (`groupOf`):
   mark only when every one of its reads came: a loader that turns a failed read into nothing calls
   `readFailed()` (`src/lib/page-reads.ts`, one note per request through React's `cache`). A page reached by a
   tap brings Next's data, not a page, so `WholePage` asks the worker to read it once more, every 10 minutes at
-  most: the pages our server draws share one rate limit (§14.3).
+  most: each is one more page for the server to draw.
 - **When the copy shows** (ruling 1762). At once when the request fails, after 5 seconds when the page has not all
   come. The same for a tap: Next puts no limit on its data request, so with a copy on the phone the worker fails
   it after 5 seconds, and Next loads the address; a tap the reader turned away from (`tellPage`, by browser
@@ -7659,6 +7659,11 @@ live in `apps/api/src/common/throttling/throttle-profiles.ts`. Limits are per
 client IP unless stated otherwise, and IPs listed in `THROTTLE_IP_WHITELIST` skip
 all of them.
 
+The reads our own servers make to draw a page are not counted by the default per-IP limit, nor by a route's
+own value of it (ruling 1764, `throttle-own-servers.ts`): a `GET` from a local address with no `X-Forwarded-For`, which Traefik, the only
+door to the API, writes on every request. They shared one count of 120 a minute, and the 121st page view in a
+minute failed for everybody.
+
 | Scope                                                                                                                                                                                          | Limit                                                |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
 | Default — every route, reads and writes alike                                                                                                                                                  | 120 req/min/IP                                       |
@@ -7696,7 +7701,10 @@ a request the other lets through. `web` only redirects and keeps the default.
 
 Two limits worth knowing about: the throttler store is in-memory, so counters are
 per API container and reset on every redeploy; and there is no edge-level
-(Traefik) rate limiting, so the Nest guard is the only limiter in front of the API.
+(Traefik) rate limiting, so the Nest guard is the only limiter in front of the API,
+and nothing limits the pages our servers draw (ruling 1764).
+`check-infra-review.mjs` holds what that rests on: the API publishes no port, and Traefik writes
+`X-Forwarded-For` itself.
 Seven throttlers key on the signed-in account, not the address: the current-password row above
 (ruling 359, `throttle-by-account.ts`: keyed on the account of the request's login, its signature
 checked, so a whole venue on one address does not share it), the four of FightBook, the one of the
@@ -7906,8 +7914,8 @@ as which user: §17.7.
 
 The dotted edges are **server-side rendering only** — via `API_URL_INTERNAL=http://api:4000`. Browser
 traffic from those same apps goes back out and in through Traefik instead. That distinction matters
-operationally: SSR calls arrive without an `X-Forwarded-For`, so they all share one rate-limit bucket
-keyed on the calling container's address (§14.3).
+operationally: SSR calls arrive without an `X-Forwarded-For`, from one address for every visitor. So the
+global rate limit does not count the reads among them (§14.3, ruling 1764).
 
 `ops-runner` mounts the Docker socket and deliberately carries **no Traefik router** — it is reachable
 only from inside the network, which is why the socket lives there rather than in the API container

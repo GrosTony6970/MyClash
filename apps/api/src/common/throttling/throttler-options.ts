@@ -37,6 +37,7 @@ import {
   MCP_ANON_THROTTLE,
   MCP_THROTTLE,
 } from './throttle-profiles';
+import { skipGlobalThrottle } from './throttle-own-servers';
 import { isThrottleWhitelisted } from './throttle-whitelist';
 
 /**
@@ -45,7 +46,8 @@ import { isThrottleWhitelisted } from './throttle-whitelist';
  *
  * `global`     — 120 req/min per client IP. Heavy read-only admin/catalog routes
  *                and sensitive auth actions override it per route with @Throttle
- *                (see throttle-profiles).
+ *                (see throttle-profiles). The reads our own servers make to draw a page are
+ *                not counted (throttle-own-servers).
  * `auth-email` — login attempts per hour per email address, on routes marked
  *                @ThrottleByEmail. The per-IP limit bounds one IP across all
  *                accounts; this bounds one account across all IPs, which is the
@@ -90,6 +92,7 @@ export const throttlerOptions: ThrottlerModuleOptions = {
       name: 'global',
       ttl: 60_000, // 1 minute window
       limit: 120,
+      skipIf: skipGlobalThrottle,
     },
     {
       name: AUTH_EMAIL_THROTTLER,

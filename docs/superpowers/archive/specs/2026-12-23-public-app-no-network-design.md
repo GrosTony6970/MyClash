@@ -286,8 +286,8 @@ What the build changed, and why. Each point was found by a review that read the 
 production build with its network cut.
 
 - **A tap brings no page.** Next asks for data, so a page reached by a tap is asked for once more, behind, to keep it.
-  All the pages our server draws share one count of 120 reads a minute at the API, so that is done every 10 minutes at
-  most, not at each tap.
+  Each is one more page for the server to draw, so that is done every 10 minutes at most, not at each tap. It showed that
+  all these pages shared one count of 120 reads a minute at the API: they are no longer counted (ruling 1764).
 - **A tap has no time limit in Next.** The 5-second rule needed a second half: with a copy on the phone, the worker
   fails a tap whose answer has not all come. A reader who had turned away was pulled back to it, so the page
   he is on is told to the worker, by browser tab. Proved in Chromium and in WebKit.
