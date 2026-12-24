@@ -38,6 +38,13 @@ describe('Traefik’s counters', () => {
     });
   });
 
+  it('leave out what came by another door: the redirect, and our own readings', () => {
+    const [line] = TEXT.split('\n').filter((one) => one.startsWith(ENTRY));
+    const others = ['web', 'traefik'].map((name) => line.replace('websecure', name));
+    const more = parseMetrics(`${TEXT}${others.join('\n')}\n`);
+    assert.deepEqual(countsBetween(NOTHING, more), countsBetween(NOTHING, parseMetrics(TEXT)));
+  });
+
   it('tell what came between two readings', () => {
     const before = parseMetrics(TEXT);
     const same = countsBetween(before, parseMetrics(TEXT));

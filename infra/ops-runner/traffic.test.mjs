@@ -18,7 +18,15 @@ const metrics = (requests) =>
 
 /** A runner whose clock and readings the test moves. `at` is the clock, in minutes. */
 function runner(rootDir = mkdtempSync(path.join(tmpdir(), 'traffic-'))) {
-  const state = { at: SLOT + 1, requests: 1000, cpu: 20, traefik: true, load: true, marked: false };
+  const state = {
+    at: SLOT + 1,
+    requests: 1000,
+    cpu: 20,
+    traefik: true,
+    load: true,
+    marked: false,
+    containers: [],
+  };
   const said = [];
   const traffic = createTraffic({
     rootDir,
@@ -30,7 +38,7 @@ function runner(rootDir = mkdtempSync(path.join(tmpdir(), 'traffic-'))) {
     },
     readLoad: async () => {
       if (!state.load) throw new Error('marker-load');
-      return { cpu: state.cpu, memory: 40, containers: [] };
+      return { cpu: state.cpu, memory: 40, containers: state.containers };
     },
     marked: async () => state.marked,
   });
@@ -52,6 +60,15 @@ describe('once a minute', () => {
     assert.equal(await counted(), 0);
     await pass(30);
     assert.equal(await counted(), 30);
+  });
+
+  it('the first reading has no containers to compare, and that is no fault', async () => {
+    const { state, said, traffic, pass } = runner();
+    state.containers = null;
+    await traffic.tick();
+    assert.deepEqual(said, []);
+    await pass();
+    assert.deepEqual(said, ['the containers: not read']);
   });
 
   it('tells of the minute that ended: 11:00 is still the hour of 10:59', async () => {

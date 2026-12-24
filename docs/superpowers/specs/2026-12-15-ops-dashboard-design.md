@@ -2908,7 +2908,8 @@ Named, not fixed:
   containers, 3 requests a second with 1 in 10 broken: no strain for 10 minutes, then one, for "errors",
   from its first minute; the container kept busy at its half processor was the one named; 1.2 s of
   processor time in 12 minutes; no path, address or router name in the answer. A local render at 1440,
-  1100 and 420 px (dark) and 1440 px (light): no error, no page wider than a phone.
+  1100 and 420 px (dark) and 1440 px (light): no error, no page wider than a phone. Every guard broken in
+  turn turned a test red (155 breaks; six were green at first).
 - Live, after the operator's deploy: `200 traffic`; an hour's count agrees with the lines of Traefik's log for
   that hour (read in a watched session, with his yes).
 

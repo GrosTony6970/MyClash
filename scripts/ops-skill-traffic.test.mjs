@@ -13,7 +13,14 @@ import {
   trafficProblems,
   trafficWords,
 } from '../.claude/skills/myclash-ops/dashboard-traffic.mjs';
-import { PEAK, STRAIN, calmAnswer, hourAgo, trafficAnswer } from './lib/ops-traffic-fixture.mjs';
+import {
+  PEAK,
+  STRAIN,
+  calmAnswer,
+  hourAgo,
+  sitesOf,
+  trafficAnswer,
+} from './lib/ops-traffic-fixture.mjs';
 
 const SKILL = '.claude/skills/myclash-ops';
 const words = (answer) => trafficWords(trafficPart(answer));
@@ -71,6 +78,29 @@ describe('the figures', () => {
     );
   });
 
+  it('a strain that ends at midnight is not the next day’s, and calm minutes in it are not strained', () => {
+    const evening = strain({
+      from: '2026-12-19T22:00:00.000Z',
+      to: '2026-12-19T23:00:00.000Z',
+      minutes: 35,
+    });
+    const part = trafficPart(trafficAnswer((a) => (a.strains = [evening])));
+    assert.deepEqual(
+      part.days.map((day) => day.strained),
+      [0, 0, 35, 0],
+    );
+  });
+
+  it('the share of slow answers is of the reads, not of the uploads too', () => {
+    const part = trafficPart(
+      calmAnswer((a) => {
+        a.hours.at(-1).sites = sitesOf(0);
+        a.hours.at(-1).sites.api = { requests: 1000, gets: 100, slow: 10, errors: 0 };
+      }),
+    );
+    assert.equal(part.hours.at(-1).slowPercent, 10);
+  });
+
   it('a day whose requests were never read has no counts, never 0', () => {
     const part = trafficPart(
       calmAnswer((a) => Object.assign(a.days[1], { read: 0, peakHour: null })),
@@ -109,6 +139,12 @@ describe('the page’s sentences', () => {
     assert.equal(
       verdict,
       'Strained for 25 minutes, Tuesday at 14:05: more than 5 % of the answers took over a second, and more than 2 % of the requests ended in a server error. 1 other strain in these 7 days.',
+    );
+    // The longest is said, whichever came first.
+    const after = strain({ from: hourAgo(2), to: hourAgo(1), minutes: 60, reasons: ['memory'] });
+    assert.match(
+      words(trafficAnswer((a) => a.strains.push(after))).verdict,
+      /^Strained for 60 minutes, Sunday at 04:00: the memory/u,
     );
     const old = strain({ from: '2026-12-01T13:05:00.000Z', to: '2026-12-01T13:30:00.000Z' });
     assert.equal(words(calmAnswer((a) => (a.strains = [old]))).verdict, 'The server coped.');
