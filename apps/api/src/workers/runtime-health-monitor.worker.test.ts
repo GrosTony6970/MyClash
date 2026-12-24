@@ -132,7 +132,7 @@ describe('RuntimeHealthMonitorWorker.tick', () => {
       () => 3_600,
       new OpsAgentWake({ env: {}, logger: console, redis, processRole: 'worker' }),
       new WatcherPing({ env: {}, logger: console, redis }),
-      { tick: async () => 'off' },
+      [],
       redis as never,
     );
     try {
