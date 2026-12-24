@@ -570,11 +570,12 @@ export class ClockService {
   }
 
   /**
-   * A bout that runs moves its piste on: the next one's Fighters are told (`NextOnPisteService`). Not for a
-   * bout put to `paused`, by a Halt or a Reopen: nobody becomes the next one. Not waited for.
+   * A bout that starts moves its piste on: the next one's Fighters are told (`NextOnPisteService`). Not a
+   * Halt, a Resume or a Reopen: nobody becomes the next one, and a bout has one of each at every hit. Not
+   * waited for.
    */
   private tellWhoIsNext(matchId: string, written: Record<string, unknown>): void {
-    if (written['status'] === 'running') this.nextOnPiste?.movedOn(matchId);
+    if ('started_at' in written) this.nextOnPiste?.movedOn(matchId);
   }
 
   /** Write the bout only while it is not completed; false when the completion won. */

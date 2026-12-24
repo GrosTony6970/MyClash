@@ -39,7 +39,7 @@ interface Next extends NextUp<QueueBout> {
  * reads the piste as it stands, finds the first bout that waits (`nextUp`), and tells its Fighters and who
  * follows them, unless they are told already (`next-told.ts`). So a call too many sends nothing twice.
  *
- * Who calls it: `ClockService`, where a bout is put in play; `MatchCompletionService`, for every way a bout
+ * Who calls it: `ClockService`, where a bout starts; `MatchCompletionService`, for every way a bout
  * ends; `MatchAlertRefresherService`, for a bout that is moved, or whose Fighter has just become known.
  * `next-on-piste-coverage.test.ts` holds the first; the second has its own census (`di-wiring.regression`).
  *

@@ -5093,12 +5093,12 @@ fighter, drops it (§11septies.10).
 - "You are next on Piste 2" (rulings 1701, 1705 to 1708; `apps/api/src/workers/next-on-piste.service.ts`)
   goes to a Fighter when the bout before hers starts, or ends with no start (a forfeit, a result typed by
   hand). One step does it, `NextOnPisteService`. It is called each time a piste moves on, by the three owners
-  of what moves one: `ClockService`, where a bout is written `running`; `MatchCompletionService`, for every
+  of what moves one: `ClockService`, where a bout starts; `MatchCompletionService`, for every
   way a bout ends, a void and the bouts of a Fighter or team who goes out included, and for a bout put back
   or reset;
   `MatchAlertRefresherService`, for a bout that is moved or whose Fighter has just become known. It does not
-  ask what happened: it reads the piste as it stands (`nextUp`), so a call too many sends nothing twice. It never fails its caller, and the clock and the completion owner do not wait for it (hard rule 3); the retime seam does, to queue this message before the planned alerts. A
-  Halt and a Reopen do not call it: they make nobody next.
+  ask what happened: it reads the piste as it stands (`nextUp`), so a call too many sends nothing twice. It never fails its caller, and the clock and the completion owner do not wait for it (hard rule 3); the retime seam does, to queue this message before the planned alerts. A Halt, a
+  Resume and a Reopen do not call it: they make nobody next, and a bout has a Halt and a Resume at every hit.
   - The message waits 15 seconds, then the piste is read once more (`alert-at-piste.ts`): a pad back from
     offline sends its presses one by one, and a bout that has started since calls nobody. It is a phone
     alert only, under the main switch.

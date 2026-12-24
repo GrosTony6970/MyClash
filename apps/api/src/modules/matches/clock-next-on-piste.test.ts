@@ -33,21 +33,15 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('a bout put in play moves its piste on', () => {
+describe('a bout that starts moves its piste on', () => {
   const press = F.press('10:00:00');
   const onCopy = { ...press, startedUnder: { rulesId: COPY }, pressedWithoutNetwork: true };
   /** The press is saved, and the write of its bout was lost: the pad sends it again. */
   const saved = (type: string) => [F.row(1, type, '10:00:00', { client_uuid: F.PRESS })];
-  const resumed = [
-    F.row(1, 'start', '09:59:00'),
-    F.row(2, 'halt', '09:59:30'),
-    F.row(3, 'resume', '10:00:00', { client_uuid: F.PRESS }),
-  ];
   const copies = { ...WAITS, match_rules_id: COPY, earlier_rules_ids: [COPY] };
 
   it.each<[string, SupabaseRow[], SupabaseRow, (clock: ClockService) => Promise<unknown>]>([
     ['a Start', F.IDLE, WAITS, (clock) => clock.clockAction(F.BOUT, 'start')],
-    ['a Resume', F.HALTED, { status: 'paused' }, (clock) => clock.clockAction(F.BOUT, 'resume')],
     [
       'a Start of a completed bout whose clock never ran',
       F.IDLE,
@@ -73,12 +67,6 @@ describe('a bout put in play moves its piste on', () => {
       copies,
       (clock) => clock.latePress(F.BOUT, 'start', onCopy),
     ],
-    [
-      'a Resume whose row was saved and whose bout was not',
-      resumed,
-      { status: 'paused' },
-      (clock) => clock.latePress(F.BOUT, 'resume', press),
-    ],
   ])('%s', async (_, events, bout, act) => {
     const { clock, movedOn } = doors(events, bout);
 
@@ -93,6 +81,7 @@ describe('what puts nobody next', () => {
     ['halt', F.RUNNING, {}],
     ['reopen', F.ENDED, { status: 'completed' }],
     ['reset_clock', F.HALTED, { status: 'paused' }],
+    ['resume', F.HALTED, { status: 'paused' }],
   ])('%s', async (action, events, bout) => {
     const { clock, movedOn } = doors(events, bout);
 

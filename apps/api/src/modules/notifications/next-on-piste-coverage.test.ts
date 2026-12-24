@@ -1,5 +1,5 @@
 /**
- * Every write that puts a bout in play tells its piste that it moved on ("You are next",
+ * Every write that starts a bout tells its piste that it moved on ("You are next",
  * `workers/next-on-piste.service.ts`).
  *
  * Such a write is easy to miss: of the clock's own, one passes its status in a variable, so a search for the
