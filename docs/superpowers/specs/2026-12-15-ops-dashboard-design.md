@@ -2713,8 +2713,14 @@ Found by the check:
   was still starting. Fixed: a worker reads no health in its first 4 minutes. That one reading stays red
   on `#history` for 7 days.
 - **"Longest query" counts Realtime's replication stream** (named, not fixed). `admin_runtime_db_stats`
-  (0156) takes every active session of the database, and Realtime's stream never ends: the figure was 419
-  seconds, exactly the age of that connection, and it grows for as long as Realtime runs. It changes no
-  colour. The fix is a migration that counts client sessions only.
-- **The Monday CVE run uses the same two tools that are gone** (to fix before 2026-12-28).
-- Supabase Meta used 92 % of its 128 MB a quarter of an hour after its start, with no restart: to watch.
+  (0156) takes every active session of the database, and that stream stays open: the figure was 419
+  seconds, exactly the age of that connection. It grows while somebody follows a live page, and was 0 an
+  hour later with nobody there. It changes no colour. The fix is a migration that counts client sessions only.
+- **The Monday CVE run used the same two tools that are gone.** Fixed on 2026-12-24, before its next
+  run: `read_asset` answers a file as text, which the cloud saves to disk when it is long, so
+  `cve-watch.mjs save` takes the snapshot out of that text and checks its sha256. A throwaway run read
+  13 components that way.
+- **Supabase Meta was too tight in 128 MB** after its update to v1.1.1: 92 % a quarter of an hour after
+  its start, unhealthy an hour later. The ops run restarted it. Under the same load in throwaway
+  containers it met its limit 144 times at 128 MB (the version before: 13) and never at 256 MB, with a
+  peak of 157 MB. Its limit is 256 MB now.
