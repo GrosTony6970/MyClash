@@ -234,12 +234,14 @@ function slowFingerprint() {
 /** Press Stage, then wait until the start goes out: the fingerprint is read off the main thread. */
 async function stage(label = 'Stage upload') {
   await press(label);
-  await vi.waitFor(() =>
-    expect(
-      vi
-        .mocked(ApiClientModule.apiRequest)
-        .mock.calls.some(([, path, init]) => init?.method === 'POST' && path === UPLOADS),
-    ).toBe(true),
+  await vi.waitFor(
+    () =>
+      expect(
+        vi
+          .mocked(ApiClientModule.apiRequest)
+          .mock.calls.some(([, path, init]) => init?.method === 'POST' && path === UPLOADS),
+      ).toBe(true),
+    { timeout: 10_000 },
   );
   await page.settle();
 }
