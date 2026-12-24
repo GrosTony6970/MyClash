@@ -9,6 +9,7 @@
  */
 import { test, expect } from '@playwright/test';
 import { stubPublicApi } from './helpers';
+import { LEA, signInAsLea } from './me-stub';
 import { PUBLIC } from './public-pages-stub';
 
 const INSIDE_AN_EVENT: Array<[path: string, title: string]> = [
@@ -67,6 +68,21 @@ test('with no name to give, the tab reads the address of the Event', async ({ pa
 const OUTSIDE_AN_EVENT: Array<[path: string, title: string]> = [
   ['/login', 'Sign in · MyClash'],
   ['/leagues', 'Leagues · MyClash'],
+  ['/reset-password', 'New password · MyClash'],
+  ['/auth/choose-password', 'Choose a password · MyClash'],
+  ['/fighters', 'Fighter directory · MyClash'],
+];
+
+for (const [path, title] of OUTSIDE_AN_EVENT) {
+  test(`${path} reads "${title}"`, async ({ page }) => {
+    await stubPublicApi(page);
+    await page.goto(`${PUBLIC}${path}`);
+
+    await expect(page).toHaveTitle(title);
+  });
+}
+
+const IN_THE_PERSONAL_SPACE: Array<[path: string, title: string]> = [
   ['/me', 'My space · MyClash'],
   // Pages below a page that names its own tab: the site's name is still there.
   ['/me/events', 'My events · MyClash'],
@@ -76,17 +92,18 @@ const OUTSIDE_AN_EVENT: Array<[path: string, title: string]> = [
   ['/me/events/test-event/photos', 'My photos · Open de Lyon'],
   ['/me/settings', 'Settings · MyClash'],
   ['/me/security', 'Security · MyClash'],
-  ['/reset-password', 'New password · MyClash'],
-  ['/auth/choose-password', 'Choose a password · MyClash'],
-  ['/fighters', 'Fighter directory · MyClash'],
+  // Opens the inbox of the personal space.
   ['/notifications', 'Notifications · MyClash'],
 ];
 
-for (const [path, title] of OUTSIDE_AN_EVENT) {
-  test(`${path} reads "${title}"`, async ({ page }) => {
-    await stubPublicApi(page);
+for (const [path, title] of IN_THE_PERSONAL_SPACE) {
+  test(`${path}, signed in, reads "${title}"`, async ({ page }) => {
+    await signInAsLea(page);
     await page.goto(`${PUBLIC}${path}`);
 
+    // The personal space sends a signed-out visitor to the sign-in page, and the title the server
+    // sent shows for a moment before that. Her address in the sidebar says the page let her in.
+    await expect(page.getByRole('complementary').getByText(LEA.email)).toBeVisible();
     await expect(page).toHaveTitle(title);
   });
 }

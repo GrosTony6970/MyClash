@@ -9,6 +9,7 @@
  */
 import { test, expect, type Page } from '@playwright/test';
 import { expectNoCriticalAxeViolations, stubPublicApi } from './helpers';
+import { knowLea } from './me-stub';
 
 const LOGIN = 'http://localhost:3001/login';
 
@@ -21,7 +22,7 @@ interface Sent {
 async function openLogin(page: Page, address = LOGIN): Promise<Sent[]> {
   const sent: Sent[] = [];
   await stubPublicApi(page);
-  await page.route('**/api/v1/auth/**', (route) => {
+  await page.route('**/api/v1/auth/**', async (route) => {
     const request = route.request();
     if (request.method() === 'POST') {
       sent.push({
@@ -29,7 +30,8 @@ async function openLogin(page: Page, address = LOGIN): Promise<Sent[]> {
         body: request.postDataJSON() as Record<string, unknown>,
       });
     }
-    return route.fulfill({ json: {} });
+    if (request.url().endsWith('/public-login')) await knowLea(page);
+    await route.fulfill({ json: {} });
   });
   await page.goto(address);
   // A tab that answers a click means the page is live.

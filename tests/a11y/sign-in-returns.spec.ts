@@ -10,6 +10,7 @@
  */
 import { test, expect, type Page } from '@playwright/test';
 import { stubPublicApi } from './helpers';
+import { knowLea } from './me-stub';
 
 const PUBLIC = 'http://localhost:3001';
 const LIVE_BOARD = '/e/test-event/live';
@@ -21,6 +22,10 @@ async function openLogin(page: Page, next: string | null): Promise<Array<Record<
   await page.route('**/api/v1/auth/magic-link', (route) => {
     mailed.push(route.request().postDataJSON() as Record<string, unknown>);
     return route.fulfill({ json: {} });
+  });
+  await page.route('**/api/v1/auth/public-login', async (route) => {
+    await knowLea(page);
+    await route.fulfill({ json: {} });
   });
   const query = next === null ? '' : `?next=${encodeURIComponent(next)}`;
   await page.goto(`${PUBLIC}/login${query}`);

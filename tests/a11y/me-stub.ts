@@ -17,6 +17,15 @@ export const LEA = { id: 'user-1', email: 'lea@example.test', display_name: 'Lé
 
 export async function signInAsLea(page: Page): Promise<void> {
   await stubPublicApi(page);
+  await knowLea(page);
+}
+
+/**
+ * From now on the API knows Léa: for a story that starts signed out and signs her in. Call it when
+ * the sign-in call is answered. Without it `/me` still says "nobody", and the personal space sends
+ * her back to the sign-in page, before or after the story reads the address.
+ */
+export async function knowLea(page: Page): Promise<void> {
   await page.route('**/api/v1/me', (route) =>
     route.fulfill({ json: { type: 'claimed', user: LEA } }),
   );

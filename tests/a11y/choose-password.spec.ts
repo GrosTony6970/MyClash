@@ -10,6 +10,7 @@
  */
 import { test, expect, type Page } from '@playwright/test';
 import { expectNoCriticalAxeViolations, stubPublicApi } from './helpers';
+import { knowLea } from './me-stub';
 
 const PAGE = 'http://localhost:3001/auth/choose-password?next=%2Fme&token_hash=c0de-from-the-mail';
 const CHOSEN = 'A-much-Longer-passw0rd!';
@@ -23,9 +24,10 @@ interface Door {
 async function open(page: Page, door: Door): Promise<Record<string, unknown>[]> {
   const sent: Record<string, unknown>[] = [];
   await stubPublicApi(page);
-  await page.route('**/api/v1/auth/public-choose-password', (route) => {
+  await page.route('**/api/v1/auth/public-choose-password', async (route) => {
     sent.push(route.request().postDataJSON() as Record<string, unknown>);
-    return route.fulfill({ status: door.status, json: door.body });
+    if (door.body['signedIn']) await knowLea(page);
+    await route.fulfill({ status: door.status, json: door.body });
   });
   await page.goto(PAGE);
   return sent;

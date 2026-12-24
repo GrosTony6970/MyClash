@@ -8,6 +8,7 @@
  */
 import { test, expect } from '@playwright/test';
 import { stubPublicApi, waitForPageMain } from './helpers';
+import { signInAsLea } from './me-stub';
 import { PUBLIC } from './public-pages-stub';
 
 const KEPT = 'myclash:schedule:test-event';
@@ -31,7 +32,7 @@ test("the link's landing removes the schedule the phone kept, then opens the pag
 });
 
 test('a landing that names another site opens the personal space', async ({ page }) => {
-  await stubPublicApi(page);
+  await signInAsLea(page);
   await page.goto(`${PUBLIC}/auth/signed-in?next=${encodeURIComponent('https://evil.example/')}`);
   await page.waitForURL(`${PUBLIC}/me`);
 });
