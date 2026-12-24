@@ -1,6 +1,8 @@
 # "You are next": a bout's alert follows its piste — design
 
-Date: 2026-12-23. Status: design, waiting for the operator's approval. Nothing is built. The closing
+Date: 2026-12-23. Status: approved by the operator on 2026-12-23, being built.
+Rulings 1701 to 1708 (`docs/notes/quick-wins-2026-10-08.md`); the plan is
+`docs/superpowers/plans/2026-12-24-you-are-next-alert.md`. The closing
 slice moves this file to `docs/superpowers/archive/specs/`.
 
 ## In plain words
@@ -55,18 +57,20 @@ No time is guessed. The plan on the organiser's board is not changed.
   (`apps/api/src/modules/notifications/notice-texts/notice-texts.ts`), from the `notices` keys of
   `@myclash/i18n`.
 
-## What the operator decided (2026-12-23)
+## What the operator decided (2026-12-23; F to H on 2026-12-24, at the review of the plan)
 
-| #   | Story                                                                                                                                    | Decision                                                                                                                                                    |
-| --- | ---------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A   | Piste 2 runs 40 minutes late and nobody moved the plan. Alice's bout is planned at 11:00; her phone rings at 10:50; she fights at 11:40. | **The piste's order decides, not an estimated time.** "You are next on Piste 2" goes out when the bout before hers starts.                                  |
-| B   | The piste is late, and the pad of Piste 2 has no network for 20 minutes: the server sees no bout start.                                  | **At her planned minute she gets a ring with a late message**, never silence. Two rings for a bout on a late piste are accepted.                            |
-| C   | Paul referees Pool 4 on Piste 2, after Pool 3. Pool 3 runs late.                                                                         | **A referee's "your duty starts soon" follows the piste too.**                                                                                              |
-| D   | An estimate of each bout's start, shown on the pages ("planned 11:00, expected about 11:40").                                            | **Not built.** No guessed time, on a page or in an alert.                                                                                                   |
-| E   | The last bout before lunch on Piste 2 starts at 11:56. The next one is Alice's, planned at 14:00.                                        | **A planned break holds "You are next" back.** More than 30 minutes between the planned starts of two neighbours is a break; her 13:50 ring comes as today. |
+| #   | Story                                                                                                                                                                                    | Decision                                                                                                                                                    |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A   | Piste 2 runs 40 minutes late and nobody moved the plan. Alice's bout is planned at 11:00; her phone rings at 10:50; she fights at 11:40.                                                 | **The piste's order decides, not an estimated time.** "You are next on Piste 2" goes out when the bout before hers starts.                                  |
+| B   | The piste is late, and the pad of Piste 2 has no network for 20 minutes: the server sees no bout start.                                                                                  | **At her planned minute she gets a ring with a late message**, never silence. Two rings for a bout on a late piste are accepted.                            |
+| C   | Paul referees Pool 4 on Piste 2, after Pool 3. Pool 3 runs late.                                                                                                                         | **A referee's "your duty starts soon" follows the piste too.**                                                                                              |
+| D   | An estimate of each bout's start, shown on the pages ("planned 11:00, expected about 11:40").                                                                                            | **Not built.** No guessed time, on a page or in an alert.                                                                                                   |
+| E   | The last bout before lunch on Piste 2 starts at 11:56. The next one is Alice's, planned at 14:00.                                                                                        | **A planned break holds "You are next" back.** More than 30 minutes between the planned starts of two neighbours is a break; her 13:50 ring comes as today. |
+| F   | Alice's 14:00 bout is the first after lunch, and the morning overran. At 13:50 she reads "Piste 2 is running late … We will tell you when you are next". E would hold that message back. | **The promise is kept**: who was told "late" gets "You are next", after a break too.                                                                        |
+| G   | At 10:05 Alice reads "You are next". Then her bout goes to 15:00, or to Piste 4.                                                                                                         | **She starts again**: another piste, or more than 30 minutes later than what she was told, and her planned ring and "You are next" come again.              |
+| H   | Bout 3 cannot be fought. The table fights 4, 5 and 6, and nobody moves bout 3 on the plan.                                                                                               | **It stops counting once two later bouts have started.**                                                                                                    |
 
-The ruling numbers are taken from the next free block when the first commit of the build registers
-them in `docs/notes/quick-wins-2026-10-08.md`.
+A to H are rulings 1701 to 1708 of `docs/notes/quick-wins-2026-10-08.md`.
 
 ## Goals
 
@@ -117,14 +121,21 @@ them in `docs/notes/quick-wins-2026-10-08.md`.
 - **Waits**: the bout's status is `scheduled`. **In play**: `running` or `paused`. **Over**: any
   other status. The builder reads the status list from the code that owns it (`isLiveStatus`,
   `hasBeenFought`), not from this file.
-- **Before hers**: earlier in the queue and not over.
-- **Late**: two or more bouts before hers have a planned start that has passed. One of them may be
+- **Overtaken** (decision H): two bouts later in the queue have a `started_at`. An overtaken bout is
+  not before hers, not in play and not first in line. Only the clock writes `started_at`: a forfeit
+  overtakes nobody.
+- **Before hers**: earlier in the queue, not over and not overtaken.
+- **Late**: two or more bouts before hers have a planned start that has passed by at least 3 minutes
+  (with 5-minute bouts and a 10-minute lead, the ring falls on the exact start of another bout). One of them may be
   in play; two means one is overdue. Counting only bouts whose planned start has passed keeps a
   reader with a 30-minute lead on an on-time piste on today's ring.
 - **First in line**: no bout that waits is before hers.
-- **The piste has begun its day**: a bout of the queue is in play or over.
+- **The piste has begun its day**: a bout before the one that waits has a `started_at`, or the first
+  planned start of the queue has come. Not "a bout is over": a Fighter marked absent at 08:00 forfeits
+  her bouts at once, and the 09:00 Fighters would have been called at 08:00.
 - **After a break** (decision E): the bout just before hers in the queue, whatever its status, has a
   planned start more than 30 minutes before hers. The 30 minutes is one named constant.
+- **Held**: after a break, or nothing is in play and her planned start is more than 30 minutes away.
 
 These rules are one pure module with its own tests: the queue in, the answer out. One read feeds it.
 
@@ -133,13 +144,13 @@ These rules are one pure module with its own tests: the queue in, the answer out
 For `match_starting` and `follow_match_starting`, when the job's minute comes, after the two
 existing checks:
 
-| What the worker finds                                                          | What it does                                                                         |
-| ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------ |
-| The bout is in play or over                                                    | Sends nothing. Logged: "in play or over".                                            |
-| A "You are next" message for this bout and this reader was already sent        | Sends nothing. Logged: "told by the piste".                                          |
-| The bout has no piste, or its queue cannot be read as a queue (no planned day) | Sends the alert as queued, as today.                                                 |
-| The piste is late for this bout                                                | Sends the late message in its place, worded now: the piste's name, the count before. |
-| Anything else                                                                  | Sends the alert as queued, as today.                                                 |
+| What the worker finds                                                                            | What it does                                                                         |
+| ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------ |
+| The bout is in play or over                                                                      | Sends nothing. Logged: "in play or over".                                            |
+| A "You are next" message for this bout and this reader was already sent, and stands (decision G) | Sends nothing. Logged: "told by the piste".                                          |
+| The bout has no piste, or its queue cannot be read as a queue (no planned day)                   | Sends the alert as queued, as today.                                                 |
+| The piste is late for this bout                                                                  | Sends the late message in its place, worded now: the piste's name, the count before. |
+| Anything else                                                                                    | Sends the alert as queued, as today.                                                 |
 
 - The late message is worded when it is sent, from what the worker just read, the way a moved
   Workshop's notice is (`asSentNow`). It goes the way the planned alert goes today: a push, and no
@@ -165,15 +176,17 @@ sends nothing twice:
 
 1. Read the queue of that piste for today.
 2. If the piste has not begun its day, stop. If no bout waits, stop.
-3. Take the first bout that waits: W. If W comes after a break (decision E), stop: its planned
-   alert tells its readers, as today.
+3. Take the first bout that waits: W. If W is held (decision E), only a reader whose planned alert
+   went as `late` for this start goes on (decision F): the planned alert tells the others, as today.
 4. For each reader of W's planned alert (the accounts of its Fighters, by the same reads as
    `claimedUsersByMatch`; slice 3 adds the followers, slice 4 the referees):
    - skip a Fighter who is in the bout in play on that piste (she is there);
-   - skip a reader whose planned alert went as `soon` while now is still before W's planned start
-     (she was told the time, and the plan holds);
+   - skip a reader whose planned alert went as `soon` until 3 minutes after W's planned start (she
+     was told the time, and the plan holds);
    - else send "You are next", once per bout and reader (the job's id: the kind, the bout, the
-     account; kept one day, as `sendImmediate` does).
+     account; kept one day, as `sendImmediate` does), 15 seconds later: a pad back from offline sends
+     its presses one by one. A message that was dropped, that failed, or that no longer stands
+     (decision G) does not stop another.
 5. When the message's job runs, the worker checks it like any alert (public, still wanted), then
    reads the piste once more: W must still wait and still be first in line. Otherwise it sends
    nothing. Logged: "no longer next".
@@ -189,7 +202,8 @@ sends nothing twice:
 - A guard test goes red when one of the writes that put a bout in play has no call of the step. It
   checks each call site, not each file: the writes sit in one file, one of them passes its status
   in a variable, and a test that looks for the text `status: 'running'` would miss it.
-- Named, not closed: a bout that is voided calls no seam. The piste's next move sends the message.
+- A void runs the step too (`onMatchVoided`), and so does each bout a Fighter or a team who goes out
+  forfeits, on every piste: `onMatchCompleted` runs once per Pool there, not once per bout.
 
 ### 3. The followers
 
