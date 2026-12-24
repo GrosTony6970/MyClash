@@ -31,18 +31,23 @@ export interface HeldPlanned extends Fired {
 }
 /** "You are next", as the queue holds it. */
 export interface HeldNext extends Fired {
-  data?: { toldNext?: NextTold };
+  data?: { toldNext?: NextTold; about?: { fighter?: string } };
 }
 
 /**
  * Does a "You are next" that was sent still hold for the bout where it is now? (ruling 1707). Told at 10:05,
  * and the bout goes to 15:00 or to Piste 4: no, its reader starts again. Told at 11:38 for a bout planned at
  * 11:00, and the organiser then moves the plan of the late piste by 40 minutes: yes. One that was dropped, or
- * that failed, told nobody.
+ * that failed, told nobody. `fighter`: whom a follower's message is about; when another Fighter took her place
+ * and he follows her too, he has been told nothing of her.
  */
-export function nextStands(held: HeldNext | null | undefined, now: NextTold): boolean {
+export function nextStands(
+  held: HeldNext | null | undefined,
+  now: NextTold & { fighter?: string | undefined },
+): boolean {
   const told = held?.data?.toldNext;
   if (held?.returnvalue !== ALERT_SENT || !told || told.liceId !== now.liceId) return false;
+  if (held.data?.about?.fighter !== now.fighter) return false;
   const expected = Math.max(Date.parse(told.startsAt), held.finishedOn ?? 0);
   return Date.parse(now.startsAt) <= expected + PISTE_BREAK_MS;
 }

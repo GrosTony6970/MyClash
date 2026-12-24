@@ -1,8 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import {
-  buildFollowNotificationJobId,
-  FollowNotificationSchedulerService,
-} from './follow-notification-scheduler.worker';
+import { FollowNotificationSchedulerService } from './follow-notification-scheduler.worker';
+import { buildFollowNotificationJobId } from './notification-job-ids';
 
 function makeQueue() {
   return {

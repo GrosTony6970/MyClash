@@ -54,8 +54,18 @@ describe('the followers of a bout whose names are what changed', () => {
     return queue.add.mock.calls.map((call) => (call[1] as { userId: string }).userId).sort();
   };
 
-  it("leaves the alert of the other Fighter's follower that rang already", async () => {
+  it("sets none for the other Fighter's follower when the queue holds none", async () => {
     expect(await setFor(null)).toEqual(['zoe']);
+  });
+
+  it('leaves the one that rang already: a sent alert is kept a day', async () => {
+    const sent = { remove: vi.fn(), finishedOn: 1, returnvalue: 'sent' };
+    expect(await setFor(sent)).toEqual(['zoe']);
+  });
+
+  it('writes it again when it failed: it rang for nobody', async () => {
+    const failed = { remove: vi.fn(), finishedOn: 1, returnvalue: null };
+    expect(await setFor(failed)).toEqual(['marc', 'zoe']);
   });
 
   it('writes it again while it still waits: it names the opponent, who was not known', async () => {

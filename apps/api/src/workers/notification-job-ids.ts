@@ -27,3 +27,17 @@ export function buildNotificationJobId(
 ): string {
   return `notification.${kind}.${entityId}.${userId}`;
 }
+
+// A follower's alerts. The separator is '.', never ':', as above.
+export function buildFollowNotificationJobId(matchId: string, followerUserId: string): string {
+  return `follow.match_starting.${matchId}.${followerUserId}`;
+}
+
+/** `duty`: the duty, not one row of it (`dutyAlertKey`). */
+export function buildFollowRefereeJobId(duty: string, followerUserId: string): string {
+  return `follow.referee_starting.${duty}.${followerUserId}`;
+}
+
+export function buildFollowWorkshopJobId(sessionId: string, followerUserId: string): string {
+  return `follow.workshop_starting.${sessionId}.${followerUserId}`;
+}

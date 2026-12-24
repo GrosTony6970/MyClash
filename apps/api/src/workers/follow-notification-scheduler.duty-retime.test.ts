@@ -80,14 +80,14 @@ describe("a retime sets each follower's alert at the duty's start", () => {
     });
   });
 
-  it("a bout's follower alert that fired still leaves the queue", async () => {
+  it("a bout's follower alert that fired is kept too, for what it told of the piste (1702)", async () => {
     const { service, queue } = setup({}, {});
 
     await service.scheduleMatchStartingMany(['bout-ahead'], NOW);
 
     expect(queue.add.mock.calls.map(([, , opts]) => opts)).toEqual([
-      expect.objectContaining({ removeOnComplete: true }),
-      expect.objectContaining({ removeOnComplete: true }),
+      expect.objectContaining({ removeOnComplete: { age: 86_400 } }),
+      expect.objectContaining({ removeOnComplete: { age: 86_400 } }),
     ]);
   });
 });

@@ -24,3 +24,34 @@ export function matchNext(piste: string | null, bout: string | null): NoticeText
     }),
   };
 }
+
+/** To who follows `fighter`. */
+export function followLate(
+  fighter: string | undefined,
+  piste: string | null,
+  before: number,
+): NoticeText {
+  return {
+    title: bilingual('notices.followLate.title'),
+    body: bilingual('notices.followLate.body', {
+      fighter: or(fighter, 'notices.followLate.aFighter'),
+      piste: or(piste, 'notices.followLate.theirPiste'),
+      before,
+    }),
+  };
+}
+
+export function followNext(
+  fighter: string | undefined,
+  piste: string | null,
+  bout: string | null,
+): NoticeText {
+  return {
+    title: bilingual('notices.followNext.title'),
+    body: bilingual('notices.followNext.body', {
+      fighter: or(fighter, 'notices.followNext.aFighter'),
+      piste: or(piste, 'notices.followNext.theirPiste'),
+      bout: or(bout, 'notices.followNext.theirMatch'),
+    }),
+  };
+}

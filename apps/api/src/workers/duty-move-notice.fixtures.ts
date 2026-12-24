@@ -215,12 +215,13 @@ export function refereeDay(duties: SupabaseRow[] = DUTIES(), moreBouts: Supabase
   const followers = {
     scheduleMatchStartingMany: vi.fn(async () => undefined),
     scheduleRefereeDutiesStarting: vi.fn(async () => undefined),
+    followersOfBout: vi.fn(async () => []),
   };
   const seam = new MatchAlertRefresherService(
     own,
     followers as never,
     db as never,
-    new NextOnPisteService(queue as never, db as never, own),
+    new NextOnPisteService(queue as never, db as never, own, followers as never),
   );
   const sent = delivery(db, queue);
   const until = (time: string) => runTo(time, queue, sent.worker);

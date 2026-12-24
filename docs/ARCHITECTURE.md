@@ -5115,6 +5115,14 @@ fighter, drops it (§11septies.10).
     LEFT is not looked at: its next Start or End is. A planned alert that rang for nobody (the bout was over at its minute, and was put back since) is made up for by "You are next", but for the first bout of the day. Results of a piste run on
     paper, typed in one go afterwards, can call people to bouts already fought. A team's bout alerts nobody,
     as before.
+- A follower of a Fighter reads the same two things, with her name (ruling 1701): "Léa Martin fights later
+  than planned: Piste 2 is running late, 3 bouts before. We will tell you when it is their turn.", then "Léa
+  Martin is next on Piste 2: LSW-P4-M04.". One table holds both readers (`apps/api/src/workers/piste-alerts.ts`),
+  and one set of rules serves them. The follow's own switch decides, read again as each message fires. A
+  follower is told although the Fighter is fighting on that piste. His planned alert stays in the queue for a
+  day too, so a name that arrives on the other side looks at what it answered: one that was sent is not set
+  again. A tap on a switch removes only what still waits: what he was told stays known. Named, not closed: he
+  follows both Fighters and unfollows the one the message names in the 15 seconds before it goes.
 - A timed alert is checked when it FIRES, because what was true when it was queued may not be any
   more. Its bout, duty or Workshop must be public (`apps/api/src/workers/alert-visibility.ts`: a
   draft's alert is dropped, and so is a cancelled Workshop session's). And it must still be
@@ -5906,7 +5914,7 @@ on in every one of them. A tap saves them all in one statement
 card's switches as they stand; a first follow starts as above. No screen sets one Event apart.
 
 An alert is one delayed job per bout (or duty, or Workshop session) and follower, whoever the
-follower follows in it. It is set when a bout or a Workshop session gets or changes its time, when
+follower follows in it; a bout has a second one, "she is next", when her piste moves on (§11ter.3). It is set when a bout or a Workshop session gets or changes its time, when
 a duty is locked, and also when the follower's own follows change: a follow, a switch change and
 an unfollow each remove his waiting alerts about that Person, then set them again from his follows
 as saved (`FollowNotificationSchedulerService.applyFollow`). So a follow made after the timetable

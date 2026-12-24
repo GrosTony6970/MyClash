@@ -123,6 +123,19 @@ export const notices = {
     yourPiste: 'your piste',
     yourMatch: 'your bout',
   },
+  followLate: {
+    title: 'Followed fighter: the piste is late',
+    body: '{fighter} fights later than planned: {piste} is running late, {before} bouts before. We will tell you when it is their turn.',
+    aFighter: 'A followed fighter',
+    theirPiste: 'their piste',
+  },
+  followNext: {
+    title: 'Followed fighter is next',
+    body: '{fighter} is next on {piste}: {bout}.',
+    aFighter: 'A followed fighter',
+    theirPiste: 'their piste',
+    theirMatch: 'their bout',
+  },
   workshopStarting: {
     title: 'Workshop starting soon',
     body: '{workshop} starts soon.',

@@ -115,6 +115,19 @@ export const notices = {
     yourPiste: 'votre piste',
     yourMatch: 'votre combat',
   },
+  followLate: {
+    title: 'Combattant suivi : la piste a du retard',
+    body: '{fighter} combat plus tard que prévu : {piste} a du retard, {before} combats avant. Nous vous préviendrons quand ce sera son tour.',
+    aFighter: 'Un combattant suivi',
+    theirPiste: 'sa piste',
+  },
+  followNext: {
+    title: 'Un combattant suivi est le prochain',
+    body: 'Prochain combat sur {piste}, avec {fighter} : {bout}.',
+    aFighter: 'un combattant suivi',
+    theirPiste: 'sa piste',
+    theirMatch: 'son combat',
+  },
   workshopStarting: {
     title: 'Atelier imminent',
     body: '{workshop} commence bientôt.',

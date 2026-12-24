@@ -41,15 +41,39 @@ export function boutRow(id: string, time: string | null, row: SupabaseRow = {}):
   };
 }
 
-/** The two Fighters of each bout, each with an account and a phone. */
-export function people(bouts: readonly SupabaseRow[]): Record<string, TableSeed> {
+/** Who follows whom: `['marc', 'm4-red']`. */
+export type Follow = [follower: string, fighter: string];
+
+/**
+ * The two Fighters of each bout, each with an account and a phone, and who follows them. `m4-red` is called
+ * "Alice m4-red"; every other Fighter "Ana".
+ */
+export function people(
+  bouts: readonly SupabaseRow[],
+  follows: readonly Follow[] = [],
+): Record<string, TableSeed> {
   const who = bouts.flatMap(({ id }) => [`${id}-red`, `${id}-blue`]);
+  const phones = [...new Set([...who, ...follows.map(([follower]) => follower)])];
   return {
-    registrations: { rows: who.map((name) => ({ id: `reg-${name}`, person_id: `p-${name}` })) },
+    registrations: {
+      rows: who.map((name) => ({
+        id: `reg-${name}`,
+        person_id: `p-${name}`,
+        persons: { given_name: name === 'm4-red' ? 'Alice' : 'Ana', family_name: name },
+      })),
+    },
     persons: { rows: who.map((name) => ({ id: `p-${name}`, claimed_by_user_id: `u-${name}` })) },
+    follows: {
+      rows: follows.map(([follower, fighter]) => ({
+        id: `${follower}-${fighter}`,
+        follower_user_id: `u-${follower}`,
+        followed_person_id: `p-${fighter}`,
+        notify_match_start: true,
+      })),
+    },
     notification_preferences: { rows: [] },
     push_subscriptions: {
-      rows: who.map((name) => ({
+      rows: phones.map((name) => ({
         id: `sub-${name}`,
         user_id: `u-${name}`,
         endpoint: `https://push.example/${name}`,

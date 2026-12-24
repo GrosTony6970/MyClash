@@ -4,9 +4,11 @@ import type { Queue } from 'bullmq';
 import { logReason } from '../common/log-reason';
 import { SupabaseService } from '../modules/supabase/supabase.service';
 import { hasFired } from './duty-alert-rings';
+import { FollowNotificationSchedulerService } from './follow-notification-scheduler.worker';
 import { nextStands, tellsNext } from './next-told';
 import { buildNotificationJobId } from './notification-job-ids';
 import { NOTIFICATION_QUEUE, NotificationSchedulerService } from './notification-scheduler.worker';
+import { type AlertAbout, FIGHTERS_OWN, FOLLOWERS, type PisteAlert } from './piste-alerts';
 import { inPlay, nextUp, type NextUp } from './piste-queue';
 import { type Piste, type QueueBout, readPisteQueue, readPistesOf } from './read-piste-queue';
 
@@ -18,12 +20,24 @@ import { type Piste, type QueueBout, readPisteQueue, readPistesOf } from './read
  */
 export const NEXT_SETTLE_MS = 15_000;
 
+/** Someone to tell, and whom the message is about. */
+interface Reader {
+  userId: string;
+  about?: AlertAbout;
+}
+
+/** The next bout of a piste, as it is told now. */
+interface Next extends NextUp<QueueBout> {
+  piste: Piste;
+  now: Date;
+}
+
 /**
  * "You are next on Piste 2" (rulings 1701, 1705 to 1708): the ONE thing to call when a piste moves on.
  *
  * A bout starts, ends, is voided, or gets another time or piste. The step does not ask what happened. It
- * reads the piste as it stands, finds the first bout that waits (`nextUp`), and tells its Fighters, unless
- * they are told already (`next-told.ts`). So a call too many sends nothing twice.
+ * reads the piste as it stands, finds the first bout that waits (`nextUp`), and tells its Fighters and who
+ * follows them, unless they are told already (`next-told.ts`). So a call too many sends nothing twice.
  *
  * Who calls it: `ClockService`, where a bout is put in play; `MatchCompletionService`, for every way a bout
  * ends; `MatchAlertRefresherService`, for a bout that is moved, or whose Fighter has just become known.
@@ -42,6 +56,7 @@ export class NextOnPisteService {
     @InjectQueue(NOTIFICATION_QUEUE) private readonly queue: Queue,
     private readonly supabase: SupabaseService,
     private readonly personal: NotificationSchedulerService,
+    private readonly follows: FollowNotificationSchedulerService,
   ) {}
 
   /** These bouts moved the pistes they are on. Not waited for, and it never throws. */
@@ -63,45 +78,71 @@ export class NextOnPisteService {
     try {
       const queue = await readPisteQueue(this.supabase.service, piste, now.toISOString());
       const next = nextUp(queue, now);
-      if (next) await this.tellFighters(piste, next, inPlay(queue), now);
+      if (!next) return;
+      const at: Next = { ...next, piste, now };
+      await this.bestEffort(piste, 'its Fighters', async () =>
+        this.tell(FIGHTERS_OWN, await this.fightersOf(next.bout, inPlay(queue)), at),
+      );
+      await this.bestEffort(piste, 'who follows them', async () =>
+        this.tell(FOLLOWERS, await this.followersOf(next.bout), at),
+      );
     } catch (err) {
       this.logger.warn(`Who is next on piste ${piste.id} was not told: ${logReason(err)}`);
     }
   }
 
+  /** One kind of reader does not stop the next. */
+  private async bestEffort(piste: Piste, whom: string, tell: () => Promise<void>): Promise<void> {
+    try {
+      await tell();
+    } catch (err) {
+      this.logger.warn(`Next on piste ${piste.id}: ${whom} were not all told: ${logReason(err)}`);
+    }
+  }
+
   /** The Fighters of the next bout, but one who is fighting on that piste now: she is there. */
-  private async tellFighters(
-    piste: Piste,
-    { bout, held }: NextUp<QueueBout>,
-    there: readonly QueueBout[],
-    now: Date,
-  ): Promise<void> {
+  private async fightersOf(bout: QueueBout, there: readonly QueueBout[]): Promise<Reader[]> {
     const accounts = await this.personal.claimedUsersByMatch([bout, ...there]);
     const fighting = new Set(there.flatMap(({ id }) => accounts.get(id) ?? []));
+    const own = accounts.get(bout.id) ?? [];
+    return own.filter((userId) => !fighting.has(userId)).map((userId) => ({ userId }));
+  }
+
+  /** Who follows one of them, though she is fighting on that piste now: they are not there. */
+  private async followersOf(bout: QueueBout): Promise<Reader[]> {
+    const followers = await this.follows.followersOfBout(bout);
+    return followers.map(({ userId, fighter }) => ({ userId, about: { fighter } }));
+  }
+
+  /** Queue the message of each of these readers who is not told already. */
+  private async tell(
+    alert: PisteAlert,
+    readers: readonly Reader[],
+    { bout, held, piste, now }: Next,
+  ): Promise<void> {
     const startsAt = String(bout.scheduled_at);
-    for (const userId of accounts.get(bout.id) ?? []) {
-      if (fighting.has(userId)) continue;
-      const sent = await this.queue.getJob(buildNotificationJobId('match_next', bout.id, userId));
+    const one = async ({ userId, about }: Reader): Promise<void> => {
+      const sent = await this.queue.getJob(buildNotificationJobId(alert.next, bout.id, userId));
       // One that waits is looked at again as it fires.
-      if (sent && !hasFired(sent)) continue;
-      if (nextStands(sent, { liceId: piste.id, startsAt })) continue;
-      const planned = await this.queue.getJob(
-        buildNotificationJobId('match_starting', bout.id, userId),
-      );
-      if (!tellsNext(planned, { held, startsAt, now })) continue;
+      if (sent && !hasFired(sent)) return;
+      if (nextStands(sent, { liceId: piste.id, startsAt, fighter: about?.fighter })) return;
+      const planned = await this.queue.getJob(alert.plannedId(bout.id, userId));
+      if (!tellsNext(planned, { held, startsAt, now })) return;
       await this.personal.sendImmediate(
-        // Worded as it is sent (`alert-at-piste.ts`).
         {
-          kind: 'match_next',
+          kind: alert.next,
           entityId: bout.id,
           userId,
+          // Worded as it is sent (`alert-at-piste.ts`).
           title: '',
           body: '',
           url: '/notifications',
+          ...(about ? { about } : {}),
         },
         // Only a message that fired is replaced: of two steps at once, the queue keeps one job.
         { replace: Boolean(sent), delayMs: NEXT_SETTLE_MS },
       );
-    }
+    };
+    await Promise.all(readers.map(one));
   }
 }

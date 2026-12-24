@@ -6,6 +6,7 @@ import {
   followMatch,
   followReferee,
   followWorkshop,
+  type NoticeText,
 } from '../modules/notifications/notice-texts/notice-texts';
 import { LOCKED_DUTY_COLUMNS } from '../modules/notifications/duties-of-bouts';
 import {
@@ -21,12 +22,18 @@ import { readDutyStarts, type DutyStart } from '../modules/schedule/duty-starts'
 import { SupabaseService } from '../modules/supabase/supabase.service';
 import {
   ALERT_KEPT,
+  ALERT_SENT,
   dutyAlertStep,
   hasFired,
   namedDuties,
   ringOf,
   type DutyRing,
 } from './duty-alert-rings';
+import {
+  buildFollowNotificationJobId,
+  buildFollowRefereeJobId,
+  buildFollowWorkshopJobId,
+} from './notification-job-ids';
 import {
   computeNotificationDelayMs,
   newSideKey,
@@ -126,26 +133,22 @@ interface NotificationPreferenceRow {
   workshop_starting_minutes_before?: string | number | null;
 }
 
-// Separator is '.', never ':' — see buildNotificationJobId in
-// notification-job-ids.ts for why a colon makes BullMQ throw.
-export function buildFollowNotificationJobId(matchId: string, followerUserId: string): string {
-  return `follow.match_starting.${matchId}.${followerUserId}`;
-}
-
-/** `duty`: the duty, not one row of it (`dutyAlertKey`). */
-export function buildFollowRefereeJobId(duty: string, followerUserId: string): string {
-  return `follow.referee_starting.${duty}.${followerUserId}`;
-}
-
-export function buildFollowWorkshopJobId(sessionId: string, followerUserId: string): string {
-  return `follow.workshop_starting.${sessionId}.${followerUserId}`;
-}
-
 function fighterName(registration: RegistrationRow | undefined): string {
   const given = registration?.persons?.given_name?.trim() ?? '';
   const family = registration?.persons?.family_name?.trim() ?? '';
   return `${given} ${family}`.trim();
 }
+
+/** The planned alert's words: the Pool, or the bout's code, and the piste it had when it was set. */
+const boutWords = (
+  match: MatchRow,
+  who: { fighter: string; opponent: string; minutes: number },
+): NoticeText =>
+  followMatch({
+    ...who,
+    label: match.pools?.name ?? roundCodeOrNull(match),
+    piste: match.lices?.name,
+  });
 
 function parseLeadMinutes(raw: string | number | null | undefined, fallback = 10): number {
   const parsed = typeof raw === 'number' ? raw : typeof raw === 'string' ? Number(raw) : NaN;
@@ -203,8 +206,8 @@ export class FollowNotificationSchedulerService {
    * `onlyFollower` keeps it to one follower's alerts: `applyFollow` asks for his alone, and for
    * him a failed read throws (`dataOf`).
    *
-   * `names`: only these sides are new. The alert about the OTHER Fighter is written again only while
-   * it still waits: it names the opponent, who was not known. One that rang stays rung.
+   * `names`: only these sides are new. The alert about the OTHER Fighter is written again while it
+   * waits, or when it rang for nobody: it names the opponent, who was not known. One that rang stays rung.
    */
   async scheduleMatchStartingMany(
     matchIds: readonly string[],
@@ -280,20 +283,18 @@ export class FollowNotificationSchedulerService {
         const followedRegistration = red?.person_id === follow.followed_person_id ? red : blue;
         if (names && !names.newSides.has(newSideKey(match.id, followedRegistration?.id ?? ''))) {
           const jobId = buildFollowNotificationJobId(match.id, follow.follower_user_id);
-          if (!(await this.queue.getJob(jobId))) return undefined;
+          const held = await this.queue.getJob(jobId);
+          if (!held || held.returnvalue === ALERT_SENT) return undefined;
         }
-        const opponentRegistration = followedRegistration === red ? blue : red;
+        const fighter = fighterName(followedRegistration);
+        const opponent = fighterName(followedRegistration === red ? blue : red);
         const job: ScheduledNotificationJob = {
           kind: 'follow_match_starting',
           entityId: match.id,
           userId: follow.follower_user_id,
-          ...followMatch({
-            fighter: fighterName(followedRegistration),
-            opponent: fighterName(opponentRegistration),
-            minutes: leadMinutes,
-            label: match.pools?.name ?? roundCodeOrNull(match),
-            piste: match.lices?.name,
-          }),
+          startsAt,
+          about: { fighter },
+          ...boutWords(match, { fighter, opponent, minutes: leadMinutes }),
           url: '/notifications',
         };
         return this.replaceJob(job, startsAt, leadMinutes, now);
@@ -301,9 +302,36 @@ export class FollowNotificationSchedulerService {
     );
   }
 
+  /**
+   * Who follows a Fighter of this bout, with the switch on: each account once, and the name of the Fighter
+   * it follows, the red side's for who follows both, as in the planned alert. The readers of "you are next" (`next-on-piste.service.ts`), by the reads of the planned
+   * alert. Best effort, as a retime: a read that fails is logged, and finds nobody.
+   */
+  async followersOfBout(
+    bout: Pick<MatchRow, 'red_registration_id' | 'blue_registration_id'>,
+  ): Promise<Array<{ userId: string; fighter: string }>> {
+    const sides = [bout.red_registration_id, bout.blue_registration_id];
+    const entries = await this.getRegistrations(sides, false);
+    const inOrder = sides.flatMap((side) => entries.filter((entry) => entry.id === side));
+    const people = inOrder
+      .map((entry) => entry.person_id)
+      .filter((id): id is string => Boolean(id));
+    if (people.length === 0) return [];
+    const follows = await this.getClaimedMatchFollows(people);
+    const byAccount = new Map<string, string>();
+    for (const entry of inOrder) {
+      for (const { followed_person_id: person, follower_user_id: userId } of follows) {
+        if (person !== entry.person_id || !userId || byAccount.has(userId)) continue;
+        byAccount.set(userId, fighterName(entry));
+      }
+    }
+    return [...byAccount].map(([userId, fighter]) => ({ userId, fighter }));
+  }
+
+  /** Remove a follower's alert about a bout that still WAITS; one that fired is kept, as a duty's is. */
   async cancelMatchStarting(matchId: string, followerUserId: string): Promise<void> {
     const existing = await this.queue.getJob(buildFollowNotificationJobId(matchId, followerUserId));
-    await existing?.remove();
+    if (existing && !hasFired(existing)) await existing.remove();
   }
 
   /** Drop this bout's alert for everyone following either fighter. */
@@ -325,9 +353,10 @@ export class FollowNotificationSchedulerService {
    * again from the saved follows. Removing alone is wrong: an alert is ONE job per bout and
    * follower, whoever he follows in it. Marc follows Léa and Tom, who meet at 10:30, and mutes
    * Léa: the 10:30 alert stays, for Tom. It reads the saved rows, not switches handed over by the
-   * caller, so it can only write what was saved at some moment. A duty alert that already FIRED
-   * is not removed: it is the record of what rang, and a follow changed inside the lead time
-   * does not ring a second time for the same start (ruling 221, `duty-alert-rings.ts`).
+   * caller, so it can only write what was saved at some moment. An alert that already FIRED
+   * is not removed: it is the record of what was told. For a duty, a follow changed inside the lead
+   * time does not ring a second time for the same start (ruling 221, `duty-alert-rings.ts`). For a
+   * bout it does, as long as the bout's time is ahead.
    *
    * Alerts used to be set only when a bout or a Workshop session got or changed its time, and when
    * a duty was locked. So a follower who came after the timetable was built heard nothing until
@@ -463,15 +492,17 @@ export class FollowNotificationSchedulerService {
           ? buildFollowWorkshopJobId(job.entityId, job.userId)
           : buildFollowNotificationJobId(job.entityId, job.userId);
     const existing = await this.queue.getJob(jobId);
-    await existing?.remove();
     // What has already started rings for nobody: a delay cannot be negative, so the alert of a
-    // bout fought an hour ago would be sent at once, as "starting soon".
-    if (new Date(startsAt).getTime() <= now.getTime()) return;
+    // bout fought an hour ago would be sent at once, as "starting soon". One that rang stays, as the
+    // memory of what was told: a piste that is late has promised "we will tell you" (ruling 1706).
+    const started = new Date(startsAt).getTime() <= now.getTime();
+    if (existing && !(started && hasFired(existing))) await existing.remove();
+    if (started) return;
     await this.queue.add(NOTIFICATION_SEND_JOB, job, {
       jobId,
       delay: computeNotificationDelayMs(startsAt, leadMinutes, now),
-      // A duty alert that fired is kept: it is the memory of what rang (ruling 221).
-      removeOnComplete: job.kind === 'follow_referee_starting' ? ALERT_KEPT : true,
+      // One that fired is kept: it is the memory of what rang (rulings 221, 1702).
+      removeOnComplete: job.kind === 'follow_workshop_starting' ? true : ALERT_KEPT,
       removeOnFail: 100,
     });
   }

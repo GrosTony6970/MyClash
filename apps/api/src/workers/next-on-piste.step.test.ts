@@ -99,15 +99,20 @@ describe('the step', () => {
     await vi.waitFor(() => expect(warn).toHaveBeenCalledTimes(1));
   });
 
-  it.each(['registrations', 'persons'])('a read of %s that fails says so', async (table) => {
+  it.each([
+    // The Fighters' accounts, then the names for who follows them: one table, two reads.
+    ['registrations', 2],
+    ['persons', 1],
+    ['follows', 1],
+  ])('a read of %s that fails says so', async (table, reads) => {
     quietFailedCalls();
     const day = pisteDay(EARLY(), { [table]: { error: { message: 'timeout' } } });
     await day.start('10:24', 'm3');
 
-    expect(day.queue.add).not.toHaveBeenCalled();
-    expect(warn.mock.calls.map(([line]) => String(line))).toEqual([
-      expect.stringContaining('unreadable; its alerts stay as they were'),
-    ]);
+    expect(day.queue.add).toHaveBeenCalledTimes(table === 'follows' ? 2 : 0);
+    expect(warn.mock.calls.map(([line]) => String(line))).toEqual(
+      Array.from({ length: reads }, () => expect.stringContaining('alerts stay as they were')),
+    );
   });
 
   it('a read that fails is logged, and never thrown at the pad', async () => {

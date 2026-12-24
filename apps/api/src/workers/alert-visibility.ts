@@ -131,6 +131,7 @@ const CHECKS: Record<NotificationKind, Check | null> = {
   match_starting: boutIsPublic,
   match_next: boutIsPublic,
   follow_match_starting: boutIsPublic,
+  follow_match_next: boutIsPublic,
   referee_starting: dutyIsPublic,
   follow_referee_starting: dutyIsPublic,
   follow_workshop_starting: workshopIsPublic,

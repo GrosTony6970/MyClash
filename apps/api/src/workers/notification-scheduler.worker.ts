@@ -43,6 +43,7 @@ import {
 import { dutyAsItStands, moveDelayMs, moveOf, type DutyMove } from './duty-move-notice';
 import { type NextTold, TOLD_NEXT } from './next-told';
 import { buildNotificationJobId } from './notification-job-ids';
+import type { AlertAbout } from './piste-alerts';
 import { ringPhones } from './push-delivery';
 import { databaseReason, logReason } from '../common/log-reason';
 import {
@@ -82,6 +83,8 @@ export type ScheduledNotificationKind =
 export type ImmediateNotificationKind =
   // "You are next on Piste 2": sent when the piste moves on, not at a time (`next-on-piste.service.ts`).
   | 'match_next'
+  // The same to who follows one of the Fighters.
+  | 'follow_match_next'
   | 'assignment_changed'
   | 'workshop_cancelled'
   | 'waitlist_promoted'
@@ -193,6 +196,8 @@ export interface ScheduledNotificationJob {
   told?: string;
   /** "You are next": the piste and the start it was sent for (`next-told.ts`), written as it is sent. */
   toldNext?: NextTold;
+  /** Whom an alert is about, for the words chosen as it is sent (`piste-alerts.ts`). */
+  about?: AlertAbout;
   /** When each bout of the duty was placed, as its alert was set: what it told (`duty-alert-rings.ts`). */
   boutStarts?: BoutStarts;
   /** A moved duty's message: where its bouts were, and where they are (`duty-move-notice.ts`). */

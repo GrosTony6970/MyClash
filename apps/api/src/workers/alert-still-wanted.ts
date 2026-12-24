@@ -276,6 +276,7 @@ const sparStillAgreedAndHeld: Wanted = async (db, requestId, userId) => {
  */
 const WANTED: Record<NotificationKind, Wanted | null> = {
   follow_match_starting: followsAFighter,
+  follow_match_next: followsAFighter,
   follow_referee_starting: followsTheReferee,
   follow_workshop_starting: followsAnInstructor,
   workshop_starting: holdsABooking(['confirmed']),

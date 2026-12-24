@@ -274,7 +274,7 @@ async followersOfBout(boutId: string): Promise<Array<{ userId: string; fighter: 
 ```
 
 - [ ] **Step 1: Failing tests:**
-  - `follow_match_starting` is kept one day, with `startsAt` and `about.fighter`; a removal by unfollow still removes it.
+  - `follow_match_starting` is kept one day, with `startsAt` and `about.fighter`; an unfollow removes one that still waits, never one that fired (the review of this slice).
   - Names door: a follower of the known Fighter whose alert was SENT is not queued again when the opponent's name comes; one whose alert waits is written again (`!hasFired(held)`).
   - At its minute, each row of Task 1's table for `follow_match_starting`; late: "Léa Martin combat plus tard que prévu : Piste 2 a du retard, 3 combats avant. Nous vous préviendrons quand ce sera son tour. / Léa Martin fights later than planned: Piste 2 is running late, 3 bouts before. We will tell you when it is their turn."
   - The step tells W's followers: "Léa Martin est au prochain combat sur Piste 2 : LSW-P4-M01. / Léa Martin is next on Piste 2: LSW-P4-M01."; also when Léa is in play there; once for an account that follows both Fighters; not for one with `notify_match_start` off, nor when the follow is gone at fire.

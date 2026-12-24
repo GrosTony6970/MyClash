@@ -7,8 +7,9 @@ import { ConfigService } from '@nestjs/config';
 import { vi } from 'vitest';
 import { mockSupabase, type SupabaseRow, type TableSeed } from '../common/testing/supabase-chain';
 import { MatchAlertRefresherService } from '../modules/notifications/match-alert-refresher.service';
-import { at, boutRow, people } from './alert-at-piste.fixtures';
+import { at, boutRow, type Follow, people } from './alert-at-piste.fixtures';
 import { clockQueue, runTo } from './duty-move-notice.fixtures';
+import { FollowNotificationSchedulerService } from './follow-notification-scheduler.worker';
 import { NextOnPisteService } from './next-on-piste.service';
 import {
   NotificationSchedulerService,
@@ -34,9 +35,6 @@ export const EARLY = () =>
       : row,
   );
 
-/** The followers have tests of their own. */
-const NO_FOLLOWERS = { scheduleMatchStartingMany: async () => undefined };
-
 /** What each phone read: when, who (`m4-red`), and the English half; and the worker that rings them. */
 function phones(db: ReturnType<typeof mockSupabase>, queue: ReturnType<typeof clockQueue>) {
   const read: Array<[time: string, who: string, words: string]> = [];
@@ -52,44 +50,54 @@ function phones(db: ReturnType<typeof mockSupabase>, queue: ReturnType<typeof cl
     { sendNotification: vi.fn() } as never,
     queue as never,
   );
-  return { read, worker };
+  return { phone, read, worker };
 }
 
-export function pisteDay(bouts: readonly SupabaseRow[], tables: Record<string, TableSeed> = {}) {
-  const rows = bouts.map((row): SupabaseRow => ({ ...row }));
-  const db = mockSupabase({
-    matches: { rows },
-    referee_assignments: { rows: [] },
-    ...people(rows),
-    ...tables,
-  });
-  const queue = clockQueue();
+/** The schedulers, the step and the seam, over one queue. */
+function schedulers(db: ReturnType<typeof mockSupabase>, queue: ReturnType<typeof clockQueue>) {
   const own = new NotificationSchedulerService(queue as never, db as never);
-  const step = new NextOnPisteService(queue as never, db as never, own);
-  const seam = new MatchAlertRefresherService(own, NO_FOLLOWERS as never, db as never, step);
-  const { read, worker } = phones(db, queue);
+  const followers = new FollowNotificationSchedulerService(queue as never, db as never);
+  const step = new NextOnPisteService(queue as never, db as never, own, followers);
+  const seam = new MatchAlertRefresherService(own, followers, db as never, step);
+  return { own, followers, step, seam };
+}
+
+export function pisteDay(
+  bouts: readonly SupabaseRow[],
+  tables: Record<string, TableSeed> = {},
+  follows: readonly Follow[] = [],
+) {
+  const rows = bouts.map((row): SupabaseRow => ({ ...row }));
+  const seed = { ...people(rows, follows), ...tables };
+  const db = mockSupabase({ matches: { rows }, referee_assignments: { rows: [] }, ...seed });
+  const queue = clockQueue();
+  const app = schedulers(db, queue);
+  const sent = phones(db, queue);
   const bout = (id: string) => rows.find((row) => row['id'] === id)!;
-  const until = (time: string) => runTo(at(time), queue, worker);
+  const until = (time: string) => runTo(at(time), queue, sent.worker);
   /** At `time`, these rows are written, and the piste moves on. */
   const write = async (time: string, id: string, columns: SupabaseRow) => {
     await until(time);
     Object.assign(bout(id), columns);
-    await step.tellNextOf([id]);
+    await app.step.tellNextOf([id]);
   };
 
   return {
+    ...app,
+    ...sent,
     bout,
     db,
+    /** The saved follows: a test changes them as the day goes. */
+    follows: (seed['follows'] as { rows: SupabaseRow[] }).rows,
     queue,
-    read,
-    seam,
-    step,
     until,
     write,
     /** The plan is saved at 08:00: every planned alert is queued. */
     plan: async () => {
       await until('08:00');
-      await own.scheduleMatchStartingMany(rows.map((row) => String(row['id'])));
+      const ids = rows.map((row) => String(row['id']));
+      await app.own.scheduleMatchStartingMany(ids);
+      await app.followers.scheduleMatchStartingMany(ids);
     },
     start: (time: string, id: string) =>
       write(time, id, { status: 'running', started_at: at(time) }),
@@ -98,10 +106,9 @@ export function pisteDay(bouts: readonly SupabaseRow[], tables: Record<string, T
     move: async (time: string, to: Record<string, SupabaseRow>) => {
       await until(time);
       for (const [id, columns] of Object.entries(to)) Object.assign(bout(id), columns);
-      await seam.refresh(Object.keys(to));
+      await app.seam.refresh(Object.keys(to));
     },
-    /** What one phone read, without the name. */
     readBy: (who: string) =>
-      read.filter(([, name]) => name === who).map(([time, , words]) => [time, words]),
+      sent.read.filter(([, name]) => name === who).map(([time, , words]) => [time, words]),
   };
 }
