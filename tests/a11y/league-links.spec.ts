@@ -85,6 +85,8 @@ test('a ranked name opens the fighter, and a fighter with no public page is plai
 });
 
 test("a line of the full history shows the Event's day and opens the bout", async ({ page }) => {
+  // The bout's page is compiled first, as the fighter's is in the test above, for the same reason.
+  await page.request.get(`${PUBLIC}${BOUT_FROM_FIGHTER}`);
   const lines = await openHistory(page, [historyLine('bout-1')]);
 
   await expect(lines).toHaveCount(1);
