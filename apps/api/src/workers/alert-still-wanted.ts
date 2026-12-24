@@ -12,7 +12,7 @@
  *   duty, an Event follow or a hub follow: `referee-alert-followers.ts`);
  * - a duty's alert, the referee's own or a follower's, only while the duty is locked (ruling
  *   220): the unlock removes no alert, so this check is what silences an unlocked board; the message that
- *   it moved, only while the account holds the referee's profile too (ruling 1073);
+ *   it moved, and "your duty is next", only while the account holds the referee's profile too (ruling 1073);
  * - the alert of a booked Workshop, only if a roster row the account holds has a confirmed seat;
  * - a Fighter's own bout alert, only if the account holds the roster row of a Fighter of the bout.
  *
@@ -278,6 +278,7 @@ const WANTED: Record<NotificationKind, Wanted | null> = {
   follow_match_starting: followsAFighter,
   follow_match_next: followsAFighter,
   follow_referee_starting: followsTheReferee,
+  follow_referee_next: followsTheReferee,
   follow_workshop_starting: followsAnInstructor,
   workshop_starting: holdsABooking(['confirmed']),
   // A place on the waitlist moves with the session too.
@@ -288,6 +289,7 @@ const WANTED: Record<NotificationKind, Wanted | null> = {
   // again here, so not closed: a profile that changes holder leaves the old account's alert.
   referee_starting: dutyIsLocked,
   referee_duty_moved: holdsTheLockedDuty,
+  referee_next: holdsTheLockedDuty,
   // The lock message: sent at once, by the lock, and again as a draft goes live
   // (`lockedDutiesPublished`).
   assignment_changed: null,

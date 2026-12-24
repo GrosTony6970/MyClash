@@ -12,7 +12,8 @@ const BEFORE: BoutStarts = { b5: at('10:50'), b6: at('11:30'), b7: at('11:38'), 
 const moved = (
   now: BoutStarts,
   { before = BEFORE, waiting = Object.keys(now).filter((id) => id !== 'b5') } = {},
-) => dutyMoved(before, { next: null, underWay: true, boutStarts: { ...now }, waiting });
+) =>
+  dutyMoved(before, { next: null, underWay: true, begun: true, boutStarts: { ...now }, waiting });
 
 describe('the bouts a referee waits for', () => {
   it.each<[string, BoutStarts, boolean]>([

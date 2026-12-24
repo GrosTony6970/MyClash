@@ -24,7 +24,7 @@ describe('the bout and its piste', () => {
     expect(found?.bout).toMatchObject({ id: 'm4', status: 'scheduled', scheduled_at: at('11:00') });
     // The double ignores the projection: a column left out would read as null for ever.
     expect(selectsFor(db.from, 'matches')).toEqual([
-      'id, status, scheduled_at, started_at, match_number_label, red_registration_id, blue_registration_id, ' +
+      'id, status, scheduled_at, started_at, match_number_label, red_registration_id, blue_registration_id, ended_at, end_reason, ' +
         'lice_id, lices(name,events(timezone)), ' +
         'phases(config_json,tournaments(weapon)),pools(sort_order),bracket_slots(round),swiss_rounds(round_number)',
     ]);
@@ -54,7 +54,7 @@ describe('the queue of a piste', () => {
     await readPisteQueue(db.service as never, PISTE, at('11:00'));
 
     expect(selectsFor(db.from, 'matches')).toEqual([
-      'id, status, scheduled_at, started_at, match_number_label, red_registration_id, blue_registration_id, ' +
+      'id, status, scheduled_at, started_at, match_number_label, red_registration_id, blue_registration_id, ended_at, end_reason, ' +
         'phases(config_json,tournaments(weapon,status,events(status))), ' +
         'pools(sort_order),bracket_slots(round),swiss_rounds(round_number)',
     ]);

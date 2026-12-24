@@ -42,6 +42,8 @@ const KINDS: NotificationKind[] = [
   'match_starting',
   'match_next',
   'follow_match_next',
+  'referee_next',
+  'follow_referee_next',
   'workshop_starting',
   'referee_starting',
   'referee_duty_moved',

@@ -19,7 +19,6 @@ import {
   matchStarting,
   refereeStarting,
   workshopStarting,
-  type NoticeText,
 } from '../modules/notifications/notice-texts/notice-texts';
 import type { BoutStarts } from '../modules/schedule/duty-moves';
 import { readDutyStarts, type DutyStart } from '../modules/schedule/duty-starts';
@@ -41,7 +40,7 @@ import {
   type MessageTold,
 } from './duty-alert-rings';
 import { dutyAsItStands, moveDelayMs, moveOf, type DutyMove } from './duty-move-notice';
-import { type NextTold, TOLD_NEXT } from './next-told';
+import type { NextTold } from './next-told';
 import { buildNotificationJobId } from './notification-job-ids';
 import type { AlertAbout } from './piste-alerts';
 import { ringPhones } from './push-delivery';
@@ -85,6 +84,9 @@ export type ImmediateNotificationKind =
   | 'match_next'
   // The same to who follows one of the Fighters.
   | 'follow_match_next'
+  // "Your duty is next on Piste 2", to a referee whose duty opens with that bout, and to who follows him.
+  | 'referee_next'
+  | 'follow_referee_next'
   | 'assignment_changed'
   | 'workshop_cancelled'
   | 'waitlist_promoted'
@@ -325,7 +327,7 @@ function sessionRingsAt(session: WorkshopSessionRow, now: Date): string | null {
 }
 
 /** A `referee_assignments` row as the referee's own reminder reads it. */
-interface RefereeAssignmentRow {
+export interface RefereeAssignmentRow {
   id: string;
   person_id: string | null;
   pool_id: string | null;
@@ -783,13 +785,13 @@ export class NotificationSchedulerService {
     const skills = await fetchRefereeSkillIndex(this.supabase.service, roles);
     await Promise.all(
       told.map(({ duty, userId }) => {
-        const text = refereeStarting(
-          skills.get(duty.lead.role ?? '')?.name,
-          duty.live.length > 1 ? null : roundCodeOrNull(duty.lead.matches),
-        );
+        const about = {
+          role: skills.get(duty.lead.role ?? '')?.name,
+          bout: duty.live.length > 1 ? null : roundCodeOrNull(duty.lead.matches),
+        };
         return this.setOwnDutyAlert(duty, userId, {
           ring: ringOf(duty.live, starts),
-          text,
+          about,
           preference: preferences.get(userId),
           now,
         });
@@ -889,9 +891,9 @@ export class NotificationSchedulerService {
   }
 
   /** The duties whose referee's profile an account holds, with that account: nobody else can be told. */
-  private async heldDuties(
-    duties: readonly RefereeAssignmentRow[],
-  ): Promise<Array<{ duty: DutyGroup<RefereeAssignmentRow>; userId: string }>> {
+  async heldDuties<Row extends RefereeAssignmentRow>(
+    duties: readonly Row[],
+  ): Promise<Array<{ duty: DutyGroup<Row>; userId: string }>> {
     const holders = await this.holdersOf(duties);
     return groupAlertDuties(duties).flatMap((duty) => {
       const userId = duty.lead.person_id ? holders.get(duty.lead.person_id) : undefined;
@@ -905,7 +907,7 @@ export class NotificationSchedulerService {
     userId: string,
     at: {
       ring: DutyRing<RefereeAssignmentRow> | null;
-      text: NoticeText;
+      about: { role?: string; bout: string | null };
       preference: Partial<NotificationPreferenceRow> | undefined;
       now: Date;
     },
@@ -937,7 +939,8 @@ export class NotificationSchedulerService {
       startsAt: ring.next,
       boutStarts: ring.boutStarts,
       leadMinutes,
-      ...at.text,
+      about: at.about,
+      ...refereeStarting(at.about.role, at.about.bout),
       url: '/notifications',
       now,
     });
@@ -1033,6 +1036,8 @@ export class NotificationSchedulerService {
       startsAt: input.startsAt,
       ...(input.preference ? { preference: input.preference } : {}),
       ...(input.boutStarts ? { boutStarts: input.boutStarts } : {}),
+      ...(input.subject ? { subject: input.subject } : {}),
+      ...(input.about ? { about: input.about } : {}),
     };
   }
 }
@@ -1062,7 +1067,7 @@ export class NotificationSchedulerWorker extends SentryReportingWorkerHost {
     const deps = { db: this.supabase.service, queue: this.queue };
     const atPiste = await alertAtPiste(deps, job.data, new Date());
     if (atPiste.step === 'drop') return this.drop(job.data, atPiste.why);
-    if (atPiste.step === 'told') return this.toldByThePiste(job);
+    if (atPiste.step === 'told') return this.toldByThePiste(job, atPiste.keep);
     const sent = await this.asSentNow(job, atPiste);
     if (!sent) return this.drop(job.data, 'not moved');
     const reached = await this.deliver(sent);
@@ -1076,8 +1081,11 @@ export class NotificationSchedulerWorker extends SentryReportingWorkerHost {
   }
 
   /** "You are next" told its reader already. `sent`: the reader was told, though not by this job. */
-  private async toldByThePiste(job: Job<ScheduledNotificationJob>): Promise<AlertOutcome> {
-    await job.updateData({ ...job.data, told: TOLD_NEXT });
+  private async toldByThePiste(
+    job: Job<ScheduledNotificationJob>,
+    keep: Partial<ScheduledNotificationJob>,
+  ): Promise<AlertOutcome> {
+    await job.updateData({ ...job.data, ...keep });
     this.logger.log(`Not sent ${job.data.kind} for ${job.data.entityId}: told by the piste`);
     return ALERT_SENT;
   }

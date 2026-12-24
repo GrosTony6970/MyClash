@@ -38,7 +38,8 @@ describe('the step', () => {
     const ids = Array.from({ length: 201 }, (_, n) => `m${n + 1}`);
     await day.step.tellNextOf(ids);
 
-    const asked = filtersFor(day.db.from, 'matches', 'in');
+    // Then the duties of the next bout ask for that bout.
+    const asked = filtersFor(day.db.from, 'matches', 'in').slice(0, 2);
     expect(asked.map(([column, values]) => [column, (values as string[]).length])).toEqual([
       ['id', 200],
       ['id', 1],
@@ -88,7 +89,7 @@ describe('the step', () => {
 
     expect(day.queue.add).not.toHaveBeenCalled();
     await vi.waitFor(() => expect(day.queue.add).toHaveBeenCalledTimes(2));
-    expect(filtersFor(day.db.from, 'matches', 'in')).toEqual([['id', ['m2', 'm3']]]);
+    expect(filtersFor(day.db.from, 'matches', 'in')[0]).toEqual(['id', ['m2', 'm3']]);
   });
 
   it('a read that fails after who moved the piste has gone on is logged too', async () => {

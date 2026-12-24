@@ -1,7 +1,7 @@
 # "You are next": a bout's alert follows its piste — design
 
 Date: 2026-12-23. Status: approved by the operator on 2026-12-23, being built.
-Rulings 1701 to 1708 (`docs/notes/quick-wins-2026-10-08.md`); the plan is
+Rulings 1701 to 1709 (`docs/notes/quick-wins-2026-10-08.md`); the plan is
 `docs/superpowers/plans/2026-12-24-you-are-next-alert.md`. The closing
 slice moves this file to `docs/superpowers/archive/specs/`.
 
@@ -69,8 +69,9 @@ No time is guessed. The plan on the organiser's board is not changed.
 | F   | Alice's 14:00 bout is the first after lunch, and the morning overran. At 13:50 she reads "Piste 2 is running late … We will tell you when you are next". E would hold that message back. | **The promise is kept**: who was told "late" gets "You are next", after a break too.                                                                        |
 | G   | At 10:05 Alice reads "You are next". Then her bout goes to 15:00, or to Piste 4.                                                                                                         | **She starts again**: another piste, or more than 30 minutes later than what she was told, and her planned ring and "You are next" come again.              |
 | H   | Bout 3 cannot be fought. The table fights 4, 5 and 6, and nobody moves bout 3 on the plan.                                                                                               | **It stops counting once two later bouts have started.**                                                                                                    |
+| I   | Paul keeps the table on Piste 2 for eight bracket bouts in a row, each one a duty. Up to 16 rings while he sits at that table.                                                           | **Neither ring while he works on that piste.** His followers hear of each duty. (2026-12-24, at the review of slice 4.)                                     |
 
-A to H are rulings 1701 to 1708 of `docs/notes/quick-wins-2026-10-08.md`.
+A to I are rulings 1701 to 1709 of `docs/notes/quick-wins-2026-10-08.md`.
 
 ## Goals
 
@@ -216,7 +217,8 @@ follows is in the bout in play.
 
 ### 4. The referees
 
-Only for a duty that is not under way (`DutyStart.underWay` is false) on a Pool, a Swiss round or a
+Only for a duty that nobody has come to yet (`DutyStart.begun` is false: `underWay`, but for a bout
+forfeited from afar, long before its time) on a Pool, a Swiss round or a
 bracket bout. Its "bout" for the rules above is the earliest placed bout of the duty that waits, on
 that bout's piste. `DutyStart.next` is that bout's time, not the bout: the builder finds the bout
 from `waiting` and `boutStarts`.

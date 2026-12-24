@@ -133,7 +133,9 @@ const CHECKS: Record<NotificationKind, Check | null> = {
   follow_match_starting: boutIsPublic,
   follow_match_next: boutIsPublic,
   referee_starting: dutyIsPublic,
+  referee_next: dutyIsPublic,
   follow_referee_starting: dutyIsPublic,
+  follow_referee_next: dutyIsPublic,
   follow_workshop_starting: workshopIsPublic,
   // The lock message (ruling 186): held for a draft, sent again as it goes to published or running
   // (`lockedDutiesPublished`).

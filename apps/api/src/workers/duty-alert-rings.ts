@@ -42,6 +42,13 @@
  * its record replaced by the 10:10 alert; moved back, it rings again for 10:00. A record older
  * than a day is gone. An alert is set at a lock, at a retime and at a change of a follow, never as a bout
  * ends: only bout 6 goes to the afternoon, and nothing rings before it while bouts 7 to 10 go on.
+ *
+ * "Your duty is next on Piste 2" (`next-on-piste.service.ts`, ruling 1703) is another notice. It is sent as the
+ * bout before the duty starts or ends, and it sets no alert here. The alert it took the place of answers `sent`,
+ * with the bouts as "next" told them, as does one that said the piste is late: the reader was told of that
+ * start. A follower's alert reads "next" beside its own record. One held back because he works on that piste
+ * already (ruling 1709) answers `dropped`: the next door sets it again, and it is held back again while he is
+ * there.
  */
 import { dutyMoved, type BoutStarts } from '../modules/schedule/duty-moves';
 import type { DutyStart } from '../modules/schedule/duty-starts';
@@ -90,6 +97,7 @@ export function ringOf<Row extends { id: string }>(
     row: first.row,
     next: first.next,
     underWay: starts.some((one) => one.underWay),
+    begun: starts.some((one) => one.begun),
     boutStarts: Object.assign(
       {},
       ...starts.map((one) => one.boutStarts),
@@ -169,7 +177,11 @@ export function dutyAlertStep(
 function stepAfter(duty: DutyStart, start: number, rang: HeldAlert['data']): DutyAlertStep {
   if (!rang?.startsAt) return 'set';
   if (Date.parse(rang.startsAt) === start) return 'keep';
-  const told = rang.boutStarts ?? {};
+  return duty.underWay && stillAsTold(rang.boutStarts ?? {}, duty) ? 'keep' : 'set';
+}
+
+/** Did he who was told of these bouts hear of every bout of the duty, and are the ones left where they were? */
+export function stillAsTold(told: BoutStarts, duty: DutyStart): boolean {
   const knewThem = Object.keys(duty.boutStarts).every((id) => Object.hasOwn(told, id));
-  return duty.underWay && knewThem && !dutyMoved(told, duty) ? 'keep' : 'set';
+  return knewThem && !dutyMoved(told, duty);
 }

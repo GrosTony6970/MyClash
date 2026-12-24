@@ -13,6 +13,7 @@
  * before their time, and they overtake nobody.
  */
 import { isLiveStatus } from '@myclash/types';
+import { wasAttended } from '../modules/matches/attended-bout';
 import { hasBeenFought } from '../modules/matches/fought-match';
 import { compareLiceMatchOrder } from '../modules/staff/lice-matches';
 
@@ -23,6 +24,12 @@ export interface PisteBout {
   scheduled_at: string | null;
   started_at: string | null;
   match_number_label: string | null;
+}
+
+/** How a bout ended, for `atHand`. */
+interface Ended {
+  ended_at: string | null;
+  end_reason: string | null;
 }
 
 /**
@@ -112,4 +119,30 @@ export function nextUp<B extends PisteBout>(queue: readonly B[], now: Date): Nex
   const afterBreak = before !== undefined && startOf(bout) - startOf(before) > PISTE_BREAK_MS;
   const farOff = inPlay(queue).length === 0 && startOf(bout) - now.getTime() > PISTE_BREAK_MS;
   return { bout, held: afterBreak || farOff };
+}
+
+/**
+ * The bouts whose referees are at the piste now (ruling 1709): the ones being fought; between two bouts, the last
+ * one somebody came to before the next (`wasAttended`), when it ended less than a break ago and no planned break
+ * comes between them. A bout forfeited from afar is looked past: nobody was there for it.
+ */
+export function atHand<B extends PisteBout & Ended>(queue: readonly B[], now: Date): B[] {
+  const playing = inPlay(queue);
+  if (playing.length > 0) return playing;
+  const place = queue.findIndex((bout, at) => boutWaits(bout) && !overtaken(queue, at));
+  const next = queue[place];
+  const attended = queue.slice(0, Math.max(place, 0)).filter((bout) =>
+    wasAttended({
+      status: bout.status,
+      scheduledAt: bout.scheduled_at,
+      startedAt: bout.started_at,
+      endedAt: bout.ended_at,
+      endReason: bout.end_reason,
+    }),
+  );
+  const last = attended.at(-1);
+  if (!next || !last?.ended_at) return [];
+  const planned = Date.parse(next.scheduled_at!) - Date.parse(last.scheduled_at!);
+  const since = now.getTime() - Date.parse(last.ended_at);
+  return planned > PISTE_BREAK_MS || since > PISTE_BREAK_MS ? [] : [last];
 }

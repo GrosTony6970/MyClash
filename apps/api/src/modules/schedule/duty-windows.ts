@@ -52,6 +52,8 @@ export interface DutyMatch {
   plannedDurationOverrideMinutes: number | null;
   /** Read for a duty's next bout, and for a fighter's block, whose span skips a `voided` row. */
   status?: string;
+  /** Read for a duty's next bout alone: whether somebody came to this one (`attended-bout.ts`). */
+  ending?: { startedAt: string | null; endedAt: string | null; reason: string | null };
   /** Read for a fighter's block only, with `status`: whether her team is out (ruling 1275). */
   teams?: BoutTeams;
 }
@@ -95,6 +97,8 @@ async function readMatches(
     scheduled_at: string | null;
     planned_duration_override_minutes: number | null;
     status?: string;
+    started_at?: string | null;
+    ended_at?: string | null;
     red_team_id?: string | null;
     blue_team_id?: string | null;
     winner_team_id?: string | null;
@@ -117,6 +121,13 @@ async function readMatches(
         blue: row.blue_team_id ?? null,
         winner: row.winner_team_id ?? null,
         endReason: row.end_reason ?? null,
+      },
+    }),
+    ...(row.started_at !== undefined && {
+      ending: {
+        startedAt: row.started_at,
+        endedAt: row.ended_at ?? null,
+        reason: row.end_reason ?? null,
       },
     }),
   }));

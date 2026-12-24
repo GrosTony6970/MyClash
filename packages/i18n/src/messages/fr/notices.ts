@@ -122,11 +122,41 @@ export const notices = {
     theirPiste: 'sa piste',
   },
   followNext: {
-    title: 'Un combattant suivi est le prochain',
+    title: 'Combattant suivi : bientôt son tour',
     body: 'Prochain combat sur {piste}, avec {fighter} : {bout}.',
     aFighter: 'un combattant suivi',
     theirPiste: 'sa piste',
     theirMatch: 'son combat',
+  },
+  refereeLate: {
+    title: 'Votre arbitrage : la piste a du retard',
+    body: 'Votre arbitrage ({role}) commence plus tard que prévu : {piste} a du retard, {before} combats avant. Nous vous préviendrons quand ce sera votre tour.',
+    bodyForBout:
+      'Votre arbitrage ({role}, {bout}) commence plus tard que prévu : {piste} a du retard, {before} combats avant. Nous vous préviendrons quand ce sera votre tour.',
+    yourDuty: 'arbitre',
+    yourPiste: 'votre piste',
+  },
+  refereeNext: {
+    title: 'Votre arbitrage est le prochain',
+    body: 'Votre arbitrage ({role}) est le prochain sur {piste}.',
+    bodyForBout: 'Votre arbitrage ({role}, {bout}) est le prochain sur {piste}.',
+    yourDuty: 'arbitre',
+    yourPiste: 'votre piste',
+  },
+  followRefereeLate: {
+    title: 'Arbitre suivi : la piste a du retard',
+    body: '{referee} officie plus tard que prévu : {piste} a du retard, {before} combats avant. Nous vous préviendrons quand ce sera son tour.',
+    bodyForBout:
+      '{referee} officie plus tard que prévu ({bout}) : {piste} a du retard, {before} combats avant. Nous vous préviendrons quand ce sera son tour.',
+    aReferee: 'Un arbitre suivi',
+    theirPiste: 'sa piste',
+  },
+  followRefereeNext: {
+    title: 'Arbitre suivi : bientôt son tour',
+    body: '{referee} officie au prochain combat sur {piste}.',
+    bodyForBout: '{referee} officie au prochain combat sur {piste} : {bout}.',
+    aReferee: 'Un arbitre suivi',
+    theirPiste: 'sa piste',
   },
   workshopStarting: {
     title: 'Atelier imminent',

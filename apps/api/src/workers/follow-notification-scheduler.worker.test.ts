@@ -267,7 +267,7 @@ describe('follow notification scheduler — a followed referee starting', () => 
     ]);
     expect(new Set(selectsFor(from as never, 'matches'))).toEqual(
       new Set([
-        'id, pool_id, lice_id, phase_id, scheduled_at, planned_duration_override_minutes, status',
+        'id, pool_id, lice_id, phase_id, scheduled_at, planned_duration_override_minutes, status, started_at, ended_at, end_reason',
       ]),
     );
   });

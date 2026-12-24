@@ -55,3 +55,75 @@ export function followNext(
     }),
   };
 }
+
+interface Duty {
+  /** The role's name, never the id a duty stores. */
+  role: string | null | undefined;
+  /** The bout of a duty that has one bout; null for a Pool or a round. */
+  bout: string | null | undefined;
+  piste: string | null;
+}
+
+export function refereeLate({ role, bout, piste, before }: Duty & { before: number }): NoticeText {
+  const values = {
+    role: or(role, 'notices.refereeLate.yourDuty'),
+    piste: or(piste, 'notices.refereeLate.yourPiste'),
+    before,
+  };
+  return {
+    title: bilingual('notices.refereeLate.title'),
+    body: bout
+      ? bilingual('notices.refereeLate.bodyForBout', { ...values, bout })
+      : bilingual('notices.refereeLate.body', values),
+  };
+}
+
+export function refereeNext({ role, bout, piste }: Duty): NoticeText {
+  const values = {
+    role: or(role, 'notices.refereeNext.yourDuty'),
+    piste: or(piste, 'notices.refereeNext.yourPiste'),
+  };
+  return {
+    title: bilingual('notices.refereeNext.title'),
+    body: bout
+      ? bilingual('notices.refereeNext.bodyForBout', { ...values, bout })
+      : bilingual('notices.refereeNext.body', values),
+  };
+}
+
+/** To who follows `referee`. */
+export function followRefereeLate(late: {
+  referee: string | undefined;
+  bout: string | null | undefined;
+  piste: string | null;
+  before: number;
+}): NoticeText {
+  const values = {
+    referee: or(late.referee, 'notices.followRefereeLate.aReferee'),
+    piste: or(late.piste, 'notices.followRefereeLate.theirPiste'),
+    before: late.before,
+  };
+  return {
+    title: bilingual('notices.followRefereeLate.title'),
+    body: late.bout
+      ? bilingual('notices.followRefereeLate.bodyForBout', { ...values, bout: late.bout })
+      : bilingual('notices.followRefereeLate.body', values),
+  };
+}
+
+export function followRefereeNext(
+  referee: string | undefined,
+  piste: string | null,
+  bout: string | null | undefined,
+): NoticeText {
+  const values = {
+    referee: or(referee, 'notices.followRefereeNext.aReferee'),
+    piste: or(piste, 'notices.followRefereeNext.theirPiste'),
+  };
+  return {
+    title: bilingual('notices.followRefereeNext.title'),
+    body: bout
+      ? bilingual('notices.followRefereeNext.bodyForBout', { ...values, bout })
+      : bilingual('notices.followRefereeNext.body', values),
+  };
+}

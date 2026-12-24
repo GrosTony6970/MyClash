@@ -30,10 +30,12 @@ export interface Piste {
 export interface QueueBout extends PisteBout, Record<string, unknown> {
   red_registration_id: string | null;
   blue_registration_id: string | null;
+  ended_at: string | null;
+  end_reason: string | null;
 }
 
 const BOUT =
-  'id, status, scheduled_at, started_at, match_number_label, red_registration_id, blue_registration_id';
+  'id, status, scheduled_at, started_at, match_number_label, red_registration_id, blue_registration_id, ended_at, end_reason';
 const PISTE = 'lice_id, lices(name,events(timezone))';
 export const BOUT_AT_PISTE_COLUMNS = `${BOUT}, ${PISTE}, ${ROUND_CODE_INPUTS}`;
 /** One `phases` embed for the code and the Tournament's status: named twice, one of the two is dropped. */

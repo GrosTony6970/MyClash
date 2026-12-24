@@ -216,6 +216,7 @@ export function refereeDay(duties: SupabaseRow[] = DUTIES(), moreBouts: Supabase
     scheduleMatchStartingMany: vi.fn(async () => undefined),
     scheduleRefereeDutiesStarting: vi.fn(async () => undefined),
     followersOfBout: vi.fn(async () => []),
+    followersOfDuties: vi.fn(async () => []),
   };
   const seam = new MatchAlertRefresherService(
     own,

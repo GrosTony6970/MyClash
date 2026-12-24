@@ -48,6 +48,7 @@ const allAt = (start: string | null, ...ids: string[]) =>
 const pool = (next: string | null, underWay = false, ids = ['b1', 'b2', 'b3']) => ({
   next,
   underWay,
+  begun: underWay,
   boutStarts: allAt(next, ...ids),
   waiting: underWay ? ids.slice(1) : ids,
 });
@@ -111,7 +112,13 @@ describe('a duty under way', () => {
 
   it('is quiet when a bout ended: the next one is later, and it did not move', () => {
     const plan = { b1: at('09:30'), b2: at('09:50'), b3: at('10:40') };
-    const duty = { next: at('10:40'), underWay: true, boutStarts: plan, waiting: ['b3'] };
+    const duty = {
+      next: at('10:40'),
+      underWay: true,
+      begun: true,
+      boutStarts: plan,
+      waiting: ['b3'],
+    };
     expect(step(duty, NOW, fired(ALERT_SENT, at('09:30'), plan))).toBe('keep');
   });
 
@@ -134,7 +141,10 @@ describe('a duty under way', () => {
 describe('the duty of several rows', () => {
   const startOf = new Map([
     ['r-1', pool(at('10:40'), false, ['b3'])],
-    ['r-2', { next: null, underWay: true, boutStarts: { b1: at('10:00') }, waiting: [] }],
+    [
+      'r-2',
+      { next: null, underWay: true, begun: true, boutStarts: { b1: at('10:00') }, waiting: [] },
+    ],
     ['r-3', pool(at('10:20'), false, ['b2'])],
     ['r-0', pool(null, false, ['unplaced'])],
   ]);
@@ -145,6 +155,7 @@ describe('the duty of several rows', () => {
       row: { id: 'r-3' },
       next: at('10:20'),
       underWay: true,
+      begun: true,
       boutStarts: { unplaced: null, b1: at('10:00'), b2: at('10:20'), b3: at('10:40') },
       waiting: ['unplaced', 'b3', 'b2'],
     });
@@ -236,7 +247,13 @@ describe('a message sent in the place of the alert', () => {
       b2: at('09:39'),
       b3: at('09:51'),
     });
-    const duty = { next: at('10:12'), underWay: true, boutStarts: told, waiting: ['b3'] };
+    const duty = {
+      next: at('10:12'),
+      underWay: true,
+      begun: true,
+      boutStarts: told,
+      waiting: ['b3'],
+    };
     expect(step(duty, NOW, rang, TEN(message('09:52', START, { b1: at('09:30'), ...told })))).toBe(
       'keep',
     );

@@ -3,13 +3,26 @@ import { Injectable, Logger } from '@nestjs/common';
 import type { Queue } from 'bullmq';
 import { logReason } from '../common/log-reason';
 import { SupabaseService } from '../modules/supabase/supabase.service';
+import { fetchRefereeSkillIndex } from '../modules/matches/referee-assignment-index';
+import { roundCodeOrNull } from '../modules/matches/round-code.helper';
+import type { LockedDuty } from '../modules/notifications/duties-of-bouts';
+import { dutyAlertKey, type DutyGroup } from '../modules/referees/duty-units';
 import { hasFired } from './duty-alert-rings';
+import { dutiesOpenedBy, type DutyNow, refereesOfBouts } from './duty-at-piste';
 import { FollowNotificationSchedulerService } from './follow-notification-scheduler.worker';
 import { nextStands, tellsNext } from './next-told';
 import { buildNotificationJobId } from './notification-job-ids';
 import { NOTIFICATION_QUEUE, NotificationSchedulerService } from './notification-scheduler.worker';
-import { type AlertAbout, FIGHTERS_OWN, FOLLOWERS, type PisteAlert } from './piste-alerts';
-import { inPlay, nextUp, type NextUp } from './piste-queue';
+import {
+  type AlertAbout,
+  FIGHTERS_OWN,
+  FOLLOWERS,
+  heldPlannedOf,
+  type PisteAlert,
+  REFEREES_FOLLOWERS,
+  REFEREES_OWN,
+} from './piste-alerts';
+import { atHand, inPlay, nextUp, type NextUp } from './piste-queue';
 import { type Piste, type QueueBout, readPisteQueue, readPistesOf } from './read-piste-queue';
 
 /**
@@ -24,6 +37,8 @@ export const NEXT_SETTLE_MS = 15_000;
 interface Reader {
   userId: string;
   about?: AlertAbout;
+  /** Of a referee's duty: which one, and the row that holds the bout. */
+  duty?: { subject: string; entityId: string };
 }
 
 /** The next bout of a piste, as it is told now. */
@@ -32,12 +47,29 @@ interface Next extends NextUp<QueueBout> {
   now: Date;
 }
 
+const rowsOf = (duties: readonly DutyNow[]): LockedDuty[] =>
+  duties.flatMap(({ duty }) => duty.rows);
+
+/** A reader of a duty: its bout is named when it has one only, as its planned alert does. */
+function readerOfDuty(
+  userId: string,
+  duty: Pick<DutyGroup<LockedDuty>, 'lead'>,
+  opened: readonly DutyNow[],
+  about: AlertAbout,
+): Reader {
+  const subject = dutyAlertKey(duty.lead);
+  const { ring, duty: whole } = opened.find((one) => dutyAlertKey(one.duty.lead) === subject)!;
+  const bout = whole.live.length > 1 ? null : roundCodeOrNull(whole.lead.matches);
+  return { userId, about: { ...about, bout }, duty: { subject, entityId: ring.row.id } };
+}
+
 /**
  * "You are next on Piste 2" (rulings 1701, 1705 to 1708): the ONE thing to call when a piste moves on.
  *
  * A bout starts, ends, is voided, or gets another time or piste. The step does not ask what happened. It
- * reads the piste as it stands, finds the first bout that waits (`nextUp`), and tells its Fighters and who
- * follows them, unless they are told already (`next-told.ts`). So a call too many sends nothing twice.
+ * reads the piste as it stands, finds the first bout that waits (`nextUp`), and tells its Fighters, the
+ * referees whose duty opens with it, and who follows them all, unless they are told already
+ * (`next-told.ts`). So a call too many sends nothing twice.
  *
  * Who calls it: `ClockService`, where a bout starts; `MatchCompletionService`, for every way a bout
  * ends; `MatchAlertRefresherService`, for a bout that is moved, or whose Fighter has just become known.
@@ -86,6 +118,7 @@ export class NextOnPisteService {
       await this.bestEffort(piste, 'who follows them', async () =>
         this.tell(FOLLOWERS, await this.followersOf(next.bout), at),
       );
+      await this.bestEffort(piste, 'its referees', () => this.tellReferees(at, atHand(queue, now)));
     } catch (err) {
       this.logger.warn(`Who is next on piste ${piste.id} was not told: ${logReason(err)}`);
     }
@@ -114,6 +147,45 @@ export class NextOnPisteService {
     return followers.map(({ userId, fighter }) => ({ userId, about: { fighter } }));
   }
 
+  /** The referees whose duty opens with this bout, and who follows them (ruling 1703). */
+  private async tellReferees(at: Next, there: readonly QueueBout[]): Promise<void> {
+    const opened = await dutiesOpenedBy(this.supabase.service, at.bout.id);
+    if (opened.length === 0) return;
+    await this.bestEffort(at.piste, 'its referees', async () =>
+      this.tell(REFEREES_OWN, await this.refereesOf(opened, there), at),
+    );
+    await this.bestEffort(at.piste, 'who follows its referees', async () => {
+      const followed = await this.follows.followersOfDuties(rowsOf(opened));
+      const readers = followed.map(({ duty, userId, referee }) =>
+        readerOfDuty(userId, duty, opened, { referee }),
+      );
+      await this.tell(REFEREES_FOLLOWERS, readers, at);
+    });
+  }
+
+  /** Those referees, but one who works on that piste already (ruling 1709). */
+  private async refereesOf(
+    opened: readonly DutyNow[],
+    there: readonly QueueBout[],
+  ): Promise<Reader[]> {
+    const db = this.supabase.service;
+    const atWork = await refereesOfBouts(
+      db,
+      there.map((bout) => bout.id),
+    );
+    const rows = rowsOf(opened).filter((row) => !atWork.has(row.person_id ?? ''));
+    const held = await this.personal.heldDuties(rows);
+    if (held.length === 0) return [];
+    const roleOf = ({ lead }: DutyGroup<LockedDuty>) => lead.role ?? '';
+    const roles = await fetchRefereeSkillIndex(
+      db,
+      held.map(({ duty }) => roleOf(duty)),
+    );
+    return held.map(({ duty, userId }) =>
+      readerOfDuty(userId, duty, opened, { role: roles.get(roleOf(duty))?.name }),
+    );
+  }
+
   /** Queue the message of each of these readers who is not told already. */
   private async tell(
     alert: PisteAlert,
@@ -121,17 +193,19 @@ export class NextOnPisteService {
     { bout, held, piste, now }: Next,
   ): Promise<void> {
     const startsAt = String(bout.scheduled_at);
-    const one = async ({ userId, about }: Reader): Promise<void> => {
-      const sent = await this.queue.getJob(buildNotificationJobId(alert.next, bout.id, userId));
+    const one = async ({ userId, about, duty }: Reader): Promise<void> => {
+      const subject = duty?.subject ?? bout.id;
+      const sent = await this.queue.getJob(buildNotificationJobId(alert.next, subject, userId));
       // One that waits is looked at again as it fires.
       if (sent && !hasFired(sent)) return;
       if (nextStands(sent, { liceId: piste.id, startsAt, fighter: about?.fighter })) return;
-      const planned = await this.queue.getJob(alert.plannedId(bout.id, userId));
+      const planned = await heldPlannedOf(this.queue, alert, subject, userId);
       if (!tellsNext(planned, { held, startsAt, now })) return;
       await this.personal.sendImmediate(
         {
           kind: alert.next,
           entityId: bout.id,
+          ...duty,
           userId,
           // Worded as it is sent (`alert-at-piste.ts`).
           title: '',

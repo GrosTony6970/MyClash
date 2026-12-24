@@ -4976,6 +4976,7 @@ Web Push (VAPID), no native app. Users opt in from their profile screen. Prefere
 | Your match starts                     | 10 min before     | main only  |
 | You are next on your piste            | the bout before   | main only  |
 | Your refereeing slot starts           | 10 min before     | main only  |
+| Your refereeing slot is next          | the bout before   | main only  |
 | Your workshop starts                  | 15 min before     | main only  |
 | Your referee assignment changed       | immediate         | yes        |
 | You no longer referee: you fight then | immediate         | yes        |
@@ -5123,6 +5124,20 @@ fighter, drops it (§11septies.10).
   day too, so a name that arrives on the other side looks at what it answered: one that was sent is not set
   again. A tap on a switch removes only what still waits: what he was told stays known. Named, not closed: he
   follows both Fighters and unfollows the one the message names in the 15 seconds before it goes.
+- A referee's duty follows its piste too, until it starts (ruling 1703; `apps/api/src/workers/duty-at-piste.ts`).
+  A duty on a Pool, a Swiss round or a bracket bout opens with its earliest placed bout that waits. At his
+  planned minute Paul reads "Table starts later than planned: Piste 2 is running late, 3 bouts before. We will
+  tell you when it is next.", and "Table is next on Piste 2." when the bout before starts. His followers read
+  the same with his name. Only while the duty is locked. He is told nothing while he works on that piste already (ruling 1709): he
+  referees the bout in play there, or the last one somebody came to (`wasAttended`), ended less than 30
+  minutes ago with no planned break since. The ring held back answers `dropped`; when he has left since, "next"
+  tells him. His followers are told all the same. A duty that has begun keeps its own rules (below), but a planned
+  alert is silent when "next" told of the bouts that are left, and they have not moved since (ruling 1073);
+  and one whose bouts have all begun is not sent. A bout forfeited from afar, more than 30 minutes before its time and with no Start, begins no duty here
+  (`DutyStart.begun`), though it does for the rules below. Named, not closed: a bout left paused keeps its
+  referee "there". A late message, and an alert "next" took the place of, count as told for
+  that start: a second lock rings nobody. The message that his duty moved, when it took the reminder's place,
+  counts as "starts soon". A duty on a piste alone reads no queue. A lock makes no step.
 - A timed alert is checked when it FIRES, because what was true when it was queued may not be any
   more. Its bout, duty or Workshop must be public (`apps/api/src/workers/alert-visibility.ts`: a
   draft's alert is dropped, and so is a cancelled Workshop session's). And it must still be

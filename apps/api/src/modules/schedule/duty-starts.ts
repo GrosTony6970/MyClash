@@ -4,6 +4,7 @@
  * Matches, whole.
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { wasAttended } from '../matches/attended-bout';
 import { hasBeenFought } from '../matches/fought-match';
 import {
   type DutyMatch,
@@ -19,6 +20,11 @@ export interface DutyStart {
   next: string | null;
   /** Some Match has started or ended: the referee is at work, or was. */
   underWay: boolean;
+  /**
+   * Somebody came to one of them (`wasAttended`): `underWay`, but for the bouts forfeited from afar. For the
+   * alerts that follow the piste (`workers/duty-at-piste.ts`).
+   */
+  begun: boolean;
   /** When each of them is placed, by id: what a reminder told, to see a move later (`duty-moves.ts`). */
   boutStarts: Record<string, string | null>;
   /** Those that still wait, placed or not. */
@@ -34,8 +40,20 @@ export async function readDutyStarts(
   db: SupabaseClient,
   duties: readonly DutyRef[],
 ): Promise<Map<string, DutyStart>> {
-  const matches = await readDutyMatches(db, duties, `${MATCH_COLUMNS}, status`);
+  const matches = await readDutyMatches(
+    db,
+    duties,
+    `${MATCH_COLUMNS}, status, started_at, ended_at, end_reason`,
+  );
   const started = (match: DutyMatch) => hasBeenFought(match.status ?? 'scheduled', null);
+  const attended = ({ status = 'scheduled', scheduledAt, ending }: DutyMatch) =>
+    wasAttended({
+      status,
+      scheduledAt,
+      startedAt: ending?.startedAt ?? null,
+      endedAt: ending?.endedAt ?? null,
+      endReason: ending?.reason ?? null,
+    });
   return new Map(
     duties.map((duty) => {
       const live = (matches.get(duty.id) ?? []).filter((match) => match.status !== 'voided');
@@ -45,6 +63,7 @@ export async function readDutyStarts(
         {
           next: earliestStartIso(waiting),
           underWay: live.some(started),
+          begun: live.some(attended),
           boutStarts: Object.fromEntries(live.map((match) => [match.id, match.scheduledAt])),
           waiting: waiting.map((match) => match.id),
         },

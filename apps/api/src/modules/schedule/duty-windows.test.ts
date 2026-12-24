@@ -96,7 +96,9 @@ describe('readDutyStarts', () => {
     const start = await startOf(client, { id: 'd1', matchId: null, poolId: 'pool-a' });
 
     expect(start).toBe('2026-06-01T10:00:00.000Z');
-    expect(selectsFor(supabase.from, 'matches')).toEqual(pages(`${MATCH_COLUMNS}, status`));
+    expect(selectsFor(supabase.from, 'matches')).toEqual(
+      pages(`${MATCH_COLUMNS}, status, started_at, ended_at, end_reason`),
+    );
     expect(filtersFor(supabase.from, 'matches', 'in')).toEqual(pages(['pool_id', ['pool-a']]));
   });
 
@@ -115,6 +117,7 @@ describe('readDutyStarts', () => {
     expect(await read(played('m-3', 13, 'scheduled'), played('m-4', 12, 'scheduled'))).toEqual({
       next: '2026-06-01T12:00:00.000Z',
       underWay: true,
+      begun: true,
       boutStarts: {
         'm-1': '2026-06-01T10:00:00+00:00',
         'm-3': '2026-06-01T13:00:00+00:00',

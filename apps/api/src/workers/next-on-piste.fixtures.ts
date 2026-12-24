@@ -62,14 +62,27 @@ function schedulers(db: ReturnType<typeof mockSupabase>, queue: ReturnType<typeo
   return { own, followers, step, seam };
 }
 
+/** The rows of the day, which its tests change, and the database that reads them. */
+function database(
+  bouts: readonly SupabaseRow[],
+  tables: Record<string, TableSeed>,
+  follows: readonly Follow[],
+) {
+  const rows = bouts.map((row): SupabaseRow => ({ ...row }));
+  const seed = { ...people(rows, follows), ...tables };
+  const db = mockSupabase(
+    { matches: { rows }, referee_assignments: { rows: [] }, ...seed },
+    { account_emails: () => ({ data: [] }) },
+  );
+  return { rows, seed, db };
+}
+
 export function pisteDay(
   bouts: readonly SupabaseRow[],
   tables: Record<string, TableSeed> = {},
   follows: readonly Follow[] = [],
 ) {
-  const rows = bouts.map((row): SupabaseRow => ({ ...row }));
-  const seed = { ...people(rows, follows), ...tables };
-  const db = mockSupabase({ matches: { rows }, referee_assignments: { rows: [] }, ...seed });
+  const { rows, seed, db } = database(bouts, tables, follows);
   const queue = clockQueue();
   const app = schedulers(db, queue);
   const sent = phones(db, queue);
@@ -101,7 +114,9 @@ export function pisteDay(
     },
     start: (time: string, id: string) =>
       write(time, id, { status: 'running', started_at: at(time) }),
-    end: (time: string, id: string) => write(time, id, { status: 'completed' }),
+    /** With `end_reason: 'forfeit'` too, when the test says so. */
+    end: (time: string, id: string, how: SupabaseRow = {}) =>
+      write(time, id, { status: 'completed', ended_at: at(time), ...how }),
     /** The organiser gives these bouts another time or piste: the seam every such write goes through. */
     move: async (time: string, to: Record<string, SupabaseRow>) => {
       await until(time);

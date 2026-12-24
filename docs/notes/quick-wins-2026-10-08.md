@@ -4403,16 +4403,17 @@ reviewed against the code. Spec: `docs/superpowers/specs/2026-12-23-you-are-next
 **Rulings 1701 to 1799 belong to the track of the three features of 2026-12-23**: 1701 to 1739 this
 one, 1740 to 1759 head-to-head, 1760 to 1799 the public app with no network.
 
-| Ruling | Ruling                                                                                                                                                                    |
-| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1701   | The order of the piste decides, not an estimated time. "You are next on Piste 2" goes out when the bout before starts, whatever the plan says.                            |
-| 1702   | On a late piste the ring at the planned minute says so ("3 bouts before yours"). Never silence; two rings for a bout on a late piste are accepted.                        |
-| 1703   | A referee's "your duty starts soon" follows the piste too, until his duty starts.                                                                                         |
-| 1704   | No guessed start time, on a page or in an alert.                                                                                                                          |
-| 1705   | A planned break (more than 30 minutes between the planned starts of two neighbours) holds "You are next" back: the planned ring comes as today.                           |
-| 1706   | But who was told "the piste is late, we will tell you when you are next" is told, after a break too.                                                                      |
-| 1707   | A bout told "next" that goes to another piste, or more than 30 minutes later than what was told, starts again: its planned ring comes, and "You are next" can come again. |
-| 1708   | A bout that was skipped, or left paused, stops counting once two later bouts of its piste have started: it is no longer next, and makes no piste late.                    |
+| Ruling | Ruling                                                                                                                                                                                 |
+| ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1701   | The order of the piste decides, not an estimated time. "You are next on Piste 2" goes out when the bout before starts, whatever the plan says.                                         |
+| 1702   | On a late piste the ring at the planned minute says so ("3 bouts before yours"). Never silence; two rings for a bout on a late piste are accepted.                                     |
+| 1703   | A referee's "your duty starts soon" follows the piste too, until his duty starts.                                                                                                      |
+| 1704   | No guessed start time, on a page or in an alert.                                                                                                                                       |
+| 1705   | A planned break (more than 30 minutes between the planned starts of two neighbours) holds "You are next" back: the planned ring comes as today.                                        |
+| 1706   | But who was told "the piste is late, we will tell you when you are next" is told, after a break too.                                                                                   |
+| 1707   | A bout told "next" that goes to another piste, or more than 30 minutes later than what was told, starts again: its planned ring comes, and "You are next" can come again.              |
+| 1708   | A bout that was skipped, or left paused, stops counting once two later bouts of its piste have started: it is no longer next, and makes no piste late.                                 |
+| 1709   | A referee who works on that piste already hears nothing of his next duty there: no planned ring and no "next". Who follows him does. If he has left the piste since, "next" tells him. |
 
 ### Rulings — operator, 2026-12-13 to 2026-12-18: the multi-weapon team Tournament (the armoury)
 

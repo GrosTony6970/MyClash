@@ -136,6 +136,36 @@ export const notices = {
     theirPiste: 'their piste',
     theirMatch: 'their bout',
   },
+  refereeLate: {
+    title: 'Your duty starts late',
+    body: '{role} starts later than planned: {piste} is running late, {before} bouts before. We will tell you when it is next.',
+    bodyForBout:
+      '{role} starts later than planned for {bout}: {piste} is running late, {before} bouts before. We will tell you when it is next.',
+    yourDuty: 'Your referee assignment',
+    yourPiste: 'your piste',
+  },
+  refereeNext: {
+    title: 'Your duty is next',
+    body: '{role} is next on {piste}.',
+    bodyForBout: '{role} is next on {piste}: {bout}.',
+    yourDuty: 'Your referee assignment',
+    yourPiste: 'your piste',
+  },
+  followRefereeLate: {
+    title: 'Followed referee: the piste is late',
+    body: '{referee} referees later than planned: {piste} is running late, {before} bouts before. We will tell you when it is their turn.',
+    bodyForBout:
+      '{referee} referees {bout} later than planned: {piste} is running late, {before} bouts before. We will tell you when it is their turn.',
+    aReferee: 'A followed referee',
+    theirPiste: 'their piste',
+  },
+  followRefereeNext: {
+    title: 'Followed referee is next',
+    body: '{referee} referees next on {piste}.',
+    bodyForBout: '{referee} referees next on {piste}: {bout}.',
+    aReferee: 'A followed referee',
+    theirPiste: 'their piste',
+  },
   workshopStarting: {
     title: 'Workshop starting soon',
     body: '{workshop} starts soon.',

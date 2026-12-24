@@ -28,6 +28,8 @@ export function boutRow(id: string, time: string | null, row: SupabaseRow = {}):
     scheduled_at: time && at(time),
     // As the clock writes it: with the Start, and never otherwise.
     started_at: status === 'scheduled' || !time ? null : at(time),
+    ended_at: status === 'completed' && time ? at(time) : null,
+    end_reason: null,
     match_number_label: `L1-PD-M${id.replace(/\D/g, '').padStart(2, '0')}`,
     red_registration_id: `reg-${id}-red`,
     blue_registration_id: `reg-${id}-blue`,

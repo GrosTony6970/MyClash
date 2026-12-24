@@ -684,6 +684,26 @@ export class FollowNotificationSchedulerService {
     );
   }
 
+  /**
+   * Who is alerted of these duties, with the name of the referee: the readers of "his duty is next"
+   * (`next-on-piste.service.ts`), by the rule of the planned alert. Best effort, as a retime.
+   */
+  async followersOfDuties(
+    duties: readonly RefereeAssignmentRow[],
+  ): Promise<Array<{ duty: DutyGroup<RefereeAssignmentRow>; userId: string; referee: string }>> {
+    const followersOf = await this.followersOfReferees(duties, false);
+    const followed = groupAlertDuties(duties).flatMap((duty) =>
+      (followersOf.get(refereeKey(duty.lead)) ?? []).map((userId) => ({ duty, userId })),
+    );
+    const profiles = [...new Set(followed.map(({ duty }) => String(duty.lead.person_id)))];
+    const names = await this.getGlobalPersonNames(profiles, false, 'Name of a referee');
+    return followed.map(({ duty, userId }) => ({
+      duty,
+      userId,
+      referee: names.get(String(duty.lead.person_id)) ?? '',
+    }));
+  }
+
   /** Who is alerted before the duties of each referee in each Event, asked once per pair. */
   private async followersOfReferees(
     duties: readonly RefereeAssignmentRow[],
@@ -731,6 +751,7 @@ export class FollowNotificationSchedulerService {
     if (step === 'keep') return;
     if (step === 'remove' || !ring?.next) return this.cancelRefereeStarting(lead, followerUserId);
 
+    const bout = live.length > 1 ? null : roundCodeOrNull(lead.matches);
     const job: ScheduledNotificationJob = {
       kind: 'follow_referee_starting',
       entityId: ring.row.id,
@@ -738,12 +759,8 @@ export class FollowNotificationSchedulerService {
       userId: followerUserId,
       startsAt: ring.next,
       boutStarts: ring.boutStarts,
-      ...followReferee(
-        at.referee,
-        leadMinutes,
-        live.length > 1 ? null : roundCodeOrNull(lead.matches),
-        onePisteOf(live),
-      ),
+      about: { referee: at.referee, bout },
+      ...followReferee(at.referee, leadMinutes, bout, onePisteOf(live)),
       url: '/notifications',
     };
     return this.replaceJob(job, ring.next, leadMinutes, at.now);
