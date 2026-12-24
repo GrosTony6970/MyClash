@@ -143,12 +143,20 @@ test('every docker inspect carries --format and the fixed template', async () =>
   ]);
 });
 
-test("only container-detail.mjs names Docker's inspect among the runner's modules", () => {
+// Ruling 1026. `traffic-load.mjs` reads each container's processor limit; its test pins its template.
+test("two modules name Docker's inspect, and never without a fixed template", () => {
   const files = readdirSync(HERE).filter((f) => f.endsWith('.mjs') && !f.endsWith('.test.mjs'));
   const naming = files.filter((f) =>
     /['"]inspect['"]/u.test(readFileSync(path.join(HERE, f), 'utf8')),
   );
-  assert.deepEqual(naming, ['container-detail.mjs']);
+  assert.deepEqual(naming, ['container-detail.mjs', 'traffic-load.mjs']);
+  const calls = naming.flatMap((f) =>
+    [...readFileSync(path.join(HERE, f), 'utf8').matchAll(/\[[^\][]*['"]inspect['"][^\][]*/gu)].map(
+      ([call]) => call,
+    ),
+  );
+  assert.equal(calls.length, 3);
+  for (const call of calls) assert.match(call, /'--format', [A-Z]+_TEMPLATE, \.\.\./u);
 });
 
 test('parseBytes reads binary and decimal units; parsePercent reads a percent', () => {
