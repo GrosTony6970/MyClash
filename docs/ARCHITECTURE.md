@@ -5337,7 +5337,8 @@ refuses a slot without one of its keys.
   are recorded and told, the rules stamped, the Fighters told and the bouts of an entrant who is out
   forfeited, once. A preparation is sent once: it tells nobody, and preparing again repairs it. What stays
   open is the bracket's list. When every try is lost, two things more are left undone: the Fighters are
-  not told their new Pool, and the new bouts of an entrant who is out are not forfeited.
+  not told their new Pool, and the new bouts of an entrant who is out are not forfeited. The Pools page
+  reads the round again after every refusal and every fault, and shows it under the message.
 - **After the draw** the Pools page compares the round with the ranking at each read
   (`roundAgreement`): a round 1 result corrected meanwhile shows "no longer agrees", and nobody
   moves until a new draw. Until a Fighter's first bout of the round starts, and while the round is

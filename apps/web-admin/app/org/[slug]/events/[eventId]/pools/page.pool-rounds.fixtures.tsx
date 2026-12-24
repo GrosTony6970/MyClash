@@ -63,6 +63,8 @@ export interface World {
   /** A team Tournament (ruling 1427). */
   kind?: 'team';
   round2?: PoolRoundState;
+  /** Round 2 as it is read once a write was sent, whatever that write answered. */
+  round2After?: PoolRoundState;
   /** The writes' answers, by "METHOD path". */
   writes?: Record<string, unknown[]>;
   reserve?: unknown;
@@ -71,10 +73,12 @@ export interface World {
 }
 
 export function serve(w: World = {}) {
-  const drawn = w.round2?.state === 'drawn';
+  let now = w.round2 ?? round2({});
   const format = (w.rounds ?? 2) === 2 ? TWO : null;
   vi.mocked(apiRequest).mockImplementation(async (_base, path, init) => {
+    const drawn = now.state === 'drawn';
     if (init?.method && init.method !== 'GET') {
+      now = w.round2After ?? now;
       const key = `${init.method} ${path}`;
       return (w.writes?.[key]?.shift() ?? { ok: true, data: {} }) as never;
     }
@@ -110,7 +114,7 @@ export function serve(w: World = {}) {
         seat('Cleo', { wentOn: false }),
         seat('Dan', { wentOn: false }),
       ],
-      '/api/v1/tournaments/t1/pool-rounds': [ROUND1, w.round2 ?? round2({})],
+      '/api/v1/tournaments/t1/pool-rounds': [ROUND1, now],
       '/api/v1/tournaments/t1/conflict-check': { conflicts: [] },
       '/api/v1/pools/p2/members/side-Ada/reserve': w.reserve,
     };

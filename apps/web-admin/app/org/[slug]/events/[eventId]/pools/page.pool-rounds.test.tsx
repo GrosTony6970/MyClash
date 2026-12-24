@@ -166,6 +166,42 @@ describe('a Tournament of two pool rounds', () => {
   });
 });
 
+// The draw landed and its answer was lost (ruling 1089): she read "failed" over the round of before.
+describe('a draw that failed', () => {
+  const DRAW = 'POST /api/v1/tournaments/t1/pool-rounds/2/draw';
+  const FAULT = { ...failed('INTERNAL'), status: 500 };
+  const LANDED = round2({ state: 'drawn', repeatedBouts: 1 });
+
+  it('a first draw: "failed" is said, and the round is shown drawn under it', async () => {
+    serve({ round2After: LANDED, writes: { [DRAW]: [FAULT] } });
+    await openPage('round=2');
+
+    await press(button('Draw round 2'));
+
+    expect(said()).not.toBe('');
+    expect(said()).not.toContain('is drawn');
+    expect(button('Draw round 2 again')).toBeTruthy();
+    expect(text()).toContain('Bouts between Fighters who already met: 1.');
+  });
+
+  it('a new draw: the round and its Pools are read again', async () => {
+    serve({
+      round2: round2({ state: 'drawn', repeatedBouts: 0 }),
+      round2After: LANDED,
+      writes: { [DRAW]: [FAULT] },
+    });
+    await openPage('round=2');
+    expect(text()).not.toContain('Bouts between Fighters who already met: 1.');
+    const pools = reads('/api/v1/tournaments/t1/pools');
+
+    await press(button('Draw round 2 again'));
+
+    expect(said()).not.toBe('');
+    expect(text()).toContain('Bouts between Fighters who already met: 1.');
+    expect(reads('/api/v1/tournaments/t1/pools')).toBeGreaterThan(pools);
+  });
+});
+
 describe('round 2 drawn', () => {
   const DRAWN = round2({ state: 'drawn', repeatedBouts: 1 });
   const DRAW = 'POST /api/v1/tournaments/t1/pool-rounds/2/draw';

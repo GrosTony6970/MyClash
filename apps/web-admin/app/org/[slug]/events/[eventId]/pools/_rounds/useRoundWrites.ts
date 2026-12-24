@@ -83,7 +83,8 @@ export function useRoundWrites(
  * (`foughtAtStake`): its yes sends that count (the owner's, as Generate Pools).
  *
  * The race named: another organiser drew the round meanwhile. The draw is refused
- * `round_already_drawn`, the page says so and reads the round again.
+ * `round_already_drawn`, the page says so and reads the round again. It reads it again after any other
+ * refusal or fault too: the draw may have landed and its answer been lost (ruling 1089).
  */
 function useRoundDraw(
   tournamentId: string,
@@ -117,6 +118,7 @@ function useRoundDraw(
     const ties = r.kind === 'http' ? r.details?.['ties'] : undefined;
     if (codeOf(r) === 'tie_at_cut' && Array.isArray(ties)) onTies(ties as PoolRoundTie[]);
     say(r);
+    onChanged();
   }
 
   return {
