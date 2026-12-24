@@ -170,6 +170,21 @@ describe('the answer of the draw is lost (ruling 1089)', () => {
     expect(tellRoundDrawnLater).not.toHaveBeenCalled();
   });
 
+  // Ours may have landed first, and gone with theirs: we cannot know, so we tell nobody.
+  it('another organiser drew between two tries: "drawn meanwhile", and nobody is told by us', async () => {
+    const w = drawn(LOST_AT_COMMIT, 'already_drawn');
+
+    expect(await codeOf(w.again())).toEqual({
+      code: 'round_already_drawn',
+      message: 'Pool round 2 was drawn meanwhile: read the round again.',
+    });
+
+    expect(w.sent()).toHaveLength(2);
+    expect(w.after()).toEqual([]);
+    expect(w.frozen.recordDeletedWithBouts).not.toHaveBeenCalled();
+    expect(tellRoundDrawnLater).not.toHaveBeenCalled();
+  });
+
   it('an answer is an answer: a refusal, or a statement ended by its time limit, is sent once', async () => {
     const refused = drawn('already_drawn');
     expect((await codeOf(refused.again())).code).toBe('round_already_drawn');
