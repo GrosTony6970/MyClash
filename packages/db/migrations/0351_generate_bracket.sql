@@ -1,4 +1,5 @@
--- 0351: Generate Bracket writes the whole bracket or nothing (ruling 1087).
+-- 0351: Generate Bracket writes the whole bracket or nothing (ruling 1087), and says who made it again, even
+-- when its answer is lost (ruling 1088).
 --
 -- Marie presses "Generate bracket" for 8 Fighters. The API wrote the phase, then its slots, then one bout
 -- per slot, then the id of the bronze slot, each in a call of its own. A call that failed after the slots
@@ -7,22 +8,34 @@
 -- And two presses at once both read "no bracket" and wrote two: no page could repair that.
 --
 -- WHAT CHANGES. One function, `generate_bracket(p_tournament, p_replaces, p_discard, p_type,
--- p_match_rules, p_config, p_slots)`: the delete of the bracket phase it replaces (`p_replaces`, null on a
--- first press), the new phase, its slots, their bouts and the bronze slot's id in the settings, in one
--- transaction. The API's Generate Bracket is its one caller. `p_slots` is `[{ round, position,
--- sourceAType, sourceARef, sourceBType, sourceBRef, bout, bronze }]`, in the order of the rows. Who meets
--- whom, which slot has a bout and which one is the bronze match are the API's (`@myclash/rules`): this
+-- p_match_rules, p_config, p_slots, p_phase, p_actor)`: the delete of the bracket phase it replaces
+-- (`p_replaces`, null on a first press), the new phase, its slots, their bouts, the bronze slot's id in the
+-- settings and, on a redraw, the history line, in one transaction. The API's Generate Bracket is its one
+-- caller. `p_slots` is `[{ round, position, sourceAType, sourceARef, sourceBType, sourceBRef, bout, bronze }]`,
+-- in the order of the rows. Who meets whom, which slot has a bout and which one is the bronze match are the API's (`@myclash/rules`): this
 -- function holds no rule of a bracket. What the API must have made is refused (P0004) before anything is
 -- deleted: no slot at all, a type that is no bracket's, settings that are no object, which would replace the
 -- bracket by one with nothing in it; and a slot without one of the eight keys: the `source_*` columns take
 -- null, so a key misspelt in the API would write slots that nobody feeds.
 --
+-- THE SAME CALL TWICE (ruling 1088). The connection can drop after the commit and before the API reads the
+-- answer: it cannot know whether the bracket was saved. So the API makes the id of the new phase (`p_phase`)
+-- and sends the same call again. Under lock 1, before every other answer, the function looks for that phase:
+-- it stands for this Tournament, so the first call landed, and the answer is `done` with nothing written. A
+-- first call still running holds lock 1: the second waits, then finds its phase. A first call that never
+-- landed is written now. That id in another Tournament is no `done`: the insert fails on the key.
+--
+-- THE HISTORY LINE (ruling 1088). `phase.bracket_regenerated` is written here, by the redraw it tells of, as
+-- the fighter merge writes its own (0212): it stands exactly when the redraw does, even when the API stops
+-- before it reads the answer. It holds ids and numbers only, so nothing is masked. `p_actor` is who pressed,
+-- or null. A line that cannot be written stops the redraw, and nothing changes: that is wanted. A first press
+-- replaces nothing and writes no line.
+--
 -- THE ANSWERS, each given before any change:
 --   { answer: 'stale' }          `p_replaces` is no longer this Tournament's bracket phase;
 --   { answer: 'exists' }         a bracket phase stands that `p_replaces` does not name;
 --   { answer: 'count_changed', fought }  the bouts running, paused or completed are not `p_discard`;
---   { answer: 'done', phaseId, replaced: { matches, played } }, how many bouts went with the old bracket,
---                                and how many of them were no longer `scheduled`.
+--   { answer: 'done' }           the bracket stands, written by this call or by the same one before it.
 -- A format or a kind that takes no such bracket is the phase trigger's (0322). It writes nothing either.
 -- `exists` is the one guard against two brackets, under lock 1. No unique index says it again: this
 -- function and the restore of an archive are the only writers of a bracket phase.
@@ -46,12 +59,14 @@
 -- When it ends this one, the API says "somebody else was changing this Tournament". When it ends the
 -- other, that door answers its own fault, and its person presses again.
 --
--- WHAT DOES NOT CHANGE. No table, no column, no data, and the columns each row is written with.
+-- WHAT DOES NOT CHANGE. No table, no column, no data, and the columns each row is written with. The history
+-- line has the fields that the API wrote.
 --
 -- ── Security posture ────────────────────────────────────────────────────────
 --
 -- SECURITY INVOKER, search_path pinned, EXECUTE revoked from PUBLIC and, by name, from anon and
--- authenticated (0184), granted to service_role. It writes only tables the web roles cannot write (0247).
+-- authenticated (0184), granted to service_role. It writes only tables the web roles cannot write (0247), the
+-- history among them.
 -- The DO block below proves the posture from the catalog.
 
 create or replace function public.generate_bracket(
@@ -61,7 +76,9 @@ create or replace function public.generate_bracket(
   p_type        text,
   p_match_rules uuid,
   p_config      jsonb,
-  p_slots       jsonb
+  p_slots       jsonb,
+  p_phase       uuid,
+  p_actor       uuid
 )
 returns jsonb
 language plpgsql
@@ -70,10 +87,9 @@ security invoker
 set search_path = public, pg_catalog
 as $$
 declare
-  gone      integer;
-  played    integer;
-  fought    integer;
-  new_phase uuid;
+  gone   integer;
+  played integer;
+  fought integer;
 begin
   -- What the API must have made. Null-safe: a test that gives null raises nothing.
   if jsonb_typeof(p_slots) is distinct from 'array' or p_slots = '[]'::jsonb
@@ -93,6 +109,11 @@ begin
   perform 1 from public.tournaments t where t.id = p_tournament for no key update;
   if not found then
     raise exception 'Tournament % not found', p_tournament using errcode = 'P0002';
+  end if;
+
+  -- The same call sent again: the first one landed, and its answer was lost.
+  if exists (select 1 from public.phases where id = p_phase and tournament_id = p_tournament) then
+    return jsonb_build_object('answer', 'done');
   end if;
 
   -- 2 and 3. The bracket it replaces, and its bouts.
@@ -124,15 +145,20 @@ begin
 
   -- The old bracket goes with its slots, bouts, hits, cards and referee duties (ON DELETE CASCADE).
   delete from public.phases where id = p_replaces;
+  if p_replaces is not null then
+    insert into public.audit_log (actor_user_id, action, entity_type, entity_id, payload_json)
+    values (p_actor, 'phase.bracket_regenerated', 'phase', p_replaces::text,
+            jsonb_build_object('tournamentId', p_tournament, 'matchCount', gone,
+                               'playedMatchCount', played));
+  end if;
 
-  insert into public.phases (tournament_id, type, sort_order, status, config_json)
-  values (p_tournament, p_type, 2, 'pending', p_config)
-  returning id into new_phase;
+  insert into public.phases (id, tournament_id, type, sort_order, status, config_json)
+  values (p_phase, p_tournament, p_type, 2, 'pending', p_config);
 
   insert into public.bracket_slots (
     phase_id, round, position, source_a_type, source_a_ref, source_b_type, source_b_ref
   )
-  select new_phase, (s.slot ->> 'round')::integer, (s.slot ->> 'position')::integer,
+  select p_phase, (s.slot ->> 'round')::integer, (s.slot ->> 'position')::integer,
          s.slot ->> 'sourceAType', s.slot ->> 'sourceARef',
          s.slot ->> 'sourceBType', s.slot ->> 'sourceBRef'
     from jsonb_array_elements(p_slots) with ordinality as s(slot, at)
@@ -143,9 +169,9 @@ begin
   insert into public.matches (
     phase_id, bracket_slot_id, match_rules_id, match_number_label, status, red_score, blue_score
   )
-  select new_phase, b.id, p_match_rules, b.position::text, 'scheduled', 0, 0
+  select p_phase, b.id, p_match_rules, b.position::text, 'scheduled', 0, 0
     from jsonb_array_elements(p_slots) with ordinality as s(slot, at)
-    join public.bracket_slots b on b.phase_id = new_phase
+    join public.bracket_slots b on b.phase_id = p_phase
      and b.round = (s.slot ->> 'round')::integer and b.position = (s.slot ->> 'position')::integer
    where (s.slot ->> 'bout')::boolean
    order by s.at;
@@ -153,29 +179,28 @@ begin
   update public.phases ph
      set config_json = ph.config_json || jsonb_build_object('bronzeSlotId', b.id)
     from jsonb_array_elements(p_slots) as s(slot)
-    join public.bracket_slots b on b.phase_id = new_phase
+    join public.bracket_slots b on b.phase_id = p_phase
      and b.round = (s.slot ->> 'round')::integer and b.position = (s.slot ->> 'position')::integer
-   where ph.id = new_phase and (s.slot ->> 'bronze')::boolean;
+   where ph.id = p_phase and (s.slot ->> 'bronze')::boolean;
 
-  return jsonb_build_object('answer', 'done', 'phaseId', new_phase,
-                            'replaced', jsonb_build_object('matches', gone, 'played', played));
+  return jsonb_build_object('answer', 'done');
 end;
 $$;
 
-comment on function public.generate_bracket(uuid, uuid, integer, text, uuid, jsonb, jsonb) is
+comment on function public.generate_bracket(uuid, uuid, integer, text, uuid, jsonb, jsonb, uuid, uuid) is
   'Makes a Tournament''s bracket phase with every slot and bout, in place of the phase p_replaces, or nothing: done, stale, exists or count_changed (0351).';
 
-revoke all on function public.generate_bracket(uuid, uuid, integer, text, uuid, jsonb, jsonb) from public;
-revoke execute on function public.generate_bracket(uuid, uuid, integer, text, uuid, jsonb, jsonb)
+revoke all on function public.generate_bracket(uuid, uuid, integer, text, uuid, jsonb, jsonb, uuid, uuid) from public;
+revoke execute on function public.generate_bracket(uuid, uuid, integer, text, uuid, jsonb, jsonb, uuid, uuid)
   from anon, authenticated;
-grant execute on function public.generate_bracket(uuid, uuid, integer, text, uuid, jsonb, jsonb)
+grant execute on function public.generate_bracket(uuid, uuid, integer, text, uuid, jsonb, jsonb, uuid, uuid)
   to service_role;
 
 -- Prove it landed, from the catalog only (it also runs on production: no row is written).
 do $$
 begin
   if not exists (select 1 from pg_proc p
-                  where p.oid = 'public.generate_bracket(uuid, uuid, integer, text, uuid, jsonb, jsonb)'::regprocedure
+                  where p.oid = 'public.generate_bracket(uuid, uuid, integer, text, uuid, jsonb, jsonb, uuid, uuid)'::regprocedure
                     and p.provolatile = 'v'
                     and not p.prosecdef
                     and p.proconfig = array['search_path=public, pg_catalog']

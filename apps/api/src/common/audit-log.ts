@@ -147,9 +147,11 @@ export function maskAuditPayload(payload: unknown, depth = 0): unknown {
  * about severity on purpose: most treat a failed audit write as best-effort (an
  * audit failure must never fail the mutation it describes), while
  * frozen-results.guard throws — losing the trail of an edit to a frozen result
- * is not acceptable there. Each caller keeps its own decision. (The fighter
- * merge writes its record in SQL, in the merge's own transaction: migration
- * 0212, with snapshots masked by `maskAuditPayload` above.)
+ * is not acceptable there. Each caller keeps its own decision. (Two writes
+ * record themselves in SQL, in their own transaction, so that the line stands
+ * exactly when they do: the fighter merge (migration 0212, with snapshots masked
+ * by `maskAuditPayload` above), and a bracket made again (0351, ruling 1088:
+ * ids and numbers only).)
  */
 export async function insertAuditLog(
   supabase: AuditCapableClient,

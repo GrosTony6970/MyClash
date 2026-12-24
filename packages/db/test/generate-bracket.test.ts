@@ -16,7 +16,7 @@ const own = flat(
     '',
   ),
 );
-const NAME = 'public.generate_bracket(uuid, uuid, integer, text, uuid, jsonb, jsonb)';
+const NAME = 'public.generate_bracket(uuid, uuid, integer, text, uuid, jsonb, jsonb, uuid, uuid)';
 const body = functionStatement(allSql(), 'generate_bracket');
 
 /** Each text is in the function, in this order. */
@@ -39,6 +39,16 @@ describe('generate_bracket of 0351', () => {
     expect(body.match(/\bfor (?:no key update|update|share|key share)\b/g)).toHaveLength(3);
   });
 
+  // The same call sent again (ruling 1088): the phase it replaced is gone by then, so `stale` would come first.
+  it('looks for its own phase under the first lock, before every other answer', () => {
+    inOrder([
+      't.id = p_tournament for no key update;',
+      'if exists (select 1 from public.phases where id = p_phase and tournament_id = p_tournament) then',
+      "return jsonb_build_object('answer', 'done');",
+      "'answer', 'stale'",
+    ]);
+  });
+
   it('answers every refusal before its first change', () => {
     inOrder([
       "using errcode = 'p0004'",
@@ -47,10 +57,10 @@ describe('generate_bracket of 0351', () => {
       "'answer', 'count_changed', 'fought', fought",
       'delete from public.phases where id = p_replaces;',
       'insert into public.phases',
-      "'answer', 'done'",
     ]);
     expect(body.match(/(?:insert into|update|delete from) public\.\w+/g)).toEqual([
       'delete from public.phases',
+      'insert into public.audit_log',
       'insert into public.phases',
       'insert into public.bracket_slots',
       'insert into public.matches',

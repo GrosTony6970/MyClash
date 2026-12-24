@@ -113,7 +113,7 @@
  *     a second press, a draw, a Start and each writer it shares a lock with: one waits, no deadlock;
  *   - Generate Bracket (0351, `lib/generate-bracket-probe.mjs`): the bracket whole, or nothing; a slot
  *     without one of its keys is refused; a redraw that fails keeps the old bracket with its times, pistes
- *     and referees; its races with a second press, a Start and each writer it shares a lock with, and a
+ *     and referees, one that lands writes its history line, and the same call sent twice writes once; its races with a second press, a Start and each writer it shares a lock with, and a
  *     pad's card, which never waits for it;
  *   - drawing a pool round (0315, `lib/pool-round-draw-names-probe.mjs`): the first draw names its
  *     bouts in place, a fought bout is replaced on its piste, time and referee, a draw that fails
@@ -208,7 +208,7 @@ const sql = postgres(databaseUrl, { max: 1, onnotice: () => {} });
 const seedPath = fileURLToPath(
   new URL('../packages/db/fixtures/cascade-probe-seed.sql', import.meta.url),
 );
-const EXPECTED_CHECKS = 774;
+const EXPECTED_CHECKS = 779;
 
 let checks = 0;
 const failures = [];

@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { databaseFailed } from '../../common/database-failed';
 import { entrantKindRefusal } from '../../common/entrant-kind-refusal';
 import type { BracketShape } from './bracket-shape';
+import { callUntilAnswered } from './call-until-answered';
 import { foughtBoutsWouldGo } from './discard-fought-bouts';
 import { DEADLOCK } from './pool-rounds/pool-round-writes';
 
@@ -51,7 +52,7 @@ export function newSlots({ phaseType, bracket }: BracketShape): NewSlot[] {
 
 /** `generate_bracket`'s answers (0351). */
 type GenerateAnswer =
-  | { answer: 'done'; phaseId: string; replaced: { matches: number; played: number } }
+  | { answer: 'done' }
   | { answer: 'stale' }
   | { answer: 'exists' }
   | { answer: 'count_changed'; fought: number };
@@ -65,8 +66,9 @@ export const bracketExists = () =>
   });
 
 /**
- * Another write of the Tournament came first, and this one wrote nothing. Claude says this sentence
- * (the pages have their own), and a draft is closed once it was tried.
+ * Another write of the Tournament came first, and this call wrote nothing. Claude says this sentence
+ * (the pages have their own), and a draft is closed once it was tried. After a try whose answer was lost,
+ * that one may have landed, and been replaced since: the bracket page shows what stands.
  */
 const changedMeanwhile = () =>
   new ConflictException({
@@ -75,35 +77,46 @@ const changedMeanwhile = () =>
       'Somebody else was changing this Tournament at that moment, so nothing was changed. Look at its bracket, then ask for a new draft.',
   });
 
+/** What one press writes. */
+export interface BracketWrite {
+  tournamentId: string;
+  /** The bracket phase a forced press replaces, or none. */
+  replaces: string | null;
+  /** The fought bouts that go with it, as the press confirmed them. */
+  discard: number;
+  phaseType: BracketShape['phaseType'];
+  matchRulesId: string;
+  config: Record<string, unknown>;
+  slots: readonly NewSlot[];
+  /** The id of the new bracket phase. */
+  phaseId: string;
+  /** Who pressed, or null. Never undefined: JSON drops the key, and PostgREST finds no such function. */
+  actorUserId: string | null;
+}
+
 /**
- * The window left: the connection drops after the database wrote and before `done` is read. This throws a
- * fault, the bracket is new, and what follows `done` never runs: no audit line, and the correction requests
- * that went with the old bouts are neither recorded nor told. `generate_pools` has the same one.
+ * The caller names the new phase, once a press: when the answer is lost, the same call is sent again, and
+ * the function answers `done` for a bracket that stands already (0351, ruling 1088). The write records the
+ * redraw in the history itself.
  */
 export async function writeGeneratedBracket(
   db: SupabaseClient,
-  args: {
-    tournamentId: string;
-    /** The bracket phase a forced press replaces, or none. */
-    replaces: string | null;
-    /** The fought bouts that go with it, as the press confirmed them. */
-    discard: number;
-    phaseType: BracketShape['phaseType'];
-    matchRulesId: string;
-    config: Record<string, unknown>;
-    slots: readonly NewSlot[];
-  },
+  args: BracketWrite,
   force: boolean,
-): Promise<Extract<GenerateAnswer, { answer: 'done' }>> {
-  const { data, error } = await db.rpc('generate_bracket', {
-    p_tournament: args.tournamentId,
-    p_replaces: args.replaces,
-    p_discard: args.discard,
-    p_type: args.phaseType,
-    p_match_rules: args.matchRulesId,
-    p_config: args.config,
-    p_slots: args.slots,
-  });
+): Promise<void> {
+  const { data, error } = await callUntilAnswered('generate_bracket', () =>
+    db.rpc('generate_bracket', {
+      p_tournament: args.tournamentId,
+      p_replaces: args.replaces,
+      p_discard: args.discard,
+      p_type: args.phaseType,
+      p_match_rules: args.matchRulesId,
+      p_config: args.config,
+      p_slots: args.slots,
+      p_phase: args.phaseId,
+      p_actor: args.actorUserId,
+    }),
+  );
   if (error) {
     // Two writes waited on each other and Postgres ended this one (0351, THE RACES).
     if (error.code === DEADLOCK) throw changedMeanwhile();
@@ -114,7 +127,7 @@ export async function writeGeneratedBracket(
   const answer = data as GenerateAnswer | null;
   switch (answer?.answer) {
     case 'done':
-      return answer;
+      return;
     case 'exists':
       // A second press that waited on the first. A forced one said yes to another bracket, or to none.
       throw force ? changedMeanwhile() : bracketExists();

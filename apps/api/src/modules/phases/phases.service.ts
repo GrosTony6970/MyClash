@@ -25,7 +25,7 @@ import { insertAuditLog } from '../../common/audit-log';
 import { entrantKindRefusal } from '../../common/entrant-kind-refusal';
 import { HemaRatingsService } from '../hema-ratings/hema-ratings.service';
 import { eventHemaRatingsId, type RatedPerson } from '../hema-ratings/event-hema-ratings-id';
-import { randomInt } from 'node:crypto';
+import { randomInt, randomUUID } from 'node:crypto';
 import type { RegistrationEmbed, TeamEmbed } from '../matches/side-label';
 import {
   bracketEntrantIdsOf,
@@ -654,7 +654,7 @@ export class PhasesService {
     const deleted = replaced ? await requestsWaitingOnPhase(closure, replaced) : [];
 
     // The one write: the whole bracket or nothing (ruling 1087).
-    const written = await writeGeneratedBracket(
+    await writeGeneratedBracket(
       this.supabase.service,
       {
         tournamentId,
@@ -664,10 +664,11 @@ export class PhasesService {
         matchRulesId,
         config,
         slots: newSlots(shape),
+        phaseId: randomUUID(),
+        actorUserId: actor ?? null,
       },
       force,
     );
-    if (replaced) await this.auditReplacedBracket(replaced, tournamentId, actor, written.replaced);
     await this.frozenResults?.recordDeletedWithBouts(deleted, actor);
     await restampAfterInsert(this.supabase.service, { tournamentId }, this.logger);
 
@@ -744,35 +745,6 @@ export class PhasesService {
     const notInFormat = phaseNotInFormat(format, phaseType);
     if (notInFormat) throw notInFormat;
     return { kind, organizationId, phaseType };
-  }
-
-  /**
-   * "Regenerate bracket" in the audit trail, right after its write: the old bracket took its bouts, with
-   * their exchanges, cards, forfeits, referees, pistes and times. The write counted them under its locks.
-   * The bracket is made by then, so a line that cannot be written is logged and refuses nothing.
-   */
-  private async auditReplacedBracket(
-    phaseId: string,
-    tournamentId: string,
-    actorUserId: string | undefined,
-    replaced: { matches: number; played: number },
-  ): Promise<void> {
-    const { error } = await insertAuditLog(this.supabase.service, {
-      actorUserId: actorUserId ?? null,
-      action: 'phase.bracket_regenerated',
-      entityType: 'phase',
-      entityId: phaseId,
-      payload: {
-        tournamentId,
-        matchCount: replaced.matches,
-        playedMatchCount: replaced.played,
-      },
-    });
-    if (error) {
-      this.logger.error(
-        `The audit line of the bracket replaced for Tournament ${tournamentId} was not written: ${databaseReason(error)}`,
-      );
-    }
   }
 
   /**

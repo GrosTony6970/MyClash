@@ -126,8 +126,9 @@ export async function deletePhaseWithItsRequests(
  * about to replace (rulings 276, 277): read before the write, which deletes them with their bouts, and
  * recorded and told only once it answered `done` (`recordDeletedWithBouts`), as the draw of a round
  * does. Closed before the write, a redraw that was then refused would have told who asked that her
- * request was rejected. The race: a request filed between this read and the write goes with its bout,
- * untold.
+ * request was rejected. The race: a request filed between this read and the write that lands goes with
+ * its bout, untold. A lost answer stretches it: that write can be a second or a third try, seconds later
+ * (`callUntilAnswered`).
  */
 export async function requestsWaitingOnPhase(
   deps: { supabase: SupabaseService['service']; frozenResults?: FrozenResultsGuard },

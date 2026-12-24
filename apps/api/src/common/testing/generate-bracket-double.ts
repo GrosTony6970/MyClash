@@ -26,6 +26,8 @@ export interface GenerateBracketArgs {
     bout: boolean;
     bronze: boolean;
   }>;
+  p_phase: string;
+  p_actor: string | null;
 }
 
 export interface GenerateBracketDouble {
@@ -34,16 +36,14 @@ export interface GenerateBracketDouble {
   calls: GenerateBracketArgs[];
 }
 
-/** What `done` says of the bracket it replaced, for a test that reads the audit line. */
-export const REPLACED = { matches: 7, played: 2 };
+const DONE: ChainResult = { data: { answer: 'done' }, error: null };
 
-/** `refusal`: what the call answers in place of `done`. */
-export function generateBracketDouble(refusal?: ChainResult): GenerateBracketDouble {
+/** `refusals`: what the first calls answer in place of `done`, in order. */
+export function generateBracketDouble(...refusals: ChainResult[]): GenerateBracketDouble {
   const calls: GenerateBracketArgs[] = [];
   const answer: RpcAnswer = (sent) => {
     calls.push(sent as unknown as GenerateBracketArgs);
-    const done = { answer: 'done', phaseId: 'phase-new', replaced: REPLACED };
-    return refusal ?? { data: done, error: null };
+    return refusals[calls.length - 1] ?? DONE;
   };
   return { answers: { generate_bracket: answer }, calls };
 }

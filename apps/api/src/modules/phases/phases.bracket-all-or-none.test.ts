@@ -5,6 +5,9 @@ import { mockSupabase, type SupabaseRow } from '../../common/testing/supabase-ch
 import { withStampedRules } from './match-rules.fixtures';
 import { PhasesService } from './phases.service';
 
+// A lost answer is asked for again after 1 and 3 seconds: no test sleeps.
+vi.mock('../../common/pause', () => ({ pause: vi.fn(async () => undefined) }));
+
 /**
  * Generate Bracket writes the whole bracket or nothing (ruling 1087). Marie presses it for 8 Fighters,
  * and the database is lost while the bouts are written. Before, the phase, its slots and its bouts were

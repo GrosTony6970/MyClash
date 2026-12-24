@@ -5,6 +5,8 @@
  * Two that queue (`race`: the first call holds its locks, the second is seen waiting):
  *   - two first presses at once: the second waits, then reads `exists`, and one bracket stands. Without
  *     lock 1 both write one. Two redraws at once: the second reads `stale`;
+ *   - the same redraw sent again while the first one is still open, its answer lost (ruling 1088): the second
+ *     waits, then answers `done`, and one bracket and one history line stand;
  *   - a pad's Start of a bout not committed yet: the redraw waits, then counts it.
  * One that does not wait: while a redraw holds its locks, a pad saves a card on a Pool bout. The card names
  * the Tournament, whose row is held FOR NO KEY UPDATE; held FOR UPDATE, the pad waited (hard rule 3).
@@ -27,14 +29,13 @@ import {
   drawnWorld,
   generate,
   refereeOf,
-  SINGLE,
+  same,
+  standing,
 } from './generate-bracket-kit.mjs';
 import { pool } from './generate-pools-kit.mjs';
 import { crossed } from './generate-pools-race.mjs';
 import { DIRECTOR } from './referee-role-write-table.mjs';
 import { race, settle } from './team-kind-race.mjs';
-
-const same = (found, wanted) => JSON.stringify(found) === JSON.stringify(wanted);
 
 /** The bracket of `w` made again. */
 const again = (w) => (q) => generate(q, w, { replaces: w.old });
@@ -60,6 +61,26 @@ async function twoPresses(conns) {
       same(second.b.value, { answer: 'stale' }) &&
       (await brackets(watch, drawn)) === 1,
     JSON.stringify(second),
+  );
+}
+
+async function sentAgainWhileOpen(conns) {
+  const { watch, check, event } = conns;
+  const w = await drawnWorld(watch, event, 'bracket-race-same');
+  const call = (q) => generate(q, w, { replaces: w.old, phase });
+  const phase = randomUUID();
+  const { b, waited } = await race(conns, call, call);
+  const { phases, lines } = JSON.parse(await standing(watch, w));
+  check(
+    'the same redraw sent again while the first is open: it waits, then `done`; one bracket, one line',
+    waited &&
+      same(b.value, { answer: 'done' }) &&
+      same(
+        phases.map((each) => each.id),
+        [phase],
+      ) &&
+      lines?.length === 1,
+    JSON.stringify({ b, waited, phases, lines }),
   );
 }
 
@@ -272,6 +293,7 @@ export async function generateBracketRaces({ databaseUrl, watch, check, event })
   };
   try {
     await twoPresses(conns);
+    await sentAgainWhileOpen(conns);
     await startAndRedraw(conns);
     await cardWhileDrawing(conns);
     await tournamentWriters(conns);

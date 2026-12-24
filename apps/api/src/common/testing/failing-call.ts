@@ -19,6 +19,15 @@ export const LOST = {
   error: { message: 'connection to db.internal lost', code: '08006' },
 };
 
+/**
+ * The database's connection cut at the commit, as PostgREST answers it: an empty code, and no word that the
+ * write landed (seen with a proxy between the two, ruling 1088).
+ */
+export const LOST_AT_COMMIT = {
+  data: null,
+  error: { message: 'server closed the connection unexpectedly', code: '' },
+};
+
 /** What `databaseFailed` says of `LOST` for `what`. */
 export const lostOf = (what: string): string => `${what}: connection_failure (08006)`;
 

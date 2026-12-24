@@ -92,14 +92,18 @@ for (const { name, signature, types, returns } of FUNCTIONS)
     });
   });
 
+/** The functions besides the pair that write the record of their own write: ids and numbers only. */
+const OWN_RECORD = ['generate_bracket'];
+
 describe('the merge record is written by the merge itself', () => {
-  it('only these two functions insert into audit_log from SQL', () => {
+  it('only these functions insert into audit_log from SQL', () => {
     // Every other audit row goes through the API's insertAuditLog, which masks personal values
-    // (audit-log.coverage.test.ts). These two write the record in the same transaction as the
-    // merge; the snapshots arrive already masked by that same masker (merge.service.ts).
-    // Each later redefinition of the pair carries the record too (0265 added FightBook), so every
-    // writer defines the merge or its revert, and each function's LATEST definition is itself a
-    // writer (0271 redefines the merge only, so no one file need define both).
+    // (audit-log.coverage.test.ts). A bracket made again writes its line with itself, so that it stands
+    // when the answer is lost (ruling 1088). The merge and its revert write the record in the same
+    // transaction as the merge; the snapshots arrive already masked by that same masker
+    // (merge.service.ts). Each later redefinition of the pair carries the record too (0265 added
+    // FightBook), so every other writer defines the merge or its revert, and each function's LATEST
+    // definition is itself a writer (0271 redefines the merge only, so no one file need define both).
     const writers = files.filter((file) =>
       /insert\s+into\s+(public\.)?audit_log\b/i.test(sqlOf(file)),
     );
@@ -109,8 +113,8 @@ describe('the merge record is written by the merge itself', () => {
       );
     for (const file of writers) {
       expect(
-        defines(file, 'merge_fighters') || defines(file, 'revert_fighter_merge'),
-        `${file} writes audit_log from SQL outside the merge`,
+        [...FUNCTIONS.map(({ name }) => name), ...OWN_RECORD].some((name) => defines(file, name)),
+        `${file} writes audit_log from SQL outside the functions named here`,
       ).toBe(true);
     }
     expect(writers).toContain(lastDefinition('merge_fighters').file);

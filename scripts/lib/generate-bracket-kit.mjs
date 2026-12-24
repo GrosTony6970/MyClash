@@ -8,6 +8,7 @@
  * `generate-bracket-write.test.ts` asserts that its pure function makes exactly them: a key renamed on one
  * side goes red on that side.
  */
+import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
@@ -21,6 +22,9 @@ export const { threeInABracketOfFour: SINGLE, fiveInDoubleElimination: DOUBLE } 
 );
 
 export const CONFIG = { bracketSize: 4, rounds: 2, autoAdvance: true };
+
+export const same = (found, wanted) => JSON.stringify(found) === JSON.stringify(wanted);
+export const sorted = (row) => Object.fromEntries(Object.entries(row).sort());
 
 /** A Tournament of `event` whose format ends in `ending`, and the copy of its rules. */
 export async function bracketWorld(
@@ -44,21 +48,34 @@ const jsonOf = (q, value) => {
   return value === null ? null : q.json(value);
 };
 
-/** The call as the API makes it; `replaces` is the phase it replaces, `discard` the count confirmed. */
+/**
+ * The call as the API makes it; `replaces` is the phase it replaces, `discard` the count confirmed,
+ * `phase` the id of the new one, `actor` who pressed.
+ */
 export const generate = async (
   q,
   w,
-  { slots = SINGLE, type = 'single_elim', replaces = null, discard = 0, config = CONFIG } = {},
+  {
+    slots = SINGLE,
+    type = 'single_elim',
+    replaces = null,
+    discard = 0,
+    config = CONFIG,
+    phase = randomUUID(),
+    actor = null,
+  } = {},
 ) =>
   (
     await q`SELECT public.generate_bracket(${w.id}, ${replaces}, ${discard}, ${type}, ${w.copy},
-                                           ${jsonOf(q, config)}, ${jsonOf(q, slots)}) AS out`
+                                           ${jsonOf(q, config)}, ${jsonOf(q, slots)},
+                                           ${phase}, ${actor}) AS out`
   )[0].out;
 
 /** `bracketWorld` with the bracket of `SINGLE` in it; `old` is its phase, `bouts` its bouts by place. */
 export async function drawnWorld(q, event, slug, more) {
   const w = await bracketWorld(q, event, slug, more);
-  const { phaseId: old } = await generate(q, w);
+  const old = randomUUID();
+  await generate(q, w, { phase: old });
   const rows = await q`SELECT m.id FROM matches m JOIN bracket_slots s ON s.id = m.bracket_slot_id
                         WHERE m.phase_id = ${old} ORDER BY s.round, s.position`;
   return { ...w, old, bouts: rows.map((row) => row.id) };
@@ -91,7 +108,10 @@ export async function refereeOf(q, w, bout) {
   return { person, duty };
 }
 
-/** Every row of the Tournament's phases, in one text: equal before and after when nothing changed. */
+/**
+ * Every row of the Tournament's phases, and its history lines, in one text: equal before and after when
+ * nothing changed.
+ */
 export async function standing(q, w) {
   const [{ rows }] = await q`
     WITH ph AS (SELECT * FROM phases WHERE tournament_id = ${w.id}),
@@ -104,8 +124,19 @@ export async function standing(q, w) {
       'referees', (SELECT jsonb_agg(to_jsonb(r) ORDER BY r.id) FROM referee_assignments r
                     WHERE r.match_id IN (SELECT id FROM m)),
       'requests', (SELECT jsonb_agg(to_jsonb(r) ORDER BY r.id) FROM exchange_edit_requests r
-                    WHERE r.match_id IN (SELECT id FROM m)))::text AS rows`;
+                    WHERE r.match_id IN (SELECT id FROM m)),
+      'lines', (SELECT jsonb_agg(to_jsonb(a) ORDER BY a.id) FROM audit_log a
+                 WHERE a.payload_json ->> 'tournamentId' = ${w.id}))::text AS rows`;
   return rows;
+}
+
+/** From here to the rollback, the history takes no line of `action`. */
+export async function refuseLines(q, action) {
+  await q.unsafe('RESET ROLE');
+  await q.unsafe(
+    `ALTER TABLE audit_log ADD CONSTRAINT probe_no_line CHECK (action <> '${action}') NOT VALID`,
+  );
+  await q.unsafe('SET LOCAL ROLE service_role');
 }
 
 /** How many bracket phases the Tournament has. */

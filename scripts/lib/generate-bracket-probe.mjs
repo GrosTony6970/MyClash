@@ -12,12 +12,15 @@
  *     OLD bracket stands;
  *   - a slot or a bout that cannot be written: no phase stands, and on a redraw the OLD bracket stays, its
  *     bouts with their times, pistes, referees and the correction request that waits on one;
- *   - a redraw over one fought bout with its count: the old bracket goes, and the answer counts it;
- *   - each refusal, with nothing changed: `stale`, `exists`, `count_changed`, a format without a bracket, a
+ *   - a redraw that lands and its history line, and the same call sent twice (ruling 1088):
+ *     `generate-bracket-again-probe.mjs`;
+ *   - each refusal, with nothing changed, the history included: `stale`, `exists`, `count_changed`, a format without a bracket, a
  *     double elimination for teams;
  *   - `anon` and `authenticated` may not run it.
  * Then the races, on two connections: `generate-bracket-race.mjs`.
  */
+import { randomUUID } from 'node:crypto';
+
 import {
   bracketWorld,
   brackets,
@@ -27,18 +30,19 @@ import {
   fought,
   generate,
   JSON_NULL,
+  same,
   SINGLE,
+  sorted,
   standing,
 } from './generate-bracket-kit.mjs';
+import { generateBracketAgainCases } from './generate-bracket-again-probe.mjs';
 import { generateBracketRaces } from './generate-bracket-race.mjs';
 import { failing } from './generate-pools-probe.mjs';
-import { rolledBack, rolledBackCase, said } from './lineup-write-kit.mjs';
+import { rolledBack, rolledBackCase, said, USER } from './lineup-write-kit.mjs';
 
-const same = (found, wanted) => JSON.stringify(found) === JSON.stringify(wanted);
 /** The object without `keys`: what the database makes itself. */
 const without = (row, ...keys) =>
   Object.fromEntries(Object.entries(row).filter(([key]) => !keys.includes(key)));
-const sorted = (row) => Object.fromEntries(Object.entries(row).sort());
 const NOWHERE = '00000000-0000-4000-8000-000000000000';
 
 const NOBODY = {
@@ -101,8 +105,10 @@ async function stored(q, w) {
 async function firstPress({ watch, check, event }, what, { kind, type, slots }) {
   const result = await rolledBack(watch, async (tx) => {
     const w = await bracketWorld(tx, event, 'bracket-first', { kind, ending: type });
-    const answer = await generate(tx, w, { slots, type });
-    return { w, answer, ...(await stored(tx, w)) };
+    const sent = randomUUID();
+    const answer = await generate(tx, w, { slots, type, phase: sent, actor: USER });
+    const { lines } = JSON.parse(await standing(tx, w));
+    return { w, sent, answer, lines, ...(await stored(tx, w)) };
   });
   const v = result.value;
   const bronze = v?.slots[slots.findIndex((slot) => slot.bronze)]?.id;
@@ -127,16 +133,14 @@ async function firstPress({ watch, check, event }, what, { kind, type, slots }) 
     said(result),
   );
   check(
-    `${what}: one bout for each slot that has one, and the answer names the phase`,
+    `${what}: one bout for each slot that has one, under the id sent, and no history line`,
     same(
       v?.bouts.map(sorted),
       slots.filter((s) => s.bout).map((s) => sorted({ ...BOUT_DEFAULTS, ...boutRow(s, v.w) })),
     ) &&
-      same(sorted(v.answer), {
-        answer: 'done',
-        phaseId: v.phase.id,
-        replaced: { played: 0, matches: 0 },
-      }),
+      same(v.answer, { answer: 'done' }) &&
+      v.phase.id === v.sent &&
+      v.lines === null,
     said(result),
   );
 }
@@ -255,29 +259,6 @@ async function failures(conns) {
   }
 }
 
-/** A redraw over one fought bout, its count named; a voided one was played too. One check. */
-const redraw = (conns) =>
-  rolledBackCase(
-    conns,
-    conns.check,
-    'a redraw with the count of its fought bout: the old bracket goes whole, and the answer counts it',
-    async (tx) => {
-      const w = await drawnWorld(tx, conns.event, 'bracket-again');
-      await fought(tx, w);
-      await tx`UPDATE matches SET status = 'voided' WHERE id = ${w.bouts[1]}`;
-      const answer = await generate(tx, w, { replaces: w.old, discard: 1 });
-      return { answer, old: w.old, rows: JSON.parse(await standing(tx, w)) };
-    },
-    ({ answer, old, rows }) =>
-      same(sorted(answer.replaced), { matches: 3, played: 2 }) &&
-      rows.phases.length === 1 &&
-      rows.phases[0].id === answer.phaseId &&
-      answer.phaseId !== old &&
-      rows.bouts.every((bout) => bout.status === 'scheduled' && bout.lice_id === null) &&
-      rows.referees === null &&
-      rows.requests === null,
-  );
-
 /** Each refusal: what the call answers, and that nothing changed. One check each. */
 async function refusals(conns) {
   const poolPhase = async (tx, w) =>
@@ -377,7 +358,7 @@ export async function generateBracketCases(conns) {
   await keysMissing(conns);
   await nothingSent(conns);
   await failures(conns);
-  await redraw(conns);
+  await generateBracketAgainCases(conns);
   await refusals(conns);
   await refusedByTheTrigger(conns);
   await closedToTheWebRoles(conns);
