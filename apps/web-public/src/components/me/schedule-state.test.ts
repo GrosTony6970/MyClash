@@ -145,6 +145,21 @@ describe('the copy', () => {
     expect([...store.held.keys()]).toEqual(['mc_theme', 'myclash:departed']);
   });
 
+  it('forgetting all takes every trace of the person: who and what she had open, what she read', () => {
+    const store = fakeStore({
+      'myclash:my-events': '[]',
+      'myclash:whose': 'anna',
+      'myclash:member-open:marc': '1',
+      'myclash:group-open:g': '1',
+      'myclash:following-group-open:g': '0',
+      'myclash:notifications:lastSeenAt': '1',
+      'myclash:a-key-of-tomorrow': 'x',
+      'myclash:display:mirror': '1',
+    });
+    forgetSchedules(store);
+    expect([...store.held.keys()].sort()).toEqual(['myclash:departed', 'myclash:display:mirror']);
+  });
+
   it('a departure is said to the other tabs each time, each from a page of its own', async () => {
     const store = fakeStore();
     const said: unknown[] = [];

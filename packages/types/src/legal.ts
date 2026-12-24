@@ -56,7 +56,7 @@ export const LEGAL_POLICIES: Readonly<Record<LegalDocumentKind, LegalPolicy>> = 
     kind: 'privacy',
     // 2026-12-24: §9.1 says what a phone keeps so that MyClash opens with no
     // network (copies of the event pages opened, the pass, the schedule, the list
-    // of one's events), for how long, and when it goes: at a sign-out, at the end
+    // of one's events, the account in use, what was left open), for how long, and when it goes: at a sign-out, at the end
     // of a guest session, when another person signs in. Bumped: a storage on the
     // person's own device that the text did not state (ruling 1763); everyone is
     // asked to accept the new text.

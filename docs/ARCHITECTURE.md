@@ -149,17 +149,19 @@ file with no build step) puts each address in one of three groups (`groupOf`):
   most: the pages our server draws share one rate limit (§14.3).
 - **When the copy shows** (ruling 1762). At once when the request fails, after 5 seconds when the page has not all
   come. The same for a tap: Next puts no limit on its data request, so with a copy on the phone the worker fails
-  it after 5 seconds, and Next loads the address; a tap the reader turned away from goes on (`leavePage`), or
-  that load would pull him back. With no copy the phone waits. `/e/<slug>` leads to its home.
+  it after 5 seconds, and Next loads the address; a tap the reader turned away from (`tellPage`, by browser
+  tab) goes on, or that load would pull him back. With no copy the phone waits. `/e/<slug>` leads to its home.
 - **Live scores** (ruling 1761). A copy carries `data-kept-at` on `<html>`; `keptAt()`
   (`src/lib/kept-pages.ts`) reads it once, and is null after the first move. The banner (`KeptPageBanner`), the
   live block, the bracket and a team's bouts ask it, and show no live score until a read of the browser lands; a
-  rule of `globals.css` hides them before any script runs. The parts of a page that read in the browser (standings,
-  Pool matches, final ranking, statistics, photos) keep no copy: they say that they could not load.
-- **When a person leaves** (`forgetSchedules`, the one step): the pages, the stored passes, the schedules and the
-  list of her Events (`my-events-copy.ts`) go, in every tab. The worker starts a new round, so a page asked for
+  rule of `globals.css` hides them before any script runs. The parts of a page that read in the browser (the
+  standings, Pool matches, final ranking and Statistics tabs, the photos) keep no copy: they say that they could not load.
+- **When a person leaves** (`forgetSchedules`, the one step): the pages, the stored passes and every `myclash:` key
+  (the schedules, the list of her Events, the account, what she left open) go, in every tab; the privacy text, §9.1,
+  names them. The worker starts a new round, so a page asked for
   before and landing after is shown and not kept. `thisPhoneIsOf` makes a departure of a sign-in made in another
-  app. A sign-out waits 5 seconds for its answer, then leaves the page while the request goes on.
+  app. A sign-out waits 5 seconds at most for the alerts, then for the login, and leaves the page while that
+  request goes on.
 - **Deploys and age.** The root layout registers `/sw.js?v=<commit served>` on every page but the TV screens
   (`WorkerRegistration`; nothing else does, and the alert settings wait for it). A new worker keeps the copies and
   their files. Once in its life each worker removes the pages of more than 7 days and the files no kept page needs,

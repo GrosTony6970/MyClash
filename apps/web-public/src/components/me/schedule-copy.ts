@@ -1,6 +1,5 @@
 import { clearStoredPasses } from '../../lib/event-pass';
 import { forgetKeptPages } from '../../lib/kept-pages';
-import { forgetMyEvents } from './my-events-copy';
 
 /**
  * The copy of a person's schedule this phone keeps, so the page still shows it
@@ -125,22 +124,25 @@ export function onDeparture(leave: () => void): () => void {
   };
 }
 
+/** What stays when a person leaves: the word of it, and how a TV screen is turned. */
+const OF_THE_PHONE = [DEPARTED, 'myclash:display:mirror'];
+
 /**
- * The ONE step for "the person on this phone is leaving, or is another one now": every Event's schedule,
- * every stored pass, the list of her Events and every kept page go.
+ * The ONE step for "the person on this phone is leaving, or is another one now": every kept page, every
+ * stored pass and every `myclash:` key go: the schedules, the list of her Events, the account, which people
+ * and groups she had open, when she read her messages. The privacy text (§9.1) says so: a new key goes too,
+ * unless it is named above.
  */
 export function forgetSchedules(store: Store | null = phoneStore()): void {
   departures += 1;
   forgetKeptPages();
-  forgetMyEvents();
   try {
     if (store) {
       const keys = Array.from({ length: store.length }, (_, index) => store.key(index));
       for (const key of keys) {
-        if (key?.startsWith(PREFIX)) store.removeItem(key);
+        if (key?.startsWith('myclash:') && !OF_THE_PHONE.includes(key)) store.removeItem(key);
       }
       clearStoredPasses(store);
-      store.removeItem(WHOSE);
       // Never the same value twice, or the other tabs would hear nothing: each page counts from 0.
       store.setItem(DEPARTED, `${Date.now()} ${Math.random()}`);
     }

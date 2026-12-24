@@ -289,8 +289,8 @@ production build with its network cut.
   All the pages our server draws share one count of 120 reads a minute at the API, so that is done every 10 minutes at
   most, not at each tap.
 - **A tap has no time limit in Next.** The 5-second rule needed a second half: with a copy on the phone, the worker
-  fails a tap whose answer has not all come. A reader who had left the page was pulled back to it, so each page left is
-  told to the worker. Proved in Chromium and in WebKit.
+  fails a tap whose answer has not all come. A reader who had turned away was pulled back to it, so the page
+  he is on is told to the worker, by browser tab. Proved in Chromium and in WebKit.
 - **"The page is good" is more than its status and its mark.** Most loaders turned a failed read into an empty list. Each
   now says that it failed, and the page is not kept.
 - **A sign-out on slow wifi** ended its own request, and the login stayed. It goes on behind the next page now.
@@ -298,10 +298,13 @@ production build with its network cut.
   departure, and a guest is noted as the phone's owner.
 - **The tabs of a Tournament that read in the browser** said "not decided yet" when their read failed. They say that they
   could not load.
-- **Not in a copy**: a Tournament's standings, Pool matches, final ranking and statistics, which the browser reads. A copy
+- **Not in a copy**: a Tournament's standings, Pool matches, final ranking and Statistics tab, which the browser reads. A copy
   of a running Tournament opens on Standings, which says that it could not load. Ruling 1760 accepts frozen standings:
   keeping their answers is a later slice, if the operator wants it.
-- **Known limits.** A copy outlives the right to see it (a Tournament back to draft) for 7 days at most. A page is kept in
+- **The privacy text named less than the phone keeps.** Which people and groups a reader had open, and when they last
+  read their messages, never left the phone. Every `myclash:` key of a person goes with them now.
+- **Known limits.** A tap whose request really fails after the reader turned away still loads its page (Next does that); so
+  does one still waiting while Back loads a whole page, in WebKit. A copy outlives the right to see it (a Tournament back to draft) for 7 days at most. A page is kept in
   the language it was loaded in. The banner tells the age of the page, and the schedule under it tells its own. A cold
   schedule of the personal space has no breaks (`useProgramme` keeps no copy). After a deploy met on bad wifi, the "No network" page of the version before can
   register that version again until the next page. A second tab left open during a sign-out on
