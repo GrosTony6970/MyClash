@@ -2811,7 +2811,8 @@ why, and since when. On strain it wakes the ops agent with `alert traffic` (1640
 - The run that was woken reads `traffic`, and says in plain words what was strained, since when, and the
   figures. If it is over by then, it says that too. When `traffic` was not read, that is the problem it
   reports.
-- The daily email is silent about traffic, unless there was a strain he was not told of.
+- The daily email is silent about traffic, unless there was a strain he was not told of: a call that failed
+  three times, or a strain kept silent by the 3 hours.
 
 **F. The door.** `GET /ops-agent/traffic`, copied field by field: numbers, times, and words of closed lists
 (the sites, the reasons, the container's service name). `traffic` joins `HEALTH_READS`; a failed read is a
@@ -2852,6 +2853,28 @@ kept and what never is), `SKILL.md`. The privacy policy does not change.
    should not.
 6. **The first year starts at his next redeploy.** The days before are not on the server.
 
+### After the build and the review (slice 8)
+
+A fresh review of the whole slice found no critical fault, and three important ones. Two are fixed:
+
+- **The last minute of a small redeploy counted as an ordinary one**, with its errors and its full
+  processor: a false alarm ten minutes later. A deploy that ended in a minute now marks it, and so does one
+  whose requests Traefik could only tell of afterwards.
+- **A second strain within 3 hours was never told**, not even in the daily email: "at most one alarm in 3
+  hours" had been read as "he knows". Told is now said of each strain.
+
+Also changed: a day whose requests were not read has no figures, never 0; "the server coped" needs 9 hours
+in 10 of the week to have been read; a restart of Traefik is read from its own start time; a file that
+cannot be read is put aside (`data/traffic.unread.json`), not written over; a strain over midnight is in
+both days.
+
+Named, not fixed:
+
+- **A wipe forgets what he was told.** The strains are in a file that a wipe leaves, and "told" is in Redis,
+  which it erases: a strain of the last 26 hours is then said once more, with the push. And one he was not
+  told of is said by each run of those 26 hours. The sign-ins have both faults too.
+- **A `restore.sh` started by hand on the server counts as load.** The runner knows only its own restores.
+
 ### Left to the builder (slice 8)
 
 - The exact wordings, the chart's sizes within `mc.css`, the names of the modules.
@@ -2879,6 +2902,13 @@ kept and what never is), `SKILL.md`. The privacy policy does not change.
 - Each test seen red with its guard removed. A local render at 1440, 1100 and 420 px (dark) and 1440 px (light).
 - In throwaway containers: the real Traefik and the runner's real image, a load that strains it, and the
   answer of `/traffic/now` before and after; the cost of one reading, in processor time.
+- Done 2026-12-24: `traffic-counts`, `-load`, `-strain`, `-book` and `traffic.test.mjs`,
+  `traefik-metrics-review.test.mjs`, `traffic-watch.test.ts`, `agent-traffic.service.test.ts`, the door's
+  walls, `ops-skill-traffic.test.mjs` and `ops-skill-dashboard-traffic-page.test.mjs`. In throwaway
+  containers, 3 requests a second with 1 in 10 broken: no strain for 10 minutes, then one, for "errors",
+  from its first minute; the container kept busy at its half processor was the one named; 1.2 s of
+  processor time in 12 minutes; no path, address or router name in the answer. A local render at 1440,
+  1100 and 420 px (dark) and 1440 px (light): no error, no page wider than a phone.
 - Live, after the operator's deploy: `200 traffic`; an hour's count agrees with the lines of Traefik's log for
   that hour (read in a watched session, with his yes).
 

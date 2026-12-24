@@ -21,6 +21,9 @@ This document records the production-review security posture for MyClash. It is 
 - An SSH sign-in whose account and key are not on `HOST_KNOWN_LOGINS` wakes the ops agent within
   minutes (`apps/api/src/workers/sign-in-watch.ts`). With no list nobody is checked, and the daily email
   says so. Somebody who is root can erase the log: the alarm is what helps then, not the page.
+- Traefik serves its counters inside the stack only (`:8080`, never published, held by `infra:review`).
+  They hold router names, status codes and numbers, no path and no address. The ops runner keeps
+  numbers by site and hour (`infra/ops-runner/traffic*.mjs`); a router's name does not leave it.
 - CORS is an explicit allowlist built by `buildCorsOrigins()`:
   - `https://${DOMAIN}`
   - `https://app.${DOMAIN}`
