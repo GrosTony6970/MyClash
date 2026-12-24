@@ -4398,8 +4398,9 @@ runner reads the host through read-only windows; one page, in place of "Host and
 
 ### Rulings — operator, 2026-12-23 and 2026-12-24: "You are next", a bout's alert follows its piste
 
-Taken one question at a time while the design was written, and 1706 to 1708 while its plan was
-reviewed against the code. Spec: `docs/superpowers/specs/2026-12-23-you-are-next-alert-design.md`.
+Taken one question at a time while the design was written, 1706 to 1708 while its plan was reviewed
+against the code, and 1709 at the review of its last slice. Built on 2026-12-24. Spec:
+`docs/superpowers/archive/specs/2026-12-23-you-are-next-alert-design.md`.
 **Rulings 1701 to 1799 belong to the track of the three features of 2026-12-23**: 1701 to 1739 this
 one, 1740 to 1759 head-to-head, 1760 to 1799 the public app with no network.
 

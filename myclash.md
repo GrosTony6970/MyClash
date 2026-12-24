@@ -76,7 +76,7 @@ It is designed around three convictions:
 - **Medals from HEMA Ratings**: type your HEMA Ratings number on your profile, then ask MyClash to look for your medals on your HEMA Ratings page. You tick the ones to add; nothing is added without you.
 - Download all your data, or delete your account.
 - **My Schedule**: unified view of fights, refereeing, workshops with conflict markers.
-- Push notifications for upcoming matches, workshops, schedule changes.
+- Push notifications for upcoming matches, workshops, schedule changes. The alert of a match follows its piste: on a late piste it says so, with how many bouts come first, and "You are next" goes out when the bout before starts. The same for a referee's duty.
 - Claimed fighters can change their login/contact email after confirming a link sent to the new address.
 - **Self-service AI insight**: save a personal BYOK AI key, then generate and publish/unpublish your own performance insight.
 
@@ -98,7 +98,7 @@ It is designed around three convictions:
 - **People Hub**: a persistent, cross-event personal directory. Follow people by their global identity (not just within one event) and organize them into named, reorderable groups — e.g. a coach's students — surfaced under `/me/follows`.
 - **Watchlist / group view** shows next-match / live-now / just-finished state for everyone you follow, per group, all in one screen.
 - Live Lice view: current and upcoming matches.
-- **Push notifications** when someone you follow is about to fight (claimed accounts only — verifies email ownership).
+- **Push notifications** when someone you follow is about to fight, and when they are next on their piste (claimed accounts only — verifies email ownership).
 - Live exchange feed during matches.
 - **TV and projector screens**: a scoreboard per bout, a screen per piste and one for the whole Event, with each fighter's cards and protests. A screen can swap sides, go fullscreen and stay awake.
 - **Event photos**: the Event's photo page, newest first, with a Report button on each photo. Anyone at the venue can send photos by scanning the QR poster, with no account.
@@ -130,7 +130,7 @@ Three tiers: super admin, platform admin and platform viewer (read only).
 1. Opens `app.myclash.fr/e/fal2026` on phone.
 2. Logs in (or already logged in from prior visit).
 3. Lands on their personal space: "Your next match — Pool A on Lice 1 at 10:30. Check in at registration desk."
-4. Throughout the day, gets push notifications 10 min before matches.
+4. Throughout the day, gets push notifications 10 min before matches; when their piste runs late or early, "You are next" as the bout before theirs starts.
 5. Between matches: opens My Schedule to see what's next, including their afternoon workshop.
 6. Has a free hour: opens FightBook, says "Free to spar now", and answers a request from a fighter she has never met.
 7. If their contact email changes, opens profile email settings, enters the new address, and confirms the link sent there.

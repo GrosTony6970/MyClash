@@ -1,9 +1,8 @@
 # "You are next": a bout's alert follows its piste — design
 
-Date: 2026-12-23. Status: approved by the operator on 2026-12-23, being built.
-Rulings 1701 to 1709 (`docs/notes/quick-wins-2026-10-08.md`); the plan is
-`docs/superpowers/plans/2026-12-24-you-are-next-alert.md`. The closing
-slice moves this file to `docs/superpowers/archive/specs/`.
+Date: 2026-12-23. Status: approved by the operator on 2026-12-23, **built on 2026-12-24**. Rulings 1701 to
+1709 (`docs/notes/quick-wins-2026-10-08.md`). `docs/ARCHITECTURE.md` §11ter says what the code does now; the
+closing notes at the end say where it differs from this text.
 
 ## In plain words
 
@@ -325,3 +324,27 @@ what it changes.
   owner).
 - The exact names of the four kinds, of the keys and of the files.
 - How the memory of a sent planned alert is stored on the job (`told`, or the worker's answer).
+
+## Closing notes (2026-12-24)
+
+What the build changed, and why. Each point was found by a review that read the code, or by a test.
+
+- **Three rulings came from contradictions in this design.** The break rule (E) silenced the message a late ring
+  had just promised (F). "Once per bout" silenced a bout moved to the afternoon (G). One skipped bout blocked
+  the piste for the day (H). A fourth came from a bracket crew: up to 16 rings at one's own table (I).
+- **"Over" is not "fought".** A Fighter marked absent at 08:00 forfeits all her bouts at once. Read as "the
+  piste has begun", that told the 09:00 Fighters "You are next" at 08:00. The piste begins with a Start or
+  with its first planned minute; `wasAttended` answers whether somebody came to a bout.
+- **An on-time piste read as late.** With 5-minute bouts and a 10-minute lead the alert fires at the exact start
+  of another bout: a bout counts as overdue 3 minutes after its time.
+- **`onMatchCompleted` is not called once per bout.** A Fighter or a team who goes out ends bouts on several
+  pistes and calls it once per Pool: every ended bout is handed to the step.
+- **A ring held back must be made up for.** An alert dropped at its minute (the bout was over then, or in play by
+  mistake) and whose bout waits again is replaced by "You are next", after a break too.
+- **A sent alert that stays in the queue changes every reader of that queue.** The names door, a tap on a follow
+  switch and a retime all took "a job is held" for "it still waits".
+- **Only a Start runs the step**, not a Resume nor a Reopen (call 11).
+- A team bout still alerts nobody of its teams (a non-goal since the team Tournaments); its referees are told.
+- **Left open, named in `docs/ARCHITECTURE.md` §11ter**: on a late piste, the two bouts fought after a skipped
+  one get no "next"; a shift of the plan by about 20 minutes or more reads as a break before the next bout. Each
+  keeps its planned ring.
