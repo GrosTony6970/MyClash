@@ -35,9 +35,9 @@ body {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  /* Hero_myclash.png carries the MyClash seal on its left third. The headline
-     sits on the left too, so the crop keeps the hall on the right; the logo is
-     already in the nav. */
+  /* The left third of Hero_myclash.png is plain dark, for the headline, and
+     holds no logo: a very wide screen showed half of it behind the words, and
+     the nav has it already. A narrower crop keeps the hall on the right. */
   object-position: right center;
   transform: scale(1.04);
   transition: transform 8s ease-out;
