@@ -530,7 +530,9 @@ services:
     # so nothing routes to it and only supabase-studio uses it: it is on
     # myclash-dbadmin alone (ruling 396), with db, Studio and Traefik (the edge).
     networks: [myclash-dbadmin]
-    mem_limit: 128m
+    # v1.1.1 peaks at 157 MB under load. At 128m it swapped, and turned unhealthy an hour after the
+    # deploy of 2026-12-23.
+    mem_limit: 256m
     cpus: 0.5
     logging:
       driver: json-file
