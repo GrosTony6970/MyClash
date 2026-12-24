@@ -819,7 +819,8 @@ export class OrganizerAIAssistantService {
    * 997, `closedReason`), even when `applied` is 0: an action that did not complete may still
    * have written part of its work (a schedule batch writes row by row), and a second Apply would run
    * that again. Generate Pools (0348) and Generate Bracket (0351) write all or nothing, but another
-   * action of the draft may have written.
+   * action of the draft may have written, and either one may have landed with its answer lost (ruling
+   * 1088): a second Apply would press again.
    *
    * The draft's page and the Platform log show the stored reason, so it is a refusal's words or
    * ours, never a message from below (`storedReason`): a failed read's can hold a value.

@@ -8,8 +8,13 @@ interface Answer {
   error: { code?: string; message?: string } | null;
 }
 
-/** The waits before the second try and the third: a restart of PostgREST takes a few seconds. */
-const WAITS_MS = [1_000, 3_000];
+/**
+ * The waits before the next try, about 10 seconds in all. Measured with ten warm connections in PostgREST:
+ * the connection of the write cut alone, the second try is answered. All ten cut, or the database restarted
+ * for a second: PostgREST draws one dead connection after another, and reads its schema again after 1, 2, 4
+ * and 8 seconds. It is back after 16, and these tries are all lost.
+ */
+const WAITS_MS = [1_000, 3_000, 6_000];
 
 const logger = new Logger('Database');
 
@@ -26,9 +31,10 @@ function unanswered({ data, error }: Answer): boolean {
 }
 
 /**
- * Sends one write of the database until it is answered: three tries at most (ruling 1088). ONLY for a
+ * Sends one write of the database until it is answered: four tries at most (ruling 1088). ONLY for a
  * function that knows its own call when it meets it again and answers `done` without writing
- * (`generate_bracket`, 0351; `generate_pools`, 0352): the first try may have landed, or may still be running.
+ * (`generate_bracket`, 0351; `generate_pools`, 0352): the first try may have landed, or may still be
+ * running.
  *
  * It answers what the last try answered. After a try with no answer, even a refusal by the next one does
  * not say that nothing was written: the first may have landed, and somebody changed it since.

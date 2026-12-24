@@ -78,18 +78,24 @@ describe('callUntilAnswered', () => {
     expect(logged).toEqual([]);
   });
 
-  it('three tries at most, after 1 and 3 seconds, each logged without the words of the database', async () => {
+  it('four tries at most, after 1, 3 and 6 seconds, each logged without the words of the database', async () => {
     const last = failed('', 400);
-    const { send, run } = calls(failed('08006', 503), failed('PGRST001', 503), last);
+    const { send, run } = calls(
+      failed('08006', 503),
+      failed('PGRST001', 503),
+      failed('57P01', 500),
+      last,
+    );
 
     expect(await run()).toBe(last);
 
-    expect(send).toHaveBeenCalledTimes(3);
-    expect(vi.mocked(pause).mock.calls).toEqual([[1_000], [3_000]]);
+    expect(send).toHaveBeenCalledTimes(4);
+    expect(vi.mocked(pause).mock.calls).toEqual([[1_000], [3_000], [6_000]]);
     expect(logged).toEqual([
-      'The call of generate_bracket got no answer (connection_failure (08006)), try 1 of 3: sent again in 1000 ms',
-      'The call of generate_bracket got no answer (postgrest_connection_error (PGRST001)), try 2 of 3: sent again in 3000 ms',
-      'The call of generate_bracket got no answer (no code), try 3 of 3',
+      'The call of generate_bracket got no answer (connection_failure (08006)), try 1 of 4: sent again in 1000 ms',
+      'The call of generate_bracket got no answer (postgrest_connection_error (PGRST001)), try 2 of 4: sent again in 3000 ms',
+      'The call of generate_bracket got no answer (admin_shutdown (57P01)), try 3 of 4: sent again in 6000 ms',
+      'The call of generate_bracket got no answer (no code), try 4 of 4',
     ]);
   });
 });

@@ -5,7 +5,7 @@ import { mockSupabase, type SupabaseRow } from '../../common/testing/supabase-ch
 import { withStampedRules } from './match-rules.fixtures';
 import { PhasesService } from './phases.service';
 
-// A lost answer is asked for again after 1 and 3 seconds: no test sleeps.
+// A lost answer is asked for again after a few seconds: no test sleeps.
 vi.mock('../../common/pause', () => ({ pause: vi.fn(async () => undefined) }));
 
 /**

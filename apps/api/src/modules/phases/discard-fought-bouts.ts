@@ -17,13 +17,13 @@ import { readEveryRowById } from '../../common/read-every-row-by-id';
  * each door alike.
  *
  * "Reads as fought" is the bout's STATUS: running, paused or completed
- * (`FOUGHT_STATUSES`). The bar is as wide as that list, no wider: a voided bout keeps its hits and does not count. The status route
- * no longer sets a bout back to `scheduled` (ruling 281).
+ * (`FOUGHT_STATUSES`). The bar is as wide as that list, no wider: a voided bout
+ * keeps its hits and does not count. The status route no longer sets a bout back to `scheduled` (ruling 281).
  *
  * "Delete bracket" deletes here (`deletePhaseWithItsRequests`). The other two
  * delete in the one write that makes the new Pools or the new bracket
- * (`generate_pools`, 0348; `generate_bracket`, 0351), which counts the fought
- * bouts again under its locks.
+ * (`generate_pools`, 0348 and 0352; `generate_bracket`, 0351), which counts the
+ * fought bouts again under its locks.
  */
 
 /** The 409 of the three doors: fought bouts would go, and the yes did not name their count. */
@@ -126,9 +126,9 @@ export async function deletePhaseWithItsRequests(
  * about to replace (rulings 276, 277): read before the write, which deletes them with their bouts, and
  * recorded and told only once it answered `done` (`recordDeletedWithBouts`), as the draw of a round
  * does. Closed before the write, a redraw that was then refused would have told who asked that her
- * request was rejected. The race: a request filed between this read and the write that lands goes with
- * its bout, untold. A lost answer stretches it: that write can be a second or a third try, seconds later
- * (`callUntilAnswered`).
+ * request was rejected. The races, between this read and the write that lands: a request filed goes with
+ * its bout, untold; one answered in Review is told twice, by its answer and then as rejected. A lost
+ * answer stretches the gap: that write can be a later try, up to ten seconds after (`callUntilAnswered`).
  */
 export async function requestsWaitingOnPhase(
   deps: { supabase: SupabaseService['service']; frozenResults?: FrozenResultsGuard },

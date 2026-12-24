@@ -5250,23 +5250,29 @@ refuses a slot without one of its keys.
 - **The history line is the write's own** (ruling 1088). `phase.bracket_regenerated` (who pressed, how many
   bouts went, how many of them were played) is inserted by `generate_bracket`, in its transaction: it stands
   exactly when the redraw does. A line that cannot be written stops the redraw. A first press writes none.
-- **The answer lost** (ruling 1088). For the bracket and the Pools alike. The connection can drop after the
+- **The answer lost** (ruling 1088), for the bracket and the Pools alike. The connection can drop after the
   database wrote and before the API reads `done`; PostgREST answers a cut at the commit as a 400 with an
   empty code. So the API makes the id of the new phase, and sends the same call again when nobody answered it
-  (`phases/call-until-answered.ts`): twice more at most, after 1 and 3 seconds. The function finds the phase of that id under its first lock and
-  answers `done` with nothing written, so the requests are recorded and told once. A refusal, a deadlock or a
-  statement ended by its time limit is an answer: never sent again.
-- **What stays open**, named. The API stops between the save and the telling, or every try is lost (a database
-  away for 6 seconds lost all three): the history line stands, but the requests have no line of their own and
-  who asked is not told, and the new Matches do not take a rules change of that moment. The last can
-  happen after a second `done` too: PostgREST finds its connections dead one by one, and the re-stamp, which is
-  only logged, can meet the next. Between two tries somebody deletes or replaces what was just made: the
-  second call is refused, or writes a first press again. A request filed during the tries goes untold. "Draw round 2 again" has its own write (`write_pool_round`),
-  with the same gap.
+  (`phases/call-until-answered.ts`): three times more at most, after 1, 3 and 6 seconds. The function finds
+  the phase of that id under its first lock and answers `done` with nothing written, so the requests are
+  recorded and told once. A refusal, a deadlock or a statement ended by its time limit is an answer: never
+  sent again.
+- **What the tries cover**, measured with ten warm connections in PostgREST. The connection of the write cut
+  alone: the second try is answered, after a second. All ten cut at once, or the database restarted for a
+  second: PostgREST waits 1, 2, 4, then 8 seconds before it is back, 16 in all, and every try is lost.
+- **What stays open**, named:
+  - The API stops between the save and the telling, or every try is lost. The history line stands, but the
+    requests have no line of their own and who asked is not told, and the new Matches do not take a rules
+    change of that moment. The last can happen after a second `done` too: PostgREST finds its connections
+    dead one by one, and the re-stamp, which is only logged, can meet the next.
+  - Between two tries somebody deletes or replaces what was just made: the second call is refused, or writes a
+    first press again.
+  - A request filed during the tries goes untold; one answered in Review during them is told twice.
+  - "Draw round 2 again" has its own write (`write_pool_round`), with the same gap.
 - **The locks**: the Tournament's row, the old bracket, its bouts by id. A second press waits on the first
   and finds its bracket: no page could repair two. The Tournament's row is held FOR NO KEY UPDATE, so a card
   given on a pad, which names the Tournament, does not wait (hard rule 3). The header of 0351 names what can
-  still end in a deadlock: a referee swap, the clear of the programme.
+  still end in a deadlock: a referee swap, and the programme placed, timed again or cleared.
 - **The refusals**, all 409. `bracket_exists`: an unforced press while a bracket stands. The Bracket page
   asks to overwrite it, by that code alone. `bracket_changed_meanwhile`: the bracket was replaced
   meanwhile, or Postgres ended the write in a deadlock. Nothing was changed, and the page says so in EN and

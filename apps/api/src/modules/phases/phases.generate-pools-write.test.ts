@@ -14,7 +14,7 @@ import {
 import { rulesOf, withStampedRules } from './match-rules.fixtures';
 import { PhasesService } from './phases.service';
 
-// A lost answer is asked for again after 1 and 3 seconds: no test sleeps.
+// A lost answer is asked for again after a few seconds: no test sleeps.
 vi.mock('../../common/pause', () => ({ pause: vi.fn(async () => undefined) }));
 
 /**
@@ -328,13 +328,13 @@ describe('Generate Pools: the correction requests on the old bouts (rulings 276,
     ]);
   });
 
-  it('every answer lost: a fault after three tries, and nobody is told', async () => {
-    const w = world({ refusal: [LOST, LOST_AT_COMMIT, LOST] });
+  it('every answer lost: a fault after four tries, and nobody is told', async () => {
+    const w = world({ refusal: [LOST, LOST_AT_COMMIT, LOST_AT_COMMIT, LOST] });
 
     expect((await thrownBy(w.press()))?.message).toBe(lostOf('the call of generate_pools'));
 
     expect(new Set(w.generated.calls.map((call) => call.p_phase)).size).toBe(1);
-    expect(w.generated.calls).toHaveLength(3);
+    expect(w.generated.calls).toHaveLength(4);
     expect(w.steps).toEqual([['read', 0]]);
   });
 

@@ -9,9 +9,9 @@ import { DEADLOCK } from './pool-round-writes';
 import { laterRoundDrawn } from './round-locks';
 
 /**
- * The one call of `generate_pools` (migrations 0348 and 0352, rulings 1083 and 1088), and the only writer of a generated
- * round 1: the phase it replaces goes, and the new one lands with every Pool, seat and bout, or
- * nothing changes. Every answer that is not `done` throws the 409 the Pools page reads.
+ * The one call of `generate_pools` (migrations 0348 and 0352, rulings 1083 and 1088), and the only
+ * writer of a generated round 1: the phase it replaces goes, and the new one lands with every Pool, seat
+ * and bout, or nothing changes. Every answer that is not `done` throws the 409 the Pools page reads.
  */
 
 /** A Pool to write: who sits in it, and its bouts, each side an entrant id. */
