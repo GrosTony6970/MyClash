@@ -1,7 +1,9 @@
 # The public app opens with no network — design
 
-Date: 2026-12-23. Status: design, waiting for the operator's approval. Nothing is built. The closing
-slice moves this file to `docs/superpowers/archive/specs/`.
+Date: 2026-12-23. Status: approved by the operator on 2026-12-23, being built. Rulings 1760 to 1763
+(`docs/notes/quick-wins-2026-10-08.md`). Plan:
+`docs/superpowers/plans/2026-12-24-public-app-no-network.md`, which corrects this text where the code proved it
+wrong. The closing slice moves this file to `docs/superpowers/archive/specs/`.
 
 ## In plain words
 
@@ -71,13 +73,13 @@ After this work:
 
 ## What the operator decided (2026-12-23)
 
-| #   | Story                                                                                                                                    | Decision                                                                                                                                                        |
-| --- | ---------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A   | Bob opens MyClash at the desk with no network, and gets the browser's error page.                                                        | **The pass, "my schedule" and the Event's pages he saw open with no network**, each marked with its time. Frozen standings on those pages are accepted.         |
-| B   | Bob had the live board open at 10:42 ("Martin 4, Dupont 2"). At 10:55 he opens it again, or that bout's page, no wifi.                   | **"The live scores need the network."** The live board and a bout's page are never shown from a copy.                                                           |
-| C   | The hall wifi is slow, not dead. A Tournament page starts to arrive, then stalls. A browser cannot swap a page that has started to show. | **On the kept pages the phone waits for the whole page**, and shows the copy after 5 seconds. Those pages lose their loading skeleton when the network is good. |
+| #        | Story                                                                                                                                    | Decision                                                                                                                                                        |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A (1760) | Bob opens MyClash at the desk with no network, and gets the browser's error page.                                                        | **The pass, "my schedule" and the Event's pages he saw open with no network**, each marked with its time. Frozen standings on those pages are accepted.         |
+| B (1761) | Bob had the live board open at 10:42 ("Martin 4, Dupont 2"). At 10:55 he opens it again, or that bout's page, no wifi.                   | **"The live scores need the network."** The live board and a bout's page are never shown from a copy.                                                           |
+| C (1762) | The hall wifi is slow, not dead. A Tournament page starts to arrive, then stalls. A browser cannot swap a page that has started to show. | **On the kept pages the phone waits for the whole page**, and shows the copy after 5 seconds. Those pages lose their loading skeleton when the network is good. |
 
-The ruling numbers are taken from the next free block when the first commit registers them.
+The numbers in brackets are the rulings, in the register.
 
 ## Goals
 
@@ -229,9 +231,8 @@ keeps asking for the permission and the push address; it no longer registers the
 5. The fighters directory, a fighter's page and the leagues pages need the network.
 6. A person's page and a Workshop's own page need the network in this work.
 7. The banner's time is the phone's clock, like the schedule's "Updated 10:42".
-8. The privacy page says what the phone keeps. The builder reads
-   `apps/web-marketing/src/pages/privacypolicy.astro` and adds a line if it lists what is stored on
-   a device.
+8. The privacy page says what the phone keeps, in both languages, with a new version of the text: every
+   account accepts it again (ruling 1763).
 9. A stored pass is removed when its person leaves the phone.
 10. `/`, the list of Events, is kept: the home-screen icon opens it.
 11. The login pages and the forms show the "No network" page with no network. They are never kept.

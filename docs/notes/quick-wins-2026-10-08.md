@@ -4427,6 +4427,18 @@ Taken while the design was written. Built on 2026-12-24. Spec:
 | 1740   | Only fought bouts count. A forfeit given before the bout started is listed, marked "forfeit", and not counted. A bout that a forfeit stopped after it started counts. |
 | 1741   | The count comes from open Events, as the career statistics. A bout of a CLUB Event is listed, marked "club", and not counted.                                         |
 
+### Rulings — operator, 2026-12-23 and 2026-12-24: the public app opens with no network
+
+1760 to 1762 were taken while the design was written, 1763 while its plan was reviewed. The block 1760 to 1799
+is this one's.
+
+| Ruling | Ruling                                                                                                                                                         |
+| ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1760   | The pass, "my schedule" and the Event's pages the reader opened open with no network, each marked with its time. Frozen standings on those pages are accepted. |
+| 1761   | "The live scores need the network." The live board and a bout's page are never shown from a copy.                                                              |
+| 1762   | On the kept pages the phone waits for the whole page, and shows the copy after 5 seconds. Those pages lose their loading spinner when the network is good.     |
+| 1763   | The privacy text says what the phone keeps and when it goes, with a new version: every account is asked to accept it again.                                    |
+
 ### Rulings — operator, 2026-12-13 to 2026-12-18: the multi-weapon team Tournament (the armoury)
 
 Lyon AMHE's team relay, where each Fighter rolls for her weapon before a Match. Taken from the
