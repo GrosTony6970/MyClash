@@ -4,7 +4,7 @@
  * The page is drawn on the SERVER: `scripts/e2e-server-api-stub-head-to-head.mjs` answers its read.
  */
 import { test, expect } from '@playwright/test';
-import { expectNoCriticalAxeViolations, stubPublicApi } from './helpers';
+import { expectNoCriticalAxeViolations, stubPublicApi, waitForPageMain } from './helpers';
 import { PUBLIC } from './public-pages-stub';
 
 const BOUT = '/e/test-event/match/bout-1';
@@ -42,4 +42,20 @@ test('a bout says how many times its two fighters met, and opens the bout before
   await expect(page.getByRole('link', { name: 'Back', exact: true })).toHaveAttribute('href', BOUT);
   // Nothing to show for that one: no block.
   await expect(page.getByTestId('head-to-head')).toHaveCount(0);
+});
+
+test('a bout has a main landmark, and "Skip to main content" lands on it', async ({ page }) => {
+  await stubPublicApi(page);
+  await page.goto(`${PUBLIC}${BOUT}`);
+  await waitForPageMain(page);
+  const main = page.getByRole('main');
+  await expect(main).toHaveCount(1);
+  // The whole bout is in it: the board and the bouts of its two fighters.
+  await expect(main).toContainText('Jean Dupont');
+  await expect(main.getByTestId('head-to-head')).toBeVisible();
+
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('link', { name: /skip to main content/i })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(main).toBeFocused();
 });

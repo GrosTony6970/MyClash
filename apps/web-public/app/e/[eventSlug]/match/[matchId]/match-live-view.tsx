@@ -315,7 +315,7 @@ export function MatchLiveView({
   });
 
   return (
-    <div className="mx-auto max-w-lg px-4 py-6">
+    <main id="main-content" tabIndex={-1} className="mx-auto max-w-lg px-4 py-6">
       <div className="mb-4 flex items-center justify-between gap-3">
         {/* In a box of its own: the link aligns itself to the top of a row. */}
         <div>
@@ -360,6 +360,6 @@ export function MatchLiveView({
         initial={initialHeadToHead}
         returnTo={sharePath}
       />
-    </div>
+    </main>
   );
 }
