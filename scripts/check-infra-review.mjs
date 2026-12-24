@@ -71,6 +71,7 @@ import {
   restoreRestartFindings,
 } from './lib/ops-runner-mount-review.mjs';
 import { createPinnedReader, isMissingPinnedFile } from './lib/pinned-file.mjs';
+import { traefikMetricsFindings } from './lib/traefik-metrics-review.mjs';
 import {
   realtimeServiceFindings,
   restoreGuardFindings,
@@ -925,6 +926,10 @@ for (const [label, service, routerCompose, wsRouterName] of [
   );
   assertionsRun += 4;
 }
+
+// Ruling 1637: Traefik counts its requests on a port that is never published.
+errors.push(...traefikMetricsFindings(services.get('traefik') ?? ''));
+assertionsRun += 1;
 
 // Ruling 420: Realtime's other /api routes are its tenant management, which takes any token
 // signed with API_JWT_SECRET (the anon key's secret until ruling 424). No edge path may reach them: exactly

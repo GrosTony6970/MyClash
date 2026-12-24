@@ -1,21 +1,14 @@
 import { createHash } from 'node:crypto';
+import type { WakeNotice, WakeNotices } from './wake-notice-state';
 
 /**
  * Which unlisted sign-ins the operator was told of (ops dashboard slice 9, ruling 1632). The worker
- * writes it (`workers/sign-in-watch.ts`), the ops agent's door reads it. Apart from the wake-up's own
- * state, which forgets a key as soon as one read misses it.
+ * writes it (`workers/sign-in-watch.ts`), the ops agent's door reads it.
  */
 export const SIGN_IN_STATE_KEY = 'ops-agent:sign-ins';
 
-export interface SignInNotice {
-  /** When the ops agent was woken for this account (ISO); null while no call has answered. */
-  toldAt: string | null;
-  /** The calls made since the last one that answered, and when the last was made. */
-  tries: number;
-  triedAt: string;
-}
 /** By `accountHash`: a name of the server's accounts is never kept here. */
-export type SignInState = Record<string, SignInNotice>;
+export type SignInState = WakeNotices;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -24,7 +17,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  * those of the day after it (ruling 1632: one push per account per day; the later ones are in the
  * next email). By the sign-in's own time: asked by today's, yesterday's would ring again.
  */
-export const isCovered = (notice: SignInNotice | undefined, at: number): boolean =>
+export const isCovered = (notice: WakeNotice | undefined, at: number): boolean =>
   !!notice?.toldAt && at - Date.parse(notice.toldAt) < DAY_MS;
 
 /** `null` is an account whose name has an odd shape: they all share one notice. */

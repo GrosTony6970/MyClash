@@ -13,6 +13,7 @@ import { AgentKeyGuard } from './agent-key.guard';
 import { AgentKeysService } from './agent-keys.service';
 import { AgentLogsService } from './agent-logs.service';
 import { AgentServerService } from './agent-server.service';
+import { AgentTrafficService } from './agent-traffic.service';
 import { AgentWaitingService } from './agent-waiting.service';
 import { OpsAgentController } from './ops-agent.controller';
 
@@ -45,6 +46,11 @@ import { OpsAgentController } from './ops-agent.controller';
     {
       provide: AgentServerService,
       useFactory: (traces: OpsAgentTraceReader) => new AgentServerService(traces),
+      inject: [OpsAgentTraceReader],
+    },
+    {
+      provide: AgentTrafficService,
+      useFactory: (traces: OpsAgentTraceReader) => new AgentTrafficService(traces),
       inject: [OpsAgentTraceReader],
     },
   ],

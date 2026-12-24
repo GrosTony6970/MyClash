@@ -68,6 +68,13 @@ services:
       # A link's token rides in the query (`?token=…`): the access log writes the path only.
       # Traefik keeps or drops all query parameters, never one.
       - --accesslog.fields.queryparameters.defaultmode=drop
+      # Traefik counts its own requests, by router: numbers only, no path and no address. The ops
+      # runner reads them on the internal entrypoint `--ping` opens (:8080, never published) for the
+      # dashboard's Web traffic page (ruling 1637). The one bucket is the limit of a slow answer.
+      - --metrics.prometheus=true
+      - --metrics.prometheus.addrouterslabels=true
+      - --metrics.prometheus.addserviceslabels=false
+      - --metrics.prometheus.buckets=1
       - --log=true
       - --log.level=INFO
     ports:

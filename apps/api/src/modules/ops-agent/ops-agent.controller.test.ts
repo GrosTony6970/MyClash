@@ -71,18 +71,20 @@ function build() {
     use.ci as never,
     use.waiting as never,
     use.server as never,
+    use.traffic as never,
   );
   const reads = { runtime, host, versions, backups, tls };
   return { controller, runner, eventsLive, systemActions, use, ...reads, ...history };
 }
 
-/** Slices 6, 7 and 9: these services mask their own answer, so the controller passes it on as it is. */
+/** Slices 6 to 9: these services mask their own answer, so the controller passes it on as it is. */
 function maskedDoubles() {
   return {
     activity: { read: vi.fn().mockResolvedValue({ activePeople: 18 }) },
     ci: { read: vi.fn().mockResolvedValue({ main: { read: 'ok' } }) },
     waiting: { read: vi.fn().mockResolvedValue({ generatedAt: 'now' }) },
     server: { read: vi.fn().mockResolvedValue({ state: { read: 'failed' } }) },
+    traffic: { read: vi.fn().mockResolvedValue({ hours: [] }) },
   };
 }
 
@@ -234,7 +236,8 @@ describe('OpsAgentController', () => {
     await expect(controller.ci()).resolves.toEqual({ main: { read: 'ok' } });
     await expect(controller.waiting()).resolves.toEqual({ generatedAt: 'now' });
     await expect(controller.server()).resolves.toEqual({ state: { read: 'failed' } });
-    expect(Object.values(use).map(({ read }) => read.mock.calls)).toEqual([[[]], [[]], [[]], [[]]]);
+    await expect(controller.traffic()).resolves.toEqual({ hours: [] });
+    for (const { read } of Object.values(use)) expect(read.mock.calls).toEqual([[]]);
   });
 
   it('health history reads the 7 days the table keeps, masked, with no recipient', async () => {

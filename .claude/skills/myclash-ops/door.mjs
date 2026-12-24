@@ -61,6 +61,9 @@ export const HEALTH_READS = Object.freeze([
   // and the dashboard's page of that name (slice 9): a failed read is a note, but in a run that the
   // 5-minute check started for a sign-in (SKILL.md §2).
   'server',
+  // How busy MyClash was and whether the server coped, for the dashboard's Web traffic page (slice 8):
+  // a failed read is a note, but in a run that the 5-minute check started for a strain.
+  'traffic',
 ]);
 
 /** The door's routes, as `ops-agent.controller.ts` declares them (a test holds the two equal). */

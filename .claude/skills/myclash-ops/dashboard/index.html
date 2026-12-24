@@ -30,6 +30,7 @@
       <a href="#certificates"><svg class="mc-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="16" r="1"/><rect x="3" y="10" width="18" height="12" rx="2"/><path d="M7 10V7a5 5 0 0 1 10 0v3"/></svg><span>Certificates</span><span class="mc-badge" data-draw="nav-cert" data-source="nav" data-field="certDays" data-row="0"></span></a>
       <a href="#uptime"><svg class="mc-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 20h.01"/><path d="M7 20v-4"/><path d="M12 20v-8"/><path d="M17 20V8"/><path d="M22 4v16"/></svg><span>Uptime</span></a>
       <a href="#history"><svg class="mc-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="m19 9-5 5-4-4-3 3"/></svg><span>History</span></a>
+      <a href="#traffic"><svg class="mc-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M8 17v-3"/><path d="M13 17V7"/><path d="M18 17v-6"/></svg><span>Web traffic</span></a>
       <a href="#activity"><svg class="mc-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg><span>Activity</span></a>
       <a href="#logs"><svg class="mc-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 12h-5"/><path d="M15 8h-5"/><path d="M19 17V5a2 2 0 0 0-2-2H4"/><path d="M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3"/></svg><span>Logs</span><span class="mc-badge" data-draw="nav-logs" data-source="nav" data-field="logErrors" data-row="0"></span></a>
       <p class="mc-group">Security</p>
@@ -290,6 +291,69 @@
           </table>
         </div>
       </details>
+    </div>
+  </section>
+
+  <section id="traffic" class="mc-page" hidden>
+    <h2 class="mc-h">Web traffic</h2>
+    <p class="mc-lead">How busy MyClash was, and whether the server coped. It counts requests: a page makes several, and robots and the platform's own checks are in them. Times in Paris.</p>
+    <span data-draw="traffic-state" data-source="traffic"></span>
+    <p data-traffic-when="missing" hidden>Not in this snapshot: the next run reads the web traffic.</p>
+    <p data-traffic-when="failed" hidden>Not read: the run could not read the web traffic; the round's notes say why.</p>
+    <div class="mc-traffic">
+      <p class="mc-use-lead" data-draw="traffic-lead" data-source="traffic" data-field="lead" data-row="0">—</p>
+      <p class="mc-traffic-verdict" data-draw="traffic-verdict" data-source="traffic" data-field="verdict" data-row="0">—</p>
+      <p class="mc-muted" data-draw="traffic-since" data-source="traffic" data-field="since" data-row="0"></p>
+      <div class="mc-strip">
+       <div class="mc-cells" id="mc-traffic-cells">
+        <div class="mc-cell"><span data-draw="traffic-tone" data-source="traffic" data-tile="requests"></span><span class="mc-cell-label">Peak hour</span><span class="mc-big" data-draw="traffic-requests" data-source="traffic" data-field="requests" data-row="0">—</span><span class="mc-cell-text" data-draw="traffic-requests-text" data-source="traffic" data-field="requestsText" data-row="0">—</span></div>
+        <div class="mc-cell"><span data-draw="traffic-tone" data-source="traffic" data-tile="cpu"></span><span class="mc-cell-label">Processor then</span><span class="mc-big" data-draw="traffic-cpu" data-source="traffic" data-field="cpu" data-row="0">—</span><span class="mc-cell-text" data-draw="traffic-cpu-text" data-source="traffic" data-field="cpuText" data-row="0">—</span></div>
+        <div class="mc-cell"><span data-draw="traffic-tone" data-source="traffic" data-tile="slow"></span><span class="mc-cell-label">Slow answers then</span><span class="mc-big" data-draw="traffic-slow" data-source="traffic" data-field="slow" data-row="0">—</span><span class="mc-cell-text" data-draw="traffic-slow-text" data-source="traffic" data-field="slowText" data-row="0">—</span></div>
+        <div class="mc-cell"><span data-draw="traffic-tone" data-source="traffic" data-tile="errors"></span><span class="mc-cell-label">Errors then</span><span class="mc-big" data-draw="traffic-errors" data-source="traffic" data-field="errors" data-row="0">—</span><span class="mc-cell-text" data-draw="traffic-errors-text" data-source="traffic" data-field="errorsText" data-row="0">—</span></div>
+       </div>
+      </div>
+      <h3>The last 7 days, hour by hour</h3>
+      <div class="mc-hist-card">
+        <div class="mc-traffic-chart"><h4>Requests per hour</h4><div data-draw="traffic-chart" data-source="trafficCharts trafficHours" data-figure="requests"></div></div>
+        <div class="mc-traffic-chart"><h4>Processor, the busiest minute of the hour</h4><div data-draw="traffic-chart" data-source="trafficCharts trafficHours" data-figure="cpu"></div></div>
+        <div class="mc-traffic-chart"><h4>Slow answers, over 1 second</h4><div data-draw="traffic-chart" data-source="trafficCharts trafficHours" data-figure="slow"></div></div>
+        <div data-draw="traffic-days" data-source="trafficHours"></div>
+        <p class="mc-muted">An orange bar is an hour when the server was strained. A pale one had a deploy or a restore, whose load is left out. A gap was not read. The dashed line is the limit of the processor.</p>
+      </div>
+      <p data-draw="traffic-nearest" data-source="traffic" data-field="nearest" data-row="0"></p>
+      <details class="mc-hist-table">
+        <summary>Show as a table</summary>
+        <div class="mc-scroll">
+          <table id="mc-traffic-hours" data-source="trafficTable" data-row-key="hour">
+            <thead><tr><th data-field="hour">Hour (Paris)</th><th data-field="requests">Requests</th><th data-field="cpu">Processor</th><th data-field="memory">Memory</th><th data-field="slow">Slow answers</th><th data-field="errors">Errors</th><th data-field="note">Note</th></tr></thead>
+            <tbody data-draw="traffic-hour-rows"></tbody>
+          </table>
+        </div>
+      </details>
+      <h3>Busiest days, kept for a year</h3>
+      <div class="mc-scroll">
+        <table id="mc-traffic-busiest" data-source="trafficBusiest" data-row-key="key">
+          <thead><tr><th data-field="day">Day</th><th data-field="peak">Peak hour</th><th data-field="requests">Requests that day</th><th data-field="cpu">Processor</th><th data-field="memory">Memory</th><th data-field="slow">Slow answers</th><th data-field="errors">Errors</th><th data-field="verdict">The server</th></tr></thead>
+          <tbody data-draw="traffic-busiest-rows"></tbody>
+        </table>
+      </div>
+      <details class="mc-hist-table">
+        <summary>Show every day</summary>
+        <div class="mc-scroll">
+          <table id="mc-traffic-days" data-source="trafficDays" data-row-key="key">
+            <thead><tr><th data-field="day">Day</th><th data-field="peak">Peak hour</th><th data-field="requests">Requests that day</th><th data-field="cpu">Processor</th><th data-field="memory">Memory</th><th data-field="slow">Slow answers</th><th data-field="errors">Errors</th><th data-field="verdict">The server</th></tr></thead>
+            <tbody data-draw="traffic-day-rows"></tbody>
+          </table>
+        </div>
+      </details>
+      <h3>Where it went, last 7 days</h3>
+      <div class="mc-scroll">
+        <table id="mc-traffic-sites" data-source="trafficSites" data-row-key="site">
+          <thead><tr><th data-field="site">Site</th><th data-field="requests">Requests</th><th data-field="slow">Slow answers</th><th data-field="errors">Errors</th></tr></thead>
+          <tbody data-draw="traffic-site-rows"></tbody>
+        </table>
+      </div>
+      <p class="mc-muted" data-draw="traffic-at" data-source="traffic" data-field="at" data-row="0"></p>
     </div>
   </section>
 
@@ -1425,6 +1489,106 @@
     },
   });
 
+  // Web traffic (slice 8, rulings 1633-1640): requests, never people. The run's script wrote the first
+  // lines: the email of a strain says the same words (dashboard-traffic.mjs).
+
+  const trafficOf = (snapshot) => obj(snapshot)?.traffic;
+  const percentText = (v) => `${v} %`;
+  const NOT_COUNTED = 'not read';
+  const toneOver = (value, limit) => (num(value) === null ? null : value > limit ? 'warn' : 'ok');
+  dash.calc('traffic', {
+    inputs: ['snapshot'],
+    title: 'How busy it was',
+    description: 'The busiest hour of the last 7 days with its load, and whether the server coped in the whole week: the sentences and four figures of the Web traffic page.',
+    fn: (snapshot) => {
+      const t = trafficOf(snapshot);
+      if (!ok(t)) return [{ read: t ? 'failed' : 'missing' }];
+      const { peak, words, limits } = t;
+      const said = (value, format) => (num(value) === null ? NOT_COUNTED : format(value));
+      return [{
+        read: 'ok', ...words, verdictTone: words.tone,
+        requests: said(peak?.requests, thousands), requestsText: peak ? `requests, ${HOUR_TEXT.format(Date.parse(peak.hour)).replace(',', '')}` : NOT_COUNTED, requestsTone: null,
+        cpu: said(peak?.cpu, percentText), cpuText: `Memory ${said(peak?.memory, percentText)}`, cpuTone: toneOver(peak?.cpu, limits.processorPercent),
+        slow: said(peak?.slowPercent, percentText), slowText: 'took longer than 1 second', slowTone: toneOver(peak?.slowPercent, limits.slowPercent),
+        errors: said(peak?.errors, thousands), errorsText: peak ? `of ${many(peak.requests, 'request')}` : NOT_COUNTED,
+        errorsTone: peak ? toneOver(peak.requests > 0 ? (peak.errors / peak.requests) * 100 : 0, limits.errorPercent) : null,
+        at: `Read ${when(t.generatedAt)} (Paris).`,
+      }];
+    },
+  });
+  dash.calc('trafficHours', {
+    inputs: ['snapshot'],
+    title: 'Web traffic by hour',
+    description: 'The last 7 days, one slot per hour (168): the requests, the highest processor and memory of a minute, the share of slow answers, the errors; an hour that was not read holds nulls.',
+    fn: (snapshot) => {
+      const t = trafficOf(snapshot);
+      if (!ok(t)) return [];
+      const byHour = new Map(t.hours.map((r) => [Date.parse(r.hour), r]));
+      const last = Math.floor(Date.parse(t.generatedAt) / HOUR_MS) * HOUR_MS;
+      return Array.from({ length: SLOTS }, (_, i) => {
+        const at = last - (SLOTS - 1 - i) * HOUR_MS;
+        const r = byHour.get(at);
+        return { i, hour: new Date(at).toISOString(), requests: num(r?.requests), cpu: num(r?.cpu), memory: num(r?.memory), slow: num(r?.slowPercent), errors: num(r?.errors), read: r?.read ?? 0, marked: r?.marked ?? 0, strained: r?.strained === true };
+      });
+    },
+  });
+  /** The three charts, on one time line (ruling 1638). `least`: the lowest top, so a calm week looks calm. */
+  const TRAFFIC_CHARTS = [
+    { figure: 'requests', title: 'Requests per hour', least: 100, fmt: (v) => many(v, 'request') },
+    { figure: 'cpu', title: 'Processor', least: 100, limit: 'processorPercent', fmt: percentText },
+    { figure: 'slow', title: 'Slow answers', least: 5, fmt: percentText },
+  ];
+  dash.calc('trafficCharts', {
+    inputs: ['trafficHours', 'snapshot'],
+    title: 'Web traffic charts',
+    description: 'One row per chart of the Web traffic page: its 168 values, its top, its limit, its highest value, and a sentence for a screen reader.',
+    fn: (slots, snapshot) => (!slots.length ? [] : TRAFFIC_CHARTS.map((c) => {
+      const values = slots.map((s) => s[c.figure]);
+      const read = values.filter((v) => v !== null);
+      const highest = read.length ? Math.max(...read) : null;
+      return {
+        figure: c.figure, values, top: Math.max(c.least, highest ?? 0), limit: c.limit ? trafficOf(snapshot).limits[c.limit] : null,
+        highest: highest === null ? NOT_COUNTED : `highest ${c.fmt(highest)}`,
+        label: highest === null ? `${c.title}: nothing read in these 7 days.` : `${c.title}, 168 hours: the highest is ${c.fmt(highest)}.`,
+      };
+    })),
+  });
+  const hourNote = (s) => [s.strained && 'strained', s.marked > 0 && 'deploy or restore', s.read < 50 && `${s.read} minutes read`].filter(Boolean).join(', ');
+  dash.calc('trafficTable', {
+    inputs: ['trafficHours'],
+    title: 'Web traffic as a table',
+    description: 'The hours of the last 7 days that were read, newest first, each figure as the page writes it.',
+    fn: (slots) => slots.filter((s) => s.requests !== null || s.cpu !== null).reverse().map((s) => ({
+      hour: when(s.hour), requests: orDash(s.requests, thousands), cpu: orDash(s.cpu, percentText), memory: orDash(s.memory, percentText), slow: orDash(s.slow, percentText), errors: orDash(s.errors, thousands), note: hourNote(s),
+    })),
+  });
+  const DAY_LONG = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+  const trafficDay = (d) => ({
+    key: d.day, day: DAY_LONG.format(Date.parse(d.day)).replace(',', ''),
+    peak: d.peakHour && num(d.peakRequests) !== null ? `${thousands(d.peakRequests)} at ${inParis(d.peakHour, { hour: '2-digit', minute: '2-digit' })}` : null,
+    requests: orDash(d.requests, thousands), cpu: orDash(d.cpu, percentText), memory: orDash(d.memory, percentText), slow: orDash(d.slowPercent, percentText), errors: orDash(d.errors, thousands),
+    strained: d.strained > 0, verdict: d.strained > 0 ? `strained ${d.strained} min` : num(d.cpu) === null ? 'not known' : 'coped',
+  });
+  const trafficDays = (snapshot) => (ok(trafficOf(snapshot)) ? trafficOf(snapshot).days : []);
+  dash.calc('trafficBusiest', {
+    inputs: ['snapshot'],
+    title: 'The busiest days',
+    description: 'The 20 days of the last year with the busiest hour, the busiest first, and whether the server coped.',
+    fn: (snapshot) => trafficDays(snapshot).filter((d) => num(d.peakRequests) !== null).sort((a, b) => b.peakRequests - a.peakRequests).slice(0, 20).map(trafficDay),
+  });
+  dash.calc('trafficDays', {
+    inputs: ['snapshot'],
+    title: 'Every day',
+    description: 'Each day of the last year that was counted, newest first.',
+    fn: (snapshot) => [...trafficDays(snapshot)].reverse().map(trafficDay),
+  });
+  dash.calc('trafficSites', {
+    inputs: ['snapshot'],
+    title: 'Requests by site',
+    description: 'The requests of the last 7 days by site, with the share of slow answers and the server errors.',
+    fn: (snapshot) => (ok(trafficOf(snapshot)) ? trafficOf(snapshot).sites.map((s) => ({ site: s.site, requests: thousands(s.requests), slow: orDash(s.slowPercent, percentText), errors: thousands(s.errors) })) : []),
+  });
+
   // The server under the containers (slice 9). The run's script wrote the first line, what to do and
   // what it means: the morning email says the same words (dashboard-server.mjs).
 
@@ -2031,15 +2195,15 @@
     el.replaceChildren(...monitors.data.map(monitorCard));
   });
 
-  // The History page's drawings (slice 4, ruling 1041). The hovered hour travels as one event on
-  // the page (`mc-hour`); each drawing listens for it and moves only what it made itself.
+  // The drawings of History (slice 4, ruling 1041) and Web traffic (slice 8). The hovered hour travels
+  // as one event on their page (`mc-hour`); each drawing listens for it and moves only what it made itself.
   const para = (className, words) => { const p = document.createElement('p'); p.className = className; p.textContent = words; return p; };
   const PARIS_DAY = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', weekday: 'short' });
   const PARIS_HOUR = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', hour: '2-digit', hourCycle: 'h23' });
   const hourListeners = new Map();
   /** `handler` hears the hovered hour for `el`, in place of what its last drawing listened with. */
   function onHour(el, handler) {
-    const page = document.getElementById('history');
+    const page = el.closest('section');
     if (hourListeners.has(el)) page.removeEventListener('mc-hour', hourListeners.get(el));
     hourListeners.delete(el);
     if (!handler) return;
@@ -2051,7 +2215,7 @@
    * tap (a finger lifts and "leaves" at once) keeps it until the next tap.
    */
   function pointsAnHour(target, figure) {
-    const say = (i) => document.getElementById('history').dispatchEvent(new CustomEvent('mc-hour', { detail: { i, figure } }));
+    const say = (i) => target.closest('section').dispatchEvent(new CustomEvent('mc-hour', { detail: { i, figure } }));
     const at = (e) => {
       const r = target.getBoundingClientRect();
       if (r.width > 0) say(Math.min(SLOTS - 1, Math.max(0, Math.floor(((e.clientX - r.left) / r.width) * SLOTS))));
@@ -2059,6 +2223,42 @@
     target.addEventListener('pointermove', at);
     target.addEventListener('pointerdown', at);
     target.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'touch' && e.pointerType !== 'pen') say(null); });
+  }
+  /** The first letters of each day, at its midnight in Paris. */
+  function dayMarks(slots) {
+    const days = document.createElement('div');
+    days.className = 'mc-hist-days';
+    slots.forEach((s, i) => {
+      if (PARIS_HOUR.format(Date.parse(s.hour)) !== '00') return;
+      const day = document.createElement('span');
+      day.textContent = PARIS_DAY.format(Date.parse(s.hour));
+      day.style.left = `${(i / SLOTS) * 100}%`;
+      days.append(day);
+    });
+    return days;
+  }
+  /** A chart's empty drawing over 168 hours, with its dashed limit; `y` places a value, `hover` goes last. */
+  function hourSvg({ label, limit, top }) {
+    const height = 60;
+    const y = (v) => (height - 2 - Math.min(1, Math.max(0, v / top)) * (height - 4)).toFixed(2);
+    const svg = svgEl('svg', { class: 'mc-hist-svg', viewBox: `0 0 ${SLOTS} ${height}`, preserveAspectRatio: 'none', role: 'img', 'aria-label': label });
+    if (limit !== null) svg.append(svgEl('line', { class: 'mc-hist-limit', x1: 0, x2: SLOTS, y1: y(limit), y2: y(limit) }));
+    return { svg, y, height, hover: svgEl('line', { class: 'mc-hist-hover', x1: 0, x2: 0, y1: 0, y2: height }) };
+  }
+  /** The line of the values, broken where one was not read. */
+  function hourPath(values, y) {
+    let d = '';
+    let pen = false;
+    values.forEach((v, i) => {
+      if (v === null) { pen = false; return; }
+      d += `${pen ? 'L' : 'M'}${i + 0.5} ${y(v)} `;
+      pen = true;
+    });
+    return d.trim();
+  }
+  function moveHover(hover, i) {
+    hover.classList.toggle('mc-on', i !== null);
+    if (i !== null) { hover.setAttribute('x1', i + 0.5); hover.setAttribute('x2', i + 0.5); }
   }
   const historySlots = () => { const d = dash.data('history'); return d.status === 'ok' && d.data[0]?.read === 'ok' ? d.data : []; };
 
@@ -2082,16 +2282,7 @@
     bar.append(...slots.map((s) => { const span = document.createElement('span'); span.className = `mc-hist-slot ${s.status ? toneClass(s.status) : 'mc-hist-slot-empty'}`; return span; }));
     const hover = document.createElement('span');
     hover.className = 'mc-hist-hover';
-    const days = document.createElement('div');
-    days.className = 'mc-hist-days';
-    slots.forEach((s, i) => {
-      if (PARIS_HOUR.format(Date.parse(s.hour)) !== '00') return;
-      const day = document.createElement('span');
-      day.textContent = PARIS_DAY.format(Date.parse(s.hour));
-      day.style.left = `${(i / SLOTS) * 100}%`;
-      days.append(day);
-    });
-    el.replaceChildren(bar, hover, days);
+    el.replaceChildren(bar, hover, dayMarks(slots));
     pointsAnHour(bar, null);
     onHour(el, (e) => {
       const { i } = e.detail;
@@ -2106,19 +2297,9 @@
     const c = charts.status === 'ok' ? charts.data.find((r) => r.figure === figure) : null;
     if (!c) { el.replaceChildren(); onHour(el, null); return; }
     const slots = historySlots();
-    const H = 60;
-    const y = (v) => (H - 2 - Math.min(1, Math.max(0, v / c.top)) * (H - 4)).toFixed(2);
-    let d = '';
-    let pen = false;
-    c.values.forEach((v, i) => {
-      if (v === null) { pen = false; return; }
-      d += `${pen ? 'L' : 'M'}${i + 0.5} ${y(v)} `;
-      pen = true;
-    });
-    const svg = svgEl('svg', { class: 'mc-hist-svg', viewBox: `0 0 ${SLOTS} ${H}`, preserveAspectRatio: 'none', role: 'img', 'aria-label': c.label });
-    if (c.limit !== null) svg.append(svgEl('line', { class: 'mc-hist-limit', x1: 0, x2: SLOTS, y1: y(c.limit), y2: y(c.limit) }));
-    if (d) svg.append(svgEl('path', { class: 'mc-hist-line', d: d.trim() }));
-    const hover = svgEl('line', { class: 'mc-hist-hover', x1: 0, x2: 0, y1: 0, y2: H });
+    const { svg, y, hover } = hourSvg(c);
+    const d = hourPath(c.values, y);
+    if (d) svg.append(svgEl('path', { class: 'mc-hist-line', d }));
     svg.append(hover);
     const tip = para('mc-hist-tip', '');
     const words = [para('mc-hist-now', c.since === '—' ? c.latest : `${c.latest} · ${c.since}`)];
@@ -2127,8 +2308,7 @@
     pointsAnHour(svg, figure);
     onHour(el, (e) => {
       const { i, figure: at } = e.detail;
-      hover.classList.toggle('mc-on', i !== null);
-      if (i !== null) { hover.setAttribute('x1', i + 0.5); hover.setAttribute('x2', i + 0.5); }
+      moveHover(hover, i);
       tip.textContent = i !== null && at === figure && slots[i] ? tipText(figure, slots[i]) : '';
     });
   });
@@ -2361,6 +2541,51 @@
   table('server-todo-rows', 'serverTodo', (r) => [['what', r.what], ['waiting', r.waiting], ['means', r.means]], (r) => ({ waiting: r.late ? 'mc-warn' : '' }));
   table('server-login-rows', 'serverLogins', (r) => [['account', r.account], ['how', r.how], ['count', r.count], ['last', r.last], ['from', r.from]], (r) => ({ how: r.strange ? 'mc-bad' : '' }), () => rowOf('server')?.noLogins ?? null);
 
+  // The Web traffic page.
+  pageState('traffic-state', 'traffic', 'traffic', '.mc-traffic');
+  for (const key of ['lead', 'since', 'nearest', 'at', 'requests', 'cpu', 'slow', 'errors']) field(`traffic-${key}`, key, asText, 'traffic');
+  for (const key of ['requests', 'cpu', 'slow', 'errors']) field(`traffic-${key}-text`, `${key}Text`, asText, 'traffic');
+  dash.draw('traffic-tone', (el) => markCell(cellOf(el), rowOf('traffic')?.[`${el.dataset.tile}Tone`]));
+  dash.draw('traffic-verdict', (el) => {
+    const r = rowOf('traffic');
+    el.textContent = r?.verdict ?? DASH;
+    setTone(el, r?.verdictTone === 'neutral' ? null : r?.verdictTone);
+  });
+  const trafficSlots = () => { const d = dash.data('trafficHours'); return d.status === 'ok' ? d.data : []; };
+  dash.draw('traffic-days', (el) => { const slots = trafficSlots(); el.replaceChildren(...(slots.length ? [dayMarks(slots)] : [])); });
+  dash.draw('traffic-chart', (el) => {
+    const { figure } = el.dataset;
+    const charts = dash.data('trafficCharts');
+    const c = charts.status === 'ok' ? charts.data.find((r) => r.figure === figure) : null;
+    if (!c) { el.replaceChildren(); onHour(el, null); return; }
+    const slots = trafficSlots();
+    const { fmt } = TRAFFIC_CHARTS.find((x) => x.figure === figure);
+    const { svg, y, height, hover } = hourSvg(c);
+    if (figure === 'requests') {
+      svg.append(...slots.filter((s) => s.requests !== null).map((s) => svgEl('rect', { class: `mc-traffic-bar${s.strained ? ' mc-traffic-strained' : s.marked > 0 ? ' mc-traffic-marked' : ''}`, x: s.i + 0.1, width: 0.8, y: y(s.requests), height: (height - y(s.requests)).toFixed(2) })));
+    } else {
+      const d = hourPath(c.values, y);
+      if (d) svg.append(svgEl('path', { class: 'mc-hist-line', d }));
+    }
+    svg.append(hover);
+    const tip = para('mc-hist-tip', c.highest);
+    el.replaceChildren(svg, tip);
+    pointsAnHour(svg, figure);
+    onHour(el, (e) => {
+      const { i } = e.detail;
+      moveHover(hover, i);
+      // The three tell the same hour together: that is what one time line is for.
+      const at = i === null ? null : slots[i];
+      tip.textContent = at ? `${HOUR_TEXT.format(Date.parse(at.hour)).replace(',', '')} · ${at[figure] === null ? NOT_COUNTED : fmt(at[figure])}` : c.highest;
+    });
+  });
+  const verdictTone = (r) => ({ verdict: r.strained ? 'mc-warn' : r.verdict === 'coped' ? 'mc-ok' : 'mc-neutral' });
+  const dayCells = (r) => [['day', r.day], ['peak', r.peak], ['requests', r.requests], ['cpu', r.cpu], ['memory', r.memory], ['slow', r.slow], ['errors', r.errors], ['verdict', r.verdict]];
+  table('traffic-busiest-rows', 'trafficBusiest', dayCells, verdictTone, 'No day was counted yet.');
+  table('traffic-day-rows', 'trafficDays', dayCells, verdictTone, 'No day was counted yet.');
+  table('traffic-hour-rows', 'trafficTable', (r) => [['hour', r.hour], ['requests', r.requests], ['cpu', r.cpu], ['memory', r.memory], ['slow', r.slow], ['errors', r.errors], ['note', r.note]], () => ({}), 'No hour was read yet.');
+  table('traffic-site-rows', 'trafficSites', (r) => [['site', r.site], ['requests', r.requests], ['slow', r.slow], ['errors', r.errors]], () => ({}), 'Nothing was counted yet.');
+
   // The CI page.
   pageState('ci-state', 'ci', 'ci', '.mc-ci');
   for (const key of ['lead', 'note']) field(`ci-${key}`, key, asText, 'ci');
@@ -2504,7 +2729,7 @@
 
   // Pages on the hash; printing shows them all, so each one's drawings run first.
 
-  const PAGES = ['overview', 'decisions', 'map', 'health', 'containers', 'backups', 'certificates', 'uptime', 'history', 'activity', 'host', 'logs', 'cve', 'ci', 'run'];
+  const PAGES = ['overview', 'decisions', 'map', 'health', 'containers', 'backups', 'certificates', 'uptime', 'history', 'traffic', 'activity', 'host', 'logs', 'cve', 'ci', 'run'];
   // A cell that opens a page at one of its parts: the click only notes the part, since the page is
   // shown by the hashchange that follows the click.
   let scrollTo = null;

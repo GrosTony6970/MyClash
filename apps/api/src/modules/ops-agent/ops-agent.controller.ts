@@ -34,6 +34,7 @@ import { AgentCiService } from './agent-ci.service';
 import { AgentEventsLiveService } from './agent-events-live.service';
 import { AgentLogsService } from './agent-logs.service';
 import { AgentServerService } from './agent-server.service';
+import { AgentTrafficService } from './agent-traffic.service';
 import { AgentWaitingService } from './agent-waiting.service';
 import {
   AgentContainerActionParamDto,
@@ -59,10 +60,11 @@ import type { AgentActivityDto } from './mask-activity';
 import { maskBackupHistory, type AgentBackupHistoryDto } from './mask-backup-history';
 import type { AgentCiDto } from './mask-ci';
 import type { AgentServerDto } from './mask-server';
+import type { AgentTrafficDto } from './mask-traffic';
 import type { AgentWaitingDto } from './mask-waiting';
 
 /**
- * The ops agent's door: fifteen reads and four actions (the ops agent's design, section 2). Only the agent key opens
+ * The ops agent's door: sixteen reads and four actions (the ops agent's design, section 2). Only the agent key opens
  * it (`AgentDoor`). Five read the platform's health; their error texts are withheld
  * (`withoutErrorText`, ruling 870). Three read the containers: their state; their detail (network
  * addresses, ports, CPU, memory, restarts, copied field by field, ruling 1026); and the last lines of
@@ -77,7 +79,9 @@ import type { AgentWaitingDto } from './mask-waiting';
  * Decisions page and the morning email (slice 7): how many wait for a decision in each list, and since
  * when. One reads the server under the containers
  * (slice 9): what waits on it, and the accounts that signed in over SSH. That is the one place where
- * the door names a login of the server (ruling 1624; `maskVersions` hides who deployed). One read says whether an Event is live (rulings 882, 883). The actions (slice 4) restart or start one
+ * the door names a login of the server (ruling 1624; `maskVersions` hides who deployed). One says how
+ * busy MyClash was and whether the server coped (slice 8): requests counted by site and hour, never
+ * people, no address and no path. One read says whether an Event is live (rulings 882, 883). The actions (slice 4) restart or start one
  * listed container, never stop it; run a backup; renew the certificates; free disk space (slice
  * 4b: the build cache and the dangling images, ruling 884). Each writes its audit
  * row under the key's own account (`AgentActor`), and answers no shell output or error text.
@@ -108,6 +112,7 @@ export class OpsAgentController {
     private readonly agentCi: AgentCiService,
     private readonly agentWaiting: AgentWaitingService,
     private readonly agentServer: AgentServerService,
+    private readonly agentTraffic: AgentTrafficService,
   ) {}
 
   @Get('runtime-health')
@@ -213,6 +218,14 @@ export class OpsAgentController {
   })
   server(): Promise<AgentServerDto> {
     return this.agentServer.read();
+  }
+
+  @Get('traffic')
+  @ApiOperation({
+    summary: 'Requests by site and hour, the load of the server, and when it was strained',
+  })
+  traffic(): Promise<AgentTrafficDto> {
+    return this.agentTraffic.read();
   }
 
   @Get('events/live')

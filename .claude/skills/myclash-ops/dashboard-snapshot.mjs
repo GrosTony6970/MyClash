@@ -25,7 +25,8 @@
  * due backup (`dashboard-backups.mjs`, slice 5). `activity.json` becomes `activity`
  * (`dashboard-activity.mjs`) and `ci.json` becomes `ci`, judged by the list of checks of each run's
  * own commit, read from the clone (`dashboard-ci.mjs`, slice 6). `waiting.json` becomes `waiting`
- * (`dashboard-waiting.mjs`, slice 7), and `server.json` `server` (`dashboard-server.mjs`, slice 9).
+ * (`dashboard-waiting.mjs`, slice 7), `server.json` `server` (`dashboard-server.mjs`, slice 9), and
+ * `traffic.json` `traffic` (`dashboard-traffic.mjs`, slice 8).
  *
  * Plain Node on purpose: the cloud run is a fresh clone with no `node_modules` and no build.
  * Exit codes: 0 written, 2 usage error, 1 a crash (a folder that does not exist).
@@ -49,6 +50,7 @@ import { backupNightsPart } from './dashboard-backups.mjs';
 import { ciPart, gateLists } from './dashboard-ci.mjs';
 import { historyPart } from './dashboard-history.mjs';
 import { serverHeadline, serverPart } from './dashboard-server.mjs';
+import { trafficPart, trafficWords } from './dashboard-traffic.mjs';
 import { findingsWords, waitingHeadline, waitingPart } from './dashboard-waiting.mjs';
 import { splitSections } from './report-html.mjs';
 import { uptimeFeed, uptimePart } from './uptime-feed.mjs';
@@ -528,6 +530,7 @@ export function buildSnapshot(files, options) {
     ci: ciPart(files['ci.json'], options.checksAt),
     waiting: decisionsPart(files['waiting.json']),
     server: serverWithHeadline(files['server.json'], files['runtime-health.json']?.disk?.status),
+    traffic: trafficWithWords(files['traffic.json']),
   };
 }
 
@@ -538,6 +541,12 @@ const CONSOLE = `https://admin.${DOMAIN}`;
 function serverWithHeadline(answer, diskStatus) {
   const part = serverPart(answer, diskStatus);
   return part.read === 'ok' ? { ...part, headline: serverHeadline(part) } : part;
+}
+
+/** How busy MyClash was, with the page's sentences (slice 8). */
+function trafficWithWords(answer) {
+  const part = trafficPart(answer);
+  return part.read === 'ok' ? { ...part, words: trafficWords(part) } : part;
 }
 
 /** What waits for a decision, with the page's first line and links to the console (slice 7). */
@@ -589,6 +598,7 @@ const JSON_FILES = [
   'ci',
   'waiting',
   'server',
+  'traffic',
   'backups-after',
   'backup-history-after',
 ];

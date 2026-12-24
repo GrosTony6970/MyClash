@@ -2693,6 +2693,226 @@ Named, not fixed:
 - Live, after the operator's production deploy: `200 server`; the uptime, the updates and the restart flag
   agree with the server; his own sign-ins are there and marked known.
 
+## Slice 8 — the Web traffic page: how busy was it, and did the server cope? (design)
+
+### Why (slice 8)
+
+On an Event day 200 phones open MyClash at once. The dashboard says that every container is green; it does
+not say how many requests came, whether the answers stayed fast, or how close the server was to its limit.
+Before a bigger Event he wants to know whether this server is enough.
+
+### Rulings (slice 8)
+
+| Ruling | Story                                                                                                                                                                 | Ruling                                                                                                                                                                                                                                                                      |
+| ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1633   | Saturday, an Event runs. On Sunday he opens the page. It could lead with errors, with how busy it was, with attacks, or with how many people read it.                 | **"How busy was it?"**                                                                                                                                                                                                                                                      |
+| 1634   | "The peak was 9,000 requests." To do what: know if the server copes, compare Events, find a quiet hour, or only look?                                                 | **Know if the server can cope**: traffic beside the server's load and answer times.                                                                                                                                                                                         |
+| 1635   | Saturday, 10:40, the processor has been at 95% for ten minutes and pages take 4 seconds.                                                                              | **An email within minutes**, on the road of the other server alerts, and only when the strain lasts.                                                                                                                                                                        |
+| 1636   | In March he prepares a 400-Fighter Event and looks back at December's.                                                                                                | **7 days by hour; for older days, one line per day, for a year.**                                                                                                                                                                                                           |
+| 1637   | Traefik can count, or its log can be read; the totals can live in a file on the server or in the database. In March he wipes the server, then looks back at December. | **Traefik counts, the ops runner reads it every minute, the totals live in a file on the server**, which a wipe leaves.                                                                                                                                                     |
+| 1638   | Two drawings: three charts on one time line (A), one square per hour (B).                                                                                             | **A: requests, processor and slow answers, one above the other.**                                                                                                                                                                                                           |
+| 1639   | When is the server "strained"?                                                                                                                                        | **For 10 minutes: processor above 85%, or memory above 90%, or more than 5% of answers slower than 1 second, or more than 2% server errors; the last two only when there are enough requests.** First guesses: nobody has measured a real Event. Adjusted after a busy day. |
+| 1640   | The strain starts at 10:30. The server can send a short email itself at about 10:45, or wake the ops agent, whose report comes later and may say why.                 | **The ops agent**, by its email and the push, about 15 to 25 minutes after the strain starts.                                                                                                                                                                               |
+
+### What recon found (slice 8)
+
+1. **The privacy policy says "We do not perform audience measurement"** (§2.7), and that the server logs
+   serve "only to keep the platform working and secure". Load, errors and answer times fit that. A count of
+   people does not. So the page counts requests, never people, visitors or readers, and no text says so.
+2. **Traefik's log is a poor source.** It holds 30 MB, so a busy day may overrun it before the morning run;
+   it names no browser, so a robot looks like a person; and each line holds a visitor's address.
+3. **Traefik counts by itself** (`--metrics.prometheus`). Proved on `traefik:v3.8.3` in throwaway
+   containers: requests by router and status code, and answer times in ranges we choose. A path with a
+   secret in it and the caller's address were nowhere in the text. A websocket has its own label
+   (`protocol="websocket"`), so the hours a scoreboard stays open do not count as a slow answer. A request
+   for a site we do not have shows only in the entrypoint's count.
+4. **No new port.** The counters are served on Traefik's internal entrypoint (`:8080`), which `--ping`
+   already opens. The compose file publishes 80 and 443 only.
+5. **A phone on a weak network does not look like a slow server.** A client that took 29.6 s to read 3 MB
+   counted as 0.19 s; one that took 1.5 s for 200 KB, as 0.04 s. Measured over HTTP/1.1; a browser's HTTP/2
+   was not measured.
+   **A slow upload does look like one**: 600 KB sent over 2.5 s counted as 2.5 s. So does a chat answer that
+   streams, unless the caller asks for an event stream by name, and MyClash's own chat does not.
+6. **Nothing records the processor or the memory.** The server page reads them once, when the run looks.
+7. **A deploy builds on the server**, for up to 20 minutes, with the processor full. It would read as strain.
+   The runner already knows when a deploy holds its lock (`createDeployRunning`).
+8. **Each container has a processor limit of its own** (the public site 1 processor, Traefik half of one). The
+   public site can be at its limit while the server is at 30%. A bigger server would not help then: the
+   limit would have to move.
+9. **At rest there are already about 33,000 requests a day** (15 December), some 230 in ten minutes: robots,
+   and the platform's own checks. "Enough requests" must be well above that.
+10. **A wipe** (`destroy.sh --wipe-db`, `--full`) removes the Docker volumes, not the repository's `data/`,
+    where the runner keeps `server-seen.json`.
+
+### Approaches (slice 8)
+
+1. **Traefik counts, the runner reads every minute and keeps a file (chosen, 1637).** No address is ever
+   read, nothing is missed on a busy day, and the year survives a wipe.
+2. **The runner reads Traefik's log.** Traefik stays as it is, but addresses pass through the runner, and it
+   works hardest when the server is busiest.
+3. **The worker reads the counts into the database**, beside the health readings. In the backups, but each
+   wipe erases the year.
+
+### Design (slice 8)
+
+**A. Traefik** (`infra/docker-compose.prod.yml`). `--metrics.prometheus=true`, labels by router and by
+entrypoint, and ranges that hold 1 second. No Prometheus server is added; `OBSERVABILITY_REVIEW.md` says so.
+`infra:review` pins these settings, and that no port but 80 and 443 is published by Traefik.
+
+**B. The runner, once a minute.** It reads three things: Traefik's counters, the host's processor and
+memory (`/proc`, as the server page does), and each container's use of its own processor limit.
+
+- **What counts as a request**: ordinary HTTP on the entrypoint `websecure`. Websockets and event streams
+  are left out, and so is the redirect from port 80. An **error** is a 5xx. A 4xx is not: robots ask for pages that
+  do not exist all day. A **slow answer** is a `GET` that took more than 1 second, and its share is of the `GET`s: a
+  photo sent over a weak network, or a chat answer, says nothing about the server.
+- **Where it went** is a closed list: Public site, API (every router to the API, sign-in, storage and live
+  data), Admin, Staff and scoring pad, Presentation site, and Other (Studio, Traefik's own page, and what no
+  router took). A router's name never leaves the runner. A test holds the list to the compose file's
+  routers, so a new router must be placed.
+- **Counters only grow**, and start again at 0 when Traefik restarts. A smaller number than before is a new
+  start and counts from 0. After a gap of more than 10 minutes the first reading only sets the start:
+  what came in between is unknown, not guessed.
+- **Processor means a whole minute's average**, the host's and each container's: the difference between two
+  readings of a counter that only grows, never a one-second look. A short spike is not a load.
+- **A minute that was not read is unknown**, never 0. A part that fails (Traefik does not answer) leaves the
+  other parts whole. An hour with fewer than 50 minutes read says so.
+- **A minute during a deploy or a restore** counts its requests and is marked: it never counts as strain, and
+  no processor figure of it is kept, the containers' included. A backup is not marked.
+
+**C. The file** (`data/traffic.json`, written whole and renamed, like `server-seen.json`).
+
+- **Hours**, 8 days of them: requests, errors and slow answers per site; the highest processor and the
+  highest memory of a minute; the container that stayed closest to its own limit for 10 minutes; minutes
+  read; minutes of deploy or restore.
+- **Days**, 366 of them: the total of requests, the peak hour and its requests, the errors and slow answers of
+  the day, the highest processor and memory. A day is a day in the server's time zone (`TZ`).
+- **Strains**, for the same 366 days: each one's start, end and reasons. A strain starts at the first of the 10
+  minutes that made it, so it lasts at least 10 minutes. The hours and the days take their strained
+  minutes from this list; nothing already saved is written again.
+- Saved every minute. A cut or missing file starts a new one and says so in the runner's log. Only
+  counts: no address, no path, no name.
+
+**D. Strained (1639).** Over the last 10 minutes, none of a deploy or a restore: every minute's processor
+above 85%; or every minute's memory above 90%; or, with at least 500 `GET`s in those 10 minutes, more
+than 5% slow answers; or, with at least 500 requests, more than 2% errors. **Each reason stands alone and
+bears up to 2 unread minutes of the 10**: a server at its limit is the one that misses a reading, and that must
+not silence the alarm. The four limits and the 500 are named constants in one place.
+
+**E. The alarm (1635).** The worker's 5-minute check asks the runner (`GET /traffic/now`): strained or not,
+why, and since when. On strain it wakes the ops agent with `alert traffic` (1640): the wake-up leaves 10 to
+15 minutes after the strain starts, and his email and push come about 10 minutes later.
+
+- One alarm per strain. A strain is over after 30 minutes without it, and there is at most one alarm in
+  3 hours.
+- What was told is saved before the call; a call that fails is tried again on the next checks, three times at
+  most; a read that fails wakes nobody and forgets nothing. This is the sign-in watch's rule, and shares
+  its code where it can.
+- The run that was woken reads `traffic`, and says in plain words what was strained, since when, and the
+  figures. If it is over by then, it says that too. When `traffic` was not read, that is the problem it
+  reports.
+- The daily email is silent about traffic, unless there was a strain he was not told of: a call that failed
+  three times, or a strain kept silent by the 3 hours.
+
+**F. The door.** `GET /ops-agent/traffic`, copied field by field: numbers, times, and words of closed lists
+(the sites, the reasons, the container's service name). `traffic` joins `HEALTH_READS`; a failed read is a
+note, except in a run woken for it.
+
+**G. The page, "Web traffic"**, in the menu after History.
+
+- **First line**: "Busiest hour: Saturday at 10:00, 9,000 requests." Below it, the verdict of **the whole 7
+  days**: "The server coped." in green only when there was no strain at all; else, in orange, the longest one
+  with its time and its reason in words ("Strained for 12 minutes, Tuesday at 14:05"), and how many others.
+- **Four figures of that hour**: requests; processor, with the memory; slow answers; errors.
+- **The last 7 days, hour by hour (1638)**: requests as bars, the highest processor with its 85% line, the share
+  of slow answers, on one time line. A strained hour is orange. An hour not read is a gap. An hour with a
+  deploy is marked. Pointing at an hour, or a tap, reads its figures on all three, as on History; "Show as a
+  table" as there.
+- **Closest to its own limit**: one line under the charts when a container stayed above 85% of its own
+  processor limit for 10 minutes: "The public site reached 96% of the 1 processor it may use, Saturday at 10:00. A bigger server
+  alone would not help."
+- **Busiest days, kept for a year**: the 20 busiest by their peak hour, with coped or strained. "Show every
+  day" opens the whole year by date, so an Event is found even when 20 days were busier (1636).
+- **Where it went, last 7 days**: the sites, their requests, slow answers and errors.
+- **The menu and the Overview** do not change. A strain has its own email, and an orange dashboard on Monday
+  would ask for nothing.
+- **States**: "Counting since Friday 18:00." while there are fewer than 7 days; "Not read" before the
+  redeploy. The page says once that it counts requests, robots and the platform's own checks included.
+
+**H. Docs.** `ARCHITECTURE.md`, `OPS_AGENT.md`, `OBSERVABILITY_REVIEW.md`, `SECURITY_POSTURE.md` (what is
+kept and what never is), `SKILL.md`. The privacy policy does not change.
+
+### My calls (slice 8)
+
+1. **A container at its own limit shows on the page and sends no email.** Ruling 1639 names the server's
+   processor. When visitors feel it, the slow answers send the email.
+2. **500 requests in 10 minutes are "enough"**: about twice the rate at rest.
+3. **At most one alarm in 3 hours**, so a day that goes in and out of strain does not send ten emails.
+4. **The Overview stays green after a strain.**
+5. **A processor full for 10 minutes at night, without a deploy, sends an email too.** Something runs that
+   should not.
+6. **The first year starts at his next redeploy.** The days before are not on the server.
+
+### After the build and the review (slice 8)
+
+A fresh review of the whole slice found no critical fault, and three important ones. Two are fixed:
+
+- **The last minute of a small redeploy counted as an ordinary one**, with its errors and its full
+  processor: a false alarm ten minutes later. A deploy that ended in a minute now marks it, and so does one
+  whose requests Traefik could only tell of afterwards.
+- **A second strain within 3 hours was never told**, not even in the daily email: "at most one alarm in 3
+  hours" had been read as "he knows". Told is now said of each strain.
+
+Also changed: a day whose requests were not read has no figures, never 0; "the server coped" needs 9 hours
+in 10 of the week to have been read; a restart of Traefik is read from its own start time; a file that
+cannot be read is put aside (`data/traffic.unread.json`), not written over; a strain over midnight is in
+both days.
+
+Named, not fixed:
+
+- **A wipe forgets what he was told.** The strains are in a file that a wipe leaves, and "told" is in Redis,
+  which it erases: a strain of the last 26 hours is then said once more, with the push. And one he was not
+  told of is said by each run of those 26 hours. The sign-ins have both faults too.
+- **A `restore.sh` started by hand on the server counts as load.** The runner knows only its own restores.
+
+### Left to the builder (slice 8)
+
+- The exact wordings, the chart's sizes within `mc.css`, the names of the modules.
+- How the runner reads each container's use and limit, as long as `docker inspect` runs only with a fixed
+  template that names its fields (ruling 1026).
+- How the sign-in watch and this one share their code.
+
+### Verification (slice 8)
+
+- The reader over Traefik's real text, saved from the pinned version: two routers of one site, websockets, an
+  unrouted request, the redirect; a restart in the middle, a gap of 5 and of 15 minutes, no answer, a cut
+  text, a new router's name.
+- The hours and the days: midnight in Paris, the two clock changes, the 8 days and the 366 days cut, a cut
+  file, a file of yesterday after a restart of the runner.
+- The strain: 9 minutes and 10; each of the four limits just under and just over; 499 and 500 requests; a deploy
+  and a restore in the 10 minutes; 2 unread minutes (still strained) and 3 (not known); Traefik silent while the
+  processor is full (still strained); 100 slow uploads (not strained); a strain over midnight.
+- The alarm: one per strain, a second after 3 hours and not before; a failed call tried three times; a failed
+  read; a stopping worker and one that has just started.
+- `infra:review`: a setting missing, a published 8080.
+- The door's mask: no path, no address, no router name, at any depth, with a planted one.
+- The page: coped, strained, each reason, a strain outside the busiest hour, no reading, 3 hours of life, a gap,
+  a deploy, a year of days; the
+  text never says visitors, people or readers.
+- Each test seen red with its guard removed. A local render at 1440, 1100 and 420 px (dark) and 1440 px (light).
+- In throwaway containers: the real Traefik and the runner's real image, a load that strains it, and the
+  answer of `/traffic/now` before and after; the cost of one reading, in processor time.
+- Done 2026-12-24: `traffic-counts`, `-load`, `-strain`, `-book` and `traffic.test.mjs`,
+  `traefik-metrics-review.test.mjs`, `traffic-watch.test.ts`, `agent-traffic.service.test.ts`, the door's
+  walls, `ops-skill-traffic.test.mjs` and `ops-skill-dashboard-traffic-page.test.mjs`. In throwaway
+  containers, 3 requests a second with 1 in 10 broken: no strain for 10 minutes, then one, for "errors",
+  from its first minute; the container kept busy at its half processor was the one named; 1.2 s of
+  processor time in 12 minutes; no path, address or router name in the answer. A local render at 1440,
+  1100 and 420 px (dark) and 1440 px (light): no error, no page wider than a phone. Every guard broken in
+  turn turned a test red (155 breaks; six were green at first).
+- Live, after the operator's deploy: `200 traffic`; an hour's count agrees with the lines of Traefik's log for
+  that hour (read in a watched session, with his yes).
+
 ## Live check of slices 4 to 7 and 9 (2026-12-23)
 
 The operator redeployed production on `0093633b7` at 22:20 Paris. A throwaway cloud run then read the

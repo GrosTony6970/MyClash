@@ -284,7 +284,13 @@ a.mc-cell:hover {
   color: var(--mc-tone);
 }
 /* The empty drawing that sets a cell's tone takes no room in the cell's grid */
-.mc-cell > :is([data-draw='tile-tone'], [data-draw='cve-tone'], [data-draw='ci-tone']) {
+.mc-cell
+  > :is(
+    [data-draw='tile-tone'],
+    [data-draw='cve-tone'],
+    [data-draw='ci-tone'],
+    [data-draw='traffic-tone']
+  ) {
   display: none;
 }
 /* The disk's bar: filled to the percentage, in its own tone */
@@ -900,10 +906,35 @@ a.mc-cell:hover {
 .mc-use-bar.mc-use-none {
   height: 0;
 }
-:is(.mc-decisions, .mc-server) > p:empty {
+/* The Web traffic page (slice 8): three charts on one time line */
+.mc-traffic-chart {
+  margin-bottom: var(--cds-gap-md);
+}
+.mc-traffic-chart .mc-hist-tip {
   margin: 0;
 }
-:is(.mc-decisions, .mc-server) > :is(.mc-scroll, .mc-strip) {
+.mc-traffic-bar {
+  fill: var(--mc-info, var(--color-fg));
+}
+.mc-traffic-bar.mc-traffic-strained {
+  fill: var(--color-warn);
+}
+.mc-traffic-bar.mc-traffic-marked {
+  fill-opacity: 0.4;
+}
+.mc-traffic-verdict {
+  margin: 0 0 var(--cds-gap-xs);
+}
+.mc-traffic-verdict:is(.mc-tone-ok, .mc-tone-warn) {
+  color: var(--mc-tone);
+}
+.mc-traffic .mc-hist-table {
+  margin-top: var(--cds-gap-md);
+}
+:is(.mc-decisions, .mc-server, .mc-traffic) > p:empty {
+  margin: 0;
+}
+:is(.mc-decisions, .mc-server, .mc-traffic) > :is(.mc-scroll, .mc-strip) {
   margin: var(--cds-gap-md) 0;
 }
 .mc-ci .mc-hist-table,

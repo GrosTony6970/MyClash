@@ -58,6 +58,7 @@ External uptime checks must be configured by the owner for:
 - `https://staff.myclash.fr/`
 
 Expected alert routing: owner phone/email through Better Stack, UptimeRobot, or equivalent. Phase 6 intentionally does not add Prometheus, Grafana, or node_exporter.
+Traefik's own counters are on (`--metrics.prometheus`), on a port that is never published: the ops runner reads them once a minute for the ops dashboard's Web traffic page and its alarm (ruling 1637). No Prometheus server is involved.
 
 The worker has no public address: it serves `/health` on `127.0.0.1` only, so no external check reaches it. Docker's healthcheck and the queue tile below watch it. The Event-photo bucket (Scaleway, `PHOTO_BUCKET_*`) is an external dependency of the API and the worker; the photo-storage tile below is its only check.
 

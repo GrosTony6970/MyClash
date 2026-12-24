@@ -342,7 +342,7 @@ describe('one colour for the page and the email', () => {
 
 describe('the read in the run', () => {
   it('is a health read, saved as server.json, and becomes the snapshot’s part', () => {
-    assert.equal(HEALTH_READS.at(-1), 'server');
+    assert.equal(HEALTH_READS[HEALTH_READS.indexOf('waiting') + 1], 'server');
     const dir = mkdtempSync(path.join(tmpdir(), 'server-'));
     writeFileSync(path.join(dir, 'server.json'), JSON.stringify(serverAnswer()));
     const snapshot = snapshotOf({ ...ROUND, ...readRunFiles(dir) });
@@ -360,6 +360,6 @@ describe('the read in the run', () => {
     assert.match(SKILL, /4\. \*\*Decisions\*\*.*5\. \*\*Server\*\*.*6\. \*\*Problems/u);
     assert.match(SKILL, /`problem: `/u);
     assert.match(SKILL, /`alert sign-in`/u);
-    assert.match(SKILL, /`ci`, `waiting`, `server` or a log read/u);
+    assert.match(SKILL, /`ci`, `waiting`, `server`, `traffic` or a log read/u);
   });
 });

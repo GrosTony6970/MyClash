@@ -42,6 +42,7 @@ import { OpsRunnerClient } from '../modules/admin/ops-runner-client';
 import { processRole } from '../common/process-role';
 import { OpsAgentWake } from './ops-agent-wake';
 import { SignInWatch } from './sign-in-watch';
+import { TrafficWatch } from './traffic-watch';
 import { WatcherPing } from './watcher-ping';
 
 @Module({
@@ -187,12 +188,20 @@ import { WatcherPing } from './watcher-ping';
           () => process.uptime(),
           wake,
           watcher,
-          new SignInWatch({
-            wake,
-            readRecent: () => new OpsRunnerClient().get('/server-logins/recent'),
-            redis,
-            logger: new Logger(SignInWatch.name),
-          }),
+          [
+            new SignInWatch({
+              wake,
+              readRecent: () => new OpsRunnerClient().get('/server-logins/recent'),
+              redis,
+              logger: new Logger(SignInWatch.name),
+            }),
+            new TrafficWatch({
+              wake,
+              readNow: () => new OpsRunnerClient().get('/traffic/now'),
+              redis,
+              logger: new Logger(TrafficWatch.name),
+            }),
+          ],
           redis,
         );
       },

@@ -38,7 +38,6 @@ import {
   redisGaveUp,
 } from '../modules/admin/runtime-health/redis-connection';
 import type { OpsAgentWake } from './ops-agent-wake';
-import type { SignInWatch } from './sign-in-watch';
 import type { WatcherPing } from './watcher-ping';
 import { detailOf, keysAtLeast, statusOf } from './runtime-health-keys';
 
@@ -85,8 +84,11 @@ export class RuntimeHealthMonitorWorker extends WorkerHost implements OnModuleIn
     private readonly wake: OpsAgentWake,
     /** The outside watcher's ping (ruling 903): every tick, before anything that can stop it. */
     private readonly watcher: WatcherPing,
-    /** Who signed in to the server (ruling 1628): every tick, whatever the health read does. */
-    private readonly signIns: Pick<SignInWatch, 'tick'>,
+    /**
+     * Who signed in to the server (ruling 1628) and whether it copes (ruling 1635): every tick,
+     * whatever the health read does.
+     */
+    private readonly looks: readonly { tick(now: number): Promise<unknown> }[],
     @Optional() private readonly redis?: Redis,
   ) {
     super();
@@ -113,10 +115,10 @@ export class RuntimeHealthMonitorWorker extends WorkerHost implements OnModuleIn
     if (this.isStopping()) return notRun();
     // First, and whatever follows: the watcher hears "alive" as long as the ticks run (ruling 903).
     await this.watcher.ping(now);
-    // A fault there costs one look at the sign-ins, never the health check.
-    await this.signIns
-      .tick(now)
-      .catch(() => this.logger.warn('The look at the server sign-ins failed'));
+    // A fault there costs that look, never the other one or the health check.
+    for (const look of this.looks) {
+      await look.tick(now).catch(() => this.logger.warn('A look at the server failed'));
+    }
     if (this.uptimeSeconds() < SETTLE_SECONDS) {
       this.logger.log('Runtime health not read: the worker has just started');
       return notRun();

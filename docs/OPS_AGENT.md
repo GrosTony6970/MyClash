@@ -107,7 +107,8 @@ call, and whether the outside watcher answers.
    data-quality findings are on a line of their own (ruling 1620), and a list that was not read is
    named. Its Server page says if you must do something on the machine itself (rulings 1621-1632): a
    restart or an update, and since when, in orange after 7 days; then its load, memory and disk, and
-   who signed in to it over SSH in the last 7 days (see "Who signs in to the server"). The builder also looks up each public name and asks it for
+   who signed in to it over SSH in the last 7 days (see "Who signs in to the server"). Its Web traffic
+   page says how busy MyClash was and whether the server coped (see "When the server is strained"). The builder also looks up each public name and asks it for
    its first page from outside the VPS, as a visitor does (`outside-view.mjs`, ruling 1030): a
    broken DNS record or a dead site shows on the map and the Certificates page. Only the names the
    cloud environment's network allows can be checked. Its address is in the task's prompt, never
@@ -137,6 +138,35 @@ Server page for the 7 days.
   what somebody erased from the log after getting in as root.
 - **What leaves the server**: the account, how, when, how many times, and half of the address. For
   attempts that failed, and for banned addresses, only their number.
+
+## When the server is strained
+
+Once a minute the ops runner notes how many requests came, how many were slow or failed, and how hard
+the server worked (rulings 1633-1640). When 10 minutes in a row are over one of the limits below, the
+worker's 5-minute check wakes the ops agent. You get the email and the push about 15 to 25 minutes
+after the strain began.
+
+| What                                             | The limit                        |
+| ------------------------------------------------ | -------------------------------- |
+| The processor of the server                      | above 85 % in each minute        |
+| Its memory                                       | above 90 % in each minute        |
+| Answers that took over 1 second, among the reads | more than 5 %, from 500 reads    |
+| Server errors                                    | more than 2 %, from 500 requests |
+
+- **These are first guesses.** Nobody had measured a real Event when they were chosen. After a busy day,
+  look at the Web traffic page and change them in `infra/ops-runner/traffic-strain.mjs`.
+- **One warning per strain**, and at most one in 3 hours: a second strain in that time is in the next
+  daily email. A strain is over after 30 calm minutes. After a wipe, a strain of the last 26 hours is said
+  once more.
+- **A deploy and a restore never count**: they keep the processor busy by themselves.
+- **A container at its own limit** is a line on the page, not an email. Each container may use only some
+  of the server's processors (`cpus` in `infra/docker-compose.prod.yml`): a bigger server alone does not
+  help one that is at its limit.
+- **What is kept**: numbers, in `data/traffic.json` on the server. The last 7 days by hour, and one line per
+  day for a year. A wipe leaves this file; a new clone of the repository starts it again.
+- **It counts requests, not people.** A page makes several, and robots and our own checks are in them. No
+  address and no page address is read or kept. The privacy policy says that MyClash measures no audience:
+  a count of people would need a new version of it.
 
 ## The CVE watch (Mondays)
 
@@ -174,6 +204,7 @@ It sends no email and no push. When production's versions change after a Monday,
 | Read the monitor's health readings of the last 7 days and the eight alert limits, for the dashboard's History.                              | The door copies field by field; of the alert settings only the limit numbers pass, never who receives the alerts (ruling 1043). |
 | Read how much MyClash is used, for the dashboard's Activity page: counts per week, totals, AI spending.                                     | One database function answers numbers and one date; the door copies field by field: no name, no address, no id.                 |
 | Read the CI runs of `main` and of the commit production runs, for the dashboard's CI page.                                                  | From GitHub's public API; the door copies field by field, and never GitHub's error text.                                        |
+| Read how many requests came by site and hour, the server's load, and when it was strained, for the Web traffic page and the email.          | The door copies numbers, times and words of fixed lists: no address, no page address, no name.                                  |
 | Read whether an Event is live (status, a bout running or paused, or today between its dates; never a test Event).                           | Its own route; an unreadable answer counts as live.                                                                             |
 | Read the error lines of 14 services, scrubbed: no email, IP addresses cut in half, no pass code, no phone, no secret in a link.             | The door's scrub, and the log list (`db` and `supabase-meta` are not on it).                                                    |
 | **Start** a crashed container (exit code other than 0 and 143), or **restart** an unhealthy one, among the 12 restartable services.         | A fixed list of 12 services on the door; anything else is refused.                                                              |
@@ -255,7 +286,6 @@ agent cannot change it; install again after a change to `infra/ops-agent/`.
 
 ## Not built yet
 
-- The dashboard's page on web traffic (ruling 1019).
 - Housekeeping reads, and "resolve a query error" from the door.
 - Turning a production error into a fix commit. When it comes, a security fix is never pushed by an
   unattended run: it is emailed to you, and you decide.
@@ -275,16 +305,17 @@ agent cannot change it; install again after a change to `infra/ops-agent/`.
 
 ## Where it lives
 
-| Part                                     | Path                                                                                                                                                                 |
-| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The agent's instructions                 | `.claude/skills/myclash-ops/SKILL.md`                                                                                                                                |
-| The round and the repairs (cloud side)   | `.claude/skills/myclash-ops/door.mjs`                                                                                                                                |
-| The report email                         | `.claude/skills/myclash-ops/send-report.mjs`, `report-html.mjs`                                                                                                      |
-| The dashboard's snapshot                 | `.claude/skills/myclash-ops/dashboard-snapshot.mjs`, `dashboard-history.mjs`, `dashboard-backups.mjs`, `dashboard-server.mjs`, `outside-view.mjs`, `uptime-feed.mjs` |
-| The dashboard's page, look and stack map | `.claude/skills/myclash-ops/dashboard/index.html`, `mc.css`, `topology.json`                                                                                         |
-| The Monday CVE watch                     | `.claude/skills/myclash-cve-watch/SKILL.md`, `cve-watch.mjs`                                                                                                         |
-| The agent door (API)                     | `apps/api/src/modules/ops-agent/`                                                                                                                                    |
-| The 5-minute look at the sign-ins        | `apps/api/src/workers/sign-in-watch.ts`, `infra/ops-runner/host-logins.mjs`                                                                                          |
-| The alert wake-up and the watcher's ping | `apps/api/src/workers/ops-agent-wake.ts`, `apps/api/src/workers/watcher-ping.ts`                                                                                     |
-| The ops runner                           | `infra/ops-runner/`                                                                                                                                                  |
-| The key's seed on deploy                 | `scripts/bootstrap-ops-agent.mjs`, `infra/scripts/lib/ops-agent-seed.sh`                                                                                             |
+| Part                                           | Path                                                                                                                                                                                          |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The agent's instructions                       | `.claude/skills/myclash-ops/SKILL.md`                                                                                                                                                         |
+| The round and the repairs (cloud side)         | `.claude/skills/myclash-ops/door.mjs`                                                                                                                                                         |
+| The report email                               | `.claude/skills/myclash-ops/send-report.mjs`, `report-html.mjs`                                                                                                                               |
+| The dashboard's snapshot                       | `.claude/skills/myclash-ops/dashboard-snapshot.mjs`, `dashboard-history.mjs`, `dashboard-backups.mjs`, `dashboard-server.mjs`, `dashboard-traffic.mjs`, `outside-view.mjs`, `uptime-feed.mjs` |
+| The dashboard's page, look and stack map       | `.claude/skills/myclash-ops/dashboard/index.html`, `mc.css`, `topology.json`                                                                                                                  |
+| The Monday CVE watch                           | `.claude/skills/myclash-cve-watch/SKILL.md`, `cve-watch.mjs`                                                                                                                                  |
+| The agent door (API)                           | `apps/api/src/modules/ops-agent/`                                                                                                                                                             |
+| The 5-minute look at the sign-ins              | `apps/api/src/workers/sign-in-watch.ts`, `infra/ops-runner/host-logins.mjs`                                                                                                                   |
+| The minute count of the traffic, and its alarm | `infra/ops-runner/traffic*.mjs`, `apps/api/src/workers/traffic-watch.ts`                                                                                                                      |
+| The alert wake-up and the watcher's ping       | `apps/api/src/workers/ops-agent-wake.ts`, `apps/api/src/workers/watcher-ping.ts`                                                                                                              |
+| The ops runner                                 | `infra/ops-runner/`                                                                                                                                                                           |
+| The key's seed on deploy                       | `scripts/bootstrap-ops-agent.mjs`, `infra/scripts/lib/ops-agent-seed.sh`                                                                                                                      |

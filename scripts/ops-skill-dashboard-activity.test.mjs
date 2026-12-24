@@ -85,12 +85,13 @@ describe('both reads in the run', () => {
   });
 
   it('the round reads them last of the health reads: what repairs need comes first', () => {
-    assert.deepEqual(HEALTH_READS.slice(-5), [
+    assert.deepEqual(HEALTH_READS.slice(-6), [
       'backup-history',
       'activity',
       'ci',
       'waiting',
       'server',
+      'traffic',
     ]);
   });
 
@@ -99,7 +100,9 @@ describe('both reads in the run', () => {
     assert.ok(skill.includes('`activity` (how much MyClash is used'));
     assert.ok(skill.includes('`ci` (the CI runs of `main` and of the commit production runs'));
     assert.ok(
-      skill.includes('`backup-history`, `activity`, `ci`, `waiting`, `server` or a log read'),
+      skill.includes(
+        '`backup-history`, `activity`, `ci`, `waiting`, `server`, `traffic` or a log read',
+      ),
     );
     assert.ok(
       skill.includes('Never report a red check of `ci.json` or a quiet week of `activity.json`'),

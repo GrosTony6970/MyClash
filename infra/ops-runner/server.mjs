@@ -41,6 +41,8 @@ import {
 } from './spawn-capture.mjs';
 import { createUploadSessions } from './upload-chunks.mjs';
 import { handleUploadSessions, readJsonBody, sendError, sendJson } from './upload-routes.mjs';
+import { createLoadReader } from './traffic-load.mjs';
+import { createTraffic, jobRuns } from './traffic.mjs';
 import {
   badRequest,
   listUploadArtifacts,
@@ -152,6 +154,15 @@ const containerActions = createContainerActions({
   withLock: (kind, fn) => withOpsLock(ROOT_DIR, jobLock(kind), fn),
   freeBytes,
   composeFlags: COMPOSE_FLAGS,
+});
+
+// How busy MyClash is and whether the server copes (traffic.mjs, ops dashboard slice 8).
+const traffic = createTraffic({
+  rootDir: ROOT_DIR,
+  readLoad: createLoadReader({ run: spawnCaptureWithTimeout }),
+  marked: () => jobRuns(operations.values(), deployRunning),
+  timeZone: process.env.TZ || 'Europe/Paris',
+  warn: (line) => console.warn(`[traffic] ${line}`),
 });
 
 if (!SECRET) {
@@ -280,6 +291,14 @@ const server = createServer(async (req, res) => {
       sendJson(res, 200, await recentStrangers());
       return;
     }
+    if (req.method === 'GET' && url.pathname === '/traffic') {
+      sendJson(res, 200, await traffic.answer());
+      return;
+    }
+    if (req.method === 'GET' && url.pathname === '/traffic/now') {
+      sendJson(res, 200, await traffic.now());
+      return;
+    }
     const logMatch = /^\/logs\/([^/]*)$/u.exec(url.pathname);
     if (req.method === 'GET' && logMatch) {
       sendJson(
@@ -317,6 +336,7 @@ const scheduleTimer = setInterval(() => {
   void maybeRunScheduledBackup();
 }, 30_000);
 scheduleTimer.unref?.();
+traffic.start();
 
 /** The history before the files: a run recorded while the bucket is listed has none in the list. */
 async function statusResponse() {
