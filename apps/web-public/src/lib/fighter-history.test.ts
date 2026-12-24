@@ -47,6 +47,14 @@ describe('one builder for a bout a fighter page opens', () => {
     expect(line).toContain('historyDay(match.eventDate, locale)');
   });
 
+  it('no page types the letter of a result in English: a French "D" is a defeat, not a draw', () => {
+    const clubs = join('..', '..', 'clubs', '[slug]', 'page.tsx');
+    for (const source of [read('page.tsx'), read(clubs)]) {
+      expect(source).toContain("t('publicApp.fighterProfile.formWinShort')");
+      expect(source).not.toMatch(/['"][WDL]['"]/);
+    }
+  });
+
   it('the recent results and the live bout open a bout by historyBoutHref', () => {
     const source = read('page.tsx');
     expect(source.split('historyBoutHref(match, fighter.slug)').length - 1).toBe(2);

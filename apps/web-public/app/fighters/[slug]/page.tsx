@@ -725,7 +725,11 @@ export default async function FighterPage({ params }: Props) {
                           ' ',
                         )}
                       >
-                        {match.outcome === 'win' ? 'W' : match.outcome === 'draw' ? 'D' : 'L'}
+                        {match.outcome === 'win'
+                          ? t('publicApp.fighterProfile.formWinShort')
+                          : match.outcome === 'draw'
+                            ? t('publicApp.fighterProfile.formDrawShort')
+                            : t('publicApp.fighterProfile.formLossShort')}
                       </span>
                       <p className="font-mono text-sm font-bold tabular-nums text-foreground">
                         {myScore}-{oppScore}

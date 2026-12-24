@@ -161,7 +161,9 @@ export default async function ClubPage({ params }: Props) {
                           r.won ? 'bg-success/10 text-success' : 'bg-danger/10 text-danger',
                         ].join(' ')}
                       >
-                        {r.won ? 'W' : 'L'}
+                        {r.won
+                          ? t('publicApp.fighterProfile.formWinShort')
+                          : t('publicApp.fighterProfile.formLossShort')}
                       </span>
                       <p className="text-sm font-mono font-bold text-foreground tabular-nums">
                         {myScore}–{oppScore}
