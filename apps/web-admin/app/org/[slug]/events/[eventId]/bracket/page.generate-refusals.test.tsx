@@ -104,7 +104,7 @@ function serve(before: unknown, after: unknown, answers: unknown[]) {
     if (path.startsWith(GENERATE)) {
       const body = init?.body as Record<string, unknown> | undefined;
       sent.push({ force: path.endsWith('?force=true'), discard: body?.['discardScoredResults'] });
-      const answer = answers.shift();
+      const answer = await answers.shift();
       if (answer) return answer;
     }
     throw new Error(`unexpected request ${path}`);
@@ -247,6 +247,24 @@ describe('Bracket page: what each refusal of a generation says (ruling 1087)', (
     expect(page()).not.toContain('Delete fought bouts?');
     await tap('Yes, regenerate');
     expect(sent.map((call) => call.discard)).toEqual([undefined, 1, undefined]);
+  });
+
+  // The API can wait ten seconds for a lost answer (ruling 1088): the button only went grey.
+  it('"Regenerate" says that it works while it waits, then its own words again', async () => {
+    let land!: (answer: unknown) => void;
+    const waiting = new Promise((resolve) => (land = resolve));
+    serve(BRACKET, BRACKET, [waiting]);
+    await openPage();
+
+    await tap('Regenerate bracket');
+    await tap('Yes, regenerate');
+    expect(page()).toContain('Generating…');
+    expect(page()).not.toContain('Regenerate bracket');
+
+    await act(async () => land({ ok: true, data: BRACKET }));
+    await settle();
+    expect(page()).toContain('Regenerate bracket');
+    expect(page()).not.toContain('Generating…');
   });
 
   it('a fault after the write: "failed" is said, and the new bracket is shown under it', async () => {

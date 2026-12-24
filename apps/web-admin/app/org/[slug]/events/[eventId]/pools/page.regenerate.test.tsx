@@ -65,8 +65,12 @@ let sent: Array<{ path: string; body: unknown }>;
 /** How many times the page read the Pools. */
 let poolReads: number;
 
-/** Answers the page's reads; the generate calls are answered from `answers`, in order. */
-function serve(answers: unknown[]) {
+/**
+ * Answers the page's reads; the generate calls are answered from `answers`, in order. The Pools read
+ * answer `poolsAfter` once a generate call was sent.
+ */
+function serve(answers: unknown[], poolsAfter: unknown = poolsRead('phase-1')) {
+  const pools = poolsRead('phase-1');
   sent = [];
   poolReads = 0;
   vi.mocked(apiRequest).mockImplementation(
@@ -76,7 +80,7 @@ function serve(answers: unknown[]) {
       }
       if (path === '/api/v1/tournaments/t1/pools') {
         poolReads += 1;
-        return { ok: true, data: poolsRead('phase-1') };
+        return { ok: true, data: sent.length === 0 ? pools : poolsAfter };
       }
       if (path === '/api/v1/tournaments/t1/unassigned-fighters') return { ok: true, data: [] };
       if (path === '/api/v1/tournaments/t1/conflict-check') {
@@ -288,7 +292,8 @@ describe('Pools page: regenerate over fought bouts (ruling 280)', () => {
     expect(page()).not.toContain('Existing pools and all their matches will be deleted.');
     expect(page()).not.toContain('An English sentence from the API.');
     expect(sent).toHaveLength(n);
-    expect(poolReads).toBe(before + 1);
+    // Once after each refusal, the one that is asked included.
+    expect(poolReads).toBe(before + n);
   });
 
   it('a later round drawn meanwhile is said too, never "overwrite them?"', async () => {
@@ -299,6 +304,19 @@ describe('Pools page: regenerate over fought bouts (ruling 280)', () => {
 
     expect(page()).toContain('A later round is drawn: this round can no longer change.');
     expect(page()).not.toContain('Existing pools and all their matches will be deleted.');
+  });
+
+  // The write landed and its answer was lost (ruling 1088): she read "failed" over the old Pools.
+  it('a fault after the write: "failed" is said, and the new Pools are shown under it', async () => {
+    const drawn = poolsRead('phase-2', [{ id: 'p9', name: 'Pool 9', members: [] }]);
+    serve([refused(500, 'INTERNAL')], drawn);
+    await openPage();
+    expect(page()).not.toContain('Pool 9');
+
+    await tap('Generate empty pools');
+
+    expect(page()).toContain('Pool generation failed');
+    expect(page()).toContain('Pool 9');
   });
 
   it('it is said in French', async () => {

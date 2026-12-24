@@ -370,14 +370,17 @@ export default function PoolsPage() {
   }
 
   /**
-   * The words of a generation refused and not asked again. A named refusal says "look at the
-   * pools": the page then reads the ones the other write left.
+   * A generation refused, or failed: its words, or null when the page asks or says it another way.
+   * The Pools are read again first, whatever it was: another organiser made or changed them meanwhile,
+   * or this write landed and its answer was lost. She then sees them under the words.
    */
   async function refusalSaid(r: ApiFailure): Promise<string | null> {
-    const named = namedRefusal(r, t);
-    if (!named) return discardFailureMessage(r, t, t('admin.common.poolGenerationFailed'));
     await loadPools(selectedTournament);
-    return named;
+    // Before the overwrite question: a format without Pools is no "Pools exist" (S3).
+    if (saidNotInFormat(r) || asksToConfirm(r)) return null;
+    return (
+      namedRefusal(r, t) ?? discardFailureMessage(r, t, t('admin.common.poolGenerationFailed'))
+    );
   }
 
   /** A generation starts: what the last one said or asked goes. */
@@ -413,8 +416,6 @@ export default function PoolsPage() {
       );
 
       if (!r.ok) {
-        // Before the overwrite question: a format without Pools is no "Pools exist" (S3).
-        if (saidNotInFormat(r) || asksToConfirm(r)) return;
         const message = await refusalSaid(r);
         if (message) throw new Error(message);
         return;

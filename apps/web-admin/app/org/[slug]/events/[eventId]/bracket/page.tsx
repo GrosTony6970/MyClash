@@ -1491,7 +1491,9 @@ export default function BracketPage() {
                 disabled={generating || deleting || isReadOnly}
                 className="ml-auto rounded-lg border border-border px-3 py-2 text-sm font-semibold text-foreground-secondary disabled:opacity-50"
               >
-                {t('organizer.bracketPage.regenerateButton')}
+                {generating
+                  ? t('organizer.bracketPage.generating')
+                  : t('organizer.bracketPage.regenerateButton')}
               </button>
               <button
                 onClick={() => setShowDeleteConfirm(true)}
