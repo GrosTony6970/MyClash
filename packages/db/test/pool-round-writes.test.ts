@@ -1,7 +1,8 @@
 /**
- * The writers of a pool round (migration 0315), read from the migrations as one text: who may run
- * them, their lock, and their answers. What a real database does with them, two writers at once
- * included, is `pnpm db:cascade-probe`'s (`scripts/lib/pool-round-draw-probe.mjs`).
+ * The writers of a pool round (migrations 0315 and 0353), read from the migrations as one text: who may
+ * run them, their lock, and their answers. What a real database does with them, two writers at once
+ * included, is `pnpm db:cascade-probe`'s (`scripts/lib/pool-round-draw-probe.mjs`, and
+ * `pool-round-again-probe.mjs` for the same call sent twice).
  */
 import { describe, expect, it } from 'vitest';
 import { allSql, flat, functionStatement } from './migration-sql';
@@ -11,7 +12,7 @@ const text = flat(sql);
 
 const SIGNATURES = [
   'prepare_pool_round(uuid, integer, jsonb, uuid)',
-  'write_pool_round(uuid, timestamptz, integer, uuid, jsonb, jsonb)',
+  'write_pool_round(uuid, timestamptz, integer, uuid, jsonb, jsonb, uuid, uuid)',
   'renumber_prepared_rounds(uuid)',
 ];
 
@@ -43,6 +44,44 @@ describe('the writers of a pool round', () => {
     expect(body).toContain("return 'already_drawn'");
     expect(body).toContain("return 'stale'");
     expect(body).toContain('perform public.renumber_prepared_rounds(ph.tournament_id)');
+  });
+
+  // The same call sent again (ruling 1089): the first one drew the round, so `already_drawn` would come first.
+  it('write_pool_round looks for its own write under its locks, before every other answer', () => {
+    const body = functionStatement(sql, 'write_pool_round');
+    const steps = [
+      "pg_advisory_xact_lock(hashtextextended('pool_rounds:' ||",
+      "config_json ->> 'drawwrite' as draw_write into ph from public.phases where id = p_phase and type = 'pool' for no key update;",
+      "if p_write is not null and ph.draw_write = p_write::text then return 'done'; end if;",
+      "return 'already_drawn'",
+      "return 'not_over'",
+      "return 'count_changed'",
+      "return 'stale'",
+      'delete from public.pools',
+    ].map((step) => {
+      expect(body, step).toContain(step);
+      return body.indexOf(step);
+    });
+    expect(steps).toEqual([...steps].sort((a, b) => a - b));
+  });
+
+  it('a draw stores its write and its history line together; a preparation stores neither', () => {
+    const body = functionStatement(sql, 'write_pool_round');
+    expect(body).toContain(
+      "if p_draw is not null then update public.phases set drawn_at = now(), config_json = coalesce(config_json, '{}'::jsonb) || " +
+        "jsonb_build_object('draw', p_draw, 'drawwrite', p_write) where id = p_phase; " +
+        'insert into public.audit_log (actor_user_id, action, entity_type, entity_id, payload_json) ' +
+        "values (p_actor, 'phase.pool_round_drawn', 'phase', p_phase::text, " +
+        "jsonb_build_object('round', ph.round, 'again', ph.drawn_at is not null) || p_draw); end if;",
+    );
+    expect(body.split('insert into public.audit_log')).toHaveLength(2);
+    expect(body.split('update public.phases')).toHaveLength(2);
+  });
+
+  it('write_pool_round is the one function of its name: the old signature is dropped', () => {
+    expect(text).toContain(
+      'drop function if exists public.write_pool_round(uuid, timestamptz, integer, uuid, jsonb, jsonb);',
+    );
   });
 
   it.each(['write_pool_round', 'renumber_prepared_rounds'])(

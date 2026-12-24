@@ -10,6 +10,7 @@
  *   - a level the column does not know is refused (23514).
  */
 import { rolledBack } from './lineup-write-kit.mjs';
+import { writeRound } from './pool-round-draw-world.mjs';
 
 const TWO = {
   poolRounds: 2,
@@ -97,8 +98,7 @@ async function writtenTiers({ watch, check, event }) {
         { poolId: null, name: 'Pool 8', sortOrder: 7, tier: 'lower', removeBouts: [], bouts: [] },
       ],
     };
-    const [{ answer }] =
-      await tx`SELECT public.write_pool_round(${r2}, NULL, 0, ${t.copy}, ${tx.json(writes)}, NULL) AS answer`;
+    const answer = await writeRound(tx, { r2, copy: t.copy }, writes, { draw: null });
     return { answer, tiers: await tiersOf(tx, r2) };
   });
   const wanted = [

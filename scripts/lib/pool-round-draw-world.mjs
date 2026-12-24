@@ -3,7 +3,11 @@
  * Round 1 is Pools 1 to 4, its one bout (Ann v Ben) completed. Round 2 is prepared: Pool 5 (and
  * Pool 6 when asked), one bout each with nobody in it; Pool 5's bout is on Piste 1 at 13:30 with a
  * referee. Round 3 is prepared after it when asked. Ann, Ben, Cleo and Dan are registered.
+ *
+ * And the one call of `write_pool_round` of every probe (`writeRound`).
  */
+import { randomUUID } from 'node:crypto';
+
 const THREE = {
   poolRounds: 3,
   cuts: [
@@ -95,6 +99,29 @@ export async function drawWorld(
   await q`INSERT INTO referee_assignments (event_id, match_id, role, scope_type, person_id)
           VALUES (${event}, ${bout}, 'referee', 'match', ${ref})`;
   return { id, r1, r2, copy, bout, lice, reg };
+}
+
+/**
+ * `write_pool_round` (0353) as the API calls it, on the phase `r2` with the rules `copy` of a world; its
+ * answer. A draw, unless `draw` is null: `write` is the id of this write, a new one unless named, and
+ * `actor` who pressed.
+ */
+export async function writeRound(
+  q,
+  { r2: phase, copy },
+  writes,
+  {
+    draw = { how: 'balanced' },
+    seen = null,
+    discard = 0,
+    write = draw && randomUUID(),
+    actor = null,
+  } = {},
+) {
+  const [{ out }] = await q`
+    SELECT public.write_pool_round(${phase}, ${seen}, ${discard}, ${copy}, ${q.json(writes)},
+                                   ${draw && q.json(draw)}, ${write}, ${actor}) AS out`;
+  return out;
 }
 
 /**

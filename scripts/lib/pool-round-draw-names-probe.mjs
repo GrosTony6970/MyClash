@@ -16,17 +16,12 @@
 import postgres from 'postgres';
 
 import { rolledBack } from './lineup-write-kit.mjs';
-import { drawWorld, planOf } from './pool-round-draw-world.mjs';
+import { drawWorld, planOf, writeRound } from './pool-round-draw-world.mjs';
 import { race } from './team-kind-race.mjs';
 
-const DRAW = { how: 'balanced' };
-
 /** `write_pool_round` with a draw; its answer. */
-const draw = async (q, w, writes, seen = null, discard = 0) =>
-  (
-    await q`SELECT public.write_pool_round(${w.r2}, ${seen}, ${discard}, ${w.copy},
-                                           ${q.json(writes)}, ${q.json(DRAW)}) AS out`
-  )[0].out;
+const draw = (q, w, writes, seen = null, discard = 0) =>
+  writeRound(q, w, writes, { seen, discard });
 
 /** Round 2's bouts: id, sides, piste, time, and the duties on each. */
 const bouts = (q, w) =>

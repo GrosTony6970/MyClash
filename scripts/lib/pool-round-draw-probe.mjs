@@ -17,6 +17,7 @@
 import postgres from 'postgres';
 
 import { rolledBack } from './lineup-write-kit.mjs';
+import { writeRound } from './pool-round-draw-world.mjs';
 import { race } from './team-kind-race.mjs';
 
 const THREE = {
@@ -92,10 +93,8 @@ async function growPlan(q, phaseId, size) {
   };
 }
 
-const write = async (q, phaseId, copy, writes) =>
-  (
-    await q`SELECT public.write_pool_round(${phaseId}, NULL, 0, ${copy}, ${q.json(writes)}, NULL) AS out`
-  )[0].out;
+const write = (q, phaseId, copy, writes) =>
+  writeRound(q, { r2: phaseId, copy }, writes, { draw: null });
 
 const same = (found, wanted) => JSON.stringify(found) === JSON.stringify(wanted);
 
@@ -269,7 +268,8 @@ const CALLS = {
   prepare_pool_round: (q) =>
     q`SELECT public.prepare_pool_round(gen_random_uuid(), 2, '[]'::jsonb, gen_random_uuid())`,
   write_pool_round: (q) =>
-    q`SELECT public.write_pool_round(gen_random_uuid(), NULL, 0, gen_random_uuid(), '{}'::jsonb, NULL)`,
+    q`SELECT public.write_pool_round(gen_random_uuid(), NULL, 0, gen_random_uuid(), '{}'::jsonb, NULL,
+                                      NULL, NULL)`,
   renumber_prepared_rounds: (q) => q`SELECT public.renumber_prepared_rounds(gen_random_uuid())`,
 };
 

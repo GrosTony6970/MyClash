@@ -21,7 +21,7 @@ import { randomUUID } from 'node:crypto';
 import postgres from 'postgres';
 
 import { generate, layout, pool, standing, twoPools } from './generate-pools-kit.mjs';
-import { drawWorld, planOf } from './pool-round-draw-world.mjs';
+import { drawWorld, planOf, writeRound } from './pool-round-draw-world.mjs';
 import { blockedBy, pidOf, race, settle } from './team-kind-race.mjs';
 
 const same = (found, wanted) => JSON.stringify(found) === JSON.stringify(wanted);
@@ -101,12 +101,7 @@ async function sentAgainWhileOpen(conns) {
   );
 }
 
-const draw = async (q, w) => {
-  const writes = await planOf(q, w, [w.reg.ann, w.reg.ben]);
-  const [{ out }] = await q`SELECT public.write_pool_round(${w.r2}, ${null}, 0, ${w.copy},
-                                        ${q.json(writes)}, ${q.json({ how: 'balanced' })}) AS out`;
-  return out;
-};
+const draw = async (q, w) => writeRound(q, w, await planOf(q, w, [w.reg.ann, w.reg.ben]));
 
 async function drawAndRedraw(conns) {
   const { watch, check, event } = conns;
@@ -199,11 +194,7 @@ async function roundTwoAndRedraw(conns) {
   const { a } = await bothPass(conns, 'the Pools of round 2 written', w, {
     lock: (tx) =>
       tx`SELECT pg_advisory_xact_lock(hashtextextended('pool_rounds:' || ${w.id}::text, 0))`,
-    rest: async (tx) =>
-      (
-        await tx`SELECT public.write_pool_round(${w.r2}, ${null}, 0, ${w.copy}, ${tx.json(writes)},
-                                                NULL) AS out`
-      )[0].out,
+    rest: (tx) => writeRound(tx, w, writes, { draw: null }),
   });
   conns.check('the Pools of round 2: written first', a.value === 'done', JSON.stringify(a));
 }

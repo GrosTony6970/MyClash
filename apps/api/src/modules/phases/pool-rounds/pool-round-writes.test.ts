@@ -4,10 +4,49 @@
  * plans are made from. The double ignores a select's columns and an rpc's arguments, so both are
  * asserted here.
  */
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { LOST, LOST_AT_COMMIT, lostOf } from '../../../common/testing/failing-call';
+import { lastFunctionParams } from '../../../common/testing/migration-function';
+import { quietFailedCalls } from '../../../common/testing/quiet-failed-calls';
 import { filtersFor, mockSupabase, selectsFor } from '../../../common/testing/supabase-chain';
 import { planRoundWrites } from './plan-round-writes';
 import { preparePoolRound, roundPoolsOf, writePoolRound } from './pool-round-writes';
+
+// A lost answer of a draw is asked for again after a few seconds: no test sleeps.
+vi.mock('../../../common/pause', () => ({ pause: vi.fn(async () => undefined) }));
+beforeEach(quietFailedCalls);
+
+// A preparation tells nobody, and preparing again repairs it: only a draw is sent again (ruling 1089,
+// `draw-round.answer-lost.test.ts`).
+describe('the write of a preparation', () => {
+  it.each([
+    ['cut at the commit', LOST_AT_COMMIT, 'the call of write_pool_round: no code'],
+    ['cut before the answer', LOST, lostOf('the call of write_pool_round')],
+  ])('sent once, with no id and no actor, its answer %s', async (_what, lost, said) => {
+    const db = mockSupabase({}, { write_pool_round: () => lost });
+    const writes = planRoundWrites([], [{ size: 2, entrantIds: null, tier: null }], 5);
+    const args = { phaseId: 'r2', seenDrawnAt: null, discard: 0, matchRulesId: 'c', writes };
+
+    await expect(writePoolRound(db as never, { ...args, draw: null })).rejects.toThrow(said);
+
+    expect(db.rpc.mock.calls).toEqual([
+      [
+        'write_pool_round',
+        {
+          p_phase: 'r2',
+          p_seen_drawn_at: null,
+          p_discard: 0,
+          p_match_rules: 'c',
+          p_writes: writes,
+          p_draw: null,
+          p_write: null,
+          p_actor: null,
+        },
+      ],
+    ]);
+    expect(Object.keys(db.rpc.mock.calls[0]![1]!)).toEqual(lastFunctionParams('write_pool_round'));
+  });
+});
 
 describe('a Pool level through the database calls', () => {
   it('prepare sends each Pool with its tier', async () => {

@@ -14,9 +14,9 @@ import { describe, expect, it } from 'vitest';
  * Reads are fine and plentiful (the admin log viewer, merge audits, the erasure
  * scrubber): this only forbids INSERT.
  *
- * Two writers live outside this scan, in SQL. A bracket or Pools made again
+ * Three writers live outside this scan, in SQL. A bracket or Pools made again
  * write their line with themselves, ids and numbers only (migrations 0351 and
- * 0352, ruling 1088). The
+ * 0352, ruling 1088), and so does the draw of a pool round (0353, ruling 1089). The
  * fighter merge and its revert write their own record inside the same
  * transaction (migration 0212, ruling 133). The merge's profile snapshots arrive already masked by this file's
  * masker (`maskAuditPayload`, merge.service.ts); the revert record holds ids

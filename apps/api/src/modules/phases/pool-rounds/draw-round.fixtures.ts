@@ -5,7 +5,11 @@
  */
 import { ConflictException } from '@nestjs/common';
 import { expect, vi } from 'vitest';
-import { mockSupabase, type SupabaseRow } from '../../../common/testing/supabase-chain';
+import {
+  mockSupabase,
+  type ChainResult,
+  type SupabaseRow,
+} from '../../../common/testing/supabase-chain';
 import type { RankingAfter } from '../../pool-standings/pool-rounds.service';
 import { oneRoundAfter } from '../ranking-after.fixtures';
 import { DrawRoundService } from './draw-round.service';
@@ -26,7 +30,8 @@ export interface World {
   roundOver?: boolean;
   level?: boolean;
   round2?: { drawn_at: string | null } | null;
-  answers?: string[];
+  /** What each send of the write answers, in order: a word, or a whole answer (a fault). */
+  answers?: Array<string | ChainResult>;
   out?: string[];
   /** Round 2 prepared as two Pools, Pool 2 and Pool 3, each one bout with nobody. */
   twoPrepared?: boolean;
@@ -165,7 +170,8 @@ export function world(w: World = {}) {
         draw: args['p_draw'] as Record<string, unknown> | null,
         seen: args['p_seen_drawn_at'],
       });
-      return { data: answers.shift() ?? 'done', error: null };
+      const answer = answers.shift() ?? 'done';
+      return typeof answer === 'string' ? { data: answer, error: null } : answer;
     },
   });
   const ranking = rankingOf(w);

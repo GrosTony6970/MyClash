@@ -1,7 +1,6 @@
 import { ConflictException, Injectable, Logger, Optional } from '@nestjs/common';
 import { PickDoesNotFit, type StepField } from '@myclash/rules/results';
 import type { PoolRound, TournamentFormat } from '@myclash/types/tournament-format';
-import { insertAuditLog } from '../../../common/audit-log';
 import type { ExchangeEditRequestRow } from '../../matches/frozen-results.guard';
 // Value imports ON PURPOSE: `import type` erases the DI metadata Nest needs.
 import { FrozenResultsGuard } from '../../matches/frozen-results.guard';
@@ -53,7 +52,9 @@ const TRIES = 3;
  * after the round before (`roundCut`) into its prepared Pools, each level into its own (`drawInto`),
  * in ONE write under the round's lock (`write_pool_round`, 0315). With nothing prepared it prepares
  * first. A bout that had names is never given others: a new bout takes its piste, time and referee
- * duties. Its one caller is `BoutWritesService`, which then follows those who are out.
+ * duties. Its one caller is `BoutWritesService`, which then follows those who are out. The write puts its
+ * own line in the history, and is sent again when its answer is lost (`writePoolRound`, ruling 1089): the
+ * requests are recorded, the rules stamped and the messages sent once, after its one `done`.
  *
  * The races named: two draws at once meet the lock, and the second reads `already_drawn`. Round 1
  * made again by its owner while round 2 is drawn: `generate_pools` (0348) takes the same lock, so
@@ -90,7 +91,8 @@ export class DrawRoundService {
     const entrants = (ids: string[]) =>
       ids.map((entrantId) => ({ entrantId, clubId: clubs.get(entrantId) ?? null }));
     const draw = { dto, tiered, upper: entrants(field.upper), lower: entrants(field.lower), met };
-    const ask = { ...draw, seen, discard, first: before + 1, kept: keptDraw(phase, dto) };
+    const first = before + 1;
+    const ask = { ...draw, seen, discard, first, kept: keptDraw(phase, dto), userId };
     // Who sat where before a new draw: only those it moves are told again.
     const seated = phase && dto.again ? await seatWordsOf(db, phase.id) : null;
     const { phaseId, record, deleted } = await this.write(
@@ -101,7 +103,6 @@ export class DrawRoundService {
     );
     await this.frozen?.recordDeletedWithBouts(deleted, userId);
     await restampAfterInsert(db, { tournamentId }, this.logger);
-    await this.audit(phaseId, round, record, Boolean(dto.again), userId);
     this.tell(phaseId, seated);
     const fighters = field.upper.length + field.lower.length;
     // Ruling 76: the minutes these bouts need beyond their programme block, or null.
@@ -225,7 +226,7 @@ export class DrawRoundService {
   private async write(
     tournamentId: string,
     round: PoolRound,
-    ask: DrawAsk & { seen: string | null; discard: number },
+    ask: DrawAsk & { seen: string | null; discard: number; userId: string | undefined },
     matchRulesId: string,
   ): Promise<{ phaseId: string; record: DrawRecord; deleted: ExchangeEditRequestRow[] }> {
     const db = this.supabase.service;
@@ -233,7 +234,8 @@ export class DrawRoundService {
       const phase = phaseOfRound(await poolPhasesOf(db, tournamentId), round)!;
       const now = await roundPoolsOf(db, phase.id);
       const { writes, record } = drawInto(now, ask);
-      // Read before the write deletes them with their bouts; told only after a `done`.
+      // Read before the write deletes them with their bouts; told only after a `done`. The races
+      // between the two are those of `requestsWaitingOnPhase`.
       const bouts = now.flatMap((pool) => pool.bouts.map((bout) => bout.boutId));
       const deleted = (await this.frozen?.pendingEditsOf(bouts)) ?? [];
       const answer = await writePoolRound(db, {
@@ -242,7 +244,7 @@ export class DrawRoundService {
         discard: ask.discard,
         matchRulesId,
         writes,
-        draw: { ...record },
+        draw: { record, actorUserId: ask.userId },
       });
       if (answer === 'done') return { phaseId: phase.id, record, deleted };
       if (answer !== 'stale') throw await this.refusal(answer, round, phase);
@@ -291,23 +293,6 @@ export class DrawRoundService {
       rankingAfter: (id: string, round: PoolRound) => this.rounds.rankingAfter(id, round),
     };
     tellRoundDrawnLater(deps, phaseId, before);
-  }
-
-  private async audit(
-    phaseId: string,
-    round: PoolRound,
-    record: DrawRecord,
-    again: boolean,
-    userId?: string,
-  ) {
-    const { error } = await insertAuditLog(this.supabase.service, {
-      actorUserId: userId ?? null,
-      action: 'phase.pool_round_drawn',
-      entityType: 'phase',
-      entityId: phaseId,
-      payload: { round, again, ...record },
-    });
-    if (error) this.logger.warn(`No audit row for the draw of phase ${phaseId}: ${error.message}`);
   }
 }
 

@@ -55,8 +55,8 @@ export async function waitingRequest(q, w, event) {
 }
 
 /**
- * Every row of the Tournament's Pool phases, and its history lines, in one text: equal before and after when
- * nothing changed.
+ * Every row of the Tournament's Pool phases, and its history lines (one of a phase that went names the
+ * Tournament, one of a draw its phase), in one text: equal before and after when nothing changed.
  */
 export async function standing(q, w) {
   const [{ rows }] = await q`
@@ -74,7 +74,9 @@ export async function standing(q, w) {
                      JOIN matches m ON m.id = r.match_id JOIN phases ph ON ph.id = m.phase_id
                     WHERE ph.tournament_id = ${w.id}),
       'lines', (SELECT jsonb_agg(to_jsonb(a) ORDER BY a.id) FROM audit_log a
-                 WHERE a.payload_json ->> 'tournamentId' = ${w.id}))::text AS rows`;
+                 WHERE a.payload_json ->> 'tournamentId' = ${w.id}
+                    OR a.entity_id IN (SELECT ph.id::text FROM phases ph
+                                        WHERE ph.tournament_id = ${w.id})))::text AS rows`;
   return rows;
 }
 

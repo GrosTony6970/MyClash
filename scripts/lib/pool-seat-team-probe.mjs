@@ -19,14 +19,11 @@
 import postgres from 'postgres';
 
 import { rolledBack, said } from './lineup-write-kit.mjs';
-import { drawWorld, planOf } from './pool-round-draw-world.mjs';
+import { drawWorld, planOf, writeRound } from './pool-round-draw-world.mjs';
 import { race } from './team-kind-race.mjs';
 
-const BALANCED = { how: 'balanced' };
-
 const draw = async (q, w, writes) => {
-  const [{ out }] = await q`SELECT public.write_pool_round(${w.r2}, ${null}, 0, ${w.copy},
-                                        ${q.json(writes)}, ${q.json(BALANCED)}) AS out`;
+  const out = await writeRound(q, w, writes);
   if (out !== 'done') throw new Error(`the draw answered ${out}`);
 };
 

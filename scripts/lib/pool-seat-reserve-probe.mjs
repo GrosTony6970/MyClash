@@ -22,7 +22,7 @@
 import postgres from 'postgres';
 
 import { rolledBack, said } from './lineup-write-kit.mjs';
-import { drawWorld, planOf } from './pool-round-draw-world.mjs';
+import { drawWorld, planOf, writeRound } from './pool-round-draw-world.mjs';
 import { race } from './team-kind-race.mjs';
 
 /**
@@ -32,8 +32,7 @@ import { race } from './team-kind-race.mjs';
 async function reserveWorld(q, event, slug, { danInPool6 = false } = {}) {
   const w = await drawWorld(q, event, slug, { round2Pools: danInPool6 ? 2 : 1 });
   const writes = await planOf(q, w, [w.reg.ann, w.reg.ben]);
-  const [{ out }] = await q`SELECT public.write_pool_round(${w.r2}, ${null}, 0, ${w.copy},
-                                        ${q.json(writes)}, ${q.json({ how: 'balanced' })}) AS out`;
+  const out = await writeRound(q, w, writes);
   if (out !== 'done') throw new Error(`the draw answered ${out}`);
   // Another Pool of round 2 still fighting, so a forfeit of Ann's ends no round (0318).
   const [{ open }] = await q`INSERT INTO pools (phase_id, name, sort_order)

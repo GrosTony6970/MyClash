@@ -19,15 +19,14 @@
 import postgres from 'postgres';
 
 import { rolledBack, said } from './lineup-write-kit.mjs';
-import { drawWorld, planOf } from './pool-round-draw-world.mjs';
+import { drawWorld, planOf, writeRound } from './pool-round-draw-world.mjs';
 import { race } from './team-kind-race.mjs';
 
 /** Round 2 drawn with levels: Pool 5 Upper (Ann v Ben), Pool 6 Lower (Cleo v Dan); Eve at home. */
 async function moveUpWorld(q, event, slug) {
   const w = await drawWorld(q, event, slug, { round2Pools: 2 });
   const writes = await planOf(q, w, [w.reg.ann, w.reg.ben]);
-  const [{ out }] = await q`SELECT public.write_pool_round(${w.r2}, ${null}, 0, ${w.copy},
-                                        ${q.json(writes)}, ${q.json({ how: 'balanced' })}) AS out`;
+  const out = await writeRound(q, w, writes);
   if (out !== 'done') throw new Error(`the draw answered ${out}`);
   await q`UPDATE pools SET tier = 'upper' WHERE phase_id = ${w.r2} AND name = 'Pool 5'`;
   const [{ pool6 }] =

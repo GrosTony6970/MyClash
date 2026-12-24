@@ -119,6 +119,9 @@
  *   - drawing a pool round (0315, `lib/pool-round-draw-names-probe.mjs`): the first draw names its
  *     bouts in place, a fought bout is replaced on its piste, time and referee, a draw that fails
  *     leaves nothing, and two draws at once: the second reads `already_drawn`;
+ *   - the same draw of a pool round sent twice, its answer lost (0353, `lib/pool-round-again-probe.mjs`): it
+ *     writes once, with one history line, also two at once; another write's id is `already_drawn`, and a line
+ *     that cannot be written stops the draw;
  *   - pool rounds for teams (0327, `lib/pool-round-team-probe.mjs`): a team Tournament of two
  *     rounds is saved, Swiss and double elimination still refused; a team round seats teams and
  *     names its bouts with teams, never a Registration; a fought team bout drawn again is replaced;
@@ -172,6 +175,7 @@ import {
   tombstonesAfterClubDelete,
 } from './lib/photo-tombstone-probe.mjs';
 import { photoAccountCases } from './lib/photo-account-probe.mjs';
+import { poolRoundAgainCases } from './lib/pool-round-again-probe.mjs';
 import { poolRoundDrawNamesCases } from './lib/pool-round-draw-names-probe.mjs';
 import { poolRoundDrawCases } from './lib/pool-round-draw-probe.mjs';
 import { poolRoundTeamCases } from './lib/pool-round-team-probe.mjs';
@@ -209,7 +213,7 @@ const sql = postgres(databaseUrl, { max: 1, onnotice: () => {} });
 const seedPath = fileURLToPath(
   new URL('../packages/db/fixtures/cascade-probe-seed.sql', import.meta.url),
 );
-const EXPECTED_CHECKS = 789;
+const EXPECTED_CHECKS = 801;
 
 let checks = 0;
 const failures = [];
@@ -302,6 +306,7 @@ try {
     await generateBracketCases({ databaseUrl, watch: sql, check, event: EVENT });
     await poolTiersCases({ watch: sql, check, event: EVENT });
     await poolRoundDrawNamesCases({ databaseUrl, watch: sql, check, event: EVENT });
+    await poolRoundAgainCases({ databaseUrl, watch: sql, check, event: EVENT });
     await poolRoundTeamCases({ watch: sql, check, event: EVENT });
     await poolSeatReserveCases({ databaseUrl, watch: sql, check, event: EVENT });
     await poolMoveUpCases({ databaseUrl, watch: sql, check, event: EVENT });

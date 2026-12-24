@@ -1,7 +1,10 @@
+import { randomUUID } from 'node:crypto';
 import { ConflictException } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { PoolRound, PoolTier } from '@myclash/types/tournament-format';
 import { databaseFailed, isUniqueViolation } from '../../../common/database-failed';
+import { callUntilAnswered } from '../call-until-answered';
+import type { DrawRecord } from './draw-into';
 import type { RoundPool, RoundWrites } from './plan-round-writes';
 
 /**
@@ -35,7 +38,7 @@ export async function preparePoolRound(
   return data as { phaseId: string; poolIds: string[] };
 }
 
-/** `write_pool_round`'s answers (0315). */
+/** `write_pool_round`'s answers (0315, 0353). */
 export type RoundWriteAnswer = 'done' | 'already_drawn' | 'not_over' | 'count_changed' | 'stale';
 
 const ANSWERS: readonly string[] = ['done', 'already_drawn', 'not_over', 'count_changed', 'stale'];
@@ -47,6 +50,11 @@ export const DEADLOCK = '40P01';
  * Writes a round that exists, under its lock; with no draw, its Pools and bouts only. Its seats lock
  * their teams in seat order, and a list of teams being saved locks them by id (0346, THE RACES): when
  * Postgres ends this one, the round is planned again, as for a plan that is stale.
+ *
+ * A draw is one write with one id, made here, so once per plan: when the answer is lost, the same call is
+ * sent again, and the function answers `done` for a draw that stands already (0353, ruling 1089). It writes
+ * the draw's history line itself. A preparation has no id and is sent once: nobody is told of it, and
+ * preparing again repairs it.
  */
 export async function writePoolRound(
   db: SupabaseClient,
@@ -56,17 +64,23 @@ export async function writePoolRound(
     discard: number;
     matchRulesId: string;
     writes: RoundWrites;
-    draw: Record<string, unknown> | null;
+    /** What was drawn, and who pressed; null for a preparation. */
+    draw: { record: DrawRecord; actorUserId: string | undefined } | null;
   },
 ): Promise<RoundWriteAnswer> {
-  const { data, error } = await db.rpc('write_pool_round', {
+  const sent = {
     p_phase: args.phaseId,
     p_seen_drawn_at: args.seenDrawnAt,
     p_discard: args.discard,
     p_match_rules: args.matchRulesId,
     p_writes: args.writes,
-    p_draw: args.draw,
-  });
+    p_draw: args.draw?.record ?? null,
+    // Null, never undefined: JSON drops the key, and PostgREST finds no such function.
+    p_write: args.draw ? randomUUID() : null,
+    p_actor: args.draw?.actorUserId ?? null,
+  };
+  const send = () => db.rpc('write_pool_round', sent);
+  const { data, error } = await (args.draw ? callUntilAnswered('write_pool_round', send) : send());
   if (error?.code === DEADLOCK) return 'stale';
   if (error) throw databaseFailed('the call of write_pool_round', error);
   if (typeof data !== 'string' || !ANSWERS.includes(data)) {

@@ -1175,6 +1175,11 @@
       "hits": 3,
       "why": "`generate_pools` again (ruling 1088), its writes of 0348 unchanged: each seat and each bout side in the column of the Tournament's kind (a team, or a Registration)"
     },
+    "packages/db/migrations/0353_draw_round_answer_lost.sql": {
+      "verdict": "side-key",
+      "hits": 15,
+      "why": "`write_pool_round` again (ruling 1089), its reads and writes of 0327 unchanged: each seat and each bout side in the column of the Tournament's kind (a team, or a Registration); a bout had names when any of its four side columns has one"
+    },
     "scripts/lib/generate-pools-probe.mjs": {
       "verdict": "side-key",
       "hits": 4,

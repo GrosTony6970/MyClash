@@ -92,14 +92,14 @@ for (const { name, signature, types, returns } of FUNCTIONS)
     });
   });
 
-/** The functions besides the pair that write the record of their own write: ids and numbers only. */
-const OWN_RECORD = ['generate_bracket', 'generate_pools'];
+/** The functions besides the pair that write the record of their own write: nothing the masker changes. */
+const OWN_RECORD = ['generate_bracket', 'generate_pools', 'write_pool_round'];
 
 describe('the merge record is written by the merge itself', () => {
   it('only these functions insert into audit_log from SQL', () => {
     // Every other audit row goes through the API's insertAuditLog, which masks personal values
-    // (audit-log.coverage.test.ts). A bracket or Pools made again write their line with themselves, so
-    // that it stands when the answer is lost (ruling 1088). The merge and its revert write the record
+    // (audit-log.coverage.test.ts). A bracket or Pools made again, and a pool round drawn, write their
+    // line with themselves, so that it stands when the answer is lost (rulings 1088, 1089). The merge and its revert write the record
     // in the same transaction as the merge; the snapshots arrive already masked by that same masker
     // (merge.service.ts). Each later redefinition of the pair carries the record too (0265 added
     // FightBook), so every other writer defines the merge or its revert, and each function's LATEST

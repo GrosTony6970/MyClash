@@ -5256,7 +5256,7 @@ refuses a slot without one of its keys.
   (`phases/call-until-answered.ts`): four times more at most, after 1, 3, 6 and 8 seconds. The function finds
   the phase of that id under its first lock and answers `done` with nothing written, so the requests are
   recorded and told once. A refusal, a deadlock or a statement ended by its time limit is an answer: never
-  sent again.
+  sent again. The draw of a pool round has the same cure, with an id of its own (below, "Pool rounds 2 and 3").
 - **What the tries cover**, measured with ten warm connections in PostgREST. The connection of the write cut
   alone: the second try is answered, after a second. All ten cut at once, or the database restarted:
   PostgREST waits 1, 2, 4, then 8 seconds, is back after 16, and the fifth try is answered, after 18 (10 runs
@@ -5270,7 +5270,6 @@ refuses a slot without one of its keys.
   - Between two tries somebody deletes or replaces what was just made: the second call is refused, or writes a
     first press again.
   - A request filed during the tries goes untold; one answered in Review during them is told twice.
-  - "Draw round 2 again" has its own write (`write_pool_round`), with the same gap.
 - **The locks**: the Tournament's row, the old bracket, its bouts by id. A second press waits on the first
   and finds its bracket: no page could repair two. The Tournament's row is held FOR NO KEY UPDATE, so a card
   given on a pad, which names the Tournament, does not wait (hard rule 3). The header of 0351 names what can
@@ -5328,6 +5327,17 @@ refuses a slot without one of its keys.
   cost). It never refuses; the Pools page names the repeated bouts left. A new draw over fought
   bouts asks the owner's counted confirmation, as Generate Pools does. At the draw each Fighter
   with an account is told her Pool, piste and time, or her place (`pool-round-notice.ts`).
+- **The draw's history line and a lost answer** (ruling 1089, 0353), first draw or "Draw round 2 again".
+  `write_pool_round` inserts `phase.pool_round_drawn` itself (who pressed, the round, whether it was
+  drawn before, what was drawn): the line stands exactly when the draw does, and one that cannot be
+  written stops the draw. A draw makes no new phase that could name the call, so the API makes an id for
+  the write, one for each plan, and the draw stores it in `config_json.drawWrite`, beside `draw`. When
+  nobody answered, the same call is sent again (`callUntilAnswered`, above): the function finds its id
+  under the locks and answers `done` with nothing written. So the requests that went with the old bouts
+  are recorded and told, the rules stamped, the Fighters told and the bouts of an entrant who is out
+  forfeited, once. A preparation is sent once: it tells nobody, and preparing again repairs it. What stays
+  open is the bracket's list. When every try is lost, two things more are left undone: the Fighters are
+  not told their new Pool, and the new bouts of an entrant who is out are not forfeited.
 - **After the draw** the Pools page compares the round with the ranking at each read
   (`roundAgreement`): a round 1 result corrected meanwhile shows "no longer agrees", and nobody
   moves until a new draw. Until a Fighter's first bout of the round starts, and while the round is

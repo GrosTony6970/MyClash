@@ -12,7 +12,10 @@ import {
 } from './plan-round-writes';
 import type { DrawRoundDto } from './pool-rounds.dto';
 
-/** What a draw stores with its round (`config_json.draw`), and the audit line repeats. */
+/**
+ * What a draw stores with its round (`config_json.draw`), and its history line repeats. That line is
+ * written in SQL (0353), so nothing masks it: ids, numbers and choices only, never a name or an address.
+ */
 export interface DrawRecord {
   how: DrawRoundDto['how'];
   keepMetApart: boolean;
