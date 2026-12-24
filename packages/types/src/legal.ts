@@ -54,6 +54,13 @@ export const LEGAL_POLICIES: Readonly<Record<LegalDocumentKind, LegalPolicy>> = 
   },
   privacy: {
     kind: 'privacy',
+    // 2026-12-24: §9.1 says what a phone keeps so that MyClash opens with no
+    // network (copies of the event pages opened, the pass, the schedule, the list
+    // of one's events), for how long, and when it goes: at a sign-out, at the end
+    // of a guest session, when another person signs in. Bumped: a storage on the
+    // person's own device that the text did not state (ruling 1763); everyone is
+    // asked to accept the new text.
+    //
     // 2026-12-22: HEMA Ratings. §7.2 says the Fighter's own results are read
     // at their press, to propose medals, and only the saved medals are kept
     // (§2.1 names that source of the honours). It also says, for the first
@@ -139,7 +146,7 @@ export const LEGAL_POLICIES: Readonly<Record<LegalDocumentKind, LegalPolicy>> = 
     // this one — Sentry self-hosted, no transfers outside the EU, analytics
     // cookies behind a consent panel that did not exist, and a 30-day
     // deletion grace period. See docs/decisions/ADR-012-cookie-consent.md.
-    version: '2026-12-22',
+    version: '2026-12-24',
     path: { en: '/en/privacypolicy', fr: '/privacypolicy' },
   },
 };

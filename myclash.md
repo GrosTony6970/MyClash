@@ -70,6 +70,7 @@ It is designed around three convictions:
 - Live results across all events.
 - Workshop catalog with one-tap enrollment. Joining a Workshop can join the Event too, when the organiser allows it.
 - **Event pass**: a QR code the check-in desk scans.
+- **With no network**: the pass, "My schedule" and one's own Event page still open, as they were, with their time. They leave the phone at a sign-out.
 - **FightBook**: find a sparring partner. Switch it on, then ask a fighter for a spar from their profile, from the Event people page, or from "Find a partner". Answer requests in an Inbox, keep agreed spars in "My spars", mark "We sparred", send a thank-you with stars, keep a private note, star your favourites, block a fighter, and report a safety problem. At a running Event: say "Free to spar now", post an open call, or log a spar by scanning the other fighter's QR code. A daily limit caps the spars you accept, and a reminder comes 10 minutes before each one.
 - **Photos**: send photos to one of your own Events from your personal space, see their status, and delete them.
 - A public fighter profile, listed in the fighter directory or hidden from it, as you choose.
@@ -98,6 +99,7 @@ It is designed around three convictions:
 - **People Hub**: a persistent, cross-event personal directory. Follow people by their global identity (not just within one event) and organize them into named, reorderable groups — e.g. a coach's students — surfaced under `/me/follows`.
 - **Watchlist / group view** shows next-match / live-now / just-finished state for everyone you follow, per group, all in one screen.
 - Live Lice view: current and upcoming matches.
+- **With no network**, or on wifi that hangs: the Event's pages already opened (home, Tournaments, programme, participants, Workshops) still open, under "This page is as it was at 10:42". Live scores are never shown from a copy; the page says they need the network.
 - **Push notifications** when someone you follow is about to fight, and when they are next on their piste (claimed accounts only — verifies email ownership).
 - Live exchange feed during matches.
 - **Head-to-head**: a bout's page says how many times the two fighters have met and who won, with each bout as a link. A fighter's history shows the same for any opponent ("Meetings"). Forfeits given before the bout and club bouts are listed, not counted.
@@ -182,31 +184,31 @@ Three tiers: super admin, platform admin and platform viewer (read only).
 
 ## Key components
 
-| Component                      | What it does                                                                                                                     |
-| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
-| **Public app**                 | Mobile experience for competitors, referees, workshop attendees, spectators, with each Event's logo and hero image.              |
-| **Staff PWA**                  | Tablet-first offline-first per-exchange entry, plus the check-in desk, gear check and photo moderation.                          |
-| **Admin app**                  | Desktop-first organizer toolset and super admin.                                                                                 |
-| **Ruleset engine**             | Pluggable scoring rulesets (TF_v1 canonical). Pure functions, server-authoritative + client-side mirror for instant feedback.    |
-| **Pool populator**             | Constraint-driven pool generation (school separation, skill balance).                                                            |
-| **Referee assigner**           | Constraint-driven 3-role assignment with feasibility report.                                                                     |
-| **Statistics engine**          | Fighter, Tournament and Event statistics computed when read, from the exchanges; mirrors lyonamhe.fr layout.                     |
-| **Realtime layer**             | Supabase Realtime broadcasts row changes to subscribed clients.                                                                  |
-| **Offline outbox**             | IndexedDB queue on the staff app, with idempotent server reconciliation.                                                         |
-| **Notification scheduler**     | BullMQ-driven web push for matches, workshops, schedule changes and FightBook; runs in the worker process.                       |
-| **Organizer AI assistant**     | Organization-BYOK draft-and-review assistant for tournament setup, pools, brackets, scheduling, and referee assignments.         |
-| **Tournament query assistant** | Organization-BYOK natural-language read-only query surface for tournament stats, lices, pools, brackets, schedule, and referees. |
-| **AI data-quality assistant**  | Super-admin review queue for duplicate people, referees, clubs, and identity gaps using separate platform BYOK.                  |
-| **Organizer chatbot**          | Conversational, tool-using organizer assistant that streams progress over SSE.                                                   |
-| **AI model registry**          | Per-org provider + model selection across Anthropic, OpenAI, Mistral and Google (Gemini) adapters.                               |
-| **AI consumption dashboard**   | Per-org AI usage summary with budget caps, spend-cap enforcement, and feature flags.                                             |
-| **Generated content**          | AI-drafted, publishable tournament recaps, organizer content, and fighter insights.                                              |
-| **League engine**              | Multi-tournament league standings with per-league roles, recompute, and report export.                                           |
-| **People Hub**                 | Cross-event directory: follow by global identity, group people with live match status.                                           |
-| **FightBook**                  | Sparring-partner finder: requests, an Inbox, agreed spars, thank-yous, favourites, blocks, safety reports, floor tools.          |
-| **Event photos**               | Photos sent by phone to an Event's public page, moderated, kept 30 days in their own storage bucket.                             |
-| **Protest counter**            | A fighter's protests, recorded on the pad, shown on the TV and in the statistics; never part of the score.                       |
-| **Display screens**            | TV and projector views of a bout, a piste or the whole Event.                                                                    |
+| Component                      | What it does                                                                                                                                                    |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Public app**                 | Mobile experience for competitors, referees, workshop attendees, spectators, with each Event's logo and hero image. Its pages of an Event open with no network. |
+| **Staff PWA**                  | Tablet-first offline-first per-exchange entry, plus the check-in desk, gear check and photo moderation.                                                         |
+| **Admin app**                  | Desktop-first organizer toolset and super admin.                                                                                                                |
+| **Ruleset engine**             | Pluggable scoring rulesets (TF_v1 canonical). Pure functions, server-authoritative + client-side mirror for instant feedback.                                   |
+| **Pool populator**             | Constraint-driven pool generation (school separation, skill balance).                                                                                           |
+| **Referee assigner**           | Constraint-driven 3-role assignment with feasibility report.                                                                                                    |
+| **Statistics engine**          | Fighter, Tournament and Event statistics computed when read, from the exchanges; mirrors lyonamhe.fr layout.                                                    |
+| **Realtime layer**             | Supabase Realtime broadcasts row changes to subscribed clients.                                                                                                 |
+| **Offline outbox**             | IndexedDB queue on the staff app, with idempotent server reconciliation.                                                                                        |
+| **Notification scheduler**     | BullMQ-driven web push for matches, workshops, schedule changes and FightBook; runs in the worker process.                                                      |
+| **Organizer AI assistant**     | Organization-BYOK draft-and-review assistant for tournament setup, pools, brackets, scheduling, and referee assignments.                                        |
+| **Tournament query assistant** | Organization-BYOK natural-language read-only query surface for tournament stats, lices, pools, brackets, schedule, and referees.                                |
+| **AI data-quality assistant**  | Super-admin review queue for duplicate people, referees, clubs, and identity gaps using separate platform BYOK.                                                 |
+| **Organizer chatbot**          | Conversational, tool-using organizer assistant that streams progress over SSE.                                                                                  |
+| **AI model registry**          | Per-org provider + model selection across Anthropic, OpenAI, Mistral and Google (Gemini) adapters.                                                              |
+| **AI consumption dashboard**   | Per-org AI usage summary with budget caps, spend-cap enforcement, and feature flags.                                                                            |
+| **Generated content**          | AI-drafted, publishable tournament recaps, organizer content, and fighter insights.                                                                             |
+| **League engine**              | Multi-tournament league standings with per-league roles, recompute, and report export.                                                                          |
+| **People Hub**                 | Cross-event directory: follow by global identity, group people with live match status.                                                                          |
+| **FightBook**                  | Sparring-partner finder: requests, an Inbox, agreed spars, thank-yous, favourites, blocks, safety reports, floor tools.                                         |
+| **Event photos**               | Photos sent by phone to an Event's public page, moderated, kept 30 days in their own storage bucket.                                                            |
+| **Protest counter**            | A fighter's protests, recorded on the pad, shown on the TV and in the statistics; never part of the score.                                                      |
+| **Display screens**            | TV and projector views of a bout, a piste or the whole Event.                                                                                                   |
 
 ---
 

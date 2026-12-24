@@ -2,7 +2,7 @@
 
 > Delta against [`/DESIGN.md`](../../DESIGN.md). Only what this surface changes. The language, tokens and rules come from the root file — read it first.
 
-`app.myclash.fr` · port 3001 · Next.js App Router · a website that Android can install (`public/manifest.json`); its one service worker (`public/sw.js`) shows push notifications and, with no network, the "No network" page (`app/offline`), registered by the root layout on every page but the TV screens
+`app.myclash.fr` · port 3001 · Next.js App Router · a website that Android can install (`public/manifest.json`); its one service worker (`public/sw.js`) shows push notifications and, with no network, the last copy of an Event's pages, the pass and the schedule, or the "No network" page (`app/offline`); the root layout registers it on every page but the TV screens
 
 ## The reference, shifted
 
@@ -69,6 +69,17 @@ Each uses the scopes above. What is worth knowing about each:
 - **Don't** branch on "is it dark?" to choose an accent. The scopes are orthogonal; `/me` will break.
 - **Don't** treat event colour as a theme.
 - **Don't** drop `font-display` on the dark auth pages. The serif is the voice on every surface. Both auth titles break this today ([D17](known-deviations.md#d17--page-titles-outside-the-display-face)); don't copy them.
+
+## A page the phone kept (rulings 1760, 1761)
+
+- **The banner** (`KeptPageBanner`) stands under the site's header, across the page: `border-warning/40`,
+  `bg-warning/10`, one sentence with the time ("No network. This page is as it was at 10:42."; with the day when it
+  is another one), and Retry. It is on a copy only, and goes with the first move to another page.
+- **No live score, no "Live now"** in a copy: a sentence in its place ("The live scores need the network."). Mark a
+  new live score with `LiveScore`, or `data-live-score` on what the server draws.
+- **The "No network" page** is a plain page of this surface: a title, one sentence, Retry, then the Events this phone
+  holds, each with its doors as outline buttons.
+- **A part that could not be read** says so ("This part could not load", `ReadFailed`), never "none yet".
 
 ## Deviations on this surface
 

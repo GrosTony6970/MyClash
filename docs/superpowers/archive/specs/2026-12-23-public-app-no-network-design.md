@@ -1,9 +1,8 @@
 # The public app opens with no network — design
 
-Date: 2026-12-23. Status: approved by the operator on 2026-12-23, being built. Rulings 1760 to 1763
-(`docs/notes/quick-wins-2026-10-08.md`). Plan:
-`docs/superpowers/plans/2026-12-24-public-app-no-network.md`, which corrects this text where the code proved it
-wrong. The closing slice moves this file to `docs/superpowers/archive/specs/`.
+Date: 2026-12-23. Status: approved by the operator on 2026-12-23, **built on 2026-12-24**. Rulings 1760 to 1763
+(`docs/notes/quick-wins-2026-10-08.md`). `docs/ARCHITECTURE.md` §2.1 says what the code does now; the closing
+notes at the end say where it differs from this text.
 
 ## In plain words
 
@@ -280,3 +279,31 @@ One commit each.
 - How the kept time is stored with a kept page.
 - The names of the caches and of the "No network" page's address.
 - How the 5-second rule is tested without a slow test.
+
+## Closing notes (2026-12-24)
+
+What the build changed, and why. Each point was found by a review that read the code, by a test, or by a
+production build with its network cut.
+
+- **A tap brings no page.** Next asks for data, so a page reached by a tap is asked for once more, behind, to keep it.
+  All the pages our server draws share one count of 120 reads a minute at the API, so that is done every 10 minutes at
+  most, not at each tap.
+- **A tap has no time limit in Next.** The 5-second rule needed a second half: with a copy on the phone, the worker
+  fails a tap whose answer has not all come. A reader who had left the page was pulled back to it, so each page left is
+  told to the worker. Proved in Chromium and in WebKit.
+- **"The page is good" is more than its status and its mark.** Most loaders turned a failed read into an empty list. Each
+  now says that it failed, and the page is not kept.
+- **A sign-out on slow wifi** ended its own request, and the login stayed. It goes on behind the next page now.
+- **The staff app's and the organiser's sign-ins count.** They share the login: an account the phone does not know is a
+  departure, and a guest is noted as the phone's owner.
+- **The tabs of a Tournament that read in the browser** said "not decided yet" when their read failed. They say that they
+  could not load.
+- **Not in a copy**: a Tournament's standings, Pool matches, final ranking and statistics, which the browser reads. A copy
+  of a running Tournament opens on Standings, which says that it could not load. Ruling 1760 accepts frozen standings:
+  keeping their answers is a later slice, if the operator wants it.
+- **Known limits.** A copy outlives the right to see it (a Tournament back to draft) for 7 days at most. A page is kept in
+  the language it was loaded in. The banner tells the age of the page, and the schedule under it tells its own. A cold
+  schedule of the personal space has no breaks (`useProgramme` keeps no copy). After a deploy met on bad wifi, the "No network" page of the version before can
+  register that version again until the next page. A second tab left open during a sign-out on
+  wifi that hangs can ask for her things again. A person's page and a Workshop's own page need the network.
+- **By hand, by the operator**: one Android phone and one iPhone, installed to the home screen.

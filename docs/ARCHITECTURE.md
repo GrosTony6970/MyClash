@@ -130,17 +130,44 @@ only ask. `InstallAppButton` shows while an offer is kept: here in the footer
 of every page but the TV displays, on the staff app on its sign-in screen
 (§10.4). Safari sends no such event, so an iPhone never sees the button.
 
-**With no network** (rulings 1760, 1761), the public app's worker (`apps/web-public/public/sw.js`, a plain
-file with no build step) answers a page that did not come with the "No network" page (`app/offline`): why,
-Retry, and the pass and the schedule this phone holds (`src/lib/held-events.ts`). For the live board, a bout or
-a piste it says "The live scores need the network". It keeps that page only with every file it names, so the
-page a phone holds is always whole: at the install, for 5 seconds at most, and else after the next page the
-network gives. A deploy met on bad wifi leaves the page of the version before. The root layout registers the
-worker on every page but the TV screens (`WorkerRegistration`), as `/sw.js?v=<commit served>`; nothing else
-does, and the alert settings wait for it. `v=dev` in development: that worker shows alerts and answers no
-request. It leaves alone everything that is no page, no static file and not our logo, and the addresses of its
-`UNTOUCHED` list (the TV screens, `/oauth`, the services the host also serves). It is another worker than the
-staff app's (§10.4), and no copy of a page is kept yet.
+**With no network** (rulings 1760 to 1762), the public app's worker (`apps/web-public/public/sw.js`, a plain
+file with no build step) puts each address in one of three groups (`groupOf`):
+
+| Group     | Pages                                                                                                                                                                                                                     | With no network                                                           |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| kept      | `/` (each tab an address of its own); an Event's home, Tournaments, a Tournament, its statistics, a team, both programmes, participants, Workshops, photos; the pass; "my schedule"; `/me/events/<slug>` and its schedule | The last whole copy, under "No network. This page is as it was at 10:42." |
+| online    | Every other page, a new one included                                                                                                                                                                                      | The "No network" page (`app/offline`): why, Retry, what this phone holds  |
+| untouched | The TV screens, `/oauth`, the services the host also serves                                                                                                                                                               | The browser's own                                                         |
+
+`public-worker.pages.test.ts` names every `page.tsx` of the app and its group: a new page turns it red.
+
+- **What is kept.** A page whose answer is good, came whole, holds the mark (`WholePage`), with every file it
+  names. The status says nothing: an Event's pages stream, so an error answers 200 too. A server page draws the
+  mark only when every one of its reads came: a loader that turns a failed read into nothing calls
+  `readFailed()` (`src/lib/page-reads.ts`, one note per request through React's `cache`). A page reached by a
+  tap brings Next's data, not a page, so `WholePage` asks the worker to read it once more, every 10 minutes at
+  most: the pages our server draws share one rate limit (§14.3).
+- **When the copy shows** (ruling 1762). At once when the request fails, after 5 seconds when the page has not all
+  come. The same for a tap: Next puts no limit on its data request, so with a copy on the phone the worker fails
+  it after 5 seconds, and Next loads the address; a tap the reader turned away from goes on (`leavePage`), or
+  that load would pull him back. With no copy the phone waits. `/e/<slug>` leads to its home.
+- **Live scores** (ruling 1761). A copy carries `data-kept-at` on `<html>`; `keptAt()`
+  (`src/lib/kept-pages.ts`) reads it once, and is null after the first move. The banner (`KeptPageBanner`), the
+  live block, the bracket and a team's bouts ask it, and show no live score until a read of the browser lands; a
+  rule of `globals.css` hides them before any script runs. The parts of a page that read in the browser (standings,
+  Pool matches, final ranking, statistics, photos) keep no copy: they say that they could not load.
+- **When a person leaves** (`forgetSchedules`, the one step): the pages, the stored passes, the schedules and the
+  list of her Events (`my-events-copy.ts`) go, in every tab. The worker starts a new round, so a page asked for
+  before and landing after is shown and not kept. `thisPhoneIsOf` makes a departure of a sign-in made in another
+  app. A sign-out waits 5 seconds for its answer, then leaves the page while the request goes on.
+- **Deploys and age.** The root layout registers `/sw.js?v=<commit served>` on every page but the TV screens
+  (`WorkerRegistration`; nothing else does, and the alert settings wait for it). A new worker keeps the copies and
+  their files. Once in its life each worker removes the pages of more than 7 days and the files no kept page needs,
+  under a Web Lock that a page being kept shares. `v=dev` in development: that worker shows alerts and answers no
+  request.
+
+It is another worker than the staff app's (§10.4). `tests/e2e/75-public-no-network.spec.ts` cuts the network of a
+production build.
 
 Reference design: `DESIGN.md` at the repo root (the "Tournament Manual" language: Fraunces, Geist and JetBrains Mono, tokens in `packages/ui/src/theme.css`). It is **canonical**. The prototype HTML this line used to name (Cinzel + Inter) was deleted on 2026-08-06; only the marketing site still carries that older look (`docs/design/known-deviations.md`, D4). Beta companion app at `https://myfal.lyonamhe.fr/` is the reference for "My Schedule" interaction.
 

@@ -4429,8 +4429,9 @@ Taken while the design was written. Built on 2026-12-24. Spec:
 
 ### Rulings — operator, 2026-12-23 and 2026-12-24: the public app opens with no network
 
-1760 to 1762 were taken while the design was written, 1763 while its plan was reviewed. The block 1760 to 1799
-is this one's.
+1760 to 1762 were taken while the design was written, 1763 while its plan was reviewed. Built on
+2026-12-24. Spec: `docs/superpowers/archive/specs/2026-12-23-public-app-no-network-design.md`. The block 1760
+to 1799 is this one's.
 
 | Ruling | Ruling                                                                                                                                                         |
 | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
