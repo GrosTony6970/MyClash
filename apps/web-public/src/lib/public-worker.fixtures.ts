@@ -23,6 +23,8 @@ interface Asked {
   method?: string;
   headers?: Record<string, string>;
   origin?: string;
+  /** The page that asks, as the browser tells it. */
+  referrer?: string;
 }
 
 export interface PublicWorker {
@@ -115,10 +117,13 @@ function eventsOf(
     },
     install: lifecycle('install'),
     activate: lifecycle('activate'),
-    ask: (path, { mode = 'navigate', method = 'GET', headers = {}, origin = ORIGIN } = {}) => {
+    ask: (
+      path,
+      { mode = 'navigate', method = 'GET', headers = {}, origin = ORIGIN, referrer = '' } = {},
+    ) => {
       let answer: Promise<Response> | undefined;
       handlers.get('fetch')!({
-        request: { url: origin + path, mode, method, headers: new Headers(headers) },
+        request: { url: origin + path, mode, method, headers: new Headers(headers), referrer },
         respondWith: (promise: Promise<Response>) => {
           answer = promise;
         },

@@ -10,8 +10,8 @@
  * `/sw.js?v=<commit served>` (`src/components/WorkerRegistration.tsx`), so a deploy brings a new worker.
  * `v=dev`, in development, shows alerts and answers no request: a script's name holds no hash there.
  *
- * WHAT IT LEAVES ALONE: every request that is not a page, a static file or the logo (the API, Next's page
- * data, every other image, the socket), and the addresses of `UNTOUCHED`.
+ * WHAT IT LEAVES ALONE: every request that is not a page, a tap on a kept page, a static file or the logo
+ * (the API, Next's other data, every other image, the socket), and the addresses of `UNTOUCHED`.
  *
  * `staticFilesOf` is a copy of the staff app's (`apps/web-staff/public/sw.js`): that worker is under
  * hard rule 3, and is not changed for this one. Correct both together.
@@ -234,7 +234,7 @@ self.addEventListener('fetch', (event) => {
     const group = groupOf(url.pathname);
     if (group === 'kept') event.respondWith(keptPage(event, url));
     if (group === 'online') event.respondWith(needsTheNetwork(event));
-  }
+  } else if (isTap(request, url)) event.respondWith(tap(request, addressOf(url)));
 });
 
 // ── The kept pages ────────────────────────────────────────────────────────────
@@ -307,6 +307,39 @@ async function servedCopy(copy) {
 }
 
 /**
+ * Is it Next asking for a kept page because the reader tapped a link to it? Not a page read ahead
+ * (`next-router-prefetch`), nor the page on screen drawn again: that one asks for its own address.
+ */
+function isTap({ headers, referrer }, url) {
+  if (headers.get('rsc') !== '1' || headers.has('next-router-prefetch')) return false;
+  return (
+    groupOf(url.pathname) === 'kept' &&
+    !(referrer && addressOf(new URL(referrer)) === addressOf(url))
+  );
+}
+
+/** The addresses whose tap was given up: the page load that follows does not wait 5 seconds more. */
+const gaveUp = new Set();
+
+/**
+ * Next puts no limit on a tap, and loads the address as a page when its request fails. So with a copy on the
+ * phone, an answer that has not all come after 5 seconds is a failed one: the load gives the copy. With no
+ * copy there is nothing better to show, and the answer passes as it comes.
+ */
+async function tap(request, address) {
+  if (!(await copyOf(address))) return fetch(request);
+  const whole = fetch(request).then(async (page) => {
+    await page.clone().arrayBuffer();
+    return page;
+  });
+  const late = new Promise((done) => setTimeout(() => done(null), COPY_AFTER_MS));
+  const page = await Promise.race([whole, late]);
+  if (page) return page;
+  gaveUp.add(address);
+  return Response.error();
+}
+
+/**
  * The network's page once it has all come, else the copy: at once when the network gives no answer, after
  * 5 seconds when it is slow. With no copy the phone goes on waiting. A page that comes late is kept for
  * the next time.
@@ -328,7 +361,8 @@ async function keptPage(event, url) {
     }),
   );
   const copy = await copyOf(address);
-  const late = new Promise((done) => setTimeout(() => done(null), COPY_AFTER_MS));
+  const wait = gaveUp.delete(address) ? 0 : COPY_AFTER_MS;
+  const late = new Promise((done) => setTimeout(() => done(null), wait));
   const page = await (copy ? Promise.race([fresh, late]) : fresh);
   if (page) return page.answer;
   // She may have left while it was waited for.

@@ -182,7 +182,7 @@ describe('what the worker leaves alone', () => {
     ['the API asked by a page', '/api/v1/events', { mode: 'cors' }],
     ['an image', '/photos/1.jpg', { mode: 'no-cors' }],
     ["a club's logo", '/_next/image?url=%2Fclubs%2Fa.png&w=64&q=75', { mode: 'no-cors' }],
-    ["Next's page data", '/e/fal/home?_rsc=1', { mode: 'cors', headers: { RSC: '1' } }],
+    ["Next's page data", '/e/fal/live?_rsc=1', { mode: 'cors', headers: { RSC: '1' } }],
     ['another site', '/e/fal/home', { origin: 'https://elsewhere.test' }],
   ])('%s', async (_what, path, how) => {
     expect((await installed()).ask(path, how)).toBeUndefined();
