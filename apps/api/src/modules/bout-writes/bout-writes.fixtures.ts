@@ -195,6 +195,7 @@ interface Owners {
   completion: {
     onMatchCompleted: Mock<(matchId: string) => Promise<boolean>>;
     onBoutPutBack: Mock<(matchId: string) => Promise<undefined>>;
+    pistesMoveOn: Mock<(matchIds: readonly string[]) => undefined>;
   };
 }
 
@@ -203,6 +204,7 @@ export function owners(db: ReturnType<typeof mockSupabase>): Owners {
   const completion = {
     onMatchCompleted: vi.fn(async (_matchId: string) => false),
     onBoutPutBack: vi.fn(async (_matchId: string) => undefined),
+    pistesMoveOn: vi.fn((_matchIds: readonly string[]) => undefined),
   };
   const guard = new FrozenResultsGuard(db as never, {} as never);
   const teams = new TeamStatusService(

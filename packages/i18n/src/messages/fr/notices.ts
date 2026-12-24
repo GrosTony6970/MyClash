@@ -109,6 +109,12 @@ export const notices = {
     body: '{piste} a du retard : {before} combats avant le vôtre. Nous vous préviendrons quand ce sera votre tour.',
     yourPiste: 'Votre piste',
   },
+  matchNext: {
+    title: 'Votre combat est le prochain',
+    body: 'Prochain combat sur {piste}, le vôtre : {bout}.',
+    yourPiste: 'votre piste',
+    yourMatch: 'votre combat',
+  },
   workshopStarting: {
     title: 'Atelier imminent',
     body: '{workshop} commence bientôt.',

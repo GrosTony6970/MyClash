@@ -31,6 +31,12 @@ export interface PisteBout {
  */
 export const PISTE_GRACE_MS = 3 * 60_000;
 
+/**
+ * More than this between the planned starts of two neighbours is a planned break: lunch (ruling 1705). A bout
+ * that moves by more than this is another appointment (ruling 1707).
+ */
+export const PISTE_BREAK_MS = 30 * 60_000;
+
 /** How many later bouts must have started before one that has not ended stops counting (ruling 1708). */
 const OVERTAKEN_BY = 2;
 
@@ -71,4 +77,39 @@ export function lateBy(queue: readonly PisteBout[], boutId: string, now: Date): 
       scheduled_at !== null && Date.parse(scheduled_at) + PISTE_GRACE_MS <= now.getTime(),
   );
   return passed.length >= 2 ? before.length : 0;
+}
+
+/** The bouts being fought on the piste now. */
+export const inPlay = <B extends PisteBout>(queue: readonly B[]): B[] =>
+  queue.filter((bout, place) => isLiveStatus(bout.status) && !overtaken(queue, place));
+
+/** The next bout of a piste. `held`: only who was promised the message is told (`next-told.ts`). */
+export interface NextUp<B> {
+  bout: B;
+  held: boolean;
+}
+
+/**
+ * The first bout of the queue that waits. Null when none does, or when the piste has not begun its day: no
+ * bout before that one was started, and the first planned start of the day has not come. A bout that is
+ * over is not enough: a Fighter marked absent at 08:00 forfeits her bouts at once, and nobody is called at
+ * 08:00 for the bout of 09:00.
+ *
+ * It is held after a planned break, and when nobody is on the piste and its time is far: at 12:30 a Fighter
+ * goes out and forfeits the bout of 14:00, and the one of 14:08 is not called to an empty piste.
+ */
+export function nextUp<B extends PisteBout>(queue: readonly B[], now: Date): NextUp<B> | null {
+  const place = queue.findIndex((bout, at) => boutWaits(bout) && !overtaken(queue, at));
+  const bout = queue[place];
+  if (!bout) return null;
+  // Every bout of the queue has a planned start: it is read by its day.
+  const startOf = ({ scheduled_at }: PisteBout) => Date.parse(scheduled_at!);
+  const before = queue[place - 1];
+  const begun =
+    queue.slice(0, place).some(({ started_at }) => started_at !== null) ||
+    startOf(queue[0]!) <= now.getTime();
+  if (!begun) return null;
+  const afterBreak = before !== undefined && startOf(bout) - startOf(before) > PISTE_BREAK_MS;
+  const farOff = inPlay(queue).length === 0 && startOf(bout) - now.getTime() > PISTE_BREAK_MS;
+  return { bout, held: afterBreak || farOff };
 }

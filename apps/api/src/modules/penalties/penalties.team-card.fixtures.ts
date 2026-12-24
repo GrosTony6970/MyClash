@@ -137,6 +137,7 @@ export function teamCardBout(setup: Setup = {}) {
   const completion = {
     onMatchCompleted: vi.fn(async (_matchId: string) => undefined),
     onBoutPutBack: vi.fn(async (_matchId: string) => undefined),
+    pistesMoveOn: vi.fn((_matchIds: readonly string[]) => undefined),
   };
   const scoring = {
     recomputeMatchScore: vi.fn().mockResolvedValue({ redScore: 2, blueScore: 3 }),

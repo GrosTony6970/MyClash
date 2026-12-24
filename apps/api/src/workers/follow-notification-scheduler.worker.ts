@@ -127,7 +127,7 @@ interface NotificationPreferenceRow {
 }
 
 // Separator is '.', never ':' — see buildNotificationJobId in
-// notification-scheduler.worker.ts for why a colon makes BullMQ throw.
+// notification-job-ids.ts for why a colon makes BullMQ throw.
 export function buildFollowNotificationJobId(matchId: string, followerUserId: string): string {
   return `follow.match_starting.${matchId}.${followerUserId}`;
 }

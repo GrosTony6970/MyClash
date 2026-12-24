@@ -39,7 +39,7 @@ describe('the bout and its piste', () => {
 
   it('a read that fails throws', async () => {
     await expect(readBoutAtPiste(broken().service as never, 'm4')).rejects.toThrow(
-      'alert bout at its piste read failed: timeout',
+      'alert bout at its piste read failed: no code',
     );
   });
 });
@@ -106,7 +106,7 @@ describe('the queue of a piste', () => {
 
   it('a read that fails throws: it is not a piste on time', async () => {
     await expect(readPisteQueue(broken().service as never, PISTE, at('11:00'))).rejects.toThrow(
-      'queue of piste piste-2 read failed: timeout',
+      'queue of piste piste-2 read failed: no code',
     );
   });
 });

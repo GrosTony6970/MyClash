@@ -13,6 +13,7 @@ import { BracketAdvanceService } from './bracket-advance.service';
 import { PhasesService } from './phases.service';
 import { SwissAdvanceService } from '../swiss/swiss-advance.service';
 import { TournamentCompletionService } from '../tournament-completion/tournament-completion.service';
+import { NextOnPisteService } from '../../workers/next-on-piste.service';
 import { NotificationSchedulerService } from '../../workers/notification-scheduler.worker';
 import { isReportedFault, problemOf } from '../../common/api-exception.filter';
 import { captureApiException } from '../../common/observability/sentry';
@@ -91,6 +92,7 @@ export class MatchCompletionService {
     // domain its link names.
     @Optional() private readonly notifications?: NotificationSchedulerService,
     @Optional() private readonly config?: ConfigService,
+    @Optional() private readonly nextOnPiste?: NextOnPisteService,
   ) {}
 
   /**
@@ -115,7 +117,18 @@ export class MatchCompletionService {
       // the Tournament is not "finished" while that reset is still to fight.
       await this.maybeCompleteTournament(matchId),
     ];
+    // Last: the next bout of the piste may have got its Fighters from this one.
+    this.pistesMoveOn([matchId]);
     return moved.includes(true);
+  }
+
+  /**
+   * These bouts are over, or wait again: who is next on their pistes is told (`NextOnPisteService`). Not waited for:
+   * this runs inside the pad's save (hard rule 3). A Fighter or a team who goes out hands every bout they
+   * forfeited here: `onMatchCompleted` runs once per Pool then, and the bouts are on several pistes.
+   */
+  pistesMoveOn(matchIds: readonly string[]): void {
+    if (matchIds.length > 0) this.nextOnPiste?.movedOn(...matchIds);
   }
 
   /**
@@ -520,19 +533,24 @@ export class MatchCompletionService {
    * `settleAfterBout`, never `reopenForBoutUndone`: a take-back that RESTORED a completed result
    * comes here too, and leaves no bout to fight, so the Tournament stays completed; and a bout of a
    * Swiss round set aside after a finalise (ruling 80) restarts nothing.
+   *
+   * Last, its piste: the bout waits again, and the alert of its Fighters may have been dropped while it was
+   * over (`tellsNext`).
    */
   async onBoutPutBack(matchId: string): Promise<void> {
     await this.swissAdvance?.onBoutPutBack(matchId);
     await this.maybeCompleteTournament(matchId);
+    this.pistesMoveOn([matchId]);
   }
 
   /**
    * A bout voided (S4): a void can end the last part of a format as a result does (the last Pool
-   * bout of a Pools-only Tournament). Only the Tournament is asked: a voided bout advances nobody.
+   * bout of a Pools-only Tournament). A voided bout advances nobody, but its piste moves on.
    * Never throws: the void is already written.
    */
   async onMatchVoided(matchId: string): Promise<void> {
     await this.maybeCompleteTournament(matchId);
+    this.pistesMoveOn([matchId]);
   }
 
   /**

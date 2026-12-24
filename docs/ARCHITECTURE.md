@@ -4974,6 +4974,7 @@ Web Push (VAPID), no native app. Users opt in from their profile screen. Prefere
 | Event                                 | Default lead time | Toggleable |
 | ------------------------------------- | ----------------- | ---------- |
 | Your match starts                     | 10 min before     | main only  |
+| You are next on your piste            | the bout before   | main only  |
 | Your refereeing slot starts           | 10 min before     | main only  |
 | Your workshop starts                  | 15 min before     | main only  |
 | Your referee assignment changed       | immediate         | yes        |
@@ -5089,6 +5090,31 @@ fighter, drops it (§11septies.10).
   in play, so the other is overdue. A bout that was skipped, or left paused, stops counting once two later
   bouts have a `started_at`, which only the clock's Start writes. A piste that cannot be read fails the
   job. The job stays in the queue for a day after it fired, with what it told (`told`).
+- "You are next on Piste 2" (rulings 1701, 1705 to 1708; `apps/api/src/workers/next-on-piste.service.ts`)
+  goes to a Fighter when the bout before hers starts, or ends with no start (a forfeit, a result typed by
+  hand). One step does it, `NextOnPisteService`. It is called each time a piste moves on, by the three owners
+  of what moves one: `ClockService`, where a bout is written `running`; `MatchCompletionService`, for every
+  way a bout ends, a void and the bouts of a Fighter or team who goes out included, and for a bout put back
+  or reset;
+  `MatchAlertRefresherService`, for a bout that is moved or whose Fighter has just become known. It does not
+  ask what happened: it reads the piste as it stands (`nextUp`), so a call too many sends nothing twice. It never fails its caller, and the clock and the completion owner do not wait for it (hard rule 3); the retime seam does, to queue this message before the planned alerts. A
+  Halt and a Reopen do not call it: they make nobody next.
+  - The message waits 15 seconds, then the piste is read once more (`alert-at-piste.ts`): a pad back from
+    offline sends its presses one by one, and a bout that has started since calls nobody. It is a phone
+    alert only, under the main switch.
+  - One phone rings once on a piste that is on time: who read "starts soon" is not told again while the
+    plan holds (3 minutes past her start), and a planned alert says nothing to who was told "next"
+    (`next-told.ts`). On a late piste she gets both.
+  - A piste begins its day with a Start, or when its first planned start comes, not with a bout that is over:
+    a Fighter marked absent at 08:00 forfeits her bouts at once. After a planned break (more than 30 minutes
+    between two neighbours), or with nobody on the piste and more than 30 minutes to go, the message is held:
+    only who read "your piste is late, we will tell you" is told.
+  - A bout that was told "next" and goes to another piste, or more than 30 minutes later than what was told,
+    starts again: its planned alert rings, and "You are next" can come again.
+  - Named, not closed. With two worker processes both alerts can ring in one minute. A pad that needs more than 15 seconds to send one bout again calls the next one's Fighters, though it was fought. A piste that runs past midnight reads the new day's bouts: one planned before midnight gets its planned alert, and no "next". An account with no phone set up counts as told. The piste a moved bout
+    LEFT is not looked at: its next Start or End is. A planned alert that rang for nobody (the bout was over at its minute, and was put back since) is made up for by "You are next", but for the first bout of the day. Results of a piste run on
+    paper, typed in one go afterwards, can call people to bouts already fought. A team's bout alerts nobody,
+    as before.
 - A timed alert is checked when it FIRES, because what was true when it was queued may not be any
   more. Its bout, duty or Workshop must be public (`apps/api/src/workers/alert-visibility.ts`: a
   draft's alert is dropped, and so is a cancelled Workshop session's). And it must still be

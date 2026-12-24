@@ -171,6 +171,7 @@ export function teamDoor(setup: Setup) {
   const completion = {
     onMatchCompleted: vi.fn(async (_matchId: string) => false),
     onBoutPutBack: vi.fn(async (_matchId: string) => undefined),
+    pistesMoveOn: vi.fn((_matchIds: readonly string[]) => undefined),
   };
   const service = new TeamStatusService(
     db as never,

@@ -167,7 +167,8 @@ existing checks:
 
 A new step runs each time a piste moves on:
 
-- after every write that puts a bout in play: a Start, a Resume, a pad's saved press, a Reopen;
+- after every write that puts a bout in play: a Start, a Resume, a pad's saved press (not a Reopen, nor a
+  Halt: they leave the bout paused, and make nobody next);
 - after a bout ends, at the one seam every end passes (`onMatchCompleted`): this covers a forfeit
   and a result typed by hand, on a piste that is run on paper too;
 - after a bout's time or piste changes, from the retime seam (`MatchAlertRefresherService`).
@@ -280,8 +281,8 @@ both languages. Drafts, for the builder to settle with the keys:
    builder reads who that is and says so in the report; this work does not widen it.
 10. "You are next" also goes out when the bout before ends with no Start (a forfeit, a result typed
     by hand), so a piste run on paper tells its next Fighters too.
-11. A Resume and a Reopen run the step like a Start. It reads the piste as it stands, so they send
-    nothing new unless the piste moved.
+11. A Resume runs the step like a Start. It reads the piste as it stands, so it sends nothing new unless
+    the piste moved. (A Reopen was here too. It makes nobody next, so the build left it out.)
 
 ## Slices
 

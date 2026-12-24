@@ -61,7 +61,10 @@ function setup(status: string, over: Record<string, TableSeed> = {}) {
       return Promise.resolve();
     }),
   };
-  const completion = { onMatchUncompleted: vi.fn().mockResolvedValue(undefined) };
+  const completion = {
+    onMatchUncompleted: vi.fn().mockResolvedValue(undefined),
+    pistesMoveOn: vi.fn(),
+  };
   const service = new MatchesService(
     supabase as never,
     {} as never,
@@ -109,6 +112,20 @@ describe('a reset ends the requests that wait on its hits (ruling 260)', () => {
       'matches',
     ]);
     expect(s.frozen.tellClosedByReset.mock.calls).toEqual([[CLOSED]]);
+  });
+
+  // Its Fighters' alert may have been dropped while it was in play by mistake ("You are next", ruling 1701).
+  it('the bout waits again: its piste is asked who is next, once it is written', async () => {
+    const s = setup('running');
+    let written: string[] = [];
+    s.completion.pistesMoveOn.mockImplementation(() => {
+      written = s.supabase.writes.map((write) => write.table);
+    });
+
+    await s.service.resetMatch('match-1', RESET, { userId: ORGANISER });
+
+    expect(s.completion.pistesMoveOn.mock.calls).toEqual([[['match-1']]]);
+    expect(written).toContain('matches');
   });
 
   it('hits that could not be voided still count: no request is closed', async () => {

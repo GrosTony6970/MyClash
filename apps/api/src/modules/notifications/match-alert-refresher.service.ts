@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { inListChunks } from '../../common/postgrest-in-list';
 import { FollowNotificationSchedulerService } from '../../workers/follow-notification-scheduler.worker';
+import { NextOnPisteService } from '../../workers/next-on-piste.service';
 import {
   newSideKey,
   NotificationSchedulerService,
@@ -68,6 +69,7 @@ export class MatchAlertRefresherService {
     private readonly personal: NotificationSchedulerService,
     private readonly follows: FollowNotificationSchedulerService,
     private readonly supabase: SupabaseService,
+    private readonly nextOnPiste: NextOnPisteService,
   ) {}
 
   /**
@@ -87,9 +89,14 @@ export class MatchAlertRefresherService {
    * read at twice that (two a bout); it does not bound a family's own later
    * reads, such as the followers' preferences. The duties are handed in pieces of
    * the same size, for the same reason: their referees' holders are read by id.
+   *
+   * First, who is next on the pistes they are on now (`NextOnPisteService`): "You are next" is queued
+   * before the planned alerts are set again, so a planned one that is due at once sees it, and one phone
+   * rings once. The piste a bout LEFT is not known here: its next Start or End tells.
    */
   async refresh(matchIds: readonly string[]): Promise<void> {
     const ids = Array.from(new Set(matchIds.filter(Boolean)));
+    if (ids.length > 0) await this.nextOnPiste.tellNextOf(ids);
     for (const chunk of inListChunks(ids)) {
       await this.personal.scheduleMatchStartingMany(chunk);
       await this.follows.scheduleMatchStartingMany(chunk);
@@ -100,15 +107,17 @@ export class MatchAlertRefresherService {
   /**
    * The one thing to call when only NAMES entered bouts that keep their time and piste (the worker's
    * check of new names): the alerts of the sides named here, and of nobody else who was told already.
-   * A bout placed before its Fighters were known had nobody to tell. No duty is asked: a name moves no
-   * duty's start.
+   * A bout placed before its Fighters were known had nobody to tell. It may be the next one of its piste
+   * already, so who is next is asked first, as in `refresh`. No duty is asked: a name moves no duty's start.
    */
   async refreshNames(
     names: ReadonlyArray<{ matchId: string; registrationId: string }>,
   ): Promise<void> {
     const newSides = new Set(names.map((name) => newSideKey(name.matchId, name.registrationId)));
     const now = new Date();
-    for (const chunk of inListChunks([...new Set(names.map((name) => name.matchId))])) {
+    const ids = [...new Set(names.map((name) => name.matchId))];
+    await this.nextOnPiste.tellNextOf(ids);
+    for (const chunk of inListChunks(ids)) {
       await this.personal.scheduleMatchStartingMany(chunk, now, { newSides });
       await this.follows.scheduleMatchStartingMany(chunk, now, undefined, { newSides });
     }

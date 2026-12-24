@@ -34,7 +34,7 @@ export function boutRow(id: string, time: string | null, row: SupabaseRow = {}):
     lice_id: 'piste-2',
     lices: { name: 'Piste 2', events: { timezone: 'Europe/Paris' } },
     phases: { config_json: {}, tournaments: PUBLIC },
-    pools: { sort_order: 4 },
+    pools: { sort_order: 3 },
     bracket_slots: null,
     swiss_rounds: null,
     ...row,

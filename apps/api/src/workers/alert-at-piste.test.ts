@@ -103,7 +103,7 @@ describe("a Fighter's planned alert, when its minute comes", () => {
     const matches = [rows, rows, rows, { error: { message: 'timeout' } }];
     const { answer, rang } = await fire([HERS], plannedAlert(), { matches });
 
-    await expect(answer).rejects.toThrow('queue of piste piste-2 read failed: timeout');
+    await expect(answer).rejects.toThrow('queue of piste piste-2 read failed: no code');
     expect(rang()).toEqual([]);
   });
 

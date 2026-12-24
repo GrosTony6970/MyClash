@@ -53,9 +53,11 @@ export interface OutSide {
 /**
  * What one `takeOutBouts` did: the bouts it forfeited, and one of them per unit the completion
  * owner closes: a Pool phase, or a Swiss round (a Fighter can hold unstarted bouts in two rounds).
+ * `ended`: every one of them, for the pistes they were on.
  */
 export interface TakenOut {
   forfeited: number;
+  ended: string[];
   boutPerUnit: Map<string, string>;
 }
 
@@ -174,13 +176,14 @@ export async function takeOutBouts(
   rules: ForfeitRulesInForce,
   actor: ForfeitVoidActor,
 ): Promise<TakenOut> {
-  const taken: TakenOut = { forfeited: 0, boutPerUnit: new Map() };
+  const taken: TakenOut = { forfeited: 0, ended: [], boutPerUnit: new Map() };
   const bouts = await boutsToTakeOut(deps.db, side);
   if (bouts.length === 0) return taken;
   const cause = await causeOf();
   for (const bout of bouts) {
     if (!(await forfeitOutBout(deps, side, bout, cause, rules, actor))) continue;
     taken.forfeited += 1;
+    taken.ended.push(bout['id'] as string);
     if (!taken.boutPerUnit.has(unitOf(bout)))
       taken.boutPerUnit.set(unitOf(bout), bout['id'] as string);
   }

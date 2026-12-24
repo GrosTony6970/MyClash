@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { at, boutRow } from './alert-at-piste.fixtures';
-import { boutsBefore, inPisteOrder, lateBy, type PisteBout } from './piste-queue';
+import { boutsBefore, inPisteOrder, lateBy, nextUp, type PisteBout } from './piste-queue';
 
 const HERS = boutRow('m9', '11:00');
 type Before = [status: string, time: string, startedAt?: string | null];
@@ -161,5 +161,173 @@ describe('the order of the piste', () => {
       boutRow('m2', '11:10'),
     ] as unknown as PisteBout[]);
     expect(boutsBefore(queue, 'm9').map((bout) => bout.id)).toEqual(['m1']);
+  });
+});
+
+describe('the next bout of a piste (rulings 1701, 1705, 1708)', () => {
+  /** The bouts of a piste, in order: `m1`, `m2`, … What is asked, and what comes out. */
+  const next = (time: string, ...bouts: Before[]) => {
+    const queue = inPisteOrder(
+      bouts.map(([status, start, startedAt], index) =>
+        boutRow(`m${index + 1}`, start, {
+          status,
+          ...(startedAt === null ? { started_at: null } : {}),
+        }),
+      ) as unknown as PisteBout[],
+    );
+    const found = nextUp(queue, new Date(at(time)));
+    return found && [found.bout.id, found.held ? 'held' : 'told'];
+  };
+
+  it.each<[string, string, Before[], [string, string] | null]>([
+    [
+      'the one after the bout in play',
+      '10:31',
+      [
+        ['running', '10:30'],
+        ['scheduled', '10:40'],
+      ],
+      ['m2', 'told'],
+    ],
+    [
+      'nobody waits',
+      '10:31',
+      [
+        ['completed', '10:30'],
+        ['running', '10:40'],
+      ],
+      null,
+    ],
+    ['the piste has no bout', '10:31', [], null],
+    // Bob is marked absent at 08:00 and forfeits: it is not the day of the piste yet.
+    [
+      'a forfeit before the day',
+      '08:00',
+      [
+        ['completed', '09:00', null],
+        ['scheduled', '09:08'],
+      ],
+      null,
+    ],
+    [
+      'the same, close to the first time',
+      '08:35',
+      [
+        ['completed', '09:00', null],
+        ['scheduled', '09:08'],
+      ],
+      null,
+    ],
+    // A piste run on paper: nobody presses Start, the results are typed.
+    [
+      'a result by hand, once the day has begun',
+      '09:01',
+      [
+        ['completed', '09:00', null],
+        ['scheduled', '09:08'],
+      ],
+      ['m2', 'told'],
+    ],
+    [
+      'an early piste, 45 minutes ahead',
+      '10:00',
+      [
+        ['running', '10:15'],
+        ['scheduled', '10:45'],
+      ],
+      ['m2', 'told'],
+    ],
+    [
+      'an early piste between two bouts, far ahead',
+      '10:00',
+      [
+        ['completed', '10:15'],
+        ['scheduled', '10:45'],
+      ],
+      ['m2', 'held'],
+    ],
+    [
+      '30 minutes between two bouts is no break',
+      '11:57',
+      [
+        ['running', '11:56'],
+        ['scheduled', '12:26'],
+      ],
+      ['m2', 'told'],
+    ],
+    [
+      '31 minutes is one',
+      '11:57',
+      [
+        ['running', '11:56'],
+        ['scheduled', '12:27'],
+      ],
+      ['m2', 'held'],
+    ],
+    [
+      'a break after a bout that is over too',
+      '13:59',
+      [
+        ['completed', '11:56'],
+        ['scheduled', '14:00'],
+      ],
+      ['m2', 'held'],
+    ],
+    // At 12:30 a Fighter goes out: the bout of 14:00 is over, and the one of 14:08 is far.
+    [
+      'a forfeit over lunch',
+      '12:30',
+      [
+        ['completed', '11:56'],
+        ['completed', '14:00', null],
+        ['scheduled', '14:08'],
+      ],
+      ['m3', 'held'],
+    ],
+    [
+      'a skipped bout is still next after one later Start',
+      '10:41',
+      [
+        ['scheduled', '10:30'],
+        ['running', '10:40'],
+        ['scheduled', '10:50'],
+      ],
+      ['m1', 'told'],
+    ],
+    [
+      'and no more after two',
+      '10:51',
+      [
+        ['scheduled', '10:30'],
+        ['completed', '10:40'],
+        ['running', '10:50'],
+        ['scheduled', '11:00'],
+      ],
+      ['m4', 'told'],
+    ],
+    // Paused at 09:00 and never ended, with a day fought since: nobody is on the piste.
+    [
+      'a bout left paused is not in play for ever',
+      '10:00',
+      [
+        ['paused', '09:00'],
+        ['completed', '09:10'],
+        ['completed', '09:20'],
+        ['scheduled', '09:45'],
+        ['scheduled', '10:40'],
+      ],
+      ['m4', 'told'],
+    ],
+  ])('%s', (_, time, bouts, answer) => {
+    expect(next(time, ...bouts)).toEqual(answer);
+  });
+
+  it('a bout left paused does not make the piste busy: the next one is far, so it is held', () => {
+    const left: Before[] = [
+      ['paused', '09:00'],
+      ['completed', '09:10'],
+      ['completed', '10:15'],
+    ];
+    expect(next('10:00', ...left, ['scheduled', '10:45'])).toEqual(['m4', 'held']);
   });
 });

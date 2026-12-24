@@ -123,6 +123,8 @@ describe('Lyon out, Withdrawn: its one unfought Pool Match is forfeited, the res
     const answered = await press(WITHDRAW);
 
     expect(completion.onMatchCompleted.mock.calls).toEqual([['m-paris']]);
+    // And every bout it forfeited, for the pistes they were on.
+    expect(completion.pistesMoveOn.mock.calls).toEqual([[['m-paris']]]);
     expect(completion.onBoutPutBack).not.toHaveBeenCalled();
     expect(answered).toEqual({ outStatus: 'withdrawn', forfeited: 1, broughtBack: 0 });
     expect(writesTo(db, 'audit_log').map((w) => w.row)).toEqual([

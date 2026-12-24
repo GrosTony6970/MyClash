@@ -20,6 +20,7 @@ export function statusCollaborators(opts: { eventOpen?: boolean } = {}) {
     matchCompletion: {
       onMatchCompleted: vi.fn(async (_matchId: string) => false),
       onBoutPutBack: vi.fn(async (_matchId: string) => undefined),
+      pistesMoveOn: vi.fn((_matchIds: readonly string[]) => undefined),
     },
     frozen: {
       tournamentResultsOpen: vi.fn(async (_id: string, _userId?: string) => opts.eventOpen ?? true),

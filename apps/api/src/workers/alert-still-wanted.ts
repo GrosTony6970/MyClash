@@ -282,6 +282,7 @@ const WANTED: Record<NotificationKind, Wanted | null> = {
   // A place on the waitlist moves with the session too.
   workshop_moved: holdsABooking(['confirmed', 'waitlisted']),
   match_starting: holdsAFightersRow,
+  match_next: holdsAFightersRow,
   // The referee's own alert: set for the account that holds his profile. The holder is not asked
   // again here, so not closed: a profile that changes holder leaves the old account's alert.
   referee_starting: dutyIsLocked,

@@ -1,6 +1,6 @@
 /**
- * read-piste-queue.ts — the two reads behind a bout's place on its piste (`piste-queue.ts`): the bout with
- * its piste, and the bouts of a piste on one day of its Event.
+ * read-piste-queue.ts — the reads behind a bout's place on its piste (`piste-queue.ts`): the bout with its
+ * piste, the pistes of some bouts, and the bouts of a piste on one day of its Event.
  *
  * The day and the Tournament are part of the queue. A bout left unplayed yesterday, or one of a draft
  * Tournament, would make the piste read as late all day.
@@ -10,6 +10,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { addDays, dayStartUtcIso, zonedDay } from '@myclash/time';
 import { eventZone } from '../common/event-clock';
+import { databaseReason, OwnWordsError } from '../common/log-reason';
+import { inListChunks } from '../common/postgrest-in-list';
 import { ROUND_CODE_EMBEDS, ROUND_CODE_INPUTS } from '../modules/matches/round-code.helper';
 import { one, tournamentRings } from './alert-visibility';
 import { boutWaits, inPisteOrder, type PisteBout } from './piste-queue';
@@ -32,7 +34,8 @@ export interface QueueBout extends PisteBout, Record<string, unknown> {
 
 const BOUT =
   'id, status, scheduled_at, started_at, match_number_label, red_registration_id, blue_registration_id';
-export const BOUT_AT_PISTE_COLUMNS = `${BOUT}, lice_id, lices(name,events(timezone)), ${ROUND_CODE_INPUTS}`;
+const PISTE = 'lice_id, lices(name,events(timezone))';
+export const BOUT_AT_PISTE_COLUMNS = `${BOUT}, ${PISTE}, ${ROUND_CODE_INPUTS}`;
 /** One `phases` embed for the code and the Tournament's status: named twice, one of the two is dropped. */
 export const PISTE_QUEUE_COLUMNS = `${BOUT}, phases(config_json,tournaments(weapon,status,events(status))), ${ROUND_CODE_EMBEDS}`;
 
@@ -42,6 +45,19 @@ export const PISTE_QUEUE_COLUMNS = `${BOUT}, phases(config_json,tournaments(weap
  */
 const willNotBeFought = (bout: QueueBout, tournament: ReturnType<typeof one>): boolean =>
   boutWaits(bout) && tournament?.['status'] === 'completed';
+
+/** Said in our own words: the step logs it, and a database's message can echo what it was given. */
+const failed = (what: string, error: Parameters<typeof databaseReason>[0]) =>
+  new OwnWordsError(`${what} read failed: ${databaseReason(error)}`);
+
+/** The piste of a row that carries `PISTE`; null when the bout is on none. */
+function pisteOf(row: Record<string, unknown>): Piste | null {
+  const lice = one(row['lices']);
+  const id = row['lice_id'];
+  if (typeof id !== 'string' || !lice) return null;
+  const { zone } = eventZone(one(lice['events'])?.['timezone']);
+  return { id, name: (lice['name'] as string | null) ?? null, zone };
+}
 
 /** The bout with its piste, null when it is on none; null when the bout is gone. */
 export async function readBoutAtPiste(
@@ -53,14 +69,24 @@ export async function readBoutAtPiste(
     .select(BOUT_AT_PISTE_COLUMNS)
     .eq('id', boutId)
     .maybeSingle();
-  if (error) throw new Error(`alert bout at its piste read failed: ${error.message}`);
+  if (error) throw failed('alert bout at its piste', error);
   if (!data) return null;
   const bout = data as unknown as QueueBout;
-  const lice = one(bout['lices']);
-  const id = bout['lice_id'];
-  if (typeof id !== 'string' || !lice) return { bout, piste: null };
-  const { zone } = eventZone(one(lice['events'])?.['timezone']);
-  return { bout, piste: { id, name: (lice['name'] as string | null) ?? null, zone } };
+  return { bout, piste: pisteOf(bout) };
+}
+
+/** The pistes these bouts are on, each once. */
+export async function readPistesOf(db: Db, boutIds: readonly string[]): Promise<Piste[]> {
+  const pistes = new Map<string, Piste>();
+  for (const ids of inListChunks([...new Set(boutIds)])) {
+    const { data, error } = await db.from('matches').select(PISTE).in('id', ids);
+    if (error) throw failed('pistes of the bouts', error);
+    for (const row of (data ?? []) as unknown as Array<Record<string, unknown>>) {
+      const piste = pisteOf(row);
+      if (piste) pistes.set(piste.id, piste);
+    }
+  }
+  return [...pistes.values()];
 }
 
 /** The bouts of a piste on the Event's day of `at`, in the order they are fought. */
@@ -77,7 +103,7 @@ export async function readPisteQueue(db: Db, piste: Piste, at: string): Promise<
     .neq('status', 'voided')
     .gte('scheduled_at', start)
     .lt('scheduled_at', end);
-  if (error) throw new Error(`queue of piste ${piste.id} read failed: ${error.message}`);
+  if (error) throw failed(`queue of piste ${piste.id}`, error);
   const bouts = (data ?? []) as unknown as QueueBout[];
   return inPisteOrder(
     bouts.filter((bout) => {

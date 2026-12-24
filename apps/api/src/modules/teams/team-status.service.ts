@@ -164,7 +164,13 @@ export class TeamStatusService {
     const out = await outTeamsOf(this.supabase.service, tournamentId);
     if (out.length === 0) return;
     const rules = await this.rulesOf(tournamentId);
-    const merged: Followed = { forfeited: 0, boutPerUnit: new Map(), broughtBack: 0, putBack: [] };
+    const merged: Followed = {
+      forfeited: 0,
+      ended: [],
+      boutPerUnit: new Map(),
+      broughtBack: 0,
+      putBack: [],
+    };
     const failed: string[] = [];
     for (const team of inOutOrder(out)) {
       try {
@@ -229,6 +235,7 @@ export class TeamStatusService {
   ): Promise<Followed> {
     const followed: Followed = {
       forfeited: 0,
+      ended: [],
       boutPerUnit: new Map(),
       broughtBack: 0,
       putBack: [],
@@ -274,6 +281,7 @@ export class TeamStatusService {
 
   private tookOut(followed: TakenOut, taken: TakenOut): void {
     followed.forfeited += taken.forfeited;
+    followed.ended.push(...taken.ended);
     for (const [unit, bout] of taken.boutPerUnit) {
       if (!followed.boutPerUnit.has(unit)) followed.boutPerUnit.set(unit, bout);
     }
@@ -291,6 +299,7 @@ export class TeamStatusService {
     for (const matchId of followed.boutPerUnit.values()) {
       await this.matchCompletion.onMatchCompleted(matchId);
     }
+    this.matchCompletion.pistesMoveOn(followed.ended);
   }
 
   private get checkDeps(): CheckDeps {

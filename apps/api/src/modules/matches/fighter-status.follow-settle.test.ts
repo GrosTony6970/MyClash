@@ -116,6 +116,23 @@ describe('the follow of a rules change, through the real settle', () => {
     });
   });
 
+  it('hands on every bout she forfeits for the pistes, and one a Pool for the bracket', async () => {
+    // Two bouts of one Pool, on two pistes: the next Fighters of both are told (ruling 1701).
+    const { deps, service } = following(
+      {
+        statuses: ['disqualified'],
+        bouts: [bout('m-1', 'pool-1', 'scheduled'), bout('m-2', 'pool-1', 'scheduled')],
+      },
+      2,
+      [[row('reg-ana', 'registered', 'disqualified', '2026-10-21T10:00:00Z')]],
+    );
+
+    await service.followRulesChange('t1', HANDED, { userId: 'user-org' });
+
+    expect(deps.matchCompletion.onMatchCompleted.mock.calls).toEqual([['m-1']]);
+    expect(deps.matchCompletion.pistesMoveOn.mock.calls).toEqual([[['m-1', 'm-2']]]);
+  });
+
   it('2 → 3: Ana, disqualified, comes back and the bout forfeited because she was out is put back', async () => {
     const { db, deps, calls, service } = following(
       {

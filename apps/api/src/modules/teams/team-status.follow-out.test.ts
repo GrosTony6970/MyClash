@@ -132,6 +132,7 @@ describe('followOutTeams: Lyon out, its two Pool bouts written after it went out
     await service.followOutTeams(T, { userId: USER });
 
     expect(completion.onMatchCompleted.mock.calls).toEqual([['m-lp']]);
+    expect(completion.pistesMoveOn.mock.calls).toEqual([[['m-lp', 'm-ln']]]);
     expect(completion.onBoutPutBack).not.toHaveBeenCalled();
   });
 

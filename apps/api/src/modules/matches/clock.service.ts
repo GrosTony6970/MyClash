@@ -17,6 +17,7 @@ import { CLOCK_STATUS_REFUSED_CODE } from '@myclash/types/clock-status-refused';
 import { SupabaseService } from '../supabase/supabase.service';
 // Value import, not `import type`: Nest needs the runtime class for DI metadata.
 import { MatchCompletionService } from '../phases/match-completion.service';
+import { NextOnPisteService } from '../../workers/next-on-piste.service';
 import {
   backInPlayColumns,
   noResultColumns,
@@ -194,6 +195,7 @@ export class ClockService {
     private readonly supabase: SupabaseService,
     /** Optional so tests and non-Phases consumers still construct. */
     @Optional() private readonly matchCompletion?: MatchCompletionService,
+    @Optional() private readonly nextOnPiste?: NextOnPisteService,
   ) {}
 
   // ── Get clock state ───────────────────────────────────────────────────────
@@ -527,6 +529,7 @@ export class ClockService {
     if (data !== null && copy.match_rules_id !== match['match_rules_id']) {
       this.logger.warn(`Bout ${matchId}: kept the pad's copy ${copy.match_rules_id}`);
     }
+    if (data !== null) this.nextOnPiste?.movedOn(matchId);
     return data !== null;
   }
 
@@ -563,6 +566,15 @@ export class ClockService {
   private async writeBout(matchId: string, columns: Record<string, unknown>): Promise<void> {
     const { error } = await this.supabase.service.from('matches').update(columns).eq('id', matchId);
     if (error) throw new Error(`Clock row saved, bout ${matchId} not updated: ${error.message}`);
+    this.tellWhoIsNext(matchId, columns);
+  }
+
+  /**
+   * A bout that runs moves its piste on: the next one's Fighters are told (`NextOnPisteService`). Not for a
+   * bout put to `paused`, by a Halt or a Reopen: nobody becomes the next one. Not waited for.
+   */
+  private tellWhoIsNext(matchId: string, written: Record<string, unknown>): void {
+    if (written['status'] === 'running') this.nextOnPiste?.movedOn(matchId);
   }
 
   /** Write the bout only while it is not completed; false when the completion won. */
@@ -578,6 +590,7 @@ export class ClockService {
       .select('id')
       .maybeSingle();
     if (error) throw new Error(`Clock row saved, bout ${matchId} not updated: ${error.message}`);
+    if (data !== null) this.tellWhoIsNext(matchId, columns);
     return data !== null;
   }
 

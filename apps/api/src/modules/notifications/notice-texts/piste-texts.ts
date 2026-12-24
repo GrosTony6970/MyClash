@@ -14,3 +14,13 @@ export function matchLate(piste: string | null, before: number): NoticeText {
     }),
   };
 }
+
+export function matchNext(piste: string | null, bout: string | null): NoticeText {
+  return {
+    title: bilingual('notices.matchNext.title'),
+    body: bilingual('notices.matchNext.body', {
+      piste: or(piste, 'notices.matchNext.yourPiste'),
+      bout: or(bout, 'notices.matchNext.yourMatch'),
+    }),
+  };
+}

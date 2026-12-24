@@ -2,8 +2,8 @@ import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mockSupabase, selectsFor } from '../common/testing/supabase-chain';
+import { buildNotificationJobId } from './notification-job-ids';
 import {
-  buildNotificationJobId,
   computeNotificationDelayMs,
   NotificationSchedulerService,
   NotificationSchedulerWorker,

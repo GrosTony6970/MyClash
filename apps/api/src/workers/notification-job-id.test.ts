@@ -20,7 +20,8 @@ import {
   buildFollowRefereeJobId,
   buildFollowWorkshopJobId,
 } from './follow-notification-scheduler.worker';
-import { buildNotificationJobId, type NotificationKind } from './notification-scheduler.worker';
+import { buildNotificationJobId } from './notification-job-ids';
+import type { NotificationKind } from './notification-scheduler.worker';
 import { dutyAlertKey } from '../modules/referees/duty-units';
 
 /** Runs BullMQ's real option validation for a custom job id. Throws when invalid. */
@@ -39,6 +40,7 @@ const USER = 'a7c3b921-4f0e-4d6a-8b15-c2d9e0f3a4b7';
 
 const KINDS: NotificationKind[] = [
   'match_starting',
+  'match_next',
   'workshop_starting',
   'referee_starting',
   'referee_duty_moved',

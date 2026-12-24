@@ -71,12 +71,14 @@ interface Followed {
   broughtBack: number;
   paired: boolean;
   boutPerUnit: Map<string, string>;
+  ended: string[];
   putBack: string[];
 }
 
-/** What a settle hands the completion owner: every bout put back, one bout per unit completed. */
+/** What a settle hands the completion owner: every bout put back or ended, one bout per unit completed. */
 interface HandOff {
   putBack: string[];
+  ended: string[];
   boutPerUnit: Map<string, string>;
 }
 
@@ -125,8 +127,9 @@ export class FighterStatusService {
     });
     if (error) throw refusalOf(error, input.registrationId);
     const followed = await this.reconcile(input, rules);
-    const handOff = held ?? { putBack: [], boutPerUnit: new Map<string, string>() };
+    const handOff = held ?? { putBack: [], ended: [], boutPerUnit: new Map<string, string>() };
     handOff.putBack.push(...followed.putBack);
+    handOff.ended.push(...followed.ended);
     for (const [unit, bout] of followed.boutPerUnit) {
       if (!handOff.boutPerUnit.has(unit)) handOff.boutPerUnit.set(unit, bout);
     }
@@ -181,7 +184,7 @@ export class FighterStatusService {
         isOut(fighter.status) ? swissOut(db, fighter) : swissBackIn(db, fighter),
       );
     }
-    const held: HandOff = { putBack: [], boutPerUnit: new Map() };
+    const held: HandOff = { putBack: [], ended: [], boutPerUnit: new Map() };
     for (const { id } of ordered) {
       await this.tried(`Registration ${id}`, failed, () =>
         this.settle({ registrationId: id, tournamentId, rules, actor }, held),
@@ -204,7 +207,7 @@ export class FighterStatusService {
     change: RulesMove,
     actor: ForfeitVoidActor,
   ): Promise<RulesFollowed & { handOffFailed: boolean }> {
-    const held: HandOff = { putBack: [], boutPerUnit: new Map() };
+    const held: HandOff = { putBack: [], ended: [], boutPerUnit: new Map() };
     const logged = (step: string, error: unknown) =>
       this.logger.error(`${step} did not follow a rules change`, (error as Error).stack);
     const followed = await followRulesChangeOf(
@@ -238,7 +241,7 @@ export class FighterStatusService {
     const out = await outSinceByEntrantOf(this.supabase.service, tournamentId, 'individual');
     if (out.size === 0) return;
     const rules = await this.rulesInForce(tournamentId);
-    const held: HandOff = { putBack: [], boutPerUnit: new Map() };
+    const held: HandOff = { putBack: [], ended: [], boutPerUnit: new Map() };
     const failed: string[] = [];
     for (const { id } of inOutOrder([...out].map(([id, outSince]) => ({ id, outSince })))) {
       try {
@@ -280,7 +283,9 @@ export class FighterStatusService {
     for (const matchId of new Set(handOff.putBack)) {
       await this.matchCompletion.onBoutPutBack(matchId);
     }
-    return this.completeUnits(door, handOff.boutPerUnit);
+    const moved = await this.completeUnits(door, handOff.boutPerUnit);
+    this.matchCompletion.pistesMoveOn(handOff.ended);
+    return moved;
   }
 
   /**
@@ -295,6 +300,7 @@ export class FighterStatusService {
       broughtBack: 0,
       paired: false,
       boutPerUnit: new Map(),
+      ended: [],
       putBack: [],
     };
     const actor = input.actor ?? {};
@@ -350,6 +356,7 @@ export class FighterStatusService {
 
   private tookOut(followed: Followed, taken: TakenOut): void {
     followed.forfeited += taken.forfeited;
+    followed.ended.push(...taken.ended);
     for (const [unit, bout] of taken.boutPerUnit) {
       if (!followed.boutPerUnit.has(unit)) followed.boutPerUnit.set(unit, bout);
     }

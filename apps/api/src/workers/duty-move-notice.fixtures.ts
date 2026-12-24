@@ -9,13 +9,14 @@ import { ConfigService } from '@nestjs/config';
 import { vi } from 'vitest';
 import { mockSupabase, type SupabaseRow } from '../common/testing/supabase-chain';
 import { MatchAlertRefresherService } from '../modules/notifications/match-alert-refresher.service';
+import { NextOnPisteService } from './next-on-piste.service';
 import {
   NotificationSchedulerService,
   NotificationSchedulerWorker,
   type ScheduledNotificationJob,
 } from './notification-scheduler.worker';
 
-interface QueuedJob {
+export interface QueuedJob {
   data: ScheduledNotificationJob;
   dueAt: number;
   timestamp: number;
@@ -24,7 +25,7 @@ interface QueuedJob {
 }
 
 /** A queue as BullMQ is: one job an id, an add under a held id ignored, a job that fired kept with its answer. */
-function clockQueue() {
+export function clockQueue() {
   const jobs = new Map<string, QueuedJob>();
   const handle = (id: string) => {
     const job = jobs.get(id);
@@ -176,7 +177,7 @@ function delivery(db: ReturnType<typeof mockSupabase>, queue: ReturnType<typeof 
 }
 
 /** The clock goes to `time`, and every job due on the way fires at its own minute. */
-async function runTo(
+export async function runTo(
   time: string,
   queue: ReturnType<typeof clockQueue>,
   worker: NotificationSchedulerWorker,
@@ -215,7 +216,12 @@ export function refereeDay(duties: SupabaseRow[] = DUTIES(), moreBouts: Supabase
     scheduleMatchStartingMany: vi.fn(async () => undefined),
     scheduleRefereeDutiesStarting: vi.fn(async () => undefined),
   };
-  const seam = new MatchAlertRefresherService(own, followers as never, db as never);
+  const seam = new MatchAlertRefresherService(
+    own,
+    followers as never,
+    db as never,
+    new NextOnPisteService(queue as never, db as never, own),
+  );
   const sent = delivery(db, queue);
   const until = (time: string) => runTo(time, queue, sent.worker);
   const bout = (id: string) => bouts.find((row) => row['id'] === id)!;

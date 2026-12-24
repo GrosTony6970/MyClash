@@ -579,7 +579,7 @@
     },
     "apps/api/src/workers/notification-scheduler.worker.ts": {
       "verdict": "individual-only",
-      "hits": 6,
+      "hits": 8,
       "why": "bout and follow alerts from team Matches are a non-goal (decision 16, non-goals)"
     },
     "apps/api/src/workers/read-piste-queue.ts": {

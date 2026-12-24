@@ -1141,6 +1141,8 @@ export class MatchesService {
       if (error) throw databaseFailed('the write of matches', error);
       // A change of the rules since the read above left it on the older copy (R3).
       await restampAfterInsert(this.supabase.service, { matchId }, this.logger);
+      // It waits again, and its Fighters' alert may have been dropped while it was in play.
+      this.matchCompletion?.pistesMoveOn([matchId]);
       return data;
     } finally {
       // Who asked is told after the last write, so the reset waits on no notice;

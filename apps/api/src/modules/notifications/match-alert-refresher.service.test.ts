@@ -45,13 +45,15 @@ function makeRefresher(tables: Record<string, TableSeed> = TABLES) {
     scheduleMatchStartingMany: vi.fn().mockResolvedValue(undefined),
     scheduleRefereeDutiesStarting: vi.fn().mockResolvedValue(undefined),
   };
+  const nextOnPiste = { tellNextOf: vi.fn().mockResolvedValue(undefined) };
   const db = mockSupabase(tables);
   const refresher = new MatchAlertRefresherService(
     personal as never,
     follows as never,
     db as never,
+    nextOnPiste as never,
   );
-  return { refresher, personal, follows, db };
+  return { refresher, personal, follows, nextOnPiste, db };
 }
 
 const sizes = (fn: { mock: { calls: unknown[][] } }) =>
@@ -89,6 +91,34 @@ describe('MatchAlertRefresherService.refresh', () => {
     expect(follows.scheduleMatchStartingMany).not.toHaveBeenCalled();
     expect(queriedTables(db.from)).toEqual([]);
     expect(personal.scheduleRefereeDutiesStarting).not.toHaveBeenCalled();
+  });
+});
+
+describe('who is next on the pistes of the bouts (rulings 1701, 1707)', () => {
+  const NAME = { matchId: 'final', registrationId: 'reg-zoe' };
+
+  it.each<[string, (refresher: MatchAlertRefresherService) => Promise<void>]>([
+    ['a bout that moved', (refresher) => refresher.refresh(['final', 'final', ''])],
+    // The final waits on its piste, first in line, and a semi-final has just named its Fighter.
+    ['a name that entered a bout', (refresher) => refresher.refreshNames([NAME, NAME])],
+  ])('%s: asked first, so one phone rings once', async (_, act) => {
+    const { refresher, personal, follows, nextOnPiste } = makeRefresher();
+    nextOnPiste.tellNextOf.mockImplementation(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      expect(personal.scheduleMatchStartingMany).not.toHaveBeenCalled();
+      expect(follows.scheduleMatchStartingMany).not.toHaveBeenCalled();
+    });
+
+    await act(refresher);
+
+    expect(nextOnPiste.tellNextOf.mock.calls).toEqual([[['final']]]);
+    expect(personal.scheduleMatchStartingMany).toHaveBeenCalledTimes(1);
+  });
+
+  it('no bout named: not asked', async () => {
+    const { refresher, nextOnPiste } = makeRefresher();
+    await refresher.refresh(['']);
+    expect(nextOnPiste.tellNextOf).not.toHaveBeenCalled();
   });
 });
 

@@ -7,6 +7,7 @@ import {
   WebPushSender,
 } from '../../workers/notification-scheduler.worker';
 import { FollowNotificationSchedulerService } from '../../workers/follow-notification-scheduler.worker';
+import { NextOnPisteService } from '../../workers/next-on-piste.service';
 import { NotificationEventsService } from './event-handlers/notification-events.service';
 import { MatchAlertRefresherService } from './match-alert-refresher.service';
 
@@ -37,6 +38,7 @@ import { MatchAlertRefresherService } from './match-alert-refresher.service';
     FollowNotificationSchedulerService,
     NotificationEventsService,
     MatchAlertRefresherService,
+    NextOnPisteService,
     WebPushSender,
     NotificationSchedulerWorker,
   ],
@@ -49,6 +51,8 @@ import { MatchAlertRefresherService } from './match-alert-refresher.service';
     // and the AI assistant all need it, and any of them importing a heavier
     // module to reach it would re-open the cycle this leaf was cut to break.
     MatchAlertRefresherService,
+    // The clock and the completion owner call it when a piste moves on, as an optional dependency.
+    NextOnPisteService,
   ],
 })
 export class NotificationSchedulingModule {}

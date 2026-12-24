@@ -24,7 +24,7 @@ import {
 import type { BoutStarts } from '../modules/schedule/duty-moves';
 import { readDutyStarts, type DutyStart } from '../modules/schedule/duty-starts';
 import { SupabaseService } from '../modules/supabase/supabase.service';
-import { alertAtPiste, type AtPiste, TOLD_LATE } from './alert-at-piste';
+import { alertAtPiste, type AtPiste } from './alert-at-piste';
 import { isStillWanted } from './alert-still-wanted';
 import { isPublicAlert } from './alert-visibility';
 import {
@@ -41,6 +41,8 @@ import {
   type MessageTold,
 } from './duty-alert-rings';
 import { dutyAsItStands, moveDelayMs, moveOf, type DutyMove } from './duty-move-notice';
+import { type NextTold, TOLD_NEXT } from './next-told';
+import { buildNotificationJobId } from './notification-job-ids';
 import { ringPhones } from './push-delivery';
 import { databaseReason, logReason } from '../common/log-reason';
 import {
@@ -78,6 +80,8 @@ export type ScheduledNotificationKind =
   | 'spar_starting';
 
 export type ImmediateNotificationKind =
+  // "You are next on Piste 2": sent when the piste moves on, not at a time (`next-on-piste.service.ts`).
+  | 'match_next'
   | 'assignment_changed'
   | 'workshop_cancelled'
   | 'waitlist_promoted'
@@ -187,6 +191,8 @@ export interface ScheduledNotificationJob {
    * own words (`alert-at-piste.ts`), written as it is sent.
    */
   told?: string;
+  /** "You are next": the piste and the start it was sent for (`next-told.ts`), written as it is sent. */
+  toldNext?: NextTold;
   /** When each bout of the duty was placed, as its alert was set: what it told (`duty-alert-rings.ts`). */
   boutStarts?: BoutStarts;
   /** A moved duty's message: where its bouts were, and where they are (`duty-move-notice.ts`). */
@@ -202,13 +208,16 @@ export interface ReminderInput extends ScheduledNotificationJob {
 }
 
 /** The columns the "your fight starts soon" alert is built from. */
-interface MatchStartRow {
+export interface MatchStartRow {
   id: string;
   match_number_label: string | null;
   scheduled_at: string | null;
   red_registration_id: string | null;
   blue_registration_id: string | null;
 }
+
+/** A bout and the Registrations of its two sides. */
+type BoutSides = Pick<MatchStartRow, 'id' | 'red_registration_id' | 'blue_registration_id'>;
 
 type NotificationPreferenceRow = {
   user_id: string;
@@ -220,30 +229,6 @@ type NotificationPreferenceRow = {
 
 /** The `enabled` master switch plus every per-kind toggle. */
 type TogglePreferences = Pick<NotificationPreferenceRow, 'enabled' | NotificationPreferenceToggle>;
-
-/**
- * Custom BullMQ job ids MUST NOT contain ':'.
- *
- * `Job.validateOptions` (bullmq/dist/cjs/classes/job.js) throws
- * `Custom Id cannot contain :` for any id with a colon, unless it splits into
- * exactly 3 parts — a compatibility carve-out for legacy repeatable jobs. The
- * ids here used to be `notification:<kind>:<entity>:<user>` (4 parts), so EVERY
- * `queue.add` threw, and the throw surfaced as a 500 on whatever request was
- * enqueueing. It went unnoticed because the enqueue paths only ever ran with an
- * empty recipient list (unclaimed fighters, sessions with no enrollees yet) —
- * `Promise.all([])` adds nothing. The first real recipient was the instructor
- * "Notify participants" broadcast, which failed for this reason.
- *
- * Separator is '.', which is legal in a Redis key and cannot appear in a UUID
- * or in a notification kind.
- */
-export function buildNotificationJobId(
-  kind: NotificationKind,
-  entityId: string,
-  userId: string,
-): string {
-  return `notification.${kind}.${entityId}.${userId}`;
-}
 
 /** The id a job is queued under: what it is about, and to whom. */
 const jobIdOf = (
@@ -375,8 +360,12 @@ export class NotificationSchedulerService {
    * Send now, once: a job already held under this id (a completed one is kept a day) wins, unless it
    * `told` something else: only the last one said counts. `replace` sends it again on purpose, removing
    * the held job first (ruling 186). One being sent at this instant cannot be removed: it throws.
+   * `delayMs`: a little later than now, for a notice that is looked at again as it is sent.
    */
-  async sendImmediate(input: ScheduledNotificationJob, { replace = false } = {}): Promise<void> {
+  async sendImmediate(
+    input: ScheduledNotificationJob,
+    { replace = false, delayMs = 0 } = {},
+  ): Promise<void> {
     const jobId = jobIdOf(input);
     const existing = await this.queue.getJob(jobId);
     if (existing && !replace && existing.data?.told === input.told) return;
@@ -384,7 +373,7 @@ export class NotificationSchedulerService {
 
     await this.queue.add(NOTIFICATION_SEND_JOB, input, {
       jobId,
-      delay: 0,
+      delay: delayMs,
       removeOnComplete: { age: 86_400 },
       removeOnFail: 100,
     });
@@ -506,13 +495,13 @@ export class NotificationSchedulerService {
    *
    * Kept per bout rather than flattened. Two bouts that share no fighter must
    * not alert each other's people, and a single map of every user in the batch
-   * would do exactly that.
+   * would do exactly that. "You are next" asks it too (`next-on-piste.service.ts`).
    */
-  private async claimedUsersByMatch(
-    rows: MatchStartRow[],
+  async claimedUsersByMatch(
+    rows: ReadonlyArray<BoutSides>,
     names?: NamesOnly,
   ): Promise<Map<string, string[]>> {
-    const sidesOf = (row: MatchStartRow): string[] =>
+    const sidesOf = (row: BoutSides): string[] =>
       [row.red_registration_id, row.blue_registration_id].filter(
         (id): id is string =>
           Boolean(id) && (!names || names.newSides.has(newSideKey(row.id, id as string))),
@@ -520,41 +509,39 @@ export class NotificationSchedulerService {
     const registrationIds = Array.from(new Set(rows.flatMap(sidesOf)));
     if (registrationIds.length === 0) return new Map();
 
-    const { data: registrations } = await this.supabase.service
-      .from('registrations')
-      .select('id, person_id')
-      .in('id', registrationIds);
-    const personByRegistration = new Map(
-      ((registrations ?? []) as Array<{ id: string; person_id: string | null }>).map((row) => [
-        row.id,
-        row.person_id,
-      ]),
-    );
-    const personIds = Array.from(
-      new Set([...personByRegistration.values()].filter((id): id is string => Boolean(id))),
-    );
-    if (personIds.length === 0) return new Map();
-
-    const { data: persons } = await this.supabase.service
-      .from('persons')
-      .select('id, claimed_by_user_id')
-      .in('id', personIds);
-    const userByPerson = new Map(
-      ((persons ?? []) as Array<{ id: string; claimed_by_user_id: string | null }>).map((row) => [
-        row.id,
-        row.claimed_by_user_id,
-      ]),
-    );
-
+    const accounts = await this.accountsOf(registrationIds);
     const byMatch = new Map<string, string[]>();
     for (const row of rows) {
       const userIds = sidesOf(row)
-        .map((registrationId) => personByRegistration.get(registrationId))
-        .map((personId) => (personId ? userByPerson.get(personId) : null))
+        .map((registrationId) => accounts.get(registrationId))
         .filter((id): id is string => Boolean(id));
       if (userIds.length > 0) byMatch.set(row.id, Array.from(new Set(userIds)));
     }
     return byMatch;
+  }
+
+  /** The account that holds each of these Registrations' Persons. A read that fails is logged, and finds nobody. */
+  private async accountsOf(registrationIds: string[]): Promise<Map<string, string>> {
+    const db = this.supabase.service;
+    const entries = (this.readOrWarn(
+      'Entries of some bouts',
+      await db.from('registrations').select('id, person_id').in('id', registrationIds),
+    ) ?? []) as Array<{ id: string; person_id: string | null }>;
+    const personIds = Array.from(
+      new Set(entries.map((entry) => entry.person_id).filter((id): id is string => Boolean(id))),
+    );
+    if (personIds.length === 0) return new Map();
+    const persons = (this.readOrWarn(
+      'Fighters of some bouts',
+      await db.from('persons').select('id, claimed_by_user_id').in('id', personIds),
+    ) ?? []) as Array<{ id: string; claimed_by_user_id: string | null }>;
+    const holder = new Map(persons.map((person) => [person.id, person.claimed_by_user_id]));
+    return new Map(
+      entries.flatMap(({ id, person_id }) => {
+        const account = person_id && holder.get(person_id);
+        return account ? [[id, account] as const] : [];
+      }),
+    );
   }
 
   /**
@@ -589,7 +576,7 @@ export class NotificationSchedulerService {
     const oneBooking = onlyPersonId !== undefined;
     const what = `Workshop session ${sessionId}`;
     const db = this.supabase.service;
-    const session = this.workshopRead(
+    const session = this.readOrWarn(
       what,
       await db
         .from('workshop_sessions')
@@ -603,7 +590,7 @@ export class NotificationSchedulerService {
       .from('workshop_enrollments')
       .select('user_id, status')
       .eq('workshop_session_id', sessionId);
-    const booked = this.workshopRead(
+    const booked = this.readOrWarn(
       `Bookings of ${what}`,
       await (oneBooking ? bookings.eq('user_id', onlyPersonId) : bookings),
     ) as Array<{ user_id: string | null; status: string | null }> | null;
@@ -615,7 +602,7 @@ export class NotificationSchedulerService {
     const ids = rowIds.filter((id): id is string => Boolean(id));
     if (ids.length === 0) return;
 
-    const holders = this.workshopRead(
+    const holders = this.readOrWarn(
       `Roster rows of the bookings of ${what}`,
       await db.from('persons').select('id, claimed_by_user_id').in('id', ids),
     ) as Array<{ id: string; claimed_by_user_id: string | null }> | null;
@@ -727,8 +714,8 @@ export class NotificationSchedulerService {
     );
   }
 
-  /** A read of the own Workshop alert. Best effort: one that fails is logged, and sets nothing. */
-  private workshopRead(
+  /** A read the alerts are set from. Best effort: one that fails is logged, and sets nothing. */
+  private readOrWarn(
     what: string,
     { data, error }: { data: unknown; error: { code?: string } | null },
   ): unknown {
@@ -1067,8 +1054,10 @@ export class NotificationSchedulerWorker extends SentryReportingWorkerHost {
   async process(job: Job<ScheduledNotificationJob>): Promise<AlertOutcome> {
     const dropped = await this.reasonToDrop(job.data);
     if (dropped) return this.drop(job.data, dropped);
-    const atPiste = await alertAtPiste(this.supabase.service, job.data, new Date());
-    if (atPiste.step === 'drop') return this.drop(job.data, 'in play, over or gone');
+    const deps = { db: this.supabase.service, queue: this.queue };
+    const atPiste = await alertAtPiste(deps, job.data, new Date());
+    if (atPiste.step === 'drop') return this.drop(job.data, atPiste.why);
+    if (atPiste.step === 'told') return this.toldByThePiste(job);
     const sent = await this.asSentNow(job, atPiste);
     if (!sent) return this.drop(job.data, 'not moved');
     const reached = await this.deliver(sent);
@@ -1079,6 +1068,13 @@ export class NotificationSchedulerWorker extends SentryReportingWorkerHost {
   private drop({ kind, entityId }: ScheduledNotificationJob, why: string): AlertOutcome {
     this.logger.log(`Dropped ${kind} for ${entityId}: ${why}`);
     return ALERT_DROPPED;
+  }
+
+  /** "You are next" told its reader already. `sent`: the reader was told, though not by this job. */
+  private async toldByThePiste(job: Job<ScheduledNotificationJob>): Promise<AlertOutcome> {
+    await job.updateData({ ...job.data, told: TOLD_NEXT });
+    this.logger.log(`Not sent ${job.data.kind} for ${job.data.entityId}: told by the piste`);
+    return ALERT_SENT;
   }
 
   /**
@@ -1110,16 +1106,16 @@ export class NotificationSchedulerWorker extends SentryReportingWorkerHost {
   /**
    * The job as it is sent. A moved session's notice says where the session is NOW, or is not sent
    * when it is back where it was (`workshop-move-notice.ts`), and so does a moved duty's message
-   * (`duty-move-notice.ts`). A bout's alert says that the piste is late (`alert-at-piste.ts`), and
-   * keeps on the job that it did. Every other job goes as queued.
+   * (`duty-move-notice.ts`). An alert that reads its piste (`alert-at-piste.ts`) says what it found
+   * there, and keeps it on the job. Every other job goes as queued.
    */
   private async asSentNow(
     queued: Job<ScheduledNotificationJob>,
     atPiste: AtPiste,
   ): Promise<ScheduledNotificationJob | null> {
     const job = queued.data;
-    if (atPiste.step === 'late') {
-      await queued.updateData({ ...job, told: TOLD_LATE });
+    if (atPiste.step === 'say') {
+      await queued.updateData({ ...job, ...atPiste.keep });
       return { ...job, ...atPiste.text };
     }
     if (job.kind === 'referee_duty_moved') return this.movedDutyNow(queued);

@@ -94,7 +94,11 @@ describe('a Fighter out, through the side-keyed owner: the base, byte for byte',
     const db = anasDb([anaVsBob]);
     const taken = await takeOut(depsOver(db), ana, RULES, ACTOR);
 
-    expect(taken).toEqual({ forfeited: 1, boutPerUnit: new Map([['p1', 'm1']]) });
+    expect(taken).toEqual({
+      forfeited: 1,
+      ended: ['m1'],
+      boutPerUnit: new Map([['p1', 'm1']]),
+    });
     // `toStrictEqual`: a key set to `undefined` (a `winner_team_id` from `winnerColumns`) reds.
     expect(writesTo(db, 'match_forfeits')[0]!.row).toStrictEqual({
       match_id: 'm1',
@@ -167,7 +171,7 @@ describe('a Fighter out, through the side-keyed owner: the base, byte for byte',
     const db = mockSupabase({ phases: PHASES, matches: { rows: [] } });
     const taken = await takeOut(depsOver(db), ana, RULES, ACTOR);
 
-    expect(taken).toEqual({ forfeited: 0, boutPerUnit: new Map() });
+    expect(taken).toEqual({ forfeited: 0, ended: [], boutPerUnit: new Map() });
     expect(queriedTables(db.from)).toEqual(['phases', 'matches']);
   });
 
