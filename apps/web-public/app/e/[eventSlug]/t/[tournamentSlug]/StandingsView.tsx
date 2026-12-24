@@ -32,6 +32,7 @@ import {
 } from '@myclash/ui';
 import { useRealtimeWithFallback } from '@/lib/supabase-browser';
 import { getPublicApiUrl } from '@/lib/api-url';
+import { ReadFailed } from '@/components/me/ReadFailed';
 import { poolNameWithTier } from '@/lib/pool-tier-name';
 import { StandingsTable } from './StandingsTable';
 import { InBracketMark } from '../../_components/InBracketMark';
@@ -138,6 +139,7 @@ export function StandingsView({
   // no setState-in-effect (which the old mount effect tripped).
   const mode = useSyncExternalStore(subscribeHash, readHashMode, () => 'overall');
   const [overall, setOverall] = useState<OverallResponse | null>(null);
+  const [failed, setFailed] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
 
   // Active toggle pill matches the tournament's brand color. Falls
@@ -161,11 +163,12 @@ export function StandingsView({
     })
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
+        setFailed(!data);
         if (data) setOverall(data as OverallResponse);
       })
       .catch(() => {
-        // Swallow — stale data is better than a stack trace on a
-        // spectator page.
+        // The last table stays on screen: old data is better than none on a spectator page.
+        if (!controller.signal.aborted) setFailed(true);
       });
     return () => controller.abort();
   }, [tournamentId, mode, refreshKey]);
@@ -221,7 +224,9 @@ export function StandingsView({
         </button>
       </div>
 
-      {mode === 'overall' ? (
+      {mode === 'overall' && !overall && failed ? (
+        <ReadFailed title={t('publicApp.tournament.partFailed')} onRetry={refresh} />
+      ) : mode === 'overall' ? (
         <OverallTable
           data={overall}
           seated={seated}

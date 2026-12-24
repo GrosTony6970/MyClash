@@ -19,8 +19,9 @@
  * the standalone `/stats` route).
  */
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { getPublicApiUrl } from '@/lib/api-url';
+import { ReadFailed } from '@/components/me/ReadFailed';
 import { useI18n } from '@myclash/next-i18n/client';
 import { fetchTournamentStats, type TournamentStats } from './stats-data';
 import { StatsView } from './StatsView';
@@ -31,41 +32,51 @@ interface Props {
   colorToken?: string | null;
 }
 
-export function StatsTab({ tournamentId, colorToken }: Props) {
-  const { t } = useI18n();
+/** Calls `onSeen` once, when the element first becomes visible. Give it a stable function. */
+function useFirstSeen(onSeen: () => void) {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const startedRef = useRef(false);
-  const [data, setData] = useState<TournamentStats | null>(null);
-  const [status, setStatus] = useState<'idle' | 'loading' | 'error'>('idle');
-
   useEffect(() => {
     const el = rootRef.current;
     if (!el) return;
 
-    // Fire once, when the panel first becomes visible. The observer callback
-    // runs asynchronously (never synchronously in this effect body), so the
-    // setState calls below don't trip `react-hooks/set-state-in-effect`.
+    // The observer callback runs asynchronously (never synchronously in this
+    // effect body), so the setState calls behind it don't trip
+    // `react-hooks/set-state-in-effect`.
     const io = new IntersectionObserver(
       (entries) => {
         if (startedRef.current || !entries.some((e) => e.isIntersecting)) return;
         startedRef.current = true;
         io.disconnect();
-        setStatus('loading');
-        // getPublicApiUrl(): browser-reachable base — getServerApiUrl is
-        // lint-blocked in 'use client' files (no-server-api-url-leak).
-        fetchTournamentStats(tournamentId, getPublicApiUrl(), { credentials: 'include' })
-          .then((d) => {
-            setData(d);
-            setStatus('idle');
-          })
-          .catch(() => setStatus('error'));
+        onSeen();
       },
       // Generous margin so a tab opened while scrolled still counts as visible.
       { rootMargin: '400px' },
     );
     io.observe(el);
     return () => io.disconnect();
+  }, [onSeen]);
+  return rootRef;
+}
+
+export function StatsTab({ tournamentId, colorToken }: Props) {
+  const { t } = useI18n();
+  const [data, setData] = useState<TournamentStats | null>(null);
+  const [status, setStatus] = useState<'idle' | 'loading' | 'error'>('idle');
+
+  const load = useCallback(() => {
+    setStatus('loading');
+    // getPublicApiUrl(): browser-reachable base — getServerApiUrl is
+    // lint-blocked in 'use client' files (no-server-api-url-leak).
+    void fetchTournamentStats(tournamentId, getPublicApiUrl(), { credentials: 'include' }).then(
+      (read) => {
+        setData(read.failed ? null : read);
+        setStatus(read.failed ? 'error' : 'idle');
+      },
+    );
   }, [tournamentId]);
+
+  const rootRef = useFirstSeen(load);
 
   return (
     <div ref={rootRef}>
@@ -73,9 +84,7 @@ export function StatsTab({ tournamentId, colorToken }: Props) {
         <p className="text-sm italic text-muted">{t('publicApp.tournament.loading')}</p>
       )}
       {status === 'error' && (
-        <p className="rounded-xl border border-dashed border-border bg-background p-6 text-center text-sm text-muted">
-          {t('publicApp.tournamentStats.unavailable')}
-        </p>
+        <ReadFailed title={t('publicApp.tournament.partFailed')} onRetry={load} />
       )}
       {data && (
         <StatsView

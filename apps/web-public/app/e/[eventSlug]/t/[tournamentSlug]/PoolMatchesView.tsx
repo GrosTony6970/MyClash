@@ -33,6 +33,7 @@ import { knownBoardOf, type ListBoard } from '@myclash/types/screen-board';
 import { formatInZone, localeToBcp47 } from '@myclash/time';
 import { useRealtimeWithFallback } from '@/lib/supabase-browser';
 import { getPublicApiUrl } from '@/lib/api-url';
+import { ReadFailed } from '@/components/me/ReadFailed';
 import { boutPageHref } from '@/lib/bout-page';
 import { useI18n } from '@myclash/next-i18n/client';
 import type { PoolTier } from '@myclash/types/tournament-format';
@@ -147,6 +148,7 @@ export function PoolMatchesView({
   const [sideColors, setSideColors] = useState<SideColors>(DEFAULT_SIDE_COLORS);
   const [timezone, setTimezone] = useState('Europe/Paris');
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
   const [query, setQuery] = useState('');
   // Pool deep-link focus: a pool card on the #pools tab links to
@@ -189,6 +191,7 @@ export function PoolMatchesView({
     )
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
+        setFailed(!data);
         if (data) {
           const res = data as ApiResponse;
           setPools(res.pools);
@@ -197,7 +200,8 @@ export function PoolMatchesView({
         }
       })
       .catch(() => {
-        // Swallow — keep showing last-known pools.
+        // The last-known pools stay on screen.
+        if (!controller.signal.aborted) setFailed(true);
       })
       .finally(() => setLoading(false));
     return () => controller.abort();
@@ -252,6 +256,8 @@ export function PoolMatchesView({
   if (loading && pools.length === 0) {
     return <p className="text-sm italic text-muted">{t('publicApp.tournament.loading')}</p>;
   }
+  if (pools.length === 0 && failed)
+    return <ReadFailed title={t('publicApp.tournament.partFailed')} onRetry={refresh} />;
   if (pools.length === 0) {
     return (
       <p className="rounded-xl border border-dashed border-border bg-background p-6 text-center text-sm text-muted">

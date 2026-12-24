@@ -1169,6 +1169,8 @@ export const publicApp = {
     },
   },
   tournament: {
+    // In place of a tab, or of a part of one, whose read failed.
+    partFailed: 'Cette partie n’a pas pu être chargée.',
     tabs: {
       poolList: 'Liste des poules',
       poolMatches: 'Matchs de poules',

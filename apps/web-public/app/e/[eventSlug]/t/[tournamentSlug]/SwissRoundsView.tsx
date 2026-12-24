@@ -20,6 +20,7 @@ import { formatInZone, localeToBcp47 } from '@myclash/time';
 import { DEFAULT_SCORING_CONFIG, type TournamentSideColor } from '@myclash/types';
 import { useRealtimeWithFallback } from '@/lib/supabase-browser';
 import { getPublicApiUrl } from '@/lib/api-url';
+import { ReadFailed } from '@/components/me/ReadFailed';
 import { useI18n } from '@myclash/next-i18n/client';
 
 interface SwissMatch {
@@ -77,6 +78,7 @@ export function SwissRoundsView({
 }) {
   const { t, locale } = useI18n();
   const [data, setData] = useState<SwissPayload | null>(null);
+  const [failed, setFailed] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -84,8 +86,10 @@ export function SwissRoundsView({
         cache: 'no-store',
       });
       if (res.ok) setData((await res.json()) as SwissPayload);
+      setFailed(!res.ok);
     } catch {
-      // Keep whatever is on screen — the poll retries.
+      // What is on screen stays, and the poll asks again.
+      setFailed(true);
     }
   }, [tournamentId]);
 
@@ -113,6 +117,9 @@ export function SwissRoundsView({
     },
   };
 
+  if (!data && failed) {
+    return <ReadFailed title={t('publicApp.tournament.partFailed')} onRetry={() => void load()} />;
+  }
   if (!data || data.rounds.length === 0) {
     return (
       <div className="rounded-xl border border-dashed border-border bg-surface p-8 text-center text-sm text-muted">

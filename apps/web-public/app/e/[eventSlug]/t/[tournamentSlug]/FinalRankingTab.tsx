@@ -18,6 +18,7 @@ import { useEffect, useState } from 'react';
 import { isOwnSide, roundGroupName, TeamChip, type FinalRankingEntry } from '@myclash/ui';
 import type { FinalRankingAnswer } from '@myclash/types';
 import { getPublicApiUrl } from '@/lib/api-url';
+import { ReadFailed } from '@/components/me/ReadFailed';
 import { SelfRowFocus } from './SelfRowFocus';
 import { sideName, type TeamHrefs } from '../../_components/team-link';
 import type { BracketSlot } from './page';
@@ -46,6 +47,7 @@ export function FinalRankingTab({ tournamentId, bracketSlots, highlightSideId, t
 
   // Undefined while the first read runs; null when it failed.
   const [answer, setAnswer] = useState<FinalRankingAnswer | null | undefined>(undefined);
+  const [asked, setAsked] = useState(0);
 
   // Resolved client-side: getPublicApiUrl() returns the browser-reachable public URL (a
   // server-passed prop would be the docker-internal host, unreachable from the browser).
@@ -62,7 +64,7 @@ export function FinalRankingTab({ tournamentId, bracketSlots, highlightSideId, t
         if (!controller.signal.aborted) setAnswer(null);
       });
     return () => controller.abort();
-  }, [tournamentId]);
+  }, [tournamentId, asked]);
 
   if (answer === undefined) {
     return (
@@ -72,8 +74,17 @@ export function FinalRankingTab({ tournamentId, bracketSlots, highlightSideId, t
     );
   }
 
-  const ranking = answer?.entries ?? [];
-  if (!answer?.decided || ranking.length === 0) {
+  // Not "will appear once every match is complete": nobody knows.
+  if (answer === null) {
+    const retry = () => {
+      setAnswer(undefined);
+      setAsked((n) => n + 1);
+    };
+    return <ReadFailed title={t('publicApp.tournament.partFailed')} onRetry={retry} />;
+  }
+
+  const ranking = answer.entries ?? [];
+  if (!answer.decided || ranking.length === 0) {
     return (
       <div className="rounded-xl border border-dashed border-border bg-surface p-8 text-center text-sm text-muted">
         {t('publicApp.tournament.finalRankingPending')}

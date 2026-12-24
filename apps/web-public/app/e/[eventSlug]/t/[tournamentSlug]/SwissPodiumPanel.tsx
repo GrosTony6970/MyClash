@@ -15,13 +15,21 @@
 import { useEffect, useState } from 'react';
 import { MedalPodium, type PodiumData } from '@myclash/ui';
 import { getPublicApiUrl } from '@/lib/api-url';
+import { ReadFailed } from '@/components/me/ReadFailed';
 import { useI18n } from '@myclash/next-i18n/client';
 import type { SwissStandingsWireRow } from '@myclash/types/pool-standings';
 import { podiumLabels } from './podium-labels';
 
+function podiumOf(rows: SwissStandingsWireRow[]): PodiumData {
+  const at = (index: number) => (rows[index] ? { fighterName: rows[index].displayName } : null);
+  return { gold: at(0), silver: at(1), bronze: at(2), fourth: at(3) };
+}
+
 export function SwissPodiumPanel({ tournamentId }: { tournamentId: string }) {
   const { t } = useI18n();
   const [podium, setPodium] = useState<PodiumData | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [asked, setAsked] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -31,18 +39,24 @@ export function SwissPodiumPanel({ tournamentId }: { tournamentId: string }) {
     })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
+        setFailed(!data);
         const rows = (data as { rows?: SwissStandingsWireRow[] } | null)?.rows ?? [];
-        if (rows.length === 0) return;
-        setPodium({
-          gold: rows[0] ? { fighterName: rows[0].displayName } : null,
-          silver: rows[1] ? { fighterName: rows[1].displayName } : null,
-          bronze: rows[2] ? { fighterName: rows[2].displayName } : null,
-          fourth: rows[3] ? { fighterName: rows[3].displayName } : null,
-        });
+        if (rows.length > 0) setPodium(podiumOf(rows));
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (!controller.signal.aborted) setFailed(true);
+      });
     return () => controller.abort();
-  }, [tournamentId]);
+  }, [tournamentId, asked]);
+
+  if (failed) {
+    return (
+      <ReadFailed
+        title={t('publicApp.tournament.partFailed')}
+        onRetry={() => setAsked((n) => n + 1)}
+      />
+    );
+  }
 
   if (!podium) {
     return (

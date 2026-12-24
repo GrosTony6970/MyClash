@@ -68,6 +68,7 @@ export function StandingsTable({
   const { t } = useI18n();
   const [standings, setStandings] = useState<StandingRow[]>(initialStandings);
   const [updating, setUpdating] = useState(false);
+  const [failed, setFailed] = useState(false);
   // The lines under who goes on, from the last read (S2 parts 2, 3), with the Pool's places.
   const [line, setLine] = useState<{ marks: CutMarks[]; ranks: number[]; next: number } | null>(
     null,
@@ -113,6 +114,7 @@ export function StandingsTable({
     setUpdating(true);
     try {
       const read = await fetchRows();
+      setFailed(!read);
       if (read) {
         setStandings(read.rows);
         setLine(read.line);
@@ -148,7 +150,9 @@ export function StandingsTable({
     let cancelled = false;
     void (async () => {
       const read = await fetchRows();
-      if (!cancelled && read) {
+      if (cancelled) return;
+      setFailed(!read);
+      if (read) {
         setStandings(read.rows);
         setLine(read.line);
       }
@@ -225,6 +229,14 @@ export function StandingsTable({
             </tr>
           </thead>
           <tbody>
+            {/* One line in each Pool's table: a box with a button in each would fill the page. */}
+            {failed && standings.length === 0 && (
+              <tr>
+                <td colSpan={6} className="py-3 text-muted">
+                  {t('publicApp.tournament.partFailed')}
+                </td>
+              </tr>
+            )}
             {cutRows(-1)}
             {standings.map((row, idx) => {
               const isYou = isOwnSide(row.entrantId, highlightSideId);

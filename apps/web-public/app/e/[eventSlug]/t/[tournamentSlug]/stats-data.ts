@@ -80,6 +80,8 @@ export interface TournamentStats {
   /** The ruleset's afterblow valuation, for the blow table column headings. */
   afterblow: AfterblowRule;
   targets: TargetValueStats;
+  /** One of the three reads failed: what is empty above may not be. */
+  failed: boolean;
 }
 
 // ── Fetch ─────────────────────────────────────────────────────────────────────
@@ -90,7 +92,7 @@ export interface TournamentStats {
  * `apiBase` is supplied by the caller: `getServerApiUrl()` on the server
  * (`/stats` route) or `getPublicApiUrl()` in the browser (`StatsTab`). Failures
  * degrade gracefully — a missing overview is `null`, missing lists are empty —
- * so the presentational layer can render its own empty state.
+ * and `failed` says so: "no statistics" and "not read" are two answers.
  *
  * `login` is how the caller sends the visitor's login (the server: its cookie
  * header; the browser: `credentials`): a draft Tournament's stats answer as
@@ -127,6 +129,7 @@ export async function fetchTournamentStats(
       fighters: fighterPayload?.fighters ?? [],
       afterblow: fighterPayload?.afterblow ?? EMPTY_AFTERBLOW,
       targets,
+      failed: !(overviewRes.ok && fightersRes.ok && targetsRes.ok),
     };
   } catch {
     return {
@@ -134,6 +137,7 @@ export async function fetchTournamentStats(
       fighters: [],
       afterblow: EMPTY_AFTERBLOW,
       targets: EMPTY_TARGETS,
+      failed: true,
     };
   }
 }
