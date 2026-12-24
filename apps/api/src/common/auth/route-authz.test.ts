@@ -74,6 +74,7 @@ describe('route authorization, API-wide', () => {
         'runtimeHealth',
         'server',
         'tls',
+        'traffic',
         'versions',
         'waiting',
       ].map((m) => `modules/ops-agent/ops-agent.controller.ts#OpsAgentController.${m}`),

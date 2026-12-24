@@ -225,6 +225,7 @@ const EXPECTED_PUBLIC = [
   'GET /ops-agent/logs/:service',
   'GET /ops-agent/runtime-health',
   'GET /ops-agent/tls',
+  'GET /ops-agent/traffic',
   'GET /ops-agent/versions',
   'POST /ops-agent/backups',
   'POST /ops-agent/containers/:service/:action',
@@ -398,7 +399,7 @@ describe('@Public() route surface', () => {
   it('closes every agent-door route with the key guard', () => {
     // Every verb (M3): the actions are POSTs.
     const door = rows.filter((r) => r.isPublic && r.route.includes(' /ops-agent/'));
-    expect(door.length).toBe(19);
+    expect(door.length).toBe(20);
     expect(door.filter((r) => !r.guards.includes('AgentKeyGuard')).map((r) => r.route)).toEqual([]);
   });
 
