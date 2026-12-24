@@ -185,8 +185,8 @@ export default function PublicLoginPage({ searchParams }: { searchParams: Query 
         <Image
           src="/brand/Login_logo.png"
           alt=""
-          width={1423}
-          height={1007}
+          width={1344}
+          height={960}
           className="mx-auto mb-8 h-auto w-full max-w-md"
           priority
         />

@@ -41,11 +41,11 @@ export function NewPasswordPanel({
       }
       heroArt={
         <Image
-          src="/brand/Login_logo.png"
+          src="/brand/Logo_nobackground.png"
           alt=""
-          width={1423}
-          height={1007}
-          className="mx-auto mb-8 h-auto w-full max-w-md"
+          width={320}
+          height={320}
+          className="mx-auto mb-8 h-80 w-80"
           priority
         />
       }
