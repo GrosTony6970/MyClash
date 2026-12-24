@@ -11,7 +11,7 @@ import type { MatchRow } from './match-row';
 /**
  * "Have these two met before?", last on a bout's page (rulings 1740, 1741). The server page hands
  * down its read. It is read once more when the bout ends, is corrected, reopened or voided while the
- * page is open, so the count never leaves out the bout shown above it, and when a side changes (a
+ * page is open, so the count never leaves out a public bout shown above it, and when a side changes (a
  * semi-final gives its winner, a fighter is replaced).
  *
  * The race: a change while a read is out. The answer is kept with the pair and the result it was

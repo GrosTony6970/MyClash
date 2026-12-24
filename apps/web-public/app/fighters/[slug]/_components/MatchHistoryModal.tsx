@@ -136,7 +136,8 @@ function MorePages({ history }: { history: HistoryPages }) {
 
 /**
  * The history, page after page: the first one when the window opens, the next on "Load more". A page
- * that failed is said, never shown as "no matches", and the next press asks for the same page.
+ * that failed is said, never shown as "no matches". The next press of "Load more" asks for it again; a
+ * first page that failed is read again when the window is opened again.
  */
 function useHistoryPages(slug: string, apiUrl: string) {
   const [items, setItems] = useState<HistoryMatch[]>([]);
@@ -160,6 +161,8 @@ function useHistoryPages(slug: string, apiUrl: string) {
 
   const loadMore = async () => {
     setLoadingMore(true);
+    // Taken away first, so a screen reader hears a second failure too.
+    setFailed(false);
     // Every page before this one is full, so what is shown says where the next one starts.
     const page = await readPage(slug, apiUrl, items.length);
     if (page) {

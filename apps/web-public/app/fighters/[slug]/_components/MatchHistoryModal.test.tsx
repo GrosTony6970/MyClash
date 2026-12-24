@@ -168,10 +168,10 @@ describe('a page that could not be read', () => {
 
   it('after "Load more", keeps the lines and asks for the same page again', async () => {
     const full = Array.from({ length: 20 }, (_, i) => match(`m-${i}`));
-    let down = true;
+    let down: unknown = failed;
     await open([], {
       page: (offset) => {
-        if (offset > 0 && down) return failed;
+        if (offset > 0 && down) return down;
         return { ok: true, data: { items: offset ? [match('late')] : full, total: 21 } };
       },
     });
@@ -180,11 +180,18 @@ describe('a page that could not be read', () => {
     expect(document.querySelector('[role="alert"]')?.textContent).toBe(
       'Could not load the match history.',
     );
-    down = false;
+    // The next try takes the words away first: a second failure is heard again.
+    let land: (answer: unknown) => void = () => undefined;
+    down = new Promise((done) => (land = done));
+    await press('Load more');
+    expect(document.querySelector('[role="alert"]')).toBeNull();
+    await act(async () => land(failed));
+    expect(document.querySelector('[role="alert"]')).not.toBeNull();
+    down = null;
     await press('Load more');
     expect(rows()).toHaveLength(21);
     expect(document.querySelector('[role="alert"]')).toBeNull();
-    expect(pageReads()).toEqual([0, 20, 20]);
+    expect(pageReads()).toEqual([0, 20, 20, 20]);
   });
 });
 

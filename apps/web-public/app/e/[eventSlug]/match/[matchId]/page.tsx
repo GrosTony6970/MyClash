@@ -127,10 +127,14 @@ async function fetchScorers(
   return readTeamScorers(API_URL, matchId, { next: { revalidate: 0 }, headers: login });
 }
 
+/** The longest the page waits for the block below its bout: a slow answer must not hold the score. */
+const HEAD_TO_HEAD_WAIT_MS = 3_000;
+
 /**
  * The bouts between its two fighters (rulings 1740, 1741). Read after the bout's own read, never
  * beside it: a bout that ends between the two would show "completed" over a count without it, and a
- * page of a completed bout opens no live channel that would put it right.
+ * page of a completed bout opens no live channel that would put it right. An answer that takes too
+ * long is a failed read: the page is drawn without the block.
  */
 async function fetchHeadToHead(
   matchId: string,
@@ -141,6 +145,7 @@ async function fetchHeadToHead(
   return readHeadToHead(API_URL, boutHeadToHeadPath(matchId), {
     next: { revalidate: 0 },
     headers: login,
+    signal: AbortSignal.timeout(HEAD_TO_HEAD_WAIT_MS),
   });
 }
 

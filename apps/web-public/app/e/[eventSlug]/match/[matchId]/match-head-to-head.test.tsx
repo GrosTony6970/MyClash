@@ -146,7 +146,11 @@ describe('the server read', () => {
       [
         'http://api.internal',
         PATH,
-        { next: { revalidate: 0 }, headers: { cookie: 'sb-access-token=tok' } },
+        {
+          next: { revalidate: 0 },
+          headers: { cookie: 'sb-access-token=tok' },
+          signal: expect.any(AbortSignal),
+        },
       ],
     ]);
   });
@@ -167,6 +171,22 @@ describe('the server read', () => {
     const drawn = await page({ ...ROW, ...over });
     expect(drawn.props.initialHeadToHead).toBeNull();
     expect(reads().filter(([, path]) => path === PATH)).toEqual([]);
+  });
+
+  it('does not hold the score for a slow answer: 3 seconds, then a page with no block', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const wait = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(AbortSignal.abort());
+    vi.mocked(apiRequest).mockImplementation(((_api: string, path: string, init?: RequestInit) =>
+      path !== PATH
+        ? Promise.resolve({ ok: true, data: [] })
+        : init?.signal?.aborted
+          ? Promise.resolve({ ok: false, kind: 'aborted' })
+          : new Promise(() => undefined)) as never);
+
+    const drawn = await page();
+
+    expect(wait).toHaveBeenCalledWith(3_000);
+    expect(drawn.props.initialHeadToHead).toBeNull();
   });
 
   it("asks after the bout's own answer, never beside it", async () => {
