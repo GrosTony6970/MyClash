@@ -3,7 +3,7 @@
 import { usePathname } from 'next/navigation';
 import { useEffect, useSyncExternalStore } from 'react';
 import { Button } from '@myclash/ui';
-import { localeToBcp47 } from '@myclash/time';
+import { localeToBcp47 } from '@myclash/time/locale';
 import { useI18n } from '@myclash/next-i18n/client';
 import { keptAt, onMove, tellPage } from '@/lib/kept-pages';
 
