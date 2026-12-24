@@ -20,7 +20,7 @@ import { isOver } from '../common/live-status';
 import { readDutyStarts, type DutyStart } from '../modules/schedule/duty-starts';
 import { SupabaseService } from '../modules/supabase/supabase.service';
 import {
-  DUTY_ALERT_KEPT,
+  ALERT_KEPT,
   dutyAlertStep,
   hasFired,
   namedDuties,
@@ -471,7 +471,7 @@ export class FollowNotificationSchedulerService {
       jobId,
       delay: computeNotificationDelayMs(startsAt, leadMinutes, now),
       // A duty alert that fired is kept: it is the memory of what rang (ruling 221).
-      removeOnComplete: job.kind === 'follow_referee_starting' ? DUTY_ALERT_KEPT : true,
+      removeOnComplete: job.kind === 'follow_referee_starting' ? ALERT_KEPT : true,
       removeOnFail: 100,
     });
   }

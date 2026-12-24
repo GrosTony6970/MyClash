@@ -582,6 +582,11 @@
       "hits": 6,
       "why": "bout and follow alerts from team Matches are a non-goal (decision 16, non-goals)"
     },
+    "apps/api/src/workers/read-piste-queue.ts": {
+      "verdict": "individual-only",
+      "hits": 4,
+      "why": "the queue of a piste holds team Matches too, and counts them; the two Registrations are read for the accounts to alert, and bout alerts from team Matches are a non-goal (decision 16, non-goals)"
+    },
     "apps/web-admin/app/org/[slug]/events/[eventId]/bracket/bracket-kind.ts": {
       "verdict": "side-key",
       "hits": 4,

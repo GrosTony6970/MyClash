@@ -9,7 +9,7 @@
  * rings at once: nobody was told of it yet.
  *
  * The memory is the alert that fired. A duty alert that completed stays in the queue for a day
- * after its minute (`DUTY_ALERT_KEPT`), with the start it was set for and what the worker answered. One that was
+ * after its minute (`ALERT_KEPT`), with the start it was set for and what the worker answered. One that was
  * SENT is not sent again for the same start. One the send gate DROPPED (a draft's, an unlocked
  * duty's) rang for nobody, so the next door sets it again. So did one that FAILED (ruling 237):
  * a job fails before any phone rings, or when none could be reached (`push-delivery.ts`; a dead
@@ -51,8 +51,8 @@ export const ALERT_SENT = 'sent';
 export const ALERT_DROPPED = 'dropped';
 export type AlertOutcome = typeof ALERT_SENT | typeof ALERT_DROPPED;
 
-/** How long a duty alert that completed stays in the queue: the memory of what it rang for. */
-export const DUTY_ALERT_KEPT = { age: 86_400 };
+/** How long a duty's or a bout's alert that completed stays in the queue: the memory of what it rang for. */
+export const ALERT_KEPT = { age: 86_400 };
 
 /** What the queue holds under an alert's id, as far as the rule reads it. */
 export interface HeldAlert {

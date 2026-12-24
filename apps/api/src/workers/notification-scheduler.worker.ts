@@ -24,12 +24,13 @@ import {
 import type { BoutStarts } from '../modules/schedule/duty-moves';
 import { readDutyStarts, type DutyStart } from '../modules/schedule/duty-starts';
 import { SupabaseService } from '../modules/supabase/supabase.service';
+import { alertAtPiste, type AtPiste, TOLD_LATE } from './alert-at-piste';
 import { isStillWanted } from './alert-still-wanted';
 import { isPublicAlert } from './alert-visibility';
 import {
   ALERT_DROPPED,
+  ALERT_KEPT,
   ALERT_SENT,
-  DUTY_ALERT_KEPT,
   dutyAlertStep,
   hasFired,
   namedDuties,
@@ -58,6 +59,12 @@ export const NOTIFICATION_SEND_JOB = 'send';
  * (`inPlaceOfTheReminder`). Both are set by one retime, from one clock, a few milliseconds apart.
  */
 const TOGETHER_MS = 60_000;
+
+/** The planned alerts whose job stays a day once it fired: what they told is read again. */
+const KEPT_ONCE_FIRED: ReadonlySet<NotificationKind> = new Set<NotificationKind>([
+  'match_starting',
+  'referee_starting',
+]);
 
 export type ScheduledNotificationKind =
   | 'match_starting'
@@ -176,7 +183,8 @@ export interface ScheduledNotificationJob {
   subject?: string;
   /**
    * What a notice about a thing that may change told: the one held under its id does not stop another
-   * that tells something else (`sendImmediate`).
+   * that tells something else (`sendImmediate`). Of a planned alert: what it said in place of its
+   * own words (`alert-at-piste.ts`), written as it is sent.
    */
   told?: string;
   /** When each bout of the duty was placed, as its alert was set: what it told (`duty-alert-rings.ts`). */
@@ -248,8 +256,8 @@ export const newSideKey = (matchId: string, registrationId: string): string =>
 
 /**
  * Only the names of some bouts changed, not their time or piste: `newSides` holds each side whose
- * name just came (`newSideKey`). The other side's alert may have rung already, and a sent alert
- * leaves no trace in the queue: set again, it would ring a second time.
+ * name just came (`newSideKey`). The other side's alert may have rung already: set again, it would
+ * ring a second time, because the new job takes the place of the one that rang (`scheduleReminder`).
  */
 export interface NamesOnly {
   newSides: ReadonlySet<string>;
@@ -357,8 +365,8 @@ export class NotificationSchedulerService {
     await this.queue.add(NOTIFICATION_SEND_JOB, this.toJobData(input), {
       jobId,
       delay: computeNotificationDelayMs(input.startsAt, input.leadMinutes, input.now),
-      // A duty alert that fired is kept: it is the memory of what rang (ruling 221).
-      removeOnComplete: input.kind === 'referee_starting' ? DUTY_ALERT_KEPT : true,
+      // One that fired is kept: it is the memory of what rang (rulings 221, 1702).
+      removeOnComplete: KEPT_ONCE_FIRED.has(input.kind) ? ALERT_KEPT : true,
       removeOnFail: 100,
     });
   }
@@ -883,7 +891,7 @@ export class NotificationSchedulerService {
       jobId,
       delay: moveDelayMs(ring.next, now, leadMinutes),
       // Kept once it fired: it is the memory of what its reader was told.
-      removeOnComplete: DUTY_ALERT_KEPT,
+      removeOnComplete: ALERT_KEPT,
       removeOnFail: 100,
     });
   }
@@ -1053,23 +1061,24 @@ export class NotificationSchedulerWorker extends SentryReportingWorkerHost {
   }
 
   /**
-   * What came of the job, which BullMQ keeps as its `returnvalue`: a duty alert that fired is
-   * kept a day, and a dropped one rang for nobody (ruling 221, `duty-alert-rings.ts`).
+   * What came of the job, which BullMQ keeps as its `returnvalue`: a duty's or a Fighter's alert that
+   * fired is kept a day, and a dropped one rang for nobody (ruling 221, `duty-alert-rings.ts`).
    */
   async process(job: Job<ScheduledNotificationJob>): Promise<AlertOutcome> {
     const dropped = await this.reasonToDrop(job.data);
-    if (dropped) {
-      this.logger.log(`Dropped ${job.data.kind} for ${job.data.entityId}: ${dropped}`);
-      return ALERT_DROPPED;
-    }
-    const sent = await this.asSentNow(job);
-    if (!sent) {
-      this.logger.log(`Dropped ${job.data.kind} for ${job.data.entityId}: not moved`);
-      return ALERT_DROPPED;
-    }
+    if (dropped) return this.drop(job.data, dropped);
+    const atPiste = await alertAtPiste(this.supabase.service, job.data, new Date());
+    if (atPiste.step === 'drop') return this.drop(job.data, 'in play, over or gone');
+    const sent = await this.asSentNow(job, atPiste);
+    if (!sent) return this.drop(job.data, 'not moved');
     const reached = await this.deliver(sent);
     if (reached && sent.kind === 'referee_duty_moved') await this.inPlaceOfTheReminder(sent);
     return ALERT_SENT;
+  }
+
+  private drop({ kind, entityId }: ScheduledNotificationJob, why: string): AlertOutcome {
+    this.logger.log(`Dropped ${kind} for ${entityId}: ${why}`);
+    return ALERT_DROPPED;
   }
 
   /**
@@ -1101,12 +1110,18 @@ export class NotificationSchedulerWorker extends SentryReportingWorkerHost {
   /**
    * The job as it is sent. A moved session's notice says where the session is NOW, or is not sent
    * when it is back where it was (`workshop-move-notice.ts`), and so does a moved duty's message
-   * (`duty-move-notice.ts`); every other job goes as queued.
+   * (`duty-move-notice.ts`). A bout's alert says that the piste is late (`alert-at-piste.ts`), and
+   * keeps on the job that it did. Every other job goes as queued.
    */
   private async asSentNow(
     queued: Job<ScheduledNotificationJob>,
+    atPiste: AtPiste,
   ): Promise<ScheduledNotificationJob | null> {
     const job = queued.data;
+    if (atPiste.step === 'late') {
+      await queued.updateData({ ...job, told: TOLD_LATE });
+      return { ...job, ...atPiste.text };
+    }
     if (job.kind === 'referee_duty_moved') return this.movedDutyNow(queued);
     if (job.kind !== 'workshop_moved') return job;
     const text = await asItStands(this.supabase.service, job.entityId, job.movedFrom);

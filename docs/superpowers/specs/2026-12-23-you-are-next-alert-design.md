@@ -116,6 +116,7 @@ A to H are rulings 1701 to 1708 of `docs/notes/quick-wins-2026-10-08.md`.
 - **The piste's queue of a bout**: the bouts on the same piste, planned on the same day of the
   Event (the Event's own time zone, `@myclash/time`), in a Tournament whose alerts ring
   (`tournamentRings`, `alert-visibility.ts`), not voided, in the order of `compareLiceMatchOrder`.
+  A bout that waits in a completed Tournament is left out: nobody will fight it.
   The day and the Tournament filters are there so that a bout left unplayed yesterday, or a draft's
   bout, never makes a piste read as late.
 - **Waits**: the bout's status is `scheduled`. **In play**: `running` or `paused`. **Over**: any

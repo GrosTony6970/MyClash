@@ -365,8 +365,8 @@ describe('many duties at once: a retime of the bouts hands every locked duty the
   });
 });
 
-describe('the memory is for duty alerts alone', () => {
-  it("a Fighter's bout alert that fired still leaves the queue", async () => {
+describe('a bout alert is kept too, for what it told of the piste (ruling 1702)', () => {
+  it("a Fighter's bout alert that fired stays in the queue for a day", async () => {
     const { service, added } = setup();
 
     await service.scheduleReminder({
@@ -381,6 +381,6 @@ describe('the memory is for duty alerts alone', () => {
       now: NOW,
     });
 
-    expect(added()).toEqual([expect.objectContaining({ removeOnComplete: true })]);
+    expect(added()).toEqual([expect.objectContaining({ removeOnComplete: { age: 86_400 } })]);
   });
 });

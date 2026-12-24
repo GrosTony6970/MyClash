@@ -269,6 +269,9 @@
     // One day of an Event for the tests of the "your duty moved" message (ruling 1073): the seam, the
     // scheduler and the worker over one queue and one clock. It imports vitest.
     "src/workers/duty-move-notice.fixtures.ts",
+    // Piste 2 and its bouts, for the tests of the alerts that read a piste (rulings 1701 to 1708). It
+    // imports vitest.
+    "src/workers/alert-at-piste.fixtures.ts",
     // The open-call world (FightBook slice 5), shared by the open calls' four test files. It
     // imports vitest.
     "src/modules/fightbook/open-calls.fixtures.ts",

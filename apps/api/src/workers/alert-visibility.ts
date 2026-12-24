@@ -31,7 +31,7 @@ type Check = (supabase: SupabaseService, id: string) => Promise<boolean>;
 const TOURNAMENT = 'tournaments(status, events(status))';
 
 /** A to-one embed, as PostgREST hands it: an object or a one-element array. */
-const one = (value: unknown): Row =>
+export const one = (value: unknown): Row =>
   (Array.isArray(value) ? (value[0] ?? null) : (value ?? null)) as Row;
 
 /** The Tournament embed of a bout or a Pool: `phases(tournaments(…))`. */

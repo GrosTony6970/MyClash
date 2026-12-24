@@ -112,6 +112,11 @@ export const notices = {
     body: '{bout} starts soon.',
     yourMatch: 'Your match',
   },
+  matchLate: {
+    title: 'Your piste is running late',
+    body: '{piste} is running late: {before} bouts before yours. We will tell you when you are next.',
+    yourPiste: 'Your piste',
+  },
   workshopStarting: {
     title: 'Workshop starting soon',
     body: '{workshop} starts soon.',

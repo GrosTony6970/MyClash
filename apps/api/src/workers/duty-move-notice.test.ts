@@ -9,7 +9,7 @@
 import { Logger } from '@nestjs/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { filtersFor, selectsFor } from '../common/testing/supabase-chain';
-import { DUTY_ALERT_KEPT } from './duty-alert-rings';
+import { ALERT_KEPT } from './duty-alert-rings';
 import { at, boutRow, from, refereeDay } from './duty-move-notice.fixtures';
 
 beforeEach(() => {
@@ -336,5 +336,5 @@ it('what is read when it fires: the whole duty, its names and the bouts, and wha
     new Set(['pool_id,pool-5']),
   );
   const [, , options] = day.queue.add.mock.calls.find(([, job]) => job.dutyMove)!;
-  expect(options).toMatchObject({ removeOnComplete: DUTY_ALERT_KEPT, removeOnFail: 100 });
+  expect(options).toMatchObject({ removeOnComplete: ALERT_KEPT, removeOnFail: 100 });
 });

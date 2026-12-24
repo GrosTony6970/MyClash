@@ -5078,6 +5078,17 @@ fighter, drops it (§11septies.10).
   is a draft or a TEST Event (operator rulings, 2026-11-09; `isWorkshopNews` in
   `apps/api/src/modules/workshops/workshop-visibility.ts`). Unlike "starting soon" (ruling 185),
   a rehearsal's changes are not news.
+- A Fighter's "your match starts" reads her piste when it fires (rulings 1701, 1702, 1708;
+  `apps/api/src/workers/alert-at-piste.ts`). Alice's bout is planned at 11:00 on Piste 2, and her phone is
+  to ring at 10:50. On a piste that is on time she reads the words that were queued. On a late one she
+  reads "Piste 2 is running late: 3 bouts before yours. We will tell you when you are next.". When her
+  bout is being fought or is over, nothing is sent. The rules are one pure module (`piste-queue.ts`), fed
+  by `read-piste-queue.ts`: the bouts of the piste on that day of the Event, in public Tournaments, voided
+  ones and the ones a completed Tournament left unfought left out, in the order of `compareLiceMatchOrder`. Late = two or more bouts
+  before hers are not over although their planned start is 3 minutes gone or more: one of them may be
+  in play, so the other is overdue. A bout that was skipped, or left paused, stops counting once two later
+  bouts have a `started_at`, which only the clock's Start writes. A piste that cannot be read fails the
+  job. The job stays in the queue for a day after it fired, with what it told (`told`).
 - A timed alert is checked when it FIRES, because what was true when it was queued may not be any
   more. Its bout, duty or Workshop must be public (`apps/api/src/workers/alert-visibility.ts`: a
   draft's alert is dropped, and so is a cancelled Workshop session's). And it must still be
