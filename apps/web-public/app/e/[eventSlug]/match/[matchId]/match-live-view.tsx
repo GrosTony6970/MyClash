@@ -14,11 +14,13 @@ import { liveBoardOf } from '@myclash/types/screen-board';
 import { onPisteOf, type LineupRow } from '@myclash/types/lineups';
 import { onPisteLabel } from '@myclash/ui/on-piste';
 import type { BoutScorers } from '@myclash/types/public-team';
+import type { HeadToHead } from '@myclash/types/head-to-head';
 import { useMatchLiveChannel } from './use-match-live-channel';
 import { useMatchOrders } from './use-match-orders';
 import { OrdersReveal } from './orders-reveal';
 import { MatchWeaponsLines } from './match-weapons';
 import { MatchEventFeed } from './match-event-feed';
+import { BoutHeadToHead } from './match-head-to-head';
 import { SeriesBreak, SeriesCounter } from './series-lines';
 import { SideLabel, teamHref } from './side-label';
 import { WhoScored } from './who-scored';
@@ -196,6 +198,8 @@ interface Props {
   initialProtests: MatchProtest[];
   /** A team bout's line-ups, read with the protests; `[]` on a Fighter's bout. */
   initialLineups: LineupRow[];
+  /** The bouts between its two fighters (`BoutHeadToHead`); null when the server could not read them. */
+  initialHeadToHead: HeadToHead | null;
   /** Where the top back-link leads (validated root-relative path). */
   backHref: string;
   /** What the back-link says, as a key: `backLabelKey` of `@/lib/bout-page` decides. */
@@ -214,6 +218,7 @@ export function MatchLiveView({
   initialPenalties,
   initialProtests,
   initialLineups,
+  initialHeadToHead,
   backHref,
   backLabelKey,
   sharePath,
@@ -348,6 +353,12 @@ export function MatchLiveView({
         summary={summary}
         redName={summary.redName || t('scoring.liveMatch.red')}
         blueName={summary.blueName || t('scoring.liveMatch.blue')}
+      />
+      <BoutHeadToHead
+        matchId={matchId}
+        match={match}
+        initial={initialHeadToHead}
+        returnTo={sharePath}
       />
     </div>
   );

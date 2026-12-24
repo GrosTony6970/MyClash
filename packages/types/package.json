@@ -58,6 +58,10 @@
       "types": "./dist/forfeit-rules-change.d.ts",
       "default": "./dist/forfeit-rules-change.js"
     },
+    "./head-to-head": {
+      "types": "./dist/head-to-head.d.ts",
+      "default": "./dist/head-to-head.js"
+    },
     "./hema-ratings-id-taken": {
       "types": "./dist/hema-ratings-id-taken.d.ts",
       "default": "./dist/hema-ratings-id-taken.js"

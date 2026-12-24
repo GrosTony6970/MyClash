@@ -214,6 +214,7 @@ describe('a bout that ends while the page is open', () => {
             initialPenalties={[]}
             initialProtests={[]}
             initialLineups={[]}
+            initialHeadToHead={null}
             backHref="/e/open-2027/home"
             backLabelKey="publicApp.tournament.backToEventHome"
             sharePath="/e/open-2027/match/m-1"

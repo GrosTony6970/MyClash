@@ -8,6 +8,8 @@ import {
 import { FightersService } from './fighters.service';
 import { HemaRatingsModule } from '../hema-ratings/hema-ratings.module';
 import { MedalProposalsService } from './medal-proposals.service';
+import { HeadToHeadController } from './head-to-head.controller';
+import { HeadToHeadService } from './head-to-head.service';
 import { FighterMergeService } from './merge.service';
 import { CsvImportService } from '../persons/csv-import.service';
 import { TournamentPlacementModule } from '../tournament-placement/tournament-placement.module';
@@ -32,8 +34,19 @@ import { NotificationSchedulingModule } from '../notifications/notification-sche
     OrganizationsModule,
     NotificationSchedulingModule,
   ],
-  controllers: [FightersController, WeaponsController, GlobalPersonsController],
-  providers: [FightersService, FighterMergeService, MedalProposalsService, CsvImportService],
+  controllers: [
+    FightersController,
+    WeaponsController,
+    GlobalPersonsController,
+    HeadToHeadController,
+  ],
+  providers: [
+    FightersService,
+    FighterMergeService,
+    MedalProposalsService,
+    CsvImportService,
+    HeadToHeadService,
+  ],
   exports: [FightersService],
 })
 export class FightersModule {}

@@ -117,7 +117,7 @@ Input: the bouts between fighter A and fighter B. Output: the lines, and the cou
   loss is a fought bout, so it is in the heading's number.
 - **The heading** counts the fought lines: "They have met 2 times". With lines but none fought:
   "They have not fought each other yet", then the list. Two who fought in CLUB Events only did fight:
-  for them it says "They have not fought each other in an open Event yet".
+  for them it says "They have only fought each other in club Events".
 - **One bout is read wrong**, and no column can say it: scored on a pad with no network, and given as
   a forfeit at the desk before the pad's Start arrives. That Start is refused, so `started_at` stays
   empty and the line reads "forfeit".
@@ -153,7 +153,7 @@ has three segments and does not collide; the builder checks it against the routi
   is logged; the page still renders.
 - The answer names the two fighters itself, so the count is never under a name read at another time.
 - While the page is open, the block is read once more when the bout ends, is corrected, reopened or
-  voided, after a wait of up to 3 seconds that each page takes at random; and at once when a side
+  voided (the pages that ask in the same instant share one answer in the API); and at once when a side
   changes. The block of the old pair never stays under a new name.
 - "Nothing to show" renders nothing.
 - No earlier meeting: one line, "First meeting on MyClash".

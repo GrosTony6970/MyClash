@@ -1,16 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { databaseFailed } from '../../common/database-failed';
-import type { forfeitEndReason } from '../matches/forfeit-end-reason';
+import { GIVEN_UP_REASONS } from '../matches/forfeit-end-reason';
 import { FOUGHT_STATUSES } from '../matches/fought-match';
-
-/**
- * What `matches.end_reason` says of a forfeit: nobody fought, unless the Match had started. An
- * `override` is a forfeit record too, but it holds the result of a Match that was fought, put by hand:
- * so not `endedByForfeitRecord`, which counts it.
- */
-const FORFEIT_REASONS = ['forfeit', 'black_card'] as const satisfies readonly ReturnType<
-  typeof forfeitEndReason
->[];
 
 /**
  * Of the Matches in `FOUGHT_STATUSES`, those that were fought: running or paused; or completed, and
@@ -22,7 +13,7 @@ const FOUGHT = [
   'status.neq.completed',
   'started_at.not.is.null',
   'end_reason.is.null',
-  `end_reason.not.in.(${FORFEIT_REASONS.join(',')})`,
+  `end_reason.not.in.(${GIVEN_UP_REASONS.join(',')})`,
 ].join(',');
 
 /**

@@ -178,6 +178,9 @@ const EXPECTED_PUBLIC = [
   'GET /matches/:id/clock',
   'GET /matches/:id/display',
   'GET /matches/:id/exchanges',
+  // The bouts between its two Fighters (rulings 1740, 1741): the bout's own gate, and nothing on a
+  // profile the public may not know of.
+  'GET /matches/:id/head-to-head',
   // The pad's prev/next tiles: a hidden bout answers as an unknown one, and an
   // outsider's neighbours skip an unpublished Tournament's bouts (rulings 81-83).
   'GET /matches/:id/neighbors',

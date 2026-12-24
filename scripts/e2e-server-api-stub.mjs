@@ -3,6 +3,7 @@ import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 
+import { headToHeadAnswer } from './e2e-server-api-stub-head-to-head.mjs';
 import { teamAnswer } from './e2e-server-api-stub-team.mjs';
 
 /**
@@ -224,14 +225,15 @@ function boutSummary(id) {
   };
 }
 
-/** The six reads of a bout's page: `rest` is what follows `/matches/`. */
+/** The seven reads of a bout's page: `rest` is what follows `/matches/`. */
 function boutAnswer([id, read, ...more]) {
   if (more.length > 0) return null;
-  // A bout that is not there: each of the six reads says so.
+  // A bout that is not there: each of its reads says so.
   if (id === 'no-such-bout') return NOT_FOUND;
   if (!BOUTS[id]) return null;
   if (read === undefined) return ok(boutRow(id));
   if (read === 'summary') return ok(boutSummary(id));
+  if (read === 'head-to-head') return ok(headToHeadAnswer(id));
   return ['exchanges', 'penalties', 'protests', 'lineups'].includes(read) ? ok([]) : null;
 }
 

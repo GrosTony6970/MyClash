@@ -2039,6 +2039,24 @@ export const publicApp = {
     deepTargetsCaption: 'Deepest target ({points} pts)',
     pointDistributionTitle: 'Target zones',
   },
+  // The bouts between two fighters (rulings 1740, 1741): on a bout's page and in a history.
+  headToHead: {
+    met: 'They have met {count} times',
+    metOnce: 'They have met once',
+    notFought: 'They have not fought each other yet',
+    // They fought at their club only: a club bout is listed, never counted.
+    clubOnly: 'They have only fought each other in club Events',
+    firstMeeting: 'First meeting on MyClash',
+    wins: '{nameA} {winsA} · {nameB} {winsB}',
+    draws: '{count} draws',
+    oneDraw: '1 draw',
+    doubleLosses: '{count} double losses',
+    oneDoubleLoss: '1 double loss',
+    draw: 'Draw',
+    doubleLoss: 'Double loss',
+    forfeit: 'forfeit',
+    thisBout: 'this bout',
+  },
   // A team's public page (team Tournaments, slice 4). "Fighter 3" and "Seat 2 (removed)" are
   // `scoring.onPiste`'s words, through `onPisteLabel`.
   team: {

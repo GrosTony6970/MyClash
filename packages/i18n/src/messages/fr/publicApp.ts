@@ -2053,6 +2053,24 @@ export const publicApp = {
     deepTargetsCaption: 'Cible la plus profonde ({points} pts)',
     pointDistributionTitle: 'Zones de cible',
   },
+  // The bouts between two fighters (rulings 1740, 1741): on a bout's page and in a history.
+  headToHead: {
+    met: 'Déjà {count} rencontres',
+    metOnce: 'Déjà une rencontre',
+    notFought: 'Aucun match entre ces deux combattants pour le moment',
+    // They fought at their club only: a club bout is listed, never counted.
+    clubOnly: 'Rencontres en événement de club seulement',
+    firstMeeting: 'Première rencontre sur MyClash',
+    wins: '{nameA} {winsA} · {nameB} {winsB}',
+    draws: '{count} matchs nuls',
+    oneDraw: '1 match nul',
+    doubleLosses: '{count} doubles défaites',
+    oneDoubleLoss: '1 double défaite',
+    draw: 'Match nul',
+    doubleLoss: 'Double défaite',
+    forfeit: 'forfait',
+    thisBout: 'ce match',
+  },
   team: {
     metaDescription: 'Équipe {team}, {tournament} : membres, combats et qui a marqué.',
     backToTournament: 'Retour à {tournament}',

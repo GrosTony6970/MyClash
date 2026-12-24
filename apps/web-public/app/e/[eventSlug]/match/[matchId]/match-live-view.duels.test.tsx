@@ -92,6 +92,7 @@ function draw(row: Record<string, unknown>, summary: MatchSummary) {
         initialPenalties={[]}
         initialProtests={[]}
         initialLineups={[]}
+        initialHeadToHead={null}
         backHref="/e/test-event/home"
         backLabelKey="publicApp.tournament.backToEventHome"
         sharePath="/e/test-event/match/m-1"

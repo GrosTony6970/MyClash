@@ -11,12 +11,10 @@
  * entered at the table of a piste that runs more than half an hour early does not.
  */
 import { isLiveStatus } from '@myclash/types';
+import { GIVEN_UP_REASONS } from './forfeit-end-reason';
 
 /** How long before its planned start a forfeit is still entered at the table. */
 const AT_THE_TABLE_MS = 30 * 60_000;
-
-/** The end reasons a forfeit writes (`forfeitEndReason`). */
-const FORFEITED: ReadonlySet<string> = new Set(['forfeit', 'black_card']);
 
 export interface AttendedBout {
   status: string;
@@ -29,7 +27,7 @@ export interface AttendedBout {
 export function wasAttended(bout: AttendedBout): boolean {
   if (isLiveStatus(bout.status)) return true;
   if (bout.status !== 'completed') return false;
-  if (bout.startedAt || !FORFEITED.has(bout.endReason ?? '')) return true;
+  if (bout.startedAt || !GIVEN_UP_REASONS.includes(bout.endReason ?? '')) return true;
   if (!bout.endedAt || !bout.scheduledAt) return false;
   return Date.parse(bout.endedAt) >= Date.parse(bout.scheduledAt) - AT_THE_TABLE_MS;
 }

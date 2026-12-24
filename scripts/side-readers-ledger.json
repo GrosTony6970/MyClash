@@ -60,6 +60,16 @@
       "hits": 51,
       "why": "one person's history and profile; personal statistics and profile history from team Matches are a non-goal. A referee's own history names a team side by its team (`refereeBoutSides`, referee-bouts.ts); this file reads the Registration names of a Fighter's side only"
     },
+    "apps/api/src/modules/fighters/head-to-head.service.ts": {
+      "verdict": "individual-only",
+      "hits": 9,
+      "why": "the bouts between two Fighters: each side's Person comes through its Registration, and a team side or an empty one has none, so the answer is 'nothing to show' before any bout is read; team bouts and the duels inside them are a non-goal of head-to-head"
+    },
+    "apps/api/src/modules/fighters/head-to-head.ts": {
+      "verdict": "individual-only",
+      "hits": 6,
+      "why": "the rule of those bouts: the service hands it bouts whose two sides are entries of the two Fighters, never a team's"
+    },
     "apps/api/src/modules/fighters/recent-matches.ts": {
       "verdict": "individual-only",
       "hits": 11,
@@ -1220,6 +1230,10 @@
     "apps/api/src/modules/fighters/fighters.service.ts": {
       "count": 3,
       "why": "one person's history: the engine judges that person's own bout, sides by Registration (`:1064`-`:1066`)"
+    },
+    "apps/api/src/modules/fighters/head-to-head.ts": {
+      "count": 3,
+      "why": "a bout between two Fighters' own entries: the engine judges it, sides by Registration (`resultOf`)"
     },
     "apps/api/src/modules/fighters/recent-matches.ts": {
       "count": 3,

@@ -4,12 +4,15 @@ import { apiRequest } from '@myclash/api-client';
 import { isOwnSitePath } from '@myclash/types';
 import type { LineupRow } from '@myclash/types/lineups';
 import type { BoutScorers } from '@myclash/types/public-team';
+import type { HeadToHead } from '@myclash/types/head-to-head';
 import { getServerApiUrl } from '@/lib/api-url';
 import { backLabelKey, boutPagePath } from '@/lib/bout-page';
+import { boutHeadToHeadPath, readHeadToHead } from '@/lib/head-to-head';
 import { loginCookieHeader } from '@/lib/login-cookie';
 import { boutTitle } from '@/lib/page-title';
 import { getServerT } from '@myclash/next-i18n/server';
 import { cache } from 'react';
+import { pairOf } from './head-to-head-read';
 import { MatchLiveView } from './match-live-view';
 import {
   mapMatchRow,
@@ -125,6 +128,23 @@ async function fetchScorers(
 }
 
 /**
+ * The bouts between its two fighters (rulings 1740, 1741). Read after the bout's own read, never
+ * beside it: a bout that ends between the two would show "completed" over a count without it, and a
+ * page of a completed bout opens no live channel that would put it right.
+ */
+async function fetchHeadToHead(
+  matchId: string,
+  match: MatchRow | null,
+  login: LoginHeaders,
+): Promise<HeadToHead | null> {
+  if (!match || pairOf(match) === null) return null;
+  return readHeadToHead(API_URL, boutHeadToHeadPath(matchId), {
+    next: { revalidate: 0 },
+    headers: login,
+  });
+}
+
+/**
  * The bout and its summary, read ONCE per request: the page and its title both
  * ask (`cache`), with the viewer's login.
  */
@@ -144,14 +164,16 @@ export default async function MatchPage({ params, searchParams }: Props) {
 
   const login = loginCookieHeader(await cookies());
   const bout = readBout(matchId);
-  const [[match, summary], exchanges, penalties, protests, lineups, scorers] = await Promise.all([
-    bout,
-    fetchExchanges(matchId, login),
-    fetchPenalties(matchId, login),
-    fetchProtests(matchId, login),
-    fetchLineups(matchId, login),
-    bout.then(([row]) => fetchScorers(matchId, row, login)),
-  ]);
+  const [[match, summary], exchanges, penalties, protests, lineups, scorers, headToHead] =
+    await Promise.all([
+      bout,
+      fetchExchanges(matchId, login),
+      fetchPenalties(matchId, login),
+      fetchProtests(matchId, login),
+      fetchLineups(matchId, login),
+      bout.then(([row]) => fetchScorers(matchId, row, login)),
+      bout.then(([row]) => fetchHeadToHead(matchId, row, login)),
+    ]);
 
   if (!match) notFound();
 
@@ -172,6 +194,7 @@ export default async function MatchPage({ params, searchParams }: Props) {
       initialPenalties={penalties}
       initialProtests={protests}
       initialLineups={lineups}
+      initialHeadToHead={headToHead}
       backHref={backHref}
       backLabelKey={backLabelKey(validReturn, eventSlug)}
       sharePath={boutPagePath(eventSlug, matchId)}

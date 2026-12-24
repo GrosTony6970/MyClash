@@ -34,6 +34,15 @@ export const RECORD_END_REASONS: Record<ReturnType<typeof forfeitEndReason>, tru
 };
 
 /**
+ * The end reasons of a bout that somebody gave up, or was put out of. An `override` is a forfeit
+ * record too, but it holds the result of a bout that was fought, put by hand. The one list for "a
+ * forfeit with no Start was not fought" (team size lock, attended bouts, head-to-head).
+ */
+export const GIVEN_UP_REASONS: readonly string[] = ['forfeit', 'black_card'] satisfies Array<
+  ReturnType<typeof forfeitEndReason>
+>;
+
+/**
  * Does this bout's ROW say a `match_forfeits` record ended it?
  *
  * The row's half of ruling 322 (`ScoringService.heldByLiveRecord` asks the

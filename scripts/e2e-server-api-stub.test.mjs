@@ -151,9 +151,20 @@ test("a public Event's lists answer anybody", () => {
 });
 
 test('the bout that is not there answers 404 on each of its reads', () => {
-  for (const path of ['', '/summary', '/exchanges', '/penalties', '/protests', '/lineups']) {
+  const reads = ['summary', 'exchanges', 'penalties', 'protests', 'lineups', 'head-to-head'];
+  for (const path of ['', ...reads.map((read) => `/${read}`)]) {
     assert.equal(answerFor('GET', `/api/v1/matches/no-such-bout${path}`, undefined).status, 404);
   }
+});
+
+test('a bout lists the bouts of its two fighters, and only bouts the stub can open', () => {
+  const read = (id) => answerFor('GET', `/api/v1/matches/${id}/head-to-head`, undefined).json;
+  const { shown, lines } = read('bout-1');
+  assert.equal(shown, true);
+  for (const { matchId } of lines) {
+    assert.equal(answerFor('GET', `/api/v1/matches/${matchId}`, undefined).status, 200, matchId);
+  }
+  assert.deepEqual(read('bout-nameless'), { shown: false });
 });
 
 test('a bout answers its row, its two names, and four empty lists', () => {

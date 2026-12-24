@@ -6891,6 +6891,23 @@ export interface paths {
     patch: operations['GlobalPersonsController_linkWorkshopEnrollment'];
     trace?: never;
   };
+  '/api/v1/matches/{id}/head-to-head': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Public bouts between the two Fighters of a bout */
+    get: operations['HeadToHeadController_ofBout'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/me/events': {
     parameters: {
       query?: never;
@@ -24731,6 +24748,25 @@ export interface operations {
         'application/json': components['schemas']['LinkEnrollmentDto'];
       };
     };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  HeadToHeadController_ofBout: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
     responses: {
       200: {
         headers: {

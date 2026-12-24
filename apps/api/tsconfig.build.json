@@ -238,6 +238,9 @@
     "src/modules/programme/programme.estimate.fixtures.ts",
     // The person schedule's seeded rows, split out for the same reason.
     "src/modules/persons/public-schedule.fixtures.ts",
+    // Martin and Dupont, their entries and their bouts, for the tests of head-to-head's reads and doors
+    // (rulings 1740, 1741). It imports the Supabase double.
+    "src/modules/fighters/head-to-head.fixtures.ts",
     // Rule 8's board units and inputs (ruling 1139), split out when its test reached the
     // 400-line cap. Imported by tests and nothing else.
     "src/modules/referees/block-commitments.fixtures.ts",
