@@ -57,6 +57,12 @@ export function keepThisPage(address: string): void {
   );
 }
 
+/** Tells the worker that the reader left a page: a tap on it that still waits is no longer his. */
+export function leavePage(path: string): void {
+  if ('serviceWorker' in navigator)
+    navigator.serviceWorker.controller?.postMessage({ type: 'left', path });
+}
+
 /**
  * The person on this phone leaves: every kept page goes. The page removes them itself, and tells the
  * worker, which removes them too and keeps no page asked for before now. Nothing here throws or is waited

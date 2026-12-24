@@ -82,6 +82,49 @@ describe('a tap on a page the phone holds', () => {
     expect(next.came).toContain('data-kept-at');
   });
 
+  it('goes on when he turned away meanwhile: a failure would load its page over the one he is on', async () => {
+    const end = stalled(DATA);
+    const seen = follow(tap());
+    await vi.advanceTimersByTimeAsync(1_500);
+    await worker.tell({ type: 'left', path: HOME });
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(seen.came).toBe('');
+    end('last');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(seen.came).toBe('first,last');
+    // The next tap on that page is his again.
+    stalled(DATA);
+    const again = follow(tap());
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(again.came).toBe('failed');
+  });
+
+  it('given up, with no load at once after it: a Retry on a network that is back waits for its page', async () => {
+    stalled(DATA);
+    follow(tap());
+    await vi.advanceTimersByTimeAsync(7_000);
+    let come: (answer: Response) => void = () => undefined;
+    worker.network.set(HOME, () => new Promise<Response>((done) => (come = done)));
+    const retry = follow(worker.ask(HOME));
+    await vi.advanceTimersByTimeAsync(300);
+    expect(retry.came).toBe('');
+    come(wholePage('the home of now')());
+    await vi.advanceTimersByTimeAsync(0);
+    expect(retry.came).toContain('the home of now');
+  });
+
+  it('on an Event`s own address counts for its home, and so does the load after it', async () => {
+    stalled('/e/fal?_rsc=1');
+    const seen = follow(tap('/e/fal?_rsc=1', { from: '/fighters/anna' }));
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(seen.came).toBe('failed');
+    expect((await worker.ask('/e/fal')!).headers.get('location')).toBe(ORIGIN + HOME);
+    worker.network.set(HOME, () => new Promise<Response>(() => undefined));
+    const load = follow(worker.ask(HOME));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(load.came).toContain('data-kept-at');
+  });
+
   it('passes as it came when it is whole in time', async () => {
     const end = stalled(DATA);
     const seen = follow(tap());

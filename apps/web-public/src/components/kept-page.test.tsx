@@ -103,6 +103,17 @@ describe('the banner above a kept page', () => {
     expect(mark()).toBeUndefined();
   });
 
+  it('tells the worker of each page he leaves: a tap on it that still waits is no longer his', async () => {
+    worker.controller = { postMessage: post };
+    load(null);
+    await banner();
+    await banner();
+    expect(post).not.toHaveBeenCalled();
+    path = '/e/fal/home';
+    await banner();
+    expect(post.mock.calls).toEqual([[{ type: 'left', path: '/e/fal/pass' }]]);
+  });
+
   it('is read once: it stays without the attribute', async () => {
     load(new Date(2026, 11, 24, 10, 42));
     await banner();

@@ -96,8 +96,15 @@ const UNTOUCHED = [
 /** An address with no slash at its end: one page, one copy. */
 const plain = (pathname) => pathname.replace(/\/+$/, '') || '/';
 
-/** What a page is kept under: its path alone. Each tab of the list of Events is a page of its own. */
+/** An Event's own address: it only leads to its home. */
+const EVENT = /^\/e\/[^/]+$/;
+
+/**
+ * What a page is kept under: its path alone. Each tab of the list of Events is a page of its own, and an
+ * Event's own address is its home's.
+ */
 function addressOf({ pathname, searchParams }) {
+  if (EVENT.test(plain(pathname))) return `${plain(pathname)}/home`;
   const tab = pathname === '/' && searchParams.get('tab');
   return tab ? `/?tab=${encodeURIComponent(tab)}` : plain(pathname);
 }
@@ -393,8 +400,18 @@ function isTap({ headers, referrer }, url) {
   );
 }
 
-/** The addresses whose tap was given up: the page load that follows does not wait 5 seconds more. */
-const gaveUp = new Set();
+/**
+ * When a tap was given up, by address: the page load that follows at once does not wait 5 seconds more. One
+ * that comes later is another one (a Retry on a network that is back).
+ */
+const gaveUp = new Map();
+const FOLLOWS_MS = 1_000;
+
+/**
+ * The pages the reader left, by path, since he last tapped on them (`leavePage`, `src/lib/kept-pages.ts`). A
+ * tap he turned away from must not fail: Next would load its page over the one he is on.
+ */
+const left = new Set();
 
 /**
  * Next puts no limit on a tap, and loads the address as a page when its request fails. So with a copy on the
@@ -402,6 +419,8 @@ const gaveUp = new Set();
  * copy there is nothing better to show, and the answer passes as it comes.
  */
 async function tap(request, address) {
+  const path = plain(new URL(request.url).pathname);
+  left.delete(path);
   if (!(await copyOf(address))) return fetch(request);
   const whole = fetch(request).then(async (page) => {
     await page.clone().arrayBuffer();
@@ -410,7 +429,8 @@ async function tap(request, address) {
   const late = new Promise((done) => setTimeout(() => done(null), COPY_AFTER_MS));
   const page = await Promise.race([whole, late]);
   if (page) return page;
-  gaveUp.add(address);
+  if (left.has(path)) return whole;
+  gaveUp.set(address, Date.now());
   return Response.error();
 }
 
@@ -421,8 +441,7 @@ async function tap(request, address) {
  */
 async function keptPage(event, url) {
   const address = addressOf(url);
-  // An Event's own address only leads to its home, which the phone may hold.
-  if (/^\/e\/[^/]+$/.test(address)) return Response.redirect(`${url.origin}${address}/home`);
+  if (EVENT.test(plain(url.pathname))) return Response.redirect(url.origin + address);
   const [askedIn, at] = [round, Date.now()];
   const fresh = wholeAnswer(event.request).catch(() => null);
   event.waitUntil(
@@ -436,7 +455,9 @@ async function keptPage(event, url) {
     }),
   );
   const copy = await copyOf(address);
-  const wait = gaveUp.delete(address) ? 0 : COPY_AFTER_MS;
+  const follows = at - (gaveUp.get(address) ?? -FOLLOWS_MS) < FOLLOWS_MS;
+  gaveUp.delete(address);
+  const wait = follows ? 0 : COPY_AFTER_MS;
   const late = new Promise((done) => setTimeout(() => done(null), wait));
   const page = await (copy ? Promise.race([fresh, late]) : fresh);
   if (page) return page.answer;
@@ -470,6 +491,7 @@ async function keepByAsking(path) {
 self.addEventListener('message', (event) => {
   const { type, path } = event.data ?? {};
   if (type === 'keep' && answersRequests()) event.waitUntil(keepByAsking(path));
+  if (type === 'left') left.add(plain(path));
   if (type === 'forget') {
     round += 1;
     asking = new Set();
