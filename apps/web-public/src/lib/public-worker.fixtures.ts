@@ -86,6 +86,45 @@ function cachesOver(stores: PublicWorker['stores'], phone: Phone) {
   };
 }
 
+type Held = (lock: object | null) => Promise<unknown>;
+/**
+ * The browser's locks, one per phone: each work on its own, or side by side when all are `shared`; and each
+ * in its turn, so a `shared` one waits behind an exclusive one that waits.
+ */
+function locksOf(phone: PublicWorker['stores']) {
+  const line = locks.get(phone) ?? [];
+  locks.set(phone, line);
+  const isFree = (mine: Turn) => {
+    const before = line.slice(0, line.indexOf(mine));
+    return before.every((one) => one.shared && mine.shared);
+  };
+  const request = async (
+    _name: string,
+    how: { mode?: string; ifAvailable?: boolean },
+    work: Held,
+  ) => {
+    const mine: Turn = { shared: how.mode === 'shared', over: () => undefined };
+    line.push(mine);
+    const leave = () => {
+      line.splice(line.indexOf(mine), 1);
+      for (const one of [...line]) one.over();
+    };
+    if (how.ifAvailable && !isFree(mine)) {
+      leave();
+      return work(null);
+    }
+    while (!isFree(mine)) await new Promise<void>((next) => (mine.over = next));
+    return work({}).finally(leave);
+  };
+  return { request };
+}
+interface Turn {
+  shared: boolean;
+  /** Says that the line moved. */
+  over: () => void;
+}
+const locks = new WeakMap<object, Turn[]>();
+
 /** A phone's storage: `refused` opens no cache (a private window), `full` takes nothing more. */
 interface Phone {
   refused: boolean;
@@ -139,6 +178,7 @@ export function publicWorker({
   version = '14f7b056',
   refused = false,
   stores = new Map() as PublicWorker['stores'],
+  hasLocks = true,
 } = {}): PublicWorker {
   const phone: Phone = { refused, full: false };
   const network: PublicWorker['network'] = new Map();
@@ -167,6 +207,7 @@ export function publicWorker({
       addEventListener: (type: string, handler: Handler) => handlers.set(type, handler),
       skipWaiting: async () => took.push('skipWaiting'),
       clients: { claim: async () => took.push('claim') },
+      navigator: hasLocks ? { locks: locksOf(stores) } : {},
     },
   }) as Pick<PublicWorker, 'groupOf' | 'staticFilesOf'>;
   return { phone, stores, network, asked, took, warned, ...exposed, ...eventsOf(handlers) };
@@ -181,9 +222,9 @@ export const page =
 export const LOGO = '/_next/image?url=%2Fbrand%2FBanner.png&w=384&q=75';
 
 /** A good page of ours: whole, with one script of its own. */
-export const wholePage = (body: string) =>
+export const wholePage = (body: string, script = '/_next/static/page.js') =>
   page(
-    `<!DOCTYPE html><html lang="en"><script src="/_next/static/page.js"></script>${body}<span hidden="" data-whole-page="yes"></span></html>`,
+    `<!DOCTYPE html><html lang="en"><script src="${script}"></script>${body}<span hidden="" data-whole-page="yes"></span></html>`,
   );
 
 /** A network that serves the "No network" page, with one script, one style and the logo. */

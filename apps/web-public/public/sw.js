@@ -4,7 +4,8 @@
  *   - Phone alerts: the two handlers just below.
  *   - With no network, a page says so in our words: the "No network" page (`app/offline`), kept with
  *     every file it names. Never the browser's own error page.
- *   - The pages of the `KEPT` list open with no network as they were, under their age (rulings 1760, 1762).
+ *   - The pages of the `KEPT` list open as they were, under their age, with no network or after 5 seconds of
+ *     a slow one (rulings 1760, 1762). A copy goes when its person leaves the phone, or after 7 days.
  *
  * THE VERSION is the `v` of this worker's own address: the root layout registers
  * `/sw.js?v=<commit served>` (`src/components/WorkerRegistration.tsx`), so a deploy brings a new worker.
@@ -163,6 +164,18 @@ const logosOf = (html) => [
   ),
 ];
 
+/**
+ * A page being kept and the clean-up never overlap, in this worker or in the one of the version before: the
+ * clean-up would remove a file the page about to be kept names. A browser with no locks takes that chance.
+ */
+const LOCK = 'myclash-public-copies';
+const whileKeeping = (work) =>
+  self.navigator.locks ? self.navigator.locks.request(LOCK, { mode: 'shared' }, work) : work();
+
+/** Keeps every file a page names, and gives the status of each. */
+const keepFilesOf = (html, files) =>
+  Promise.all([...staticFilesOf(html), ...logosOf(html)].map((url) => keepFile(files, url)));
+
 /** Keeps one file, unless the phone holds it: its name holds a hash. Its status, 0 for no answer. */
 async function keepFile(cache, url) {
   if (await kept(cache, url)) return 200;
@@ -181,25 +194,25 @@ async function keepFile(cache, url) {
  * of the version before. So the page the phone holds is always whole: a deploy met on bad wifi leaves the
  * one that works.
  */
-async function keepOfflinePage() {
-  const [pages, files] = await Promise.all([openCache(OFFLINE_CACHE), openCache(STATIC_CACHE)]);
-  const own = `${OFFLINE}?v=${version()}`;
-  if (!pages || !files || full || (await kept(pages, own))) return;
-  try {
-    const answer = await fetch(OFFLINE, { credentials: 'same-origin' });
-    if (!answer.ok) return;
-    const html = await answer.clone().text();
-    const names = [...staticFilesOf(html), ...logosOf(html)];
-    const came = await Promise.all(names.map((url) => keepFile(files, url)));
-    // Its words show without a file the server says is not there, and no other try would bring that one.
-    if (!came.every((status) => [200, 404, 410].includes(status))) return;
-    const before = await pages.keys();
-    await pages.put(own, answer);
-    await Promise.all(before.map((page) => pages.delete(page)));
-  } catch (error) {
-    notKept(OFFLINE, error);
-  }
-}
+const keepOfflinePage = () =>
+  whileKeeping(async () => {
+    const [pages, files] = await Promise.all([openCache(OFFLINE_CACHE), openCache(STATIC_CACHE)]);
+    const own = `${OFFLINE}?v=${version()}`;
+    if (!pages || !files || full || (await kept(pages, own))) return;
+    try {
+      const answer = await fetch(OFFLINE, { credentials: 'same-origin' });
+      if (!answer.ok) return;
+      const html = await answer.clone().text();
+      const came = await keepFilesOf(html, files);
+      // Its words show without a file the server says is not there, and no other try would bring that one.
+      if (!came.every((status) => [200, 404, 410].includes(status))) return;
+      const before = await pages.keys();
+      await pages.put(own, answer);
+      await Promise.all(before.map((page) => pages.delete(page)));
+    } catch (error) {
+      notKept(OFFLINE, error);
+    }
+  });
 
 /** One try at a time: at the install, then after each page the network gave, until it is kept. */
 let keeping = null;
@@ -231,6 +244,7 @@ self.addEventListener('fetch', (event) => {
   if (url.pathname.startsWith('/_next/static/')) event.respondWith(staticFile(event));
   else if (isLogo(url) && request.mode !== 'navigate') event.respondWith(logo(event));
   else if (request.mode === 'navigate') {
+    event.waitUntil(cleanOnce());
     const group = groupOf(url.pathname);
     if (group === 'kept') event.respondWith(keptPage(event, url));
     if (group === 'online') event.respondWith(needsTheNetwork(event));
@@ -282,19 +296,80 @@ async function wholeAnswer(request) {
  * Keeps a page with every file it names, or not at all: half a page would open dead. `at`: when it was
  * asked, so a slow answer never takes the place of a page asked after it.
  */
-async function keepPage(address, html, askedIn, at) {
-  if (!html?.includes(WHOLE) || full) return;
-  const files = await openCache(STATIC_CACHE);
-  if (!files) return;
-  const names = [...staticFilesOf(html), ...logosOf(html)];
-  const came = await Promise.all(names.map((url) => keepFile(files, url)));
-  const pages = await openCache(PAGES_CACHE);
-  if (came.some((status) => status !== 200) || (await keptSince(address)) > at) return;
-  if (askedIn !== round) return;
-  const headers = { 'content-type': 'text/html; charset=utf-8', [KEPT_AT]: String(at) };
-  await pages
-    ?.put(address, new Response(html, { headers }))
-    .catch((error) => notKept(address, error));
+const keepPage = (address, html, askedIn, at) =>
+  whileKeeping(async () => {
+    if (!html?.includes(WHOLE) || full) return;
+    const files = await openCache(STATIC_CACHE);
+    if (!files) return;
+    const came = await keepFilesOf(html, files);
+    const pages = await openCache(PAGES_CACHE);
+    if (came.some((status) => status !== 200) || (await keptSince(address)) > at) return;
+    if (askedIn !== round) return;
+    const headers = { 'content-type': 'text/html; charset=utf-8', [KEPT_AT]: String(at) };
+    await pages
+      ?.put(address, new Response(html, { headers }))
+      .catch((error) => notKept(address, error));
+  });
+
+/** How long a copy stays on the phone: an Event is over by then. */
+const MAX_AGE_MS = 7 * 24 * 3_600_000;
+
+/** The files of the app the kept pages need: those they name, and those their style sheets name. */
+async function filesNeeded(keptIn, files) {
+  const names = new Set();
+  for (const pages of keptIn) {
+    for (const page of await pages.keys()) {
+      for (const name of staticFilesOf(await (await pages.match(page)).text())) names.add(name);
+    }
+  }
+  // The letters with accents are fonts of their own, which only a style sheet names.
+  for (const name of [...names].filter((one) => one.endsWith('.css'))) {
+    const css = (await (await kept(files, name))?.text()) ?? '';
+    const base = new URL(name, self.location.origin);
+    for (const [, font] of css.matchAll(/url\(["']?([^"')]+)/g))
+      names.add(new URL(font, base).pathname);
+  }
+  return names;
+}
+
+/**
+ * Removes the pages of more than 7 days, and those of a day to come (the phone's clock was ahead: no page of
+ * today would take their place), then every script, style and font no kept page needs. The logos stay: a few
+ * fixed addresses, some of which only a script draws.
+ */
+async function clean() {
+  const [pages, offline, files] = await Promise.all(
+    [PAGES_CACHE, OFFLINE_CACHE, STATIC_CACHE].map(openCache),
+  );
+  for (const page of await pages.keys()) {
+    const age = Date.now() - Number((await pages.match(page)).headers.get(KEPT_AT));
+    if (age < 0 || age > MAX_AGE_MS) await pages.delete(page);
+  }
+  const needed = await filesNeeded([pages, offline], files);
+  for (const file of await files.keys()) {
+    const { pathname } = new URL(file.url);
+    if (pathname.startsWith('/_next/static/') && !needed.has(pathname)) await files.delete(file);
+  }
+}
+
+/**
+ * Once in this worker's life, at its first page: so after each deploy too. Not while a page is being kept:
+ * then at the next page. It never waits for the lock: what asks for it later would wait behind.
+ */
+let cleaned = false;
+async function cleanOnce() {
+  if (cleaned) return;
+  cleaned = true;
+  const work = async (lock) => {
+    if (lock) await clean();
+    else cleaned = false;
+  };
+  try {
+    if (self.navigator.locks) await self.navigator.locks.request(LOCK, { ifAvailable: true }, work);
+    else await work(true);
+  } catch (error) {
+    console.warn('[SW] Not cleaned:', error);
+  }
 }
 
 /** The copy, with its age on `<html>`: the page reads it there and says it (`KeptPageBanner`). */

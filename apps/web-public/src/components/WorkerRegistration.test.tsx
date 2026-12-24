@@ -9,6 +9,8 @@ import { WorkerRegistration } from './WorkerRegistration';
 /** One place registers the worker, on every page but the TV screens; the alert settings wait for it. */
 const at = vi.hoisted(() => ({ path: '/' }));
 vi.mock('next/navigation', () => ({ usePathname: () => at.path }));
+const kept = vi.hoisted(() => ({ at: null as number | null }));
+vi.mock('@/lib/kept-pages', () => ({ keptAt: () => kept.at }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -46,6 +48,13 @@ describe('the registration', () => {
       expect(register).not.toHaveBeenCalled();
     },
   );
+
+  it('is not made from a page the phone kept: it names the version of its day', async () => {
+    kept.at = 1;
+    await show('/');
+    expect(register).not.toHaveBeenCalled();
+    kept.at = null;
+  });
 
   it('is not asked of a browser that has no workers', async () => {
     delete (navigator as { serviceWorker?: unknown }).serviceWorker;
