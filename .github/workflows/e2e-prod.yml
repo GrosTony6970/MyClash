@@ -93,7 +93,7 @@ jobs:
           E2E_EXPORTS: '1' # 12 — ~20 s
           E2E_PRIVACY: '1' # 13 — ~15 s
           E2E_COMPENSATION: '1' # 14 — ~25 s
-          E2E_PUBLIC_SITE: '1' # 15 — ~25 s
+          E2E_PUBLIC_SITE: '1' # 15 + 75 — ~35 s
           E2E_PAD_UI: '1' # 16 — ~40 s
           E2E_ARCHIVE: '1' # 17 — ~1 min
           E2E_STAFF: '1' # 18 — ~2-3 min (waits on the 60s auto-lock scan)

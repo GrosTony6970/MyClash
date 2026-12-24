@@ -1,4 +1,6 @@
 import { clearStoredPasses } from '../../lib/event-pass';
+import { forgetKeptPages } from '../../lib/kept-pages';
+import { forgetMyEvents } from './my-events-copy';
 
 /**
  * The copy of a person's schedule this phone keeps, so the page still shows it
@@ -124,11 +126,13 @@ export function onDeparture(leave: () => void): () => void {
 }
 
 /**
- * The ONE step for "the person on this phone is leaving, or is another one now": every Event's schedule
- * and every stored pass go.
+ * The ONE step for "the person on this phone is leaving, or is another one now": every Event's schedule,
+ * every stored pass, the list of her Events and every kept page go.
  */
 export function forgetSchedules(store: Store | null = phoneStore()): void {
   departures += 1;
+  forgetKeptPages();
+  forgetMyEvents();
   try {
     if (store) {
       const keys = Array.from({ length: store.length }, (_, index) => store.key(index));

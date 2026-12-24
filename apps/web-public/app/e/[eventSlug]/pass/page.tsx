@@ -4,6 +4,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { QRCodeSVG } from 'qrcode.react';
 import { BackLink } from '@/components/BackLink';
+import { WholePage } from '@/components/WholePage';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { departureMark, onDeparture } from '@/components/me/schedule-copy';
 import { readStoredPass, writeStoredPass, type StoredPass } from '@/lib/event-pass';
@@ -35,6 +36,7 @@ export default function EventPassPage() {
 
   return (
     <main id="main-content" className="mx-auto max-w-md px-4 py-8">
+      <WholePage />
       <BackLink
         href={`/e/${eventSlug}/home`}
         label={t('publicApp.eventHome.backToHome')}

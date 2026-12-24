@@ -17,6 +17,7 @@ import { useMySchedule } from '@/components/me/use-my-schedule';
 import { ReadFailed } from '@/components/me/ReadFailed';
 import { matchKindHash, matchKindLabel } from '@/components/me/match-kind';
 import { buildWorkshopRows } from '@/components/me/workshop-rows';
+import { ScheduleUpdatedBadge } from '@/components/me/ScheduleUpdatedBadge';
 import { WorkshopRoleChip } from '@/components/me/WorkshopRoleChip';
 import { CANCELLED_TEXT, CancelledBadge } from '@/components/workshops/session-cancelled';
 import {
@@ -33,7 +34,7 @@ type TFn = ReturnType<typeof useI18n>['t'];
 /** Per-event hub — Overview is the default landing tab. */
 export default function HubOverviewPage() {
   const { eventSlug } = useParams<{ eventSlug: string }>();
-  const { events, loading, error, retry } = useMyEvents();
+  const { events, loading, error, retry } = useMyEvents(eventSlug);
   const myEvent = events?.find((e) => e.event.slug === eventSlug) ?? null;
 
   if (loading) return <HubLoading />;
@@ -120,7 +121,7 @@ function OverviewContent({ myEvent }: { myEvent: MyEvent }) {
   const tag = locale === 'fr' ? 'fr-FR' : 'en-GB';
   const tz = myEvent.event.timezone ?? 'Europe/Paris';
   const slug = myEvent.event.slug;
-  const { schedule, state, retry } = useMySchedule(myEvent.event.id);
+  const { schedule, state, updatedAt, offline, retry } = useMySchedule(myEvent.event.id);
 
   // Every section is ordered by time, unscheduled last — see overview-rows.ts.
   // Competing settles into order once the (separate) schedule fetch resolves.
@@ -152,6 +153,9 @@ function OverviewContent({ myEvent }: { myEvent: MyEvent }) {
 
   return (
     <div>
+      {offline && updatedAt != null && (
+        <ScheduleUpdatedBadge updatedAt={updatedAt} offline tz={tz} />
+      )}
       {/* With no schedule, the bouts' times and the booked Workshops below are missing: say so. */}
       {state === 'failed' && (
         <div className="mb-4">

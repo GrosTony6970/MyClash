@@ -40,7 +40,7 @@ pnpm e2e:cleanup                      # …and delete them
 pnpm test:e2e:prod tests/e2e/07-*.spec.ts  # run one test by number (here: test 7)
 ```
 
-Specs are numbered `01`…`74` (see the index below and the Status table), so you can run one by number.
+Specs are numbered `01`…`75` (see the index below and the Status table), so you can run one by number.
 
 ### Cleaning up leftovers — `pnpm e2e:cleanup`
 
@@ -148,6 +148,7 @@ the pass/fail record.
 | `70` | team multi-weapon format | `E2E_STAFF_URL`, `E2E_TEAM_TOURNAMENT`                                                                                                                                                                                   |
 | `71` | team armoury call        | `E2E_CLEANUP`, `E2E_PUBLIC_URL`, `E2E_STAFF_URL`, `E2E_TEAM_TOURNAMENT`                                                                                                                                                  |
 | `72` | team draw                | `E2E_CLEANUP`, `E2E_TEAM_TOURNAMENT`                                                                                                                                                                                     |
+| `75` | public no network        | `E2E_FIGHTER_A_EMAIL`, `E2E_FIGHTER_A_PASSWORD`, `E2E_PUBLIC_SITE`, `E2E_PUBLIC_URL`                                                                                                                                     |
 
 </div>
 
@@ -1948,6 +1949,19 @@ back to `test` after (deleted with `E2E_CLEANUP=1`): eight teams seeded 1 to 8, 
 | 4    | round 2 fought; the bracket of four takes the Upper level alone; seed 1 is the champion       |
 | 5    | the public final ranking lists the four Upper teams first, in the bracket's order             |
 
+## The public app with no network (opt-in)
+
+`E2E_PUBLIC_SITE=1 pnpm test:e2e:prod tests/e2e/75-public-no-network.spec.ts` publishes a `club`
+Event of its own, deleted after, and cuts the network of a browser. It needs a production build: in
+development the public app's worker answers no request.
+
+| step | what it proves                                                                                        |
+| ---- | ----------------------------------------------------------------------------------------------------- |
+| 1    | a guest reaches her pass and her schedule by taps; closed and with no network, both open, with an age |
+| 2    | her pass as the first page of a browser, before any worker, is kept too                               |
+| 3    | she ends her guest session: nothing of hers opens any more, or is listed                              |
+| 4    | a signed-in fighter's two pages, until she logs out (skips without `E2E_FIGHTER_A_*`)                 |
+
 ## The organiser guide's screenshots (by hand)
 
 `tests/guide/screenshots.spec.ts` is not part of this suite. It has its own config,
@@ -2049,6 +2063,7 @@ E2E_CLEANUP=1 pnpm guide:screenshots
 | 72  | Seven people drawn into two teams       | `72-team-draw.spec.ts`                | opt-in (`E2E_TEAM_TOURNAMENT=1`), runs with `49`      |
 | 73  | A team Tournament of two pool rounds    | `73-team-pool-rounds.spec.ts`         | opt-in (`E2E_TEAM_TOURNAMENT=1`), runs with `49`      |
 | 74  | A team round with levels and a move-up  | `74-team-pool-levels.spec.ts`         | opt-in (`E2E_TEAM_TOURNAMENT=1`), runs with `49`      |
+| 75  | The public app with no network          | `75-public-no-network.spec.ts`        | opt-in (`E2E_PUBLIC_SITE=1`), runs with `15`          |
 
 Every spec in the table above runs — there are no `test.fixme` flows left. The
 opt-in ones are gated on their env flag, and a few also need more, as the table says: the AI key

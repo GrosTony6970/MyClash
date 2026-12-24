@@ -11,6 +11,7 @@ import { RuntimeBanner } from './_components/RuntimeBanner';
 import { SimulatedTimeBadge } from './_components/SimulatedTimeBadge';
 import { siteTitleRule } from '@/lib/page-metadata';
 import { servedCommit } from '@/lib/served-commit';
+import { KeptPageBanner } from '@/components/KeptPageBanner';
 import { WorkerRegistration } from '@/components/WorkerRegistration';
 import '../src/styles/globals.css';
 
@@ -87,6 +88,7 @@ export default async function RootLayout({
             <RuntimeBanner />
             <LegalUpdateBanner />
             <MaybeSiteHeader />
+            <KeptPageBanner />
             {children}
             <AppLegalFooter placement="page" />
             <SimulatedTimeBadge />

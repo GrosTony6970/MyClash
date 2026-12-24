@@ -17,12 +17,26 @@ const pass = (slug: string, expiresAt: string | null = null) =>
   localStorage.setItem(`mc_event_pass:${slug}`, JSON.stringify({ token: 't', expiresAt }));
 const schedule = (key: string) =>
   localStorage.setItem(`myclash:schedule:${key}`, JSON.stringify({ schedule: {}, fetchedAt: 1 }));
+const myEvents = (...events: { id: string; slug: string; name: string }[]) =>
+  localStorage.setItem('myclash:my-events', JSON.stringify(events.map((event) => ({ event }))));
+
+/** The pages the worker keeps, by their path. */
+let pages: string[];
 
 let container: HTMLDivElement;
 let root: Root | undefined;
 let faults: unknown[];
 beforeEach(() => {
   faults = [];
+  pages = [];
+  vi.stubGlobal('caches', {
+    open: async (name: string) => ({
+      keys: async () =>
+        name === 'myclash-public-pages'
+          ? pages.map((path) => new Request(new URL(path, location.origin)))
+          : [],
+    }),
+  });
   container = document.createElement('div');
   document.body.append(container);
 });
@@ -30,6 +44,7 @@ afterEach(() => {
   act(() => root?.unmount());
   container.remove();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   localStorage.clear();
   window.history.replaceState({}, '', '/');
 });
@@ -57,8 +72,11 @@ async function shownAt(path: string, locale: 'en' | 'fr' = 'en') {
 
 describe('the "No network" page', () => {
   it.each(['/e/fal/live', '/e/fal/match/m-1', '/e/fal/lice/Piste%201'])(
-    'says on %s that the live scores need the network, and offers that Event`s two pages',
+    'says on %s that the live scores need the network, and offers what the phone holds',
     async (path) => {
+      pass('fal');
+      schedule('fal');
+      pages = ['/e/fal/pass', '/e/fal/my-schedule'];
       const { text, links } = await shownAt(path);
       expect(text).toContain('The live scores need the network.');
       expect(links).toEqual([
@@ -68,39 +86,35 @@ describe('the "No network" page', () => {
     },
   );
 
-  it('offers the schedule on the side of the app it was asked from', async () => {
-    const { text, links } = await shownAt('/me/events/fal/workshops');
-    expect(text).toContain('This page needs the network.');
-    expect(links).toContainEqual(['My schedule', '/me/events/fal/schedule']);
-  });
-
-  it('but the guest`s page when this phone holds the guest`s copy', async () => {
+  it('offers a page only when its copy is kept AND what it shows is on the phone', async () => {
+    pass('dijon');
     schedule('fal');
-    const { links } = await shownAt('/me/events/fal');
-    expect(links).toEqual([
-      ['My pass', '/e/fal/pass'],
-      ['My schedule', '/e/fal/my-schedule'],
-    ]);
-  });
-
-  it('lists what this phone holds, each Event once, and only what it holds of it', async () => {
-    pass('fal');
-    schedule('fal');
-    pass('lyon');
-    schedule('dijon');
+    pages = ['/e/fal/pass', '/e/fal/my-schedule', '/e/lyon/pass'];
     const { text, links } = await shownAt('/');
     expect(text).toContain('On this phone');
+    expect(links).toEqual([['My schedule', '/e/fal/my-schedule']]);
+  });
+
+  it('offers a signed-in fighter`s own pages, under the name of the Event', async () => {
+    schedule(ID);
+    myEvents({ id: ID, slug: 'fal', name: 'FAL 2027' });
+    pages = ['/me/events/fal', '/me/events/fal/schedule', '/e/fal/my-schedule'];
+    const { text, links } = await shownAt('/');
+    expect(text).toContain('FAL 2027');
     expect(links).toEqual([
-      ['My schedule', '/e/dijon/my-schedule'],
-      ['My pass', '/e/fal/pass'],
-      ['My schedule', '/e/fal/my-schedule'],
-      ['My pass', '/e/lyon/pass'],
+      ['My schedule', '/me/events/fal/schedule'],
+      ['My event', '/me/events/fal'],
     ]);
   });
 
-  it('does not list the Event that was asked twice', async () => {
-    pass('fal');
-    expect((await shownAt('/e/fal/people')).links).toHaveLength(2);
+  it('puts the Event that was asked for first, and no Event twice', async () => {
+    for (const slug of ['dijon', 'fal', 'lyon']) pass(slug);
+    pages = ['/e/dijon/pass', '/e/fal/pass', '/e/lyon/pass'];
+    expect((await shownAt('/e/fal/people')).links).toEqual([
+      ['My pass', '/e/fal/pass'],
+      ['My pass', '/e/dijon/pass'],
+      ['My pass', '/e/lyon/pass'],
+    ]);
   });
 
   it('lists no expired pass, no broken entry, and never an id', async () => {
@@ -109,10 +123,19 @@ describe('the "No network" page', () => {
     localStorage.setItem('myclash:schedule:broken', 'null');
     localStorage.setItem('something-else', '1');
     schedule(ID);
+    pages = ['/e/old/pass', '/e/broken/pass', '/e/broken/my-schedule'];
     const { text, links } = await shownAt('/fighters');
     expect(links).toEqual([]);
     expect(text).not.toContain('On this phone');
     expect(text).not.toContain(ID);
+  });
+
+  it('offers nothing in a browser with no kept pages at all', async () => {
+    pass('fal');
+    vi.stubGlobal('caches', undefined);
+    const { text, links } = await shownAt('/e/fal/live');
+    expect(text).toContain('The live scores need the network.');
+    expect(links).toEqual([]);
   });
 
   it('still shows when the browser refuses its storage', async () => {
@@ -125,6 +148,7 @@ describe('the "No network" page', () => {
   it('names the Event of each link, for a list of links read aloud', async () => {
     pass('fal');
     pass('lyon');
+    pages = ['/e/fal/pass', '/e/lyon/pass'];
     await shownAt('/');
     expect([...container.querySelectorAll('a')].map((a) => a.getAttribute('aria-label'))).toEqual([
       'My pass, fal',

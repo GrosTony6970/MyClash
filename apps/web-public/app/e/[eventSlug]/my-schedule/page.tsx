@@ -17,6 +17,7 @@ import { getPublicApiUrl } from '@/lib/api-url';
 import { boutPageHref } from '@/lib/bout-page';
 import { BackLink } from '@/components/BackLink';
 import { NotFoundCard } from '@/components/NotFoundCard';
+import { WholePage } from '@/components/WholePage';
 import { ClashCheckNotice } from '@/components/me/ClashCheckNotice';
 import {
   detectConflicts,
@@ -172,7 +173,17 @@ function itemLabel(item: OtherItem, t: TranslateFn): string {
 
 // ── Component ─────────────────────────────────────────────────────────────────
 
+/** The mark stands above the states: the server draws the spinner alone, and that page is a good one. */
 export default function MySchedulePage() {
+  return (
+    <>
+      <WholePage />
+      <MySchedule />
+    </>
+  );
+}
+
+function MySchedule() {
   const { t, locale } = useI18n();
   const params = useParams<{ eventSlug: string }>();
   const { eventSlug } = params;

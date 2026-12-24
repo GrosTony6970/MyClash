@@ -8,7 +8,9 @@ import { Avatar, NavIcon, type NavIconName } from '@myclash/ui';
 import { useI18n } from '@myclash/next-i18n/client';
 import { fetchMe } from '@myclash/api-client';
 import { getPublicApiUrl } from '../lib/api-url';
+import { keptAt } from '../lib/kept-pages';
 import { dropForeignAddress, signOut } from '../lib/phone-alerts';
+import { thisPhoneIsOf } from './me/schedule-copy';
 import { signInAgainHere } from '../lib/sign-in-return';
 import { resolvePublicPersonal } from './public-personal-decision';
 import { AppLegalFooter } from './AppLegalFooter';
@@ -62,6 +64,9 @@ export function PublicPersonalShell({ children }: { children: ReactNode }) {
     const controller = new AbortController();
 
     void (async () => {
+      // A page the phone kept, on a network that hangs: `/me` may never answer, and she came for her
+      // schedule. It is drawn at once, and the answer still counts when it comes.
+      if (keptAt(window.location.pathname) !== null) setReady(true);
       const result = await fetchMe(apiUrl, { signal: controller.signal });
       if (!result.ok && result.kind === 'aborted') return;
 
@@ -86,6 +91,9 @@ export function PublicPersonalShell({ children }: { children: ReactNode }) {
         return;
       }
 
+      // Before anything is drawn: the phone may hold the things of whoever was here before.
+      const id = result.ok ? result.data.user?.id : null;
+      if (id) thisPhoneIsOf(id);
       setDisplayName(decision.displayName);
       setPhotoUrl(decision.photoUrl);
       setAccount({ email: decision.email, viaGoogle: decision.viaGoogle });

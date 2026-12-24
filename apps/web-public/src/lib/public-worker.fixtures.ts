@@ -15,6 +15,7 @@ const SOURCE = readFileSync(
 export const ORIGIN = 'https://app.test';
 export const OFFLINE_CACHE = 'myclash-public-offline';
 export const STATIC_CACHE = 'myclash-public-static';
+export const PAGES_CACHE = 'myclash-public-pages';
 
 type Store = Map<string, Response>;
 interface Asked {
@@ -28,7 +29,7 @@ export interface PublicWorker {
   /** The caches' entries, by cache name then address. */
   stores: Map<string, Store>;
   /** What the network answers, by path. A path that is not here fails, as with no network. */
-  network: Map<string, () => Response>;
+  network: Map<string, () => Response | Promise<Response>>;
   /** Every address the worker asked of the network, in order. */
   asked: string[];
   /** `skipWaiting` at install, `claim` at activate. */
@@ -42,6 +43,8 @@ export interface PublicWorker {
   settled: () => Promise<void>;
   /** The storage the phone gives, which a test may change on the way. */
   phone: Phone;
+  /** Sends the worker a page's message, and waits for what it does. */
+  tell: (data: object) => Promise<void>;
   groupOf: (pathname: string) => string;
   staticFilesOf: (html: string) => string[];
 }
@@ -58,6 +61,7 @@ function cachesOver(stores: PublicWorker['stores'], phone: Phone) {
     return store;
   };
   return {
+    delete: async (name: string) => stores.delete(name),
     open: (name: string) => {
       if (phone.refused) return Promise.reject(new DOMException('refused', 'UnknownError'));
       const store = storeOf(name);
@@ -90,7 +94,7 @@ type Handler = (event: object) => void;
 
 function eventsOf(
   handlers: Map<string, Handler>,
-): Pick<PublicWorker, 'install' | 'activate' | 'ask' | 'settled'> {
+): Pick<PublicWorker, 'install' | 'activate' | 'ask' | 'settled' | 'tell'> {
   const later: Promise<unknown>[] = [];
   const lifecycle = (type: string) => async () => {
     const work: Promise<unknown>[] = [];
@@ -98,6 +102,14 @@ function eventsOf(
     await Promise.all(work);
   };
   return {
+    tell: async (data) => {
+      const work: Promise<unknown>[] = [];
+      handlers.get('message')!({
+        data,
+        waitUntil: (promise: Promise<unknown>) => work.push(promise),
+      });
+      await Promise.all(work);
+    },
     settled: async () => {
       while (later.length > 0) await later.shift();
     },
@@ -132,8 +144,10 @@ export function publicWorker({
   const exposed = runInNewContext(`${SOURCE}\n;({ groupOf, staticFilesOf })`, {
     URL,
     Response,
+    Headers,
     console: { warn: (first: unknown) => warned.push(String(first)) },
     // Read at each call, so a test's fake clock is the worker's.
+    Date: { now: () => Date.now() },
     setTimeout: (work: () => void, ms: number) => setTimeout(work, ms),
     caches: cachesOver(stores, phone),
     fetch: async (target: string | { url: string }) => {
@@ -161,6 +175,12 @@ export const page =
 /** The logo as Next asks for it, on a phone's screen. */
 export const LOGO = '/_next/image?url=%2Fbrand%2FBanner.png&w=384&q=75';
 
+/** A good page of ours: whole, with one script of its own. */
+export const wholePage = (body: string) =>
+  page(
+    `<!DOCTYPE html><html lang="en"><script src="/_next/static/page.js"></script>${body}<span hidden="" data-whole-page="yes"></span></html>`,
+  );
+
 /** A network that serves the "No network" page, with one script, one style and the logo. */
 export function online(worker: PublicWorker): void {
   worker.network.set(
@@ -171,6 +191,7 @@ export function online(worker: PublicWorker): void {
     ),
   );
   worker.network.set(LOGO, () => new Response('the logo'));
+  worker.network.set('/_next/static/page.js', () => new Response('/* the script of a page */'));
   worker.network.set('/_next/static/a.css', () => new Response('/* a style */'));
   worker.network.set('/_next/static/a.js', () => new Response('/* a script */'));
 }

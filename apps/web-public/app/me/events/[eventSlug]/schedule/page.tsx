@@ -86,7 +86,7 @@ function toContextRows(
 /** Per-event hub — Schedule tab (the in-venue "where am I due next"). */
 export default function HubSchedulePage() {
   const { eventSlug } = useParams<{ eventSlug: string }>();
-  const { events, loading, error, retry } = useMyEvents();
+  const { events, loading, error, retry } = useMyEvents(eventSlug);
   const myEvent = events?.find((e) => e.event.slug === eventSlug) ?? null;
 
   if (loading) return <HubLoading />;

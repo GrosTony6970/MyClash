@@ -2046,6 +2046,10 @@ export const publicApp = {
     body: 'This page needs the network.',
     live: 'The live scores need the network.',
     retry: 'Retry',
+    // Above a page the phone kept: what the reader sees is old, and how old.
+    keptPage: 'No network. This page is as it was at {time}.',
+    // The same, on another day: "on 23 Dec, 10:42".
+    keptPageOn: 'No network. This page is as it was on {time}.',
     onThisPhone: 'On this phone',
     pass: 'My pass',
     schedule: 'My schedule',

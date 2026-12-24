@@ -10,6 +10,7 @@ import EventPassPage from './page';
 const replace = vi.hoisted(() => vi.fn());
 vi.mock('next/navigation', () => ({
   useParams: () => ({ eventSlug: 'fal' }),
+  usePathname: () => '/e/fal/pass',
   useRouter: () => router,
 }));
 const router = { replace };

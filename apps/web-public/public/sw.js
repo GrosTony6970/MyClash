@@ -4,6 +4,7 @@
  *   - Phone alerts: the two handlers just below.
  *   - With no network, a page says so in our words: the "No network" page (`app/offline`), kept with
  *     every file it names. Never the browser's own error page.
+ *   - The pages of the `KEPT` list open with no network as they were, under their age (rulings 1760, 1762).
  *
  * THE VERSION is the `v` of this worker's own address: the root layout registers
  * `/sw.js?v=<commit served>` (`src/components/WorkerRegistration.tsx`), so a deploy brings a new worker.
@@ -65,6 +66,11 @@ const OFFLINE = '/offline';
 /** Neither name holds the version: a deploy must not lose what the phone holds. */
 const OFFLINE_CACHE = 'myclash-public-offline';
 const STATIC_CACHE = 'myclash-public-static';
+/** One person's pages. `src/lib/kept-pages.ts` holds the same name: the page removes them too. */
+const PAGES_CACHE = 'myclash-public-pages';
+
+/** The pages the phone keeps a copy of. Each one draws `<WholePage />`. */
+const KEPT = [/^\/e\/[^/]+\/(pass|my-schedule)$/, /^\/me\/events\/[^/]+(\/schedule)?$/];
 
 /**
  * Addresses of this host the worker never answers: the TV screens (the same two as
@@ -80,12 +86,16 @@ const UNTOUCHED = [
   /^\/(robots\.txt|sitemap\.xml)$/,
 ];
 
+/** An address with no slash at its end: one page, one copy. */
+const plain = (pathname) => pathname.replace(/\/+$/, '') || '/';
+
 /**
- * What the worker does with a page of this address: `untouched`, or `online`, which needs the network.
- * An address it does not know is `online`.
+ * What the worker does with a page of this address: `untouched`, `kept`, or `online`, which needs the
+ * network. An address it does not know is `online`, so a new page is never kept by accident.
  */
 function groupOf(pathname) {
-  return UNTOUCHED.some((address) => address.test(pathname)) ? 'untouched' : 'online';
+  if (UNTOUCHED.some((address) => address.test(pathname))) return 'untouched';
+  return KEPT.some((address) => address.test(plain(pathname))) ? 'kept' : 'online';
 }
 
 /** The `v` of this worker's own address. */
@@ -141,17 +151,16 @@ const logosOf = (html) => [
   ),
 ];
 
-/** Keeps one file, unless the phone holds it: its name holds a hash. False when it did not come. */
+/** Keeps one file, unless the phone holds it: its name holds a hash. Its status, 0 for no answer. */
 async function keepFile(cache, url) {
-  if (await kept(cache, url)) return true;
+  if (await kept(cache, url)) return 200;
   try {
     const answer = await fetch(url);
     if (answer.ok) await cache.put(url, answer);
-    // The page names a file that is not there: no other try would bring it.
-    return answer.ok || answer.status === 404 || answer.status === 410;
+    return answer.status;
   } catch (error) {
     notKept(url, error);
-    return false;
+    return 0;
   }
 }
 
@@ -170,7 +179,8 @@ async function keepOfflinePage() {
     const html = await answer.clone().text();
     const names = [...staticFilesOf(html), ...logosOf(html)];
     const came = await Promise.all(names.map((url) => keepFile(files, url)));
-    if (!came.every(Boolean)) return;
+    // Its words show without a file the server says is not there, and no other try would bring that one.
+    if (!came.every((status) => [200, 404, 410].includes(status))) return;
     const before = await pages.keys();
     await pages.put(own, answer);
     await Promise.all(before.map((page) => pages.delete(page)));
@@ -208,8 +218,127 @@ self.addEventListener('fetch', (event) => {
 
   if (url.pathname.startsWith('/_next/static/')) event.respondWith(staticFile(event));
   else if (isLogo(url) && request.mode !== 'navigate') event.respondWith(logo(event));
-  else if (request.mode === 'navigate' && groupOf(url.pathname) !== 'untouched') {
-    event.respondWith(needsTheNetwork(event));
+  else if (request.mode === 'navigate') {
+    const group = groupOf(url.pathname);
+    if (group === 'kept') event.respondWith(keptPage(event, url));
+    if (group === 'online') event.respondWith(needsTheNetwork(event));
+  }
+});
+
+// ── The kept pages ────────────────────────────────────────────────────────────
+
+/**
+ * What a whole page holds, as HTML (`src/components/WholePage.tsx`). A page that failed, was not found or
+ * leads elsewhere answers 200 all the same, because its first piece leaves before that is known; and the
+ * page data Next writes beside the HTML spells it another way.
+ */
+const WHOLE = 'data-whole-page="yes"';
+/** When a page was kept, on the phone's clock (ms). */
+const KEPT_AT = 'x-kept-at';
+/** How long a page may take while the phone holds a copy of it (ruling 1762). */
+const COPY_AFTER_MS = 5_000;
+/** A page asked for again within this time is not read again: a reader goes back and forth. */
+const FRESH_MS = 60_000;
+
+/** Moved each time a person leaves this phone: a page asked for before is shown, and not kept. */
+let round = 0;
+/** The addresses being read to be kept, in this round. */
+let asking = new Set();
+
+const copyOf = async (address) => kept(await openCache(PAGES_CACHE), address);
+
+/** The answer once it has all come: `html` is null for what is no good page (an error, a redirect). */
+async function wholeAnswer(request) {
+  const answer = await fetch(request);
+  const isHtml = (answer.headers.get('content-type') ?? '').includes('text/html');
+  if (!answer.ok || answer.redirected || !isHtml) return { answer, html: null };
+  const html = await answer.text();
+  const { status, statusText } = answer;
+  const headers = new Headers(answer.headers);
+  // The text is out of its packing now.
+  headers.delete('content-encoding');
+  headers.delete('content-length');
+  return { answer: new Response(html, { status, statusText, headers }), html };
+}
+
+/** Keeps a page with every file it names, or not at all: half a page would open dead. */
+async function keepPage(address, html, askedIn) {
+  if (!html?.includes(WHOLE) || full) return;
+  const files = await openCache(STATIC_CACHE);
+  if (!files) return;
+  const names = [...staticFilesOf(html), ...logosOf(html)];
+  const came = await Promise.all(names.map((url) => keepFile(files, url)));
+  const pages = await openCache(PAGES_CACHE);
+  if (came.some((status) => status !== 200) || askedIn !== round) return;
+  const headers = { 'content-type': 'text/html; charset=utf-8', [KEPT_AT]: String(Date.now()) };
+  await pages
+    ?.put(address, new Response(html, { headers }))
+    .catch((error) => notKept(address, error));
+}
+
+/** The copy, with its age on `<html>`: the page reads it there and says it (`KeptPageBanner`). */
+async function servedCopy(copy) {
+  const html = await copy.text();
+  const at = Number(copy.headers.get(KEPT_AT));
+  return new Response(html.replace('<html', `<html data-kept-at="${at}"`), {
+    headers: copy.headers,
+  });
+}
+
+/**
+ * The network's page once it has all come, else the copy: at once when the network gives no answer, after
+ * 5 seconds when it is slow. With no copy the phone goes on waiting. A page that comes late is kept for
+ * the next time.
+ */
+async function keptPage(event, url) {
+  const address = plain(url.pathname);
+  const askedIn = round;
+  const fresh = wholeAnswer(event.request).catch(() => null);
+  event.waitUntil(
+    fresh.then((page) => {
+      if (!page) return null;
+      event.waitUntil(tryToKeepOfflinePage());
+      // An address with a query (an emailed pass holds its token there, and Next writes it into the
+      // page): the plain one is read in its place.
+      return url.search ? keepByAsking(address) : keepPage(address, page.html, askedIn);
+    }),
+  );
+  const copy = await copyOf(address);
+  const late = new Promise((done) => setTimeout(() => done(null), COPY_AFTER_MS));
+  const page = await (copy ? Promise.race([fresh, late]) : fresh);
+  if (page) return page.answer;
+  return copy ? servedCopy(copy) : offlinePage();
+}
+
+/**
+ * Reads a page to keep it. A tap brings Next's data, not a page, and the first page of a visit comes before
+ * the worker: `WholePage` asks for both.
+ */
+async function keepByAsking(path) {
+  const { origin, pathname } = new URL(path, self.location.origin);
+  const address = plain(pathname);
+  if (origin !== self.location.origin || groupOf(address) !== 'kept' || asking.has(address)) return;
+  const [askedIn, mine] = [round, asking];
+  mine.add(address);
+  try {
+    const at = Number((await copyOf(address))?.headers.get(KEPT_AT) ?? 0);
+    if (Date.now() - at < FRESH_MS) return;
+    const { html } = await wholeAnswer(address);
+    await keepPage(address, html, askedIn);
+  } catch (error) {
+    notKept(address, error);
+  } finally {
+    mine.delete(address);
+  }
+}
+
+self.addEventListener('message', (event) => {
+  const { type, path } = event.data ?? {};
+  if (type === 'keep' && answersRequests()) event.waitUntil(keepByAsking(path));
+  if (type === 'forget') {
+    round += 1;
+    asking = new Set();
+    event.waitUntil(caches.delete(PAGES_CACHE));
   }
 });
 
@@ -247,8 +376,12 @@ async function needsTheNetwork(event) {
     event.waitUntil(tryToKeepOfflinePage());
     return answer;
   } catch {
-    const pages = await openCache(OFFLINE_CACHE);
-    // Whatever version it is of: a deploy may have been met on bad wifi.
-    return (await kept(pages, OFFLINE, { ignoreSearch: true })) ?? Response.error();
+    return offlinePage();
   }
+}
+
+/** The page the phone holds, whatever version it is of: a deploy may have been met on bad wifi. */
+async function offlinePage() {
+  const pages = await openCache(OFFLINE_CACHE);
+  return (await kept(pages, OFFLINE, { ignoreSearch: true })) ?? Response.error();
 }

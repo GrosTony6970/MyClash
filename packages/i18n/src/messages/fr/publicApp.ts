@@ -2060,6 +2060,9 @@ export const publicApp = {
     body: 'Cette page a besoin du réseau.',
     live: 'Les scores en direct ont besoin du réseau.',
     retry: 'Réessayer',
+    // Above a page the phone kept: what the reader sees is old, and how old.
+    keptPage: 'Pas de réseau. Voici cette page telle qu’elle était à {time}.',
+    keptPageOn: 'Pas de réseau. Voici cette page telle qu’elle était le {time}.',
     onThisPhone: 'Sur ce téléphone',
     pass: 'Mon pass',
     schedule: 'Mon planning',
