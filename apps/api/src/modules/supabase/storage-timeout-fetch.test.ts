@@ -157,10 +157,13 @@ describe('a storage that never answers, through the real Supabase client', () =>
   });
 
   it('a bucket storage says it does not have is created; one it gives no answer about is not', async () => {
+    // The test above gives up on its calls after 100 ms. On a busy machine such a call reaches the
+    // server late, in this test's list: its bucket's name tells it apart.
+    const asked = () => storageCalls.filter((call) => !call.includes('event-assets'));
     storageCalls.length = 0;
     // The answered half has room so a slow machine cannot turn an answer into a timeout.
     await ensurePublicBucket(client(5_000).storage as never, 'fresh', 1024, new Set(['image/png']));
-    expect(storageCalls).toEqual(['GET /storage/v1/bucket/fresh', 'POST /storage/v1/bucket']);
+    expect(asked()).toEqual(['GET /storage/v1/bucket/fresh', 'POST /storage/v1/bucket']);
 
     storageCalls.length = 0;
     const refusal = within(
@@ -168,7 +171,7 @@ describe('a storage that never answers, through the real Supabase client', () =>
       ensurePublicBucket(client().storage as never, 'hung', 1024, new Set(['image/png'])),
     );
     await expect(refusal).rejects.toBeInstanceOf(ServiceUnavailableException);
-    expect(storageCalls).toEqual(['GET /storage/v1/bucket/hung']);
+    expect(asked()).toEqual(['GET /storage/v1/bucket/hung']);
   });
 
   it('a database read slower than the storage limit is not cut', async () => {
