@@ -131,10 +131,24 @@ export async function leaveDeletedAccount(to: string): Promise<void> {
  */
 export async function signOut(apiUrl: string, to: string): Promise<void> {
   await turnOffPhoneAlerts(apiUrl);
-  await apiRequest<unknown>(apiUrl, '/api/v1/auth/logout', {
-    method: 'POST',
-    signal: AbortSignal.timeout(SIGN_OUT_WAIT_MS),
-  });
+  await leaveOnce(apiUrl, 'POST', '/api/v1/auth/logout', to);
+}
+
+/** "This is not me", on the guest schedule: her guest session ends, and her things leave the phone. */
+export function endGuestSession(apiUrl: string, to: string): Promise<void> {
+  return leaveOnce(apiUrl, 'DELETE', '/api/v1/guest-sessions/me', to);
+}
+
+/**
+ * Ends a login, then leaves the page. The answer is what takes the login out of this browser: after 5
+ * seconds the page changes all the same, and the request goes on behind the next one.
+ */
+async function leaveOnce(apiUrl: string, method: string, path: string, to: string): Promise<void> {
+  const over = apiRequest<unknown>(apiUrl, path, { method, keepalive: true });
+  await Promise.race([over, new Promise((done) => setTimeout(done, SIGN_OUT_WAIT_MS))]);
   forgetSchedules();
+  // Until the next page comes this one lives on, and asks for her things again: a login that has not
+  // ended yet would bring them back.
+  window.addEventListener('pagehide', () => forgetSchedules(), { once: true });
   window.location.assign(to);
 }

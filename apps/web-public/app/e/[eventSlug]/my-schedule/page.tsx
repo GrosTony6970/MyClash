@@ -41,7 +41,7 @@ import Link from 'next/link';
 import { useI18n } from '@myclash/next-i18n/client';
 import { dayChipLabel, dayHeading, eventDay, eventDays, onEventDay } from './schedule-days';
 import { ScheduleNotShown, type NotShownReason } from './ScheduleNotShown';
-import { forgetSchedules } from '@/components/me/schedule-copy';
+import { endGuestSession } from '@/lib/phone-alerts';
 import { ScheduleUpdatedBadge } from '@/components/me/ScheduleUpdatedBadge';
 import { useMySchedule } from '@/components/me/use-my-schedule';
 import { unknownCaller, type UnknownCaller } from '@/components/me/workshop-booking';
@@ -338,18 +338,7 @@ export default function MySchedulePage() {
             </Link>
             <button
               type="button"
-              onClick={() => {
-                void fetch(`${apiUrl}/api/v1/guest-sessions/me`, {
-                  method: 'DELETE',
-                  credentials: 'include',
-                  // On wifi that hangs, her things leave the phone all the same.
-                  signal: AbortSignal.timeout(5_000),
-                }).finally(() => {
-                  // "This is not me": her schedule leaves the phone with her.
-                  forgetSchedules();
-                  window.location.assign(`/e/${eventSlug}/home`);
-                });
-              }}
+              onClick={() => void endGuestSession(apiUrl, `/e/${eventSlug}/home`)}
               className="text-muted underline hover:no-underline"
             >
               {t('publicApp.mySchedule.guestEndSession')}

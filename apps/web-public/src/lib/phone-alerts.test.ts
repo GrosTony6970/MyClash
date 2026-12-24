@@ -4,11 +4,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   browserAddress,
   dropForeignAddress,
+  endGuestSession,
   leaveDeletedAccount,
   savedForMe,
   signOut,
   turnOffPhoneAlerts,
 } from './phone-alerts';
+import { departureMark } from '../components/me/schedule-copy';
 
 /**
  * One browser, one alert address, one account (operator ruling 238).
@@ -27,6 +29,7 @@ const LAPTOP = 'https://push.example/laptop';
 const fetchMock = vi.fn();
 const assign = vi.fn();
 const replace = vi.fn();
+const listen = vi.fn();
 const answer = (status: number, body: unknown = {}) =>
   new Response(JSON.stringify(body), {
     status,
@@ -81,7 +84,7 @@ beforeEach(() => {
   assign.mockReset();
   replace.mockReset();
   vi.stubGlobal('fetch', fetchMock);
-  vi.stubGlobal('window', { location: { assign, replace } });
+  vi.stubGlobal('window', { location: { assign, replace }, addEventListener: listen });
   browser();
   server();
 });
@@ -268,19 +271,49 @@ describe('signing out', () => {
     expect(assign).toHaveBeenCalledWith('/');
   });
 
-  it('leaves the page on wifi that hangs: each request is ended after 5 seconds', async () => {
+  it('ends the alerts request after 5 seconds on wifi that hangs', async () => {
     const waits = vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => AbortSignal.abort());
-    // An answer that never comes, unless the request is ended.
     fetchMock.mockImplementation((_url: string, init?: RequestInit) =>
       init?.signal?.aborted
         ? Promise.reject(new DOMException('ended', 'AbortError'))
         : new Promise(() => undefined),
     );
-    await signOut(API, '/login');
-    expect(waits.mock.calls).toEqual([[5_000], [5_000]]);
-    expect(assign).toHaveBeenCalledWith('/login');
+    await turnOffPhoneAlerts(API);
+    expect(waits.mock.calls).toEqual([[5_000]]);
     waits.mockRestore();
   });
+
+  it.each<[string, string, string, (to: string) => Promise<void>]>([
+    ['a login', 'POST', 'auth/logout', (to) => signOut(API, to)],
+    ['a guest session', 'DELETE', 'guest-sessions/me', (to) => endGuestSession(API, to)],
+  ])(
+    'leaves the page 5 seconds after %s that does not end, and lets that request go on',
+    async (_what, method, path, leave) => {
+      held = null;
+      vi.useFakeTimers();
+      try {
+        fetchMock.mockImplementation(() => new Promise(() => undefined));
+        void leave('/login');
+        await vi.advanceTimersByTimeAsync(4_999);
+        expect(assign).not.toHaveBeenCalled();
+        await vi.advanceTimersByTimeAsync(1);
+        expect(assign).toHaveBeenCalledWith('/login');
+        // Its answer takes the login out of the browser: ended, or cut by the next page, it would stay.
+        const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+        expect([init.method, url]).toEqual([method, `${API}/api/v1/${path}`]);
+        expect(init.keepalive).toBe(true);
+        expect(init.signal).toBeUndefined();
+        // What this page asks for again before the next one comes goes too.
+        const [when, goes] = listen.mock.lastCall as [string, () => void];
+        expect(when).toBe('pagehide');
+        const before = departureMark();
+        goes();
+        expect(departureMark()).not.toBe(before);
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
 
   it('still leaves the page when nothing reaches the server', async () => {
     fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));

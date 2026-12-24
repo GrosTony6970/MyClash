@@ -181,6 +181,15 @@ describe('the copy', () => {
     expect(() => thisPhoneIsOf('x', null)).not.toThrow();
   });
 
+  it('an account on the phone of a guest is a departure', () => {
+    const store = fakeStore();
+    forgetSchedules(store);
+    thisPhoneIsOf('guest', store);
+    keepSchedule('a', copyOfPaul, store);
+    thisPhoneIsOf('ben', store);
+    expect(keptSchedule('a', store)).toBeNull();
+  });
+
   it('works with no store at all, and with one that throws', () => {
     expect(keptSchedule('a', null)).toBeNull();
     keepSchedule('a', copyOfPaul, null);
@@ -214,7 +223,7 @@ describe('the copy leaves the phone with its person', () => {
 
   it('at sign-out, after the login ended and before the page changes', () => {
     expect(read('src', 'lib', 'phone-alerts.ts')).toMatch(
-      /'\/api\/v1\/auth\/logout', \{\s+method: 'POST',\s+signal: AbortSignal\.timeout\(SIGN_OUT_WAIT_MS\),\s+\}\);\s+forgetSchedules\(\);\s+window\.location\.assign\(to\);/,
+      /await Promise\.race\(\[over, [^\n]+\n\s+forgetSchedules\(\);[\s\S]+?window\.location\.assign\(to\);/,
     );
   });
 
@@ -271,13 +280,13 @@ describe('the copy leaves the phone with its person', () => {
 
   it('at "this is not me" on the guest schedule', () => {
     expect(read('app', 'e', '[eventSlug]', 'my-schedule', 'page.tsx')).toMatch(
-      /guest-sessions\/me`, \{[^}]+\}\)\.finally\(\(\) => \{\s+(\/\/[^\n]*\s+)*forgetSchedules\(\);/,
+      /endGuestSession\(apiUrl, `\/e\/\$\{eventSlug\}\/home`\)/,
     );
   });
 
   it('when a visitor picks a name', () => {
     expect(read('app', 'e', '[eventSlug]', 'people', '[personId]', 'page.tsx')).toMatch(
-      /if \(result\.ok\) \{\s+(\/\/[^\n]*\s+)*forgetSchedules\(\);\s+(\/\/[^\n]*\s+)*window\.location\.assign/,
+      /if \(result\.ok\) \{\s+(\/\/[^\n]*\s+)*forgetSchedules\(\);\s+(\/\/[^\n]*\s+)*thisPhoneIsOf\('guest'\);\s+(\/\/[^\n]*\s+)*window\.location\.assign/,
     );
   });
 

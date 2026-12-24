@@ -21,7 +21,7 @@ import { DEFAULT_EVENT_TIMEZONE, formatInZone, localeToBcp47 } from '@myclash/ti
 import { isLiveStatus } from '@myclash/types';
 import { useI18n } from '@myclash/next-i18n/client';
 import { fetchEventInfo } from '../../_components/EventHeader';
-import { forgetSchedules } from '@/components/me/schedule-copy';
+import { forgetSchedules, thisPhoneIsOf } from '@/components/me/schedule-copy';
 import { ownBoardOf } from '@/components/me/own-board';
 import { BackLink } from '@/components/BackLink';
 import { boutPageHref } from '@/lib/bout-page';
@@ -171,6 +171,8 @@ export default function PersonProfilePage() {
     if (result.ok) {
       // The phone is this person's now: a schedule it kept was somebody else's.
       forgetSchedules();
+      // So an account signed in on this phone by another app is known to be somebody else.
+      thisPhoneIsOf('guest');
       // Land on the (now guest-aware) personal event schedule.
       window.location.assign(`/e/${eventSlug}/my-schedule`);
       return;
