@@ -42,7 +42,7 @@ const orgs = { assertOrgRole: vi.fn().mockResolvedValue(undefined) };
 
 /** `refusal`: what the write of the Pools answers in place of `done`. */
 function makeService(seed: Record<string, TableSeed>, refusal?: ChainResult) {
-  const generated = generatePoolsDouble('team', refusal);
+  const generated = generatePoolsDouble('team', ...(refusal ? [refusal] : []));
   const [tables, stamp] = withStampedRules(seed);
   const supabase = mockSupabase(tables, { ...stamp, ...generated.answers });
   const placement = { placeMatches: vi.fn(() => Promise.resolve()) };

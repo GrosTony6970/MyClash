@@ -1,11 +1,13 @@
 /**
- * What the cases of `generate_pools` (migration 0348) share: the call, the Pools it is sent, and what
+ * What the cases of `generate_pools` (migrations 0348, 0352) share: the call, the Pools it is sent, and what
  * stands in a Tournament before and after. For `generate-pools-probe.mjs`, which runs the cases, and
  * `generate-pools-race.mjs`, the races.
  *
  * The Tournament is `drawWorld`'s: round 1 is Pools 1 to 4, its one bout (Ann v Ben) completed; round 2
  * is prepared, Pool 5 with one bout.
  */
+import { randomUUID } from 'node:crypto';
+
 import { USER } from './lineup-write-kit.mjs';
 
 /** Pool `number` (from 1) of `members`, one bout between each two neighbours, as the API sends one. */
@@ -22,11 +24,20 @@ export const pool = (number, members) => ({
 
 export const CONFIG = { poolCount: 2, costReport: null };
 
-/** The call as the API makes it; `replaces` is the phase it replaces, `discard` the count confirmed. */
-export const generate = async (q, w, pools, { replaces = null, discard = 0, lice = null } = {}) =>
+/**
+ * The call as the API makes it; `replaces` is the phase it replaces, `discard` the count confirmed,
+ * `phase` the id of the new one, `actor` who pressed.
+ */
+export const generate = async (
+  q,
+  w,
+  pools,
+  { replaces = null, discard = 0, lice = null, phase = randomUUID(), actor = null } = {},
+) =>
   (
     await q`SELECT public.generate_pools(${w.id}, ${replaces}, ${discard}, ${w.copy}, ${lice},
-                                         ${q.json(CONFIG)}, ${q.json(pools)}) AS out`
+                                         ${q.json(CONFIG)}, ${q.json(pools)},
+                                         ${phase}, ${actor}) AS out`
   )[0].out;
 
 /** Ann and Ben in Pool 1, Cleo and Dan in Pool 2. */
@@ -43,7 +54,10 @@ export async function waitingRequest(q, w, event) {
           VALUES (${event}, ${bout}, ${hit}, ${USER}, 'void_exchange', 'Wrong side')`;
 }
 
-/** Every row of the Tournament's Pool phases, in one text: equal before and after when nothing changed. */
+/**
+ * Every row of the Tournament's Pool phases, and its history lines, in one text: equal before and after when
+ * nothing changed.
+ */
 export async function standing(q, w) {
   const [{ rows }] = await q`
     SELECT jsonb_build_object(
@@ -58,7 +72,9 @@ export async function standing(q, w) {
                   JOIN phases ph ON ph.id = m.phase_id WHERE ph.tournament_id = ${w.id}),
       'requests', (SELECT jsonb_agg(to_jsonb(r) ORDER BY r.id) FROM exchange_edit_requests r
                      JOIN matches m ON m.id = r.match_id JOIN phases ph ON ph.id = m.phase_id
-                    WHERE ph.tournament_id = ${w.id}))::text AS rows`;
+                    WHERE ph.tournament_id = ${w.id}),
+      'lines', (SELECT jsonb_agg(to_jsonb(a) ORDER BY a.id) FROM audit_log a
+                 WHERE a.payload_json ->> 'tournamentId' = ${w.id}))::text AS rows`;
   return rows;
 }
 

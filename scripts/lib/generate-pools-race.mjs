@@ -4,6 +4,8 @@
  *
  * Two that queue (`race`: the first call holds its locks, the second is seen waiting):
  *   - two presses at once: the second waits, then meets the first's phase (23505), one phase stands;
+ *   - the same redraw sent again while the first one is still open, its answer lost (ruling 1088): the second
+ *     waits, then answers `done` with the same Pools, and one phase and one history line stand;
  *   - round 2 drawn, and round 1 made again: whichever is second reads what the first committed;
  *   - a pad's Start of a bout not committed yet: the redraw waits, then counts it.
  * Two that cross (`crossed`: the other writer takes its FIRST lock, the redraw starts and waits on it, then
@@ -14,9 +16,11 @@
  *   - a writer that locks two bouts in id order (an Armoury call, 0325), and one that locks two teams in id
  *     order (a Person's force delete, 0304).
  */
+import { randomUUID } from 'node:crypto';
+
 import postgres from 'postgres';
 
-import { generate, layout, pool, twoPools } from './generate-pools-kit.mjs';
+import { generate, layout, pool, standing, twoPools } from './generate-pools-kit.mjs';
 import { drawWorld, planOf } from './pool-round-draw-world.mjs';
 import { blockedBy, pidOf, race, settle } from './team-kind-race.mjs';
 
@@ -47,15 +51,16 @@ export async function crossed({ watch, connA, connB }, lock, rest, second) {
 
 /** Round 1 made again from the phase `replaces`: Ann, Ben, Cleo and Dan in two Pools. */
 const again =
-  (w, replaces, discard = 0) =>
+  (w, replaces, discard = 0, phase = randomUUID()) =>
   (q) =>
-    generate(q, w, twoPools(w), { replaces, discard });
+    generate(q, w, twoPools(w), { replaces, discard, phase });
 
 /** `drawWorld` whose round 1 was made by the call itself: two Pools, nothing fought. */
 async function generated(conns, slug, more) {
   const w = await drawWorld(conns.watch, conns.event, slug, more);
-  const { phaseId } = await again(w, w.r1, 1)(conns.watch);
-  return { ...w, r1: phaseId };
+  const r1 = randomUUID();
+  await again(w, w.r1, 1, r1)(conns.watch);
+  return { ...w, r1 };
 }
 
 async function twoPresses(conns) {
@@ -69,6 +74,30 @@ async function twoPresses(conns) {
     'two presses at once: the second is refused 23505, and one phase stands',
     b.code === '23505' && n === 1,
     JSON.stringify({ b, n }),
+  );
+}
+
+async function sentAgainWhileOpen(conns) {
+  const { watch, check, event } = conns;
+  const w = await generated(conns, 'generate-race-same');
+  const phase = randomUUID();
+  const call = again(w, w.r1, 0, phase);
+  const before = JSON.parse(await standing(watch, w)).lines?.length;
+  const { b, waited } = await race(conns, call, call);
+  const { phases, pools, lines } = JSON.parse(await standing(watch, w));
+  const made = pools.filter((each) => each.phase_id === phase).map((each) => each.id);
+  check(
+    'the same redraw sent again while the first is open: it waits, then `done`; one phase, one line',
+    waited &&
+      b.value?.answer === 'done' &&
+      same(b.value.pools.map((each) => each.id).sort(), made.sort()) &&
+      made.length === 2 &&
+      same(
+        phases.filter((each) => each.round === 1).map((each) => each.id),
+        [phase],
+      ) &&
+      lines?.length === before + 1,
+    JSON.stringify({ b, waited, made, lines }),
   );
 }
 
@@ -214,6 +243,7 @@ export async function generatePoolsRaces({ databaseUrl, watch, check, event }) {
   };
   try {
     await twoPresses(conns);
+    await sentAgainWhileOpen(conns);
     await drawAndRedraw(conns);
     await startAndRedraw(conns);
     await rulesAndRedraw(conns);

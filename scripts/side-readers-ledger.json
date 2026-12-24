@@ -1170,6 +1170,11 @@
       "hits": 3,
       "why": "Generate Pools in one call (ruling 1083): `generate_pools` reads the Tournament's kind once and writes each seat and each bout side in that kind's column (a team, or a Registration)"
     },
+    "packages/db/migrations/0352_generate_pools_answer_lost.sql": {
+      "verdict": "side-key",
+      "hits": 3,
+      "why": "`generate_pools` again (ruling 1088), its writes of 0348 unchanged: each seat and each bout side in the column of the Tournament's kind (a team, or a Registration)"
+    },
     "scripts/lib/generate-pools-probe.mjs": {
       "verdict": "side-key",
       "hits": 4,

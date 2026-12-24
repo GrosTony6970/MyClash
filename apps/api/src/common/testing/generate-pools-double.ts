@@ -1,5 +1,5 @@
 /**
- * `generate_pools` (migration 0348) for a test over `mockSupabase`: what it was sent, and the rows it
+ * `generate_pools` (migrations 0348, 0352) for a test over `mockSupabase`: what it was sent, and the rows it
  * writes, made from `p_pools` as the function makes them. That the function does write them, all or
  * none, is proved on a real database (`scripts/lib/generate-pools-probe.mjs`).
  *
@@ -24,17 +24,20 @@ export interface GeneratePoolsArgs {
     members: string[];
     bouts: Array<{ label: string; red: string; blue: string }>;
   }>;
+  p_phase: string;
+  p_actor: string | null;
 }
 
-/** The rows one call writes, by table. The database makes the ids: `pool-new-1` is Pool 1's. */
+/**
+ * The rows one call writes, by table: the phase under the id it was sent. The database makes the other ids:
+ * `pool-new-1` is Pool 1's.
+ */
 export interface GeneratedRows {
   phases: SupabaseRow[];
   pools: SupabaseRow[];
   pool_members: SupabaseRow[];
   matches: SupabaseRow[];
 }
-
-const PHASE_ID = 'phase-new';
 
 function rowsOf(args: GeneratePoolsArgs, kind: Kind): GeneratedRows {
   const [member, red, blue] =
@@ -45,7 +48,7 @@ function rowsOf(args: GeneratePoolsArgs, kind: Kind): GeneratedRows {
   return {
     phases: [
       {
-        id: PHASE_ID,
+        id: args.p_phase,
         tournament_id: args.p_tournament,
         type: 'pool',
         sort_order: 1,
@@ -55,7 +58,7 @@ function rowsOf(args: GeneratePoolsArgs, kind: Kind): GeneratedRows {
     ],
     pools: args.p_pools.map((pool, i) => ({
       id: poolIdOf(i),
-      phase_id: PHASE_ID,
+      phase_id: args.p_phase,
       name: pool.name,
       sort_order: pool.sortOrder,
     })),
@@ -64,7 +67,7 @@ function rowsOf(args: GeneratePoolsArgs, kind: Kind): GeneratedRows {
     ),
     matches: args.p_pools.flatMap((pool, i) =>
       pool.bouts.map((bout) => ({
-        phase_id: PHASE_ID,
+        phase_id: args.p_phase,
         pool_id: poolIdOf(i),
         lice_id: args.p_lice,
         match_rules_id: args.p_match_rules,
@@ -87,16 +90,17 @@ export interface GeneratePoolsDouble {
   written: GeneratedRows;
 }
 
-/** `refusal`: what the call answers in place of `done`; it then writes nothing. */
+/** `refusals`: what the first calls answer in place of `done`, in order; each writes nothing here. */
 export function generatePoolsDouble(
   kind: Kind = 'individual',
-  refusal?: ChainResult,
+  ...refusals: ChainResult[]
 ): GeneratePoolsDouble {
   const calls: GeneratePoolsArgs[] = [];
   const written: GeneratedRows = { phases: [], pools: [], pool_members: [], matches: [] };
   const answer: RpcAnswer = (sent) => {
     const args = sent as unknown as GeneratePoolsArgs;
     calls.push(args);
+    const refusal = refusals[calls.length - 1];
     if (refusal) return refusal;
     const rows = rowsOf(args, kind);
     for (const table of ['phases', 'pools', 'pool_members', 'matches'] as const) {
@@ -107,7 +111,7 @@ export function generatePoolsDouble(
       name: pool['name'],
       matchCount: args.p_pools[i]!.bouts.length,
     }));
-    return { data: { answer: 'done', phaseId: PHASE_ID, pools }, error: null };
+    return { data: { answer: 'done', pools }, error: null };
   };
   return { answers: { generate_pools: answer }, calls, written };
 }

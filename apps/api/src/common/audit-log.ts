@@ -150,7 +150,7 @@ export function maskAuditPayload(payload: unknown, depth = 0): unknown {
  * is not acceptable there. Each caller keeps its own decision. (Two writes
  * record themselves in SQL, in their own transaction, so that the line stands
  * exactly when they do: the fighter merge (migration 0212, with snapshots masked
- * by `maskAuditPayload` above), and a bracket made again (0351, ruling 1088:
+ * by `maskAuditPayload` above), and a bracket or Pools made again (0351, 0352, ruling 1088:
  * ids and numbers only).)
  */
 export async function insertAuditLog(

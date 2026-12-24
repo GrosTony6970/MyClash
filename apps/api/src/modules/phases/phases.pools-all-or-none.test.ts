@@ -5,6 +5,9 @@ import { mockSupabase, type SupabaseRow } from '../../common/testing/supabase-ch
 import { withStampedRules } from './match-rules.fixtures';
 import { PhasesService } from './phases.service';
 
+// A lost answer is asked for again after 1 and 3 seconds: no test sleeps.
+vi.mock('../../common/pause', () => ({ pause: vi.fn(async () => undefined) }));
+
 /**
  * Generate Pools writes all the Pools or none (ruling 1083). Marie presses it for 40 Fighters in 8
  * Pools, and the database is lost while Pool 4 is written. Before, each Pool, its seats and its bouts

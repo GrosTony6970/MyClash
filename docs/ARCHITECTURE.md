@@ -5209,7 +5209,7 @@ the second write waits for the first, then is refused by `phases_one_pool_phase_
 one Pool phase per Tournament and round. Two Generate Bracket do the same: the second write waits, then
 finds the first's bracket (`exists`, 0351).
 
-**All the Pools or none** (ruling 1083, `generate_pools`, migration 0348). Marie presses "Generate
+**All the Pools or none** (ruling 1083, `generate_pools`, migrations 0348 and 0352). Marie presses "Generate
 Pools" for 40 people in 8 Pools and the database is lost at Pool 4. Nothing was written, and she
 presses again. The phase, every Pool, seat and bout, the numbers of the prepared rounds after it and,
 on a forced redraw, the delete of the old Pools are one transaction, called once
@@ -5221,6 +5221,10 @@ the function writes it.
   bouts. The write counts the fought bouts again under its locks: a bout that starts in between is
   refused with the new count (`scored_bouts_would_be_discarded`), never deleted unseen. The requests
   are recorded and who asked is told only once the write is done (rulings 276, 277).
+- **The history line and a lost answer** (ruling 1088, 0352) are the bracket's, below: the write inserts
+  `phase.pools_regenerated` itself, with the same fields; the API makes the id of the new phase and sends the
+  same call again when nobody answered it, and the second `done` reads the Pools back. When every try is
+  lost, one thing more is left undone: the new bouts of an entrant who is out are not forfeited (§5.2).
 - **The locks**, in one order: the Tournament's pool-round lock, the Tournament's row, the old phase,
   its bouts by id, the teams to seat by id. A save of the rules or of a list of teams, a reserve's
   seat, a draw and an Armoury call each take theirs in the same order, so the redraw waits and none
@@ -5246,17 +5250,18 @@ refuses a slot without one of its keys.
 - **The history line is the write's own** (ruling 1088). `phase.bracket_regenerated` (who pressed, how many
   bouts went, how many of them were played) is inserted by `generate_bracket`, in its transaction: it stands
   exactly when the redraw does. A line that cannot be written stops the redraw. A first press writes none.
-- **The answer lost** (ruling 1088). The connection can drop after the database wrote and before the API reads
-  `done`; PostgREST answers a cut at the commit as a 400 with an empty code. So the API makes the id of the
-  new phase, and sends the same call again when nobody answered it (`phases/call-until-answered.ts`): twice
-  more at most, after 1 and 3 seconds. The function finds the phase of that id under its first lock and
+- **The answer lost** (ruling 1088). For the bracket and the Pools alike. The connection can drop after the
+  database wrote and before the API reads `done`; PostgREST answers a cut at the commit as a 400 with an
+  empty code. So the API makes the id of the new phase, and sends the same call again when nobody answered it
+  (`phases/call-until-answered.ts`): twice more at most, after 1 and 3 seconds. The function finds the phase of that id under its first lock and
   answers `done` with nothing written, so the requests are recorded and told once. A refusal, a deadlock or a
   statement ended by its time limit is an answer: never sent again.
 - **What stays open**, named. The API stops between the save and the telling, or every try is lost (a database
   away for 6 seconds lost all three): the history line stands, but the requests have no line of their own and
-  who asked is not told, and the new Matches do not take a rules change of that moment. Between two tries
-  somebody deletes or replaces the new bracket: the second call is refused, or writes a first press again. A
-  request filed during the tries goes untold. "Draw round 2 again" has its own write (`write_pool_round`),
+  who asked is not told, and the new Matches do not take a rules change of that moment. The last can
+  happen after a second `done` too: PostgREST finds its connections dead one by one, and the re-stamp, which is
+  only logged, can meet the next. Between two tries somebody deletes or replaces what was just made: the
+  second call is refused, or writes a first press again. A request filed during the tries goes untold. "Draw round 2 again" has its own write (`write_pool_round`),
   with the same gap.
 - **The locks**: the Tournament's row, the old bracket, its bouts by id. A second press waits on the first
   and finds its bracket: no page could repair two. The Tournament's row is held FOR NO KEY UPDATE, so a card

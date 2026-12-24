@@ -1,5 +1,5 @@
 /**
- * Generate Pools writes all the Pools of round 1 or none (migration 0348, `generate_pools`; ruling 1083).
+ * Generate Pools writes all the Pools of round 1 or none (migrations 0348 and 0352, `generate_pools`; rulings 1083, 1088).
  * Run by the cascade probe (`db-cascade-probe.mjs`) on its disposable replay.
  *
  * The story: Marie generates the Pools of Ann, Ben, Cleo and Dan, then generates them again. Each case
@@ -10,11 +10,16 @@
  *     seats, bouts and the correction request that waits on one stay;
  *   - a redraw over one fought bout with its count: the old phase goes, a prepared round 2 takes the
  *     numbers after the new round 1;
- *   - each refusal, with nothing changed: `stale`, `later_round_drawn`, `count_changed`, a phase that
+ *   - the history line of a redraw, and the same call sent twice (ruling 1088):
+ *     `generate-pools-again-probe.mjs`;
+ *   - each refusal, with nothing changed, the history included: `stale`, `later_round_drawn`, `count_changed`, a phase that
  *     stands and was not named (23505), a format without Pools;
  *   - `anon` and `authenticated` may not run it.
  * Then the races, on two connections: `generate-pools-race.mjs`.
  */
+import { randomUUID } from 'node:crypto';
+
+import { generatePoolsAgainCases } from './generate-pools-again-probe.mjs';
 import { generatePoolsRaces } from './generate-pools-race.mjs';
 import {
   CONFIG,
@@ -93,10 +98,12 @@ const boutOf = (kind, n, sides) => ({
 async function firstPress({ watch, check, event }, kind) {
   const result = await rolledBack(watch, async (tx) => {
     const w = await fresh(tx, event, `generate-${kind}`, kind);
-    const answer = await generate(tx, w, twoPools(w), { lice: w.lice });
+    const sent = randomUUID();
+    const answer = await generate(tx, w, twoPools(w), { lice: w.lice, phase: sent });
+    const { lines } = JSON.parse(await standing(tx, w));
     const ids = await tx`SELECT p.id FROM pools p JOIN phases ph ON ph.id = p.phase_id
                           WHERE ph.tournament_id = ${w.id} ORDER BY p.sort_order`;
-    return { answer, ids: ids.map((row) => row.id), ...(await stored(tx, w)) };
+    return { sent, lines, answer, ids: ids.map((row) => row.id), ...(await stored(tx, w)) };
   });
   const v = result.value;
   const what = kind === 'team' ? 'teams' : 'Fighters';
@@ -115,9 +122,10 @@ async function firstPress({ watch, check, event }, kind) {
     said(result),
   );
   check(
-    `a first press for ${what} answers the phase and its Pools in order`,
+    `a first press for ${what} is under the id sent, answers its Pools in order, and writes no history line`,
     v?.answer.answer === 'done' &&
-      v.answer.phaseId === v.phase.id &&
+      v.phase.id === v.sent &&
+      v.lines === null &&
       same(
         v.answer.pools.map((p) => [p.id, p.name, p.matchCount]),
         [
@@ -352,6 +360,7 @@ export async function generatePoolsCases(conns) {
   await emptyLayout(conns);
   await failures(conns);
   await redraw(conns);
+  await generatePoolsAgainCases(conns);
   await refusals(conns);
   await otherTournament(conns);
   await refusedByTheTables(conns);

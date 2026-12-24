@@ -97,7 +97,7 @@ describe('Generate Pools: what follows, and what does not', () => {
     expect(selectsFor(w.db.from, 'tournaments').at(-1)).toBe('entrant_kind');
     expect(filtersFor(w.db.from, 'tournaments', 'eq').at(-1)).toEqual(['id', T]);
     expect(answer).toEqual({
-      phaseId: 'phase-new',
+      phaseId: expect.any(String),
       poolCount: 1,
       pools: [{ id: 'pool-new-1', name: 'Pool 1', matchCount: 3 }],
       totalMatches: 3,
@@ -140,7 +140,7 @@ describe('Generate Pools: a follow that fails after the write landed (Call 27)',
     const answer = await w.generate();
 
     expect(answer).toEqual(
-      expect.objectContaining({ phaseId: 'phase-new', outFollowFailed: true }),
+      expect.objectContaining({ phaseId: expect.any(String), outFollowFailed: true }),
     );
     // Our words: a message from below is never logged (`logReason`).
     expect(logged.mock.calls.map(([line]) => line)).toEqual([

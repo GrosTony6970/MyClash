@@ -108,8 +108,9 @@
  *   - preparing a pool round (0315, `lib/pool-round-draw-probe.mjs`): one write or none, its Pools
  *     numbered after the rounds before (a drawn round keeps its numbers), a stale plan writes
  *     nothing, the web roles run none of it, and two who prepare at once: the second is refused;
- *   - Generate Pools (0348, `lib/generate-pools-probe.mjs`): round 1 whole, for Fighters and teams, or
- *     nothing; a redraw that fails keeps the old Pools, its refusals change nothing, and its races with
+ *   - Generate Pools (0348, 0352, `lib/generate-pools-probe.mjs`): round 1 whole, for Fighters and teams, or
+ *     nothing; a redraw that lands writes its history line, and the same call sent twice writes once; a
+ *     redraw that fails keeps the old Pools, its refusals change nothing, and its races with
  *     a second press, a draw, a Start and each writer it shares a lock with: one waits, no deadlock;
  *   - Generate Bracket (0351, `lib/generate-bracket-probe.mjs`): the bracket whole, or nothing; a slot
  *     without one of its keys is refused; a redraw that fails keeps the old bracket with its times, pistes
@@ -208,7 +209,7 @@ const sql = postgres(databaseUrl, { max: 1, onnotice: () => {} });
 const seedPath = fileURLToPath(
   new URL('../packages/db/fixtures/cascade-probe-seed.sql', import.meta.url),
 );
-const EXPECTED_CHECKS = 779;
+const EXPECTED_CHECKS = 786;
 
 let checks = 0;
 const failures = [];

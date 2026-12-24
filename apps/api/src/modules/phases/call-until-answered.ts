@@ -28,7 +28,7 @@ function unanswered({ data, error }: Answer): boolean {
 /**
  * Sends one write of the database until it is answered: three tries at most (ruling 1088). ONLY for a
  * function that knows its own call when it meets it again and answers `done` without writing
- * (`generate_bracket`, 0351): the first try may have landed, or may still be running.
+ * (`generate_bracket`, 0351; `generate_pools`, 0352): the first try may have landed, or may still be running.
  *
  * It answers what the last try answered. After a try with no answer, even a refusal by the next one does
  * not say that nothing was written: the first may have landed, and somebody changed it since.

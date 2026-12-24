@@ -537,7 +537,8 @@ export class PhasesService {
     const deleted = replaced ? await requestsWaitingOnPhase(closure, replaced) : [];
 
     // The one write: every Pool or none (ruling 1083).
-    const { phaseId, pools } = await writeGeneratedPools(
+    const phaseId = randomUUID();
+    const pools = await writeGeneratedPools(
       this.supabase.service,
       {
         tournamentId,
@@ -547,6 +548,8 @@ export class PhasesService {
         liceId: dto.liceId ?? null,
         config: { poolCount, costReport, ...teamDraw },
         pools: newPools(poolCount, poolMap),
+        phaseId,
+        actorUserId: userId ?? null,
       },
       force,
     );

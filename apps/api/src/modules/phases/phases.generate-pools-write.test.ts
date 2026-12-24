@@ -1,6 +1,6 @@
 import { ConflictException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { LOST, lostOf } from '../../common/testing/failing-call';
+import { LOST, LOST_AT_COMMIT, lostOf } from '../../common/testing/failing-call';
 import { generatePoolsDouble } from '../../common/testing/generate-pools-double';
 import { lastFunctionParams, lastFunctionSource } from '../../common/testing/migration-function';
 import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
@@ -14,25 +14,32 @@ import {
 import { rulesOf, withStampedRules } from './match-rules.fixtures';
 import { PhasesService } from './phases.service';
 
+// A lost answer is asked for again after 1 and 3 seconds: no test sleeps.
+vi.mock('../../common/pause', () => ({ pause: vi.fn(async () => undefined) }));
+
 /**
- * What Generate Pools sends to `generate_pools` (0348, ruling 1083), and what it does with each answer.
+ * What Generate Pools sends to `generate_pools` (0348, 0352, ruling 1083), and what it does with each answer.
  *
  * Marie generates the Pools of Anna, Ben and Carla again. Léa asked to void a hit of Anna's bout, and
  * her request waits: it goes with the bout. So it is read before the write, and recorded and told only
- * once the write is done. A redraw that was refused, or that failed, touches no request and tells
+ * once the write is done. A redraw that was refused, or that failed before it, touches no request and tells
  * nobody.
+ *
+ * The answer can be lost while the Pools are saved (ruling 1088). The same call is sent again, with the same
+ * id for the new phase: the function answers `done` with the Pools that stand, and Léa is told.
  */
 const T = 't-longsword';
 const MARIE = 'a0000000-0000-4000-8000-000000000001';
 const LEAS = [{ id: 'request-of-lea' }];
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
 beforeEach(quietFailedCalls);
 
 const bout = (id: string, status: string): SupabaseRow => ({ id, phase_id: 'phase-old', status });
 
 interface World {
-  /** What the write answers in place of `done`. */
-  refusal?: ChainResult;
+  /** What the write answers in place of `done`: once, or the first tries in order. */
+  refusal?: ChainResult | ChainResult[];
   bouts?: SupabaseRow[];
   /** Round 1 stands already. */
   stands?: boolean;
@@ -83,7 +90,7 @@ function guardOver(sent: () => number) {
 }
 
 function world({ refusal, bouts = [bout('b-1', 'scheduled')], stands = true }: World = {}) {
-  const generated = generatePoolsDouble('individual', refusal);
+  const generated = generatePoolsDouble('individual', ...[refusal ?? []].flat());
   const [tables, stamp] = withStampedRules({
     ...LONGSWORD,
     phases: { rows: stands ? [{ id: 'phase-old', tournament_id: T, type: 'pool' }] : [] },
@@ -107,7 +114,7 @@ function world({ refusal, bouts = [bout('b-1', 'scheduled')], stands = true }: W
     const dto = { poolCount: 1, liceId: 'lice-1', discardScoredResults };
     return service.generatePools(T, dto, force, MARIE);
   };
-  return { press, generated, supabase, frozen, steps };
+  return { press, service, generated, supabase, frozen, steps };
 }
 
 const thrownBy = (attempt: Promise<unknown>) =>
@@ -146,10 +153,12 @@ describe('Generate Pools: the one call it sends (0348)', () => {
             ],
           },
         ],
+        p_phase: expect.stringMatching(UUID),
+        p_actor: MARIE,
       },
     ]);
     expect(answer).toEqual({
-      phaseId: 'phase-new',
+      phaseId: w.generated.calls[0]!.p_phase,
       poolCount: 1,
       pools: [{ id: 'pool-new-1', name: 'Pool 1', matchCount: 3 }],
       totalMatches: 3,
@@ -158,6 +167,15 @@ describe('Generate Pools: the one call it sends (0348)', () => {
     });
     // No row is written beside the call: a second write could fail alone.
     expect(w.supabase.writes).toEqual([]);
+  });
+
+  // JSON drops an undefined key, and PostgREST then finds no function of these names.
+  it('nobody named: the actor is null, never left out', async () => {
+    const w = world({ stands: false });
+
+    await w.service.generatePools(T, { poolCount: 1 });
+
+    expect(w.generated.calls[0]).toHaveProperty('p_actor', null);
   });
 
   it("the call's names are the function's, and each Pool's keys are the ones it reads", async () => {
@@ -275,16 +293,49 @@ describe('Generate Pools: the correction requests on the old bouts (rulings 276,
 
   it.each<[string, ChainResult]>([
     ['is refused', { data: { answer: 'stale' }, error: null }],
-    ['fails', LOST],
-  ])('a redraw that %s touches no request and tells nobody', async (_what, refusal) => {
-    const w = world({ refusal });
+    ['is ended by its time limit', { data: null, error: { code: '57014', message: '' } }],
+  ])(
+    'a redraw that %s is sent once, touches no request and tells nobody',
+    async (_what, refusal) => {
+      const w = world({ refusal });
 
-    const thrown = await thrownBy(w.press());
+      const thrown = await thrownBy(w.press());
 
-    expect(thrown).not.toBeNull();
-    if (refusal === LOST) expect(thrown?.message).toBe(lostOf('the call of generate_pools'));
+      expect(thrown).not.toBeNull();
+      expect(w.generated.calls).toHaveLength(1);
+      expect(w.steps).toEqual([['read', 0]]);
+      expect(w.supabase.writes).toEqual([]);
+    },
+  );
+
+  // Saved, and the answer lost: she reads the Pools, and Léa is told once.
+  it.each([
+    ['cut at the commit', LOST_AT_COMMIT],
+    ['cut before the answer', LOST],
+  ])('an answer lost (%s): the same call again, then what follows, once', async (_, lost) => {
+    const w = world({ refusal: lost });
+
+    const answer = await w.press();
+
+    const [first, second, ...more] = w.generated.calls;
+    expect(second).toEqual(first);
+    expect(more).toEqual([]);
+    expect(answer.phaseId).toBe(first!.p_phase);
+    expect(answer.pools).toEqual([{ id: 'pool-new-1', name: 'Pool 1', matchCount: 3 }]);
+    expect(w.steps).toEqual([
+      ['read', 0],
+      ['recorded and told', 2],
+    ]);
+  });
+
+  it('every answer lost: a fault after three tries, and nobody is told', async () => {
+    const w = world({ refusal: [LOST, LOST_AT_COMMIT, LOST] });
+
+    expect((await thrownBy(w.press()))?.message).toBe(lostOf('the call of generate_pools'));
+
+    expect(new Set(w.generated.calls.map((call) => call.p_phase)).size).toBe(1);
+    expect(w.generated.calls).toHaveLength(3);
     expect(w.steps).toEqual([['read', 0]]);
-    expect(w.supabase.writes).toEqual([]);
   });
 
   it('a first press replaces nothing, so it reads no bout and no request', async () => {

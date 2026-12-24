@@ -32,7 +32,7 @@ import {
   same,
   standing,
 } from './generate-bracket-kit.mjs';
-import { pool } from './generate-pools-kit.mjs';
+import { generate as generatePools, pool } from './generate-pools-kit.mjs';
 import { crossed } from './generate-pools-race.mjs';
 import { DIRECTOR } from './referee-role-write-table.mjs';
 import { race, settle } from './team-kind-race.mjs';
@@ -183,8 +183,7 @@ async function tournamentWriters(conns) {
     (tx) =>
       tx`SELECT pg_advisory_xact_lock(hashtextextended('pool_rounds:' || ${pools.id}::text, 0)),
                 (SELECT 1 FROM tournaments WHERE id = ${pools.id} FOR SHARE)`,
-    (tx) => tx`SELECT public.generate_pools(${pools.id}, NULL, 0, ${pools.copy}, NULL,
-                                            '{}'::jsonb, ${tx.json([pool(1, [])])})`,
+    (tx) => generatePools(tx, pools, [pool(1, [])]),
   );
 }
 
