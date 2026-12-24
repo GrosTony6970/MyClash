@@ -850,6 +850,7 @@ export const publicApp = {
     matchHistoryLoadMore: 'Load more',
     matchHistoryNoMore: 'No more matches.',
     matchHistoryEmpty: 'No matches yet.',
+    matchHistoryFailed: 'Could not load the match history.',
     errors: {
       dobFormat: 'Date of birth must match the placeholder format.',
       fixBeforeSaving: 'Nothing was saved. Fix the fields marked in red.',
@@ -2047,6 +2048,7 @@ export const publicApp = {
     // They fought at their club only: a club bout is listed, never counted.
     clubOnly: 'They have only fought each other in club Events',
     firstMeeting: 'First meeting on MyClash',
+    noneFinished: 'No finished bout between them yet',
     wins: '{nameA} {winsA} · {nameB} {winsB}',
     draws: '{count} draws',
     oneDraw: '1 draw',
@@ -2056,6 +2058,12 @@ export const publicApp = {
     doubleLoss: 'Double loss',
     forfeit: 'forfeit',
     thisBout: 'this bout',
+    // In a fighter's history: the button of a line, and what it opens.
+    meetings: 'Meetings',
+    meetingsWith: 'Meetings with {name}',
+    backToHistory: 'Back to the match history',
+    loadFailed: 'Could not load the meetings.',
+    nothingToShow: 'There is nothing to show for these two fighters.',
   },
   // A team's public page (team Tournaments, slice 4). "Fighter 3" and "Seat 2 (removed)" are
   // `scoring.onPiste`'s words, through `onPisteLabel`.

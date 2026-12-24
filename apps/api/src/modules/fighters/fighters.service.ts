@@ -97,6 +97,7 @@ import {
 } from '../identity/hema-ratings-number';
 import { sameName, type NameParts } from '../identity/same-name';
 import { listBoardOf } from '../matches/list-board';
+import { historyOpponents } from './history-opponents';
 import { dutiesInPlannedOrder } from './duties-in-planned-order';
 import { type PlacedBout, type RefereedBout, refereesOfBouts } from '../matches/referees-of-bouts';
 import { readRefereeBouts, refereeBoutSides } from './referee-bouts';
@@ -118,6 +119,8 @@ export interface MatchSummary {
   tournamentName: string;
   weapon: string;
   opponentName: string;
+  /** The opponent's public page; null when that page does not answer. */
+  opponentSlug: string | null;
   ourScore: number;
   opponentScore: number;
   /** Null while the bout is not finished: a bout in play has no result yet, only a score. */
@@ -1043,21 +1046,7 @@ export class FightersService {
       if (blueId && !regById.has(blueId)) opponentRegIds.add(blueId);
     }
 
-    const opponentNames = new Map<string, string>();
-    if (opponentRegIds.size > 0) {
-      const { data: oppData } = await this.supabase.service
-        .from('registrations')
-        // 0083 retired registrations.fighter_id (and there never was
-        // a registrations.global_person_id — the original projection
-        // was a copy-paste typo). Walk through persons.
-        .select('id, persons(global_persons(display_name))')
-        .in('id', [...opponentRegIds]);
-      for (const row of (oppData ?? []) as Row[]) {
-        const person = row['persons'] as Row | null;
-        const gp = person?.['global_persons'] as Row | null;
-        opponentNames.set(String(row['id']), String(gp?.['display_name'] ?? ''));
-      }
-    }
+    const opponents = await historyOpponents(this.supabase, [...opponentRegIds]);
 
     const items: MatchSummary[] = ((matchData ?? []) as Row[]).map((match) => {
       const redId = (match['red_registration_id'] as string | null) ?? null;
@@ -1099,7 +1088,8 @@ export class FightersService {
         tournamentId: String(tournament?.['id'] ?? phase?.['tournament_id'] ?? ''),
         tournamentName: String(tournament?.['name'] ?? ''),
         weapon: String(tournament?.['weapon'] ?? ''),
-        opponentName: oppRegId ? (opponentNames.get(oppRegId) ?? '') : '',
+        opponentName: opponents.get(oppRegId ?? '')?.name ?? '',
+        opponentSlug: opponents.get(oppRegId ?? '')?.slug ?? null,
         ourScore: myScore,
         opponentScore: oppScore,
         outcome,

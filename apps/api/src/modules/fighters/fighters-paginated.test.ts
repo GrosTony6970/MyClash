@@ -152,7 +152,7 @@ describe('FightersService.listMatchesPaginated', () => {
     // matches the rewritten getOpponentSummary embed.
     const oppReg: Row = {
       id: oppRegId,
-      persons: { global_persons: { display_name: 'Jean Dupont' } },
+      persons: { global_person_id: 'gp-opp', global_persons: { display_name: 'Jean Dupont' } },
     };
 
     // Build a service with a hand-rolled stub

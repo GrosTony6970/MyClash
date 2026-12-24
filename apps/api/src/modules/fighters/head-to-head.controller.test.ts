@@ -65,3 +65,10 @@ describe('GET matches/:id/head-to-head', () => {
     expect(answer).toMatchObject({ shown: true, lines: [{ matchId: 'met' }] });
   });
 });
+
+describe('GET fighters/:slug/versus/:otherSlug', () => {
+  it('answers the two addresses it was given, the first as A', async () => {
+    const answer = await door().controller.ofFighters('dupont', 'martin');
+    expect(answer).toMatchObject({ shown: true, nameA: 'Dupont', nameB: 'Martin' });
+  });
+});

@@ -1229,7 +1229,7 @@
   "rawSideAssignments": {
     "apps/api/src/modules/fighters/fighters.service.ts": {
       "count": 3,
-      "why": "one person's history: the engine judges that person's own bout, sides by Registration (`:1064`-`:1066`)"
+      "why": "one person's history: the engine judges that person's own bout, sides by Registration (`listMatchesPaginated`)"
     },
     "apps/api/src/modules/fighters/head-to-head.ts": {
       "count": 3,

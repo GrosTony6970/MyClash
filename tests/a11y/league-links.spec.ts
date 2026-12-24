@@ -33,6 +33,7 @@ const historyLine = (id: string, more: object = {}) => ({
   tournamentName: 'Longsword Open',
   weapon: 'longsword',
   opponentName: 'Paul Martin',
+  opponentSlug: 'paul-martin',
   ourScore: 5,
   opponentScore: 3,
   outcome: 'win',
@@ -91,14 +92,84 @@ test("a line of the full history shows the Event's day and opens the bout", asyn
 
   await expect(lines).toHaveCount(1);
   await expect(lines.first()).toContainText('Open de Lyon · longsword · 14 Mar 2026');
-  await expect(lines.first()).toHaveAttribute('href', BOUT_FROM_FIGHTER);
+  const link = lines.first().getByRole('link');
+  await expect(link).toHaveAttribute('href', BOUT_FROM_FIGHTER);
   await expectNoCriticalAxeViolations(page);
 
-  await lines.first().click();
+  await link.click();
   await expect(page.getByText('Jean Dupont').first()).toBeVisible();
   // Back returns to the fighter, and says a plain "Back".
   const back = page.getByRole('link', { name: 'Back', exact: true });
   await expect(back).toHaveAttribute('href', '/fighters/lea-martin');
+});
+
+test('"Meetings" opens the bouts of the two in the window, and gives the history back', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const lines = await openHistory(page, [historyLine('bout-1')]);
+  // After the stub of every other call: the last route registered is asked first.
+  await page.route('**/api/v1/fighters/lea-martin/versus/paul-martin', (route) =>
+    route.fulfill({
+      json: {
+        shown: true,
+        nameA: 'Léa Martin',
+        nameB: 'Paul Martin',
+        count: { meetings: 1, winsA: 1, winsB: 0, draws: 0, doubleLosses: 0 },
+        lines: [
+          {
+            matchId: 'bout-1',
+            eventSlug: 'test-event',
+            eventName: 'Open de Lyon',
+            eventDate: '2026-03-14',
+            tournamentName: 'Longsword Open',
+            weapon: 'longsword',
+            fought: true,
+            club: false,
+            scoreA: 5,
+            scoreB: 3,
+            result: 'a',
+          },
+        ],
+      },
+    }),
+  );
+  const meetings = page.getByRole('button', { name: 'Meetings with Paul Martin' });
+  expect((await meetings.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await meetings.click();
+
+  await expect(page.getByRole('heading', { name: 'They have met once' })).toBeVisible();
+  await expect(lines.first()).toBeHidden();
+  await expect(page.getByTestId('head-to-head-line').getByRole('link')).toHaveAttribute(
+    'href',
+    BOUT_FROM_FIGHTER,
+  );
+  const back = page.getByRole('button', { name: 'Back to the match history' });
+  await expect(back).toBeFocused();
+  await expectNoCriticalAxeViolations(page);
+
+  await back.click();
+  await expect(lines.first()).toBeVisible();
+  await expect(meetings).toBeFocused();
+});
+
+test('a long name stays clear of the result on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const name = 'Maximilian Schwarzenberger-Hohenstaufenmeister';
+  const lines = await openHistory(page, [
+    historyLine('bout-1', { opponentName: name, ourScore: 12, opponentScore: 10 }),
+  ]);
+  // What is drawn, not the box: a word too long for its box runs out of it.
+  const ink = await lines
+    .first()
+    .getByText(name)
+    .evaluate((element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      return Math.max(...[...range.getClientRects()].map((rect) => rect.right));
+    });
+  const result = (await lines.first().getByText('W', { exact: true }).boundingBox())!;
+  expect(ink).toBeLessThanOrEqual(result.x);
 });
 
 test('a French visitor reads the day in French', async ({ page, context }) => {
@@ -116,7 +187,7 @@ test('a line with no Event address is shown, and is no link', async ({ page }) =
 
   await expect(lines).toHaveCount(2);
   await expect(lines.nth(1)).toContainText('Ada Lovelace');
-  await expect(lines.nth(1)).not.toHaveAttribute('href');
+  await expect(lines.nth(1).getByRole('link')).toHaveCount(0);
   // No day to show: the line ends on the weapon, with no stray separator.
   await expect(lines.nth(1)).toContainText('Open de Lyon · longsword');
   await expect(lines.nth(1)).not.toContainText('longsword ·');

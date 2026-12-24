@@ -36,15 +36,15 @@ describe('historyDay', () => {
   });
 });
 
-/** web-public's vitest does not compile TSX: the two callers are pinned as text. */
+/** The callers are pinned as text. */
 describe('one builder for a bout a fighter page opens', () => {
   const page = join(__dirname, '..', '..', 'app', 'fighters', '[slug]');
   const read = (...path: string[]) => readFileSync(join(page, ...path), 'utf8');
 
   it('the full history opens a bout by historyBoutHref, and shows historyDay', () => {
-    const modal = read('_components', 'MatchHistoryModal.tsx');
-    expect(modal).toContain('historyBoutHref(match, slug)');
-    expect(modal).toContain('historyDay(match.eventDate, locale)');
+    const line = read('_components', 'HistoryLine.tsx');
+    expect(line).toContain('historyBoutHref(match, slug)');
+    expect(line).toContain('historyDay(match.eventDate, locale)');
   });
 
   it('the recent results and the live bout open a bout by historyBoutHref', () => {

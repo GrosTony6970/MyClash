@@ -10,7 +10,7 @@ import { OrganizationsService } from '../organizations/organizations.service';
 import { SupabaseService } from '../supabase/supabase.service';
 import { HeadToHeadService } from './head-to-head.service';
 
-/** "Have these two met before, and who won?" (rulings 1740, 1741), for a bout's public page. */
+/** "Have these two met before, and who won?" (rulings 1740, 1741), for a bout's public page and a history. */
 @ApiTags('fighters')
 @Controller()
 export class HeadToHeadController {
@@ -35,5 +35,16 @@ export class HeadToHeadController {
       throw new NotFoundException('Match not found');
     }
     return this.headToHead.ofBout(id);
+  }
+
+  /** On the API's own limit: one answer is many reads, and one reader opens one at a time. */
+  @Public()
+  @Get('fighters/:slug/versus/:otherSlug')
+  @ApiOperation({ summary: 'Public bouts between two Fighters' })
+  async ofFighters(
+    @Param('slug') slug: string,
+    @Param('otherSlug') otherSlug: string,
+  ): Promise<HeadToHead> {
+    return this.headToHead.ofFighters(slug, otherSlug);
   }
 }

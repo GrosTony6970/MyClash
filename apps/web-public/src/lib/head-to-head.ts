@@ -10,6 +10,11 @@ export function boutHeadToHeadPath(matchId: string): string {
   return `/api/v1/matches/${matchId}/head-to-head`;
 }
 
+/** The bouts between two fighters, by the address of each one's public page. */
+export function versusPath(slug: string, otherSlug: string): string {
+  return `/api/v1/fighters/${encodeURIComponent(slug)}/versus/${encodeURIComponent(otherSlug)}`;
+}
+
 /**
  * The answer, or null on a failed read: the page then shows no block, and the log says why. A 404
  * is an API older than the route, or a bout the reader may not see: a warning, not an error.

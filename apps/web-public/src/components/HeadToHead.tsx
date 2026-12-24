@@ -57,11 +57,18 @@ export function HeadToHeadBlock({
  * The count is of the counted bouts, so with none it says why the list below is not empty: two who
  * fought at their club only did fight each other.
  */
-function headingOf({ count, lines }: HeadToHeadShown, onABout: boolean, t: Translator): string {
+export function headingOf(
+  { count, lines }: HeadToHeadShown,
+  onABout: boolean,
+  t: Translator,
+): string {
   if (count.meetings === 1) return t('publicApp.headToHead.metOnce');
   if (count.meetings > 1) return t('publicApp.headToHead.met', { count: count.meetings });
   if (lines.some((line) => line.fought)) return t('publicApp.headToHead.clubOnly');
-  if (lines.length === 0 && onABout) return t('publicApp.headToHead.firstMeeting');
+  if (lines.length === 0) {
+    // A history lists a bout in play too: the two may be fighting now.
+    return t(onABout ? 'publicApp.headToHead.firstMeeting' : 'publicApp.headToHead.noneFinished');
+  }
   return t('publicApp.headToHead.notFought');
 }
 

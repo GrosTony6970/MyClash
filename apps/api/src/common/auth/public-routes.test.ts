@@ -159,6 +159,8 @@ const EXPECTED_PUBLIC = [
   'GET /fighters/:slug/matches',
   'GET /fighters/:slug/rating-history',
   'GET /fighters/:slug/referee-stats',
+  // The bouts between two fighters (rulings 1740, 1741): a hidden or unknown one has nothing to show.
+  'GET /fighters/:slug/versus/:otherSlug',
   // League scoring systems and their history (ruling 74): written by platform
   // admins only, nothing private in them.
   'GET /admin/league-scoring-systems',

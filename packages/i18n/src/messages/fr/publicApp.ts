@@ -847,6 +847,7 @@ export const publicApp = {
     matchHistoryLoadMore: 'Charger plus',
     matchHistoryNoMore: 'Plus de matches.',
     matchHistoryEmpty: 'Aucun match.',
+    matchHistoryFailed: "Impossible de charger l'historique des matches.",
     errors: {
       dobFormat: 'La date de naissance doit respecter le format affiché.',
       fixBeforeSaving: "Rien n'a été enregistré. Corrigez les champs en rouge.",
@@ -2061,6 +2062,7 @@ export const publicApp = {
     // They fought at their club only: a club bout is listed, never counted.
     clubOnly: 'Rencontres en événement de club seulement',
     firstMeeting: 'Première rencontre sur MyClash',
+    noneFinished: 'Aucun match terminé entre ces deux combattants pour le moment',
     wins: '{nameA} {winsA} · {nameB} {winsB}',
     draws: '{count} matchs nuls',
     oneDraw: '1 match nul',
@@ -2070,6 +2072,12 @@ export const publicApp = {
     doubleLoss: 'Double défaite',
     forfeit: 'forfait',
     thisBout: 'ce match',
+    // In a fighter's history: the button of a line, and what it opens.
+    meetings: 'Rencontres',
+    meetingsWith: 'Rencontres avec {name}',
+    backToHistory: "Retour à l'historique des matches",
+    loadFailed: 'Impossible de charger les rencontres.',
+    nothingToShow: "Il n'y a rien à afficher pour ces deux combattants.",
   },
   team: {
     metaDescription: 'Équipe {team}, {tournament} : membres, combats et qui a marqué.',

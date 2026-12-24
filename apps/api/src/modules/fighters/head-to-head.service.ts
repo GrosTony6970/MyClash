@@ -75,6 +75,27 @@ export class HeadToHeadService {
   }
 
   /**
+   * Two Fighters by the address of their public page, the first as "A". An unknown address answers as
+   * a hidden profile does: nothing to show, or the difference would say that she exists (ruling 174).
+   */
+  async ofFighters(slugA: string, slugB: string): Promise<HeadToHead> {
+    const [a, b] = await Promise.all([this.idOfSlug(slugA), this.idOfSlug(slugB)]);
+    return this.between(a, b);
+  }
+
+  /** One read an address, not one `.in()` of two: the address is typed by anybody, and a quote in it
+   *  would break the list. */
+  private async idOfSlug(slug: string): Promise<string | undefined> {
+    const { data, error } = await this.supabase.service
+      .from('global_persons')
+      .select('id')
+      .eq('slug', slug)
+      .maybeSingle();
+    if (error) throw databaseFailed('the read of global_persons', error);
+    return (data as { id: string } | null)?.id;
+  }
+
+  /**
    * The bouts between two profiles. Nothing when one is missing, when both are the same, or when one
    * has no public page: a hidden Fighter's bouts must not be rebuilt through her opponent (174).
    */

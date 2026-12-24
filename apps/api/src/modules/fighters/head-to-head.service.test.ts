@@ -206,3 +206,44 @@ describe('HeadToHeadService.ofBout', () => {
     expect(ran()).toBe(true);
   });
 });
+
+describe('HeadToHeadService.ofFighters', () => {
+  it('answers from the side of the first address', async () => {
+    const { db, service } = open();
+    const one = shown(await service.ofFighters('martin', 'dupont'));
+    const other = shown(await service.ofFighters('dupont', 'martin'));
+
+    const brief = ({ nameA, count, lines }: HeadToHeadShown) => [
+      nameA,
+      count.winsA,
+      count.winsB,
+      lines[0]?.scoreA,
+      lines[0]?.scoreB,
+    ];
+    expect(brief(one)).toEqual(['Martin', 1, 0, 7, 5]);
+    expect(brief(other)).toEqual(['Dupont', 0, 1, 5, 7]);
+    expect(filtersFor(db.from, 'global_persons', 'eq').slice(0, 2)).toEqual([
+      ['slug', 'martin'],
+      ['slug', 'dupont'],
+    ]);
+  });
+
+  it.each<[string, World, string, string]>([
+    ['an unknown first address', {}, 'nobody', 'dupont'],
+    ['an unknown second one', {}, 'martin', 'nobody'],
+    ['a hidden profile, exactly as an unknown one', { dupont: HIDDEN }, 'martin', 'dupont'],
+    ['the same address twice', {}, 'martin', 'martin'],
+  ])('has nothing to show for %s', async (_case, world, a, b) => {
+    expect(await open(world).service.ofFighters(a, b)).toEqual({ shown: false });
+  });
+
+  it('a failed read is a fault, never "nothing to show"', async () => {
+    quietFailedCalls();
+    const { db, service } = open();
+    const ran = failCall(db.from, { table: 'global_persons', verb: 'select', columns: 'id' });
+    await expect(service.ofFighters('martin', 'dupont')).rejects.toEqual(
+      new OwnWordsError(lostOf('the read of global_persons')),
+    );
+    expect(ran()).toBe(true);
+  });
+});

@@ -6908,6 +6908,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/fighters/{slug}/versus/{otherSlug}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Public bouts between two Fighters */
+    get: operations['HeadToHeadController_ofFighters'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/me/events': {
     parameters: {
       query?: never;
@@ -24763,6 +24780,26 @@ export interface operations {
       header?: never;
       path: {
         id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  HeadToHeadController_ofFighters: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        slug: string;
+        otherSlug: string;
       };
       cookie?: never;
     };

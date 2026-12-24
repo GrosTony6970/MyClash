@@ -88,8 +88,8 @@ describe('the heading', () => {
     expect(drawn.count === undefined).toBe(!('meetings' in count));
   });
 
-  it('in a history, no bout is not a first meeting', () => {
-    expect(draw({}, []).heading).toBe('They have not fought each other yet');
+  it('in a history, where a bout in play is a line too, no bout is "none finished"', () => {
+    expect(draw({}, []).heading).toBe('No finished bout between them yet');
   });
 
   it('counts one meeting in French', () => {
