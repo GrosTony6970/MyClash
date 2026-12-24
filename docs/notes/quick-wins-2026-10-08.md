@@ -4418,7 +4418,9 @@ one, 1740 to 1759 head-to-head, 1760 to 1799 the public app with no network.
 
 ### Rulings — operator, 2026-12-23: head-to-head, the bouts between two fighters
 
-Taken while the design was written. The block 1740 to 1759 is this one's (see the section above).
+Taken while the design was written. Built on 2026-12-24. Spec:
+`docs/superpowers/archive/specs/2026-12-23-head-to-head-design.md`. The block 1740 to 1759 is this one's
+(see the section above).
 
 | Ruling | Ruling                                                                                                                                                                |
 | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

@@ -1,8 +1,8 @@
 # Head-to-head: have these two fighters met before? — design
 
-Date: 2026-12-23. Status: approved by the operator on 2026-12-23, being built. Rulings 1740 and 1741
-(`docs/notes/quick-wins-2026-10-08.md`). Plan: `docs/superpowers/plans/2026-12-24-head-to-head.md`.
-The closing slice moves this file to `docs/superpowers/archive/specs/`.
+Date: 2026-12-23. Status: approved by the operator on 2026-12-23, **built on 2026-12-24**. Rulings 1740
+and 1741 (`docs/notes/quick-wins-2026-10-08.md`). `docs/ARCHITECTURE.md` §11quinquies.8 says what the code
+does now; the closing notes at the end say where it differs from this text.
 
 ## In plain words
 
@@ -118,7 +118,7 @@ Input: the bouts between fighter A and fighter B. Output: the lines, and the cou
 - **The heading** counts the fought lines: "They have met 2 times". With lines but none fought:
   "They have not fought each other yet", then the list. Two who fought in CLUB Events only did fight:
   for them it says "They have only fought each other in club Events".
-- **One bout is read wrong**, and no column can say it: scored on a pad with no network, and given as
+- **Two bouts can be read wrong** (the closing notes name the second), and no column can say it: scored on a pad with no network, and given as
   a forfeit at the desk before the pad's Start arrives. That Start is refused, so `started_at` stays
   empty and the line reads "forfeit".
 
@@ -214,3 +214,30 @@ One commit each.
 - The name of the explicit "nothing to show" value and of the two routes.
 - Where the block's component lives, so that the bout's page and the history share one.
 - Whether the two entries' bouts are read in one PostgREST `or(and(…),and(…))` or in two reads.
+
+## Closing notes (2026-12-24)
+
+What the build changed, and why. Each point was found by a review that read the code, or by a test.
+
+- **"They have not fought each other yet" was false for two club-mates** whose only bouts were at their club.
+  The heading says "They have only fought each other in club Events".
+- **The block follows the page.** Read once by the server, it said 2 under the third bout, and it named the old
+  opponent when a side changed. It is read again when the bout ends, is corrected, reopened or voided, and when a
+  side changes.
+- **A bout's end is asked for by every open page at once.** One answer is many small reads on the database pool that
+  also takes the live scores. Pages that ask together share one answer, kept only while it is being read.
+- **An unknown address answers "nothing to show"**, not a 404: a hidden profile must answer as an unknown one.
+- **The answer names the two Fighters.** The page's own names come from another read, and red and blue can be
+  swapped between the two.
+- **The history said "No matches yet." when a read failed**, and a failed "Load more" skipped 20 bouts. The
+  opponents' profile check would have made both more frequent, so the window says a failure now.
+- **A slow answer does not hold the score**: the server page waits 3 seconds for the block, then draws itself without it.
+- **What it costs**, counted on the local stack with two unclaimed profiles: about 24 database reads for one answer, about
+  320 for 50 pages that ask at once (1,200 with no sharing), about 33 for one page of a history. The two-address door stays on
+  the API's own limit (120 a minute) for that reason.
+- For a club member on a bout hidden from the public, the block lists public bouts only, so not the bout of the page.
+- On a phone the "Meetings" button stands under its line: beside it, a name had 55 px.
+- **Left open.** Two bouts can be read wrong, and no column can say it: one scored on a pad with no network and
+  given as a forfeit at the desk before the pad's Start arrives; and a forfeit whose bout is completed again
+  through `PATCH matches/:id/status`, which no screen calls. From a listed bout, Back returns to the bout, whose
+  own Back then leads to the Event home. A block whose new read failed comes back at the next change or a reload.

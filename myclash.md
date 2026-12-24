@@ -100,6 +100,7 @@ It is designed around three convictions:
 - Live Lice view: current and upcoming matches.
 - **Push notifications** when someone you follow is about to fight, and when they are next on their piste (claimed accounts only — verifies email ownership).
 - Live exchange feed during matches.
+- **Head-to-head**: a bout's page says how many times the two fighters have met and who won, with each bout as a link. A fighter's history shows the same for any opponent ("Meetings"). Forfeits given before the bout and club bouts are listed, not counted.
 - **TV and projector screens**: a scoreboard per bout, a screen per piste and one for the whole Event, with each fighter's cards and protests. A screen can swap sides, go fullscreen and stay awake.
 - **Event photos**: the Event's photo page, newest first, with a Report button on each photo. Anyone at the venue can send photos by scanning the QR poster, with no account.
 - Public pages for Leagues and for the fighter directory.

@@ -5958,6 +5958,36 @@ any follow is removed, so that no alert is set back while the follows go.
 
 ---
 
+### 11quinquies.8 Head-to-head
+
+"Have these two met before, and who won?" (rulings 1740, 1741; design:
+`docs/superpowers/archive/specs/2026-12-23-head-to-head-design.md`). Two public reads answer one shape
+(`@myclash/types/head-to-head`), and nothing is stored:
+
+- `GET /matches/:id/head-to-head`, for a bout's page: red is "A". A hidden or unknown bout is a 404, as in the
+  bout's other reads.
+- `GET /fighters/:slug/versus/:otherSlug`, for a history: the first address is "A".
+
+**The rule** (`headToHeadOf`, `apps/api/src/modules/fighters/head-to-head.ts`). It lists the completed bouts between
+one public entry of each (`isPublicTournamentEmbed`), newest first. A line's result is `deriveMatchOutcome`'s, asked
+for each side: a win, a draw, or a loss for both at the doubles limit. A bout was **fought** unless a forfeit or a
+black card ended it (`GIVEN_UP_REASONS`) and it never started (`started_at`). The **count** holds the bouts that were
+fought in an Event that feeds the statistics (`countsTowardStats`), so never a club one.
+
+**Nothing to show** is the value `{ shown: false }`: a team side, an empty side, a Person with no profile, one
+profile on both sides, an unknown address, a profile the public may not know of (`publiclyKnownProfileIds`), or one
+merged away or erased. A hidden Fighter's bouts cannot be rebuilt through her opponent (ruling 174).
+
+**On a bout's page** (`match-head-to-head.tsx`) the server reads it after the bout itself. While the page is open it is
+read again when the bout ends, is corrected, reopened or voided, and when a side changes. Pages that ask for one
+bout in the same instant share one answer (`HeadToHeadService.underWay`, keyed by the bout and its `updated_at`), and
+the page never waits more than 3 seconds for it.
+
+**In a fighter's history** each line carries `opponentSlug`, null when that public page does not answer
+(`withFighterSlugs`, the league standings' rule). "Meetings" opens the same block (`HeadToHeadBlock`) in the window.
+
+Not to be confused with the Swiss tie-break of the same name.
+
 ## 11septies. FightBook
 
 A fighter asks another fighter for one friendly, unscored **Spar** (`docs/HIERARCHY.md`): weapons,
