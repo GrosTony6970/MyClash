@@ -17,6 +17,8 @@ export type BracketShape =
   | { phaseType: 'double_elim'; bracket: DoubleElimBracket }
   | { phaseType: 'single_elim'; bracket: SingleElimBracket };
 
+const isPowerOfTwo = (size: number) => size > 0 && (size & (size - 1)) === 0;
+
 /**
  * Ruling 1373: the bracket Generate refuses before it builds, for `entrantsIn` entrants still in
  * (`countBracketEntrants`), in this order (Call 6). Fewer than 2 to seat. A qualify count above the
@@ -35,7 +37,11 @@ export function refuseBracketAboveEntrants(
   const { qualifyCount, bracketSize } = input;
   const fighterCount = qualifyCount ?? entrantsIn;
   if (fighterCount < 2) {
-    throw new BadRequestException(`Need at least 2 ${noun} to generate a bracket`);
+    throw new BadRequestException({
+      code: 'bracket_needs_two',
+      message: `Need at least 2 ${noun} to generate a bracket`,
+      fighterCount,
+    });
   }
   if (qualifyCount !== undefined && qualifyCount > entrantsIn) {
     throw new BadRequestException({
@@ -49,8 +55,7 @@ export function refuseBracketAboveEntrants(
     });
   }
   if (input.phaseType === 'double_elim' || bracketSize === undefined) return;
-  const powerOfTwo = bracketSize > 0 && (bracketSize & (bracketSize - 1)) === 0;
-  if (!powerOfTwo || bracketSize <= 2 * fighterCount) return;
+  if (!isPowerOfTwo(bracketSize) || bracketSize <= 2 * fighterCount) return;
   const largestSize = 2 ** Math.floor(Math.log2(2 * fighterCount));
   throw new BadRequestException({
     code: 'bracket_byes_meet',
@@ -64,12 +69,27 @@ export function refuseBracketAboveEntrants(
 }
 
 /**
- * The bracket of `qualifyCount` fighters that Generate Bracket builds, or a 400 in the builder's
- * own words ("bracketSize (8) must be ≥ fighterCount (16)"). Generate Bracket builds with it,
+ * The bracket of `qualifyCount` entrants that Generate Bracket builds, or a 400: a single-elimination
+ * size below them (`bracket_below_entrants`), which the screens say in the reader's language, else the
+ * builder's own words ("bracketSize must be a power of 2 (got 12)"). Generate Bracket builds with it,
  * and Claude's bracket draft asks it before it saves a draft that Apply would refuse. Any type
  * but `double_elim` is a single-elimination bracket, Generate Bracket's default.
  */
 export function buildBracketShape(qualifyCount: number, dto: BracketShapeInput): BracketShape {
+  const { phaseType, bracketSize } = dto;
+  if (
+    phaseType !== 'double_elim' &&
+    bracketSize !== undefined &&
+    isPowerOfTwo(bracketSize) &&
+    bracketSize < qualifyCount
+  ) {
+    throw new BadRequestException({
+      code: 'bracket_below_entrants',
+      message: `The bracket has ${bracketSize} places for ${qualifyCount} entrants`,
+      bracketSize,
+      fighterCount: qualifyCount,
+    });
+  }
   const bracketOptions = dto.bracketSize !== undefined ? { bracketSize: dto.bracketSize } : {};
   try {
     if (dto.phaseType === 'double_elim') {

@@ -51,6 +51,24 @@ describe('bracketSizeRefusal', () => {
     );
   });
 
+  it('fewer than two to seat: the sentence with the count, for Fighters and teams alike', () => {
+    const one = refused(400, 'bracket_needs_two', { fighterCount: 1 });
+    expect(bracketSizeRefusal(one, en)).toBe('A bracket needs at least 2 entrants. Still in: 1.');
+    expect(bracketSizeRefusal(one, fr)).toBe(
+      'Un tableau demande au moins 2 participants. Encore en lice : 1.',
+    );
+  });
+
+  it('a size below the entrants: the sentence with the size and the count', () => {
+    const below = refused(400, 'bracket_below_entrants', { bracketSize: 8, fighterCount: 16 });
+    expect(bracketSizeRefusal(below, en)).toBe(
+      'A bracket of 8 cannot hold 16 entrants. Pick a bigger bracket size, or a qualify count of 8 or less.',
+    );
+    expect(bracketSizeRefusal(below, fr)).toBe(
+      'Un tableau de 8 ne peut pas accueillir 16 participants. Choisissez un tableau plus grand, ou 8 qualifiés au plus.',
+    );
+  });
+
   it('a 400 missing a number, or with one that is not whole, leaves the API its own sentence', () => {
     expect(
       bracketSizeRefusal(refused(400, 'bracket_above_entrants', { entrantsIn: 6 }), en),

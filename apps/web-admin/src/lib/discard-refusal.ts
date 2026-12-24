@@ -3,6 +3,7 @@ import { failureCode, failureMessage, type ApiFailure } from '@myclash/api-clien
 import { bracketSizeRefusal } from './bracket-size-refusal';
 import { statusRefusal } from './event-status-refusal';
 import { kindRefusal } from './named-refusal';
+import { NOT_IN_FORMAT_KEYS, phaseNotInFormat } from './phase-not-in-format';
 import { rulesChangeRefusal } from './rules-change-refusal';
 
 /** The Pools page's own words: the format is repaired on the Tournament's Format tab. */
@@ -21,7 +22,7 @@ type Translate = (key: string, values?: Record<string, string | number>) => stri
  *
  * A generation is also refused for the Tournament's kind of entrant (a team
  * Tournament takes no double elimination; a field or a seat of the other kind): said in
- * the reader's language too (`kindRefusal`). So is a bracket bigger than the field
+ * the reader's language too (`kindRefusal`). So is a bracket that does not fit the field
  * (`bracketSizeRefusal`, ruling 1373), one that met another write of the Tournament (ruling 1087), and a
  * stored format that cannot be read.
  */
@@ -50,7 +51,7 @@ export function discardFailureMessage(
  * count, and the assistant sends the reader to the page that shows it. A
  * schedule draft whose bout overlaps another on its piste is refused with
  * `schedule_collision`: the placement owner's own sentence names a bout by id.
- * A bracket draft bigger than the field is refused as on the bracket page
+ * A bracket draft that does not fit the field is refused as on the bracket page
  * (`bracketSizeRefusal`, ruling 1373), and a bracket or Pools draft its form
  * refuses by `bracket_draft_invalid` or `pools_draft_invalid` with its field
  * (`draftFormRefusal`). An Event draft of Claude's whose Event is not as shown
@@ -81,13 +82,16 @@ export function discardFailureMessage(
  * draft that generates the Pools and met another write of the Tournament is refused with
  * `pools_changed_meanwhile`, and one whose Tournament has its Pools already with `pool_phase_exists`:
  * its Pools are as they were (ruling 1083). One that generates the bracket is refused the same way, with
- * `bracket_changed_meanwhile` and `bracket_exists` (ruling 1087).
+ * `bracket_changed_meanwhile` and `bracket_exists` (ruling 1087). A draft of a phase that the format does
+ * not run (`phase_not_in_format`) is refused in the words of that phase's own page.
  */
 export function applyFailureMessage(
   failure: ApiFailure,
   t: Translate,
   fallback: string,
 ): string | null {
+  const missing = phaseNotInFormat(failure, null);
+  if (missing) return t(NOT_IN_FORMAT_KEYS[missing]);
   const formRefusal =
     bracketSizeRefusal(failure, t) ??
     draftFormRefusal(failure, t) ??

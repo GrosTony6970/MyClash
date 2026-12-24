@@ -25,8 +25,9 @@ describe('buildBracketShape', () => {
   });
 
   it.each([
-    [16, 8, 'bracketSize (8) must be ≥ fighterCount (16)'],
     [8, 12, 'bracketSize must be a power of 2 (got 12)'],
+    // Not a power of two and too small: the size itself is wrong first.
+    [16, 12, 'bracketSize must be a power of 2 (got 12)'],
   ])(
     'refuses %i fighters in a single bracket of %i with the builder’s words',
     (count, size, words) => {
@@ -36,6 +37,27 @@ describe('buildBracketShape', () => {
       });
     },
   );
+
+  // Claude reads the sentence out: no name of a variable in it. The screens say the code (EN, FR).
+  it('refuses sixteen in a single bracket of eight, by its code and with both numbers', () => {
+    let body: unknown;
+    try {
+      buildBracketShape(16, { bracketSize: 8 });
+    } catch (error) {
+      body = (error as BadRequestException).getResponse();
+    }
+    expect(body).toEqual({
+      code: 'bracket_below_entrants',
+      message: 'The bracket has 8 places for 16 entrants',
+      bracketSize: 8,
+      fighterCount: 16,
+    });
+  });
+
+  it('eight in a double bracket of four is no such refusal: its play-ins seat them', () => {
+    const double = buildBracketShape(8, { phaseType: 'double_elim', bracketSize: 4 });
+    expect(double.bracket.bracketSize).toBe(4);
+  });
 
   it('refuses a double bracket the builder cannot make, with its words', () => {
     const refused = refusal(() =>

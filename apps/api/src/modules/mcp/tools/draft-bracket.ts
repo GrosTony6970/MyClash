@@ -39,8 +39,8 @@ export interface DraftBracketArgs {
 }
 
 /**
- * A bracket Generate Bracket cannot build refuses in the builder's words ("bracketSize (8) must
- * be ≥ fighterCount (16)"). The builder is given the count Generate gives it: the qualify count,
+ * A bracket Generate Bracket cannot build refuses in its words ("The bracket has 8 places for 16
+ * entrants"). The builder is given the count Generate gives it: the qualify count,
  * else the entrants still in (Auto with a size of 4 and six in is refused here, as at Apply).
  */
 function bracketShapeRefusal(fighterCount: number, args: DraftBracketArgs): McpRefusal | null {

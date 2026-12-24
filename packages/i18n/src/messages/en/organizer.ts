@@ -4099,6 +4099,9 @@ export const organizer = {
         'Only {count} are still in: a bracket cannot qualify {qualify}. Lower the qualify count, or leave it on Auto and pick a bracket size: the places above {count} are then byes.',
       byesMeet:
         'A bracket of {size} for {count} has a first-round bout between two byes, and the bout after it would wait for ever. Pick a bracket size of {largest} or less.',
+      needsTwo: 'A bracket needs at least 2 entrants. Still in: {count}.',
+      belowEntrants:
+        'A bracket of {size} cannot hold {count} entrants. Pick a bigger bracket size, or a qualify count of {size} or less.',
     },
     sizeOverrideLabel: 'Bracket size override (power of 2, max {max})',
     autoOption: 'Auto',

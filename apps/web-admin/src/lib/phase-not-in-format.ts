@@ -12,9 +12,10 @@ export const isPhaseType = (value: unknown): value is PhaseType =>
  * The phase a `phase_not_in_format` refusal names (S3; spec "Refusal"), or null for any other
  * answer. It arrives in two shapes: a phase door's `{ reason, phase }` (`format-gate.ts`), and the
  * database's race refusal `{ reason }` (0322, `entrant-kind-refusal.ts`), which names no phase: the
- * page then names its own (`own`), the phase it asked for.
+ * page then names its own (`own`), the phase it asked for. The assistant's Apply has none (null): the
+ * API's own sentence then stays.
  */
-export function phaseNotInFormat(failure: ApiFailure, own: PhaseType): PhaseType | null {
+export function phaseNotInFormat(failure: ApiFailure, own: PhaseType | null): PhaseType | null {
   if (conflictReason(failure) !== 'phase_not_in_format') return null;
   const phase = failure.kind === 'http' ? failure.details?.['phase'] : undefined;
   return isPhaseType(phase) ? phase : own;

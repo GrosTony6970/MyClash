@@ -239,7 +239,7 @@ describe('draft_bracket refuses', () => {
   });
 
   it.each([
-    [{ qualifyCount: 16, bracketSize: 8 }, 'bracketSize (8) must be ≥ fighterCount (16)'],
+    [{ qualifyCount: 16, bracketSize: 8 }, 'The bracket has 8 places for 16 entrants'],
     // No count: the builder is given the sixteen still in, as at Apply.
     [{ qualifyCount: undefined, bracketSize: 12 }, 'bracketSize must be a power of 2 (got 12)'],
   ])('a bracket Generate Bracket cannot build: %o', async (shape, words) => {
@@ -283,7 +283,7 @@ describe('draft_bracket refuses', () => {
     it('Auto, a size of 4 with six in: refused as Apply would, no draft', async () => {
       const { result } = run({ qualifyCount: undefined, bracketSize: 4 });
       expect(await result).toEqual({
-        refusal: 'MyClash cannot build this bracket: bracketSize (4) must be ≥ fighterCount (6).',
+        refusal: 'MyClash cannot build this bracket: The bracket has 4 places for 6 entrants.',
       });
       expect(createDraftFromAction).not.toHaveBeenCalled();
     });

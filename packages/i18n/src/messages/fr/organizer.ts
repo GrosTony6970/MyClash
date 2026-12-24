@@ -4053,6 +4053,9 @@ export const organizer = {
         "Seulement {count} encore en lice : impossible d'en qualifier {qualify}. Baissez le nombre de qualifiés, ou laissez-le sur Auto et choisissez une taille de tableau : les places au-delà de {count} sont alors des exempts.",
       byesMeet:
         'Un tableau de {size} pour {count} a un combat du premier tour entre deux exempts, et le combat suivant attendrait sans fin. Choisissez une taille de tableau de {largest} ou moins.',
+      needsTwo: 'Un tableau demande au moins 2 participants. Encore en lice : {count}.',
+      belowEntrants:
+        'Un tableau de {size} ne peut pas accueillir {count} participants. Choisissez un tableau plus grand, ou {size} qualifiés au plus.',
     },
     sizeOverrideLabel: 'Taille du tableau forcée (puissance de 2, max {max})',
     autoOption: 'Auto',

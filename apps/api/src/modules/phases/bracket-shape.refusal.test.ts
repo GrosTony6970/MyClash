@@ -93,9 +93,9 @@ describe('a legacy size where two byes meet', () => {
 describe('the order (Call 6)', () => {
   it('Auto, size 8, one in: "Need at least 2", not the bye sentence', () => {
     expect(refusalOf({ bracketSize: 8 }, 1)).toEqual({
-      statusCode: 400,
-      error: 'Bad Request',
+      code: 'bracket_needs_two',
       message: 'Need at least 2 fighters to generate a bracket',
+      fighterCount: 1,
     });
   });
 
