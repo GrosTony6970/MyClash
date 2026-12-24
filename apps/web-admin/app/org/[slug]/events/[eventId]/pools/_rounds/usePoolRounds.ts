@@ -20,8 +20,9 @@ export function roundOfAddress(asked: string | null, rounds: number): PoolRound 
  * (`GET …/pool-rounds`), and the round shown, kept in the address (`?round=2`; the hash stays the
  * tab's). A Tournament of one round reads nothing: the page is the one of before.
  *
- * The race named: a read that answers after a newer one started is dropped. Round 1's last bout
- * ending while round 2 is open is `RoundBeforeWatch`'s.
+ * The race named: a read that answers after a newer one started is dropped. So a write of a Tournament
+ * she left reads nothing here: its read would be the newest, and drop the one of the Tournament shown.
+ * Round 1's last bout ending while round 2 is open is `RoundBeforeWatch`'s.
  */
 export function usePoolRounds(tournamentId: string, rounds: number) {
   const router = useRouter();
@@ -29,10 +30,15 @@ export function usePoolRounds(tournamentId: string, rounds: number) {
   const [read, setRead] = useState<{ tournamentId: string; states: PoolRoundState[] } | null>(null);
   const [picked, setPicked] = useState<PoolRound | null>(null);
   const latest = useRef(0);
+  const shown = useRef(tournamentId);
   useEffect(forgetLanded, [searchParams]);
+  // Before the read below.
+  useEffect(() => {
+    shown.current = tournamentId;
+  }, [tournamentId]);
 
   const reload = useCallback(() => {
-    if (!tournamentId || rounds < 2) return;
+    if (!tournamentId || rounds < 2 || shown.current !== tournamentId) return;
     const at = ++latest.current;
     void apiRequest<PoolRoundState[]>(
       apiUrl,

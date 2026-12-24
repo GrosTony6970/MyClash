@@ -4351,6 +4351,9 @@ export const organizer = {
     },
     page: {
       sectionsAria: 'Sections des poules',
+      saidOfAnother: '{where} : {message}',
+      questionWaits:
+        'Rien n’a été changé. Il y a d’abord une question : appuyez de nouveau sur cette page-là.',
       toBracket: 'Tableau →',
       refereeImpossibleTitle: '⛔ Arbitres qui ne peuvent pas tenir leur poste (règle stricte)',
       refereeDiscouragedTitle: '⚠ Postes d’arbitre à confirmer',

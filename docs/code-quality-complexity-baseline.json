@@ -504,7 +504,7 @@
     "apps/web-admin/app/org/[slug]/events/[eventId]/pools/_tabs/StandingsTab.tsx:120",
     "apps/web-admin/app/org/[slug]/events/[eventId]/pools/_tabs/StandingsTab.tsx:377",
     "apps/web-admin/app/org/[slug]/events/[eventId]/pools/_tabs/_components/PoolTimelineGrid.tsx:93",
-    "apps/web-admin/app/org/[slug]/events/[eventId]/pools/page.tsx:136",
+    "apps/web-admin/app/org/[slug]/events/[eventId]/pools/page.tsx:137",
     "apps/web-admin/app/org/[slug]/events/[eventId]/print/page.tsx:110",
     "apps/web-admin/app/org/[slug]/events/[eventId]/referees/_components/AssignmentDiagnosticsPanel.tsx:73",
     "apps/web-admin/app/org/[slug]/events/[eventId]/referees/_components/AvailabilityChips.tsx:84",

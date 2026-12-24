@@ -42,19 +42,18 @@ export function ReserveButton({
   name,
   team,
   disabled,
+  said,
   onChanged,
-}: {
-  poolId: string;
-  entrantId: string;
-  name: string;
-  /** A team Tournament: what waits, and a refusal that names a Fighter, are said of a team. */
-  team: boolean;
+}: ReserveSeat & {
   disabled: boolean;
+  /** A message, named when the page shows another round by now (`useShownView`). */
+  said: (message: string) => string;
   onChanged: () => void;
 }) {
   const { t } = useI18n();
   const { answer, setAnswer, busy, ask, replace } = useReserve(
     { poolId, entrantId, name, team },
+    said,
     onChanged,
   );
 
@@ -115,16 +114,17 @@ function replacedWords(
     : t('organizer.pools.rounds.replaced', { reserve: reserve.name });
 }
 
-/** The seat "Replace" is on; `team`: a team Tournament's (slice 6 part 2). */
+/** The seat "Replace" is on. */
 interface ReserveSeat {
   poolId: string;
   entrantId: string;
   name: string;
+  /** A team Tournament (slice 6 part 2): what waits, and a refusal that names a Fighter, are said of a team. */
   team: boolean;
 }
 
 /** Who would take the seat, and the write that gives it to them. */
-function useReserve(seat: ReserveSeat, onChanged: () => void) {
+function useReserve(seat: ReserveSeat, said: (message: string) => string, onChanged: () => void) {
   const { poolId, entrantId, name, team } = seat;
   const { t } = useI18n();
   const toast = useToast();
@@ -138,12 +138,12 @@ function useReserve(seat: ReserveSeat, onChanged: () => void) {
     setBusy(false);
     if (!r.ok) {
       const message = refusalSentence(r, t, t('admin.common.saveFailed'), team);
-      if (message) toast.error(message);
+      if (message) toast.error(said(message));
       return;
     }
     if (r.data.why === 'ok') return setAnswer(r.data);
     const why = r.data.why;
-    toast.error(t((team ? TEAM_WAITS[why] : undefined) ?? WAITS[why], { name }));
+    toast.error(said(t((team ? TEAM_WAITS[why] : undefined) ?? WAITS[why], { name })));
   }
 
   async function replace(
@@ -158,11 +158,11 @@ function useReserve(seat: ReserveSeat, onChanged: () => void) {
     setBusy(false);
     setAnswer(null);
     if (r.ok) {
-      toast.success(replacedWords(t, reserve, moveUp));
+      toast.success(said(replacedWords(t, reserve, moveUp)));
       return onChanged();
     }
     const message = refusalSentence(r, t, t('admin.common.saveFailed'), team);
-    if (message) toast.error(message);
+    if (message) toast.error(said(message));
   }
 
   return { answer, setAnswer, busy, ask, replace };

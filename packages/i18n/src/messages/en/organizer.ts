@@ -4393,6 +4393,11 @@ export const organizer = {
     },
     page: {
       sectionsAria: 'Pools sections',
+      // An answer that came after the reader opened another round or Tournament (ruling 1089): {where} is
+      // "Longsword" or "Longsword · Round 2".
+      saidOfAnother: '{where}: {message}',
+      questionWaits:
+        'Nothing was changed. There is a question to answer first: press again on that page.',
       toBracket: 'Bracket →',
       refereeImpossibleTitle: '⛔ Referees who cannot take their duty (hard rule)',
       refereeDiscouragedTitle: '⚠ Referee duties that need confirmation',

@@ -40,6 +40,7 @@ import { OverBlockNotice, type OverBlock } from '@/components/OverBlockNotice';
 import { RoundPanel } from './_rounds/RoundPanel';
 import { RoundSwitch } from './_rounds/RoundSwitch';
 import { usePoolRounds } from './_rounds/usePoolRounds';
+import { useShownView } from './_rounds/useShownView';
 import { POOL_SIZES, POOL_TARGET_DEFAULT, type PhaseType } from '@myclash/types/tournament-format';
 import { TeamSpreadChoice } from './TeamSpreadChoice';
 import { recordConflictCheck, type ConflictChecks } from './conflict-checks';
@@ -172,6 +173,13 @@ export default function PoolsPage() {
   const poolRounds = format.poolRounds;
   const rounds = usePoolRounds(selectedTournament, poolRounds);
   const round = rounds.round;
+  // What this render shows: an answer that comes after a switch finds another one (`useShownView`).
+  const view = useShownView({
+    tournamentId: selectedTournament,
+    tournamentName: selectedTournamentObj?.name ?? '',
+    round,
+    rounds: poolRounds,
+  });
   const laterRound = round > 1;
   const laterRoundUndrawn = laterRound && rounds.state?.state !== 'drawn';
   const [pools, setPools] = useState<Pool[] | null>(null);
@@ -284,7 +292,13 @@ export default function PoolsPage() {
 
   // ── Load existing pools ─────────────────────────────────────────────────────
 
+  /**
+   * The view this function was made for, read again. A view she left is not: it is read when she opens it.
+   * Which of two answers is painted: `useShownView`.
+   */
   async function loadPools(tournamentId: string, signal?: AbortSignal) {
+    if (!view.isShown()) return;
+    const keeps = view.startRead();
     const [poolsRes, unassignedRes] = await Promise.all([
       apiRequest<Pool[] | PoolsResponse>(apiUrl, `/api/v1/tournaments/${tournamentId}/pools`, {
         signal,
@@ -297,6 +311,7 @@ export default function PoolsPage() {
         { signal },
       ),
     ]);
+    if (!keeps()) return;
 
     if (poolsRes.ok) {
       const data = poolsRes.data;
@@ -339,6 +354,11 @@ export default function PoolsPage() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- resets the per-Tournament view on a switch, before the fetch below
     setPools(null);
     setOutFollowFailed(false);
+    // What was said or asked about the last view goes with it: a yes would go to this one.
+    setError(null);
+    setLockBanner(null);
+    setShowForceConfirm(false);
+    setFoughtAtStake(null);
     void loadPools(selectedTournament, controller.signal);
     // Checked whenever a Tournament's pools load, not only after an edit here:
     // a referee set on a Match or a bout moved on the grid makes a clash without
@@ -350,6 +370,26 @@ export default function PoolsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedTournament, apiUrl, round]);
 
+  // ── What a late answer may say ──────────────────────────────────────────────
+
+  /** What failed, under the page it is about; and a toast, which names that page once she left it. */
+  function sayFailure(message: string) {
+    if (view.isShown()) setError(message);
+    toast.error(view.said(message));
+  }
+
+  /** What a seat edit or a rename says: under its page, or in a toast that names it. */
+  function sayEdit(message: string | null) {
+    if (view.isShown()) setError(message);
+    else if (message) toast.error(view.said(message));
+  }
+
+  /** Did the follow of the out entrants fail (Call 27)? Said on its own page, or in a toast. */
+  function sayFollow(failed: boolean | undefined) {
+    if (view.isShown()) setOutFollowFailed(failed === true);
+    else if (failed) toast.error(view.said(t('admin.common.outFollowFailed')));
+  }
+
   // ── Generate pools ──────────────────────────────────────────────────────────
 
   /**
@@ -360,12 +400,16 @@ export default function PoolsPage() {
    * reset meanwhile: the first confirm, which sends 0. Pools exist, by their code,
    * which only an unforced call gets: the first confirm too. Any other refusal is
    * said: asked again, it would be refused again, for ever.
+   *
+   * On another page by now, she is told that a question waits and is not asked it: her yes would
+   * overwrite the Pools of the Tournament now shown.
    */
   function asksToConfirm(refusal: ApiFailure): boolean {
     const fought = foughtBoutsAtStake(refusal);
-    if (fought) setFoughtAtStake(fought);
-    else if (fought === 0 || codeOf(refusal) === 'pool_phase_exists') setShowForceConfirm(true);
-    else return false;
+    if (fought === null && codeOf(refusal) !== 'pool_phase_exists') return false;
+    if (!view.isShown()) toast.error(view.said(t('organizer.pools.page.questionWaits')));
+    else if (fought) setFoughtAtStake(fought);
+    else setShowForceConfirm(true);
     return true;
   }
 
@@ -421,20 +465,18 @@ export default function PoolsPage() {
         return;
       }
 
-      setExistingPhase(true);
-      setOutFollowFailed(r.data.outFollowFailed === true);
+      if (view.isShown()) setExistingPhase(true);
+      sayFollow(r.data.outFollowFailed);
       setOverBlock({ tournamentId: selectedTournament, over: r.data.overBlock ?? null });
       await loadPools(selectedTournament);
 
       // Check conflicts
       await checkConflicts();
 
-      // Pools just created — take the operator straight to the matches view.
-      selectTab('matches');
+      // Pools just created — take the operator straight to the matches view, unless she left them.
+      if (view.isShown()) selectTab('matches');
     } catch (err) {
-      const message = err instanceof Error ? err.message : t('admin.common.poolGenerationFailed');
-      setError(message);
-      toast.error(message);
+      sayFailure(err instanceof Error ? err.message : t('admin.common.poolGenerationFailed'));
     } finally {
       setGenerating(false);
     }
@@ -457,13 +499,11 @@ export default function PoolsPage() {
         if (message) throw new Error(message);
         return;
       }
-      toast.success(t('admin.common.poolDeletedToast'));
+      toast.success(view.said(t('admin.common.poolDeletedToast')));
       setPendingDeletePoolId(null);
       if (selectedTournament) await loadPools(selectedTournament);
     } catch (err) {
-      const message = err instanceof Error ? err.message : t('admin.common.couldNotDeletePool');
-      setError(message);
-      toast.error(message);
+      sayFailure(err instanceof Error ? err.message : t('admin.common.couldNotDeletePool'));
     } finally {
       setLifecycleBusy(false);
     }
@@ -487,15 +527,12 @@ export default function PoolsPage() {
         if (message) throw new Error(message);
         return;
       }
-      toast.success(t('admin.common.allPoolsDeletedToast'));
+      toast.success(view.said(t('admin.common.allPoolsDeletedToast')));
       setPendingDeleteAll(false);
-      setExistingPhase(false);
+      if (view.isShown()) setExistingPhase(false);
       await loadPools(selectedTournament);
     } catch (err) {
-      const message =
-        err instanceof Error ? err.message : t('admin.common.couldNotClearPoolLayout');
-      setError(message);
-      toast.error(message);
+      sayFailure(err instanceof Error ? err.message : t('admin.common.couldNotClearPoolLayout'));
     } finally {
       setLifecycleBusy(false);
     }
@@ -517,13 +554,11 @@ export default function PoolsPage() {
         if (message) throw new Error(message);
         return;
       }
-      toast.success(t('admin.common.poolAddedToast', { name: r.data.name }));
-      setExistingPhase(true);
+      toast.success(view.said(t('admin.common.poolAddedToast', { name: r.data.name })));
+      if (view.isShown()) setExistingPhase(true);
       await loadPools(selectedTournament);
     } catch (err) {
-      const message = err instanceof Error ? err.message : t('admin.common.couldNotAddEmptyPool');
-      setError(message);
-      toast.error(message);
+      sayFailure(err instanceof Error ? err.message : t('admin.common.couldNotAddEmptyPool'));
     } finally {
       setLifecycleBusy(false);
     }
@@ -568,26 +603,27 @@ export default function PoolsPage() {
     say: (failure: ApiFailure) => string | null,
   ): boolean {
     if (r.ok) {
-      setLockBanner(null);
+      if (view.isShown()) setLockBanner(null);
       return true;
     }
     // A seat of the other kind of entrant is a mistake, not a locked Pool.
     const refusedKind = kindRefusal(r, t);
     if (refusedKind) {
-      setError(refusedKind);
+      sayEdit(refusedKind);
       return false;
     }
-    if (r.kind === 'http' && r.status === 409) {
+    if (r.kind === 'http' && r.status === 409 && view.isShown()) {
       setLockBanner(failureMessage(r, t, t('admin.common.poolLockedScoringStarted')));
       return false;
     }
-    setError(say(r));
+    sayEdit(say(r));
     return false;
   }
 
   /** The second answer says why it failed; the first call may have done half all the same. */
   function addHalfDoneWords() {
     const halfDone = t(words.seatEditFailed);
+    if (!view.isShown()) return sayEdit(halfDone);
     setError((said) => (said && said !== halfDone ? `${said} ${halfDone}` : halfDone));
   }
 
@@ -613,7 +649,7 @@ export default function PoolsPage() {
         r,
         (failure) => seatRefusal(failure, t) ?? failureMessage(failure, t, t(words.seatEditFailed)),
       );
-      if (r.ok) setOutFollowFailed(r.data.outFollowFailed === true);
+      if (r.ok) sayFollow(r.data.outFollowFailed);
       if (again && !ok) addHalfDoneWords();
       await loadPools(selectedTournament);
       await checkConflicts();
@@ -1026,6 +1062,7 @@ export default function PoolsPage() {
                               name={nameOrUnknown(m.name, 'fighter', t)}
                               team={seatKind === 'team'}
                               disabled={isReadOnly || editBusy}
+                              said={view.said}
                               onChanged={roundChanged}
                             />
                           )}
@@ -1051,14 +1088,16 @@ export default function PoolsPage() {
           <aside className="sticky top-6 self-start space-y-4 rounded-lg border border-border bg-surface p-4">
             {laterRound ? (
               rounds.state && (
+                // A panel per view: its picks, its question and its warning are of one round.
                 <RoundPanel
+                  key={view.key}
+                  page={{ view, onChanged: roundChanged }}
                   tournamentId={selectedTournament}
                   state={rounds.state}
                   drawnAt={poolsRead?.rounds.find((r) => r.round === round)?.drawnAt ?? null}
                   readOnly={isReadOnly}
                   team={seatKind === 'team'}
                   names={names}
-                  onChanged={roundChanged}
                 />
               )
             ) : (

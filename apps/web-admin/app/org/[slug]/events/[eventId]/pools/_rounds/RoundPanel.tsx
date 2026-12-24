@@ -11,7 +11,7 @@ import { sizeBody, type DrawChoices, type RoundSize } from './round-actions';
 const SIZE_BOUNDS = { min: POOL_SIZES.min, max: POOL_SIZES.max };
 import { ChoiceFields } from './ChoiceFields';
 import { TiePick, tiesPicked } from './TiePick';
-import { useRoundWrites } from './useRoundWrites';
+import { useRoundWrites, type RoundPage } from './useRoundWrites';
 import { OverBlockNotice } from '@/components/OverBlockNotice';
 import { useTiePicks } from './useTiePicks';
 
@@ -23,6 +23,8 @@ const NO_SIZE: RoundSize = {
 const DEFAULT_CHOICES: DrawChoices = { how: 'balanced', keepMetApart: true, keepClubsApart: true };
 
 interface RoundPanelProps {
+  /** The page and the view this panel is of: what a late answer asks about. */
+  page: RoundPage;
   tournamentId: string;
   state: PoolRoundState;
   /** The round's `drawnAt` as the Pools read gave it: sent back as it came for a new draw. */
@@ -31,7 +33,6 @@ interface RoundPanelProps {
   /** A team Tournament: its teams go on, and no club is kept apart (rulings 1427, 1433). */
   team: boolean;
   names: { nameOf: (id: string) => string; poolNameOf: (id: string) => string | null };
-  onChanged: () => void;
 }
 
 /**
@@ -40,17 +41,17 @@ interface RoundPanelProps {
  * "Draw round 2", closed with its reason until the round before is over and every tie picked.
  */
 export function RoundPanel({
+  page,
   tournamentId,
   state,
   drawnAt,
   readOnly,
   team,
   names,
-  onChanged,
 }: RoundPanelProps) {
   const { t } = useI18n();
   const tie = useTiePicks(state);
-  const writes = useRoundWrites(tournamentId, state.round, onChanged, tie.next, team);
+  const writes = useRoundWrites(tournamentId, state.round, page, tie.next, team);
   const [size, setSize] = useState(NO_SIZE);
   const [choices, setChoices] = useState(DEFAULT_CHOICES);
   const tiered = state.tiers !== null;

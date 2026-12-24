@@ -5336,9 +5336,17 @@ refuses a slot without one of its keys.
   under the locks and answers `done` with nothing written. So the requests that went with the old bouts
   are recorded and told, the rules stamped, the Fighters told and the bouts of an entrant who is out
   forfeited, once. A preparation is sent once: it tells nobody, and preparing again repairs it. What stays
-  open is the bracket's list. When every try is lost, two things more are left undone: the Fighters are
-  not told their new Pool, and the new bouts of an entrant who is out are not forfeited. The Pools page
-  reads the round again after every refusal and every fault, and shows it under the message.
+  open is the bracket's list, but that a draw never writes again after a round deleted between two tries:
+  it answers a failure. When every try is lost, two things more are left undone: the Fighters are not
+  told their new Pool, and the new bouts of an entrant who is out are not forfeited. The Pools page reads
+  the round again whatever the answer, before the question about fought bouts too, and shows it under the
+  message.
+- **A late answer on the Pools page** (ruling 1089; `_rounds/useShownView.ts`). A draw or a Generate can
+  be answered 18 seconds after the press, and Marie may have opened another round or Tournament by then.
+  A read is painted only over the Tournament and the round it was made for; of two reads of one view, the
+  one that started later wins. A message about the view she left names it ("Longsword · Round 2: …"), and
+  a question of that view is not asked: she is told to press again on that page, since her yes would go to the
+  Tournament now shown.
 - **After the draw** the Pools page compares the round with the ranking at each read
   (`roundAgreement`): a round 1 result corrected meanwhile shows "no longer agrees", and nobody
   moves until a new draw. Until a Fighter's first bout of the round starts, and while the round is
