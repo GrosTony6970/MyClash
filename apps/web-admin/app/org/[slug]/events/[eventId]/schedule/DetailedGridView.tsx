@@ -33,6 +33,9 @@ interface Props {
 
   matches: ScheduleMatch[];
   conflictMatchIds: Set<string>;
+  pinnedIds: ReadonlySet<string>;
+  readOnly: boolean;
+  onFree: (matchIds: string[]) => void;
   savingMatchId: string | null;
   slug: string;
   eventId: string;
@@ -67,6 +70,9 @@ export function DetailedGridView({
   slotOf,
   matches,
   conflictMatchIds,
+  pinnedIds,
+  readOnly,
+  onFree,
   savingMatchId,
   slug,
   eventId,
@@ -111,6 +117,9 @@ export function DetailedGridView({
           slotOf={slotOf}
           rowFor={rowFor}
           conflictMatchIds={conflictMatchIds}
+          pinnedIds={pinnedIds}
+          readOnly={readOnly}
+          onFree={onFree}
           savingMatchId={savingMatchId}
           slug={slug}
           eventId={eventId}

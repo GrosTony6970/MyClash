@@ -1,16 +1,18 @@
 import type { SchedulerMatch } from './match-scheduler';
 
 /**
- * The bouts that have started, as the scheduler sees them: they keep their piste and their time
- * (ADR-020), and the bouts that wait are laid around them. Pure: no reads.
+ * The bouts the scheduler leaves where they are: those that have started, and those placed by hand
+ * (`pinned`, ruling 1852). The others are laid around them (ADR-020). Pure: no reads.
  */
 
-/** The piste and the time a bout that has started holds (epoch ms). */
+/** The piste and the time such a bout holds (epoch ms). */
 export interface HeldWindow {
   matchId: string;
   liceId: string;
   startMs: number;
   endMs: number;
+  /** Placed by hand, and not started: it holds its place, and its Pool has not begun for it. */
+  pinned?: true;
 }
 
 interface Span {
@@ -87,6 +89,7 @@ export function placeUnits(
     if (unit.poolId === null || toLay[i] === 0) return undefined;
     return unit.matches
       .flatMap((m) => held.byMatch.get(m.id) ?? [])
+      .filter((window) => !window.pinned)
       .reduce<HeldWindow | undefined>((a, b) => (a && a.endMs >= b.endMs ? a : b), undefined);
   });
   const movedOnto = new Set(

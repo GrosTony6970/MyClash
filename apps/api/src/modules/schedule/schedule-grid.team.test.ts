@@ -36,11 +36,12 @@ const bout = (id: string, phase: string, sides: Record<string, string | null>) =
   winner_team_id: null,
   end_reason: null,
   planned_duration_override_minutes: null,
+  pinned: true,
   ...sides,
 });
 
 const SELECT =
-  'id, match_number_label, status, lice_id, scheduled_at, started_at, ended_at, phase_id, pool_id, bracket_slot_id, swiss_round_id, red_registration_id, blue_registration_id, red_team_id, blue_team_id, winner_registration_id, winner_team_id, end_reason, planned_duration_override_minutes';
+  'id, match_number_label, status, lice_id, scheduled_at, started_at, ended_at, phase_id, pool_id, bracket_slot_id, swiss_round_id, red_registration_id, blue_registration_id, red_team_id, blue_team_id, winner_registration_id, winner_team_id, end_reason, planned_duration_override_minutes, pinned';
 
 function boardOf(matches: Array<Record<string, unknown>>) {
   return mockSupabase({

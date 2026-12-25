@@ -78,6 +78,12 @@ describe('the writers of a pool round', () => {
     expect(body.split('update public.phases')).toHaveLength(2);
   });
 
+  it('a bout remade in its place keeps the mark of a hand (0355)', () => {
+    expect(functionStatement(sql, 'write_pool_round')).toContain(
+      'old.planned_duration_override_minutes, old.pinned)',
+    );
+  });
+
   it('write_pool_round is the one function of its name: the old signature is dropped', () => {
     expect(text).toContain(
       'drop function if exists public.write_pool_round(uuid, timestamptz, integer, uuid, jsonb, jsonb);',

@@ -3,9 +3,10 @@
 import type { BlockDiagnostic } from '@myclash/types';
 import { useI18n } from '@myclash/next-i18n/client';
 
-/** Generate laid bouts in this bar, or had none to lay since all have started: nothing to fix. */
+/** Generate laid bouts in this bar, or had none to lay since all of them stay: nothing to fix. */
 export function isBlockFine(d: BlockDiagnostic): boolean {
-  return d.scheduledMatches > 0 || (d.fetchedMatches > 0 && d.startedMatches === d.fetchedMatches);
+  const staying = d.startedMatches + d.pinnedMatches;
+  return d.scheduledMatches > 0 || (d.fetchedMatches > 0 && staying === d.fetchedMatches);
 }
 
 function markOf(d: BlockDiagnostic): string {
@@ -37,6 +38,8 @@ export function GenerateBlockLines({
           })}
           {d.startedMatches > 0 &&
             t('organizer.schedulePage.planner.diagStarted', { count: d.startedMatches })}
+          {d.pinnedMatches > 0 &&
+            t('organizer.schedulePage.planner.diagPinned', { count: d.pinnedMatches })}
           {d.fetchedMatches === 0 && t('organizer.schedulePage.planner.diagNoMatches')}
           {d.fetchedMatches > 0 &&
             d.licesAvailable === 0 &&

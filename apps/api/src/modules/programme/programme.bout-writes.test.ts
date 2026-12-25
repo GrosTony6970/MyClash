@@ -13,8 +13,8 @@ import { ProgrammeService } from './programme.service';
  * against the LAST definition of the function.
  */
 
-// No bout has started here; `programme.started-bouts.test.ts` reads the started ones.
-vi.mock('./started-bouts', () => ({ readStartedBouts: vi.fn().mockResolvedValue([]) }));
+// No bout is held here; `programme.started-bouts.test.ts` and its pinned twin read those.
+vi.mock('./held-bouts', () => ({ readHeldBouts: vi.fn().mockResolvedValue([]) }));
 
 vi.mock('../schedule/match-lengths', async (importOriginal) => ({
   ...(await importOriginal<typeof MatchLengths>()),

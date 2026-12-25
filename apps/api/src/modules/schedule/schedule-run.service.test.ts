@@ -52,9 +52,9 @@ describe('ScheduleRunService.saveRun', () => {
       ['id', ['m-1', 'm-2', 'm-3']],
     ]);
     expect(placement.placeMatches).toHaveBeenCalledExactlyOnceWith(EVENT, [
-      { matchId: 'm-1', liceId: 'L1', scheduledAt: iso('10:43:00') },
-      { matchId: 'm-2', liceId: 'L1', scheduledAt: iso('10:50:10') },
-      { matchId: 'm-3', liceId: 'L2', scheduledAt: iso('10:43:00') },
+      { matchId: 'm-1', liceId: 'L1', scheduledAt: iso('10:43:00'), pinned: true },
+      { matchId: 'm-2', liceId: 'L1', scheduledAt: iso('10:50:10'), pinned: true },
+      { matchId: 'm-3', liceId: 'L2', scheduledAt: iso('10:43:00'), pinned: true },
     ]);
     expect(result).toEqual({ placed: 3 });
   });
@@ -83,18 +83,21 @@ describe('ScheduleRunService.saveRun', () => {
         liceId: 'L1',
         scheduledAt: iso('11:00:00'),
         plannedDurationOverrideMinutes: 7,
+        pinned: true,
       },
       {
         matchId: 'm-2',
         liceId: 'L1',
         scheduledAt: iso('11:07:30'),
         plannedDurationOverrideMinutes: 7,
+        pinned: true,
       },
       {
         matchId: 'm-3',
         liceId: 'L1',
         scheduledAt: iso('11:15:00'),
         plannedDurationOverrideMinutes: 7,
+        pinned: true,
       },
     ]);
   });
@@ -133,6 +136,7 @@ describe('ScheduleRunService.saveRun', () => {
       liceId: 'L1',
       scheduledAt: iso('11:06:30'),
       plannedDurationOverrideMinutes: null,
+      pinned: true,
     });
     expect(byId['s-2']?.['scheduledAt']).toBe(iso('11:11:30'));
     expect(placed().map((p) => p['plannedDurationOverrideMinutes'])).toEqual([

@@ -229,6 +229,8 @@ export class MatchesService {
         red_registration_id: dto.redRegistrationId,
         blue_registration_id: dto.blueRegistrationId,
         scheduled_at: dto.scheduledAt ?? null,
+        // Made with a place: the hand that made it put it there (0355 unpins one with half a place).
+        pinned: Boolean(dto.liceId && dto.scheduledAt),
         // A copy of its own Tournament's rules, as a generated bout (this door stamped TF_v1).
         ...(await matchRulesetForPhase(this.supabase.service, dto.phaseId)),
         match_number_label: dto.matchNumberLabel ?? null,
@@ -445,7 +447,7 @@ export class MatchesService {
    */
   async scheduleMatch(matchId: string, liceId: string | null, scheduledAt: string | null) {
     await this.placement.placeMatches(await this.eventIdOfMatch(matchId), [
-      { matchId, liceId, scheduledAt },
+      { matchId, liceId, scheduledAt, pinned: true },
     ]);
 
     const { data, error } = await this.supabase.service

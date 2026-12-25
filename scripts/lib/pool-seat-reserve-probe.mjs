@@ -74,7 +74,7 @@ const card = (q, w, who, voided = false) =>
 async function roundOf(q, w) {
   const bouts =
     await q`SELECT m.id, m.red_registration_id AS red, m.blue_registration_id AS blue, m.status,
-                   m.lice_id AS lice, m.scheduled_at AS at, m.match_number_label AS label,
+                   m.lice_id AS lice, m.scheduled_at AS at, m.pinned, m.match_number_label AS label,
                    (SELECT count(*)::int FROM referee_assignments ra WHERE ra.match_id = m.id) AS duties
               FROM matches m WHERE m.phase_id = ${w.r2} AND m.pool_id <> ${w.open}`;
   const seats = await q`SELECT pm.registration_id AS id FROM pool_members pm
@@ -104,13 +104,14 @@ async function replaced({ watch, check, event }) {
     said(result),
   );
   check(
-    "Cleo's bout is new, on Ann's piste, time and referee, with its label, to be fought",
+    "Cleo's bout is new, on Ann's piste, time and referee, with its label and its pin, to be fought",
     v?.round.bouts.length === 1 &&
       bout.id !== v.w.bout &&
       bout.red === v.w.reg.cleo &&
       bout.blue === v.w.reg.ben &&
       bout.lice === v.w.lice &&
       bout.at !== null &&
+      bout.pinned === true &&
       bout.duties === 1 &&
       bout.label === 'L1-P5-M1' &&
       bout.status === 'scheduled',

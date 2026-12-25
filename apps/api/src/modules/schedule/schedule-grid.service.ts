@@ -265,6 +265,7 @@ export class ScheduleGridService {
         // five minutes, which agreed with itself and with no organiser.
         durationMinutes: plannedLengthOf(lengths, m.id),
         plannedDurationOverrideMinutes: m.planned_duration_override_minutes,
+        pinned: m.pinned,
         phaseType: phase?.type ?? null,
         poolId: m.pool_id,
         poolName: pool?.name ?? null,

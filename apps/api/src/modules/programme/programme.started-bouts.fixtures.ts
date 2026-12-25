@@ -65,6 +65,7 @@ export const bout = (id: string, over: SupabaseRow = {}): SupabaseRow => ({
   scheduled_at: null,
   planned_duration_override_minutes: null,
   bracket_slot_id: null,
+  pinned: false,
   ...over,
 });
 

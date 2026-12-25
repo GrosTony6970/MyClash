@@ -1190,6 +1190,11 @@
       "hits": 3,
       "why": "`generate_pools` again (ruling 1088), its writes of 0348 unchanged: each seat and each bout side in the column of the Tournament's kind (a team, or a Registration)"
     },
+    "packages/db/migrations/0355_pinned_matches.sql": {
+      "verdict": "side-key",
+      "hits": 32,
+      "why": "`replace_pool_seat` (0328) and `write_pool_round` (0353) again, their reads and writes of the sides unchanged: both now copy the pin of the bout they replace"
+    },
     "packages/db/migrations/0353_draw_round_answer_lost.sql": {
       "verdict": "side-key",
       "hits": 15,

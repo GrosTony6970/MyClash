@@ -148,7 +148,7 @@ describe('Apply of a draft saved before the id check', () => {
 
     expect(filtersFor(supabase.from, 'matches', 'in')).toEqual([['id', [MATCH]]]);
     expect(placement.placeMatches).toHaveBeenLastCalledWith(EVENT, [
-      { matchId: MATCH, liceId: LICE, scheduledAt: AT },
+      { matchId: MATCH, liceId: LICE, scheduledAt: AT, pinned: true },
     ]);
   });
 });

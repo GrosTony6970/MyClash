@@ -77,6 +77,7 @@ const BOUT_DEFAULTS = {
   red_round_wins: 0,
   blue_round_wins: 0,
   awaiting_round_advance: false,
+  pinned: false,
   earlier_rules_ids: [],
 };
 

@@ -495,8 +495,18 @@ describe('PhasesService', () => {
         // leave half a Pool moved.
         expect(placement.placeMatches).toHaveBeenCalledTimes(1);
         expect(placement.placeMatches).toHaveBeenCalledWith('event-1', [
-          { matchId: 'm-1', liceId: 'lice-1', scheduledAt: '2026-05-21T10:05:00.000Z' },
-          { matchId: 'm-2', liceId: 'lice-1', scheduledAt: '2026-05-21T10:10:00.000Z' },
+          {
+            matchId: 'm-1',
+            liceId: 'lice-1',
+            scheduledAt: '2026-05-21T10:05:00.000Z',
+            pinned: true,
+          },
+          {
+            matchId: 'm-2',
+            liceId: 'lice-1',
+            scheduledAt: '2026-05-21T10:10:00.000Z',
+            pinned: true,
+          },
         ]);
       });
 

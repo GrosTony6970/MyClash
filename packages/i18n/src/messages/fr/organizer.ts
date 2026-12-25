@@ -3402,7 +3402,7 @@ export const organizer = {
       resetConfirmLabel: 'Tout réinitialiser',
       generateConfirmTitle: 'Générer le programme ?',
       generateConfirmDescription:
-        "Les matchs qui n'ont pas encore commencé recevront une heure de début et une lice d'après le programme enregistré. Leur heure et leur lice actuelles seront écrasées. Les matchs commencés ou terminés restent où ils sont.",
+        "Les matchs qui n'ont pas encore commencé recevront une heure de début et une lice d'après le programme enregistré. Leur heure et leur lice actuelles seront écrasées. Les matchs commencés, terminés ou placés à la main (📌) restent où ils sont.",
       generateConfirmLabel: 'Générer',
       generatedCount: '{count} matchs générés.',
       generatedNothing:
@@ -3410,6 +3410,7 @@ export const organizer = {
       diagNoMatches: ' · aucun match dans cette compétition — le tirage a-t-il été effectué ?',
       diagNoLices: ' · le bloc demande 0 lice',
       diagStarted: ' · commencés ou terminés, laissés en place : {count}',
+      diagPinned: ' · placés à la main, laissés en place : {count}',
       poolRoundOverlaps:
         '{bar} commence avant la fin du tour de poules précédent : ses combattants ne sont pas encore connus.',
       tournamentWarning: {
@@ -3480,6 +3481,9 @@ export const organizer = {
       groupScheduleFailedPrefix: 'Échec de la programmation groupée :',
       saveFailedPrefix: 'Modification non enregistrée :',
       saveFailedOffline: 'Le serveur est injoignable.',
+      pinFree: 'Libérer {label}',
+      pinTitle:
+        'Placé à la main : {count}. « Générer la grille » le laisse là. Cliquez pour le libérer.',
       startedStay: "Un combat commencé garde sa lice et son heure. Rien n'a été déplacé.",
       partlyPlacedStarted:
         'Combats enregistrés à leur place : {applied} sur {total}. Un combat a commencé entre-temps et reste où il est : vérifiez le planning.',

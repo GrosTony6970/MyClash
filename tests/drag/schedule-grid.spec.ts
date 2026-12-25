@@ -114,7 +114,7 @@ test.describe('schedule grid drag layer', () => {
     expect(rows.map((r) => r['matchId'])).toEqual([MATCH_1]);
     // A piste and an instant, both present. A drop sending only one would move
     // the card on screen and half-move it in the database.
-    expect(Object.keys(rows[0]!).sort()).toEqual(['liceId', 'matchId', 'scheduledAt']);
+    expect(Object.keys(rows[0]!).sort()).toEqual(['liceId', 'matchId', 'pinned', 'scheduledAt']);
     expect(rows[0]!['liceId']).toBe(LICE_B);
     expect(typeof rows[0]!['scheduledAt']).toBe('string');
     expect(api.scheduleWrites()).toEqual([]);

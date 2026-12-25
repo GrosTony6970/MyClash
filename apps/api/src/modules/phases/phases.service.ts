@@ -2594,6 +2594,7 @@ export class PhasesService {
         matchId: u.matchId,
         liceId: u.liceId,
         scheduledAt: u.scheduledAt,
+        pinned: true,
       })),
     );
 

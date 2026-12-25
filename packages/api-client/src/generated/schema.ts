@@ -7964,6 +7964,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/events/{eventId}/schedule/free': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Free bouts placed by hand: they stay where they are, and the next Generate may place them again. */
+    post: operations['SchedulePlacementsController_freeBouts'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/events/{eventId}/schedule/run': {
     parameters: {
       query?: never;
@@ -12789,6 +12806,8 @@ export interface components {
       startTime: string;
       /** @enum {string} */
       mode: 'pool' | 'bracket-branch';
+      /** @enum {boolean} */
+      pinned?: true;
     };
     UpdateBlockLabelDto: {
       label: string | null;
@@ -13919,7 +13938,11 @@ export interface components {
         liceId: string | null;
         /** Format: date-time */
         scheduledAt: string | null;
+        pinned?: boolean;
       }[];
+    };
+    FreeBoutsDto: {
+      matchIds: string[];
     };
     ScheduleRunDto: {
       matchIds: string[];
@@ -26600,6 +26623,29 @@ export interface operations {
     requestBody: {
       content: {
         'application/json': components['schemas']['SchedulePlacementsDto'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  SchedulePlacementsController_freeBouts: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        eventId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['FreeBoutsDto'];
       };
     };
     responses: {

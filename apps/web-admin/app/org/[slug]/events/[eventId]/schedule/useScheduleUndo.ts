@@ -28,6 +28,8 @@ import type { ProgrammeBlockRow } from './schedule-types';
 export interface MatchPosition {
   liceId: string | null;
   scheduledAt: string | null;
+  /** Placed by hand (`true`) or freed (`false`). Left out, the server leaves the mark as it is. */
+  pinned?: boolean;
 }
 
 /** Enough to POST a deleted bar back. Never carries the old id — the re-created

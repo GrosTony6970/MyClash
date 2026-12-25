@@ -106,6 +106,45 @@ describe('scheduleMatches around the bouts that have started', () => {
   });
 });
 
+describe('scheduleMatches around a bracket bout placed by hand', () => {
+  it('sends only the bouts that wait for it after it', () => {
+    // Eight in round 1, four quarters, two semis, on two pistes. R1P1 is pinned at 16:00.
+    const bouts: SchedulerMatch[] = [];
+    for (const [round, count] of [
+      [1, 8],
+      [2, 4],
+      [3, 2],
+    ] as const) {
+      for (let p = 1; p <= count; p += 1) {
+        const id = `r${round}p${p}`;
+        bouts.push({
+          id,
+          redSideId: `${id}-red`,
+          blueSideId: `${id}-blue`,
+          estimatedDurationMinutes: 10,
+          bracketRound: round,
+          bracketPosition: p,
+          fedBy: round === 1 ? [] : [`r${round - 1}p${2 * p - 1}`, `r${round - 1}p${2 * p}`],
+        });
+      }
+    }
+    const startMs = Date.parse('2026-04-25T16:00:00.000Z');
+    const pin = { matchId: 'r1p1', liceId: 'lice-1', startMs, endMs: startMs + 600_000 };
+    const { scheduledMatches } = scheduleMatches(bouts, makeLices(2), {
+      startTime: START,
+      midRestMinutes: 0,
+      transitionMinutes: 0,
+      poolAffinity: 'bracket-branch',
+      held: [{ ...pin, pinned: true }],
+    });
+    const late = scheduledMatches
+      .filter((m) => m.scheduledAt >= '2026-04-25T16:00')
+      .map((m) => m.matchId);
+    expect(late.sort()).toEqual(['r2p1', 'r3p1']);
+    expect(scheduledMatches).toHaveLength(13);
+  });
+});
+
 describe('scheduleMatches', () => {
   // ── Basic scheduling ──────────────────────────────────────────────────────
 

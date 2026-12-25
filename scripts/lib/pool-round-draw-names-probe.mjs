@@ -26,7 +26,7 @@ const draw = (q, w, writes, seen = null, discard = 0) =>
 /** Round 2's bouts: id, sides, piste, time, and the duties on each. */
 const bouts = (q, w) =>
   q`SELECT m.id, m.red_registration_id AS red, m.blue_registration_id AS blue, m.lice_id AS lice,
-           m.scheduled_at AS at, (SELECT count(*)::int FROM referee_assignments ra
+           m.scheduled_at AS at, m.pinned, (SELECT count(*)::int FROM referee_assignments ra
                                    WHERE ra.match_id = m.id) AS duties
       FROM matches m WHERE m.phase_id = ${w.r2} ORDER BY m.match_number_label`;
 
@@ -92,12 +92,13 @@ async function refusals({ watch, check, event }) {
   );
   const [fresh] = a?.bouts ?? [];
   check(
-    'with the count, the bout is replaced: no old id, the old piste, time and referee, the new names',
+    'with the count, the bout is replaced: no old id, the old piste, time, pin and referee, the new names',
     a?.counted === 'done' &&
       a.bouts.length === 1 &&
       fresh.id !== a.w.bout &&
       fresh.lice === a.w.lice &&
       fresh.at !== null &&
+      fresh.pinned === true &&
       fresh.duties === 1 &&
       fresh.blue === a.w.reg.cleo,
     JSON.stringify(a?.bouts ?? again.error?.message),

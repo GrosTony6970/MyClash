@@ -63,7 +63,7 @@ import {
   type MatchKind,
 } from '../schedule/planned-length';
 import { readPartLices } from './part-lices';
-import { readStartedBouts } from './started-bouts';
+import { readHeldBouts } from './held-bouts';
 import { poolBottleneckMinutes } from './pool-bottleneck';
 import { poolBarsAfter, poolRoundOverlapWarnings } from './pool-round-overlaps';
 import {
@@ -1067,6 +1067,7 @@ export class ProgrammeService {
             fetchedMatches: 0,
             scheduledMatches: 0,
             startedMatches: 0,
+            pinnedMatches: 0,
             licesAvailable: blockLices.length,
           });
           // Empty block (no draw yet): place nothing, but keep its nominal
@@ -1074,20 +1075,24 @@ export class ProgrammeService {
           cursorByDay[block.dayIndex] = allocatedEndMin;
           continue;
         }
-        // The bouts that have started stay where they are; the others are laid around them
-        // (ADR-020). Read after this bar's bouts, so one that started in between is in it.
-        const startedBouts = await readStartedBouts(
+        // The bouts that have started, and those placed by hand, stay where they are; the others are
+        // laid around them (ADR-020). Read after this bar's bouts, so one that started in between is
+        // in it.
+        const heldBouts = await readHeldBouts(
           this.supabase.service,
           eventId,
           allLices.map((l) => l.id),
           sheet,
         );
-        const startedById = new Map(startedBouts.map((window) => [window.matchId, window]));
-        const started = matches.flatMap((m) => startedById.get(m.id) ?? []);
+        const heldById = new Map(heldBouts.map((window) => [window.matchId, window]));
+        const heldHere = matches.flatMap((m) => heldById.get(m.id) ?? []);
+        const started = heldHere.filter((window) => !window.pinned);
+        const pinnedMatches = heldHere.length - started.length;
         const waiting = matches.filter((m) => m.status === 'scheduled');
         // A bout fought with no time or piste holds none, and takes no part in the run.
-        const inRun = matches.filter((m) => m.status === 'scheduled' || startedById.has(m.id));
+        const inRun = matches.filter((m) => m.status === 'scheduled' || heldById.has(m.id));
         const startedMatches = matches.length - waiting.length;
+        const toLay = waiting.length - pinnedMatches;
         const tournamentId = block.competitionId;
         // Two bars can hold one part: the second lays its bouts again, and does not wait for them.
         const ofOtherBars = ({ matchId }: HeldWindow) => !inRun.some((m) => m.id === matchId);
@@ -1097,8 +1102,8 @@ export class ProgrammeService {
           Date.parse(blockStartIso),
           ...[...before.values()].filter(ofOtherBars).map((bout) => bout.endMs),
         );
-        for (const bout of started) before.set(bout.matchId, bout);
-        if (waiting.length === 0) {
+        for (const bout of heldHere) before.set(bout.matchId, bout);
+        if (toLay === 0) {
           // Nothing to lay: the bar stays where it is.
           blockDiagnostics.push({
             blockId: block.id,
@@ -1107,6 +1112,7 @@ export class ProgrammeService {
             fetchedMatches: matches.length,
             scheduledMatches: 0,
             startedMatches,
+            pinnedMatches,
             licesAvailable: blockLices.length,
           });
           cursorByDay[block.dayIndex] = Math.max(prevEnd ?? 0, storedStartMin + storedDurationMin);
@@ -1122,6 +1128,7 @@ export class ProgrammeService {
             fetchedMatches: matches.length,
             scheduledMatches: 0,
             startedMatches,
+            pinnedMatches,
             licesAvailable: 0,
           });
           cursorByDay[block.dayIndex] = allocatedEndMin;
@@ -1157,7 +1164,7 @@ export class ProgrammeService {
             // Pools stay on one lice; single-elim brackets use branch-aware
             // grouping; anything else is greedy.
             poolAffinity,
-            held: [...startedBouts, ...[...laidLater.values()].filter(ofOtherBars)],
+            held: [...heldBouts, ...[...laidLater.values()].filter(ofOtherBars)],
           },
         );
 
@@ -1171,7 +1178,7 @@ export class ProgrammeService {
         const nextDayMs = Date.parse(barInstant(day, DAY_LAST_MIN + 1, zone)!);
         const { ofBar, later } = splitByDay(laid, nextDayMs, [
           runStartMs,
-          ...started.map((bout) => bout.startMs),
+          ...heldHere.map((bout) => bout.startMs),
         ]);
         for (const bout of later) laidLater.set(bout.matchId, bout);
         if (ofBar.length > 0) {
@@ -1221,9 +1228,9 @@ export class ProgrammeService {
         // lice_count from what actually landed so the sidebar mirrors the grid,
         // and advance the day cursor so the next block packs after this run.
         if (ofBar.length > 0) {
-          // With its bouts that have started, but for one put past the end of the bar by hand: that
+          // With its bouts that stay, but for one put past the end of the bar by hand: that
           // one must not push the rest of the day.
-          const ends = [...ofBar, ...started].map((bout) => bout.endMs);
+          const ends = [...ofBar, ...heldHere].map((bout) => bout.endMs);
           const lastLaid = Math.max(...ofBar.map((bout) => bout.endMs));
           const barEnd = Math.max(
             ...ends.filter((end) => end <= Math.max(lastLaid, blockEndDt.getTime())),
@@ -1231,10 +1238,10 @@ export class ProgrammeService {
           const rawDurationMin = (barEnd - Date.parse(blockStartIso)) / 60_000;
           // Round up to the next 30 min, matching the grid's block geometry.
           const durationMin = Math.max(30, Math.ceil(rawDurationMin / 30) * 30);
-          // Once bouts have started, the bar keeps its pistes: those that are left to lay use fewer,
+          // Once bouts have started or are placed by hand, the bar keeps its pistes: those that are left to lay use fewer,
           // and the next Generate would lay the others on those alone.
           const liceCount =
-            started.length > 0 ? block.liceCount : new Set(ofBar.map((bout) => bout.liceId)).size;
+            heldHere.length > 0 ? block.liceCount : new Set(ofBar.map((bout) => bout.liceId)).size;
           const realizedEndMin = effStartMin + durationMin;
 
           const { error: syncErr } = await this.supabase.service
@@ -1285,6 +1292,7 @@ export class ProgrammeService {
           // actually landed in the DB, not the scheduler's intent.
           scheduledMatches: persistedCount,
           startedMatches,
+          pinnedMatches,
           licesAvailable: blockLices.length,
         });
       } else {
@@ -1875,6 +1883,7 @@ export class ProgrammeService {
         matchId: sm.matchId,
         liceId: sm.liceId,
         scheduledAt: sm.scheduledAt,
+        ...(dto.pinned ? { pinned: true } : {}),
       })),
     );
 

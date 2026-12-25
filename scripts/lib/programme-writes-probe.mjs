@@ -1,6 +1,7 @@
 /**
  * Check 12 of the RLS probe (`scripts/db-rls-probe.mjs`): the programme moves only bouts that exist
- * (migration 0231), and only those that still wait to be fought (0354 for Generate).
+ * (migration 0231), and only those that still wait to be fought (0354 for Generate). A bout placed by hand is left by
+ * Generate, moved by a cascade, and never pinned without a Lice and a time (0355).
  *
  * On the running database: Generate's write places a bout on its Lice at its time and clears its
  * typed override, and not once it has started; a cascade's write retimes it, and not once it has started; a row whose bout does not exist moves nothing and
@@ -100,6 +101,39 @@ async function retimeFailures(tx, failures) {
   });
 }
 
+const pinnedOf = async (sp) => (await sp`SELECT pinned FROM matches WHERE id = ${BOUT}`)[0].pinned;
+
+async function pinnedFailures(tx, failures) {
+  const placed = (
+    sp,
+  ) => sp`UPDATE matches SET status = 'scheduled', pinned = true, lice_id = ${OWN_LICE},
+                               scheduled_at = ${AT} WHERE id = ${BOUT}`;
+  await isolated(tx, async (sp) => {
+    await placed(sp);
+    const rows = [{ id: BOUT, scheduled_at: LATER, lice_id: OWN_LICE }];
+    const [{ moved }] = await sp`SELECT public.programme_place_bouts(${sp.json(rows)}) AS moved`;
+    if (moved !== 0 || (await boutOf(sp, BOUT)).scheduled_at?.toISOString() !== AT)
+      failures.push("Generate's write moved a bout placed by hand");
+    const [{ moved: shifted }] =
+      await sp`SELECT public.programme_retime_bouts(${sp.json(rows)}) AS moved`;
+    if (shifted !== 1 || !(await pinnedOf(sp)))
+      failures.push('a cascade did not move a bout placed by hand, or took its mark');
+  });
+  const unplaced = {
+    'its time cleared': (sp) => sp`UPDATE matches SET scheduled_at = NULL WHERE id = ${BOUT}`,
+    'its Lice cleared': (sp) => sp`UPDATE matches SET lice_id = NULL WHERE id = ${BOUT}`,
+    'its Lice deleted': (sp) => sp`DELETE FROM lices WHERE id = ${OWN_LICE}`,
+  };
+  for (const [how, unplace] of Object.entries(unplaced)) {
+    await isolated(tx, async (sp) => {
+      await placed(sp);
+      if (!(await pinnedOf(sp))) failures.push('a placed bout did not take the mark of a hand');
+      await unplace(sp);
+      if (await pinnedOf(sp)) failures.push(`a bout with ${how} stayed pinned`);
+    });
+  }
+}
+
 async function otherEventLiceFailures(tx, failures) {
   await isolated(tx, async (sp) => {
     const before = await boutOf(sp, BOUT);
@@ -142,6 +176,7 @@ export async function programmeWritesFailures(tx) {
   const failures = [];
   await placeFailures(tx, failures);
   await retimeFailures(tx, failures);
+  await pinnedFailures(tx, failures);
   await otherEventLiceFailures(tx, failures);
   await grantFailures(tx, failures);
   return failures;

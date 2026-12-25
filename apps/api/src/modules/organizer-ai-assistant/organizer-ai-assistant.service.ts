@@ -196,6 +196,8 @@ function schedulePlacement(action: Record<string, unknown>) {
     matchId: String(action['matchId']),
     liceId: String(action['liceId']),
     scheduledAt: String(action['scheduledAt']),
+    // The organiser applies the draft: their hand placed it (ADR-020).
+    pinned: true,
   };
 }
 

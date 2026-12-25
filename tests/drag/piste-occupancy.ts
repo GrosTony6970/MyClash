@@ -26,12 +26,15 @@ export interface OccupancyRow {
   liceId: string | null;
   scheduledAt: string | null;
   durationMinutes: number;
+  pinned?: boolean;
 }
 
 export interface Placement {
   matchId: string;
   liceId: string | null;
   scheduledAt: string | null;
+  /** Placed by hand, or not; left out for a bout another one pushed (ruling 1852). */
+  pinned?: boolean;
 }
 
 /** What the API sends instead of a 200, shaped as problem+json: a 409 for a busy
@@ -77,9 +80,9 @@ function refusal(other: string): Refusal {
 
 /**
  * The 400 for a batch `schedule-placements.dto.ts` would refuse: not exactly
- * `{ placements }`, no row or more than 2000, a row with a key missing or extra,
- * or a Match named twice. Without it a board that sent such a body would pass
- * here and be refused by the real API, gesture after gesture.
+ * `{ placements }`, no row or more than 2000, a row with a key missing or extra
+ * (`pinned` may be left out), or a Match named twice. Without it a board that sent
+ * such a body would pass here and be refused by the real API, gesture after gesture.
  */
 function unreadableBatch(body: Record<string, unknown>): Refusal | null {
   const rows = body['placements'];
@@ -88,11 +91,20 @@ function unreadableBatch(body: Record<string, unknown>): Refusal | null {
     Array.isArray(rows) &&
     rows.length >= 1 &&
     rows.length <= 2000 &&
-    rows.every((row) => Object.keys(row).sort().join() === 'liceId,matchId,scheduledAt') &&
+    rows.every(({ pinned, ...row }) => {
+      const place = Object.keys(row).sort().join() === 'liceId,matchId,scheduledAt';
+      return place && ['undefined', 'boolean'].includes(typeof pinned);
+    }) &&
     new Set(rows.map((row) => row.matchId)).size === rows.length;
   if (readable) return null;
   const detail = 'The body is not a batch the API accepts.';
   return { status: 400, json: { type: 'about:blank', title: 'Bad Request', status: 400, detail } };
+}
+
+/** The row once placed. A bout with no place is not pinned (migration 0355's trigger). */
+function placedAt<R extends OccupancyRow>(row: R, p: Placement): R {
+  const pinned = Boolean(p.liceId && p.scheduledAt && (p.pinned ?? row.pinned));
+  return { ...row, liceId: p.liceId, scheduledAt: p.scheduledAt, pinned };
 }
 
 export function createPisteOccupancy<R extends OccupancyRow>(rows: readonly R[]) {
@@ -117,24 +129,22 @@ export function createPisteOccupancy<R extends OccupancyRow>(rows: readonly R[])
       const other = [...held, ...proposed.slice(i + 1)].find((h) => overlaps(w, h));
       if (other) return refusal(other.matchId);
     }
-    for (const p of placements) {
-      state.set(p.matchId, {
-        ...state.get(p.matchId)!,
-        liceId: p.liceId,
-        scheduledAt: p.scheduledAt,
-      });
-    }
+    for (const p of placements) state.set(p.matchId, placedAt(state.get(p.matchId)!, p));
     return null;
   }
 
   return {
     /** `PATCH /matches/:id/schedule` judged as one bout against the rest, `POST
-     *  …/schedule/placements` as one batch. Any other write is not this model's. */
+     *  …/schedule/placements` as one batch; `POST …/schedule/free` takes the marks off. Any other
+     *  write is not this model's. */
     judgeWrite: (path: string, body: Record<string, unknown>): Refusal | null => {
       if (SINGLE_MATCH_PATCH.test(path)) {
         const matchId = path.split('/').slice(-2)[0] as string;
         const field = (key: string) => (body[key] as string | null | undefined) ?? null;
         return judge([{ matchId, liceId: field('liceId'), scheduledAt: field('scheduledAt') }]);
+      }
+      if (path.endsWith('/schedule/free')) {
+        for (const id of body['matchIds'] as string[]) state.get(id)!.pinned = false;
       }
       if (!path.endsWith('/schedule/placements')) return null;
       return unreadableBatch(body) ?? judge(body['placements'] as Placement[]);

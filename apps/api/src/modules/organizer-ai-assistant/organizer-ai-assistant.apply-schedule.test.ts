@@ -70,7 +70,12 @@ function scheduleDraft(moves: Array<[string, string]>) {
     if (table === 'matches') return matches;
     return table === 'organizer_ai_assistant_drafts' ? drafts : chain();
   });
-  return actions.map(({ matchId, liceId, scheduledAt }) => ({ matchId, liceId, scheduledAt }));
+  return actions.map(({ matchId, liceId, scheduledAt }) => ({
+    matchId,
+    liceId,
+    scheduledAt,
+    pinned: true,
+  }));
 }
 
 /** The calls that wrote: every call to the owner without `checkOnly`. */

@@ -93,7 +93,8 @@ export async function drawWorld(
                               WHERE m.phase_id = ${r2} ORDER BY p.sort_order LIMIT 1`;
   const [{ lice }] = await q`INSERT INTO lices (event_id, name, sort_order)
                              VALUES (${event}, ${`Piste ${slug}`}, 0) RETURNING id AS lice`;
-  await q`UPDATE matches SET lice_id = ${lice}, scheduled_at = '2026-12-19T13:30:00Z' WHERE id = ${bout}`;
+  await q`UPDATE matches SET lice_id = ${lice}, scheduled_at = '2026-12-19T13:30:00Z',
+                             pinned = true WHERE id = ${bout}`;
   const [{ ref }] = await q`INSERT INTO global_persons (slug, display_name, given_name, family_name)
                             VALUES (${`ref-${slug}`}, 'Ref', 'Ref', ${slug}) RETURNING id AS ref`;
   await q`INSERT INTO referee_assignments (event_id, match_id, role, scope_type, person_id)

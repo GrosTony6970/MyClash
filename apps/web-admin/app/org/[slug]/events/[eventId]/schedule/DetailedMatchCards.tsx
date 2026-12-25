@@ -6,6 +6,7 @@ import { tintBgClassFor, tintBorderClassFor, tintTextClassFor } from '@myclash/u
 import { matchSlotSpan } from './block-geometry';
 import { openMatchScoring } from './open-match-scoring';
 import type { DragPayload } from './drag-payload';
+import { PinButton } from './PinButton';
 import type { Lice, ScheduleMatch } from './schedule-types';
 
 /**
@@ -33,6 +34,10 @@ interface Props {
    *  tournament colour. Derived once by the grid and shared with the Blocks
    *  view, rather than re-scanning the conflict list per card. */
   conflictMatchIds: Set<string>;
+  /** The bouts placed by hand and not started: each shows its pin. */
+  pinnedIds: ReadonlySet<string>;
+  readOnly: boolean;
+  onFree: (matchIds: string[]) => void;
   savingMatchId: string | null;
   slug: string;
   eventId: string;
@@ -46,6 +51,9 @@ export function DetailedMatchCards({
   slotOf,
   rowFor,
   conflictMatchIds,
+  pinnedIds,
+  readOnly,
+  onFree,
   savingMatchId,
   slug,
   eventId,
@@ -92,6 +100,14 @@ export function DetailedMatchCards({
             title={`${m.roundCode || m.matchNumberLabel} · ${t('organizer.schedulePage.grid.ctrlClickHint')}${m.tournamentName ? ` · ${m.tournamentName}` : ''}${m.poolName ? ` · ${poolWithRound(m.poolName, m.poolRound, t, m.poolTier)}` : ''}: ${t('organizer.schedulePage.grid.versus', { a: m.redFighterName ?? t('common.toBeDecided'), b: m.blueFighterName ?? t('common.toBeDecided') })}`}
           >
             <span className="truncate">{m.roundCode || m.matchNumberLabel}</span>
+            {pinnedIds.has(m.id) && (
+              <PinButton
+                label={m.roundCode || m.matchNumberLabel}
+                count={1}
+                disabled={readOnly}
+                onFree={() => onFree([m.id])}
+              />
+            )}
           </div>
         );
       })}

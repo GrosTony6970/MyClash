@@ -745,6 +745,8 @@ function AssignmentsTab({
           liceIds: [liceId],
           startTime: blockStartIso,
           mode: 'pool',
+          // Dropped by hand: Generate leaves it there (ruling 1852).
+          pinned: true,
         },
       });
     }

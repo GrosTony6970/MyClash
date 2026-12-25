@@ -81,6 +81,8 @@ export interface BlockDiagnostic {
   scheduledMatches: number;
   /** Bouts running, paused or finished: Generate leaves them where they are (ADR-020). */
   startedMatches: number;
+  /** Bouts placed by hand and not started: Generate leaves them too (ruling 1852). */
+  pinnedMatches: number;
   licesAvailable: number;
 }
 

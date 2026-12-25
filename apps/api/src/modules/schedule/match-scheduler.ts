@@ -12,7 +12,8 @@
  *      - Neither fighter is still in an earlier bout (nobody fights twice at once).
  *      - Every bout that feeds it (a bracket) has ended.
  *      - The Lice is available (previous match has ended).
- *      - No bout that has started holds the Lice or a side then: those are never moved.
+ *      - No bout that has started or was placed by hand holds the Lice or a side then: those are
+ *        never moved.
  *   3. Assign to the Lice with the earliest available slot (greedy, balances load).
  *   4. Return all matches with scheduled_at timestamps.
  */
@@ -124,7 +125,7 @@ export interface SchedulerOptions {
    * AFTER what's already on those lices instead of overlapping.
    */
   liceBusyUntil?: Record<string, string>;
-  /** The bouts that have started, of this run or not. They are never laid, and nothing is laid
+  /** The bouts that have started or were placed by hand, of this run or not. They are never laid, and nothing is laid
    *  over them. One of this run still counts in its Pool or bracket: the bouts that wait keep
    *  their piste, their order and the Pool's rest. */
   held?: readonly HeldWindow[];
@@ -283,9 +284,12 @@ export function scheduleMatches(
           );
 
     // Only a Pool breaks, and only in the middle of its own queue.
-    const boutsBefore = unit.poolId != null ? boutsBeforeRest(orderedMatches.length) : 0;
-    orderedMatches.forEach((match, i) =>
-      queue.push({ ...places[unitIdx]!, match, restAfter: i + 1 === boutsBefore }),
+    // A bout placed by hand is not in that queue: it can be hours away from the others.
+    const inQueue = orderedMatches.filter((m) => !held.byMatch.get(m.id)?.pinned);
+    const boutsBefore = unit.poolId != null ? boutsBeforeRest(inQueue.length) : 0;
+    const lastBeforeRest = inQueue[boutsBefore - 1];
+    orderedMatches.forEach((match) =>
+      queue.push({ ...places[unitIdx]!, match, restAfter: match === lastBeforeRest }),
     );
   }
 
@@ -297,6 +301,9 @@ export function scheduleMatches(
   }
 
   const endOf = new Map<string, number>();
+  // The bouts and the sides that come after a bout placed by hand: they can be hours later, so they
+  // hold their own time, and the others go on before them.
+  const behindPin = new Set<string>();
   // The Pools that have begun come first, each on a clock of its own: it goes on after its last
   // started bout, which can be hours later. The others are then laid around it, before it too.
   for (const { match, liceId, notBefore, begun, restAfter } of [
@@ -309,6 +316,11 @@ export function scheduleMatches(
     if (window) {
       // Not laid. What comes after it for its sides, and in its Pool, comes after it still.
       const { endMs } = window;
+      endOf.set(match.id, endMs);
+      // One placed by hand holds back nothing in its Pool: the others go before it or after it.
+      if (window.pinned && match.poolId) continue;
+      if (window.pinned)
+        [match.id, match.redSideId, match.blueSideId].forEach((k) => behindPin.add(k));
       for (const side of [match.redSideId, match.blueSideId]) {
         fighterNextFree[side] = Math.max(fighterNextFree[side] ?? startTime, endMs);
       }
@@ -317,7 +329,6 @@ export function scheduleMatches(
         liceNextFree[clock] = Math.max(liceNextFree[clock] ?? startTime, next);
         held.hold(liceId, { startMs: endMs, endMs: next });
       }
-      endOf.set(match.id, endMs);
       continue;
     }
     // Nobody fights twice at once: a fighter still in an earlier bout holds
@@ -344,8 +355,12 @@ export function scheduleMatches(
       estimatedEndAt: new Date(end).toISOString(),
     });
 
-    liceNextFree[clock] = end + transition + rest;
-    if (begun) held.hold(liceId, { startMs: start - transition, endMs: end + transition + rest });
+    const keys = [match.id, match.redSideId, match.blueSideId];
+    const behind = [...keys, ...(match.fedBy ?? [])].some((k) => behindPin.has(k));
+    if (behind) keys.forEach((k) => behindPin.add(k));
+    else liceNextFree[clock] = end + transition + rest;
+    if (begun || behind)
+      held.hold(liceId, { startMs: start - transition, endMs: end + transition + rest });
     fighterNextFree[match.redSideId] = end;
     fighterNextFree[match.blueSideId] = end;
     endOf.set(match.id, end);

@@ -36,8 +36,8 @@ import { resolveMatchLengths } from '../schedule/match-lengths';
 // five minutes unless a test says otherwise.
 import type * as MatchLengths from '../schedule/match-lengths';
 
-// No bout has started here; `programme.started-bouts.test.ts` reads the started ones.
-vi.mock('./started-bouts', () => ({ readStartedBouts: vi.fn().mockResolvedValue([]) }));
+// No bout is held here; `programme.started-bouts.test.ts` and its pinned twin read those.
+vi.mock('./held-bouts', () => ({ readHeldBouts: vi.fn().mockResolvedValue([]) }));
 
 vi.mock('../schedule/match-lengths', async (importOriginal) => ({
   // The real module, with only the read doubled. A hand-written `embeddedOne`

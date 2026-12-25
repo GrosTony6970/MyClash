@@ -6,6 +6,7 @@ import {
   mockSupabase,
   queriedTables,
   selectsFor,
+  writesTo,
 } from '../../common/testing/supabase-chain';
 import {
   EVENT,
@@ -113,5 +114,50 @@ describe('SchedulePlacementsService.savePlacements', () => {
     await expect(
       service.savePlacements(EVENT, { placements: [PLACE] }, 'user-1'),
     ).rejects.toBeInstanceOf(ConflictException);
+  });
+});
+
+describe('SchedulePlacementsService.freeBouts', () => {
+  const FREE = { matchIds: ['m-1', 'm-2'] };
+  const bouts = () => [row('m-1', 'L1', '10:00:00'), row('m-2', 'L1', '10:02:00')];
+
+  it('takes the mark off the bouts it names and writes nothing else: no piste is checked', async () => {
+    const { service, supabase } = makeService([...bouts(), row('m-3', 'L1', '11:00:00')]);
+
+    expect(await service.freeBouts(EVENT, FREE, 'user-1')).toEqual({ freed: 2 });
+
+    expect(orgs.assertOrgRole).toHaveBeenCalledWith('org-1', 'user-1', 'editor');
+    const writes = writesTo(supabase, 'matches');
+    expect(writes.map((write) => write.row)).toEqual([{ pinned: false }]);
+    expect(writes[0]!.filters).toEqual([{ method: 'in', args: ['id', ['m-1', 'm-2']] }]);
+    expect(placement.placeMatches).not.toHaveBeenCalled();
+  });
+
+  it('asks a signed-out caller to sign in, and reads nothing', async () => {
+    const { service, supabase } = makeService(bouts());
+    await expect(service.freeBouts(EVENT, FREE, ANONYMOUS_USER_ID)).rejects.toBeInstanceOf(
+      UnauthorizedException,
+    );
+    expect(queriedTables(supabase.from)).toEqual([]);
+  });
+
+  it('writes nothing for a caller below the editor bar', async () => {
+    orgs.assertOrgRole.mockRejectedValue(new ForbiddenException('Requires editor'));
+    const { service, supabase } = makeService(bouts());
+    await expect(service.freeBouts(EVENT, FREE, 'user-1')).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+    expect(writesTo(supabase, 'matches')).toEqual([]);
+  });
+
+  it("refuses another Event's bout, and frees none", async () => {
+    const { service, supabase } = makeService([
+      row('m-1', 'L1', '10:00:00'),
+      row('m-2', 'L9', '10:00:00', { phases: { tournaments: { event_id: 'event-2' } } }),
+    ]);
+    await expect(service.freeBouts(EVENT, FREE, 'user-1')).rejects.toThrow(
+      'Every Match must belong to this event',
+    );
+    expect(writesTo(supabase, 'matches')).toEqual([]);
   });
 });

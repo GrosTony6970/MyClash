@@ -201,7 +201,9 @@ describe('the archived-Event lock, API-wide', () => {
     // by their Tournament and refused on a completed Event.
     // 220: "Draw teams" `POST …/teams/draw` (multi-weapon slice 5), placed by its Tournament and
     // refused on a completed Event, as "New team".
-    expect(placed).toHaveLength(220);
+    // 221: the pin of the schedule board `POST events/:eventId/schedule/free` (0355), placed by its
+    // Event as the board's save beside it.
+    expect(placed).toHaveLength(221);
     expect(LISTS.NAMED_OPEN).toHaveLength(0);
   });
 });

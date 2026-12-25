@@ -199,6 +199,9 @@ const scheduleGroupSchema = z
     liceIds: z.array(z.uuid()),
     startTime: z.string().regex(/^\d{4}-\d{2}-\d{2}T/),
     mode: z.enum(['pool', 'bracket-branch']),
+    // A hand gave the group its pistes: Generate leaves it there (ruling 1852). Left out by
+    // "Schedule selected", which lets MyClash place it.
+    pinned: z.literal(true).optional(),
   })
   .strict();
 export class ScheduleGroupDto extends createZodDto(scheduleGroupSchema) {}

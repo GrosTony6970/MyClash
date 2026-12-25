@@ -1066,7 +1066,12 @@ describe('MatchesService', () => {
       await scheduleService.scheduleMatch('match-1', 'lice-1', '2026-05-02T10:30:00.000Z');
 
       expect(placement.placeMatches).toHaveBeenCalledWith('event-1', [
-        { matchId: 'match-1', liceId: 'lice-1', scheduledAt: '2026-05-02T10:30:00.000Z' },
+        {
+          matchId: 'match-1',
+          liceId: 'lice-1',
+          scheduledAt: '2026-05-02T10:30:00.000Z',
+          pinned: true,
+        },
       ]);
     });
 
@@ -1076,7 +1081,8 @@ describe('MatchesService', () => {
       await scheduleService.scheduleMatch('match-1', null, null);
 
       expect(placement.placeMatches).toHaveBeenCalledWith('event-1', [
-        { matchId: 'match-1', liceId: null, scheduledAt: null },
+        // The database unpins a bout with no place (0355).
+        { matchId: 'match-1', liceId: null, scheduledAt: null, pinned: true },
       ]);
       // The route itself writes nothing at all any more.
       expect(supabase.writes).toEqual([]);

@@ -48,6 +48,13 @@ describe('a reserve takes a seat of a pool round', () => {
     for (const answer of ['gone', 'taken', 'done']) expect(body).toContain(`return '${answer}'`);
   });
 
+  it('the new bout keeps the mark of a hand, as it keeps the piste and the time (0355)', () => {
+    const body = functionStatement(sql, 'replace_pool_seat');
+    expect(body).toContain(
+      'old.lice_id, old.scheduled_at, old.planned_duration_override_minutes, old.pinned)',
+    );
+  });
+
   it('a forfeit MyClash made is no refusal; one by hand, or a card not voided, is', () => {
     const body = functionStatement(sql, 'pool_seat_replace_refusal');
     expect(body).toContain('when exists (select 1 from live where not live.auto_created)');

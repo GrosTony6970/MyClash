@@ -19,6 +19,7 @@ import { blockTint, resolveBlockAccent } from '@myclash/types';
 import { accentClassFor, tintBgClassFor, tintBorderClassFor, tintTextClassFor } from '@myclash/ui';
 import { useI18n } from '@myclash/next-i18n/client';
 import type { LiceDrift } from './lice-drift';
+import { PinButton } from './PinButton';
 import { DRIFT_NOTICE_MIN } from './day-delay';
 import { liceSpanFromDelta } from './lice-span';
 import { liceUtilizationPct } from './lice-utilization';
@@ -74,6 +75,10 @@ interface Props {
   nowSlot: number | null;
   /** Match ids in a fighter conflict — tint their block red. */
   conflictMatchIds: Set<string>;
+  /** Bouts placed by hand and not started: a block that holds some shows a pin. */
+  pinnedIds: ReadonlySet<string>;
+  readOnly: boolean;
+  onFree: (matchIds: string[]) => void;
   /** Block keys overlapping another block on a shared lice — tint amber. */
   overlapBlockKeys: Set<string>;
   /** Rendered slot height in px (vertical zoom). Slot math stays 5-min. */
@@ -123,6 +128,9 @@ export function BlockGridView({
   drift,
   nowSlot,
   conflictMatchIds,
+  pinnedIds,
+  readOnly,
+  onFree,
   overlapBlockKeys,
   slotHeightPx,
   focusedTournament,
@@ -675,6 +683,7 @@ export function BlockGridView({
           const color = tournamentColorByName.get(block.tournamentName ?? '') ?? null;
           const hasConflict = block.matches.some((m) => conflictMatchIds.has(m.id));
           const hasOverlap = overlapBlockKeys.has(block.key);
+          const pinnedHere = block.matches.map((m) => m.id).filter((id) => pinnedIds.has(id));
           const allDone =
             block.matches.length > 0 && block.matches.every((m) => m.status === 'completed');
           const anyRunning = block.matches.some((m) => m.status === 'running');
@@ -736,7 +745,17 @@ export function BlockGridView({
                   <span className="truncate">{block.tournamentName}</span>
                 </span>
               ) : null}
-              <span className="truncate text-sm font-bold leading-tight">{block.label}</span>
+              <span className="flex items-center gap-1 text-sm font-bold leading-tight">
+                <span className="truncate">{block.label}</span>
+                {pinnedHere.length > 0 && (
+                  <PinButton
+                    label={block.label}
+                    count={pinnedHere.length}
+                    disabled={readOnly}
+                    onFree={() => onFree(pinnedHere)}
+                  />
+                )}
+              </span>
               {showSubLine ? (
                 <span className="truncate text-xs font-medium">
                   {t('organizer.schedulePage.blockGrid.fightsAndTime', {

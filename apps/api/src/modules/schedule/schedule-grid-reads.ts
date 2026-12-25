@@ -40,6 +40,7 @@ export interface MatchRow {
   winner_team_id: string | null;
   end_reason: string | null;
   planned_duration_override_minutes: number | null;
+  pinned: boolean;
 }
 
 export interface PoolRow {
@@ -73,7 +74,7 @@ interface ViewNameRow {
 }
 
 export const BOARD_MATCH_SELECT =
-  'id, match_number_label, status, lice_id, scheduled_at, started_at, ended_at, phase_id, pool_id, bracket_slot_id, swiss_round_id, red_registration_id, blue_registration_id, red_team_id, blue_team_id, winner_registration_id, winner_team_id, end_reason, planned_duration_override_minutes';
+  'id, match_number_label, status, lice_id, scheduled_at, started_at, ended_at, phase_id, pool_id, bracket_slot_id, swiss_round_id, red_registration_id, blue_registration_id, red_team_id, blue_team_id, winner_registration_id, winner_team_id, end_reason, planned_duration_override_minutes, pinned';
 
 /**
  * Each side's result (ruling 1131): the board cuts a bracket for a person at the bout that put

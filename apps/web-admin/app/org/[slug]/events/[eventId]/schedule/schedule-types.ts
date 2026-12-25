@@ -159,6 +159,8 @@ export interface ScheduleMatch {
   /** The run window's typed length, already applied to `durationMinutes`; null when the
    *  planner's sheet decides. The window opens on it. */
   plannedDurationOverrideMinutes: number | null;
+  /** Placed by hand: Generate leaves it there, and its card shows a pin (ruling 1852). */
+  pinned?: boolean;
   phaseType: string | null;
   /** Populated for pool-type matches; drives the per-pool colour tint
    *  on the grid card. Null for bracket / finals matches. */

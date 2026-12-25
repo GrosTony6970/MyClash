@@ -202,6 +202,7 @@ test.describe('multi-bout gestures are one save', () => {
           matchId: bout.id,
           liceId: LICE_A,
           scheduledAt: bout.scheduledAt,
+          pinned: false,
         })),
       ),
     );

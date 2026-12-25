@@ -41,6 +41,8 @@ export interface ScheduleGridMatch {
   durationMinutes: number;
   /** The run window's typed length, already applied to `durationMinutes`; null when the sheet decides. */
   plannedDurationOverrideMinutes: number | null;
+  /** Placed by hand: Generate leaves it there, and the board shows a pin on it (ruling 1852). */
+  pinned: boolean;
   /** 'pool' / 'single_elim' / 'double_elim' — drives the bracket-vs-pool chip on the grid. */
   phaseType: string | null;
   /** Populated for pool-type matches so the grid can group + colour-tint

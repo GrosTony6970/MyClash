@@ -1,6 +1,6 @@
 /**
  * The programme moves only bouts that exist (migration 0231), and Generate only those that still
- * wait to be fought (0354): Generate and a cascade write their
+ * wait to be fought (0354) and that no hand has placed (0355): Generate and a cascade write their
  * bouts through two functions that UPDATE and never insert, so a bout deleted since the read is
  * not made again, and a NOT NULL column the write does not name cannot refuse it.
  *
@@ -31,6 +31,7 @@ const PLACE = `create or replace function public.programme_place_bouts(p_rows js
         from jsonb_to_recordset(p_rows) as r(id uuid, scheduled_at timestamptz, lice_id uuid)
         where m.id = r.id
           and m.status = 'scheduled'
+          and not m.pinned
         returning 1
     )
     select count(*)::integer from moved;

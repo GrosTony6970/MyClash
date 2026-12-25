@@ -3431,7 +3431,7 @@ export const organizer = {
       resetConfirmLabel: 'Reset everything',
       generateConfirmTitle: 'Generate schedule?',
       generateConfirmDescription:
-        'This will assign start times and lices to the matches not started yet, based on the saved programme. The times and lices they have now will be overwritten. Matches started or finished stay where they are.',
+        'This will assign start times and lices to the matches not started yet, based on the saved programme. The times and lices they have now will be overwritten. Matches started, finished or placed by hand (📌) stay where they are.',
       generateConfirmLabel: 'Generate',
       generatedCount: 'Generated {count} matches.',
       generatedNothing:
@@ -3439,6 +3439,7 @@ export const organizer = {
       diagNoMatches: ' · no matches in this competition — has the draw run?',
       diagNoLices: ' · block requested 0 lices',
       diagStarted: ' · started or finished, left in place: {count}',
+      diagPinned: ' · placed by hand, left in place: {count}',
       poolRoundOverlaps:
         '{bar} starts before the pool round before it ends: its Fighters are not known yet.',
       // What Suggest could not estimate, a line a Tournament (S4, ruling 74).
@@ -3521,6 +3522,9 @@ export const organizer = {
       // actually holds, so this banner is the only trace the operator gets.
       saveFailedPrefix: 'Change not saved:',
       saveFailedOffline: 'The server could not be reached.',
+      // The pin of a fight placed by hand (ruling 1852), on its card or on its block.
+      pinFree: 'Free {label}',
+      pinTitle: 'Placed by hand: {count}. "Generate Grid" leaves it there. Click to free it.',
       // A drag, a resize or a "clear" on fights that have all started: nothing was sent.
       startedStay: 'A fight that has started keeps its piste and its time. Nothing was moved.',
       // A batch of fights that landed in part: some rows saved, the database refused the others.

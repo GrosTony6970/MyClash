@@ -236,7 +236,13 @@ describe('OrganizerAIAssistantService.applyDraft', () => {
     // all live in the placement owner now; this door used to do the write and
     // none of the checking.
     // Checked first with every placement of the draft, writing nothing; then written.
-    const placed = { matchId: MATCH_1, liceId: LICE_1, scheduledAt: '2026-06-01T09:00:00.000Z' };
+    // The organiser applies it: their hand placed the bout, so it is pinned (ruling 1852).
+    const placed = {
+      matchId: MATCH_1,
+      liceId: LICE_1,
+      scheduledAt: '2026-06-01T09:00:00.000Z',
+      pinned: true,
+    };
     expect(placement.placeMatches.mock.calls).toEqual([
       ['event-1', [placed], { checkOnly: true }],
       ['event-1', [placed]],
@@ -333,7 +339,12 @@ describe('OrganizerAIAssistantService.applyDraft', () => {
     expect(placement.placeMatches.mock.calls).toEqual([
       [
         'event-1',
-        actions.map(({ matchId, liceId, scheduledAt }) => ({ matchId, liceId, scheduledAt })),
+        actions.map(({ matchId, liceId, scheduledAt }) => ({
+          matchId,
+          liceId,
+          scheduledAt,
+          pinned: true,
+        })),
         { checkOnly: true },
       ],
     ]);

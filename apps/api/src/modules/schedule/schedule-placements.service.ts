@@ -7,7 +7,9 @@ import { OrganizationsService } from '../organizations/organizations.service';
 import { MatchPlacementService } from '../matches/match-placement.service';
 import { assertCanManageEvent } from '../../common/auth/event-authz';
 import { assertMatchesBelongToEvent } from '../events/in-event';
-import type { SchedulePlacementsDto } from './dto/schedule-placements.dto';
+import { databaseFailed } from '../../common/database-failed';
+import { inListChunks } from '../../common/postgrest-in-list';
+import type { FreeBoutsDto, SchedulePlacementsDto } from './dto/schedule-placements.dto';
 
 /**
  * The schedule board's save: every gesture that moves bouts is ONE batch.
@@ -52,5 +54,24 @@ export class SchedulePlacementsService {
     );
     await this.placement.placeMatches(eventId, dto.placements);
     return { placed: dto.placements.length };
+  }
+
+  /**
+   * Takes the mark of a hand off these bouts, and nothing else: no place is sent, so no piste is
+   * checked. Two pinned bouts can overlap once the sheet makes them longer; freeing them is how
+   * Generate gets to lay them again.
+   */
+  async freeBouts(eventId: string, dto: FreeBoutsDto, userId: string): Promise<{ freed: number }> {
+    if (userId === ANONYMOUS_USER_ID) throw new UnauthorizedException('Organizer session required');
+    await assertCanManageEvent({ supabase: this.supabase, orgs: this.orgs }, eventId, userId);
+    await assertMatchesBelongToEvent(this.supabase.service, eventId, dto.matchIds);
+    for (const ids of inListChunks(dto.matchIds)) {
+      const { error } = await this.supabase.service
+        .from('matches')
+        .update({ pinned: false })
+        .in('id', ids);
+      if (error) throw databaseFailed('the write of matches', error);
+    }
+    return { freed: dto.matchIds.length };
   }
 }

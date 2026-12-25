@@ -29,6 +29,7 @@ const bar = (over: Partial<BlockDiagnostic>): BlockDiagnostic => ({
   fetchedMatches: 12,
   scheduledMatches: 0,
   startedMatches: 0,
+  pinnedMatches: 0,
   licesAvailable: 4,
   ...over,
 });
@@ -50,6 +51,13 @@ describe('GenerateBlockLines', () => {
     expect(isBlockFine(fought)).toBe(true);
     expect(lineOf(fought)).toMatch(/^✓ .*started or finished, left in place: 12$/);
     expect(lineOf(fought, 'fr')).toMatch(/commencés ou terminés, laissés en place : 12$/);
+  });
+
+  it('and one whose bouts are fought or placed by hand', () => {
+    const held = bar({ startedMatches: 5, pinnedMatches: 7 });
+    expect(isBlockFine(held)).toBe(true);
+    expect(lineOf(held)).toMatch(/left in place: 5 · placed by hand, left in place: 7$/);
+    expect(lineOf(held, 'fr')).toMatch(/placés à la main, laissés en place : 7$/);
   });
 
   it('says nothing of started bouts when there are none', () => {

@@ -12,7 +12,7 @@ import { ApiBearerAuth, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger'
 import type { FastifyRequest } from 'fastify';
 import { resolveRequestUserId } from '../../common/auth/request-user';
 import { SupabaseService } from '../supabase/supabase.service';
-import { SchedulePlacementsDto } from './dto/schedule-placements.dto';
+import { FreeBoutsDto, SchedulePlacementsDto } from './dto/schedule-placements.dto';
 import { SchedulePlacementsService } from './schedule-placements.service';
 
 /**
@@ -53,5 +53,22 @@ export class SchedulePlacementsController {
       dto,
       await resolveRequestUserId(req, this.supabase),
     );
+  }
+
+  /** POST /api/v1/events/:eventId/schedule/free */
+  @Post('events/:eventId/schedule/free')
+  @HttpCode(HttpStatus.OK)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      'Free bouts placed by hand: they stay where they are, and the next Generate may place them again.',
+  })
+  @ApiParam({ name: 'eventId', type: 'string', format: 'uuid' })
+  async freeBouts(
+    @Param('eventId', ParseUUIDPipe) eventId: string,
+    @Body() dto: FreeBoutsDto,
+    @Req() req: FastifyRequest,
+  ) {
+    return this.placements.freeBouts(eventId, dto, await resolveRequestUserId(req, this.supabase));
   }
 }

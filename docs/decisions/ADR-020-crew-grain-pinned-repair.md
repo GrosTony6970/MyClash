@@ -11,8 +11,9 @@
 > pinned mark. No migration puts a unique index on `(pool_id, role)` or `(match_id, role)`.
 
 > **Note (2026-12-25):** Generate and Reset now leave a bout that has started where it is
-> (migration 0354, `apps/api/src/modules/programme/started-bouts.ts`). The pinned mark is still not
-> built: Generate moves a bout placed by hand.
+> (migration 0354), and so does every move by hand (ruling 1851). The pinned mark is built (migration
+> 0355, ruling 1852, `apps/api/src/modules/programme/held-bouts.ts`): a pin on the bout's card shows it,
+> and one click on the pin frees it.
 
 ## Context
 
@@ -97,7 +98,7 @@
   surface says the new one, with nothing to update.
 - **Easy:** "pinned" has one meaning on both boards: made by hand, so automation leaves it alone.
 - **Hard:** a Pool whose bouts were all placed by hand is a Pool Generate can never tidy. Unpin by
-  dragging to the tray, or reset the day.
+  a click on its pin, by dragging to the tray, or reset the day.
 - **Hard:** the unique indexes refuse a second referee on a role; the doors that used to insert
   blindly must replace instead.
 - **Committed to:** no third grain; no per-Match slot count; no second scheduling algorithm.

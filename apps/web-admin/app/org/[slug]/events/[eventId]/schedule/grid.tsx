@@ -268,12 +268,25 @@ export function ScheduleGrid({
       setMatches((prev) =>
         prev.map((m) => {
           const next = byId.get(m.id);
-          return next ? { ...m, liceId: next.liceId, scheduledAt: next.scheduledAt } : m;
+          return next
+            ? {
+                ...m,
+                liceId: next.liceId,
+                scheduledAt: next.scheduledAt,
+                pinned: next.pinned ?? false,
+              }
+            : m;
         }),
       );
       return commit(() =>
         savePlacements(
-          positions.map((p) => ({ matchId: p.id, liceId: p.liceId, scheduledAt: p.scheduledAt })),
+          positions.map((p) => ({
+            matchId: p.id,
+            liceId: p.liceId,
+            scheduledAt: p.scheduledAt,
+            // A bout put back off the board has no mark to put back.
+            ...(p.liceId && p.scheduledAt ? { pinned: p.pinned ?? false } : {}),
+          })),
         ),
       );
     },
@@ -370,6 +383,16 @@ export function ScheduleGrid({
     [matches],
   );
   const clearableOnActiveDay = scheduledOnActiveDay.filter((m) => !startedIds.has(m.id));
+  // Placed by hand: Generate leaves them, and each shows a pin that frees it (ruling 1852).
+  const pinnedIds = useMemo(
+    () =>
+      new Set(
+        matches
+          .filter((m) => m.pinned && m.liceId && m.scheduledAt && !hasStartedStatus(m.status))
+          .map((m) => m.id),
+      ),
+    [matches],
+  );
 
   // ── Block view model (one block per pool / bracket round) ─────────────────
   const dayBlocks = useMemo(
@@ -675,6 +698,19 @@ export function ScheduleGrid({
     }
   }
 
+  /** The pin of a card or a block: the bouts stay where they are, and the next Generate may move
+   *  them. */
+  function freeBouts(matchIds: string[]): void {
+    const ids = new Set(matchIds);
+    setMatches(matches.map((m) => (ids.has(m.id) ? { ...m, pinned: false } : m)));
+    void commit(() =>
+      mutateSchedule(`${apiUrl}/api/v1/events/${eventId}/schedule/free`, {
+        method: 'POST',
+        body: { matchIds },
+      }),
+    );
+  }
+
   /** A gesture on bouts that have all started moves nothing: it says why. */
   function saySomeStarted(): void {
     setSaveError(t('organizer.schedulePage.grid.startedStay'));
@@ -781,19 +817,32 @@ export function ScheduleGrid({
     //    a refusal re-reads the server. A drop that moved nothing sends nothing:
     //    the server refuses an empty batch.
     const rows: Placement[] = [];
+    let anyMoved = false;
     for (const item of placement.items) {
       const original = matches.find((m) => m.id === item.id);
       if (!original) continue;
       const scheduledAt = axisMinutesToTimeTz(item.at, activeDay);
       const liceId = movedIds.has(item.id) ? targetLiceId : (original.liceId ?? targetLiceId);
-      if (sameInstant(original.scheduledAt, scheduledAt) && original.liceId === liceId) continue;
-      rows.push({ matchId: item.id, liceId, scheduledAt });
+      const inPlace = sameInstant(original.scheduledAt, scheduledAt) && original.liceId === liceId;
+      const inGroup = movedIds.has(item.id);
+      if (!inPlace) anyMoved = true;
+      // The whole group is placed by hand, the bouts that did not have to move too.
+      if (inPlace && !inGroup) continue;
+      rows.push({ matchId: item.id, liceId, scheduledAt, ...(inGroup ? { pinned: true } : {}) });
     }
+    if (!anyMoved) rows.length = 0;
     const moved = new Map(rows.map((row) => [row.matchId, row]));
     setMatches(
       matches.map((m) => {
         const row = moved.get(m.id);
-        return row ? { ...m, liceId: row.liceId, scheduledAt: row.scheduledAt } : m;
+        return row
+          ? {
+              ...m,
+              liceId: row.liceId,
+              scheduledAt: row.scheduledAt,
+              pinned: row.pinned ?? m.pinned ?? false,
+            }
+          : m;
       }),
     );
     if (rows.length > 0) return commit(() => savePlacements(rows));
@@ -881,7 +930,12 @@ export function ScheduleGrid({
       gridEndMinutes: gridEndSlot * SLOT_MINUTES,
       minuteOf: (iso) => isoToAxisMinutesTz(iso, activeDay),
     });
-    const placedById = new Map(placedAt(plan).map(({ id, ...placed }) => [id, placed]));
+    const placedById = new Map(
+      placedAt(plan).map(({ id, ...placed }) => [
+        id,
+        id === match.id ? { ...placed, pinned: true } : placed,
+      ]),
+    );
     const to = placedById.get(match.id)!;
     // Same-cell drop = no-op; don't pollute the undo stack.
     if (match.liceId === liceId && sameInstant(match.scheduledAt, to.scheduledAt)) return;
@@ -890,7 +944,11 @@ export function ScheduleGrid({
       history.push({
         kind: 'move',
         matchId: match.id,
-        from: { liceId: match.liceId, scheduledAt: match.scheduledAt },
+        from: {
+          liceId: match.liceId,
+          scheduledAt: match.scheduledAt,
+          pinned: match.pinned ?? false,
+        },
         to,
       });
     }
@@ -1081,7 +1139,11 @@ export function ScheduleGrid({
     history.push({
       kind: 'move',
       matchId: match.id,
-      from: { liceId: match.liceId, scheduledAt: match.scheduledAt },
+      from: {
+        liceId: match.liceId,
+        scheduledAt: match.scheduledAt,
+        pinned: match.pinned ?? false,
+      },
       to: { liceId: null, scheduledAt: null },
     });
     setMatches(
@@ -1182,19 +1244,30 @@ export function ScheduleGrid({
   // nobody touched.
   const [openedBoutLength, setOpenedBoutLength] = useState<number | null>(null);
 
-  // Optimistic apply + one save for a set of (id, lice, time) updates.
+  // Optimistic apply + one save for a set of (id, lice, time) updates: a run resized
+  // by hand, so its bouts are pinned.
   function applyMatchUpdates(updates: Array<{ id: string; liceId: string; scheduledAt: string }>) {
     if (updates.length === 0) return;
     const byId = new Map(updates.map((u) => [u.id, u]));
     const updated = matches.map((m) =>
       byId.has(m.id)
-        ? { ...m, liceId: byId.get(m.id)!.liceId, scheduledAt: byId.get(m.id)!.scheduledAt }
+        ? {
+            ...m,
+            liceId: byId.get(m.id)!.liceId,
+            scheduledAt: byId.get(m.id)!.scheduledAt,
+            pinned: true,
+          }
         : m,
     );
     setMatches(updated);
     void commit(() =>
       savePlacements(
-        updates.map((u) => ({ matchId: u.id, liceId: u.liceId, scheduledAt: u.scheduledAt })),
+        updates.map((u) => ({
+          matchId: u.id,
+          liceId: u.liceId,
+          scheduledAt: u.scheduledAt,
+          pinned: true,
+        })),
       ),
     );
   }
@@ -1269,6 +1342,7 @@ export function ScheduleGrid({
     liceIds: string[],
     startTime: string,
     mode: 'pool' | 'bracket-branch',
+    by: 'hand' | 'myclash',
   ): Promise<boolean> {
     if (!activeDay || matchIds.length === 0 || liceIds.length === 0) return false;
     try {
@@ -1278,7 +1352,7 @@ export function ScheduleGrid({
       await track(() =>
         mutateSchedule(`${apiUrl}/api/v1/events/${eventId}/programme/schedule-group`, {
           method: 'POST',
-          body: { matchIds, liceIds, startTime, mode },
+          body: { matchIds, liceIds, startTime, mode, ...(by === 'hand' ? { pinned: true } : {}) },
         }),
       );
       return true;
@@ -1307,6 +1381,7 @@ export function ScheduleGrid({
         change.liceIds,
         waiting.startIso,
         'bracket-branch',
+        'hand',
       );
       // `postScheduleGroup` has already surfaced the server's own reason for a
       // refusal, and the board re-reads either way because a failed re-fan may
@@ -1438,14 +1513,16 @@ export function ScheduleGrid({
       const pool = pools.find((p) => p.poolId === pl.key);
       if (pool) {
         const start = slotToTimeTz(pl.startSlot, activeDay);
-        okAll = (await postScheduleGroup(pool.matchIds, [pl.liceId], start, 'pool')) && okAll;
+        okAll =
+          (await postScheduleGroup(pool.matchIds, [pl.liceId], start, 'pool', 'myclash')) && okAll;
       }
     }
     const allLiceIds = lices.map((l) => l.id);
     const dayStart = slotToTimeTz(dayStartSlot, activeDay);
     for (const r of brackets) {
       okAll =
-        (await postScheduleGroup(r.matchIds, allLiceIds, dayStart, 'bracket-branch')) && okAll;
+        (await postScheduleGroup(r.matchIds, allLiceIds, dayStart, 'bracket-branch', 'myclash')) &&
+        okAll;
     }
     if (!okAll) setGroupScheduleError(t('admin.common.someGroupsNotScheduled'));
     await refetchScheduleAndBlocks();
@@ -2237,6 +2314,9 @@ export function ScheduleGrid({
                   drift={liceDrift}
                   nowSlot={nowSlot}
                   conflictMatchIds={conflictMatchIds}
+                  pinnedIds={pinnedIds}
+                  readOnly={readOnly}
+                  onFree={freeBouts}
                   overlapBlockKeys={overlapBlockKeys}
                   slotHeightPx={slotHeightPx}
                   focusedTournament={focusedTournament}
@@ -2284,6 +2364,9 @@ export function ScheduleGrid({
                   slotOf={(iso) => isoToSlotTz(iso, activeDay)}
                   matches={scheduledOnActiveDay}
                   conflictMatchIds={conflictMatchIds}
+                  pinnedIds={pinnedIds}
+                  readOnly={readOnly}
+                  onFree={freeBouts}
                   savingMatchId={saving}
                   slug={slug}
                   eventId={eventId}

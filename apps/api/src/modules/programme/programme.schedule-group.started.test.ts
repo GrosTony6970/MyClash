@@ -25,7 +25,7 @@ const bout = (id: string, over: SupabaseRow = {}): SupabaseRow => ({
   ...over,
 });
 
-function refan(rows: SupabaseRow[]) {
+function refan(rows: SupabaseRow[], body: { pinned?: true } = {}) {
   const supabase = mockSupabase({
     event_programme_configs: {
       rows: [{ event_id: 'event-1', config_json: { matchGapSeconds: 0, minRestMinutes: 0 } }],
@@ -41,6 +41,7 @@ function refan(rows: SupabaseRow[]) {
     liceIds: ['l1'],
     startTime: at('09:00'),
     mode: 'pool',
+    ...body,
   });
   return { answer, placement };
 }
@@ -57,6 +58,18 @@ describe('scheduleGroup with bouts that have started', () => {
     ]);
     expect((await answer).scheduled).toEqual([
       { matchId: 'm3', liceId: 'l1', scheduledAt: at('09:25') },
+    ]);
+  });
+
+  it.each([
+    ['a hand gave it its pistes', { pinned: true as const }, true],
+    ['MyClash places it', {}, undefined],
+  ])('pins the group when %s', async (_, body, pinned) => {
+    const { answer, placement } = refan([bout('m1')], body);
+    await answer;
+    const [, rows] = placement.placeMatches.mock.calls[0] as unknown as [string, object[]];
+    expect(rows).toEqual([
+      { matchId: 'm1', liceId: 'l1', scheduledAt: at('09:00'), ...(pinned ? { pinned } : {}) },
     ]);
   });
 

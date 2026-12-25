@@ -24,6 +24,8 @@ const placementSchema = z
     matchId: z.uuid(),
     liceId: z.uuid().nullable(),
     scheduledAt: z.iso.datetime({ offset: true }).nullable(),
+    // Placed by hand (true), or not (false: an undo); left out for a bout another one pushed.
+    pinned: z.boolean().optional(),
   })
   .strict();
 
@@ -47,3 +49,10 @@ export const schedulePlacementsSchema = z
   .strict();
 
 export class SchedulePlacementsDto extends createZodDto(schedulePlacementsSchema) {}
+
+/** The bouts one click on a pin frees: they stay where they are (ruling 1852). */
+export const freeBoutsSchema = z
+  .object({ matchIds: z.array(z.uuid()).min(1).max(PLACEMENTS_MAX) })
+  .strict();
+
+export class FreeBoutsDto extends createZodDto(freeBoutsSchema) {}

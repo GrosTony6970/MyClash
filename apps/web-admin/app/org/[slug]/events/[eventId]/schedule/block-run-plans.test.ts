@@ -21,7 +21,7 @@ describe('runUnschedulePlan', () => {
         block: pool,
         matches: [
           placed('m1', 'lice-1', '2026-08-15T09:00:00Z'),
-          placed('m2', 'lice-1', '2026-08-15T09:05:00Z'),
+          { ...placed('m2', 'lice-1', '2026-08-15T09:05:00Z'), pinned: true },
           placed('m9', 'lice-2', '2026-08-15T09:00:00Z'),
         ],
       }),
@@ -29,8 +29,9 @@ describe('runUnschedulePlan', () => {
       label: 'Pool A',
       matchIds: ['m1', 'm2'],
       prior: [
-        { id: 'm1', liceId: 'lice-1', scheduledAt: '2026-08-15T09:00:00Z' },
-        { id: 'm2', liceId: 'lice-1', scheduledAt: '2026-08-15T09:05:00Z' },
+        { id: 'm1', liceId: 'lice-1', scheduledAt: '2026-08-15T09:00:00Z', pinned: false },
+        // The undo puts its pin back too.
+        { id: 'm2', liceId: 'lice-1', scheduledAt: '2026-08-15T09:05:00Z', pinned: true },
       ],
     });
   });
@@ -97,7 +98,7 @@ describe('runUnschedulePlan', () => {
       matches: [{ id: 'm1', liceId: null, scheduledAt: null, status: 'scheduled' }],
     });
 
-    expect(plan?.prior).toEqual([{ id: 'm1', liceId: null, scheduledAt: null }]);
+    expect(plan?.prior).toEqual([{ id: 'm1', liceId: null, scheduledAt: null, pinned: false }]);
   });
 });
 

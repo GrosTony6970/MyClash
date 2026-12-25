@@ -66,7 +66,12 @@ export function runUnschedulePlan(args: {
   const ids = new Set(matchIds);
   const prior = matches
     .filter((m) => ids.has(m.id))
-    .map((m) => ({ id: m.id, liceId: m.liceId, scheduledAt: m.scheduledAt }));
+    .map((m) => ({
+      id: m.id,
+      liceId: m.liceId,
+      scheduledAt: m.scheduledAt,
+      pinned: m.pinned ?? false,
+    }));
   if (prior.length === 0) return null;
 
   return { label: block.label, matchIds, prior };

@@ -64,6 +64,12 @@ export interface MatchPlacement {
    * Only the run window sends one.
    */
   plannedDurationOverrideMinutes?: number | null;
+  /**
+   * `true` when a hand put it there: Generate then leaves it (ruling 1852). `false` when an undo puts
+   * it back where no hand had. An absent key leaves the mark alone: a bout pushed by another, or moved with its whole day. The
+   * database takes the mark off a bout that loses its Lice or its time (0355).
+   */
+  pinned?: boolean;
 }
 
 export interface PlaceMatchesOptions {
@@ -309,6 +315,7 @@ export class MatchPlacementService {
     if (placement.plannedDurationOverrideMinutes !== undefined) {
       updates['planned_duration_override_minutes'] = placement.plannedDurationOverrideMinutes;
     }
+    if (placement.pinned !== undefined) updates['pinned'] = placement.pinned;
     const { data, error } = await this.supabase.service
       .from('matches')
       .update(updates)

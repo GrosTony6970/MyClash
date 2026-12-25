@@ -106,6 +106,7 @@ export class ScheduleRunService {
         matchId: bout.id,
         liceId: bout.liceId,
         scheduledAt: bout.scheduledAt,
+        pinned: true,
         ...(override === undefined ? {} : { plannedDurationOverrideMinutes: override }),
       })),
     );

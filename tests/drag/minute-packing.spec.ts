@@ -168,7 +168,7 @@ test.describe('the board moves bouts by the minute', () => {
     await expect.poll(() => api.placementWrites().length).toBe(1);
     expect(await placementStatus(api)).toBe(200);
     expect(api.placementRows(0)).toEqual([
-      { matchId: MATCH_1, liceId: LICE_B, scheduledAt: at('10:16') },
+      { matchId: MATCH_1, liceId: LICE_B, scheduledAt: at('10:16'), pinned: true },
       { matchId: MATCH_3, liceId: LICE_B, scheduledAt: at('10:24') },
     ]);
   });
@@ -184,7 +184,7 @@ test.describe('the board moves bouts by the minute', () => {
       { ...second!, scheduledAt: at('10:08'), durationMinutes: 8 },
     ]);
     const line = (await slotOfCard(page, 'LSW-P1-M2', LICE_B)) + 2;
-    const landed = { matchId: MATCH_1, liceId: LICE_B, scheduledAt: at('10:16') };
+    const landed = { matchId: MATCH_1, liceId: LICE_B, scheduledAt: at('10:16'), pinned: true };
 
     await dragCardToCell(page, 'LSW-P1-M1', LICE_B, line);
     await expect.poll(() => api.placementWrites().length).toBe(1);
@@ -201,7 +201,7 @@ test.describe('the board moves bouts by the minute', () => {
 
     await expect.poll(() => api.placementWrites().length).toBe(4);
     expect(api.placementRows(3)).toEqual([
-      { matchId: MATCH_1, liceId: LICE_A, scheduledAt: at('10:00') },
+      { matchId: MATCH_1, liceId: LICE_A, scheduledAt: at('10:00'), pinned: false },
     ]);
   });
 
@@ -219,7 +219,7 @@ test.describe('the board moves bouts by the minute', () => {
 
     await expect.poll(() => api.placementWrites().length).toBe(1);
     expect(api.placementRows(0)).toEqual([
-      { matchId: MATCH_1, liceId: LICE_B, scheduledAt: at('19:45') },
+      { matchId: MATCH_1, liceId: LICE_B, scheduledAt: at('19:45'), pinned: true },
       { matchId: MATCH_2, liceId: LICE_B, scheduledAt: at('19:55') },
     ]);
   });

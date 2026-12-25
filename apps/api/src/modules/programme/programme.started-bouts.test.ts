@@ -71,10 +71,11 @@ describe('Generate leaves a bout that has started where it is', () => {
 
     const [bouts, started] = selectsFor(supabase.from, 'matches');
     expect(bouts!.split(', ')).toContain('status');
-    expect(started).toBe('id, phase_id, lice_id, scheduled_at, planned_duration_override_minutes');
-    expect(filtersFor(supabase.from, 'matches', 'in')).toContainEqual([
-      'status',
-      ['running', 'paused', 'completed'],
+    expect(started).toBe(
+      'id, phase_id, lice_id, scheduled_at, planned_duration_override_minutes, status',
+    );
+    expect(filtersFor(supabase.from, 'matches', 'or')).toEqual([
+      ['pinned.is.true,status.in.(running,paused,completed)'],
     ]);
   });
 });
