@@ -76,7 +76,7 @@ import {
 // ProgrammeModule, so a real module edge here would close a cycle.
 import { parseSwissConfig } from '../swiss/dto/swiss-config.dto';
 
-/** A client block id we can trust as a row PK; anything else gets a fresh one. */
+/** A client block id that can be a row's id; anything else gets a fresh one. */
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 import type {
   CreateBlockDto,
@@ -419,17 +419,19 @@ export class ProgrammeService {
   /**
    * One programme block as a DB row. Any id that is not a UUID is treated as
    * new and given one here — see `saveBlocks` for why rejecting it would be
-   * worse. Every row carries an `id` key because PostgREST refuses a bulk
+   * worse — and so is the id of another Event's bar. Every row carries an `id` key because PostgREST refuses a bulk
    * write whose objects have differing keys.
    */
   private toBlockRow(
     eventId: string,
     b: SaveProgrammeDto['blocks'][number],
     sortOrder: number,
-    storedRounds: ReadonlyMap<string, number>,
+    stored: { rounds: ReadonlyMap<string, number>; foreign: ReadonlySet<string> },
   ): Record<string, unknown> {
+    const id = b.id.toLowerCase();
+    const storedRound = b.competitionPhase === 'pool' ? stored.rounds.get(id) : undefined;
     return {
-      id: UUID_RE.test(b.id) ? b.id : randomUUID(),
+      id: UUID_RE.test(id) && !stored.foreign.has(id) ? id : randomUUID(),
       event_id: eventId,
       day_index: b.dayIndex,
       sort_order: sortOrder,
@@ -438,8 +440,9 @@ export class ProgrammeService {
       name_kind: b.nameKind ?? null,
       competition_id: b.competitionId ?? null,
       competition_phase: b.competitionPhase ?? null,
-      // Left out, a bar keeps the round it has (a page opened before the rounds); a new one is 1.
-      competition_round: b.competitionRound ?? storedRounds.get(b.id) ?? 1,
+      // Left out, a Pools bar keeps the round it has (a page opened before the rounds); any other
+      // bar is round 1, and so is a new one.
+      competition_round: b.competitionRound ?? storedRound ?? 1,
       workshop_id: b.workshopId ?? null,
       lice_count: b.liceCount,
       start_time: b.startTime,
@@ -448,19 +451,31 @@ export class ProgrammeService {
     };
   }
 
-  /** The pool round each bar of the Event holds now, by its id (0314). */
-  private async storedBarRounds(eventId: string): Promise<Map<string, number>> {
+  /**
+   * What is stored under the ids a save names: the pool round of each bar of this Event (0314), and
+   * the ids that are another Event's bars.
+   */
+  private async storedBars(
+    eventId: string,
+    blocks: SaveProgrammeDto['blocks'],
+  ): Promise<{ rounds: Map<string, number>; foreign: Set<string> }> {
+    const ids = blocks.map((b) => b.id.toLowerCase()).filter((id) => UUID_RE.test(id));
+    if (ids.length === 0) return { rounds: new Map(), foreign: new Set() };
     const { data, error } = await this.supabase.service
       .from('event_programme_blocks')
-      .select('id, competition_round')
-      .eq('event_id', eventId);
+      .select('id, event_id, competition_round')
+      .in('id', ids);
     if (error) throw databaseFailed('the read of event_programme_blocks', error);
-    return new Map(
-      ((data ?? []) as Array<{ id: string; competition_round: number | null }>).map((row) => [
-        row.id,
-        row.competition_round ?? 1,
-      ]),
-    );
+    const rows = (data ?? []) as Array<{
+      id: string;
+      event_id: string;
+      competition_round: number | null;
+    }>;
+    const own = rows.filter((row) => row.event_id === eventId);
+    return {
+      rounds: new Map(own.map((row) => [row.id, row.competition_round ?? 1])),
+      foreign: new Set(rows.filter((row) => row.event_id !== eventId).map((row) => row.id)),
+    };
   }
 
   /**
@@ -481,7 +496,9 @@ export class ProgrammeService {
    *
    * So: any id that is not a UUID is treated as "new" and given one here
    * rather than rejected, because the client only produces one when the
-   * browser could not. Every row then carries an `id` key — PostgREST rejects
+   * browser could not. The upsert is by id alone, so the id of another Event's
+   * bar is not used either: that bar stays where it is, and this one is new.
+   * Every row then carries an `id` key — PostgREST rejects
    * a bulk insert whose objects have differing keys — and the upsert-then-prune
    * order means a refusal leaves the previous programme untouched.
    */
@@ -503,14 +520,8 @@ export class ProgrammeService {
       return [];
     }
 
-    // A page opened before the rounds sends no round: only an existing Pools bar then needs its
-    // stored one (a new bar, and any other bar, is round 1).
-    const unsentRound = dto.blocks.some(
-      (b) =>
-        b.competitionRound === undefined && b.competitionPhase === 'pool' && UUID_RE.test(b.id),
-    );
-    const storedRounds = unsentRound ? await this.storedBarRounds(eventId) : new Map();
-    const inserts = dto.blocks.map((b, i) => this.toBlockRow(eventId, b, i, storedRounds));
+    const stored = await this.storedBars(eventId, dto.blocks);
+    const inserts = dto.blocks.map((b, i) => this.toBlockRow(eventId, b, i, stored));
 
     const { data, error } = await this.supabase.service
       .from('event_programme_blocks')

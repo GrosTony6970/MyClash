@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  type TableSeed,
   filtersFor,
   mockSupabase,
   queriedTables,
@@ -29,7 +30,13 @@ const FOREIGN_WORKSHOP = '44444444-4444-4444-8444-444444444444';
 type Bar = SaveProgrammeDto['blocks'][number];
 
 /** A Tournament and a Workshop of this Event, one of each of another, and the programme's own tables. */
-function seeded() {
+function seeded(
+  // createBlock reads the day's sort orders, then inserts and reads the bar back.
+  bars: TableSeed = [
+    { data: [], error: null },
+    { data: { id: 'bar-new', event_id: EVENT, start_time: '09:00', end_time: '10:00' } },
+  ],
+) {
   return mockSupabase({
     tournaments: {
       rows: [
@@ -43,11 +50,7 @@ function seeded() {
         { id: FOREIGN_WORKSHOP, event_id: 'event-2' },
       ],
     },
-    // createBlock reads the day's sort orders, then inserts and reads the bar back.
-    event_programme_blocks: [
-      { data: [], error: null },
-      { data: { id: 'bar-new', event_id: EVENT, start_time: '09:00', end_time: '10:00' } },
-    ],
+    event_programme_blocks: bars,
     event_programme_configs: { data: { config_json: PROGRAMME_CONFIG_DEFAULTS }, error: null },
     // The drawn parts, for the "estimated" mark of the answer (S4): none.
     phases: { rows: [] },
@@ -124,7 +127,7 @@ describe('saveBlocks', () => {
   });
 
   it("writes bars that name the Event's own Tournament and Workshop", async () => {
-    const supabase = seeded();
+    const supabase = seeded({ rows: [], returning: (row) => row });
     const bars = [competitionBar(OWN_TOURNAMENT), workshopBar(OWN_WORKSHOP)];
 
     await programme(supabase).saveBlocks(EVENT, { blocks: bars }, CALLER);
@@ -135,6 +138,68 @@ describe('saveBlocks', () => {
       expect.objectContaining({ competition_id: OWN_TOURNAMENT, workshop_id: null }),
       expect.objectContaining({ competition_id: null, workshop_id: OWN_WORKSHOP }),
     ]);
+  });
+});
+
+describe('saveBlocks and the bars it names by id', () => {
+  const OWN_BAR = '55555555-5555-4555-8555-555555555abc';
+  const FOREIGN_BAR = '66666666-6666-4666-8666-666666666666';
+  const NEW_BAR = '77777777-7777-4777-8777-777777777777';
+
+  /** Saves the bars over the two stored ones, both of pool round 2, and answers the rows written. */
+  async function save(bars: Bar[]) {
+    const stored = (id: string, event_id: string) => ({ id, event_id, competition_round: 2 });
+    const supabase = seeded({
+      rows: [stored(OWN_BAR, EVENT), stored(FOREIGN_BAR, 'event-2')],
+      returning: (row) => row,
+    });
+    await programme(supabase).saveBlocks(EVENT, { blocks: bars }, CALLER);
+    const [upsert, prune] = writesTo(supabase, 'event_programme_blocks');
+    const rows = upsert!.row as Array<{ id: string; event_id: string; competition_round: number }>;
+    return { supabase, rows, prune: prune! };
+  }
+
+  it("gives another Event's id a new bar of this Event, and keeps the other ids", async () => {
+    const { supabase, rows, prune } = await save(
+      [OWN_BAR, FOREIGN_BAR, NEW_BAR].map((id) => competitionBar(OWN_TOURNAMENT, id)),
+    );
+
+    const [own, foreign, added] = rows;
+    expect(own!.id).toBe(OWN_BAR);
+    expect(added!.id).toBe(NEW_BAR);
+    expect(foreign!.id).toMatch(/^[0-9a-f-]{36}$/);
+    expect(foreign!.id).not.toBe(FOREIGN_BAR);
+    expect(rows.every((row) => row.event_id === EVENT)).toBe(true);
+    // Its round is not read off the other Event's bar.
+    expect(rows.map((row) => row.competition_round)).toEqual([2, 1, 1]);
+    // What the save drops is what it did not write, of this Event alone.
+    expect(prune.op).toBe('delete');
+    expect(prune.filters).toEqual([
+      { method: 'eq', args: ['event_id', EVENT] },
+      { method: 'not', args: ['id', 'in', `(${rows.map((row) => row.id).join(',')})`] },
+    ]);
+    expect(selectsFor(supabase.from, 'event_programme_blocks')[0]).toBe(
+      'id, event_id, competition_round',
+    );
+    expect(filtersFor(supabase.from, 'event_programme_blocks', 'in')[0]).toEqual([
+      'id',
+      [OWN_BAR, FOREIGN_BAR, NEW_BAR],
+    ]);
+  });
+
+  it('knows a bar by its id in capitals too', async () => {
+    const { rows } = await save(
+      [OWN_BAR, FOREIGN_BAR].map((id) => competitionBar(OWN_TOURNAMENT, id.toUpperCase())),
+    );
+    expect(rows[0]!.id).toBe(OWN_BAR);
+    expect(rows[1]!.id).not.toBe(FOREIGN_BAR);
+  });
+
+  it('leaves the pool round behind when a Pools bar becomes a bracket bar', async () => {
+    const { rows } = await save([
+      { ...competitionBar(OWN_TOURNAMENT, OWN_BAR), competitionPhase: 'bracket' },
+    ]);
+    expect(rows).toMatchObject([{ id: OWN_BAR, competition_round: 1 }]);
   });
 });
 
