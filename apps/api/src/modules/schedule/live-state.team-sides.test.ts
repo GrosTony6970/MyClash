@@ -91,8 +91,8 @@ describe('LiveStateService: the sides of a bout on the hall board', () => {
     const { read, db } = board();
     await read();
 
-    expect(selectsFor(db.from, 'matches')).toEqual([
-      'id,status,scheduled_at,match_number_label,lice_id,red_score,blue_score,' +
+    expect(selectsFor(db.from, 'matches')[0]).toBe(
+      'id,status,scheduled_at,started_at,match_number_label,lice_id,red_score,blue_score,' +
         'red_round_wins, blue_round_wins, current_round,match_rules(ruleset_config),' +
         'red:registrations!matches_red_registration_id_fkey(id,persons(given_name,family_name)),' +
         'blue:registrations!matches_blue_registration_id_fkey(id,persons(given_name,family_name)),' +
@@ -100,6 +100,6 @@ describe('LiveStateService: the sides of a bout on the hall board', () => {
         'blue_team:teams!matches_blue_team_id_fkey(id,name,color,logo_url),' +
         'phases!inner(type,config_json,tournaments!inner(id,name,status,weapon)),' +
         'pools(sort_order),bracket_slots(round),swiss_rounds(round_number)',
-    ]);
+    );
   });
 });

@@ -8665,7 +8665,7 @@ Two surfaces:
 ### 25.2 API
 
 ```text
-GET /api/v1/events/:eventId/live-state   accepts UUID or human-readable slug; public
+GET /api/v1/events/:eventId/live-state   accepts UUID or human-readable slug; public; the next bout of a piste is its queue's (`piste-queue.ts`): the first that waits today, late or not, a skipped one apart
 ```
 
 Response:

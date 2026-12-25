@@ -90,6 +90,10 @@ export function lateBy(queue: readonly PisteBout[], boutId: string, now: Date): 
 const firstToWait = (queue: readonly PisteBout[]): number =>
   queue.findIndex((bout, place) => boutWaits(bout) && !overtaken(queue, place));
 
+/** The first bout of the queue that waits, one that was skipped apart; null when none does. */
+export const firstWaiting = <B extends PisteBout>(queue: readonly B[]): B | null =>
+  queue[firstToWait(queue)] ?? null;
+
 /** The bouts being fought on the piste now. */
 export const inPlay = <B extends PisteBout>(queue: readonly B[]): B[] =>
   queue.filter((bout, place) => isLiveStatus(bout.status) && !overtaken(queue, place));

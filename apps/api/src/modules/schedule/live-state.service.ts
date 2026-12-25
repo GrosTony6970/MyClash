@@ -4,7 +4,7 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { DEFAULT_EVENT_TIMEZONE } from '@myclash/time';
+import { addDays, dayStartUtcIso, DEFAULT_EVENT_TIMEZONE, zonedDay } from '@myclash/time';
 import type { ProgrammeBlock } from '@myclash/types';
 import { isLiveStatus } from '@myclash/types';
 import type { ListBoard } from '@myclash/types/screen-board';
@@ -31,6 +31,7 @@ import { unknownZoneWarning } from '../../common/event-clock';
 import { boardClock, selectProgrammeBlocks } from './select-programme-block';
 import { BLOCK_ROW_SELECT, blockOfRow } from '../programme/block-row';
 import { blockReader } from '../programme/estimated-parts';
+import { firstWaiting, inPisteOrder, type PisteBout } from '../../workers/piste-queue';
 
 /** A bout on the hall board; its board fields (`ListBoard`): a duel bout's pill (call 44). */
 export interface LiveMatch extends ListBoard {
@@ -94,6 +95,37 @@ function eventNotFound(slug: string): NotFoundException {
 function unknownBoard(ref: string): LiveStateResponse {
   if (!UUID_RE.test(ref)) throw eventNotFound(ref);
   return { currentBlock: null, nextBlock: null, lices: [], timezone: DEFAULT_EVENT_TIMEZONE };
+}
+
+/** A bout still to be fought in a Tournament its organiser completed: it will not be. */
+function isClosed(m: Record<string, unknown>): boolean {
+  const phase = m['phases'] as { tournaments?: { status?: string } } | null;
+  return phase?.tournaments?.status === 'completed';
+}
+
+/**
+ * The next bout of a piste. Alice's bout is planned at 10:45, and at 10:46 it has not started: it is
+ * still the next one, not the one of 10:52. The piste queue has that rule (`firstWaiting`), and leaves
+ * apart a bout that was skipped. When it names none: a skipped bout of today, then the first of a
+ * later day, then one with no time, then one left from an earlier day.
+ */
+function nextOnPiste(
+  bouts: Record<string, unknown>[],
+  startedToday: PisteBout[],
+  isToday: (scheduledAt: unknown) => boolean,
+  nowIso: string,
+): Record<string, unknown> | null {
+  const open = bouts.filter((m) => m['status'] !== 'scheduled' || !isClosed(m));
+  const waiting = open.filter((m) => m['status'] === 'scheduled');
+  const today = open.filter((m) => isToday(m['scheduled_at'])) as unknown as PisteBout[];
+  const next = firstWaiting(inPisteOrder([...today, ...startedToday]));
+  return (
+    waiting.find((m) => m['id'] === next?.id) ??
+    waiting.find((m) => isToday(m['scheduled_at'])) ??
+    waiting.find((m) => !m['scheduled_at'] || (m['scheduled_at'] as string) >= nowIso) ??
+    waiting[0] ??
+    null
+  );
 }
 
 /** The shape every PostgREST read returns, narrowed to what `orThrow` needs. */
@@ -203,10 +235,13 @@ export class LiveStateService {
       clock.hhmm,
     );
 
-    const matchRows = await this.readBouts(
-      lices.map((l) => l.id),
-      insider,
-    );
+    const liceIds = lices.map((l) => l.id);
+    const [matchRows, startedToday] = await Promise.all([
+      this.readBouts(liceIds, insider),
+      this.readStartedAndOver(liceIds, nowIso, clock.zone),
+    ]);
+    const today = zonedDay(nowIso, clock.zone);
+    const isToday = (at: unknown) => typeof at === 'string' && zonedDay(at, clock.zone) === today;
 
     const liceStates: LiveLiceState[] = lices.map((lice) => {
       const liceMatches = matchRows.filter((m) => m['lice_id'] === lice.id);
@@ -217,14 +252,8 @@ export class LiveStateService {
         liceMatches.find((m) => m['status'] === 'running') ??
         liceMatches.find((m) => isLiveStatus(m['status'] as string)) ??
         null;
-      const nextMatch =
-        liceMatches.find(
-          (m) =>
-            m['status'] === 'scheduled' &&
-            (!m['scheduled_at'] || (m['scheduled_at'] as string) >= nowIso),
-        ) ??
-        liceMatches.find((m) => m['status'] === 'scheduled') ??
-        null;
+      const over = startedToday.filter((m) => m.lice_id === lice.id);
+      const nextMatch = nextOnPiste(liceMatches, over, isToday, nowIso);
       return {
         lice: { id: lice.id, name: lice.name, sortOrder: lice.sort_order },
         runningMatch: runningMatch ? this.mapLiveMatch(runningMatch) : null,
@@ -250,7 +279,7 @@ export class LiveStateService {
     const onLices = this.supabase.service
       .from('matches')
       .select(
-        'id,status,scheduled_at,match_number_label,lice_id,red_score,blue_score,' +
+        'id,status,scheduled_at,started_at,match_number_label,lice_id,red_score,blue_score,' +
           // Each bout's board (slice 6, call 44): its round wins, current duel and copy.
           `${LIST_BOARD_ROUNDS},${LIST_BOARD_RULES},` +
           'red:registrations!matches_red_registration_id_fkey(id,persons(given_name,family_name)),' +
@@ -270,6 +299,31 @@ export class LiveStateService {
     // piste on the board while still answering 200.
     return (this.orThrow(matchesRes as ReadResult<unknown[]>, 'matches') ??
       []) as unknown as Record<string, unknown>[];
+  }
+
+  /**
+   * The bouts of these pistes started today and over. They only say which waiting bout was skipped
+   * (`piste-queue.ts`), so no name is read and none is answered.
+   */
+  private async readStartedAndOver(
+    liceIds: string[],
+    nowIso: string,
+    zone: string,
+  ): Promise<Array<PisteBout & { lice_id: string }>> {
+    if (liceIds.length === 0) return [];
+    // `nowIso` comes from a Date and `zone` from eventZone: the day always reads.
+    const day = zonedDay(nowIso, zone)!;
+    const res = await this.supabase.service
+      .from('matches')
+      .select('id,lice_id,status,scheduled_at,started_at,match_number_label')
+      .in('lice_id', liceIds)
+      .eq('status', 'completed')
+      .not('started_at', 'is', null)
+      .gte('scheduled_at', dayStartUtcIso(day, zone)!)
+      .lt('scheduled_at', dayStartUtcIso(addDays(day, 1)!, zone)!);
+    return (this.orThrow(res as ReadResult<unknown[]>, 'started bouts') ?? []) as Array<
+      PisteBout & { lice_id: string }
+    >;
   }
 
   private async resolveSlug(slug: string): Promise<string> {

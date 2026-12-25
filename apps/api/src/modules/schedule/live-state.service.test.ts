@@ -19,7 +19,7 @@ const tables: Record<string, unknown> = {};
 function makeChain(result: unknown) {
   const chain = Object.assign(Promise.resolve(result), {}) as Record<string, unknown> &
     Promise<unknown>;
-  for (const key of ['select', 'eq', 'in', 'order', 'maybeSingle', 'limit', 'not']) {
+  for (const key of ['select', 'eq', 'in', 'order', 'limit', 'not', 'gte', 'lt']) {
     chain[key] = vi.fn().mockReturnValue(chain);
   }
   // maybeSingle terminates a chain, so it must resolve rather than chain.

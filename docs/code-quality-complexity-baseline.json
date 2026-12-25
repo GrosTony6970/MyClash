@@ -380,7 +380,7 @@
     "apps/api/src/modules/registrations/registrations.service.ts:105",
     "apps/api/src/modules/registrations/registrations.service.ts:221",
     "apps/api/src/modules/registrations/registrations.service.ts:556",
-    "apps/api/src/modules/schedule/live-state.service.ts:135",
+    "apps/api/src/modules/schedule/live-state.service.ts:167",
     "apps/api/src/modules/schedule/match-scheduler.ts:153",
     "apps/api/src/modules/schedule/schedule-grid.service.ts:115",
     "apps/api/src/modules/staff/staff.service.ts:1523",
