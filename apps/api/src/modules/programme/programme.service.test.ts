@@ -449,7 +449,10 @@ describe('ProgrammeService', () => {
     it('keeps a UUID the client sent, so an edit updates the row it names', async () => {
       const existingId = '3f2504e0-4f89-41d3-9a0c-0305e82c3301';
       const upsertChain = makeChain({ data: [], error: null });
-      fromMock.mockReturnValueOnce(upsertChain).mockReturnValueOnce(makeChain({ error: null }));
+      fromMock
+        .mockReturnValueOnce(makeChain({ data: [], error: null })) // the bars it names
+        .mockReturnValueOnce(upsertChain)
+        .mockReturnValueOnce(makeChain({ error: null }));
 
       await service.saveBlocks(
         'event-1',
@@ -465,7 +468,10 @@ describe('ProgrammeService', () => {
       const existingId = '3f2504e0-4f89-41d3-9a0c-0305e82c3301';
       const upsertChain = makeChain({ data: [], error: null });
       const deleteChain = makeChain({ data: null, error: null });
-      fromMock.mockReturnValueOnce(upsertChain).mockReturnValueOnce(deleteChain);
+      fromMock
+        .mockReturnValueOnce(makeChain({ data: [], error: null })) // the bars it names
+        .mockReturnValueOnce(upsertChain)
+        .mockReturnValueOnce(deleteChain);
 
       await service.saveBlocks(
         'event-1',
