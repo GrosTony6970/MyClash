@@ -111,7 +111,7 @@ export const common = {
   // It never says "signed in" or "signed out": the page does not know which.
   identityUnchecked: 'We could not check who is signed in. Try again in a moment.',
   loading: 'Loading...',
-  // A page held until a sign-out made with no network is done (FinishSignOut): any page of web-admin.
+  // A page held until a sign-out made with no network is done (FinishSignOut), on every page of web-admin.
   loggingOut: 'Logging out...',
   // Rendered by the shared PasswordChecklist in packages/ui, on every
   // surface where a password is chosen. Kept at the top level rather than
