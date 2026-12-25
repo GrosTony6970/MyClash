@@ -19,7 +19,9 @@ function Consent() {
 
   useEffect(() => {
     let cancelled = false;
-    void openConsent(authorizationId).then((opened) => {
+    const asking = new AbortController();
+    const tooLong = setTimeout(() => asking.abort(), 15_000);
+    void openConsent(authorizationId, asking.signal).then((opened) => {
       if (cancelled) return;
       if (opened.kind === 'login') window.location.replace(opened.href);
       else if (opened.kind === 'go') window.location.replace(opened.redirectUrl);
@@ -28,6 +30,8 @@ function Consent() {
     });
     return () => {
       cancelled = true;
+      clearTimeout(tooLong);
+      asking.abort();
     };
   }, [authorizationId]);
 

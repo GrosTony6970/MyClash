@@ -34,15 +34,14 @@ export function NotFoundCard({ renewLogin }: { renewLogin: boolean }) {
 
   useEffect(() => {
     if (!renewLogin) return;
-    let left = false;
-    void fetchMe(getPublicApiUrl()).then((me) => {
-      if (left) return;
+    // Ended with the page: an answer after a sign-out would bring the login back.
+    const controller = new AbortController();
+    void fetchMe(getPublicApiUrl(), { signal: controller.signal }).then((me) => {
+      if (controller.signal.aborted) return;
       if (me.ok && me.data.type === 'claimed' && firstRenewalHere(path)) window.location.reload();
       else setAsking(false);
     });
-    return () => {
-      left = true;
-    };
+    return () => controller.abort();
   }, [renewLogin, path]);
 
   if (asking) {

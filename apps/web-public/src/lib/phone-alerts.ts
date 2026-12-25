@@ -10,8 +10,8 @@
  * address out of the browser; and a personal space checks it at each visit. A pure module: this
  * package's vitest does not compile TSX, so what can be tested is kept out of the components.
  */
-import { apiRequest, fetchMe, type ApiResult } from '@myclash/api-client';
-import { forgetSchedules, oweSignOut, owedSignOut } from '../components/me/schedule-copy';
+import { apiRequest, leaveLogin } from '@myclash/api-client';
+import { forgetKept, forgetSchedules } from '../components/me/schedule-copy';
 
 /**
  * The address this browser holds, or null. Null is also the answer of a browser with no push, or
@@ -43,10 +43,8 @@ export async function workerReady(): Promise<ServiceWorkerRegistration | null> {
   }
 }
 
-/** How long a sign-out waits for each of its two requests: her things leave the phone all the same. */
-const SIGN_OUT_WAIT_MS = 5_000;
-/** How long `finishSignOut` waits for each: cut sooner, a server that is only slow would never be heard. */
-const FINISH_WAIT_MS = 30_000;
+/** How long a sign-out waits for its alerts to be turned off: her things leave the phone all the same. */
+const ALERTS_WAIT_MS = 5_000;
 
 /** Takes the address out of the browser. False when the browser refused. */
 async function forget(address: PushSubscription): Promise<boolean> {
@@ -110,7 +108,7 @@ export async function turnOffPhoneAlerts(apiUrl: string): Promise<boolean> {
   await apiRequest<unknown>(apiUrl, '/api/v1/notifications/me/unsubscribe', {
     method: 'POST',
     body: { endpoint: held.endpoint },
-    signal: AbortSignal.timeout(SIGN_OUT_WAIT_MS),
+    signal: AbortSignal.timeout(ALERTS_WAIT_MS),
   });
   return gone;
 }
@@ -133,90 +131,10 @@ export async function leaveDeletedAccount(to: string): Promise<void> {
  */
 export async function signOut(apiUrl: string, to: string): Promise<void> {
   await turnOffPhoneAlerts(apiUrl);
-  await leaveOnce(apiUrl, 'account', to);
+  await leaveLogin(apiUrl, 'account', to, forgetKept);
 }
 
 /** "This is not me", on the guest schedule: her guest session ends, and her things leave the phone. */
 export function endGuestSession(apiUrl: string, to: string): Promise<void> {
-  return leaveOnce(apiUrl, 'guest', to);
-}
-
-/** The request that ends each kind of login. */
-const ENDS = {
-  account: { method: 'POST', path: '/api/v1/auth/logout' },
-  guest: { method: 'DELETE', path: '/api/v1/guest-sessions/me' },
-} as const;
-
-/** The server ended the login, or knows of none to end. */
-const isEnded = (answer: ApiResult<unknown>) =>
-  answer.ok || (answer.kind === 'unauthenticated' && answer.status === 401);
-
-/**
- * Ends a login, then leaves the page. The answer is what takes the login out of this browser: after 5
- * seconds the page changes all the same, and the request goes on behind the next one. When it has not come,
- * the phone notes that the sign-out is owed (`finishSignOut`).
- */
-async function leaveOnce(apiUrl: string, login: keyof typeof ENDS, to: string): Promise<void> {
-  const { method, path } = ENDS[login];
-  const mine = `${login} ${Date.now()}`;
-  let ended = false;
-  const over = apiRequest<unknown>(apiUrl, path, { method, keepalive: true }).then((result) => {
-    if (!isEnded(result)) return;
-    ended = true;
-    oweSignOut(null);
-  });
-  await Promise.race([over, new Promise((done) => setTimeout(done, SIGN_OUT_WAIT_MS))]);
-  const leave = () => {
-    forgetSchedules();
-    if (!ended) oweSignOut(mine);
-  };
-  leave();
-  // Until the next page comes this one lives on, and asks for her things again: a login that has not
-  // ended yet would bring them back.
-  window.addEventListener('pagehide', leave, { once: true });
-  window.location.assign(to);
-}
-
-/**
- * `ended`: the login is over, and the page on screen may have been drawn with it. `not-owed`: nothing to end.
- * `no-network`: no answer can come. `failed`: the server is there, slow or in trouble, and the login lives.
- */
-export type SignOutEnd = 'ended' | 'not-owed' | 'no-network' | 'failed';
-
-/**
- * Ends the login a sign-out left open (`owedSignOut`), unless another one took its place: Ben, or the same
- * person, may have signed in since, in another app. That login is younger than the sign-out: the server says
- * how old it is, the phone how long ago she left, so neither needs the other's clock. "Nobody" is no proof that
- * hers is over: `/me` says it too when the login could not be renewed just then.
- *
- * The race: somebody signs in here while this asks. The sign-in removes the note, so it is read again before
- * the login is ended.
- */
-export async function finishSignOut(apiUrl: string): Promise<SignOutEnd> {
-  const owed = owedSignOut();
-  if (owed === null) return 'not-owed';
-  const wait = () => AbortSignal.timeout(FINISH_WAIT_MS);
-  const [left, leftAt] = owed.split(' ') as [keyof typeof ENDS, string];
-  const leftAgo = (Date.now() - Number(leftAt)) / 1000;
-  const me = await fetchMe(apiUrl, { signal: wait() });
-  if (owedSignOut() !== owed) return 'not-owed';
-  if (!me.ok) return me.kind === 'network' ? 'no-network' : 'failed';
-  const { type, login_age_s: age = Infinity } = me.data;
-  // The age is in whole seconds, one off at most: a login made just before she left is hers.
-  const isYounger = age + 1 < leftAgo;
-  // An account on a guest's phone took her place, whatever its age: `/me` ends the guest's cookie then.
-  const isAnother =
-    left === 'guest'
-      ? type === 'claimed' || (type === 'guest' && isYounger)
-      : type === 'claimed' && isYounger;
-  if (isAnother) {
-    oweSignOut(null);
-    return 'not-owed';
-  }
-  const { method, path } = ENDS[left];
-  const answer = await apiRequest<unknown>(apiUrl, path, { method, signal: wait() });
-  if (!isEnded(answer)) return 'failed';
-  // With the note, what this page has brought back since goes too.
-  forgetSchedules();
-  return 'ended';
+  return leaveLogin(apiUrl, 'guest', to, forgetKept);
 }

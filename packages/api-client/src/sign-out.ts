@@ -1,0 +1,110 @@
+/**
+ * The ONE way a login ends in a browser: web-admin and web-public both leave through `leaveLogin`, and
+ * their root layouts finish what it could not (`finishSignOut`, drawn by `FinishSignOut` of `@myclash/ui`).
+ */
+import { fetchMe } from './me';
+import {
+  owedSignOut,
+  oweSignOut,
+  settleSignOut,
+  startEnding,
+  type LoginKind,
+  type OwedSignOut,
+} from './owed-note';
+import { apiRequest, type ApiResult } from './request';
+
+/** How long a sign-out waits for the server: the page changes all the same. */
+const SIGN_OUT_WAIT_MS = 5_000;
+/** How long `finishSignOut` waits for each request: cut sooner, a server that is only slow would never be heard. */
+const FINISH_WAIT_MS = 30_000;
+
+/** The request that ends each kind of login. */
+const ENDS: Record<LoginKind, { method: string; path: string }> = {
+  account: { method: 'POST', path: '/api/v1/auth/logout' },
+  guest: { method: 'DELETE', path: '/api/v1/guest-sessions/me' },
+};
+
+/** The server ended the login, or knows of none to end. */
+const isEnded = (answer: ApiResult<unknown>) =>
+  answer.ok || (answer.kind === 'unauthenticated' && answer.status === 401);
+
+const nothingKept = () => undefined;
+
+/**
+ * Ends a login, then leaves the page. The answer is what takes the login out of this browser: after 5
+ * seconds the page changes all the same, and the request goes on behind the next one. When it has not come,
+ * the browser notes that the sign-out is owed (`finishSignOut`). `forget` removes what the app keeps of
+ * that person on the device. Nothing here throws, so the page always changes.
+ */
+export async function leaveLogin(
+  apiUrl: string,
+  login: LoginKind,
+  to: string,
+  forget: () => void = nothingKept,
+): Promise<void> {
+  const { method, path } = ENDS[login];
+  const mine: OwedSignOut = { login, at: Date.now() };
+  let ended = false;
+  const over = apiRequest<unknown>(apiUrl, path, { method, keepalive: true }).then((result) => {
+    if (!isEnded(result)) return;
+    ended = true;
+    settleSignOut(login);
+  });
+  await Promise.race([over, new Promise((done) => setTimeout(done, SIGN_OUT_WAIT_MS))]);
+  forget();
+  if (!ended) oweSignOut(apiUrl, mine);
+  // Until the next page comes this one lives on, and asks for her things again: a login that has not
+  // ended yet would bring them back.
+  window.addEventListener('pagehide', forget, { once: true });
+  window.location.assign(to);
+}
+
+/**
+ * `ended`: the login is over, and the page on screen may have been drawn with it. `not-owed`: nothing to end.
+ * `no-network`: no answer can come. `failed`: the server is there, slow or in trouble, and the login lives.
+ */
+export type SignOutEnd = 'ended' | 'not-owed' | 'no-network' | 'failed';
+
+/**
+ * Ends the login a sign-out left open (`owedSignOut`), unless another one took its place: Ben, or the same
+ * person, may have signed in since, in any of our apps. That login is younger than the sign-out: the server says
+ * how old it is, the browser how long ago she left, so neither needs the other's clock. "Nobody" is no proof that
+ * hers is over: `/me` says it too when the login could not be renewed just then.
+ *
+ * The race: somebody signs in while this asks `/me`. The sign-in removes the note, so it is read again before
+ * the login is ended. Not covered: a sign-in whose answer crosses that last request is ended with it.
+ */
+export async function finishSignOut(
+  apiUrl: string,
+  forget: () => void = nothingKept,
+): Promise<SignOutEnd> {
+  const owed = owedSignOut();
+  if (owed === null) return 'not-owed';
+  startEnding();
+  const wait = () => AbortSignal.timeout(FINISH_WAIT_MS);
+  const { login: left, at } = owed;
+  const leftAgo = (Date.now() - at) / 1000;
+  const me = await fetchMe(apiUrl, { signal: wait() });
+  const still = owedSignOut();
+  if (still?.login !== left || still.at !== at) return 'not-owed';
+  if (!me.ok) return me.kind === 'network' ? 'no-network' : 'failed';
+  const { type, login_age_s: age = Infinity } = me.data;
+  // The age is in whole seconds, one off at most: a login made just before she left is hers.
+  const isYounger = age + 1 < leftAgo;
+  // An account on a guest's phone took her place, whatever its age: `/me` ends the guest's cookie then.
+  const isAnother =
+    left === 'guest'
+      ? type === 'claimed' || (type === 'guest' && isYounger)
+      : type === 'claimed' && isYounger;
+  if (isAnother) {
+    settleSignOut(left);
+    return 'not-owed';
+  }
+  const { method, path } = ENDS[left];
+  const answer = await apiRequest<unknown>(apiUrl, path, { method, signal: wait() });
+  if (!isEnded(answer)) return 'failed';
+  settleSignOut(left);
+  // What this page has brought back since goes too.
+  forget();
+  return 'ended';
+}

@@ -6,7 +6,7 @@ import { useI18n } from '@myclash/next-i18n/client';
 import { createOAuthSupabaseClient } from '../lib/oauth-supabase';
 import { resolvePostAuthDestination } from '../lib/post-auth-destination';
 import { oauthFailureKey } from '../lib/sign-in-failure';
-import { apiRequest, runOAuthCodeOnce } from '@myclash/api-client';
+import { apiRequest, runOAuthCodeOnce, settleSignOut } from '@myclash/api-client';
 import { getPublicApiUrl } from '../lib/api-url';
 
 type OAuthMode = 'admin_login' | 'organizer_signup';
@@ -116,6 +116,7 @@ export function OAuthCallback({ mode }: { mode: OAuthMode }) {
             throw new OAuthCallbackFailure(oauthFailureKey(r));
           }
 
+          settleSignOut();
           if (mode === 'organizer_signup') {
             sessionStorage.removeItem(SIGNUP_STORAGE_KEY);
           }

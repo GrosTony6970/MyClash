@@ -1,7 +1,7 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { apiRequest } from '@myclash/api-client';
+import { apiRequest, oweSignOut, owedSignOut } from '@myclash/api-client';
 import type * as ApiClient from '@myclash/api-client';
 import { I18nProvider } from '@/i18n/I18nProvider';
 import OrganizerChoosePasswordPage from './page';
@@ -29,6 +29,8 @@ let root: Root;
 beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   vi.mocked(apiRequest).mockReset();
+  // Paul left this browser with no network: his sign-out is owed.
+  oweSignOut('http://api.test', { login: 'account', at: 1766700000000 });
   window.history.replaceState(null, '', LINK);
   container = document.createElement('div');
   document.body.appendChild(container);
@@ -111,6 +113,14 @@ describe('the organiser choose-password page', () => {
       ],
     ]);
     expect(window.location.hash).toBe('#org-lyon-amhe');
+    expect(owedSignOut(), 'her login took the place of the one that was left').toBeNull();
+  });
+
+  it('leaves the sign-out owed when the door handed no login: the one that was left still lives', async () => {
+    vi.mocked(apiRequest).mockResolvedValue({ ok: false, kind: 'network' });
+    await open();
+    await choose();
+    expect(owedSignOut()).not.toBeNull();
   });
 
   // Ruling 363: the code is spent, so the form goes; the way on is a second sign-up.

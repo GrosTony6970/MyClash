@@ -21,7 +21,7 @@ import {
 } from './event-nav-groups';
 import { ORG_NAV_ITEMS } from './org-nav-items';
 import { getPublicApiUrl } from '../lib/api-url';
-import { apiRequest, type MeSession } from '@myclash/api-client';
+import { leaveLogin, type MeSession } from '@myclash/api-client';
 import { roleAtLeast } from '@myclash/types';
 
 import { useIdentityGate } from '../hooks/useIdentityGate';
@@ -244,11 +244,9 @@ export function OrganizerAdminShell({ children }: { children: ReactNode }) {
   async function handleLogout() {
     if (loggingOut) return;
     setLoggingOut(true);
-    // `apiRequest` never throws, so the navigation no longer needs a `finally`
-    // to guarantee it runs. A refused logout is still not worth a sentence: the
-    // cookie is httpOnly and the browser is leaving for /login either way.
-    await apiRequest(apiUrl, '/api/v1/auth/logout', { method: 'POST' });
-    window.location.assign('/login');
+    // It always leaves for /login. With no network the login stays in the browser, and the next page opened
+    // ends it first (`FinishSignOut`).
+    await leaveLogin(apiUrl, 'account', '/login');
   }
 
   // Picking a new event from the switcher: update context AND navigate to

@@ -25,17 +25,19 @@ export function LegalUpdateBanner() {
   const [dismissed, setDismissed] = useState(false);
 
   useEffect(() => {
-    let cancelled = false;
+    // Ended with the page: `/me` renews a login, and an answer that lands after a sign-out would bring it back.
+    const controller = new AbortController();
     async function load() {
       // No try/catch: `apiRequest` never throws, and a failed read simply
       // leaves the banner hidden — which is what the old catch did, silently.
-      const result = await fetchMe(getPublicApiUrl(), { cache: 'no-store' });
-      if (!cancelled && result.ok) setPending(result.data.pendingLegal ?? []);
+      const result = await fetchMe(getPublicApiUrl(), {
+        cache: 'no-store',
+        signal: controller.signal,
+      });
+      if (result.ok) setPending(result.data.pendingLegal ?? []);
     }
     void load();
-    return () => {
-      cancelled = true;
-    };
+    return () => controller.abort();
   }, []);
 
   const accept = useCallback(async () => {

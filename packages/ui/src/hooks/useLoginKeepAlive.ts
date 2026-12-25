@@ -22,14 +22,21 @@ export function startLoginKeepAlive(
   fetchImpl: typeof fetch = fetch,
   everyMs: number = LOGIN_KEEP_ALIVE_MS,
 ): () => void {
+  // Ended with the page: an answer that lands after a sign-out would bring the login back.
+  const page = new AbortController();
   const ask = () => {
-    fetchImpl(`${apiBaseUrl}/api/v1/me`, { credentials: 'include', cache: 'no-store' }).catch(
-      () => undefined,
-    );
+    fetchImpl(`${apiBaseUrl}/api/v1/me`, {
+      credentials: 'include',
+      cache: 'no-store',
+      signal: page.signal,
+    }).catch(() => undefined);
   };
   ask();
   const timer = setInterval(ask, everyMs);
-  return () => clearInterval(timer);
+  return () => {
+    clearInterval(timer);
+    page.abort();
+  };
 }
 
 /** Mount on a display route: see `startLoginKeepAlive`. */

@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { Button } from '@myclash/ui';
-import { apiRequest } from '@myclash/api-client';
+import { apiRequest, settleSignOut } from '@myclash/api-client';
 import { useI18n } from '@myclash/next-i18n/client';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { NewPasswordFields, NewPasswordPanel } from '@/components/NewPasswordPanel';
@@ -47,6 +47,8 @@ export default function OrganizerChoosePasswordPage() {
     setBusy(true);
     setRefusal(null);
     const answer = await sendChoice(link, token, password);
+    // She is signed in: this login takes the place of one whose sign-out is owed.
+    if ('next' in answer) settleSignOut();
     if (answer.kind === 'opened') {
       // Busy until the page leaves: a second press would send the spent code.
       window.location.href = answer.next;

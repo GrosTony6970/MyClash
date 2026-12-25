@@ -4,11 +4,11 @@ import { useEffect, useState, type ReactNode } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { fetchMe } from '@myclash/api-client';
+import { fetchMe, owedSignOut } from '@myclash/api-client';
 import { loginHref } from '@/lib/sign-in-return';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { signOut } from '@/lib/phone-alerts';
-import { owedSignOut, thisPhoneIsOf } from '@/components/me/schedule-copy';
+import { thisPhoneIsOf } from '@/components/me/schedule-copy';
 import {
   resolvePublicPersonal,
   type PublicPersonalDecision,

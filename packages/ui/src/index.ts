@@ -325,6 +325,7 @@ export { readLiveMatch } from './hooks/live-match-read';
 export { boutIsOver } from './utils/bout-is-over';
 export { liveProtestsOf, protestAtLimit, protestChipText } from './utils/protest-chip';
 export { useLoginKeepAlive } from './hooks/useLoginKeepAlive';
+export { FinishSignOut } from './components/FinishSignOut';
 export { useWakeLock } from './hooks/useWakeLock';
 export { useDisplayMirror } from './hooks/useDisplayMirror';
 export { useFullscreen } from './hooks/useFullscreen';

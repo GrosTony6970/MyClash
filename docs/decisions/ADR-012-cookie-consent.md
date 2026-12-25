@@ -6,7 +6,9 @@
 > **Note (2026-11-17):** The Decision below says the privacy policy "names the three cookies".
 > The apps now set eight, all first-party: `sb-access-token`, `sb-refresh-token`, `mc_guest`,
 > `mc_staff`, `mc_locale`, `mc_theme`, `mc_photo_device`, and `mc-oauth-…-code-verifier` during a
-> Google sign-in. The policy's §9 lists all eight, and `scripts/privacy-cookies.test.mjs` holds
+> Google sign-in. Since 2026-12-25 there are two more, `mc_signed_out` and `mc_guest_left`: when an
+> account, or a guest, signed out with no network (`packages/api-client/src/owed-note.ts`). They are strictly
+> necessary to end the session as asked. The policy's §9 lists them all, and `scripts/privacy-cookies.test.mjs` holds
 > that list against the code both ways. The decision itself, no banner, is unchanged.
 
 ## Context

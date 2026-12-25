@@ -345,9 +345,7 @@ describe('the wiring of the screens', () => {
     );
     // Every source file of the app is read: a fourth door would be a second owner.
     expect(sources.length).toBeGreaterThan(100);
-    expect(sources.filter((file) => read(file).includes('auth/logout'))).toEqual([
-      'src/lib/phone-alerts.ts',
-    ]);
+    expect(sources.filter((file) => read(file).includes('auth/logout'))).toEqual([]);
   });
 
   it('a personal space checks the address once the account is known', () => {

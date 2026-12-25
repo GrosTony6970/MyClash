@@ -1,3 +1,4 @@
+import { owedSignOut, settleSignOut } from '@myclash/api-client';
 import { clearStoredPasses } from '../../lib/event-pass';
 import { forgetKeptPages } from '../../lib/kept-pages';
 
@@ -86,32 +87,6 @@ const DEPARTED = 'myclash:departed';
 /** The account this phone's things are of, once the server has named one. */
 const WHOSE = 'myclash:whose';
 
-/**
- * A sign-out the server has not heard of: the phone had no network, and only the server's answer takes the
- * login out of this browser. `account` or `guest`, then when she left, on this phone's clock (ms). Any
- * departure removes it, so a sign-in here does; `finishSignOut` (`lib/phone-alerts.ts`) reads it.
- */
-const OWED = 'myclash:owed-sign-out';
-
-/** The sign-out that is owed, or null. */
-export function owedSignOut(store: Store | null = phoneStore()): string | null {
-  try {
-    return store?.getItem(OWED) ?? null;
-  } catch {
-    return null;
-  }
-}
-
-/** Notes that a sign-out is owed, or, with null, that it no longer is. */
-export function oweSignOut(owed: string | null, store: Store | null = phoneStore()): void {
-  try {
-    if (owed === null) store?.removeItem(OWED);
-    else store?.setItem(OWED, owed);
-  } catch {
-    // Nothing is kept on this phone.
-  }
-}
-
 let departures = 0;
 const watching = new Set<() => void>();
 
@@ -157,9 +132,9 @@ const OF_THE_PHONE = [DEPARTED, 'myclash:display:mirror'];
  * The ONE step for "the person on this phone is leaving, or is another one now": every kept page, every
  * stored pass and every `myclash:` key go: the schedules, the list of her Events, the account, which people
  * and groups she had open, when she read her messages. The privacy text (§9.1) says so: a new key goes too,
- * unless it is named above.
+ * unless it is named above. A sign-out that is owed stays owed: `forgetSchedules` is the step of a sign-in.
  */
-export function forgetSchedules(store: Store | null = phoneStore()): void {
+export function forgetKept(store: Store | null = phoneStore()): void {
   departures += 1;
   forgetKeptPages();
   try {
@@ -178,12 +153,20 @@ export function forgetSchedules(store: Store | null = phoneStore()): void {
   for (const look of [...watching]) look();
 }
 
+/** `forgetKept`, and no sign-out is owed any more: an account has just signed in here, or is gone. */
+export function forgetSchedules(store: Store | null = phoneStore()): void {
+  settleSignOut();
+  forgetKept(store);
+}
+
 /**
  * The server named the account signed in here. The login is shared with the organiser's app and the staff
  * app, and she may have left there, where this phone's things are not known: when it is another account
  * than the last one, that is a departure. Nobody signed in is not one: a login that ended reads the same.
+ * Nor is a login whose sign-out is owed: a departure would settle it, and that login would live on.
  */
 export function thisPhoneIsOf(account: string, store: Store | null = phoneStore()): void {
+  if (owedSignOut() !== null) return;
   try {
     const before = store?.getItem(WHOSE) ?? null;
     if (before === account) return;
