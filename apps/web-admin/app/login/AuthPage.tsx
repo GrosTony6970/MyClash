@@ -10,7 +10,7 @@ import { currentLegalVersionFields } from '../../src/lib/legal-url';
 import { createOAuthSupabaseClient } from '../../src/lib/oauth-supabase';
 import { resolvePostAuthDestination } from '../../src/lib/post-auth-destination';
 import { passwordLoginMessage, signupFailureMessage } from '../../src/lib/sign-in-failure';
-import { apiRequest, failureMessage } from '@myclash/api-client';
+import { apiRequest, failureMessage, settleSignOut } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
 import {
   validateAccountStep,
@@ -125,6 +125,7 @@ export function AuthPage(props: { initialTab: AuthTab; refused?: string | null }
       setLoadingAction(null);
       return;
     }
+    settleSignOut();
     // If the server picked a specific `next`, honour it; otherwise auto-route
     // organizers straight into their primary org's auto-selected event.
     window.location.href = r.data.next ?? (await resolvePostAuthDestination('/dashboard'));

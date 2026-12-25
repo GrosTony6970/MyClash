@@ -70,6 +70,7 @@ export const common = {
   installApp: 'Installer l’application',
   identityUnchecked: 'Nous n’avons pas pu vérifier qui est connecté. Réessayez dans un instant.',
   loading: 'Chargement...',
+  loggingOut: 'Déconnexion...',
   passwordRules: {
     length: 'Au moins 12 caractères',
     uppercase: 'Au moins une majuscule',

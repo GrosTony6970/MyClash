@@ -20,7 +20,9 @@
  *     identity themselves, and their 401 is their answer — a wrong password or PIN, no PIN
  *     session. Sent twice, a wrong PIN would spend two tries of its throttle (10 an hour);
  *   - for a body that can be read only once (a stream);
- *   - for a 403, or anything but a 401.
+ *   - for a 403, or anything but a 401;
+ *   - while the page ends a login that was left (`finishSignOut`): what it asked for before it was held is
+ *     refused, and a renewal that answered after the sign-out would bring that login back.
  * A PIN session (web-staff's `mc_staff`) is not renewable: `/me` answers for the personal login,
  * so a refused PIN request is retried at most once and answers its own 401.
  *
@@ -37,6 +39,7 @@
  */
 
 import type { MeSession } from './me';
+import { isEndingLogin } from './owed-note';
 
 export const ME_PATH = '/api/v1/me';
 
@@ -56,6 +59,7 @@ let renewing: Promise<boolean> | null = null;
  * `XMLHttpRequest` for its progress, and renews through here (`send-queue.ts` `photoSender`).
  */
 export function renewLogin(baseUrl: string): Promise<boolean> {
+  if (isEndingLogin()) return Promise.resolve(false);
   renewing ??= fetch(`${baseUrl}${ME_PATH}`, { credentials: 'include', cache: 'no-store' })
     .then(
       async (res) =>

@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import localFont from 'next/font/local';
 import { ToastProvider } from '@myclash/ui';
 import { AppLegalFooter } from '../src/components/AppLegalFooter';
+import { FinishSignOut } from '../src/components/FinishSignOut';
 import { LegalUpdateBanner } from './_components/LegalUpdateBanner';
 import { RuntimeBanner } from './_components/RuntimeBanner';
 import { RouteWords } from '../src/i18n/RouteWords';
@@ -77,12 +78,14 @@ export default async function RootLayout({
           {t('navigation.skipToMainContent')}
         </a>
         <RouteWords locale={locale}>
-          <ToastProvider>
-            <RuntimeBanner />
-            <LegalUpdateBanner />
-            {children}
-            <AppLegalFooter placement="page" />
-          </ToastProvider>
+          <FinishSignOut>
+            <ToastProvider>
+              <RuntimeBanner />
+              <LegalUpdateBanner />
+              {children}
+              <AppLegalFooter placement="page" />
+            </ToastProvider>
+          </FinishSignOut>
         </RouteWords>
       </body>
     </html>

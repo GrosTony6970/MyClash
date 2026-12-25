@@ -2361,24 +2361,25 @@ requireContains(
 );
 // Chrome layout for this shell is asserted with the other two above — see the
 // sticky-not-fixed block.
+// The logout must carry the session cookie. `leaveLogin` (@myclash/api-client) sends it for both shells and for the
+// public app, through the `apiRequest` seam, which sends credentials by default. So pin the CALL each shell makes,
+// not the import (it survives the call being deleted), and that the one owner sends the logout through the seam.
+const signOutPath = 'packages/api-client/src/sign-out.ts';
+const signOutText = await pinned.readPinnedFile(path.join(rootDir, signOutPath));
 requireContains(
-  superAdminShellText,
-  'apps/web-admin/src/components/SuperAdminShell.tsx',
-  '/api/v1/auth/logout',
+  signOutText,
+  signOutPath,
+  "account: { method: 'POST', path: '/api/v1/auth/logout' }",
 );
-// The logout must carry the session cookie. It used to say so by spelling
-// `credentials: 'include'` at the call site; it goes through the `apiRequest`
-// seam now, which sends credentials by default and is the only place that
-// decision is made. So pin the CALL, not the old snapshot.
-//
-// Not the import: an import survives the call being deleted, which is exactly
-// what this pin has to fail on. Not a bare `apiRequest(` either — a site with a
-// type argument reads `apiRequest<Row[]>(` — but this logout has no type
-// argument, so pinning its real shape costs nothing and actually discriminates.
+requireContains(
+  signOutText,
+  signOutPath,
+  'apiRequest<unknown>(apiUrl, path, { method, keepalive: true })',
+);
 requireContains(
   superAdminShellText,
   'apps/web-admin/src/components/SuperAdminShell.tsx',
-  "apiRequest(apiUrl, '/api/v1/auth/logout'",
+  "leaveLogin(apiUrl, 'account', '/login')",
 );
 requireContains(
   superAdminShellText,
@@ -2415,16 +2416,11 @@ requireContains(
   'apps/web-admin/src/components/OrganizerAdminShell.tsx',
   'useParams',
 );
+// Same rule as the super-admin shell above.
 requireContains(
   organizerShellText,
   'apps/web-admin/src/components/OrganizerAdminShell.tsx',
-  '/api/v1/auth/logout',
-);
-// Same rule as the super-admin shell above: the seam owns `credentials`.
-requireContains(
-  organizerShellText,
-  'apps/web-admin/src/components/OrganizerAdminShell.tsx',
-  "apiRequest(apiUrl, '/api/v1/auth/logout'",
+  "leaveLogin(apiUrl, 'account', '/login')",
 );
 requireContains(
   organizerShellText,

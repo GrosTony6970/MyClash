@@ -99,7 +99,8 @@ export default function AdminUserEditPage() {
   const [resetEmailSent, setResetEmailSent] = useState(false);
 
   useEffect(() => {
-    let cancelled = false;
+    // Ended with the page: `/me` renews a login, and an answer after a sign-out would bring it back.
+    const controller = new AbortController();
     // MeResponseDto NESTS the account: the id is at `user.id`, not at the top
     // level. This read said `data.id`, so currentUserId was permanently null
     // and the "you cannot change your own platform role" guard below it had
@@ -113,12 +114,11 @@ export default function AdminUserEditPage() {
     // written out: frontend-route-contract.test.ts scans comments as well as
     // code, and a path followed by a full stop reads to it as a route that does
     // not exist.
-    void fetchMe(apiUrl).then((result) => {
-      if (!cancelled) setCurrentUserId(result.ok ? (result.data.user?.id ?? null) : null);
+    void fetchMe(apiUrl, { signal: controller.signal }).then((result) => {
+      if (!controller.signal.aborted)
+        setCurrentUserId(result.ok ? (result.data.user?.id ?? null) : null);
     });
-    return () => {
-      cancelled = true;
-    };
+    return () => controller.abort();
   }, [apiUrl]);
 
   const fetchUser = useCallback(async () => {

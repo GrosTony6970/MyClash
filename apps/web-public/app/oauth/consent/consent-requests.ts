@@ -38,11 +38,15 @@ export async function fetchConsent(
  * The page's first move. `/me` answers 200 `anonymous` to a signed-out person, so that answer
  * (never a failed response) sends them to sign in; a request that cannot be asked is not a
  * signed-out person. A missing id is an expired request: there is nothing to ask GoTrue about.
+ * `signal` is the page's: `/me` renews a login, and an answer after a sign-out would bring it back.
  */
-export async function openConsent(authorizationId: string | null): Promise<Opened> {
+export async function openConsent(
+  authorizationId: string | null,
+  signal?: AbortSignal,
+): Promise<Opened> {
   const id = authorizationId?.trim();
   if (!id) return { kind: 'expired' };
-  const me = await fetchMe(getPublicApiUrl(), { signal: AbortSignal.timeout(15000) });
+  const me = await fetchMe(getPublicApiUrl(), { signal });
   if (!me.ok) return { kind: 'network' };
   if (me.data.type === 'anonymous') return { kind: 'login', href: backHere(id) };
   return fetchConsent(id);

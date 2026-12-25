@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { settleSignOut } from '@myclash/api-client';
 import { Button } from '@myclash/ui';
 import { useI18n } from '@myclash/next-i18n/client';
 import { getPublicApiUrl } from '@/lib/api-url';
@@ -75,6 +76,7 @@ export default function AdminResetPasswordPage() {
       // and anything rendered there would be gone before it could be read.
       // The door says whether it handed a login for the new password (ruling 358).
       const body = (await res.json().catch(() => null)) as { signedIn?: unknown } | null;
+      if (body?.signedIn === true) settleSignOut();
       setPhase(body?.signedIn === true ? 'done' : 'sign-in');
     } catch {
       setError(t('auth.resetPassword.errors.network'));

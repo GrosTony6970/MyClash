@@ -65,6 +65,11 @@ Cookie-backed sessions:
 | `mc_staff`         | Event staff session JWT     | `httpOnly`, `sameSite=lax`, `path=/`, `secure` in production |
 | `mc_photo_device`  | Event photo sender id JWT   | `httpOnly`, `sameSite=lax`, `path=/`, `secure` in production |
 
+`mc_signed_out` and `mc_guest_left` are no sessions: a page writes them (so they are not `httpOnly`) when the
+sign-out of an account, or of a guest, could not reach the server. Each holds a time. The API never reads them;
+the public app and the organisers' app end that login at the next page. Whoever could forge one could only sign
+the browser out.
+
 Clear-cookie calls use matching `path`, `sameSite`, and production `secure` posture. The shared cookie helpers are tested in `apps/api/src/security/http-security.test.ts`.
 
 CSRF posture for v1:

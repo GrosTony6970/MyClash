@@ -3,10 +3,11 @@ import { act, useEffect } from 'react';
 import { createRoot, hydrateRoot, type Root } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { owedSignOut, settleSignOut } from '@myclash/api-client';
 import { I18nProvider } from '../i18n/I18nProvider';
 import { endGuestSession, signOut } from '../lib/phone-alerts';
 import { FinishSignOut } from './FinishSignOut';
-import { forgetSchedules, owedSignOut } from './me/schedule-copy';
+import { forgetSchedules } from './me/schedule-copy';
 
 /**
  * Anna signs out in the hall with no network. Only the server's answer takes her login out of the browser,
@@ -52,6 +53,7 @@ beforeEach(() => {
   at.path = '/login';
   Object.assign(server, { isReached: true, who: { type: 'anonymous' }, asked: [] });
   localStorage.clear();
+  settleSignOut();
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   vi.stubGlobal(
     'fetch',
@@ -229,7 +231,7 @@ describe('a sign-out with no network', () => {
     expect(limits.mock.calls).toEqual([[30_000], [30_000]]);
   });
 
-  it('does not hold a page for ever in a browser that cannot ask, nor a TV screen', async () => {
+  it('does not hold a page for ever in a browser that cannot ask, nor a TV screen, nor a Google sign-in', async () => {
     await annaLeft();
     server.isReached = true;
     vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => {
@@ -238,10 +240,12 @@ describe('a sign-out with no network', () => {
     await open('/');
     expect(container.textContent).toBe('A page');
     vi.mocked(AbortSignal.timeout).mockRestore();
-    await open('/e/fal/lice/1/display');
-    expect(container.textContent).toBe('A page');
-    await wait(20_000);
-    expect(server.asked).toEqual([]);
+    for (const path of ['/e/fal/lice/1/display', '/auth/oauth/callback']) {
+      await open(path);
+      expect(container.textContent).toBe('A page');
+      await wait(20_000);
+      expect(server.asked).toEqual([]);
+    }
   });
 
   it('is the same for a guest who ends her session', async () => {
@@ -259,6 +263,18 @@ describe('a sign-out with no network', () => {
     await open('/');
     expect(server.asked).toEqual(['GET me', 'POST auth/logout']);
     expect(owedSignOut()).toBeNull();
+  });
+
+  it('is done for the guest too, who left before an account did', async () => {
+    await leaveWithNoNetwork(() => endGuestSession('https://api.test', '/'));
+    await annaLeft();
+    server.isReached = true;
+    server.who = account(ANNA, SINCE);
+    await open('/');
+    expect(owedSignOut()?.login).toBe('guest');
+    await wait(5_000);
+    expect(owedSignOut()).toBeNull();
+    expect(server.asked).toEqual(['GET me', 'GET me']);
   });
 
   it('is over when the server knows of no guest session to end', async () => {
@@ -372,9 +388,8 @@ describe('a sign-out the server heard', () => {
   it('names nobody: the note is the kind of login and when she left, and all else goes', async () => {
     await annaLeft();
     expect({ ...localStorage }).toEqual({
-      'myclash:owed-sign-out': expect.stringMatching(/^account \d{13}$/),
       'myclash:departed': expect.any(String),
     });
-    expect(JSON.stringify(Object.entries(localStorage))).not.toContain(ANNA);
+    expect(document.cookie).toMatch(/^mc_signed_out=\d{13}$/);
   });
 });

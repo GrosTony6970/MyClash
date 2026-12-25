@@ -12,7 +12,7 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
-import { apiRequest, failureCode, fetchMe } from '@myclash/api-client';
+import { apiRequest, failureCode, fetchMe, settleSignOut } from '@myclash/api-client';
 import { useToast } from '@myclash/ui';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { useParams } from 'next/navigation';
@@ -21,7 +21,7 @@ import { DEFAULT_EVENT_TIMEZONE, formatInZone, localeToBcp47 } from '@myclash/ti
 import { isLiveStatus } from '@myclash/types';
 import { useI18n } from '@myclash/next-i18n/client';
 import { fetchEventInfo } from '../../_components/EventHeader';
-import { forgetSchedules, thisPhoneIsOf } from '@/components/me/schedule-copy';
+import { forgetKept, thisPhoneIsOf } from '@/components/me/schedule-copy';
 import { ownBoardOf } from '@/components/me/own-board';
 import { BackLink } from '@/components/BackLink';
 import { boutPageHref } from '@/lib/bout-page';
@@ -77,6 +77,8 @@ export default function PersonProfilePage() {
   const askReceiver = useAskableAtEvent(apiUrl, eventId, [personId], askerSignedIn)[personId];
 
   useEffect(() => {
+    // Ended with the page: `/me` renews a login, and an answer after a sign-out would bring it back.
+    const controller = new AbortController();
     async function load() {
       try {
         const read = await fetchEventInfo(eventSlug, apiUrl, { credentials: 'include' });
@@ -89,7 +91,7 @@ export default function PersonProfilePage() {
         const [profileRes, scheduleRes, me] = await Promise.all([
           apiRequest<PersonProfile>(apiUrl, people),
           apiRequest<PersonSchedule>(apiUrl, `${people}/schedule`),
-          fetchMe(apiUrl),
+          fetchMe(apiUrl, { signal: controller.signal }),
         ]);
 
         if (profileRes.ok) {
@@ -124,6 +126,7 @@ export default function PersonProfilePage() {
       }
     }
     void load();
+    return () => controller.abort();
   }, [eventSlug, personId, apiUrl]);
 
   // Every tap asks the server (ruling 121b): the login is an httpOnly cookie this page cannot
@@ -170,7 +173,9 @@ export default function PersonProfilePage() {
     });
     if (result.ok) {
       // The phone is this person's now: a schedule it kept was somebody else's.
-      forgetSchedules();
+      forgetKept();
+      // A guest takes the place of a guest, never of an account whose sign-out is owed.
+      settleSignOut('guest');
       // So an account signed in on this phone by another app is known to be somebody else.
       thisPhoneIsOf('guest');
       // Land on the (now guest-aware) personal event schedule.

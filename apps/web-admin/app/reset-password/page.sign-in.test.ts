@@ -20,6 +20,10 @@ describe('the organiser reset page, after the password is written', () => {
     expect(page).not.toContain("setPhase('done');");
   });
 
+  it('notes that the login it handed takes the place of one whose sign-out is owed', () => {
+    expect(page).toContain('if (body?.signedIn === true) settleSignOut();');
+  });
+
   it('says to sign in, with a button to the sign-in screen, when it handed none', () => {
     expect(page).toMatch(
       /\{phase === 'sign-in' \? \([^?]*\{t\('auth\.resetPassword\.doneSignIn'\)\}[^?]*<a href="\/login">\{t\('auth\.login\.signIn'\)\}<\/a>[^?]*\) : phase === 'done' \? \(/,

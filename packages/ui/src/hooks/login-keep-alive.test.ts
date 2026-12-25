@@ -15,8 +15,18 @@ describe('startLoginKeepAlive — a display screen stays signed in all day', () 
     expect(fetchImpl).toHaveBeenCalledWith(`${API}/api/v1/me`, {
       credentials: 'include',
       cache: 'no-store',
+      signal: expect.any(AbortSignal),
     });
     stop();
+  });
+
+  it('ends its read with the page: an answer after a sign-out would bring the login back', () => {
+    const fetchImpl = vi.fn((_url: string, _init: RequestInit) => new Promise<Response>(() => {}));
+    const stop = startLoginKeepAlive(API, fetchImpl as never);
+    const { signal } = fetchImpl.mock.calls[0]![1];
+    expect(signal!.aborted).toBe(false);
+    stop();
+    expect(signal!.aborted).toBe(true);
   });
 
   it('asks again every minute — well inside the five minutes /me renews within', () => {

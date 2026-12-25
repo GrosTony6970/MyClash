@@ -237,8 +237,11 @@ describe('the copy leaves the phone with its person', () => {
   const read = (...path: string[]) => readFileSync(join(WP, ...path), 'utf8');
 
   it('at sign-out, after the login ended and before the page changes', () => {
-    expect(read('src', 'lib', 'phone-alerts.ts')).toMatch(
-      /await Promise\.race\(\[over, [^\n]+\n\s+const leave = \(\) => \{\s+forgetSchedules\(\);[\s\S]+?\n  leave\(\);[\s\S]+?window\.location\.assign\(to\);/,
+    const doors = read('src', 'lib', 'phone-alerts.ts');
+    expect(doors).toContain("await leaveLogin(apiUrl, 'account', to, forgetKept);");
+    expect(doors).toContain("return leaveLogin(apiUrl, 'guest', to, forgetKept);");
+    expect(read('..', '..', 'packages', 'api-client', 'src', 'sign-out.ts')).toMatch(
+      /await Promise\.race\(\[over, [^\n]+\n\s+forget\(\);[\s\S]+?window\.location\.assign\(to\);/,
     );
   });
 
@@ -301,7 +304,7 @@ describe('the copy leaves the phone with its person', () => {
 
   it('when a visitor picks a name', () => {
     expect(read('app', 'e', '[eventSlug]', 'people', '[personId]', 'page.tsx')).toMatch(
-      /if \(result\.ok\) \{\s+(\/\/[^\n]*\s+)*forgetSchedules\(\);\s+(\/\/[^\n]*\s+)*thisPhoneIsOf\('guest'\);\s+(\/\/[^\n]*\s+)*window\.location\.assign/,
+      /if \(result\.ok\) \{\s+(\/\/[^\n]*\s+)*forgetKept\(\);\s+(\/\/[^\n]*\s+)*settleSignOut\('guest'\);\s+(\/\/[^\n]*\s+)*thisPhoneIsOf\('guest'\);\s+(\/\/[^\n]*\s+)*window\.location\.assign/,
     );
   });
 

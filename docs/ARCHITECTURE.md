@@ -164,10 +164,15 @@ file with no build step) puts each address in one of three groups (`groupOf`):
   before and landing after is shown and not kept. `thisPhoneIsOf` makes a departure of a sign-in made in another
   app. A sign-out waits 5 seconds at most for the alerts, then for the login, and leaves the page while that
   request goes on.
-- **A sign-out with no network** leaves the login in the browser: only the server's answer takes it out. The phone
-  notes that it is owed, and since when (`owedSignOut`). `FinishSignOut`, in the root layout, holds every page but the
-  TV screens until that login is ended: at a load, at a move, and every 5 seconds (`/login` is let go when the server
-  fails: a sign-in there replaces that login). With no
+- **A sign-out with no network** leaves the login in the browser: only the server's answer takes it out. The browser
+  notes that it is owed, and since when (`owed-note.ts` of `@myclash/api-client`), in a cookie that reaches as far as
+  the login: `mc_signed_out` on the domain, because an account's login serves every app; `mc_guest_left` on the
+  public app's host, as `mc_guest` is. `FinishSignOut` (`@myclash/ui`), in the root layout of
+  the public app and of the organisers' app, holds every page but the TV screens until that login is ended: at a load,
+  at a move, when the window is looked at again, and every 5 seconds (the sign-in forms are let go when the server
+  fails: a sign-in there replaces that login). Meanwhile that page renews no login (`renewLogin`), and what reads `/me`
+  ends with the page: `/me` renews too. The staff app holds no page: opened first, it still has that login, and its
+  own "Sign that account out" notes nothing. With no
   network at all the page shows. `/me` is asked first: it says how old the login is (`login_age_s`, from GoTrue's `amr`,
   which a renewal keeps), and one younger than the sign-out, made since in another app, stays.
 - **Deploys and age.** The root layout registers `/sw.js?v=<commit served>` on every page but the TV screens
