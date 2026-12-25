@@ -34,6 +34,7 @@ import { PoolsCompositionView } from './PoolsCompositionView';
 import { poolsByRound } from './pool-sections';
 import { ParticipantsTab, type ParticipantsTabEntry } from './ParticipantsTab';
 import { TeamsPanel } from './TeamsPanel';
+import { fetchFirstStandings } from './tournament-standings';
 import { fetchTournamentTeams } from './tournament-teams';
 import { podiumLabels } from './podium-labels';
 import { teamHrefsOf } from '../../_components/team-link';
@@ -202,12 +203,14 @@ export default async function TournamentPage({ params }: Props) {
     ? []
     : await fetchTournamentParticipants(eventSlug, tournamentSlug, apiUrl, t);
 
-  // Published AI recap (organizer-reviewed). Null when none is published.
-  const recap = await fetchPublishedRecap(tournament.id, apiUrl);
-
   // A draft tournament reaches this page only for a club member (the API answers anyone else as
   // an unknown one), and still exposes nothing structural: the API returns empty pools for it.
   const isDraft = tournament.status === 'draft';
+  const [recap, standings] = await Promise.all([
+    // Published AI recap (organizer-reviewed). Null when none is published.
+    fetchPublishedRecap(tournament.id, apiUrl),
+    isDraft ? null : fetchFirstStandings(tournament.id, apiUrl, { hasPools: pools.length > 0 }),
+  ]);
   // Share only what the public can open. The Event is the layout's read, asked again at no cost.
   const eventRead = await readEventOnce(eventSlug);
   const shareable = publicCanOpenTournament(
@@ -402,6 +405,7 @@ export default async function TournamentPage({ params }: Props) {
               <StandingsView
                 tournamentId={tournament.id}
                 pools={pools}
+                first={standings}
                 seatedEntrantIds={seatedEntrantIds}
                 colorToken={tournamentColor}
                 teams={teams}
@@ -474,6 +478,7 @@ export default async function TournamentPage({ params }: Props) {
                 // The API says when the Tournament is decided (`GET final-ranking`): the bracket's
                 // final, the Swiss phase settled, or with no bracket its last pool round over.
                 tournamentId={tournament.id}
+                first={standings?.finalRanking}
                 bracketSlots={bracketSlots}
                 teamHrefs={teamHrefs}
               />

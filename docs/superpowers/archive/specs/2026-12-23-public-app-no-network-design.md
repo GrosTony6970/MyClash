@@ -300,9 +300,8 @@ production build with its network cut.
   departure, and a guest is noted as the phone's owner.
 - **The tabs of a Tournament that read in the browser** said "not decided yet" when their read failed. They say that they
   could not load.
-- **Not in a copy**: a Tournament's standings, Pool matches, final ranking and Statistics tab, which the browser reads. A copy
-  of a running Tournament opens on Standings, which says that it could not load. Ruling 1760 accepts frozen standings:
-  keeping their answers is a later slice, if the operator wants it.
+- **A Tournament's standings and final ranking** were not in a copy: the browser read them. The page brings them since
+  2026-12-25. Still not in a copy: its Pool matches, Swiss and Statistics tabs, and a Swiss podium.
 - **The privacy text named less than the phone keeps.** Which people and groups a reader had open, and when they last
   read their messages, never left the phone. Every `myclash:` key of a person goes with them now.
 - **Known limits.** A tap whose request really fails after the reader turned away still loads its page (Next does that); so

@@ -73,7 +73,7 @@ const answers = (kind: 'individual' | 'team') =>
       /\/standings$/,
       {
         tournament: { ...TOURNAMENT, entrantKind: kind },
-        pools: [],
+        pools: [{ id: 'p-1', name: 'Pool 1', round: 1, members: [], referees: [], standings: [] }],
         bracketSlots: [],
         bracketSize: 0,
         bracketRounds: 0,
@@ -83,6 +83,8 @@ const answers = (kind: 'individual' | 'team') =>
     [/\/teams\/lyon$/, TEAM],
     [/\/live-state$/, { currentBlock: null, nextBlock: null, lices: [] }],
     [/tournament_recap/, null],
+    [/pool-standings$/, { columns: [], rows: [], pools: [] }],
+    [/final-ranking$/, { decided: false, entries: [] }],
     [/fighters\/public/, { items: [] }],
     [/stats\/overview$/, { tournamentId: 't-1', topFighters: [] }],
     [/stats\/fighters$/, { fighters: [], afterblow: { valuation: null, fixedValue: null } }],
@@ -97,13 +99,14 @@ function api(kind: 'individual' | 'team', failing: string | null, how: 'refused'
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: string, init?: RequestInit) => {
-      const { pathname } = new URL(input);
-      asked.push(pathname);
+      const { pathname, search } = new URL(input);
+      const address = pathname + search;
+      asked.push(address);
       // The Event is a draft: only a member of its club reads it.
       const isEvent = /\/events\/(fal|slug\/fal|ev-1)(\/|$)/.test(pathname);
       if (isEvent && !new Headers(init?.headers).has('cookie'))
         return new Response('{}', { status: 404 });
-      if (pathname === failing) {
+      if (address === failing) {
         if (how === 'cut') throw new TypeError('fetch failed');
         return new Response('{}', { status: 503 });
       }
@@ -170,6 +173,14 @@ describe.each(PAGES)('%s', (_name, load, kind = 'individual') => {
       expect(await drawn(read, 'refused'), `${read} refused`).toBe(0);
       expect(await drawn(read, 'cut'), `${read} cut`).toBe(0);
     }
+    if (_name === 'a Tournament')
+      expect(reads).toEqual(
+        expect.arrayContaining([
+          '/api/v1/tournaments/t-1/pool-standings?mode=overall',
+          '/api/v1/tournaments/t-1/pool-standings?mode=by-pool',
+          '/api/v1/tournaments/t-1/final-ranking',
+        ]),
+      );
   });
 });
 

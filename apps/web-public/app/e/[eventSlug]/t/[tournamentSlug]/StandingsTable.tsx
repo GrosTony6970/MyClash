@@ -28,10 +28,35 @@ import type { StandingRow } from './page';
 import { TeamOutBadge } from '../../_components/TeamOutBadge';
 import { InBracketMark } from '../../_components/InBracketMark';
 
+/** One Pool's table: its rows, and the lines under who goes on (S2 parts 2, 3), with the Pool's places. */
+export interface PoolTable {
+  rows: StandingRow[];
+  line: { marks: CutMarks[]; ranks: number[]; next: number } | null;
+}
+
+/** The table of a Pool in the answer of every Pool, or null when it is not there. */
+export function tableOfPool(
+  data: ApiPoolStandings | null | undefined,
+  poolId: string,
+): PoolTable | null {
+  const pool = data?.pools?.find((p) => p.poolId === poolId);
+  if (!pool) return null;
+  const table = { scope: 'pool' as const, round: pool.round ?? 1, tier: pool.tier ?? null };
+  const marks = cutMarks(data?.cut, table, true);
+  const ranks = pool.rows.map((row) => row.rank);
+  const next = (data?.cut?.round ?? 1) + 1;
+  return {
+    rows: pool.rows.map(toStandingRow),
+    line: marks.length > 0 ? { marks, ranks, next } : null,
+  };
+}
+
 interface Props {
   poolId: string;
   poolName: string;
+  /** The table as the page brought it, shown until the browser reads it. */
   initialStandings: StandingRow[];
+  initialLine?: PoolTable['line'];
   tournamentId: string;
   /**
    * Whether the Tournament's entrants are teams (`tournament.entrantKind === 'team'`): the column
@@ -59,6 +84,7 @@ export function StandingsTable({
   poolId,
   poolName,
   initialStandings,
+  initialLine = null,
   tournamentId,
   teams,
   highlightSideId,
@@ -69,10 +95,7 @@ export function StandingsTable({
   const [standings, setStandings] = useState<StandingRow[]>(initialStandings);
   const [updating, setUpdating] = useState(false);
   const [failed, setFailed] = useState(false);
-  // The lines under who goes on, from the last read (S2 parts 2, 3), with the Pool's places.
-  const [line, setLine] = useState<{ marks: CutMarks[]; ranks: number[]; next: number } | null>(
-    null,
-  );
+  const [line, setLine] = useState<PoolTable['line']>(initialLine);
 
   /**
    * Re-fetch this pool's standings.
@@ -87,7 +110,7 @@ export function StandingsTable({
    * previous divergent standings query silently returned all-zero standings.
    * A second implementation of the ruleset scoring chain is that trap again.
    */
-  async function fetchRows(): Promise<{ rows: StandingRow[]; line: typeof line } | null> {
+  async function fetchRows(): Promise<PoolTable | null> {
     try {
       // Resolve client-side — the public (browser-reachable) URL.
       const apiUrl = getPublicApiUrl();
@@ -96,15 +119,7 @@ export function StandingsTable({
         { cache: 'no-store' },
       );
       if (!res.ok) return null;
-      const data = (await res.json()) as ApiPoolStandings;
-      const pool = data.pools?.find((p) => p.poolId === poolId);
-      if (!pool) return null;
-      const table = { scope: 'pool' as const, round: pool.round ?? 1, tier: pool.tier ?? null };
-      const marks = cutMarks(data.cut, table, true);
-      const ranks = pool.rows.map((row) => row.rank);
-      const next = (data.cut?.round ?? 1) + 1;
-      const line = marks.length > 0 ? { marks, ranks, next } : null;
-      return { rows: pool.rows.map(toStandingRow), line };
+      return tableOfPool((await res.json()) as ApiPoolStandings, poolId);
     } catch {
       return null; // Keep showing last known standings
     }
@@ -137,12 +152,10 @@ export function StandingsTable({
     onFallbackPoll: () => void refresh(),
   });
 
-  // Fetch once on mount. The SSR payload ships `standings: []` for every pool
-  // (events.service.ts getPublishedPools stubs it, deferring to "a dedicated
-  // endpoint" — which was the route that never existed), so without this the
-  // table renders its header over an empty body until a match happens to change.
-  // Note the realtime hook only calls refresh() on an event or on WS *loss*, so
-  // a healthy socket and a quiet pool means no data at all.
+  // Fetch once on mount. The page brings the table (`initialStandings`), but the personal space
+  // does not, and a page shown again with Back or from the phone's copy brings an old
+  // one. The realtime hook only calls refresh() on an event or on WS *loss*, so a
+  // healthy socket and a quiet pool means no read at all.
   // fetchRows() rather than refresh(): refresh() flips `updating` synchronously,
   // and setState in an effect body trips react-hooks/set-state-in-effect. Here
   // the state lands in a post-await callback, which is what the rule asks for.

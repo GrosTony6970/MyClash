@@ -154,8 +154,10 @@ file with no build step) puts each address in one of three groups (`groupOf`):
 - **Live scores** (ruling 1761). A copy carries `data-kept-at` on `<html>`; `keptAt()`
   (`src/lib/kept-pages.ts`) reads it once, and is null after the first move. The banner (`KeptPageBanner`), the
   live block, the bracket and a team's bouts ask it, and show no live score until a read of the browser lands; a
-  rule of `globals.css` hides them before any script runs. The parts of a page that read in the browser (the
-  standings, Pool matches, final ranking and Statistics tabs, the photos) keep no copy: they say that they could not load.
+  rule of `globals.css` hides them before any script runs. A Tournament's page brings its
+  standings and its final ranking (`fetchFirstStandings`), so a copy holds them, frozen (ruling 1760); the browser
+  reads them again as soon as it can. The other parts that read in the browser (the Pool matches, Swiss and
+  Statistics tabs, a Swiss podium, the photos) keep no copy: they say that they could not load.
 - **When a person leaves** (`forgetSchedules`, the one step): the pages, the stored passes and every `myclash:` key
   (the schedules, the list of her Events, the account, what she left open) go, in every tab; the privacy text, §9.1,
   names them. The worker starts a new round, so a page asked for

@@ -321,6 +321,14 @@ test.describe('the public app with no network', () => {
       await expect(banner(page), path).toBeVisible();
       await expect(page.getByText(words).filter({ visible: true }).first(), path).toBeVisible();
     }
+    // The standings came with the page (ruling 1760): overall, then by Pool.
+    page = await openCold(phone, `${base}/t/longsword-cup#standings`);
+    const standings = page.locator('#panel-standings');
+    for (const table of ['Overall', 'Per pool']) {
+      await standings.getByRole('button', { name: table }).click();
+      await expect(standings.getByText('Ines Offline'), table).toBeVisible();
+      await expect(standings.getByText('This part could not load.')).toHaveCount(0);
+    }
     // The Event's own address leads to its home.
     page = await openCold(phone, base);
     await expect(page).toHaveURL(`${publicBase}${base}/home`);

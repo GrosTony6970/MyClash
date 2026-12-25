@@ -25,6 +25,8 @@ import type { BracketSlot } from './page';
 
 interface Props {
   tournamentId: string;
+  /** The places as the page brought them, shown until the browser reads them. None in the personal space. */
+  first?: FinalRankingAnswer | null;
   /** The bracket's slots: their rounds name the round of a loss. */
   bracketSlots: BracketSlot[];
   /** Personal space: mark the viewer's own row with a "YOU" chip. */
@@ -42,11 +44,17 @@ function YouChip({ label }: { label: string }) {
   );
 }
 
-export function FinalRankingTab({ tournamentId, bracketSlots, highlightSideId, teamHrefs }: Props) {
+export function FinalRankingTab({
+  tournamentId,
+  first,
+  bracketSlots,
+  highlightSideId,
+  teamHrefs,
+}: Props) {
   const { t } = useI18n();
 
-  // Undefined while the first read runs; null when it failed.
-  const [answer, setAnswer] = useState<FinalRankingAnswer | null | undefined>(undefined);
+  // Undefined while the first read runs; null when it failed with nothing to show.
+  const [answer, setAnswer] = useState<FinalRankingAnswer | null | undefined>(first ?? undefined);
   const [asked, setAsked] = useState(0);
 
   // Resolved client-side: getPublicApiUrl() returns the browser-reachable public URL (a
@@ -59,9 +67,9 @@ export function FinalRankingTab({ tournamentId, bracketSlots, highlightSideId, t
       signal: controller.signal,
     })
       .then((r) => (r.ok ? (r.json() as Promise<FinalRankingAnswer>) : null))
-      .then(setAnswer)
+      .then((read) => setAnswer((before) => read ?? before ?? null))
       .catch(() => {
-        if (!controller.signal.aborted) setAnswer(null);
+        if (!controller.signal.aborted) setAnswer((before) => before ?? null);
       });
     return () => controller.abort();
   }, [tournamentId, asked]);

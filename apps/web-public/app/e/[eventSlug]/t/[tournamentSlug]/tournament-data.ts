@@ -345,6 +345,27 @@ export interface ApiPoolStandings {
   cut?: StandingsCut | null;
 }
 
+export interface OverallColumn {
+  key: string;
+  label: string;
+  type: 'number' | 'string';
+  sortDesc?: boolean;
+  /** Fixed decimal places for display (e.g. 2 for the ratio score → "4.00"). */
+  decimals?: number;
+}
+
+/** `pool-standings?mode=overall`: one table with every entrant. */
+export interface OverallStandings {
+  rulesetCode: string;
+  rulesetVersion: string;
+  /** Human ruleset name + display score formula, for the derivation panel. */
+  ruleset?: { label: string; scoreFormula: string | null; contentFingerprint?: string | null };
+  columns: OverallColumn[];
+  rows: PoolStandingsRow[];
+  /** The line under who goes on (S2 part 2); none with one round. */
+  cut?: StandingsCut | null;
+}
+
 function statNum(stats: Record<string, number | string>, key: string): number {
   const v = stats[key];
   return typeof v === 'number' ? v : Number(v ?? 0) || 0;

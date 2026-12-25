@@ -9,6 +9,7 @@ import { StandingsView } from './StandingsView';
 import { StatsTab } from './StatsTab';
 import { SwissPodiumPanel } from './SwissPodiumPanel';
 import { SwissRoundsView } from './SwissRoundsView';
+import type { FirstStandings } from './tournament-standings';
 
 /**
  * A tab whose read failed says so. Before, Bob on dead wifi read "Final ranking will appear here once
@@ -94,6 +95,59 @@ describe.each(PARTS)('%s', (_name, hash, part) => {
       pools: [{ poolId: 'p-1', rows: [], matches: [] }],
     };
     expect(await draw(part, hash, async () => Response.json(nothing))).not.toContain(FAILED);
+  });
+});
+
+/** What the page brings of the standings (ruling 1760): the only thing a copy has, with no network. */
+const row = { rank: 1, entrantId: 'r-1', displayName: 'Marc', status: 'completed', stats: {} };
+const FIRST = {
+  overall: { rulesetCode: 'tf_v1', rulesetVersion: '1.0.0', columns: [], rows: [row] },
+  byPool: { pools: [{ poolId: 'p-1', poolName: 'Pool 1', rows: [row] }] },
+  finalRanking: {
+    decided: true,
+    entries: [{ place: 1, entrantId: 'r-1', fighterName: 'Marc', resultKind: 'champion' }],
+  },
+} as never as FirstStandings;
+const BROUGHT: [string, string, ReactNode][] = [
+  [
+    'the overall standings',
+    '',
+    <StandingsView key="o" tournamentId="t" pools={[POOL]} first={FIRST} teams={false} />,
+  ],
+  [
+    'a Pool`s standings',
+    '#standings-by-pool',
+    <StandingsView key="b" tournamentId="t" pools={[POOL]} first={FIRST} teams={false} />,
+  ],
+  [
+    'the final ranking',
+    '',
+    <FinalRankingTab key="f" tournamentId="t" first={FIRST.finalRanking} bracketSlots={[]} />,
+  ],
+];
+describe.each(BROUGHT)('%s the page brought', (_name, hash, part) => {
+  it.each<[string, () => Promise<unknown>]>([
+    ['there is no network', () => Promise.reject(new TypeError('Failed to fetch'))],
+    ['the server refuses', async () => new Response('{}', { status: 503 })],
+    ['the network hangs', () => new Promise(() => undefined)],
+  ])('stay on the screen when %s', async (_why, fetched) => {
+    const text = await draw(part, hash, fetched);
+    expect(text).toContain('Marc');
+    expect(text).not.toContain(FAILED);
+  });
+
+  it('give way to what the browser reads', async () => {
+    const now = { ...row, displayName: 'Ana' };
+    const answer = {
+      columns: [],
+      rows: [now],
+      pools: [{ poolId: 'p-1', rows: [now] }],
+      decided: true,
+      entries: [{ place: 1, entrantId: 'r-2', fighterName: 'Ana', resultKind: 'champion' }],
+    };
+    const text = await draw(part, hash, async () => Response.json(answer));
+    expect(text).toContain('Ana');
+    expect(text).not.toContain('Marc');
   });
 });
 

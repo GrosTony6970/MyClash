@@ -34,24 +34,17 @@ import { useRealtimeWithFallback } from '@/lib/supabase-browser';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { ReadFailed } from '@/components/me/ReadFailed';
 import { poolNameWithTier } from '@/lib/pool-tier-name';
-import { StandingsTable } from './StandingsTable';
+import { StandingsTable, tableOfPool } from './StandingsTable';
 import { InBracketMark } from '../../_components/InBracketMark';
 import { SelfRowFocus } from './SelfRowFocus';
 import type { TeamHrefs } from '../../_components/team-link';
-import type { PoolStandingsRow, StandingsCut } from '@myclash/types/pool-standings';
+import type { PoolStandingsRow } from '@myclash/types/pool-standings';
 import type { Pool } from './page';
+import type { OverallColumn, OverallStandings } from './tournament-data';
+import type { FirstStandings } from './tournament-standings';
 import { TeamOutBadge } from '../../_components/TeamOutBadge';
 
 type Mode = 'overall' | 'by-pool';
-
-interface OverallColumn {
-  key: string;
-  label: string;
-  type: 'number' | 'string';
-  sortDesc?: boolean;
-  /** Fixed decimal places for display (e.g. 2 for the ratio score → "4.00"). */
-  decimals?: number;
-}
 
 /** Render a stat cell, applying the column's fixed decimal places when set. */
 function formatStat(c: OverallColumn, value: unknown): string {
@@ -63,20 +56,11 @@ function formatStat(c: OverallColumn, value: unknown): string {
   return String(value);
 }
 
-interface OverallResponse {
-  rulesetCode: string;
-  rulesetVersion: string;
-  /** Human ruleset name + display score formula, for the derivation panel. */
-  ruleset?: { label: string; scoreFormula: string | null; contentFingerprint?: string | null };
-  columns: OverallColumn[];
-  rows: PoolStandingsRow[];
-  /** The line under who goes on (S2 part 2); none with one round. */
-  cut?: StandingsCut | null;
-}
-
 interface Props {
   tournamentId: string;
   pools: Pool[];
+  /** Both tables as the page brought them, shown until the browser reads them. None in the personal space. */
+  first?: FirstStandings | null;
   /**
    * The entrants the bracket seats (ruling 1390), read once with the page (Call 15): each one's
    * row is marked "In the bracket", overall and in each Pool's table. A fill made while the page
@@ -123,6 +107,7 @@ function subscribeHash(onStoreChange: () => void): () => void {
 export function StandingsView({
   tournamentId,
   pools,
+  first,
   seatedEntrantIds,
   colorToken,
   teams,
@@ -138,7 +123,7 @@ export function StandingsView({
   // client snapshot reads the real hash, so there's no hydration mismatch AND
   // no setState-in-effect (which the old mount effect tripped).
   const mode = useSyncExternalStore(subscribeHash, readHashMode, () => 'overall');
-  const [overall, setOverall] = useState<OverallResponse | null>(null);
+  const [overall, setOverall] = useState<OverallStandings | null>(first?.overall ?? null);
   const [failed, setFailed] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
 
@@ -164,7 +149,7 @@ export function StandingsView({
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         setFailed(!data);
-        if (data) setOverall(data as OverallResponse);
+        if (data) setOverall(data as OverallStandings);
       })
       .catch(() => {
         // The last table stays on screen: old data is better than none on a spectator page.
@@ -235,19 +220,23 @@ export function StandingsView({
         />
       ) : (
         <div className="flex flex-col gap-6">
-          {pools.map((pool) => (
-            <StandingsTable
-              key={pool.id}
-              poolId={pool.id}
-              poolName={poolNameWithTier(pool.name, pool.tier, t)}
-              initialStandings={pool.standings}
-              tournamentId={tournamentId}
-              teams={teams}
-              highlightSideId={highlightSideId}
-              teamHrefs={teamHrefs}
-              seated={seated}
-            />
-          ))}
+          {pools.map((pool) => {
+            const table = tableOfPool(first?.byPool, pool.id);
+            return (
+              <StandingsTable
+                key={pool.id}
+                poolId={pool.id}
+                poolName={poolNameWithTier(pool.name, pool.tier, t)}
+                initialStandings={table?.rows ?? []}
+                initialLine={table?.line}
+                tournamentId={tournamentId}
+                teams={teams}
+                highlightSideId={highlightSideId}
+                teamHrefs={teamHrefs}
+                seated={seated}
+              />
+            );
+          })}
         </div>
       )}
     </div>
@@ -259,7 +248,7 @@ export function StandingsView({
 // called, and the module-level `t` is permanently English.
 function derivationSentence(
   t: Translator,
-  data: OverallResponse,
+  data: OverallStandings,
   row: PoolStandingsRow,
   idx: number,
 ): string {
@@ -283,7 +272,7 @@ function OverallTable({
   teams,
   highlightSideId,
 }: {
-  data: OverallResponse | null;
+  data: OverallStandings | null;
   seated: ReadonlySet<string>;
   teams: boolean;
   highlightSideId?: string | null;
