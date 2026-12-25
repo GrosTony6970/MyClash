@@ -56,7 +56,8 @@ function write(login: LoginKind, value: string, seconds: number, domain?: string
  */
 export function oweSignOut(apiUrl: string, { login, at }: OwedSignOut): void {
   if (typeof document === 'undefined') return;
-  const api = new URL(apiUrl).hostname;
+  // The staff app asks its own host, with a relative address.
+  const api = apiUrl ? new URL(apiUrl).hostname : window.location.hostname;
   const shared = domains().filter((domain) => api === domain || api.endsWith(`.${domain}`));
   for (const domain of login === 'account' ? [...shared.reverse(), undefined] : [undefined]) {
     write(login, String(at), KEPT_S, domain);
@@ -74,15 +75,22 @@ export function settleSignOut(login?: LoginKind): void {
     for (const domain of [undefined, ...domains()]) write(one, '', 0, domain);
 }
 
-let isEnding = false;
+let endings = 0;
 
 /**
- * `finishSignOut` has started in this page. The staff app never does: its queue renews a login as before. Not
- * covered: another tab, open and not looked at yet, whose renewal crosses the sign-out.
+ * Counts `work`, a `finishSignOut`, for as long as it runs: at any other time a login is renewed as before, so a
+ * note that stays never stops the pad's queue. Not covered: a renewal already on its way when `work` starts, or
+ * asked by another tab, or one a service worker let go on when the page gave it up, whose answer lands after the
+ * sign-out.
  */
-export function startEnding(): void {
-  isEnding = true;
+export async function whileEnding<T>(work: () => Promise<T>): Promise<T> {
+  endings += 1;
+  try {
+    return await work();
+  } finally {
+    endings -= 1;
+  }
 }
 
 /** This page is ending the login that was left: nothing may renew it meanwhile. */
-export const isEndingLogin = () => isEnding && owedSignOut() !== null;
+export const isEndingLogin = () => endings > 0 && owedSignOut() !== null;

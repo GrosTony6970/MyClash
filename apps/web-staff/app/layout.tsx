@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import localFont from 'next/font/local';
 import { MaintenanceBanner } from '@myclash/ui';
+import { FinishSignOut } from '../src/components/FinishSignOut';
 import { HeartbeatRunner } from '../src/components/HeartbeatRunner';
 import { HomeScreenHead } from '../src/components/HomeScreenHead';
 import { OfflineDrillBanner } from '../src/components/OfflineDrillBanner';
@@ -112,7 +113,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
                 away from the reminder of is a drill someone forgets is
                 running — and a forgotten drill is a real match not syncing. */}
             <OfflineDrillBanner />
-            {children}
+            <FinishSignOut>{children}</FinishSignOut>
             <HeartbeatRunner />
           </ThemeProvider>
         </I18nProvider>

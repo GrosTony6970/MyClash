@@ -67,6 +67,7 @@ describe('the note of an account', () => {
       'https://admin.club.co.uk',
       'https://app.club.co.uk',
     ],
+    ['asked by the staff app, of its own host', 'https://staff.example.org', '', app],
     [
       'on a developer`s computer',
       'http://localhost:3003',
@@ -155,7 +156,7 @@ describe('reading it', () => {
 });
 
 describe('a login that was left', () => {
-  it('is renewed by an app that ends no sign-out (the scoring pad), and not by a page that ends it', async () => {
+  it('is renewed, but by a page that is ending it at that very moment', async () => {
     const fetchMock = vi.fn(async () => Response.json({ type: 'claimed' }));
     vi.stubGlobal('fetch', fetchMock);
     at(ADMIN);
@@ -163,14 +164,17 @@ describe('a login that was left', () => {
     await expect(renewLogin(ADMIN)).resolves.toBe(true);
 
     // The page is held: what it asked before is refused, and a renewal could land after the sign-out.
-    fetchMock.mockImplementation(() => new Promise(() => undefined));
-    void finishSignOut(ADMIN);
+    let answer: (res: Response) => void = () => undefined;
+    fetchMock.mockImplementation(() => new Promise((done) => (answer = done)));
+    const ending = finishSignOut(ADMIN);
     expect(fetchMock).toHaveBeenCalledTimes(2);
     await expect(renewLogin(ADMIN)).resolves.toBe(false);
     expect(fetchMock).toHaveBeenCalledTimes(2);
 
+    // The server fails: the note stays, and the login is renewed as before (the pad's queue needs it).
+    answer(Response.json({}, { status: 503 }));
+    await expect(ending).resolves.toBe('failed');
     fetchMock.mockImplementation(async () => Response.json({ type: 'claimed' }));
-    jar = '';
     await expect(renewLogin(ADMIN)).resolves.toBe(true);
   });
 });

@@ -1,13 +1,13 @@
 /**
  * The ONE way a login ends in a browser: web-admin and web-public both leave through `leaveLogin`, and
- * their root layouts finish what it could not (`finishSignOut`, drawn by `FinishSignOut` of `@myclash/ui`).
+ * their root layouts, and web-staff's, finish what it could not (`finishSignOut`, drawn by `FinishSignOut` of `@myclash/ui`).
  */
 import { fetchMe } from './me';
 import {
   owedSignOut,
   oweSignOut,
   settleSignOut,
-  startEnding,
+  whileEnding,
   type LoginKind,
   type OwedSignOut,
 } from './owed-note';
@@ -15,7 +15,7 @@ import { apiRequest, type ApiResult } from './request';
 
 /** How long a sign-out waits for the server: the page changes all the same. */
 const SIGN_OUT_WAIT_MS = 5_000;
-/** How long `finishSignOut` waits for each request: cut sooner, a server that is only slow would never be heard. */
+/** How long `finishSignOut` waits for each request, unless the app says: cut sooner, a server that is only slow would never be heard. */
 const FINISH_WAIT_MS = 30_000;
 
 /** The request that ends each kind of login. */
@@ -25,7 +25,7 @@ const ENDS: Record<LoginKind, { method: string; path: string }> = {
 };
 
 /** The server ended the login, or knows of none to end. */
-const isEnded = (answer: ApiResult<unknown>) =>
+export const isSignOutHeard = (answer: ApiResult<unknown>) =>
   answer.ok || (answer.kind === 'unauthenticated' && answer.status === 401);
 
 const nothingKept = () => undefined;
@@ -46,7 +46,7 @@ export async function leaveLogin(
   const mine: OwedSignOut = { login, at: Date.now() };
   let ended = false;
   const over = apiRequest<unknown>(apiUrl, path, { method, keepalive: true }).then((result) => {
-    if (!isEnded(result)) return;
+    if (!isSignOutHeard(result)) return;
     ended = true;
     settleSignOut(login);
   });
@@ -77,12 +77,20 @@ export type SignOutEnd = 'ended' | 'not-owed' | 'no-network' | 'failed';
  */
 export async function finishSignOut(
   apiUrl: string,
-  forget: () => void = nothingKept,
+  asked: { forget?: () => void; waitMs?: number } = {},
 ): Promise<SignOutEnd> {
   const owed = owedSignOut();
-  if (owed === null) return 'not-owed';
-  startEnding();
-  const wait = () => AbortSignal.timeout(FINISH_WAIT_MS);
+  const { forget = nothingKept, waitMs = FINISH_WAIT_MS } = asked;
+  return owed === null ? 'not-owed' : whileEnding(() => endOwed(apiUrl, owed, forget, waitMs));
+}
+
+async function endOwed(
+  apiUrl: string,
+  owed: OwedSignOut,
+  forget: () => void,
+  waitMs: number,
+): Promise<SignOutEnd> {
+  const wait = () => AbortSignal.timeout(waitMs);
   const { login: left, at } = owed;
   const leftAgo = (Date.now() - at) / 1000;
   const me = await fetchMe(apiUrl, { signal: wait() });
@@ -103,7 +111,7 @@ export async function finishSignOut(
   }
   const { method, path } = ENDS[left];
   const answer = await apiRequest<unknown>(apiUrl, path, { method, signal: wait() });
-  if (!isEnded(answer)) return 'failed';
+  if (!isSignOutHeard(answer)) return 'failed';
   settleSignOut(left);
   // What this page has brought back since goes too.
   forget();

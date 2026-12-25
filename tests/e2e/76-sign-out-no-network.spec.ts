@@ -9,15 +9,19 @@ import { publicBase } from './_fighters';
  *
  * It leaves the suite's own organiser signed in: a log out takes the cookies out of this browser only.
  */
-const APPS = [
-  { app: 'the public app', page: `${publicBase}/me` },
-  { app: 'the organisers` app', page: '/dashboard' },
+const staffOf = (baseURL: string | undefined) =>
+  (process.env.E2E_STAFF_URL ?? `${baseURL}/staff`).replace(/\/$/, '');
+const APPS: { app: string; door: (baseURL: string | undefined) => string }[] = [
+  { app: 'the public app', door: () => `${publicBase}/me` },
+  { app: 'the organisers` app', door: () => '/dashboard' },
+  { app: 'the staff app', door: (baseURL) => `${staffOf(baseURL)}/` },
 ];
 
-for (const { app, page: opened } of APPS)
+for (const { app, door } of APPS)
   test(`an organiser logs out with no network: ${app}, opened next, is nobody\`s`, async ({
     context,
     page,
+    baseURL,
   }) => {
     const cookies = async (start: string) =>
       (await context.cookies()).filter(({ name }) => name.startsWith(start)).length;
@@ -37,7 +41,7 @@ for (const { app, page: opened } of APPS)
 
     await context.setOffline(false);
     const later = await context.newPage();
-    await later.goto(opened);
+    await later.goto(door(baseURL));
     await later.waitForURL(/\/login/, { timeout: 20_000 });
     await expect.poll(() => cookies('sb-')).toBe(0);
     expect(await cookies('mc_signed_out')).toBe(0);

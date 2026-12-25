@@ -58,6 +58,8 @@ export default function LicePickerPage() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    // Ended with the page, as the start page's reads are.
+    const page = new AbortController();
     void (async () => {
       let leaving = false;
       try {
@@ -71,7 +73,8 @@ export default function LicePickerPage() {
           getApiUrl(),
           '/api/v1/staff-auth/me',
         );
-        const account = staff.ok ? null : await fetchMe(getApiUrl());
+        const account = staff.ok ? null : await fetchMe(getApiUrl(), { signal: page.signal });
+        if (page.signal.aborted) return;
         const decision = resolveStaffSession(
           staff.ok,
           account?.ok ? account.data : null,
@@ -109,9 +112,11 @@ export default function LicePickerPage() {
           // restarts or a dead network is a failed load: it sent a whole table
           // to the sign-in screen. Thrown on, it reaches the Retry below.
           if (failureFromError(err).kind !== 'unauthenticated') throw err;
+          if (page.signal.aborted) return;
           router.replace('/login');
           return;
         }
+        if (page.signal.aborted) return;
         // On arrival the last piste opens at once, when it is still one of
         // these. `replace`: Back does not come back to an address that leaves.
         const arriving = isArrival(window.location.search);
@@ -138,12 +143,13 @@ export default function LicePickerPage() {
           })),
         );
       } catch {
-        setError(t('scoring.lice.loadAssignmentsError'));
+        if (!page.signal.aborted) setError(t('scoring.lice.loadAssignmentsError'));
       } finally {
         // On its way to a piste the screen keeps "Loading": the list is not flashed.
-        if (!leaving) setLoading(false);
+        if (!leaving && !page.signal.aborted) setLoading(false);
       }
     })();
+    return () => page.abort();
   }, [router, t]);
 
   if (loading) {

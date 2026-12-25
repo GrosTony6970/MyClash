@@ -39,7 +39,10 @@ export interface FinishSignOutProps {
  * server that is slow, or fails, the page waits: its own reads would answer as Anna.
  *
  * At a load the page the server drew is on screen until React runs, and starts once before it is held: what
- * asks `/me` there stops with it. Mounted by the root layout of web-public and of web-admin, around the page.
+ * asks `/me` there stops with it.
+ *
+ * Mounted around the page by the root layouts of the three apps, so it has its own door
+ * (`@myclash/ui/finish-sign-out`): the root barrel would come with it on every page of the pad.
  */
 export function FinishSignOut(props: FinishSignOutProps) {
   const { path, isFree, isSignIn, isOwed, finish, label, children } = props;

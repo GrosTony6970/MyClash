@@ -284,7 +284,7 @@ describe('the screens of the pad', () => {
       /if \(open\) \{\s+leaving = true;\s+router\.replace\(`\/lices\/\$\{open\}`\);\s+return;\s+\}/,
     );
     expect(list).toContain("if (arriving) router.replace('/lices');");
-    expect(list).toContain('if (!leaving) setLoading(false);');
+    expect(list).toContain('if (!leaving && !page.signal.aborted) setLoading(false);');
   });
 
   // Not at the tap of a card alone: the Back of a bout and a link open a piste too.
