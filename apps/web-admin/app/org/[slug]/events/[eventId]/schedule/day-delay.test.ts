@@ -9,7 +9,9 @@ const names = new Map([
 ]);
 
 function drift(entries: Array<[string, number, string]>): Map<string, LiceDrift> {
-  return new Map(entries.map(([id, driftMin, basisLabel]) => [id, { driftMin, basisLabel }]));
+  return new Map(
+    entries.map(([id, driftMin, basisLabel]) => [id, { driftMin, basisLabel, reachesDay: true }]),
+  );
 }
 
 describe('suggestDayDelay', () => {
@@ -53,6 +55,11 @@ describe('suggestDayDelay', () => {
     expect(suggestDayDelay(drift([['l1', DRIFT_NOTICE_MIN, 'M1']]), names)?.deltaMin).toBe(
       DRIFT_NOTICE_MIN,
     );
+  });
+
+  it('ignores a piste whose late bouts were all due before now: the control moves none', () => {
+    const due = { driftMin: 45, basisLabel: 'M1', reachesDay: false };
+    expect(suggestDayDelay(new Map([['l1', due]]), names)).toBeNull();
   });
 
   /** A piste the board knows a drift for but no name: the number still stands. */

@@ -1165,8 +1165,9 @@ export function ScheduleGrid({
           durationMinutes: m.durationMinutes,
           cardLabel: m.roundCode || m.matchNumberLabel,
         })),
+        now.getTime(),
       ),
-    [scheduledOnActiveDay],
+    [scheduledOnActiveDay, now],
   );
 
   // The whole-day version of the same idea. A day has no single measured drift

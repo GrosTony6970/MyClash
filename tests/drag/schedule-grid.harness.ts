@@ -216,9 +216,9 @@ export async function openDetailedGrid(page: Page, opts: MockOptions = {}): Prom
  * the clock the button simply never renders and the spec would pass or fail for
  * reasons unrelated to the delay.
  *
- * 11:00 Paris on the fixture day: after M1 went on late at 10:20, and before
- * both the Lunch bar (13:00) and M2 (12:00), so exactly one bar and one fight
- * sit after the cut.
+ * 11:00 Paris on the fixture day: M1 has just gone on, late, M3 waits after it
+ * (planned for 11:00), and the Lunch bar (13:00) and M2 (12:00) come later, so
+ * exactly one bar and two fights sit after the cut.
  */
 export const RUNNING_LATE_CUT = '11:00';
 

@@ -165,6 +165,9 @@ test.describe('multi-bout gestures are one save', () => {
     );
     expect(await placementStatus(api)).toBe(200);
     expect(api.scheduleWrites()).toEqual([]);
+    // Caught up: the same delay is not offered a second time.
+    await expect(page.getByRole('button', { name: '+10', exact: true })).toHaveCount(0);
+    await expect(page.getByText('on time')).toBeVisible();
   });
 
   test("stretching a Pool's block is one batch of its bouts", async ({ page }) => {

@@ -349,7 +349,7 @@ test.describe('running late for a whole day', () => {
 
   /**
    * The board measures drift per piste and the control offers the worst one.
-   * M1 was planned for 10:00 and went on at 10:20, so the day is twenty minutes
+   * M1 was planned for 10:40 and went on at 11:00, so the day is twenty minutes
    * behind and the button says so before it is pressed.
    */
   test('offers the measured delay when a piste is running behind', async ({ page }) => {
@@ -361,7 +361,7 @@ test.describe('running late for a whole day', () => {
   /**
    * The confirm step. It is not the one-click the piste headers carry, because
    * this write retimes the whole day and lands on no undo stack — so it says
-   * what it will touch first. One bar (Lunch, 13:00) and one fight (M2, 12:00)
+   * what it will touch first. One bar (Lunch, 13:00) and two fights (M3, 11:00; M2, 12:00)
    * sit after the 11:00 cut; M1 is on a piste and does not move.
    */
   test('says what it will move before it moves anything', async ({ page }) => {
@@ -369,7 +369,7 @@ test.describe('running late for a whole day', () => {
 
     await page.getByTestId('running-late-open').click();
 
-    await expect(page.getByText('Bars to move: 1. Fights to move: 1.')).toBeVisible();
+    await expect(page.getByText('Bars to move: 1. Fights to move: 2.')).toBeVisible();
     await expect(page.getByText(/From 11:00 onwards/)).toBeVisible();
     // Nothing is written by opening the dialog.
     expect(api.delayWrites()).toEqual([]);

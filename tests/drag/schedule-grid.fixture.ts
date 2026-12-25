@@ -206,24 +206,36 @@ export function runScheduleFixture(typedLengthMinutes: number | null = null) {
 /**
  * The same day, running twenty minutes behind on Piste 1.
  *
- * `computeLiceDrift` measures a piste off its RUNNING bout: M1 was planned for
- * 10:00 and went on at 10:20. That is the only way to make the whole-day
- * running-late control appear, because a board with nothing started has no
- * drift to offer and deliberately shows no button.
+ * `computeLiceDrift` measures a piste off its RUNNING bout: M1, twenty minutes long, was planned
+ * for 10:40 and went on at 11:00. M3 waits after it, planned for 11:00. That is the only way to make
+ * the whole-day running-late control appear: a board with nothing started, or with nothing left to
+ * push on the late piste, has no delay to offer and deliberately shows no button.
  *
- * M2 stays waiting at 12:00, so with the clock at 11:00 there is exactly one
- * fight and one bar (Lunch) after the cut — small enough to assert exactly.
+ * M2 stays waiting at 12:00, so with the clock at 11:00 there are exactly two fights and one bar
+ * (Lunch) after the cut — small enough to assert exactly.
  */
-export const LATE_START = at('10:20');
+export const LATE_START = at('11:00');
 export const lateScheduleFixture = [
   match({
     id: MATCH_1,
     matchNumberLabel: 'M1',
     roundCode: 'LSW-P1-M1',
     liceId: LICE_A,
-    scheduledAt: at('10:00'),
+    scheduledAt: at('10:40'),
+    durationMinutes: 20,
     status: 'running',
     startedAt: LATE_START,
+  }),
+  match({
+    id: MATCH_3,
+    matchNumberLabel: 'M3',
+    roundCode: 'LSW-P1-M3',
+    liceId: LICE_A,
+    scheduledAt: at('11:00'),
+    redFighterName: 'Fifth Fighter',
+    blueFighterName: 'Sixth Fighter',
+    redSideId: 'reg-red-3',
+    blueSideId: 'reg-blue-3',
   }),
   match({
     id: MATCH_2,
