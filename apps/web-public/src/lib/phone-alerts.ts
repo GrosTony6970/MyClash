@@ -10,8 +10,13 @@
  * address out of the browser; and a personal space checks it at each visit. A pure module: this
  * package's vitest does not compile TSX, so what can be tested is kept out of the components.
  */
-import { apiRequest } from '@myclash/api-client';
-import { forgetSchedules } from '../components/me/schedule-copy';
+import { apiRequest, fetchMe } from '@myclash/api-client';
+import {
+  forgetSchedules,
+  oweSignOut,
+  owedSignOut,
+  startOfAccount,
+} from '../components/me/schedule-copy';
 
 /**
  * The address this browser holds, or null. Null is also the answer of a browser with no push, or
@@ -131,24 +136,72 @@ export async function leaveDeletedAccount(to: string): Promise<void> {
  */
 export async function signOut(apiUrl: string, to: string): Promise<void> {
   await turnOffPhoneAlerts(apiUrl);
-  await leaveOnce(apiUrl, 'POST', '/api/v1/auth/logout', to);
+  await leaveOnce(apiUrl, 'account', to);
 }
 
 /** "This is not me", on the guest schedule: her guest session ends, and her things leave the phone. */
 export function endGuestSession(apiUrl: string, to: string): Promise<void> {
-  return leaveOnce(apiUrl, 'DELETE', '/api/v1/guest-sessions/me', to);
+  return leaveOnce(apiUrl, 'guest', to);
 }
+
+/** The request that ends each kind of login. */
+const ENDS = {
+  account: { method: 'POST', path: '/api/v1/auth/logout' },
+  guest: { method: 'DELETE', path: '/api/v1/guest-sessions/me' },
+} as const;
 
 /**
  * Ends a login, then leaves the page. The answer is what takes the login out of this browser: after 5
- * seconds the page changes all the same, and the request goes on behind the next one.
+ * seconds the page changes all the same, and the request goes on behind the next one. When it has not come,
+ * the phone notes that the sign-out is owed (`finishSignOut`).
  */
-async function leaveOnce(apiUrl: string, method: string, path: string, to: string): Promise<void> {
-  const over = apiRequest<unknown>(apiUrl, path, { method, keepalive: true });
+async function leaveOnce(apiUrl: string, login: keyof typeof ENDS, to: string): Promise<void> {
+  const { method, path } = ENDS[login];
+  const who = login === 'guest' ? 'guest' : startOfAccount();
+  let ended = false;
+  const over = apiRequest<unknown>(apiUrl, path, { method, keepalive: true }).then((result) => {
+    if (!result.ok) return;
+    ended = true;
+    oweSignOut(null);
+  });
   await Promise.race([over, new Promise((done) => setTimeout(done, SIGN_OUT_WAIT_MS))]);
-  forgetSchedules();
+  const leave = () => {
+    forgetSchedules();
+    if (!ended) oweSignOut(who);
+  };
+  leave();
   // Until the next page comes this one lives on, and asks for her things again: a login that has not
   // ended yet would bring them back.
-  window.addEventListener('pagehide', () => forgetSchedules(), { once: true });
+  window.addEventListener('pagehide', leave, { once: true });
   window.location.assign(to);
+}
+
+/**
+ * Ends the login a sign-out left open (`owedSignOut`), if it is still the one in this browser: Ben may have
+ * signed in since, from another app. True when it ended one: the page on screen was drawn with it. False
+ * also when nobody could be asked: the sign-out stays owed.
+ *
+ * The race: somebody signs in while this asks. The sign-in removes the note, so it is read again before the
+ * login is ended.
+ */
+export async function finishSignOut(apiUrl: string): Promise<boolean> {
+  const who = owedSignOut();
+  if (who === null) return false;
+  const signal = AbortSignal.timeout(SIGN_OUT_WAIT_MS);
+  const me = await fetchMe(apiUrl, { signal });
+  if (!me.ok || owedSignOut() !== who) return false;
+  const login = me.data.type === 'guest' ? 'guest' : 'account';
+  const isHers =
+    login === 'guest'
+      ? who === 'guest'
+      : me.data.type === 'claimed' && Boolean(me.data.user?.id.startsWith(who));
+  if (!isHers) {
+    oweSignOut(null);
+    return false;
+  }
+  const { method, path } = ENDS[login];
+  if (!(await apiRequest<unknown>(apiUrl, path, { method, signal })).ok) return false;
+  // With the note, what this page has brought back since goes too.
+  forgetSchedules();
+  return true;
 }

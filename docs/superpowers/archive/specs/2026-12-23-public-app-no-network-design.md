@@ -294,6 +294,8 @@ production build with its network cut.
 - **"The page is good" is more than its status and its mark.** Most loaders turned a failed read into an empty list. Each
   now says that it failed, and the page is not kept.
 - **A sign-out on slow wifi** ended its own request, and the login stayed. It goes on behind the next page now.
+- **A sign-out with no network** left the login in the browser: with the wifi back, the next person was signed in as
+  the one before. The phone notes that the sign-out is owed, and does it before a page shows anything (2026-12-25).
 - **The staff app's and the organiser's sign-ins count.** They share the login: an account the phone does not know is a
   departure, and a guest is noted as the phone's owner.
 - **The tabs of a Tournament that read in the browser** said "not decided yet" when their read failed. They say that they

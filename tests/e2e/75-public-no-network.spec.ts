@@ -13,6 +13,7 @@ import { FIGHTER_LOGINS, publicBase } from './_fighters';
  *     network cut: each as it was, under its age. Any other page says "No network" and offers the two.
  *   - Her pass as the very first page of a browser, before any worker, is kept too.
  *   - She ends her guest session: nothing of hers opens, or is listed, on that phone any more.
+ *   - She ends it with no network: her login goes as soon as there is one, before a page shows.
  *   - A signed-in fighter does the same with the two pages of her personal space, and logs out.
  *   - Bob, a visitor, opens the Event's pages, then the network goes: each one he opened is there, and the
  *     score of the bout in play is on none of them. The live board and the bout's page need the network.
@@ -188,6 +189,29 @@ test.describe('the public app with no network', () => {
     await phone.close();
   });
 
+  test('she ends her guest session with no network: with the wifi back, she is not signed in', async ({
+    browser,
+  }) => {
+    const phone = await aPhone(browser);
+    let page = await phone.newPage();
+    const schedule = `/e/${event.slug}/my-schedule`;
+    await pickNia(page);
+    const hers = async () =>
+      (await phone.cookies()).filter(({ name }) => name === 'mc_guest').length;
+    await phone.setOffline(true);
+    await page.getByRole('button', { name: 'End guest session' }).click();
+    await expect(noNetwork(page)).toBeVisible();
+    expect(await hers(), 'only the server takes her login out').toBe(1);
+
+    // The network is back while the page stands there: nobody touches the phone.
+    await phone.setOffline(false);
+    await expect.poll(hers).toBe(0);
+    page = await phone.newPage();
+    await page.goto(`${publicBase}${schedule}`);
+    await expect(page.getByRole('button', { name: 'End guest session' })).toHaveCount(0);
+    await phone.close();
+  });
+
   test('a signed-in fighter: the two pages of her personal space, until she logs out', async ({
     browser,
   }) => {
@@ -228,6 +252,34 @@ test.describe('the public app with no network', () => {
     page = await openCold(phone, hers);
     await expect(noNetwork(page)).toBeVisible();
     await expect(page.getByText(event.name)).toHaveCount(0);
+    await phone.close();
+  });
+
+  test('a signed-in fighter logs out with no network: the next page opened is nobody`s', async ({
+    browser,
+  }) => {
+    const login = FIGHTER_LOGINS[0];
+    test.skip(!login, 'set E2E_FIGHTER_A_EMAIL and E2E_FIGHTER_A_PASSWORD');
+    const phone = await aPhone(browser);
+    let page = await phone.newPage();
+    await page.goto(`${publicBase}/login`);
+    await page.getByLabel('Email', { exact: false }).first().fill(login!.email);
+    await page.locator('input[type="password"]').first().fill(login!.password);
+    await page.locator('input[type="password"]').first().press('Enter');
+    await page.waitForURL('**/me');
+    const logOut = page.getByRole('button', { name: 'Log out of personal space' }).first();
+    await expect(logOut).toBeVisible();
+    await phone.setOffline(true);
+    await logOut.click();
+    await expect(noNetwork(page)).toBeVisible();
+    // The app is closed, and opened again later on a good network.
+    await page.close();
+    await phone.setOffline(false);
+    page = await phone.newPage();
+    await page.goto(`${publicBase}/me`);
+    await page.waitForURL(/\/login/);
+    const left = (await phone.cookies()).filter(({ name }) => name.startsWith('sb-'));
+    expect(left).toEqual([]);
     await phone.close();
   });
 

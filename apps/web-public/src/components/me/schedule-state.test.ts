@@ -238,7 +238,7 @@ describe('the copy leaves the phone with its person', () => {
 
   it('at sign-out, after the login ended and before the page changes', () => {
     expect(read('src', 'lib', 'phone-alerts.ts')).toMatch(
-      /await Promise\.race\(\[over, [^\n]+\n\s+forgetSchedules\(\);[\s\S]+?window\.location\.assign\(to\);/,
+      /await Promise\.race\(\[over, [^\n]+\n\s+const leave = \(\) => \{\s+forgetSchedules\(\);[\s\S]+?\n  leave\(\);[\s\S]+?window\.location\.assign\(to\);/,
     );
   });
 

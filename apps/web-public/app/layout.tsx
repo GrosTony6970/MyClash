@@ -11,6 +11,7 @@ import { RuntimeBanner } from './_components/RuntimeBanner';
 import { SimulatedTimeBadge } from './_components/SimulatedTimeBadge';
 import { siteTitleRule } from '@/lib/page-metadata';
 import { servedCommit } from '@/lib/served-commit';
+import { FinishSignOut } from '@/components/FinishSignOut';
 import { KeptPageBanner } from '@/components/KeptPageBanner';
 import { WorkerRegistration } from '@/components/WorkerRegistration';
 import '../src/styles/globals.css';
@@ -84,15 +85,17 @@ export default async function RootLayout({
           {t('navigation.skipToMainContent')}
         </a>
         <I18nProvider locale={locale}>
-          <ToastProvider>
-            <RuntimeBanner />
-            <LegalUpdateBanner />
-            <MaybeSiteHeader />
-            <KeptPageBanner />
-            {children}
-            <AppLegalFooter placement="page" />
-            <SimulatedTimeBadge />
-          </ToastProvider>
+          <FinishSignOut>
+            <ToastProvider>
+              <RuntimeBanner />
+              <LegalUpdateBanner />
+              <MaybeSiteHeader />
+              <KeptPageBanner />
+              {children}
+              <AppLegalFooter placement="page" />
+              <SimulatedTimeBadge />
+            </ToastProvider>
+          </FinishSignOut>
         </I18nProvider>
       </body>
     </html>
