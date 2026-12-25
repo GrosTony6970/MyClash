@@ -365,7 +365,10 @@ describe('a sign-out the server heard', () => {
   it('owes nothing, and the next page asks nothing more', async () => {
     server.who = account(ANNA, HERS);
     await signOut('https://api.test', '/');
+    // Read again by the page that is going.
+    localStorage.setItem('myclash:schedule:fal', 'hers');
     window.dispatchEvent(new Event('pagehide'));
+    expect(localStorage.getItem('myclash:schedule:fal')).toBeNull();
     expect(owedSignOut()).toBeNull();
     server.asked = [];
     await open('/');
