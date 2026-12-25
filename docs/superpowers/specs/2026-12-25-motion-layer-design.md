@@ -1,6 +1,6 @@
 # The motion layer: five moments that move — design
 
-Date: 2026-12-25. Status: **waiting for the operator's approval**. Rulings 1801 to 1819
+Date: 2026-12-25. Status: **approved by the operator on 2026-12-25** ("Yes design approved"); not built. Rulings 1801 to 1819
 (`docs/notes/quick-wins-2026-10-08.md`; the block 1801 to 1899 belongs to this track). First of four
 pieces of the track "motion and moments": the motion layer, the ceremony screen, the "My Event"
 recap, replay and share a bout. Each piece has its own design. This one comes first because the
@@ -127,6 +127,7 @@ The scoring screen of the pad gets none of the moments.
 | H (1808) | **A spinner keeps turning under "less motion"; a pulse stops.** A spinner says "working"; a frozen ring says "broken". One pulse keeps pulsing, as a written exception in `DESIGN.md`: the pad's clock at time-up (`MatchClock.tsx`). D24 names three pad pulses; two are guarded since (the result overlay, the shared `StatusBadge`) and stay guarded. | D24 asks for the exception to be written down. The clock's whole job at time-up is to be noticed.                                              |
 | N (1814) | **A number that restarts does not tick, and a list that is replaced does not enter.** A new duel, or a piste that takes its next bout, is another thing being counted. The tick and the entrance belong to one bout and one duel.                                                                                                                        | The tick down is for an undo or a correction. 5–3 to 0–0 at a new duel is neither.                                                             |
 | O (1815) | **"The page opened" ends when the surface's first read has landed**, not at first paint. Until then every change is drawn still.                                                                                                                                                                                                                         | Every surface reads once after it opens. With "first paint" as the line, every page would move as it opens, which the operator's rule forbids. |
+| Q (1817) | **A catch-up is not a moment.** When more than three rows or cards arrive in one paint (a screen that comes back after a network gap), none of them enters.                                                                                                                                                                                              | Thirty rows that enter together are a wall of motion, and say nothing about which one is new.                                                  |
 | I (1809) | **A row or card that leaves the Exchange list vanishes at once** (an undo, a void). Only the live cards fade out.                                                                                                                                                                                                                                        | A fade-out needs the removed row kept on screen. In a list of record, a row that is no longer true must not stay, even for 200 ms.             |
 | J (1810) | **No switch**, per Event or per person, other than the device's own "less motion" setting.                                                                                                                                                                                                                                                               | Nobody asked for one.                                                                                                                          |
 | K (1811) | **`DESIGN.md` gains one rule: motion shows that something changed, and never decorates.** Nothing loops, except a live dot and a spinner.                                                                                                                                                                                                                | It keeps the booklet: paper does not move by itself, but a scorer's hand does turn the number.                                                 |
@@ -262,9 +263,10 @@ bytes; the pad's budget in `pnpm perf:bundle` is the check.
 - **The race:** a second read lands while rows glide. The glide helper measures where each row
   **is** on screen at that instant, stops the running movement and starts the new one from there. No
   row jumps back to a place it had left.
-- **Table rows:** the movement is a `transform` on a `<tr>`. The builder must prove it in the three
-  browser engines of the suite; if one engine does not move a `<tr>`, that engine shows no glide,
-  and the doc of the helper says so. A silent no-op in every engine is the failure to test for.
+- **Table rows:** the movement is a `transform` on a `<tr>`. The browser suite has one engine,
+  Chromium (`playwright.config.ts`): the builder proves the glide there. Firefox and Safari are
+  checked by hand once, in the walk; an engine that does not move a `<tr>` shows no glide, and the
+  doc of the helper says which. A silent no-op in Chromium is the failure the suite must catch.
 
 ### Moment 3 — bracket advance
 
@@ -390,7 +392,7 @@ Each line is a test that goes red when the behaviour is removed.
 ## Slices — one commit each
 
 1. **The shared file and the repair.** The motion stylesheet, the five keyframes moved, the guard
-   sweep, the gate, `DESIGN.md`, D24, the register rows 1801 to 1816.
+   sweep, the gate, `DESIGN.md`, D24, the register rows 1801 to 1817.
 2. **The three helpers**, with their tests, and the "Motion" section of `/admin/design-system`.
 3. **Moment 1**: score and new Exchange.
 4. **Moment 2**: standings.
