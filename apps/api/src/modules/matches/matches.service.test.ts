@@ -1134,6 +1134,7 @@ describe('MatchesService', () => {
 
     const bout = (id: string, scheduledAt: string) => ({
       id,
+      status: 'scheduled',
       pool_id: 'pool-1',
       lice_id: 'lice-1',
       scheduled_at: scheduledAt,
@@ -1160,6 +1161,11 @@ describe('MatchesService', () => {
       const [cleared] = writesTo(supabase, 'matches');
       expect(cleared?.row).toMatchObject({ lice_id: null, scheduled_at: null });
       expect(scopedTo(cleared, 'pool_id')).toBe('pool-1');
+      // A bout that has started keeps its place.
+      expect(cleared?.filters).toContainEqual({
+        method: 'in',
+        args: ['status', ['scheduled', 'voided']],
+      });
       // Clearing a time IS a reschedule. This route told the queue nothing at
       // all until 2026-08-15, so every fight it wiped kept its "starting soon".
       // The two bouts outside the window must survive — the one sitting exactly

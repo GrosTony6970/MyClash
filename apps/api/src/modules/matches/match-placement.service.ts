@@ -11,7 +11,9 @@ import { MatchAlertRefresherService } from '../notifications/match-alert-refresh
 import { assertLicesBelongToEvent } from '../lices/lices-in-event';
 import { resolveMatchLengths } from '../schedule/match-lengths';
 import { plannedLengthOf } from '../schedule/planned-length';
+import { boutStarted } from './bout-started';
 import { findLiceCollisions, liceCollisionMessage } from './lice-occupancy';
+import { hasStartedStatus } from '@myclash/types';
 import { DATABASE_REFUSED_CODE } from '@myclash/types/database-refused';
 import { DATABASE_REFUSED_MESSAGE, databaseFailed } from '../../common/database-failed';
 
@@ -32,6 +34,10 @@ import { DATABASE_REFUSED_MESSAGE, databaseFailed } from '../../common/database-
  * is already there, and the fighters' alerts are refreshed once for what was
  * actually written. Five copies of that is five chances to get one of them
  * wrong, which is what happened.
+ *
+ * A bout that has started keeps its piste, its time and its length: a batch that would change one is
+ * refused whole, by a code (`boutStarted`). The write asks the status again, for a bout that starts
+ * between the read and the write.
  *
  * No authorization here, and every write goes through the service role with RLS
  * bypassed: each caller decides who may place before it calls, exactly as
@@ -74,6 +80,30 @@ interface StoredMatch {
 interface OccupantRow extends StoredMatch {
   lice_id: string | null;
   scheduled_at: string | null;
+}
+
+/** A Match of the batch, as it sits now. */
+interface BatchRow extends OccupantRow {
+  status: string;
+}
+
+/** A bout that has started on a piste, at a time, keeps both. One fought with no piste or no time
+ *  has no place to keep: it can be given one. */
+function keepsItsPlace(row: BatchRow | undefined): boolean {
+  if (!row || !hasStartedStatus(row.status)) return false;
+  return row.lice_id !== null && row.scheduled_at !== null;
+}
+
+const instantOf = (iso: string | null) => (iso ? Date.parse(iso) : null);
+
+/** Does this placement leave the Match exactly as it is? */
+function changesNothing(placement: MatchPlacement, row: BatchRow): boolean {
+  const length = placement.plannedDurationOverrideMinutes;
+  return (
+    (placement.liceId || null) === row.lice_id &&
+    instantOf(placement.scheduledAt) === instantOf(row.scheduled_at) &&
+    (length === undefined || length === row.planned_duration_override_minutes)
+  );
 }
 
 /**
@@ -160,28 +190,37 @@ export class MatchPlacementService {
       );
     }
 
+    const stored = await this.loadBatch(ids);
+    const started = placements.filter((placement) =>
+      keepsItsPlace(stored.get(placement.matchId ?? PENDING_ID)),
+    );
+    const moved = started.filter((p) => !changesNothing(p, stored.get(p.matchId as string)!));
+    if (moved.length > 0) throw boutStarted(moved.length);
+
     const occupying = placements.filter(occupiesAStrip);
-    if (occupying.length > 0) {
-      await this.assertNoCollision(eventId, placements, occupying);
-    }
+    if (occupying.length > 0) await this.assertNoCollision(eventId, stored, occupying);
 
     if (opts.checkOnly) return;
-    await this.write(placements);
+    // A started one the batch leaves in place has nothing to write.
+    await this.write(
+      placements.filter((placement) => !started.includes(placement)),
+      stored,
+    );
   }
 
   /**
    * The stored rows of the batch, keyed by id. A missing id is a 404. One read
    * per `IN_LIST_MAX` ids: the board's batch can name every bout of a day.
    */
-  private async loadBatch(ids: readonly string[]): Promise<Map<string, StoredMatch>> {
+  private async loadBatch(ids: readonly string[]): Promise<Map<string, BatchRow>> {
     const pages = await Promise.all(
       inListChunks(ids).map(async (chunk) => {
         const { data, error } = await this.supabase.service
           .from('matches')
-          .select('id, phase_id, planned_duration_override_minutes')
+          .select('id, phase_id, planned_duration_override_minutes, status, lice_id, scheduled_at')
           .in('id', chunk);
         if (error) throw databaseFailed('the read of matches', error);
-        return (data ?? []) as StoredMatch[];
+        return (data ?? []) as BatchRow[];
       }),
     );
     const rows = new Map(pages.flat().map((row) => [row.id, row]));
@@ -216,14 +255,9 @@ export class MatchPlacementService {
 
   private async assertNoCollision(
     eventId: string,
-    placements: readonly MatchPlacement[],
+    stored: Map<string, StoredMatch>,
     occupying: readonly MatchPlacement[],
   ): Promise<void> {
-    const batchIds = placements
-      .map((placement) => placement.matchId)
-      .filter((id): id is string => id != null);
-    const stored = await this.loadBatch(batchIds);
-
     const occupants = await this.readOccupants(
       [...new Set(occupying.map((placement) => placement.liceId as string))],
       stored,
@@ -258,6 +292,33 @@ export class MatchPlacementService {
     if (collisions.length > 0) throw new ConflictException(liceCollisionMessage(collisions));
   }
 
+  /** One row, asked for by its id and the status it was read with: a bout that has started since is
+   *  not there. */
+  private async writeOne(
+    placement: MatchPlacement,
+    status: string,
+    updatedAt: string,
+  ): Promise<void> {
+    const updates: Record<string, unknown> = {
+      lice_id: placement.liceId || null,
+      scheduled_at: placement.scheduledAt || null,
+      updated_at: updatedAt,
+    };
+    // Only when the caller named one: every other door moves a bout and
+    // leaves its typed length where it is.
+    if (placement.plannedDurationOverrideMinutes !== undefined) {
+      updates['planned_duration_override_minutes'] = placement.plannedDurationOverrideMinutes;
+    }
+    const { data, error } = await this.supabase.service
+      .from('matches')
+      .update(updates)
+      .eq('id', placement.matchId as string)
+      .eq('status', status)
+      .select('id');
+    if (error) throw databaseFailed('the write of matches', error);
+    if ((data ?? []).length === 0) throw boutStarted(1);
+  }
+
   /**
    * Write each row, then refresh the alerts ONCE for what committed.
    *
@@ -269,27 +330,16 @@ export class MatchPlacementService {
    * rows landed, as two numbers the screens word, with our sentence, never the
    * database's text.
    */
-  private async write(placements: readonly MatchPlacement[]): Promise<void> {
+  private async write(
+    placements: readonly MatchPlacement[],
+    stored: ReadonlyMap<string, BatchRow>,
+  ): Promise<void> {
     const updatedAt = new Date().toISOString();
     const rows = placements.filter((placement) => placement.matchId != null);
     const results = await Promise.allSettled(
-      rows.map(async (placement) => {
-        const updates: Record<string, unknown> = {
-          lice_id: placement.liceId || null,
-          scheduled_at: placement.scheduledAt || null,
-          updated_at: updatedAt,
-        };
-        // Only when the caller named one: every other door moves a bout and
-        // leaves its typed length where it is.
-        if (placement.plannedDurationOverrideMinutes !== undefined) {
-          updates['planned_duration_override_minutes'] = placement.plannedDurationOverrideMinutes;
-        }
-        const { error } = await this.supabase.service
-          .from('matches')
-          .update(updates)
-          .eq('id', placement.matchId as string);
-        if (error) throw databaseFailed('the write of matches', error);
-      }),
+      rows.map((placement) =>
+        this.writeOne(placement, stored.get(placement.matchId as string)!.status, updatedAt),
+      ),
     );
 
     const committed = rows
@@ -300,8 +350,15 @@ export class MatchPlacementService {
     const failed = results.filter(
       (result): result is PromiseRejectedResult => result.status === 'rejected',
     );
-    const fault = failed.find((result) => !(result.reason instanceof BadRequestException));
+    const late = failed.filter((result) => result.reason instanceof ConflictException);
+    const fault = failed.find(
+      (result) => !late.includes(result) && !(result.reason instanceof BadRequestException),
+    );
     if (fault) throw fault.reason;
+    if (late.length > 0) {
+      const total = rows.length;
+      throw boutStarted(late.length, { applied: total - failed.length, total });
+    }
     if (failed.length > 0) {
       // A refusal from `databaseFailed`: its fixed sentence and its code.
       const counts = { applied: rows.length - failed.length, total: rows.length };

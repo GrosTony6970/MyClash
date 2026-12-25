@@ -1,3 +1,4 @@
+import { hasStartedStatus } from '@myclash/types';
 import type { MatchPosition } from './useScheduleUndo';
 
 /**
@@ -26,7 +27,8 @@ export interface RunUnschedulePlan {
   /** The run's own name, for the undo toast. */
   label: string;
   /**
-   * Every fight in the run — this is what gets written.
+   * Every fight in the run that has not started — this is what gets written. A
+   * started one keeps its place.
    *
    * Deliberately NOT the same list as `prior`. The writes cover the whole run,
    * while undo can only restore fights the board actually holds a position for.
@@ -44,7 +46,7 @@ export interface RunUnschedulePlan {
  *
  * Returns null when there is nothing to do — the block is a programme bar
  * (whose × deletes rather than unschedules), or the run holds no fight the board
- * knows about. Null means "push no undo entry either": an entry that restores
+ * can take off: it knows none of them, or they have all started. Null means "push no undo entry either": an entry that restores
  * nothing is worse than no entry, because it consumes a Ctrl+Z.
  */
 export function runUnschedulePlan(args: {
@@ -54,12 +56,13 @@ export function runUnschedulePlan(args: {
     matches: ReadonlyArray<{ id: string }>;
   };
   /** Every fight the board holds, not just this run's. */
-  matches: ReadonlyArray<{ id: string } & MatchPosition>;
+  matches: ReadonlyArray<{ id: string; status: string } & MatchPosition>;
 }): RunUnschedulePlan | null {
   const { block, matches } = args;
   if (!RUN_KINDS.has(block.kind)) return null;
 
-  const matchIds = block.matches.map((m) => m.id);
+  const started = new Set(matches.filter((m) => hasStartedStatus(m.status)).map((m) => m.id));
+  const matchIds = block.matches.map((m) => m.id).filter((id) => !started.has(id));
   const ids = new Set(matchIds);
   const prior = matches
     .filter((m) => ids.has(m.id))

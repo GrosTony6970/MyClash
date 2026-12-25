@@ -35,3 +35,18 @@ export type MatchStatus = 'scheduled' | 'running' | 'paused' | 'completed' | 'vo
 export function isLiveStatus(status: string | null | undefined): boolean {
   return status === 'running' || status === 'paused';
 }
+
+/** The statuses of a bout that has started: being fought, halted, or over. */
+export const STARTED_STATUSES = ['running', 'paused', 'completed'] as const;
+
+/**
+ * Whether a bout has started. It then keeps its piste and its time on the schedule: Generate, Reset
+ * and every move by hand leave it where it is (ADR-020, ruling 1851). A voided bout has not:
+ * nobody fights it.
+ */
+export function hasStartedStatus(status: string | null | undefined): boolean {
+  return (STARTED_STATUSES as readonly unknown[]).includes(status);
+}
+
+/** The `code` of the 409 that refuses to move a bout that has started; `count` says how many. */
+export const BOUT_STARTED_CODE = 'bout_started';

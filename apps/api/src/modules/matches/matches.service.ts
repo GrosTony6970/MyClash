@@ -65,6 +65,7 @@ import type {
 } from './dto/matches.dto';
 import { assertLicesBelongToEvent } from '../lices/lices-in-event';
 import { MatchPlacementService } from './match-placement.service';
+import { MOVABLE_STATUSES } from './fought-match';
 import { voidResetEntries } from './void-reset-entries';
 import { forfeitHoldsMatch } from './forfeit-end-reason';
 import {
@@ -392,6 +393,8 @@ export class MatchesService {
       .eq('pool_id', poolId)
       .gte('scheduled_at', start)
       .lt('scheduled_at', end)
+      // A bout that has started keeps its place (ruling 1851).
+      .in('status', [...MOVABLE_STATUSES])
       // The ids are only reachable from the write itself: the filter is a day
       // window over the times this statement is about to erase, so reading them
       // back afterwards would match nothing.

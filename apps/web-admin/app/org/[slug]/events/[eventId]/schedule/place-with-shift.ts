@@ -12,6 +12,10 @@
  * `dropAt` and is still running there is not moved either: the drop lands
  * where it ends (`landingAfterRunning`).
  *
+ * A `fixed` item (a bout that has started) never moves: what is dropped lands after it, and what is
+ * pushed goes past it. When the day is full below and the push goes up, one can still end over a
+ * fixed one: the server refuses that batch, and says so.
+ *
  * The unit is the caller's: every position and length here is counted in
  * the same one. The board passes MINUTES on its axis, from each bout's exact
  * start and real length. It used to pass 5-minute slots, and a slot floors: an
@@ -22,13 +26,9 @@
  * Lives in its own file so it can be unit-tested without the React tree.
  */
 
-export interface PlaceableItem {
-  id: string;
-  /** Where the item starts (inclusive), in the caller's unit. */
-  at: number;
-  /** How long the item lasts, in the same unit. */
-  length: number;
-}
+import { landingAfterRunning, overlaps, pastFixed, type PlaceableItem } from './placeable-item';
+
+export type { PlaceableItem };
 
 export interface PlaceWithShiftInput {
   /** All items currently on the target lice (excluding the dropped
@@ -55,27 +55,9 @@ export interface PlaceWithShiftOutput {
   upwardFallback: boolean;
 }
 
-/**
- * Where a drop at `dropAt` really lands: at `dropAt`, or where the last item
- * that started BEFORE it and is still running there ends.
- *
- * The board draws a bout in whole 5-minute rows and floors, so an 8-minute bout
- * at 10:08 draws on the 10:05 row only and the 10:15 row looks free while the
- * bout runs to 10:16. A drop on 10:15 starts at 10:16: the bout the operator
- * saw above the drop stays above it (operator ruling, 2026-09-19). The cascade
- * used to push such a bout BELOW the dropped one. Items that start at or after
- * `dropAt` are pushed as before.
- */
-function landingAfterRunning(items: readonly PlaceableItem[], dropAt: number): number {
-  return items.reduce(
-    (landing, it) => (it.at < dropAt && it.at + it.length > landing ? it.at + it.length : landing),
-    dropAt,
-  );
-}
-
 export function placeWithShift(input: PlaceWithShiftInput): PlaceWithShiftOutput {
   const { items, dropped, gridEnd } = input;
-  const dropAt = landingAfterRunning(items, input.dropAt);
+  const dropAt = pastFixed(items, landingAfterRunning(items, input.dropAt), dropped.length);
 
   // Drop position is free? Just place and return.
   const collides = items.some((it) => overlaps(it.at, it.length, dropAt, dropped.length));
@@ -95,10 +77,6 @@ export function placeWithShift(input: PlaceWithShiftInput): PlaceWithShiftOutput
   return applyUpwardShift(items, dropped, dropAt);
 }
 
-function overlaps(aAt: number, aLength: number, bAt: number, bLength: number): boolean {
-  return aAt < bAt + bLength && bAt < aAt + aLength;
-}
-
 /** Place `dropped` at `dropAt` and push every item starting after
  *  `dropAt` down past the dropped item's tail. Cascading: if
  *  pushing item A makes it overlap item B, B also gets pushed. Returns
@@ -115,8 +93,8 @@ function applyDownwardShift(
 
   for (const item of sorted) {
     // Items entirely above the drop point (end at-or-before dropAt)
-    // are untouched.
-    if (item.at + item.length <= dropAt) {
+    // are untouched, and so are the fixed ones.
+    if (item.fixed || item.at + item.length <= dropAt) {
       placed.push(item);
       continue;
     }
@@ -127,7 +105,7 @@ function applyDownwardShift(
       placed.push(item);
       continue;
     }
-    const newAt = lastEnd;
+    const newAt = pastFixed(items, lastEnd, item.length);
     if (newAt + item.length > gridEnd) return null;
     const moved = { ...item, at: newAt };
     placed.push(moved);
@@ -171,8 +149,8 @@ function applyUpwardShift(
   // monotonically decreasing.
   for (let i = sorted.length - 1; i >= 0; i--) {
     const item = sorted[i]!;
-    // Items entirely below the drop point are untouched.
-    if (item.at >= dropAt + dropped.length) {
+    // Items entirely below the drop point are untouched, and so are the fixed ones.
+    if (item.fixed || item.at >= dropAt + dropped.length) {
       placed.push(item);
       continue;
     }
@@ -271,12 +249,13 @@ export function placeMultiWithShift(input: PlaceMultiWithShiftInput): PlaceMulti
 
   // 1. Place every pool match sequentially starting at dropAt.
   //    The dropped array's order IS the pool's render order; we
-  //    just lay them out contiguously.
+  //    just lay them out contiguously, but for a fixed item in the way.
   const poolPlaced: PlaceableItem[] = [];
   let cursor = dropAt;
   for (const m of dropped) {
-    poolPlaced.push({ ...m, at: cursor });
-    cursor += m.length;
+    const free = pastFixed(items, cursor, m.length);
+    poolPlaced.push({ ...m, at: free });
+    cursor = free + m.length;
   }
   const poolStart = dropAt;
   const poolEnd = cursor; // exclusive
@@ -317,8 +296,8 @@ function applyDownwardShiftMulti(
   let tail = poolEnd; // running floor for the next pushed item
 
   for (const item of sorted) {
-    // Entirely above the pool — untouched.
-    if (item.at + item.length <= poolStart) {
+    // Entirely above the pool, or fixed — untouched.
+    if (item.fixed || item.at + item.length <= poolStart) {
       placed.push(item);
       continue;
     }
@@ -330,8 +309,8 @@ function applyDownwardShiftMulti(
       tail = Math.max(tail, item.at + item.length);
       continue;
     }
-    // Push to `tail`.
-    const newAt = tail;
+    // Push to `tail`, past what is fixed there.
+    const newAt = pastFixed(sorted, tail, item.length);
     if (newAt + item.length > gridEnd) return null;
     placed.push({ ...item, at: newAt });
     tail = newAt + item.length;
@@ -364,8 +343,8 @@ function applyUpwardShiftMulti(
   // next-lowest free spot above `ceiling`.
   for (let i = above.length - 1; i >= 0; i--) {
     const item = above[i]!;
-    // Already above the ceiling — keep.
-    if (item.at + item.length <= ceiling) {
+    // Already above the ceiling, or fixed — keep.
+    if (item.fixed || item.at + item.length <= ceiling) {
       placed.push(item);
       ceiling = Math.min(ceiling, item.at);
       continue;

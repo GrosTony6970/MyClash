@@ -22,7 +22,7 @@ describe('MatchPlacementService: a write that meets a blip', () => {
       matches: [
         { data: [poolMatch('m-1'), poolMatch('m-2')], error: null },
         { data: [], error: null },
-        { data: null, error: null },
+        { data: [{ id: 'm-1' }], error: null },
         { data: null, error: { code: '', message: 'TypeError: fetch failed' } },
       ],
     });
@@ -44,7 +44,7 @@ describe('MatchPlacementService: a write that meets a blip', () => {
       matches: [
         { data: [poolMatch('m-1'), poolMatch('m-2')], error: null },
         { data: [], error: null },
-        { data: null, error: null },
+        { data: [{ id: 'm-1' }], error: null },
         { data: null, error: { code: '23514', message: 'matches_planned_duration_check' } },
       ],
     });

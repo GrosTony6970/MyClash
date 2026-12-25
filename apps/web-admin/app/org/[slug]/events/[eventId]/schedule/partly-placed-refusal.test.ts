@@ -20,6 +20,27 @@ const refused = (
 });
 const PARTLY = refused({ applied: 1, total: 3 });
 
+describe('a bout that started while the batch was saved', () => {
+  const started = (applied: number) =>
+    partlyPlacedRefusal(
+      {
+        ok: false,
+        kind: 'http',
+        status: 409,
+        code: 'bout_started',
+        details: { count: 1, applied, total: 3 },
+      } as never,
+      (key, values) => `${key} ${JSON.stringify(values)}`,
+    );
+
+  it('says how many landed, and nothing of its own when none did', () => {
+    expect(started(2)).toBe(
+      'organizer.schedulePage.grid.partlyPlacedStarted {"applied":"2","total":"3"}',
+    );
+    expect(started(0)).toBeNull();
+  });
+});
+
 describe('a batch of placements that landed in part', () => {
   it('says how many landed, in the reader’s language', () => {
     expect(partlyPlacedRefusal(PARTLY, en)).toBe(

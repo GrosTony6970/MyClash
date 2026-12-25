@@ -241,6 +241,10 @@ function codedRefusalMessage(
   if (failure.code === 'database_refused') {
     return t('common.apiFailure.databaseRefused');
   }
+  // A move of a bout that has started: the schedule board, the referee board, any door that places.
+  if (failure.code === 'bout_started') {
+    return t('common.apiFailure.boutStarted');
+  }
   // The file store refused this file, by its code — see the header.
   if (failure.code === 'storage_refused') {
     return t('common.apiFailure.storageRefused');

@@ -8524,12 +8524,23 @@ DELETE /api/v1/events/:eventId/programme/full                     reset blocks a
 the grid read beside it is class-level `@Public()`. The body names the run's Matches (1–200), a start
 and, only when the organiser changed it, `plannedDurationOverrideMinutes` (a number sets it, `null`
 clears it). The server lays the run from the rows it reads: with no length, every placed bout moves by
-one amount and keeps its spacing; with one, each Lice's queue is re-laid from the start at the typed
+one amount and keeps its spacing (a run that has begun: see ruling 1851 below); with one, each Lice's queue is re-laid from the start at the typed
 length, or at each bout's sheet length for `null`, plus the sheet's gap (`schedule/lay-run.ts`). The
 whole layout goes to `MatchPlacementService.placeMatches` as one batch, so the piste check reads the
 new length. This save is the one writer of `matches.planned_duration_override_minutes`
 (migration 0196) apart from Generate, which clears it. `GET /api/v1/events/:eventId/schedule` sends the column as
-`plannedDurationOverrideMinutes`, and the window opens on it when every bout of the run agrees.
+`plannedDurationOverrideMinutes`, and the window opens on it when every bout of the run agrees (every bout that waits, in a run that has begun).
+
+**A bout that has started keeps its piste and its time on every move by hand too** (ruling 1851).
+`placeMatches` refuses a batch that would change one, whole: 409 `bout_started` with the `count`, which
+`failureMessage` words on every screen. The write asks the status again, for a bout that starts in
+between. The doors that lay bouts themselves leave the started ones out: the run window moves the bouts
+that wait by as much as the run's start, or lays them at a typed length from the first of them on each
+piste, around the started ones either way (`schedule/lay-begun-run.ts`); the re-fan does the same; "clear this Pool's day" and "Move now" to a venue skip them. On the board they
+are fixed: a drop lands after them, a pushed bout goes past them, and "Clear day" counts the others. A
+gesture on bouts that have all started sends nothing and says why. A bout fought with no piste or no
+time has no place to keep: it can be given one, which it then keeps. Not covered: the piste picked in a
+bout's own window (`PATCH /matches/:id`).
 
 **The board's batch save** sits beside it: `POST /api/v1/events/:eventId/schedule/placements`, on
 `schedule-placements.controller.ts`, also its own class and not `@Public()`. Every board gesture that

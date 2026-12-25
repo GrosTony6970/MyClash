@@ -1,3 +1,4 @@
+import { MOVABLE_STATUSES } from '../matches/fought-match';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { PoolRound } from '@myclash/types/tournament-format';
 import { databaseFailed } from '../../common/database-failed';
@@ -146,6 +147,7 @@ export async function boutsToMove(
           .from('matches')
           .select('id, scheduled_at')
           .in('phase_id', [...phaseIds])
+          .in('status', [...MOVABLE_STATUSES])
           .order('id', { ascending: true });
         return (after === undefined ? query : query.gt('id', after)).limit(READ_PAGE);
       },

@@ -1,4 +1,5 @@
 import { zonedDay } from '@myclash/time';
+import { hasStartedStatus } from '@myclash/types';
 import { placeWithShift, type PlaceableItem } from './place-with-shift';
 import type { MinuteAssignment } from './block-geometry';
 
@@ -27,6 +28,7 @@ export interface PlannableMatch {
   liceId: string | null;
   scheduledAt: string | null;
   durationMinutes: number;
+  status: string;
 }
 
 /**
@@ -75,6 +77,8 @@ export function sameInstant(a: string | null, b: string): boolean {
  * The matches already sitting on one lice on one day, as placeable items: each
  * at its exact start, as long as its real length, in minutes.
  *
+ * One that has started is `fixed`: nothing moves it.
+ *
  * `excludeId` drops the match being dragged. Without it a match dropped back
  * onto its own column collides with itself and the cascade shoves the whole
  * column down by one bout.
@@ -97,7 +101,41 @@ export function occupantsOnLice(args: {
         m.scheduledAt &&
         matchBelongsToDay(m.scheduledAt, day, tz),
     )
-    .map((m) => ({ id: m.id, at: minuteOf(m.scheduledAt!), length: m.durationMinutes }));
+    .map((m) => ({
+      id: m.id,
+      at: minuteOf(m.scheduledAt!),
+      length: m.durationMinutes,
+      fixed: hasStartedStatus(m.status),
+    }));
+}
+
+/**
+ * Where the waiting bouts of a dragged run go, when its top is dropped at `atMinutes`.
+ *
+ * On the piste where its started bouts stay, they keep their distance from the top: a run dropped 30
+ * minutes later sends them 30 minutes later. On another piste they go there alone, so they start
+ * where the run was dropped. With no started bout both are the same. They never go before a started
+ * one that they come after.
+ */
+export function waitingRunDropAt(args: {
+  run: readonly PlannableMatch[];
+  targetLiceId: string;
+  atMinutes: number;
+  minuteOf: (iso: string) => number;
+}): number {
+  const { run, targetLiceId, atMinutes, minuteOf } = args;
+  const placed = run.flatMap((m) =>
+    m.scheduledAt
+      ? [{ ...m, at: minuteOf(m.scheduledAt), started: hasStartedStatus(m.status) }]
+      : [],
+  );
+  const startedHere = placed.filter((m) => m.started && m.liceId === targetLiceId);
+  const waiting = placed.filter((m) => !m.started);
+  if (startedHere.length === 0 || waiting.length === 0) return atMinutes;
+  const first = Math.min(...waiting.map((m) => m.at));
+  const top = Math.min(...placed.map((m) => m.at));
+  const ends = startedHere.filter((m) => m.at < first).map((m) => m.at + m.durationMinutes);
+  return Math.max(atMinutes + first - top, ...ends);
 }
 
 /**

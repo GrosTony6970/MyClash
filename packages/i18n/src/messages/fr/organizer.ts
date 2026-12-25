@@ -3480,6 +3480,9 @@ export const organizer = {
       groupScheduleFailedPrefix: 'Échec de la programmation groupée :',
       saveFailedPrefix: 'Modification non enregistrée :',
       saveFailedOffline: 'Le serveur est injoignable.',
+      startedStay: "Un combat commencé garde sa lice et son heure. Rien n'a été déplacé.",
+      partlyPlacedStarted:
+        'Combats enregistrés à leur place : {applied} sur {total}. Un combat a commencé entre-temps et reste où il est : vérifiez le planning.',
       partlyPlaced:
         '{applied} combat(s) sur {total} enregistré(s) à leur place. La base de données a refusé le reste : vérifiez le planning, puis replacez-les.',
       pastMidnightMove:
@@ -3547,9 +3550,9 @@ export const organizer = {
       addBreakTitle: 'Ajouter une pause',
       clearDayTitle: 'Vider le jour ?',
       clearDayDescSingular:
-        'Cela déprogrammera {count} match le {day} et le renverra dans la liste « Non programmés ». Les matchs des autres jours ne sont pas affectés.',
+        'Cela déprogrammera {count} match le {day} et le renverra dans la liste « Non programmés ». Les matchs commencés ou terminés gardent leur place, et les autres jours ne sont pas affectés.',
       clearDayDescPlural:
-        'Cela déprogrammera {count} matchs le {day} et les renverra dans la liste « Non programmés ». Les matchs des autres jours ne sont pas affectés.',
+        'Cela déprogrammera {count} matchs le {day} et les renverra dans la liste « Non programmés ». Les matchs commencés ou terminés gardent leur place, et les autres jours ne sont pas affectés.',
       clearDayConfirm: 'Vider le jour',
       thisDay: 'ce jour',
       clearRunTitle: 'Vider {label} ?',

@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { blockLiceChange, liceSelectionChanged, runUnschedulePlan } from './block-run-plans';
 
-const placed = (id: string, liceId: string, scheduledAt: string) => ({ id, liceId, scheduledAt });
+const placed = (id: string, liceId: string, scheduledAt: string, status = 'scheduled') => ({
+  id,
+  liceId,
+  scheduledAt,
+  status,
+});
 
 const pool = {
   kind: 'pool',
@@ -28,6 +33,15 @@ describe('runUnschedulePlan', () => {
         { id: 'm2', liceId: 'lice-1', scheduledAt: '2026-08-15T09:05:00Z' },
       ],
     });
+  });
+
+  it('leaves the bouts that have started, and declines a run that has only those', () => {
+    const fought = placed('m1', 'lice-1', '2026-08-15T09:00:00Z', 'completed');
+    const waiting = placed('m2', 'lice-1', '2026-08-15T09:05:00Z');
+    const plan = runUnschedulePlan({ block: pool, matches: [fought, waiting] });
+    expect(plan?.matchIds).toEqual(['m2']);
+    expect(plan?.prior.map((p) => p.id)).toEqual(['m2']);
+    expect(runUnschedulePlan({ block: pool, matches: [fought] })).toBeNull();
   });
 
   it.each(['bracket', 'other'])('unschedules a run of kind %s too', (kind) => {
@@ -80,7 +94,7 @@ describe('runUnschedulePlan', () => {
   it('carries an already-unscheduled fight back to where it was', () => {
     const plan = runUnschedulePlan({
       block: { ...pool, matches: [{ id: 'm1' }] },
-      matches: [{ id: 'm1', liceId: null, scheduledAt: null }],
+      matches: [{ id: 'm1', liceId: null, scheduledAt: null, status: 'scheduled' }],
     });
 
     expect(plan?.prior).toEqual([{ id: 'm1', liceId: null, scheduledAt: null }]);

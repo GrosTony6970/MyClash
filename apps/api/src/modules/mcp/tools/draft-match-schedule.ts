@@ -13,6 +13,7 @@ import { zonedToUtcIso } from '@myclash/time';
 import { ConflictException, Logger } from '@nestjs/common';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
+import { isBoutStarted } from '../../matches/bout-started';
 import { eventZone, unknownZoneWarning } from '../../../common/event-clock';
 import { pisteByName, readEventPistes, type EventPiste } from '../../lices/lice-by-name';
 import type { McpCaller, McpToolDeps } from '../mcp-server';
@@ -139,6 +140,13 @@ async function busyPisteRefusal(
     return null;
   } catch (refused) {
     if (!(refused instanceof ConflictException)) throw refused;
+    if (isBoutStarted(refused)) {
+      return {
+        refusal:
+          'A bout in this draft has started, or is over: it keeps its piste and its time. Leave it ' +
+          'out of the draft.',
+      };
+    }
     return {
       refusal:
         'A piste in this draft is busy at that time: a bout overlaps another one on its piste, ' +

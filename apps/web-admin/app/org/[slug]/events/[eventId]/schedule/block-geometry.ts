@@ -1,5 +1,6 @@
 import { SLOT_MINUTES } from '@myclash/schedule-core';
 import { respaceMatchesEvenly } from './lice-span';
+import { pastFixed } from './placeable-item';
 
 /**
  * The slot arithmetic behind the programme-block writes.
@@ -125,6 +126,46 @@ export function respaceBlockSlots(args: {
     sorted.forEach((m, i) => assignments.push({ id: m.id, liceId, slot: slots[i]! }));
   }
   return assignments;
+}
+
+/**
+ * The same spread for a run that has begun (ruling 1851): on each piste, the bouts that wait go from
+ * the first of them to `endSlot`, each past the started bouts in its way, those it comes after, and
+ * the bout before it.
+ * In exact minutes: a started bout that ends at 10:16 leaves no room on the 10:15 row.
+ */
+export function respaceWaiting(args: {
+  matches: ReadonlyArray<PlacedBlockMatch & { durationMinutes: number }>;
+  startedIds: ReadonlySet<string>;
+  endSlot: number;
+  minuteOf: (iso: string) => number;
+}): MinuteAssignment[] {
+  const { matches, startedIds, endSlot, minuteOf } = args;
+  const laid: MinuteAssignment[] = [];
+  for (const liceId of new Set(matches.map((m) => m.liceId))) {
+    const here = matches
+      .filter((m) => m.liceId === liceId)
+      .map((m) => ({
+        id: m.id,
+        at: minuteOf(m.startIso),
+        length: m.durationMinutes,
+        fixed: startedIds.has(m.id),
+      }))
+      .sort((a, b) => a.at - b.at);
+    const waiting = here.filter((m) => !m.fixed);
+    if (waiting.length === 0) continue;
+    const startSlot = Math.floor(waiting[0]!.at / SLOT_MINUTES);
+    const slots = respaceMatchesEvenly({ startSlot, endSlot, count: waiting.length });
+    let next = Number.NEGATIVE_INFINITY;
+    for (const m of here) {
+      const slot = slots[waiting.indexOf(m)];
+      const atMinutes =
+        slot === undefined ? m.at : pastFixed(here, Math.max(slot * SLOT_MINUTES, next), m.length);
+      if (!m.fixed) laid.push({ id: m.id, liceId, atMinutes });
+      next = Math.max(next, atMinutes + m.length);
+    }
+  }
+  return laid;
 }
 
 /**

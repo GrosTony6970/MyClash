@@ -1,3 +1,5 @@
+import { STARTED_STATUSES } from '@myclash/types';
+
 /**
  * "This bout has been fought", as one predicate.
  *
@@ -50,7 +52,10 @@
  * the three strings out again. PostgREST's `.in()` wants a mutable array, so
  * those sites pass `[...FOUGHT_STATUSES]`.
  */
-export const FOUGHT_STATUSES = ['running', 'paused', 'completed'] as const;
+export const FOUGHT_STATUSES = STARTED_STATUSES;
+
+/** The bouts a schedule write may move or clear: those that wait, and the voided ones. */
+export const MOVABLE_STATUSES = ['scheduled', 'voided'] as const;
 
 export function hasBeenFought(status: string, startedAt: string | null): boolean {
   // Widen the haystack rather than cast the needle: `as readonly string[]` is

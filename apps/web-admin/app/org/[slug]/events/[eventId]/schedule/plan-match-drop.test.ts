@@ -44,6 +44,7 @@ const match = (
   liceId,
   scheduledAt: hhmm ? at(hhmm) : null,
   durationMinutes,
+  status: 'scheduled',
 });
 
 describe('matchBelongsToDay', () => {
@@ -159,7 +160,7 @@ describe('occupantsOnLice', () => {
       excludeId: 'x',
       minuteOf,
     });
-    expect(out[0]).toEqual({ id: 'm', at: 547, length: 8 });
+    expect(out[0]).toEqual({ id: 'm', at: 547, length: 8, fixed: false });
   });
 });
 

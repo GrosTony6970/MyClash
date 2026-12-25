@@ -130,8 +130,9 @@ describe('Move now, for one pool round', () => {
     drawn_at: null,
     config_json: {},
   });
-  const bout = (id: string, phaseId: string, liceId: string) => ({
+  const bout = (id: string, phaseId: string, liceId: string, status = 'scheduled') => ({
     id,
+    status,
     phase_id: phaseId,
     lice_id: liceId,
     scheduled_at: '2026-12-19T13:30:00Z',
@@ -142,7 +143,12 @@ describe('Move now, for one pool round', () => {
       phases: { rows: [phase('r1', 1), phase('r2', 2)] },
       lices: { rows: [{ id: 'piste-b1', event_id: 'e-1', venue_id: 'v-b', sort_order: 0 }] },
       matches: {
-        rows: [bout('m-1', 'r1', 'piste-a1'), bout('m-2', 'r2', 'piste-a1')],
+        rows: [
+          bout('m-1', 'r1', 'piste-a1'),
+          bout('m-2', 'r2', 'piste-a1'),
+          // It has started: it stays on its piste.
+          bout('m-3', 'r2', 'piste-a1', 'running'),
+        ],
       },
     });
 

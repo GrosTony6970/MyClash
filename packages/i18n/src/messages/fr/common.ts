@@ -50,6 +50,8 @@ export const common = {
     fileTooLarge: 'Ce fichier dépasse la limite de {mb} Mo.',
     databaseRefused:
       'La base de données a refusé cette demande. Rechargez la page, puis réessayez.',
+    boutStarted:
+      'Un combat commencé garde sa lice et son heure. Vérifiez le planning : il a peut-être changé.',
     storageRefused: 'Le stockage des fichiers a refusé ce fichier. Essayez un autre fichier.',
     registrationInForfeit:
       'Ce combattant est nommé dans un forfait, qui reste dans les résultats. Utilisez plutôt « Retirer » dans l’onglet du tournoi, s’il n’est pas déjà retiré ou disqualifié.',

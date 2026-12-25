@@ -4522,6 +4522,15 @@ built.
 | 1521   | On the blue pages of a Fighter, the window of the medal import opened with a red accent.                                   | A window takes the accent of the page that opens it: blue on `/me`, red elsewhere.                                             |
 | 1522   | A Fighter lost the semi-final, then won a bout called "Final" (confirmed on two real events).                              | It was the match for third place: a bronze, not ticked.                                                                        |
 
+### Rulings — operator, 2026-12-25: the review of the schedule and the engines
+
+Each is numbered here when its fix lands. **Rulings 1851 to 1899 belong to the review track of
+2026-12-25.**
+
+| Ruling | Ruling                                                                                                                                                                                                                                                                                  |
+| ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1851   | Five bouts of Pool 2 are fought, and the organiser drags the Pool 30 minutes later. The five stay, on every gesture by hand: drag, run window, resize, "Clear day". Only the bouts that wait move. It replaces the ruling of September 2026, "bouts already fought move with the rest". |
+
 ### Fixed since they were named
 
 44 bullets, among them the four "NOT fixed" bugs (`c7cedc92`, `538b0e96`, `6b30e5bc`,

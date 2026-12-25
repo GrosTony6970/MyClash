@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { boutStarted } from '../../matches/bout-started';
 import { READ_PAGE } from '../../../common/postgrest-in-list';
 import { filtersFor, queriedTables, selectsFor } from '../../../common/testing/supabase-chain';
 import { EVENT_PISTES_SELECT } from '../../lices/lice-by-name';
@@ -175,6 +176,16 @@ describe('draft_match_schedule refuses', () => {
         'in this draft or already in the schedule. Change the time or the piste.',
     });
     expectNoRawIds(answer);
+    expect(createDraftFromAction).not.toHaveBeenCalled();
+  });
+
+  it('a bout that has started, in words of its own', async () => {
+    placeMatches.mockRejectedValue(boutStarted(1));
+    expect(await run().result).toEqual({
+      refusal:
+        'A bout in this draft has started, or is over: it keeps its piste and its time. Leave it ' +
+        'out of the draft.',
+    });
     expect(createDraftFromAction).not.toHaveBeenCalled();
   });
 

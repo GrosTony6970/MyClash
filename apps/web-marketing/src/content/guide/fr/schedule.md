@@ -40,7 +40,7 @@ Chaque jour de l'événement a son onglet en haut (Jour 1, Jour 2…).
 tout : vider un jour, déposer un groupe ou déplacer un bloc entier ne s'annule pas ainsi.
 
 <aside class="guide-warn">
-  <p><strong>Difficile à annuler.</strong> <strong>Vider le jour</strong> vide toute une journée,
+  <p><strong>Difficile à annuler.</strong> <strong>Vider le jour</strong> retire du jour tous les combats pas encore commencés,
   et <strong>Générer la grille</strong> replace les combats qui n'ont pas commencé. Ni l'un ni l'autre ne
   s'annule avec <strong>Annuler</strong>.</p>
 </aside>

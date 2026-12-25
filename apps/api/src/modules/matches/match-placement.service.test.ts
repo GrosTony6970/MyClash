@@ -56,14 +56,14 @@ describe('MatchPlacementService.placeMatches', () => {
     );
   });
 
-  it('reads nothing at all for a batch of clears', async () => {
+  it('reads only the batch itself for a batch of clears', async () => {
     // Releasing a strip cannot collide with anything, so neither the sheet nor
-    // the occupants are read — one query, and it is the write.
+    // the occupants are read: the batch, for a bout that has started, then the write.
     const { service, supabase } = makeService(seed());
 
     await service.placeMatches(EVENT, [{ matchId: 'm-1', liceId: null, scheduledAt: null }]);
 
-    expect(queriedTables(supabase.from)).toEqual(['matches']);
+    expect(queriedTables(supabase.from)).toEqual(['matches', 'matches']);
     expect(writesTo(supabase, 'matches')[0]?.row).toMatchObject({
       lice_id: null,
       scheduled_at: null,
@@ -287,7 +287,7 @@ describe('MatchPlacementService.placeMatches', () => {
       scheduled_at: null,
     });
     // No time means no window, so nothing is read about occupancy.
-    expect(queriedTables(supabase.from)).toEqual(['lices', 'matches']);
+    expect(queriedTables(supabase.from)).toEqual(['lices', 'matches', 'matches']);
   });
 
   it("refuses another Event's Lice before it reads a single Match", async () => {
@@ -378,7 +378,7 @@ describe('MatchPlacementService.placeMatches', () => {
       matches: [
         { data: [poolMatch('m-1'), poolMatch('m-2')], error: null },
         { data: [], error: null },
-        { data: null, error: null },
+        { data: [{ id: 'm-1' }], error: null },
         { data: null, error: { code: '23514', message: 'matches_planned_duration_check' } },
       ],
     });

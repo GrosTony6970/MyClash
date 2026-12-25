@@ -21,7 +21,7 @@ import {
 } from '@myclash/ui';
 import { hhmmToMinutes, localeToBcp47, minutesIntoDayInZone, zonedDay } from '@myclash/time';
 import { hhmmInZone } from './conflict-detection';
-import { resolveBlockAccent, type CsvFormat } from '@myclash/types';
+import { hasStartedStatus, resolveBlockAccent, type CsvFormat } from '@myclash/types';
 import { comparePoolBouts } from '@myclash/types/pool-bout-order';
 import { placeMultiWithShift } from './place-with-shift';
 import { computeHeaderRuns, type HeaderRunItem } from './compute-header-runs';
@@ -54,10 +54,11 @@ import {
   barWarningSlotSpan,
   matchSlotSpan,
   respaceBlockSlots,
+  respaceWaiting,
   retimeBlockMinutes,
   type MinuteAssignment,
 } from './block-geometry';
-import { matchBelongsToDay, planMatchDrop, sameInstant } from './plan-match-drop';
+import { matchBelongsToDay, planMatchDrop, sameInstant, waitingRunDropAt } from './plan-match-drop';
 import { useScheduleData } from './useScheduleData';
 import { BlockGridView, type BgvBreak } from './BlockGridView';
 import { BlockEditPopover, type BlockEditDraft } from './BlockEditPopover';
@@ -356,6 +357,19 @@ export function ScheduleGrid({
       ),
     [matches, activeDay, eventTz],
   );
+
+  // The bouts that have started keep their place, when they have one: every gesture leaves them out, and the server
+  // refuses a batch that moves one (ruling 1851).
+  const startedIds = useMemo(
+    () =>
+      new Set(
+        matches
+          .filter((m) => hasStartedStatus(m.status) && m.liceId && m.scheduledAt)
+          .map((m) => m.id),
+      ),
+    [matches],
+  );
+  const clearableOnActiveDay = scheduledOnActiveDay.filter((m) => !startedIds.has(m.id));
 
   // ── Block view model (one block per pool / bracket round) ─────────────────
   const dayBlocks = useMemo(
@@ -661,6 +675,11 @@ export function ScheduleGrid({
     }
   }
 
+  /** A gesture on bouts that have all started moves nothing: it says why. */
+  function saySomeStarted(): void {
+    setSaveError(t('organizer.schedulePage.grid.startedStay'));
+  }
+
   /**
    * Inline × on a pool/bracket/other block: unschedule its matches (they
    * return to the Unscheduled list) and stage an Undo. No confirm dialog —
@@ -670,7 +689,10 @@ export function ScheduleGrid({
     // Whether this × unschedules at all, and what undo has to remember to
     // reverse it, are decided in ./block-run-plans.
     const plan = runUnschedulePlan({ block, matches });
-    if (!plan) return;
+    if (!plan) {
+      if (block.matches.some((m) => startedIds.has(m.id))) saySomeStarted();
+      return;
+    }
     const ids = new Set(plan.matchIds);
     setMatches(matches.map((m) => (ids.has(m.id) ? { ...m, liceId: null, scheduledAt: null } : m)));
     void commit(() => savePlacements(unschedulePlacements(plan.matchIds)));
@@ -690,6 +712,9 @@ export function ScheduleGrid({
    * occupied targets. The group now lays out client-side on a single lice
    * and saves each affected match's new (liceId, scheduledAt) in one batch.
    *
+   * A bout of the group that has started stays, and the others are laid around it
+   * (ruling 1851).
+   *
    * Resolves false when a write was refused (the board has re-read by then), so
    * the run window can stop before it re-times a run that did not move.
    */
@@ -703,24 +728,35 @@ export function ScheduleGrid({
 
     // 1. Gather the group's matches in the order the scheduler lays them.
     const groupMatches = matches
-      .filter((m) => groupMatchIds.has(m.id))
+      .filter((m) => groupMatchIds.has(m.id) && !startedIds.has(m.id))
       .sort((a, b) => comparePoolBouts(a.matchNumberLabel, b.matchNumberLabel));
-    if (groupMatches.length === 0) return true;
+    if (groupMatches.length === 0) {
+      saySomeStarted();
+      return false;
+    }
+    const movedIds = new Set(groupMatches.map((m) => m.id));
+    const dropAt = waitingRunDropAt({
+      run: matches.filter((m) => groupMatchIds.has(m.id)),
+      targetLiceId,
+      atMinutes,
+      minuteOf: (iso) => isoToAxisMinutesTz(iso, activeDay),
+    });
 
     // 2. Current occupants of the target lice on the active day,
-    //    EXCLUDING the group's own matches (they're being repositioned).
+    //    EXCLUDING the group's own matches being repositioned.
     const occupants = matches
       .filter(
         (m) =>
           m.liceId === targetLiceId &&
           m.scheduledAt &&
           matchBelongsToDay(m.scheduledAt, activeDay, eventTz) &&
-          !groupMatchIds.has(m.id),
+          !movedIds.has(m.id),
       )
       .map((m) => ({
         id: m.id,
         at: isoToAxisMinutesTz(m.scheduledAt!, activeDay),
         length: m.durationMinutes,
+        fixed: startedIds.has(m.id),
       }));
 
     // 3. Group's drop set, ordered. The .at field is unused by
@@ -736,7 +772,7 @@ export function ScheduleGrid({
     const placement = placeMultiWithShift({
       items: occupants,
       dropped,
-      dropAt: atMinutes,
+      dropAt,
       gridEnd: gridEndSlot * SLOT_MINUTES,
     });
 
@@ -749,7 +785,7 @@ export function ScheduleGrid({
       const original = matches.find((m) => m.id === item.id);
       if (!original) continue;
       const scheduledAt = axisMinutesToTimeTz(item.at, activeDay);
-      const liceId = groupMatchIds.has(item.id) ? targetLiceId : (original.liceId ?? targetLiceId);
+      const liceId = movedIds.has(item.id) ? targetLiceId : (original.liceId ?? targetLiceId);
       if (sameInstant(original.scheduledAt, scheduledAt) && original.liceId === liceId) continue;
       rows.push({ matchId: item.id, liceId, scheduledAt });
     }
@@ -760,7 +796,9 @@ export function ScheduleGrid({
         return row ? { ...m, liceId: row.liceId, scheduledAt: row.scheduledAt } : m;
       }),
     );
-    return rows.length === 0 || commit(() => savePlacements(rows));
+    if (rows.length > 0) return commit(() => savePlacements(rows));
+    if (groupMatches.length < groupMatchIds.size) saySomeStarted();
+    return true;
   }
 
   /** Pool drop — all of the pool's matches as one group. */
@@ -827,6 +865,10 @@ export function ScheduleGrid({
     }
     const match = payload.match;
     if (!activeDay) return;
+    if (startedIds.has(match.id)) {
+      saySomeStarted();
+      return;
+    }
     // Where the dropped match and every neighbour it displaces end up. The
     // cascade arithmetic is in ./plan-match-drop; only the timezone is ours.
     const plan = planMatchDrop({
@@ -843,12 +885,15 @@ export function ScheduleGrid({
     const to = placedById.get(match.id)!;
     // Same-cell drop = no-op; don't pollute the undo stack.
     if (match.liceId === liceId && sameInstant(match.scheduledAt, to.scheduledAt)) return;
-    history.push({
-      kind: 'move',
-      matchId: match.id,
-      from: { liceId: match.liceId, scheduledAt: match.scheduledAt },
-      to,
-    });
+    // A bout fought with no place is given one here, and then keeps it: there is no undo to offer.
+    if (!hasStartedStatus(match.status)) {
+      history.push({
+        kind: 'move',
+        matchId: match.id,
+        from: { liceId: match.liceId, scheduledAt: match.scheduledAt },
+        to,
+      });
+    }
     setMatches(matches.map((m) => ({ ...m, ...(placedById.get(m.id) ?? {}) })));
     // The dropped match and every neighbour the shift displaced are ONE
     // operation to the operator, so they are ONE save the server checks as a
@@ -884,9 +929,7 @@ export function ScheduleGrid({
 
   async function clearActiveDay() {
     if (!activeDay) return;
-    const targets = matches.filter(
-      (m) => m.scheduledAt && m.liceId && matchBelongsToDay(m.scheduledAt, activeDay, eventTz),
-    );
+    const targets = clearableOnActiveDay;
     if (targets.length === 0) {
       setPendingClear(false);
       return;
@@ -1031,6 +1074,10 @@ export function ScheduleGrid({
     if (payload?.kind !== 'match') return;
     const match = payload.match;
     if (match.liceId === null && match.scheduledAt === null) return;
+    if (startedIds.has(match.id)) {
+      saySomeStarted();
+      return;
+    }
     history.push({
       kind: 'move',
       matchId: match.id,
@@ -1152,11 +1199,33 @@ export function ScheduleGrid({
     );
   }
 
+  /** The bouts of a run that wait, and when the first of them starts. Says so and answers null when
+   *  they have all started. */
+  function waitingOf(block: ScheduleBlock) {
+    const waiting = block.matches.filter((m) => !startedIds.has(m.id));
+    const first = waiting.map((m) => m.startIso).sort()[0];
+    if (first === undefined) {
+      saySomeStarted();
+      return null;
+    }
+    return { matches: waiting, startIso: first };
+  }
+
   // Vertical resize / end edit: respace each lice's sub-run of the block across
   // [start, newEnd] so a multi-lice bracket keeps its parallel layout. An even
-  // respace the operator asked for, so it stays on the rows they dragged to.
+  // respace the operator asked for, so it stays on the rows they dragged to. The
+  // bouts that have started stay: the others spread from the first that waits.
   function resizeBlockTimeTo(block: ScheduleBlock, newEndSlot: number) {
-    if (!activeDay) return;
+    if (!activeDay || !waitingOf(block)) return;
+    if (block.matches.some((m) => startedIds.has(m.id))) {
+      const minuteOf = (iso: string) => isoToAxisMinutesTz(iso, activeDay);
+      applyMatchUpdates(
+        placedAt(
+          respaceWaiting({ matches: block.matches, startedIds, endSlot: newEndSlot, minuteOf }),
+        ),
+      );
+      return;
+    }
     const respaced = respaceBlockSlots({
       matches: block.matches,
       startSlot: isoToSlotTz(block.startIso, activeDay),
@@ -1171,9 +1240,18 @@ export function ScheduleGrid({
 
   // Shift the whole block (every lice) so its first bout starts ON the row the
   // top edge was dropped at, every bout by the same exact minutes: a run laid
-  // between rows keeps its spacing.
+  // between rows keeps its spacing. A run that has begun is moved by the server, as
+  // the run window's start moves it: around the bouts that have started.
   function retimeBlockStart(block: ScheduleBlock, newStartSlot: number) {
-    if (!activeDay) return;
+    if (!activeDay || !waitingOf(block)) return;
+    if (block.matches.some((m) => startedIds.has(m.id))) {
+      const startAt = axisMinutesToTimeTz(newStartSlot * SLOT_MINUTES, activeDay);
+      const body = { matchIds: block.matches.map((m) => m.id), startAt };
+      void commit(() => saveRunWindow(body)).then((ok) => {
+        if (ok) void refetchScheduleAndBlocks();
+      });
+      return;
+    }
     const minuteOf = (iso: string) => isoToAxisMinutesTz(iso, activeDay);
     const deltaMinutes = newStartSlot * SLOT_MINUTES - minuteOf(block.startIso);
     applyMatchUpdates(
@@ -1219,13 +1297,15 @@ export function ScheduleGrid({
     // Server re-fan or client relocate — decided in ./block-run-plans.
     const change = blockLiceChange(block, newLiceIds);
     if (!change) return true;
+    const waiting = waitingOf(block);
+    if (!waiting) return false;
     // Either way the run keeps its exact start: its row would move a 10:43 run
     // to 10:40.
     if (change.mode === 'refan') {
       const refanned = await postScheduleGroup(
         change.matchIds,
         change.liceIds,
-        block.startIso,
+        waiting.startIso,
         'bracket-branch',
       );
       // `postScheduleGroup` has already surfaced the server's own reason for a
@@ -1234,7 +1314,12 @@ export function ScheduleGrid({
       await refetchScheduleAndBlocks();
       return refanned;
     }
-    const startMinutes = isoToAxisMinutesTz(block.startIso, activeDay);
+    // Back on the piste of its started bouts, the run's top is theirs (`waitingRunDropAt`).
+    const startedThere = block.matches.some(
+      (m) => startedIds.has(m.id) && m.liceId === change.liceId,
+    );
+    const topIso = startedThere ? block.startIso : waiting.startIso;
+    const startMinutes = isoToAxisMinutesTz(topIso, activeDay);
     return handleGroupDrop(new Set(change.matchIds), change.liceId, startMinutes);
   }
 
@@ -1245,8 +1330,10 @@ export function ScheduleGrid({
 
   /** The typed length a run window opens on — see `sharedBoutLength`. */
   function runBoutLength(block: ScheduleBlock): number | null {
+    // Of the bouts a save changes: one that has started keeps its own length.
+    const waiting = block.matches.filter((m) => !startedIds.has(m.id));
     return sharedBoutLength(
-      block.matches.map((m) => m.id),
+      (waiting.length > 0 ? waiting : block.matches).map((m) => m.id),
       matches,
     );
   }
@@ -1532,19 +1619,29 @@ export function ScheduleGrid({
 
   const [pendingRunClear, setPendingRunClear] = useState<HeaderRunGroup | null>(null);
   const [clearingRun, setClearingRun] = useState(false);
+  const pendingRunCount = (pendingRunClear?.matchIds ?? []).filter(
+    (id) => !startedIds.has(id),
+  ).length;
+
+  /** Asks before it clears a run, unless all of it has started: then there is nothing to clear. */
+  function askToClearRun(group: HeaderRunGroup): void {
+    if (group.matchIds.every((id) => startedIds.has(id))) saySomeStarted();
+    else setPendingRunClear(group);
+  }
 
   /** Unschedule one run's matches (the header's click action). The board's
    *  batch save rather than the pool-day DELETE endpoint so it works for any
    *  run subset — a separated pool cluster or a bracket round alike. */
   async function clearRun(group: HeaderRunGroup) {
+    const waitingIds = group.matchIds.filter((id) => !startedIds.has(id));
     setClearingRun(true);
     try {
-      const ids = new Set(group.matchIds);
+      const ids = new Set(waitingIds);
       const updated = matches.map((m) =>
         ids.has(m.id) ? { ...m, liceId: null, scheduledAt: null } : m,
       );
       setMatches(updated);
-      await commit(() => savePlacements(unschedulePlacements(group.matchIds)));
+      await commit(() => savePlacements(unschedulePlacements(waitingIds)));
     } finally {
       setClearingRun(false);
       setPendingRunClear(null);
@@ -1762,11 +1859,11 @@ export function ScheduleGrid({
             <button
               type="button"
               onClick={() => setPendingClear(true)}
-              disabled={clearingDay || scheduledOnActiveDay.length === 0 || readOnly}
+              disabled={clearingDay || clearableOnActiveDay.length === 0 || readOnly}
               className="rounded-md border border-danger/30 px-3 py-1.5 text-xs font-semibold text-danger hover:bg-danger/10 disabled:opacity-50 disabled:hover:bg-transparent"
             >
               {t('organizer.schedulePage.grid.clearDayButton', {
-                count: scheduledOnActiveDay.length,
+                count: clearableOnActiveDay.length,
               })}
             </button>
             {/* Slice C: spawn a new lice. Toggles an inline form below
@@ -2192,7 +2289,7 @@ export function ScheduleGrid({
                   eventId={eventId}
                   runGroups={headerRunsOnActiveDay}
                   // The run's header strip is no form control: its click is closed here.
-                  onClearRun={readOnly ? () => undefined : setPendingRunClear}
+                  onClearRun={readOnly ? () => undefined : askToClearRun}
                   bars={blocksOnActiveDay}
                   resizingBlock={resizingBlock}
                   movingBlockId={movingBlockId}
@@ -2298,11 +2395,11 @@ export function ScheduleGrid({
         onCancel={() => setPendingClear(false)}
         title={t('organizer.schedulePage.grid.clearDayTitle')}
         description={t(
-          scheduledOnActiveDay.length === 1
+          clearableOnActiveDay.length === 1
             ? 'organizer.schedulePage.grid.clearDayDescSingular'
             : 'organizer.schedulePage.grid.clearDayDescPlural',
           {
-            count: scheduledOnActiveDay.length,
+            count: clearableOnActiveDay.length,
             day: activeDay
               ? formatDayLabel(activeDay, localeToBcp47(locale))
               : t('organizer.schedulePage.grid.thisDay'),
@@ -2327,11 +2424,11 @@ export function ScheduleGrid({
         description={
           pendingRunClear
             ? t(
-                pendingRunClear.matchCount === 1
+                pendingRunCount === 1
                   ? 'organizer.schedulePage.grid.clearRunDescSingular'
                   : 'organizer.schedulePage.grid.clearRunDescPlural',
                 {
-                  count: pendingRunClear.matchCount,
+                  count: pendingRunCount,
                   label: `${pendingRunClear.label}${pendingRunClear.tournamentName ? ` (${pendingRunClear.tournamentName})` : ''}`,
                   day: activeDay
                     ? formatDayLabel(activeDay, localeToBcp47(locale))

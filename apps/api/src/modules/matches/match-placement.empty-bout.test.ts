@@ -25,7 +25,7 @@ describe('MatchPlacementService.placeMatches, a bout with nobody in it', () => {
 
     // No read asks who is in the bout: the batch, then what holds the piste.
     expect(selectsFor(supabase.from, 'matches')).toEqual([
-      'id, phase_id, planned_duration_override_minutes',
+      'id, phase_id, planned_duration_override_minutes, status, lice_id, scheduled_at',
       'id, phase_id, lice_id, scheduled_at, planned_duration_override_minutes',
     ]);
     expect(supabase.writes).toEqual([]);

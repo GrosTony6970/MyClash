@@ -73,7 +73,7 @@ describe('the scheduler feeds — team bouts', () => {
       ['m-2', 'l2', '2026-11-28T09:05:00.000Z'],
     ]);
     expect(selectsFor(supabase.from, 'matches')).toContain(
-      'id, red_registration_id, blue_registration_id, red_team_id, blue_team_id, pool_id, match_number_label, phase_id, bracket_slot_id, planned_duration_override_minutes, phases!inner(tournament_id)',
+      'id, red_registration_id, blue_registration_id, red_team_id, blue_team_id, pool_id, match_number_label, phase_id, bracket_slot_id, planned_duration_override_minutes, status, lice_id, scheduled_at, phases!inner(tournament_id)',
     );
   });
 

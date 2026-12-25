@@ -3521,9 +3521,14 @@ export const organizer = {
       // actually holds, so this banner is the only trace the operator gets.
       saveFailedPrefix: 'Change not saved:',
       saveFailedOffline: 'The server could not be reached.',
+      // A drag, a resize or a "clear" on fights that have all started: nothing was sent.
+      startedStay: 'A fight that has started keeps its piste and its time. Nothing was moved.',
       // A batch of fights that landed in part: some rows saved, the database refused the others.
       partlyPlaced:
         '{applied} of {total} fights were saved in their place. The database refused the rest: check the schedule, then place them again.',
+      // The same, when a fight started while the batch was saved.
+      partlyPlacedStarted:
+        '{applied} of {total} fights were saved in their place. A fight started meanwhile and stays where it is: check the schedule.',
       // A shift refused whole: it would carry a bar or a fight past midnight.
       pastMidnightMove:
         'Moving "{bar}" by {delta} min would carry {what} past midnight ({from} becomes {to}). Nothing was moved.',
@@ -3600,9 +3605,9 @@ export const organizer = {
       addBreakTitle: 'Add break',
       clearDayTitle: 'Clear day?',
       clearDayDescSingular:
-        'This will unschedule {count} match on {day} and move it back to the Unscheduled list. Matches on other days are not affected.',
+        'This will unschedule {count} match on {day} and move it back to the Unscheduled list. Matches started or finished keep their place, and other days are not affected.',
       clearDayDescPlural:
-        'This will unschedule {count} matches on {day} and move them back to the Unscheduled list. Matches on other days are not affected.',
+        'This will unschedule {count} matches on {day} and move them back to the Unscheduled list. Matches started or finished keep their place, and other days are not affected.',
       clearDayConfirm: 'Clear day',
       thisDay: 'this day',
       clearRunTitle: 'Clear {label}?',

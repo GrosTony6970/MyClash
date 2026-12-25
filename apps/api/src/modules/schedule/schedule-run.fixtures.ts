@@ -18,10 +18,10 @@ export const DAY = '2026-06-06';
 export const iso = (hhmmss: string) => `${DAY}T${hhmmss}.000Z`;
 
 export const MEMBERSHIP_SELECT = 'id, phases!inner(tournaments!inner(event_id))';
-// The stored length is deliberately absent: a run save either types one length
-// for every bout or hands them all back to the sheet, so no row's own counts.
+// The stored length is a started bout's: a run save either types one length for
+// every bout that waits or hands them all back to the sheet.
 export const RUN_SELECT =
-  'id, phase_id, pool_id, lice_id, scheduled_at, phases!inner(tournament_id)';
+  'id, phase_id, pool_id, lice_id, scheduled_at, status, planned_duration_override_minutes, phases!inner(tournament_id)';
 
 export function row(
   id: string,
@@ -35,6 +35,7 @@ export function row(
     // A row missing a column the code reads makes it `undefined`, and a
     // `!== null` test then passes on a fixture that means the opposite.
     pool_id: null,
+    status: 'scheduled',
     lice_id: liceId,
     scheduled_at: start === null ? null : iso(start),
     planned_duration_override_minutes: null,

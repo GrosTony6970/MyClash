@@ -14,6 +14,7 @@ import type {
   ProgrammeSuggestion,
   SuggestConfig,
 } from '@myclash/types';
+import { hasStartedStatus } from '@myclash/types';
 import { hhmmToMinutes } from '@myclash/time';
 import { SupabaseService } from '../supabase/supabase.service';
 import { readEntrantCounts } from '../events/entrant-counts';
@@ -27,6 +28,8 @@ import { ROUND_CODE_INPUTS, roundCodeOrNull } from '../matches/round-code.helper
 import { OrganizationsService } from '../organizations/organizations.service';
 import { MatchAlertRefresherService } from '../notifications/match-alert-refresher.service';
 import { MatchPlacementService } from '../matches/match-placement.service';
+import { boutStarted } from '../matches/bout-started';
+import { MOVABLE_STATUSES } from '../matches/fought-match';
 import { assertCanManageEvent, assertEventMember } from '../../common/auth/event-authz';
 import { barDay, barInstant, readEventClock } from '../../common/event-clock';
 import {
@@ -599,7 +602,7 @@ export class ProgrammeService {
           .from('matches')
           .update({ scheduled_at: null, lice_id: null })
           .in('phase_id', phaseIds)
-          .in('status', ['scheduled', 'voided'])
+          .in('status', [...MOVABLE_STATUSES])
           .select('id');
         if (mErr) throw databaseFailed('the write of matches', mErr);
         matchesCleared = (cleared ?? []).length;
@@ -1721,12 +1724,15 @@ export class ProgrammeService {
     const { data: matchRows, error: mErr } = await this.supabase.service
       .from('matches')
       .select(
-        'id, red_registration_id, blue_registration_id, red_team_id, blue_team_id, pool_id, match_number_label, phase_id, bracket_slot_id, planned_duration_override_minutes, phases!inner(tournament_id)',
+        'id, red_registration_id, blue_registration_id, red_team_id, blue_team_id, pool_id, match_number_label, phase_id, bracket_slot_id, planned_duration_override_minutes, status, lice_id, scheduled_at, phases!inner(tournament_id)',
       )
       .in('id', dto.matchIds);
     if (mErr) throw databaseFailed('the read of matches', mErr);
-    const rows = (matchRows ?? []) as unknown as Array<
+    const groupRows = (matchRows ?? []) as unknown as Array<
       LengthRow & {
+        status: string;
+        lice_id: string | null;
+        scheduled_at: string | null;
         red_registration_id: string | null;
         blue_registration_id: string | null;
         red_team_id: string | null;
@@ -1737,6 +1743,14 @@ export class ProgrammeService {
         phases: Embedded<{ tournament_id: string }>;
       }
     >;
+    // A bout that has started stays where it is; the others are laid around it (ADR-020). One with
+    // no place holds none, and takes no part.
+    const rows = groupRows.filter(
+      (r) => !hasStartedStatus(r.status) || (r.lice_id !== null && r.scheduled_at !== null),
+    );
+    if (groupRows.length > 0 && groupRows.every((r) => hasStartedStatus(r.status))) {
+      throw boutStarted(groupRows.length);
+    }
     await assertLicesBelongToEvent(this.supabase.service, eventId, dto.liceIds);
 
     // Lices in the operator's requested order (anchor i → liceIds[i]).
@@ -1837,6 +1851,12 @@ export class ProgrammeService {
         midRestMinutes: sheetRestFor(sheet, groupTournamentId),
         poolAffinity: dto.mode === 'pool' ? 'strict' : 'bracket-branch',
         liceBusyUntil,
+        held: rows.flatMap((r) => {
+          if (!hasStartedStatus(r.status)) return [];
+          const startMs = Date.parse(r.scheduled_at!);
+          const endMs = startMs + plannedLengthOf(lengths, r.id) * 60_000;
+          return [{ matchId: r.id, liceId: r.lice_id!, startMs, endMs }];
+        }),
       },
     );
 

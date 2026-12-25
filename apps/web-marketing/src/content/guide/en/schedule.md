@@ -36,7 +36,7 @@ Each day of the event has its own tab at the top (Day 1, Day 2…).
 group drop and moving a whole block cannot be undone this way.
 
 <aside class="guide-warn">
-  <p><strong>Hard to undo.</strong> <strong>Clear day</strong> empties a whole day, and
+  <p><strong>Hard to undo.</strong> <strong>Clear day</strong> takes every bout not started off the day, and
   <strong>Generate Grid</strong> places again the bouts that have not started. Neither can be taken back with
   <strong>Undo</strong>.</p>
 </aside>
