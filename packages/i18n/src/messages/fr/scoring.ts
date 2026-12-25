@@ -50,7 +50,8 @@ export const scoring = {
         "Trop de liens de connexion ont été demandés depuis ce lieu. Attendez, jusqu'à une heure, avant d'en redemander un.",
     },
     accountAccess: 'Compte MyClash',
-    accountAccessHint: 'Pour les organisateurs. Un bénévole se connecte avec le PIN, au-dessus.',
+    accountAccessHint:
+      'Pour les organisateurs. Le lien ouvre l’application des organisateurs. Un bénévole se connecte avec le PIN, au-dessus.',
     useAnotherAddress: 'Utiliser une autre adresse',
     unsentOne:
       "Cette tablette contient 1 saisie non envoyée. Elle sera envoyée dès que vous vous connectez et ouvrez un assaut. Si l'événement est terminé, prévenez un organisateur.",

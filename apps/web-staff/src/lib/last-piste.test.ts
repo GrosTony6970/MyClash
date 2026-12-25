@@ -261,14 +261,14 @@ describe('the screens of the pad', () => {
   const read = (...path: string[]) => readFileSync(join(__dirname, '..', '..', ...path), 'utf8');
   const list = read('app', 'lices', 'page.tsx');
 
-  it('the app, the PIN sign-in and the sign-in by link all land as an arrival', () => {
+  it('the app and the PIN sign-in land as an arrival; the link leads to the organisers` app', () => {
     expect(read('app', 'page.tsx')).toContain(
       "router.replace(decision.kind === 'allow' ? arrivalPathForRole(job) : '/login');",
     );
     expect(read('app', 'login', 'useStaffPinLogin.ts')).toContain(
       'window.location.href = arrivalPathForRole(me?.account?.role);',
     );
-    expect(read('app', 'login', 'MagicLinkForm.tsx')).toContain('redirectTo: PISTES_ON_ARRIVAL,');
+    expect(read('app', 'login', 'MagicLinkForm.tsx')).not.toContain('PISTES_ON_ARRIVAL');
   });
 
   it('the list checks the last piste against the pistes the server gave for this sign-in', () => {
