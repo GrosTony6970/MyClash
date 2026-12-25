@@ -55,7 +55,8 @@ export async function leaveLogin(
   if (!ended) oweSignOut(apiUrl, mine);
   // Until the next page comes this one lives on, and asks for her things again: a login that has not
   // ended yet would bring them back.
-  window.addEventListener('pagehide', forget, { once: true });
+  // Called with nothing: `forget` may take a store, and would take the event for one.
+  window.addEventListener('pagehide', () => forget(), { once: true });
   window.location.assign(to);
 }
 
