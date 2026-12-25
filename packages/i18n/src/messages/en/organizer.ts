@@ -3622,7 +3622,7 @@ export const organizer = {
       clearConfirm: 'Clear',
       deleteBlockTitle: 'Delete "{label}"?',
       deleteBlockDesc:
-        'Remove the {type} block ({start} – {end}) from the programme. Matches scheduled inside this window will be unscheduled and reappear in the Unscheduled sidebar — matches outside the window keep their existing slot.',
+        'Remove the {type} block ({start} – {end}) from the programme. Every match keeps its piste and its time.',
       deleteBlockConfirm: 'Delete block',
       blockTypeAdmin: 'admin',
       blockTypeBreak: 'break',

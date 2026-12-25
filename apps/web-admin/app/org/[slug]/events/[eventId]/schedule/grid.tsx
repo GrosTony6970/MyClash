@@ -2324,7 +2324,9 @@ export function ScheduleGrid({
                   onEditBlock={openRunWindow}
                   onEditBreak={setEditingBreak}
                   onDeleteBlock={unscheduleRunBlock}
-                  onDeleteBreak={(brk) => void deleteBlock(brk.id)}
+                  onDeleteBreak={(brk) =>
+                    setPendingBlockDelete(programmeBlocks.find((b) => b.id === brk.id) ?? null)
+                  }
                   onResizeBlockTime={resizeBlockTimeTo}
                   onResizeBreakTime={(brk, newEnd) => void resizeBreakTimeTo(brk, newEnd)}
                   onResizeBlockStart={retimeBlockStart}

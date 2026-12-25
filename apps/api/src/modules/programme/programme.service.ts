@@ -1974,91 +1974,26 @@ export class ProgrammeService {
   }
 
   /**
-   * Delete a single programme block. Matches scheduled INSIDE the
-   * block's time window on the same day are unscheduled
-   * (scheduled_at + lice_id → null) so they reappear in the
-   * Unscheduled sidebar — operator decides what to do next.
-   * Matches OUTSIDE the window are left in place; operator runs
-   * Generate Grid for a full reflow.
-   *
-   * Reads "10:00" on the Event's clock (`readEventClock`, `barInstant`), the
-   * clock Generate placed the bouts on, so the [start, end) window catches
-   * exactly the bouts inside the bar. `moveBlock` and `delayDay` read the same.
+   * Deletes one bar of the programme, and nothing else: every bout under it keeps its piste and its
+   * time (ruling 1853). A bar owns no bout. A break often covers pistes that fight on, and its hours
+   * held bouts already fought.
    */
   async deleteBlock(
     eventId: string,
     blockId: string,
     userId: string,
-  ): Promise<{ deletedId: string; unscheduledMatchIds: string[] }> {
+  ): Promise<{ deletedId: string }> {
     await this.assertWriter(eventId, userId);
-    // 1. Load the block (event-scoped guard rejects cross-event ids).
-    const { data: blockRow, error: blockErr } = await this.supabase.service
-      .from('event_programme_blocks')
-      .select('id, event_id, day_index, start_time, end_time')
-      .eq('id', blockId)
-      .eq('event_id', eventId)
-      .maybeSingle();
-    if (blockErr) throw databaseFailed('the read of event_programme_blocks', blockErr);
-    if (!blockRow) throw new NotFoundException(`Block ${blockId} not found for event ${eventId}`);
-
-    // 2. Compute [startIso, endIso) for the block's day, on the Event's clock:
-    //    the clock Generate placed the bouts on (ruling 411). Any other clock
-    //    misses the bouts under the bar and catches an unrelated set an offset
-    //    away — the delete then unschedules the wrong ones.
-    const { firstDay, zone } = await readEventClock(this.supabase.service, eventId, this.logger);
-    const day = this.dayOfBar(firstDay, blockRow.day_index as number);
-    // A real day and a minute ≥ 0 always place: the `!` narrows, it hides no case.
-    const startIso = barInstant(day, hhmmToMinutes(blockRow.start_time as string), zone)!;
-    const endIso = barInstant(day, hhmmToMinutes(blockRow.end_time as string), zone)!;
-
-    // 3. Unschedule matches whose scheduled_at falls inside the window.
-    //    Scope through tournaments → phases of THIS event so the update
-    //    can't touch other events. matches.scheduled_at + lice_id → null
-    //    pushes them back to the Unscheduled sidebar.
-    const { data: tournamentsData, error: tErr } = await this.supabase.service
-      .from('tournaments')
-      .select('id')
-      .eq('event_id', eventId);
-    if (tErr) throw databaseFailed('the read of tournaments', tErr);
-    const tournamentIds = ((tournamentsData ?? []) as Array<{ id: string }>).map((t) => t.id);
-
-    let unscheduledMatchIds: string[] = [];
-    if (tournamentIds.length > 0) {
-      const { data: phasesData, error: phErr } = await this.supabase.service
-        .from('phases')
-        .select('id')
-        .in('tournament_id', tournamentIds);
-      if (phErr) throw databaseFailed('the read of phases', phErr);
-      const phaseIds = ((phasesData ?? []) as Array<{ id: string }>).map((p) => p.id);
-
-      if (phaseIds.length > 0) {
-        const { data: updated, error: matchErr } = await this.supabase.service
-          .from('matches')
-          .update({ scheduled_at: null, lice_id: null })
-          .in('phase_id', phaseIds)
-          .gte('scheduled_at', startIso)
-          .lt('scheduled_at', endIso)
-          .select('id');
-        if (matchErr) throw databaseFailed('the write of matches', matchErr);
-        unscheduledMatchIds = ((updated ?? []) as Array<{ id: string }>).map((r) => r.id);
-      }
-    }
-
-    // 4. Delete the block row last — a matches-update failure above
-    //    throws before we touch the block, so partial state isn't
-    //    possible.
-    const { error: delErr } = await this.supabase.service
+    const { data, error } = await this.supabase.service
       .from('event_programme_blocks')
       .delete()
       .eq('id', blockId)
-      .eq('event_id', eventId);
-    if (delErr) throw databaseFailed('the write of event_programme_blocks', delErr);
-
-    // Deleting a bar takes the fights under it off the clock, so their alerts
-    // have to come off with them. Clearing a time IS a reschedule.
-    await this.matchAlerts?.refresh(unscheduledMatchIds);
-
-    return { deletedId: blockId, unscheduledMatchIds };
+      .eq('event_id', eventId)
+      .select('id');
+    if (error) throw databaseFailed('the write of event_programme_blocks', error);
+    if (!data?.length)
+      throw new NotFoundException(`Block ${blockId} not found for event ${eventId}`);
+    return { deletedId: blockId };
   }
 
   // ── Helpers ────────────────────────────────────────────────────────────────

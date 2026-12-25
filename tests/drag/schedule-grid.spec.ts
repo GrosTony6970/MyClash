@@ -12,6 +12,7 @@ import {
   openRunningLateBoard,
   slotOfCard,
 } from './schedule-grid.harness';
+import { openRunBlocks } from './stateful-board';
 
 /**
  * The schedule grid's DRAG WIRING, in a real browser, per commit.
@@ -257,6 +258,18 @@ test.describe('schedule grid drag layer', () => {
           ).length,
       )
       .toBe(1);
+  });
+
+  /** The ✕ of the Blocks view asks what the Detailed view asks; the bouts stay (ruling 1853). */
+  test('the ✕ of a break in the Blocks view asks first', async ({ page }) => {
+    const api = await openRunBlocks(page);
+
+    await page.getByRole('button', { name: 'Delete Lunch' }).first().click();
+    await expect(page.getByText('Every match keeps its piste and its time.')).toBeVisible();
+    expect(api.writes).toEqual([]);
+
+    await page.getByRole('button', { name: 'Delete block' }).click();
+    await expect.poll(() => api.writes.map((r) => r.method())).toEqual(['DELETE']);
   });
 
   /**

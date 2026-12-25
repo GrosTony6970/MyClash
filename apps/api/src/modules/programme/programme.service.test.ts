@@ -2600,218 +2600,36 @@ describe('ProgrammeService', () => {
   });
 
   describe('deleteBlock', () => {
-    /**
-     * Capture the bounds + payload the matches `.update()` call sees so
-     * we can assert the right `[startIso, endIso)` window made it
-     * through to PostgREST.
-     */
-    function makeMatchesUpdateChain(updatedRows: Array<{ id: string }>) {
-      const captured: {
-        payload?: Record<string, unknown>;
-        gte?: { column: string; value: string };
-        lt?: { column: string; value: string };
-        phaseIds?: string[];
-      } = {};
-      const result = { data: updatedRows, error: null };
-      const promise = Promise.resolve(result);
-      // Loosely typed chain — Object.assign(promise, {...}) is awkward to
-      // type strictly because of the Promise<T> + Record<string, unknown>
-      // intersection, and the service only cares that each method
-      // returns the chain.
-      const chain: any = promise;
-      chain.update = vi.fn((payload: Record<string, unknown>) => {
-        captured.payload = payload;
-        return chain;
-      });
-      chain.in = vi.fn((column: string, value: string[]) => {
-        if (column === 'phase_id') captured.phaseIds = value;
-        return chain;
-      });
-      chain.gte = vi.fn((column: string, value: string) => {
-        captured.gte = { column, value };
-        return chain;
-      });
-      chain.lt = vi.fn((column: string, value: string) => {
-        captured.lt = { column, value };
-        return chain;
-      });
-      chain.select = vi.fn(() => chain);
-      return { chain, captured };
-    }
+    it('deletes the bar of this Event, and touches no bout: it reads and writes no other table', async () => {
+      const bars = makeChain({ data: [{ id: 'block-1' }], error: null });
+      fromMock.mockReturnValueOnce(bars);
 
-    it('unschedules matches inside the block window and deletes the block', async () => {
-      // Block: day 0 (2026-06-02), 10:00 → 11:00 window.
-      // Expect: matches.update with scheduled_at=null + lice_id=null,
-      // gte=2026-06-02T10:00:00Z, lt=2026-06-02T11:00:00Z,
-      // phase_id IN [phase-1], then the block row deletion.
-      const blockRow = {
-        id: 'block-1',
-        event_id: 'event-1',
-        day_index: 0,
-        start_time: '10:00',
-        end_time: '11:00',
-      };
-      const { chain: matchesChain, captured } = makeMatchesUpdateChain([
-        { id: 'match-inside-1' },
-        { id: 'match-inside-2' },
-      ]);
-
-      fromMock
-        .mockReturnValueOnce(makeChain({ data: blockRow, error: null })) // event_programme_blocks select
-        .mockReturnValueOnce(
-          makeChain({ data: { start_date: '2026-06-02', timezone: ZONE }, error: null }),
-        ) // events select
-        .mockReturnValueOnce(makeChain({ data: [{ id: 'tournament-1' }], error: null })) // tournaments select
-        .mockReturnValueOnce(makeChain({ data: [{ id: 'phase-1' }], error: null })) // phases select
-        .mockReturnValueOnce(matchesChain) // matches update.in.gte.lt.select
-        .mockReturnValueOnce(makeChain({ data: null, error: null })); // event_programme_blocks delete
-
-      const result = await service.deleteBlock('event-1', 'block-1', CALLER);
-
-      expect(captured.payload).toEqual({ scheduled_at: null, lice_id: null });
-      expect(captured.phaseIds).toEqual(['phase-1']);
-      // The bounds are 10:00 and 11:00 on the Event's clock, whatever the runner's zone.
-      expect(captured.gte).toEqual({ column: 'scheduled_at', value: wallAt(2026, 6, 2, 10, 0) });
-      expect(captured.lt).toEqual({ column: 'scheduled_at', value: wallAt(2026, 6, 2, 11, 0) });
-      expect(result).toEqual({
+      await expect(withAlerts().deleteBlock('event-1', 'block-1', CALLER)).resolves.toEqual({
         deletedId: 'block-1',
-        unscheduledMatchIds: ['match-inside-1', 'match-inside-2'],
       });
-    });
 
-    /**
-     * Deleting a bar takes the fights under it off the clock. Their queued
-     * "your fight starts in 10 minutes" has to come off with them, or it fires
-     * for a fight that is no longer scheduled at all.
-     */
-    it('cancels the alerts for every fight the delete unschedules', async () => {
-      const blockRow = {
-        id: 'block-1',
-        event_id: 'event-1',
-        day_index: 0,
-        start_time: '10:00',
-        end_time: '11:00',
-      };
-      const { chain: matchesChain } = makeMatchesUpdateChain([
-        { id: 'match-inside-1' },
-        { id: 'match-inside-2' },
+      expect(fromMock.mock.calls).toEqual([['event_programme_blocks']]);
+      expect(bars.delete).toHaveBeenCalledTimes(1);
+      expect(bars.eq.mock.calls).toEqual([
+        ['id', 'block-1'],
+        ['event_id', 'event-1'],
       ]);
-      fromMock
-        .mockReturnValueOnce(makeChain({ data: blockRow, error: null }))
-        .mockReturnValueOnce(
-          makeChain({ data: { start_date: '2026-06-02', timezone: ZONE }, error: null }),
-        )
-        .mockReturnValueOnce(makeChain({ data: [{ id: 'tournament-1' }], error: null }))
-        .mockReturnValueOnce(makeChain({ data: [{ id: 'phase-1' }], error: null }))
-        .mockReturnValueOnce(matchesChain)
-        .mockReturnValueOnce(makeChain({ data: null, error: null }));
-
-      await withAlerts().deleteBlock('event-1', 'block-1', CALLER);
-
-      expect(mockMatchAlerts.refresh).toHaveBeenCalledWith(['match-inside-1', 'match-inside-2']);
+      expect(mockMatchAlerts.refresh).not.toHaveBeenCalled();
     });
 
-    it("reads the window on the Event's clock, as Generate placed the bouts, so it matches their stored ISOs", async () => {
-      // Reproduces the operator-reported bug: deleting a 09:30-10:00
-      // block sent matches scheduled at 10:00+ back to unscheduled,
-      // because the scheduler stored them at "10:00 local" (08:00 UTC
-      // in Paris summer) while the BE used setUTCHours, producing
-      // [09:30 UTC, 10:00 UTC) — a window that lands at 11:30-12:00
-      // Paris. Both now read the Event's clock (ruling 411).
-      const blockRow = {
-        id: 'block-tz',
-        event_id: 'event-tz',
-        day_index: 0,
-        start_time: '09:30',
-        end_time: '10:00',
-      };
-      const { chain: matchesChain, captured } = makeMatchesUpdateChain([]);
-      fromMock
-        .mockReturnValueOnce(makeChain({ data: blockRow, error: null }))
-        .mockReturnValueOnce(
-          makeChain({ data: { start_date: '2026-06-27', timezone: ZONE }, error: null }),
-        )
-        .mockReturnValueOnce(makeChain({ data: [{ id: 'tournament-1' }], error: null }))
-        .mockReturnValueOnce(makeChain({ data: [{ id: 'phase-1' }], error: null }))
-        .mockReturnValueOnce(matchesChain)
-        .mockReturnValueOnce(makeChain({ data: null, error: null }));
-
-      await service.deleteBlock('event-tz', 'block-tz', CALLER);
-
-      // A bout at 10:00 on the Event's clock is NOT caught (10:00 is the
-      // exclusive end); one at 09:45 is.
-      const matchAtExactEnd = wallAt(2026, 6, 27, 10, 0);
-      const matchInside = wallAt(2026, 6, 27, 9, 45);
-
-      const gteValue = captured.gte!.value;
-      const ltValue = captured.lt!.value;
-      expect(matchInside >= gteValue && matchInside < ltValue).toBe(true);
-      expect(matchAtExactEnd >= gteValue && matchAtExactEnd < ltValue).toBe(false);
-    });
-
-    it('still deletes the block when the event has no tournaments', async () => {
-      const blockRow = {
-        id: 'block-2',
-        event_id: 'event-2',
-        day_index: 0,
-        start_time: '09:00',
-        end_time: '09:30',
-      };
-
-      fromMock
-        .mockReturnValueOnce(makeChain({ data: blockRow, error: null })) // block select
-        .mockReturnValueOnce(
-          makeChain({ data: { start_date: '2026-06-02', timezone: ZONE }, error: null }),
-        ) // event select
-        .mockReturnValueOnce(makeChain({ data: [], error: null })) // tournaments select — empty
-        .mockReturnValueOnce(makeChain({ data: null, error: null })); // block delete
-
-      const result = await service.deleteBlock('event-2', 'block-2', CALLER);
-
-      expect(result).toEqual({ deletedId: 'block-2', unscheduledMatchIds: [] });
-    });
-
-    it('throws NotFoundException when the block id does not belong to the event', async () => {
-      fromMock.mockReturnValueOnce(makeChain({ data: null, error: null })); // block select returns null
-
+    it('answers "not found" for a bar that is not of this Event', async () => {
+      fromMock.mockReturnValueOnce(makeChain({ data: [], error: null }));
       await expect(service.deleteBlock('event-1', 'missing-block', CALLER)).rejects.toThrow(
         /not found for event/i,
       );
     });
 
-    it('aborts the block delete when the matches unschedule update fails', async () => {
-      const blockRow = {
-        id: 'block-3',
-        event_id: 'event-3',
-        day_index: 0,
-        start_time: '12:00',
-        end_time: '13:00',
-      };
-      const failingMatchesChain = makeChain({
-        data: null,
-        error: { message: 'db went away' },
-      });
-      const blockDeleteChain = makeChain({ data: null, error: null });
-
-      fromMock
-        .mockReturnValueOnce(makeChain({ data: blockRow, error: null }))
-        .mockReturnValueOnce(
-          makeChain({ data: { start_date: '2026-06-02', timezone: ZONE }, error: null }),
-        )
-        .mockReturnValueOnce(makeChain({ data: [{ id: 'tournament-1' }], error: null }))
-        .mockReturnValueOnce(makeChain({ data: [{ id: 'phase-1' }], error: null }))
-        .mockReturnValueOnce(failingMatchesChain)
-        .mockReturnValueOnce(blockDeleteChain); // would fire if not aborted
-
+    it('fails in our words when the database refuses', async () => {
+      fromMock.mockReturnValueOnce(makeChain({ data: null, error: { message: 'db went away' } }));
       quietFailedCalls();
-      const answer = await service
-        .deleteBlock('event-3', 'block-3', CALLER)
-        .catch((e: unknown) => e);
-      expect(answer).toBeInstanceOf(OwnWordsError);
-      expect((answer as Error).message).toBe('the write of matches: no code');
-      // The block delete chain was never consumed — fromMock should have
-      // exactly the queued calls used through the matches step (5 total).
-      expect(fromMock).toHaveBeenCalledTimes(5);
+      await expect(service.deleteBlock('event-1', 'block-1', CALLER)).rejects.toBeInstanceOf(
+        OwnWordsError,
+      );
     });
   });
 

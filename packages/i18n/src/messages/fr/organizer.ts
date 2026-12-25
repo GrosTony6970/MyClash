@@ -3567,7 +3567,7 @@ export const organizer = {
       clearConfirm: 'Vider',
       deleteBlockTitle: 'Supprimer « {label} » ?',
       deleteBlockDesc:
-        'Retire le bloc {type} ({start} – {end}) du programme. Les matchs programmés dans cette fenêtre seront déprogrammés et réapparaîtront dans la liste « Non programmés » — les matchs hors de la fenêtre gardent leur créneau.',
+        'Retire le bloc {type} ({start} – {end}) du programme. Chaque match garde sa piste et son heure.',
       deleteBlockConfirm: 'Supprimer le bloc',
       blockTypeAdmin: 'admin',
       blockTypeBreak: 'pause',

@@ -4679,7 +4679,7 @@ export interface paths {
     get?: never;
     put?: never;
     post?: never;
-    /** Delete a single programme block. Matches scheduled INSIDE the block window on the same day are unscheduled (scheduled_at + lice_id → null) so they reappear in the Unscheduled sidebar. */
+    /** Delete a single programme block. Every Match keeps its Lice and its time. */
     delete: operations['ProgrammeController_deleteBlock'];
     options?: never;
     head?: never;

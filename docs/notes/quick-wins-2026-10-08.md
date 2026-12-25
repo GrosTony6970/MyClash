@@ -4531,6 +4531,7 @@ Each is numbered here when its fix lands. **Rulings 1851 to 1899 belong to the r
 | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1851   | Five bouts of Pool 2 are fought, and the organiser drags the Pool 30 minutes later. The five stay, on every gesture by hand: drag, run window, resize, "Clear day". Only the bouts that wait move. It replaces the ruling of September 2026, "bouts already fought move with the rest". |
 | 1852   | The organiser drags the bronze match to piste 1 at 16:00, so the whole hall can watch. The next Generate leaves it there, until they free it. A small pin on the card shows it, and one click on the pin frees it.                                                                      |
+| 1853   | Lunch is 12:00 to 13:00 and piste 3 fights through it. The organiser deletes Lunch. Every bout stays on its piste, at its time: deleting a break or an admin bar removes the bar only.                                                                                                  |
 
 ### Fixed since they were named
 

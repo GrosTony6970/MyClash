@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   mockSupabase,
   selectsFor,
-  writesTo,
   type SupabaseRow,
   type TableSeed,
 } from '../../common/testing/supabase-chain';
@@ -276,38 +275,5 @@ describe('delayDay on the Event clock', () => {
       { id: 'morning', scheduled_at: '2026-11-07T00:00:00.000Z' },
     ]);
     expect(selectsFor(supabase.from, 'events')).toEqual(['start_date, timezone']);
-  });
-});
-
-describe('deleteBlock on the Event clock', () => {
-  it("clears the bouts of a 09:00-12:00 bar on day 1, read on New York's clock", async () => {
-    const { supabase, service } = harness({
-      event: eventIn('America/New_York'),
-      bars: [bar({ id: 'pools', day_index: 1, start_time: '09:00', end_time: '12:00' })],
-    });
-
-    await service.deleteBlock(EVENT, 'pools', CALLER);
-
-    const [clear] = writesTo(supabase, 'matches');
-    // Day 1 is 05-22; 09:00 and 12:00 New York (UTC-4).
-    expect(clear?.filters.find((f) => f.method === 'gte')?.args).toEqual([
-      'scheduled_at',
-      '2026-05-22T13:00:00.000Z',
-    ]);
-    expect(clear?.filters.find((f) => f.method === 'lt')?.args).toEqual([
-      'scheduled_at',
-      '2026-05-22T16:00:00.000Z',
-    ]);
-    expect(selectsFor(supabase.from, 'events')).toEqual(['start_date, timezone']);
-  });
-
-  // CONTROL: green on HEAD too; held by the falsifier (read error ignored).
-  it('fails in our words when the Event read fails', async () => {
-    const { service } = harness({
-      event: { data: null, error: { message: 'events exploded' } },
-      bars: [bar({ id: 'pools' })],
-    });
-
-    await expect(service.deleteBlock(EVENT, 'pools', CALLER)).rejects.toBeInstanceOf(OwnWordsError);
   });
 });
