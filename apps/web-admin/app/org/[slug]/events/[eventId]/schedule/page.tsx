@@ -9,6 +9,7 @@ import { ProgrammePlanner } from './programme';
 import { ScheduleGrid } from './grid';
 import { LiveNowBanner } from './live-now-banner';
 import { useI18n } from '@myclash/next-i18n/client';
+import { GenerateBlockLines } from './GenerateBlockLines';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { useProgrammeSheet } from './useProgrammeSheet';
 import { useEventStatus } from '../_hooks/useEventStatus';
@@ -126,27 +127,10 @@ export default function SchedulePage() {
             </button>
           </div>
           {toastDetailsOpen && generateToast.blockDiagnostics && (
-            <ul className="mt-2 space-y-0.5 rounded-lg border border-success/30 bg-surface px-4 py-3 text-xs text-foreground-secondary">
-              {generateToast.blockDiagnostics.map((d) => {
-                const ok = d.scheduledMatches > 0;
-                const empty = d.fetchedMatches === 0;
-                const noLices = d.licesAvailable === 0;
-                return (
-                  <li key={d.blockId}>
-                    <span className="font-mono">
-                      {ok ? '✓' : empty ? '∅' : noLices ? '⚠' : '×'}
-                    </span>{' '}
-                    <span className="font-medium">{d.blockLabel}</span>
-                    {' — '}
-                    {t('organizer.schedulePage.generateToastBlockLine', {
-                      scheduled: d.scheduledMatches,
-                      fetched: d.fetchedMatches,
-                      lices: d.licesAvailable,
-                    })}
-                  </li>
-                );
-              })}
-            </ul>
+            <GenerateBlockLines
+              diagnostics={generateToast.blockDiagnostics}
+              className="mt-2 space-y-0.5 rounded-lg border border-success/30 bg-surface px-4 py-3 text-xs text-foreground-secondary"
+            />
           )}
         </div>
       )}

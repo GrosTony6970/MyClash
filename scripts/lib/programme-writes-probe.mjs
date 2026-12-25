@@ -1,9 +1,9 @@
 /**
  * Check 12 of the RLS probe (`scripts/db-rls-probe.mjs`): the programme moves only bouts that exist
- * (migration 0231).
+ * (migration 0231), and only those that still wait to be fought (0354 for Generate).
  *
  * On the running database: Generate's write places a bout on its Lice at its time and clears its
- * typed override; a cascade's write retimes it, and not once it has started; a row whose bout does not exist moves nothing and
+ * typed override, and not once it has started; a cascade's write retimes it, and not once it has started; a row whose bout does not exist moves nothing and
  * makes no bout; each answers how many bouts it moved; a Lice of another Event is still refused
  * (0197) and nothing moves; neither public role may call either function, the service role may.
  * Every case runs in a savepoint always rolled back.
@@ -58,6 +58,23 @@ async function placeFailures(tx, failures) {
     if (bout.planned_duration_override_minutes !== null)
       failures.push("Generate's write kept the bout's typed override");
   });
+  // A bout that started since Generate's read keeps its place, and its typed override.
+  for (const status of ['running', 'paused', 'completed', 'voided']) {
+    await isolated(tx, async (sp) => {
+      await sp`UPDATE matches SET status = ${status}, scheduled_at = ${AT}, lice_id = NULL,
+                 planned_duration_override_minutes = 9 WHERE id = ${BOUT}`;
+      const rows = [{ id: BOUT, scheduled_at: LATER, lice_id: OWN_LICE }];
+      const [{ moved }] = await sp`SELECT public.programme_place_bouts(${sp.json(rows)}) AS moved`;
+      const bout = await boutOf(sp, BOUT);
+      if (
+        moved !== 0 ||
+        bout.scheduled_at?.toISOString() !== AT ||
+        bout.lice_id !== null ||
+        bout.planned_duration_override_minutes !== 9
+      )
+        failures.push(`Generate's write moved a ${status} bout`);
+    });
+  }
 }
 
 async function retimeFailures(tx, failures) {

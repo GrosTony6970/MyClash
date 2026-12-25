@@ -10,6 +10,10 @@
 > (`apps/api/src/modules/compensation/compensation.service.ts`). No migration gives a Match a
 > pinned mark. No migration puts a unique index on `(pool_id, role)` or `(match_id, role)`.
 
+> **Note (2026-12-25):** Generate and Reset now leave a bout that has started where it is
+> (migration 0354, `apps/api/src/modules/programme/started-bouts.ts`). The pinned mark is still not
+> built: Generate moves a bout placed by hand.
+
 ## Context
 
 - `referee_assignments` allows three scopes: a Pool, a Match, or a Lice

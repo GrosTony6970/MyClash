@@ -28,6 +28,84 @@ function makeLices(count: number): SchedulerLice[] {
 
 // ── Tests ─────────────────────────────────────────────────────────────────────
 
+describe('scheduleMatches around the bouts that have started', () => {
+  const startMs = Date.parse(START);
+  const holds = (matchId: string, liceId: string, fromMin: number, toMin: number) => ({
+    matchId,
+    liceId,
+    startMs: startMs + fromMin * 60_000,
+    endMs: startMs + toMin * 60_000,
+  });
+  const one = (id: string, red: string, blue: string, over: Partial<SchedulerMatch> = {}) => ({
+    id,
+    redSideId: red,
+    blueSideId: blue,
+    estimatedDurationMinutes: 10,
+    ...over,
+  });
+  /** Each laid bout: its minutes after the start, and its piste. */
+  const lay = (
+    matches: SchedulerMatch[],
+    held: ReturnType<typeof holds>[],
+    options: Partial<Parameters<typeof scheduleMatches>[2]> = {},
+  ) =>
+    Object.fromEntries(
+      scheduleMatches(matches, makeLices(2), {
+        startTime: START,
+        midRestMinutes: 0,
+        transitionMinutes: 0,
+        held,
+        ...options,
+      }).scheduledMatches.map((s) => [
+        s.matchId,
+        [(Date.parse(s.scheduledAt) - startMs) / 60_000, s.liceId],
+      ]),
+    );
+
+  it('fills a gap that holds the whole bout, with the gap between bouts on each side', () => {
+    const queue = [one('m1', 'a', 'b'), one('m2', 'c', 'd')];
+    const held = [holds('x', 'lice-1', 12, 20)];
+    const onOne = { poolAffinity: 'off' as const, transitionMinutes: 2 };
+    expect(lay(queue, held, onOne)).toEqual({ m1: [0, 'lice-1'], m2: [0, 'lice-2'] });
+    // One minute less, and the bout goes after it.
+    expect(lay(queue, [holds('x', 'lice-1', 11, 20)], onOne)).toMatchObject({
+      m1: [22, 'lice-1'],
+    });
+  });
+
+  it('never puts a fighter in a bout while they are in one that has started', () => {
+    // The skipped m1 is laid before m2 in the queue; m2 is being fought on the other piste.
+    const queue = [one('m1', 'ana', 'b'), one('m2', 'ana', 'd')];
+    expect(lay(queue, [holds('m2', 'lice-2', 5, 15)], { poolAffinity: 'off' })).toEqual({
+      m1: [15, 'lice-1'],
+    });
+  });
+
+  it("lays a fighter's next round after the round she has fought, not in a gap before it", () => {
+    // Round 1 ran twenty minutes late, so the piste is free from the start.
+    const queue = [one('round-1', 'ana', 'b'), one('round-2', 'ana', 'd')];
+    expect(lay(queue, [holds('round-1', 'lice-1', 20, 30)], { poolAffinity: 'off' })).toEqual({
+      'round-2': [30, 'lice-2'],
+    });
+  });
+
+  it('starts a bracket bout after the fought bout that feeds it', () => {
+    const slot = (round: number, position: number) => ({
+      bracketRound: round,
+      bracketPosition: position,
+    });
+    const queue = [
+      one('sf1', 'a', 'b', slot(1, 1)),
+      one('sf2', 'c', 'd', slot(1, 2)),
+      one('final', 'winner-1', 'winner-2', { ...slot(2, 1), fedBy: ['sf1', 'sf2'] }),
+    ];
+    const held = [holds('sf1', 'lice-1', 0, 10), holds('sf2', 'lice-1', 30, 40)];
+    const laid = lay(queue, held, { poolAffinity: 'bracket-branch' });
+    expect(Object.keys(laid)).toEqual(['final']);
+    expect(laid['final']![0]).toBe(40);
+  });
+});
+
 describe('scheduleMatches', () => {
   // ── Basic scheduling ──────────────────────────────────────────────────────
 

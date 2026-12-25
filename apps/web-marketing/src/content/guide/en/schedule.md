@@ -24,7 +24,8 @@ Each day of the event has its own tab at the top (Day 1, Day 2…).
    registered, if more) and marked **Estimated**, here and on the public timetable, until its draw.
    When a draw makes more bouts than its block holds, its page says how many minutes more.
 2. **Generate Grid** places each bout of those blocks on a piste, at a time. It asks first:
-   existing placed bouts are overwritten.
+   bouts already placed get a new place, except those started or finished, which stay where they
+   are.
 3. Adjust by hand: drag a group from **Unscheduled** onto a cell, or move a bout on the grid.
    **Detailed grid** shows every bout; **Blocks** shows the overview.
 4. **+ Add lice** adds a piste if you are short of one.
@@ -36,6 +37,6 @@ group drop and moving a whole block cannot be undone this way.
 
 <aside class="guide-warn">
   <p><strong>Hard to undo.</strong> <strong>Clear day</strong> empties a whole day, and
-  <strong>Generate Grid</strong> overwrites the bouts already placed. Neither can be taken back with
+  <strong>Generate Grid</strong> places again the bouts that have not started. Neither can be taken back with
   <strong>Undo</strong>.</p>
 </aside>

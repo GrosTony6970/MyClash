@@ -1,5 +1,6 @@
 /**
- * The programme moves only bouts that exist (migration 0231): Generate and a cascade write their
+ * The programme moves only bouts that exist (migration 0231), and Generate only those that still
+ * wait to be fought (0354): Generate and a cascade write their
  * bouts through two functions that UPDATE and never insert, so a bout deleted since the read is
  * not made again, and a NOT NULL column the write does not name cannot refuse it.
  *
@@ -29,6 +30,7 @@ const PLACE = `create or replace function public.programme_place_bouts(p_rows js
             planned_duration_override_minutes = null
         from jsonb_to_recordset(p_rows) as r(id uuid, scheduled_at timestamptz, lice_id uuid)
         where m.id = r.id
+          and m.status = 'scheduled'
         returning 1
     )
     select count(*)::integer from moved;
@@ -78,10 +80,11 @@ describe('the programme moves only bouts that exist', () => {
       expect(revoke).toBeGreaterThan(created);
       expect(lastIndex(sql, `alter\\s+${routine(name)}`)).toBe(-1);
       const grants = matches(sql, `grant\\s[^;]*\\bon\\s+${routine(name)}[^;]*;`);
-      expect(grants.map((hit) => hit.text)).toEqual([
+      // A migration that writes the function again (0354) revokes and grants again.
+      expect([...new Set(grants.map((hit) => hit.text))]).toEqual([
         `grant execute on function public.${name}(jsonb) to service_role;`,
       ]);
-      expect(grants.every((hit) => hit.at > revoke)).toBe(true);
+      expect(grants.at(-1)!.at).toBeGreaterThan(revoke);
     },
   );
 

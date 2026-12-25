@@ -3398,17 +3398,18 @@ export const organizer = {
       generating: 'Génération…',
       resetConfirmTitle: 'Réinitialiser le programme ?',
       resetConfirmDescription:
-        'Cela supprime tous les blocs du programme ET retire tous les matchs de la grille des lices. Les tournois, poules et tableaux restent — seul leur horaire est effacé.',
+        "Cela supprime tous les blocs du programme ET retire de la grille des lices tous les matchs qui n'ont pas encore commencé. Les matchs commencés ou terminés gardent leur heure et leur lice. Les tournois, poules et tableaux restent — seul leur horaire est effacé.",
       resetConfirmLabel: 'Tout réinitialiser',
       generateConfirmTitle: 'Générer le programme ?',
       generateConfirmDescription:
-        "Les heures de début et les lices seront attribuées d'après le programme enregistré. Les matchs déjà programmés seront écrasés.",
+        "Les matchs qui n'ont pas encore commencé recevront une heure de début et une lice d'après le programme enregistré. Leur heure et leur lice actuelles seront écrasées. Les matchs commencés ou terminés restent où ils sont.",
       generateConfirmLabel: 'Générer',
       generatedCount: '{count} matchs générés.',
       generatedNothing:
         "Rien n'a été placé sur la grille. Statut par bloc ci-dessous — corrigez les blocs signalés et réessayez.",
       diagNoMatches: ' · aucun match dans cette compétition — le tirage a-t-il été effectué ?',
       diagNoLices: ' · le bloc demande 0 lice',
+      diagStarted: ' · commencés ou terminés, laissés en place : {count}',
       poolRoundOverlaps:
         '{bar} commence avant la fin du tour de poules précédent : ses combattants ne sont pas encore connus.',
       tournamentWarning: {
@@ -3426,7 +3427,7 @@ export const organizer = {
       saving: 'Enregistrement…',
       resetSchedule: 'Réinitialiser le programme',
       resetting: 'Réinitialisation…',
-      resetTitle: 'Vider le programme + retirer tous les matchs programmés',
+      resetTitle: "Vider le programme + retirer tous les matchs qui n'ont pas encore commencé",
       liceCountSingular: '{count} lice',
       liceCountPlural: '{count} lices',
       overflowBadge: '⚠ +{min} min',

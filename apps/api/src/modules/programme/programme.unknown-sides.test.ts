@@ -41,6 +41,7 @@ const slotRows: SupabaseRow[] = bracket.slots.map((slot) => ({
 
 const boutRow = (id: string, extra: SupabaseRow): SupabaseRow => ({
   id,
+  status: 'scheduled',
   red_registration_id: null,
   blue_registration_id: null,
   red_team_id: null,
@@ -215,6 +216,7 @@ describe('"Generate programme" says that a bar is too short', () => {
     const inPool = (pool: number, seq: number) =>
       boutRow(`p${pool}m${seq}`, {
         pool_id: `pool-${pool}`,
+        status: 'scheduled',
         red_registration_id: `reg-${pool}-a`,
         blue_registration_id: `reg-${pool}-b`,
         match_number_label: `L${pool}-P${pool}-M${seq}`,

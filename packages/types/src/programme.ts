@@ -79,6 +79,8 @@ export interface BlockDiagnostic {
   blockType: BlockType;
   fetchedMatches: number;
   scheduledMatches: number;
+  /** Bouts running, paused or finished: Generate leaves them where they are (ADR-020). */
+  startedMatches: number;
   licesAvailable: number;
 }
 

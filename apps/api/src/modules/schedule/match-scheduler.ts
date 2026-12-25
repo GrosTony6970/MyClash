@@ -12,10 +12,12 @@
  *      - Neither fighter is still in an earlier bout (nobody fights twice at once).
  *      - Every bout that feeds it (a bracket) has ended.
  *      - The Lice is available (previous match has ended).
+ *      - No bout that has started holds the Lice or a side then: those are never moved.
  *   3. Assign to the Lice with the earliest available slot (greedy, balances load).
  *   4. Return all matches with scheduled_at timestamps.
  */
 
+import { heldPlaces, placeUnits, type HeldWindow, type UnitPlace } from './held-windows';
 import { boutsBeforeRest } from './lay-run';
 import { groupBracketBranches } from '@myclash/rules/scheduling';
 import { comparePoolBouts } from '@myclash/types/pool-bout-order';
@@ -122,12 +124,15 @@ export interface SchedulerOptions {
    * AFTER what's already on those lices instead of overlapping.
    */
   liceBusyUntil?: Record<string, string>;
+  /** The bouts that have started, of this run or not. They are never laid, and nothing is laid
+   *  over them. One of this run still counts in its Pool or bracket: the bouts that wait keep
+   *  their piste, their order and the Pool's rest. */
+  held?: readonly HeldWindow[];
 }
 
 export interface ScheduledMatch {
   matchId: string;
   liceId: string;
-  liceName: string;
   scheduledAt: string; // ISO string
   estimatedEndAt: string; // ISO string
 }
@@ -251,15 +256,20 @@ export function scheduleMatches(
     return sa - sb;
   });
 
-  // Every bout with its piste, in the order they are placed.
-  const queue: Array<{ match: SchedulerMatch; lice: SchedulerLice; restAfter: boolean }> = [];
-  for (let unitIdx = 0; unitIdx < units.length; unitIdx++) {
-    const unit = units[unitIdx]!;
-    // Pool index → Lice index. Wrap modulo so surplus pools queue on
-    // top of earlier lices (preserves balance rather than piling
-    // everything on the last lice).
-    const lice = liceByIndex[unitIdx % liceByIndex.length]!;
+  // Unit index → piste index, wrapping so surplus Pools queue on top of earlier pistes, but for a
+  // Pool that has begun (`placeUnits`).
+  const held = heldPlaces(matches, options.held ?? [], transition);
+  const places = placeUnits(
+    units,
+    liceByIndex.map((l) => l.id),
+    held,
+    startTime,
+    transition,
+  );
 
+  // Every bout with its piste, in the order they are placed.
+  const queue: Array<UnitPlace & { match: SchedulerMatch; restAfter: boolean }> = [];
+  for (const [unitIdx, unit] of units.entries()) {
     // Schedule every match in this unit sequentially on the assigned
     // Lice — iterating in numeric label order, which is the order the draw
     // put them in and the order the break is measured against.
@@ -275,7 +285,7 @@ export function scheduleMatches(
     // Only a Pool breaks, and only in the middle of its own queue.
     const boutsBefore = unit.poolId != null ? boutsBeforeRest(orderedMatches.length) : 0;
     orderedMatches.forEach((match, i) =>
-      queue.push({ match, lice, restAfter: i + 1 === boutsBefore }),
+      queue.push({ ...places[unitIdx]!, match, restAfter: i + 1 === boutsBefore }),
     );
   }
 
@@ -287,27 +297,55 @@ export function scheduleMatches(
   }
 
   const endOf = new Map<string, number>();
-  for (const { match, lice, restAfter } of queue) {
+  // The Pools that have begun come first, each on a clock of its own: it goes on after its last
+  // started bout, which can be hours later. The others are then laid around it, before it too.
+  for (const { match, liceId, notBefore, begun, restAfter } of [
+    ...queue.filter((entry) => entry.begun),
+    ...queue.filter((entry) => !entry.begun),
+  ]) {
+    const clock = begun ? match.poolId! : liceId;
+    const rest = restAfter ? midRest : 0;
+    const window = held.byMatch.get(match.id);
+    if (window) {
+      // Not laid. What comes after it for its sides, and in its Pool, comes after it still.
+      const { endMs } = window;
+      for (const side of [match.redSideId, match.blueSideId]) {
+        fighterNextFree[side] = Math.max(fighterNextFree[side] ?? startTime, endMs);
+      }
+      if (begun) {
+        const next = endMs + transition + rest;
+        liceNextFree[clock] = Math.max(liceNextFree[clock] ?? startTime, next);
+        held.hold(liceId, { startMs: endMs, endMs: next });
+      }
+      endOf.set(match.id, endMs);
+      continue;
+    }
     // Nobody fights twice at once: a fighter still in an earlier bout holds
     // this one back, and the Lice sits idle until they are out of it. This
     // is a floor, not a rest — see `midRestMinutes`.
-    const start = Math.max(
-      liceNextFree[lice.id] ?? startTime,
+    const length = match.estimatedDurationMinutes * 60_000;
+    const earliest = Math.max(
+      notBefore,
+      liceNextFree[clock] ?? startTime,
       fighterNextFree[match.redSideId] ?? startTime,
       fighterNextFree[match.blueSideId] ?? startTime,
-      ...(match.fedBy ?? []).map((id) => endOf.get(id) ?? startTime),
+      ...(match.fedBy ?? []).map(
+        // A feeder of another bar that has started: the final after its semi-finals.
+        (id) => endOf.get(id) ?? held.byMatch.get(id)?.endMs ?? startTime,
+      ),
     );
-    const end = start + match.estimatedDurationMinutes * 60_000;
+    const start = held.firstFree(earliest, length, [liceId, match.redSideId, match.blueSideId]);
+    const end = start + length;
 
     scheduledMatches.push({
       matchId: match.id,
-      liceId: lice.id,
-      liceName: lice.name,
+      liceId,
       scheduledAt: new Date(start).toISOString(),
       estimatedEndAt: new Date(end).toISOString(),
     });
 
-    liceNextFree[lice.id] = end + transition + (restAfter ? midRest : 0);
+    liceNextFree[clock] = end + transition + rest;
+    if (begun) held.hold(liceId, { startMs: start - transition, endMs: end + transition + rest });
     fighterNextFree[match.redSideId] = end;
     fighterNextFree[match.blueSideId] = end;
     endOf.set(match.id, end);

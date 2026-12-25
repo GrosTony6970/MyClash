@@ -21,6 +21,7 @@ vi.mock('../schedule/match-lengths', async (importOriginal) => ({
 const START = '2026-11-28T09:00:00.000Z';
 const teamBout = (id: string, pool: string, red: string, blue: string): SupabaseRow => ({
   id,
+  status: 'scheduled',
   red_registration_id: null,
   blue_registration_id: null,
   red_team_id: red,
@@ -185,12 +186,20 @@ describe('the scheduler feeds — team bouts', () => {
     const bracket = (await feeds.loadBracketMatches('t-team')) as { rows: SupabaseRow[] };
 
     expect(pool[0]).toMatchObject({ red_team_id: 'team-lyon', blue_team_id: 'team-paris' });
-    expect(swiss[0]).toMatchObject({ red_team_id: 'team-a', blue_team_id: 'team-b' });
-    expect(bracket.rows[0]).toMatchObject({ red_team_id: 'team-c', blue_team_id: 'team-d' });
+    expect(swiss[0]).toMatchObject({
+      status: 'scheduled',
+      red_team_id: 'team-a',
+      blue_team_id: 'team-b',
+    });
+    expect(bracket.rows[0]).toMatchObject({
+      status: 'scheduled',
+      red_team_id: 'team-c',
+      blue_team_id: 'team-d',
+    });
     expect(selectsFor(seeded.from, 'matches')).toEqual([
-      'id, red_registration_id, blue_registration_id, red_team_id, blue_team_id, pool_id, match_number_label',
-      'id, red_registration_id, blue_registration_id, red_team_id, blue_team_id, pool_id, match_number_label, phase_id, swiss_round_id, swiss_rounds(round_number)',
-      'id, red_registration_id, blue_registration_id, red_team_id, blue_team_id, pool_id, match_number_label, phase_id, bracket_slot_id',
+      'id, red_registration_id, blue_registration_id, red_team_id, blue_team_id, pool_id, match_number_label, status',
+      'id, red_registration_id, blue_registration_id, red_team_id, blue_team_id, pool_id, match_number_label, phase_id, status, swiss_round_id, swiss_rounds(round_number)',
+      'id, red_registration_id, blue_registration_id, red_team_id, blue_team_id, pool_id, match_number_label, phase_id, status, bracket_slot_id',
     ]);
     expect(supabase.writes).toEqual([]);
   });

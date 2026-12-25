@@ -1,0 +1,69 @@
+import { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { BlockDiagnostic } from '@myclash/types';
+import { I18nProvider } from '@/i18n/I18nProvider';
+import { GenerateBlockLines, isBlockFine } from './GenerateBlockLines';
+
+/**
+ * Sunday morning: Saturday's Pools are all fought, so Generate leaves them where they are (ADR-020)
+ * and lays none. The line says so. It is not the "×" of a bar the organiser has to fix.
+ */
+let container: HTMLDivElement;
+let root: Root;
+beforeEach(() => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  container = document.createElement('div');
+  document.body.appendChild(container);
+  root = createRoot(container);
+});
+afterEach(() => {
+  act(() => root.unmount());
+  container.remove();
+});
+
+const bar = (over: Partial<BlockDiagnostic>): BlockDiagnostic => ({
+  blockId: 'bar-1',
+  blockLabel: 'Longsword — Pools',
+  blockType: 'competition',
+  fetchedMatches: 12,
+  scheduledMatches: 0,
+  startedMatches: 0,
+  licesAvailable: 4,
+  ...over,
+});
+
+function lineOf(diagnostic: BlockDiagnostic, locale: 'en' | 'fr' = 'en'): string {
+  act(() =>
+    root.render(
+      <I18nProvider locale={locale}>
+        <GenerateBlockLines diagnostics={[diagnostic]} className="" />
+      </I18nProvider>,
+    ),
+  );
+  return container.querySelector('li')!.textContent!;
+}
+
+describe('GenerateBlockLines', () => {
+  it('marks a bar whose bouts have all started as fine, and says they stay', () => {
+    const fought = bar({ startedMatches: 12 });
+    expect(isBlockFine(fought)).toBe(true);
+    expect(lineOf(fought)).toMatch(/^✓ .*started or finished, left in place: 12$/);
+    expect(lineOf(fought, 'fr')).toMatch(/commencés ou terminés, laissés en place : 12$/);
+  });
+
+  it('says nothing of started bouts when there are none', () => {
+    expect(lineOf(bar({ scheduledMatches: 12 }))).not.toContain('left in place');
+  });
+
+  it.each([
+    [{ fetchedMatches: 0 }, '∅'],
+    [{ licesAvailable: 0 }, '⚠'],
+    // One bout fought, and the eleven others with no piste to go on.
+    [{ licesAvailable: 0, startedMatches: 1 }, '⚠'],
+    [{}, '×'],
+  ])('keeps the mark of a bar to fix (%o)', (over, mark) => {
+    expect(isBlockFine(bar(over))).toBe(false);
+    expect(lineOf(bar(over)).startsWith(mark)).toBe(true);
+  });
+});

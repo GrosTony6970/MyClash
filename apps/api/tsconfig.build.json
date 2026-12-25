@@ -236,6 +236,9 @@
     // Suggest's world, shared by its estimate tests and its hall tests (C4), split out at the
     // 400-line cap. It imports vitest.
     "src/modules/programme/programme.estimate.fixtures.ts",
+    // Bouts that have started and a Generate that keeps its writes, shared by its two test files. It
+    // imports vitest.
+    "src/modules/programme/programme.started-bouts.fixtures.ts",
     // The person schedule's seeded rows, split out for the same reason.
     "src/modules/persons/public-schedule.fixtures.ts",
     // Martin and Dupont, their entries and their bouts, for the tests of head-to-head's reads and doors

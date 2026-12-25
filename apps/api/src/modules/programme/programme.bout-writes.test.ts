@@ -13,6 +13,9 @@ import { ProgrammeService } from './programme.service';
  * against the LAST definition of the function.
  */
 
+// No bout has started here; `programme.started-bouts.test.ts` reads the started ones.
+vi.mock('./started-bouts', () => ({ readStartedBouts: vi.fn().mockResolvedValue([]) }));
+
 vi.mock('../schedule/match-lengths', async (importOriginal) => ({
   ...(await importOriginal<typeof MatchLengths>()),
   resolveMatchLengths: vi.fn((_db: unknown, _eventId: string, inputs: Array<{ id: string }>) =>
@@ -101,6 +104,7 @@ function queueGenerate(from: ReturnType<typeof vi.fn>) {
         data: [
           {
             id: 'match-1',
+            status: 'scheduled',
             red_registration_id: 'red-1',
             blue_registration_id: 'blue-1',
             pool_id: 'pool-1',

@@ -12,6 +12,7 @@ import { blockTint, resolveBlockAccent } from '@myclash/types';
 import { useConfirm } from '@myclash/ui';
 import { useI18n } from '@myclash/next-i18n/client';
 import { apiRequest } from '@myclash/api-client';
+import { GenerateBlockLines, isBlockFine } from './GenerateBlockLines';
 import { eachDay, initialDay } from '@myclash/schedule-core';
 import { DEFAULT_EVENT_TIMEZONE, hhmmToMinutes } from '@myclash/time';
 import { minToTime, nextBlockStartTime, plannerDay, resequenceDay } from './programme-timeline';
@@ -535,7 +536,7 @@ export function ProgrammePlanner({
                 count: generateResult.matchesScheduled,
               })}
             </div>
-            {generateResult.matchesScheduled === 0 && (
+            {!generateResult.blockDiagnostics?.some(isBlockFine) && (
               <div className="mt-1">{t('organizer.schedulePage.planner.generatedNothing')}</div>
             )}
             {generateResult.warnings
@@ -550,29 +551,10 @@ export function ProgrammePlanner({
                 </div>
               ))}
             {generateResult.blockDiagnostics && generateResult.blockDiagnostics.length > 0 && (
-              <ul className="mt-2 space-y-0.5 text-xs">
-                {generateResult.blockDiagnostics.map((d) => {
-                  const ok = d.scheduledMatches > 0;
-                  const empty = d.fetchedMatches === 0;
-                  const noLices = d.licesAvailable === 0;
-                  return (
-                    <li key={d.blockId}>
-                      <span className="font-mono">
-                        {ok ? '✓' : empty ? '∅' : noLices ? '⚠' : '×'}
-                      </span>{' '}
-                      <span className="font-medium">{d.blockLabel}</span>
-                      {' — '}
-                      {t('organizer.schedulePage.generateToastBlockLine', {
-                        scheduled: d.scheduledMatches,
-                        fetched: d.fetchedMatches,
-                        lices: d.licesAvailable,
-                      })}
-                      {empty && t('organizer.schedulePage.planner.diagNoMatches')}
-                      {noLices && !empty && t('organizer.schedulePage.planner.diagNoLices')}
-                    </li>
-                  );
-                })}
-              </ul>
+              <GenerateBlockLines
+                diagnostics={generateResult.blockDiagnostics}
+                className="mt-2 space-y-0.5 text-xs"
+              />
             )}
           </div>
         )}

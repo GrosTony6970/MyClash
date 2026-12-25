@@ -44,6 +44,7 @@ const bar = (id: string, round: number, start: string, end: string): SupabaseRow
 });
 const bout = (id: string, poolId: string): SupabaseRow => ({
   id,
+  status: 'scheduled',
   red_registration_id: `${id}-red`,
   blue_registration_id: `${id}-blue`,
   red_team_id: null,

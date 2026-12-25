@@ -35,6 +35,7 @@ import {
   type PublicReader,
 } from '../../common/auth/competition-visibility';
 import { scheduleMatches, schedulerSides } from '../schedule/match-scheduler';
+import { splitByDay, type HeldWindow } from '../schedule/held-windows';
 import {
   feedersInBracket,
   roundSplit,
@@ -59,6 +60,7 @@ import {
   type MatchKind,
 } from '../schedule/planned-length';
 import { readPartLices } from './part-lices';
+import { readStartedBouts } from './started-bouts';
 import { poolBottleneckMinutes } from './pool-bottleneck';
 import { poolBarsAfter, poolRoundOverlapWarnings } from './pool-round-overlaps';
 import {
@@ -164,6 +166,7 @@ interface BracketMatchRow {
   pool_sort_order: number | null;
   match_number_label: string | null;
   phase_id: string;
+  status: string;
   phase_type: string | null;
   bracket_round: number | null;
   bracket_position: number | null;
@@ -538,6 +541,10 @@ export class ProgrammeService {
    * tournaments. The tournaments / pools / brackets themselves stay
    * — only their time + lice assignments are erased.
    *
+   * A bout that has started keeps its place (ADR-020); a voided one is
+   * cleared with those that wait. The write asks the status itself, so a
+   * bout that starts meanwhile is left alone.
+   *
    * Designed to back the operator's "Reset" button on the programme
    * tab. Two sequential ops; if the matches update fails the
    * programme has already been deleted, which is acceptable (the
@@ -581,6 +588,7 @@ export class ProgrammeService {
           .from('matches')
           .update({ scheduled_at: null, lice_id: null })
           .in('phase_id', phaseIds)
+          .in('status', ['scheduled', 'voided'])
           .select('id');
         if (mErr) throw databaseFailed('the write of matches', mErr);
         matchesCleared = (cleared ?? []).length;
@@ -987,6 +995,12 @@ export class ProgrammeService {
     const cursorByDay: Record<number, number> = {};
     // The times each bar was rewritten to, from what its bouts realized.
     const realizedTimes = new Map<string, { start: string; end: string }>();
+    // The bouts laid on a later day than their bar's, with a Pool that went on there: a later bar
+    // lays nothing over them.
+    const laidLater = new Map<string, HeldWindow>();
+    // Each Tournament's bouts in the bars done: its next part starts after them, since its Fighters
+    // come from there.
+    const boutsBefore = new Map<string, Map<string, HeldWindow>>();
 
     for (const rawBlock of blocksData ?? []) {
       // Placed, never answered (Generate answers counts): its "estimated" mark is not read here.
@@ -1009,15 +1023,14 @@ export class ProgrammeService {
         const blockStartIso = barInstant(day, effStartMin, zone)!;
         const blockEndDt = new Date(barInstant(day, allocatedEndMin, zone)!);
 
-        const matches = await this.fetchCompetitionMatches(
-          block.competitionId,
-          block.competitionPhase,
-          {
+        // A voided bout is not laid, and holds no piste.
+        const matches = (
+          await this.fetchCompetitionMatches(block.competitionId, block.competitionPhase, {
             splitFinals: tournamentsWithFinalsBlock.has(block.competitionId),
             // A Pools bar places its own round's bouts (0314).
             poolRound: block.competitionRound,
-          },
-        );
+          })
+        ).filter((m) => m.status !== 'voided');
         // A block with no phase is a bracket's, as it always read.
         const blockLices = pistes
           .of(block.competitionId, block.competitionPhase ?? 'bracket', block.competitionRound)
@@ -1039,11 +1052,50 @@ export class ProgrammeService {
             blockType: block.blockType,
             fetchedMatches: 0,
             scheduledMatches: 0,
+            startedMatches: 0,
             licesAvailable: blockLices.length,
           });
           // Empty block (no draw yet): place nothing, but keep its nominal
           // slot so later blocks don't slide up over where the operator put it.
           cursorByDay[block.dayIndex] = allocatedEndMin;
+          continue;
+        }
+        // The bouts that have started stay where they are; the others are laid around them
+        // (ADR-020). Read after this bar's bouts, so one that started in between is in it.
+        const startedBouts = await readStartedBouts(
+          this.supabase.service,
+          eventId,
+          allLices.map((l) => l.id),
+          sheet,
+        );
+        const startedById = new Map(startedBouts.map((window) => [window.matchId, window]));
+        const started = matches.flatMap((m) => startedById.get(m.id) ?? []);
+        const waiting = matches.filter((m) => m.status === 'scheduled');
+        // A bout fought with no time or piste holds none, and takes no part in the run.
+        const inRun = matches.filter((m) => m.status === 'scheduled' || startedById.has(m.id));
+        const startedMatches = matches.length - waiting.length;
+        const tournamentId = block.competitionId;
+        // Two bars can hold one part: the second lays its bouts again, and does not wait for them.
+        const ofOtherBars = ({ matchId }: HeldWindow) => !inRun.some((m) => m.id === matchId);
+        const before = boutsBefore.get(tournamentId) ?? new Map<string, HeldWindow>();
+        boutsBefore.set(tournamentId, before);
+        const runStartMs = Math.max(
+          Date.parse(blockStartIso),
+          ...[...before.values()].filter(ofOtherBars).map((bout) => bout.endMs),
+        );
+        for (const bout of started) before.set(bout.matchId, bout);
+        if (waiting.length === 0) {
+          // Nothing to lay: the bar stays where it is.
+          blockDiagnostics.push({
+            blockId: block.id,
+            blockLabel: englishName(block),
+            blockType: block.blockType,
+            fetchedMatches: matches.length,
+            scheduledMatches: 0,
+            startedMatches,
+            licesAvailable: blockLices.length,
+          });
+          cursorByDay[block.dayIndex] = Math.max(prevEnd ?? 0, storedStartMin + storedDurationMin);
           continue;
         }
         if (blockLices.length === 0) {
@@ -1055,6 +1107,7 @@ export class ProgrammeService {
             blockType: block.blockType,
             fetchedMatches: matches.length,
             scheduledMatches: 0,
+            startedMatches,
             licesAvailable: 0,
           });
           cursorByDay[block.dayIndex] = allocatedEndMin;
@@ -1065,9 +1118,8 @@ export class ProgrammeService {
           isPool: block.competitionPhase === 'pool',
           matches,
         });
-        const tournamentId = block.competitionId;
         const result = scheduleMatches(
-          matches.map((m) => ({
+          inRun.map((m) => ({
             id: m.id,
             ...schedulerSides(m),
             // By the Match's own kind, not the bar's: a lone bracket bar holds
@@ -1084,21 +1136,33 @@ export class ProgrammeService {
           })),
           blockLices.map((l) => ({ id: l.id, name: l.name, sortOrder: l.sort_order })),
           {
-            startTime: blockStartIso,
+            startTime: new Date(runStartMs).toISOString(),
             transitionMinutes: sheet.matchGapSeconds / 60,
             // The bar's own Tournament, as its lengths are read above.
             midRestMinutes: sheetRestFor(sheet, tournamentId),
             // Pools stay on one lice; single-elim brackets use branch-aware
             // grouping; anything else is greedy.
             poolAffinity,
+            held: [...startedBouts, ...[...laidLater.values()].filter(ofOtherBars)],
           },
         );
 
-        if (result.scheduledMatches.length > 0) {
+        const laid = result.scheduledMatches.map((sm) => ({
+          matchId: sm.matchId,
+          liceId: sm.liceId,
+          startMs: Date.parse(sm.scheduledAt),
+          endMs: Date.parse(sm.estimatedEndAt),
+        }));
+        for (const bout of laid) before.set(bout.matchId, bout);
+        const nextDayMs = Date.parse(barInstant(day, DAY_LAST_MIN + 1, zone)!);
+        const { ofBar, later } = splitByDay(laid, nextDayMs, [
+          runStartMs,
+          ...started.map((bout) => bout.startMs),
+        ]);
+        for (const bout of later) laidLater.set(bout.matchId, bout);
+        if (ofBar.length > 0) {
           // The bout that ends last, not the last one placed: the pistes run side by side.
-          const lastEnd = Math.max(
-            ...result.scheduledMatches.map((sm) => new Date(sm.estimatedEndAt).getTime()),
-          );
+          const lastEnd = Math.max(...ofBar.map((bout) => bout.endMs));
           if (lastEnd > blockEndDt.getTime()) {
             const overflowMin = Math.ceil((lastEnd - blockEndDt.getTime()) / 60000);
             const suggestedEndMin = allocatedEndMin + overflowMin;
@@ -1142,17 +1206,21 @@ export class ProgrammeService {
         // the competition block's start_time (the swept start) + end_time +
         // lice_count from what actually landed so the sidebar mirrors the grid,
         // and advance the day cursor so the next block packs after this run.
-        if (result.scheduledMatches.length > 0) {
-          const startMsList = result.scheduledMatches.map((sm) =>
-            new Date(sm.scheduledAt).getTime(),
+        if (ofBar.length > 0) {
+          // With its bouts that have started, but for one put past the end of the bar by hand: that
+          // one must not push the rest of the day.
+          const ends = [...ofBar, ...started].map((bout) => bout.endMs);
+          const lastLaid = Math.max(...ofBar.map((bout) => bout.endMs));
+          const barEnd = Math.max(
+            ...ends.filter((end) => end <= Math.max(lastLaid, blockEndDt.getTime())),
           );
-          const endMsList = result.scheduledMatches.map((sm) =>
-            new Date(sm.estimatedEndAt).getTime(),
-          );
-          const rawDurationMin = (Math.max(...endMsList) - Math.min(...startMsList)) / 60_000;
+          const rawDurationMin = (barEnd - Date.parse(blockStartIso)) / 60_000;
           // Round up to the next 30 min, matching the grid's block geometry.
           const durationMin = Math.max(30, Math.ceil(rawDurationMin / 30) * 30);
-          const licesUsed = new Set(result.scheduledMatches.map((sm) => sm.liceId)).size;
+          // Once bouts have started, the bar keeps its pistes: those that are left to lay use fewer,
+          // and the next Generate would lay the others on those alone.
+          const liceCount =
+            started.length > 0 ? block.liceCount : new Set(ofBar.map((bout) => bout.liceId)).size;
           const realizedEndMin = effStartMin + durationMin;
 
           const { error: syncErr } = await this.supabase.service
@@ -1160,7 +1228,7 @@ export class ProgrammeService {
             .update({
               start_time: clampedMinToTime(effStartMin),
               end_time: clampedMinToTime(realizedEndMin),
-              lice_count: licesUsed,
+              lice_count: liceCount,
             })
             .eq('id', block.id);
           if (syncErr) throw databaseFailed('the write of event_programme_blocks', syncErr);
@@ -1202,6 +1270,7 @@ export class ProgrammeService {
           // Use the persisted count so diagnostics reflect what
           // actually landed in the DB, not the scheduler's intent.
           scheduledMatches: persistedCount,
+          startedMatches,
           licesAvailable: blockLices.length,
         });
       } else {
@@ -1974,6 +2043,7 @@ export class ProgrammeService {
       wb_rounds?: number | null;
       lb_rounds?: number | null;
       fed_by?: string[];
+      status: string;
       kind: MatchKind;
     }>
   > {
@@ -2010,7 +2080,7 @@ export class ProgrammeService {
       const { data: matchesData } = await this.supabase.service
         .from('matches')
         .select(
-          'id, red_registration_id, blue_registration_id, red_team_id, blue_team_id, pool_id, match_number_label',
+          'id, red_registration_id, blue_registration_id, red_team_id, blue_team_id, pool_id, match_number_label, status',
         )
         .in('pool_id', poolIds)
         .order('pool_id', { ascending: true })
@@ -2023,6 +2093,7 @@ export class ProgrammeService {
         blue_team_id: string | null;
         pool_id: string | null;
         match_number_label: string | null;
+        status: string;
       }>;
       return rows.map((r) => ({
         ...r,
@@ -2136,7 +2207,7 @@ export class ProgrammeService {
     const { data: matchesData } = await this.supabase.service
       .from('matches')
       .select(
-        'id, red_registration_id, blue_registration_id, red_team_id, blue_team_id, pool_id, match_number_label, phase_id, swiss_round_id, swiss_rounds(round_number)',
+        'id, red_registration_id, blue_registration_id, red_team_id, blue_team_id, pool_id, match_number_label, phase_id, status, swiss_round_id, swiss_rounds(round_number)',
       )
       .in('phase_id', swissPhaseIds)
       .order('match_number_label', { ascending: true });
@@ -2147,13 +2218,11 @@ export class ProgrammeService {
         pool_id: string | null;
         match_number_label: string | null;
         phase_id: string;
+        status: string;
         swiss_rounds: { round_number: number } | Array<{ round_number: number }> | null;
       }
     >;
-    const roundOf = (row: (typeof raw)[number]): number => {
-      const rel = Array.isArray(row.swiss_rounds) ? row.swiss_rounds[0] : row.swiss_rounds;
-      return rel?.round_number ?? 0;
-    };
+    const roundOf = (row: (typeof raw)[number]) => embeddedOne(row.swiss_rounds)?.round_number ?? 0;
 
     return raw
       .slice()
@@ -2168,6 +2237,7 @@ export class ProgrammeService {
         pool_sort_order: null,
         match_number_label: r.match_number_label,
         phase_id: r.phase_id,
+        status: r.status,
         phase_type: 'swiss',
         bracket_round: null,
         bracket_position: null,
@@ -2271,7 +2341,7 @@ export class ProgrammeService {
     const { data: matchesData } = await this.supabase.service
       .from('matches')
       .select(
-        'id, red_registration_id, blue_registration_id, red_team_id, blue_team_id, pool_id, match_number_label, phase_id, bracket_slot_id',
+        'id, red_registration_id, blue_registration_id, red_team_id, blue_team_id, pool_id, match_number_label, phase_id, status, bracket_slot_id',
       )
       .in('phase_id', bracketPhaseIds)
       .order('match_number_label', { ascending: true });
@@ -2284,6 +2354,7 @@ export class ProgrammeService {
       pool_id: string | null;
       match_number_label: string | null;
       phase_id: string;
+      status: string;
       bracket_slot_id: string | null;
     }>;
     // Join bracket_slots so the scheduler can keep each QF sub-tree on one
@@ -2315,6 +2386,7 @@ export class ProgrammeService {
         pool_sort_order: null,
         match_number_label: r.match_number_label,
         phase_id: r.phase_id,
+        status: r.status,
         phase_type: shape?.type ?? null,
         bracket_round: c?.round ?? null,
         bracket_position: c?.position ?? null,

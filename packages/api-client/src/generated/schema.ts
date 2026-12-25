@@ -4697,7 +4697,7 @@ export interface paths {
     get?: never;
     put?: never;
     post?: never;
-    /** Reset the schedule: delete every programme block AND null scheduled_at + lice_id on every match in the event */
+    /** Reset the schedule: delete every programme block AND null scheduled_at + lice_id on every match in the event that has not started */
     delete: operations['ProgrammeController_resetAll'];
     options?: never;
     head?: never;

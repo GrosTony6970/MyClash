@@ -27,7 +27,8 @@ Chaque jour de l'événement a son onglet en haut (Jour 1, Jour 2…).
    **Estimé**, ici et sur le planning public, jusqu'à son tirage. Quand un tirage fait plus de
    combats que son bloc n'en tient, sa page dit de combien de minutes.
 2. **Générer la grille** place chaque combat de ces blocs sur une lice, à une heure. Il demande
-   d'abord : les combats déjà placés sont remplacés.
+   d'abord : les combats déjà placés changent de place, sauf ceux qui ont commencé ou qui sont
+   terminés, qui restent où ils sont.
 3. Ajustez à la main : faites glisser un groupe des combats non planifiés sur une case, ou
    déplacez un combat sur la grille. **Grille détaillée** montre chaque combat ; **Blocs** montre
    la vue d'ensemble.
@@ -40,6 +41,6 @@ tout : vider un jour, déposer un groupe ou déplacer un bloc entier ne s'annule
 
 <aside class="guide-warn">
   <p><strong>Difficile à annuler.</strong> <strong>Vider le jour</strong> vide toute une journée,
-  et <strong>Générer la grille</strong> remplace les combats déjà placés. Ni l'un ni l'autre ne
+  et <strong>Générer la grille</strong> replace les combats qui n'ont pas commencé. Ni l'un ni l'autre ne
   s'annule avec <strong>Annuler</strong>.</p>
 </aside>

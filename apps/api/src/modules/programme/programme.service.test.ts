@@ -36,6 +36,9 @@ import { resolveMatchLengths } from '../schedule/match-lengths';
 // five minutes unless a test says otherwise.
 import type * as MatchLengths from '../schedule/match-lengths';
 
+// No bout has started here; `programme.started-bouts.test.ts` reads the started ones.
+vi.mock('./started-bouts', () => ({ readStartedBouts: vi.fn().mockResolvedValue([]) }));
+
 vi.mock('../schedule/match-lengths', async (importOriginal) => ({
   // The real module, with only the read doubled. A hand-written `embeddedOne`
   // here would be a second copy of it: green the day it is written, silently
@@ -224,6 +227,7 @@ function programmeDto(overrides: Partial<SaveProgrammeDto> = {}): SaveProgrammeD
 function mkBracketMatch(id: string, label: string, slotId: string) {
   return {
     id,
+    status: 'scheduled',
     red_registration_id: `${id}-red`,
     blue_registration_id: `${id}-blue`,
     pool_id: null,
@@ -913,6 +917,7 @@ describe('ProgrammeService', () => {
           data: [
             {
               id: 'match-1',
+              status: 'scheduled',
               red_registration_id: 'red-1',
               blue_registration_id: 'blue-1',
               pool_id: 'pool-1',
@@ -1028,6 +1033,7 @@ describe('ProgrammeService', () => {
     ];
     const bout = (id: string, red: string, blue: string) => ({
       id,
+      status: 'scheduled',
       red_registration_id: red,
       blue_registration_id: blue,
       pool_id: 'pool-1',
@@ -1303,6 +1309,7 @@ describe('ProgrammeService', () => {
           data: [
             {
               id: 'match-1',
+              status: 'scheduled',
               red_registration_id: 'red-1',
               blue_registration_id: 'blue-1',
               pool_id: 'pool-1',
@@ -1403,6 +1410,7 @@ describe('ProgrammeService', () => {
           data: [
             {
               id: 'match-1',
+              status: 'scheduled',
               red_registration_id: 'red-1',
               blue_registration_id: 'blue-1',
               pool_id: 'pool-1',
@@ -1452,6 +1460,7 @@ describe('ProgrammeService', () => {
     ];
     const matches = Array.from({ length: 8 }, (_, i) => ({
       id: `m${i}`,
+      status: 'scheduled',
       red_registration_id: `r${i}`,
       blue_registration_id: `b${i}`,
       pool_id: 'pool-1',
@@ -1539,6 +1548,7 @@ describe('ProgrammeService', () => {
     ];
     const matches = Array.from({ length: 8 }, (_, i) => ({
       id: `m${i}`,
+      status: 'scheduled',
       red_registration_id: `r${i}`,
       blue_registration_id: `b${i}`,
       pool_id: 'pool-1',
@@ -1658,6 +1668,7 @@ describe('ProgrammeService', () => {
           data: [
             {
               id: 'match-1',
+              status: 'scheduled',
               red_registration_id: 'r1',
               blue_registration_id: 'b1',
               pool_id: 'pool-1',
@@ -1719,6 +1730,7 @@ describe('ProgrammeService', () => {
     ];
     const matches = Array.from({ length: 7 }, (_, i) => ({
       id: `m${i}`,
+      status: 'scheduled',
       red_registration_id: `r${i}`,
       blue_registration_id: `b${i}`,
       pool_id: 'pool-1',
@@ -2869,6 +2881,7 @@ describe('scheduleGroup', () => {
   const GROUP_T = 'c3c3c3c3-3333-4333-8333-333333333333';
   const gm = (id: string, over: Record<string, unknown> = {}) => ({
     id,
+    status: 'scheduled',
     red_registration_id: `r-${id}`,
     blue_registration_id: `b-${id}`,
     pool_id: 'pool-1',

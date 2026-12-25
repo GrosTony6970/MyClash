@@ -303,7 +303,7 @@ export class ProgrammeController {
   @ApiBearerAuth()
   @ApiOperation({
     summary:
-      'Reset the schedule: delete every programme block AND null scheduled_at + lice_id on every match in the event',
+      'Reset the schedule: delete every programme block AND null scheduled_at + lice_id on every match in the event that has not started',
   })
   @ApiParam({ name: 'eventId', type: 'string', format: 'uuid' })
   async resetAll(@Param('eventId', ParseUUIDPipe) eventId: string, @Req() req: FastifyRequest) {

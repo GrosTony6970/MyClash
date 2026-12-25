@@ -3427,17 +3427,18 @@ export const organizer = {
       generating: 'Generating…',
       resetConfirmTitle: 'Reset the schedule?',
       resetConfirmDescription:
-        'This clears every programme block AND removes every match from the lice grid. The tournaments, pools, and brackets themselves stay — only their schedule is erased.',
+        'This clears every programme block AND removes from the lice grid every match not started yet. Matches started or finished keep their time and lice. The tournaments, pools, and brackets themselves stay — only their schedule is erased.',
       resetConfirmLabel: 'Reset everything',
       generateConfirmTitle: 'Generate schedule?',
       generateConfirmDescription:
-        'This will assign match start times and lices based on the saved programme. Existing scheduled matches will be overwritten.',
+        'This will assign start times and lices to the matches not started yet, based on the saved programme. The times and lices they have now will be overwritten. Matches started or finished stay where they are.',
       generateConfirmLabel: 'Generate',
       generatedCount: 'Generated {count} matches.',
       generatedNothing:
         'Nothing landed on the grid. Per-block status below — fix the flagged blocks and try again.',
       diagNoMatches: ' · no matches in this competition — has the draw run?',
       diagNoLices: ' · block requested 0 lices',
+      diagStarted: ' · started or finished, left in place: {count}',
       poolRoundOverlaps:
         '{bar} starts before the pool round before it ends: its Fighters are not known yet.',
       // What Suggest could not estimate, a line a Tournament (S4, ruling 74).
@@ -3455,7 +3456,7 @@ export const organizer = {
       saving: 'Saving…',
       resetSchedule: 'Reset schedule',
       resetting: 'Resetting…',
-      resetTitle: 'Wipe the programme + clear every scheduled match',
+      resetTitle: 'Wipe the programme + clear every match not started yet',
       liceCountSingular: '{count} lice',
       liceCountPlural: '{count} lices',
       overflowBadge: '⚠ +{min} min',
