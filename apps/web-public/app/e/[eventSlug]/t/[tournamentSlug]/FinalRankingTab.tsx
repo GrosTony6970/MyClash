@@ -64,6 +64,7 @@ export function FinalRankingTab({
     const apiUrl = getPublicApiUrl();
     void fetch(`${apiUrl}/api/v1/tournaments/${tournamentId}/final-ranking`, {
       cache: 'no-store',
+      credentials: 'include',
       signal: controller.signal,
     })
       .then((r) => (r.ok ? (r.json() as Promise<FinalRankingAnswer>) : null))

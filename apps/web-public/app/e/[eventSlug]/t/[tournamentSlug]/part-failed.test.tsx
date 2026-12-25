@@ -148,6 +148,8 @@ describe.each(BROUGHT)('%s the page brought', (_name, hash, part) => {
     const text = await draw(part, hash, async () => Response.json(answer));
     expect(text).toContain('Ana');
     expect(text).not.toContain('Marc');
+    // With the login, as the page's read: a draft or test Event answers its club's members only.
+    for (const [, init] of vi.mocked(fetch).mock.calls) expect(init?.credentials).toBe('include');
   });
 });
 

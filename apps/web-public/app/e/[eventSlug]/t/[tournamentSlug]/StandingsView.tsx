@@ -144,6 +144,7 @@ export function StandingsView({
     const apiUrl = getPublicApiUrl();
     void fetch(`${apiUrl}/api/v1/tournaments/${tournamentId}/pool-standings?mode=overall`, {
       cache: 'no-store',
+      credentials: 'include',
       signal: controller.signal,
     })
       .then((r) => (r.ok ? r.json() : null))

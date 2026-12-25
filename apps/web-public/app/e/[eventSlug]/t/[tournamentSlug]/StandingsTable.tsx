@@ -116,7 +116,7 @@ export function StandingsTable({
       const apiUrl = getPublicApiUrl();
       const res = await fetch(
         `${apiUrl}/api/v1/tournaments/${tournamentId}/pool-standings?mode=by-pool`,
-        { cache: 'no-store' },
+        { cache: 'no-store', credentials: 'include' },
       );
       if (!res.ok) return null;
       return tableOfPool((await res.json()) as ApiPoolStandings, poolId);
