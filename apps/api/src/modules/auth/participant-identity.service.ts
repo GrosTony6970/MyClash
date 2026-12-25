@@ -37,8 +37,10 @@ export class ParticipantIdentityService {
   /**
    * The caller's `persons.id` at `eventId`, or 401.
    *
-   * Claimed first, guest second: someone who has an account AND an old guest
-   * cookie on the same device should resolve to their real identity.
+   * The account alone when there is one: Ben signs in on the phone where Anna picked
+   * her name. At an Event with no row of his he is nobody, never Anna, whose pass he
+   * would be given. The guest session counts for a caller with no login, as in
+   * `AuthGuard`, `/me` and the follows.
    */
   async requirePersonId(req: FastifyRequest, eventId: string): Promise<string> {
     const personId = await this.resolvePersonId(req, eventId);
@@ -49,41 +51,35 @@ export class ParticipantIdentityService {
   /** As `requirePersonId`, but `null` instead of throwing. */
   async resolvePersonId(req: FastifyRequest, eventId: string): Promise<string | null> {
     const cookies = (req as FastifyRequest & { cookies?: Record<string, string> }).cookies;
-    return (
-      (await this.fromClaimedUser(cookies?.['sb-access-token'], eventId)) ??
-      (await this.fromGuestSession(cookies?.['mc_guest'], eventId))
-    );
+    const accessToken = cookies?.['sb-access-token'];
+    const user = accessToken ? await this.supabase.getAuthUser(accessToken) : null;
+    return user
+      ? this.rosterRowOf(user.id, eventId)
+      : this.fromGuestSession(cookies?.['mc_guest'], eventId);
   }
 
   /**
-   * A claimed account.
+   * A claimed account's row.
    *
    * The person lookup is scoped to THIS event on purpose: `persons` is
    * event-scoped, so a user claimed at six events has six rows and an unscoped
    * query resolves to an arbitrary one.
    *
    * Neither read may answer "nobody" when it failed. The login goes through
-   * `getAuthUser`, which checks the token itself when GoTrue cannot be asked; the
-   * raw GoTrue read that stood here answered a blip as "signed out". A roster
+   * `getAuthUser` (above), which checks the token itself when GoTrue cannot be asked;
+   * the raw GoTrue read that stood here answered a blip as "signed out". A roster
    * read that fails throws: read as "no row", the caller got a 401 and a page
    * drew "Register" on a seat she holds.
    */
-  private async fromClaimedUser(
-    accessToken: string | undefined,
-    eventId: string,
-  ): Promise<string | null> {
-    if (!accessToken) return null;
-    const user = await this.supabase.getAuthUser(accessToken);
-    if (!user) return null;
-
+  private async rosterRowOf(userId: string, eventId: string): Promise<string | null> {
     const { data: person, error } = await this.supabase.service
       .from('persons')
       .select('id')
-      .eq('claimed_by_user_id', user.id)
+      .eq('claimed_by_user_id', userId)
       .eq('event_id', eventId)
       .maybeSingle();
     if (error) {
-      throw new Error(`Roster row of ${user.id} at ${eventId} unreadable: ${error.message}`);
+      throw new Error(`Roster row of ${userId} at ${eventId} unreadable: ${error.message}`);
     }
     return (person as { id: string } | null)?.id ?? null;
   }
@@ -93,9 +89,8 @@ export class ParticipantIdentityService {
    *
    * The JWT carries `{ person_id, event_id }`, so the event is checkable and is
    * checked — see the class note. A cookie for another event is treated as no
-   * identity here rather than as an error: the caller may still be a claimed
-   * user, and a stale guest cookie is a normal thing for a shared tablet to be
-   * carrying.
+   * identity here rather than as an error: a stale guest cookie is a normal
+   * thing for a shared tablet to be carrying.
    *
    * A signed-out session is no identity either. "Sign out this device" stamps
    * `revoked_at` on the session row and the cookie's signature stays valid until

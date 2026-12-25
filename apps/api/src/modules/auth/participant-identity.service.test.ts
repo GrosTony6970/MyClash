@@ -84,16 +84,29 @@ describe('ParticipantIdentityService — claimed accounts', () => {
     expect(guest.verify).not.toHaveBeenCalled();
   });
 
-  it('falls through when the account has no persons row at this event', async () => {
-    const supabase = supabaseWith({ userId: 'user-1', personId: null });
+  it('is nobody at an Event with no row of the account, not the guest who had the phone before', async () => {
+    const supabase = mockSupabase({ ...SESSIONS, persons: { data: null, error: null } });
     const service = new ParticipantIdentityService(
-      supabase as never,
-      guestJwt(new Error()) as never,
+      { ...supabase, getAuthUser: async () => ({ id: 'ben' }) } as never,
+      // Anna picked her name on this phone, and her session is still good.
+      guestJwt({ person_id: 'anna', event_id: EVENT }) as never,
     );
 
     await expect(
-      service.resolvePersonId(req({ 'sb-access-token': 'tok' }), EVENT),
+      service.resolvePersonId(req({ 'sb-access-token': 'tok', mc_guest: 'g' }), EVENT),
     ).resolves.toBeNull();
+  });
+
+  it('leaves the guest alone when the login is over', async () => {
+    const supabase = mockSupabase(SESSIONS);
+    const service = new ParticipantIdentityService(
+      { ...supabase, getAuthUser: async () => null } as never,
+      guestJwt({ person_id: 'anna', event_id: EVENT }) as never,
+    );
+
+    await expect(
+      service.resolvePersonId(req({ 'sb-access-token': 'old', mc_guest: 'g' }), EVENT),
+    ).resolves.toBe('anna');
   });
 
   it('asks the login check that outlives a GoTrue blip, with the cookie it was sent', async () => {

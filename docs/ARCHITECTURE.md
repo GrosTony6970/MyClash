@@ -7077,6 +7077,8 @@ This is intentional — preventing self-registration is what makes guest session
 
 **A name an account holds is not a guest's to pick** (operator ruling 265) — a guest session takes no proof, so on a claimed Person it would let anybody read and act as the account's holder (their Workshop bookings, their schedule, their pass). `POST /events/:id/guest-sessions` refuses such a Person with the code `PERSON_HAS_ACCOUNT`, and `ParticipantIdentityService` reads a guest session opened before the claim as no identity. The holder signs in.
 
+**An account signed in on a guest's phone is never the guest** — Ben signs in on the phone where Anna picked her name. At an Event where he has no Person, `ParticipantIdentityService` answers "nobody", not Anna: her pass, her schedule and her bookings are not his. A guest session counts only for a caller with no login.
+
 **Switching devices as a Guest** — the participant types their name again on the new device. They get a fresh guest session on Person X. Push subscriptions are per-session (per-device), so each device subscribes independently. That's fine — Guest is explicitly "this device only."
 
 **Email typos by the organizer** — if the participant's email in the roster is wrong, they can't claim. The organizer admin has an "edit person" form. After a participant has claimed a profile, they can change their login/roster email through `/e/<eventSlug>/profile/email`; the new email must confirm by link before Supabase Auth and all claimed Person rows are updated.
