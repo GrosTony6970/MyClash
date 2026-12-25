@@ -87,6 +87,12 @@ describe('ReadOnlyInterceptor', () => {
     });
   });
 
+  it('lets a guest sign out: DELETE /api/v1/guest-sessions/me', async () => {
+    isEnabledMock.mockResolvedValue(true);
+    const ctx = makeContext({ url: '/api/v1/guest-sessions/me', method: 'DELETE', headers: {} });
+    expect(await firstValueFrom(await interceptor.intercept(ctx, makeNext()))).toBe('passthrough');
+  });
+
   // Operator ruling 336: a PIN signs in and out of a pad during read-only mode, as an
   // account already does. Every other save of a pad stays refused.
   it.each(['/api/v1/staff-auth/login', '/api/v1/staff-auth/logout'])(

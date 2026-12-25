@@ -165,9 +165,11 @@ file with no build step) puts each address in one of three groups (`groupOf`):
   app. A sign-out waits 5 seconds at most for the alerts, then for the login, and leaves the page while that
   request goes on.
 - **A sign-out with no network** leaves the login in the browser: only the server's answer takes it out. The phone
-  notes that it is owed (`owedSignOut`: `guest`, or two characters of the account's id, which name nobody), and
-  `FinishSignOut`, in the root layout, ends that login before a page shows or asks for anything: at a load, at a
-  move inside the app, when the network comes back. It asks `/me` first: whoever signed in since stays signed in.
+  notes that it is owed, and since when (`owedSignOut`). `FinishSignOut`, in the root layout, holds every page but the
+  TV screens until that login is ended: at a load, at a move, and every 5 seconds (`/login` is let go when the server
+  fails: a sign-in there replaces that login). With no
+  network at all the page shows. `/me` is asked first: it says how old the login is (`login_age_s`, from GoTrue's `amr`,
+  which a renewal keeps), and one younger than the sign-out, made since in another app, stays.
 - **Deploys and age.** The root layout registers `/sw.js?v=<commit served>` on every page but the TV screens
   (`WorkerRegistration`; nothing else does, and the alert settings wait for it). A new worker keeps the copies and
   their files. Once in its life each worker removes the pages of more than 7 days and the files no kept page needs,

@@ -50,7 +50,7 @@ describe('the site header', () => {
 
   it('asks /me once, and a read that failed is not a signed-out visitor', () => {
     expect(header).toMatch(
-      /void fetchMe\(apiUrl, \{ signal: controller\.signal \}\)\.then\(\(result\) => \{\s+if \(!result\.ok && result\.kind === 'aborted'\) return;\s+const account = [^;]+;\s+if \(account\) thisPhoneIsOf\(account\);\s+setVisitor\(resolvePublicPersonal\(result\.ok \? result\.data : null, result\.ok\)\);/,
+      /void fetchMe\(apiUrl, \{ signal: controller\.signal \}\)\.then\(\(result\) => \{\s+if \(!result\.ok && result\.kind === 'aborted'\) return;\s+(\/\/[^\n]*\s+)*if \(owedSignOut\(\) !== null\) return;\s+const account = [^;]+;\s+if \(account\) thisPhoneIsOf\(account\);\s+setVisitor\(resolvePublicPersonal\(result\.ok \? result\.data : null, result\.ok\)\);/,
     );
     expect(header.match(/fetch(Me)?\(/g)).toHaveLength(1);
   });

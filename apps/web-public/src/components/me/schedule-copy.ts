@@ -88,13 +88,12 @@ const WHOSE = 'myclash:whose';
 
 /**
  * A sign-out the server has not heard of: the phone had no network, and only the server's answer takes the
- * login out of this browser. `guest`, or the first two characters of the account's id: enough to tell Ben,
- * who signed in since, from Anna, who left, and not enough to name her. Any departure removes it, so a new
- * sign-in does; `finishSignOut` (`lib/phone-alerts.ts`) reads it.
+ * login out of this browser. `account` or `guest`, then when she left, on this phone's clock (ms). Any
+ * departure removes it, so a sign-in here does; `finishSignOut` (`lib/phone-alerts.ts`) reads it.
  */
 const OWED = 'myclash:owed-sign-out';
 
-/** Who left with the login still open, or null. Empty when the phone did not know who she was. */
+/** The sign-out that is owed, or null. */
 export function owedSignOut(store: Store | null = phoneStore()): string | null {
   try {
     return store?.getItem(OWED) ?? null;
@@ -104,21 +103,12 @@ export function owedSignOut(store: Store | null = phoneStore()): string | null {
 }
 
 /** Notes that a sign-out is owed, or, with null, that it no longer is. */
-export function oweSignOut(who: string | null, store: Store | null = phoneStore()): void {
+export function oweSignOut(owed: string | null, store: Store | null = phoneStore()): void {
   try {
-    if (who === null) store?.removeItem(OWED);
-    else store?.setItem(OWED, who);
+    if (owed === null) store?.removeItem(OWED);
+    else store?.setItem(OWED, owed);
   } catch {
     // Nothing is kept on this phone.
-  }
-}
-
-/** The start of the id of the account this phone's things are of, for `oweSignOut`. */
-export function startOfAccount(store: Store | null = phoneStore()): string {
-  try {
-    return (store?.getItem(WHOSE) ?? '').slice(0, 2);
-  } catch {
-    return '';
   }
 }
 

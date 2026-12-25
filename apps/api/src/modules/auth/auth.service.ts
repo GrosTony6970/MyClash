@@ -133,6 +133,20 @@ const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 30;
 // (operator ruling 94). Well above that minute, well below the 1h token.
 const RENEW_WITHIN_SECONDS = 5 * 60;
 
+/** `login_age_s` of `/me`, from the second a login started. */
+const ageOf = (startedAt: number | undefined) =>
+  startedAt === undefined ? undefined : Math.max(0, Math.floor(Date.now() / 1000) - startedAt);
+
+/** The second a token's login started: GoTrue writes it in `amr`, and a renewed token keeps it. */
+function loginStartOf(accessToken: string | null): number | undefined {
+  const claims = accessToken ? jwt.decode(accessToken, { json: true }) : null;
+  const ways: unknown = claims?.['amr'];
+  const starts = (Array.isArray(ways) ? ways : [])
+    .map((way: { timestamp?: unknown } | null) => way?.timestamp)
+    .filter((at) => typeof at === 'number');
+  return starts.length > 0 ? Math.min(...starts) : undefined;
+}
+
 /** Does this access token end within `seconds`? A token with no readable `exp` does not. */
 function endsWithin(accessToken: string, seconds: number): boolean {
   const exp = (jwt.decode(accessToken) as { exp?: unknown } | null)?.exp;
@@ -582,7 +596,8 @@ export class AuthService {
     // ── Claimed path ──────────────────────────────────────────────────────
     const user = await this.resolveClaimedUser(accessToken, refreshToken, reply);
     if (user) {
-      return this.buildClaimedResponse(user, guestToken, reply);
+      const claimed = await this.buildClaimedResponse(user, guestToken, reply);
+      return { ...claimed, login_age_s: ageOf(loginStartOf(accessToken)) };
     }
 
     // ── Guest path, else anonymous ────────────────────────────────────────
@@ -631,6 +646,7 @@ export class AuthService {
 
     return {
       type: 'guest',
+      login_age_s: ageOf(payload.iat),
       person,
       session: { device_label: s.device_label, expires_at: s.expires_at },
     };

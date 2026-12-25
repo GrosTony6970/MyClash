@@ -1,9 +1,9 @@
 import { test, expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { runContext } from './_context';
-import { apiFor, type Api } from './_api';
-import { ensureRoster, openForScoring } from './_bracket';
-import { randomUUID } from 'node:crypto';
+import { apiFor } from './_api';
+import { ensureRoster } from './_bracket';
 import { FIGHTER_LOGINS, publicBase } from './_fighters';
+import { aBoutInPlay, aTeam, enter } from './_no-network';
 
 /**
  * The public app with no network (rulings 1760-1762), on a production build with its real worker: in
@@ -66,6 +66,14 @@ async function pickNia(page: Page) {
   await page.waitForURL(`**/e/${event.slug}/my-schedule`);
 }
 
+async function signIn(page: Page, login: { email: string; password: string }) {
+  await page.goto(`${publicBase}/login`);
+  await page.getByLabel('Email', { exact: false }).first().fill(login.email);
+  await page.locator('input[type="password"]').first().fill(login.password);
+  await page.locator('input[type="password"]').first().press('Enter');
+  await page.waitForURL('**/me');
+}
+
 test.describe('the public app with no network', () => {
   test.describe.configure({ mode: 'serial' });
   test.skip(!PUBLIC_SITE, 'set E2E_PUBLIC_SITE=1 to publish an Event and read it back publicly');
@@ -93,9 +101,9 @@ test.describe('the public app with no network', () => {
       { id: string },
     ];
     await api.ok(await api.post(`events/${made.id}/publish`, { data: {} }));
-    if (FIGHTER_LOGINS[0]) await enter(api, FIGHTER_LOGINS[0].email);
-    bout = await aBoutInPlay(api);
-    await aTeam(api);
+    if (FIGHTER_LOGINS[0]) await enter(api, event.id, FIGHTER_LOGINS[0].email);
+    bout = await aBoutInPlay(api, event.id);
+    await aTeam(api, event.id);
     await request.dispose();
   });
 
@@ -198,14 +206,17 @@ test.describe('the public app with no network', () => {
     await pickNia(page);
     const hers = async () =>
       (await phone.cookies()).filter(({ name }) => name === 'mc_guest').length;
+    const endSession = page.getByRole('button', { name: 'End guest session' });
+    await expect(endSession).toBeVisible();
+    await waitForKept(page, [schedule]);
     await phone.setOffline(true);
-    await page.getByRole('button', { name: 'End guest session' }).click();
+    await endSession.click();
     await expect(noNetwork(page)).toBeVisible();
     expect(await hers(), 'only the server takes her login out').toBe(1);
 
     // The network is back while the page stands there: nobody touches the phone.
     await phone.setOffline(false);
-    await expect.poll(hers).toBe(0);
+    await expect.poll(hers, { timeout: 20_000 }).toBe(0);
     page = await phone.newPage();
     await page.goto(`${publicBase}${schedule}`);
     await expect(page.getByRole('button', { name: 'End guest session' })).toHaveCount(0);
@@ -219,11 +230,7 @@ test.describe('the public app with no network', () => {
     test.skip(!login, 'set E2E_FIGHTER_A_EMAIL and E2E_FIGHTER_A_PASSWORD');
     const phone = await aPhone(browser);
     let page = await phone.newPage();
-    await page.goto(`${publicBase}/login`);
-    await page.getByLabel('Email', { exact: false }).first().fill(login!.email);
-    await page.locator('input[type="password"]').first().fill(login!.password);
-    await page.locator('input[type="password"]').first().press('Enter');
-    await page.waitForURL('**/me');
+    await signIn(page, login!);
     const hers = `/me/events/${event.slug}`;
     // From the menu, by taps.
     await page.locator(`a[href="${hers}"]`).first().click();
@@ -262,13 +269,10 @@ test.describe('the public app with no network', () => {
     test.skip(!login, 'set E2E_FIGHTER_A_EMAIL and E2E_FIGHTER_A_PASSWORD');
     const phone = await aPhone(browser);
     let page = await phone.newPage();
-    await page.goto(`${publicBase}/login`);
-    await page.getByLabel('Email', { exact: false }).first().fill(login!.email);
-    await page.locator('input[type="password"]').first().fill(login!.password);
-    await page.locator('input[type="password"]').first().press('Enter');
-    await page.waitForURL('**/me');
+    await signIn(page, login!);
     const logOut = page.getByRole('button', { name: 'Log out of personal space' }).first();
     await expect(logOut).toBeVisible();
+    await page.evaluate(() => navigator.serviceWorker.ready);
     await phone.setOffline(true);
     await logOut.click();
     await expect(noNetwork(page)).toBeVisible();
@@ -381,77 +385,3 @@ const organiser = (playwright: { request: typeof import('@playwright/test').requ
     ignoreHTTPSErrors: true,
     storageState: 'tests/e2e/.auth/admin.json',
   });
-
-/** Puts the account on the Event's roster: the save claims the row for whoever holds the address. */
-async function enter(api: Api, email: string) {
-  await api.ok(
-    await api.post(`events/${event.id}/persons`, {
-      data: { givenName: 'Fia', familyName: 'Offline', email },
-    }),
-  );
-}
-
-/** A published Tournament of two Fighters, their Pool bout in play, red ahead 3 to 0. */
-async function aBoutInPlay(api: Api): Promise<{ id: string }> {
-  const fighters = await ensureRoster(api, event.id, [
-    { givenName: 'Ines', familyName: 'Offline' },
-    { givenName: 'Leo', familyName: 'Offline' },
-  ]);
-  const tournament = await api.json<{ id: string }>(
-    await api.post(`events/${event.id}/tournaments`, {
-      data: { name: 'Longsword Cup', slug: 'longsword-cup', weapon: 'longsword', color: 'red' },
-    }),
-  );
-  for (const { id } of fighters)
-    await api.ok(
-      await api.post(`tournaments/${tournament.id}/registrations`, { data: { personId: id } }),
-    );
-  await api.ok(await api.post(`tournaments/${tournament.id}/publish`, { data: {} }));
-  await api.ok(
-    await api.post(`tournaments/${tournament.id}/generate-pools`, { data: { poolCount: 1 } }),
-  );
-  const [pool] = await api.json<{ matches: { id: string }[] }[]>(
-    await api.get(`tournaments/${tournament.id}/pools-with-matches`),
-  );
-  const match = pool!.matches[0];
-  // On a piste: "Live now" tells of the pistes.
-  const lice = await api.json<{ id: string }>(
-    await api.post(`events/${event.id}/lices`, { data: { name: 'Piste 1' } }),
-  );
-  await api.ok(await api.patch(`matches/${match!.id}/schedule`, { data: { liceId: lice.id } }));
-  await openForScoring(api, match!.id);
-  await api.ok(
-    await api.post(`matches/${match!.id}/exchanges`, {
-      data: {
-        clientUuid: randomUUID(),
-        sequence: 1,
-        type: 'clean',
-        occurredAt: new Date().toISOString(),
-        clockTimeMs: 4_000,
-        firstStrikerColor: 'red',
-        firstStrikeValue: 3,
-      },
-    }),
-  );
-  return match!;
-}
-
-/** A published team Tournament with one team, Lyon. */
-async function aTeam(api: Api) {
-  const tournament = await api.json<{ id: string }>(
-    await api.post(`events/${event.id}/tournaments`, {
-      data: {
-        name: 'Team Cup',
-        slug: 'team-cup',
-        weapon: 'longsword',
-        color: 'blue',
-        entrantKind: 'team',
-        teamDefaultSize: 3,
-      },
-    }),
-  );
-  await api.ok(
-    await api.post(`tournaments/${tournament.id}/teams`, { data: { name: 'Lyon', seed: 1 } }),
-  );
-  await api.ok(await api.post(`tournaments/${tournament.id}/publish`, { data: {} }));
-}

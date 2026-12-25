@@ -135,6 +135,36 @@ describe('AuthService.getMe — a login about to end is renewed early', () => {
  * a server error, because the renewed cookies are on that answer. That holds only while `/me`
  * renews the login BEFORE the reads that can fail it (ruling 295).
  */
+describe('AuthService.getMe — how old the login is', () => {
+  const tokenOf = (claims: object) => jwt.sign({ sub: USER.id, ...claims }, 'test-secret');
+  const ageOf = async (accessToken: string) => {
+    supabase.getAuthUser.mockResolvedValue(USER);
+    const service = new AuthService(
+      supabase as never,
+      { sendMagicLink: vi.fn() } as never,
+      config as never,
+      {} as never,
+      { pendingFor: vi.fn().mockResolvedValue([]) } as unknown as LegalAcceptanceService,
+      {} as never,
+    );
+    return (await service.getMe(signedIn(accessToken))).login_age_s;
+  };
+
+  const now = () => Math.floor(Date.now() / 1000);
+
+  it('counts from the sign-in, not from the token: a renewed one is no new login', async () => {
+    const amr = [{ method: 'password', timestamp: now() - 7200 }];
+    const age = await ageOf(tokenOf({ iat: now() - 10, amr }));
+    expect(age).toBeGreaterThanOrEqual(7200);
+    expect(age).toBeLessThan(7205);
+  });
+
+  it('is absent for a token that does not say when its login started', async () => {
+    for (const claims of [{}, { amr: [] }, { amr: ['password'] }, { amr: [null] }, { amr: 7 }])
+      expect(await ageOf(tokenOf(claims))).toBeUndefined();
+  });
+});
+
 describe('AuthService.getMe — the login is renewed before the reads that can fail', () => {
   it('has set the renewed cookies when the read of the platform role fails', async () => {
     const faulty = {

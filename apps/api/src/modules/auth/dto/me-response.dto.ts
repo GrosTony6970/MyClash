@@ -104,6 +104,14 @@ export class MeResponseDto {
   @ApiProperty({ type: MeUserDto, required: false })
   user?: MeUserDto;
 
+  /**
+   * How long ago this login started, in seconds, for an account or a guest; a renewal does not start it again.
+   * A phone that owes a sign-out tells by it the login that was left from one made since. An age, not a time:
+   * the phone's clock may be wrong.
+   */
+  @ApiProperty({ required: false })
+  login_age_s?: number;
+
   /** A guest's roster person. An account has none here: it may be on many rosters (ruling 298). */
   @ApiProperty({ type: MePersonDto, required: false })
   person?: MePersonDto;

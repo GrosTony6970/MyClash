@@ -170,6 +170,8 @@ describe('every door asks loginHref, and sign-in lands by afterSignIn', () => {
       'app/me/security/PasswordChangedNotice.tsx',
       'app/me/security/SessionEnded.tsx',
       'src/components/SignInWithNewPassword.tsx',
+      // The page an owed sign-out never holds.
+      'src/components/FinishSignOut.tsx',
       // A spent sign-up link: the reset tab, a fresh request, not a sign-in return.
       'app/auth/choose-password/page.tsx',
     ];

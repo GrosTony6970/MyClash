@@ -20,9 +20,13 @@ import { readOnlyModeRefusal } from '../read-only-mode';
  *
  * `auth/` passes whole, for the sign-in. Its doors that make an account or a club
  * refuse on their own (`assertNotReadOnly`, operator ruling 341).
+ *
+ * `guest-sessions/me`: a guest signs out, as an account does under `auth/`. Refused, a phone that owes that
+ * sign-out held its pages for the whole maintenance.
  */
 const ALLOWLIST = [
   '/api/v1/auth/',
+  '/api/v1/guest-sessions/me',
   '/api/v1/staff-auth/',
   '/api/v1/staff/heartbeat',
   '/api/v1/staff/attention',

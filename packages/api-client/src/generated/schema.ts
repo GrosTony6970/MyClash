@@ -11890,6 +11890,7 @@ export interface components {
       /** @enum {string} */
       type: 'claimed' | 'guest' | 'anonymous';
       user?: components['schemas']['MeUserDto'];
+      login_age_s?: number;
       person?: components['schemas']['MePersonDto'];
       admin?: components['schemas']['MeAdminDto'];
       session?: components['schemas']['MeGuestSessionDto'];
