@@ -4,7 +4,7 @@ import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { finishSignOut, owedSignOut } from '@myclash/api-client';
 import { useI18n } from '@myclash/next-i18n/client';
-import { FinishSignOut as HoldForSignOut } from '@myclash/ui';
+import { FinishSignOut as HoldForSignOut } from '@myclash/ui/finish-sign-out';
 import { getPublicApiUrl } from '../lib/api-url';
 
 /** Where a new login lands by itself, from Google: the page removes the note (`OAuthCallback`). */

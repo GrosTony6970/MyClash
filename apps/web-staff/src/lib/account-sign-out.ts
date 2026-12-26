@@ -1,4 +1,4 @@
-import { apiRequest } from '@myclash/api-client';
+import { apiRequest, isSignOutHeard, oweSignOut, settleSignOut } from '@myclash/api-client';
 
 /**
  * Sign the ACCOUNT out, then send the queue again (ruling 244a).
@@ -12,11 +12,16 @@ import { apiRequest } from '@myclash/api-client';
  * The drain runs whatever the sign-out answered: offline or refused, the bar
  * then says what is true of the queue now. It runs after a send that was in
  * flight at the tap: that one left as the account (`drainAsNewCaller`).
+ *
+ * A sign-out the server did not hear leaves the login in the browser. It is noted first, in case the tablet is
+ * closed before an answer: the next door of any of our apps ends it (`finish-sign-out.ts`).
  */
 export async function signAccountOut(
   apiUrl: string,
   engine: { drainAsNewCaller(): Promise<void> },
 ): Promise<void> {
-  await apiRequest<unknown>(apiUrl, '/api/v1/auth/logout', { method: 'POST' });
+  oweSignOut(apiUrl, { login: 'account', at: Date.now() });
+  const answer = await apiRequest<unknown>(apiUrl, '/api/v1/auth/logout', { method: 'POST' });
+  if (isSignOutHeard(answer)) settleSignOut('account');
   await engine.drainAsNewCaller();
 }

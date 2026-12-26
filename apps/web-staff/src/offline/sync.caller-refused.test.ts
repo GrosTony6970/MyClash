@@ -265,6 +265,34 @@ describe('the button that signs the account out (ruling 244a)', () => {
     expect(order).toEqual(['drain after 1']);
   });
 
+  // Tapped as the network went: the next door of any of our apps ends the login (`finish-sign-out.ts`).
+  it('notes a sign-out the server did not hear, and forgets the note at one it heard', async () => {
+    const jar: string[] = [];
+    vi.stubGlobal('window', { location: { hostname: 'staff.example.org', protocol: 'https:' } });
+    vi.stubGlobal('document', {
+      get cookie() {
+        return jar.at(-1) ?? '';
+      },
+      set cookie(value: string) {
+        jar.push(value);
+      },
+    });
+    const engine = { drainAsNewCaller: vi.fn(async () => undefined) };
+    stubLogout(503);
+    const tapped = signAccountOut('', engine);
+    expect(jar, 'before any answer: the tablet may be closed').toHaveLength(1);
+    await tapped;
+    expect(jar).toEqual([
+      expect.stringMatching(
+        /^mc_signed_out=\d{13}; Path=\/; Max-Age=2592000; .*Domain=example\.org;/,
+      ),
+    ]);
+    stubLogout(200);
+    await signAccountOut('', engine);
+    expect(jar.at(-1)).toMatch(/^mc_signed_out=; .*Max-Age=0; .*Domain=example\.org;/);
+    expect(jar.some((cookie) => cookie.startsWith('mc_guest_left'))).toBe(false);
+  });
+
   it('sends the queue again when the sign-out did not get through: the bar says what is true', async () => {
     stubLogout(503);
     const engine = { drainAsNewCaller: vi.fn(async () => undefined) };

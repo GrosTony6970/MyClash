@@ -288,6 +288,16 @@ describe('a static file', () => {
 });
 
 describe('a request of the API', () => {
+  // Measured in Chromium and WebKit: a request the page gave up on goes on in the worker, and its answer
+  // still changes the cookies. Anna's late sign-out ended the session Ben had just made.
+  it.each(['/api/v1/me', '/api/v1/auth/logout', '/api/v1/staff-auth/logout'])(
+    '%s is left to the page, which alone can end it',
+    (path) => {
+      expect(sw.ask(path, 'cors')).toBeUndefined();
+      expect(sw.asked).not.toContain(path);
+    },
+  );
+
   it('is never kept, and with no network is the 503 the pad reads as "no network"', async () => {
     sw.network.set('/api/v1/matches/bout-1', () => new Response('{"id":"bout-1"}'));
     await sw.ask('/api/v1/matches/bout-1', 'cors');

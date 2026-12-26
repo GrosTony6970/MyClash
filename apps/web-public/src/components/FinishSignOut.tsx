@@ -4,7 +4,7 @@ import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { finishSignOut, owedSignOut } from '@myclash/api-client';
 import { useI18n } from '@myclash/next-i18n/client';
-import { FinishSignOut as HoldForSignOut } from '@myclash/ui';
+import { FinishSignOut as HoldForSignOut } from '@myclash/ui/finish-sign-out';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { isDisplayRoute } from '@/lib/display-routes';
 import { forgetKept } from './me/schedule-copy';
@@ -13,7 +13,7 @@ import { forgetKept } from './me/schedule-copy';
 const NEW_LOGIN = ['/auth/signed-in', '/auth/oauth/callback'];
 
 const isOwed = () => owedSignOut() !== null;
-const finish = () => finishSignOut(getPublicApiUrl(), forgetKept);
+const finish = () => finishSignOut(getPublicApiUrl(), { forget: forgetKept });
 
 /** Ends a sign-out made with no network before a page of this app works (`FinishSignOut` of `@myclash/ui`). */
 export function FinishSignOut({ children }: { children: ReactNode }) {

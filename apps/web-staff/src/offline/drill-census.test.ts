@@ -124,7 +124,7 @@ const EXPECTED: Record<string, string> = {
   // open: the sign-in, and the sign-out of the Event's banner.
   'app/login/MagicLinkForm.tsx': 'api.post 1',
   'app/login/useStaffPinLogin.ts': 'api.post 1',
-  'src/components/EventBanner.tsx': 'api.post 1',
+  'src/lib/pin-sign-out.ts': 'apiRequest 1',
 };
 
 describe('the requests of the pad, and the offline drill', () => {

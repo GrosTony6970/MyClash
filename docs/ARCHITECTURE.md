@@ -171,8 +171,16 @@ file with no build step) puts each address in one of three groups (`groupOf`):
   the public app and of the organisers' app, holds every page but the TV screens until that login is ended: at a load,
   at a move, when the window is looked at again, and every 5 seconds (the sign-in forms are let go when the server
   fails: a sign-in there replaces that login). Meanwhile that page renews no login (`renewLogin`), and what reads `/me`
-  ends with the page: `/me` renews too. The staff app holds no page: opened first, it still has that login, and its
-  own "Sign that account out" notes nothing. With no
+  ends with the page: `/me` renews too. The staff app does the same at its doors alone
+  (`apps/web-staff/src/lib/finish-sign-out.ts`): the start page, the list of pistes, the desks and the sign-in. A piste's
+  page and a bout's are never held, never loaded again and never ask. A door waits 5 seconds at most for each
+  request, ends one whose time is up, and opens when the server is in trouble; it asks again behind the page, but not
+  beside a PIN sign-in (`whileSigningIn`). The worker leaves `/me` and the two sign-outs to the page: a request the page
+  gave up on went on there, and its answer still changed who was signed in. Its own
+  "Sign that account out" notes a sign-out the server did not hear, and so does the "Log out" of a PIN session
+  (`pin-sign-out.ts`, `mc_staff_left` on that host), which the doors of the staff app alone end, with no question to
+  `/me`: the PIN sign-in on that host removes the note. Hits that were not
+  sent then wait for the next sign-in. With no
   network at all the page shows. `/me` is asked first: it says how old the login is (`login_age_s`, from GoTrue's `amr`,
   which a renewal keeps), and one younger than the sign-out, made since in another app, stays.
 - **Deploys and age.** The root layout registers `/sw.js?v=<commit served>` on every page but the TV screens

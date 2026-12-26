@@ -261,14 +261,14 @@ describe('the screens of the pad', () => {
   const read = (...path: string[]) => readFileSync(join(__dirname, '..', '..', ...path), 'utf8');
   const list = read('app', 'lices', 'page.tsx');
 
-  it('the app, the PIN sign-in and the sign-in by link all land as an arrival', () => {
+  it('the app and the PIN sign-in land as an arrival; the link leads to the organisers` app', () => {
     expect(read('app', 'page.tsx')).toContain(
       "router.replace(decision.kind === 'allow' ? arrivalPathForRole(job) : '/login');",
     );
     expect(read('app', 'login', 'useStaffPinLogin.ts')).toContain(
       'window.location.href = arrivalPathForRole(me?.account?.role);',
     );
-    expect(read('app', 'login', 'MagicLinkForm.tsx')).toContain('redirectTo: PISTES_ON_ARRIVAL,');
+    expect(read('app', 'login', 'MagicLinkForm.tsx')).not.toContain('PISTES_ON_ARRIVAL');
   });
 
   it('the list checks the last piste against the pistes the server gave for this sign-in', () => {
@@ -284,7 +284,7 @@ describe('the screens of the pad', () => {
       /if \(open\) \{\s+leaving = true;\s+router\.replace\(`\/lices\/\$\{open\}`\);\s+return;\s+\}/,
     );
     expect(list).toContain("if (arriving) router.replace('/lices');");
-    expect(list).toContain('if (!leaving) setLoading(false);');
+    expect(list).toContain('if (!leaving && !page.signal.aborted) setLoading(false);');
   });
 
   // Not at the tap of a card alone: the Back of a bout and a link open a piste too.
@@ -319,13 +319,20 @@ describe('the screens of the pad', () => {
 
   it('the PIN sign-in tells it too: a desk account never opens the list of pistes', () => {
     expect(read('app', 'login', 'useStaffPinLogin.ts')).toMatch(
-      /const me = await signIn\([^)]*\);\s+(\/\/[^\n]*\s+)*signedInAs\(pisteHolder\(me, null\)\);/,
+      /const me = await whileSigningIn\(\(\) =>\s+signIn\([^)]*\),\s+\);\s+(\/\/[^\n]*\s+)*signedInAs\(pisteHolder\(me, null\)\);/,
     );
   });
 
-  it('the sign-out of the Event banner forgets the piste', () => {
+  // Before the page changes: the next door would end the session just made.
+  it('the PIN sign-in takes the place of a session whose sign-out is owed, and only once it is made', () => {
+    expect(read('app', 'login', 'useStaffPinLogin.ts')).toMatch(
+      /const me = await api\.post<StaffMe>\([^;]+;\s+(\/\/[^\n]*\s+)*settleSignOut\('staff'\);/,
+    );
+  });
+
+  it('the sign-out of the Event banner notes itself, and forgets the piste', () => {
     expect(read('src', 'components', 'EventBanner.tsx')).toMatch(
-      /forgetPiste\(\);\s+router\.replace\(signInPath\(pathname \?\? ''\)\);/,
+      /await signPinOut\(getApiUrl\(\)\);[\s\S]+?forgetPiste\(\);\s+router\.replace\(signInPath\(pathname \?\? ''\)\);/,
     );
   });
 });

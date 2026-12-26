@@ -5,10 +5,17 @@
  * A cookie for each kind of login, that reaches as far as that login does. An account's serves the public app,
  * the organisers' app and the staff app: kept for one of them, the next person who opened another one was signed
  * in as the person who left. A guest's is of the public app's own host: an app that cannot see it must not
- * settle it. The note says when the person left, on this browser's clock, and names nobody.
+ * settle it. A PIN session is of the host the staff app was opened on, and that app alone asks for its note. The
+ * note says when the person left, on this browser's clock, and names nobody.
  */
-const NAMES = { account: 'mc_signed_out', guest: 'mc_guest_left' } as const;
+const NAMES = {
+  account: 'mc_signed_out',
+  guest: 'mc_guest_left',
+  staff: 'mc_staff_left',
+} as const;
 export type LoginKind = keyof typeof NAMES;
+/** What `/me` answers for. The staff app names its own two. */
+const OF_A_PERSON: readonly LoginKind[] = ['account', 'guest'];
 /** As long as a login can still be renewed. Safari keeps what a page writes 7 days at most. */
 const KEPT_S = 30 * 24 * 3600;
 
@@ -32,10 +39,10 @@ function noted(login: LoginKind): OwedSignOut | null {
   return at ? { login, at: Number(at) } : null;
 }
 
-/** The sign-out that is owed, or null: an account's first, then a guest's. */
-export function owedSignOut(): OwedSignOut | null {
+/** The sign-out that is owed, or null: the first of `logins` that has one. */
+export function owedSignOut(logins: readonly LoginKind[] = OF_A_PERSON): OwedSignOut | null {
   if (typeof document === 'undefined') return null;
-  return noted('account') ?? noted('guest');
+  return logins.map(noted).find((owed) => owed !== null) ?? null;
 }
 
 function write(login: LoginKind, value: string, seconds: number, domain?: string): void {
@@ -56,7 +63,8 @@ function write(login: LoginKind, value: string, seconds: number, domain?: string
  */
 export function oweSignOut(apiUrl: string, { login, at }: OwedSignOut): void {
   if (typeof document === 'undefined') return;
-  const api = new URL(apiUrl).hostname;
+  // The staff app asks its own host, with a relative address.
+  const api = apiUrl ? new URL(apiUrl).hostname : window.location.hostname;
   const shared = domains().filter((domain) => api === domain || api.endsWith(`.${domain}`));
   for (const domain of login === 'account' ? [...shared.reverse(), undefined] : [undefined]) {
     write(login, String(at), KEPT_S, domain);
@@ -65,24 +73,30 @@ export function oweSignOut(apiUrl: string, { login, at }: OwedSignOut): void {
 }
 
 /**
- * No sign-out is owed any more: of that login, or of any, as a sign-in says. Removed wherever an app of ours may
+ * No sign-out is owed any more: of that login, or of an account and of a guest, whose place a sign-in takes. Removed wherever an app of ours may
  * have written it: a note that stays would end a login, and load the page again, without end.
  */
 export function settleSignOut(login?: LoginKind): void {
   if (typeof document === 'undefined') return;
-  for (const one of login ? [login] : (['account', 'guest'] as const))
+  for (const one of login ? [login] : OF_A_PERSON)
     for (const domain of [undefined, ...domains()]) write(one, '', 0, domain);
 }
 
-let isEnding = false;
+let endings = 0;
 
 /**
- * `finishSignOut` has started in this page. The staff app never does: its queue renews a login as before. Not
- * covered: another tab, open and not looked at yet, whose renewal crosses the sign-out.
+ * Counts `work`, a `finishSignOut`, for as long as it runs: at any other time a login is renewed as before, so a
+ * note that stays never stops the pad's queue. Not covered: a renewal already on its way when `work` starts, or
+ * asked by another tab, whose answer lands after the sign-out.
  */
-export function startEnding(): void {
-  isEnding = true;
+export async function whileEnding<T>(work: () => Promise<T>): Promise<T> {
+  endings += 1;
+  try {
+    return await work();
+  } finally {
+    endings -= 1;
+  }
 }
 
 /** This page is ending the login that was left: nothing may renew it meanwhile. */
-export const isEndingLogin = () => isEnding && owedSignOut() !== null;
+export const isEndingLogin = () => endings > 0 && owedSignOut() !== null;

@@ -121,10 +121,18 @@ describe('apiRequest renews the login once on a 401, then retries once', () => {
     expect(calls).toHaveLength(1);
   });
 
-  it('answers the first 401 when /me cannot be reached', async () => {
-    const calls = stubFetch(EXPIRED, () => {
+  // The network went between the two: "your session has expired" would be a guess.
+  it('sends the request again when /me cannot be reached, and answers what that one meets', async () => {
+    const noNetwork = () => {
       throw new TypeError('Failed to fetch');
-    });
+    };
+    const calls = stubFetch(EXPIRED, noNetwork, noNetwork);
+    expect(await apiRequest(API, '/api/v1/a')).toEqual({ ok: false, kind: 'network' });
+    expect(calls).toHaveLength(3);
+  });
+
+  it('answers the first 401 when a page of the wifi answers in the place of /me', async () => {
+    const calls = stubFetch(EXPIRED, () => new Response('<html>Accept our terms</html>'));
     const result = await apiRequest(API, '/api/v1/a');
     expect(result).toMatchObject({ ok: false, kind: 'unauthenticated', status: 401 });
     expect(calls).toHaveLength(2);

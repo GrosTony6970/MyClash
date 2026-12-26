@@ -46,7 +46,8 @@ export const scoring = {
     },
     // The email form: whose it is, and the way back from "check your email".
     accountAccess: 'MyClash account',
-    accountAccessHint: 'For organisers. A volunteer signs in with the PIN, above.',
+    accountAccessHint:
+      'For organisers. The link opens the organisers’ app. A volunteer signs in with the PIN, above.',
     useAnotherAddress: 'Use another address',
     // Hits the tablet still holds, said where a session that ended lands.
     unsentOne:

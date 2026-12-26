@@ -1,13 +1,13 @@
 /**
  * The ONE way a login ends in a browser: web-admin and web-public both leave through `leaveLogin`, and
- * their root layouts finish what it could not (`finishSignOut`, drawn by `FinishSignOut` of `@myclash/ui`).
+ * their root layouts, and web-staff's, finish what it could not (`finishSignOut`, drawn by `FinishSignOut` of `@myclash/ui`).
  */
 import { fetchMe } from './me';
 import {
   owedSignOut,
   oweSignOut,
   settleSignOut,
-  startEnding,
+  whileEnding,
   type LoginKind,
   type OwedSignOut,
 } from './owed-note';
@@ -15,17 +15,18 @@ import { apiRequest, type ApiResult } from './request';
 
 /** How long a sign-out waits for the server: the page changes all the same. */
 const SIGN_OUT_WAIT_MS = 5_000;
-/** How long `finishSignOut` waits for each request: cut sooner, a server that is only slow would never be heard. */
+/** How long `finishSignOut` waits for each request, unless the app says: cut sooner, a server that is only slow would never be heard. */
 const FINISH_WAIT_MS = 30_000;
 
 /** The request that ends each kind of login. */
 const ENDS: Record<LoginKind, { method: string; path: string }> = {
   account: { method: 'POST', path: '/api/v1/auth/logout' },
   guest: { method: 'DELETE', path: '/api/v1/guest-sessions/me' },
+  staff: { method: 'POST', path: '/api/v1/staff-auth/logout' },
 };
 
 /** The server ended the login, or knows of none to end. */
-const isEnded = (answer: ApiResult<unknown>) =>
+export const isSignOutHeard = (answer: ApiResult<unknown>) =>
   answer.ok || (answer.kind === 'unauthenticated' && answer.status === 401);
 
 const nothingKept = () => undefined;
@@ -46,7 +47,7 @@ export async function leaveLogin(
   const mine: OwedSignOut = { login, at: Date.now() };
   let ended = false;
   const over = apiRequest<unknown>(apiUrl, path, { method, keepalive: true }).then((result) => {
-    if (!isEnded(result)) return;
+    if (!isSignOutHeard(result)) return;
     ended = true;
     settleSignOut(login);
   });
@@ -77,17 +78,42 @@ export type SignOutEnd = 'ended' | 'not-owed' | 'no-network' | 'failed';
  */
 export async function finishSignOut(
   apiUrl: string,
-  forget: () => void = nothingKept,
+  asked: { forget?: () => void; waitMs?: number; logins?: readonly LoginKind[] } = {},
 ): Promise<SignOutEnd> {
-  const owed = owedSignOut();
-  if (owed === null) return 'not-owed';
-  startEnding();
-  const wait = () => AbortSignal.timeout(FINISH_WAIT_MS);
-  const { login: left, at } = owed;
+  const owed = owedSignOut(asked.logins);
+  const { forget = nothingKept, waitMs = FINISH_WAIT_MS } = asked;
+  return owed === null ? 'not-owed' : whileEnding(() => endOwed(apiUrl, owed, forget, waitMs));
+}
+
+async function endOwed(
+  apiUrl: string,
+  owed: OwedSignOut,
+  forget: () => void,
+  waitMs: number,
+): Promise<SignOutEnd> {
+  const wait = () => AbortSignal.timeout(waitMs);
+  const { login: left } = owed;
+  // `/me` knows no PIN. The staff app lets no PIN sign-in run beside this (`whileSigningIn`).
+  const other = left === 'staff' ? null : await whoIsThere(apiUrl, owed, wait());
+  if (other !== null) return other;
+  const { method, path } = ENDS[left];
+  const answer = await apiRequest<unknown>(apiUrl, path, { method, signal: wait() });
+  if (!isSignOutHeard(answer)) return 'failed';
+  settleSignOut(left);
+  // What this page has brought back since goes too.
+  forget();
+  return 'ended';
+}
+
+/** Null when it is still the person who left; else why there is nothing to end now. */
+async function whoIsThere(
+  apiUrl: string,
+  { login: left, at }: OwedSignOut,
+  signal: AbortSignal,
+): Promise<SignOutEnd | null> {
   const leftAgo = (Date.now() - at) / 1000;
-  const me = await fetchMe(apiUrl, { signal: wait() });
-  const still = owedSignOut();
-  if (still?.login !== left || still.at !== at) return 'not-owed';
+  const me = await fetchMe(apiUrl, { signal });
+  if (owedSignOut([left])?.at !== at) return 'not-owed';
   if (!me.ok) return me.kind === 'network' ? 'no-network' : 'failed';
   const { type, login_age_s: age = Infinity } = me.data;
   // The age is in whole seconds, one off at most: a login made just before she left is hers.
@@ -97,15 +123,7 @@ export async function finishSignOut(
     left === 'guest'
       ? type === 'claimed' || (type === 'guest' && isYounger)
       : type === 'claimed' && isYounger;
-  if (isAnother) {
-    settleSignOut(left);
-    return 'not-owed';
-  }
-  const { method, path } = ENDS[left];
-  const answer = await apiRequest<unknown>(apiUrl, path, { method, signal: wait() });
-  if (!isEnded(answer)) return 'failed';
+  if (!isAnother) return null;
   settleSignOut(left);
-  // What this page has brought back since goes too.
-  forget();
-  return 'ended';
+  return 'not-owed';
 }

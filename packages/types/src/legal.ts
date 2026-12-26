@@ -54,8 +54,8 @@ export const LEGAL_POLICIES: Readonly<Record<LegalDocumentKind, LegalPolicy>> = 
   },
   privacy: {
     kind: 'privacy',
-    // 2026-12-25: §9 lists `mc_signed_out` and `mc_guest_left`, the notes of a
-    // sign-out made with no network. Bumped: cookies the text did not state.
+    // 2026-12-25: §9 lists `mc_signed_out`, `mc_guest_left` and `mc_staff_left`,
+    // the notes of a sign-out made with no network. Bumped: cookies the text did not state.
     //
     // 2026-12-24: §9.1 says what a phone keeps so that MyClash opens with no
     // network (copies of the event pages opened, the pass, the schedule, the list

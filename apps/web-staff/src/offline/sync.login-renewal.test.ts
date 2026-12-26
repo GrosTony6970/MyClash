@@ -11,6 +11,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import 'fake-indexeddb/auto';
 import { db } from './db';
+import { offlineResponse } from './failure-kind';
 import { enqueue } from './outbox';
 import { SyncEngine, type SyncState } from './sync';
 
@@ -103,6 +104,29 @@ describe('drain — a 401 on a queued hit', () => {
       'uuid-3',
     ]);
     expect(last).toMatchObject({ status: 'idle', pendingCount: 0 });
+  });
+
+  // "Signed out" would take the crew off the bout, to a sign-in screen that cannot work.
+  it('says "offline", not "signed out", when the network goes as it renews', async () => {
+    await addHit(1, 'uuid-1');
+    let isReached = true;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation((url: string) => {
+        // The worker leaves `/me` to the page, where a dead network throws; it answers a hit itself.
+        if (url === `${API_URL}/api/v1/me`) {
+          isReached = false;
+          return Promise.reject(new TypeError('Failed to fetch'));
+        }
+        return Promise.resolve(
+          isReached ? new Response(JSON.stringify(NO_SESSION), { status: 401 }) : offlineResponse(),
+        );
+      }),
+    );
+
+    const last = await drainWatched(new SyncEngine(API_URL));
+
+    expect(last).toMatchObject({ status: 'offline', pendingCount: 1 });
   });
 
   it('renews for a card as for a hit', async () => {

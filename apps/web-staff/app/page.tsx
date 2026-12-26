@@ -40,14 +40,10 @@ export default function RootPage() {
   const [unchecked, setUnchecked] = useState(false);
 
   useEffect(() => {
+    const page = new AbortController();
     void (async () => {
-      const { staff, account } = await readSessions(apiUrl);
-      const decision = resolveStaffSession(
-        staff.ok,
-        account?.ok ? account.data : null,
-        answeredFault(account),
-        neverLanded(staff) || neverLanded(account),
-      );
+      const { staff, decision } = await readSessions(apiUrl, page.signal);
+      if (page.signal.aborted) return;
       // A `/me` that answered a fault is not a signed-out session (ruling 295a).
       if (decision.kind === 'unverified') {
         setUnchecked(true);
@@ -61,6 +57,7 @@ export default function RootPage() {
       const job = staff.ok ? staff.data.account?.role : undefined;
       router.replace(decision.kind === 'allow' ? arrivalPathForRole(job) : '/login');
     })();
+    return () => page.abort();
   }, [apiUrl, router]);
 
   if (unchecked) return <SessionUnchecked t={t} />;
@@ -82,12 +79,23 @@ export default function RootPage() {
   );
 }
 
-/** Both sessions: the PIN one first, with its job (`account.role`), and `/me` only without it. */
-async function readSessions(apiUrl: string) {
+/**
+ * Both sessions: the PIN one first, with its job (`account.role`), and `/me` only without it.
+ *
+ * `signal` is the page's. Held for a sign-out (`FinishSignOut`), it must not lead on as the person who left, and
+ * an answer of `/me`, which renews a login, must not bring that login back.
+ */
+async function readSessions(apiUrl: string, signal: AbortSignal) {
   const staff = await apiRequest<{ account?: { role?: unknown } }>(apiUrl, '/api/v1/staff-auth/me');
   // Only asked when there is no PIN session — the common pad case answers on the first call.
-  const account = staff.ok ? null : await fetchMe(apiUrl);
-  return { staff, account };
+  const account = staff.ok ? null : await fetchMe(apiUrl, { signal });
+  const decision = resolveStaffSession(
+    staff.ok,
+    account?.ok ? account.data : null,
+    answeredFault(account),
+    neverLanded(staff) || neverLanded(account),
+  );
+  return { staff, decision };
 }
 
 /** `/me` answered a fault: the page could not check, and says so with the one way on. */

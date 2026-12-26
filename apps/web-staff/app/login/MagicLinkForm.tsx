@@ -5,7 +5,6 @@ import { useState } from 'react';
 import { useI18n } from '@myclash/next-i18n/client';
 import { failureFromError } from '@myclash/api-client';
 import { api } from '../../src/lib/api';
-import { PISTES_ON_ARRIVAL } from '../../src/lib/last-piste';
 import { magicLinkFailureKey } from '../../src/lib/sign-in-failure';
 import { FormError, LabelledInput, SubmitButton } from './fields';
 
@@ -15,6 +14,9 @@ import { FormError, LabelledInput, SubmitButton } from './fields';
  * The organiser's door, not the volunteer's: an event staff PIN account has no
  * email and cannot use this. Kept beside the PIN form because an organiser
  * arriving at the staff app should not have to find a different host.
+ *
+ * The link opens the organisers' app, where she opens the bout to score: the
+ * pistes of this app open with a PIN alone.
  *
  * Owns its own "check your email" state, which is why it renders that screen
  * itself rather than lifting a `submitted` flag into the page — the PIN form
@@ -35,7 +37,7 @@ export function MagicLinkForm() {
       await api.post('/api/v1/auth/magic-link', {
         email,
         type: 'login',
-        redirectTo: PISTES_ON_ARRIVAL,
+        redirectTo: '/dashboard',
       });
       setSubmitted(true);
     } catch (err) {

@@ -242,7 +242,8 @@ async function signedIn(
   username: string,
 ): Promise<{ context: BrowserContext; page: Page; staffApi: Api }> {
   const context = await browser.newContext({
-    baseURL: runContext().baseURL,
+    // The PIN session is of the host the desks are opened on, which may be their own.
+    baseURL: new URL(staffBase()).origin,
     storageState: undefined,
     ignoreHTTPSErrors: true,
     locale: 'en-US',

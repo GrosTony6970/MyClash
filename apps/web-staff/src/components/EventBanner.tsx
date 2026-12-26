@@ -3,10 +3,11 @@
 import { useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useI18n } from '@myclash/next-i18n/client';
-import { api } from '../lib/api';
+import { getApiUrl } from '../lib/api-url';
 import { useRememberedEvent } from '../lib/last-event';
 import { forgetPiste } from '../lib/last-piste';
 import { signInPath } from '../lib/nav';
+import { signPinOut } from '../lib/pin-sign-out';
 import { eventKindTone, type EventKindTone } from '../lib/event-kind-badge';
 import { useStaffSession } from './StaffScreen';
 
@@ -163,12 +164,9 @@ function LogoutConfirm({ onCancel }: { onCancel: () => void }) {
 
   async function logout() {
     setLeaving(true);
-    try {
-      await api.post('/api/v1/staff-auth/logout');
-    } catch {
-      // The route is public and idempotent, and the cookie is server-bound.
-      // A network failure still belongs at the login screen.
-    }
+    // It never throws: with no answer the sign-out is noted, and the tablet
+    // still belongs at the login screen.
+    await signPinOut(getApiUrl());
     // The next person on this tablet starts from the list of pistes.
     forgetPiste();
     router.replace(signInPath(pathname ?? ''));
