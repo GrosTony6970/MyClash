@@ -4,7 +4,7 @@
  * Strategy:
  *   - The shells and every static file they name: kept at install
  *   - _next/static: cache-first (immutable, content-hashed filenames)
- *   - API calls: network-first, offline → 503 JSON
+ *   - API calls: network-first, offline → 503 JSON (but `PAGE_ASKS_ITSELF`)
  *   - Navigation: network-first, offline → the copy of that address, then the
  *     shell of its route, then the start page, then the offline page
  *
@@ -57,6 +57,14 @@ const SHELL_ID = '_';
 
 /** The routes whose address holds an id: one shell each. */
 const SHELL_ROUTES = ['matches', 'lices'];
+
+/**
+ * What changes who is signed in, by its answer alone: `/me` renews a login, the two others end one. The page
+ * gives up on each after a time (`src/lib/finish-sign-out.ts`, `pin-sign-out.ts`). A browser does not tell the
+ * worker so: its own request went on, and Anna's sign-out, heard 20 seconds late, ended Ben's session. So the page
+ * asks these itself. With no network they throw there, as in a browser with no worker.
+ */
+const PAGE_ASKS_ITSELF = ['/api/v1/me', '/api/v1/auth/logout', '/api/v1/staff-auth/logout'];
 
 /** Shell URLs to precache on install. */
 const SHELL_URLS = [
@@ -206,6 +214,8 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin && !url.pathname.startsWith('/_next/')) {
     return;
   }
+
+  if (PAGE_ASKS_ITSELF.includes(url.pathname)) return;
 
   // API calls: network-first, offline → structured error
   if (url.pathname.startsWith('/api/')) {

@@ -5,7 +5,7 @@
  * turns the one into the other (the API's `AuthService.getMe`, the one route that takes a reply
  * to set cookies on). Paul taps Follow after lunch: his hour is up, the tap answers 401, and
  * until this he had to reload the page. Now the client asks `/me` once and, when it answers
- * `claimed` (or a server error, see `renewLogin`), sends the same request again — once. A second
+ * `claimed` (or a server error, or nobody answers: see `renewLogin`), sends the same request again — once. A second
  * 401 is the answer.
  *
  * `apiRequest` (web-admin, web-public) and `createApiClient` (web-staff) both fetch through
@@ -55,6 +55,10 @@ let renewing: Promise<boolean> | null = null;
  * fault of those reads (a server error since ruling 295) still carries the renewed cookies. Read
  * as "login not back", it showed a false refusal. A login that did not come back answers 401 again.
  *
+ * And when nobody answers at all: nobody said that the login is over. The network went as the pad renewed it, and
+ * the first 401 told the crew "signed out" and closed the bout; sent again, the hit meets the same dead network
+ * and the pad says "offline".
+ *
  * Exported for a request `fetch` cannot make: web-public's photo upload goes through
  * `XMLHttpRequest` for its progress, and renews through here (`send-queue.ts` `photoSender`).
  */
@@ -64,6 +68,7 @@ export function renewLogin(baseUrl: string): Promise<boolean> {
     .then(
       async (res) =>
         res.status >= 500 || (res.ok && ((await res.json()) as MeSession).type === 'claimed'),
+      () => true,
     )
     .catch(() => false)
     .finally(() => {
