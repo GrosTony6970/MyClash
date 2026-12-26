@@ -1,6 +1,6 @@
 # The ceremony screen: the referee presents the Fighters — design
 
-Date: 2026-12-26. Status: **checked by an independent reader, waiting for the operator's approval**. Second piece of the track
+Date: 2026-12-26. Status: **approved by the operator on 2026-12-26** ("Yes design approved"), not built. Second piece of the track
 "motion and moments" (the first is `archive/specs/2026-12-25-motion-layer-design.md`). Rulings 1822 to
 1849 belong to it; the ones taken here are in the two tables below.
 
