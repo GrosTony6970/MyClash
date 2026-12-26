@@ -2,11 +2,12 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '@myclash/next-i18n/client';
-import { failureFromError } from '@myclash/api-client';
+import { failureFromError, settleSignOut } from '@myclash/api-client';
 import { api } from '../../src/lib/api';
 import { resolveSelectedEvent, type PickerEvent } from '../../src/components/picker-events';
 import { usePickerEvents } from '../../src/lib/usePickerEvents';
 import { rememberEvent, useRememberedEvent } from '../../src/lib/last-event';
+import { whileSigningIn } from '../../src/lib/finish-sign-out';
 import { arrivalPathForRole } from '../../src/lib/landing';
 import { pisteHolder, signedInAs } from '../../src/lib/last-piste';
 import { missingBeforeSignIn, pinLoginFailureKey } from '../../src/lib/sign-in-failure';
@@ -52,7 +53,9 @@ export function useStaffPinLogin(linkedEvent: string, linkedUsername: string) {
     setLoading(true);
     setError(null);
     try {
-      const me = await signIn(event.eventSlugOrCode, event.selected, username, pin);
+      const me = await whileSigningIn(() =>
+        signIn(event.eventSlugOrCode, event.selected, username, pin),
+      );
       // A desk or gear account never opens the list of pistes: the tablet
       // learns here that another person has it now.
       signedInAs(pisteHolder(me, null));
@@ -89,6 +92,8 @@ async function signIn(
     username,
     pin,
   });
+  // This session took the place of one whose sign-out is owed (`pin-sign-out.ts`).
+  settleSignOut('staff');
   if (selected) rememberEvent({ id: selected.id, slug: selected.slug, name: selected.name });
   return me;
 }

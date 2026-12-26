@@ -129,6 +129,21 @@ describe('the note of a guest', () => {
   });
 });
 
+describe('the note of a PIN session', () => {
+  const STAFF = 'https://staff.example.org';
+  it('is of the one host its session is of, and is asked for by name', () => {
+    at(STAFF);
+    oweSignOut('', { login: 'staff', at: AT });
+    expect([...kept.keys()]).toEqual(['mc_staff_left staff.example.org host']);
+    // The organisers' app holds no page for it, and an account's sign-in does not take its place.
+    expect(owedSignOut()).toBeNull();
+    settleSignOut();
+    expect(owedSignOut(['staff', 'account'])).toEqual({ login: 'staff', at: AT });
+    settleSignOut('staff');
+    expect(kept.size).toBe(0);
+  });
+});
+
 describe('reading it', () => {
   const [account, guest] = [
     { login: 'account', at: AT },

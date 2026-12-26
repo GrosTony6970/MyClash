@@ -4,11 +4,12 @@ import { join } from 'node:path';
 import { act, createElement, useEffect, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { oweSignOut, owedSignOut, settleSignOut } from '@myclash/api-client';
+import { oweSignOut, owedSignOut, settleSignOut, type LoginKind } from '@myclash/api-client';
 import LicePickerPage from '../../app/lices/page';
 import RootPage from '../../app/page';
 import { I18nProvider } from '../i18n/I18nProvider';
 import { offlineResponse } from '../offline/failure-kind';
+import { whileSigningIn } from '../lib/finish-sign-out';
 import { FinishSignOut } from './FinishSignOut';
 
 /**
@@ -78,6 +79,7 @@ afterEach(async () => {
   // A door that still asks is heard out: the next test has its own.
   await vi.advanceTimersByTimeAsync(20_000);
   settleSignOut();
+  settleSignOut('staff');
   vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -191,6 +193,124 @@ it('two doors, one after the other, ask once between them', async () => {
   expect(asked).toEqual(['GET me', 'POST auth/logout']);
   expect(container.textContent).toBe('A page');
   expect(reload).not.toHaveBeenCalled();
+});
+
+/** Anna tapped "Log out" of a PIN session with no network. */
+describe('a door, with the sign-out of a PIN session that is owed', () => {
+  const left = (...logins: LoginKind[]) => {
+    settleSignOut();
+    for (const login of logins) oweSignOut('', { login, at: Date.now() - LEFT_AGO * 1000 });
+  };
+  const isOwed = (login: LoginKind) => owedSignOut([login]) !== null;
+
+  it.each(['/', '/lices', '/desk', '/gear', '/photos', '/staff/desk'])(
+    '%s ends it before it works, then is loaded again; no account is asked about, or ended',
+    async (door) => {
+      left('staff');
+      await open(door);
+      expect(asked).toEqual(['POST staff-auth/logout']);
+      expect(pageAsked).not.toHaveBeenCalled();
+      expect(reload).toHaveBeenCalledTimes(1);
+      expect(isOwed('staff')).toBe(false);
+    },
+  );
+
+  it('the sign-in ends it, and is not loaded again: a PIN is being typed', async () => {
+    left('staff');
+    await open('/login');
+    expect(asked).toEqual(['POST staff-auth/logout']);
+    expect(container.textContent).toBe('A page');
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it('opens with no network, and a page drawn for her meanwhile is loaded again once it is done', async () => {
+    left('staff');
+    network = 'none';
+    await open('/desk');
+    expect(container.textContent).toBe('A page');
+    network = 'good';
+    await wait(5_000);
+    expect(isOwed('staff')).toBe(false);
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('ends both when an account was left too', async () => {
+    left('staff', 'account');
+    await open('/login');
+    expect(asked).toEqual(['POST staff-auth/logout', 'GET me', 'POST auth/logout']);
+    expect(isOwed('staff') || isOwed('account')).toBe(false);
+  });
+
+  it('waits 5 seconds once on a wifi with no internet, though two are owed', async () => {
+    left('staff', 'account');
+    network = 'hangs';
+    await open('/');
+    await wait(5_000);
+    expect(container.textContent).toBe('A page');
+    expect(asked).toEqual(['POST staff-auth/logout']);
+  });
+
+  it('loads her page again when the account cannot be ended yet, and asks for it there', async () => {
+    left('staff', 'account');
+    vi.mocked(fetch).mockImplementation(async (url) =>
+      String(url).includes('staff-auth')
+        ? Response.json({ ok: true })
+        : new Response('{}', { status: 500 }),
+    );
+    await open('/desk');
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(isOwed('staff')).toBe(false);
+    expect(isOwed('account')).toBe(true);
+  });
+
+  // Heard after his sign-in, her sign-out would take Ben's session out of the tablet.
+  it('a PIN sign-in waits for a sign-out on its way, and none starts before its answer', async () => {
+    left('staff');
+    network = 'server fault';
+    await open('/login');
+    asked = [];
+    network = 'hangs';
+    await wait(5_000);
+    expect(asked, 'the door asks again behind the form').toEqual(['POST staff-auth/logout']);
+
+    let answer: () => void = () => undefined;
+    const signIn = vi.fn(() => new Promise<void>((done) => (answer = done)));
+    const signingIn = whileSigningIn(signIn);
+    await wait(4_999);
+    expect(signIn).not.toHaveBeenCalled();
+    await wait(1);
+    expect(signIn).toHaveBeenCalledTimes(1);
+    await wait(30_000);
+    expect(asked, 'nothing is asked beside the sign-in').toHaveLength(1);
+
+    settleSignOut('staff');
+    answer();
+    await signingIn;
+    network = 'good';
+    await wait(10_000);
+    expect(asked).toHaveLength(1);
+  });
+
+  it('is asked for again after a PIN that was refused', async () => {
+    left('staff');
+    network = 'server fault';
+    await open('/login');
+    await expect(whileSigningIn(() => Promise.reject(new Error('wrong PIN')))).rejects.toThrow();
+    network = 'good';
+    await wait(5_000);
+    expect(isOwed('staff')).toBe(false);
+  });
+
+  it('is not touched at a piste or a bout', async () => {
+    left('staff');
+    for (const path of ['/lices/l1', '/matches/m1']) {
+      await open(path);
+      await wait(20_000);
+      expect(container.textContent).toBe('A page');
+    }
+    expect(asked).toEqual([]);
+    expect(isOwed('staff')).toBe(true);
+  });
 });
 
 describe('a piste and a bout, with a sign-out that is owed', () => {

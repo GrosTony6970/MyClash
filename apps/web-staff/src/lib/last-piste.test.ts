@@ -319,13 +319,20 @@ describe('the screens of the pad', () => {
 
   it('the PIN sign-in tells it too: a desk account never opens the list of pistes', () => {
     expect(read('app', 'login', 'useStaffPinLogin.ts')).toMatch(
-      /const me = await signIn\([^)]*\);\s+(\/\/[^\n]*\s+)*signedInAs\(pisteHolder\(me, null\)\);/,
+      /const me = await whileSigningIn\(\(\) =>\s+signIn\([^)]*\),\s+\);\s+(\/\/[^\n]*\s+)*signedInAs\(pisteHolder\(me, null\)\);/,
     );
   });
 
-  it('the sign-out of the Event banner forgets the piste', () => {
+  // Before the page changes: the next door would end the session just made.
+  it('the PIN sign-in takes the place of a session whose sign-out is owed, and only once it is made', () => {
+    expect(read('app', 'login', 'useStaffPinLogin.ts')).toMatch(
+      /const me = await api\.post<StaffMe>\([^;]+;\s+(\/\/[^\n]*\s+)*settleSignOut\('staff'\);/,
+    );
+  });
+
+  it('the sign-out of the Event banner notes itself, and forgets the piste', () => {
     expect(read('src', 'components', 'EventBanner.tsx')).toMatch(
-      /forgetPiste\(\);\s+router\.replace\(signInPath\(pathname \?\? ''\)\);/,
+      /await signPinOut\(getApiUrl\(\)\);[\s\S]+?forgetPiste\(\);\s+router\.replace\(signInPath\(pathname \?\? ''\)\);/,
     );
   });
 });

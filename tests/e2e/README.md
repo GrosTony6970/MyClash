@@ -2066,7 +2066,7 @@ E2E_CLEANUP=1 pnpm guide:screenshots
 | 73  | A team Tournament of two pool rounds    | `73-team-pool-rounds.spec.ts`         | opt-in (`E2E_TEAM_TOURNAMENT=1`), runs with `49`      |
 | 74  | A team round with levels and a move-up  | `74-team-pool-levels.spec.ts`         | opt-in (`E2E_TEAM_TOURNAMENT=1`), runs with `49`      |
 | 75  | The public app with no network          | `75-public-no-network.spec.ts`        | opt-in (`E2E_PUBLIC_SITE=1`), runs with `15`          |
-| 76  | An organiser logs out with no network   | `76-sign-out-no-network.spec.ts`      | the next app opened, any of the three, is nobody's    |
+| 76  | A log out made with no network          | `76-sign-out-no-network.spec.ts`      | the next app opened, any of the three, is nobody's    |
 
 Every spec in the table above runs — there are no `test.fixme` flows left. The
 opt-in ones are gated on their env flag, and a few also need more, as the table says: the AI key

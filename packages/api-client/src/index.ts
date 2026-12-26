@@ -30,7 +30,7 @@ export {
 export { fetchMe, ME_PATH } from './me';
 export { fetchRenewingLogin, renewLogin } from './renew-login';
 export { finishSignOut, isSignOutHeard, leaveLogin, type SignOutEnd } from './sign-out';
-export { owedSignOut, oweSignOut, settleSignOut } from './owed-note';
+export { owedSignOut, oweSignOut, settleSignOut, type LoginKind } from './owed-note';
 export { oauthClientOptions } from './oauth-storage';
 export { runOAuthCodeOnce } from './oauth-single-flight';
 export type { MeSession, MeSessionType, MeAdmin } from './me';
