@@ -3527,7 +3527,7 @@ export const organizer = {
       saveFailedPrefix: 'Modification non enregistrée :',
       saveFailedOffline: 'Le serveur est injoignable.',
       barChanged:
-        "Quelqu'un d'autre a déplacé ou supprimé cette barre au même moment. Le planning affiche maintenant le programme tel qu'il est : vérifiez-le, puis réessayez si besoin.",
+        "Cette barre a été déplacée ou supprimée au même moment. Le planning affiche maintenant le programme tel qu'il est : vérifiez-le, puis réessayez si besoin.",
       pinFree: 'Libérer {label}',
       pinTitle:
         'Placé à la main : {count}. « Générer la grille » le laisse là. Cliquez pour le libérer.',
