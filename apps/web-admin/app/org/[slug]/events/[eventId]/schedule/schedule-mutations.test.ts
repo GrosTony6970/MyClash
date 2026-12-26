@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   mutateSchedule,
+  refusalText,
   NETWORK_FAILURE_STATUS,
   ScheduleMutationError,
 } from './schedule-mutations';
@@ -199,5 +200,13 @@ describe('mutateSchedule', () => {
 
     expect(err.failure.kind).toBe('aborted');
     expect(err.status).toBe(NETWORK_FAILURE_STATUS);
+  });
+
+  // The API's own sentence is English, with the ids of the bar and of the Event in it.
+  it('words a bar that somebody else moved or deleted meanwhile', async () => {
+    const body = JSON.stringify({ detail: 'Block 3f not found for event 9a', code: 'bar_changed' });
+    stubFetch(() => Promise.resolve(response({ status: 404, body })));
+    const err = await mutateSchedule('/x', { method: 'PATCH', body: {} }).catch((e: unknown) => e);
+    expect(refusalText(err, (key) => key)).toBe('organizer.schedulePage.grid.barChanged');
   });
 });

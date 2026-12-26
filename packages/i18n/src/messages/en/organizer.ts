@@ -3567,6 +3567,8 @@ export const organizer = {
       // actually holds, so this banner is the only trace the operator gets.
       saveFailedPrefix: 'Change not saved:',
       saveFailedOffline: 'The server could not be reached.',
+      barChanged:
+        'Someone else moved or deleted this bar at the same moment. The board now shows the programme as it is: check it, then try again if you need to.',
       // The pin of a fight placed by hand (ruling 1852), on its card or on its block.
       pinFree: 'Free {label}',
       pinTitle: 'Placed by hand: {count}. "Generate Grid" leaves it there. Click to free it.',

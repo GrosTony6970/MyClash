@@ -4,7 +4,6 @@ import {
   ConflictException,
   Injectable,
   Logger,
-  NotFoundException,
   Optional,
 } from '@nestjs/common';
 import type {
@@ -16,7 +15,7 @@ import type {
   ProgrammeSuggestion,
   SuggestConfig,
 } from '@myclash/types';
-import { hasStartedStatus, PROGRAMME_CHANGED_CODE } from '@myclash/types';
+import { BAR_CHANGED_CODE, hasStartedStatus, PROGRAMME_CHANGED_CODE } from '@myclash/types';
 import { hhmmToMinutes, zonedDay } from '@myclash/time';
 import { SupabaseService } from '../supabase/supabase.service';
 import { readEntrantCounts } from '../events/entrant-counts';
@@ -24,7 +23,7 @@ import { swissBoutCount } from './needed-minutes';
 import { suggestStatsOf, type SuggestTournament } from './suggest-stats';
 import { barNameOf, BLOCK_ROW_SELECT, blockOfRow, englishName } from './block-row';
 import { blockReader } from './estimated-parts';
-import { assertNamesItself } from './unnamed-bar';
+import { assertNamesItself, blockNotFound } from './unnamed-bar';
 import { ROUND_CODE_INPUTS, roundCodeOrNull } from '../matches/round-code.helper';
 // Value import, not `import type` — `import type` erases the DI metadata.
 import { OrganizationsService } from '../organizations/organizations.service';
@@ -144,8 +143,23 @@ interface BracketBout extends LengthRow {
   scheduled_at: string | null;
 }
 
-const blockNotFound = (eventId: string, blockId: string) =>
-  new NotFoundException(`Block ${blockId} not found for event ${eventId}`);
+/**
+ * A bar moves with the bouts after it, so it must still be where the move read it. Asked of the day's
+ * rows, before anything is written: a bar somebody moved or deleted since would let the bouts go alone.
+ */
+function assertBarStillThere(
+  dayBlocks: readonly MoveDayBlock[],
+  bar: ProgrammeBlock,
+  eventId: string,
+): void {
+  const now = dayBlocks.find((b) => b.id === bar.id);
+  if (now?.startMin === hhmmToMinutes(bar.startTime)) return;
+  if (!now) throw blockNotFound(eventId, bar.id);
+  throw new ConflictException({
+    message: `Somebody moved block ${bar.id} meanwhile. Nothing was moved.`,
+    code: BAR_CHANGED_CODE,
+  });
+}
 
 function lengthInput(row: LengthRow): MatchLengthInput {
   return {
@@ -1085,9 +1099,9 @@ export class ProgrammeService {
     const { shiftedMatches, updatedRows } = await this.applyDayShift(
       eventId,
       block.dayIndex,
-      ({ dayBlocks, matches }) =>
-        planBlockMove({
-          movedBlockId: blockId,
+      ({ dayBlocks, matches }) => {
+        assertBarStillThere(dayBlocks, block, eventId);
+        return planBlockMove({
           movedBar: { label: englishName(block), name: barNameOf(block) },
           deltaMin,
           oldStartMin: hhmmToMinutes(block.startTime),
@@ -1095,12 +1109,13 @@ export class ProgrammeService {
           zone,
           dayBlocks,
           matches,
-        }),
+        });
+      },
     );
 
     const movedRow = updatedRows.get(blockId);
     const read = await blockReader(this.supabase.service, eventId);
-    // Somebody deleted it meanwhile: the bouts moved, and it did not.
+    // Somebody deleted it between the read of the day and this write: the bouts moved, and it did not.
     if (!movedRow) throw blockNotFound(eventId, blockId);
 
     return { block: read(movedRow), deltaMinutes: deltaMin, shiftedMatches };
@@ -1353,13 +1368,11 @@ export class ProgrammeService {
       .eq('id', blockId)
       .eq('event_id', eventId)
       .select(BLOCK_ROW_SELECT)
-      .single();
+      .maybeSingle();
     if (updErr) throw databaseFailed('the write of event_programme_blocks', updErr);
+    if (!updatedRow) throw blockNotFound(eventId, blockId);
     const read = await blockReader(this.supabase.service, eventId);
-    const updatedBlock = updatedRow
-      ? read(updatedRow as Record<string, unknown>)
-      : { ...read(blockRow), startTime: nextStart, endTime: nextEnd };
-    return { block: updatedBlock };
+    return { block: read(updatedRow as Record<string, unknown>) };
   }
 
   /**

@@ -248,8 +248,7 @@ export function ProgrammePlanner({
   }
 
   async function suggest(on: SuggestConfig | null, replaced: ProgrammeBlock[] = seen) {
-    // Nothing to suggest from before the sheet loads; the header's nonce can
-    // change that early.
+    // Nothing to suggest from before the sheet loads.
     if (!on) return;
     setSuggesting(true);
     setError(null);

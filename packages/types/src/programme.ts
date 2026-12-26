@@ -129,6 +129,9 @@ export interface FitProposal {
 /** The `code` of the 409 that refuses a programme saved over what somebody else changed (ruling 1859). */
 export const PROGRAMME_CHANGED_CODE = 'programme_changed';
 
+/** The `code` of a refusal about one bar that somebody else moved or deleted meanwhile. */
+export const BAR_CHANGED_CODE = 'bar_changed';
+
 export interface ProgrammeSuggestion {
   blocks: ProgrammeBlock[];
   warnings: BlockWarning[];

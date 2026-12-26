@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import type { HttpException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { failCall } from '../../common/testing/failing-call';
@@ -31,6 +32,13 @@ const bar: SupabaseRow = {
   color_hex: null,
   generated_at: null,
   tournaments: null,
+};
+const waitingBout: SupabaseRow = {
+  id: 'bout-1',
+  phase_id: 'ph-1',
+  status: 'scheduled',
+  scheduled_at: '2026-12-13T12:30:00.000Z',
+  label: 'L1-P1-M01',
 };
 const tables = () => ({
   event_programme_blocks: { rows: [bar] },
@@ -73,6 +81,26 @@ describe('moving a bar', () => {
     await expect(move(supabase)).rejects.toThrow('Block lunch not found');
   });
 
+  // Bob moves or deletes Lunch while the bouts of Alice's move are read. The bouts must not go alone.
+  it.each([
+    ['deleted', [], 'Block lunch not found'],
+    ['moved', [{ ...bar, start_time: '11:00' }], 'Somebody moved block lunch meanwhile'],
+  ])('writes nothing when somebody %s the bar while the day was read', async (_, now, said) => {
+    const supabase = mockSupabase({
+      ...tables(),
+      tournaments: { rows: [{ id: 't-1', event_id: 'event-1' }] },
+      phases: { rows: [{ id: 'ph-1', tournament_id: 't-1' }] },
+      matches: { rows: [waitingBout] },
+    });
+    const answer = { data: now, error: null };
+    failCall(supabase.from, { table: 'event_programme_blocks', verb: 'select', nth: 2, answer });
+    const refused = await move(supabase).catch((err: HttpException) => err);
+    expect((refused as HttpException).message).toContain(said);
+    expect((refused as HttpException).getResponse()).toMatchObject({ code: 'bar_changed' });
+    expect(supabase.service.rpc).not.toHaveBeenCalled();
+    expect(supabase.writes).toEqual([]);
+  });
+
   it('fails, and writes nothing, when the bouts that move with it could not be read', async () => {
     const supabase = mockSupabase({
       ...tables(),
@@ -80,6 +108,31 @@ describe('moving a bar', () => {
     });
     await expect(move(supabase)).rejects.toThrow('the read of tournaments');
     expect(supabase.writes).toEqual([]);
+  });
+});
+
+const resize = (service: ProgrammeService) =>
+  service.resizeBlock('event-1', 'lunch', { newEndTime: '14:00' }, 'user-1');
+const rename = (service: ProgrammeService) =>
+  service.updateBlockLabel('event-1', 'lunch', { label: 'Repas' }, 'user-1');
+
+describe.each([
+  ['resizing', resize],
+  ['renaming', rename],
+])('%s a bar', (_, change) => {
+  it('says that the write failed, not that there is no bar', async () => {
+    const supabase = mockSupabase(tables());
+    failCall(supabase.from, { table: 'event_programme_blocks', verb: 'update' });
+    await expect(change(serviceOver(supabase))).rejects.toThrow(
+      'the write of event_programme_blocks',
+    );
+  });
+
+  it('says that the bar is gone when somebody deleted it meanwhile', async () => {
+    const supabase = mockSupabase(tables());
+    const gone = { data: null, error: null };
+    failCall(supabase.from, { table: 'event_programme_blocks', verb: 'update', answer: gone });
+    await expect(change(serviceOver(supabase))).rejects.toThrow('Block lunch not found');
   });
 });
 

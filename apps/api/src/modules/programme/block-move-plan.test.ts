@@ -52,7 +52,6 @@ function lunchMovedForward(overrides: {
   deltaMin?: number;
 }) {
   return planBlockMove({
-    movedBlockId: 'lunch',
     movedBar: named('Lunch'),
     deltaMin: overrides.deltaMin ?? 120,
     oldStartMin: 12 * 60,
@@ -139,7 +138,6 @@ describe('planBlockMove — the midnight refusal', () => {
 
   it('refuses when a bar would be pulled back before 00:00', () => {
     const plan = planBlockMove({
-      movedBlockId: 'reg',
       movedBar: named('Registration'),
       deltaMin: -90,
       oldStartMin: 60,
@@ -169,7 +167,6 @@ describe('planBlockMove — the midnight refusal', () => {
 
   it('refuses when a bout would roll back onto the previous day', () => {
     const plan = planBlockMove({
-      movedBlockId: 'reg',
       movedBar: named('Registration'),
       deltaMin: -60,
       oldStartMin: 0,
@@ -262,7 +259,6 @@ describe('planBlockMove — what the refusal buys', () => {
    */
   it('returns unclamped bar shifts once the move is allowed', () => {
     const plan = planBlockMove({
-      movedBlockId: 'reg',
       movedBar: named('Registration'),
       deltaMin: -60,
       oldStartMin: 8 * 60,
@@ -284,7 +280,6 @@ describe('planBlockMove — what the refusal buys', () => {
 
   it('allows a bar landing exactly on the first and last minutes of the day', () => {
     const toMidnightStart = planBlockMove({
-      movedBlockId: 'reg',
       movedBar: named('Registration'),
       deltaMin: -60,
       oldStartMin: 60,
@@ -296,7 +291,6 @@ describe('planBlockMove — what the refusal buys', () => {
     expect(toMidnightStart.refusal).toBeNull();
 
     const toLastMinute = planBlockMove({
-      movedBlockId: 'finals',
       movedBar: named('Finals'),
       deltaMin: 29,
       oldStartMin: 22 * 60,
@@ -309,23 +303,5 @@ describe('planBlockMove — what the refusal buys', () => {
     expect(toLastMinute.blockShifts).toEqual([
       { id: 'finals', startMin: 22 * 60 + 29, endMin: 23 * 60 + 59 },
     ]);
-  });
-
-  it('plans nothing when the moved bar is not among the day’s rows', () => {
-    const plan = planBlockMove({
-      movedBlockId: 'ghost',
-      movedBar: named('Ghost'),
-      deltaMin: 600,
-      oldStartMin: 12 * 60,
-      blockDateIso: DAY,
-      zone: ZONE,
-      dayBlocks: [bar('finals', 'Finals', 22 * 60, 23 * 60)],
-      matches: [],
-    });
-
-    // An unknown bar cascades nothing; refusing on a cascade that is not going
-    // to happen would be a phantom 400.
-    expect(plan.refusal).toBeNull();
-    expect(plan.blockShifts).toEqual([]);
   });
 });

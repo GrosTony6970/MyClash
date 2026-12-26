@@ -319,7 +319,6 @@ export function planTimeShift(input: {
 
 /** Dragging one programme bar to a new start time. */
 export function planBlockMove(input: {
-  movedBlockId: string;
   movedBar: NamedBar;
   deltaMin: number;
   /** The moved bar's start before the drag. */
@@ -329,16 +328,13 @@ export function planBlockMove(input: {
   dayBlocks: MoveDayBlock[];
   matches: MoveCandidateMatch[];
 }): BlockMovePlan {
-  // A drag whose bar is not among the day's rows cascades no bars. Hiding them
-  // from the plan keeps it from refusing a cascade that is not going to happen.
-  const movedIsOnTheDay = input.dayBlocks.some((b) => b.id === input.movedBlockId);
   return planTimeShift({
     action: { kind: 'move', bar: input.movedBar },
     deltaMin: input.deltaMin,
     fromMin: input.oldStartMin,
     blockDateIso: input.blockDateIso,
     zone: input.zone,
-    dayBlocks: movedIsOnTheDay ? input.dayBlocks : [],
+    dayBlocks: input.dayBlocks,
     matches: input.matches,
   });
 }

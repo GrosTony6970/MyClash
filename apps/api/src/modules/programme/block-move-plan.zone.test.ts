@@ -32,7 +32,6 @@ const bout = (id: string, scheduledAt: string | null, label: string | null = nul
 /** Bar "Lunch" 12:00-13:00 of a New York Event, dragged to 14:00. */
 function lunchMoved(matches: MoveCandidateMatch[]) {
   return planBlockMove({
-    movedBlockId: 'lunch',
     movedBar: named('Lunch'),
     deltaMin: 120,
     oldStartMin: 12 * 60,

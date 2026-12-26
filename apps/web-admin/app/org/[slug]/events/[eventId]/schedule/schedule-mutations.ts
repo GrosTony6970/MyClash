@@ -39,7 +39,7 @@
  * a sentence, because only the component has `t()` — see `useScheduleWrites`.
  */
 
-import { PROGRAMME_CHANGED_CODE } from '@myclash/types';
+import { BAR_CHANGED_CODE, PROGRAMME_CHANGED_CODE } from '@myclash/types';
 import { apiRequest, failureDetail, failureMessage, type ApiFailure } from '@myclash/api-client';
 import { midnightRefusal } from './midnight-refusal';
 import { partlyPlacedRefusal } from './partly-placed-refusal';
@@ -126,7 +126,7 @@ export function isProgrammeChanged(err: unknown): boolean {
  * The board's writes, the planner's and its sheet saves all read this, so a
  * refusal is worded one way. The schedule words these refusals itself: a shift
  * past midnight (ruled 2026-11-21), a batch that landed in part, and a programme
- * somebody else changed; the board adds a busy piste, whose names it knows. Every other one is the
+ * or one bar that somebody else changed; the board adds a busy piste, whose names it knows. Every other one is the
  * API's. `t` is passed in, which keeps this module free of i18n.
  */
 export function refusalText(
@@ -136,6 +136,9 @@ export function refusalText(
 ): string | null {
   if (isProgrammeChanged(err)) return t('organizer.schedulePage.planner.programmeChanged');
   if (err instanceof ScheduleMutationError) {
+    if (err.failure.kind === 'http' && err.failure.code === BAR_CHANGED_CODE) {
+      return t('organizer.schedulePage.grid.barChanged');
+    }
     return (
       midnightRefusal(err.failure, t) ??
       partlyPlacedRefusal(err.failure, t) ??
