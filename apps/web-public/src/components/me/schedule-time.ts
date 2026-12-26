@@ -3,6 +3,8 @@
 // now (LIVE) and the first genuinely upcoming one (NEXT) against the real clock —
 // not just by list order.
 
+import { isLiveStatus } from '@myclash/types';
+
 export type TemporalState = 'past' | 'live' | 'upcoming';
 
 export interface TimeInput {
@@ -32,13 +34,14 @@ export interface TimeInput {
  * than the wall clock. Match statuses are still real, so they'd describe a moment
  * hours away from the simulated one: a *scheduled* fight then falls back to its
  * slot window like a workshop, which is what makes LIVE / NEXT move while
- * simulating. `completed` and `running` remain hard facts and still win.
+ * simulating. Every other status remains a hard fact and still wins: a halted
+ * fight is LIVE, a voided one is past.
  */
 export function classifyTime(input: TimeInput, now: number, simulated = false): TemporalState {
   if (input.cancelled) return 'past';
   if (input.kind === 'fight') {
-    if (input.status === 'completed') return 'past';
-    if (input.status === 'running') return 'live';
+    if (input.status === 'completed' || input.status === 'voided') return 'past';
+    if (isLiveStatus(input.status ?? '')) return 'live';
     if (!simulated) return 'upcoming';
     // Fall through to the window rule below: the fight is LIVE for its planned
     // length, so exactly one fight is LIVE at a given simulated minute.

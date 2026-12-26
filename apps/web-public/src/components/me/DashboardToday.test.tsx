@@ -71,6 +71,27 @@ describe('DashboardToday "Next up"', () => {
     expect(text).toContain('publicApp.me.hub.nextUpPartial');
   });
 
+  it("says the date, and names a whole Pool's duty by its Pool", () => {
+    const duty = {
+      ...BOUT,
+      kind: 'referee' as const,
+      matchId: '',
+      roundCode: '',
+      opponentName: null,
+      isRed: null,
+      role: 'referee',
+    };
+    const other = { ...duty, poolName: 'Pool 2' };
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const text = render({ items: [BOUT, duty, other], partial: false, failed: false, retry });
+    expect(text).toContain('10 Apr · Event A');
+    expect(text).toContain('publicApp.me.schedule.referee · Pool 1');
+    expect(text).toContain('publicApp.me.schedule.referee · Pool 2');
+    // Two duties with no bout keep two keys.
+    expect(errors).not.toHaveBeenCalled();
+    errors.mockRestore();
+  });
+
   it('shows the heading and the line under it even when the Events that were read hold no item', () => {
     const text = render({ items: [], partial: true, failed: false, retry });
     expect(text).toContain('publicApp.me.hub.nextUpPartial');

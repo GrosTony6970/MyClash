@@ -44,7 +44,7 @@ import { PageReadFailed } from '../../common/read-every-row-by-id';
 import { readEveryRowInChunks } from '../../common/read-every-row-in-chunks';
 import { OrganizationsService } from '../organizations/organizations.service';
 import { SupabaseService } from '../supabase/supabase.service';
-import { type PersonSchedule, PublicScheduleService } from '../persons/public-schedule.service';
+import { PublicScheduleService } from '../persons/public-schedule.service';
 // A zod schema, not a provider — plain file import, no module edge.
 import { parseSwissConfig } from '../swiss/dto/swiss-config.dto';
 import { computeMatchKind, fetchBracketRounds, fetchSwissRounds } from '../persons/match-kind.util';
@@ -55,6 +55,7 @@ import { ownBoutsFilter } from '../persons/own-bout-side';
 import { ownSidesOf } from '../teams/fought-bouts';
 import { readEachEventApart } from './upcoming-apart';
 import { type MySeat, readMySeats } from './my-team-seats';
+import { upcomingItems } from './upcoming-items';
 
 type Row = Record<string, unknown>;
 
@@ -692,9 +693,10 @@ export class MeEventsService {
     const { items, partial } = await readEachEventApart(
       targets,
       async (t) =>
-        this.upcomingItems(
+        upcomingItems(
           t.event,
           await this.schedule.getSchedule(t.event.id, t.personId, t.personId),
+          new Date(),
         ),
       this.logger,
     );
@@ -702,52 +704,6 @@ export class MeEventsService {
       items: items.sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt)).slice(0, limit),
       partial,
     };
-  }
-
-  /** One Event's timed bouts and duties, as "Next up" items. */
-  private upcomingItems(info: MyEventInfo, schedule: PersonSchedule): UpcomingItem[] {
-    const items: UpcomingItem[] = [];
-    for (const m of schedule.matches) {
-      if (!m.scheduledAt) continue;
-      items.push({
-        kind: 'fight',
-        eventId: info.id,
-        eventSlug: info.slug,
-        eventName: info.name,
-        eventTimezone: info.timezone,
-        scheduledAt: m.scheduledAt,
-        matchId: m.id,
-        roundCode: m.roundCode,
-        tournamentName: m.tournamentName,
-        poolName: m.poolName,
-        liceName: m.liceName,
-        opponentName: m.opponentName,
-        teamName: m.teamName,
-        isRed: m.isRed,
-        role: null,
-      });
-    }
-    for (const s of schedule.refereeSlots) {
-      if (!s.scheduledAt) continue;
-      items.push({
-        kind: 'referee',
-        eventId: info.id,
-        eventSlug: info.slug,
-        eventName: info.name,
-        eventTimezone: info.timezone,
-        scheduledAt: s.scheduledAt,
-        matchId: s.matchId,
-        roundCode: s.roundCode,
-        tournamentName: s.tournamentName,
-        poolName: s.poolName,
-        liceName: null,
-        opponentName: null,
-        teamName: null,
-        isRed: null,
-        role: s.role,
-      });
-    }
-    return items;
   }
 
   // ── Private fetchers ────────────────────────────────────────────────────────

@@ -366,6 +366,10 @@ export function ScheduleView({
   function statusFor(m: ScheduleMatch) {
     if (m.status === 'running')
       return { label: t('publicApp.me.schedule.live'), tone: 'live' as const };
+    if (m.status === 'paused')
+      return { label: statusLabel('match', 'paused', t), tone: 'live' as const };
+    if (m.status === 'voided')
+      return { label: statusLabel('match', 'voided', t), tone: 'lost' as const };
     if (m.status === 'completed') {
       // A duel bout's duels won, any other bout's scores (`boardOf`), her side first.
       const { mine: my, theirs: opp } = ownBoardOf(m);

@@ -9286,6 +9286,8 @@ The rules:
   and `partial` is true. The personal space shows "Some Events could not be read." above the
   others; `my_upcoming` answers `partial` and that sentence as `note`. An Event deleted between the
   two reads (a 404) is left out quietly. A failed read of her Events fails the whole answer.
+  It holds what is still to come (`upcoming-items.ts`): a bout that waits or is being fought, until
+  its day is over, and a duty until its planned end, a whole Pool's too.
 - **`my_schedule` lists the Workshops taught and booked**, by start, each with its `role`
   (teaching, attending), `waitlisted`, and the `instructors` of a session attended. A session
   taught and booked is listed once, as taught — the app's rule (`scheduleWorkshops`).

@@ -17,6 +17,18 @@ describe('classifyTime — fights (status-driven)', () => {
     );
   });
 
+  it('is live when halted: the bout holds its piste', () => {
+    expect(classifyTime({ kind: 'fight', startMs: NOW - 5 * MIN, status: 'paused' }, NOW)).toBe(
+      'live',
+    );
+  });
+
+  it('is past when voided, so it is never NEXT', () => {
+    expect(classifyTime({ kind: 'fight', startMs: NOW + 5 * MIN, status: 'voided' }, NOW)).toBe(
+      'past',
+    );
+  });
+
   it('is upcoming when scheduled', () => {
     expect(classifyTime({ kind: 'fight', startMs: NOW + 30 * MIN, status: 'scheduled' }, NOW)).toBe(
       'upcoming',

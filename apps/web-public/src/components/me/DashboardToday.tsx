@@ -57,13 +57,13 @@ export function DashboardToday() {
   const { items, partial, failed, retry } = useUpcoming(3);
   const { events } = useMyEvents();
 
-  const fmt = (i: UpcomingItem) =>
-    formatInZone(
-      i.scheduledAt,
-      i.eventTimezone ?? 'Europe/Paris',
-      { weekday: 'short', hour: '2-digit', minute: '2-digit' },
-      tag,
-    );
+  const fmt = (i: UpcomingItem, parts: Intl.DateTimeFormatOptions) =>
+    formatInZone(i.scheduledAt, i.eventTimezone ?? 'Europe/Paris', parts, tag);
+  /** Her next Event can be months away: a weekday alone does not say which one. */
+  const dayOf = (i: UpcomingItem) => fmt(i, { day: 'numeric', month: 'short' });
+  // A whole Pool's duty has no bout, so no code.
+  const dutyOf = (i: UpcomingItem) =>
+    [t('publicApp.me.schedule.referee'), i.roundCode || i.poolName].filter(Boolean).join(' · ');
 
   return (
     <div className="flex flex-col gap-1">
@@ -101,18 +101,18 @@ export function DashboardToday() {
           <div className="flex flex-col gap-2">
             {items.map((i) => (
               <CommitmentCard
-                key={`${i.kind}-${i.matchId}`}
+                key={[i.eventId, i.matchId || i.poolName, i.role, i.scheduledAt].join()}
                 kind={i.kind}
-                timeLabel={fmt(i)}
+                timeLabel={fmt(i, { weekday: 'short', hour: '2-digit', minute: '2-digit' })}
                 place={i.liceName ?? i.poolName}
                 title={
                   i.kind === 'fight'
                     ? `${t('publicApp.me.schedule.vs')} ${i.opponentName ?? t('publicApp.me.schedule.tbd')}`
-                    : `${t('publicApp.me.schedule.referee')} · ${i.roundCode}`
+                    : dutyOf(i)
                 }
-                meta={
-                  [i.eventName, i.tournamentName, i.teamName].filter(Boolean).join(' · ') || null
-                }
+                meta={[dayOf(i), i.eventName, i.tournamentName, i.teamName]
+                  .filter(Boolean)
+                  .join(' · ')}
                 side={i.isRed === false ? 'blue' : 'red'}
                 href={`/me/events/${i.eventSlug}/schedule`}
                 refLabel={t('publicApp.me.events.roleReferee')}
