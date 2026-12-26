@@ -172,23 +172,21 @@ function BodyRow({ row, locale }: { row: FighterRowModel; locale: string }) {
 function HeaderRow({ filters, t }: { filters: DirectoryFilters; t: Translate }) {
   return (
     <DataTableHead>
-      <tr>
-        {(
-          [
-            ['name', 'publicApp.fighters.colName'],
-            ['club', 'publicApp.fighters.colClub'],
-            ['country', 'publicApp.fighters.colCountry'],
-          ] as const
-        ).map(([column, key]) => (
-          <SortLink key={column} column={column} label={t(key)} filters={filters} t={t} />
-        ))}
-        <th
-          scope="col"
-          className="px-3 py-2 text-left text-xs font-semibold uppercase tracking-wider text-muted"
-        >
-          {t('publicApp.fighters.colWeapons')}
-        </th>
-      </tr>
+      {(
+        [
+          ['name', 'publicApp.fighters.colName'],
+          ['club', 'publicApp.fighters.colClub'],
+          ['country', 'publicApp.fighters.colCountry'],
+        ] as const
+      ).map(([column, key]) => (
+        <SortLink key={column} column={column} label={t(key)} filters={filters} t={t} />
+      ))}
+      <th
+        scope="col"
+        className="px-3 py-2 text-left text-xs font-semibold uppercase tracking-wider text-muted"
+      >
+        {t('publicApp.fighters.colWeapons')}
+      </th>
     </DataTableHead>
   );
 }
