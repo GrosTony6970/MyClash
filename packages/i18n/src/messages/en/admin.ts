@@ -2602,6 +2602,8 @@ export const admin = {
       diagramTitle: 'FormatDiagram',
       diagramUsage:
         'web-admin · a drawing that explains a choice, made from the choice itself: information, not ornament',
+      motionEyebrow: '11 — Motion',
+      motionTitle: 'What moves, and for how long',
     },
     typography: {
       displayUsage: 'Fraunces · headings, ruleset & league names',
@@ -2655,6 +2657,25 @@ export const admin = {
       duelsTitle: 'Series of duels',
       duelsText: 'One duel per seat; the team with more wins takes the bout.',
       duelsWhy: 'Set every phase to one round first.',
+    },
+    motionDemo: {
+      usage:
+        'web-public, web-admin · motion shows that something changed, and never decorates; a device set to less motion plays none of it, and in web-staff a window appears at once',
+      play: 'Play',
+      playNamed: 'Play {name}',
+      shuffle: 'Shuffle',
+      backdropUsage: 'The page behind a window or a side panel dims · 120 ms',
+      backdropSample: 'The page behind',
+      windowUsage: 'A window fades in, rises and grows to its size · 140 ms',
+      windowSample: 'Window',
+      sheetUsage: 'A side panel slides in from the right · 180 ms',
+      sheetSample: 'Side panel',
+      toastUsage: 'A toast slides down into its place · 180 ms',
+      toastSample: 'Changes saved',
+      bulkBarUsage: 'The bar of the selected rows slides up · 200 ms',
+      bulkBarSample: '3 selected',
+      glideLabel: 'Glide',
+      glideUsage: 'A row that changes rank glides to its new place · 320 ms',
     },
     formDemo: {
       orgNameLabel: 'Organisation name',

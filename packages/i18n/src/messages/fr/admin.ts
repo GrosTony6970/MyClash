@@ -2603,6 +2603,8 @@ export const admin = {
       diagramTitle: 'FormatDiagram',
       diagramUsage:
         "web-admin · un dessin qui explique un choix, fait à partir du choix lui-même : de l'information, pas un ornement",
+      motionEyebrow: '11 — Mouvement',
+      motionTitle: 'Ce qui bouge, et combien de temps',
     },
     typography: {
       displayUsage: 'Fraunces · titres, noms de rulesets et de ligues',
@@ -2658,6 +2660,25 @@ export const admin = {
       duelsTitle: 'Série de duels',
       duelsText: "Un duel par place ; l'équipe qui en gagne le plus gagne le match.",
       duelsWhy: "Mettez d'abord chaque phase à une manche.",
+    },
+    motionDemo: {
+      usage:
+        "web-public, web-admin · le mouvement montre que quelque chose a changé, il ne décore jamais ; un appareil réglé sur moins d'animations n'en joue aucun, et dans web-staff une fenêtre apparaît d'un coup",
+      play: 'Jouer',
+      playNamed: 'Jouer {name}',
+      shuffle: 'Mélanger',
+      backdropUsage: "La page derrière une fenêtre ou un panneau latéral s'assombrit · 120 ms",
+      backdropSample: 'La page derrière',
+      windowUsage: 'Une fenêtre apparaît en fondu, monte et prend sa taille · 140 ms',
+      windowSample: 'Fenêtre',
+      sheetUsage: 'Un panneau latéral glisse depuis la droite · 180 ms',
+      sheetSample: 'Panneau latéral',
+      toastUsage: 'Une notification descend à sa place · 180 ms',
+      toastSample: 'Modifications enregistrées',
+      bulkBarUsage: 'La barre des lignes sélectionnées monte · 200 ms',
+      bulkBarSample: '3 lignes sélectionnées',
+      glideLabel: 'Glissement',
+      glideUsage: 'Une ligne qui change de rang glisse à sa nouvelle place · 320 ms',
     },
     formDemo: {
       orgNameLabel: "Nom de l'organisation",
