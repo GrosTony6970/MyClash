@@ -2,8 +2,8 @@
 
 /**
  * The live cards that come and go: the two lists of bouts of the Event's home, and the pistes in play
- * of the Event's screen. A card that arrives fades in, a card that leaves fades out unless a new one
- * takes its place, and the others glide to theirs.
+ * of the Event's screen. A card that arrives fades in, a card that leaves fades out when no new card
+ * arrives in its list, and the others glide to their places.
  */
 
 import { useRef, type ReactNode } from 'react';

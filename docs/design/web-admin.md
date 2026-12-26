@@ -71,6 +71,10 @@ Each uses the scopes and the components above. What is worth knowing about each:
 
 > any PR that introduces a generic shadow-and-Inter card should fail review against what you see here.
 
+Its "Motion" section plays each shared animation with a button. In this app the bracket page moves as the
+public one does: a winner's score is stamped and a name slides into its new card, also a name put there by
+hand (`docs/ARCHITECTURE.md` §3.4).
+
 Use it as the specimen page when changing those components. It is not the whole language — no `Modal`, `EmptyState` or `Card` — and three of its swatches and its hex labels are not on tokens: see [D5](known-deviations.md#d5--style-guide--component-retokenization-mostly-fixed).
 
 ## Don't

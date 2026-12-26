@@ -285,6 +285,46 @@ Two mechanisms, each addressing a different concern:
 Web Workers were the third and are not implemented; §3.1 records that. Heavy compute runs
 server-side.
 
+### 3.4 Motion
+
+Five moments move on a live surface: a score and a new Exchange, a new order in the standings, a name
+that advances on the bracket, a live card that comes or goes, and a card that opens into its page
+(rulings 1801 to 1821). `DESIGN.md` ("Layout and motion") holds the rules and the table of the
+animations. Everything has one owner, `packages/ui`:
+
+- **The keyframes and their classes** are in `packages/ui/src/motion.css`, which `theme.css` imports, so
+  an app that has the tokens has the motion. The staff app switches the entrances of windows, side
+  panels and toasts off by one rule of its own stylesheet (ruling 1816).
+- **What moved since the last paint** is a pure function (`packages/ui/src/motion/`), and four hooks
+  carry the answers to React: `useTick` (did this number change, and which way), `useArrivals` (which
+  ids are new), `useGlide` (from which place does each child come) and `useLinger` (which items have
+  just left). Their memory is state adjusted during render, so the paint that shows a change also
+  carries its movement. `ScoreNumeral` is the one numeral of a live score.
+
+**A surface is still until it is armed.** Every surface reads once after it opens, and that read is not
+a change. Each hook takes `armed`: true once the first read has landed. The bout's page and the bracket
+are also armed when their live channel is subscribed, because with a healthy socket the bracket reads
+nothing until something changes. A page shown from a copy with no network is never armed by that copy.
+A read that fails does not arm.
+
+**What stays still on purpose:** a number that restarts (a new bout, duel or round: `identity` changes,
+or the number falls to 0), a list that is replaced, more than three arrivals in one paint (a catch-up
+after a gap), and the scoring pad. With "less motion" the CSS rules do not exist, and the hooks that
+move things by script (`useGlide`, `useLinger`) ask the device at the moment they would start.
+
+**A card opens into its page** with React's `<ViewTransition>` (`OpensInto`, the public app), the one use of
+the browser's view transitions. The pair plays only for a link that carries the transition type
+`OPENING`: with the name alone it would also play when the content takes the place of the loading state.
+React holds a page's content until a view transition ends, so the movement lasts 240 ms, inside the 300 ms
+that React holds a page after its loading state in any case. The bout's page and the Tournament's page have a
+`loading.tsx` of their own, in a route group (`(bout)`, `(tournament)`): without the group it would also
+cover the pages under it, such as the bout's TV screen.
+
+**The gate** is `pnpm quality:css-vars` (`scripts/lib/motion-rules.mjs`): a class with no keyframe, a class
+or a keyframe that nothing plays, a pulse with no guard, a movement outside the media query, and an app
+that defines a shared keyframe again. It reads text, so a class name is written whole.
+`tests/a11y/motion-*.spec.ts` hold the behaviour in Chromium.
+
 ---
 
 ## 4. High-Level System Architecture

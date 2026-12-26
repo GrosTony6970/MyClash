@@ -1,6 +1,6 @@
 # The motion layer: five moments that move — design
 
-Date: 2026-12-25. Status: **approved by the operator on 2026-12-25** ("Yes design approved"); not built. Rulings 1801 to 1820
+Date: 2026-12-25. Status: approved by the operator on 2026-12-25 ("Yes design approved"), **built on 2026-12-26**. `docs/ARCHITECTURE.md` §3.4 says what the code does now; the closing notes at the end say where it differs from this text. Rulings 1801 to 1821
 (`docs/notes/quick-wins-2026-10-08.md`; the block 1801 to 1899 belongs to this track). First of four
 pieces of the track "motion and moments": the motion layer, the ceremony screen, the "My Event"
 recap, replay and share a bout. Each piece has its own design. This one comes first because the
@@ -27,8 +27,9 @@ After this work, five moments move, for a third of a second each:
                          from the side where the line arrives.
 
 4. A bout starts or ends On the Event's home and on the Event's screen: the new
-                         card fades in, the finished one fades out, and the
-                         others close the gap without a jump.
+                         card fades in, the finished one fades out (unless a new
+                         card arrives in its list: ruling 1820), and the others
+                         close the gap without a jump.
 
 5. You tap a card        The card grows into the top of the page it opens:
                          a live bout, a Tournament, a fighter.
@@ -423,3 +424,37 @@ The ceremony screen (the operator's words, 2026-12-25: "for finals, the referee 
 fighter; on the screen, in big, a profile picture, the school, some stats, an animated Vs, and the
 other fighter with the same"), the "My Event" recap, and replay and share a bout. Each gets its own
 design after this one, in that order.
+
+## Closing notes (2026-12-26)
+
+All five moments are built. What the build changed, and why:
+
+- **The one pulse of call H belongs to another part** (ruling 1818, the operator). No screen draws
+  `MatchClock.tsx`. The dot of the clock that the pad shows (`StatusBadge` in `ScoringCenterControls`) keeps
+  pulsing under "less motion", while the clock runs and not at time-up.
+- **A number that falls to 0 is still** (ruling 1819). A round of a best-of restarts at 0–0 with nothing to say
+  so, and the score of a new duel comes in a second write after its number: both would have ticked down.
+  The undo of a side's only points is still too.
+- **A card that is replaced goes at once** (ruling 1820). At nearly every bout start, a card would have stayed
+  for its exit while a new one entered, and the page would have moved down and up again.
+- **"Armed" is a read that landed, or a subscribed channel**, on the bout's page and the bracket. With a
+  healthy socket the bracket reads nothing until the first change, so the first winner of a visit would
+  never have moved.
+- **There are four helpers, not three**: "changed since the last paint" is `useTick` for a number and
+  `useArrivals` for a list.
+- **Moment 5 passed its proof** on the production build with the real worker: the card grows into the box, nothing
+  moves when the content comes, the stories with no network pass as before, a cut network ends on the page it
+  ended on before, and a live change moves no title. Three things were learned:
+  - The name of the pair is not enough. It would also play on a page opened by its address. The class is given by
+    transition type, and only the three links carry the type.
+  - The page itself must have no name (`:root`), or the browser takes a picture of the whole page, and
+    the header is gone while the card moves.
+  - React holds the content until the movement ends, so it lasts 240 ms and not 320 (ruling 1821).
+- **A bug was found on the way**: a failed poll of the bout's page counted as a read that landed, so the page never
+  said that it was not updating. It does now.
+
+**Known limits.** A tap before Next has read the page ahead shows the Event's spinner first, and nothing grows. A
+colour swap in the middle of a bout ticks both numbers. Two rows that cross show both names over each other for
+about 80 ms. Live reads have no order guard (standings, bracket, live board, bout): an old answer that lands
+late shows old data for a moment, as before, and now it moves. The browser tests run in Chromium; a glide of a
+table row was checked in Firefox and in Playwright's WebKit, and no real iPhone was used.

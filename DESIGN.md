@@ -548,7 +548,7 @@ The shared animations, all in `packages/ui/src/motion.css`:
 | `motion-tick-up`    | A score rises: the new number slides in from below (`ScoreNumeral`)   | 240ms  |
 | `motion-tick-down`  | A score falls: the new number slides in from above (`ScoreNumeral`)   | 240ms  |
 | `motion-enter`      | A new Exchange or a new live card fades in and rises 6px              | 240ms  |
-| `motion-leave`      | A live card that left, and that no new card replaces, fades out       | 240ms  |
+| `motion-leave`      | A live card that left fades out, if no new card arrives in its list   | 240ms  |
 | `motion-slide-in`   | A name that arrives on a bracket card slides in from the left         | 320ms  |
 | `motion-stamp`      | The score of a bracket bout's new winner lands, a little larger first | 140ms  |
 | `motion-open`       | A tapped card grows into the top block of the page that it opens      | 240ms  |

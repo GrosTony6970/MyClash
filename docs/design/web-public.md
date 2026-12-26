@@ -47,6 +47,7 @@ Pages read `var(--color-accent)` directly. **Do not inline `var(--event-*, …)`
 - **`BackLink`** on every page that is not a top-level hub — **including `/me/*` sub-pages**, or the mobile drawer becomes a trap. Hubs that don't need one: landing, the `/me` dashboard, the event home.
 - **`/` is an events browser** (`PublicEventsBrowser`), _not_ a landing page. The marketing homepage is a separate app — see [`marketing.md`](marketing.md).
 - **A live block says how fresh it is.** `FreshnessChip` sits on the live board and the live Match view, and `SimulatedTimeBadge` shows on every page while a super admin runs the clock off real time.
+- **Five moments move** (`docs/ARCHITECTURE.md` §3.4): the score and a new Exchange on a bout's page, the scores of the live cards and of `/live`, the rows of the standings, the names of the bracket, and the live cards of the Event's home, which come and go. A tapped live card, Tournament card or fighter's line grows into the top block of its page; no other page change moves. Nothing moves when a page opens.
 - **The quiet neutral button is `outline`** — first drawn for Share, now also the retry and report buttons of the photo pages. It is on tokens in both scopes. So is `ghost` since 2026-11-17, in the primary ink: before that it was raw white, and could not be seen on the light FightBook pages ([D13](known-deviations.md#d13--fixed-the-ghost-button-was-white-ink-on-light-pages)).
 
 ## Surfaces added since this file was written

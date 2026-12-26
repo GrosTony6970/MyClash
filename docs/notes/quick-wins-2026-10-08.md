@@ -4445,10 +4445,10 @@ to 1799 is this one's.
 
 Taken while the design was written, and approved with it on 2026-12-25. The operator decided 1801 to
 1803, 1812, 1813 and 1816, and 1818 on 2026-12-26, while the first slice was built; the others are
-calls of the designer, which the operator may overturn one by one. Spec: `docs/superpowers/specs/2026-12-25-motion-layer-design.md` (its letters are in the
+calls of the designer, which the operator may overturn one by one. Spec: `docs/superpowers/archive/specs/2026-12-25-motion-layer-design.md` (its letters are in the
 second column, with the reason of each call).
-**Rulings 1801 to 1899 belong to the track "motion and moments" of 2026-12-25**: 1801 to 1820 this
-piece, 1821 to 1849 the ceremony screen, 1850 to 1879 the recap, 1880 to 1899 replay and share.
+**Rulings 1801 to 1899 belong to the track "motion and moments" of 2026-12-25**: 1801 to 1821 this
+piece, 1822 to 1849 the ceremony screen, 1850 to 1879 the recap, 1880 to 1899 replay and share.
 
 | Ruling | Spec | Ruling                                                                                                                                                                                                       |
 | ------ | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -4472,6 +4472,7 @@ piece, 1821 to 1849 the ceremony screen, 1850 to 1879 the recap, 1880 to 1899 re
 | 1818   | —    | The exception of 1808 belongs to the clock the pad shows: its status dot (`StatusBadge` in `ScoringCenterControls`) pulses while the clock runs, also under "less motion". No screen draws `MatchClock.tsx`. |
 | 1819   | —    | A number that falls to 0 is a restart, drawn still (designer's call of 2026-12-26; it extends 1814): a new round, a new duel, the next bout. The undo of a side's only points is still too.                  |
 | 1820   | —    | A live card stays for its exit only when no new card arrives in its list (designer's call of 2026-12-26; it narrows moment 4). A card that is replaced goes at once; the new one fades in at its place.      |
+| 1821   | —    | A card opens into its page in 240 ms, not 320 (designer's call of 2026-12-26). The content of the page waits for the movement: at 320 ms a name came 68 ms later than before, at 240 ms 17 ms.               |
 
 The sentence of 1811 left out the loading placeholder, which pulses too (`Skeleton`). `DESIGN.md` names it.
 
