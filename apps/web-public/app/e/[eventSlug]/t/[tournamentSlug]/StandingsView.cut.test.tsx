@@ -65,6 +65,9 @@ const bodyRows = () =>
       : (tr.querySelector('span.truncate')?.textContent ?? ''),
   );
 
+/** Whether the header has its own line: with a cut line at the same place there would be two. */
+const headerLine = () => container.querySelector('thead tr')!.className.includes('border-b');
+
 describe('the cut line in the public overall standings', () => {
   it('under the second, final once the round is over', async () => {
     await open({
@@ -84,5 +87,16 @@ describe('the cut line in the public overall standings', () => {
   it('no cut: no line', async () => {
     await open(null);
     expect(bodyRows()).toEqual(['Marc', 'Ana', 'Ivan', 'Lea']);
+    expect(headerLine()).toBe(true);
+  });
+
+  it('above the first row, it takes the place of the line under the header', async () => {
+    await open({
+      round: 1,
+      final: true,
+      lines: [{ into: 'next', from: 'all', lastRank: 0, poolPlaces: null }],
+    });
+    expect(bodyRows()[0]).toBe('— Above the line: go on to round 2 —');
+    expect(headerLine()).toBe(false);
   });
 });

@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { OPENING } from '@/components/OpensInto';
 import { createTranslator, getMessages, type Locale } from '@myclash/i18n';
 import { formatInZone, localeToBcp47 } from '@myclash/time';
 import { StatusBadge, accentClassFor, statusLabel, tournamentStatusSemantic } from '@myclash/ui';
@@ -26,6 +27,7 @@ export function TournamentCard({
   return (
     <Link
       href={`/e/${eventSlug}/t/${encodeURIComponent(t.slug)}`}
+      transitionTypes={OPENING}
       className={`group relative flex min-h-36 flex-col justify-between overflow-hidden rounded-xl border border-border bg-surface p-4 pl-5 shadow-sm transition-colors hover:border-accent focus:outline-none focus:ring-2 focus:ring-accent/40${className ? ` ${className}` : ''}`}
     >
       <span

@@ -22,6 +22,7 @@ export function MatchEventFeed({
   summary,
   redName,
   blueName,
+  armed,
 }: {
   exchanges: ExchangeRow[];
   penalties: MatchPenaltyRow[];
@@ -30,6 +31,8 @@ export function MatchEventFeed({
   summary: MatchSummary;
   redName: string;
   blueName: string;
+  /** The page's first read has landed: a row that comes after it enters. */
+  armed: boolean;
 }) {
   const { t } = useI18n();
   const [highlight, setHighlight] = useState<number | null>(null);
@@ -114,6 +117,8 @@ export function MatchEventFeed({
 
       <MatchTimeline
         events={events}
+        identity={match.id}
+        armed={armed}
         scale="page"
         emptyLabel={t('scoring.liveMatch.noExchanges')}
         ariaLabel={header}

@@ -525,8 +525,34 @@ Every rule here is a **distinction**, not a taste. The Overview predicts most of
 
 - **Do** pick exactly one container width, with `mx-auto px-4 py-6 sm:px-6 lg:px-8`.
 - **Do** let every page open its own container. No shell pads its content region.
+- **Do** use motion to show that something changed, never to decorate. Nothing loops, except a live dot, a loading placeholder and a spinner. Paper does not move by itself, but a scorer's hand does turn the number.
+- **Do** put the new value on the screen at once: the answer is never late. A movement shows where the value came from, and nobody waits for it.
+- **Don't** move anything before the surface's first read has landed. Every surface reads once after it opens, and a page that opens is still.
+- **Don't** move a number that restarts, or a list that is replaced: a new round, a new duel and a piste's next bout are other things being counted. So a score that falls to 0 is drawn still (rulings 1814 and 1819).
+- **Don't** move a catch-up. When more than three rows or cards arrive in one paint, as after a network gap, none of them enters (ruling 1817).
 - **Do** keep motion between 120–420ms and wrap every animation in a `prefers-reduced-motion` guard.
+- **Do** put the class and the keyframe that a shared part plays in `packages/ui/src/motion.css`, which `theme.css` imports. An app's stylesheet holds only the motion of its own parts. A part writes the class name whole, never assembled from pieces: `pnpm quality:css-vars` reads the text.
+- **Do** write `motion-safe:animate-pulse`, never `animate-pulse` alone. Under "less motion" a pulse stops and a spinner (`animate-spin`) keeps turning: a spinner says "working", a frozen ring says "broken". One pulse has a written exception (ruling 1818): the status dot of the clock on the scoring pad, which pulses while the clock runs. It is a `StatusBadge` with `pulsesInLessMotion`, and nothing else passes that prop.
+- **In the staff app, windows, side panels, toasts and the selection bar appear at once** (ruling 1816). One rule in that app's stylesheet switches their entrances off, for the whole app, never part by part.
+- **Don't** move anything between two pages, but for three openings: a live card of the Event's home, a Tournament card of the Event's home and a line of the fighter directory grow into the top block of their page (`OpensInto`, the public app). Only the tap on that card plays it: Back, a page opened by its address, and the page's content when it takes the place of its loading state are still. The page around the card changes at once. The loading state holds the top block's box at its place, so that the card has something to grow into. The movement stays under 300ms, so that the page's content does not wait for it.
 - **Don't** tokenize the animation easing. The hand-written keyframes use the CSS keyword `ease-out` (`cubic-bezier(0,0,0.58,1)`); Tailwind's `--ease-out` is `cubic-bezier(0,0,0.2,1)`. They are different curves.
+
+The shared animations, all in `packages/ui/src/motion.css`:
+
+| Class               | Job                                                                   | Length |
+| ------------------- | --------------------------------------------------------------------- | ------ |
+| `dialog-enter`      | The page behind a window or a side panel dims                         | 120ms  |
+| `dialog-card-enter` | A window fades in, rises 4px and grows to its size                    | 140ms  |
+| `sheet-enter`       | A side panel slides in from the right                                 | 180ms  |
+| `toast-enter`       | A toast slides down into its place                                    | 180ms  |
+| `bulk-bar-enter`    | The bar of the selected rows slides up when the first one is ticked   | 200ms  |
+| `motion-tick-up`    | A score rises: the new number slides in from below (`ScoreNumeral`)   | 240ms  |
+| `motion-tick-down`  | A score falls: the new number slides in from above (`ScoreNumeral`)   | 240ms  |
+| `motion-enter`      | A new Exchange or a new live card fades in and rises 6px              | 240ms  |
+| `motion-leave`      | A live card that left fades out, if no new card arrives in its list   | 240ms  |
+| `motion-slide-in`   | A name that arrives on a bracket card slides in from the left         | 320ms  |
+| `motion-stamp`      | The score of a bracket bout's new winner lands, a little larger first | 140ms  |
+| `motion-open`       | A tapped card grows into the top block of the page that it opens      | 240ms  |
 
 ### Content
 

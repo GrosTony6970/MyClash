@@ -139,8 +139,12 @@ const PAGES: [string, () => Promise<{ default: unknown }>, ('individual' | 'team
   ['the photos', () => import('./e/[eventSlug]/photos/page')],
   ['the Tournaments` programme', () => import('./e/[eventSlug]/schedule/tournaments/page')],
   ['the Workshops` programme', () => import('./e/[eventSlug]/schedule/workshops/page')],
-  ['a Tournament', () => import('./e/[eventSlug]/t/[tournamentSlug]/page')],
-  ['a team Tournament', () => import('./e/[eventSlug]/t/[tournamentSlug]/page'), 'team'],
+  ['a Tournament', () => import('./e/[eventSlug]/t/[tournamentSlug]/(tournament)/page')],
+  [
+    'a team Tournament',
+    () => import('./e/[eventSlug]/t/[tournamentSlug]/(tournament)/page'),
+    'team',
+  ],
   ['its statistics', () => import('./e/[eventSlug]/t/[tournamentSlug]/stats/page')],
   ['a team', () => import('./e/[eventSlug]/t/[tournamentSlug]/team/[teamSlug]/page')],
 ];

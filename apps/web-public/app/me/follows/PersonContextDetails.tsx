@@ -133,7 +133,7 @@ export function PersonContextDetails({
     if (loading) {
       return (
         <div className="mt-3 border-t border-border pt-3">
-          <div className="h-3 w-40 animate-pulse rounded bg-foreground/10" />
+          <div className="h-3 w-40 motion-safe:animate-pulse rounded bg-foreground/10" />
         </div>
       );
     }

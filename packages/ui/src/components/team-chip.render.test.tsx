@@ -81,6 +81,8 @@ function rows(colours: Colours, scale: 'compact' | 'tv' | 'page' = 'page'): Map<
   const html = renderToStaticMarkup(
     <MatchTimeline
       events={events}
+      identity="match-1"
+      armed
       scale={scale}
       redColour={colours.red}
       blueColour={colours.blue}

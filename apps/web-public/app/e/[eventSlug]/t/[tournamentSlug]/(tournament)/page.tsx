@@ -22,24 +22,25 @@ import { getServerT, resolveServerLocale } from '@myclash/next-i18n/server';
 import { DEFAULT_EVENT_TIMEZONE } from '@myclash/time';
 import { BackLink } from '@/components/BackLink';
 import { ShareButton } from '@/components/ShareButton';
+import { OpensInto } from '@/components/OpensInto';
 import { publicCanOpenTournament } from '@/lib/share-link';
-import { readEventOnce } from '../../_lib/event-or-not-found';
+import { readEventOnce } from '../../../_lib/event-or-not-found';
 import { MedalPodium, nameOrUnknown, type Translator } from '@myclash/ui';
 import { createTranslator, getMessages } from '@myclash/i18n';
-import { StandingsView } from './StandingsView';
-import { PoolMatchesView } from './PoolMatchesView';
-import { BracketLive } from './BracketLive';
-import { TournamentTabs, type TabKey } from './TournamentTabs';
-import { PoolsCompositionView } from './PoolsCompositionView';
-import { poolsByRound } from './pool-sections';
-import { ParticipantsTab, type ParticipantsTabEntry } from './ParticipantsTab';
-import { TeamsPanel } from './TeamsPanel';
-import { fetchFirstStandings } from './tournament-standings';
-import { fetchTournamentTeams } from './tournament-teams';
-import { podiumLabels } from './podium-labels';
-import { teamHrefsOf } from '../../_components/team-link';
-import { FinalRankingTab } from './FinalRankingTab';
-import { StatsTab } from './StatsTab';
+import { StandingsView } from '../StandingsView';
+import { PoolMatchesView } from '../PoolMatchesView';
+import { BracketLive } from '../BracketLive';
+import { TournamentTabs, type TabKey } from '../TournamentTabs';
+import { PoolsCompositionView } from '../PoolsCompositionView';
+import { poolsByRound } from '../pool-sections';
+import { ParticipantsTab, type ParticipantsTabEntry } from '../ParticipantsTab';
+import { TeamsPanel } from '../TeamsPanel';
+import { fetchFirstStandings } from '../tournament-standings';
+import { fetchTournamentTeams } from '../tournament-teams';
+import { podiumLabels } from '../podium-labels';
+import { teamHrefsOf } from '../../../_components/team-link';
+import { FinalRankingTab } from '../FinalRankingTab';
+import { StatsTab } from '../StatsTab';
 import {
   bracketPhaseType,
   derivePodium,
@@ -47,14 +48,10 @@ import {
   entrantCountLabel,
   poolEntrantCount,
   type TournamentData,
-} from './tournament-data';
-import { SwissRoundsView } from './SwissRoundsView';
-import { SwissPodiumPanel } from './SwissPodiumPanel';
-import { RulesChangesNotice } from './RulesChangesNotice';
-
-// Re-exported so the sibling tab components keep importing these types from
-// `./page` while the definitions live in the shared `./tournament-data`.
-export type { StandingRow, Pool, BracketSlot } from './tournament-data';
+} from '../tournament-data';
+import { SwissRoundsView } from '../SwissRoundsView';
+import { SwissPodiumPanel } from '../SwissPodiumPanel';
+import { RulesChangesNotice } from '../RulesChangesNotice';
 
 interface Props {
   params: Promise<{ eventSlug: string; tournamentSlug: string }>;
@@ -291,24 +288,26 @@ export default async function TournamentPage({ params }: Props) {
       />
 
       {/* Header */}
-      <div className="mb-6 flex items-start gap-4">
-        <div
-          className="mt-2 h-12 w-1.5 rounded-full"
-          style={{ backgroundColor: accentColor }}
-          aria-hidden="true"
-        />
-        <div className="flex-1">
-          <h1 className="font-display text-2xl font-bold sm:text-3xl text-foreground">
-            {tournament.name}
-          </h1>
-          <p className="mt-0.5 text-sm text-muted">
-            {tournament.weapon && `${tournament.weapon} · `}
-            {tournament.rulesetLabel ?? tournament.rulesetCode}
-            {entrantCount > 0 && ` · ${entrantCountLabel(t, locale, entrantCount, teams)}`}
-          </p>
+      <OpensInto kind="tournament" id={tournamentSlug}>
+        <div className="mb-6 flex items-start gap-4">
+          <div
+            className="mt-2 h-12 w-1.5 rounded-full"
+            style={{ backgroundColor: accentColor }}
+            aria-hidden="true"
+          />
+          <div className="flex-1">
+            <h1 className="font-display text-2xl font-bold sm:text-3xl text-foreground">
+              {tournament.name}
+            </h1>
+            <p className="mt-0.5 text-sm text-muted">
+              {tournament.weapon && `${tournament.weapon} · `}
+              {tournament.rulesetLabel ?? tournament.rulesetCode}
+              {entrantCount > 0 && ` · ${entrantCountLabel(t, locale, entrantCount, teams)}`}
+            </p>
+          </div>
+          {shareable && <ShareButton path={`/e/${eventSlug}/t/${tournamentSlug}`} />}
         </div>
-        {shareable && <ShareButton path={`/e/${eventSlug}/t/${tournamentSlug}`} />}
-      </div>
+      </OpensInto>
 
       <RulesChangesNotice
         notices={tournament.rulesetRepins}

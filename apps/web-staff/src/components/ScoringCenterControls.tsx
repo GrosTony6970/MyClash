@@ -350,6 +350,7 @@ export function ScoringCenterControls({
         semantic={clockStatusSemantic(status)}
         surface={padScope}
         size="lg"
+        pulsesInLessMotion
       >
         {t(statusLabelKey('clock', status))}
       </StatusBadge>
@@ -636,6 +637,8 @@ export function ScoringCenterControls({
         </p>
         <MatchTimeline
           events={events}
+          identity="pad" // Asked only when armed: the pad gets no movement (ruling 1805).
+          armed={false}
           ariaLabel={t('scoring.lice.eventsHeader')}
           redColour={redColour}
           blueColour={blueColour}

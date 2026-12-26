@@ -171,7 +171,7 @@ describe("the reader's own row, by side key", () => {
   it("marks her team's standings row, and no other", () => {
     const html = table('team-lyon');
     // The row tint sits on the <tr>; the Score cell carries its own `bg-accent/5`.
-    expect(html.match(/<tr class="[^"]*bg-accent\/5/g)).toHaveLength(1);
+    expect(html.match(/<tr [^>]*class="[^"]*bg-accent\/5/g)).toHaveLength(1);
     expect(html.match(/You/g)).toHaveLength(1);
     expect(html.indexOf('You')).toBeGreaterThan(html.indexOf('Lyon Blades'));
     expect(html.indexOf('You')).toBeLessThan(html.indexOf('Paris Rapiers'));

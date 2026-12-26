@@ -38,7 +38,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
  * `.../standings` is public, slug-based, and already returns the tournament
  * header including `id` AND `color` (events.service.ts: `tournamentHeader`). A draft answers
  * only a club member, so the read sends the login (ruling 127a). The sibling tournament page resolves it
- * exactly this way (../page.tsx), so this adds no new API surface — the colour
+ * exactly this way (../(tournament)/page.tsx), so this adds no new API surface — the colour
  * was already in this response, merely dropped by the parse.
  */
 interface TournamentHeader {

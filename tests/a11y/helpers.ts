@@ -137,13 +137,34 @@ async function describePage(page: Page): Promise<string> {
 }
 
 /**
+ * Waits until what moves on the page has come to its end. A window fades in and grows as it opens:
+ * read in that moment, its text is pale and its buttons are small.
+ *
+ * It leaves out what has no end (a pulse, a spinner) and what a test holds still. A movement that is
+ * cancelled, its element gone, counts as ended. It runs on the browser's own time, so a page whose
+ * clock a test has stopped does not hold it.
+ */
+export async function movementsEnded(page: Page) {
+  await page.evaluate(async () => {
+    const ending = document
+      .getAnimations()
+      .filter((one) => one.playState === 'running')
+      .filter((one) => one.effect?.getComputedTiming().endTime !== Infinity);
+    await Promise.allSettled(ending.map((one) => one.finished));
+  });
+}
+
+/**
  * Fails on a `critical` axe violation, and on `color-contrast`.
  *
  * axe rates contrast `serious`, so a filter on `critical` alone threw every contrast finding away:
  * white on a white card and dark ink on the projector stage shipped with this suite green
  * (known-deviations D13, D14, D26-D41). All three apps were audited and fixed on 2026-11-17.
+ *
+ * It first waits for the movements of the page to end: axe reads the colours of that instant.
  */
 export async function expectNoCriticalAxeViolations(page: Page) {
+  await movementsEnded(page);
   const results = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
     .analyze();

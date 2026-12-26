@@ -381,3 +381,7 @@ export {
   isTimeSimulationActive,
   isTimeSimulationFrozen,
 } from './hooks/time-simulation';
+
+// ── Motion: what moved since the last paint (DESIGN.md, "Layout and motion") ──
+export { useArrivals, useGlide, useLinger } from './motion/hooks';
+export { ScoreNumeral } from './motion/ScoreNumeral';

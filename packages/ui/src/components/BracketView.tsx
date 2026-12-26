@@ -1,6 +1,9 @@
 import * as React from 'react';
 import { bracketRoundLabel, formatRoundCode } from '@myclash/types';
 import { roundColumnLabel, type RoundTranslator } from '../utils/round-label';
+import { useArrivals } from '../motion/hooks';
+import { GLIDE_MS } from '../motion/lengths';
+import { advanceKeys, bracketIdentity, cardMoves, type CardMoves } from './bracket/advance-keys';
 import { MatchCard } from './bracket/MatchCard';
 import { BracketHighlightContext } from './bracket/highlight-context';
 import { BracketConnectors, type ConnectorEdge } from './bracket/BracketConnectors';
@@ -62,6 +65,11 @@ export interface BracketViewProps {
    *  value like `gap-24` without affecting other brackets. */
   roundGapClass?: string;
   /**
+   * The surface's first read has landed: from here on, a name that arrives slides in and a new
+   * winner's score is stamped. False: the board is drawn still.
+   */
+  armed: boolean;
+  /**
    * The app's translator (lib is i18n-free — the app owns the messages, same as
    * `youLabel` and `<TVFooter t={…}>`). Required: every word of the bracket is
    * the reader's (X4); its English defaults are gone.
@@ -100,9 +108,15 @@ export function BracketView({
   refereeSelfKeys,
   highlightLiceId,
   roundGapClass = ROUND_GAP_CLASS,
+  armed,
   t,
 }: BracketViewProps) {
   const isDoubleElim = bracketConfig?.phaseType === 'double_elim';
+
+  // One count for the whole board, the bronze bout too: a board that catches up moves nothing.
+  const ids = advanceKeys(bronzeMatch ? [...slots, bronzeMatch] : slots);
+  const fresh = useArrivals({ identity: bracketIdentity(slots), ids, armed }, GLIDE_MS);
+  const movesOf = (slot: BracketSlotData) => cardMoves(slot, fresh);
 
   // Fold-aware vertical pitch. Cards are positioned absolutely at a fixed pitch;
   // an expanded referee band (rendered below each card) would overlap the card
@@ -149,6 +163,7 @@ export function BracketView({
       redColor={redColor}
       blueColor={blueColor}
       roundCodeFor={roundCodeFor}
+      movesOf={movesOf}
       pitchPx={pitchPx}
       roundGapClass={roundGapClass}
       t={t}
@@ -165,6 +180,7 @@ export function BracketView({
       bronzeMatch={bronzeMatch ?? null}
       roundLabels={roundLabels}
       roundCodeFor={roundCodeFor}
+      movesOf={movesOf}
       pitchPx={pitchPx}
       roundGapClass={roundGapClass}
       t={t}
@@ -201,6 +217,7 @@ interface SingleElimLayoutProps {
   bronzeMatch: BracketSlotData | null;
   roundLabels?: Record<number, string>;
   roundCodeFor: (slot: BracketSlotData) => string | undefined;
+  movesOf: (slot: BracketSlotData) => CardMoves;
   pitchPx: number;
   roundGapClass: string;
   t: RoundTranslator;
@@ -217,6 +234,7 @@ function SingleElimLayout({
   bronzeMatch,
   roundLabels,
   roundCodeFor,
+  movesOf,
   pitchPx,
   roundGapClass,
   t,
@@ -359,6 +377,7 @@ function SingleElimLayout({
                             registerRef={registerRef}
                             isChampionshipMatch={isFinalRound}
                             roundCode={roundCodeFor(slot)}
+                            {...movesOf(slot)}
                           />
                         </div>
                       </React.Fragment>
@@ -386,6 +405,7 @@ function SingleElimLayout({
                           registerRef={registerRef}
                           isBronzeMatch={true}
                           roundCode={roundCodeFor(bronzeMatch)}
+                          {...movesOf(bronzeMatch)}
                         />
                       </div>
                     </>
@@ -415,6 +435,7 @@ interface DoubleElimLayoutProps {
   redColor: ColorToken;
   blueColor: ColorToken;
   roundCodeFor: (slot: BracketSlotData) => string | undefined;
+  movesOf: (slot: BracketSlotData) => CardMoves;
   pitchPx: number;
   roundGapClass: string;
   t: RoundTranslator;
@@ -429,6 +450,7 @@ function DoubleElimLayout({
   redColor,
   blueColor,
   roundCodeFor,
+  movesOf,
   pitchPx,
   roundGapClass,
   t,
@@ -480,6 +502,7 @@ function DoubleElimLayout({
               onOverride={onOverrideSlot}
               registerRef={registerRef}
               roundCode={roundCodeFor(slot)}
+              {...movesOf(slot)}
             />
           )}
           accent="text-amber-600"
@@ -505,6 +528,7 @@ function DoubleElimLayout({
                 onOverride={onOverrideSlot}
                 registerRef={registerRef}
                 roundCode={roundCodeFor(slot)}
+                {...movesOf(slot)}
               />
             )}
             accent="text-blue-600"
@@ -528,6 +552,7 @@ function DoubleElimLayout({
                 onOverride={onOverrideSlot}
                 registerRef={registerRef}
                 roundCode={roundCodeFor(slot)}
+                {...movesOf(slot)}
               />
             )}
             accent="text-violet-600"

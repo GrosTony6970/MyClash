@@ -9,7 +9,9 @@ import { mapMatchRow, type MatchSummary } from './match-row';
 
 // The live channel and the realtime switch need a browser; this page is drawn once, on the server.
 // Live, for the one bout here that is not over (the declared pair's case).
-vi.mock('./use-match-live-channel', () => ({ useMatchLiveChannel: () => ({ kind: 'live' }) }));
+vi.mock('./use-match-live-channel', () => ({
+  useMatchLiveChannel: () => ({ freshness: { kind: 'live' }, landed: true }),
+}));
 // The declared pair's channel (slice 5, `use-match-orders.ts`) says nothing here.
 vi.mock('../../../../../src/lib/supabase-browser', () => ({
   useRealtimeDisabled: () => false,

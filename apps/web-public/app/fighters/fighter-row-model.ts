@@ -32,6 +32,7 @@ export interface DirectoryApiFighter {
 
 export interface FighterRowModel {
   id: string;
+  slug: string;
   /** Where the whole row links. */
   href: string;
   name: string;
@@ -63,6 +64,7 @@ export function toFighterRowModel(fighter: DirectoryApiFighter): FighterRowModel
 
   return {
     id: fighter.id,
+    slug: fighter.slug,
     href: `/fighters/${fighter.slug}`,
     name,
     initialsSource: name,

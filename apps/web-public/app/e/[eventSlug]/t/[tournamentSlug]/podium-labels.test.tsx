@@ -68,7 +68,7 @@ describe('the public podium`s words', () => {
 
   // `BracketLive` and the Tournament page read on the server or behind a live channel: their
   // wiring is pinned as text, as `bout-page.test.ts` pins the bout page's.
-  it.each(['page.tsx', 'BracketLive.tsx', 'SwissPodiumPanel.tsx'])(
+  it.each(['(tournament)/page.tsx', 'BracketLive.tsx', 'SwissPodiumPanel.tsx'])(
     '%s hands the podium its words',
     (file) => {
       const source = readFileSync(join(__dirname, file), 'utf8');

@@ -66,6 +66,8 @@ function rows(highlightNumber: number | null): string[] {
   const html = renderToStaticMarkup(
     <MatchTimeline
       events={events}
+      identity="match-1"
+      armed
       highlightNumber={highlightNumber}
       redColour={null}
       blueColour={null}

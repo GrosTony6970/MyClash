@@ -8,7 +8,7 @@ import type { LineupRow } from '@myclash/types/lineups';
 import { I18nProvider } from '../../../../../src/i18n/I18nProvider';
 import { MatchLiveView } from './match-live-view';
 import { mapMatchRow, type MatchSummary } from './match-row';
-import MatchPage from './page';
+import MatchPage from './(bout)/page';
 
 /**
  * The public live page names who is on the piste for each team (slice 2b, calls 9 and 10). The

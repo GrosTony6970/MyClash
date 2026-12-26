@@ -12,8 +12,8 @@ import { loginCookieHeader } from '@/lib/login-cookie';
 import { boutTitle } from '@/lib/page-title';
 import { getServerT } from '@myclash/next-i18n/server';
 import { cache } from 'react';
-import { pairOf } from './head-to-head-read';
-import { MatchLiveView } from './match-live-view';
+import { pairOf } from '../head-to-head-read';
+import { MatchLiveView } from '../match-live-view';
 import {
   mapMatchRow,
   type ExchangeRow,
@@ -21,8 +21,8 @@ import {
   type MatchProtest,
   type MatchRow,
   type MatchSummary,
-} from './match-row';
-import { hasScorers, readTeamScorers } from './who-scored-read';
+} from '../match-row';
+import { hasScorers, readTeamScorers } from '../who-scored-read';
 
 const API_URL = getServerApiUrl();
 

@@ -70,6 +70,47 @@ test('a draft Tournament, and a Tournament of a draft Event, need a login', () =
   assert.equal(draft.json.tournament.status, 'draft');
 });
 
+test('a Tournament with a ranked Pool answers its two standings, by the id its page gives', () => {
+  const path = '/api/v1/events/test-event/tournaments/dagger-ranked/standings';
+  const { tournament, pools } = answerFor('GET', path, undefined).json;
+  const read = (what) =>
+    answerFor('GET', `/api/v1/tournaments/${tournament.id}/${what}`, undefined);
+  const names = ['Ada Lovelace', 'Mary Somerville', 'Grace Hopper', 'Emmy Noether'];
+  const overall = read('pool-standings?mode=overall').json;
+  assert.deepEqual(
+    overall.rows.map((row) => row.displayName),
+    names,
+  );
+  const [byPool] = read('pool-standings?mode=by-pool').json.pools;
+  assert.equal(byPool.poolId, pools[0].id);
+  assert.deepEqual(byPool.rows, overall.rows);
+  assert.equal(read('final-ranking'), null);
+  assert.equal(
+    answerFor('GET', '/api/v1/tournaments/t-1/pool-standings?mode=overall', undefined),
+    null,
+  );
+});
+
+test('a Tournament with a bracket answers its four cards, empty or with its semi-finals', () => {
+  const cards = (slug) =>
+    answerFor(
+      'GET',
+      `/api/v1/events/test-event/tournaments/${slug}/standings`,
+      undefined,
+    ).json.bracketSlots.map((slot) => [slot.id, slot.redFighterName, slot.blueFighterName]);
+  assert.deepEqual(cards('epee-semis'), [
+    ['sf1', 'Ada Lovelace', 'Mary Somerville'],
+    ['sf2', 'Grace Hopper', 'Emmy Noether'],
+    ['final', null, null],
+    ['bronze', null, null],
+  ]);
+  assert.deepEqual(
+    cards('epee-empty').map((card) => card.slice(1)),
+    Array(4).fill([null, null]),
+  );
+  assert.deepEqual(cards('dagger-ranked'), []);
+});
+
 test('a Tournament the stub does not know gets no answer', () => {
   const unknown = '/api/v1/events/test-event/tournaments/no-such/standings';
   assert.equal(answerFor('GET', unknown, undefined), null);
@@ -118,6 +159,14 @@ test('a league answers its row by its slug, and its standings by its id', () => 
     ],
   );
   assert.equal(answerFor('GET', '/api/v1/leagues/lg-1/club-standings', undefined), null);
+});
+
+test('the fighter directory has one line, whose page opens', () => {
+  const { items } = answerFor('GET', '/api/v1/fighters/public?limit=24&offset=0', undefined).json;
+  assert.deepEqual(
+    items.map(({ slug }) => [slug, answerFor('GET', `/api/v1/fighters/${slug}`, undefined).status]),
+    [['lea-martin', 200]],
+  );
 });
 
 test('a fighter answers a profile with two recent bouts, one with no Event address', () => {
@@ -187,6 +236,8 @@ test('a bout answers its row, its two names, and four empty lists', () => {
     answerFor('GET', '/api/v1/matches/bout-hidden', undefined).json.hiddenFromPublic,
     true,
   );
+  const inPlay = answerFor('GET', '/api/v1/matches/bout-in-play', undefined).json;
+  assert.deepEqual([inPlay.status, inPlay.red_score, inPlay.blue_score], ['running', 3, 2]);
   assert.equal(answerFor('GET', '/api/v1/matches/bout-1/other', undefined), null);
   assert.equal(answerFor('GET', '/api/v1/matches/bout-1/summary/x', undefined), null);
 });

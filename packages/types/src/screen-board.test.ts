@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { boardOf, knownBoardOf, liveBoardOf } from './screen-board';
+import { boardOf, knownBoardOf, liveBoardOf, scoreIdentityOf } from './screen-board';
 
 /**
  * Call 44. Lyon–Paris in a Pool of 3 duels: duel 2 runs, Paris leads it 4–1, Lyon won duel 1.
@@ -46,6 +46,26 @@ describe('knownBoardOf', () => {
   it('else `boardOf`: a duel bout’s duels won, any other bout’s scores', () => {
     expect(knownBoardOf(RUNNING)).toEqual({ red: 1, blue: 0 });
     expect(knownBoardOf({ ...RUNNING, duels: false })).toEqual({ red: 1, blue: 4 });
+  });
+});
+
+// Ruling 1814: a number ticks only while it counts the same thing.
+describe('scoreIdentityOf', () => {
+  const identity = (more: Partial<typeof RUNNING> = {}, boutId = 'bout-1') =>
+    scoreIdentityOf(boutId, liveBoardOf({ ...RUNNING, ...more }));
+
+  it('another duel and another bout count another thing', () => {
+    expect(identity({ currentRound: 1 })).not.toBe(identity({ currentRound: 2 }));
+    expect(identity({}, 'bout-1')).not.toBe(identity({}, 'bout-2'));
+  });
+
+  it('a duel bout that ends goes from points to duels won: another thing', () => {
+    expect(identity({ status: 'completed' })).not.toBe(identity());
+  });
+
+  it('a pause in the same duel, and another score, count the same thing', () => {
+    expect(identity({ status: 'paused' })).toBe(identity());
+    expect(identity({ redScore: 2 })).toBe(identity());
   });
 });
 

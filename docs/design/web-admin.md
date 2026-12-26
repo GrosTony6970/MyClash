@@ -71,6 +71,10 @@ Each uses the scopes and the components above. What is worth knowing about each:
 
 > any PR that introduces a generic shadow-and-Inter card should fail review against what you see here.
 
+Its "Motion" section plays each shared animation with a button. In this app the bracket page moves as the
+public one does: a winner's score is stamped and a name slides into its new card, also a name put there by
+hand (`docs/ARCHITECTURE.md` §3.4).
+
 Use it as the specimen page when changing those components. It is not the whole language — no `Modal`, `EmptyState` or `Card` — and three of its swatches and its hex labels are not on tokens: see [D5](known-deviations.md#d5--style-guide--component-retokenization-mostly-fixed).
 
 ## Don't
@@ -80,4 +84,4 @@ Use it as the specimen page when changing those components. It is not the whole 
 
 ## Deviations on this surface
 
-[D5](known-deviations.md#d5--style-guide--component-retokenization-mostly-fixed) · [D6](known-deviations.md#d6--two-input-styles) · [D8](known-deviations.md#d8--z-index-migration-mostly-done-a-deliberate-tail-remains) · [D13](known-deviations.md#d13--fixed-the-ghost-button-was-white-ink-on-light-pages) · [D15](known-deviations.md#d15--shadows-above-the-shadow-sm-ceiling) · [D16](known-deviations.md#d16--the-auth-panels-glow) · [D17](known-deviations.md#d17--page-titles-outside-the-display-face) · [D18](known-deviations.md#d18--button-and-the-field-are-not-built-as-specified) · [D21](known-deviations.md#d21--23-files-of-packagesui-are-exempt-from-the-raw-palette-lint) · [D22](known-deviations.md#d22--page-containers-off-the-four-widths) · [D23](known-deviations.md#d23--hand-rolled-copies-of-shared-primitives) · [D24](known-deviations.md#d24--motion-without-a-reduced-motion-guard-and-keyframes-only-one-app-defines) · [D25](known-deviations.md#d25--raw-hex-in-app-code)
+[D5](known-deviations.md#d5--style-guide--component-retokenization-mostly-fixed) · [D6](known-deviations.md#d6--two-input-styles) · [D8](known-deviations.md#d8--z-index-migration-mostly-done-a-deliberate-tail-remains) · [D13](known-deviations.md#d13--fixed-the-ghost-button-was-white-ink-on-light-pages) · [D15](known-deviations.md#d15--shadows-above-the-shadow-sm-ceiling) · [D16](known-deviations.md#d16--the-auth-panels-glow) · [D17](known-deviations.md#d17--page-titles-outside-the-display-face) · [D18](known-deviations.md#d18--button-and-the-field-are-not-built-as-specified) · [D21](known-deviations.md#d21--23-files-of-packagesui-are-exempt-from-the-raw-palette-lint) · [D22](known-deviations.md#d22--page-containers-off-the-four-widths) · [D23](known-deviations.md#d23--hand-rolled-copies-of-shared-primitives) · [D24](known-deviations.md#d24--fixed-motion-without-a-reduced-motion-guard-and-keyframes-only-one-app-defined) · [D25](known-deviations.md#d25--raw-hex-in-app-code)

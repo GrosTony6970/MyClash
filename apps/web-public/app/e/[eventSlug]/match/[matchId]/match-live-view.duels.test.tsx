@@ -14,7 +14,9 @@ import { mapMatchRow, type MatchSummary } from './match-row';
  * hall TV's "Duel 2 of 3 · 1–0" (call 44). Lyon Blades (red) meet Paris Rapiers (blue). The chart
  * asks the same plan (B8's concern 1).
  */
-vi.mock('./use-match-live-channel', () => ({ useMatchLiveChannel: () => ({ kind: 'live' }) }));
+vi.mock('./use-match-live-channel', () => ({
+  useMatchLiveChannel: () => ({ freshness: { kind: 'live' }, landed: true }),
+}));
 vi.mock('../../../../../src/lib/supabase-browser', () => ({
   useRealtimeDisabled: () => false,
   useRealtimeWithFallback: () => null,

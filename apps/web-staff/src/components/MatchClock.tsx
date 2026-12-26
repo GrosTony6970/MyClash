@@ -175,7 +175,7 @@ export default function MatchClock({
         return (
           <div
             className={`rounded-full border px-3 py-1 text-xs font-bold uppercase tracking-widest ${tone.className} ${
-              tone.pulse ? 'animate-pulse' : ''
+              tone.pulse ? 'motion-safe:animate-pulse' : ''
             }`}
           >
             {t(statusLabelKey('clock', status))}

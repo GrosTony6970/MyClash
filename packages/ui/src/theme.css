@@ -17,6 +17,7 @@
  * apps) so the shared import needs no extra build/Docker wiring.
  */
 @import './fonts/subsets.css';
+@import './motion.css';
 
 @theme {
   /*

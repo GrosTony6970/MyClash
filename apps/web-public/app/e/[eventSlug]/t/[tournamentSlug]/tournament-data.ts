@@ -1,7 +1,7 @@
 /**
  * Shared tournament-data contract + pure helpers for the tournament view.
  *
- * Lifted out of the public `page.tsx` (an async server component) so the
+ * Lifted out of the public `(tournament)/page.tsx` (an async server component) so the
  * personal-space in-app tournament page — a client component — can reuse the
  * exact same `TournamentData` shape, `derivePodium`, and `colorTokenToHex`
  * without importing the server page. The public page imports from here too, so

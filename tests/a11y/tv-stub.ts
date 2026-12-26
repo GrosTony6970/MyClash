@@ -3,7 +3,7 @@
  *
  * The piste's read names the bout (`current`) and the bouts that wait behind it
  * (`queue`). The bout's own reads follow: its display payload, its clock, and
- * two empty lists. A story gives only what it changes.
+ * its lists, empty by default. A story gives only what it changes.
  */
 import type { Page, Route } from '@playwright/test';
 import { stubPublicApi } from './helpers';
@@ -100,13 +100,21 @@ export const IDLE = { status: 'idle', activeMs: 0, runningFrom: null, events: []
 export interface LiveBout {
   bout: object;
   clock: object;
+  /** The bout's Exchanges. Default: none. */
+  exchanges?: object[];
   /** While true, the bout's reads are never answered: a read that hangs. */
   hangs?: boolean;
 }
 
 /** One bout's five reads. */
-export async function stubBout(page: Page, id: string, bout: object, clock: object) {
-  await stubLiveBout(page, id, { bout, clock });
+export async function stubBout(
+  page: Page,
+  id: string,
+  bout: object,
+  clock: object,
+  exchanges: object[] = [],
+) {
+  await stubLiveBout(page, id, { bout, clock, exchanges });
 }
 
 async function stubLiveBout(page: Page, id: string, live: LiveBout) {
@@ -115,7 +123,10 @@ async function stubLiveBout(page: Page, id: string, live: LiveBout) {
     live.hangs ? undefined : route.fulfill({ json: json() });
   await page.route(`**/api/v1/matches/${id}/display`, (route) => answer(route, () => live.bout));
   await page.route(`**/api/v1/matches/${id}/clock`, (route) => answer(route, () => live.clock));
-  for (const list of ['penalties', 'protests', 'exchanges']) {
+  await page.route(`**/api/v1/matches/${id}/exchanges`, (route) =>
+    answer(route, () => live.exchanges ?? []),
+  );
+  for (const list of ['penalties', 'protests']) {
     await page.route(`**/api/v1/matches/${id}/${list}`, (route) => answer(route, () => []));
   }
 }

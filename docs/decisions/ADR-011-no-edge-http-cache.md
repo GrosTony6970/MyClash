@@ -13,7 +13,7 @@ on trust:
 1. **Almost nothing is cacheable.** `web-public` is deliberately uncacheable end to end:
    `force-dynamic` + `revalidate = 0` on the home, organisers, `/o/[slug]` and participants
    pages, and `cache: 'no-store'` on roughly thirty-five fetches.
-   `apps/web-public/app/e/[eventSlug]/match/[matchId]/page.tsx:16` states the reason —
+   `apps/web-public/app/e/[eventSlug]/match/[matchId]/(bout)/page.tsx:16` states the reason —
    _"always fresh — scores change constantly during an event."_ `web-marketing` is already
    plain static HTML behind Caddy with gzip (`apps/web-marketing/Dockerfile`).
    `/_next/static/*` already carries immutable far-future headers, and Storage objects

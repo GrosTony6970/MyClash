@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
  *
  * web-public's vitest does not compile TSX: the page is pinned as text.
  */
-const page = readFileSync(resolve(__dirname, 'page.tsx'), 'utf8');
+const page = readFileSync(resolve(__dirname, '(bout)', 'page.tsx'), 'utf8');
 
 describe("the public bout page's Back link", () => {
   it('keeps `?return=` only when the one rule takes it', () => {

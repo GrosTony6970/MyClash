@@ -2122,6 +2122,8 @@ export default function BracketPage() {
                 }
                 weapon={tournamentWeapon}
                 bracketSize={bracket.bracketSize}
+                // The board is drawn once its first read has landed, never before.
+                armed
                 onMatchClick={(matchId, slotId) => {
                   // Empty slot → override modal so the operator can
                   // place fighters. Match exists → jump straight into

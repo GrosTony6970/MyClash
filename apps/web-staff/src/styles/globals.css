@@ -24,3 +24,17 @@ html,
 body {
   overscroll-behavior-y: none;
 }
+
+/*
+ * In this app windows, side panels, toasts and the selection bar appear at once (decision P, ruling
+ * 1816): the scorekeeper, the check-in desk and the gear check work under time pressure. The other
+ * apps play the entrances of `packages/ui/src/motion.css`. This rule comes after that file and is
+ * the one place that switches them off, for the whole app, never part by part.
+ */
+.dialog-enter,
+.dialog-card-enter,
+.sheet-enter,
+.toast-enter,
+.bulk-bar-enter {
+  animation: none;
+}

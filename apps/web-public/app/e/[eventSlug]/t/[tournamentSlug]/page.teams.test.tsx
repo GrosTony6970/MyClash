@@ -7,7 +7,7 @@ import type * as ApiClient from '@myclash/api-client';
 import { createTranslator, getMessages } from '@myclash/i18n';
 import { MedalPodium } from '@myclash/ui';
 import type { PublicTeam } from '@myclash/types/public-team';
-import TournamentPage from './page';
+import TournamentPage from './(tournament)/page';
 import { FinalRankingTab } from './FinalRankingTab';
 import { ParticipantsTab } from './ParticipantsTab';
 import { PoolsCompositionView } from './PoolsCompositionView';

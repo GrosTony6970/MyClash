@@ -20,6 +20,17 @@ describe('StatusBadge', () => {
     expect(html).toContain('Running');
   });
 
+  it('keeps the dot pulsing under less motion only when it is asked to (ruling 1818)', () => {
+    const html = renderToStaticMarkup(
+      <StatusBadge semantic="live" pulsesInLessMotion>
+        Running
+      </StatusBadge>,
+    );
+    expect(html).toMatch(/<span aria-hidden="true" class="[^"]* animate-pulse"><\/span>/);
+    expect(html).not.toContain('motion-safe:');
+    expect(html.toLowerCase()).not.toContain('pulsesinlessmotion');
+  });
+
   it('draws no dot for a status that is not live', () => {
     const html = renderToStaticMarkup(<StatusBadge semantic="ready">Ready</StatusBadge>);
     expect(html).not.toContain('animate-pulse');

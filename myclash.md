@@ -102,6 +102,7 @@ It is designed around three convictions:
 - **With no network**, or on wifi that hangs: the Event's pages already opened (home, Tournaments, programme, participants, Workshops) still open, under "This page is as it was at 10:42". Live scores are never shown from a copy; the page says they need the network.
 - **Push notifications** when someone you follow is about to fight, and when they are next on their piste (claimed accounts only — verifies email ownership).
 - Live exchange feed during matches.
+- **Changes you can see**: when a hit lands, a rank changes, a winner goes on or a bout starts, the page shows it with a short movement. The answer is on the screen at once, and a device set to "less motion" shows no movement.
 - **Head-to-head**: a bout's page says how many times the two fighters have met and who won, with each bout as a link. A fighter's history shows the same for any opponent ("Meetings"). Forfeits given before the bout and club bouts are listed, not counted.
 - **TV and projector screens**: a scoreboard per bout, a screen per piste and one for the whole Event, with each fighter's cards and protests. A screen can swap sides, go fullscreen and stay awake.
 - **Event photos**: the Event's photo page, newest first, with a Report button on each photo. Anyone at the venue can send photos by scanning the QR poster, with no account.
