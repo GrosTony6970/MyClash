@@ -261,7 +261,8 @@ test.describe('staff pad', () => {
 
     // ── The pad's own login page, in a browser with NO organizer cookie ────────
     const staffContext = await browser.newContext({
-      baseURL,
+      // The PIN session is of the host the pad is opened on, which may be its own.
+      baseURL: new URL(staffBase).origin,
       storageState: undefined,
       ignoreHTTPSErrors: true,
     });
