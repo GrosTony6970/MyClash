@@ -179,8 +179,9 @@ export function useMatchLiveChannel({
   // `deriveFreshness` needs to tell "never joined" from "joined then dropped".
   const [channelStatus, setChannelStatus] = useState<string | null>(null);
   // When a payload last landed. This, not the socket state, is what makes
-  // "stale" answerable — a poll that stops landing is invisible to the channel.
-  const [lastUpdateAt, setLastUpdateAt] = useState<number | null>(null);
+  // "stale" answerable — a poll that stops landing is invisible to the channel. The server's
+  // picture landed when the page opened: a hidden bout whose polls all fail has no other stamp.
+  const [lastUpdateAt, setLastUpdateAt] = useState(() => Date.now());
   const [landed, setLanded] = useState(false);
   const [now, setNow] = useState(0);
   const wasDisconnected = useRef(false);

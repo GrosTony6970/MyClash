@@ -116,6 +116,18 @@ describe('the freshness of a bout page that polls', () => {
 
     expect(shown.freshness.kind).toBe('stale');
   });
+
+  it('a hidden bout whose polls all fail says so too, under a channel that never drops', async () => {
+    reads = false;
+    await open(false, true);
+    await say('SUBSCRIBED');
+    await wait(14_000);
+    expect(shown.freshness.kind).toBe('polling');
+
+    await wait(3_000);
+    expect(shown.freshness.kind).toBe('stale');
+    expect(shown.landed).toBe(false);
+  });
 });
 
 describe('landed', () => {
