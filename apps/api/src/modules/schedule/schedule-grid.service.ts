@@ -52,14 +52,14 @@ interface TournamentRow {
 const SOURCE_KINDS: readonly string[] = ['winner_of', 'loser_of', 'seed'];
 
 /**
- * Who a bracket side waits for, from its slot. The stored reference says its verb too ("winner of
- * R1P1"): the bout alone is kept. Null for a source no screen has words for, and for no source.
+ * Who a bracket side waits for, from its slot. The stored reference says its kind too ("winner of
+ * R1P1", "seed 3"): the bout or the number alone is kept. Null for a source no screen has words for, and for no source.
  */
 export function sideSource(type: string | null, ref: string | null): BoutSideSource | null {
   if (!type || !ref || !SOURCE_KINDS.includes(type)) return null;
   return {
     kind: type as BoutSideSource['kind'],
-    ref: ref.replace(/^(winner|loser) of /i, ''),
+    ref: ref.replace(/^(winner of|loser of|seed) /i, ''),
   };
 }
 

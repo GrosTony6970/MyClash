@@ -42,7 +42,6 @@ export async function liceNames(eventId: string, deps: McpToolDeps): Promise<Map
   return new Map(rows.map((l) => [l.id, l.name] as const));
 }
 
-/** Soonest first; a bout with no start has no day and goes last. */
 const SOURCE_WORDS = { winner_of: 'Winner of', loser_of: 'Loser of', seed: 'Seed' };
 
 /** Who an empty side of a bracket bout waits for, in words. */
@@ -50,6 +49,7 @@ function waitsFor(source: ScheduleGridMatch['redSource']): string | null {
   return source && `${SOURCE_WORDS[source.kind]} ${source.ref}`;
 }
 
+/** Soonest first; a bout with no start has no day and goes last. */
 function byStart(a: ScheduleGridMatch, b: ScheduleGridMatch): number {
   if (a.scheduledAt === b.scheduledAt) return 0;
   if (a.scheduledAt === null) return 1;

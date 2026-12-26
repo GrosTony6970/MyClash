@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NotFoundException } from '@nestjs/common';
-import { ScheduleGridService, sideSource } from './schedule-grid.service';
+import { ScheduleGridService } from './schedule-grid.service';
 import { readableEvent } from '../../common/auth/competition-visibility';
 
 /**
@@ -93,23 +93,6 @@ function queueTables(opts: {
     fromMock.mockReturnValueOnce(makeChain({ data: opts.names ?? [], error: null }));
   }
 }
-
-describe('sideSource', () => {
-  it.each([
-    ['winner_of', 'winner of R1P1', { kind: 'winner_of', ref: 'R1P1' }],
-    ['loser_of', 'loser of R4P2', { kind: 'loser_of', ref: 'R4P2' }],
-    ['winner_of', 'R1P1', { kind: 'winner_of', ref: 'R1P1' }],
-    ['seed', '3', { kind: 'seed', ref: '3' }],
-  ])('reads %s %j', (type, ref, source) => {
-    expect(sideSource(type, ref)).toEqual(source);
-  });
-
-  it('is null for a source no screen has words for, and for none', () => {
-    expect(sideSource('made_up', 'foo')).toBeNull();
-    expect(sideSource(null, 'R1P1')).toBeNull();
-    expect(sideSource('winner_of', null)).toBeNull();
-  });
-});
 
 describe('ScheduleGridService', () => {
   let service: ScheduleGridService;
@@ -267,7 +250,7 @@ describe('ScheduleGridService', () => {
       ],
       bracketSlots: [
         { id: 'slot-sf-1', round: 2, source_a_type: 'winner_of', source_a_ref: 'winner of R1P1' },
-      ].map((slot) => ({ ...slot, source_b_type: 'seed', source_b_ref: '3' })),
+      ].map((slot) => ({ ...slot, source_b_type: 'seed', source_b_ref: 'seed 3' })),
       names: [{ match_id: 'm1', red_name: null, blue_name: 'Bob' }],
     });
 

@@ -1099,7 +1099,8 @@ function AssignmentsTab({
    */
   function renderTimeslotSections() {
     if (timeslotBlocks.length === 0) return null;
-    const canDrag = !isReadOnly && !board?.locked;
+    // One drop at a time: the read after the first would clear why the second was refused.
+    const canDrag = !isReadOnly && !board?.locked && !running;
     // Interleave timeslot rows with non-competition programme blocks
     // (breaks / admin / workshop), ordered by start time.
     const rows: Array<
