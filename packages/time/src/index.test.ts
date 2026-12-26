@@ -14,6 +14,7 @@ import {
   isIanaZone,
   localeToBcp47,
   minutesIntoDayInZone,
+  zoneOffsetMinutes,
   utcToZonedParts,
   zonedDay,
   zonedToUtcIso,
@@ -84,6 +85,14 @@ describe('addDays', () => {
     expect(addDays('2027-02-30', 1)).toBeNull();
     expect(addDays('27/03/2027', 1)).toBeNull();
     expect(addDays(null, 1)).toBeNull();
+  });
+});
+
+describe('zoneOffsetMinutes', () => {
+  it('follows the clocks of the zone', () => {
+    expect(zoneOffsetMinutes(Date.parse('2027-03-28T00:59:00Z'), PARIS)).toBe(60);
+    expect(zoneOffsetMinutes(Date.parse('2027-03-28T01:00:00Z'), PARIS)).toBe(120);
+    expect(zoneOffsetMinutes(0, 'Nope/Nowhere')).toBe(0);
   });
 });
 

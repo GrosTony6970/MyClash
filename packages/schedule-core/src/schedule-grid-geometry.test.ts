@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { utcToZonedParts, zonedToUtcIso } from '@myclash/time';
 import {
   SLOT_HEIGHT_MAX,
   SLOT_HEIGHT_MIN,
@@ -89,6 +90,39 @@ describe('schedule-grid-geometry', () => {
       expect(isoToAxisMinutes(iso, DAY, PARIS)).toBe(-30);
       expect(axisMinutesToTime(-30, DAY, PARIS)).toBe(iso);
     });
+  });
+
+  describe('on the day the clocks change', () => {
+    // Paris skips 02:00 to 03:00, and passes it twice in October. Cairo skips 00:00 to 01:00, and
+    // Lord Howe half an hour.
+    const days = [
+      ['Europe/Paris', '2027-03-28'],
+      ['Europe/Paris', '2027-10-31'],
+      ['Africa/Cairo', '2027-04-30'],
+      ['America/Santiago', '2027-09-05'],
+      ['Australia/Lord_Howe', '2027-10-03'],
+      ['Australia/Lord_Howe', '2027-04-04'],
+    ] as const;
+
+    it.each(days)(
+      'every row is the time on its label, whatever the first hour (%s, %s)',
+      (tz, day) => {
+        for (const first of [0, 1, 2, 3, 8]) {
+          for (let slot = 0; slot < (24 - first) * 12; slot += 1) {
+            const hhmm = slotToHHMM(slot, first);
+            const iso = slotToTime(slot, day, tz, first);
+            expect([first, hhmm, iso]).toEqual([first, hhmm, zonedToUtcIso(day, hhmm, tz)]);
+            // A skipped time has moved forward, on to the row it names now.
+            const shown = utcToZonedParts(iso, tz)!.hhmm;
+            expect([first, hhmm, slotToHHMM(isoToSlot(iso, day, tz, first), first)]).toEqual([
+              first,
+              hhmm,
+              shown,
+            ]);
+          }
+        }
+      },
+    );
   });
 
   describe('formatSlotTime', () => {

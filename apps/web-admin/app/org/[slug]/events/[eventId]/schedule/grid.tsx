@@ -89,7 +89,7 @@ import {
   sheetRestFor,
   type ScheduleBlock,
   computeGridEndSlot,
-  computeGridStartHour,
+  deriveStartHour,
 } from '@myclash/schedule-core';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { openPrintWindow } from '@/lib/print-window';
@@ -321,7 +321,7 @@ export function ScheduleGrid({
   });
 
   /**
-   * The axis ORIGIN, derived from the day's own programme rather than fixed at
+   * The axis ORIGIN, derived from the bars and the placed bouts rather than fixed at
    * 08:00 — the mirror of `gridEndSlot` below.
    *
    * A 07:30 gear-check block used to render at 08:00, because both converters
@@ -332,8 +332,17 @@ export function ScheduleGrid({
    * Declared here, above the two closures below, because they capture it.
    */
   const gridStartHour = useMemo(
-    () => computeGridStartHour(programmeBlocks.map((b) => hhmmToMinutes(b.startTime))),
-    [programmeBlocks],
+    () =>
+      deriveStartHour(
+        matches.flatMap((m) =>
+          m.liceId && m.scheduledAt && days.includes(zonedDay(m.scheduledAt, eventTz) ?? '')
+            ? [m.scheduledAt]
+            : [],
+        ),
+        programmeBlocks.filter((b) => days[b.dayIndex]).map((b) => b.startTime),
+        eventTz,
+      ),
+    [matches, programmeBlocks, days, eventTz],
   );
 
   // Thin closures so the many grid call sites stay 2-arg; both resolve the
@@ -2297,6 +2306,7 @@ export function ScheduleGrid({
                       newBreakDraftFromCell(
                         slot,
                         t('organizer.schedulePage.grid.breakDefaultLabel'),
+                        gridStartHour,
                       ),
                     )
                   }

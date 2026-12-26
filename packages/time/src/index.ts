@@ -73,6 +73,12 @@ export function minutesIntoDayInZone(iso: string | null | undefined, tz: string)
   return dt.hour * 60 + dt.minute;
 }
 
+/** How far the clocks of `tz` are ahead of UTC at an instant, in minutes. An unusable zone is UTC. */
+export function zoneOffsetMinutes(ms: number, tz: string): number {
+  const dt = DateTime.fromMillis(ms, { zone: tz });
+  return dt.isValid ? dt.offset : 0;
+}
+
 /** The UTC ISO instant of `hour:00` on `day` in `tz` (grid axis origin). */
 export function dayStartUtcIso(day: string, tz: string, hour = 0): string | null {
   return zonedToUtcIso(day, `${String(hour).padStart(2, '0')}:00`, tz);

@@ -54,8 +54,18 @@ interface Props {
 
 export function TournamentScheduleGrid({ data, eventSlug, emptyLabel }: Props) {
   const { t, locale } = useI18n();
-  const { tz, days, lices, blocks, breaks, estimates, gridEndByDay, tournaments, initialDayIndex } =
-    data;
+  const {
+    tz,
+    days,
+    lices,
+    blocks,
+    breaks,
+    estimates,
+    startHour,
+    gridEndByDay,
+    tournaments,
+    initialDayIndex,
+  } = data;
   // null until the viewer picks a tab themselves — their choice then wins forever.
   const [pickedDayIndex, setPickedDayIndex] = useState<number | null>(null);
   const { nowMs: clock, simulated } = useClientClock(getPublicApiUrl());
@@ -89,7 +99,7 @@ export function TournamentScheduleGrid({ data, eventSlug, emptyLabel }: Props) {
   const lastRow = gridEndSlot + 3;
 
   const nowSlot =
-    nowIso && zonedDay(nowIso, tz) === dayKey ? nowSlotForDay(nowIso, dayKey, tz) : null;
+    nowIso && zonedDay(nowIso, tz) === dayKey ? nowSlotForDay(nowIso, dayKey, tz, startHour) : null;
 
   const timeOpts: Intl.DateTimeFormatOptions = { hour: '2-digit', minute: '2-digit' };
 
@@ -235,7 +245,7 @@ export function TournamentScheduleGrid({ data, eventSlug, emptyLabel }: Props) {
                   className="sticky left-0 z-10 flex select-none items-start justify-end border-t border-border/60 bg-surface pr-1 text-[11px] text-muted"
                   style={{ gridColumn: 1, gridRow: rowFor(slot) }}
                 >
-                  {formatSlotTime(slot)}
+                  {formatSlotTime(slot, startHour)}
                 </div>
                 <div
                   aria-hidden="true"
@@ -301,8 +311,8 @@ export function TournamentScheduleGrid({ data, eventSlug, emptyLabel }: Props) {
             if (indices.length === 0) return null;
             const colStart = Math.min(...indices) + 2;
             const colEnd = Math.max(...indices) + 3;
-            const startSlot = isoToSlot(block.startIso, dayKey, tz);
-            const endSlot = isoToSlot(block.endIso, dayKey, tz);
+            const startSlot = isoToSlot(block.startIso, dayKey, tz, startHour);
+            const endSlot = isoToSlot(block.endIso, dayKey, tz, startHour);
             const blockHeightPx = Math.max(1, endSlot - startSlot) * SLOT_HEIGHT_PX;
             const showSubLine = blockHeightPx >= 28;
             const showTournamentLine = blockHeightPx >= 44;

@@ -15,13 +15,19 @@ const DEFAULT_SPAN_SLOTS = 6; // 30 min at SLOT_MINUTES = 5
  * because the popover pre-fills it, `draft.label` was always truthy, so the
  * translated fallback in `createBreakBlock` never fired. A French organiser
  * got an English bar name every time.
+ *
+ * `startHour` is the first hour of the grid that was clicked: the slot is counted from it.
  */
-export function newBreakDraftFromCell(slot: number, label: string): BlockEditDraft {
+export function newBreakDraftFromCell(
+  slot: number,
+  label: string,
+  startHour: number,
+): BlockEditDraft {
   const start = snapSlot(slot);
   return {
     label,
-    startHHMM: slotToHHMM(start),
-    endHHMM: slotToHHMM(start + DEFAULT_SPAN_SLOTS),
+    startHHMM: slotToHHMM(start, startHour),
+    endHHMM: slotToHHMM(start + DEFAULT_SPAN_SLOTS, startHour),
     liceIds: [],
     colorHex: '',
     boutLengthMinutes: null,

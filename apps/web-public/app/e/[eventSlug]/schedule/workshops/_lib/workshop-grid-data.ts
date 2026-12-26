@@ -21,6 +21,7 @@ import {
   buildColumnBands,
   buildWorkshopSessionBlocks,
   eachDay,
+  deriveStartHour,
   hhmmToSlot,
   unplacedSessions,
   type AreaColumn,
@@ -29,7 +30,7 @@ import {
   type WorkshopBlock,
 } from '@myclash/schedule-core';
 import { isCancelledSession } from '@/components/workshops/session-cancelled';
-import { dayEndSlot, deriveStartHour } from './workshop-grid-window';
+import { dayEndSlot } from './workshop-grid-window';
 import { eventOrNotFound } from '../../../_lib/event-or-not-found';
 import {
   fetchVenues,

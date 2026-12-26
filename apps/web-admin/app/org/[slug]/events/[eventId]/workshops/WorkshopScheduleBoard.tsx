@@ -10,7 +10,8 @@
  * break bars (fixed obstacles). Workshop cards resize from top or bottom;
  * break bars (Lunch/pause) are full-width, draggable, top/bottom-resizable and
  * deletable. A red "now" line marks the current time; still-overlapping cards
- * are outlined red. The visible window (start/end hour) is configurable.
+ * are outlined red. The visible window (start/end hour) is configurable, and
+ * opens earlier on a day that has something before the start hour picked.
  */
 
 import { useEffect, useRef, useState } from 'react';
@@ -22,6 +23,7 @@ import {
   buildAreaColumns,
   buildColumnBands,
   buildWorkshopSessionBlocks,
+  deriveStartHour,
   hhmmToSlot,
   nowSlotForDay,
   resizeStartSlot,
@@ -179,7 +181,7 @@ export function WorkshopScheduleBoard({
 
   // Grid window (start/end hour) — persisted, board-local.
   const [grid, setGrid] = useState(readGridWindow);
-  const { startHour, endHour } = grid;
+  const { endHour } = grid;
   function setWindow(next: { startHour: number; endHour: number }) {
     setGrid(next);
     if (typeof window !== 'undefined') window.localStorage.setItem(GRID_KEY, JSON.stringify(next));
@@ -199,8 +201,23 @@ export function WorkshopScheduleBoard({
     };
   }, []);
 
+  const dayIndex = Math.max(0, days.indexOf(activeDay));
+  const dayBreaks = breaks.filter((b) => b.dayIndex === dayIndex);
   const columns = buildAreaColumns(venues);
   const bands = buildColumnBands(columns);
+  // The sessions the day draws: one with no column is in the drawer.
+  const dayStarts = buildWorkshopSessionBlocks(workshops, columns, activeDay, timezone).map(
+    (block) => block.startsAt,
+  );
+  // A card drawn on a later row than its time would be saved at that row's time by its next resize.
+  const firstHour = (latest: number) =>
+    deriveStartHour(
+      dayStarts,
+      dayBreaks.map((b) => b.startTime),
+      timezone,
+      latest,
+    );
+  const startHour = firstHour(grid.startHour);
 
   // Size the area columns to fill the grid viewport so the board uses the whole
   // screen (matching the main schedule grid). Measured live so it tracks window
@@ -222,10 +239,8 @@ export function WorkshopScheduleBoard({
     columns.length > 0 && gridViewportWidth > 0
       ? Math.max(COL_MIN_WIDTH_PX, Math.floor((gridViewportWidth - GUTTER_PX) / columns.length))
       : COL_WIDTH_PX;
-  const dayIndex = Math.max(0, days.indexOf(activeDay));
   const blocks = buildWorkshopSessionBlocks(workshops, columns, activeDay, timezone, startHour);
   const drawer = drawerEntries(workshops, columns);
-  const dayBreaks = breaks.filter((b) => b.dayIndex === dayIndex);
   const conflictIds = findWorkshopOverlaps(
     blocks.map((b) => ({
       sessionId: b.sessionId,
@@ -650,7 +665,7 @@ export function WorkshopScheduleBoard({
                   onChange={(e) => setWindow({ startHour: Number(e.target.value), endHour })}
                   className="rounded border border-border px-1.5 py-1"
                 >
-                  {hourOptions(0, endHour - 1).map((h) => (
+                  {hourOptions(0, firstHour(endHour - 1)).map((h) => (
                     <option key={h} value={h}>
                       {String(h).padStart(2, '0')}:00
                     </option>
@@ -661,10 +676,10 @@ export function WorkshopScheduleBoard({
                 {t('organizer.schedulePage.editPopover.endLabel')}
                 <select
                   value={endHour}
-                  onChange={(e) => setWindow({ startHour, endHour: Number(e.target.value) })}
+                  onChange={(e) => setWindow({ ...grid, endHour: Number(e.target.value) })}
                   className="rounded border border-border px-1.5 py-1"
                 >
-                  {hourOptions(startHour + 1, 24).map((h) => (
+                  {hourOptions(grid.startHour + 1, 24).map((h) => (
                     <option key={h} value={h}>
                       {String(h).padStart(2, '0')}:00
                     </option>

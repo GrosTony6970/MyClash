@@ -9,11 +9,15 @@
  *
  * Pure: no React, no I/O. `slotToTime`/`isoToSlot` interpret the axis in the
  * EVENT's timezone (via @myclash/time), so the grid reads the same wall-clock
- * for any viewer regardless of their browser timezone. Both anchor on the same
- * `dayStartUtcIso` instant, so they are exact inverses.
+ * for any viewer regardless of their browser timezone.
+ *
+ * The axis counts what the CLOCK reads, as its ruler and its "HH:MM" bars do. On the
+ * day the clocks change, a grid that opens before the change has an hour more, or
+ * less, of clock time than has gone by: counted in elapsed time, every later bout sat
+ * one hour off the ruler, and a drop saved one hour off.
  */
 
-import { dayStartUtcIso, hhmmToMinutes, minutesIntoDayInZone, zonedDay } from '@myclash/time';
+import { hhmmToMinutes, minutesIntoDayInZone, zonedDay, zoneOffsetMinutes } from '@myclash/time';
 
 export const SLOT_MINUTES = 5;
 /**
@@ -77,10 +81,9 @@ export function slotToTime(
   return axisMinutesToTime(slot * SLOT_MINUTES, day, tz, startHour);
 }
 
-/** The instant the axis starts at, in epoch milliseconds. */
-function axisOriginMs(day: string, tz: string, startHour: number): number {
-  const start = dayStartUtcIso(day, tz, startHour);
-  return Date.parse(start ?? `${day}T00:00:00Z`);
+/** What the clock reads where the axis starts, as if it were UTC, in epoch milliseconds. */
+function axisClockMs(day: string, startHour: number): number {
+  return Date.parse(`${day}T00:00:00Z`) + startHour * 3_600_000;
 }
 
 /**
@@ -97,18 +100,28 @@ export function isoToAxisMinutes(
   tz: string,
   startHour = GRID_START_HOUR,
 ): number {
-  return (Date.parse(iso) - axisOriginMs(day, tz, startHour)) / 60_000;
+  const at = Date.parse(iso);
+  return (at - axisClockMs(day, startHour)) / 60_000 + zoneOffsetMinutes(at, tz);
 }
 
+const DAY_MS = 24 * 3_600_000;
+
 /** Minutes after the axis start → UTC ISO instant; the exact inverse of
- *  `isoToAxisMinutes`, to the millisecond. */
+ *  `isoToAxisMinutes`, to the millisecond. A time the clocks skip, or pass twice,
+ *  is the instant `zonedToUtcIso` gives: moved forward, or the earlier of the two. */
 export function axisMinutesToTime(
   minutes: number,
   day: string,
   tz: string,
   startHour = GRID_START_HOUR,
 ): string {
-  return new Date(axisOriginMs(day, tz, startHour) + Math.round(minutes * 60_000)).toISOString();
+  const clock = axisClockMs(day, startHour) + Math.round(minutes * 60_000);
+  const before = zoneOffsetMinutes(clock - DAY_MS, tz);
+  const after = zoneOffsetMinutes(clock + DAY_MS, tz);
+  const early = clock - before * 60_000;
+  const late = clock - after * 60_000;
+  const isLate = zoneOffsetMinutes(early, tz) !== before && zoneOffsetMinutes(late, tz) === after;
+  return new Date(isLate ? late : early).toISOString();
 }
 
 /** UTC ISO instant → slot index on the `tz` axis (clamped ≥ 0). */
@@ -118,11 +131,9 @@ export function isoToSlot(
   tz: string,
   startHour = GRID_START_HOUR,
 ): number {
-  const start = dayStartUtcIso(day, tz, startHour);
-  if (start) {
-    const diff = (new Date(iso).getTime() - new Date(start).getTime()) / 60_000;
-    return Math.max(0, minutesToSlot(diff));
-  }
+  const minutes = isoToAxisMinutes(iso, day, tz, startHour);
+  if (Number.isFinite(minutes)) return Math.max(0, minutesToSlot(minutes));
+  // No day yet: the clock alone.
   const min = minutesIntoDayInZone(iso, tz);
   return min === null ? 0 : Math.max(0, minutesToSlot(min - startHour * 60));
 }

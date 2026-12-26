@@ -69,7 +69,7 @@ interface Props {
   baseDate: string;
   /** Event IANA timezone — the time axis is resolved in it. */
   timezone: string;
-  /** Axis origin hour, derived per day by the grid — see computeGridStartHour. */
+  /** Axis origin hour, the same for every day of the Event — see `deriveStartHour`. */
   gridStartHour: number;
   gridEndSlot: number;
   drift: Map<string, LiceDrift>;
