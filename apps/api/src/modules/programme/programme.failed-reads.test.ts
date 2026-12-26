@@ -57,6 +57,22 @@ describe('moving a bar', () => {
     expect(failed()).toBe(true);
   });
 
+  it('says that the bar could not be read, not that there is none', async () => {
+    const supabase = mockSupabase(tables());
+    failCall(supabase.from, { table: 'event_programme_blocks', verb: 'select' });
+    await expect(move(supabase)).rejects.toThrow('the read of event_programme_blocks');
+    await expect(
+      move(mockSupabase({ ...tables(), event_programme_blocks: { rows: [] } })),
+    ).rejects.toThrow('Block lunch not found');
+  });
+
+  it('is not answered as done for a bar somebody deleted meanwhile', async () => {
+    const supabase = mockSupabase(tables());
+    const gone = { data: null, error: null };
+    failCall(supabase.from, { table: 'event_programme_blocks', verb: 'update', answer: gone });
+    await expect(move(supabase)).rejects.toThrow('Block lunch not found');
+  });
+
   it('fails, and writes nothing, when the bouts that move with it could not be read', async () => {
     const supabase = mockSupabase({
       ...tables(),
@@ -67,7 +83,9 @@ describe('moving a bar', () => {
   });
 });
 
-it('no file of the planner reads a database answer without its error', () => {
+// The shape the fifteen had, `const { data } = await …`. An answer kept whole, or a bare write, is for the
+// reader of the diff.
+it('no file of the planner takes the rows of a database answer without its error', () => {
   const unread = readdirSync(__dirname)
     .filter((file) => file.endsWith('.ts') && !/\.(test|fixtures)\.ts$/.test(file))
     .flatMap((file) =>

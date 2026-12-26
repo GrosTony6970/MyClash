@@ -144,6 +144,9 @@ interface BracketBout extends LengthRow {
   scheduled_at: string | null;
 }
 
+const blockNotFound = (eventId: string, blockId: string) =>
+  new NotFoundException(`Block ${blockId} not found for event ${eventId}`);
+
 function lengthInput(row: LengthRow): MatchLengthInput {
   return {
     id: row.id,
@@ -1058,29 +1061,19 @@ export class ProgrammeService {
     shiftedMatches: number;
   }> {
     await this.assertWriter(eventId, userId);
-    const { data: blockRow, error: blockErr } = await this.supabase.service
-      .from('event_programme_blocks')
-      .select(BLOCK_ROW_SELECT)
-      .eq('id', blockId)
-      .eq('event_id', eventId)
-      .single();
-    if (blockErr || !blockRow) {
-      throw new NotFoundException(`Block ${blockId} not found for event ${eventId}`);
-    }
+    const blockRow = await this.readBlockRow(eventId, blockId);
     // The bar as stored decides the move; the answer is read with its mark, last.
-    const block = blockOfRow(blockRow as Record<string, unknown>, false);
+    const block = blockOfRow(blockRow, false);
 
     const deltaMin = hhmmToMinutes(dto.newStartTime) - hhmmToMinutes(block.startTime);
     if (deltaMin === 0) {
       const read = await blockReader(this.supabase.service, eventId);
       return {
-        block: read(blockRow as Record<string, unknown>),
+        block: read(blockRow),
         deltaMinutes: 0,
         shiftedMatches: 0,
       };
     }
-
-    const newEndTime = clampedMinToTime(hhmmToMinutes(block.endTime) + deltaMin);
 
     // The bar's day, so the cascade shifts only that day's bouts, and the
     // Event's zone, the clock both the bar's "HH:MM" and its bouts are read on.
@@ -1108,15 +1101,10 @@ export class ProgrammeService {
 
     const movedRow = updatedRows.get(blockId);
     const read = await blockReader(this.supabase.service, eventId);
-    const updatedBlock: ProgrammeBlock = movedRow
-      ? read(movedRow)
-      : {
-          ...read(blockRow as Record<string, unknown>),
-          startTime: dto.newStartTime,
-          endTime: newEndTime,
-        };
+    // Somebody deleted it meanwhile: the bouts moved, and it did not.
+    if (!movedRow) throw blockNotFound(eventId, blockId);
 
-    return { block: updatedBlock, deltaMinutes: deltaMin, shiftedMatches };
+    return { block: read(movedRow), deltaMinutes: deltaMin, shiftedMatches };
   }
 
   /**
@@ -1339,17 +1327,9 @@ export class ProgrammeService {
     userId: string,
   ): Promise<{ block: ProgrammeBlock }> {
     await this.assertWriter(eventId, userId);
-    const { data: blockRow, error: blockErr } = await this.supabase.service
-      .from('event_programme_blocks')
-      .select(BLOCK_ROW_SELECT)
-      .eq('id', blockId)
-      .eq('event_id', eventId)
-      .single();
-    if (blockErr || !blockRow) {
-      throw new NotFoundException(`Block ${blockId} not found for event ${eventId}`);
-    }
+    const blockRow = await this.readBlockRow(eventId, blockId);
     // The bar as stored decides the move; the answer is read with its mark, last.
-    const block = blockOfRow(blockRow as Record<string, unknown>, false);
+    const block = blockOfRow(blockRow, false);
 
     // Whichever edge wasn't dragged keeps its current value; the resulting
     // window must still be start < end.
@@ -1379,7 +1359,7 @@ export class ProgrammeService {
     const read = await blockReader(this.supabase.service, eventId);
     const updatedBlock = updatedRow
       ? read(updatedRow as Record<string, unknown>)
-      : { ...read(blockRow as Record<string, unknown>), startTime: nextStart, endTime: nextEnd };
+      : { ...read(blockRow), startTime: nextStart, endTime: nextEnd };
     return { block: updatedBlock };
   }
 
@@ -1698,10 +1678,9 @@ export class ProgrammeService {
       .eq('id', blockId)
       .eq('event_id', eventId)
       .select(BLOCK_ROW_SELECT)
-      .single();
-    if (error || !updatedRow) {
-      throw new NotFoundException(`Block ${blockId} not found for event ${eventId}`);
-    }
+      .maybeSingle();
+    if (error) throw databaseFailed('the write of event_programme_blocks', error);
+    if (!updatedRow) throw blockNotFound(eventId, blockId);
     const read = await blockReader(this.supabase.service, eventId);
     return { block: read(updatedRow as Record<string, unknown>) };
   }
@@ -1724,12 +1703,24 @@ export class ProgrammeService {
       .eq('event_id', eventId)
       .select('id');
     if (error) throw databaseFailed('the write of event_programme_blocks', error);
-    if (!data?.length)
-      throw new NotFoundException(`Block ${blockId} not found for event ${eventId}`);
+    if (!data?.length) throw blockNotFound(eventId, blockId);
     return { deletedId: blockId };
   }
 
   // ── Helpers ────────────────────────────────────────────────────────────────
+
+  /** One bar of the Event, as stored. */
+  private async readBlockRow(eventId: string, blockId: string): Promise<Record<string, unknown>> {
+    const { data, error } = await this.supabase.service
+      .from('event_programme_blocks')
+      .select(BLOCK_ROW_SELECT)
+      .eq('id', blockId)
+      .eq('event_id', eventId)
+      .maybeSingle();
+    if (error) throw databaseFailed('the read of event_programme_blocks', error);
+    if (!data) throw blockNotFound(eventId, blockId);
+    return data as Record<string, unknown>;
+  }
 
   private async fetchCompetitionMatches(
     tournamentId: string,
