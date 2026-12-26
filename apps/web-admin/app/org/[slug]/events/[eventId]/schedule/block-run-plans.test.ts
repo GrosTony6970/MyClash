@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   blockLiceChange,
   liceSelectionChanged,
-  runUnschedulePlan,
+  runToUnschedule,
   runAsItStands,
 } from './block-run-plans';
 
@@ -15,95 +15,46 @@ const placed = (id: string, liceId: string, scheduledAt: string, status = 'sched
 
 const pool = {
   kind: 'pool',
-  label: 'Pool A',
   matches: [{ id: 'm1' }, { id: 'm2' }],
 };
 
-describe('runUnschedulePlan', () => {
-  it('unschedules the run and remembers where every fight was', () => {
-    expect(
-      runUnschedulePlan({
-        block: pool,
-        matches: [
-          placed('m1', 'lice-1', '2026-08-15T09:00:00Z'),
-          { ...placed('m2', 'lice-1', '2026-08-15T09:05:00Z'), pinned: true },
-          placed('m9', 'lice-2', '2026-08-15T09:00:00Z'),
-        ],
-      }),
-    ).toEqual({
-      label: 'Pool A',
-      matchIds: ['m1', 'm2'],
-      prior: [
-        { id: 'm1', liceId: 'lice-1', scheduledAt: '2026-08-15T09:00:00Z', pinned: false },
-        // The undo puts its pin back too.
-        { id: 'm2', liceId: 'lice-1', scheduledAt: '2026-08-15T09:05:00Z', pinned: true },
-      ],
-    });
+describe('runToUnschedule', () => {
+  it('takes the bouts of the run, and no other', () => {
+    const matches = [
+      placed('m1', 'lice-1', '2026-08-15T09:00:00Z'),
+      placed('m2', 'lice-1', '2026-08-15T09:05:00Z'),
+      placed('m9', 'lice-2', '2026-08-15T09:00:00Z'),
+    ];
+    expect(runToUnschedule({ block: pool, matches })).toEqual(['m1', 'm2']);
   });
 
   it('leaves the bouts that have started, and declines a run that has only those', () => {
     const fought = placed('m1', 'lice-1', '2026-08-15T09:00:00Z', 'completed');
     const waiting = placed('m2', 'lice-1', '2026-08-15T09:05:00Z');
-    const plan = runUnschedulePlan({ block: pool, matches: [fought, waiting] });
-    expect(plan?.matchIds).toEqual(['m2']);
-    expect(plan?.prior.map((p) => p.id)).toEqual(['m2']);
-    expect(runUnschedulePlan({ block: pool, matches: [fought] })).toBeNull();
+    expect(runToUnschedule({ block: pool, matches: [fought, waiting] })).toEqual(['m2']);
+    const alone = { ...pool, matches: [{ id: 'm1' }] };
+    expect(runToUnschedule({ block: alone, matches: [fought] })).toBeNull();
   });
 
   it.each(['bracket', 'other'])('unschedules a run of kind %s too', (kind) => {
     const matches = [placed('m1', 'lice-1', '2026-08-15T09:00:00Z')];
-    const block = { kind, label: 'Final', matches: [{ id: 'm1' }] };
-    expect(runUnschedulePlan({ block, matches })?.matchIds).toEqual(['m1']);
+    expect(runToUnschedule({ block: { kind, matches: [{ id: 'm1' }] }, matches })).toEqual(['m1']);
   });
 
   /**
-   * A programme bar's × DELETES the bar instead. Returning a plan here would
+   * A programme bar's × DELETES the bar instead. Returning bouts here would
    * unschedule the fights sitting under a break and leave the break in place.
    */
   it('declines a programme bar, whose × deletes rather than unschedules', () => {
-    expect(
-      runUnschedulePlan({
-        block: { kind: 'break', label: 'Lunch', matches: [{ id: 'm1' }] },
-        matches: [placed('m1', 'lice-1', '2026-08-15T12:00:00Z')],
-      }),
-    ).toBeNull();
+    const matches = [placed('m1', 'lice-1', '2026-08-15T12:00:00Z')];
+    const block = { kind: 'break', matches: [{ id: 'm1' }] };
+    expect(runToUnschedule({ block, matches })).toBeNull();
   });
 
-  /** No entry rather than an empty one — an undo that restores nothing still
-   *  consumes a Ctrl+Z. */
   it('declines a run with no fight the board knows about', () => {
-    expect(runUnschedulePlan({ block: pool, matches: [] })).toBeNull();
-    expect(
-      runUnschedulePlan({
-        block: { ...pool, matches: [] },
-        matches: [placed('m1', 'lice-1', '2026-08-15T09:00:00Z')],
-      }),
-    ).toBeNull();
-  });
-
-  /**
-   * The writes cover the whole run; undo can only restore what the board holds a
-   * position for. They agree on every board the grid draws, and the split is
-   * what keeps a run that ever outgrows that assumption from unscheduling only
-   * half of itself.
-   */
-  it('writes every fight in the run even when only some have a known position', () => {
-    const plan = runUnschedulePlan({
-      block: pool,
-      matches: [placed('m1', 'lice-1', '2026-08-15T09:00:00Z')],
-    });
-
-    expect(plan?.matchIds).toEqual(['m1', 'm2']);
-    expect(plan?.prior.map((p) => p.id)).toEqual(['m1']);
-  });
-
-  it('carries an already-unscheduled fight back to where it was', () => {
-    const plan = runUnschedulePlan({
-      block: { ...pool, matches: [{ id: 'm1' }] },
-      matches: [{ id: 'm1', liceId: null, scheduledAt: null, status: 'scheduled' }],
-    });
-
-    expect(plan?.prior).toEqual([{ id: 'm1', liceId: null, scheduledAt: null, pinned: false }]);
+    expect(runToUnschedule({ block: pool, matches: [] })).toBeNull();
+    const matches = [placed('m1', 'lice-1', '2026-08-15T09:00:00Z')];
+    expect(runToUnschedule({ block: { ...pool, matches: [] }, matches })).toBeNull();
   });
 });
 

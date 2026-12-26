@@ -9,7 +9,7 @@ import type { ProgrammeBlockRow } from './schedule-types';
  * workshop band. All five of its mutations hit the same resource under
  * `/events/:eventId/programme/blocks`, and until this module existed that base
  * path was written out by hand at EIGHT call sites inside `grid.tsx`: create,
- * re-create-after-undo, move, resize-end, resize-start, relabel, delete, and
+ * re-create after an undo (the server's since 0357), move, resize-end, resize-start, relabel, delete, and
  * the three-step popover save. Eight literals for one resource is the shape
  * where a path change fixes seven places and misses the eighth.
  *
@@ -37,24 +37,14 @@ export interface ProgrammeTarget {
   eventId: string;
 }
 
-/**
- * The POST body for a new bar.
- *
- * `colorHex` is optional rather than nullable-required on purpose: the undo path
- * re-creates a deleted bar from a snapshot that never captured a colour, and it
- * has always POSTed without the key. Sending an explicit `null` there instead
- * would be a different request — so the field is omitted when the caller omits
- * it, and serialised as `null` when the caller passes `null`.
- */
+/** The POST body for a new bar. */
 export interface NewBarBody {
   dayIndex: number;
   blockType: ProgrammeBlockRow['blockType'];
-  /** A typed name, or null with its kind: named at display (ruling 85). */
-  label: string | null;
-  nameKind?: ProgrammeBlockRow['nameKind'];
+  label: string;
   startTime: string;
   endTime: string;
-  colorHex?: string | null;
+  colorHex: string | null;
 }
 
 /** The event's programme. The one owner of this path. */

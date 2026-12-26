@@ -14,7 +14,7 @@ import type { ScheduleMatch, UnscheduledBracketRound, UnscheduledPool } from './
  * It holds no schedule state. Everything it can change, it changes by calling
  * back — including the drop that pulls a fight off the board, which is the
  * grid's `handleUnscheduleDrop`. That matters more than it looks: the panel used
- * to write `setMatches`, push undo and fire the PATCH from a handler defined
+ * to write `setMatches` and fire the PATCH from a handler defined
  * inline in JSX, which was the last mutation in this file that no name pointed
  * at.
  *

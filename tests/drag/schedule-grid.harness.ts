@@ -15,6 +15,7 @@ import {
   scheduleFixture,
 } from './schedule-grid.fixture';
 import { SINGLE_MATCH_PATCH, createPisteOccupancy, type OccupancyRow } from './piste-occupancy';
+import { createRecordedChanges } from './recorded-changes';
 
 /**
  * The plumbing behind tests/drag/schedule-grid.spec.ts: API mocking, the request
@@ -43,6 +44,10 @@ export interface Harness {
   placementWrites: () => Array<Record<string, unknown>>;
   /** The rows of the `n`th of those bodies. */
   placementRows: (n: number) => Array<Record<string, unknown>>;
+  /** The presses of Undo and Redo the server got, in order. */
+  presses: () => string[];
+  /** Where the fake server holds a bout now. Only with `occupancy`: it has no memory otherwise. */
+  held: (matchId: string) => OccupancyRow | undefined;
   /** How many times a GET path suffix has been asked for. Lets a spec say "the
    *  board answered this from what it already had" rather than only that the
    *  answer appeared. */
@@ -75,6 +80,7 @@ export function readFixture(path: string, opts: MockOptions = {}): unknown | nul
       : (opts.schedule ?? scheduleFixture);
   }
   if (path.endsWith(`/events/${EVENT_ID}/programme`)) return programmeFixture;
+  if (path.endsWith(`/events/${EVENT_ID}/schedule/changes`)) return { undo: null, redo: null };
   // The planner reads as the organiser (ruling 166b); `[]` is no sheet, it would say unloaded.
   if (path.endsWith(`/events/${EVENT_ID}/programme/planner/blocks`)) return programmeFixture;
   if (path.endsWith(`/events/${EVENT_ID}/programme/planner/sheet`)) {
@@ -121,6 +127,7 @@ export async function mockApi(page: Page, opts: MockOptions = {}): Promise<Harne
   const model = opts.occupancy
     ? createPisteOccupancy(readFixture(SCHEDULE_PATH, opts) as OccupancyRow[])
     : null;
+  const changes = model && createRecordedChanges(model, programmeFixture);
 
   await page.route('**/api/v1/**', async (route) => {
     const request = route.request();
@@ -132,21 +139,26 @@ export async function mockApi(page: Page, opts: MockOptions = {}): Promise<Harne
         path.endsWith(suffix),
       )?.[1];
       if (answer) return route.fulfill({ status: answer.status, json: answer.json });
-      const refused = model?.judgeWrite(path, request.postDataJSON() ?? {});
-      if (refused) return route.fulfill({ status: refused.status, json: refused.json });
+      const body = () => (request.postDataJSON() ?? {}) as Record<string, unknown>;
+      const answered = changes?.write(request.method(), path, () =>
+        model!.judgeWrite(path, body()),
+      );
+      if (answered) return route.fulfill({ status: answered.status, json: answered.json });
       return route.fulfill({ status: 200, json: writeFixture(path) });
     }
     reads.push(path);
     if (model && path.endsWith(SCHEDULE_PATH)) return route.fulfill({ json: model.rows() });
+    const listed = changes?.read(path);
+    if (listed) return route.fulfill({ json: listed });
     // Anything unrecognised must still answer — an unrouted request stalls the
     // mount effect and the page never finishes loading.
     return route.fulfill({ json: readFixture(path, opts) ?? [] });
   });
-  return requestLog(writes, reads);
+  return requestLog(writes, reads, (id) => model?.rows().find((row) => row.id === id));
 }
 
 /** What the assertions read: the writes sent and the reads asked for, so far. */
-function requestLog(writes: Request[], reads: string[]): Harness {
+function requestLog(writes: Request[], reads: string[], held: Harness['held']): Harness {
   /** The bodies of the writes whose path ends with `suffix`, in the order sent. */
   const bodiesTo = (suffix: string) =>
     writes
@@ -156,6 +168,9 @@ function requestLog(writes: Request[], reads: string[]): Harness {
 
   return {
     writes,
+    held,
+    presses: () =>
+      writes.flatMap((r) => /\/schedule\/changes\/[^/]+\/(undo|redo)$/.exec(r.url())?.[1] ?? []),
     readCount: (pathSuffix) => reads.filter((p) => p.endsWith(pathSuffix)).length,
     delayWrites: () => bodiesTo('/programme/delay'),
     runWrites: () => bodiesTo(`${SCHEDULE_PATH}/run`),

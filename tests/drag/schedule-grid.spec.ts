@@ -198,19 +198,10 @@ test.describe('schedule grid drag layer', () => {
     expect(blockMoves).toHaveLength(0);
   });
 
-  /**
-   * Ctrl+Z puts the fight back where it was — and leaves the rest of the board
-   * alone.
-   *
-   * The second half is the one worth having. The keyboard listener is registered
-   * once with an empty dependency array, and the optimistic update it reaches
-   * rewrites the whole `matches` array — so an undo that resolved a stale copy
-   * of it would emit exactly the right save and blank the board. That is
-   * invisible to any assertion about the request, which is all the other cases
-   * here check.
-   */
+  /** Ctrl+Z puts the fight back where it was — and leaves the rest of the board alone. */
   test('Ctrl+Z restores the moved fight without emptying the board', async ({ page }) => {
-    const api = await openDetailedGrid(page);
+    const api = await openDetailedGrid(page, { occupancy: true });
+    const from = await slotOfCard(page, 'LSW-P1-M1', LICE_A);
 
     const empty = (await slotOfCard(page, 'LSW-P1-M2', LICE_B)) + 24;
     await dragCardToCell(page, 'LSW-P1-M1', LICE_B, empty);
@@ -218,46 +209,28 @@ test.describe('schedule grid drag layer', () => {
 
     await page.keyboard.press('Control+z');
 
-    await expect.poll(() => api.placementWrites().length).toBe(2);
-    const undone = api.placementRows(1);
-    expect(undone.map((r) => r['matchId'])).toEqual([MATCH_1]);
-    expect(undone[0]!['liceId']).toBe(LICE_A);
-
+    await expect.poll(() => api.presses()).toEqual(['undo']);
+    await expect.poll(() => slotOfCard(page, 'LSW-P1-M1', LICE_A).catch(() => null)).toBe(from);
     await expect(card(page, 'LSW-P1-M1')).toBeVisible();
     await expect(card(page, 'LSW-P1-M2')).toBeVisible();
   });
 
   /**
-   * Ctrl+Z reaches a deleted bar.
-   *
-   * It could not before. There were two undo systems that ignored each other:
-   * the toolbar buttons and the keyboard drove one stack that only knew about
-   * drag placements, while a deleted bar went into a separate slot that only the
-   * 6-second toast could reach — and once that toast expired the delete was
-   * unrecoverable, because the toast WAS the history for it.
-   *
-   * Collapse the two back into separate stores and this reds: the keypress finds
-   * an empty history and no block is re-created.
+   * Ctrl+Z reaches a deleted bar. The server brings it back, with its colour and its own id: the
+   * board sends no new bar.
    */
-  test('Ctrl+Z re-creates a deleted programme bar', async ({ page }) => {
-    const api = await openDetailedGrid(page);
+  test('Ctrl+Z brings back a deleted programme bar', async ({ page }) => {
+    const api = await openDetailedGrid(page, { occupancy: true });
 
     await page.getByRole('button', { name: 'Delete Lunch' }).first().click();
     await page.getByRole('button', { name: 'Delete block' }).click();
     await expect.poll(() => api.writes.filter((r) => r.method() === 'DELETE').length).toBe(1);
-    // In the history once ANSWERED, with its toast: a press before then found none (CI, 2026-10).
-    await expect(page.getByText('Deleted "Lunch"')).toBeVisible();
+    await expect(page.getByText('Lunch deleted.')).toBeVisible();
 
     await page.keyboard.press('Control+z');
 
-    await expect
-      .poll(
-        () =>
-          api.writes.filter(
-            (r) => r.method() === 'POST' && new URL(r.url()).pathname.endsWith('/programme/blocks'),
-          ).length,
-      )
-      .toBe(1);
+    await expect.poll(() => api.presses()).toEqual(['undo']);
+    expect(api.writes.map((r) => r.method())).toEqual(['DELETE', 'POST']);
   });
 
   /** The ✕ of the Blocks view asks what the Detailed view asks; the bouts stay (ruling 1853). */

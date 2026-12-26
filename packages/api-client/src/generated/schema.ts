@@ -4593,7 +4593,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    /** Create a single programme block (admin / break bar). Appends one row at the next sort_order on its day — used by the grid add-break + undo-after-delete paths. */
+    /** Create a single programme block (admin / break bar). Appends one row at the next sort_order on its day. */
     post: operations['ProgrammeController_createBlock'];
     delete?: never;
     options?: never;

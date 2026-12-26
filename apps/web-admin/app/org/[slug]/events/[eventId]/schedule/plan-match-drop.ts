@@ -153,8 +153,7 @@ export function waitingRunDropAt(args: {
  * The caller decides whether the drop is worth making at all. The same-cell
  * no-op test stays there on purpose: it compares the resolved instant rather
  * than the cell — a match sitting at 09:02 dropped onto the 09:00 cell IS
- * re-timed, and a cell comparison would call that a no-op — and it also gates
- * the undo push, which is the component's state.
+ * re-timed, and a cell comparison would call that a no-op.
  */
 export function planMatchDrop(args: {
   matches: readonly PlannableMatch[];

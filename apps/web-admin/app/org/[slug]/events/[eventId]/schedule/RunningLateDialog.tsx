@@ -10,9 +10,8 @@ import type { DayDelayPreview, DayDelaySeed } from './day-delay';
  *
  * A dialog rather than the one-click "+N" the piste column headers carry,
  * because this one is not scoped to a piste: it retimes every waiting fight on
- * the day and moves the programme bars with them, and none of that is on the
- * undo stack. The operator sees what it will touch before it happens, and can
- * correct the measured number — the board's drift is a heuristic off one bout,
+ * the day and moves the programme bars with them. The operator sees what it
+ * will touch before it happens, and can correct the measured number — the board's drift is a heuristic off one bout,
  * and the person in the hall usually knows better.
  */
 /**

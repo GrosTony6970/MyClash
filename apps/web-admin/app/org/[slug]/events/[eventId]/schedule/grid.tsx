@@ -25,6 +25,7 @@ import {
   hasStartedStatus,
   resolveBlockAccent,
   type CsvFormat,
+  type ScheduleChangeSummary,
   type SuggestConfig,
 } from '@myclash/types';
 import { planGroupDrop, type RunPauses } from './plan-group-drop';
@@ -33,7 +34,8 @@ import { POOL_HEADER_SPAN, rowShiftForSlot } from './pool-header-layout';
 import { UnscheduledPanel } from './UnscheduledPanel';
 import { PersonConflictBanner } from './PersonConflictBanner';
 import { RefereeConflictBanner } from './RefereeConflictBanner';
-import { useScheduleUndo, type DeletedBlock, type MatchPosition } from './useScheduleUndo';
+import { UndoButtons, UndoMessageLine } from './UndoButtons';
+import { useScheduleUndo, type ScheduleUndo } from './useScheduleUndo';
 import { DetailedGridView } from './DetailedGridView';
 import { draggedMatchIds, type DragPayload } from './drag-payload';
 import { unscheduledPoolsOf } from './unscheduled-pools';
@@ -47,7 +49,7 @@ import type {
 import {
   blockLiceChange,
   liceSelectionChanged,
-  runUnschedulePlan,
+  runToUnschedule,
   runAsItStands,
 } from './block-run-plans';
 import { newBreakDraftFromCell } from './new-break-draft';
@@ -58,7 +60,6 @@ import { clampPanelWidth } from './panel-width';
 import { useSchedulePrefs } from './useSchedulePrefs';
 import { unschedulePlacements, useScheduleWrites, type Placement } from './useScheduleWrites';
 import { useProgrammeBars } from './useProgrammeBars';
-import { createBarRequest } from './programme-bar-requests';
 import {
   barWarningSlotSpan,
   matchSlotSpan,
@@ -222,6 +223,9 @@ export function ScheduleGrid({
   // The same edge, for the names a refusal says.
   const namesRef = useRef<BoardNames>({ matches: [], lices: [] });
   const boardNames = useCallback(() => namesRef.current, []);
+  // And for the history of Undo, which reads itself again after each write.
+  const historyRef = useRef<ScheduleUndo | null>(null);
+  const onWrite = useCallback(() => historyRef.current?.started() ?? (() => {}), []);
   const {
     saving,
     saveError,
@@ -232,7 +236,7 @@ export function ScheduleGrid({
     describeSaveError,
     commit,
     saveRunWindow,
-  } = useScheduleWrites({ apiUrl, eventId, refetch: rollback, names: boardNames });
+  } = useScheduleWrites({ apiUrl, eventId, refetch: rollback, names: boardNames, onWrite });
 
   // Everything the board reads: bootstrap, the two refetchers, realtime, and
   // the conflict derivation. See ./useScheduleData.
@@ -277,59 +281,21 @@ export function ScheduleGrid({
     refetchWhenIdle();
   }, [sheetVersion, refetchWhenIdle]);
 
-  /**
-   * The two things undo needs the board to be able to do. Both live here rather
-   * than in the history hook because they are transport, and the hook owns
-   * ordering, not writes. An undo is one gesture, so it is one save.
-   */
-  const applyUndoPositions = useCallback(
-    async (positions: Array<{ id: string } & MatchPosition>): Promise<boolean> => {
-      const byId = new Map(positions.map((p) => [p.id, p]));
-      setMatches((prev) =>
-        prev.map((m) => {
-          const next = byId.get(m.id);
-          return next
-            ? {
-                ...m,
-                liceId: next.liceId,
-                scheduledAt: next.scheduledAt,
-                pinned: next.pinned ?? false,
-              }
-            : m;
-        }),
-      );
-      return commit(() =>
-        savePlacements(
-          positions.map((p) => ({
-            matchId: p.id,
-            liceId: p.liceId,
-            scheduledAt: p.scheduledAt,
-            // A bout put back off the board has no mark to put back.
-            ...(p.liceId && p.scheduledAt ? { pinned: p.pinned ?? false } : {}),
-          })),
-        ),
-      );
-    },
-    [setMatches, commit, savePlacements],
-  );
-  const recreateDeletedBlock = useCallback(
-    async (block: DeletedBlock): Promise<boolean> => {
-      // Same request builder the create path uses — see ./programme-bar-requests
-      // for why a snapshot with no colour POSTs without the key rather than null.
-      const request = createBarRequest({ apiUrl, eventId }, block);
-      const ok = await commit(() => mutateSchedule(request.url, request.init));
-      if (!ok) return false;
-      await refetchScheduleAndBlocks();
+  /** Undo or Redo moved the plan: read it again, and go to the day it moved on (ruling 1860). */
+  const showWhere = useCallback(
+    (goesTo: ScheduleChangeSummary['goesTo']): void => {
+      const day =
+        goesTo &&
+        ('dayIndex' in goesTo ? days[goesTo.dayIndex] : zonedDay(goesTo.startsAt, eventTz));
+      if (day && days.includes(day)) setActiveDay(day);
       onProgrammeMutated?.();
-      return true;
+      void refetchScheduleAndBlocks();
     },
-    [apiUrl, eventId, commit, refetchScheduleAndBlocks, onProgrammeMutated],
+    [days, eventTz, setActiveDay, onProgrammeMutated, refetchScheduleAndBlocks],
   );
-  const history = useScheduleUndo({
-    activeDay,
-    applyPositions: applyUndoPositions,
-    recreateBlock: recreateDeletedBlock,
-  });
+  const history = useScheduleUndo({ apiUrl, eventId, readOnly, commit, onMoved: showWhere });
+  // eslint-disable-next-line react-hooks/refs -- render-time mirror, as the two above
+  historyRef.current = history;
 
   /**
    * The axis ORIGIN, derived from the bars and the placed bouts rather than fixed at
@@ -504,11 +470,9 @@ export function ScheduleGrid({
     dayIndex: activeDayIndex,
     gridStartHour,
     gridEndSlot,
-    programmeBlocks,
     commit,
     refetch: refetchScheduleAndBlocks,
     onProgrammeMutated,
-    expectUndo: history.expectEntry,
   });
   const {
     movingBlockId,
@@ -756,17 +720,15 @@ export function ScheduleGrid({
    * the Undo toast is the safety net for this one-click affordance.
    */
   function unscheduleRunBlock(block: ScheduleBlock): void {
-    // Whether this × unschedules at all, and what undo has to remember to
-    // reverse it, are decided in ./block-run-plans.
-    const plan = runUnschedulePlan({ block, matches });
-    if (!plan) {
+    // Whether this × unschedules at all is decided in ./block-run-plans.
+    const matchIds = runToUnschedule({ block, matches });
+    if (!matchIds) {
       if (block.matches.some((m) => startedIds.has(m.id))) saySomeStarted();
       return;
     }
-    const ids = new Set(plan.matchIds);
+    const ids = new Set(matchIds);
     setMatches(matches.map((m) => (ids.has(m.id) ? { ...m, liceId: null, scheduledAt: null } : m)));
-    void commit(() => savePlacements(unschedulePlacements(plan.matchIds)));
-    history.push({ kind: 'unschedule', label: plan.label, matches: plan.prior });
+    void commit(() => savePlacements(unschedulePlacements(matchIds)));
   }
 
   /** Minute assignments → where each bout now sits, as the board and the API
@@ -908,21 +870,8 @@ export function ScheduleGrid({
       ]),
     );
     const to = placedById.get(match.id)!;
-    // Same-cell drop = no-op; don't pollute the undo stack.
+    // Same-cell drop = no-op.
     if (match.liceId === liceId && sameInstant(match.scheduledAt, to.scheduledAt)) return;
-    // A bout fought with no place is given one here, and then keeps it: there is no undo to offer.
-    if (!hasStartedStatus(match.status)) {
-      history.push({
-        kind: 'move',
-        matchId: match.id,
-        from: {
-          liceId: match.liceId,
-          scheduledAt: match.scheduledAt,
-          pinned: match.pinned ?? false,
-        },
-        to,
-      });
-    }
     setMatches(matches.map((m) => ({ ...m, ...(placedById.get(m.id) ?? {}) })));
     // The dropped match and every neighbour the shift displaced are ONE
     // operation to the operator, so they are ONE save the server checks as a
@@ -944,16 +893,14 @@ export function ScheduleGrid({
       if (!mod) return;
       if (e.key === 'z' || e.key === 'Z') {
         e.preventDefault();
-        if (e.shiftKey) void history.redo();
-        else void history.undo();
+        historyRef.current?.press(e.shiftKey ? 'redo' : 'undo');
       } else if (e.key === 'y' || e.key === 'Y') {
         e.preventDefault();
-        void history.redo();
+        historyRef.current?.press('redo');
       }
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   async function clearActiveDay() {
@@ -1106,16 +1053,6 @@ export function ScheduleGrid({
       saySomeStarted();
       return;
     }
-    history.push({
-      kind: 'move',
-      matchId: match.id,
-      from: {
-        liceId: match.liceId,
-        scheduledAt: match.scheduledAt,
-        pinned: match.pinned ?? false,
-      },
-      to: { liceId: null, scheduledAt: null },
-    });
     setMatches(
       matches.map((m) => (m.id === match.id ? { ...m, liceId: null, scheduledAt: null } : m)),
     );
@@ -1882,25 +1819,7 @@ export function ScheduleGrid({
             })}
           </div>
           <div className="flex items-center gap-2">
-            {/* Slice 9: undo/redo for drag-and-drop moves. */}
-            <button
-              type="button"
-              onClick={() => void history.undo()}
-              disabled={!history.canUndo}
-              title={t('organizer.schedulePage.grid.undoTitle')}
-              className="rounded-md border border-border px-3 py-1.5 text-xs font-semibold text-foreground-secondary hover:bg-background disabled:opacity-40"
-            >
-              {t('organizer.schedulePage.grid.undo')}
-            </button>
-            <button
-              type="button"
-              onClick={() => void history.redo()}
-              disabled={!history.canRedo}
-              title={t('organizer.schedulePage.grid.redoTitle')}
-              className="rounded-md border border-border px-3 py-1.5 text-xs font-semibold text-foreground-secondary hover:bg-background disabled:opacity-40"
-            >
-              {t('organizer.schedulePage.grid.redo')}
-            </button>
+            <UndoButtons history={history} bouts={matches} />
             {/* Whole-day running-late. Only offered when a piste on the active
                 day is measurably behind AND that day is today — a delay is a
                 thing you apply while it is happening, and `delayFromTime` is
@@ -2541,43 +2460,7 @@ export function ScheduleGrid({
         busy={deletingBlockId !== null}
       />
 
-      {/* Undo toast — the third surface onto the one history, offered after the
-          two actions that have no other affordance: an inline × unschedule and
-          a deleted bar. Its ✕ and its timeout only hide it; the entry stays in
-          the history and Ctrl+Z still reaches it. */}
-      {history.toast && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="fixed bottom-4 left-1/2 z-overlay flex -translate-x-1/2 items-center gap-3 rounded-lg bg-strong px-4 py-2.5 text-sm text-strong-foreground shadow-lg"
-        >
-          <span>
-            {history.toast.kind === 'unschedule'
-              ? t(
-                  history.toast.matches.length === 1
-                    ? 'organizer.schedulePage.grid.undoUnscheduledSingular'
-                    : 'organizer.schedulePage.grid.undoUnscheduledPlural',
-                  { count: history.toast.matches.length, label: history.toast.label },
-                )
-              : t('organizer.schedulePage.grid.undoDeleted', { label: history.toast.label })}
-          </span>
-          <button
-            type="button"
-            onClick={() => void history.undoToast()}
-            className="rounded bg-white/15 px-2 py-1 font-semibold text-strong-foreground hover:bg-white/25"
-          >
-            {t('organizer.schedulePage.grid.undoAction')}
-          </button>
-          <button
-            type="button"
-            aria-label={t('organizer.schedulePage.grid.dismiss')}
-            onClick={history.dismissToast}
-            className="text-strong-foreground/70 hover:text-strong-foreground"
-          >
-            ✕
-          </button>
-        </div>
-      )}
+      <UndoMessageLine history={history} bouts={matches} />
 
       {placingLice && (
         <LicePlacementEditor

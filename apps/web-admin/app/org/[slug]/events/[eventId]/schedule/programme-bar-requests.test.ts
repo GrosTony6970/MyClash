@@ -29,6 +29,7 @@ describe('programme bar requests', () => {
         label: 'Lunch',
         startTime: '12:00',
         endTime: '13:00',
+        colorHex: null,
       }),
       deleteBarRequest(target, 'b-1'),
       moveBarRequest(target, 'b-1', '11:30'),
@@ -64,34 +65,6 @@ describe('programme bar requests', () => {
         },
       },
     });
-  });
-
-  /**
-   * The undo path re-creates a deleted bar from a snapshot that never captured a
-   * colour, and has always POSTed without the key. An explicit null is a
-   * different request — the server would read it as "clear the colour" rather
-   * than "none given" — so the two shapes have to stay distinguishable.
-   */
-  it('omits colorHex when the caller omits it, and sends null when asked', () => {
-    const omitted = createBarRequest(target, {
-      dayIndex: 0,
-      blockType: 'admin',
-      label: 'Briefing',
-      startTime: '08:00',
-      endTime: '08:30',
-    });
-    const explicit = createBarRequest(target, {
-      dayIndex: 0,
-      blockType: 'admin',
-      label: 'Briefing',
-      startTime: '08:00',
-      endTime: '08:30',
-      colorHex: null,
-    });
-
-    expect('colorHex' in (omitted.init.body as object)).toBe(false);
-    expect('colorHex' in (explicit.init.body as object)).toBe(true);
-    expect((explicit.init.body as { colorHex: unknown }).colorHex).toBeNull();
   });
 
   /** No body at all, so `mutateSchedule` sends no Content-Type with the DELETE. */

@@ -47,9 +47,9 @@ export interface ProgrammeBlockRow {
   blockType: 'admin' | 'competition' | 'workshop' | 'break';
   /** The name the board shows, in the reader's language (`namedRows`, S4, ruling 85). */
   label: string;
-  /** The name as stored: typed, or null (named at display). Undo puts a bar back with it. */
+  /** The name as stored: typed, or null (named at display). */
   storedLabel?: string | null;
-  /** What an unnamed bar is (0323). Undo puts a bar back with it. */
+  /** What an unnamed bar is (0323). */
   nameKind?: BlockNameKind | null;
   startTime: string;
   endTime: string;

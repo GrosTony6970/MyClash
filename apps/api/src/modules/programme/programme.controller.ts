@@ -193,7 +193,7 @@ export class ProgrammeController {
   @ApiBearerAuth()
   @ApiOperation({
     summary:
-      'Create a single programme block (admin / break bar). Appends one row at the next sort_order on its day — used by the grid add-break + undo-after-delete paths.',
+      'Create a single programme block (admin / break bar). Appends one row at the next sort_order on its day.',
   })
   @ApiParam({ name: 'eventId', type: 'string', format: 'uuid' })
   async createBlock(

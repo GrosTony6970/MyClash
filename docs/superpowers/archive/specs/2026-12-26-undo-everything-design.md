@@ -1,6 +1,6 @@
 # Undo everything on the schedule board
 
-Status: ruled 2026-12-26 (rulings 1860 to 1863), being built. The ruling behind it: "every change on the
+Status: ruled 2026-12-26 (rulings 1860 to 1863). Built the same day. The ruling behind it: "every change on the
 board can be undone".
 
 ## The story
@@ -63,7 +63,8 @@ again, and stores only the rows that differ.
   roles. An archive leaves it out, an erasure deletes it, the daily sweep empties it after a day.
 - A bar row holds every column that `save_programme` holds, the colour included. A bout row holds the
   piste, the time, the typed length and the pin.
-- `GET /events/:id/schedule/changes`: the caller's own last 20, newest first, for the two buttons.
+- `GET /events/:id/schedule/changes`: the caller's own last change, and the last one undone, for the two
+  buttons.
 - `POST /events/:id/schedule/changes/:changeId/undo` and `/redo`. The browser sends an id, never
   positions, so the server puts back only what it stored.
 - One database function `apply_schedule_change` in one transaction: it locks the rows, compares them

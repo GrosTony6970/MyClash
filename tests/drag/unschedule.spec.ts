@@ -110,10 +110,8 @@ test.describe('schedule grid unschedule', () => {
     await expect(unscheduledHeading(page, 1)).toBeVisible();
   });
 
-  test('Ctrl+Z on a bout placed from the panel sends it back with that body', async ({ page }) => {
-    // The undo entry remembers where the bout came from — nowhere — and undo
-    // writes that position back. It used to turn each null into ''.
-    const api = await openDetailedGrid(page, { schedule: unscheduledFixture });
+  test('Ctrl+Z on a bout placed from the panel sends it back there', async ({ page }) => {
+    const api = await openDetailedGrid(page, { schedule: unscheduledFixture, occupancy: true });
     await settledReadCount(api, SCHEDULE_PATH);
     await expect(unscheduledHeading(page, 1)).toBeVisible();
 
@@ -126,8 +124,7 @@ test.describe('schedule grid unschedule', () => {
 
     await page.keyboard.press('Control+z');
 
-    await expect.poll(() => api.placementWrites().length).toBe(2);
-    expect(api.placementRows(1)).toEqual([unscheduled(MATCH_3)]);
+    await expect.poll(() => api.presses()).toEqual(['undo']);
     await expect(gridCard(page, 'LSW-P1-M3')).toHaveCount(0);
     await expect(unscheduledHeading(page, 1)).toBeVisible();
   });

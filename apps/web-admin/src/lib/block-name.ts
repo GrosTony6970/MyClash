@@ -34,7 +34,7 @@ export function displayName(block: StoredBlockName, t: Translate): string {
 
 /**
  * Rows named where they are read: `label` becomes the display name every drawing reads, and the
- * stored name and kind are kept beside it for a write that must put the bar back as it was (Undo).
+ * stored name and kind are kept beside it for an edit that leaves the name as it is.
  */
 export function namedRows<T extends StoredBlockName>(
   rows: readonly T[],

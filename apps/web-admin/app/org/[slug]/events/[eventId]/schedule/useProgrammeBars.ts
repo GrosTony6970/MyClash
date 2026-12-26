@@ -5,6 +5,7 @@ import { useI18n } from '@myclash/next-i18n/client';
 import { SLOT_HEIGHT_PX, slotToHHMM } from '@myclash/schedule-core';
 import { clampBlockSpan } from './block-geometry';
 import { breakEditSteps } from './break-edit-steps';
+import { asItIs, oneGesture } from './one-gesture';
 import { mutateSchedule } from './schedule-mutations';
 import {
   barEditRequest,
@@ -20,7 +21,6 @@ import {
 import type { BlockEditDraft } from './BlockEditPopover';
 import type { BgvBreak } from './BlockGridView';
 import type { ProgrammeBlockRow } from './schedule-types';
-import type { ScheduleUndoEntry } from './useScheduleUndo';
 
 /**
  * Everything the board does to a programme bar: the writes, and the seven bits
@@ -34,10 +34,7 @@ import type { ScheduleUndoEntry } from './useScheduleUndo';
  *
  * ONE SPINE, NOT SEVEN. Six of these writes did the same five lines by hand:
  * commit, bail on refusal, refetch, tell the Configure planner. `sendBars` is
- * that spine. It matters because the steps are NOT interchangeable — a delete
- * has to stage its undo entry between the commit and the refetch, or the entry
- * would be built from a row the refetch has already removed — so the one place
- * that varies is a parameter rather than a seventh copy.
+ * that spine.
  *
  * WHERE THIS MAY BE CALLED. `beginBlockResize` clamps against `gridEndSlot`,
  * which the board derives from the day's own programme. A hook call evaluates
@@ -106,14 +103,10 @@ export function useProgrammeBars(args: {
   gridStartHour: number;
   /** The axis extent — a resize may not drag a bar past it. */
   gridEndSlot: number;
-  /** The board's rows, read only to snapshot a bar before its DELETE removes it. */
-  programmeBlocks: ProgrammeBlockRow[];
   commit: (run: () => Promise<unknown>) => Promise<boolean>;
   refetch: () => Promise<void>;
   /** Lets the Configure planner re-read a bar this changed server-side. */
   onProgrammeMutated?: () => void;
-  /** Tells the undo history a delete is out; its entry follows with the answer. */
-  expectUndo: () => (entry: ScheduleUndoEntry | null) => void;
 }): ProgrammeBars {
   const {
     apiUrl,
@@ -121,11 +114,9 @@ export function useProgrammeBars(args: {
     dayIndex,
     gridStartHour,
     gridEndSlot,
-    programmeBlocks,
     commit,
     refetch,
     onProgrammeMutated,
-    expectUndo,
   } = args;
   const { t } = useI18n();
   // Memoized so it can be an honest dependency below rather than a fresh object
@@ -149,14 +140,14 @@ export function useProgrammeBars(args: {
    * out of order changes the result, and a refusal has to stop the remaining
    * steps rather than send them against a bar the server did not update.
    *
-   * `onCommitted` runs after the server accepted and before the refetch — the
-   * one place a caller needs to act on a bar that is about to disappear.
+   * Several requests are one gesture, so one Undo: they carry the same id.
    */
   const sendBars = useCallback(
-    async (requests: BarRequest[], onCommitted?: () => void): Promise<boolean> => {
+    async (requests: BarRequest[]): Promise<boolean> => {
+      const inGesture = requests.length > 1 ? oneGesture() : asItIs;
       const ok = await commit(async () => {
         for (const request of requests) {
-          await mutateSchedule(request.url, request.init);
+          await mutateSchedule(inGesture(request.url), request.init);
         }
       });
       if (!ok) {
@@ -165,7 +156,6 @@ export function useProgrammeBars(args: {
         onProgrammeMutated?.();
         return false;
       }
-      onCommitted?.();
       await refetch();
       onProgrammeMutated?.();
       return true;
@@ -190,35 +180,15 @@ export function useProgrammeBars(args: {
 
   const deleteBlock = useCallback(
     async (blockId: string): Promise<void> => {
-      // Snapshot the row BEFORE the DELETE, so undo has something to POST back.
-      const row = programmeBlocks.find((b) => b.id === blockId);
-      // A Ctrl+Z pressed before the answer waits for it (ruled 2026-10-15).
-      const landed = expectUndo();
-      let entry: ScheduleUndoEntry | null = null;
       setDeletingBlockId(blockId);
       try {
-        await sendBars([deleteBarRequest(target, blockId)], () => {
-          if (!row) return;
-          entry = {
-            kind: 'delete-block',
-            label: row.label,
-            block: {
-              dayIndex: row.dayIndex,
-              blockType: row.blockType,
-              label: row.storedLabel ?? null,
-              nameKind: row.nameKind ?? null,
-              startTime: row.startTime,
-              endTime: row.endTime,
-            },
-          };
-        });
+        await sendBars([deleteBarRequest(target, blockId)]);
       } finally {
-        landed(entry);
         setDeletingBlockId(null);
         setPendingBlockDelete(null);
       }
     },
-    [target, programmeBlocks, expectUndo, sendBars],
+    [target, sendBars],
   );
 
   /**

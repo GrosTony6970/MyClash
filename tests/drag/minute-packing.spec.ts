@@ -237,20 +237,21 @@ test.describe('the board moves bouts by the minute', () => {
     await dragCardToCell(page, 'LSW-P1-M1', LICE_B, line);
     await expect.poll(() => api.placementWrites().length).toBe(1);
     expect(api.placementRows(0)).toEqual([landed]);
+    const placed = { liceId: LICE_B, scheduledAt: at('10:16'), pinned: true };
+    const before = { liceId: LICE_A, scheduledAt: at('10:00'), pinned: false };
     await page.keyboard.press('Control+z');
-    await expect.poll(() => api.placementWrites().length).toBe(2);
+    await expect.poll(() => api.held(MATCH_1)).toMatchObject(before);
+    await expect.poll(() => slotOfCard(page, 'LSW-P1-M1', LICE_A).catch(() => null)).not.toBeNull();
     await page.keyboard.press('Control+Shift+z');
-    await expect.poll(() => api.placementWrites().length).toBe(3);
-    expect(api.placementRows(2)).toEqual([landed]);
-    expect(await placementStatus(api, 2)).toBe(200);
+    await expect.poll(() => api.held(MATCH_1)).toMatchObject(placed);
+    await expect.poll(() => slotOfCard(page, 'LSW-P1-M1', LICE_B).catch(() => null)).not.toBeNull();
 
     await dragCardToCell(page, 'LSW-P1-M1', LICE_B, line);
     await page.keyboard.press('Control+z');
 
-    await expect.poll(() => api.placementWrites().length).toBe(4);
-    expect(api.placementRows(3)).toEqual([
-      { matchId: MATCH_1, liceId: LICE_A, scheduledAt: at('10:00'), pinned: false },
-    ]);
+    await expect.poll(() => api.presses()).toEqual(['undo', 'redo', 'undo']);
+    await expect.poll(() => api.held(MATCH_1)).toMatchObject(before);
+    expect(api.placementWrites()).toHaveLength(1);
   });
 
   test('a bout pushed past 20:00 goes on after the drop, not above it', async ({ page }) => {

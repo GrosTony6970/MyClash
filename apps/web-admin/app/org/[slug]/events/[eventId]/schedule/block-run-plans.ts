@@ -1,5 +1,4 @@
 import { hasStartedStatus } from '@myclash/types';
-import type { MatchPosition } from './useScheduleUndo';
 
 /**
  * The three decisions the board makes about a competition run — a pool, a
@@ -48,59 +47,28 @@ export function runAsItStands<
   return { ...block, matches: bouts, startIso: first.startIso };
 }
 
-/** What the inline × on a run header does. */
-export interface RunUnschedulePlan {
-  /** The run's own name, for the undo toast. */
-  label: string;
-  /**
-   * Every fight in the run that has not started — this is what gets written. A
-   * started one keeps its place.
-   *
-   * Deliberately NOT the same list as `prior`. The writes cover the whole run,
-   * while undo can only restore fights the board actually holds a position for.
-   * They agree on every board the grid draws today, because a run is built from
-   * the fights on it; keeping them separate means a run that ever outgrows that
-   * assumption unschedules completely rather than partially.
-   */
-  matchIds: string[];
-  /** Where each of those fights was sitting. Undo's captured inverse. */
-  prior: Array<{ id: string } & MatchPosition>;
-}
-
 /**
  * Decide the × on a run header.
  *
- * Returns null when there is nothing to do — the block is a programme bar
+ * Every fight of the run that has not started: a started one keeps its place. Null when there is
+ * nothing to do — the block is a programme bar
  * (whose × deletes rather than unschedules), or the run holds no fight the board
- * can take off: it knows none of them, or they have all started. Null means "push no undo entry either": an entry that restores
- * nothing is worse than no entry, because it consumes a Ctrl+Z.
+ * can take off: it knows none of them, or they have all started.
  */
-export function runUnschedulePlan(args: {
+export function runToUnschedule(args: {
   block: {
     kind: string;
-    label: string;
     matches: ReadonlyArray<{ id: string }>;
   };
   /** Every fight the board holds, not just this run's. */
-  matches: ReadonlyArray<{ id: string; status: string } & MatchPosition>;
-}): RunUnschedulePlan | null {
+  matches: ReadonlyArray<{ id: string; status: string }>;
+}): string[] | null {
   const { block, matches } = args;
   if (!RUN_KINDS.has(block.kind)) return null;
 
   const started = new Set(matches.filter((m) => hasStartedStatus(m.status)).map((m) => m.id));
   const matchIds = block.matches.map((m) => m.id).filter((id) => !started.has(id));
-  const ids = new Set(matchIds);
-  const prior = matches
-    .filter((m) => ids.has(m.id))
-    .map((m) => ({
-      id: m.id,
-      liceId: m.liceId,
-      scheduledAt: m.scheduledAt,
-      pinned: m.pinned ?? false,
-    }));
-  if (prior.length === 0) return null;
-
-  return { label: block.label, matchIds, prior };
+  return matches.some((m) => matchIds.includes(m.id)) ? matchIds : null;
 }
 
 /**

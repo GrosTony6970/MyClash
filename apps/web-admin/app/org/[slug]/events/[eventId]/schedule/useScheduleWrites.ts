@@ -5,7 +5,6 @@ import { useI18n } from '@myclash/next-i18n/client';
 import { mutateSchedule, refusalText, ScheduleMutationError } from './schedule-mutations';
 import { pisteBusyRefusal, type BoardNames } from './piste-busy-refusal';
 import type { RunWindowBody } from './run-window';
-import type { MatchPosition } from './useScheduleUndo';
 import { createWriteTracker } from './write-tracker';
 
 /**
@@ -42,6 +41,14 @@ import { createWriteTracker } from './write-tracker';
  * still sat, three PATCHes in six were refused, and the Pool was left split in
  * two.
  */
+
+/** Where a fight sits. Both null means unscheduled. */
+export interface MatchPosition {
+  liceId: string | null;
+  scheduledAt: string | null;
+  /** Placed by hand (`true`) or freed (`false`). Left out, the server leaves the mark as it is. */
+  pinned?: boolean;
+}
 
 /** One bout of a batch save, where the board put it. Both null takes it off. */
 export type Placement = { matchId: string } & MatchPosition;
@@ -88,8 +95,10 @@ export function useScheduleWrites(args: {
   refetch: () => Promise<void>;
   /** The board's names for its bouts and its pistes, as they are when a write is refused. */
   names: () => BoardNames;
+  /** A write starts; the answer is called when it ends. The history of Undo reads itself again then. */
+  onWrite: () => (landed: boolean) => void;
 }): ScheduleWrites {
-  const { apiUrl, eventId, refetch, names } = args;
+  const { apiUrl, eventId, refetch, names, onWrite } = args;
   const { t } = useI18n();
   const [saving, setSaving] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -148,17 +157,20 @@ export function useScheduleWrites(args: {
 
   const commit = useCallback(
     async (run: () => Promise<unknown>): Promise<boolean> => {
+      const ended = onWrite();
       try {
         await tracker.track(run);
+        ended(true);
         setSaveError(null);
         return true;
       } catch (err) {
+        ended(false);
         setSaveError(describeSaveError(err));
         await refetch();
         return false;
       }
     },
-    [tracker, describeSaveError, refetch],
+    [tracker, describeSaveError, refetch, onWrite],
   );
 
   return {

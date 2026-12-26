@@ -246,7 +246,7 @@ const createBlockSchema = z
   .object({
     dayIndex: z.number().int().min(0),
     blockType: z.enum(['admin', 'competition', 'workshop', 'break']),
-    // Undo re-creates a deleted bar with no typed name: its kind names it (ruling 85).
+    // A bar with no typed name is named by its kind (ruling 85).
     label: z.string().trim().min(1).nullable(),
     nameKind: z.enum(BLOCK_NAME_KINDS).nullish(),
     startTime: z.string().regex(HH_MM),

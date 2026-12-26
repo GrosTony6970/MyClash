@@ -20,6 +20,7 @@ import { DEFAULT_EVENT_TIMEZONE, hhmmToMinutes } from '@myclash/time';
 import { minToTime, nextBlockStartTime, plannerDay, resequenceDay } from './programme-timeline';
 import { loadPlannerBlocks } from './schedule-reads';
 import { savedBlockOf } from './programme-payload';
+import { asItIs, oneGesture } from './one-gesture';
 import { isProgrammeChanged, mutateSchedule, refusalText } from './schedule-mutations';
 import { ProgrammeSheetInputs } from './sheet-inputs';
 import type { ProgrammeSheet } from './useProgrammeSheet';
@@ -291,12 +292,13 @@ export function ProgrammePlanner({
   async function persistProgramme(
     source: ProgrammeBlock[],
     replaced: ProgrammeBlock[],
+    inGesture = asItIs,
   ): Promise<ProgrammeBlock[]> {
     const body = { blocks: source.map(savedBlockOf), seen: replaced.map(savedBlockOf) };
     // Through the board's own transport, which throws on a refusal — the
     // contract the three callers below already rely on.
     const saved = await mutateSchedule<ProgrammeBlock[]>(
-      `${apiUrl}/api/v1/events/${eventId}/programme`,
+      inGesture(`${apiUrl}/api/v1/events/${eventId}/programme`),
       { method: 'PUT', body },
     );
     return saved ?? [];
@@ -373,13 +375,15 @@ export function ProgrammePlanner({
     setError(null);
     try {
       await sheet.flush();
-      const saved = await persistProgramme(blocks, seen);
+      // The save and the run are one gesture: one Undo takes both back.
+      const inGesture = oneGesture();
+      const saved = await persistProgramme(blocks, seen, inGesture);
       adopt(saved);
       // Scope generation to the ticked days; omit the body to mean "all days".
       const dayIndices = distinctDays.filter((d) => !skipDays.has(d));
       const scoped = dayIndices.length > 0 && dayIndices.length < distinctDays.length;
       const result = await mutateSchedule<GenerateResult>(
-        `${apiUrl}/api/v1/events/${eventId}/programme/generate`,
+        inGesture(`${apiUrl}/api/v1/events/${eventId}/programme/generate`),
         { method: 'POST', ...(scoped ? { body: { dayIndices } } : {}) },
       );
       if (!result) return;

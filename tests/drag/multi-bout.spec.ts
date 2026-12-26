@@ -110,7 +110,7 @@ test.describe('multi-bout gestures are one save', () => {
     await expect(saveErrorBanner(page)).toHaveCount(0);
   });
 
-  test('Ctrl+Z is one batch too', async ({ page }) => {
+  test('Ctrl+Z is one request, and the bout is back', async ({ page }) => {
     const api = await openDetailedGrid(page, { occupancy: true });
     await settledReadCount(api, SCHEDULE_PATH);
     const empty = (await slotOfCard(page, 'LSW-P1-M2', LICE_B)) + 24;
@@ -119,12 +119,31 @@ test.describe('multi-bout gestures are one save', () => {
 
     await page.keyboard.press('Control+z');
 
-    await expect.poll(() => api.placementWrites().length).toBe(2);
-    const rows = api.placementRows(1);
-    expect(rows.map((r) => r['matchId'])).toEqual([MATCH_1]);
-    expect(rows[0]!['liceId']).toBe(LICE_A);
-    expect(await placementStatus(api, 1)).toBe(200);
+    await expect.poll(() => api.presses()).toEqual(['undo']);
+    await expect.poll(() => api.held(MATCH_1)?.liceId).toBe(LICE_A);
+    expect(api.placementWrites()).toHaveLength(1);
     expect(api.scheduleWrites()).toEqual([]);
+  });
+
+  // The fault this replaced: Ctrl+Z sent the dropped bout alone, onto the time the other one held.
+  test('Ctrl+Z puts back the bout that made room too', async ({ page }) => {
+    const api = await openDetailedGrid(page, { occupancy: true });
+    await settledReadCount(api, SCHEDULE_PATH);
+    const [first, second] = [api.held(MATCH_1)!, api.held(MATCH_2)!];
+    await dragCardToCell(page, 'LSW-P1-M1', LICE_B, await slotOfCard(page, 'LSW-P1-M2', LICE_B));
+    await expect.poll(() => api.held(MATCH_2)!.scheduledAt).not.toBe(second.scheduledAt);
+    const button = page.getByRole('button', { name: '↶ Undo: 2 bouts moved' });
+    await expect(button).toBeEnabled();
+
+    await button.click();
+
+    await expect.poll(() => api.held(MATCH_2)!.scheduledAt).toBe(second.scheduledAt);
+    expect(api.held(MATCH_1)).toMatchObject({
+      liceId: first.liceId,
+      scheduledAt: first.scheduledAt,
+    });
+    await expect(page.getByRole('button', { name: '↷ Redo: 2 bouts moved' })).toBeEnabled();
+    await expect(saveErrorBanner(page)).toHaveCount(0);
   });
 
   test('clearing the day is one batch of every bout on it', async ({ page }) => {
@@ -189,27 +208,25 @@ test.describe('multi-bout gestures are one save', () => {
     expect(api.scheduleWrites()).toEqual([]);
   });
 
-  test('undoing a cleared run puts all six back in one batch', async ({ page }) => {
+  test('undoing a cleared run puts all six back, from the message', async ({ page }) => {
     const api = await openRunBlocks(page);
     await page.getByRole('button', { name: 'Unschedule Pool A', exact: true }).click();
     await expect.poll(() => api.placementWrites().length).toBe(1);
+    const message = page.getByRole('status').filter({ hasText: 'taken off' });
+    await expect(message).toContainText(`${RUN_MATCH_IDS.length} bouts`);
 
-    await page.keyboard.press('Control+z');
+    await message.getByRole('button', { name: 'Undo' }).click();
 
-    await expect.poll(() => api.placementWrites().length).toBe(2);
-    const rows = api.placementRows(1);
-    expect(rows).toHaveLength(RUN_MATCH_IDS.length);
-    expect(rows).toEqual(
-      expect.arrayContaining(
-        runScheduleFixture().map((bout) => ({
-          matchId: bout.id,
-          liceId: LICE_A,
+    await expect.poll(() => api.presses()).toEqual(['undo']);
+    for (const bout of runScheduleFixture()) {
+      await expect
+        .poll(() => api.held(bout.id))
+        .toMatchObject({
+          liceId: bout.liceId,
           scheduledAt: bout.scheduledAt,
           pinned: false,
-        })),
-      ),
-    );
-    expect(await placementStatus(api, 1)).toBe(200);
-    expect(api.scheduleWrites()).toEqual([]);
+        });
+    }
+    await expect(page.getByRole('button', { name: 'Edit Pool A', exact: true })).toBeVisible();
   });
 });
