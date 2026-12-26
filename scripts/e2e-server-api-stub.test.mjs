@@ -70,6 +70,27 @@ test('a draft Tournament, and a Tournament of a draft Event, need a login', () =
   assert.equal(draft.json.tournament.status, 'draft');
 });
 
+test('a Tournament with a ranked Pool answers its two standings, by the id its page gives', () => {
+  const path = '/api/v1/events/test-event/tournaments/dagger-ranked/standings';
+  const { tournament, pools } = answerFor('GET', path, undefined).json;
+  const read = (what) =>
+    answerFor('GET', `/api/v1/tournaments/${tournament.id}/${what}`, undefined);
+  const names = ['Ada Lovelace', 'Mary Somerville', 'Grace Hopper', 'Emmy Noether'];
+  const overall = read('pool-standings?mode=overall').json;
+  assert.deepEqual(
+    overall.rows.map((row) => row.displayName),
+    names,
+  );
+  const [byPool] = read('pool-standings?mode=by-pool').json.pools;
+  assert.equal(byPool.poolId, pools[0].id);
+  assert.deepEqual(byPool.rows, overall.rows);
+  assert.equal(read('final-ranking'), null);
+  assert.equal(
+    answerFor('GET', '/api/v1/tournaments/t-1/pool-standings?mode=overall', undefined),
+    null,
+  );
+});
+
 test('a Tournament the stub does not know gets no answer', () => {
   const unknown = '/api/v1/events/test-event/tournaments/no-such/standings';
   assert.equal(answerFor('GET', unknown, undefined), null);

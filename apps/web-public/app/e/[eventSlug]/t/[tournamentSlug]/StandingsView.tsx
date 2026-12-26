@@ -17,7 +17,7 @@
  */
 
 import { useI18n, type Translator } from '@myclash/next-i18n/client';
-import { Fragment, useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
 import {
   TournamentColorDot,
@@ -29,12 +29,13 @@ import {
   cutMarks,
   CutLineRow,
   linesAt,
+  useGlide,
 } from '@myclash/ui';
 import { useRealtimeWithFallback } from '@/lib/supabase-browser';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { ReadFailed } from '@/components/me/ReadFailed';
 import { poolNameWithTier } from '@/lib/pool-tier-name';
-import { StandingsTable, tableOfPool } from './StandingsTable';
+import { HEAD_LINE, ROW_LINE, StandingsTable, tableOfPool } from './StandingsTable';
 import { InBracketMark } from '../../_components/InBracketMark';
 import { SelfRowFocus } from './SelfRowFocus';
 import type { TeamHrefs } from '../../_components/team-link';
@@ -124,6 +125,9 @@ export function StandingsView({
   // no setState-in-effect (which the old mount effect tripped).
   const mode = useSyncExternalStore(subscribeHash, readHashMode, () => 'overall');
   const [overall, setOverall] = useState<OverallStandings | null>(first?.overall ?? null);
+  const [landed, setLanded] = useState(false);
+  // The overall table is shown anew when a reader comes back to it, over what it held then.
+  if (landed && mode !== 'overall') setLanded(false);
   const [failed, setFailed] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
 
@@ -150,7 +154,9 @@ export function StandingsView({
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         setFailed(!data);
-        if (data) setOverall(data as OverallStandings);
+        if (!data) return;
+        setOverall(data as OverallStandings);
+        setLanded(true);
       })
       .catch(() => {
         // The last table stays on screen: old data is better than none on a spectator page.
@@ -215,6 +221,7 @@ export function StandingsView({
       ) : mode === 'overall' ? (
         <OverallTable
           data={overall}
+          armed={landed}
           seated={seated}
           teams={teams}
           highlightSideId={highlightSideId}
@@ -269,11 +276,14 @@ function derivationSentence(
 
 function OverallTable({
   data,
+  armed,
   seated,
   teams,
   highlightSideId,
 }: {
   data: OverallStandings | null;
+  /** A first read has landed: from the next one on, a row that changes place glides to it. */
+  armed: boolean;
   seated: ReadonlySet<string>;
   teams: boolean;
   highlightSideId?: string | null;
@@ -289,6 +299,11 @@ function OverallTable({
       return next;
     });
   }, []);
+  const body = useRef<HTMLTableSectionElement>(null);
+  const order = (data?.rows ?? []).flatMap(({ entrantId }) =>
+    expanded.has(entrantId) ? [entrantId, `${entrantId}:detail`] : [entrantId],
+  );
+  useGlide(body, order, { armed, onSetChange: 'still' });
   if (!data) {
     return (
       <p className="rounded-xl border border-dashed border-border bg-background p-6 text-center text-sm text-muted">
@@ -322,10 +337,10 @@ function OverallTable({
       />
     ));
   return (
-    <div className="overflow-x-auto rounded-xl border border-border bg-surface shadow-sm">
-      <table className="w-full text-sm">
-        <thead className="border-b border-border bg-background text-left text-xs uppercase tracking-wide text-muted">
-          <tr>
+    <div className="overflow-x-auto overflow-y-hidden rounded-xl border border-border bg-surface shadow-sm">
+      <table className="w-full border-separate border-spacing-0 text-sm">
+        <thead className="bg-background text-left text-xs uppercase tracking-wide text-muted">
+          <tr className={at.has(-1) ? '' : HEAD_LINE}>
             <th className="w-12 px-3 py-2 text-center font-semibold">#</th>
             <th className="px-3 py-2 text-left font-semibold">
               {teams
@@ -346,7 +361,7 @@ function OverallTable({
             ))}
           </tr>
         </thead>
-        <tbody>
+        <tbody ref={body}>
           {linesUnder(-1)}
           {data.rows.map((row, idx) => {
             const isYou = isOwnSide(row.entrantId, highlightSideId);
@@ -354,10 +369,10 @@ function OverallTable({
             return (
               <Fragment key={row.entrantId}>
                 <tr
+                  data-glide-id={row.entrantId}
                   data-self-row={isYou ? '' : undefined}
                   className={[
-                    isExpanded ? 'border-0' : 'border-b border-border',
-                    'last:border-0',
+                    isExpanded || at.has(idx) ? '' : ROW_LINE,
                     isYou ? 'bg-accent/5' : '',
                     idx === 0 ? 'text-foreground' : 'text-foreground-secondary',
                   ].join(' ')}
@@ -422,7 +437,10 @@ function OverallTable({
                   ))}
                 </tr>
                 {isExpanded && (
-                  <tr className="border-b border-border last:border-0">
+                  <tr
+                    data-glide-id={`${row.entrantId}:detail`}
+                    className={at.has(idx) ? '' : ROW_LINE}
+                  >
                     <td colSpan={2 + orderedColumns.length} className="px-4 pb-3 pt-0.5">
                       <div className="flex flex-col gap-1 text-xs text-foreground-secondary">
                         <p>{derivationSentence(t, data, row, idx)}</p>

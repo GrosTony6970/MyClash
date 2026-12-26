@@ -69,6 +69,9 @@ export function useArrivals(input: ArrivalInput, lengthMs = ENTER_MS): ReadonlyS
  * The container needs a box of its own: one with `display: contents` counts as not displayed, and
  * nothing in it ever glides. Call the hook in the part that holds the list, not in a page around it:
  * it reads the layout at each commit of the part that calls it.
+ *
+ * A `<tr>` glides too: seen on 2026-12-26 in Chromium 161, Firefox 162 and Playwright's WebKit 27.2.
+ * Give its table separate borders, on the cells: a collapsed border does not follow the row.
  */
 export function useGlide(
   container: RefObject<HTMLElement | null>,

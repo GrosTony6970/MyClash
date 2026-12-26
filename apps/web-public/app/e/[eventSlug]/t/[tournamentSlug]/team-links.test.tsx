@@ -188,7 +188,7 @@ describe('an individual Tournament draws what it drew before', () => {
     );
 
     expect(container.querySelector('tbody tr')!.outerHTML).toMatchInlineSnapshot(
-      `"<tr class="border-b border-border last:border-0  text-foreground"><td class="py-2 pr-3"><p class="flex items-center gap-1 font-medium leading-tight text-foreground">Ada Lovelace</p><p class="text-xs text-muted">Salle Lyon</p></td><td class="px-2 py-2 text-center font-bold">2</td><td class="px-2 py-2 text-center">10</td><td class="px-2 py-2 text-center">4</td><td class="px-2 py-2 text-center">1</td><td class="bg-accent/5 py-2 px-2 text-right font-mono font-bold text-foreground">2.00</td></tr>"`,
+      `"<tr data-glide-id="reg-ada" class="[&amp;&gt;td]:border-b [&amp;&gt;td]:border-border last:[&amp;&gt;td]:border-b-0  text-foreground"><td class="py-2 pr-3"><p class="flex items-center gap-1 font-medium leading-tight text-foreground">Ada Lovelace</p><p class="text-xs text-muted">Salle Lyon</p></td><td class="px-2 py-2 text-center font-bold">2</td><td class="px-2 py-2 text-center">10</td><td class="px-2 py-2 text-center">4</td><td class="px-2 py-2 text-center">1</td><td class="bg-accent/5 py-2 px-2 text-right font-mono font-bold text-foreground">2.00</td></tr>"`,
     );
   });
 

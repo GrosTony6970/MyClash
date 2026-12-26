@@ -88,6 +88,9 @@ const bodyRows = () =>
       : (tr.querySelector('td')?.textContent ?? ''),
   );
 
+/** Whether the header has its own line: with a cut line at the same place there would be two. */
+const headerLine = () => container.querySelector('thead tr')!.className.includes('border-b');
+
 describe("the cut line in a public Pool's standings", () => {
   it('under its winner, "not final"; its second marked "some of these go on"', async () => {
     await draw(1);
@@ -101,6 +104,19 @@ describe("the cut line in a public Pool's standings", () => {
   it('a Pool of another round than the line: none', async () => {
     await draw(2);
     expect(bodyRows()).toEqual(['Ada', 'Ben']);
+    expect(headerLine()).toBe(true);
+  });
+
+  it('above the first row, it takes the place of the line under the header', async () => {
+    await draw(1, {
+      cut: {
+        round: 1,
+        final: false,
+        lines: [{ into: 'next', from: 'all', lastRank: 1, poolPlaces: { whole: 0, shared: 1 } }],
+      },
+    });
+    expect(bodyRows()[0]).toBe('— Above the line: go on to round 2 · not final —');
+    expect(headerLine()).toBe(false);
   });
 
   // S2 part 3: the Upper Pools send their winners to round 2's Upper Pools, the Lower Pools theirs.

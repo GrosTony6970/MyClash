@@ -9,7 +9,7 @@
  * AC: Pool standings update live (within 1s of exchange entry).
  */
 
-import { Fragment, useEffect, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { useRealtimeWithFallback } from '@/lib/supabase-browser';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { useI18n } from '@myclash/next-i18n/client';
@@ -20,6 +20,7 @@ import {
   cutMarks,
   isOwnSide,
   linesAt,
+  useGlide,
   type CutMarks,
 } from '@myclash/ui';
 import { toStandingRow, type ApiPoolStandings } from './tournament-data';
@@ -71,6 +72,15 @@ interface Props {
   seated: ReadonlySet<string>;
 }
 
+/**
+ * The line under a row belongs to its cells, in a table whose borders are separate: a collapsed
+ * border stayed behind while its row glided, and in WebKit the cut line's red one went with a row.
+ * None under the last row. The caller leaves both off above a cut line, which draws its own.
+ */
+export const ROW_LINE = '[&>td]:border-b [&>td]:border-border last:[&>td]:border-b-0';
+/** The same line, under the header. */
+export const HEAD_LINE = '[&>th]:border-b [&>th]:border-border';
+
 /** Personal-space "YOU" chip marking the viewer's own row. */
 function YouChip({ label }: { label: string }) {
   return (
@@ -96,6 +106,11 @@ export function StandingsTable({
   const [updating, setUpdating] = useState(false);
   const [failed, setFailed] = useState(false);
   const [line, setLine] = useState<PoolTable['line']>(initialLine);
+  // A first read has landed: from the next one on, a row that changes place glides to it.
+  const [landed, setLanded] = useState(false);
+  const body = useRef<HTMLTableSectionElement>(null);
+  const order = standings.map((row) => row.entrantId);
+  useGlide(body, order, { armed: landed, onSetChange: 'still' });
 
   /**
    * Re-fetch this pool's standings.
@@ -133,6 +148,7 @@ export function StandingsTable({
       if (read) {
         setStandings(read.rows);
         setLine(read.line);
+        setLanded(true);
       }
     } finally {
       setUpdating(false);
@@ -168,6 +184,7 @@ export function StandingsTable({
       if (read) {
         setStandings(read.rows);
         setLine(read.line);
+        setLanded(true);
       }
     })();
     return () => {
@@ -215,10 +232,12 @@ export function StandingsTable({
         )}
       </h3>
 
-      <div className="overflow-x-auto">
-        <table className="w-full border-collapse text-sm">
+      <div className="overflow-x-auto overflow-y-hidden">
+        <table className="w-full border-separate border-spacing-0 text-sm">
           <thead>
-            <tr className="border-b border-border text-xs uppercase tracking-wider text-muted">
+            <tr
+              className={`text-xs uppercase tracking-wider text-muted ${at.has(-1) ? '' : HEAD_LINE}`}
+            >
               <th className="py-2 pr-3 text-left font-semibold">
                 {teams
                   ? t('publicApp.tournament.standings.colTeam')
@@ -241,7 +260,7 @@ export function StandingsTable({
               </th>
             </tr>
           </thead>
-          <tbody>
+          <tbody ref={body}>
             {/* One line in each Pool's table: a box with a button in each would fill the page. */}
             {failed && standings.length === 0 && (
               <tr>
@@ -256,8 +275,9 @@ export function StandingsTable({
               return (
                 <Fragment key={row.entrantId}>
                   <tr
+                    data-glide-id={row.entrantId}
                     className={[
-                      'border-b border-border last:border-0',
+                      at.has(idx) ? '' : ROW_LINE,
                       isYou ? 'bg-accent/5' : '',
                       idx === 0 ? 'text-foreground' : 'text-foreground-secondary',
                     ].join(' ')}

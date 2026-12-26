@@ -4,6 +4,8 @@ import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 
 import { headToHeadAnswer } from './e2e-server-api-stub-head-to-head.mjs';
+import { leagueAnswer } from './e2e-server-api-stub-league.mjs';
+import { RANKED_POOL, standingsAnswer } from './e2e-server-api-stub-standings.mjs';
 import { teamAnswer } from './e2e-server-api-stub-team.mjs';
 
 /**
@@ -90,6 +92,7 @@ const TOURNAMENTS = {
   'longsword-open': { name: 'Longsword Open', status: 'running' },
   'sabre-draft': { name: 'Sabre', status: 'draft', membersOnly: true },
   'rapier-pools': { name: 'Rapier', status: 'running', pools: true },
+  'dagger-ranked': { name: 'Dagger', status: 'running', pools: [RANKED_POOL] },
 };
 
 /**
@@ -113,7 +116,7 @@ const REFEREED_POOL = {
   standings: [],
 };
 
-/** The read of a Tournament's page: its row, with no bracket yet, and a Pool only for one. */
+/** The read of a Tournament's page: its row, with no bracket yet, and a Pool only for two. */
 function tournamentPage(eventSlug, tournamentSlug) {
   const { name, status, pools } = TOURNAMENTS[tournamentSlug];
   return {
@@ -126,7 +129,7 @@ function tournamentPage(eventSlug, tournamentSlug) {
       // The API always sends the list of rules changes; the page reads it without a guard.
       rulesetRepins: [],
     },
-    pools: pools ? [REFEREED_POOL] : [],
+    pools: pools === true ? [REFEREED_POOL] : (pools ?? []),
     bracketSlots: [],
     bracketSize: 0,
     bracketRounds: 0,
@@ -249,36 +252,6 @@ function boutAnswer([id, read, ...more]) {
   return ['exchanges', 'penalties', 'protests', 'lineups'].includes(read) ? ok([]) : null;
 }
 
-const LEAGUE = { id: 'lg-1', name: 'Coupe de Lyon', season_year: 2026 };
-
-/** A row of the league's standings. `fighterSlug` is null for a page the public may not open. */
-function ranked(rank, name, fighterSlug) {
-  return {
-    id: `rank-${rank}`,
-    ranking_group_key: 'longsword',
-    rank,
-    total_points: 100 - rank,
-    participation_count: 1,
-    medal_count: 0,
-    double_hit_average: '0',
-    per_tournament: [],
-    global_persons: { display_name: name, clubs: { name: 'Cercle de Lyon', city: 'Lyon' } },
-    fighterSlug,
-  };
-}
-
-/** The league's two reads: its row by its slug, its standings by its id. */
-function leagueAnswer(rest) {
-  if (rest.length === 1 && rest[0] === 'lyon-cup') return ok(LEAGUE);
-  if (rest.length !== 2 || rest[0] !== LEAGUE.id || rest[1] !== 'standings') return null;
-  return ok({
-    league: LEAGUE,
-    columns: [],
-    rows: [ranked(1, 'Léa Martin', 'lea-martin'), ranked(2, 'Paul Hidden', null)],
-    pendingTournaments: [],
-  });
-}
-
 /**
  * A fighter's profile, with two bouts that are over: `bout-1` of `test-event`, and `bout-2` of an
  * Event with no address, which has no page to open.
@@ -339,7 +312,7 @@ export function answerFor(method, url, cookie) {
   if (parts[2] === 'matches') return boutAnswer(rest);
   if (parts[2] === 'leagues') return leagueAnswer(rest);
   if (parts[2] === 'fighters') return fighterAnswer(rest);
-  if (parts[2] !== 'events') return null;
+  if (parts[2] !== 'events') return standingsAnswer(parts.slice(2), url);
 
   // GET /events/:slug
   if (rest.length === 1) {
