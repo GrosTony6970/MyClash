@@ -4,7 +4,8 @@
  * says so and places the bouts anyway: a warning, never a refusal.
  */
 import { hhmmToMinutes } from '@myclash/time';
-import type { BlockWarning } from '@myclash/types';
+import type { BarName, BlockWarning } from '@myclash/types';
+import { barNameOf, blockOfRow } from './block-row';
 
 /** A Pools bar as the generator left it. */
 export interface PoolBarSpan {
@@ -15,6 +16,7 @@ export interface PoolBarSpan {
   /** `HH:MM` or `HH:MM:SS` on the Event's clock. */
   start: string;
   end: string;
+  name: BarName;
 }
 
 /** A bar's edge as one number: its day first, then its minute. */
@@ -38,7 +40,7 @@ export function poolRoundOverlapWarnings(bars: readonly PoolBarSpan[]): BlockWar
   return poolRoundOverlaps(bars).map((bar) => ({
     blockId: bar.id,
     code: 'pool_round_overlaps' as const,
-    message: `Pool round ${bar.round} starts before round ${bar.round - 1} ends`,
+    bar: bar.name,
     suggestedEndTime: bar.end.slice(0, 5),
     overflowMinutes: 0,
   }));
@@ -59,6 +61,7 @@ export function poolBarsAfter(
       end: row['end_time'] as string,
     };
     const round = (row['competition_round'] as number | null) ?? 1;
-    return [{ id, tournamentId, round, dayIndex: row['day_index'] as number, ...times }];
+    const name = barNameOf(blockOfRow(row, false));
+    return [{ id, tournamentId, round, dayIndex: row['day_index'] as number, name, ...times }];
   });
 }

@@ -2,6 +2,7 @@ import type { BlockWarning, PartOver, ProgrammeBlock, SuggestConfig } from '@myc
 import { hhmmToMinutes } from '@myclash/time';
 import { sheetLengthFor, sheetRestFor } from '../schedule/planned-length';
 import { clampedMinToTime } from './block-move-plan';
+import { barNameOf } from './block-row';
 import { computeNeededMin } from './needed-minutes';
 import type { PartLices } from './part-lices';
 import { poolBottleneckMinutes } from './pool-bottleneck';
@@ -74,7 +75,8 @@ class DayWalk {
       const minutes = Math.ceil(neededMin - given);
       this.warnings.push({
         blockId: id,
-        message: `Needs ${minutes} more minutes`,
+        bar: barNameOf(this.blocks.at(-1)!),
+        code: 'too_short',
         suggestedEndTime: clampedMinToTime(from + needed),
         overflowMinutes: minutes,
       });

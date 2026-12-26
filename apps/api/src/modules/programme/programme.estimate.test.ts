@@ -248,4 +248,20 @@ describe("Suggest and the Event's days (ruling 1855)", () => {
     expect(over.slice(1).every((part) => part.leftOut)).toBe(true);
     expect(over.length).toBeGreaterThan(1);
   });
+
+  it('names in each warning a bar by the id the save keeps', async () => {
+    const oneDay = { id: EVENT, start_date: '2027-06-01', end_date: '2027-06-01' };
+    const supabase = world({
+      events: { rows: [oneDay] },
+      registrations: { rows: registered('t-1', 12) },
+    });
+    const { blocks, warnings } = await suggest(supabase, { dayEndTime: '09:00' });
+    // The planner looks the bar up by this id once it is saved; one that is no UUID is replaced.
+    expect(warnings).toMatchObject([{ blockId: blocks[0]!.id, code: 'too_short' }]);
+    expect(blocks[0]!.id).toMatch(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/);
+    expect(warnings[0]!.bar).toMatchObject({
+      competitionName: 'Longsword',
+      competitionPhase: 'pool',
+    });
+  });
 });

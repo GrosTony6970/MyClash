@@ -1,5 +1,5 @@
 import { t as english } from '@myclash/i18n';
-import type { BlockType, ProgrammeBlock, ProgrammePhase } from '@myclash/types';
+import type { BarName, BlockType, ProgrammeBlock, ProgrammePhase } from '@myclash/types';
 import { blockName, type BlockNameKind } from '@myclash/types/programme-names';
 import { formatOrDamaged } from '@myclash/types/tournament-format';
 
@@ -91,3 +91,14 @@ export function englishName(
 ): string {
   return blockName(block, block.competitionName, english);
 }
+
+/** What names a bar, and nothing more: for an answer whose screen words it. */
+export const barNameOf = (block: BarName): BarName => ({
+  blockType: block.blockType,
+  label: block.label,
+  nameKind: block.nameKind,
+  competitionName: block.competitionName,
+  competitionPhase: block.competitionPhase,
+  competitionRound: block.competitionRound,
+  competitionRounds: block.competitionRounds,
+});

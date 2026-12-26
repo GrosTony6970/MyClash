@@ -3465,13 +3465,23 @@ export const organizer = {
       generateConfirmDescription:
         'This will assign start times and lices to the matches not started yet, based on the saved programme. The times and lices they have now will be overwritten. Matches started, finished or placed by hand (📌) stay where they are.',
       generateConfirmLabel: 'Generate',
-      generatedCount: 'Generated {count} matches.',
       generatedNothing:
-        'Nothing landed on the grid. Per-block status below — fix the flagged blocks and try again.',
+        'Nothing landed on the grid. See the status of each block below, fix the flagged ones and try again.',
       diagNoMatches: ' · no matches in this competition — has the draw run?',
       diagNoLices: ' · block requested 0 lices',
       diagStarted: ' · started or finished, left in place: {count}',
       diagPinned: ' · placed by hand, left in place: {count}',
+      // What Generate has to say of a bar, by its code.
+      warning: {
+        barTooShort: 'Its bouts need {minutes} min more than this bar has.',
+        tooShort:
+          '{bar}: its bouts need {minutes} min more than this bar had. The bar is longer now, and the bars after it can start later.',
+        pastMidnight:
+          '{bar}: its bouts run past midnight, by {minutes} min. Start earlier, or move this bar to another day.',
+        pushedPastMidnight: '{bar}: the bars before it push it past midnight.',
+        dayNotInEvent:
+          '{bar}: this bar is on a day the Event does not have, so nothing was placed there.',
+      },
       poolRoundOverlaps:
         '{bar} starts before the pool round before it ends: its Fighters are not known yet.',
       // What Suggest could not estimate, a line a Tournament (S4, ruling 74).

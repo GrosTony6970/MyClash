@@ -44,15 +44,37 @@ export interface ProgrammeBlock {
   estimated: boolean;
 }
 
+/** What names a bar in the reader's language: each screen words it (`blockName`). */
+export type BarName = Pick<
+  ProgrammeBlock,
+  | 'blockType'
+  | 'label'
+  | 'nameKind'
+  | 'competitionName'
+  | 'competitionPhase'
+  | 'competitionRound'
+  | 'competitionRounds'
+>;
+
+/**
+ * What Suggest or Generate has to say of one bar, by its code. A screen words it, in the reader's
+ * language, with the bar's name and `overflowMinutes`:
+ *   - `too_short`: its bouts need that much more than it has;
+ *   - `past_midnight`: its bouts run into the next day, that long after midnight;
+ *   - `pushed_past_midnight`: the bars before it pushed it there;
+ *   - `day_not_in_event`: a bar on a day the Event does not have, where nothing was placed;
+ *   - `pool_round_overlaps`: a Pools bar that starts before the round before it ends (S2 part 2).
+ */
 export interface BlockWarning {
   blockId: string;
-  /**
-   * A warning a screen words itself: `pool_round_overlaps`, a Pools bar of a round that starts
-   * before the round before it ends (S2 part 2, call 6); `day_not_in_event`, a bar on a day the
-   * Event does not have, where Generate places nothing. Absent on an overflow warning.
-   */
-  code?: 'pool_round_overlaps' | 'day_not_in_event';
-  message: string;
+  bar: BarName;
+  code:
+    | 'too_short'
+    | 'past_midnight'
+    | 'pushed_past_midnight'
+    | 'day_not_in_event'
+    | 'pool_round_overlaps';
+  /** `too_short`: where the bar would end with all its bouts, 23:59 at the latest. */
   suggestedEndTime: string;
   overflowMinutes: number;
 }
@@ -119,8 +141,7 @@ export interface ProgrammeSuggestion {
 
 export interface BlockDiagnostic {
   blockId: string;
-  blockLabel: string;
-  blockType: BlockType;
+  bar: BarName;
   fetchedMatches: number;
   scheduledMatches: number;
   /** Bouts running, paused or finished: Generate leaves them where they are (ADR-020). */

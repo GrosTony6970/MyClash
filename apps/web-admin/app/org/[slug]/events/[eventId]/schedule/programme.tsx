@@ -15,7 +15,6 @@ import { blockTint, resolveBlockAccent } from '@myclash/types';
 import { useConfirm } from '@myclash/ui';
 import { useI18n } from '@myclash/next-i18n/client';
 import { apiRequest } from '@myclash/api-client';
-import { GenerateBlockLines, isBlockFine } from './GenerateBlockLines';
 import { eachDay, initialDay } from '@myclash/schedule-core';
 import { DEFAULT_EVENT_TIMEZONE, hhmmToMinutes } from '@myclash/time';
 import { minToTime, nextBlockStartTime, plannerDay, resequenceDay } from './programme-timeline';
@@ -39,6 +38,9 @@ const BLOCK_TYPE_ICONS: Record<string, string> = {
   competition: '⚔️',
   break: '☕',
 };
+
+const spanOf = (bar: Pick<ProgrammeBlock, 'dayIndex' | 'startTime' | 'endTime'>) =>
+  `${bar.dayIndex} ${bar.startTime}-${bar.endTime}`;
 
 /** The id of a bar made in this panel. */
 const newBlockId = (): string =>
@@ -109,7 +111,8 @@ export function ProgrammePlanner({
   const { t } = useI18n();
 
   const { blocks, seen, setBlocks, adopt, reread } = useProgrammeDraft();
-  const [warnings, setWarnings] = useState<BlockWarning[]>([]);
+  /** What Suggest said of each bar, with the times it said it of. */
+  const [warnings, setWarnings] = useState<Array<BlockWarning & { of: string }>>([]);
   /** What the last Suggest could not estimate, a line a Tournament (S4). */
   const [tournamentWarnings, setTournamentWarnings] = useState<TournamentWarning[]>([]);
   /** What the last Suggest could not hold in the Event's days. */
@@ -147,7 +150,6 @@ export function ProgrammePlanner({
   const [suggesting, setSuggesting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [generating, setGenerating] = useState(false);
-  const [generateResult, setGenerateResult] = useState<GenerateResult | null>(null);
   const [resetting, setResetting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   /** The last save was refused: somebody else changed the programme. */
@@ -277,7 +279,8 @@ export function ProgrammePlanner({
       // suggestion survive a refresh.
       const saved = await persistProgramme(suggestion.blocks, replaced);
       adopt(saved);
-      setWarnings(suggestion.warnings);
+      const spans = new Map(saved.map((b) => [b.id, spanOf(b)]));
+      setWarnings(suggestion.warnings.map((w) => ({ ...w, of: spans.get(w.blockId) ?? '' })));
       setTournamentWarnings(suggestion.tournamentWarnings);
       setOver(suggestion.over);
       setFit({
@@ -375,7 +378,6 @@ export function ProgrammePlanner({
       setWarnings([]);
       setTournamentWarnings([]);
       setOver([]);
-      setGenerateResult(null);
       onBlocksChanged?.();
     } catch (err) {
       fail(err, t('admin.common.resetScheduleFailed'));
@@ -418,18 +420,8 @@ export function ProgrammePlanner({
       // Non-fatal — the list catches up on next drawer open.
       const refreshed = await loadPlannerBlocks(apiUrl, eventId);
       if (refreshed.ok) adopt(refreshed.data);
-      // When 0 matches landed (e.g. no lices, no draw run), keep the
-      // result on-screen here so the operator can read per-block
-      // diagnostics. Only bubble up the success → drawer auto-close
-      // + page toast when something actually shipped. Either way the
-      // backend wiped existing scheduled matches before re-attempting,
-      // so the grid needs to re-fetch.
-      if (result.matchesScheduled > 0) {
-        onGenerateDone(result);
-      } else {
-        setGenerateResult(result);
-        onBlocksChanged?.();
-      }
+      // Whatever it placed, the page says it: this panel is drawn again with the board.
+      onGenerateDone(result);
     } catch (err) {
       fail(err, t('admin.common.generationFailed'));
       // Some bars can have moved before it failed: read them, or the next save would be refused for
@@ -611,43 +603,6 @@ export function ProgrammePlanner({
           </div>
         )}
 
-        {generateResult && (
-          <div
-            className={[
-              'rounded-lg px-4 py-3 text-sm mb-4 border',
-              generateResult.matchesScheduled > 0
-                ? 'bg-success/10 border-success/30 text-success'
-                : 'bg-warning/10 border-warning/30 text-warning',
-            ].join(' ')}
-          >
-            <div className="font-semibold">
-              {t('organizer.schedulePage.planner.generatedCount', {
-                count: generateResult.matchesScheduled,
-              })}
-            </div>
-            {!generateResult.blockDiagnostics?.some(isBlockFine) && (
-              <div className="mt-1">{t('organizer.schedulePage.planner.generatedNothing')}</div>
-            )}
-            {generateResult.warnings
-              .filter((w) => w.code === 'pool_round_overlaps')
-              .map((w) => (
-                <div key={w.blockId} className="mt-1 text-warning" role="status">
-                  {t('organizer.schedulePage.planner.poolRoundOverlaps', {
-                    bar:
-                      blocks.filter((b) => b.id === w.blockId).map((b) => displayName(b, t))[0] ??
-                      '',
-                  })}
-                </div>
-              ))}
-            {generateResult.blockDiagnostics && generateResult.blockDiagnostics.length > 0 && (
-              <GenerateBlockLines
-                diagnostics={generateResult.blockDiagnostics}
-                className="mt-2 space-y-0.5 text-xs"
-              />
-            )}
-          </div>
-        )}
-
         <SuggestOver
           over={over}
           proposals={fit && fit.from === JSON.stringify(config) ? fit.proposals : null}
@@ -684,7 +639,10 @@ export function ProgrammePlanner({
         ) : (
           <div className="flex flex-col gap-1.5 mb-2">
             {dayBlocks.map((block, idx) => {
-              const warning = warnings.find((w) => w.blockId === block.id);
+              // Said of the times Suggest gave: once they are changed, the mark goes.
+              const warning = warnings.find(
+                (w) => w.blockId === block.id && w.of === spanOf(block),
+              );
               return (
                 <BlockRow
                   key={block.id}
@@ -912,7 +870,11 @@ export function BlockRow({
       {/* Warning actions */}
       {warning && (
         <div className="px-10 pb-2 flex items-center gap-3 text-xs text-warning">
-          <span>{warning.message}.</span>
+          <span>
+            {t('organizer.schedulePage.planner.warning.barTooShort', {
+              minutes: warning.overflowMinutes,
+            })}
+          </span>
           <button onClick={onApplyWarning} className="underline hover:no-underline">
             {t('organizer.schedulePage.planner.suggestFit', { time: warning.suggestedEndTime })}
           </button>

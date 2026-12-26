@@ -1229,8 +1229,7 @@ describe('ProgrammeService', () => {
     expect(result.blockDiagnostics).toHaveLength(1);
     expect(result.blockDiagnostics![0]).toMatchObject({
       blockId: 'block-1',
-      blockLabel: 'Longsword — Pools',
-      blockType: 'competition',
+      bar: { blockType: 'competition', label: 'Longsword — Pools', competitionPhase: 'pool' },
       fetchedMatches: 1,
       scheduledMatches: 1,
       licesAvailable: 1,
@@ -1339,10 +1338,9 @@ describe('ProgrammeService', () => {
         competition_phase: 'pool',
         workshop_id: null,
         lice_count: 1,
-        // 23:00 + a run that rounds to 60 min lands at 24:00 — one minute past
-        // the last minute the column can hold.
-        start_time: '23:00',
-        end_time: '23:30',
+        // Eight bouts of five minutes: the last one ends at 00:10.
+        start_time: '23:30',
+        end_time: '23:45',
         generated_at: null,
       },
     ];
@@ -1398,14 +1396,14 @@ describe('ProgrammeService', () => {
     // The clamp still happened — it has to, the column cannot hold 24:00.
     expect(syncPayload).toMatchObject({ end_time: '23:59' });
     // And now it is reported rather than swallowed.
-    const midnight = result.warnings.find((w) => /past midnight/.test(w.message));
+    const midnight = result.warnings.find((w) => w.code === 'past_midnight');
     expect(
       midnight,
       'a block clamped at 23:59 while its fights rolled onto the next day must be reported',
     ).toBeDefined();
     expect(midnight!.blockId).toBe('block-1');
     // Named, so the operator knows WHICH block to shorten.
-    expect(midnight!.message).toContain('Late Pools');
+    expect(midnight!.bar.label).toBe('Late Pools');
   });
 
   it('clamps a competition block to start after a preceding admin block (no overlap)', async () => {
@@ -2466,7 +2464,8 @@ describe('ProgrammeService', () => {
     const result = await service.generate('event-1', {}, CALLER);
 
     expect(result.matchesScheduled).toBe(0);
-    expect(result.warnings.some((w) => /no matches/i.test(w.message))).toBe(true);
+    // The bar's own line says it: no warning on top.
+    expect(result.warnings).toEqual([]);
     expect(result.blockDiagnostics!.find((d) => d.blockId === 'block-empty')).toMatchObject({
       fetchedMatches: 0,
       scheduledMatches: 0,

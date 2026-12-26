@@ -95,9 +95,42 @@ describe('The bars around the bouts that have started', () => {
     const { laid, barWrites, result } = await press();
     expect(laid).toEqual({ a1: '23:50 l1', a2: `${NEXT_DAY} 00:00 l1` });
     expect(barWrites).toMatchObject([{ id: 'bar-1', row: { end_time: '23:59' } }]);
-    // The run ends at 00:10, eleven minutes after its bar.
-    expect(result.warnings[0]).toMatchObject({ blockId: 'bar-1', overflowMinutes: 11 });
-    expect(result.warnings[1]!.message).toContain('runs past midnight');
+    // The run ends at 00:10. The bar cannot get longer: "too short" is not said beside it.
+    const past = { blockId: 'bar-1', code: 'past_midnight', overflowMinutes: 10 };
+    expect(result.warnings).toMatchObject([past]);
+    expect(result.warnings).toHaveLength(1);
+    // The same on the next press.
+    expect((await press()).result.warnings).toMatchObject([past]);
+  });
+
+  it('says nothing of midnight when the last bout ends before it', async () => {
+    // Ten bouts from 22:00 end at 23:40. The bar is written to the half hour, 24:00, as 23:59.
+    const ten = Array.from({ length: 10 }, (_, i) => bout(`a${i}`));
+    const late = bar({ start_time: '22:00', end_time: '23:40', lice_count: 1 });
+    const { press } = world(ten, [late]);
+    expect((await press()).result.warnings).toEqual([]);
+    expect((await press()).result.warnings).toEqual([]);
+  });
+
+  it('names the bracket bar that the Pools push past midnight', async () => {
+    const pools = Array.from({ length: 15 }, (_, i) => bout(`a${i}`));
+    const { press } = world(
+      [...pools, bout('sf', { phase_id: 'phase-br', pool_id: null, bracket_slot_id: 's1' })],
+      [
+        bar({ start_time: '22:00', end_time: '23:00', lice_count: 1 }),
+        bar({
+          id: 'bar-2',
+          sort_order: 1,
+          competition_phase: 'bracket',
+          start_time: '23:00',
+          end_time: '23:30',
+        }),
+      ],
+    );
+    expect((await press()).result.warnings).toMatchObject([
+      { blockId: 'bar-1', code: 'past_midnight', overflowMinutes: 30 },
+      { blockId: 'bar-2', code: 'pushed_past_midnight' },
+    ]);
   });
 
   it("does not stretch a bar to another day's bouts", async () => {

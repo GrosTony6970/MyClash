@@ -3436,13 +3436,23 @@ export const organizer = {
       generateConfirmDescription:
         "Les matchs qui n'ont pas encore commencé recevront une heure de début et une lice d'après le programme enregistré. Leur heure et leur lice actuelles seront écrasées. Les matchs commencés, terminés ou placés à la main (📌) restent où ils sont.",
       generateConfirmLabel: 'Générer',
-      generatedCount: '{count} matchs générés.',
       generatedNothing:
         "Rien n'a été placé sur la grille. Statut par bloc ci-dessous — corrigez les blocs signalés et réessayez.",
       diagNoMatches: ' · aucun match dans cette compétition — le tirage a-t-il été effectué ?',
       diagNoLices: ' · le bloc demande 0 lice',
       diagStarted: ' · commencés ou terminés, laissés en place : {count}',
       diagPinned: ' · placés à la main, laissés en place : {count}',
+      // What Generate has to say of a bar, by its code.
+      warning: {
+        barTooShort: 'Ses combats demandent {minutes} min de plus que ce bloc.',
+        tooShort:
+          '{bar} : ses combats demandent {minutes} min de plus que ce bloc. Le bloc est plus long maintenant, et les blocs suivants peuvent commencer plus tard.',
+        pastMidnight:
+          '{bar} : ses combats dépassent minuit, de {minutes} min. Commencez plus tôt, ou déplacez ce bloc à un autre jour.',
+        pushedPastMidnight: '{bar} : les blocs précédents le poussent après minuit.',
+        dayNotInEvent:
+          "{bar} : ce bloc est sur un jour que l'événement n'a pas, donc rien n'y a été placé.",
+      },
       poolRoundOverlaps:
         '{bar} commence avant la fin du tour de poules précédent : ses combattants ne sont pas encore connus.',
       tournamentWarning: {

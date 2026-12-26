@@ -2,8 +2,22 @@
  * Round 2's Pools bar starts before round 1's ends (`pool-round-overlaps.ts`, call 6).
  */
 import { describe, expect, it } from 'vitest';
-import { poolRoundOverlaps, type PoolBarSpan } from './pool-round-overlaps';
+import {
+  poolBarsAfter,
+  poolRoundOverlaps,
+  poolRoundOverlapWarnings,
+  type PoolBarSpan,
+} from './pool-round-overlaps';
 
+const NAME: PoolBarSpan['name'] = {
+  blockType: 'competition',
+  label: null,
+  nameKind: null,
+  competitionName: 'Longsword',
+  competitionPhase: 'pool',
+  competitionRound: 2,
+  competitionRounds: 2,
+};
 const bar = (id: string, round: number, start: string, end: string, dayIndex = 0): PoolBarSpan => ({
   id,
   tournamentId: 't-1',
@@ -11,6 +25,7 @@ const bar = (id: string, round: number, start: string, end: string, dayIndex = 0
   dayIndex,
   start,
   end,
+  name: NAME,
 });
 
 describe('poolRoundOverlaps', () => {
@@ -39,5 +54,34 @@ describe('poolRoundOverlaps', () => {
         other,
       ]),
     ).toEqual([late]);
+  });
+});
+
+describe('the warning of an overlap', () => {
+  it('carries what names the bar, read off its row, for the screen to word', () => {
+    const row = (id: string, round: number, start: string, end: string) => ({
+      id,
+      block_type: 'competition',
+      competition_id: 't-1',
+      competition_phase: 'pool',
+      competition_round: round,
+      day_index: 0,
+      label: null,
+      name_kind: null,
+      start_time: `${start}:00`,
+      end_time: `${end}:00`,
+      tournaments: { name: 'Longsword', format_json: null },
+    });
+    const bars = poolBarsAfter(
+      [row('b1', 1, '09:00', '12:00'), row('b2', 2, '11:30', '14:00')],
+      new Map(),
+    );
+    expect(poolRoundOverlapWarnings(bars)).toMatchObject([
+      {
+        blockId: 'b2',
+        code: 'pool_round_overlaps',
+        bar: { competitionName: 'Longsword', competitionPhase: 'pool', competitionRound: 2 },
+      },
+    ]);
   });
 });

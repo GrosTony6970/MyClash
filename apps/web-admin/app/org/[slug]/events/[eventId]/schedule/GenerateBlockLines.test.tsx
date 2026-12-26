@@ -24,8 +24,15 @@ afterEach(() => {
 
 const bar = (over: Partial<BlockDiagnostic>): BlockDiagnostic => ({
   blockId: 'bar-1',
-  blockLabel: 'Longsword — Pools',
-  blockType: 'competition',
+  bar: {
+    blockType: 'competition',
+    label: null,
+    nameKind: null,
+    competitionName: 'Longsword',
+    competitionPhase: 'pool',
+    competitionRound: 1,
+    competitionRounds: 1,
+  },
   fetchedMatches: 12,
   scheduledMatches: 0,
   startedMatches: 0,
@@ -58,6 +65,11 @@ describe('GenerateBlockLines', () => {
     expect(isBlockFine(held)).toBe(true);
     expect(lineOf(held)).toMatch(/left in place: 5 · placed by hand, left in place: 7$/);
     expect(lineOf(held, 'fr')).toMatch(/placés à la main, laissés en place : 7$/);
+  });
+
+  it('names the bar in the language of the reader', () => {
+    expect(lineOf(bar({}))).toContain('Longsword — Pools');
+    expect(lineOf(bar({}), 'fr')).toContain('Longsword — Poules');
   });
 
   it('says nothing of started bouts when there are none', () => {

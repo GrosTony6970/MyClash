@@ -22,7 +22,7 @@ import { SupabaseService } from '../supabase/supabase.service';
 import { readEntrantCounts } from '../events/entrant-counts';
 import { swissBoutCount } from './needed-minutes';
 import { suggestStatsOf, type SuggestTournament } from './suggest-stats';
-import { BLOCK_ROW_SELECT, blockOfRow, englishName } from './block-row';
+import { barNameOf, BLOCK_ROW_SELECT, blockOfRow, englishName } from './block-row';
 import { blockReader } from './estimated-parts';
 import { assertNamesItself } from './unnamed-bar';
 import { ROUND_CODE_INPUTS, roundCodeOrNull } from '../matches/round-code.helper';
@@ -589,7 +589,16 @@ export class ProgrammeService {
     // Read last: a one-day Event is planned on one day (ruling 1855).
     const days = await readEventDays(this.supabase.service, eventId);
     const input = { eventId, cfg, stats: tournamentStats, pistes, days };
-    return { ...layProgramme(input), fit: fitProposals(input), tournamentWarnings };
+    const { blocks, warnings, over } = layProgramme(input);
+    // Ids the save keeps, so the planner finds the bar of each warning once it is saved.
+    const ids = new Map(blocks.map((b) => [b.id, randomUUID()]));
+    return {
+      blocks: blocks.map((b) => ({ ...b, id: ids.get(b.id)! })),
+      warnings: warnings.map((w) => ({ ...w, blockId: ids.get(w.blockId)! })),
+      over,
+      fit: fitProposals(input),
+      tournamentWarnings,
+    };
   }
 
   // ── Generate ───────────────────────────────────────────────────────────────
@@ -702,7 +711,7 @@ export class ProgrammeService {
         warnings.push({
           blockId: block.id,
           code: 'day_not_in_event',
-          message: `"${englishName(block)}" is on day ${block.dayIndex + 1} of an Event of ${eventDays}: nothing was placed`,
+          bar: barNameOf(block),
           suggestedEndTime: block.endTime,
           overflowMinutes: 0,
         });
@@ -742,16 +751,9 @@ export class ProgrammeService {
           // running the pool draw, so the `matches` table has no rows
           // for this tournament yet. Surface it explicitly so they
           // know which block to fix.
-          warnings.push({
-            blockId: block.id,
-            message: `No matches to schedule for "${englishName(block)}" — has the draw been run?`,
-            suggestedEndTime: block.endTime,
-            overflowMinutes: 0,
-          });
           blockDiagnostics.push({
             blockId: block.id,
-            blockLabel: englishName(block),
-            blockType: block.blockType,
+            bar: barNameOf(block),
             fetchedMatches: 0,
             scheduledMatches: 0,
             startedMatches: 0,
@@ -795,8 +797,7 @@ export class ProgrammeService {
           // Nothing to lay: the bar stays where it is.
           blockDiagnostics.push({
             blockId: block.id,
-            blockLabel: englishName(block),
-            blockType: block.blockType,
+            bar: barNameOf(block),
             fetchedMatches: matches.length,
             scheduledMatches: 0,
             startedMatches,
@@ -811,8 +812,7 @@ export class ProgrammeService {
           // the part's venue has none — logged so the operator sees it.
           blockDiagnostics.push({
             blockId: block.id,
-            blockLabel: englishName(block),
-            blockType: block.blockType,
+            bar: barNameOf(block),
             fetchedMatches: matches.length,
             scheduledMatches: 0,
             startedMatches,
@@ -872,22 +872,38 @@ export class ProgrammeService {
         if (ofBar.length > 0) {
           // The bout that ends last, not the last one placed: the pistes run side by side.
           const lastEnd = Math.max(...ofBar.map((bout) => bout.endMs));
-          if (lastEnd > blockEndDt.getTime()) {
-            const overflowMin = Math.ceil((lastEnd - blockEndDt.getTime()) / 60000);
-            const suggestedEndMin = allocatedEndMin + overflowMin;
+          const minutesAfter = (instantMs: number) => Math.ceil((lastEnd - instantMs) / 60_000);
+          const overflowMin = minutesAfter(blockEndDt.getTime());
+          // Read off the bouts, never off the bar: its length is rounded up to the half hour. The
+          // bar itself ends at 23:59, and the bouts past midnight are on the next day: the two then
+          // disagree. `generate` does not refuse, so that one over-long bar does not throw away a
+          // whole programme, but it says so. The bar cannot get longer: `too_short` is not said too.
+          if (lastEnd > nextDayMs) {
             warnings.push({
               blockId: block.id,
-              // The suggestion is clamped when it runs past the day, and a bare
-              // "23:59" would read as a fix that clears the overflow when it
-              // does not — the block would still be short by whatever fell off
-              // the end. The message says which of the two it is.
-              message: crossesDayEnd(suggestedEndMin)
-                ? `Schedule overflows by ${overflowMin} minutes and runs past the end of the day — it cannot fit here`
-                : `Schedule overflows by ${overflowMin} minutes`,
-              suggestedEndTime: clampedMinToTime(suggestedEndMin),
+              bar: barNameOf(block),
+              code: 'past_midnight',
+              suggestedEndTime: clampedMinToTime(allocatedEndMin + overflowMin),
+              overflowMinutes: minutesAfter(nextDayMs),
+            });
+          } else if (overflowMin > 0 && allocatedEndMin < DAY_LAST_MIN) {
+            warnings.push({
+              blockId: block.id,
+              bar: barNameOf(block),
+              code: 'too_short',
+              suggestedEndTime: clampedMinToTime(allocatedEndMin + overflowMin),
               overflowMinutes: overflowMin,
             });
           }
+        } else if (crossesDayEnd(effStartMin)) {
+          // The bars before it end after midnight: its bouts are on the next day, and it is not.
+          warnings.push({
+            blockId: block.id,
+            bar: barNameOf(block),
+            code: 'pushed_past_midnight',
+            suggestedEndTime: block.endTime,
+            overflowMinutes: effStartMin - DAY_LAST_MIN,
+          });
         }
 
         // One round trip for the whole block, a write that only moves bouts that exist (0231): a
@@ -945,26 +961,6 @@ export class ProgrammeService {
             end: clampedMinToTime(realizedEndMin),
           });
 
-          // The bar just written is CLAMPED at 23:59 if the run went past
-          // midnight, while the bouts inside it were placed by millisecond
-          // arithmetic and rolled onto the next calendar day. Bar and fights
-          // then disagree permanently — the same fault a bar drag is refused
-          // for (block-move-plan.ts, fault 2). `generate` may not refuse: it
-          // warns and continues on purpose, so one over-long block does not
-          // throw away a whole generated programme. What it must not do is stay
-          // SILENT, which is what made this invisible.
-          if (crossesDayEnd(realizedEndMin)) {
-            warnings.push({
-              blockId: block.id,
-              message:
-                `"${englishName(block)}" runs past midnight. Its bar is pinned to 23:59 and its ` +
-                `fights are placed on the following day, so the two do not agree — ` +
-                `shorten the day or move this block.`,
-              suggestedEndTime: clampedMinToTime(realizedEndMin),
-              overflowMinutes: realizedEndMin - DAY_LAST_MIN,
-            });
-          }
-
           cursorByDay[block.dayIndex] = realizedEndMin;
         } else {
           cursorByDay[block.dayIndex] = allocatedEndMin;
@@ -972,8 +968,7 @@ export class ProgrammeService {
 
         blockDiagnostics.push({
           blockId: block.id,
-          blockLabel: englishName(block),
-          blockType: block.blockType,
+          bar: barNameOf(block),
           fetchedMatches: matches.length,
           // Use the persisted count so diagnostics reflect what
           // actually landed in the DB, not the scheduler's intent.
@@ -1006,9 +1001,8 @@ export class ProgrammeService {
         if (crossesDayEnd(effEndMin)) {
           warnings.push({
             blockId: block.id,
-            message:
-              `"${englishName(block)}" was pushed past midnight by the blocks above it, ` +
-              `so its bar is pinned to 23:59 rather than where it belongs.`,
+            bar: barNameOf(block),
+            code: 'pushed_past_midnight',
             suggestedEndTime: clampedMinToTime(effEndMin),
             overflowMinutes: effEndMin - DAY_LAST_MIN,
           });

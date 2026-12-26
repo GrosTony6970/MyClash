@@ -2,11 +2,17 @@
 
 import type { BlockDiagnostic } from '@myclash/types';
 import { useI18n } from '@myclash/next-i18n/client';
+import { displayName } from '@/lib/block-name';
 
 /** Generate laid bouts in this bar, or had none to lay since all of them stay: nothing to fix. */
 export function isBlockFine(d: BlockDiagnostic): boolean {
   const staying = d.startedMatches + d.pinnedMatches;
   return d.scheduledMatches > 0 || (d.fetchedMatches > 0 && staying === d.fetchedMatches);
+}
+
+/** A bar with bouts and nothing laid: no piste, or no room. One with no bouts is only not drawn yet. */
+export function isBlockToFix(d: BlockDiagnostic): boolean {
+  return d.fetchedMatches > 0 && !isBlockFine(d);
 }
 
 function markOf(d: BlockDiagnostic): string {
@@ -29,7 +35,7 @@ export function GenerateBlockLines({
       {diagnostics.map((d) => (
         <li key={d.blockId}>
           <span className="font-mono">{markOf(d)}</span>{' '}
-          <span className="font-medium">{d.blockLabel}</span>
+          <span className="font-medium">{displayName(d.bar, t)}</span>
           {' — '}
           {t('organizer.schedulePage.generateToastBlockLine', {
             scheduled: d.scheduledMatches,

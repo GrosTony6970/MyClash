@@ -9,7 +9,7 @@ import { ProgrammePlanner } from './programme';
 import { ScheduleGrid } from './grid';
 import { LiveNowBanner } from './live-now-banner';
 import { useI18n } from '@myclash/next-i18n/client';
-import { GenerateBlockLines } from './GenerateBlockLines';
+import { GenerateAnswer } from './GenerateAnswer';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { useProgrammeSheet } from './useProgrammeSheet';
 import { useEventStatus } from '../_hooks/useEventStatus';
@@ -48,7 +48,6 @@ export default function SchedulePage() {
 
   // Toast surfaces the GenerateResult above the grid after a Generate run.
   const [generateToast, setGenerateToast] = useState<GenerateResult | null>(null);
-  const [toastDetailsOpen, setToastDetailsOpen] = useState(false);
 
   const generateScheduleLabel = t('organizer.schedulePage.generateScheduleAction');
   const generateGridLabel = t('organizer.schedulePage.generateGridAction');
@@ -90,49 +89,12 @@ export default function SchedulePage() {
       </div>
 
       {generateToast && (
-        <div className="px-8 pb-4">
-          <div
-            role="status"
-            aria-live="polite"
-            className="flex items-start gap-3 rounded-lg border border-success/30 bg-success/10 px-4 py-3 text-sm text-success"
-          >
-            <span className="font-semibold">
-              ✓{' '}
-              {t('organizer.schedulePage.generateToastSummary', {
-                matches: generateToast.matchesScheduled,
-                workshops: generateToast.workshopSessionsCreated,
-              })}
-            </span>
-            {generateToast.blockDiagnostics && generateToast.blockDiagnostics.length > 0 && (
-              <button
-                type="button"
-                onClick={() => setToastDetailsOpen((v) => !v)}
-                className="text-xs font-semibold text-success underline hover:text-success-hover"
-              >
-                {toastDetailsOpen
-                  ? t('organizer.schedulePage.generateToastHideDetails')
-                  : t('organizer.schedulePage.generateToastShowDetails')}
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => {
-                setGenerateToast(null);
-                setToastDetailsOpen(false);
-              }}
-              aria-label={t('organizer.schedulePage.generateToastDismiss')}
-              className="ml-auto text-success hover:text-success-hover"
-            >
-              ✕
-            </button>
-          </div>
-          {toastDetailsOpen && generateToast.blockDiagnostics && (
-            <GenerateBlockLines
-              diagnostics={generateToast.blockDiagnostics}
-              className="mt-2 space-y-0.5 rounded-lg border border-success/30 bg-surface px-4 py-3 text-xs text-foreground-secondary"
-            />
-          )}
-        </div>
+        <GenerateAnswer
+          // A new answer opens its own details.
+          key={gridRefreshKey}
+          result={generateToast}
+          onDismiss={() => setGenerateToast(null)}
+        />
       )}
 
       {/* Grid is the workspace; the Configure (Programme Planner) panel now
@@ -161,7 +123,6 @@ export default function SchedulePage() {
                 onGenerateDone={(result) => {
                   setGridRefreshKey((k) => k + 1);
                   setGenerateToast(result);
-                  setToastDetailsOpen(false);
                 }}
                 onBlocksChanged={() => setGridRefreshKey((k) => k + 1)}
                 sheet={sheet}
