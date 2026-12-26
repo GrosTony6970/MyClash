@@ -10,7 +10,12 @@
  * the browser, so the story answers it.
  */
 import { test, expect, type Page } from '@playwright/test';
-import { expectNoCriticalAxeViolations, stubPublicApi, waitForPageMain } from './helpers';
+import {
+  expectNoCriticalAxeViolations,
+  movementsEnded,
+  stubPublicApi,
+  waitForPageMain,
+} from './helpers';
 import { PUBLIC } from './public-pages-stub';
 
 // West of Greenwich, a plain day read as a local midnight is the day before.
@@ -54,6 +59,8 @@ async function openHistory(page: Page, items: object[], showAll = /Show all matc
     await page.getByRole('button', { name: showAll }).click();
     await expect(lines.first()).toBeVisible({ timeout: 1_000 });
   }).toPass({ timeout: 15_000 });
+  // Two stories measure what is in the window.
+  await movementsEnded(page);
   return lines;
 }
 
