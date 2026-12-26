@@ -208,6 +208,7 @@ export class ErasureService {
       ['notification_preferences', 'user_id'],
       ['push_subscriptions', 'user_id'],
       ['event_photos', 'uploader_user_id'],
+      ['schedule_changes', 'user_id'],
     ];
     const counts: RedactionCounts = {};
     for (const [table, column] of OWNED) {

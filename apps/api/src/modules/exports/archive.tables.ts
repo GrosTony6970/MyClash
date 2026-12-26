@@ -738,6 +738,9 @@ export const ARCHIVE_EXCLUDED_TABLES = new Set<string>([
   'referee_compensation_payments',
   'exchange_edit_requests',
   'deletion_requests',
+  // The list behind Undo on the schedule board (0357), gone after a day: it names bars and bouts
+  // of the source Event, and a copy has nothing to undo.
+  'schedule_changes',
   'tournament_ruleset_repins', // mid-event re-pin audit; governance log, not archived event data
   // "Accept as it is" (0304, Call 26): an act on a live roster by a user of this database. A copy
   // is judged afresh, and its organiser accepts again.

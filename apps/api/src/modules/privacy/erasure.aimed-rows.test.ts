@@ -85,6 +85,7 @@ function tables(): Record<string, TableSeed> {
     organization_follows: { rows: [] },
     notification_preferences: { rows: [] },
     push_subscriptions: { rows: [] },
+    schedule_changes: { rows: [] },
     event_photos: { rows: [] },
     workshop_instructors: { rows: [] },
     event_referees: { rows: [] },

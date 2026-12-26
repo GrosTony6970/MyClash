@@ -134,7 +134,7 @@ export class RetentionService {
    *
    * Expired claim tokens are swept unconditionally: they are single-use
    * credentials with no value once expired, so they have no configurable
-   * horizon to get wrong.
+   * horizon to get wrong. So are the changes that Undo can put back: they live a day.
    *
    * The people drafts nobody answered come first, before the settings are read: the switch is about
    * how long telemetry is kept, and Claude tells the organiser that an address waits two days at most.
@@ -161,6 +161,8 @@ export class RetentionService {
       'expires_at',
       0,
     );
+    // What Undo offers on the schedule board (ruling 1860): a day, whatever the horizons say.
+    removed['schedule_changes'] = await this.deleteOlderThan('schedule_changes', 'created_at', 1);
 
     await this.supabase.service
       .from('data_retention_settings')

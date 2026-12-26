@@ -89,6 +89,10 @@ INSERT INTO referee_duty_changes (id, event_id, leaving_person_id, outcome, caus
   ('dc400000-0000-4000-8000-00000000000a', 'eeeeeeee-0000-4000-8000-00000000000a',
    '11111111-1111-4111-8111-111111111111', 'empty', 'fights-then', 'Probe unit',
    '4a000000-0000-4000-8000-0000000000ff', true);
+-- A change of the published Event's plan (0357): with RLS off, anon would see it.
+INSERT INTO schedule_changes (id, event_id, user_id, kind) VALUES
+  ('5c400000-0000-4000-8000-00000000000a', 'eeeeeeee-0000-4000-8000-00000000000a',
+   '11111111-1111-4111-8111-111111111111', 'move');
 -- What is recorded on the published bout: an Exchange, a Match event, a card and a forfeit. Only
 -- the API writes them (0238), and the probe tries each write as the club's admin. The forfeit is
 -- VOIDED, so the one-active-forfeit index stays free for the forfeit checks. A second Fighter is

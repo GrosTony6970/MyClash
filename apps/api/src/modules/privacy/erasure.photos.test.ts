@@ -15,6 +15,7 @@ function anonymising(profile: Record<string, unknown>) {
     global_person_claim_tokens: { rows: [] },
     global_person_claim_requests: { rows: [] },
     directory_follows: { rows: [] },
+    schedule_changes: { rows: [] },
     event_photos: { rows: [{ id: 'ph1', uploader_user_id: 'u1' }] },
     workshop_instructors: { rows: [] },
     event_referees: { rows: [] },

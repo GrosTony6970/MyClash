@@ -56,6 +56,7 @@ const EMPTY = [
   'organization_follows',
   'notification_preferences',
   'push_subscriptions',
+  'schedule_changes',
   'event_photos',
   'workshop_instructors',
   'registrations',

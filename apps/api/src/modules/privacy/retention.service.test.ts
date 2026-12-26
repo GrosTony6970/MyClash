@@ -107,6 +107,15 @@ describe('RetentionService.runSweep', () => {
     expect(deletions.some((d) => d.table === 'global_person_claim_tokens')).toBe(true);
   });
 
+  it('forgets after a day what Undo could put back on a schedule', async () => {
+    const { supabase, deletions } = makeSupabase(BASE);
+    await new RetentionService(supabase).runSweep();
+    const swept = deletions.find((d) => d.table === 'schedule_changes');
+    expect(swept?.column).toBe('created_at');
+    const hours = (Date.now() - Date.parse(swept!.cutoff)) / 3_600_000;
+    expect(hours).toBeCloseTo(24, 1);
+  });
+
   it('deletes nothing at all when disabled', async () => {
     const { supabase, deletions } = makeSupabase({ ...BASE, enabled: false });
     const removed = await new RetentionService(supabase).runSweep();

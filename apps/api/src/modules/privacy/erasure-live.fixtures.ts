@@ -15,6 +15,7 @@ const OTHERS = [
   'organization_follows',
   'notification_preferences',
   'push_subscriptions',
+  'schedule_changes',
   'event_photos',
   'workshop_instructors',
   // Read for what a draft may name the person by (`draft-names.ts`).

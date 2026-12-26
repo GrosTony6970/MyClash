@@ -74,6 +74,10 @@ export const SUBJECT_EXPORT_EXCLUDED_TABLES = new Set<string>([
   // it, and the duties she holds are exported (`referee_assignments`).
   'referee_duty_changes',
 
+  // The list behind Undo on the schedule board (0357): where an Event's bars and bouts were. The
+  // subject only pressed the button, and the row is gone after a day.
+  'schedule_changes',
+
   // renamed away — the name survives only in pre-rename migration text
   'fighters', // renamed to global_persons in 0023, which IS exported
 

@@ -23,6 +23,7 @@ const SWEPT = [
   'event_broadcast_recipients',
   'spar_flags',
   'global_person_claim_tokens',
+  'schedule_changes',
 ];
 
 function world(enabled: boolean) {

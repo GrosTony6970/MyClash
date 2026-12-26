@@ -217,6 +217,7 @@ describe('ErasureService.redactSubject', () => {
       'organization_follows',
       'notification_preferences',
       'push_subscriptions',
+      'schedule_changes',
       // The photos the account sent from its personal space (slice 6a).
       'event_photos',
     ]) {
