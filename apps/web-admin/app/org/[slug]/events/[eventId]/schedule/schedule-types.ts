@@ -11,6 +11,7 @@
  * what `/events/:eventId/programme` returns.
  */
 
+import type { BoutSideSource } from '@myclash/types';
 import type { BlockNameKind } from '@myclash/types/programme-names';
 import type { PoolTier } from '@myclash/types/tournament-format';
 import type { HeaderRunRest } from './compute-header-runs';
@@ -143,8 +144,11 @@ export interface ScheduleMatch {
   /** Actual run timing — drives the per-lice drift indicator. */
   startedAt: string | null;
   endedAt: string | null;
+  /** The Fighter, or who the side waits for in the reader's language (`namedSides`). */
   redFighterName: string | null;
   blueFighterName: string | null;
+  redSource?: BoutSideSource | null;
+  blueSource?: BoutSideSource | null;
   /** Each side's key (`sideKey`): a Registration id, or a team id in a team Tournament;
    *  null while a side is not known yet (a bracket placeholder). */
   redSideId: string | null;

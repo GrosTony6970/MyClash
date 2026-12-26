@@ -48,6 +48,13 @@ export function hasStartedStatus(status: string | null | undefined): boolean {
   return (STARTED_STATUSES as readonly unknown[]).includes(status);
 }
 
+/** Who a side of a bracket bout waits for: the winner or the loser of the bout `ref` ("R1P1"), or the
+ *  seed `ref`. Each screen words it in its reader's language. */
+export interface BoutSideSource {
+  kind: 'winner_of' | 'loser_of' | 'seed';
+  ref: string;
+}
+
 /** The `code` of the 409 that refuses to move a bout that has started; `count` says how many. */
 export const BOUT_STARTED_CODE = 'bout_started';
 

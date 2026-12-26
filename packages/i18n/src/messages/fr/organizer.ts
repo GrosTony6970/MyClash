@@ -3532,6 +3532,9 @@ export const organizer = {
       startedStay: "Un combat commencé garde sa lice et son heure. Rien n'a été déplacé.",
       partlyPlacedStarted:
         'Combats enregistrés à leur place : {applied} sur {total}. Un combat a commencé entre-temps et reste où il est : vérifiez le planning.',
+      winnerOf: 'Vainqueur de {bout}',
+      loserOf: 'Perdant de {bout}',
+      seed: 'Tête de série {seed}',
       pisteBusy: '{piste} est occupée à cette heure : {bout} chevaucherait {other}.',
       pisteBusyMore:
         '{piste} est occupée à cette heure : {bout} chevaucherait {other}. Autres chevauchements dans le même déplacement : {more}.',

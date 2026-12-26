@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NotFoundException } from '@nestjs/common';
-import { ScheduleGridService, formatBracketPlaceholder } from './schedule-grid.service';
+import { ScheduleGridService, sideSource } from './schedule-grid.service';
 import { readableEvent } from '../../common/auth/competition-visibility';
 
 /**
@@ -94,29 +94,20 @@ function queueTables(opts: {
   }
 }
 
-describe('formatBracketPlaceholder', () => {
-  it('title-cases winner_of refs and avoids double-prefixing pre-formatted ones', () => {
-    expect(formatBracketPlaceholder('winner_of', 'R1P1')).toBe('Winner of R1P1');
-    expect(formatBracketPlaceholder('winner_of', 'winner of R1P1')).toBe('Winner of R1P1');
+describe('sideSource', () => {
+  it.each([
+    ['winner_of', 'winner of R1P1', { kind: 'winner_of', ref: 'R1P1' }],
+    ['loser_of', 'loser of R4P2', { kind: 'loser_of', ref: 'R4P2' }],
+    ['winner_of', 'R1P1', { kind: 'winner_of', ref: 'R1P1' }],
+    ['seed', '3', { kind: 'seed', ref: '3' }],
+  ])('reads %s %j', (type, ref, source) => {
+    expect(sideSource(type, ref)).toEqual(source);
   });
 
-  it('title-cases loser_of refs', () => {
-    expect(formatBracketPlaceholder('loser_of', 'R4P2')).toBe('Loser of R4P2');
-    expect(formatBracketPlaceholder('loser_of', 'loser of R4P2')).toBe('Loser of R4P2');
-  });
-
-  it('prefixes seed sources with "Seed "', () => {
-    expect(formatBracketPlaceholder('seed', '3')).toBe('Seed 3');
-  });
-
-  it('returns the raw ref for unknown source types so the operator still sees something', () => {
-    expect(formatBracketPlaceholder('made_up', 'foo')).toBe('foo');
-  });
-
-  it('returns null when either side of the source pair is missing', () => {
-    expect(formatBracketPlaceholder(null, 'R1P1')).toBeNull();
-    expect(formatBracketPlaceholder('winner_of', null)).toBeNull();
-    expect(formatBracketPlaceholder(null, null)).toBeNull();
+  it('is null for a source no screen has words for, and for none', () => {
+    expect(sideSource('made_up', 'foo')).toBeNull();
+    expect(sideSource(null, 'R1P1')).toBeNull();
+    expect(sideSource('winner_of', null)).toBeNull();
   });
 });
 
@@ -274,13 +265,21 @@ describe('ScheduleGridService', () => {
           blue_registration_id: null,
         },
       ],
-      bracketSlots: [{ id: 'slot-sf-1', round: 2 }],
+      bracketSlots: [
+        { id: 'slot-sf-1', round: 2, source_a_type: 'winner_of', source_a_ref: 'winner of R1P1' },
+      ].map((slot) => ({ ...slot, source_b_type: 'seed', source_b_ref: '3' })),
+      names: [{ match_id: 'm1', red_name: null, blue_name: 'Bob' }],
     });
 
     const result = await service.listEventSchedule('event-1', anyCaller);
     expect(result).toHaveLength(1);
     // bracketSize 8 + round 2 → semifinal (4 fighters remaining)
     expect(result[0]!.roundCode).toBe('LSW-B-SF-M1');
+    // Who the empty side waits for, as facts; nothing for the side that has its Fighter.
+    expect(result[0]).toMatchObject({
+      ...{ redFighterName: null, redSource: { kind: 'winner_of', ref: 'R1P1' } },
+      ...{ blueFighterName: 'Bob', blueSource: null },
+    });
   });
 
   // mainBracketSize is the double-elim losers-bracket fallback; the

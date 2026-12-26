@@ -184,7 +184,7 @@ export async function readPools(
   return new Map(rows.map((p) => [p.id, p]));
 }
 
-/** Bracket round and source labels feed the roundCode and "Winner of R1P1" placeholders. */
+/** Bracket round and sources: they feed the roundCode, and who an empty side waits for. */
 export async function readBracketSlotSources(
   db: SupabaseClient,
   ids: readonly string[],

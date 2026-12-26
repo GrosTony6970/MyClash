@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { BoutSideSource } from '@myclash/types';
 import { SupabaseService } from '../supabase/supabase.service';
 // Value import, not `import type` — `import type` erases the DI metadata and
 // the dependency arrives undefined at runtime.
@@ -48,19 +49,18 @@ interface TournamentRow {
   status: string;
 }
 
+const SOURCE_KINDS: readonly string[] = ['winner_of', 'loser_of', 'seed'];
+
 /**
- * Build a placeholder fighter label for a bracket slot whose
- * registration hasn't been resolved yet. `source_a_ref` strings are
- * already self-describing (e.g. 'winner of R1P1') so we just
- * title-case the leading verb. Returns null when we have nothing
- * meaningful to show — caller falls back to '?' in that case.
+ * Who a bracket side waits for, from its slot. The stored reference says its verb too ("winner of
+ * R1P1"): the bout alone is kept. Null for a source no screen has words for, and for no source.
  */
-export function formatBracketPlaceholder(type: string | null, ref: string | null): string | null {
-  if (!type || !ref) return null;
-  if (type === 'winner_of') return `Winner of ${ref.replace(/^winner of /i, '')}`;
-  if (type === 'loser_of') return `Loser of ${ref.replace(/^loser of /i, '')}`;
-  if (type === 'seed') return `Seed ${ref}`;
-  return ref;
+export function sideSource(type: string | null, ref: string | null): BoutSideSource | null {
+  if (!type || !ref || !SOURCE_KINDS.includes(type)) return null;
+  return {
+    kind: type as BoutSideSource['kind'],
+    ref: ref.replace(/^(winner|loser) of /i, ''),
+  };
 }
 
 @Injectable()
@@ -228,20 +228,8 @@ export class ScheduleGridService {
         roundNumber: null,
       });
 
-      // Bracket slots waiting on prior-round / pool results carry
-      // their source intent (winner_of/loser_of/seed + ref). Surface
-      // it as the fighter label so the operator sees "Winner of
-      // R1P1" instead of a blank "?".
-      const redFighterName =
-        names?.red ??
-        (slotSource
-          ? formatBracketPlaceholder(slotSource.sourceAType, slotSource.sourceARef)
-          : null);
-      const blueFighterName =
-        names?.blue ??
-        (slotSource
-          ? formatBracketPlaceholder(slotSource.sourceBType, slotSource.sourceBRef)
-          : null);
+      const redFighterName = names?.red ?? null;
+      const blueFighterName = names?.blue ?? null;
 
       return {
         id: m.id,
@@ -254,6 +242,14 @@ export class ScheduleGridService {
         endedAt: m.ended_at ?? null,
         redFighterName,
         blueFighterName,
+        redSource:
+          slotSource && !redFighterName
+            ? sideSource(slotSource.sourceAType, slotSource.sourceARef)
+            : null,
+        blueSource:
+          slotSource && !blueFighterName
+            ? sideSource(slotSource.sourceBType, slotSource.sourceBRef)
+            : null,
         redSideId: sideKey(m.red_registration_id, m.red_team_id),
         blueSideId: sideKey(m.blue_registration_id, m.blue_team_id),
         tournamentName,

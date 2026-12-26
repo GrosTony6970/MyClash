@@ -3573,6 +3573,9 @@ export const organizer = {
       // A drag, a resize or a "clear" on fights that have all started: nothing was sent.
       startedStay: 'A fight that has started keeps its piste and its time. Nothing was moved.',
       // A bout on a piste already busy (`piste_busy`), by the names of the board.
+      winnerOf: 'Winner of {bout}',
+      loserOf: 'Loser of {bout}',
+      seed: 'Seed {seed}',
       pisteBusy: '{piste} is busy at that time: {bout} would overlap {other}.',
       pisteBusyMore:
         '{piste} is busy at that time: {bout} would overlap {other}. Other overlaps in the same move: {more}.',

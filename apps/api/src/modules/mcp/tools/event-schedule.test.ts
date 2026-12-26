@@ -123,6 +123,17 @@ describe('event_schedule', () => {
     expectNoRawIds(answer);
   });
 
+  it('says who an empty side of a bracket bout waits for', async () => {
+    const waiting = {
+      redFighterName: null,
+      redSource: { kind: 'winner_of', ref: 'R1P1' },
+      blueFighterName: null,
+      blueSource: null,
+    };
+    const answer = await run([match(waiting)]).result;
+    expect(answer).toMatchObject({ fights: [{ red: 'Winner of R1P1', blue: null }] });
+  });
+
   it('reads the lices of this Event once, asserting select and filter', async () => {
     const { d, result } = run([match(), match({ roundCode: 'LSW-P1-M02' })]);
     await result;

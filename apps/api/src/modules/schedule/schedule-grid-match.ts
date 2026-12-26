@@ -1,3 +1,4 @@
+import type { BoutSideSource } from '@myclash/types';
 import type { PoolTier } from '@myclash/types/tournament-format';
 
 /** One row of `GET /events/:eventId/schedule`, as `ScheduleGridService` builds it. */
@@ -18,8 +19,12 @@ export interface ScheduleGridMatch {
    *  the schedule's per-lice "running late" drift indicator. */
   startedAt: string | null;
   endedAt: string | null;
+  /** Null while nobody is on the side: `redSource` and `blueSource` then say who it waits for. */
   redFighterName: string | null;
   blueFighterName: string | null;
+  /** Who a side of a bracket bout waits for; null when its Fighter is known, and outside a bracket. */
+  redSource: BoutSideSource | null;
+  blueSource: BoutSideSource | null;
   /**
    * Each side's key (`sideKey`): a Registration id, or a team id in a team Tournament (ADR-022);
    * null while a side is not known yet (a bracket placeholder). It was `redRegistrationId`, with

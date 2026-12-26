@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useI18n } from '@myclash/next-i18n/client';
 import { namedRows } from '@/lib/block-name';
+import { namedSides } from './side-names';
 import { apiRequest, failureMessage, type ApiFailure } from '@myclash/api-client';
 import { DEFAULT_EVENT_TIMEZONE } from '@myclash/time';
 import { boardOpeningDay } from './board-day';
@@ -239,7 +240,7 @@ export function useScheduleData(args: {
     const raised = refetchErrorRef.current;
     refetchErrorRef.current = null;
     if (raised !== null) setFetchError((current) => (current === raised ? null : current));
-    setMatches(result.matches);
+    setMatches(namedSides(result.matches, t));
     setProgrammeBlocks(namedRows(result.programmeBlocks, t));
     setPoolBars(result.poolBars);
   }, [apiUrl, eventId, t]);
@@ -255,7 +256,7 @@ export function useScheduleData(args: {
       if (!result.ok) return setFetchError(readMessage(t, result.source, result.failure));
       setFetchError(null);
       setLices(result.data.lices);
-      setMatches(result.data.matches);
+      setMatches(namedSides(result.data.matches, t));
       setEventTz(result.data.timezone);
       setDays(result.data.days);
       const { days, timezone } = result.data;
