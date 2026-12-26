@@ -3332,6 +3332,8 @@ export const organizer = {
       boutLengthHint:
         'Minutes entières, de 1 à {max}. Laissez vide pour reprendre la durée du planificateur.',
       startUnreadable: "L'heure de début n'a pas pu être lue. Utilisez HH:MM, par exemple 09:30.",
+      timesUnreadable: 'Utilisez HH:MM pour le début et la fin, par exemple 09:30.',
+      endNotAfterStart: 'La fin doit être après le début.',
       runGone: "Ces matchs ne sont plus sur cette journée. Rien n'a été enregistré.",
       cancel: 'Annuler',
       save: 'Enregistrer',

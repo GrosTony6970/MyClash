@@ -3,7 +3,9 @@ import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 import type { SuggestConfig, TournamentLengths } from '@myclash/types';
 
-const HH_MM = /^\d{2}:\d{2}$/;
+/** A time of the Event's day, midnight at its end included: the board's last row. A bar that would
+ *  start there is refused where its move, or its window, is judged, with a sentence of its own. */
+const HH_MM = /^(([01]\d|2[0-3]):[0-5]\d|24:00)$/;
 const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
 
 /** No number of the sheet is longer than a day: the planner walks some of them minute by minute. */
@@ -257,7 +259,12 @@ const createBlockSchema = z
     colorHex: z.string().regex(HEX_COLOR).nullish(),
   })
   .strict()
-  .refine(named.check, named.refusal);
+  .refine(named.check, named.refusal)
+  // One stored the other way round made the next save of the whole programme refused.
+  .refine((block) => block.endTime > block.startTime, {
+    message: 'A bar must end after it starts',
+    path: ['endTime'],
+  });
 export class CreateBlockDto extends createZodDto(createBlockSchema) {}
 
 /** The optional body of Generate: the Event days to (re)generate, all of them when absent. */

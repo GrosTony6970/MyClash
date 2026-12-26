@@ -14,6 +14,12 @@ describe('newBreakDraftFromCell', () => {
     });
   });
 
+  it('ends at midnight at the latest', () => {
+    // Slot 189 is the 23:45 row of a grid that opens at 08:00.
+    const draft = newBreakDraftFromCell(189, 'Break', 8);
+    expect([draft.startHHMM, draft.endHHMM]).toEqual(['23:30', '24:00']);
+  });
+
   it("counts the slot from the grid's own first hour", () => {
     // A grid that opens at 07:00: its slot 84 is the 14:00 row.
     const draft = newBreakDraftFromCell(84, 'Break', 7);

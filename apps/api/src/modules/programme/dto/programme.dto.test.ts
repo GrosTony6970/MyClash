@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { PROGRAMME_CONFIG_DEFAULTS, programmeConfigSchema } from './programme.dto';
+import {
+  CreateBlockDto,
+  DelayDayDto,
+  MoveBlockDto,
+  PROGRAMME_CONFIG_DEFAULTS,
+  ResizeBlockDto,
+  SaveProgrammeDto,
+  programmeConfigSchema,
+} from './programme.dto';
 
 const TOURNAMENT = '11111111-1111-4111-8111-111111111111';
 
@@ -98,5 +106,65 @@ describe('programmeConfigSchema, the planner sheet', () => {
       ],
     };
     expect(programmeConfigSchema.safeParse(sheet).success).toBe(false);
+  });
+});
+
+describe('the times of a bar', () => {
+  const bar = (startTime: string, endTime: string) =>
+    CreateBlockDto.schema.safeParse({
+      dayIndex: 0,
+      blockType: 'break',
+      label: 'Lunch',
+      startTime,
+      endTime,
+    }).success;
+
+  it('refuses a new bar that does not end after it starts', () => {
+    expect(bar('12:00', '13:00')).toBe(true);
+    expect(bar('14:00', '13:00')).toBe(false);
+    expect(bar('13:00', '13:00')).toBe(false);
+  });
+
+  const TIMES = ['99:99', '24:01', '12:60', '9:30', ':30'];
+
+  it.each(TIMES)('refuses %s at every door, as a start and as an end', (time) => {
+    const refused = (
+      schema: { safeParse: (body: unknown) => { success: boolean } },
+      body: unknown,
+    ) => expect(schema.safeParse(body).success).toBe(false);
+    expect(bar(time, '24:00')).toBe(false);
+    expect(bar('00:00', time)).toBe(false);
+    refused(MoveBlockDto.schema, { newStartTime: time });
+    refused(ResizeBlockDto.schema, { newStartTime: time });
+    refused(ResizeBlockDto.schema, { newEndTime: time });
+    refused(DelayDayDto.schema, { dayIndex: 0, fromTime: time, deltaMinutes: 5 });
+    refused(programmeConfigSchema, { dayStartTime: time });
+    const saved = (startTime: string, endTime: string) =>
+      SaveProgrammeDto.schema
+        .safeParse({
+          blocks: [
+            {
+              id: 'b',
+              dayIndex: 0,
+              sortOrder: 0,
+              blockType: 'break',
+              label: 'Lunch',
+              liceCount: 0,
+              startTime,
+              endTime,
+            },
+          ],
+          seen: [],
+        })
+        .error?.issues.map((issue) => issue.path.join('.'));
+    expect(saved(time, '24:00')).toEqual(['blocks.0.startTime']);
+    expect(saved('00:00', time)).toEqual(['blocks.0.endTime']);
+  });
+
+  it('lets a bar end at midnight, and a drop on the last row reach the sentence of the move', () => {
+    expect(bar('23:00', '24:00')).toBe(true);
+    expect(ResizeBlockDto.schema.safeParse({ newEndTime: '24:00' }).success).toBe(true);
+    expect(MoveBlockDto.schema.safeParse({ newStartTime: '24:00' }).success).toBe(true);
+    expect(bar('24:00', '24:00')).toBe(false);
   });
 });

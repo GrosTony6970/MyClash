@@ -4,7 +4,7 @@
  * lices, no color. Pure — the caller turns the draft into a POST.
  */
 
-import { slotToHHMM, snapSlot } from '@myclash/schedule-core';
+import { SLOT_MINUTES, slotToHHMM, snapSlot } from '@myclash/schedule-core';
 import type { BlockEditDraft } from './BlockEditPopover';
 
 const DEFAULT_SPAN_SLOTS = 6; // 30 min at SLOT_MINUTES = 5
@@ -16,14 +16,16 @@ const DEFAULT_SPAN_SLOTS = 6; // 30 min at SLOT_MINUTES = 5
  * translated fallback in `createBreakBlock` never fired. A French organiser
  * got an English bar name every time.
  *
- * `startHour` is the first hour of the grid that was clicked: the slot is counted from it.
+ * `startHour` is the first hour of the grid that was clicked: the slot is counted from it. Clicked on
+ * the last rows of the day, the break ends at midnight.
  */
 export function newBreakDraftFromCell(
   slot: number,
   label: string,
   startHour: number,
 ): BlockEditDraft {
-  const start = snapSlot(slot);
+  const midnight = ((24 - startHour) * 60) / SLOT_MINUTES;
+  const start = Math.min(snapSlot(slot), midnight - DEFAULT_SPAN_SLOTS);
   return {
     label,
     startHHMM: slotToHHMM(start, startHour),

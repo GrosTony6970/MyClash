@@ -3361,6 +3361,8 @@ export const organizer = {
       boutLengthLabel: 'Match length (min)',
       boutLengthHint: "Whole minutes, 1 to {max}. Leave it blank to use the planner's length.",
       startUnreadable: 'The start time could not be read. Use HH:MM, for example 09:30.',
+      timesUnreadable: 'Use HH:MM for the start and the end, for example 09:30.',
+      endNotAfterStart: 'The end must be after the start.',
       runGone: 'These matches are no longer on this day. Nothing was saved.',
       cancel: 'Cancel',
       save: 'Save',

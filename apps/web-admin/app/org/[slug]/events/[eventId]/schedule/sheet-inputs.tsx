@@ -61,7 +61,7 @@ const BLOCK_BOXES: ReadonlyArray<[RequiredField, BoxKind]> = [
   ['arrivalAndGearCheckMinutes', 'count'],
 ];
 
-/** HH:MM with a real hour and minute. The API asks only for two digits each. */
+/** HH:MM with a real hour and minute, as the API asks (which takes 24:00 too). */
 export const TIME_PATTERN = '^([01][0-9]|2[0-3]):[0-5][0-9]$';
 const BOX_CLASS =
   'w-full min-w-0 border border-border rounded-md px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-accent invalid:border-danger';

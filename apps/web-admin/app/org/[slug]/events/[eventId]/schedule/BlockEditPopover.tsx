@@ -15,6 +15,7 @@ import { useId, useState } from 'react';
 import { Modal } from '@myclash/ui';
 import { ColorSwatchPicker } from '@/components/ColorSwatchPicker';
 import { useI18n } from '@myclash/next-i18n/client';
+import { readBreakWindow } from './break-window';
 import { MAX_BOUT_LENGTH_MINUTES, parseBoutLength } from './run-window';
 
 export interface BlockEditDraft {
@@ -47,8 +48,6 @@ interface Props {
   onSave: (draft: BlockEditDraft) => void;
 }
 
-const HHMM_PATTERN = '^([01]?[0-9]|2[0-3]):[0-5][0-9]$';
-
 export function BlockEditPopover({
   open,
   mode,
@@ -75,6 +74,11 @@ export function BlockEditPopover({
   // Refused here rather than sent: the API would refuse it too, but only after
   // the window had closed on a length the organiser can no longer see.
   const boutLengthInvalid = boutLength.kind === 'invalid';
+  // A run has no end field: its start is judged when it is saved.
+  const breakWindow = mode === 'break' ? readBreakWindow(startHHMM, endHHMM) : null;
+  const times = breakWindow?.kind === 'ok' ? breakWindow : { startHHMM, endHHMM };
+  const windowInvalid = breakWindow !== null && breakWindow.kind !== 'ok';
+  const windowErrorId = useId();
 
   function toggleLice(id: string) {
     setLiceIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
@@ -98,12 +102,12 @@ export function BlockEditPopover({
           </button>
           <button
             type="button"
-            disabled={busy || boutLengthInvalid}
+            disabled={busy || boutLengthInvalid || windowInvalid}
             onClick={() =>
               onSave({
                 label,
-                startHHMM,
-                endHHMM,
+                startHHMM: times.startHHMM,
+                endHHMM: times.endHHMM,
                 liceIds,
                 colorHex,
                 boutLengthMinutes: boutLength.kind === 'minutes' ? boutLength.minutes : null,
@@ -141,11 +145,12 @@ export function BlockEditPopover({
             <input
               type="text"
               inputMode="numeric"
-              pattern={HHMM_PATTERN}
               placeholder="HH:MM"
               maxLength={5}
               value={startHHMM}
               onChange={(e) => setStartHHMM(e.target.value)}
+              aria-invalid={windowInvalid}
+              aria-describedby={windowInvalid ? windowErrorId : undefined}
               className="rounded border border-border px-2 py-1 text-sm font-mono focus:outline-none focus:ring-1 focus:ring-accent"
             />
           </label>
@@ -157,11 +162,12 @@ export function BlockEditPopover({
               <input
                 type="text"
                 inputMode="numeric"
-                pattern={HHMM_PATTERN}
                 placeholder="HH:MM"
                 maxLength={5}
                 value={endHHMM}
                 onChange={(e) => setEndHHMM(e.target.value)}
+                aria-invalid={windowInvalid}
+                aria-describedby={windowInvalid ? windowErrorId : undefined}
                 className="rounded border border-border px-2 py-1 text-sm font-mono focus:outline-none focus:ring-1 focus:ring-accent"
               />
             </label>
@@ -184,6 +190,13 @@ export function BlockEditPopover({
             </label>
           )}
         </div>
+        {windowInvalid ? (
+          <p id={windowErrorId} role="alert" className="text-[11px] text-danger">
+            {breakWindow?.kind === 'ends-too-early'
+              ? t('organizer.schedulePage.editPopover.endNotAfterStart')
+              : t('organizer.schedulePage.editPopover.timesUnreadable')}
+          </p>
+        ) : null}
         {mode === 'block' ? (
           <p
             id={boutLengthHintId}
