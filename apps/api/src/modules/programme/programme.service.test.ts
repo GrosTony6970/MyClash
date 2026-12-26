@@ -1972,6 +1972,7 @@ describe('ProgrammeService', () => {
           upsert: vi.fn(),
           delete: vi.fn(),
           single: vi.fn().mockResolvedValue(result),
+          maybeSingle: vi.fn().mockResolvedValue(result),
         });
         chain.update = vi.fn((p: Record<string, unknown>) => {
           pending = p;

@@ -1179,21 +1179,23 @@ export class ProgrammeService {
    * tournament.
    */
   private async readShiftCandidates(eventId: string): Promise<MoveCandidateMatch[]> {
-    const { data: tournamentsData } = await this.supabase.service
+    const { data: tournamentsData, error: tournamentsErr } = await this.supabase.service
       .from('tournaments')
       .select('id')
       .eq('event_id', eventId);
+    if (tournamentsErr) throw databaseFailed('the read of tournaments', tournamentsErr);
     const tournamentIds = ((tournamentsData ?? []) as Array<{ id: string }>).map((t) => t.id);
     if (tournamentIds.length === 0) return [];
 
-    const { data: phasesData } = await this.supabase.service
+    const { data: phasesData, error: phasesErr } = await this.supabase.service
       .from('phases')
       .select('id')
       .in('tournament_id', tournamentIds);
+    if (phasesErr) throw databaseFailed('the read of phases', phasesErr);
     const phaseIds = ((phasesData ?? []) as Array<{ id: string }>).map((p) => p.id);
     if (phaseIds.length === 0) return [];
 
-    const { data: matchesData } = await this.supabase.service
+    const { data: matchesData, error: matchesErr } = await this.supabase.service
       .from('matches')
       .select(`id, scheduled_at, status, match_number_label, ${ROUND_CODE_INPUTS}`)
       .in('phase_id', phaseIds)
@@ -1202,6 +1204,7 @@ export class ProgrammeService {
       // cascades PART of the day and reports success. Hardening, matching
       // `schedule-grid.service.ts`; no deployment of this repo sets the cap.
       .limit(10_000);
+    if (matchesErr) throw databaseFailed('the read of matches', matchesErr);
     return (
       (matchesData ?? []) as unknown as Array<{
         id: string;
@@ -1223,11 +1226,12 @@ export class ProgrammeService {
    * the half-applied shift the refusal exists to prevent.
    */
   private async readDayBars(eventId: string, dayIndex: number): Promise<MoveDayBlock[]> {
-    const { data: dayBlockRows } = await this.supabase.service
+    const { data: dayBlockRows, error: dayBlockErr } = await this.supabase.service
       .from('event_programme_blocks')
       .select(BLOCK_ROW_SELECT)
       .eq('event_id', eventId)
       .eq('day_index', dayIndex);
+    if (dayBlockErr) throw databaseFailed('the read of event_programme_blocks', dayBlockErr);
     return ((dayBlockRows ?? []) as Record<string, unknown>[]).map((row) => {
       const b = blockOfRow(row, false);
       return {
@@ -1306,12 +1310,14 @@ export class ProgrammeService {
     // day keeps its shape behind whatever prompted the shift.
     const updatedRows = new Map<string, Record<string, unknown>>();
     for (const s of plan.blockShifts) {
-      const { data: updatedRow } = await this.supabase.service
+      const { data: updatedRow, error: updatedErr } = await this.supabase.service
         .from('event_programme_blocks')
         .update({ start_time: clampedMinToTime(s.startMin), end_time: clampedMinToTime(s.endMin) })
         .eq('id', s.id)
         .select(BLOCK_ROW_SELECT)
-        .single();
+        // None for a bar somebody deleted meanwhile: there is nothing left to move.
+        .maybeSingle();
+      if (updatedErr) throw databaseFailed('the write of event_programme_blocks', updatedErr);
       if (updatedRow) updatedRows.set(s.id, updatedRow as Record<string, unknown>);
     }
 
@@ -1454,10 +1460,11 @@ export class ProgrammeService {
     await assertLicesBelongToEvent(this.supabase.service, eventId, dto.liceIds);
 
     // Lices in the operator's requested order (anchor i → liceIds[i]).
-    const { data: liceRows } = await this.supabase.service
+    const { data: liceRows, error: liceErr } = await this.supabase.service
       .from('lices')
       .select('id, name, sort_order')
       .in('id', dto.liceIds);
+    if (liceErr) throw databaseFailed('the read of lices', liceErr);
     const liceById = new Map(
       ((liceRows ?? []) as Array<{ id: string; name: string; sort_order: number | null }>).map(
         (l) => [l.id, l],
@@ -1476,10 +1483,11 @@ export class ProgrammeService {
     // ends at its own length, resolved with the group's in one call — the same
     // lengths `MatchPlacementService` then judges the placement by.
     const groupIds = new Set(dto.matchIds);
-    const { data: occRows } = await this.supabase.service
+    const { data: occRows, error: occErr } = await this.supabase.service
       .from('matches')
       .select('id, lice_id, scheduled_at, phase_id, planned_duration_override_minutes')
       .in('lice_id', dto.liceIds);
+    if (occErr) throw databaseFailed('the read of matches', occErr);
     const onTheirPistes = (
       (occRows ?? []) as unknown as Array<
         LengthRow & { lice_id: string | null; scheduled_at: string | null }
@@ -1638,12 +1646,13 @@ export class ProgrammeService {
     await this.assertBarsBelongToEvent(eventId, [dto]);
     // Next sort_order on the day = max existing + 1 (computed in JS — PostgREST
     // has no MAX without an RPC). Ordered desc so the first row is the highest.
-    const { data: existing } = await this.supabase.service
+    const { data: existing, error: existingErr } = await this.supabase.service
       .from('event_programme_blocks')
       .select('sort_order')
       .eq('event_id', eventId)
       .eq('day_index', dto.dayIndex)
       .order('sort_order', { ascending: false });
+    if (existingErr) throw databaseFailed('the read of event_programme_blocks', existingErr);
     const highest = ((existing ?? [])[0] as { sort_order: number } | undefined)?.sort_order ?? -1;
 
     const { data, error } = await this.supabase.service
@@ -1768,16 +1777,17 @@ export class ProgrammeService {
       // lice i (operator's mental model). Without it the allocator
       // wraps modulo at lice index 0 for every pool — the
       // load-balancing fallback.
-      const { data: poolsData } = await this.supabase.service
+      const { data: poolsData, error: poolsErr } = await this.supabase.service
         .from('pools')
         .select('id, sort_order')
         .in('phase_id', poolPhaseIds);
+      if (poolsErr) throw databaseFailed('the read of pools', poolsErr);
       const pools = (poolsData ?? []) as Array<{ id: string; sort_order: number | null }>;
       const poolIds = pools.map((p) => p.id);
       if (poolIds.length === 0) return [];
       const poolSortOrder = new Map<string, number | null>(pools.map((p) => [p.id, p.sort_order]));
 
-      const { data: matchesData } = await this.supabase.service
+      const { data: matchesData, error: matchesErr } = await this.supabase.service
         .from('matches')
         .select(
           'id, red_registration_id, blue_registration_id, red_team_id, blue_team_id, pool_id, match_number_label, status',
@@ -1785,6 +1795,7 @@ export class ProgrammeService {
         .in('pool_id', poolIds)
         .order('pool_id', { ascending: true })
         .order('match_number_label', { ascending: true });
+      if (matchesErr) throw databaseFailed('the read of matches', matchesErr);
       const rows = (matchesData ?? []) as Array<{
         id: string;
         red_registration_id: string | null;
@@ -1863,13 +1874,14 @@ export class ProgrammeService {
   ): Promise<number> {
     if (swissPhases.length === 0) return 0;
 
-    const { data: entrantRows } = await this.supabase.service
+    const { data: entrantRows, error: entrantErr } = await this.supabase.service
       .from('swiss_entrants')
       .select('phase_id')
       .in(
         'phase_id',
         swissPhases.map((p) => p.id),
       );
+    if (entrantErr) throw databaseFailed('the read of swiss_entrants', entrantErr);
     const entrantsByPhase = new Map<string, number>();
     for (const row of (entrantRows ?? []) as Array<{ phase_id: string }>) {
       entrantsByPhase.set(row.phase_id, (entrantsByPhase.get(row.phase_id) ?? 0) + 1);
@@ -1895,22 +1907,24 @@ export class ProgrammeService {
    * pistes rather than being pinned to one, unlike a pool.
    */
   private async loadSwissMatches(tournamentId: string): Promise<BracketMatchRow[]> {
-    const { data: phasesData } = await this.supabase.service
+    const { data: phasesData, error: phasesErr } = await this.supabase.service
       .from('phases')
       .select('id, type')
       .eq('tournament_id', tournamentId);
+    if (phasesErr) throw databaseFailed('the read of phases', phasesErr);
     const swissPhaseIds = ((phasesData ?? []) as Array<{ id: string; type: string }>)
       .filter((p) => p.type === 'swiss')
       .map((p) => p.id);
     if (swissPhaseIds.length === 0) return [];
 
-    const { data: matchesData } = await this.supabase.service
+    const { data: matchesData, error: matchesErr } = await this.supabase.service
       .from('matches')
       .select(
         'id, red_registration_id, blue_registration_id, red_team_id, blue_team_id, pool_id, match_number_label, phase_id, status, swiss_round_id, swiss_rounds(round_number)',
       )
       .in('phase_id', swissPhaseIds)
       .order('match_number_label', { ascending: true });
+    if (matchesErr) throw databaseFailed('the read of matches', matchesErr);
 
     const raw = (matchesData ?? []) as unknown as Array<
       SideColumns & {
@@ -1924,8 +1938,7 @@ export class ProgrammeService {
     >;
     const roundOf = (row: (typeof raw)[number]) => embeddedOne(row.swiss_rounds)?.round_number ?? 0;
 
-    return raw
-      .slice()
+    return [...raw]
       .sort((a, b) => roundOf(a) - roundOf(b))
       .map((r) => ({
         id: r.id,
@@ -2030,10 +2043,11 @@ export class ProgrammeService {
     rows: BracketMatchRow[];
     finalRoundByPhase: Map<string, number | null>;
   }> {
-    const { data: phasesData } = await this.supabase.service
+    const { data: phasesData, error: phasesErr } = await this.supabase.service
       .from('phases')
       .select('id, type, config_json')
       .eq('tournament_id', tournamentId);
+    if (phasesErr) throw databaseFailed('the read of phases', phasesErr);
     const phases = (phasesData ?? []) as Array<{
       id: string;
       type: string;
@@ -2052,13 +2066,14 @@ export class ProgrammeService {
       bracketPhases.map((p) => [p.id, { type: p.type, config: p.config_json ?? {} }]),
     );
 
-    const { data: matchesData } = await this.supabase.service
+    const { data: matchesData, error: matchesErr } = await this.supabase.service
       .from('matches')
       .select(
         'id, red_registration_id, blue_registration_id, red_team_id, blue_team_id, pool_id, match_number_label, phase_id, status, bracket_slot_id',
       )
       .in('phase_id', bracketPhaseIds)
       .order('match_number_label', { ascending: true });
+    if (matchesErr) throw databaseFailed('the read of matches', matchesErr);
     const raw = (matchesData ?? []) as Array<{
       id: string;
       red_registration_id: string | null;
