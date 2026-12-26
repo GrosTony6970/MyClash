@@ -177,6 +177,7 @@ import {
 import { photoAccountCases } from './lib/photo-account-probe.mjs';
 import { poolRoundAgainCases } from './lib/pool-round-again-probe.mjs';
 import { poolRoundDrawNamesCases } from './lib/pool-round-draw-names-probe.mjs';
+import { saveProgrammeCases } from './lib/save-programme-probe.mjs';
 import { poolRoundDrawCases } from './lib/pool-round-draw-probe.mjs';
 import { poolRoundTeamCases } from './lib/pool-round-team-probe.mjs';
 import { formatCardsCases } from './lib/format-cards-probe.mjs';
@@ -213,7 +214,7 @@ const sql = postgres(databaseUrl, { max: 1, onnotice: () => {} });
 const seedPath = fileURLToPath(
   new URL('../packages/db/fixtures/cascade-probe-seed.sql', import.meta.url),
 );
-const EXPECTED_CHECKS = 801;
+const EXPECTED_CHECKS = 811;
 
 let checks = 0;
 const failures = [];
@@ -312,6 +313,7 @@ try {
     await poolMoveUpCases({ databaseUrl, watch: sql, check, event: EVENT });
     await poolSeatTeamCases({ databaseUrl, watch: sql, check, event: EVENT });
     await formatCardsCases({ watch: sql, check, event: EVENT });
+    await saveProgrammeCases({ databaseUrl, watch: sql, check, event: EVENT });
   } finally {
     await seedDeleted();
     await tombstonesAfterClubDelete(sql, check);

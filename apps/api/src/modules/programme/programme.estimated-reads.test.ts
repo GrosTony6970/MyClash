@@ -68,7 +68,10 @@ function world() {
         ],
       },
     },
-    { programme_shift_bouts: () => ({ data: 0, error: null }) },
+    {
+      programme_shift_bouts: () => ({ data: 0, error: null }),
+      save_programme: () => ({ data: 'saved', error: null }),
+    },
   );
 }
 
@@ -120,7 +123,10 @@ describe('every answer of a block carries its mark and its Tournament (ruling 75
     });
     const blocks = await programme(db).saveBlocks(
       EVENT,
-      { blocks: [sent(ROUND_1, 1, '09:00', '12:00'), sent(ROUND_2, 2, '13:00', '15:00')] },
+      {
+        blocks: [sent(ROUND_1, 1, '09:00', '12:00'), sent(ROUND_2, 2, '13:00', '15:00')],
+        seen: [],
+      },
       'user-1',
     );
     expect(marks(blocks)).toEqual([

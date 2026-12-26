@@ -4537,6 +4537,7 @@ Each is numbered here when its fix lands. **Rulings 1851 to 1899 belong to the r
 | 1856   | The day is 2 h 40 too short. MyClash proposes ways to make it fit, each with "Apply", in this order: start earlier, end later, a shorter lunch, shorter breaks between sessions, a shorter rest in the middle of a Pool, shorter bouts. When none is enough alone, the last line takes them together. |
 | 1857   | The rest in the middle of a Pool lets Fighters breathe. A proposal may make it shorter, never under 5 minutes.                                                                                                                                                                                        |
 | 1858   | A proposal never opens the hall before 08:00, never closes it after 20:00, keeps a lunch of 30 minutes at least, and makes a bout one minute shorter, a fifth of it at most.                                                                                                                          |
+| 1859   | Marie opened the programme this morning. Léa has added Lunch since. Marie presses "Save programme": nothing is saved, and MyClash says that someone changed the programme. Her edits stay on the screen until she reloads.                                                                            |
 
 ### Fixed since they were named
 

@@ -21,13 +21,14 @@ import { DEFAULT_EVENT_TIMEZONE, hhmmToMinutes } from '@myclash/time';
 import { minToTime, nextBlockStartTime, plannerDay, resequenceDay } from './programme-timeline';
 import { loadPlannerBlocks } from './schedule-reads';
 import { savedBlockOf } from './programme-payload';
-import { mutateSchedule, refusalText } from './schedule-mutations';
+import { isProgrammeChanged, mutateSchedule, refusalText } from './schedule-mutations';
 import { ProgrammeSheetInputs } from './sheet-inputs';
 import type { ProgrammeSheet } from './useProgrammeSheet';
 import { ColorSwatchPicker } from '@/components/ColorSwatchPicker';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { SuggestNotes } from './SuggestNotes';
 import { SuggestOver } from './SuggestOver';
+import { useProgrammeDraft } from './useProgrammeDraft';
 import { displayName } from '@/lib/block-name';
 import { namesItself } from '@myclash/types/programme-names';
 
@@ -107,7 +108,7 @@ export function ProgrammePlanner({
   const { confirm, confirmDialog } = useConfirm();
   const { t } = useI18n();
 
-  const [blocks, setBlocks] = useState<ProgrammeBlock[]>([]);
+  const { blocks, seen, setBlocks, adopt, reread } = useProgrammeDraft();
   const [warnings, setWarnings] = useState<BlockWarning[]>([]);
   /** What the last Suggest could not estimate, a line a Tournament (S4). */
   const [tournamentWarnings, setTournamentWarnings] = useState<TournamentWarning[]>([]);
@@ -124,8 +125,9 @@ export function ProgrammePlanner({
    * starts", every field a validator rejected), and each of those reasons now
    * reaches the operator instead of the first one or none.
    */
-  function refusalMessage(err: unknown, fallback: string): string | null {
-    return refusalText(err, t, fallback);
+  function fail(err: unknown, fallback: string): void {
+    setError(refusalText(err, t, fallback));
+    setStale(isProgrammeChanged(err));
   }
 
   // Null until the sheet loads: the browser holds no defaults of its own (ADR-018).
@@ -143,6 +145,8 @@ export function ProgrammePlanner({
   const [generateResult, setGenerateResult] = useState<GenerateResult | null>(null);
   const [resetting, setResetting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** The last save was refused: somebody else changed the programme. */
+  const [stale, setStale] = useState(false);
   const [draggingIndex, setDraggingIndex] = useState<number | null>(null);
   // Day multi-select for Generate: distinct days present in the blocks; the
   // operator unticks days to leave them untouched. `skipDays` = unticked.
@@ -174,13 +178,13 @@ export function ProgrammePlanner({
     void loadPlannerBlocks(apiUrl, eventId)
       .then((r) => {
         if (r.ok) {
-          setBlocks(r.data);
+          reread(r.data);
           return;
         }
         setLoadFailed(true);
       })
       .finally(() => setLoading(false));
-  }, [eventId, apiUrl, programmeRefreshKey]);
+  }, [eventId, apiUrl, programmeRefreshKey, reread]);
 
   // Quiet: a failed read only leaves the planner on day 1, as before.
   useEffect(() => {
@@ -228,7 +232,8 @@ export function ProgrammePlanner({
         confirmLabel: t('organizer.schedulePage.planner.suggestConfirmLabel'),
         danger: true,
       }));
-    if (ok) await suggest();
+    // The organiser agreed to replace the bars just counted: the save is compared with those.
+    if (ok) await suggest(config, saved.data);
   }
 
   /** "Apply": the numbers go in the sheet as if typed, and the day is planned again on them. */
@@ -236,7 +241,7 @@ export function ProgrammePlanner({
     await suggest(sheet.edit(next, true));
   }
 
-  async function suggest(on: SuggestConfig | null = config) {
+  async function suggest(on: SuggestConfig | null, replaced: ProgrammeBlock[] = seen) {
     // Nothing to suggest from before the sheet loads; the header's nonce can
     // change that early.
     if (!on) return;
@@ -253,15 +258,15 @@ export function ProgrammePlanner({
       // place before, so persist immediately. Operators no longer
       // need a second click on "Save programme" to make a fresh
       // suggestion survive a refresh.
-      const saved = await persistProgramme(suggestion.blocks);
-      setBlocks(saved);
+      const saved = await persistProgramme(suggestion.blocks, replaced);
+      adopt(saved);
       setWarnings(suggestion.warnings);
       setTournamentWarnings(suggestion.tournamentWarnings);
       setOver(suggestion.over);
       setFit({ from: JSON.stringify(on), proposals: suggestion.fit });
       setActiveDay(0);
     } catch (err) {
-      setError(refusalMessage(err, t('admin.common.suggestionFailed')));
+      fail(err, t('admin.common.suggestionFailed'));
     } finally {
       setSuggesting(false);
     }
@@ -285,19 +290,20 @@ export function ProgrammePlanner({
 
   // ── Save ───────────────────────────────────────────────────────────────────
 
-  async function persistProgramme(blocksOverride?: ProgrammeBlock[]): Promise<ProgrammeBlock[]> {
-    // Backend DTO whitelists fields with forbidNonWhitelisted; drop
-    // server-only fields (eventId, generatedAt) before sending.
-    // Accepts an explicit blocks list so callers that just received
-    // a fresh suggestion can persist it without waiting for setBlocks
-    // to flush through React's render cycle.
-    const source = blocksOverride ?? blocks;
-    const payloadBlocks = source.map(savedBlockOf);
+  /**
+   * Saves these bars in the place of `replaced`, the ones last read. Refused when somebody else
+   * changed the programme since (ruling 1859): the edits stay on screen, with "Reload".
+   */
+  async function persistProgramme(
+    source: ProgrammeBlock[],
+    replaced: ProgrammeBlock[],
+  ): Promise<ProgrammeBlock[]> {
+    const body = { blocks: source.map(savedBlockOf), seen: replaced.map(savedBlockOf) };
     // Through the board's own transport, which throws on a refusal — the
     // contract the three callers below already rely on.
     const saved = await mutateSchedule<ProgrammeBlock[]>(
       `${apiUrl}/api/v1/events/${eventId}/programme`,
-      { method: 'PUT', body: { blocks: payloadBlocks } },
+      { method: 'PUT', body },
     );
     return saved ?? [];
   }
@@ -308,11 +314,11 @@ export function ProgrammePlanner({
     try {
       // The grid remounts this panel after a save, so the sheet goes first.
       await sheet.flush();
-      const saved = await persistProgramme();
-      setBlocks(saved);
+      const saved = await persistProgramme(blocks, seen);
+      adopt(saved);
       onBlocksChanged?.();
     } catch (err) {
-      setError(refusalMessage(err, t('admin.common.saveFailed')));
+      fail(err, t('admin.common.saveFailed'));
     } finally {
       setSaving(false);
     }
@@ -344,14 +350,14 @@ export function ProgrammePlanner({
       await mutateSchedule(`${apiUrl}/api/v1/events/${eventId}/programme/full`, {
         method: 'DELETE',
       });
-      setBlocks([]);
+      adopt([]);
       setWarnings([]);
       setTournamentWarnings([]);
       setOver([]);
       setGenerateResult(null);
       onBlocksChanged?.();
     } catch (err) {
-      setError(refusalMessage(err, t('admin.common.resetScheduleFailed')));
+      fail(err, t('admin.common.resetScheduleFailed'));
     } finally {
       setResetting(false);
     }
@@ -374,8 +380,8 @@ export function ProgrammePlanner({
     setError(null);
     try {
       await sheet.flush();
-      const saved = await persistProgramme();
-      setBlocks(saved);
+      const saved = await persistProgramme(blocks, seen);
+      adopt(saved);
       // Scope generation to the ticked days; omit the body to mean "all days".
       const dayIndices = distinctDays.filter((d) => !skipDays.has(d));
       const scoped = dayIndices.length > 0 && dayIndices.length < distinctDays.length;
@@ -390,7 +396,7 @@ export function ProgrammePlanner({
       // pre-generate ones (the grid already re-fetches via its refresh key).
       // Non-fatal — the list catches up on next drawer open.
       const refreshed = await loadPlannerBlocks(apiUrl, eventId);
-      if (refreshed.ok) setBlocks(refreshed.data);
+      if (refreshed.ok) adopt(refreshed.data);
       // When 0 matches landed (e.g. no lices, no draw run), keep the
       // result on-screen here so the operator can read per-block
       // diagnostics. Only bubble up the success → drawer auto-close
@@ -404,7 +410,7 @@ export function ProgrammePlanner({
         onBlocksChanged?.();
       }
     } catch (err) {
-      setError(refusalMessage(err, t('admin.common.generationFailed')));
+      fail(err, t('admin.common.generationFailed'));
     } finally {
       setGenerating(false);
     }
@@ -565,6 +571,16 @@ export function ProgrammePlanner({
         {error && (
           <div className="bg-danger/10 border border-danger/30 text-danger rounded-lg px-4 py-3 text-sm mb-4">
             {error}
+            {stale && (
+              <button
+                type="button"
+                // Remounts this panel and the board: both read the programme again.
+                onClick={() => onBlocksChanged?.()}
+                className="ml-3 rounded-md border border-danger/30 bg-surface px-2 py-1 text-xs font-semibold hover:bg-background"
+              >
+                {t('organizer.schedulePage.planner.reloadProgramme')}
+              </button>
+            )}
           </div>
         )}
 

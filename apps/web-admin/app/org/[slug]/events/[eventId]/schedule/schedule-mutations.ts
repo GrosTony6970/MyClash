@@ -39,6 +39,7 @@
  * a sentence, because only the component has `t()` — see `useScheduleWrites`.
  */
 
+import { PROGRAMME_CHANGED_CODE } from '@myclash/types';
 import { apiRequest, failureDetail, failureMessage, type ApiFailure } from '@myclash/api-client';
 import { midnightRefusal } from './midnight-refusal';
 import { partlyPlacedRefusal } from './partly-placed-refusal';
@@ -113,19 +114,26 @@ export async function mutateSchedule<T = unknown>(
   return r.data ?? null;
 }
 
+/** The save of a programme that somebody else changed meanwhile (ruling 1859). */
+export function isProgrammeChanged(err: unknown): boolean {
+  if (!(err instanceof ScheduleMutationError) || err.failure.kind !== 'http') return false;
+  return err.failure.code === PROGRAMME_CHANGED_CODE;
+}
+
 /**
  * A refused write in words, with the caller's own sentence as the fallback.
  *
  * The board's writes, the planner's and its sheet saves all read this, so a
- * refusal is worded one way. The schedule words two refusals itself: a shift
- * past midnight (ruled 2026-11-21) and a batch that landed in part. Every other
- * one is the API's. `t` is passed in, which keeps this module free of i18n.
+ * refusal is worded one way. The schedule words three refusals itself: a shift
+ * past midnight (ruled 2026-11-21), a batch that landed in part, and a programme
+ * somebody else changed. Every other one is the API's. `t` is passed in, which keeps this module free of i18n.
  */
 export function refusalText(
   err: unknown,
   t: (key: string, values?: Record<string, string>) => string,
   fallback?: string,
 ): string | null {
+  if (isProgrammeChanged(err)) return t('organizer.schedulePage.planner.programmeChanged');
   if (err instanceof ScheduleMutationError) {
     return (
       midnightRefusal(err.failure, t) ??

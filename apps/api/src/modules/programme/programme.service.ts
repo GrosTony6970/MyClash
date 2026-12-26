@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   Logger,
   NotFoundException,
@@ -15,7 +16,7 @@ import type {
   ProgrammeSuggestion,
   SuggestConfig,
 } from '@myclash/types';
-import { hasStartedStatus } from '@myclash/types';
+import { hasStartedStatus, PROGRAMME_CHANGED_CODE } from '@myclash/types';
 import { hhmmToMinutes, zonedDay } from '@myclash/time';
 import { SupabaseService } from '../supabase/supabase.service';
 import { readEntrantCounts } from '../events/entrant-counts';
@@ -369,13 +370,10 @@ export class ProgrammeService {
   // ── Save (bulk replace) ────────────────────────────────────────────────────
 
   /**
-   * One programme block as a DB row. Any id that is not a UUID is treated as
-   * new and given one here — see `saveBlocks` for why rejecting it would be
-   * worse — and so is the id of another Event's bar. Every row carries an `id` key because PostgREST refuses a bulk
-   * write whose objects have differing keys.
+   * One bar to write. Any id that is not a UUID is treated as new and given one here (see
+   * `saveBlocks` for why rejecting it would be worse), and so is the id of another Event's bar.
    */
   private toBlockRow(
-    eventId: string,
     b: SaveProgrammeDto['blocks'][number],
     sortOrder: number,
     stored: { rounds: ReadonlyMap<string, number>; foreign: ReadonlySet<string> },
@@ -383,18 +381,27 @@ export class ProgrammeService {
     const id = b.id.toLowerCase();
     const storedRound = b.competitionPhase === 'pool' ? stored.rounds.get(id) : undefined;
     return {
+      ...this.barColumns(b),
       id: UUID_RE.test(id) && !stored.foreign.has(id) ? id : randomUUID(),
-      event_id: eventId,
-      day_index: b.dayIndex,
       sort_order: sortOrder,
+      // Left out, a Pools bar keeps the round it has (a page opened before the rounds); any other
+      // bar is round 1, and so is a new one.
+      competition_round: b.competitionRound ?? storedRound ?? 1,
+    };
+  }
+
+  /** A bar as its columns, for `save_programme` (0356): the ones it writes and the ones it compares. */
+  private barColumns(b: SaveProgrammeDto['blocks'][number]): Record<string, unknown> {
+    return {
+      id: b.id,
+      day_index: b.dayIndex,
+      sort_order: b.sortOrder,
       block_type: b.blockType,
       label: b.label ?? null,
       name_kind: b.nameKind ?? null,
       competition_id: b.competitionId ?? null,
       competition_phase: b.competitionPhase ?? null,
-      // Left out, a Pools bar keeps the round it has (a page opened before the rounds); any other
-      // bar is round 1, and so is a new one.
-      competition_round: b.competitionRound ?? storedRound ?? 1,
+      competition_round: b.competitionRound ?? 1,
       workshop_id: b.workshopId ?? null,
       lice_count: b.liceCount,
       start_time: b.startTime,
@@ -431,28 +438,15 @@ export class ProgrammeService {
   }
 
   /**
-   * Replace an event's programme.
+   * Replaces an Event's programme, when it is still the one the planner read (ruling 1859). Another
+   * organiser who added Lunch meanwhile keeps it: this save is refused, by its code, and the planner
+   * keeps the edits on screen.
    *
-   * WRITE ORDER IS LOAD-BEARING. This used to DELETE every block for the event
-   * and then INSERT the new set, with nothing transactional between them — so
-   * any insert failure left the event with ZERO blocks and answered 400. The
-   * programme was simply gone, and `PUT /programme` is what the planner calls
-   * on every save.
+   * One transaction (`save_programme`, 0356): a save that fails leaves the programme it was to replace.
    *
-   * The failure was reachable, not theoretical. The client mints a block id
-   * with `crypto.randomUUID()` and falls back to `tmp-${Date.now()}-…` when
-   * that is unavailable — which is precisely what happens on a NON-SECURE
-   * origin. The old guard only skipped ids beginning `new-`, a sentinel
-   * nothing mints any more, so a `tmp-` id went straight into a `uuid` column,
-   * the insert failed on the cast, and the day plan was destroyed by a save.
-   *
-   * So: any id that is not a UUID is treated as "new" and given one here
-   * rather than rejected, because the client only produces one when the
-   * browser could not. The upsert is by id alone, so the id of another Event's
-   * bar is not used either: that bar stays where it is, and this one is new.
-   * Every row then carries an `id` key — PostgREST rejects
-   * a bulk insert whose objects have differing keys — and the upsert-then-prune
-   * order means a refusal leaves the previous programme untouched.
+   * An id that is not a UUID is "new" and given one here rather than rejected: the planner makes one
+   * only when the browser could not (`crypto.randomUUID` is missing on a non-secure origin). The id of
+   * another Event's bar is not used either: that bar stays where it is, and this one is new.
    */
   async saveBlocks(
     eventId: string,
@@ -463,37 +457,20 @@ export class ProgrammeService {
     this.validateBlocks(dto.blocks);
     await this.assertBarsBelongToEvent(eventId, dto.blocks);
 
-    if (dto.blocks.length === 0) {
-      const { error: delError } = await this.supabase.service
-        .from('event_programme_blocks')
-        .delete()
-        .eq('event_id', eventId);
-      if (delError) throw databaseFailed('the write of event_programme_blocks', delError);
-      return [];
-    }
-
     const stored = await this.storedBars(eventId, dto.blocks);
-    const inserts = dto.blocks.map((b, i) => this.toBlockRow(eventId, b, i, stored));
-
-    const { data, error } = await this.supabase.service
-      .from('event_programme_blocks')
-      .upsert(inserts, { onConflict: 'id' })
-      .select(BLOCK_ROW_SELECT);
-    if (error) throw databaseFailed('the write of event_programme_blocks', error);
-
-    // Only now drop what the new programme replaced. Reached solely on a
-    // successful upsert, so there is no window in which the event has no
-    // programme at all.
-    const keptIds = inserts.map((row) => row.id);
-    const { error: pruneError } = await this.supabase.service
-      .from('event_programme_blocks')
-      .delete()
-      .eq('event_id', eventId)
-      .not('id', 'in', `(${keptIds.join(',')})`);
-    if (pruneError) throw databaseFailed('the write of event_programme_blocks', pruneError);
-
-    const read = await blockReader(this.supabase.service, eventId);
-    return (data ?? []).map((r) => read(r as Record<string, unknown>));
+    const { data: answer, error } = await this.supabase.service.rpc('save_programme', {
+      p_event: eventId,
+      p_seen: dto.seen.map((b) => this.barColumns(b)),
+      p_bars: dto.blocks.map((b, i) => this.toBlockRow(b, i, stored)),
+    });
+    if (error) throw databaseFailed('the call of save_programme', error);
+    if (answer === 'changed') {
+      throw new ConflictException({
+        message: 'Somebody changed the programme since you opened it. Reload it.',
+        code: PROGRAMME_CHANGED_CODE,
+      });
+    }
+    return this.readBlocks(eventId);
   }
 
   // ── Reset everything ───────────────────────────────────────────────────────

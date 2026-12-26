@@ -14,29 +14,32 @@ const BAR = '00000000-0000-4000-8000-000000000001';
 
 /** The one stored bar: Suggest's lunch, unless the test hands another. */
 function service(bar: Record<string, unknown> = {}) {
-  const db = mockSupabase({
-    tournaments: { rows: [] },
-    workshops: { rows: [] },
-    event_programme_blocks: {
-      rows: [
-        {
-          id: BAR,
-          event_id: EVENT,
-          day_index: 0,
-          sort_order: 0,
-          block_type: 'break',
-          label: null,
-          name_kind: 'lunch',
-          lice_count: 0,
-          start_time: '12:00:00',
-          end_time: '13:00:00',
-          ...bar,
-        },
-      ],
-      returning: { id: BAR },
+  const db = mockSupabase(
+    {
+      tournaments: { rows: [] },
+      workshops: { rows: [] },
+      event_programme_blocks: {
+        rows: [
+          {
+            id: BAR,
+            event_id: EVENT,
+            day_index: 0,
+            sort_order: 0,
+            block_type: 'break',
+            label: null,
+            name_kind: 'lunch',
+            lice_count: 0,
+            start_time: '12:00:00',
+            end_time: '13:00:00',
+            ...bar,
+          },
+        ],
+        returning: { id: BAR },
+      },
+      phases: { rows: [] },
     },
-    phases: { rows: [] },
-  });
+    { save_programme: () => ({ data: 'saved', error: null }) },
+  );
   const programme = new ProgrammeService(
     db as never,
     { assertOrgRole: vi.fn().mockResolvedValue(undefined) } as never,
@@ -64,10 +67,10 @@ const LUNCH = {
 describe('a block named at display (ruling 85)', () => {
   it('Save keeps a bar with no name its kind', async () => {
     const { db, programme } = service();
-    const [saved] = await programme.saveBlocks(EVENT, { blocks: [LUNCH] }, 'u1');
-    expect(writesTo(db, 'event_programme_blocks')[0]?.row).toEqual([
-      expect.objectContaining({ label: null, name_kind: 'lunch' }),
-    ]);
+    const [saved] = await programme.saveBlocks(EVENT, { blocks: [LUNCH], seen: [] }, 'u1');
+    expect(db.rpc.mock.calls[0]![1]).toMatchObject({
+      p_bars: [{ label: null, name_kind: 'lunch' }],
+    });
     expect(saved).toMatchObject({ label: null, nameKind: 'lunch' });
     expect(englishName(saved!)).toBe('Lunch break');
   });

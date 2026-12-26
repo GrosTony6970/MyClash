@@ -204,37 +204,41 @@ describe('Save keeps each bar its round', () => {
   };
 
   function saved(over: Record<string, unknown>) {
-    const supabase = mockSupabase({
-      event_programme_blocks: {
-        rows: [{ id: BAR_ID, event_id: EVENT, competition_round: 2 }],
-        returning: (row) => row,
+    const supabase = mockSupabase(
+      {
+        event_programme_blocks: {
+          rows: [
+            {
+              id: BAR_ID,
+              event_id: EVENT,
+              competition_round: 2,
+              start_time: '13:30:00',
+              end_time: '16:00:00',
+            },
+          ],
+        },
+        tournaments: { rows: [{ id: sent.competitionId, event_id: EVENT }] },
+        // The drawn parts, for the "estimated" mark of the answer (S4): none.
+        phases: { rows: [] },
       },
-      tournaments: { rows: [{ id: sent.competitionId, event_id: EVENT }] },
-      // The drawn parts, for the "estimated" mark of the answer (S4): none.
-      phases: { rows: [] },
-    });
+      { save_programme: () => ({ data: 'saved', error: null }) },
+    );
     return {
       supabase,
-      save: service(supabase).saveBlocks(EVENT, { blocks: [{ ...sent, ...over }] }, 'u'),
+      save: service(supabase).saveBlocks(EVENT, { blocks: [{ ...sent, ...over }], seen: [] }, 'u'),
     };
   }
 
   it("a page that sends no round keeps round 2's bar on round 2", async () => {
     const { supabase, save } = saved({});
     await save;
-    const [upsert] = supabase.writes.filter((w) => w.table === 'event_programme_blocks');
-    expect((upsert!.row as Array<Record<string, unknown>>)[0]).toMatchObject({
-      competition_round: 2,
-    });
+    expect(supabase.rpc.mock.calls[0]![1]).toMatchObject({ p_bars: [{ competition_round: 2 }] });
   });
 
   it('a round sent is written', async () => {
     const { supabase, save } = saved({ competitionRound: 3 });
     await save;
-    const [upsert] = supabase.writes.filter((w) => w.table === 'event_programme_blocks');
-    expect((upsert!.row as Array<Record<string, unknown>>)[0]).toMatchObject({
-      competition_round: 3,
-    });
+    expect(supabase.rpc.mock.calls[0]![1]).toMatchObject({ p_bars: [{ competition_round: 3 }] });
   });
 
   it('a round on a bar that is not a Pools bar is refused', async () => {

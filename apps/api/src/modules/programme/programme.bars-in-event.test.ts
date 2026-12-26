@@ -37,25 +37,32 @@ function seeded(
     { data: { id: 'bar-new', event_id: EVENT, start_time: '09:00', end_time: '10:00' } },
   ],
 ) {
-  return mockSupabase({
-    tournaments: {
-      rows: [
-        { id: OWN_TOURNAMENT, event_id: EVENT },
-        { id: FOREIGN_TOURNAMENT, event_id: 'event-2' },
-      ],
+  return mockSupabase(
+    {
+      tournaments: {
+        rows: [
+          { id: OWN_TOURNAMENT, event_id: EVENT },
+          { id: FOREIGN_TOURNAMENT, event_id: 'event-2' },
+        ],
+      },
+      workshops: {
+        rows: [
+          { id: OWN_WORKSHOP, event_id: EVENT },
+          { id: FOREIGN_WORKSHOP, event_id: 'event-2' },
+        ],
+      },
+      event_programme_blocks: bars,
+      event_programme_configs: { data: { config_json: PROGRAMME_CONFIG_DEFAULTS }, error: null },
+      // The drawn parts, for the "estimated" mark of the answer (S4): none.
+      phases: { rows: [] },
     },
-    workshops: {
-      rows: [
-        { id: OWN_WORKSHOP, event_id: EVENT },
-        { id: FOREIGN_WORKSHOP, event_id: 'event-2' },
-      ],
-    },
-    event_programme_blocks: bars,
-    event_programme_configs: { data: { config_json: PROGRAMME_CONFIG_DEFAULTS }, error: null },
-    // The drawn parts, for the "estimated" mark of the answer (S4): none.
-    phases: { rows: [] },
-  });
+    { save_programme: () => ({ data: 'saved', error: null }) },
+  );
 }
+
+/** The bars the save sent to `save_programme` (0356). */
+const barsSent = (supabase: ReturnType<typeof seeded>) =>
+  (supabase.rpc.mock.calls[0]![1] as { p_bars: Array<Record<string, unknown>> }).p_bars;
 
 /** The service, with the org-role check stubbed: authorization has its own suite. */
 function programme(supabase: ReturnType<typeof seeded>): ProgrammeService {
@@ -100,11 +107,11 @@ describe('saveBlocks', () => {
     const supabase = seeded();
     const bars = [competitionBar(OWN_TOURNAMENT), competitionBar(FOREIGN_TOURNAMENT, 'bar-2')];
 
-    await expect(programme(supabase).saveBlocks(EVENT, { blocks: bars }, CALLER)).rejects.toThrow(
-      'Every Tournament must belong to this event',
-    );
+    await expect(
+      programme(supabase).saveBlocks(EVENT, { blocks: bars, seen: [] }, CALLER),
+    ).rejects.toThrow('Every Tournament must belong to this event');
 
-    expect(writesTo(supabase, 'event_programme_blocks')).toEqual([]);
+    expect(supabase.rpc).not.toHaveBeenCalled();
     expect(selectsFor(supabase.from, 'tournaments')).toEqual(['id']);
     expect(filtersFor(supabase.from, 'tournaments', 'eq')).toEqual([['event_id', EVENT]]);
     expect(filtersFor(supabase.from, 'tournaments', 'in')).toEqual([
@@ -116,25 +123,23 @@ describe('saveBlocks', () => {
     const supabase = seeded();
     const bars = [competitionBar(OWN_TOURNAMENT), workshopBar(FOREIGN_WORKSHOP)];
 
-    await expect(programme(supabase).saveBlocks(EVENT, { blocks: bars }, CALLER)).rejects.toThrow(
-      'Every Workshop must belong to this event',
-    );
+    await expect(
+      programme(supabase).saveBlocks(EVENT, { blocks: bars, seen: [] }, CALLER),
+    ).rejects.toThrow('Every Workshop must belong to this event');
 
-    expect(writesTo(supabase, 'event_programme_blocks')).toEqual([]);
+    expect(supabase.rpc).not.toHaveBeenCalled();
     expect(selectsFor(supabase.from, 'workshops')).toEqual(['id']);
     expect(filtersFor(supabase.from, 'workshops', 'eq')).toEqual([['event_id', EVENT]]);
     expect(filtersFor(supabase.from, 'workshops', 'in')).toEqual([['id', [FOREIGN_WORKSHOP]]]);
   });
 
   it("writes bars that name the Event's own Tournament and Workshop", async () => {
-    const supabase = seeded({ rows: [], returning: (row) => row });
+    const supabase = seeded({ rows: [] });
     const bars = [competitionBar(OWN_TOURNAMENT), workshopBar(OWN_WORKSHOP)];
 
-    await programme(supabase).saveBlocks(EVENT, { blocks: bars }, CALLER);
+    await programme(supabase).saveBlocks(EVENT, { blocks: bars, seen: [] }, CALLER);
 
-    const [upsert] = writesTo(supabase, 'event_programme_blocks');
-    expect(upsert?.op).toBe('upsert');
-    expect(upsert?.row).toEqual([
+    expect(barsSent(supabase)).toEqual([
       expect.objectContaining({ competition_id: OWN_TOURNAMENT, workshop_id: null }),
       expect.objectContaining({ competition_id: null, workshop_id: OWN_WORKSHOP }),
     ]);
@@ -148,19 +153,23 @@ describe('saveBlocks and the bars it names by id', () => {
 
   /** Saves the bars over the two stored ones, both of pool round 2, and answers the rows written. */
   async function save(bars: Bar[]) {
-    const stored = (id: string, event_id: string) => ({ id, event_id, competition_round: 2 });
+    const stored = (id: string, event_id: string) => ({
+      id,
+      event_id,
+      competition_round: 2,
+      start_time: '09:00:00',
+      end_time: '10:00:00',
+    });
     const supabase = seeded({
       rows: [stored(OWN_BAR, EVENT), stored(FOREIGN_BAR, 'event-2')],
-      returning: (row) => row,
     });
-    await programme(supabase).saveBlocks(EVENT, { blocks: bars }, CALLER);
-    const [upsert, prune] = writesTo(supabase, 'event_programme_blocks');
-    const rows = upsert!.row as Array<{ id: string; event_id: string; competition_round: number }>;
-    return { supabase, rows, prune: prune! };
+    await programme(supabase).saveBlocks(EVENT, { blocks: bars, seen: [] }, CALLER);
+    const rows = barsSent(supabase) as Array<{ id: string; competition_round: number }>;
+    return { supabase, rows };
   }
 
   it("gives another Event's id a new bar of this Event, and keeps the other ids", async () => {
-    const { supabase, rows, prune } = await save(
+    const { supabase, rows } = await save(
       [OWN_BAR, FOREIGN_BAR, NEW_BAR].map((id) => competitionBar(OWN_TOURNAMENT, id)),
     );
 
@@ -169,15 +178,11 @@ describe('saveBlocks and the bars it names by id', () => {
     expect(added!.id).toBe(NEW_BAR);
     expect(foreign!.id).toMatch(/^[0-9a-f-]{36}$/);
     expect(foreign!.id).not.toBe(FOREIGN_BAR);
-    expect(rows.every((row) => row.event_id === EVENT)).toBe(true);
+    // The Event is the call's, never a bar's: the function writes no other one.
+    expect(supabase.rpc.mock.calls[0]![1]).toMatchObject({ p_event: EVENT });
+    expect(rows.some((row) => 'event_id' in row)).toBe(false);
     // Its round is not read off the other Event's bar.
     expect(rows.map((row) => row.competition_round)).toEqual([2, 1, 1]);
-    // What the save drops is what it did not write, of this Event alone.
-    expect(prune.op).toBe('delete');
-    expect(prune.filters).toEqual([
-      { method: 'eq', args: ['event_id', EVENT] },
-      { method: 'not', args: ['id', 'in', `(${rows.map((row) => row.id).join(',')})`] },
-    ]);
     expect(selectsFor(supabase.from, 'event_programme_blocks')[0]).toBe(
       'id, event_id, competition_round',
     );

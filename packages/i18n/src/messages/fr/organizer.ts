@@ -3425,6 +3425,9 @@ export const organizer = {
         eliminationBouts: 'Combats de tableau plus courts de {value} min',
         finalsBouts: 'Combats de finale plus courts de {value} min',
       },
+      programmeChanged:
+        "Quelqu'un a modifié le programme depuis que vous l'avez ouvert : rien n'a été enregistré. Vos modifications sont encore à l'écran. Rechargez pour voir le nouveau programme : vos modifications disparaîtront alors.",
+      reloadProgramme: 'Recharger le programme',
       suggestConfirmTitle: 'Remplacer le programme ?',
       suggestConfirmDescription:
         'MyClash écrit un nouveau programme à la place de celui-ci. Blocs qui disparaissent : {count}, avec leurs noms, couleurs et horaires. Cette action est irréversible. Les matchs déjà placés sur la grille des lices ne bougent pas.',

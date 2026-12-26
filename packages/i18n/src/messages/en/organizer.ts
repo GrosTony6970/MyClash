@@ -3454,6 +3454,9 @@ export const organizer = {
         eliminationBouts: 'Bracket bouts {value} min shorter',
         finalsBouts: 'Finals bouts {value} min shorter',
       },
+      programmeChanged:
+        'Someone changed the programme since you opened it, so nothing was saved. Your edits are still on this screen. Reload to see the new programme: your edits then go away.',
+      reloadProgramme: 'Reload the programme',
       suggestConfirmTitle: 'Replace the programme?',
       suggestConfirmDescription:
         'MyClash writes a new programme in the place of this one. Bars that go away: {count}, with their names, colours and times. This cannot be undone. Matches already on the lice grid do not move.',

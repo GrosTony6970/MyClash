@@ -12727,6 +12727,27 @@ export interface components {
         endTime: string;
         colorHex?: string | null;
       }[];
+      seen: {
+        id: string;
+        dayIndex: number;
+        sortOrder: number;
+        /** @enum {string} */
+        blockType: 'admin' | 'competition' | 'workshop' | 'break';
+        label: string | null;
+        /** @enum {string|null} */
+        nameKind?: 'registration' | 'referee_meeting' | 'lunch' | 'break' | null;
+        /** Format: uuid */
+        competitionId?: string | null;
+        /** @enum {string|null} */
+        competitionPhase?: 'pool' | 'swiss' | 'bracket' | 'finals' | null;
+        competitionRound?: number;
+        /** Format: uuid */
+        workshopId?: string | null;
+        liceCount: number;
+        startTime: string;
+        endTime: string;
+        colorHex?: string | null;
+      }[];
     };
     ProgrammeConfigDto: {
       /** @default 08:00 */

@@ -21,7 +21,7 @@ import { englishName } from './block-row';
 import { ProgrammeService, decidePoolAffinity } from './programme.service';
 import { OwnWordsError } from '../../common/log-reason';
 import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
-import type { ProgrammeConfigDto, SaveProgrammeDto } from './dto/programme.dto';
+import type { ProgrammeConfigDto } from './dto/programme.dto';
 import { PROGRAMME_CONFIG_DEFAULTS } from './dto/programme.dto';
 import {
   DEFAULT_SWISS_POINTS,
@@ -123,15 +123,6 @@ function sheetChain(config?: Record<string, unknown>) {
   return makeChain({ data: config ? { config_json: config } : null, error: null });
 }
 
-/**
- * One read of the two `saveBlocks` opens with when its bars name a Tournament
- * and a Workshop, as `programmeDto()`'s do: the named id comes back as this
- * Event's. The refusal itself is tested in programme.bars-in-event.test.ts.
- */
-function ownBarRead() {
-  return makeChain({ data: [{ id: 'own' }], error: null });
-}
-
 /** A config that actually satisfies swissConfigSchema — the estimate parses it,
  *  and an unparseable one silently counts zero Swiss bouts. */
 const SWISS_CONFIG: SwissConfig = {
@@ -165,66 +156,6 @@ const SUGGEST_DTO: ProgrammeConfigDto = {
 function timeToMinutes(hhmm: string): number {
   const [h, m] = hhmm.split(':').map(Number);
   return (h ?? 0) * 60 + (m ?? 0);
-}
-
-function programmeDto(overrides: Partial<SaveProgrammeDto> = {}): SaveProgrammeDto {
-  return {
-    blocks: [
-      {
-        id: 'new-admin',
-        dayIndex: 0,
-        sortOrder: 0,
-        blockType: 'admin',
-        label: 'Registration',
-        competitionId: null,
-        competitionPhase: null,
-        workshopId: null,
-        liceCount: 0,
-        startTime: '08:00',
-        endTime: '09:00',
-      },
-      {
-        id: 'new-break',
-        dayIndex: 0,
-        sortOrder: 1,
-        blockType: 'break',
-        label: 'Break',
-        competitionId: null,
-        competitionPhase: null,
-        workshopId: null,
-        liceCount: 0,
-        startTime: '09:00',
-        endTime: '09:15',
-      },
-      {
-        id: 'new-workshop',
-        dayIndex: 0,
-        sortOrder: 2,
-        blockType: 'workshop',
-        label: 'Workshop',
-        competitionId: null,
-        competitionPhase: null,
-        workshopId: '00000000-0000-0000-0000-000000000001',
-        liceCount: 0,
-        startTime: '09:15',
-        endTime: '10:15',
-      },
-      {
-        id: 'new-competition',
-        dayIndex: 0,
-        sortOrder: 3,
-        blockType: 'competition',
-        label: 'Longsword - Pools',
-        competitionId: '00000000-0000-0000-0000-000000000002',
-        competitionPhase: 'pool',
-        workshopId: null,
-        liceCount: 2,
-        startTime: '10:15',
-        endTime: '11:15',
-      },
-    ],
-    ...overrides,
-  };
 }
 
 /** A bracket match row as PostgREST returns it to loadBracketMatches. */
@@ -351,153 +282,6 @@ describe('ProgrammeService', () => {
     expect(blocks).toHaveLength(1);
     expect(blocks[0]!.startTime).toBe('08:00');
     expect(blocks[0]!.endTime).toBe('09:00');
-  });
-
-  it('saves auto-suggested non-competition blocks', async () => {
-    const deleteChain = makeChain({ data: null, error: null });
-    const upsertChain = makeChain({
-      data: [
-        {
-          id: 'saved-admin',
-          event_id: 'event-1',
-          day_index: 0,
-          sort_order: 0,
-          block_type: 'admin',
-          label: 'Registration',
-          competition_id: null,
-          competition_phase: null,
-          workshop_id: null,
-          lice_count: 0,
-          start_time: '08:00',
-          end_time: '09:00',
-          generated_at: null,
-        },
-      ],
-      error: null,
-    });
-    // Upsert FIRST, prune second — the order that keeps the previous
-    // programme intact when the write is refused. Before either, the bars'
-    // Tournament and Workshop are read back as this Event's.
-    fromMock
-      .mockReturnValueOnce(ownBarRead())
-      .mockReturnValueOnce(ownBarRead())
-      .mockReturnValueOnce(upsertChain)
-      .mockReturnValueOnce(deleteChain);
-
-    const saved = await service.saveBlocks('event-1', programmeDto(), CALLER);
-
-    expect(saved).toHaveLength(1);
-    expect(upsertChain.upsert).toHaveBeenCalledWith(
-      expect.arrayContaining([
-        expect.objectContaining({ block_type: 'admin' }),
-        expect.objectContaining({ block_type: 'break' }),
-        expect.objectContaining({ block_type: 'workshop' }),
-      ]),
-      { onConflict: 'id' },
-    );
-  });
-
-  /**
-   * `PUT /programme` is what the planner calls on every save, and it used to
-   * DELETE the event's blocks before inserting the replacements. Any insert
-   * failure therefore left the event with NO programme at all and answered
-   * 400 — the day plan destroyed by the act of saving it.
-   */
-  describe('saveBlocks cannot destroy the programme it is replacing', () => {
-    it('does not delete anything when the write is refused', async () => {
-      quietFailedCalls();
-      const upsertChain = makeChain({
-        data: null,
-        error: { code: '40P01', message: 'deadlock detected' },
-      });
-      const deleteChain = makeChain({ data: null, error: null });
-      fromMock
-        .mockReturnValueOnce(ownBarRead())
-        .mockReturnValueOnce(ownBarRead())
-        .mockReturnValueOnce(upsertChain)
-        .mockReturnValueOnce(deleteChain);
-
-      const answer = await service
-        .saveBlocks('event-1', programmeDto(), CALLER)
-        .catch((e: unknown) => e);
-      expect(answer).toBeInstanceOf(OwnWordsError);
-      expect((answer as Error).message).toBe(
-        'the write of event_programme_blocks: deadlock_detected (40P01)',
-      );
-
-      // The point of the slice: the previous programme is still there.
-      expect(deleteChain.delete).not.toHaveBeenCalled();
-    });
-
-    /**
-     * The client mints a block id with `crypto.randomUUID()` and falls back to
-     * `tmp-…` when that is unavailable — which is what happens on a non-secure
-     * origin. The old guard only skipped ids starting `new-`, so a `tmp-` id
-     * went into a `uuid` column, the insert failed on the cast, and the
-     * delete had already run.
-     */
-    it('mints a fresh id for a client id that is not a UUID', async () => {
-      const upsertChain = makeChain({ data: [], error: null });
-      fromMock.mockReturnValueOnce(upsertChain).mockReturnValueOnce(makeChain({ error: null }));
-
-      await service.saveBlocks(
-        'event-1',
-        programmeDto({
-          blocks: [{ ...programmeDto().blocks[0]!, id: `tmp-${Date.now()}-abc` }],
-        }),
-        CALLER,
-      );
-
-      const rows = upsertChain.upsert.mock.calls[0]?.[0] as Array<{ id: string }>;
-      expect(rows[0]?.id).toMatch(
-        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
-      );
-    });
-
-    it('keeps a UUID the client sent, so an edit updates the row it names', async () => {
-      const existingId = '3f2504e0-4f89-41d3-9a0c-0305e82c3301';
-      const upsertChain = makeChain({ data: [], error: null });
-      fromMock
-        .mockReturnValueOnce(makeChain({ data: [], error: null })) // the bars it names
-        .mockReturnValueOnce(upsertChain)
-        .mockReturnValueOnce(makeChain({ error: null }));
-
-      await service.saveBlocks(
-        'event-1',
-        programmeDto({ blocks: [{ ...programmeDto().blocks[0]!, id: existingId }] }),
-        CALLER,
-      );
-
-      const rows = upsertChain.upsert.mock.calls[0]?.[0] as Array<{ id: string }>;
-      expect(rows[0]?.id).toBe(existingId);
-    });
-
-    it('prunes only the rows the new programme did not keep', async () => {
-      const existingId = '3f2504e0-4f89-41d3-9a0c-0305e82c3301';
-      const upsertChain = makeChain({ data: [], error: null });
-      const deleteChain = makeChain({ data: null, error: null });
-      fromMock
-        .mockReturnValueOnce(makeChain({ data: [], error: null })) // the bars it names
-        .mockReturnValueOnce(upsertChain)
-        .mockReturnValueOnce(deleteChain);
-
-      await service.saveBlocks(
-        'event-1',
-        programmeDto({ blocks: [{ ...programmeDto().blocks[0]!, id: existingId }] }),
-        CALLER,
-      );
-
-      expect(deleteChain.delete).toHaveBeenCalled();
-      expect(deleteChain.not).toHaveBeenCalledWith('id', 'in', `(${existingId})`);
-    });
-
-    it('still clears the programme when the operator saves an empty one', async () => {
-      const deleteChain = makeChain({ data: null, error: null });
-      fromMock.mockReturnValueOnce(deleteChain);
-
-      await expect(service.saveBlocks('event-1', { blocks: [] }, CALLER)).resolves.toEqual([]);
-      expect(deleteChain.delete).toHaveBeenCalled();
-    });
   });
 
   it('creates a single programme block and returns it mapped (next sort_order on the day)', async () => {

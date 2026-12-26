@@ -104,6 +104,9 @@ export interface FitProposal {
   enough: boolean;
 }
 
+/** The `code` of the 409 that refuses a programme saved over what somebody else changed (ruling 1859). */
+export const PROGRAMME_CHANGED_CODE = 'programme_changed';
+
 export interface ProgrammeSuggestion {
   blocks: ProgrammeBlock[];
   warnings: BlockWarning[];

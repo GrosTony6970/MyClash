@@ -144,9 +144,14 @@ const programmeBlockSchema = z
   .refine(named.check, named.refusal);
 export class ProgrammeBlockDto extends createZodDto(programmeBlockSchema) {}
 
+/** Far more bars than a programme has. */
+const MAX_BARS = 1000;
+
 const saveProgrammeSchema = z
   .object({
-    blocks: z.array(programmeBlockSchema),
+    blocks: z.array(programmeBlockSchema).max(MAX_BARS),
+    // The bars as the planner read them: a save over what somebody else changed since is refused.
+    seen: z.array(programmeBlockSchema).max(MAX_BARS),
   })
   .strict();
 export class SaveProgrammeDto extends createZodDto(saveProgrammeSchema) {}
