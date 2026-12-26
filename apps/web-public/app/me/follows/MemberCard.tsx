@@ -99,7 +99,7 @@ export function MemberCard({
                 {Array.from({ length: 4 }).map((_, i) => (
                   <div
                     key={i}
-                    className="h-14 animate-pulse rounded-lg border border-border bg-background"
+                    className="h-14 motion-safe:animate-pulse rounded-lg border border-border bg-background"
                   />
                 ))}
               </div>

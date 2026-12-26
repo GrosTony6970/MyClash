@@ -4441,6 +4441,38 @@ to 1799 is this one's.
 | 1763   | The privacy text says what the phone keeps and when it goes, with a new version: every account is asked to accept it again.                                    |
 | 1764   | What our own web servers read to draw a page is not counted by the API's limit per address: all visitors shared 120 Event page views a minute.                 |
 
+### Rulings — operator, 2026-12-25: the motion layer, five moments that move
+
+Taken while the design was written, and approved with it on 2026-12-25. The operator decided 1801 to
+1803, 1812, 1813 and 1816, and 1818 on 2026-12-26, while the first slice was built; the others are
+calls of the designer, which the operator may overturn one by one. Spec: `docs/superpowers/specs/2026-12-25-motion-layer-design.md` (its letters are in the
+second column, with the reason of each call).
+**Rulings 1801 to 1899 belong to the track "motion and moments" of 2026-12-25**: 1801 to 1819 this
+piece, 1820 to 1849 the ceremony screen, 1850 to 1879 the recap, 1880 to 1899 replay and share.
+
+| Ruling | Spec | Ruling                                                                                                                                                                                                       |
+| ------ | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1801   | A    | The UI gets a small shared motion layer, not a new design language. `DESIGN.md` keeps the printed booklet.                                                                                                   |
+| 1802   | B    | Four moments move: a score and a new Exchange, a new order in the standings, a name that advances in the bracket, live cards that come and go.                                                               |
+| 1803   | C    | It moves in the public app, on the TV screens, and in the same shared parts where the organisers' app uses them.                                                                                             |
+| 1804   | D    | On the bracket, the name slides into its new card. It does not fly across the board: the two cards are often not on screen together.                                                                         |
+| 1805   | E    | The pad's scoring screen gets none of the moments.                                                                                                                                                           |
+| 1806   | F    | The entrance of windows, side panels and toasts has one owner, the shared file. The staff app switches it off as a whole, by one written rule, never part by part.                                           |
+| 1807   | G    | Between pages, only the three openings of 1813 move. They are the last slice, start with a proof, and are dropped alone if the proof fails.                                                                  |
+| 1808   | H    | A spinner keeps turning under "less motion"; a pulse stops. One pulse keeps pulsing, as a written exception: the pad's clock (`MatchClock.tsx`).                                                             |
+| 1809   | I    | A row that leaves the Exchange list (an undo, a void) vanishes at once. Only the live cards fade out.                                                                                                        |
+| 1810   | J    | No switch, per Event or per person, other than the device's own "less motion" setting.                                                                                                                       |
+| 1811   | K    | `DESIGN.md` gains one rule: motion shows that something changed, and never decorates. Nothing loops, except a live dot and a spinner.                                                                        |
+| 1812   | L    | A richer technique is allowed when it does not make a page heavy.                                                                                                                                            |
+| 1813   | M    | A fifth moment: a card opens into its page. A live card into the bout's page, a Tournament card into the Tournament's page, a fighter's line into the fighter's page. No other page change fades.            |
+| 1814   | N    | A number that restarts does not tick, and a list that is replaced does not enter. The tick and the entrance belong to one bout and one duel.                                                                 |
+| 1815   | O    | "The page opened" ends when the surface's first read has landed, not at first paint. Until then every change is drawn still.                                                                                 |
+| 1816   | P    | In the staff app, windows and toasts keep appearing at once: the scoring screen, the check-in desk and the gear check alike. They fade in the public app and the organisers' app.                            |
+| 1817   | Q    | A catch-up is not a moment. When more than three rows or cards arrive in one paint (a screen that comes back after a network gap), none of them enters.                                                      |
+| 1818   | —    | The exception of 1808 belongs to the clock the pad shows: its status dot (`StatusBadge` in `ScoringCenterControls`) pulses while the clock runs, also under "less motion". No screen draws `MatchClock.tsx`. |
+
+The sentence of 1811 left out the loading placeholder, which pulses too (`Skeleton`). `DESIGN.md` names it.
+
 ### Rulings — operator, 2026-12-13 to 2026-12-18: the multi-weapon team Tournament (the armoury)
 
 Lyon AMHE's team relay, where each Fighter rolls for her weapon before a Match. Taken from the

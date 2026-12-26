@@ -36,7 +36,7 @@ function LiveBadge({ paused = false }: { paused?: boolean }) {
   }
   return (
     <span className="inline-flex items-center gap-1.5 bg-danger text-danger-foreground text-xs font-bold px-2 py-0.5 rounded-full">
-      <span className="w-1.5 h-1.5 rounded-full bg-danger-foreground animate-pulse" />
+      <span className="w-1.5 h-1.5 rounded-full bg-danger-foreground motion-safe:animate-pulse" />
       {t('publicApp.live.badge')}
     </span>
   );

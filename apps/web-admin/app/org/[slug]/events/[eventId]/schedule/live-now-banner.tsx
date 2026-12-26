@@ -102,7 +102,7 @@ export function LiveNowBanner({ eventId }: { eventId: string }) {
         <div className="flex items-center gap-2">
           {anyRunning && (
             <span className="inline-flex items-center gap-1 bg-red-100 text-red-700 text-xs font-bold px-2 py-0.5 rounded-full">
-              <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse" />
+              <span className="w-1.5 h-1.5 rounded-full bg-red-500 motion-safe:animate-pulse" />
               {t('organizer.schedulePage.liveBanner.live')}
             </span>
           )}
@@ -135,7 +135,7 @@ export function LiveNowBanner({ eventId }: { eventId: string }) {
               </span>
               {ls.runningMatch ? (
                 <div className="flex items-center gap-2 min-w-0">
-                  <span className="flex-shrink-0 w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse" />
+                  <span className="flex-shrink-0 w-1.5 h-1.5 rounded-full bg-red-500 motion-safe:animate-pulse" />
                   <span className="font-semibold text-foreground flex-shrink-0">
                     {ls.runningMatch.roundCode}
                   </span>

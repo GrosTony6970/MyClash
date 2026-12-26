@@ -11,7 +11,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-import { blankComments, producersIn, judge, gate } from './check-css-vars.mjs';
+import { emptyScans, producersIn, judge, gate } from './check-css-vars.mjs';
+import { blankComments } from './lib/blank-comments.mjs';
 
 // ── The two rules ────────────────────────────────────────────────────────────
 
@@ -123,6 +124,9 @@ test('a var() READ is not mistaken for a declaration', () => {
 
 // ── The real repo ────────────────────────────────────────────────────────────
 
+/** The var() reads alone: `scanned` also holds the counts of the motion rules. */
+const readsOf = ({ summary }) => Number(summary.match(/OK: (\d+) var\(\) read/)[1]);
+
 test('the repo is clean, and the scan actually found something to check', () => {
   const result = gate.run({ argv: [] });
 
@@ -130,18 +134,37 @@ test('the repo is clean, and the scan actually found something to check', () => 
     result.findings.map((f) => f.message),
     [],
   );
-  // Anti-vacuity: `scanned` counts var() READS, so a broken matcher collapses it
-  // even though the file count would stay put. A repo-wide floor makes a
-  // silently-collapsed rule fail here rather than report a clean scan.
-  assert.equal(result.scanned > 100, true, `expected real var() reads, got ${result.scanned}`);
+  // Anti-vacuity: a broken matcher collapses the count of var() READS even though
+  // the file count would stay put. A repo-wide floor makes a silently-collapsed
+  // rule fail here rather than report a clean scan.
+  assert.ok(readsOf(result) > 100, `expected real var() reads, got ${readsOf(result)}`);
   assert.match(result.summary, /all resolve to a producer/);
 });
 
-test('scanned counts reads, not files', () => {
+test('the summary carries the motion counts', () => {
+  const { summary } = gate.run({ argv: [] });
+
+  assert.match(summary, /[1-9]\d* keyframe\(s\), [1-9]\d* motion class\(es\), [1-9]\d* pulse\(s\)/);
+});
+
+test('a scan that read nothing fails by name, whatever the other counts are', () => {
+  const full = { 'var() reads': 228, keyframes: 5, pulses: 29 };
+
+  assert.deepEqual(emptyScans(full), []);
+  for (const what of Object.keys(full)) {
+    const findings = emptyScans({ ...full, [what]: 0 });
+    assert.deepEqual(
+      findings.map((finding) => finding.message),
+      [`The scan found 0 ${what}: the scan is broken, not the repo clean.`],
+    );
+  }
+});
+
+test('the summary counts reads, not files', () => {
   const result = gate.run({ argv: [] });
   const files = Number(result.summary.match(/over (\d+) source file/)[1]);
 
-  assert.notEqual(result.scanned, files);
+  assert.notEqual(readsOf(result), files);
 });
 
 // ── Registration ─────────────────────────────────────────────────────────────

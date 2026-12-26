@@ -1,0 +1,88 @@
+/*
+ * MyClash shared motion: the one owner of every keyframe that a shared part plays. `theme.css`
+ * imports this file, so no app can have the tokens without the motion.
+ *
+ * Motion shows that something changed, and never decorates (DESIGN.md, "Layout and motion", which
+ * lists each class with its job and its length).
+ *
+ * Every rule sits inside the media query. For a person who asked their device for less motion the
+ * rules do not exist, so there is nothing to switch off.
+ *
+ * `pnpm quality:css-vars` holds this file: each rule that moves is inside the query, each keyframe is
+ * defined and played here, a part names each class, whole, and no app's stylesheet animates a class
+ * of a shared part or defines a keyframe of this file again.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  /* A window and a side panel: the page behind them dims. */
+  @keyframes dialog-backdrop-enter {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  .dialog-enter {
+    animation: dialog-backdrop-enter 120ms ease-out;
+  }
+
+  /* The window's card: fades in, rises 4px and grows to its size. */
+  @keyframes dialog-card-enter {
+    from {
+      opacity: 0;
+      transform: translateY(4px) scale(0.97);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+  .dialog-card-enter {
+    animation: dialog-card-enter 140ms ease-out;
+  }
+
+  /* The side panel (`Modal` placement `side`, ruling 912): slides in from the right. */
+  @keyframes sheet-enter {
+    from {
+      opacity: 0;
+      transform: translateX(24px);
+    }
+    to {
+      opacity: 1;
+      transform: translateX(0);
+    }
+  }
+  .sheet-enter {
+    animation: sheet-enter 180ms ease-out;
+  }
+
+  /* A toast: slides down into its place. */
+  @keyframes toast-enter {
+    from {
+      opacity: 0;
+      transform: translateY(-6px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+  .toast-enter {
+    animation: toast-enter 180ms ease-out;
+  }
+
+  /* `BulkActionBar`: slides up when the first row is selected. */
+  @keyframes bulk-bar-enter {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+  .bulk-bar-enter {
+    animation: bulk-bar-enter 200ms ease-out;
+  }
+}

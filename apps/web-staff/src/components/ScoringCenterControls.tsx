@@ -350,6 +350,7 @@ export function ScoringCenterControls({
         semantic={clockStatusSemantic(status)}
         surface={padScope}
         size="lg"
+        pulsesInLessMotion
       >
         {t(statusLabelKey('clock', status))}
       </StatusBadge>

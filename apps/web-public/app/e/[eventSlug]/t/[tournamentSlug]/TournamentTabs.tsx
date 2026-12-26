@@ -181,7 +181,6 @@ export function TournamentTabs({ defaultTab, tabs, colorToken }: Props) {
             id={`panel-${tab.key}`}
             aria-labelledby={`tab-${tab.key}`}
             hidden={!isActive}
-            className="motion-safe:animate-in motion-safe:fade-in motion-safe:duration-150"
           >
             {/* SR-only heading so screen-reader-by-heading workflows
                 don't skip from the page H1 straight to the cards

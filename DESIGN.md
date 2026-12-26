@@ -525,8 +525,24 @@ Every rule here is a **distinction**, not a taste. The Overview predicts most of
 
 - **Do** pick exactly one container width, with `mx-auto px-4 py-6 sm:px-6 lg:px-8`.
 - **Do** let every page open its own container. No shell pads its content region.
+- **Do** use motion to show that something changed, never to decorate. Nothing loops, except a live dot, a loading placeholder and a spinner. Paper does not move by itself, but a scorer's hand does turn the number.
+- **Do** put the new value on the screen at once: the answer is never late. A movement shows where the value came from, and nobody waits for it.
+- **Don't** move anything before the surface's first read has landed. Every surface reads once after it opens, and a page that opens is still.
 - **Do** keep motion between 120–420ms and wrap every animation in a `prefers-reduced-motion` guard.
+- **Do** put the class and the keyframe that a shared part plays in `packages/ui/src/motion.css`, which `theme.css` imports. An app's stylesheet holds only the motion of its own parts. A part writes the class name whole, never assembled from pieces: `pnpm quality:css-vars` reads the text.
+- **Do** write `motion-safe:animate-pulse`, never `animate-pulse` alone. Under "less motion" a pulse stops and a spinner (`animate-spin`) keeps turning: a spinner says "working", a frozen ring says "broken". One pulse has a written exception (ruling 1818): the status dot of the clock on the scoring pad, which pulses while the clock runs. It is a `StatusBadge` with `pulsesInLessMotion`, and nothing else passes that prop.
+- **In the staff app, windows, side panels, toasts and the selection bar appear at once** (ruling 1816). One rule in that app's stylesheet switches their entrances off, for the whole app, never part by part.
 - **Don't** tokenize the animation easing. The hand-written keyframes use the CSS keyword `ease-out` (`cubic-bezier(0,0,0.58,1)`); Tailwind's `--ease-out` is `cubic-bezier(0,0,0.2,1)`. They are different curves.
+
+The shared animations, all in `packages/ui/src/motion.css`:
+
+| Class               | Job                                                                 | Length |
+| ------------------- | ------------------------------------------------------------------- | ------ |
+| `dialog-enter`      | The page behind a window or a side panel dims                       | 120ms  |
+| `dialog-card-enter` | A window fades in, rises 4px and grows to its size                  | 140ms  |
+| `sheet-enter`       | A side panel slides in from the right                               | 180ms  |
+| `toast-enter`       | A toast slides down into its place                                  | 180ms  |
+| `bulk-bar-enter`    | The bar of the selected rows slides up when the first one is ticked | 200ms  |
 
 ### Content
 

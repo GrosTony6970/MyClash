@@ -307,7 +307,7 @@ export default function PersonProfilePage() {
       {live.length > 0 && (
         <section className="mb-6">
           <h2 className="text-xs font-semibold uppercase tracking-wider text-danger mb-3 flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-danger animate-pulse" />
+            <span className="w-2 h-2 rounded-full bg-danger motion-safe:animate-pulse" />
             {t('publicApp.fighterProfile.liveNow')}
           </h2>
           {live.map((m) => (

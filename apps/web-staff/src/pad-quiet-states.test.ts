@@ -45,4 +45,9 @@ describe('the clock', () => {
     expect(source).toContain('<StatusBadge\n        data-testid="clock-status"');
     expect(source).not.toMatch(/(?<![\w:-])animate-pulse(?![\w-])/);
   });
+
+  it('keeps that dot pulsing for less motion, the one exception (ruling 1818)', () => {
+    const [badge] = source.match(/<StatusBadge\n\s+data-testid="clock-status"[^>]*>/) ?? [];
+    expect(badge).toMatch(/\n\s+pulsesInLessMotion\n/);
+  });
 });

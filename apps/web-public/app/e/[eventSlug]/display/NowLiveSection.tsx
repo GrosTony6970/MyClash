@@ -109,7 +109,7 @@ function LiveCard({
             </span>
           ) : (
             <span className="inline-flex items-center gap-1.5 rounded-full bg-danger px-2 py-0.5 text-xs font-bold text-danger-foreground">
-              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-danger-foreground" />
+              <span className="h-1.5 w-1.5 motion-safe:animate-pulse rounded-full bg-danger-foreground" />
               {t('publicApp.live.badge')}
             </span>
           )}

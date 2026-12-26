@@ -439,7 +439,7 @@ export default function EventDetailPage() {
             ) : (
               <span
                 aria-hidden="true"
-                className="inline-block h-4 w-32 animate-pulse rounded bg-border"
+                className="inline-block h-4 w-32 motion-safe:animate-pulse rounded bg-border"
               />
             )}
           </div>
@@ -450,7 +450,7 @@ export default function EventDetailPage() {
           ) : (
             <span
               aria-label={t('organizer.eventHub.loadingEvent')}
-              className="mt-3 inline-block h-8 w-64 animate-pulse rounded-md bg-border"
+              className="mt-3 inline-block h-8 w-64 motion-safe:animate-pulse rounded-md bg-border"
             />
           )}
           {event && (

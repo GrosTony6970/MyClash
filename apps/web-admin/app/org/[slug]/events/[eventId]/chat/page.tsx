@@ -483,7 +483,7 @@ export default function EventChatPage() {
                 {(activity.length > 0 ? activity : [t('organizer.chat.thinking')]).map(
                   (line, i) => (
                     <p key={i} className="flex items-center gap-2 text-sm text-muted">
-                      <span className="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-accent" />
+                      <span className="h-1.5 w-1.5 shrink-0 motion-safe:animate-pulse rounded-full bg-accent" />
                       {line}
                     </p>
                   ),

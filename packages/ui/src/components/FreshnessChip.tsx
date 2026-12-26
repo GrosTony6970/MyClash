@@ -67,7 +67,7 @@ export function FreshnessChip({
           tone.dot,
           // Pulse only while something is actually happening. A pulsing dot on a
           // stale board reads as activity, which is the opposite of the truth.
-          alarming ? '' : 'animate-pulse',
+          alarming ? '' : 'motion-safe:animate-pulse',
         ]
           .join(' ')
           .trim()}

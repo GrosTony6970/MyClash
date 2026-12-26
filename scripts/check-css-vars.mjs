@@ -1,5 +1,12 @@
 /**
- * check-css-vars.mjs — every `var(--x)` resolves, and no read hides behind a fallback.
+ * check-css-vars.mjs — a name that a component borrows from a stylesheet has something behind it.
+ *
+ * It holds two rules of that one kind. Both catch a name that resolves to nothing, which no
+ * compiler, linter or browser reports:
+ *
+ *   - every `var(--x)` resolves, and no read hides behind a fallback (the rest of this comment);
+ *   - every animation class of a shared part has its keyframe in `packages/ui/src/motion.css`, and
+ *     every pulse stops for less motion (`lib/motion-rules.mjs`, with its own reasons).
  *
  * ── Why this gate exists ────────────────────────────────────────────────────
  * `var(--x, fallback)` has exactly two outcomes, and this repo has shipped both
@@ -31,7 +38,9 @@
  * ── Why `scanned` counts READS and not files ────────────────────────────────
  * A file count here would be ~2140 and would stay ~2140 if the `var(` matcher
  * broke, reporting a clean scan over nothing found. What can silently collapse
- * is the number of var() references actually resolved, so that is the count.
+ * is the number of var() references actually resolved, so that is the count. The
+ * keyframes, classes and pulses of the motion rules are added to it, and a zero in
+ * any one of them is a finding of its own (`emptyScans`).
  *
  * ── No exemption marker, on purpose ─────────────────────────────────────────
  * There are zero fallbacks in the repo and every one of the 29 variables read
@@ -44,32 +53,13 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { blankComments } from './lib/blank-comments.mjs';
 import { defineGate } from './lib/gate.mjs';
+import { motionCounts, motionFindings, readMotionSources } from './lib/motion-rules.mjs';
 import { walkRepoFiles, toRepoPath } from './lib/repo-scan.mjs';
 
 const ROOTS = ['apps', 'packages'];
 const SOURCE = /\.(tsx?|css)$/;
-
-/**
- * Blank out comments, preserving every newline.
- *
- * The line number is half of each finding, so a stripper that COLLAPSES a block
- * comment silently shifts every line after it — the first draft of this gate
- * reported a real defect at :315 that lives at :329. Block comments become the
- * same number of newlines they occupied; line comments are dropped only when
- * the line has no `://`, so a URL in a template literal survives.
- *
- * Comments must go at all because they discuss this syntax: theme.css explains
- * that `.shadow-sm` "never reads var(--shadow-sm)", and a scanner that reads
- * prose finds a variable nobody produces.
- */
-export function blankComments(src) {
-  return src
-    .replace(/\/\*[\s\S]*?\*\//g, (block) => block.replace(/[^\n]/g, ' '))
-    .split('\n')
-    .map((line) => (line.includes('://') ? line : line.replace(/\/\/.*$/, '')))
-    .join('\n');
-}
 
 const READ = /var\(\s*(--[\w-]+)\s*(?:,([^)]*))?\)/g;
 
@@ -158,26 +148,46 @@ export function judge({ reads, producers }) {
   return findings;
 }
 
+/** Each count that is zero, by name: `scanned` is a sum, and one rule's count would hide it there. */
+export function emptyScans(counts) {
+  return Object.entries(counts)
+    .filter(([, count]) => count === 0)
+    .map(([what]) => ({
+      message: `The scan found 0 ${what}: the scan is broken, not the repo clean.`,
+    }));
+}
+
 export const gate = defineGate({
   name: 'CSS custom properties',
   entry: import.meta.url,
   run: () => {
     const { reads, producers, files } = collect();
     const names = new Set(reads.map((read) => read.name));
+    const motion = readMotionSources();
+    const { keyframes, classes, pulses } = motionCounts(motion);
 
     return {
-      findings: judge({ reads, producers }),
-      scanned: reads.length,
+      findings: [
+        ...judge({ reads, producers }),
+        ...emptyScans({ 'var() reads': reads.length, keyframes, pulses }),
+        ...motionFindings(motion).map(({ message }) => ({ message })),
+      ],
+      scanned: reads.length + keyframes + classes + pulses,
       summary:
         `CSS custom properties OK: ${reads.length} var() read(s) across ${names.size} ` +
         `distinct propert(ies) all resolve to a producer, and none carries a fallback, ` +
-        `over ${files} source file(s).`,
+        `over ${files} source file(s).\n` +
+        `Shared motion OK: ${keyframes} keyframe(s), ${classes} motion class(es), ${pulses} pulse(s).`,
       remedy:
         'A fallback in var(--x, y) is wrong whichever way it resolves. If --x has no producer,\n' +
         'y is the shipped value wearing a safety net (D2, D11). If --x has one, y is dead code\n' +
         'that drifts from the token it claims to mirror (D5). Produce the property, or read it\n' +
         'bare — and if a component wants a token, prefer the utility (text-muted) over\n' +
-        'text-[var(--color-muted)], which the palette lint cannot see into.',
+        'text-[var(--color-muted)], which the palette lint cannot see into.\n\n' +
+        'Motion: packages/ui/src/motion.css owns every keyframe that a shared part plays. A class and\n' +
+        'its keyframe live there together, inside the no-preference media query, a part names the\n' +
+        'class whole, and no app redefines it. A pulse takes motion-safe:, so that it stops for a\n' +
+        'person who asked for less motion (DESIGN.md, "Layout and motion", holds the two exceptions).',
     };
   },
 });

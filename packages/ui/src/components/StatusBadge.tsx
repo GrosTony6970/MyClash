@@ -74,6 +74,11 @@ export interface StatusBadgeProps extends React.HTMLAttributes<HTMLSpanElement> 
   shape?: StatusPillShape;
   /** Legacy — old variant API. Mapped to a semantic internally. */
   variant?: StatusBadgeVariant;
+  /**
+   * The live dot keeps pulsing for a person who asked for less motion. The one exception to that
+   * rule (ruling 1818): the clock of the scoring pad passes it, and nothing else does.
+   */
+  pulsesInLessMotion?: boolean;
 }
 
 export const StatusBadge: React.FC<StatusBadgeProps> = ({
@@ -82,6 +87,7 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({
   size = 'md',
   shape = 'pill',
   variant,
+  pulsesInLessMotion = false,
   className = '',
   children,
   ...props
@@ -102,7 +108,11 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({
       {statusPillTone(resolved, surface).pulse && (
         <span
           aria-hidden="true"
-          className="mr-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-current motion-safe:animate-pulse"
+          className={
+            pulsesInLessMotion
+              ? 'mr-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-current animate-pulse'
+              : 'mr-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-current motion-safe:animate-pulse'
+          }
         />
       )}
       {children}

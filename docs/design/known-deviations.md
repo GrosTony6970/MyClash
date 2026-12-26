@@ -594,11 +594,31 @@ wrong.
 
 ---
 
-## D24 — motion without a reduced-motion guard, and keyframes only one app defines
+## D24 — FIXED: motion without a reduced-motion guard, and keyframes only one app defined
 
 **Rule broken:** Layout and motion — "wrap every animation in a `prefers-reduced-motion` guard".
 
-Two separate things.
+**Fixed on 2026-12-26, both parts** (rulings 1806, 1808, 1816 and 1818).
+
+- **The pulses.** The 15 unguarded `animate-pulse` took `motion-safe:`. One pulse is the written
+  exception: the status dot of the clock on the pad (`ScoringCenterControls`, a `StatusBadge` with
+  `pulsesInLessMotion`), which pulses while the clock runs. The spinners stay as they are: a spinner
+  keeps turning under "less motion", because a frozen ring says "broken". Both are now written in
+  `DESIGN.md`, "Layout and motion".
+- **The keyframes.** The five classes and their keyframes live in `packages/ui/src/motion.css`, which
+  `theme.css` imports, so every app has them. The staff app switches them off in one written rule
+  (`apps/web-staff/src/styles/globals.css`): there, windows and toasts appear at once on purpose.
+- **What holds it.** `pnpm quality:css-vars` fails on a pulse with no guard, on a class with no
+  keyframe or with no part that uses it, on a keyframe that nothing plays, on a movement outside the
+  media query, and on an app that animates a class of a shared part or defines its keyframe again.
+  `tests/a11y/motion-windows.spec.ts` opens a shared window in the public app and in the staff app.
+
+**What the text below had wrong.** Two of its three pad pulses were already guarded: the centre
+controls draw the shared `StatusBadge`, and the result overlay pulses a dot with `motion-safe:` (D35,
+D38, D40). The third, in `MatchClock.tsx`, is in a part that no screen draws (D40), and it pulsed
+while the clock ran, not at time-up. So the exception went to the clock that the pad shows.
+
+**What it was.** Two separate things.
 
 **Unguarded utilities.** 43 elements use Tailwind's `animate-pulse` or `animate-spin` with no
 `motion-safe:` prefix; 7 of them add `motion-reduce:animate-none`, which leaves about 36 that keep

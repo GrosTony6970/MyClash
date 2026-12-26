@@ -525,7 +525,7 @@ function MySchedule() {
                         </span>
                       ) : (
                         <span className="flex items-center gap-1 text-xs font-bold text-danger flex-shrink-0">
-                          <span className="w-1.5 h-1.5 rounded-full bg-danger animate-pulse" />
+                          <span className="w-1.5 h-1.5 rounded-full bg-danger motion-safe:animate-pulse" />
                           {t('publicApp.mySchedule.live')}
                         </span>
                       ))}
