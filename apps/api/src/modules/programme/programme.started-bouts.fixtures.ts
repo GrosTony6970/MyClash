@@ -108,6 +108,7 @@ function tables(bouts: SupabaseRow[], bars: SupabaseRow[], minRestMinutes: numbe
       rows: [
         { id: 'phase-1', tournament_id: 't-1', type: 'pool', round: 1 },
         { id: 'phase-br', tournament_id: 't-1', type: 'single_elim', round: 1, config_json: {} },
+        { id: 'phase-sw', tournament_id: 't-1', type: 'swiss', round: 1 },
         // Another Tournament's Pools, on the same pistes.
         { id: 'phase-2', tournament_id: 't-2', type: 'pool', round: 1 },
       ],

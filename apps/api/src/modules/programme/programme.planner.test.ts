@@ -117,6 +117,18 @@ describe('GET /programme/planner/* — the planner reads as the organiser (rulin
     expect(filtersFor(db.from, 'event_programme_blocks', 'eq')).toEqual([['event_id', 'e1']]);
   });
 
+  it('lists the bars by the clock: one added on the board is last in the list', async () => {
+    const at = (id: string, sort_order: number, start_time: string) => ({
+      ...bar(id, null),
+      sort_order,
+      start_time,
+    });
+    const rows = [at('finals', 1, '15:00:00'), at('lunch', 9, '12:00:00'), at('pools', 0, '09:00')];
+    seed({ event_programme_blocks: { rows } });
+    const blocks = await controller(signedIn('tok-member')).blocks();
+    expect(blocks.map((block) => block.id)).toEqual(['pools', 'lunch', 'finals']);
+  });
+
   it("gives a member of the Event's club the whole sheet and every Tournament, in list order", async () => {
     const read = await controller(signedIn('tok-member')).sheet();
 

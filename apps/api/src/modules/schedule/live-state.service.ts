@@ -222,6 +222,7 @@ export class LiveStateService {
       .select(BLOCK_ROW_SELECT)
       .eq('event_id', eventId)
       .eq('day_index', clock.dayIndex)
+      .order('start_time', { ascending: true })
       .order('sort_order', { ascending: true });
 
     const blocksData = await this.visibleRows(

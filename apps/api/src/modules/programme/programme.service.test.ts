@@ -934,7 +934,7 @@ describe('ProgrammeService', () => {
       )
       // (the bout write is the rpc: matchesScheduled is the count it answers,
       // not the scheduler's optimistic intent)
-      // realized-window sync: rewrite the competition block's end_time + lice_count
+      // realized-window sync: rewrite the competition block's end_time
       .mockReturnValueOnce(makeChain({ data: null, error: null }))
       .mockReturnValueOnce(makeChain({ data: null, error: null }));
 
@@ -1426,7 +1426,7 @@ describe('ProgrammeService', () => {
         }),
       )
       .mockReturnValueOnce(makeChain({ data: [{ id: 'match-1' }], error: null }))
-      // realized-window sync: rewrite the competition block's end_time + lice_count
+      // realized-window sync: rewrite the competition block's end_time
       .mockReturnValueOnce(makeChain({ data: null, error: null }))
       .mockReturnValueOnce(makeChain({ data: null, error: null }));
 
@@ -1443,7 +1443,7 @@ describe('ProgrammeService', () => {
     });
   });
 
-  it('rewrites the competition block end_time + lice_count from the realized schedule', async () => {
+  it('rewrites the competition block end_time from the realized schedule', async () => {
     // The planner estimates 10:00–10:30, but 8 distinct-fighter matches at
     // 5 min each on one lice actually run 40 min → rounds up to a 60-min
     // window (11:00) on a single lice. Generate must sync the block to that.
@@ -1513,9 +1513,9 @@ describe('ProgrammeService', () => {
 
     await service.generate('event-1', {}, CALLER);
 
-    // The block is first on its day, so its start stays 10:00; end + lice_count
+    // The block is first on its day, so its start stays 10:00; its end
     // sync to the realized run. (start_time is now always written by the pack.)
-    expect(syncPayload).toEqual({ start_time: '10:00', end_time: '11:00', lice_count: 1 });
+    expect(syncPayload).toEqual({ start_time: '10:00', end_time: '11:00' });
   });
 
   /**

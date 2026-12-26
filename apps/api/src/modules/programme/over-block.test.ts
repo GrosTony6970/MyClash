@@ -18,7 +18,14 @@ const EVENT = 'event-1';
 // A UUID: the stored sheet's Tournament rows refuse any other id, and a refused sheet answers null.
 const T = '00000000-0000-4000-8000-0000000000a1';
 
-const block = (phase: string, from: string, to: string, round = 1): SupabaseRow => ({
+const block = (
+  phase: string,
+  from: string,
+  to: string,
+  round = 1,
+  lice_count = 3,
+): SupabaseRow => ({
+  lice_count,
   id: `${phase}-${from}`,
   event_id: EVENT,
   competition_id: T,
@@ -74,8 +81,28 @@ describe('overBlockMinutes (ruling 76)', () => {
     const db = world([block('pool', '09:00', '09:20')]);
     expect(await overBlockMinutes(db.service as never, T, POOLS)).toEqual({ minutes: 10 });
     expect(selectsFor(db.from, 'event_programme_blocks')).toEqual([
-      'event_id, start_time, end_time, competition_round',
+      'event_id, start_time, end_time, competition_round, lice_count',
     ]);
+  });
+
+  it('counts no more pistes than the block has: Generate lays the bouts on those', async () => {
+    // Two Pools of three bouts, two pistes in the hall, and a block the organiser cut to one.
+    const twoPools = {
+      lices: { rows: HALLS.slice(0, 2) },
+      pools: {
+        rows: ['pool-1', 'pool-2'].map((id, i) => ({ id, phase_id: 'p1', sort_order: i })),
+      },
+      matches: {
+        rows: ['a1', 'a2', 'a3', 'b1', 'b2', 'b3'].map((id) => ({
+          ...poolBout(id),
+          pool_id: id < 'b' ? 'pool-1' : 'pool-2',
+        })),
+      },
+    };
+    const cut = world([block('pool', '09:00', '09:30', 1, 1)], twoPools);
+    expect(await overBlockMinutes(cut.service as never, T, POOLS)).toEqual({ minutes: 30 });
+    const both = world([block('pool', '09:00', '09:30', 1, 2)], twoPools);
+    expect(await overBlockMinutes(both.service as never, T, POOLS)).toBeNull();
   });
 
   it('they fit: nothing', async () => {

@@ -15,24 +15,18 @@ import { boutsBeforeRest } from '../schedule/lay-run';
  * A piste with fewer bouts but more Pools can be the busiest.
  *
  * `perPoolCounts` must be in the same order the scheduler assigns pools (pool
- * sort order). Pure: no I/O.
+ * sort order). Answers the minutes the busiest lice needs: its bouts × (length +
+ * gap), plus each Pool's rest. Pure: no I/O.
  */
-export interface PoolBottleneck {
-  /** Minutes the busiest lice needs: its bouts × (length + gap), plus each Pool's rest. */
-  minutes: number;
-  /** Lices actually occupied = min(pools, parallelLice). */
-  licesUsed: number;
-}
-
 export function poolBottleneckMinutes(
   perPoolCounts: number[],
   parallelLice: number,
   matchDurationMin: number,
   gapSec: number,
   restMin: number,
-): PoolBottleneck {
+): number {
   const pools = perPoolCounts.filter((c) => c > 0);
-  if (pools.length === 0 || parallelLice <= 0) return { minutes: 0, licesUsed: 0 };
+  if (pools.length === 0 || parallelLice <= 0) return 0;
 
   const licesUsed = Math.min(pools.length, parallelLice);
   const perMatchMin = matchDurationMin + gapSec / 60;
@@ -43,5 +37,5 @@ export function poolBottleneckMinutes(
     const rest = boutsBeforeRest(count) > 0 ? restMin : 0;
     perLice[i % licesUsed]! += count * perMatchMin + rest;
   });
-  return { minutes: Math.max(...perLice), licesUsed };
+  return Math.max(...perLice);
 }

@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { NEXT_DAY, at, bar, bout, fought, lunch, world } from './programme.started-bouts.fixtures';
 
 describe('The bars around the bouts that have started', () => {
-  it('ends a bar with its last bout, laid or fought, and keeps its pistes', async () => {
+  it('ends a bar with its last bout, laid or fought', async () => {
     const { press } = world(
       [fought('a1', 'l1', '09:00'), fought('b1', 'l1', '09:50'), bout('a2')],
       [bar({ end_time: '11:00' })],
     );
     expect((await press()).barWrites).toEqual([
-      { id: 'bar-1', row: { start_time: '09:00', end_time: '10:00', lice_count: 2 } },
+      { id: 'bar-1', row: { start_time: '09:00', end_time: '10:00' } },
     ]);
   });
 
@@ -152,7 +152,7 @@ describe('The bars around the bouts that have started', () => {
       [bar(), bar({ id: 'bar-2', day_index: 1, start_time: '10:00', end_time: '10:10' })],
     );
     expect((await press()).barWrites).toEqual([
-      { id: 'bar-2', row: { start_time: '10:00', end_time: '10:30', lice_count: 2 } },
+      { id: 'bar-2', row: { start_time: '10:00', end_time: '10:30' } },
     ]);
   });
 

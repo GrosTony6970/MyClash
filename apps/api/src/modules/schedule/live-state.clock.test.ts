@@ -77,6 +77,15 @@ describe("LiveStateService — the board reads the Event's clock", () => {
     expect(warn).not.toHaveBeenCalled();
   });
 
+  it('names as next the bar that starts first, not the first of the list', async () => {
+    const lunch = bar('lunch', 0, 9, 'Lunch', '12:00', '13:00');
+    const state = await boardAt('2026-11-07T15:00:00Z', 'America/New_York', [
+      ...NEW_YORK_BARS,
+      lunch,
+    ]);
+    expect(labels(state)).toEqual({ current: 'Pools', next: 'Lunch' });
+  });
+
   it("keeps today's programme at 20:00 in New York, after midnight UTC", async () => {
     const state = await boardAt('2026-11-08T01:00:00Z', 'America/New_York');
     expect(labels(state)).toEqual({ current: 'Finals', next: null });

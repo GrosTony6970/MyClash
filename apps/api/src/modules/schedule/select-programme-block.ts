@@ -54,7 +54,7 @@ export function boardClock(
  * `nowHHMM` is the Event's wall clock, from `boardClock`, and the comparison is
  * a string compare, which works because both sides are zero-padded 24h.
  *
- * Blocks are expected in `sort_order`; `next` is the first block starting after
+ * Blocks are expected by start time; `next` is the first block starting after
  * now, so an unsorted input yields an arbitrary-but-valid pick.
  */
 export function selectProgrammeBlocks<T extends BlockWindow>(

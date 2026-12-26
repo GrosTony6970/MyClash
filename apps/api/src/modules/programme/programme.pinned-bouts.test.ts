@@ -37,9 +37,7 @@ describe('Generate leaves a bout placed by hand', () => {
   it('and moves neither Lunch nor the end of the bar for it', async () => {
     const { press, bars } = world([bout('a1'), pinned('a2', 'l1', '16:00')], [bar(), lunch]);
     const { barWrites, result } = await press();
-    expect(barWrites).toEqual([
-      { id: 'bar-1', row: { start_time: '09:00', end_time: '09:30', lice_count: 2 } },
-    ]);
+    expect(barWrites).toEqual([{ id: 'bar-1', row: { start_time: '09:00', end_time: '09:30' } }]);
     expect(result.warnings).toEqual([]);
     expect(bars[1]!['start_time']).toBe('12:00');
   });
@@ -118,9 +116,7 @@ describe('Generate leaves a bout placed by hand', () => {
       const { laid, barWrites, result } = await press();
       expect(laid['final']!.startsWith(`${NEXT_DAY} 10:10`)).toBe(true);
       expect(laid['sf2']!.startsWith('09:00')).toBe(true);
-      expect(barWrites).toEqual([
-        { id: 'bar-1', row: { start_time: '09:00', end_time: '09:30', lice_count: 2 } },
-      ]);
+      expect(barWrites).toEqual([{ id: 'bar-1', row: { start_time: '09:00', end_time: '09:30' } }]);
       expect(result.warnings).toEqual([]);
     });
   });

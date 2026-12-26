@@ -5,8 +5,15 @@
 import { zonedDay } from '@myclash/time';
 import { isLiveStatus } from '@myclash/types';
 import { eventZone } from '../../common/event-clock';
-import type { PersonSchedule, RefereeSlot } from '../persons/public-schedule.service';
+import type {
+  PersonSchedule,
+  RefereeSlot,
+  ScheduleMatch,
+} from '../persons/public-schedule.service';
 import type { MyEventInfo, UpcomingItem } from './me-events.service';
+
+/** The Event of an item, as "Next up" names it. */
+type EventPart = Pick<UpcomingItem, 'eventId' | 'eventSlug' | 'eventName' | 'eventTimezone'>;
 
 /**
  * Anna fought in March and fights again today. A bout is still to come when it waits or is being
@@ -22,55 +29,53 @@ export function upcomingItems(
   const { zone } = eventZone(info.timezone);
   const today = zonedDay(now.toISOString(), zone)!;
   const dayNotOver = (iso: string) => (zonedDay(iso, zone) ?? '') >= today;
-  const event = {
+  const isOver = (s: RefereeSlot, start: string) =>
+    s.endsAt ? Date.parse(s.endsAt) <= now.getTime() : !dayNotOver(start);
+  const event: EventPart = {
     eventId: info.id,
     eventSlug: info.slug,
     eventName: info.name,
     eventTimezone: info.timezone,
   };
-
-  const fights = schedule.matches.flatMap((m): UpcomingItem[] => {
-    const toFight = m.status === 'scheduled' || isLiveStatus(m.status);
-    if (!m.scheduledAt || !toFight || !dayNotOver(m.scheduledAt)) return [];
-    return [
-      {
-        ...event,
-        kind: 'fight',
-        scheduledAt: m.scheduledAt,
-        matchId: m.id,
-        roundCode: m.roundCode,
-        tournamentName: m.tournamentName,
-        poolName: m.poolName,
-        liceName: m.liceName,
-        opponentName: m.opponentName,
-        teamName: m.teamName,
-        isRed: m.isRed,
-        role: null,
-      },
-    ];
-  });
-
-  const isOver = (s: RefereeSlot, start: string) =>
-    s.endsAt ? Date.parse(s.endsAt) <= now.getTime() : !dayNotOver(start);
-  const duties = schedule.refereeSlots.flatMap((s): UpcomingItem[] => {
-    const start = s.scheduledAt ?? s.startsAt;
-    if (!start || isOver(s, start)) return [];
-    return [
-      {
-        ...event,
-        kind: 'referee',
-        scheduledAt: start,
-        matchId: s.matchId,
-        roundCode: s.roundCode,
-        tournamentName: s.tournamentName,
-        poolName: s.poolName,
-        liceName: s.liceName,
-        opponentName: null,
-        teamName: null,
-        isRed: null,
-        role: s.role,
-      },
-    ];
-  });
-  return [...fights, ...duties];
+  return [
+    ...schedule.matches.flatMap((m) => {
+      const toFight = m.status === 'scheduled' || isLiveStatus(m.status);
+      if (!m.scheduledAt || !toFight || !dayNotOver(m.scheduledAt)) return [];
+      return [fightItem(event, m, m.scheduledAt)];
+    }),
+    ...schedule.refereeSlots.flatMap((s) => {
+      const start = s.scheduledAt ?? s.startsAt;
+      return !start || isOver(s, start) ? [] : [dutyItem(event, s, start)];
+    }),
+  ];
 }
+
+const fightItem = (event: EventPart, m: ScheduleMatch, scheduledAt: string): UpcomingItem => ({
+  ...event,
+  kind: 'fight',
+  scheduledAt,
+  matchId: m.id,
+  roundCode: m.roundCode,
+  tournamentName: m.tournamentName,
+  poolName: m.poolName,
+  liceName: m.liceName,
+  opponentName: m.opponentName,
+  teamName: m.teamName,
+  isRed: m.isRed,
+  role: null,
+});
+
+const dutyItem = (event: EventPart, s: RefereeSlot, scheduledAt: string): UpcomingItem => ({
+  ...event,
+  kind: 'referee',
+  scheduledAt,
+  matchId: s.matchId,
+  roundCode: s.roundCode,
+  tournamentName: s.tournamentName,
+  poolName: s.poolName,
+  liceName: s.liceName,
+  opponentName: null,
+  teamName: null,
+  isRed: null,
+  role: s.role,
+});

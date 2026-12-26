@@ -321,13 +321,14 @@ export class ProgrammeService {
     );
   }
 
-  /** Every bar of the Event, in day and list order. No authorization: each caller decides. */
+  /** Every bar of the Event, by day and start time: a bar made on the board is last in the list. No authorization: each caller decides. */
   private async readBlocks(eventId: string): Promise<ProgrammeBlock[]> {
     const { data, error } = await this.supabase.service
       .from('event_programme_blocks')
       .select(BLOCK_ROW_SELECT)
       .eq('event_id', eventId)
       .order('day_index', { ascending: true })
+      .order('start_time', { ascending: true })
       .order('sort_order', { ascending: true });
     if (error) throw databaseFailed('the read of event_programme_blocks', error);
     const read = await blockReader(this.supabase.service, eventId);
@@ -780,10 +781,10 @@ export class ProgrammeService {
       const poolMin = sheetLengthFor('pool', cfg, t.id);
       // Pools run strict one-per-lice, so wall-clock = the busiest lice, not
       // ceil(total / lices), with each Pool's mid-Pool rest as Generate lays it.
-      // liceCount reflects the lices actually occupied.
-      const { minutes: neededMin, licesUsed } = poolBottleneckMinutes(
+      const lices = pistes.sizedOn(t.id, 'pool', round);
+      const neededMin = poolBottleneckMinutes(
         perPoolCounts,
-        pistes.sizedOn(t.id, 'pool', round),
+        lices,
         poolMin,
         cfg.matchGapSeconds,
         sheetRestFor(cfg, t.id),
@@ -803,7 +804,8 @@ export class ProgrammeService {
           competitionRounds: t.poolRoundCount,
           estimated: !drawn,
           workshopId: null,
-          liceCount: Math.max(1, licesUsed),
+          // Every piste of the part, as its other bars: more Pools may be drawn.
+          liceCount: lices,
           startTime: clampedMinToTime(cursor),
           endTime: clampedMinToTime(cursor + alloc),
         },
@@ -937,6 +939,7 @@ export class ProgrammeService {
       .select(BLOCK_ROW_SELECT)
       .eq('event_id', eventId)
       .order('day_index', { ascending: true })
+      .order('start_time', { ascending: true })
       .order('sort_order', { ascending: true });
     if (blocksErr) throw databaseFailed('the read of event_programme_blocks', blocksErr);
 
@@ -999,8 +1002,8 @@ export class ProgrammeService {
       overflowMinutes: number;
     }> = [];
     const blockDiagnostics: BlockDiagnostic[] = [];
-    // Sequential, no-overlap pack: sweep each day's blocks in (day, sort_order)
-    // order with a running cursor (minutes-of-day). Every block starts no
+    // Sequential, no-overlap pack: sweep each day's blocks by start time
+    // with a running cursor (minutes-of-day). Every block starts no
     // earlier than the previous one ends, so competition runs land after the
     // admin/break blocks above them and any block below a long run cascades
     // later. Blocks only ever move later, never earlier; operator gaps
@@ -1224,9 +1227,10 @@ export class ProgrammeService {
 
         // Realized-window sync: the scheduler may run a phase far longer than
         // the planner's estimate (strict pools serialize on one lice). Rewrite
-        // the competition block's start_time (the swept start) + end_time +
-        // lice_count from what actually landed so the sidebar mirrors the grid,
-        // and advance the day cursor so the next block packs after this run.
+        // the competition block's start_time (the swept start) + end_time from
+        // what actually landed so the sidebar mirrors the grid, and advance the
+        // day cursor so the next block packs after this run. Its piste count is
+        // the organiser's: the pistes used by two Pools would hold back four.
         if (ofBar.length > 0) {
           // With its bouts that stay, but for one put past the end of the bar by hand: that
           // one must not push the rest of the day.
@@ -1236,12 +1240,11 @@ export class ProgrammeService {
             ...ends.filter((end) => end <= Math.max(lastLaid, blockEndDt.getTime())),
           );
           const rawDurationMin = (barEnd - Date.parse(blockStartIso)) / 60_000;
+          // A Swiss bar holds the rounds to come, which have no bouts yet: it is never shorter
+          // than what was reserved.
+          const least = block.competitionPhase === 'swiss' ? Math.max(30, storedDurationMin) : 30;
           // Round up to the next 30 min, matching the grid's block geometry.
-          const durationMin = Math.max(30, Math.ceil(rawDurationMin / 30) * 30);
-          // Once bouts have started or are placed by hand, the bar keeps its pistes: those that are left to lay use fewer,
-          // and the next Generate would lay the others on those alone.
-          const liceCount =
-            heldHere.length > 0 ? block.liceCount : new Set(ofBar.map((bout) => bout.liceId)).size;
+          const durationMin = Math.max(least, Math.ceil(rawDurationMin / 30) * 30);
           const realizedEndMin = effStartMin + durationMin;
 
           const { error: syncErr } = await this.supabase.service
@@ -1249,7 +1252,6 @@ export class ProgrammeService {
             .update({
               start_time: clampedMinToTime(effStartMin),
               end_time: clampedMinToTime(realizedEndMin),
-              lice_count: liceCount,
             })
             .eq('id', block.id);
           if (syncErr) throw databaseFailed('the write of event_programme_blocks', syncErr);

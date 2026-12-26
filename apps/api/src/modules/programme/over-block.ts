@@ -23,6 +23,7 @@ interface BlockRow {
   start_time: string;
   end_time: string;
   competition_round: number | null;
+  lice_count: number;
 }
 
 const PHASES_OF: Record<DrawnPart['kind'], string[]> = {
@@ -68,8 +69,11 @@ async function measure(db: SupabaseClient, tournamentId: string, part: DrawnPart
     readProgrammeSheet(db, eventId),
     readPartLices(db, eventId, [tournamentId]),
   ]);
-  // The part's pistes, as Suggest sized its block and Generate lays its bouts.
-  const lices = pistes.sizedOn(tournamentId, part.kind, part.kind === 'pool' ? part.round : 1);
+  // The part's pistes, no more of them than its block has: those Generate lays its bouts on.
+  const lices = Math.min(
+    pistes.sizedOn(tournamentId, part.kind, part.kind === 'pool' ? part.round : 1),
+    Math.max(1, ...blocks.map((b) => b.lice_count)),
+  );
   const len = (kind: Parameters<typeof sheetLengthFor>[0]) =>
     sheetLengthFor(kind, sheet, tournamentId);
   const needed = await neededMinutes(db, part, lices, len, {
@@ -92,7 +96,7 @@ async function blocksOfPart(
 ): Promise<BlockRow[]> {
   const { data, error } = await db
     .from('event_programme_blocks')
-    .select('event_id, start_time, end_time, competition_round')
+    .select('event_id, start_time, end_time, competition_round, lice_count')
     .eq('competition_id', tournamentId)
     .in('competition_phase', PHASES_OF[part.kind]);
   if (error) throw databaseFailed('the read of event_programme_blocks', error);
@@ -119,8 +123,7 @@ async function neededMinutes(
   }
   if (part.kind === 'pool') {
     const [counts] = await poolRoundCounts(db, [{ id: part.phaseId, round: part.round }]);
-    return poolBottleneckMinutes(counts?.perPoolCounts ?? [], lices, len('pool'), gapSec, restMin)
-      .minutes;
+    return poolBottleneckMinutes(counts?.perPoolCounts ?? [], lices, len('pool'), gapSec, restMin);
   }
   const rounds = await bracketRounds(db, part.phaseId);
   const final = finalRoundOf(rounds);
