@@ -66,14 +66,17 @@ function overlaps(a: Window, b: Window): boolean {
   return a.liceId === b.liceId && a.startMs < b.endMs && b.startMs < a.endMs;
 }
 
-function refusal(other: string): Refusal {
+function refusal(facts: Record<string, unknown>): Refusal {
   return {
     status: 409,
     json: {
       type: 'about:blank',
       title: 'Conflict',
       status: 409,
-      detail: `Piste already busy: this bout overlaps match ${other} on the same piste at the same time. Move one of them, or clear the piste first.`,
+      detail:
+        'Piste already busy: this bout overlaps another one on the same piste at the same time. Move one of them, or clear the piste first.',
+      code: 'piste_busy',
+      details: { ...facts, count: 1 },
     },
   };
 }
@@ -127,7 +130,10 @@ export function createPisteOccupancy<R extends OccupancyRow>(rows: readonly R[])
     for (let i = 0; i < proposed.length; i++) {
       const w = proposed[i]!;
       const other = [...held, ...proposed.slice(i + 1)].find((h) => overlaps(w, h));
-      if (other) return refusal(other.matchId);
+      if (other) {
+        const { matchId, liceId } = w;
+        return refusal({ matchId, conflictingMatchId: other.matchId, liceId });
+      }
     }
     for (const p of placements) state.set(p.matchId, placedAt(state.get(p.matchId)!, p));
     return null;

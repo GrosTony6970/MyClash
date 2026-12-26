@@ -12,7 +12,8 @@ import { assertLicesBelongToEvent } from '../lices/lices-in-event';
 import { resolveMatchLengths } from '../schedule/match-lengths';
 import { plannedLengthOf } from '../schedule/planned-length';
 import { boutStarted } from './bout-started';
-import { findLiceCollisions, liceCollisionMessage } from './lice-occupancy';
+import { findLiceCollisions } from './lice-occupancy';
+import { pisteBusy } from './piste-busy';
 import { hasStartedStatus } from '@myclash/types';
 import { DATABASE_REFUSED_CODE } from '@myclash/types/database-refused';
 import { DATABASE_REFUSED_MESSAGE, databaseFailed } from '../../common/database-failed';
@@ -295,7 +296,7 @@ export class MatchPlacementService {
         durationMinutes: plannedLengthOf(lengths, row.id),
       })),
     );
-    if (collisions.length > 0) throw new ConflictException(liceCollisionMessage(collisions));
+    if (collisions.length > 0) throw pisteBusy(collisions, PENDING_ID);
   }
 
   /** One row, asked for by its id and the status it was read with: a bout that has started since is

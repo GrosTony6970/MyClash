@@ -50,3 +50,8 @@ export function hasStartedStatus(status: string | null | undefined): boolean {
 
 /** The `code` of the 409 that refuses to move a bout that has started; `count` says how many. */
 export const BOUT_STARTED_CODE = 'bout_started';
+
+/** The `code` of the 409 that refuses a bout on a piste already busy at that time. Its facts name the
+ *  bouts and the piste by id, for a screen that has their names: `matchId` (null for a bout not made
+ *  yet), `conflictingMatchId`, `liceId`, and `count`, how many overlaps the save would make. */
+export const PISTE_BUSY_CODE = 'piste_busy';

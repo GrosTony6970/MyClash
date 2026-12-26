@@ -3,6 +3,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useI18n } from '@myclash/next-i18n/client';
 import { mutateSchedule, refusalText, ScheduleMutationError } from './schedule-mutations';
+import { pisteBusyRefusal, type BoardNames } from './piste-busy-refusal';
 import type { RunWindowBody } from './run-window';
 import type { MatchPosition } from './useScheduleUndo';
 import { createWriteTracker } from './write-tracker';
@@ -85,8 +86,10 @@ export function useScheduleWrites(args: {
   eventId: string;
   /** The board's rollback path — see the note above. */
   refetch: () => Promise<void>;
+  /** The board's names for its bouts and its pistes, as they are when a write is refused. */
+  names: () => BoardNames;
 }): ScheduleWrites {
-  const { apiUrl, eventId, refetch } = args;
+  const { apiUrl, eventId, refetch, names } = args;
   const { t } = useI18n();
   const [saving, setSaving] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -129,6 +132,8 @@ export function useScheduleWrites(args: {
         if (err.failure.kind === 'network') {
           return t('organizer.schedulePage.grid.saveFailedOffline');
         }
+        const busy = pisteBusyRefusal(err.failure, t, names());
+        if (busy) return busy;
         // Every other refusal is the API's to explain — every field it rejected
         // rather than the first, the wait on a throttle, and the whole reason a
         // guard gave. Until now this returned `err.message`, which was the
@@ -138,7 +143,7 @@ export function useScheduleWrites(args: {
       }
       return err instanceof Error ? err.message : String(err);
     },
-    [t],
+    [t, names],
   );
 
   const commit = useCallback(

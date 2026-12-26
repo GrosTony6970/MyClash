@@ -79,6 +79,9 @@ export const common = {
     // The database refused the request's data, by its code `database_refused`: one helper
     // answers it wherever a database call fails on a value or a constraint (rulings 1145, 1147).
     databaseRefused: 'The database refused this request. Reload the page, then try again.',
+    // A bout on a piste already busy, by its code `piste_busy`, on a screen that cannot name the two.
+    pisteBusy:
+      'That piste is busy at that time: the match would overlap another one. Choose another time, or clear the piste first.',
     // A move of a bout that has started, by its code `bout_started` (ruling 1851).
     boutStarted:
       'A bout that has started keeps its piste and its time. Check the schedule: it may have changed.',

@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException } from '@nestjs/common';
+import { BadRequestException } from '@nestjs/common';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { boutStarted } from '../../matches/bout-started';
 import { READ_PAGE } from '../../../common/postgrest-in-list';
@@ -33,6 +33,7 @@ import {
 } from './draft-tools.test-helper';
 import { expectNoRawIds } from './no-raw-ids.test-helper';
 import { MATCH_SELECT } from './referee-write-gate';
+import { pisteBusy } from '../../matches/piste-busy';
 
 const READABLE = [
   {
@@ -163,11 +164,9 @@ describe('draft_match_schedule saves one draft', () => {
 });
 
 describe('draft_match_schedule refuses', () => {
-  it('placements on a busy piste, in its own words: the owner names a bout by id', async () => {
+  it('placements on a busy piste, in its own words: the owner speaks of a save', async () => {
     placeMatches.mockRejectedValue(
-      new ConflictException(
-        `Piste already busy: this bout overlaps match ${M05} on the same piste`,
-      ),
+      pisteBusy([{ liceId: PISTE_3, matchId: M04, conflictingMatchId: M05 }], 'pending'),
     );
     const answer = await run().result;
     expect(answer).toEqual({

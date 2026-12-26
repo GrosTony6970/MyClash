@@ -2,6 +2,20 @@ import { zonedToUtcIso } from '@myclash/time';
 import { describe, expect, it } from 'vitest';
 import { planDayDelay, type MoveCandidateMatch, type MoveDayBlock } from './block-move-plan';
 
+/** A bar with a typed name. */
+const named = (label: string) => ({
+  label,
+  name: {
+    blockType: 'break' as const,
+    label,
+    nameKind: null,
+    competitionName: null,
+    competitionPhase: null,
+    competitionRound: 1,
+    competitionRounds: 1,
+  },
+});
+
 /**
  * The whole-day running-late control, split from `block-move-plan.test.ts` when
  * the two suites together crossed the 400-line file cap.
@@ -24,7 +38,7 @@ const at = (y: number, m: number, d: number, hh: number, mm: number): string =>
 const DAY = '2026-06-02';
 
 function bar(id: string, label: string, startMin: number, endMin: number): MoveDayBlock {
-  return { id, label, startMin, endMin };
+  return { id, ...named(label), startMin, endMin };
 }
 
 function bout(id: string, scheduledAt: string | null, status = 'scheduled'): MoveCandidateMatch {
@@ -114,7 +128,7 @@ describe('planDayDelay', () => {
     expect(plan.refusalFacts).toEqual({
       action: { kind: 'delay' },
       deltaMin: 90,
-      crossing: { kind: 'bar', name: 'Finals' },
+      crossing: { kind: 'bar', name: named('Finals').name },
       from: '23:00',
       to: '00:30',
     });

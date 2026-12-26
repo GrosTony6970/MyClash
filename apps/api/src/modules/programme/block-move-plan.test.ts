@@ -2,6 +2,20 @@ import { zonedToUtcIso } from '@myclash/time';
 import { describe, expect, it } from 'vitest';
 import { planBlockMove, type MoveCandidateMatch, type MoveDayBlock } from './block-move-plan';
 
+/** A bar with a typed name. */
+const named = (label: string) => ({
+  label,
+  name: {
+    blockType: 'break' as const,
+    label,
+    nameKind: null,
+    competitionName: null,
+    competitionPhase: null,
+    competitionRound: 1,
+    competitionRounds: 1,
+  },
+});
+
 /** The Event's zone in these cases; the New York and Tokyo ones are in `.zone.test.ts`. */
 const ZONE = 'Europe/Paris';
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -19,7 +33,7 @@ const at = (y: number, m: number, d: number, hh: number, mm: number): string =>
 const DAY = '2026-06-02';
 
 function bar(id: string, label: string, startMin: number, endMin: number): MoveDayBlock {
-  return { id, label, startMin, endMin };
+  return { id, ...named(label), startMin, endMin };
 }
 
 function bout(
@@ -39,7 +53,7 @@ function lunchMovedForward(overrides: {
 }) {
   return planBlockMove({
     movedBlockId: 'lunch',
-    movedBlockLabel: 'Lunch',
+    movedBar: named('Lunch'),
     deltaMin: overrides.deltaMin ?? 120,
     oldStartMin: 12 * 60,
     blockDateIso: DAY,
@@ -115,9 +129,9 @@ describe('planBlockMove — the midnight refusal', () => {
     );
     // The same refusal as facts, for the schedule to word in the reader's language.
     expect(plan.refusalFacts).toEqual({
-      action: { kind: 'move', bar: 'Lunch' },
+      action: { kind: 'move', bar: named('Lunch').name },
       deltaMin: 90,
-      crossing: { kind: 'bar', name: 'Finals' },
+      crossing: { kind: 'bar', name: named('Finals').name },
       from: '23:30',
       to: '01:00',
     });
@@ -126,7 +140,7 @@ describe('planBlockMove — the midnight refusal', () => {
   it('refuses when a bar would be pulled back before 00:00', () => {
     const plan = planBlockMove({
       movedBlockId: 'reg',
-      movedBlockLabel: 'Registration',
+      movedBar: named('Registration'),
       deltaMin: -90,
       oldStartMin: 60,
       blockDateIso: DAY,
@@ -156,7 +170,7 @@ describe('planBlockMove — the midnight refusal', () => {
   it('refuses when a bout would roll back onto the previous day', () => {
     const plan = planBlockMove({
       movedBlockId: 'reg',
-      movedBlockLabel: 'Registration',
+      movedBar: named('Registration'),
       deltaMin: -60,
       oldStartMin: 0,
       blockDateIso: DAY,
@@ -249,7 +263,7 @@ describe('planBlockMove — what the refusal buys', () => {
   it('returns unclamped bar shifts once the move is allowed', () => {
     const plan = planBlockMove({
       movedBlockId: 'reg',
-      movedBlockLabel: 'Registration',
+      movedBar: named('Registration'),
       deltaMin: -60,
       oldStartMin: 8 * 60,
       blockDateIso: DAY,
@@ -271,7 +285,7 @@ describe('planBlockMove — what the refusal buys', () => {
   it('allows a bar landing exactly on the first and last minutes of the day', () => {
     const toMidnightStart = planBlockMove({
       movedBlockId: 'reg',
-      movedBlockLabel: 'Registration',
+      movedBar: named('Registration'),
       deltaMin: -60,
       oldStartMin: 60,
       blockDateIso: DAY,
@@ -283,7 +297,7 @@ describe('planBlockMove — what the refusal buys', () => {
 
     const toLastMinute = planBlockMove({
       movedBlockId: 'finals',
-      movedBlockLabel: 'Finals',
+      movedBar: named('Finals'),
       deltaMin: 29,
       oldStartMin: 22 * 60,
       blockDateIso: DAY,
@@ -300,7 +314,7 @@ describe('planBlockMove — what the refusal buys', () => {
   it('plans nothing when the moved bar is not among the day’s rows', () => {
     const plan = planBlockMove({
       movedBlockId: 'ghost',
-      movedBlockLabel: 'Ghost',
+      movedBar: named('Ghost'),
       deltaMin: 600,
       oldStartMin: 12 * 60,
       blockDateIso: DAY,

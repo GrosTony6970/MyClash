@@ -130,12 +130,19 @@ test.describe('schedule grid run window', () => {
     // The key is the batch door's, not `…/schedule/run`'s. A half-applied save
     // is the thing being prevented: the run must not be re-laid at a new length
     // on a piste it never reached.
-    const sentence = 'Piste already busy: this bout overlaps match LSW-PA-M4';
+    // The refusal comes with ids, and the board says its own names for them.
+    const sentence = 'Piste 2 is busy at that time: LSW-PA-M1 would overlap LSW-PA-M4.';
+    const details = {
+      matchId: RUN_MATCH_IDS[0],
+      conflictingMatchId: RUN_MATCH_IDS[3],
+      liceId: LICE_B,
+      count: 1,
+    };
     const { api } = await openRunWindow(page, {
       writeAnswers: {
         [PLACEMENTS_PATH]: {
           status: 409,
-          json: { type: 'about:blank', title: 'Conflict', status: 409, detail: sentence },
+          json: { title: 'Conflict', status: 409, detail: 'English', code: 'piste_busy', details },
         },
       },
     });

@@ -881,9 +881,9 @@ export class OrganizerAIAssistantService {
   }
 
   /**
-   * The placement owner, called for a schedule draft. Its collision 409 names a Match by its id
-   * (`liceCollisionMessage`), and the page would show it: Apply refuses a collision in its own
-   * words instead (`scheduleCollision`). Any other refusal stays as the owner threw it.
+   * The placement owner, called for a schedule draft. Its collision 409 speaks of a save on the
+   * schedule (`pisteBusy`): Apply refuses a collision in words of its own, about the draft
+   * (`scheduleCollision`). Any other refusal stays as the owner threw it.
    */
   private async placeSchedule(...args: Parameters<MatchPlacementService['placeMatches']>) {
     try {

@@ -3572,6 +3572,10 @@ export const organizer = {
       pinTitle: 'Placed by hand: {count}. "Generate Grid" leaves it there. Click to free it.',
       // A drag, a resize or a "clear" on fights that have all started: nothing was sent.
       startedStay: 'A fight that has started keeps its piste and its time. Nothing was moved.',
+      // A bout on a piste already busy (`piste_busy`), by the names of the board.
+      pisteBusy: '{piste} is busy at that time: {bout} would overlap {other}.',
+      pisteBusyMore:
+        '{piste} is busy at that time: {bout} would overlap {other}. Other overlaps in the same move: {more}.',
       // A batch of fights that landed in part: some rows saved, the database refused the others.
       partlyPlaced:
         '{applied} of {total} fights were saved in their place. The database refused the rest: check the schedule, then place them again.',

@@ -2,6 +2,20 @@ import { zonedToUtcIso } from '@myclash/time';
 import { describe, expect, it } from 'vitest';
 import { planBlockMove, planDayDelay, type MoveCandidateMatch } from './block-move-plan';
 
+/** A bar with a typed name. */
+const named = (label: string) => ({
+  label,
+  name: {
+    blockType: 'break' as const,
+    label,
+    nameKind: null,
+    competitionName: null,
+    competitionPhase: null,
+    competitionRound: 1,
+    competitionRounds: 1,
+  },
+});
+
 /**
  * A bout's day and hour are read on the EVENT's clock, the clock its bar's "HH:MM" is on, never
  * the server's. The Events here are in zones no test run uses (New York, Tokyo), so a planner
@@ -19,12 +33,12 @@ const bout = (id: string, scheduledAt: string | null, label: string | null = nul
 function lunchMoved(matches: MoveCandidateMatch[]) {
   return planBlockMove({
     movedBlockId: 'lunch',
-    movedBlockLabel: 'Lunch',
+    movedBar: named('Lunch'),
     deltaMin: 120,
     oldStartMin: 12 * 60,
     blockDateIso: DAY,
     zone: NEW_YORK,
-    dayBlocks: [{ id: 'lunch', label: 'Lunch', startMin: 12 * 60, endMin: 13 * 60 }],
+    dayBlocks: [{ id: 'lunch', ...named('Lunch'), startMin: 12 * 60, endMin: 13 * 60 }],
     matches,
   });
 }

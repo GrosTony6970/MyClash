@@ -119,18 +119,3 @@ export function findLiceCollisions(
 
   return collisions;
 }
-
-/**
- * The 409 body. Names the piste and the bouts, because "piste is busy" sends an
- * organiser hunting through a grid for the row that refused.
- */
-export function liceCollisionMessage(collisions: readonly LiceCollision[]): string {
-  const first = collisions[0];
-  if (!first) return 'This placement double-books a piste.';
-  const more =
-    collisions.length > 1 ? ` (and ${collisions.length - 1} more on this placement)` : '';
-  return (
-    `Piste already busy: this bout overlaps match ${first.conflictingMatchId} ` +
-    `on the same piste at the same time${more}. Move one of them, or clear the piste first.`
-  );
-}

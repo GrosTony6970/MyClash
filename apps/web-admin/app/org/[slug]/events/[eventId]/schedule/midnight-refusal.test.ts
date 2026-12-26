@@ -18,8 +18,10 @@ const refused = (
   validationErrors: null,
 });
 
+const lunch = { blockType: 'break', label: null, nameKind: 'lunch' };
+
 const MOVE_FIGHT = {
-  action: { kind: 'move', bar: 'Lunch' },
+  action: { kind: 'move', bar: lunch },
   deltaMin: 90,
   crossing: { kind: 'fight', name: 'LSW-P4-M01' },
   from: '23:30',
@@ -29,10 +31,10 @@ const MOVE_FIGHT = {
 describe('the midnight refusal, in the reader’s language', () => {
   it('says a dragged bar would carry a fight past midnight', () => {
     expect(midnightRefusal(refused(MOVE_FIGHT), en)).toBe(
-      'Moving "Lunch" by +90 min would carry the fight LSW-P4-M01 past midnight (23:30 becomes 01:00). Nothing was moved.',
+      'Moving "Lunch break" by +90 min would carry the fight LSW-P4-M01 past midnight (23:30 becomes 01:00). Nothing was moved.',
     );
     expect(midnightRefusal(refused(MOVE_FIGHT), fr)).toBe(
-      'Déplacer « Lunch » de +90 min ferait passer le combat LSW-P4-M01 après minuit (23:30 deviendrait 01:00). Rien n’a été déplacé.',
+      'Déplacer « Pause déjeuner » de +90 min ferait passer le combat LSW-P4-M01 après minuit (23:30 deviendrait 01:00). Rien n’a été déplacé.',
     );
   });
 
@@ -40,7 +42,7 @@ describe('the midnight refusal, in the reader’s language', () => {
     const facts = {
       action: { kind: 'delay' },
       deltaMin: 45,
-      crossing: { kind: 'bar', name: 'Finals' },
+      crossing: { kind: 'bar', name: { blockType: 'break', label: 'Finals' } },
       from: '23:30',
       to: '00:15',
     };
@@ -62,6 +64,8 @@ describe('the midnight refusal, in the reader’s language', () => {
     expect(midnightRefusal(refused({ ...MOVE_FIGHT, deltaMin: '90' }), en)).toBeNull();
     expect(midnightRefusal(refused({ ...MOVE_FIGHT, crossing: { kind: 'lice' } }), en)).toBeNull();
     expect(midnightRefusal(refused({ ...MOVE_FIGHT, action: { kind: 'swap' } }), en)).toBeNull();
+    const words = { kind: 'move', bar: 'Lunch' };
+    expect(midnightRefusal(refused({ ...MOVE_FIGHT, action: words }), en)).toBeNull();
     expect(midnightRefusal({ kind: 'network' } as ApiFailure, en)).toBeNull();
   });
 });

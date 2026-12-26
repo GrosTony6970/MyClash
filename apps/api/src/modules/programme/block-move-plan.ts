@@ -1,4 +1,5 @@
 import { hhmmToMinutes, utcToZonedParts } from '@myclash/time';
+import type { BarName } from '@myclash/types';
 import { shiftBlocksFrom, type CascadeBlock } from './block-cascade';
 
 /**
@@ -85,10 +86,14 @@ export function clampedMinToTime(min: number): string {
 /** The one bout state a bar move may retime. See fault 1 above. */
 const MOVABLE_STATUS = 'scheduled';
 
-/** A same-day programme bar, with the name the refusal will call it by. */
-export interface MoveDayBlock extends CascadeBlock {
+/** What the refusal calls a bar: in English for its sentence, and what names it in any language. */
+export interface NamedBar {
   label: string;
+  name: BarName;
 }
+
+/** A same-day programme bar, with the name the refusal will call it by. */
+export interface MoveDayBlock extends CascadeBlock, NamedBar {}
 
 /** A bout the move might retime, as the service reads it. */
 export interface MoveCandidateMatch {
@@ -123,16 +128,17 @@ export interface BlockMovePlan {
 }
 
 /** Whose shift it is: one bar dragged by hand, or the whole rest of the day pushed back. */
-export type ShiftAction = { kind: 'move'; bar: string } | { kind: 'delay' };
+export type ShiftAction = { kind: 'move'; bar: NamedBar } | { kind: 'delay' };
 
-/** What the shift would carry past midnight: a bar by its label, a fight by its code. */
-export type CrossingThing = { kind: 'bar'; name: string } | { kind: 'fight'; name: string | null };
+/** What the shift would carry past midnight: a bar, or a fight by its code. */
+export type CrossingThing = { kind: 'bar'; bar: NamedBar } | { kind: 'fight'; name: string | null };
 
-/** A midnight refusal's facts: who shifts, by how much, what crosses, from when to when. */
+/** A midnight refusal's facts: who shifts, by how much, what crosses, from when to when. A bar goes as
+ *  what names it: a bar Suggest made has no typed name, and its English one is no use in French. */
 export interface MidnightRefusal {
-  action: ShiftAction;
+  action: { kind: 'move'; bar: BarName } | { kind: 'delay' };
   deltaMin: number;
-  crossing: CrossingThing;
+  crossing: { kind: 'bar'; name: BarName } | { kind: 'fight'; name: string | null };
   from: string;
   to: string;
 }
@@ -171,11 +177,11 @@ interface Crossing {
 
 function refusedPlan(action: ShiftAction, deltaMin: number, crossing: Crossing): BlockMovePlan {
   const signed = deltaMin > 0 ? `+${deltaMin}` : String(deltaMin);
-  const opening = action.kind === 'move' ? `Moving "${action.bar}"` : 'Pushing the day back';
+  const opening = action.kind === 'move' ? `Moving "${action.bar.label}"` : 'Pushing the day back';
   const { thing } = crossing;
   const what =
     thing.kind === 'bar'
-      ? `the bar "${thing.name}"`
+      ? `the bar "${thing.bar.label}"`
       : thing.name
         ? `the fight ${thing.name}`
         : 'a fight';
@@ -185,7 +191,13 @@ function refusedPlan(action: ShiftAction, deltaMin: number, crossing: Crossing):
     refusal:
       `${opening} by ${signed} min would carry ${what} past midnight ` +
       `(${crossing.from} becomes ${crossing.to}). Nothing was moved.`,
-    refusalFacts: { action, deltaMin, crossing: thing, from: crossing.from, to: crossing.to },
+    refusalFacts: {
+      action: action.kind === 'move' ? { kind: 'move', bar: action.bar.name } : action,
+      deltaMin,
+      crossing: thing.kind === 'bar' ? { kind: 'bar', name: thing.bar.name } : thing,
+      from: crossing.from,
+      to: crossing.to,
+    },
   };
 }
 
@@ -207,7 +219,7 @@ function firstBarPastMidnight(input: {
     if (bar.startMin < input.fromMin) continue; // earlier bars stay put
     const rawStart = bar.startMin + input.deltaMin;
     const rawEnd = rawStart + (bar.endMin - bar.startMin);
-    const thing: CrossingThing = { kind: 'bar', name: bar.label };
+    const thing: CrossingThing = { kind: 'bar', bar };
     if (rawStart < DAY_FIRST_MIN) {
       return { thing, from: clockOfMin(bar.startMin), to: clockOfMin(rawStart) };
     }
@@ -308,7 +320,7 @@ export function planTimeShift(input: {
 /** Dragging one programme bar to a new start time. */
 export function planBlockMove(input: {
   movedBlockId: string;
-  movedBlockLabel: string;
+  movedBar: NamedBar;
   deltaMin: number;
   /** The moved bar's start before the drag. */
   oldStartMin: number;
@@ -321,7 +333,7 @@ export function planBlockMove(input: {
   // from the plan keeps it from refusing a cascade that is not going to happen.
   const movedIsOnTheDay = input.dayBlocks.some((b) => b.id === input.movedBlockId);
   return planTimeShift({
-    action: { kind: 'move', bar: input.movedBlockLabel },
+    action: { kind: 'move', bar: input.movedBar },
     deltaMin: input.deltaMin,
     fromMin: input.oldStartMin,
     blockDateIso: input.blockDateIso,

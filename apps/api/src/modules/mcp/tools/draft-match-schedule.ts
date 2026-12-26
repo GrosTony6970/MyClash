@@ -122,8 +122,8 @@ export async function draftMatchSchedule(
 
 /**
  * The placements, checked together by the one placement owner (`checkOnly`: it writes nothing),
- * against each other and against the board. Its own 409 names a bout by id, so the refusal is
- * this tool's words. Any other throw is the generic failure.
+ * against each other and against the board. Its own 409 speaks of a save on the board, so the
+ * refusal is this tool's words. Any other throw is the generic failure.
  */
 async function busyPisteRefusal(
   deps: McpToolDeps,

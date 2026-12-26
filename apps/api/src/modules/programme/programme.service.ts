@@ -1096,7 +1096,7 @@ export class ProgrammeService {
       ({ dayBlocks, matches }) =>
         planBlockMove({
           movedBlockId: blockId,
-          movedBlockLabel: englishName(block),
+          movedBar: { label: englishName(block), name: barNameOf(block) },
           deltaMin,
           oldStartMin: hhmmToMinutes(block.startTime),
           blockDateIso,
@@ -1233,6 +1233,7 @@ export class ProgrammeService {
       return {
         id: b.id,
         label: englishName(b),
+        name: barNameOf(b),
         startMin: hhmmToMinutes(b.startTime),
         endMin: hhmmToMinutes(b.endTime),
       };

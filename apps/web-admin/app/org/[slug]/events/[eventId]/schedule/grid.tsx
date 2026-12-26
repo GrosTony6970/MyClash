@@ -67,6 +67,7 @@ import {
   retimeBlockMinutes,
   type MinuteAssignment,
 } from './block-geometry';
+import type { BoardNames } from './piste-busy-refusal';
 import { matchBelongsToDay, planMatchDrop, sameInstant } from './plan-match-drop';
 import { useScheduleData } from './useScheduleData';
 import { BlockGridView, type BgvBreak } from './BlockGridView';
@@ -218,6 +219,9 @@ export function ScheduleGrid({
   // hook, where it would look like an implementation detail of one of them.
   const refetchRef = useRef<() => Promise<void>>(() => Promise.resolve());
   const rollback = useCallback(() => refetchRef.current(), []);
+  // The same edge, for the names a refusal says.
+  const namesRef = useRef<BoardNames>({ matches: [], lices: [] });
+  const boardNames = useCallback(() => namesRef.current, []);
   const {
     saving,
     saveError,
@@ -228,7 +232,7 @@ export function ScheduleGrid({
     describeSaveError,
     commit,
     saveRunWindow,
-  } = useScheduleWrites({ apiUrl, eventId, refetch: rollback });
+  } = useScheduleWrites({ apiUrl, eventId, refetch: rollback, names: boardNames });
 
   // Everything the board reads: bootstrap, the two refetchers, realtime, and
   // the conflict derivation. See ./useScheduleData.
@@ -258,6 +262,8 @@ export function ScheduleGrid({
   }, [activeDay, onDayChange]);
   // eslint-disable-next-line react-hooks/refs -- render-time mirror closing the read/write cycle described above
   refetchRef.current = refetchScheduleAndBlocks;
+  // eslint-disable-next-line react-hooks/refs -- render-time mirror, as above
+  namesRef.current = { matches, lices };
 
   // A saved planner sheet changes no Match row, so the realtime binding on
   // `matches` never fires for it. The board will read bout lengths from the sheet
@@ -1449,6 +1455,12 @@ export function ScheduleGrid({
     }
   }
 
+  /** Beside the reason of the last one refused, when it gave one. */
+  function saySomeGroupsRefused(): void {
+    const some = t('admin.common.someGroupsNotScheduled');
+    setGroupScheduleError((reason) => (reason ? `${some} ${reason}` : some));
+  }
+
   // Batch-schedule every ticked group via the branch-aware endpoint: each pool
   // onto the least-loaded lice, each bracket round branch-aware across all
   // lices. Overlap-free (the endpoint appends after occupants); one refetch.
@@ -1498,7 +1510,7 @@ export function ScheduleGrid({
         (await postScheduleGroup(r.matchIds, allLiceIds, dayStart, 'bracket-branch', 'myclash')) &&
         okAll;
     }
-    if (!okAll) setGroupScheduleError(t('admin.common.someGroupsNotScheduled'));
+    if (!okAll) saySomeGroupsRefused();
     await refetchScheduleAndBlocks();
     setTickedKeys(new Set());
   }

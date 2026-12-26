@@ -8539,6 +8539,10 @@ new length. This save is the one writer of `matches.planned_duration_override_mi
 (migration 0196) apart from Generate, which clears it. `GET /api/v1/events/:eventId/schedule` sends the column as
 `plannedDurationOverrideMinutes`, and the window opens on it when every bout of the run agrees (every bout that waits, in a run that has begun).
 
+A bout on a piste already busy is refused by every door that places one: 409 `piste_busy`, with the
+ids of the two bouts and of the piste as facts, and how many overlaps there are. No sentence says an
+id: the schedule board says its own names (`piste-busy-refusal.ts`), `failureMessage` names none.
+
 **A bout that has started keeps its piste and its time on every move by hand too** (ruling 1851).
 `placeMatches` refuses a batch that would change one, whole: 409 `bout_started` with the `count`, which
 `failureMessage` words on every screen. The write asks the status again, for a bout that starts in

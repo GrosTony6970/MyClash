@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findLiceCollisions, liceCollisionMessage } from './lice-occupancy';
+import { findLiceCollisions } from './lice-occupancy';
 
 const at = (hhmm: string) => `2026-05-21T${hhmm}:00.000Z`;
 
@@ -136,24 +136,5 @@ describe('findLiceCollisions', () => {
         [{ matchId: 'm-1', liceId: 'lice-1', scheduledAt: at('10:00'), durationMinutes: 5 }],
       ),
     ).toThrow(/cannot read the start time/i);
-  });
-});
-
-describe('liceCollisionMessage', () => {
-  it('names the bout it clashes with', () => {
-    const message = liceCollisionMessage([
-      { liceId: 'lice-1', matchId: 'm-2', conflictingMatchId: 'm-1' },
-    ]);
-
-    expect(message).toContain('m-1');
-  });
-
-  it('says how many more when a batch collides in several places', () => {
-    const message = liceCollisionMessage([
-      { liceId: 'lice-1', matchId: 'm-2', conflictingMatchId: 'm-1' },
-      { liceId: 'lice-1', matchId: 'm-3', conflictingMatchId: 'm-1' },
-    ]);
-
-    expect(message).toContain('1 more');
   });
 });

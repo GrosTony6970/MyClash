@@ -13,6 +13,7 @@ import {
   MATCH_3,
   LICE_2,
 } from './organizer-ai-assistant.harness';
+import { pisteBusy } from '../matches/piste-busy';
 
 type Placement = { matchId: string; liceId: string; scheduledAt: string };
 
@@ -130,7 +131,7 @@ describe('OrganizerAIAssistantService.applyDraft, a schedule draft', () => {
   });
 });
 
-/** The placement owner's 409 names the other bout by its id, and the page showed its sentence. */
+/** The placement owner's 409 speaks of a save on the schedule: Apply speaks of the draft. */
 describe('OrganizerAIAssistantService.applyDraft, a schedule draft that collides', () => {
   beforeEach(resetHarness);
 
@@ -139,8 +140,10 @@ describe('OrganizerAIAssistantService.applyDraft, a schedule draft that collides
     ['the write after it', 1],
   ])('is refused at %s in its own words, with no id', async (_when, call) => {
     scheduleDraft([[MATCH_1, '14:30']]);
-    const busy = new ConflictException(
-      'Piste already busy: this bout overlaps match 0b9c5a52-1d2e-4f3a-8b4c-5d6e7f8a9b0c',
+    const other = '0b9c5a52-1d2e-4f3a-8b4c-5d6e7f8a9b0c';
+    const busy = pisteBusy(
+      [{ liceId: 'l-1', matchId: MATCH_1, conflictingMatchId: other }],
+      'pending',
     );
     if (call === 1) placement.placeMatches.mockResolvedValueOnce(undefined);
     placement.placeMatches.mockRejectedValueOnce(busy);

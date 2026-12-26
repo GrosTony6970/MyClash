@@ -50,6 +50,8 @@ export const common = {
     fileTooLarge: 'Ce fichier dépasse la limite de {mb} Mo.',
     databaseRefused:
       'La base de données a refusé cette demande. Rechargez la page, puis réessayez.',
+    pisteBusy:
+      'Cette lice est occupée à cette heure : le match en chevaucherait un autre. Choisissez une autre heure, ou libérez d’abord la lice.',
     boutStarted:
       'Un combat commencé garde sa lice et son heure. Vérifiez le planning : il a peut-être changé.',
     storageRefused: 'Le stockage des fichiers a refusé ce fichier. Essayez un autre fichier.',

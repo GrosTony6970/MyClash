@@ -1,6 +1,10 @@
 import { failureCode, type ApiFailure } from '@myclash/api-client';
+import { displayName, type StoredBlockName } from '@/lib/block-name';
 
-type Translate = (key: string, values?: Record<string, string>) => string;
+type Translate = (key: string, values?: Record<string, string | number>) => string;
+
+const isBar = (value: unknown): value is StoredBlockName =>
+  typeof value === 'object' && value !== null && 'blockType' in value && 'label' in value;
 
 /**
  * Why the schedule refused a shift past midnight, in the reader's language.
@@ -9,8 +13,9 @@ type Translate = (key: string, values?: Record<string, string>) => string;
  * when it would carry a bar or a fight past midnight. The API words that in
  * English (its problem `detail`) and sends the facts beside it under the code
  * `schedule_past_midnight` — the coded-refusal exception of `failure-message.ts`,
- * chosen by the operator on 2026-11-21. Null for any other failure, and for a
- * body whose facts do not read, so the caller falls back to the API's own words.
+ * chosen by the operator on 2026-11-21. A bar comes as what names it, and is named
+ * here as the board names it. Null for any other failure, and for a body whose facts
+ * do not read, so the caller falls back to the API's own words.
  *
  * Literal keys, never composed: the i18n reverse sweep resolves a dotted string
  * literal only.
@@ -26,8 +31,10 @@ export function midnightRefusal(failure: ApiFailure, t: Translate): string | nul
   }
 
   let what: string;
-  if (crossing?.kind === 'bar' && typeof crossing.name === 'string') {
-    what = t('organizer.schedulePage.grid.pastMidnightBar', { name: crossing.name });
+  if (crossing?.kind === 'bar' && isBar(crossing.name)) {
+    what = t('organizer.schedulePage.grid.pastMidnightBar', {
+      name: displayName(crossing.name, t),
+    });
   } else if (crossing?.kind === 'fight') {
     what =
       typeof crossing.name === 'string' && crossing.name
@@ -38,9 +45,9 @@ export function midnightRefusal(failure: ApiFailure, t: Translate): string | nul
   }
 
   const delta = deltaMin > 0 ? `+${deltaMin}` : String(deltaMin);
-  if (action?.kind === 'move' && typeof action.bar === 'string') {
+  if (action?.kind === 'move' && isBar(action.bar)) {
     return t('organizer.schedulePage.grid.pastMidnightMove', {
-      bar: action.bar,
+      bar: displayName(action.bar, t),
       delta,
       what,
       from,

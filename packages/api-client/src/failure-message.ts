@@ -83,7 +83,9 @@ import type { ApiFailure } from './request';
  * 1051): one forfeit read (`registration-forfeits.ts`) answers them to the
  * deletes that take a Fighter out (the plain one, "Unassign from" and the
  * person's delete from the Event), and the delete window words a refusal
- * through here. These ten are the exception, not a pattern: each is answered by one
+ * through here. And the refusal of a bout on a busy piste (`piste_busy`): one check
+ * (`MatchPlacementService`) answers it to every screen that places a bout, and only
+ * the schedule board can name the two. These are the exception, not a pattern: each is answered by one
  * check to many screens or doors. Another coded refusal belongs in its own
  * screens' mapper.
  *
@@ -244,6 +246,10 @@ function codedRefusalMessage(
   // A move of a bout that has started: the schedule board, the referee board, any door that places.
   if (failure.code === 'bout_started') {
     return t('common.apiFailure.boutStarted');
+  }
+  // A busy piste, on a screen that cannot name the two bouts; the schedule board names them.
+  if (failure.code === 'piste_busy') {
+    return t('common.apiFailure.pisteBusy');
   }
   // The file store refused this file, by its code — see the header.
   if (failure.code === 'storage_refused') {
