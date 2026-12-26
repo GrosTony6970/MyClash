@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { EventCrumb, OrgCrumb } from '@/components/Crumbs';
@@ -13,6 +13,7 @@ import { GenerateAnswer } from './GenerateAnswer';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { useProgrammeSheet } from './useProgrammeSheet';
 import { useEventStatus } from '../_hooks/useEventStatus';
+import type { PlanWrite } from './useScheduleUndo';
 
 export default function SchedulePage() {
   const params = useParams<{ slug: string; eventId: string }>();
@@ -35,6 +36,12 @@ export default function SchedulePage() {
   const [sheetVersion, setSheetVersion] = useState(0);
   // The board is drawn again after each Generate and Save: it opens on the day it showed.
   const [boardDay, setBoardDay] = useState<string | null>(null);
+  // The planner changes the plan too: no Ctrl+Z goes out during its writes, and the board's Undo reads
+  // its list after each.
+  const planWrite = useRef<PlanWrite>(() => () => {});
+  const takePlanWrite = useCallback((ofBoard: PlanWrite) => {
+    planWrite.current = ofBoard;
+  }, []);
   // The planner's sheet lives here, above the grid's `key`. The grid remounts
   // the planner after Save, Reset and Generate and when its panel collapses; a
   // sheet read by each fresh mount could land before the last mount's save.
@@ -106,6 +113,7 @@ export default function SchedulePage() {
           keptDay={boardDay}
           onDayChange={setBoardDay}
           readOnly={isReadOnly}
+          onPlanWriteReady={takePlanWrite}
           configurePanel={
             <div className="rounded-xl border border-border bg-surface p-3">
               <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">
@@ -121,6 +129,7 @@ export default function SchedulePage() {
                 onBlocksChanged={() => setGridRefreshKey((k) => k + 1)}
                 sheet={sheet}
                 readOnly={isReadOnly}
+                onPlanWrite={() => planWrite.current()}
               />
             </div>
           }

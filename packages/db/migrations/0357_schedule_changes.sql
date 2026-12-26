@@ -11,8 +11,9 @@
 --   - `apply_schedule_change(change, event, user, redo)` puts one change back, or does it again, whole:
 --       done     with the bouts that stayed because they have started (`kept`);
 --       changed  somebody changed one of its rows since: nothing is written, its rows are named;
---       gone     a bout, a piste or a Tournament of it is no longer there: nothing is written.
---     `changed` and `gone` take the change off the list: it can never be put back.
+--       gone     a bout, a piste, a Tournament or a Workshop of it is no longer there: nothing is written.
+--     `changed` and `gone` take the change off the list: it can never be put back. But a change that
+--     `changed` because this person made a newer one stays: a page left open in a second tab pressed it.
 --     Null: no such change of this person, or it is undone already.
 --
 -- THE RACES, named. Two presses of Undo: the second waits on the change's row, then finds it undone. A
@@ -100,6 +101,12 @@ begin
         where x -> there ->> 'competition_id' is not null
           and not exists (
             select 1 from public.tournaments t where t.id = (x -> there ->> 'competition_id')::uuid)
+     )
+     or exists (
+       select 1 from jsonb_array_elements(change.bars) as x
+        where x -> there ->> 'workshop_id' is not null
+          and not exists (
+            select 1 from public.workshops w where w.id = (x -> there ->> 'workshop_id')::uuid)
      ) then
     delete from public.schedule_changes where id = p_change;
     return jsonb_build_object('answer', 'gone');
@@ -130,7 +137,12 @@ begin
              jsonb_populate_record(null::public.matches, x -> here))) as typed
           where (x -> here) ? typed.key));
   if cardinality(other_bars) + cardinality(other_bouts) > 0 then
-    delete from public.schedule_changes where id = p_change;
+    delete from public.schedule_changes
+     where id = p_change
+       and (p_redo or not exists (
+         select 1 from public.schedule_changes newer
+          where newer.event_id = p_event and newer.user_id = p_user and newer.undone_at is null
+            and newer.created_at > change.created_at));
     return jsonb_build_object('answer', 'changed', 'bars', other_bars, 'bouts', other_bouts);
   end if;
 

@@ -15,7 +15,8 @@ import { mutateSchedule } from './schedule-mutations';
  *
  * THE RACE, named: Ctrl+Z while a write is still out. The change it is meant for is not on the list yet,
  * so the press waits for that write and for the read after it (ruled 2026-10-15). It never undoes the
- * change before it. A write that is refused leaves nothing to undo, and the press goes with it.
+ * change before it. A write that is refused leaves nothing to undo, and the press goes with it. So do
+ * the presses that are left when the list is empty: kept, they would undo the changes made after them.
  */
 
 const NOTHING: ScheduleChanges = { undo: null, redo: null };
@@ -38,15 +39,21 @@ interface Press {
   change?: ScheduleChangeSummary;
 }
 
+/**
+ * A write of the plan starts; the answer is called when it ends. True: the server took it, and a press
+ * that waited acts on it. False: it was refused, or the board is about to be drawn again. The press goes.
+ */
+export type PlanWrite = () => (landed: boolean) => void;
+
 export interface ScheduleUndo {
   /** What each button acts on, or null: the button is off. */
   changes: ScheduleChanges;
   message: UndoMessage | null;
   /**
-   * Call when a write of the board starts, and the returned function when it is answered: whether the
+   * Call when a write of the plan starts, on the board or in the planner, and the returned function when it is answered: whether the
    * server took it. The list is read again then.
    */
-  started: () => (landed: boolean) => void;
+  started: PlanWrite;
   press: (button: UndoButton) => void;
   /** The button of the message: the change that the message names, whatever was done since. */
   pressMessage: () => void;
@@ -92,8 +99,10 @@ export function useScheduleUndo(args: {
       // A later read is on its way, or has answered already.
       if (mine !== reads.current || signal?.aborted) return;
       if (!r.ok) {
+        latest.current = { ...latest.current, list: NOTHING };
         setList(NOTHING);
-        setMessage({ kind: 'unread' });
+        // An archived Event has no Undo to miss.
+        if (!latest.current.readOnly) setMessage({ kind: 'unread' });
         return;
       }
       const { undo } = r.data;
@@ -109,7 +118,11 @@ export function useScheduleUndo(args: {
     const controller = new AbortController();
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the first read of the list
     void read(false, controller.signal);
-    return () => controller.abort();
+    return () => {
+      controller.abort();
+      // The board is drawn again after a Generate: a press of the old one is not for the new one.
+      waiting.current = [];
+    };
   }, [read]);
 
   useEffect(() => {
@@ -120,7 +133,10 @@ export function useScheduleUndo(args: {
 
   const send = useCallback(
     async ({ button, change = latest.current.list[button] ?? undefined }: Press) => {
-      if (!change || latest.current.readOnly) return;
+      if (!change || latest.current.readOnly) {
+        waiting.current = [];
+        return;
+      }
       let answer: ScheduleChangeAnswer | null = null;
       pressing.current = true;
       setMessage(null);

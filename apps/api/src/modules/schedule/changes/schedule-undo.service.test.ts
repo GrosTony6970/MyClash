@@ -43,11 +43,19 @@ const lunch: SupabaseRow = {
   competition_round: 1,
 };
 
-function setup(over: { changes?: SupabaseRow[]; bouts?: SupabaseRow[]; answer?: unknown } = {}) {
+interface Setup {
+  changes?: SupabaseRow[];
+  bouts?: SupabaseRow[];
+  answer?: unknown;
+  status?: string;
+}
+function setup(over: Setup = {}) {
   const bouts = over.bouts ?? BOUTS.map(({ id, to }) => ({ id, status: 'scheduled', ...to }));
   const db = mockSupabase(
     {
-      events: { rows: [{ id: 'event-1', organization_id: 'org-1' }] },
+      events: {
+        rows: [{ id: 'event-1', organization_id: 'org-1', status: over.status ?? 'running' }],
+      },
       event_programme_blocks: { rows: [] },
       lices: { rows: [{ id: 'lice-1', event_id: 'event-1' }] },
       matches: {
@@ -110,7 +118,7 @@ describe('Undo and Redo', () => {
             plannedDurationOverrideMinutes: 7,
           },
         ],
-        { checkOnly: true, ownOverlapsAllowed: true },
+        { checkOnly: true, undoOf: ['a', 'c'] },
       ],
     ]);
   });
@@ -123,6 +131,49 @@ describe('Undo and Redo', () => {
     expect(db.writes).toEqual([]);
   });
 
+  // The bout in the way never moves again, so neither can the change: it would stand before every older one.
+  it('take the change off the list when the bout in the way has started', async () => {
+    const outsider = (status: string) => ({ id: 'x', status, ...place('T10:00') });
+    const busy = new ConflictException({ code: 'piste_busy', conflictingMatchId: 'x' });
+    for (const [status, dropped] of [
+      ['running', ['change-1']],
+      ['scheduled', []],
+    ] as const) {
+      const bouts = BOUTS.map(({ id, to }) => ({ id, status: 'scheduled', ...to }));
+      const { db, placement, press } = setup({ bouts: [...bouts, outsider(status)] });
+      placement.placeMatches.mockRejectedValueOnce(busy);
+      await expect(press()).rejects.toBe(busy);
+      expect(db.writes.map((write) => write.filters[0]!.args[1])).toEqual(dropped);
+      expect(db.rpc).not.toHaveBeenCalled();
+    }
+  });
+
+  it('ask for no piste for a bout whose mark alone changes', async () => {
+    const freed = { id: 'a', from: place('T10:00', { pinned: true }), to: place('T10:00') };
+    const { placement, press } = setup({
+      bouts: [{ id: 'a', status: 'scheduled', ...place('T10:00') }],
+      changes: [change({ kind: 'free', bouts: [freed] })],
+    });
+    await expect(press()).resolves.toMatchObject({ answer: 'done' });
+    expect((placement.placeMatches.mock.calls[0] as unknown[])[1]).toEqual([]);
+  });
+
+  it('are refused on a completed Event for what is closed there, and for nothing else', async () => {
+    const on = (kind: string) => setup({ status: 'completed', changes: [change({ kind })] });
+    for (const kind of ['generate', 'reset', 'delete_bar']) {
+      const { db, service, press } = on(kind);
+      await expect(press(), kind).rejects.toMatchObject({ response: { code: 'event_completed' } });
+      expect(db.rpc).not.toHaveBeenCalled();
+      // And the button is off.
+      expect((await service.list('event-1', ALICE)).undo, kind).toBeNull();
+    }
+    const moved = on('place');
+    await expect(moved.press()).resolves.toMatchObject({ answer: 'done' });
+    expect((await moved.service.list('event-1', ALICE)).undo?.id).toBe('change-1');
+    // A bar may be added there, so it may be taken back: hidden, it would close Undo for the older changes.
+    await expect(on('add_bar').press()).resolves.toMatchObject({ answer: 'done' });
+  });
+
   it('leave a started bout out of the piste check, and out of the alerts', async () => {
     const { placement, alerts, press } = setup({
       bouts: [
@@ -132,11 +183,14 @@ describe('Undo and Redo', () => {
       answer: { answer: 'done', kept: ['a'] },
     });
     await expect(press()).resolves.toEqual({ answer: 'done', kept: ['a'] });
-    const [, asked] = placement.placeMatches.mock.calls[0] as unknown as [
+    const [, asked, options] = placement.placeMatches.mock.calls[0] as unknown as [
       string,
       Array<{ matchId: string }>,
+      { undoOf: string[] },
     ];
     expect(asked.map((row) => row.matchId)).toEqual(['c']);
+    // The one that stays does not hold the others back (ruling 1862), where it stands now.
+    expect(options.undoOf).toEqual(['a', 'c']);
     expect(alerts.refresh.mock.calls).toEqual([[['c']]]);
   });
 
@@ -155,6 +209,7 @@ describe('Undo and Redo', () => {
       undefined,
       [{ ...BOUTS[0]!, from: place('T10:00', { lice_id: 'lice-gone' }) }, BOUTS[1]!],
     ],
+    ['one of the bouts is gone', [{ id: 'c', status: 'scheduled', ...place('T10:00') }], BOUTS],
   ])('do not ask for free pistes when %s', async (_, bouts, bouts_) => {
     const { placement, alerts, press } = setup({
       ...(bouts ? { bouts } : {}),
@@ -220,14 +275,27 @@ describe('what the two buttons read', () => {
       boutIds: ['a', 'c'],
       bouts: 'moved',
       bars: [],
-      goesTo: { startsAt: 'T10:00' },
+      goesTo: { dayIndexes: [], starts: ['T10:00', 'T15:00'] },
     });
     await expect(
+      summary({ bouts: [{ id: 'a', from: place('T10:00'), to: BOUTS[1]!.from }] }),
+    ).resolves.toMatchObject({ bouts: 'moved' });
+    const longer = place('T10:00', { planned_duration_override_minutes: 9 });
+    await expect(
+      summary({ bouts: [{ id: 'a', from: place('T10:00'), to: longer }] }),
+    ).resolves.toMatchObject({ bouts: 'length' });
+    await expect(
       summary({ bouts: [{ id: 'a', from: off, to: place('T10:10') }] }),
-    ).resolves.toMatchObject({ bouts: 'placed', goesTo: { startsAt: 'T10:10' } });
+    ).resolves.toMatchObject({
+      bouts: 'placed',
+      goesTo: { starts: ['T10:10'] },
+    });
     await expect(
       summary({ bouts: [{ id: 'a', from: place('T10:00'), to: off }] }),
-    ).resolves.toMatchObject({ bouts: 'taken_off', goesTo: { startsAt: 'T10:00' } });
+    ).resolves.toMatchObject({
+      bouts: 'taken_off',
+      goesTo: { starts: ['T10:00'] },
+    });
     await expect(
       summary({ kind: 'delete_bar', bouts: [], bars: [{ id: 'l', from: lunch, to: null }] }),
     ).resolves.toEqual({
@@ -246,8 +314,23 @@ describe('what the two buttons read', () => {
           competitionRound: 1,
         },
       ],
-      goesTo: { dayIndex: 1 },
+      goesTo: { dayIndexes: [1], starts: [] },
     });
+  });
+
+  it('names one start an hour, and each day once', async () => {
+    const start = (minute: string) => place(`2026-10-01T10:${minute}:00+00:00`);
+    const bouts = ['00', '10', '20'].map((m) => ({ id: m, from: start(m), to: place(null) }));
+    const bars = [0, 1, 1].map((day_index, i) => ({
+      id: `bar-${i}`,
+      from: { ...lunch, day_index },
+      to: null,
+    }));
+    const { undo } = await setup({ changes: [change({ bouts, bars })] }).service.list(
+      'event-1',
+      ALICE,
+    );
+    expect(undo?.goesTo).toEqual({ dayIndexes: [0, 1], starts: ['2026-10-01T10:00:00+00:00'] });
   });
 
   it('names first the bar that was moved, before the bars it pushed', async () => {
@@ -271,7 +354,10 @@ describe('what the two buttons read', () => {
       ],
     });
     const { undo, redo } = await service.list('event-1', ALICE);
-    expect([undo?.goesTo, redo?.goesTo]).toEqual([{ dayIndex: 1 }, { dayIndex: 2 }]);
+    expect([undo?.goesTo, redo?.goesTo]).toEqual([
+      { dayIndexes: [1], starts: [] },
+      { dayIndexes: [2], starts: [] },
+    ]);
   });
 
   it('is for a member of the club who is signed in', async () => {

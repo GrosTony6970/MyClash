@@ -140,7 +140,7 @@ export async function mockApi(page: Page, opts: MockOptions = {}): Promise<Harne
       )?.[1];
       if (answer) return route.fulfill({ status: answer.status, json: answer.json });
       const body = () => (request.postDataJSON() ?? {}) as Record<string, unknown>;
-      const answered = changes?.write(request.method(), path, () =>
+      const answered = changes?.write(request.method(), new URL(request.url()), body(), () =>
         model!.judgeWrite(path, body()),
       );
       if (answered) return route.fulfill({ status: answered.status, json: answered.json });
@@ -208,6 +208,23 @@ export async function slotOfCard(page: Page, roundCode: string, liceId: string):
     [roundCode, liceId],
   );
   return slot;
+}
+
+/** The piste whose column a card of the Detailed grid is drawn in, or null when it is not on the grid. */
+export function pisteOfCard(page: Page, roundCode: string): Promise<string | null> {
+  return page.evaluate((code) => {
+    const cells = [...document.querySelectorAll('[data-lice-id][data-slot]')];
+    const el = [...(cells[0]?.parentElement?.querySelectorAll('[draggable="true"]') ?? [])].find(
+      (e) => (e.textContent ?? '').includes(code),
+    );
+    if (!el) return null;
+    const middle = el.getBoundingClientRect().left + el.getBoundingClientRect().width / 2;
+    const cell = cells.find((c) => {
+      const box = c.getBoundingClientRect();
+      return box.left <= middle && middle <= box.right;
+    });
+    return cell?.getAttribute('data-lice-id') ?? null;
+  }, roundCode);
 }
 
 /** Loads the grid and switches to the Detailed view, where the cells live. The

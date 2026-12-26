@@ -13,12 +13,28 @@ export interface StoredChange {
 export const sidesOf = (redo: boolean) =>
   redo ? ({ here: 'from', there: 'to' } as const) : ({ here: 'to', there: 'from' } as const);
 
+/** Is the bout on another piste or at another time on the two sides, or as long as before? */
+export const movesOrGrows = ({ from, to }: RowChange): boolean =>
+  !samePlace({ from, to }) || lengthOf(from) !== lengthOf(to);
+const samePlace = ({ from, to }: Pick<RowChange, 'from' | 'to'>): boolean =>
+  from?.['lice_id'] === to?.['lice_id'] && from?.['scheduled_at'] === to?.['scheduled_at'];
+const lengthOf = (side: PlanSide) => side?.['planned_duration_override_minutes'];
+
+/**
+ * Are Undo and Redo of this change closed on a completed Event? Generate, Reset and the delete of a bar
+ * are closed there. Moving bouts or adding a bar to tidy the record stays open, and so does its Undo.
+ */
+export const closedOnCompleted = (kind: ScheduleChangeKind): boolean =>
+  kind === 'generate' || kind === 'reset' || kind === 'delete_bar';
+
 const isPlaced = (side: PlanSide): boolean => Boolean(side?.['lice_id'] && side['scheduled_at']);
 
 function doneTo(bouts: readonly RowChange[]): ScheduleChangeSummary['bouts'] {
   if (bouts.length === 0) return null;
   if (bouts.every(({ from, to }) => !isPlaced(from) && isPlaced(to))) return 'placed';
   if (bouts.every(({ to }) => !isPlaced(to))) return 'taken_off';
+  if (bouts.every((bout) => samePlace(bout) && lengthOf(bout.from) !== lengthOf(bout.to)))
+    return 'length';
   return 'moved';
 }
 
@@ -35,25 +51,35 @@ function barOf({ id, from, to }: RowChange): ChangedBar {
   };
 }
 
-/** The first of the days or the starts that `side` names. */
-function first(rows: readonly RowChange[], side: 'from' | 'to', column: string) {
-  const values = rows.flatMap((row) => (row[side]?.[column] ?? []) as string | number | []);
-  return values.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))[0];
+/** The first of each group, in order. */
+function firstOfEach<T extends string | number>(
+  values: readonly T[],
+  group: (value: T) => unknown,
+) {
+  const firsts = new Map<unknown, T>();
+  for (const value of [...values].sort((a, b) => (a < b ? -1 : 1)))
+    if (!firsts.has(group(value))) firsts.set(group(value), value);
+  return [...firsts.values()];
 }
 
 /**
- * Where to look: at the place the plan goes to, else at the one it leaves (a bar that goes away, bouts
+ * Where to look: at the places the plan goes to, else at the ones it leaves (a bar that goes away, bouts
  * taken off again). The starts are read from the database, all in one zone, so they sort as text.
  */
 function goesTo(change: StoredChange, redo: boolean): ScheduleChangeSummary['goesTo'] {
   const { here, there } = sidesOf(redo);
-  for (const side of [there, here]) {
-    const dayIndex = first(change.bars, side, 'day_index');
-    if (dayIndex !== undefined) return { dayIndex: Number(dayIndex) };
-    const startsAt = first(change.bouts, side, 'scheduled_at');
-    if (startsAt !== undefined) return { startsAt: String(startsAt) };
-  }
-  return null;
+  const on = (side: 'from' | 'to') => ({
+    dayIndexes: firstOfEach(
+      change.bars.flatMap((bar) => (bar[side]?.['day_index'] ?? []) as number | []),
+      (day) => day,
+    ),
+    starts: firstOfEach(
+      change.bouts.flatMap((bout) => (bout[side]?.['scheduled_at'] ?? []) as string | []),
+      (start) => start.slice(0, 'YYYY-MM-DDTHH'.length),
+    ),
+  });
+  const to = on(there);
+  return to.dayIndexes.length + to.starts.length > 0 ? to : on(here);
 }
 
 /** By day, then by start: a bar that was moved comes before the bars it pushed. */

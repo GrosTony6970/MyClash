@@ -42,10 +42,8 @@ test.describe('the pin of a bout placed by hand', () => {
 
     await page.keyboard.press('Control+z');
 
-    await expect.poll(() => api.placementWrites().length).toBe(2);
-    expect(api.placementRows(1)).toMatchObject([
-      { matchId: MATCH_1, liceId: LICE_A, pinned: false },
-    ]);
+    await expect.poll(() => api.presses()).toEqual(['undo']);
+    await expect.poll(() => api.held(MATCH_1)).toMatchObject({ liceId: LICE_A, pinned: false });
     await expect(page.getByRole('button', { name: 'Free LSW-P1-M1' })).toHaveCount(0);
   });
 
@@ -68,6 +66,10 @@ test.describe('the pin of a bout placed by hand', () => {
     await expect(page.getByRole('button', { name: 'Free LSW-PA-M1' })).toHaveCount(0);
     await expect(gridCard(page, 'LSW-PA-M1')).toHaveCount(1);
     expect(await slotOfCard(page, 'LSW-PA-M1', LICE_A)).toBe(startSlot);
+
+    // A pin freed by mistake comes back (ruling 1860).
+    await page.getByRole('button', { name: '↶ Undo: LSW-PA-M1 freed' }).click();
+    await expect(page.getByRole('button', { name: 'Free LSW-PA-M1' })).toBeVisible();
   });
 
   test('the pin of a block frees every pinned bout in it', async ({ page }) => {

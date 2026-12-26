@@ -76,8 +76,9 @@ export interface MatchPlacement {
 export interface PlaceMatchesOptions {
   /** Check and report, write nothing. `createMatch` asks before it inserts. */
   checkOnly?: true;
-  /** Undo: two bouts of the batch may overlap each other, because they stood like that before. */
-  ownOverlapsAllowed?: true;
+  /** Every bout of the change an Undo puts back. An overlap with one of them is allowed: the bouts that
+   *  go back stood like that before, and one that has started stays while the others go (ruling 1862). */
+  undoOf?: readonly string[];
 }
 
 interface StoredMatch {
@@ -299,9 +300,7 @@ export class MatchPlacementService {
         durationMinutes: plannedLengthOf(lengths, row.id),
       })),
     );
-    const collisions = opts.ownOverlapsAllowed
-      ? found.filter((hit) => occupants.some((row) => row.id === hit.conflictingMatchId))
-      : found;
+    const collisions = found.filter((hit) => !opts.undoOf?.includes(hit.conflictingMatchId));
     if (collisions.length > 0) throw pisteBusy(collisions, PENDING_ID);
   }
 

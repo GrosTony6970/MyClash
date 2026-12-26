@@ -6,7 +6,7 @@ import { hasStartedStatus } from '@myclash/types';
  *
  * Each one used to sit inline in `grid.tsx`, mixed into the writes that carry it
  * out, where none of them could be asserted: whether an × unschedules at all,
- * what undo has to remember to reverse it, whether a lice change is a
+ * whether a lice change is a
  * client-side relocate or a server-side re-fan, and whether the lice selection
  * changed at all.
  *

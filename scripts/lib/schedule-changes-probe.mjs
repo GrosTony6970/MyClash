@@ -7,7 +7,7 @@
  *   - Undo puts back all four, Lunch under its own id and in its colour; Redo does it all again;
  *   - somebody moved one of them since: `changed`, its row is named, nothing is written;
  *   - bout B has started: it stays and is named, the others go back;
- *   - a bout or a piste is no longer there: `gone`, nothing is written;
+ *   - a bout, a piste, a Tournament or a Workshop is no longer there: `gone`, nothing is written;
  *   - another person, another Event, a second press: no such change, nothing is written;
  *   - the web roles may not call the function (the table is the RLS probe's).
  * Each case is rolled back. Then on committed rows, two presses at once: the second waits, and finds the
@@ -169,16 +169,38 @@ async function barEdited({ watch, check, event }) {
   );
 }
 
-/** The bars of a Tournament deleted since cannot come back: its bouts are not in the change. */
-async function barOfNoTournament({ watch, check, event }) {
+/** A bar of a Tournament or a Workshop deleted since cannot come back. */
+async function barOfNothing({ watch, check, event }) {
+  const of = {
+    Tournament: { block_type: 'competition', competition_id: id(9) },
+    Workshop: { block_type: 'workshop', workshop_id: id(9) },
+  };
+  for (const [what, columns] of Object.entries(of)) {
+    const result = await rolledBack(watch, async (tx) => {
+      const from = { ...LUNCH_BAR, ...columns };
+      await world(tx, event, { bars: [{ id: LUNCH, from, to: null }] });
+      return { answer: await apply(tx, event), plan: await plan(tx) };
+    });
+    check(
+      `the ${what} of the bar is no longer there: gone, nothing is written`,
+      result.value?.answer?.answer === 'gone' && result.value.plan === AFTER,
+      said(result),
+    );
+  }
+}
+
+/** A second tab still shows the older change, and one of its bouts has moved again since, by her hand. */
+async function olderPressed({ watch, check, event }) {
   const result = await rolledBack(watch, async (tx) => {
-    const from = { ...LUNCH_BAR, block_type: 'competition', competition_id: id(9) };
-    await world(tx, event, { bars: [{ id: LUNCH, from, to: null }] });
-    return { answer: await apply(tx, event), plan: await plan(tx) };
+    await world(tx, event);
+    await tx`UPDATE matches SET scheduled_at = ${at('11:00')} WHERE id = ${A}`;
+    await tx`INSERT INTO schedule_changes (event_id, user_id, kind, created_at)
+             VALUES (${event}, ${ALICE}, 'move', now() + interval '1 minute')`;
+    return { answer: await apply(tx, event), left: await changesLeft(tx) };
   });
   check(
-    'the Tournament of the bar is no longer there: gone, nothing is written',
-    result.value?.answer?.answer === 'gone' && result.value.plan === AFTER,
+    'an older change pressed in a second tab: changed, and it stays on the list',
+    result.value?.answer?.answer === 'changed' && result.value.left === 1,
     said(result),
   );
 }
@@ -306,7 +328,8 @@ export async function scheduleChangesCases(conns) {
   await thereAndBack(conns);
   await barAdded(conns);
   await barEdited(conns);
-  await barOfNoTournament(conns);
+  await barOfNothing(conns);
+  await olderPressed(conns);
   await changedSince(conns);
   await started(conns);
   await notHers(conns);

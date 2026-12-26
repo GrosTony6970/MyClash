@@ -1618,8 +1618,7 @@ export class ProgrammeService {
 
   /** Rename a single programme block (admin / break / workshop bar). */
   /**
-   * Create a SINGLE programme block (the grid's "add break" + Undo-after-
-   * delete paths). Appends one row at the next sort_order on its day, so it
+   * Create a SINGLE programme block (the grid's "add break"). Appends one row at the next sort_order on its day, so it
    * lands after any existing blocks. Competition-only fields fall back to the
    * non-competition zero values when omitted.
    */

@@ -14,7 +14,7 @@ const change = (id: string, over: Partial<ScheduleChangeSummary> = {}): Schedule
   boutIds: ['m-1'],
   bouts: 'moved',
   bars: [],
-  goesTo: { dayIndex: 1 },
+  goesTo: { dayIndexes: [1], starts: [] },
   ...over,
 });
 const LUNCH_GONE = change('lunch', { kind: 'delete_bar', boutIds: [], bouts: null });
@@ -108,7 +108,7 @@ describe('the two buttons', () => {
     await act(async () => history.press('undo'));
     await settled();
     expect(presses).toEqual(['undo c-2']);
-    expect(onMoved.mock.calls).toEqual([[{ dayIndex: 1 }]]);
+    expect(onMoved.mock.calls).toEqual([[{ dayIndexes: [1], starts: [] }]]);
     expect([history.changes.undo?.id, history.changes.redo?.id]).toEqual(['c-1', 'c-2']);
     await act(async () => history.press('redo'));
     await settled();
@@ -129,6 +129,12 @@ describe('the two buttons', () => {
     await settled();
     expect(presses).toEqual([]);
     expect(history.changes).toEqual({ undo: null, redo: null });
+  });
+
+  it('say nothing of a list not read on an archived Event: there is no Undo to miss', async () => {
+    listStatus = 500;
+    await mount(true);
+    expect(history.message).toBeNull();
   });
 
   it('are off, and say so, when the list could not be read', async () => {
@@ -158,6 +164,21 @@ describe('Ctrl+Z while a write is still out', () => {
     expect(presses).toEqual(['undo mine']);
   });
 
+  // Another piste and another start: two requests of one gesture, with a read of the board between them.
+  it('waits for the whole gesture, not for the first of its requests', async () => {
+    done.push(change('before'));
+    await mount();
+    const ended = history.started();
+    await act(async () => void (await write(change('first half'))));
+    await act(async () => history.press('undo'));
+    await settled();
+    expect(presses).toEqual([]);
+    done.splice(-1, 1, change('whole'));
+    await act(async () => ended(true));
+    await settled();
+    expect(presses).toEqual(['undo whole']);
+  });
+
   it('waits for the list too, which is read after the answer', async () => {
     done.push(change('before'));
     await mount();
@@ -183,6 +204,38 @@ describe('Ctrl+Z while a write is still out', () => {
     await act(async () => void (await out));
     await settled();
     expect(presses).toEqual([]);
+  });
+
+  // Kept, a press that is left would undo by itself the Pool she places a minute later.
+  it('pressed more often than there are changes, leaves the next changes alone', async () => {
+    done.push(change('c-1'));
+    await mount();
+    await act(async () => {
+      for (let i = 0; i < 4; i++) history.press('undo');
+    });
+    await settled();
+    await settled();
+    expect(presses).toEqual(['undo c-1']);
+    await act(async () => void (await write(change('later'))));
+    await settled();
+    await act(async () => void (await write(change('and later'))));
+    await settled();
+    expect(presses).toEqual(['undo c-1']);
+    expect(history.changes.undo?.id).toBe('and later');
+  });
+
+  it('is dropped with a board that is drawn again', async () => {
+    done.push(change('before'));
+    await mount();
+    let land = () => {};
+    const out = commit(() => new Promise<void>((resolve) => (land = resolve)));
+    await act(async () => history.press('undo'));
+    await act(async () => root.unmount());
+    land();
+    await out;
+    await settled();
+    expect(presses).toEqual([]);
+    root = createRoot(document.createElement('div'));
   });
 
   it('pressed three times quickly, goes back three changes, one after the other', async () => {

@@ -34,8 +34,10 @@ import { POOL_HEADER_SPAN, rowShiftForSlot } from './pool-header-layout';
 import { UnscheduledPanel } from './UnscheduledPanel';
 import { PersonConflictBanner } from './PersonConflictBanner';
 import { RefereeConflictBanner } from './RefereeConflictBanner';
+import { dayToShow } from './day-to-show';
+import { asItIs, oneGesture, type InGesture } from './one-gesture';
 import { UndoButtons, UndoMessageLine } from './UndoButtons';
-import { useScheduleUndo, type ScheduleUndo } from './useScheduleUndo';
+import { useScheduleUndo, type PlanWrite, type ScheduleUndo } from './useScheduleUndo';
 import { DetailedGridView } from './DetailedGridView';
 import { draggedMatchIds, type DragPayload } from './drag-payload';
 import { unscheduledPoolsOf } from './unscheduled-pools';
@@ -180,6 +182,7 @@ export function ScheduleGrid({
   onDayChange,
   readOnly,
   planSheet,
+  onPlanWriteReady,
 }: {
   slug: string;
   eventId: string;
@@ -207,6 +210,8 @@ export function ScheduleGrid({
   onDayChange?: (day: string) => void;
   /** The Event is archived: no drag or resize starts, and the board offers no save. */
   readOnly: boolean;
+  /** Handed the board's `onWrite`, for the planner beside it: its writes change the plan too. */
+  onPlanWriteReady: (planWrite: PlanWrite) => void;
 }) {
   const { t, locale } = useI18n();
   const toast = useToast();
@@ -226,6 +231,7 @@ export function ScheduleGrid({
   // And for the history of Undo, which reads itself again after each write.
   const historyRef = useRef<ScheduleUndo | null>(null);
   const onWrite = useCallback(() => historyRef.current?.started() ?? (() => {}), []);
+  useEffect(() => onPlanWriteReady(onWrite), [onPlanWriteReady, onWrite]);
   const {
     saving,
     saveError,
@@ -284,14 +290,12 @@ export function ScheduleGrid({
   /** Undo or Redo moved the plan: read it again, and go to the day it moved on (ruling 1860). */
   const showWhere = useCallback(
     (goesTo: ScheduleChangeSummary['goesTo']): void => {
-      const day =
-        goesTo &&
-        ('dayIndex' in goesTo ? days[goesTo.dayIndex] : zonedDay(goesTo.startsAt, eventTz));
-      if (day && days.includes(day)) setActiveDay(day);
+      const day = dayToShow(goesTo, { days, activeDay, dayOf: (at) => zonedDay(at, eventTz) });
+      if (day) setActiveDay(day);
       onProgrammeMutated?.();
       void refetchScheduleAndBlocks();
     },
-    [days, eventTz, setActiveDay, onProgrammeMutated, refetchScheduleAndBlocks],
+    [days, activeDay, eventTz, setActiveDay, onProgrammeMutated, refetchScheduleAndBlocks],
   );
   const history = useScheduleUndo({ apiUrl, eventId, readOnly, commit, onMoved: showWhere });
   // eslint-disable-next-line react-hooks/refs -- render-time mirror, as the two above
@@ -716,8 +720,8 @@ export function ScheduleGrid({
 
   /**
    * Inline × on a pool/bracket/other block: unschedule its matches (they
-   * return to the Unscheduled list) and stage an Undo. No confirm dialog —
-   * the Undo toast is the safety net for this one-click affordance.
+   * return to the Unscheduled list). No confirm dialog — the message with
+   * its Undo is the safety net for this one-click affordance.
    */
   function unscheduleRunBlock(block: ScheduleBlock): void {
     // Whether this × unschedules at all is decided in ./block-run-plans.
@@ -755,6 +759,7 @@ export function ScheduleGrid({
     targetLiceId: string,
     atMinutes: number,
     onOneLice = false,
+    inGesture = asItIs,
   ): Promise<boolean> {
     if (!activeDay) return false;
     setGroupScheduleError(null);
@@ -791,7 +796,7 @@ export function ScheduleGrid({
     }));
     const byId = new Map(rows.map(({ matchId, ...placed }) => [matchId, placed]));
     setMatches(matches.map((m) => ({ ...m, ...(byId.get(m.id) ?? {}) })));
-    return commit(() => savePlacements(rows));
+    return commit(() => savePlacements(rows, inGesture));
   }
 
   /** Pool drop — all of the pool's matches as one group. */
@@ -890,14 +895,13 @@ export function ScheduleGrid({
       const t = e.target as HTMLElement | null;
       if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
       const mod = e.ctrlKey || e.metaKey;
-      if (!mod) return;
-      if (e.key === 'z' || e.key === 'Z') {
-        e.preventDefault();
-        historyRef.current?.press(e.shiftKey ? 'redo' : 'undo');
-      } else if (e.key === 'y' || e.key === 'Y') {
-        e.preventDefault();
-        historyRef.current?.press('redo');
-      }
+      const key = e.key.toLowerCase();
+      if (!mod || (key !== 'z' && key !== 'y')) return;
+      // Also for a repeat: the browser would undo the last text typed on the page.
+      e.preventDefault();
+      // A key held down is one press: its repeats would undo twenty changes in a second.
+      if (e.repeat) return;
+      historyRef.current?.press(key === 'y' || e.shiftKey ? 'redo' : 'undo');
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -1042,7 +1046,7 @@ export function ScheduleGrid({
    *
    * Only a single fight comes off this way. Dropping a pool, a bracket round or
    * a programme bar here is a no-op — unscheduling a whole group has its own
-   * affordance (the run header's inline ×), which stages an Undo.
+   * affordance (the run header's inline ×).
    */
   function handleUnscheduleDrop(): void {
     const payload = takeDrag();
@@ -1254,20 +1258,24 @@ export function ScheduleGrid({
     startTime: string,
     mode: 'pool' | 'bracket-branch',
     by: 'hand' | 'myclash',
+    inGesture: InGesture,
   ): Promise<boolean> {
     if (!activeDay || matchIds.length === 0 || liceIds.length === 0) return false;
+    const ended = onWrite();
     try {
       // Same reason as `addLice`: this keeps the server's own reason in the
       // group-schedule banner, because a partial re-fan needs it. Tracked so
       // realtime does not land mid-cascade.
       await track(() =>
-        mutateSchedule(`${apiUrl}/api/v1/events/${eventId}/programme/schedule-group`, {
+        mutateSchedule(inGesture(`${apiUrl}/api/v1/events/${eventId}/programme/schedule-group`), {
           method: 'POST',
           body: { matchIds, liceIds, startTime, mode, ...(by === 'hand' ? { pinned: true } : {}) },
         }),
       );
+      ended(true);
       return true;
     } catch (err) {
+      ended(false);
       // Keep the server's own reason. This endpoint can commit part of a re-fan
       // and still fail, so "could not re-fan" on its own leaves the operator
       // with nothing to act on.
@@ -1277,7 +1285,11 @@ export function ScheduleGrid({
   }
 
   /** Resolves false when the move was refused. */
-  async function changeBlockLices(block: ScheduleBlock, newLiceIds: string[]): Promise<boolean> {
+  async function changeBlockLices(
+    block: ScheduleBlock,
+    newLiceIds: string[],
+    inGesture = asItIs,
+  ): Promise<boolean> {
     if (!activeDay) return false;
     // Server re-fan or client relocate — decided in ./block-run-plans.
     const change = blockLiceChange(block, newLiceIds);
@@ -1293,6 +1305,7 @@ export function ScheduleGrid({
         waiting.startIso,
         'bracket-branch',
         'hand',
+        inGesture,
       );
       // `postScheduleGroup` has already surfaced the server's own reason for a
       // refusal, and the board re-reads either way because a failed re-fan may
@@ -1306,7 +1319,8 @@ export function ScheduleGrid({
     );
     const topIso = startedThere ? block.startIso : waiting.startIso;
     const startMinutes = isoToAxisMinutesTz(topIso, activeDay);
-    return handleGroupDrop(new Set(change.matchIds), change.liceId, startMinutes, true);
+    const ids = new Set(change.matchIds);
+    return handleGroupDrop(ids, change.liceId, startMinutes, true, inGesture);
   }
 
   /** The start the run window shows: the run's slot on the axis, as HH:MM. */
@@ -1368,12 +1382,18 @@ export function ScheduleGrid({
       setSaveError(t('organizer.schedulePage.editPopover.startUnreadable'));
       return;
     }
+    // Another piste and another start are two saves of one gesture: one Undo takes both back.
+    // And a Ctrl+Z waits for the second: between the two it would take back half of the gesture.
+    const inGesture = oneGesture();
+    const ended = onWrite();
+    let landed = true;
     if (liceSelectionChanged(block.liceIds, draft.liceIds)) {
-      if (!(await changeBlockLices(run, draft.liceIds))) return;
+      landed = await changeBlockLices(run, draft.liceIds, inGesture);
     }
-    if (plan.kind === 'nothing') return;
-    const body = plan.body;
-    if (await commit(() => saveRunWindow(body))) await refetchScheduleAndBlocks();
+    const retimed = landed && plan.kind !== 'nothing';
+    if (retimed) landed = await commit(() => saveRunWindow(plan.body, inGesture));
+    ended(landed);
+    if (retimed && landed) await refetchScheduleAndBlocks();
   }
 
   function savePopover(draft: BlockEditDraft) {
@@ -1396,6 +1416,29 @@ export function ScheduleGrid({
   function saySomeGroupsRefused(): void {
     const some = t('admin.common.someGroupsNotScheduled');
     setGroupScheduleError((reason) => (reason ? `${some} ${reason}` : some));
+  }
+
+  /**
+   * Lays each of these groups, one request after the other. They are one gesture: one Undo, and a Ctrl+Z
+   * waits for the last of them. False when one was refused.
+   */
+  async function postGroups(
+    groups: ReadonlyArray<{
+      matchIds: string[];
+      liceIds: string[];
+      startTime: string;
+      mode: 'pool' | 'bracket-branch';
+    }>,
+  ): Promise<boolean> {
+    const inGesture = oneGesture();
+    const ended = onWrite();
+    let okAll = true;
+    for (const { matchIds, liceIds, startTime, mode } of groups) {
+      const ok = await postScheduleGroup(matchIds, liceIds, startTime, mode, 'myclash', inGesture);
+      okAll = ok && okAll;
+    }
+    ended(okAll);
+    return okAll;
   }
 
   // Batch-schedule every ticked group via the branch-aware endpoint: each pool
@@ -1431,22 +1474,22 @@ export function ScheduleGrid({
       loads,
       dayStartSlot,
     });
-    let okAll = true;
-    for (const pl of placements) {
-      const pool = pools.find((p) => p.poolId === pl.key);
-      if (pool) {
-        const start = slotToTimeTz(pl.startSlot, activeDay);
-        okAll =
-          (await postScheduleGroup(pool.matchIds, [pl.liceId], start, 'pool', 'myclash')) && okAll;
-      }
-    }
-    const allLiceIds = lices.map((l) => l.id);
     const dayStart = slotToTimeTz(dayStartSlot, activeDay);
-    for (const r of brackets) {
-      okAll =
-        (await postScheduleGroup(r.matchIds, allLiceIds, dayStart, 'bracket-branch', 'myclash')) &&
-        okAll;
-    }
+    const okAll = await postGroups([
+      ...placements.flatMap((pl) => {
+        const pool = pools.find((p) => p.poolId === pl.key);
+        const startTime = slotToTimeTz(pl.startSlot, activeDay);
+        return pool
+          ? { matchIds: pool.matchIds, liceIds: [pl.liceId], startTime, mode: 'pool' as const }
+          : [];
+      }),
+      ...brackets.map((r) => ({
+        matchIds: r.matchIds,
+        liceIds: lices.map((l) => l.id),
+        startTime: dayStart,
+        mode: 'bracket-branch' as const,
+      })),
+    ]);
     if (!okAll) saySomeGroupsRefused();
     await refetchScheduleAndBlocks();
     setTickedKeys(new Set());

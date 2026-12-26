@@ -21,6 +21,7 @@ import { minToTime, nextBlockStartTime, plannerDay, resequenceDay } from './prog
 import { loadPlannerBlocks } from './schedule-reads';
 import { savedBlockOf } from './programme-payload';
 import { asItIs, oneGesture } from './one-gesture';
+import type { PlanWrite } from './useScheduleUndo';
 import { isProgrammeChanged, mutateSchedule, refusalText } from './schedule-mutations';
 import { ProgrammeSheetInputs } from './sheet-inputs';
 import type { ProgrammeSheet } from './useProgrammeSheet';
@@ -56,6 +57,7 @@ export function ProgrammePlanner({
   programmeRefreshKey,
   sheet,
   readOnly,
+  onPlanWrite,
 }: {
   eventId: string;
   /**
@@ -93,6 +95,8 @@ export function ProgrammePlanner({
    * and Reset. The rows stay open: an edit of a row is kept on this screen only.
    */
   readOnly: boolean;
+  /** Told when one of the planner's four actions starts, and when it ends: the board's Undo has it. */
+  onPlanWrite: PlanWrite;
 }) {
   const apiUrl = getPublicApiUrl();
   const { confirm, confirmDialog } = useConfirm();
@@ -264,7 +268,7 @@ export function ProgrammePlanner({
       // place before, so persist immediately. Operators no longer
       // need a second click on "Save programme" to make a fresh
       // suggestion survive a refresh.
-      const saved = await persistProgramme(suggestion.blocks, replaced);
+      const saved = await planWrite(() => persistProgramme(suggestion.blocks, replaced), false);
       adopt(saved);
       const spans = new Map(saved.map((b) => [b.id, spanOf(b)]));
       setWarnings(suggestion.warnings.map((w) => ({ ...w, of: spans.get(w.blockId) ?? '' })));
@@ -280,6 +284,23 @@ export function ProgrammePlanner({
       fail(err, t('admin.common.suggestionFailed'));
     } finally {
       setSuggesting(false);
+    }
+  }
+
+  /**
+   * One action of the planner on the plan, told to the board's Undo. Save, Reset and Generate draw the
+   * board again (`redraws`): a Ctrl+Z pressed during one is dropped. Sent by the board that goes away, it
+   * would leave the new one showing the plan before the Undo. The new board's button names the action.
+   */
+  async function planWrite<T>(run: () => Promise<T>, redraws: boolean): Promise<T> {
+    const ended = onPlanWrite();
+    try {
+      const answer = await run();
+      ended(!redraws);
+      return answer;
+    } catch (err) {
+      ended(false);
+      throw err;
     }
   }
 
@@ -310,7 +331,7 @@ export function ProgrammePlanner({
     try {
       // The grid remounts this panel after a save, so the sheet goes first.
       await sheet.flush();
-      const saved = await persistProgramme(blocks, seen);
+      const saved = await planWrite(() => persistProgramme(blocks, seen), true);
       adopt(saved);
       onBlocksChanged?.();
     } catch (err) {
@@ -343,9 +364,11 @@ export function ProgrammePlanner({
     setError(null);
     try {
       await sheet.flush();
-      await mutateSchedule(`${apiUrl}/api/v1/events/${eventId}/programme/full`, {
-        method: 'DELETE',
-      });
+      await planWrite(
+        () =>
+          mutateSchedule(`${apiUrl}/api/v1/events/${eventId}/programme/full`, { method: 'DELETE' }),
+        true,
+      );
       adopt([]);
       setWarnings([]);
       setTournamentWarnings([]);
@@ -375,25 +398,28 @@ export function ProgrammePlanner({
     setError(null);
     try {
       await sheet.flush();
-      // The save and the run are one gesture: one Undo takes both back.
-      const inGesture = oneGesture();
-      const saved = await persistProgramme(blocks, seen, inGesture);
-      adopt(saved);
       // Scope generation to the ticked days; omit the body to mean "all days".
       const dayIndices = distinctDays.filter((d) => !skipDays.has(d));
       const scoped = dayIndices.length > 0 && dayIndices.length < distinctDays.length;
-      const result = await mutateSchedule<GenerateResult>(
-        inGesture(`${apiUrl}/api/v1/events/${eventId}/programme/generate`),
-        { method: 'POST', ...(scoped ? { body: { dayIndices } } : {}) },
-      );
+      const result = await planWrite(async () => {
+        // The save and the run are one gesture: one Undo takes both back.
+        const inGesture = oneGesture();
+        adopt(await persistProgramme(blocks, seen, inGesture));
+        const generated = await mutateSchedule<GenerateResult>(
+          inGesture(`${apiUrl}/api/v1/events/${eventId}/programme/generate`),
+          { method: 'POST', ...(scoped ? { body: { dayIndices } } : {}) },
+        );
+        // Generation packs the day sequentially, so it may have shifted
+        // admin/break/competition block times to remove overlaps. Re-fetch the
+        // programme so the drawer list mirrors the persisted times instead of the
+        // pre-generate ones (the grid already re-fetches via its refresh key).
+        // Non-fatal — the list catches up on next drawer open. Still part of the
+        // action: the board is drawn again only after it.
+        const refreshed = await loadPlannerBlocks(apiUrl, eventId);
+        if (refreshed.ok) adopt(refreshed.data);
+        return generated;
+      }, true);
       if (!result) return;
-      // Generation packs the day sequentially, so it may have shifted
-      // admin/break/competition block times to remove overlaps. Re-fetch the
-      // programme so the drawer list mirrors the persisted times instead of the
-      // pre-generate ones (the grid already re-fetches via its refresh key).
-      // Non-fatal — the list catches up on next drawer open.
-      const refreshed = await loadPlannerBlocks(apiUrl, eventId);
-      if (refreshed.ok) adopt(refreshed.data);
       // Whatever it placed, the page says it: this panel is drawn again with the board.
       onGenerateDone(result);
     } catch (err) {

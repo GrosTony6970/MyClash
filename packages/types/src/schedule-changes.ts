@@ -29,12 +29,14 @@ export interface ScheduleChangeSummary {
   id: string;
   kind: ScheduleChangeKind;
   boutIds: string[];
-  /** What the change did to its bouts: gave them a place, took it away, or moved some of them. */
-  bouts: 'placed' | 'taken_off' | 'moved' | null;
+  /** What the change did to its bouts: gave them a place, took it away, gave them another length where
+   *  they are, or moved some of them. */
+  bouts: 'placed' | 'taken_off' | 'length' | 'moved' | null;
   /** By day and start: a bar that was moved comes before the bars it pushed. */
   bars: ChangedBar[];
-  /** Where the plan goes when the button is pressed: the first day of a bar, or the first start. */
-  goesTo: { dayIndex: number } | { startsAt: string } | null;
+  /** Where the plan goes when the button is pressed: the days of the bars, and starts of the bouts, one
+   *  an hour at most. */
+  goesTo: { dayIndexes: number[]; starts: string[] };
 }
 
 /** The change each button acts on; null: nothing to undo, or to do again. */
@@ -45,7 +47,7 @@ export interface ScheduleChanges {
 
 /**
  * - `done`: the plan is back, but for the bouts in `kept`, which have started.
- * - `changed`: somebody changed these rows since. Nothing moved, and the change left the list.
+ * - `changed`: these rows changed since. Nothing moved, and the change left the list.
  * - `gone`: a bout, a piste or a Tournament of it is no longer there. The same.
  * - `none`: there is no such change to act on: a second press, or the list of another day.
  */

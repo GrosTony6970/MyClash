@@ -36,12 +36,12 @@ back C alone, on the time that B now holds. The server refuses, and the step is 
 
 ## The four cases where Undo cannot simply go back
 
-| Case                                                           | What happens                                                                                                                                                  |
-| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Bob, another organiser, moved one of the same bouts since      | Nothing goes back. The board says: "Someone changed Pool 3 bout 4 after you. Nothing was undone." The step is dropped, and the older ones can still be undone |
-| One of the bouts has started since                             | That bout stays. The others go back, and the board says which bout stayed                                                                                     |
-| The old place is taken now by another bout                     | Nothing goes back. The board names the bout that is in the way, as a refused drop does today                                                                  |
-| The Pools were drawn again since, so the bouts no longer exist | Nothing goes back, and the board says so                                                                                                                      |
+| Case                                                           | What happens                                                                                                                                                         |
+| -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Bob, another organiser, moved one of the same bouts since      | Nothing goes back. The board says "This was changed since, so nothing moved", with the name of the bout. The step is dropped, and the older ones can still be undone |
+| One of the bouts has started since                             | That bout stays. The others go back, also onto the place that bout holds now, and the board says which bout stayed                                                   |
+| The old place is taken now by another bout                     | Nothing goes back. The board names the bout that is in the way, as a refused drop does today                                                                         |
+| The Pools were drawn again since, so the bouts no longer exist | Nothing goes back, and the board says so                                                                                                                             |
 
 Undo is **your own**: it never undoes what Bob did.
 
@@ -82,6 +82,7 @@ list with the board, and sends one request. The 6-second message stays, for a re
 - Bob moves the same bout between Alice's change and Alice's undo: the comparison in the function sees it.
 - A bout starts while the undo is being written: the function reads the status under its lock.
 - Ctrl+Z while a change is still being saved: it waits for the change, then undoes that one (as today).
+  During the planner's Save, Reset and Generate it does nothing: the board is drawn again after them.
 - Two changes to one Event in the same second, by two people: the recorded doors of one Event run one
   after the other, so Bob's row is never in Alice's step. A piste changed on a bout's own page at that
   moment is not a recorded door, and can be.

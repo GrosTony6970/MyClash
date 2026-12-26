@@ -11,15 +11,14 @@ import {
 import { ApiBearerAuth, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
 import type { FastifyRequest } from 'fastify';
 import { resolveRequestUserId } from '../../../common/auth/request-user';
-import { BlockOnCompletedEvent } from '../../../common/event-readonly/block-on-completed.decorator';
 import { SupabaseService } from '../../supabase/supabase.service';
 import { ScheduleUndoService } from './schedule-undo.service';
 
 /**
  * Undo and Redo of the schedule board. The browser sends the id of a change, never a position: the
  * server puts back only what it stored. The boundary is in the service: a member of the Event's club
- * reads their own list, and an editor presses a button. Closed on a completed Event, as Generate, Reset
- * and the delete of a bar are: Redo would run them there.
+ * reads their own list, and an editor presses a button. On a completed Event the
+ * service closes what is closed there: Generate, Reset and the delete of a bar.
  */
 @ApiTags('schedule')
 @Controller()
@@ -42,7 +41,6 @@ export class ScheduleChangesController {
   }
 
   /** POST /api/v1/events/:eventId/schedule/changes/:changeId/undo */
-  @BlockOnCompletedEvent()
   @Post('events/:eventId/schedule/changes/:changeId/undo')
   @HttpCode(HttpStatus.OK)
   @ApiBearerAuth()
@@ -62,7 +60,6 @@ export class ScheduleChangesController {
   }
 
   /** POST /api/v1/events/:eventId/schedule/changes/:changeId/redo */
-  @BlockOnCompletedEvent()
   @Post('events/:eventId/schedule/changes/:changeId/redo')
   @HttpCode(HttpStatus.OK)
   @ApiBearerAuth()

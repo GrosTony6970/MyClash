@@ -3,7 +3,9 @@
  * The server sends ids and kinds (`ScheduleChangeSummary`); the board knows the names of its bouts.
  */
 import type { ChangedBar, ScheduleChangeSummary } from '@myclash/types';
+import type { PoolTier } from '@myclash/types/tournament-format';
 import { displayName } from '@/lib/block-name';
+import { poolWithRound } from '@/lib/pool-round-label';
 import type { UndoMessage } from './useScheduleUndo';
 
 type Translate = (key: string, values?: Record<string, string | number>) => string;
@@ -15,6 +17,8 @@ export interface NamedBout {
   matchNumberLabel: string;
   poolId: string | null;
   poolName: string | null;
+  poolRound?: number | null;
+  poolTier?: PoolTier | null;
 }
 
 /** What was done to a bar, and to bouts. */
@@ -26,6 +30,7 @@ const BAR_DONE = {
 const BOUTS_DONE = {
   placed: 'organizer.schedulePage.grid.change.placed',
   taken_off: 'organizer.schedulePage.grid.change.takenOff',
+  length: 'organizer.schedulePage.grid.change.newLength',
   moved: 'organizer.schedulePage.grid.change.moved',
 } as const;
 /** The names a message lists before it counts the others. */
@@ -46,7 +51,7 @@ function boutsText(ids: readonly string[], bouts: readonly NamedBout[], t: Trans
   return onePool
     ? t('organizer.schedulePage.grid.change.boutsOfPool', {
         count: ids.length,
-        pool: first.poolName!,
+        pool: poolWithRound(first.poolName!, first.poolRound, t, first.poolTier),
       })
     : t('organizer.schedulePage.grid.change.bouts', { count: ids.length });
 }

@@ -8,9 +8,7 @@ import type { ProgrammeBlockRow } from './schedule-types';
  * A programme bar is a non-fight row on the board — a break, an admin slot, a
  * workshop band. All five of its mutations hit the same resource under
  * `/events/:eventId/programme/blocks`, and until this module existed that base
- * path was written out by hand at EIGHT call sites inside `grid.tsx`: create,
- * re-create after an undo (the server's since 0357), move, resize-end, resize-start, relabel, delete, and
- * the three-step popover save. Eight literals for one resource is the shape
+ * path was written out by hand at eight call sites inside `grid.tsx`: the shape
  * where a path change fixes seven places and misses the eighth.
  *
  * Pure: no React, no fetch, no timezone, no i18n. A request here is data — a URL

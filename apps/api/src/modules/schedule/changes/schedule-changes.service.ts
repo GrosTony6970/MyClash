@@ -13,6 +13,12 @@ import { readPlan } from './read-plan';
 /** How many changes Undo goes back (ruling 1860). */
 export const CHANGES_KEPT = 20;
 
+/**
+ * How long a door waits for the one before it. A Generate of a big Event takes some seconds. A database
+ * call that never answers must not close the plan of the Event: the next door then runs beside it.
+ */
+export const TURN_MS = 60_000;
+
 /** Who changes the plan of which Event, and what they do. */
 export interface ChangeOfPlan {
   eventId: string;
@@ -63,16 +69,29 @@ export class ScheduleChangesService {
     await assertCanManageEvent({ supabase: this.supabase, orgs: this.orgs }, eventId, userId);
   }
 
-  /** Runs `job` once every door of this Event that came before it has ended. */
+  /** Runs `job` once every door of this Event that came before it has ended, or ran for `TURN_MS`. */
   inTurn<T>(eventId: string, job: () => Promise<T>): Promise<T> {
-    const mine = (this.running.get(eventId) ?? Promise.resolve()).then(job);
-    const over: Promise<unknown> = mine
-      .catch(() => undefined)
+    const before = this.running.get(eventId) ?? Promise.resolve();
+    const mine = before.then(job);
+    const over: Promise<unknown> = before
+      .then(() => this.endedOrLate(mine))
       .then(() => {
         if (this.running.get(eventId) === over) this.running.delete(eventId);
       });
     this.running.set(eventId, over);
     return mine;
+  }
+
+  /** Counted from the start of the door, so a door that waited long is not cut short by the next. */
+  private async endedOrLate(door: Promise<unknown>): Promise<void> {
+    let timer: NodeJS.Timeout | undefined;
+    const late = new Promise<'late'>((resolve) => {
+      timer = setTimeout(() => resolve('late'), TURN_MS);
+    });
+    const first = await Promise.race([door.catch(() => undefined), late]);
+    clearTimeout(timer);
+    if (first === 'late')
+      this.logger.warn('a change of the plan did not end: the next one runs beside it');
   }
 
   /**

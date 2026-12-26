@@ -2,6 +2,7 @@
 
 import { useCallback, useMemo, useState } from 'react';
 import { useI18n } from '@myclash/next-i18n/client';
+import { asItIs, type InGesture } from './one-gesture';
 import { mutateSchedule, refusalText, ScheduleMutationError } from './schedule-mutations';
 import { pisteBusyRefusal, type BoardNames } from './piste-busy-refusal';
 import type { RunWindowBody } from './run-window';
@@ -74,11 +75,11 @@ export interface ScheduleWrites {
   /** POST every bout one gesture moved, as ONE batch the server checks as a
    *  whole. Throws if the server refused. `null` for both unschedules a bout —
    *  an empty string is refused, being neither a uuid nor a date. */
-  savePlacements: (placements: readonly Placement[]) => Promise<void>;
+  savePlacements: (placements: readonly Placement[], inGesture?: InGesture) => Promise<void>;
   /** POST one run window's save: the run's Matches, its start and, when it changed, its
    *  bout length. The server lays the run and checks every piste as ONE batch (ADR-018).
    *  Throws if the server refused. */
-  saveRunWindow: (body: RunWindowBody) => Promise<void>;
+  saveRunWindow: (body: RunWindowBody, inGesture?: InGesture) => Promise<void>;
   /** Turn a thrown write failure into something an operator can read. `null`
    *  when there is nothing to say — a write this screen aborted itself. Every
    *  banner it feeds renders only when it holds a string. `fallback` is this
@@ -107,10 +108,10 @@ export function useScheduleWrites(args: {
   const isBusy = useCallback(() => tracker.isBusy(), [tracker]);
 
   const savePlacements = useCallback(
-    async (placements: readonly Placement[]): Promise<void> => {
+    async (placements: readonly Placement[], inGesture: InGesture = asItIs): Promise<void> => {
       setSaving(placements.length === 1 ? placements[0]!.matchId : null);
       try {
-        await mutateSchedule(`${apiUrl}/api/v1/events/${eventId}/schedule/placements`, {
+        await mutateSchedule(inGesture(`${apiUrl}/api/v1/events/${eventId}/schedule/placements`), {
           method: 'POST',
           body: { placements },
         });
@@ -122,8 +123,8 @@ export function useScheduleWrites(args: {
   );
 
   const saveRunWindow = useCallback(
-    async (body: RunWindowBody): Promise<void> => {
-      await mutateSchedule(`${apiUrl}/api/v1/events/${eventId}/schedule/run`, {
+    async (body: RunWindowBody, inGesture: InGesture = asItIs): Promise<void> => {
+      await mutateSchedule(inGesture(`${apiUrl}/api/v1/events/${eventId}/schedule/run`), {
         method: 'POST',
         body,
       });

@@ -5,7 +5,7 @@ import { failCall } from '../../../common/testing/failing-call';
 import { quietFailedCalls } from '../../../common/testing/quiet-failed-calls';
 import { mockSupabase, selectsFor, type SupabaseRow } from '../../../common/testing/supabase-chain';
 import { BAR_COLUMNS, BOUT_COLUMNS } from './read-plan';
-import { ScheduleChangesService } from './schedule-changes.service';
+import { ScheduleChangesService, TURN_MS } from './schedule-changes.service';
 
 beforeEach(quietFailedCalls);
 
@@ -112,7 +112,7 @@ describe('ScheduleChangesService.record', () => {
   });
 
   it("empties Redo, and only this person's in this Event", async () => {
-    const { db, move, record, written } = setup();
+    const { move, record, written } = setup();
     await record(move('11:00'));
     expect(written()[1]).toMatchObject({ op: 'delete' });
     expect(written()[1]!.filters.map(({ method, args }) => [method, ...args])).toEqual([
@@ -198,6 +198,42 @@ describe('two doors of one Event at once', () => {
       { user_id: ALICE, bouts: [{ from: placeOf('10:00'), to: placeOf('11:00') }] },
       { user_id: 'bob', bouts: [{ from: placeOf('11:00'), to: placeOf('12:00') }] },
     ]);
+  });
+
+  it('a door that never ends does not close the plan: the next one waits a minute, then runs', async () => {
+    vi.useFakeTimers();
+    try {
+      const { move, record } = setup();
+      void record(() => new Promise(() => {}));
+      const next = record(move('11:00'));
+      const ran = vi.fn();
+      void next.then(ran);
+      await vi.advanceTimersByTimeAsync(TURN_MS - 1);
+      expect(ran).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      await expect(next).resolves.toBe('at 11:00');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('the minute is counted from the start of each door, not from its place in the queue', async () => {
+    vi.useFakeTimers();
+    try {
+      const { record } = setup();
+      const wait = (ms: number) => () => new Promise((resolve) => setTimeout(resolve, ms));
+      void record(() => new Promise(() => {}));
+      void record(wait(30_000));
+      const third = vi.fn(async () => undefined);
+      void record(third);
+      // The second starts after a minute and takes half of one: the third never runs beside it.
+      await vi.advanceTimersByTimeAsync(TURN_MS + 29_000);
+      expect(third).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect(third).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('a door that fails does not stop the next one', async () => {

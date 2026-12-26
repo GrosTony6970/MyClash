@@ -24,8 +24,8 @@ import { ScheduleRunService } from './schedule-run.service';
  *
  * The global AuthGuard runs in shadow mode, so leaving `@Public()` off blocks
  * nobody by itself. The boundary is `assertCanManageEvent` in the service — the
- * editor bar, the same as the single-Match PATCH — which refuses an anonymous
- * caller with a 403. An archived Event is refused by the global
+ * editor bar, the same as the single-Match PATCH. The recorder of Undo asks it
+ * first, and answers an anonymous caller 401. An archived Event is refused by the global
  * EventReadOnlyGuard, which reads `:eventId`; re-timing a completed Event stays
  * allowed, as it is for the single PATCH.
  */

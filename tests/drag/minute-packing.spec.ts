@@ -20,6 +20,7 @@ import {
   mockApi,
   openDetailedGrid,
   settledReadCount,
+  pisteOfCard,
   slotOfCard,
   type Harness,
 } from './schedule-grid.harness';
@@ -241,10 +242,10 @@ test.describe('the board moves bouts by the minute', () => {
     const before = { liceId: LICE_A, scheduledAt: at('10:00'), pinned: false };
     await page.keyboard.press('Control+z');
     await expect.poll(() => api.held(MATCH_1)).toMatchObject(before);
-    await expect.poll(() => slotOfCard(page, 'LSW-P1-M1', LICE_A).catch(() => null)).not.toBeNull();
+    await expect.poll(() => pisteOfCard(page, 'LSW-P1-M1')).toBe(LICE_A);
     await page.keyboard.press('Control+Shift+z');
     await expect.poll(() => api.held(MATCH_1)).toMatchObject(placed);
-    await expect.poll(() => slotOfCard(page, 'LSW-P1-M1', LICE_B).catch(() => null)).not.toBeNull();
+    await expect.poll(() => pisteOfCard(page, 'LSW-P1-M1')).toBe(LICE_B);
 
     await dragCardToCell(page, 'LSW-P1-M1', LICE_B, line);
     await page.keyboard.press('Control+z');

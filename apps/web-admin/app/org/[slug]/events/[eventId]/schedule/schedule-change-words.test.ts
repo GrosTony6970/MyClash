@@ -27,7 +27,7 @@ const change = (over: Partial<ScheduleChangeSummary>): ScheduleChangeSummary => 
   boutIds: [],
   bouts: 'moved',
   bars: [],
-  goesTo: null,
+  goesTo: { dayIndexes: [], starts: [] },
   ...over,
 });
 
@@ -43,6 +43,11 @@ describe('changeText', () => {
     [{ boutIds: ['m-1'], bouts: 'taken_off' }, 'LSW-PA-M1 taken off', 'retrait : LSW-PA-M1'],
     [{ kind: 'free', boutIds: ['m-1'] }, 'LSW-PA-M1 freed', 'libération : LSW-PA-M1'],
     [{ kind: 'run', boutIds: ['m-1'] }, 'LSW-PA-M1 moved', 'déplacement : LSW-PA-M1'],
+    [
+      { kind: 'run', boutIds: ['m-1'], bouts: 'length' },
+      'new length of LSW-PA-M1',
+      'nouvelle durée : LSW-PA-M1',
+    ],
     [
       { kind: 'group', boutIds: ['m-1'], bouts: 'placed' },
       'LSW-PA-M1 placed',
@@ -69,6 +74,13 @@ describe('changeText', () => {
   });
 });
 
+it('names the round of a Pool, as the rest of the board does', () => {
+  const second = [bout(1), bout(2)].map((one) => ({ ...one, poolRound: 2 }));
+  expect(changeText(change({ boutIds: ['m-1', 'm-2'] }), second, en)).toBe(
+    '2 bouts of Pool A · Round 2 moved',
+  );
+});
+
 describe('messageText', () => {
   const of = change({ kind: 'delete_bar', bouts: null, bars: [lunch] });
   const answered = (answer: Parameters<typeof messageText>[0] & { kind: 'answer' }) =>
@@ -91,7 +103,7 @@ describe('messageText', () => {
   it('names the bar and the bouts that somebody changed', () => {
     const answer = { answer: 'changed' as const, bars: ['lunch'], bouts: ['m-1'] };
     expect(answered({ kind: 'answer', change: of, answer })).toBe(
-      'Someone changed this after you, so nothing moved: Lunch break, LSW-PA-M1.',
+      'This was changed since, so nothing moved: Lunch break, LSW-PA-M1.',
     );
     // A bout this board does not know: its number, never its id.
     const unknown = { answer: 'changed' as const, bars: [], bouts: ['m-99'] };

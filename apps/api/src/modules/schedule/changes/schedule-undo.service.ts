@@ -1,16 +1,23 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { ConflictException, Injectable, UnauthorizedException } from '@nestjs/common';
 import type { ScheduleChangeAnswer, ScheduleChanges } from '@myclash/types';
-import { hasStartedStatus } from '@myclash/types';
+import { hasStartedStatus, PISTE_BUSY_CODE } from '@myclash/types';
 import { assertEventMember } from '../../../common/auth/event-authz';
 import { ANONYMOUS_USER_ID } from '../../../common/auth/request-user';
 import { databaseFailed } from '../../../common/database-failed';
+import { completedEventRefusal } from '../../../common/event-readonly/event-readonly.guard';
 import { inListChunks } from '../../../common/postgrest-in-list';
 // Value imports, not `import type`, which erases the DI metadata.
 import { MatchPlacementService, type MatchPlacement } from '../../matches/match-placement.service';
 import { MatchAlertRefresherService } from '../../notifications/match-alert-refresher.service';
 import { OrganizationsService } from '../../organizations/organizations.service';
 import { SupabaseService } from '../../supabase/supabase.service';
-import { sidesOf, summaryOf, type StoredChange } from './change-summary';
+import {
+  closedOnCompleted,
+  movesOrGrows,
+  sidesOf,
+  summaryOf,
+  type StoredChange,
+} from './change-summary';
 import { differs, type RowChange } from './plan-change';
 import { readPlan } from './read-plan';
 import { ScheduleChangesService } from './schedule-changes.service';
@@ -45,11 +52,25 @@ export class ScheduleUndoService {
   async list(eventId: string, userId: string): Promise<ScheduleChanges> {
     if (userId === ANONYMOUS_USER_ID) throw new UnauthorizedException('Organizer session required');
     await assertEventMember({ supabase: this.supabase, orgs: this.orgs }, eventId, userId);
-    const [undo, redo] = await Promise.all([
+    const [undo, redo, completed] = await Promise.all([
       this.newest(eventId, userId, false),
       this.newest(eventId, userId, true),
+      this.isCompleted(eventId),
     ]);
-    return { undo: undo && summaryOf(undo, false), redo: redo && summaryOf(redo, true) };
+    // A button that the press would be refused for is off.
+    const shown = (change: StoredChange | null, isRedo: boolean) =>
+      change && !(completed && closedOnCompleted(change.kind)) ? summaryOf(change, isRedo) : null;
+    return { undo: shown(undo, false), redo: shown(redo, true) };
+  }
+
+  private async isCompleted(eventId: string): Promise<boolean> {
+    const { data, error } = await this.supabase.service
+      .from('events')
+      .select('status')
+      .eq('id', eventId)
+      .maybeSingle();
+    if (error) throw databaseFailed('the read of events', error);
+    return (data as { status: string } | null)?.status === 'completed';
   }
 
   /** The last change made, or the last one undone. */
@@ -91,8 +112,16 @@ export class ScheduleUndoService {
       .maybeSingle();
     if (error) throw databaseFailed('the read of schedule_changes', error);
     if (!change) return { answer: 'none' };
-    const { bouts } = change as unknown as StoredChange;
-    await this.assertPistesFree(eventId, bouts, redo);
+    const { kind, bouts } = change as unknown as StoredChange;
+    if (closedOnCompleted(kind) && (await this.isCompleted(eventId))) {
+      throw completedEventRefusal();
+    }
+    try {
+      await this.assertPistesFree(eventId, bouts, redo);
+    } catch (refusal) {
+      await this.dropWhenForGood(refusal, changeId);
+      throw refusal;
+    }
 
     const { data, error: failed } = await this.supabase.service.rpc('apply_schedule_change', {
       p_change: changeId,
@@ -111,9 +140,9 @@ export class ScheduleUndoService {
 
   /**
    * Another bout can hold the old place now: refused with its name, and the change stays on the list, for
-   * a second press once the place is free. Not asked when the function will refuse the change itself: a
-   * bout moved since, or a bout or a piste that is gone. Two bouts of the change may overlap each other:
-   * they stood like that before.
+   * a second press once the place is free. Asked only for the bouts that move or change length: a mark
+   * alone needs no piste. Not asked when the function will refuse the change itself: a bout moved since,
+   * or a bout or a piste that is gone. The bouts of the change may overlap each other (`undoOf`).
    */
   private async assertPistesFree(
     eventId: string,
@@ -128,14 +157,34 @@ export class ScheduleUndoService {
       this.pistesOf(eventId),
     ]);
     const now = new Map(plan.bouts.map((row) => [row.id, row]));
+    if (bouts.some((bout) => !now.has(bout.id))) return;
     const going = bouts.filter((bout) => waiting.has(bout.id));
     if (going.some((bout) => differs(now.get(bout.id), bout[here]))) return;
-    const placements = going.map((bout) => ({ matchId: bout.id, ...placementOf(bout[there]!) }));
+    const placements = going
+      .filter(movesOrGrows)
+      .map((bout) => ({ matchId: bout.id, ...placementOf(bout[there]!) }));
     if (placements.some(({ liceId }) => liceId !== null && !pistes.has(liceId))) return;
     await this.placement.placeMatches(eventId, placements, {
       checkOnly: true,
-      ownOverlapsAllowed: true,
+      undoOf: bouts.map((bout) => bout.id),
     });
+  }
+
+  /**
+   * The bout in the way has started: it never moves again, so this change can never be put back. It
+   * leaves the list, or it would stand before every older one until tomorrow.
+   */
+  private async dropWhenForGood(refusal: unknown, changeId: string): Promise<void> {
+    if (!(refusal instanceof ConflictException)) return;
+    const facts = refusal.getResponse() as { code?: string; conflictingMatchId?: string | null };
+    if (facts.code !== PISTE_BUSY_CODE || !facts.conflictingMatchId) return;
+    const waiting = await this.waitingOf([facts.conflictingMatchId]);
+    if (waiting.size > 0) return;
+    const { error } = await this.supabase.service
+      .from('schedule_changes')
+      .delete()
+      .eq('id', changeId);
+    if (error) throw databaseFailed('the write of schedule_changes', error);
   }
 
   /** Those of these bouts that have not started. */

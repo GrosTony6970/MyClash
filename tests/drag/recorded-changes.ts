@@ -8,6 +8,7 @@ import type { OccupancyRow, Placement, Refusal } from './piste-occupancy';
 
 interface Recorded {
   id: string;
+  gesture: string | null;
   kind: string;
   bars: unknown[];
   bouts: Array<{ id: string; from: OccupancyRow; to: OccupancyRow }>;
@@ -48,7 +49,7 @@ const summary = (change: Recorded | undefined, side: 'from' | 'to') => {
     boutIds: change.bouts.map((bout) => bout.id),
     bouts: whatItDid(change.bouts),
     bars: change.bars,
-    goesTo: starts[0] ? { startsAt: starts[0] } : null,
+    goesTo: { dayIndexes: [], starts },
   };
 };
 
@@ -62,14 +63,44 @@ function movedBouts(before: OccupancyRow[], now: OccupancyRow[]): Recorded['bout
     );
 }
 
+/** What one write did, from its route and the two reads around it. */
+function whatCame(write: {
+  method: string;
+  path: string;
+  body: Record<string, unknown>;
+  before: OccupancyRow[];
+  now: OccupancyRow[];
+  bars: ReadonlyArray<{ id: string }>;
+}): Pick<Recorded, 'kind' | 'bouts' | 'bars'> {
+  const { method, path, body, before, now, bars } = write;
+  // This server keeps no programme and lays no group: for these two it records that the write came.
+  if (method === 'PUT' && path.endsWith('/programme'))
+    return { kind: 'save_programme', bouts: [], bars: bars.slice(0, 1) };
+  if (path.endsWith('/schedule-group')) {
+    const laid = before.filter((row) => (body['matchIds'] as string[]).includes(row.id));
+    return {
+      kind: 'group',
+      bouts: laid.map((row) => ({ id: row.id, from: row, to: row })),
+      bars: [],
+    };
+  }
+  const gone = method === 'DELETE' ? bars.filter((bar) => path.endsWith(`/${bar.id}`)) : [];
+  if (gone.length > 0) return { kind: 'delete_bar', bouts: [], bars: gone };
+  const kind = KINDS.find(([suffix]) => path.endsWith(suffix))?.[1] ?? 'run';
+  return { kind, bouts: movedBouts(before, now), bars: [] };
+}
+
 export function createRecordedChanges(plan: Plan, bars: ReadonlyArray<{ id: string }>) {
   const done: Recorded[] = [];
   const undone: Recorded[] = [];
   let made = 0;
 
-  const add = (kind: string, bouts: Recorded['bouts'], gone: unknown[] = []) => {
-    if (bouts.length + gone.length === 0) return;
-    done.push({ id: `change-${++made}`, kind, bouts, bars: gone });
+  const add = (change: Omit<Recorded, 'id'>) => {
+    if (change.bouts.length + change.bars.length === 0) return;
+    const last = done.at(-1);
+    // The requests of one gesture are one change.
+    if (last?.gesture && last.gesture === change.gesture) last.bouts.push(...change.bouts);
+    else done.push({ id: `change-${++made}`, ...change });
     undone.length = 0;
   };
   function press(id: string, button: string) {
@@ -92,16 +123,15 @@ export function createRecordedChanges(plan: Plan, bars: ReadonlyArray<{ id: stri
         ? { undo: summary(done.at(-1), 'from'), redo: summary(undone.at(-1), 'to') }
         : null,
     /** Runs one write of the board, and keeps what it changed. An Undo or a Redo is answered here. */
-    write: (method: string, path: string, run: () => Refusal | null) => {
+    write: (method: string, url: URL, body: Record<string, unknown>, run: () => Refusal | null) => {
+      const path = url.pathname;
+      const gesture = url.searchParams.get('gesture');
       const pressed = /\/schedule\/changes\/([^/]+)\/(undo|redo)$/.exec(path);
       if (pressed) return press(pressed[1]!, pressed[2]!);
       const before = plan.rows();
       const refused = run();
       if (refused) return refused;
-      const kind = KINDS.find(([suffix]) => path.endsWith(suffix))?.[1] ?? 'run';
-      const bouts = movedBouts(before, plan.rows());
-      const gone = method === 'DELETE' ? bars.filter((bar) => path.endsWith(`/${bar.id}`)) : [];
-      add(gone.length > 0 ? 'delete_bar' : kind, bouts, gone);
+      add({ gesture, ...whatCame({ method, path, body, before, now: plan.rows(), bars }) });
       return null;
     },
   };

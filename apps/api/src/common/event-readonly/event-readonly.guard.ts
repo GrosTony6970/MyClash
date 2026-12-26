@@ -21,6 +21,17 @@ export function archivedEventRefusal(): ForbiddenException {
   return new ForbiddenException({ message: ARCHIVED_EVENT_MESSAGE, code: 'event_archived' });
 }
 
+/**
+ * What a completed Event answers to a change of its plan that it refuses. Coded, as the archived refusal:
+ * `failureMessage` says it in the reader's language on every admin screen that meets it (ruling 289).
+ */
+export function completedEventRefusal(): ForbiddenException {
+  return new ForbiddenException({
+    message: 'This event is completed. Re-open it before regenerating or deleting its plan.',
+    code: 'event_completed',
+  });
+}
+
 @Injectable()
 export class EventReadOnlyGuard implements CanActivate {
   constructor(
@@ -93,14 +104,7 @@ export class EventReadOnlyGuard implements CanActivate {
     // (7b) Block destructive plan changes once the event is completed. Re-timing
     // a finished event to tidy the record stays allowed; regenerating or
     // deleting its structure does not.
-    // Coded, as the archived refusal: `failureMessage` says it in the reader's
-    // language on every admin screen that meets it (ruling 289).
-    if (blockOnCompleted && status === 'completed') {
-      throw new ForbiddenException({
-        message: 'This event is completed. Re-open it before regenerating or deleting its plan.',
-        code: 'event_completed',
-      });
-    }
+    if (blockOnCompleted && status === 'completed') throw completedEventRefusal();
 
     // (8) Allow
     return true;

@@ -7,8 +7,10 @@ import 'reflect-metadata';
 import { RequestMethod } from '@nestjs/common';
 import { METHOD_METADATA } from '@nestjs/common/constants';
 import { describe, expect, it, vi } from 'vitest';
+import type { ScheduleChangeKind } from '@myclash/types';
 import { BLOCK_ON_COMPLETED_EVENT_KEY } from '../../../common/event-readonly/block-on-completed.decorator';
 import { ProgrammeController } from '../../programme/programme.controller';
+import { closedOnCompleted } from './change-summary';
 import { ScheduleChangesController } from './schedule-changes.controller';
 import { SchedulePlacementsController } from '../schedule-placements.controller';
 import { ScheduleRunController } from '../schedule-run.controller';
@@ -68,10 +70,21 @@ describe('the write routes of the plan', () => {
       ).toContain(name);
   });
 
-  // Generate, Reset and the delete of a bar are closed on a completed Event. Redo would run them.
-  it.each(['undoChange', 'redoChange'] as const)('%s is closed on a completed Event', (name) => {
-    const handler = ScheduleChangesController.prototype[name];
-    expect(Reflect.getMetadata(BLOCK_ON_COMPLETED_EVENT_KEY, handler)).toBe(true);
+  // Undo and Redo ask by the kind of the change (`closedOnCompleted`), so the two lists must agree.
+  it('closed on a completed Event are the kinds that Undo and Redo close there', () => {
+    const KIND: Record<string, ScheduleChangeKind> = {
+      generate: 'generate',
+      resetAll: 'reset',
+      deleteBlock: 'delete_bar',
+    };
+    const closed = writes
+      .filter(({ controller, name }) =>
+        Reflect.getMetadata(BLOCK_ON_COMPLETED_EVENT_KEY, controller.prototype[name as never]),
+      )
+      .map(({ name }) => name)
+      .filter((name) => !(name in LEFT_OUT));
+    expect(closed.sort()).toEqual(Object.keys(KIND).sort());
+    for (const kind of Object.values(KIND)) expect(closedOnCompleted(kind), kind).toBe(true);
   });
 
   it.each(writes.filter(({ name }) => !(name in LEFT_OUT)))(
