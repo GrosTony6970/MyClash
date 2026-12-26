@@ -2618,7 +2618,7 @@ export class EventsService {
    * match is scheduled only with BOTH `lice_id` and `scheduled_at` — either
    * alone cannot be placed on the board — which is the same predicate the
    * organizer chat's unscheduled-match tool uses. Read page by page: a duty on a bout finds its Pool
-   * through this list, so past the 1000-row cut a staffed Pool would read as one with no referee.
+   * through this list, so on a list cut short a staffed Pool would read as one with no referee.
    */
   private getMatchScheduleRowsForPhases(phaseIds: string[]) {
     return readEveryRowOfListOrFault<{
@@ -2639,8 +2639,8 @@ export class EventsService {
    * The status filter mirrors the public pool footer: a declined or cancelled
    * row is not cover. Lice-scoped rows are excluded — they staff a piste for a
    * span of time, not a specific pool, so they cannot answer "is this pool
-   * refereed". Read page by page: a Pool held bout by bout has a row per bout and role, and past the
-   * 1000-row cut a staffed Pool would read as one with no referee.
+   * refereed". Read page by page: a Pool held bout by bout has a row per bout and role, and on a
+   * list cut short a staffed Pool would read as one with no referee.
    */
   private getLiveRefereeAssignmentScopes(eventId: string) {
     return readEveryRowOfListOrFault<{

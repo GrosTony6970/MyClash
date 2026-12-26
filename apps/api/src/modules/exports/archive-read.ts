@@ -1,9 +1,9 @@
 /**
  * archive-read.ts — every row of an archived table whose `column` holds one of `values`.
  *
- * PostgREST can cut an archive short in two ways, and neither says so. One read can stop at 1000 rows
- * (`PGRST_DB_MAX_ROWS` in `infra/`): a Tournament of 1,100 hits was archived with 1,000, and its
- * restore and its Exchanges CSV lost the rest. And an `.in()` list travels in the URL, so a long
+ * PostgREST can cut an archive short in two ways, and neither says so. A server with a row cap (ours
+ * has none, `READ_PAGE`) stops one read at it: a Tournament of 1,100 hits would be archived with
+ * 1,000, and its restore and its Exchanges CSV would lose the rest. And an `.in()` list travels in the URL, so a long
  * one fails the read. So the values go in pieces of `IN_LIST_MAX`, and each piece is read page by
  * page until a page comes back empty (`READ_PAGE`).
  *

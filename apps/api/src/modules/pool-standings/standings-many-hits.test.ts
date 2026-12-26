@@ -1,8 +1,8 @@
 /**
- * The standings count every hit of a big Tournament. PostgREST can cut a read at 1000 rows and says
- * nothing (`PGRST_DB_MAX_ROWS`). The Pool and the Swiss standings read the hits of all the bouts in
- * one request: with 40 Fighters in 4 Pools, 180 bouts, the hits after the 1000th were not counted,
- * so the scores, the ranks and the bracket's seeds were wrong.
+ * The standings count every hit of a big Tournament. A PostgREST with a row cap (ours has none,
+ * `READ_PAGE`) cuts a read and says nothing. The Pool and the Swiss standings read the hits of all the bouts in
+ * one request: with 40 Fighters in 4 Pools, 180 bouts, the hits after the 1000th would not count,
+ * so the scores, the ranks and the bracket's seeds would be wrong.
  */
 import { describe, expect, it } from 'vitest';
 import { mockSupabase, selectsFor, type SupabaseRow } from '../../common/testing/supabase-chain';

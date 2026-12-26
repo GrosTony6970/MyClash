@@ -58,7 +58,7 @@ describe('the draw candidates', () => {
     expect(selectsFor(db.from, 'persons')).toEqual([PERSON, PERSON]);
   });
 
-  // An Event of 1100 people: PostgREST answers 1000 and says nothing. Here it answers two.
+  // An Event of 1100 people: a page holds 1000. Here an answer holds two.
   it('lists every Person, and leaves out every one seated, past the rows of one answer', async () => {
     const seat = (p: Row) => ({ tournament_id: T, person_id: p['id'], retired_at: null });
     const { db, drawing } = setup({

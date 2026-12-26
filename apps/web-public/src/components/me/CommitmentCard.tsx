@@ -32,7 +32,7 @@ export interface CommitmentCardProps {
    * this card used to paint a fixed red/blue regardless.
    */
   sideColors?: { red: string; blue: string } | null;
-  /** Referee badge label (the skill name, e.g. "Déclarant"); defaults to "REF". */
+  /** Referee badge label (the skill name, e.g. "Déclarant"). None: no badge. */
   refLabel?: string;
   /** Referee skill color token (referee_skills.color), e.g. "orange"/"purple". */
   refColor?: string;

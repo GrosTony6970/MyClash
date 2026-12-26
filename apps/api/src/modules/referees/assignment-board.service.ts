@@ -2154,7 +2154,7 @@ export class AssignmentBoardService {
 
   private async listRegistrations(tournamentIds: string[]): Promise<RegistrationRow[]> {
     if (tournamentIds.length === 0) return [];
-    // Every page (ruling 1138): past the 1000-row cut, a Fighter would look free to referee.
+    // Every page (ruling 1138): on a list cut short, a Fighter would look free to referee.
     type Raw = {
       id: string;
       person_id: string;
@@ -2187,7 +2187,7 @@ export class AssignmentBoardService {
     // R4: include match-scoped (bracket) assignments alongside pool-scoped
     // ones. The board's roleSlot matcher looks them up by pool_id OR by
     // the synthetic match-id (via the pool's matchId field).
-    // Every page (ruling 1138): a duty past the 1000-row cut would not exist for the checker, and
+    // Every page (ruling 1138): a duty left out of the list would not exist for the checker, and
     // its referee could be booked twice at one time (hard rule 8).
     return readEveryRowOfListOrFault<RefereeAssignmentRow & Record<string, unknown>>(
       'the read of referee_assignments',

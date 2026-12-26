@@ -59,7 +59,7 @@ export async function poolRoundCounts(
     }));
 }
 
-/** Every bout of these Pools, past PostgREST's cut of 1000: a big Tournament has more. */
+/** Every bout of these Pools, page by page (`READ_PAGE`): a big Tournament has more than one page. */
 async function boutsOf(
   db: SupabaseClient,
   poolIds: readonly string[],

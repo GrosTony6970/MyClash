@@ -192,7 +192,7 @@ function single(table: string, select: string): unknown {
   }
 }
 
-/** PostgREST's silent cut of every read (`PGRST_DB_MAX_ROWS`, ruling 831). */
+/** The silent cut of a PostgREST that has a row cap (ruling 831); ours has none (`READ_PAGE`). */
 const MAX_ROWS = 1000;
 
 /** The bouts as PostgREST answers one page: ordered by id if asked, after the cursor, cut. */

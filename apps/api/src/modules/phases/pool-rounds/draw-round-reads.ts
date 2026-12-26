@@ -11,8 +11,8 @@ import {
 } from '../../../common/read-every-row-by-id';
 
 /**
- * The reads a pool round's draw acts on (S2 part 2, Task 11), each paged past PostgREST's cut of
- * 1000: a draw that kept apart only the first thousand pairs would say it kept them all apart.
+ * The reads a pool round's draw acts on (S2 part 2, Task 11), each read page by page
+ * (`READ_PAGE`): a draw that kept apart only the first thousand pairs would say it kept them all apart.
  * Both kinds since 0327 (ruling 1427): a round's bouts name Registrations, or teams.
  */
 

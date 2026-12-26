@@ -49,7 +49,7 @@ function seeded(extra: Array<ReturnType<typeof tournament>> = []) {
         tournament('t-cup', 'cup', withCard(DEFAULT_FORMAT, 'pools-only')),
         ...extra,
       ],
-      // PostgREST's own cap (`PGRST_DB_MAX_ROWS`): a read with no page of its own stops here.
+      // A PostgREST with a row cap (ours has none, `READ_PAGE`): a read with no page of its own stops here.
       maxRows: 1000,
     },
     registrations: { rows: [] },

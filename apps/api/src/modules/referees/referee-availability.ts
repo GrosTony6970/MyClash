@@ -30,7 +30,7 @@ type Db = Pick<SupabaseClient, 'from'>;
 const DAY_MINUTES = 1440;
 
 /**
- * Every row the read matched, or an error (a 5xx). A list cut short would drop somebody's ticks, which
+ * The rows of a read, or an error (a 5xx) when they are fewer than its count. A list cut short would drop somebody's ticks, which
  * reads as "no restriction", and a server with a row cap cuts without a word: so each read asks how many
  * rows there are too. It refused every list of 1000 rows before, for fear of the cap our server does not
  * have (`READ_PAGE`): the referee board of an Event with 200 referees and five Tournaments did not open.

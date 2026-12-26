@@ -146,8 +146,8 @@ export class ScheduleGridService {
       });
     }
 
-    // 3. Matches under those phases — phase-agnostic (no `eq('type', ...)`). Paged by id past
-    // PostgREST's 1,000-row cut and put in the board's order (ruling 1138).
+    // 3. Matches under those phases — phase-agnostic (no `eq('type', ...)`). Paged by id
+    // (`READ_PAGE`) and put in the board's order (ruling 1138).
     const db = this.supabase.service;
     const matches = await readBoardMatches(db, phaseIds);
     if (matches.length === 0) return [];

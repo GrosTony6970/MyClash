@@ -1,6 +1,6 @@
 /**
- * A Fighter's career counts every hit of hers. PostgREST can cut a read at 1000 rows and says nothing
- * (`PGRST_DB_MAX_ROWS`): after some 150 bouts, the hits past the 1000th were not counted.
+ * A Fighter's career counts every hit of hers. A PostgREST with a row cap (ours has none, `READ_PAGE`)
+ * cuts a read and says nothing: after some 150 bouts, the hits past the 1000th would not count.
  */
 import { describe, expect, it } from 'vitest';
 import { mockSupabase, selectsFor } from '../../common/testing/supabase-chain';

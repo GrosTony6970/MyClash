@@ -8,7 +8,7 @@ import { databaseFailed } from '../../common/database-failed';
  * ending of a bracket that has not, after deleting it). One owner for the format's save (its
  * `format_drops_phase` refusal) and for `GET /tournaments/:id` (the screen closes the parts a phase
  * settles). A Tournament has at most one phase of each type but Pools, one per round (0313), so one
- * read is far under PostgREST's 1000 rows.
+ * read holds them all.
  */
 export interface TournamentPhases {
   /** The type of each phase that exists, once each. */

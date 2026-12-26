@@ -135,7 +135,7 @@ export async function phaseIdsToMove(
   return ((data ?? []) as Array<{ id: string }>).map((phase) => String(phase.id));
 }
 
-/** Every bout of these phases, past PostgREST's cut of 1000: a move acts on each one. */
+/** Every bout of these phases, page by page (`READ_PAGE`): a move acts on each one. */
 export async function boutsToMove(
   db: SupabaseClient,
   phaseIds: readonly string[],

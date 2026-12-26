@@ -8519,7 +8519,7 @@ A two-layer scheduling tool for tournament organisers.
 
 **Layer 1 — Programme** (`event_programme_blocks`): organisers build a high-level day plan as ordered blocks (Registration, Pool Session, Break, Workshop…). An auto-suggest algorithm builds the plan from event parameters. Blocks can be dragged to reorder.
 
-**Layer 2 — Grid** (existing T-706): after pressing "Generate schedule", matches get `scheduledAt` + `liceId` assigned within each block's time window, and workshop sessions get `startsAt`/`endsAt`. The organiser fine-tunes on the 5-minute drag-drop grid.
+**Layer 2 — Grid** (existing T-706): after pressing "Generate schedule", matches get `scheduledAt` + `liceId` assigned within each block's time window. The organiser fine-tunes on the 5-minute drag-drop grid.
 
 The grid is the workspace, and the programme planner is a panel inside its right sidebar, under
 the Unscheduled list — not a second tab. The Schedule tab used to split into a **Programme** and a
@@ -8563,7 +8563,7 @@ POST   /api/v1/events/:eventId/programme/blocks                   append one adm
 PATCH  /api/v1/events/:eventId/programme/blocks/:blockId          rename one block
 PATCH  /api/v1/events/:eventId/programme/blocks/:blockId/move     move a block; cascade the day's matches
 PATCH  /api/v1/events/:eventId/programme/blocks/:blockId/resize   change a block's end time only
-DELETE /api/v1/events/:eventId/programme/blocks/:blockId          delete a block; unschedule its matches
+DELETE /api/v1/events/:eventId/programme/blocks/:blockId          delete a block; its matches keep their places
 POST   /api/v1/events/:eventId/programme/delay                    push the rest of a day back by N minutes
 POST   /api/v1/events/:eventId/programme/schedule-group           re-fan a pool or bracket sub-tree
 DELETE /api/v1/events/:eventId/programme/full                     reset blocks and the placement of every match not started
