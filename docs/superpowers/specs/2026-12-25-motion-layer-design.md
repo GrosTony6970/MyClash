@@ -22,7 +22,7 @@ After this work, five moments move, for a third of a second each:
                          2 Dupont   ->   2 Martin   <- glides down
                          3 Petit         3 Petit
 
-3. A bracket bout ends   The winner's mark fades in on the finished bout.
+3. A bracket bout ends   The winner's score is stamped on the finished bout.
                          The winner's name slides into the next bout's card,
                          from the side where the line arrives.
 
@@ -197,7 +197,7 @@ tokens without the motion. It holds:
   `dialog-card-enter`, `toast-enter`, `bulk-bar-enter`, `sheet-enter`) with their classes;
   `metric-card-enter` stays where it is, it has one consumer;
 - the new ones: a tick up and a tick down (score), an entrance (card, Exchange row), an exit (card),
-  a slide-in from the left (bracket), a fade-in of a fill (the winner's score chip);
+  a slide-in from the left (bracket), a stamp (the winner's score chip);
 - every rule inside `@media (prefers-reduced-motion: no-preference)`: with "less motion" the rules
   do not exist, so there is nothing to forget to switch off.
 
@@ -271,8 +271,10 @@ bytes; the pad's budget in `pnpm perf:bundle` is the check.
 ### Moment 3 — bracket advance
 
 - **Where:** `MatchCard` inside `BracketView`: the public bracket and the organisers' bracket page.
-- **What:** (1) when a bout gets its winner while the board is shown, the solid fill behind the
-  winner's score fades in; the score itself is readable all the time; (2) when a side of a card
+- **What:** (1) when a bout gets its winner while the board is shown, the winner's score is stamped:
+  the score and its solid fill land together, from a little larger to their size. The colours do not
+  fade in, because the winner's ink is made for the solid fill and could not be read on a fill at
+  zero; (2) when a side of a card
   goes from empty to a name, or from one name to another (a replacement, a walkover), the name
   slides in from the left, the side every line arrives on. A side that no line feeds (a drop to the
   losers' bracket, the grand-final lane, a first-round seed) slides in the same way: the card is

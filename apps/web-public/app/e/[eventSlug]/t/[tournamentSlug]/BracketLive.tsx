@@ -26,6 +26,7 @@ import { useRealtimeWithFallback } from '@/lib/supabase-browser';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { useI18n } from '@myclash/next-i18n/client';
 import { refereeRoleLabel } from '@/components/me/referee-role';
+import { bracketArmed } from './bracket-armed';
 import { podiumLabels } from './podium-labels';
 import type { BracketSlot } from './page';
 
@@ -155,7 +156,7 @@ export function BracketLive({
 
   // Flag-aware (disable_realtime kill-switch) + polling fallback on WS loss.
   const slotIds = initialSlots.map((s) => s.id);
-  useRealtimeWithFallback({
+  const channelStatus = useRealtimeWithFallback({
     channelName: `bracket-${tournamentSlug}`,
     table: 'matches',
     filter: `bracket_slot_id=in.(${slotIds.join(',')})`,
@@ -336,6 +337,7 @@ export function BracketLive({
         blueColor={(sideColors?.blue ?? 'blue') as ColorToken}
         onMatchClick={onMatchClick}
         roundGapClass="gap-24"
+        armed={bracketArmed({ hasRead: read !== null, channelStatus, inCopy })}
         highlightSideId={highlightSideId}
         youLabel={t('publicApp.me.hub.youChip')}
         t={t}

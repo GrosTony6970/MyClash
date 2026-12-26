@@ -27,7 +27,7 @@ function useOpenMatch(): (matchId: string | null) => void {
   };
 }
 
-/** The tree itself, in its own horizontal scroller. */
+/** The tree itself, in its own horizontal scroller. Not armed: it reads once, when it is opened. */
 function BracketTree({
   bracket,
   slots,
@@ -66,13 +66,13 @@ function BracketTree({
           wbRounds: bracket.wbRounds ?? undefined,
           lbRounds: bracket.lbRounds ?? undefined,
         }}
-        // asColorToken, not a cast: a tournament may be configured grey, brown
-        // or pink, none of which is a ColorToken.
+        // asColorToken, not a cast: grey, brown and pink are not a ColorToken.
         redColor={asColorToken(sideColors?.red ?? 'red')}
         blueColor={asColorToken(sideColors?.blue ?? 'blue')}
         highlightLiceId={liceId}
         onMatchClick={openMatch}
         showReferees
+        armed={false}
         t={t}
       />
     </div>

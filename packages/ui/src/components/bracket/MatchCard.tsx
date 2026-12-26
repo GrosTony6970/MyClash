@@ -8,10 +8,11 @@ import { isOwnSide } from '../../utils/exchange-timeline';
 import type { RoundTranslator } from '../../utils/round-label';
 import { statusLabel } from '../../utils/status-label';
 import type { BracketSlotData, ColorToken } from './types';
+import type { CardMoves } from './advance-keys';
 import { BracketHighlightContext } from './highlight-context';
 import { refereeRowKey } from './referee-row-key';
 
-export interface MatchCardProps {
+export interface MatchCardProps extends Partial<CardMoves> {
   slot: BracketSlotData;
   /** The app's translator: the card words nothing in English itself (X4). */
   t: RoundTranslator;
@@ -85,6 +86,10 @@ export function MatchCard({
   isChampionshipMatch = false,
   isBronzeMatch = false,
   roundCode,
+  slideRed = false,
+  slideBlue = false,
+  stampRed = false,
+  stampBlue = false,
 }: MatchCardProps) {
   const isTbd =
     (slot.redFighterName === null || slot.blueFighterName === null) && slot.status !== 'completed';
@@ -217,6 +222,8 @@ export function MatchCard({
             youLabel={youLabel}
             isCompleted={isCompleted}
             sideColor={redColor}
+            slides={slideRed}
+            stamped={stampRed}
           />
           <FighterRow
             name={slot.blueFighterName}
@@ -228,6 +235,8 @@ export function MatchCard({
             youLabel={youLabel}
             isCompleted={isCompleted}
             sideColor={blueColor}
+            slides={slideBlue}
+            stamped={stampBlue}
           />
         </div>
       </div>
@@ -333,6 +342,8 @@ function FighterRow({
   youLabel,
   isCompleted,
   sideColor,
+  slides,
+  stamped,
 }: {
   name: string | null;
   club: string | null | undefined;
@@ -344,6 +355,10 @@ function FighterRow({
   youLabel?: string;
   isCompleted: boolean;
   sideColor: ColorToken;
+  /** The name has just arrived on this side. */
+  slides: boolean;
+  /** The bout has just got this side as its winner. */
+  stamped: boolean;
 }) {
   const isTbd = name === null;
   // The row is now tinted with the side colour, so the winner chip
@@ -389,7 +404,10 @@ function FighterRow({
                     : isCompleted
                       ? 'text-slate-500'
                       : 'text-slate-700',
-            ].join(' ')}
+              slides ? 'motion-slide-in' : '',
+            ]
+              .filter(Boolean)
+              .join(' ')}
           >
             {name ?? '-'}
           </span>
@@ -411,7 +429,10 @@ function FighterRow({
           className={[
             'w-9 shrink-0 rounded px-1 text-right font-mono text-xs tabular-nums',
             scoreChipClasses,
-          ].join(' ')}
+            stamped ? 'motion-stamp' : '',
+          ]
+            .filter(Boolean)
+            .join(' ')}
         >
           {score ?? '-'}
         </span>

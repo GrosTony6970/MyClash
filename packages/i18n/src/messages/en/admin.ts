@@ -2676,6 +2676,9 @@ export const admin = {
       bulkBarSample: '3 selected',
       enterUsage: 'A new Exchange in the list fades in and rises · 240 ms',
       enterSample: '#6 Camille Arnaud +1',
+      slideInUsage: 'A name that arrives on a bracket card slides in from the left · 320 ms',
+      slideInSample: 'Camille Arnaud',
+      stampUsage: "The score of a bracket bout's new winner lands · 140 ms",
       tickUsage:
         'The new number slides into its place, from below when a score rises and from above when it falls · 240 ms',
       tickUp: 'One point more',

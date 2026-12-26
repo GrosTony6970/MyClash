@@ -142,6 +142,34 @@ describe("MatchCard winner's score", () => {
   });
 });
 
+describe('MatchCard movements', () => {
+  /** The class list of the span that prints this text. */
+  const classOf = (html: string, text: string) =>
+    html.match(new RegExp(`class="([^"]*)">${text}</span>`))![1]!.split(' ');
+  const draw = (moves: object = {}) =>
+    renderToStaticMarkup(
+      <MatchCard t={say} slot={slot()} redColor="red" blueColor="blue" {...moves} />,
+    );
+
+  it('is still unless it is told', () => {
+    for (const html of [draw(), draw({ slideRed: false, stampBlue: false })])
+      expect(html).not.toMatch(/motion-/);
+    // Nor does it leave a space behind in a class.
+    expect(draw()).not.toMatch(/class="[^"]* "/);
+  });
+
+  it.each([
+    ['slideRed', 'Marie Dubois', 'motion-slide-in'],
+    ['slideBlue', 'Jean Bisaigre', 'motion-slide-in'],
+    ['stampRed', '6', 'motion-stamp'],
+    ['stampBlue', '4', 'motion-stamp'],
+  ])('%s moves "%s" alone', (move, text, motion) => {
+    const html = draw({ [move]: true });
+    expect(classOf(html, text)).toContain(motion);
+    expect(html.match(/motion-/g)).toHaveLength(1);
+  });
+});
+
 describe('MatchCard on a team bout', () => {
   const team = (teamId: string, name: string, colour: string | null): BracketSideWire => ({
     sideId: teamId,

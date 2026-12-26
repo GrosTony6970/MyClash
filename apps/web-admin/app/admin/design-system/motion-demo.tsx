@@ -1,7 +1,7 @@
 'use client';
 
 import { Button, ScoreNumeral, useGlide } from '@myclash/ui';
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { useI18n } from '@myclash/next-i18n/client';
 import { Section, Specimen } from './parts';
 
@@ -17,6 +17,15 @@ export function MotionDemo() {
       <div className="grid gap-4 md:grid-cols-3">
         <EntranceSpecimens />
         <Specimen
+          label={STAMP}
+          usage={t('admin.designSystem.motionDemo.stampUsage')}
+          sample={
+            <PlayedSample name={STAMP} look={SCORE}>
+              5
+            </PlayedSample>
+          }
+        />
+        <Specimen
           label={TICKS}
           usage={t('admin.designSystem.motionDemo.tickUsage')}
           sample={<TickSample />}
@@ -31,7 +40,7 @@ export function MotionDemo() {
   );
 }
 
-/** The entrances: the shared windows, toasts and selection bar, and a new row. */
+/** The entrances: the shared windows, toasts and selection bar, a new row, and a name in a bracket. */
 function EntranceSpecimens() {
   const { t } = useI18n();
   const entrances = [
@@ -65,29 +74,45 @@ function EntranceSpecimens() {
       usage: t('admin.designSystem.motionDemo.enterUsage'),
       sample: t('admin.designSystem.motionDemo.enterSample'),
     },
+    {
+      name: 'motion-slide-in',
+      usage: t('admin.designSystem.motionDemo.slideInUsage'),
+      sample: t('admin.designSystem.motionDemo.slideInSample'),
+    },
   ];
   return entrances.map(({ name, usage, sample }) => (
     <Specimen
       key={name}
       label={name}
       usage={usage}
-      sample={<PlayedSample name={name} text={sample} />}
+      sample={<PlayedSample name={name}>{sample}</PlayedSample>}
     />
   ));
 }
 
+const CARD = 'rounded-md border border-border bg-surface px-3 py-2 text-sm text-foreground';
+const STAMP = 'motion-stamp';
+/** The winner's score, as a bracket card draws it. */
+const SCORE =
+  'w-9 rounded bg-accent px-1 text-right font-mono text-xs font-bold tabular-nums text-accent-foreground';
+
 /** The key counts the plays, so each one mounts the sample again. Still until the first press. */
-function PlayedSample({ name, text }: { name: string; text: string }) {
+function PlayedSample({
+  name,
+  look = CARD,
+  children,
+}: {
+  name: string;
+  look?: string;
+  children: ReactNode;
+}) {
   const { t } = useI18n();
   const [plays, setPlays] = useState(0);
   return (
     <>
       <div className="overflow-hidden rounded-md bg-background p-4">
-        <div
-          key={plays}
-          className={`rounded-md border border-border bg-surface px-3 py-2 text-sm text-foreground ${plays > 0 ? name : ''}`}
-        >
-          {text}
+        <div key={plays} className={`${look} ${plays > 0 ? name : ''}`}>
+          {children}
         </div>
       </div>
       <Button

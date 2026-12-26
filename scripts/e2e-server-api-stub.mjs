@@ -3,6 +3,7 @@ import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 
+import { bracketOf, SEMI_FINALS } from './e2e-server-api-stub-bracket.mjs';
 import { headToHeadAnswer } from './e2e-server-api-stub-head-to-head.mjs';
 import { leagueAnswer } from './e2e-server-api-stub-league.mjs';
 import { RANKED_POOL, standingsAnswer } from './e2e-server-api-stub-standings.mjs';
@@ -93,6 +94,8 @@ const TOURNAMENTS = {
   'sabre-draft': { name: 'Sabre', status: 'draft', membersOnly: true },
   'rapier-pools': { name: 'Rapier', status: 'running', pools: true },
   'dagger-ranked': { name: 'Dagger', status: 'running', pools: [RANKED_POOL] },
+  'epee-semis': { name: 'Epee', status: 'running', pools: [RANKED_POOL], bracket: SEMI_FINALS },
+  'epee-empty': { name: 'Epee', status: 'running', bracket: {} },
 };
 
 /**
@@ -116,9 +119,9 @@ const REFEREED_POOL = {
   standings: [],
 };
 
-/** The read of a Tournament's page: its row, with no bracket yet, and a Pool only for two. */
+/** The read of a Tournament's page: its row, and a Pool and a bracket only where a fixture has them. */
 function tournamentPage(eventSlug, tournamentSlug) {
-  const { name, status, pools } = TOURNAMENTS[tournamentSlug];
+  const { name, status, pools, bracket } = TOURNAMENTS[tournamentSlug];
   return {
     tournament: {
       id: `${EVENTS[eventSlug].id}-${tournamentSlug}`,
@@ -133,6 +136,7 @@ function tournamentPage(eventSlug, tournamentSlug) {
     bracketSlots: [],
     bracketSize: 0,
     bracketRounds: 0,
+    ...(bracket ? bracketOf(bracket) : {}),
   };
 }
 

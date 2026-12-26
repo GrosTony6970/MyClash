@@ -1080,6 +1080,11 @@
       "hits": 12,
       "why": "the perf fixture seeds and times individual Tournaments only"
     },
+    "scripts/e2e-server-api-stub-bracket.mjs": {
+      "verdict": "no-side-read",
+      "hits": 3,
+      "why": "bracket cards the E2E server returns, and the browser stories answer with; reads no side"
+    },
     "scripts/e2e-server-api-stub.mjs": {
       "verdict": "no-side-read",
       "hits": 5,

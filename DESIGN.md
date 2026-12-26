@@ -537,16 +537,18 @@ Every rule here is a **distinction**, not a taste. The Overview predicts most of
 
 The shared animations, all in `packages/ui/src/motion.css`:
 
-| Class               | Job                                                                 | Length |
-| ------------------- | ------------------------------------------------------------------- | ------ |
-| `dialog-enter`      | The page behind a window or a side panel dims                       | 120ms  |
-| `dialog-card-enter` | A window fades in, rises 4px and grows to its size                  | 140ms  |
-| `sheet-enter`       | A side panel slides in from the right                               | 180ms  |
-| `toast-enter`       | A toast slides down into its place                                  | 180ms  |
-| `bulk-bar-enter`    | The bar of the selected rows slides up when the first one is ticked | 200ms  |
-| `motion-tick-up`    | A score rises: the new number slides in from below (`ScoreNumeral`) | 240ms  |
-| `motion-tick-down`  | A score falls: the new number slides in from above (`ScoreNumeral`) | 240ms  |
-| `motion-enter`      | A new Exchange in the list fades in and rises 6px                   | 240ms  |
+| Class               | Job                                                                   | Length |
+| ------------------- | --------------------------------------------------------------------- | ------ |
+| `dialog-enter`      | The page behind a window or a side panel dims                         | 120ms  |
+| `dialog-card-enter` | A window fades in, rises 4px and grows to its size                    | 140ms  |
+| `sheet-enter`       | A side panel slides in from the right                                 | 180ms  |
+| `toast-enter`       | A toast slides down into its place                                    | 180ms  |
+| `bulk-bar-enter`    | The bar of the selected rows slides up when the first one is ticked   | 200ms  |
+| `motion-tick-up`    | A score rises: the new number slides in from below (`ScoreNumeral`)   | 240ms  |
+| `motion-tick-down`  | A score falls: the new number slides in from above (`ScoreNumeral`)   | 240ms  |
+| `motion-enter`      | A new Exchange in the list fades in and rises 6px                     | 240ms  |
+| `motion-slide-in`   | A name that arrives on a bracket card slides in from the left         | 320ms  |
+| `motion-stamp`      | The score of a bracket bout's new winner lands, a little larger first | 140ms  |
 
 ### Content
 

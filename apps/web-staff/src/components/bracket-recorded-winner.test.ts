@@ -84,6 +84,7 @@ describe("the piste screen's bracket card", () => {
         redColor: 'red',
         blueColor: 'blue',
         highlightLiceId: 'lice-1',
+        armed: false,
         t: (key: string) => key,
       }),
     );

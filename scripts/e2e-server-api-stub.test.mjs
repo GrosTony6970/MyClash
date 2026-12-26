@@ -91,6 +91,26 @@ test('a Tournament with a ranked Pool answers its two standings, by the id its p
   );
 });
 
+test('a Tournament with a bracket answers its four cards, empty or with its semi-finals', () => {
+  const cards = (slug) =>
+    answerFor(
+      'GET',
+      `/api/v1/events/test-event/tournaments/${slug}/standings`,
+      undefined,
+    ).json.bracketSlots.map((slot) => [slot.id, slot.redFighterName, slot.blueFighterName]);
+  assert.deepEqual(cards('epee-semis'), [
+    ['sf1', 'Ada Lovelace', 'Mary Somerville'],
+    ['sf2', 'Grace Hopper', 'Emmy Noether'],
+    ['final', null, null],
+    ['bronze', null, null],
+  ]);
+  assert.deepEqual(
+    cards('epee-empty').map((card) => card.slice(1)),
+    Array(4).fill([null, null]),
+  );
+  assert.deepEqual(cards('dagger-ranked'), []);
+});
+
 test('a Tournament the stub does not know gets no answer', () => {
   const unknown = '/api/v1/events/test-event/tournaments/no-such/standings';
   assert.equal(answerFor('GET', unknown, undefined), null);
