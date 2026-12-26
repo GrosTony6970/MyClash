@@ -1,0 +1,226 @@
+import { describe, expect, it } from 'vitest';
+import {
+  canBePresented,
+  isBronzeBout,
+  PRESENTATION_FROM,
+  presentationStepOf,
+  presentedStageOf,
+  type BoutPlace,
+} from './presentation';
+
+/**
+ * Which bouts can be presented on the big screen (ruling 1823), from the Tournament's setting and
+ * the bout's place. The rounds are the generators': single elimination counts to its final;
+ * double elimination runs its winners' rounds, then its losers' ones, then the grand final.
+ */
+
+const single = (size: number, round: number, position = 1): BoutPlace => ({
+  phaseType: 'single_elim',
+  round,
+  position,
+  config: { bracketSize: size },
+});
+const double = (over: object, round: number, position = 1): BoutPlace => ({
+  phaseType: 'double_elim',
+  round,
+  position,
+  config: { bracketSize: 8, wbRounds: 3, lbRounds: 4, secondChanceTarget: 'gold', ...over },
+});
+
+describe('presentedStageOf', () => {
+  it.each<[string, BoutPlace, string | null]>([
+    ['16: the final', single(16, 4), 'finals'],
+    ['16: the bronze bout', single(16, 4, 2), 'finals'],
+    ['16: a semi-final', single(16, 3), 'semis'],
+    ['16: a quarter-final', single(16, 2), 'quarters'],
+    ['16: a round of 16', single(16, 1), null],
+    ['8: a quarter-final is its first round', single(8, 1), 'quarters'],
+    ['4: a semi-final', single(4, 1), 'semis'],
+    ['a play-in', single(8, 0), null],
+    ['gold: the grand final', double({}, 8), 'finals'],
+    ['gold: the reset', double({}, 9), 'finals'],
+    ['gold: the last losers bout', double({}, 7), 'finals'],
+    ['gold: an earlier losers bout', double({}, 6), null],
+    ['gold: the winners final', double({}, 3), 'semis'],
+    ['gold: a winners semi-final', double({}, 2), 'quarters'],
+    [
+      'bronze: the winners final is the final',
+      double({ secondChanceTarget: 'bronze', lbRounds: 3, bronzeMatch: true }, 3),
+      'finals',
+    ],
+    [
+      'bronze: the bronze bout',
+      double({ secondChanceTarget: 'bronze', lbRounds: 3, bronzeMatch: true }, 6),
+      'finals',
+    ],
+    [
+      'bronze, no bronze bout: the last losers round',
+      double({ secondChanceTarget: 'bronze', lbRounds: 2, bronzeMatch: false }, 5, 2),
+      null,
+    ],
+    [
+      'bronze: a winners semi-final',
+      double({ secondChanceTarget: 'bronze', lbRounds: 3, bronzeMatch: true }, 2),
+      'semis',
+    ],
+    [
+      'bronze: a winners quarter-final',
+      double({ secondChanceTarget: 'bronze', lbRounds: 3, bronzeMatch: true }, 1),
+      'quarters',
+    ],
+    ['a Pool bout', { phaseType: 'pool', round: null, position: null, config: {} }, null],
+    ['a Swiss bout', { phaseType: 'swiss', round: null, position: null, config: {} }, null],
+    [
+      'a bout made by hand',
+      { phaseType: 'single_elim', round: null, position: null, config: { bracketSize: 8 } },
+      null,
+    ],
+  ])('%s', (_name, place, stage) => expect(presentedStageOf(place)).toBe(stage));
+
+  // Every round of each bracket, first to last, so no round is left out of the table.
+  const stagesOf = (rounds: number, at: (round: number) => BoutPlace) =>
+    Array.from({ length: rounds + 1 }, (_, round) => presentedStageOf(at(round)));
+
+  it.each<[number, Array<string | null>]>([
+    [4, [null, 'semis', 'finals']],
+    [8, [null, 'quarters', 'semis', 'finals']],
+    [16, [null, null, 'quarters', 'semis', 'finals']],
+  ])('single elimination of %i, its play-in first', (size, stages) => {
+    expect(stagesOf(stages.length - 1, (round) => single(size, round))).toEqual(stages);
+  });
+
+  it.each<[string, object, Array<string | null>]>([
+    [
+      'gold, 4',
+      { bracketSize: 4, wbRounds: 2, lbRounds: 2 },
+      [null, 'quarters', 'semis', null, 'finals', 'finals', 'finals'],
+    ],
+    [
+      'gold, 16',
+      { bracketSize: 16, wbRounds: 4, lbRounds: 6 },
+      [
+        ...[null, null, null, 'quarters', 'semis'],
+        ...[null, null, null, null, null, 'finals'],
+        ...['finals', 'finals'],
+      ],
+    ],
+    [
+      'bronze, 4',
+      {
+        bracketSize: 4,
+        wbRounds: 2,
+        lbRounds: 1,
+        secondChanceTarget: 'bronze',
+        bronzeMatch: true,
+      },
+      [null, 'semis', 'finals', 'finals'],
+    ],
+    [
+      'bronze, 16',
+      {
+        bracketSize: 16,
+        wbRounds: 4,
+        lbRounds: 5,
+        secondChanceTarget: 'bronze',
+        bronzeMatch: true,
+      },
+      [null, null, 'quarters', 'semis', 'finals', null, null, null, null, 'finals'],
+    ],
+    [
+      'bronze with no bronze bout, 16',
+      {
+        bracketSize: 16,
+        wbRounds: 4,
+        lbRounds: 4,
+        secondChanceTarget: 'bronze',
+        bronzeMatch: false,
+      },
+      [null, null, 'quarters', 'semis', 'finals', null, null, null, null],
+    ],
+  ])('double elimination, %s, its play-in first', (_name, config, stages) => {
+    expect(stagesOf(stages.length - 1, (round) => double(config, round))).toEqual(stages);
+  });
+
+  it('gold, a second-chance field of 2: no losers bout, and the winners final stays a semi-final', () => {
+    const config = { bracketSize: 4, wbRounds: 2, lbRounds: 0 };
+    expect(presentedStageOf(double(config, 2))).toBe('semis');
+    expect(presentedStageOf(double(config, 3))).toBe('finals');
+  });
+
+  it('reads the size of an older bracket under its other name', () => {
+    expect(presentedStageOf({ ...single(8, 3), config: { mainBracketSize: 8 } })).toBe('finals');
+  });
+
+  it('a double elimination that does not say its mode plays its second chance for gold', () => {
+    const place = double({ secondChanceTarget: undefined }, 3);
+    expect(presentedStageOf(place)).toBe('semis');
+  });
+
+  it('a bracket with no config names no round, so nothing is presented', () => {
+    expect(presentedStageOf({ ...single(8, 3), config: null })).toBeNull();
+  });
+});
+
+describe('canBePresented', () => {
+  const FINAL = single(8, 3);
+  const SEMI = single(8, 2);
+  const QUARTER = single(8, 1);
+
+  it.each<[unknown, boolean, boolean, boolean]>([
+    ['off', false, false, false],
+    ['finals', true, false, false],
+    ['semis', true, true, false],
+    ['quarters', true, true, true],
+    // A setting nobody can name offers nothing.
+    ['everything', false, false, false],
+    [undefined, false, false, false],
+    [null, false, false, false],
+  ])('%s: the final %s, a semi-final %s, a quarter-final %s', (from, final, semi, quarter) => {
+    expect([FINAL, SEMI, QUARTER].map((place) => canBePresented(from, place))).toEqual([
+      final,
+      semi,
+      quarter,
+    ]);
+  });
+
+  it('never a round of 16 nor a Pool bout, at the widest setting', () => {
+    expect(canBePresented('quarters', single(16, 1))).toBe(false);
+    const pool = { phaseType: 'pool', round: null, position: null, config: {} };
+    expect(canBePresented('quarters', pool)).toBe(false);
+  });
+
+  it('knows four settings', () => {
+    expect(PRESENTATION_FROM).toEqual(['off', 'finals', 'semis', 'quarters']);
+  });
+});
+
+describe('isBronzeBout', () => {
+  const BRONZE = { secondChanceTarget: 'bronze', lbRounds: 3, bronzeMatch: true };
+
+  it.each<[string, BoutPlace, boolean]>([
+    ['the bronze bout of a single elimination', single(16, 4, 2), true],
+    ['its final', single(16, 4), false],
+    ['its second semi-final', single(16, 3, 2), false],
+    ['the bronze bout of a second chance for bronze', double(BRONZE, 6), true],
+    ['its winners final', double(BRONZE, 3), false],
+    // Its loser is third, but its winner goes on to the grand final.
+    ['the last losers bout of a second chance for gold', double({}, 7), false],
+    [
+      'the last losers round of a second chance for bronze with no bronze bout',
+      double({ ...BRONZE, lbRounds: 2, bronzeMatch: false }, 5, 2),
+      false,
+    ],
+    ['a Pool bout', { phaseType: 'pool', round: null, position: null, config: {} }, false],
+  ])('%s', (_name, place, bronze) => expect(isBronzeBout(place)).toBe(bronze));
+});
+
+describe('presentationStepOf', () => {
+  it.each([
+    [0, null],
+    [1, 1],
+    [4, 4],
+    [5, null],
+    ['2', null],
+    [null, null],
+  ])('%j is %j', (value, step) => expect(presentationStepOf(value)).toBe(step));
+});

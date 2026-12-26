@@ -4476,6 +4476,41 @@ piece, 1822 to 1849 the ceremony screen, 1850 to 1879 the recap, 1880 to 1899 re
 
 The sentence of 1811 left out the loading placeholder, which pulses too (`Skeleton`). `DESIGN.md` names it.
 
+### Rulings — operator, 2026-12-26: the ceremony screen, the referee presents the Fighters
+
+Taken while the design was written, and approved with it on 2026-12-26. The operator decided 1822 to
+1828; 1829 to 1845 are calls of the designer, which the operator may overturn one by one. 1833 and 1834
+were told to the operator, with no objection. Spec:
+`docs/superpowers/specs/2026-12-26-ceremony-screen-design.md` (with the reason of each call).
+The block 1822 to 1849 is this one's.
+
+| Ruling | Ruling                                                                                                                                                                                                          |
+| ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1822   | The table referee drives it, step by step, from the scoring pad. "A person step by step, the referee at the table (score keeper) does it."                                                                      |
+| 1823   | The organiser chooses which bouts can be presented, for each Tournament: none, the final and the bronze bout, from the semi-finals, or from the quarter-finals.                                                 |
+| 1824   | The screen is direction A of the mockups, then C: each Fighter alone, both around the VS, then the comparison, line by line.                                                                                    |
+| 1825   | A small text for each Fighter. The Fighter writes it once in the profile, and it shows with no approval. The organiser sees the texts of the Event's Fighters, and can replace or hide one for that Event.      |
+| 1826   | The numbers: bouts won in this Tournament, HEMA Ratings rank for its weapon, medals, win rate. And how often the two met.                                                                                       |
+| 1827   | A team is presented too, in the same four steps: its logo and name, the bouts it won, and a small photo and a name for each of its Fighters. No small text.                                                     |
+| 1828   | The bout remembers its step, on the server. Not a message that is lost, and not a separate page.                                                                                                                |
+| 1829   | The start of the clock ends the presentation, whatever the step. A bout that is not waiting for its start has no step, for good: a reset or a forfeit taken back does not bring it back.                        |
+| 1830   | A press with no network is refused, and the pad says so. It is never kept for later. With no network the control is off, with one line that says why.                                                           |
+| 1831   | A new Tournament starts on "Final and bronze bout". The setting is shown only for a Tournament whose format has a bracket.                                                                                      |
+| 1832   | Red is presented first, then blue, on every screen. Red's photo is on the side where that TV draws red, so a screen with swapped sides stays right.                                                             |
+| 1833   | A number that does not exist is not drawn, and no dash takes its place. A line of the comparison needs a value on both sides. With no line at all, step 4 keeps the picture of step 3.                          |
+| 1834   | The win rate shows from 10 counted bouts.                                                                                                                                                                       |
+| 1835   | The text has 80 characters, one line of typing with no line break, and it is on the Fighter's own step only.                                                                                                    |
+| 1836   | No photo: the initials, large, in the side's colour. A team with no logo gets its initials the same way.                                                                                                        |
+| 1837   | Saved photos stay at 512 × 512. The photo is drawn as a square of about 38% of the screen's width at most.                                                                                                      |
+| 1838   | A team's past meetings count this Tournament only, and a team has no rank, no medals and no win rate. In step 4 the two teams' Fighters stand face to face, in the order of their numbers, under the bouts won. |
+| 1839   | A team's Fighters are its named members in the order of their numbers, never the declared Order, and Reserves are not shown.                                                                                    |
+| 1840   | The piste's TV goes to the bout that is presented, also when another bout is planned before it on that piste. A bout in play always comes first.                                                                |
+| 1841   | No automatic step. The screen stays where it is until a press or the start of a bout.                                                                                                                           |
+| 1842   | The small text is not on the public profile. It is on the TV, in the Fighter's own form and in the organiser's list.                                                                                            |
+| 1843   | One presentation on a piste at a time. A press on one bout ends the presentation of any other bout of that piste, and so does the start of a bout there.                                                        |
+| 1844   | If the tablet loses the network during the presentation and the table starts the bout, the TV keeps the presentation until the tablet is back. Then the scoreboard comes, with the score.                       |
+| 1845   | The presentation is a written exception to two motion rules: its lines come in one after the other, and more than three of them may enter together.                                                             |
+
 ### Rulings — operator, 2026-12-13 to 2026-12-18: the multi-weapon team Tournament (the armoury)
 
 Lyon AMHE's team relay, where each Fighter rolls for her weapon before a Match. Taken from the

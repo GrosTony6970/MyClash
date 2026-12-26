@@ -14,6 +14,7 @@ import {
   PHOTO_MODES,
   SLUG_PATTERN,
 } from '@myclash/types';
+import { PRESENTATION_FROM } from '@myclash/types/presentation';
 import { SEAT_WEAPONS_MAX } from '@myclash/types/seat-weapons';
 import { ARMOURY_COUNT_MAX, ARMOURY_NAME_MAX, ARMOURY_TYPES_MAX } from '@myclash/types/armoury';
 import { teamRulesSchema } from '../../teams/composition/team-rules.schema';
@@ -486,6 +487,12 @@ export const updateTournamentSchema = z
     maxParticipants: z.number().int().min(1).max(MAX_TOURNAMENT_CAP).nullish(),
     // Slice 4: max waitlist size. Null = no cap.
     maxWaitlist: z.number().min(0).nullish(),
+    /**
+     * Which bouts the table can present on the big screen (ruling 1823): none, the final and the
+     * bronze bout, from the semi-finals, or from the quarter-finals. Display only: it can change during
+     * the Event, and touches no bout's rules. A change ends the presentations of the Tournament.
+     */
+    presentationFrom: z.enum(PRESENTATION_FROM).optional(),
     /** A change of kind: refused 409 once the Tournament holds an entrant (`tournament-kind.ts`). */
     entrantKind: entrantKindSchema.optional(),
     /**

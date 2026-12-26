@@ -22,6 +22,7 @@ import { isOver } from '../../common/live-status';
 import { asRow, boutEngineOf } from './bout-rules';
 import type { RulesetResolver } from './ruleset-resolver.service';
 import { scoredMatchFormat } from './scored-match-format';
+import { summaryPhaseOf } from './summary-phase';
 import { summaryTeams, teamLinksOf, type SummaryTeams } from './summary-teams';
 import { buildRoundCode, bracketCodeConfig } from './round-code.helper';
 import { fetchRefereeAssignmentIndex } from './referee-assignment-index';
@@ -34,11 +35,11 @@ import {
 type Row = Record<string, unknown>;
 
 /**
- * The bout's Tournament: its name, weapon and page, the blind line-up switch (slice 5), and its
- * weapon per number (slice 7c, a label only).
+ * The bout's Tournament: its name, weapon and page, the blind line-up switch (slice 5), its
+ * weapon per number (slice 7c, a label only), and which bouts can be presented (ruling 1823).
  */
 export const SUMMARY_TOURNAMENT_SELECT =
-  'id, weapon, name, slug, scoring_config_json, blind_line_up, seat_weapons, armoury';
+  'id, weapon, name, slug, scoring_config_json, blind_line_up, seat_weapons, armoury, presentation_from';
 
 /** The view names a team side by its team, with its colour and no club (0284). */
 const VIEW_SELECT =
@@ -46,12 +47,13 @@ const VIEW_SELECT =
 
 /**
  * `lice_id` is on the bout's row, not on the view; so is its copy of its rules (its format), and
- * so are its team sides, whose ids and logos the view does not carry.
+ * so are its sides, whose ids and team logos the view does not carry, its lock, and its place in the
+ * bracket (the position tells the bronze bout from the final).
  */
 const ROUND_SELECT =
-  'id, lice_id, red_team_id, blue_team_id, current_round, ' +
+  'id, lice_id, locked_at, red_registration_id, blue_registration_id, red_team_id, blue_team_id, current_round, ' +
   'red_round_wins, blue_round_wins, rounds_json, awaiting_round_advance, ' +
-  'match_rules(ruleset_code, ruleset_version, ruleset_config), ' +
+  'match_rules(ruleset_code, ruleset_version, ruleset_config), bracket_slots(round, position), ' +
   'red_team:teams!matches_red_team_id_fkey(logo_url, slug), blue_team:teams!matches_blue_team_id_fkey(logo_url, slug)';
 
 /** Ids per read: a longer `in.(…)` list makes an address some proxies refuse. */
@@ -246,7 +248,7 @@ function summaryOf(row: ViewRow, context: SummaryContext) {
     // For the pad opened straight on a bout: which scoring config to read, and
     // the phase-specific behaviour.
     tournamentId: row.tournament_id,
-    phaseType: row.phase_type ?? null,
+    ...summaryPhaseOf(row, context),
     // What a page needs to draw a score: the cap, the direction, the doubles
     // limit; and the organiser's side colours.
     matchFormat,

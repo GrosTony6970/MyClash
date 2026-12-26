@@ -402,7 +402,8 @@ const TABLES = {
     idMap: 'matches',
     fk: { match_rules_id: 'matchRules' },
     // When the source bout was last put back in play (0222) says nothing of
-    // the copy: no tablet holds a press for it. Nor do the copies of its rules
+    // the copy: no tablet holds a press for it. Nor does the step of its
+    // presentation (0357): a restored Event opens on none. Nor do the copies of its rules
     // it held before: the copy starts from the one it holds. A bout's engine
     // pair and hash lived on its row until 0232: every archive made before it
     // carries the three columns, and an insert naming a column the table no
@@ -412,6 +413,7 @@ const TABLES = {
     // archives": these three only, no fix for the whole class.
     set: {
       back_in_play_at: null,
+      presentation_step: null,
       earlier_rules_ids: [],
       ruleset_code: undefined,
       ruleset_version: undefined,

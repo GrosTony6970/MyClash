@@ -50,6 +50,7 @@
     "db:migrations:replay": "node scripts/replay-db-migrations.mjs",
     "db:rls-probe": "node scripts/db-rls-probe.mjs",
     "db:merge-probe": "node scripts/db-merge-probe.mjs",
+    "db:presentation-probe": "node scripts/db-presentation-probe.mjs",
     "db:fightbook-probe": "node scripts/db-fightbook-probe.mjs",
     "db:fightbook-race-probe": "node scripts/db-fightbook-race-probe.mjs",
     "db:cascade-probe": "node scripts/db-cascade-probe.mjs",

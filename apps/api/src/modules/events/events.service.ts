@@ -152,6 +152,7 @@ import {
   type EntrantKind,
 } from './tournament-kind';
 import { seatWeaponsColumnOf } from './seat-weapons';
+import { endPresentationsOnChange } from './presentation-setting';
 import { armouryColumnOf, armouryWriteRefusal, assertOneWeaponSource } from './armoury-stock';
 import { assertTeamRulesFit } from '../teams/composition/rules-fit';
 import { compositionCountsOf } from '../teams/composition/composition-counts';
@@ -3396,6 +3397,7 @@ export class EventsService {
     // for no limit, fills in for a hard ceiling.
     if (dto.maxParticipants !== undefined) updates['max_participants'] = dto.maxParticipants;
     if (dto.maxWaitlist !== undefined) updates['max_waitlist'] = dto.maxWaitlist;
+    if (dto.presentationFrom !== undefined) updates['presentation_from'] = dto.presentationFrom;
     Object.assign(
       updates,
       kindColumnsOfSave(currentJson['entrant_kind'], dto, currentJson['format_json']),
@@ -3556,6 +3558,12 @@ export class EventsService {
     const before = current as { id: string; event_id: string; status: string };
     await this.afterTournamentStatus(before, dto.status);
     if (formatChanged) await this.settleAfterFormatSave(tournamentId);
+    await endPresentationsOnChange(
+      this.supabase.service,
+      currentJson,
+      dto.presentationFrom,
+      this.logger,
+    );
     // The bouts not yet started follow (operator, 2026-10-11). Also when the
     // PATCH names the ruleset the Tournament already has: a second send of the
     // same form then repairs a restamp that failed. LAST: it can throw, and

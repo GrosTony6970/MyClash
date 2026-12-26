@@ -57,7 +57,7 @@ gated, by `gates.drift.test.ts`.
 
 ## The database probes
 
-Five scripts run SQL against a freshly replayed database and fail on any rule it breaks. CI's
+Six scripts run SQL against a freshly replayed database and fail on any rule it breaks. CI's
 Database replay job runs `pnpm db:migrations:replay` (`replay-db-migrations.mjs`) and then each of
 them:
 
@@ -65,6 +65,7 @@ them:
 | ----------------------------- | ------------------------------ | --------------------------------------------------------------------- |
 | `db-rls-probe.mjs`            | `pnpm db:rls-probe`            | What the anonymous visitor may read, and that no web role writes      |
 | `db-merge-probe.mjs`          | `pnpm db:merge-probe`          | `merge_fighters`, `revert_fighter_merge`, a Fighter's saved lists     |
+| `db-presentation-probe.mjs`   | `pnpm db:presentation-probe`   | The step of a bout's presentation: the press and the two triggers     |
 | `db-fightbook-probe.mjs`      | `pnpm db:fightbook-probe`      | The FightBook functions, one call after another                       |
 | `db-fightbook-race-probe.mjs` | `pnpm db:fightbook-race-probe` | Two FightBook calls, or two Saves of one Fighter, at once             |
 | `db-cascade-probe.mjs`        | `pnpm db:cascade-probe`        | Deleting an Event, a Tournament, a phase or a club, on committed rows |

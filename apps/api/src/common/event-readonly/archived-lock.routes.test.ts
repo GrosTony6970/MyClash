@@ -203,7 +203,9 @@ describe('the archived-Event lock, API-wide', () => {
     // refused on a completed Event, as "New team".
     // 221: the pin of the schedule board `POST events/:eventId/schedule/free` (0355), placed by its
     // Event as the board's save beside it.
-    expect(placed).toHaveLength(223);
+    // 224: the step of a bout's presentation `POST matches/:id/presentation-step` (0357), placed by its
+    // bout: nobody presents a bout of an archived Event.
+    expect(placed).toHaveLength(224);
     expect(LISTS.NAMED_OPEN).toHaveLength(0);
   });
 });

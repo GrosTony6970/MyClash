@@ -35,6 +35,7 @@ import {
   type LiceMatchesPayload,
 } from './lice-matches';
 import { liceBouts } from './lice-bouts';
+import { presentedBoutOnLice } from './presented-bout';
 import {
   bracketToken,
   DEFAULT_MATCH_FORMAT_CONFIG,
@@ -46,6 +47,7 @@ import type { PhaseType, StaffRole } from '@myclash/types';
 import { getEffectiveBestOf } from '@myclash/rulesets';
 import { boutMatchFormat, shownRulesetOf } from '../matches/match-summaries';
 import { onPisteOfBout } from '../matches/on-piste-read';
+import { displayPresentationOf } from '../presentation/presentable-bout';
 import type { Ruleset } from '@myclash/rulesets';
 import type { FastifyRequest } from 'fastify';
 import {
@@ -231,6 +233,20 @@ function pickerEventOf(row: Record<string, unknown>): StaffPickerEvent {
     status: row['status'] as string,
     kind: row['event_kind'] as string,
   };
+}
+
+/** Whose board of a piste `getCurrentForLiceId` reads. */
+interface BoardReader {
+  /**
+   * Leaves out the bouts an outsider may not see; staff surfaces
+   * see them all. Required, so a new public caller cannot forget it.
+   */
+  publicOnly: boolean;
+  /**
+   * The piste's TV: with no bout in play, it goes to the bout that is presented, wherever it is
+   * planned (ruling 1840). The staff surfaces keep the first planned one.
+   */
+  presentedFirst?: true;
 }
 
 /** A prev/next match summary for the scoring pad's header tiles. */
@@ -1208,7 +1224,10 @@ export class StaffService {
         `event ${event.id} has ${matched.length} pistes named "${wanted}"; showing ${lice.id}`,
       );
     }
-    const board = await this.getCurrentForLiceId(lice.id, { publicOnly: !insider });
+    const board = await this.getCurrentForLiceId(lice.id, {
+      publicOnly: !insider,
+      presentedFirst: true,
+    });
     // The public channel never carries what this Event hides: its screen polls (ruling 92).
     const deps = { supabase: this.supabase };
     const hiddenFromPublic = insider && (await eventHidesFromPublic(deps, event));
@@ -1342,11 +1361,7 @@ export class StaffService {
     );
   }
 
-  /**
-   * `publicOnly` leaves out the bouts an outsider may not see; staff surfaces
-   * see them all. Required, so a new public caller cannot forget it.
-   */
-  private async getCurrentForLiceId(liceId: string, { publicOnly }: { publicOnly: boolean }) {
+  private async getCurrentForLiceId(liceId: string, { publicOnly, presentedFirst }: BoardReader) {
     const { data: lice, error: liceError } = await this.supabase.service
       .from('lices')
       .select('id,name,event_id,events(id,slug,name,status)')
@@ -1371,10 +1386,12 @@ export class StaffService {
     const mapped = ((matches ?? []) as unknown as Array<Record<string, unknown>>).map((match) =>
       this.mapCurrentMatch(match),
     );
-    const current =
-      mapped.find((match) => match.status === 'running' || match.status === 'paused') ??
-      mapped[0] ??
-      null;
+    const inPlay = mapped.find((match) => match.status === 'running' || match.status === 'paused');
+    const presented =
+      presentedFirst && !inPlay
+        ? await presentedBoutOnLice(this.supabase.service, liceId, publicOnly)
+        : null;
+    const current = inPlay ?? (presented ? this.mapCurrentMatch(presented) : mapped[0]) ?? null;
     return {
       liceId: (lice as { id: string }).id,
       liceName: (lice as { name: string }).name,
@@ -1534,7 +1551,8 @@ export class StaffService {
         //   - match_rules: the bout's own copy of its rules, the only source of its match format
         //     (the Tournament's may be partial, and moves on after the bout starts).
         //   - the team sides: a team's name, colour and logo (call 6).
-        '*,lices(id,name,events(id,slug,name,status)),red:registrations!matches_red_registration_id_fkey(id,persons(given_name,family_name,club_id,clubs(name,logo_url),global_persons(photo_url))),blue:registrations!matches_blue_registration_id_fkey(id,persons(given_name,family_name,club_id,clubs(name,logo_url),global_persons(photo_url))),phases(type,config_json,tournaments(id,name,weapon,scoring_config_json,seat_weapons,armoury)),pools(id,name,sort_order),bracket_slots(round),swiss_rounds(round_number),match_rules(ruleset_code,ruleset_version,ruleset_config),' +
+        //   - presentation_from and the slot's position: can the bout be presented (ruling 1823).
+        '*,lices(id,name,events(id,slug,name,status)),red:registrations!matches_red_registration_id_fkey(id,persons(given_name,family_name,club_id,clubs(name,logo_url),global_persons(photo_url))),blue:registrations!matches_blue_registration_id_fkey(id,persons(given_name,family_name,club_id,clubs(name,logo_url),global_persons(photo_url))),phases(type,config_json,tournaments(id,name,weapon,scoring_config_json,seat_weapons,armoury,presentation_from)),pools(id,name,sort_order),bracket_slots(round,position),swiss_rounds(round_number),match_rules(ruleset_code,ruleset_version,ruleset_config),' +
           TEAM_SIDE_EMBEDS,
       )
       .eq('id', matchId)
@@ -1908,6 +1926,8 @@ export class StaffService {
         seat_weapons?: unknown;
         /** Read for the bout's own weapons (`teamsOf`); never sent on `tournament`. */
         armoury?: unknown;
+        /** Read for the bout's presentation; never sent on `tournament`. */
+        presentation_from?: unknown;
       };
     } | null;
     const pool = match['pools'] as {
@@ -2019,8 +2039,9 @@ export class StaffService {
       blueFighterPhotoUrl: blue?.persons?.global_persons?.photo_url ?? null,
       lice: lices,
       event: lices?.events ?? null,
-      // The embed as before the Armoury: its stock is read for the bout's weapons, not sent.
-      tournament: phases?.tournaments ? withoutArmoury(phases.tournaments) : null,
+      ...displayPresentationOf(match),
+      // The embed as before the Armoury: what is read for the bout's own answer is not sent.
+      tournament: phases?.tournaments ? tournamentOfDisplay(phases.tournaments) : null,
       scoringConfig: phases?.tournaments?.scoring_config_json ?? null,
       ...seatWeaponsField(phases?.tournaments?.seat_weapons),
       matchFormat: boutFormat,
@@ -2076,8 +2097,13 @@ function withEventKind(account: unknown): unknown {
   return { ...row, events: { ...event, kind: eventKind ?? 'standard' } };
 }
 
-/** A Tournament embed with its Armoury left out: the TV payload's `tournament` keeps its keys. */
-function withoutArmoury<T extends { armoury?: unknown }>(tournament: T): Omit<T, 'armoury'> {
-  const { armoury: _stock, ...rest } = tournament;
+/**
+ * A Tournament embed with its Armoury and its presentation setting left out: the TV payload's
+ * `tournament` keeps its keys.
+ */
+function tournamentOfDisplay<T extends { armoury?: unknown; presentation_from?: unknown }>(
+  tournament: T,
+): Omit<T, 'armoury' | 'presentation_from'> {
+  const { armoury: _stock, presentation_from: _setting, ...rest } = tournament;
   return rest;
 }

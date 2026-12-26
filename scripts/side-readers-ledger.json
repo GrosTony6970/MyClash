@@ -181,10 +181,9 @@
       "why": "the forfeit door judges its side with `named-side.ts` (`assertWritable`) and writes both sides through `forfeitSideColumns`; a re-advance reads the restored winner by `sideKey` (`readvanceIfDecided`). The Registration reads left are a Fighter's alone, never reached by a team (call 1): inheritance, escalation, the reserve swap and its put-back, by the Fighter's own side of the bout and of its slot (guarded in `createForfeit`), the repair of a Fighter's black card forfeit (guarded by `isTeamRecord`) and the status settle"
     },
     "apps/api/src/modules/matches/match-summaries.ts": {
-      "verdict": "no-side-read",
-      "hits": 0,
-      "why": "reads no side id: the names, clubs and team colours come from the view (`:33`-`:34`), which names a team side by its team, with no club (0284); a team side's logo from the bout's team embeds (`:40`-`:43`, `:278`-`:289`)",
-      "byHand": true
+      "verdict": "side-key",
+      "hits": 2,
+      "why": "`ROUND_SELECT` reads both kinds of each side's id (`:54`) only for `summaryPhaseOf` (`summary-phase.ts`): `presentableInputOf` asks whether both sides are known through `sidesOf`, which builds each with `sideKey`. The names, clubs and team colours come from the view, which names a team side by its team, with no club (0284); a team side's logo from the bout's team embeds (`:57`)"
     },
     "apps/api/src/modules/matches/matches.service.ts": {
       "verdict": "side-key",
@@ -402,6 +401,11 @@
       "hits": 1,
       "why": "hands the ruleset each entrant and each side and winner by side key (`seatKey`, `boutSideKeys`, `sideKey`)"
     },
+    "apps/api/src/modules/presentation/presentation-step.service.ts": {
+      "verdict": "side-key",
+      "hits": 2,
+      "why": "reads both kinds of each side's id to refuse a press on a bout that waits for a Fighter or a team: `presentableInputOf` (`presentable-bout.ts`) asks it through `sidesOf`, which builds each side with `sideKey`"
+    },
     "apps/api/src/modules/privacy/subject-export.service.ts": {
       "verdict": "side-key",
       "hits": 2,
@@ -495,7 +499,7 @@
     "apps/api/src/modules/staff/lice-matches.ts": {
       "verdict": "side-key",
       "hits": 4,
-      "why": "`LICE_MATCH_SELECT` reads both kinds of each side, the Registration embeds and `TEAM_SIDE_EMBEDS` (`:38`-`:40`), and the piste list names each through `sideLabel` (`bout-side-labels.ts`), which keys it with `sideKey`; the Registration columns (`:35`) feed only the current bout's `redRegistrationId` / `blueRegistrationId` in staff.service"
+      "why": "`LICE_MATCH_SELECT` reads both kinds of each side, the Registration embeds and `TEAM_SIDE_EMBEDS` (`:49`-`:51`), and the piste list names each through `sideLabel` (`bout-side-labels.ts`), which keys it with `sideKey`; the Registration columns (`:44`) feed only the current bout's `redRegistrationId` / `blueRegistrationId` in staff.service"
     },
     "apps/api/src/modules/staff/staff.service.ts": {
       "verdict": "side-key",

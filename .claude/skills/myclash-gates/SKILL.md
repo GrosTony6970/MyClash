@@ -84,7 +84,7 @@ publishes before GitHub's global database lists them, rulings 776-777; it needs 
 `GH_TOKEN` or `gh auth token`, and GitHub out of reach is a warning). Run both after any bump.
 
 A change under `packages/db/` also needs CI's `Database replay` job locally: a fresh `postgres:17`
-container, then `pnpm db:migrations:replay`, `pnpm db:rls-probe`, `pnpm db:merge-probe`, `pnpm db:fightbook-probe`,
+container, then `pnpm db:migrations:replay`, `pnpm db:rls-probe`, `pnpm db:merge-probe`, `pnpm db:presentation-probe`, `pnpm db:fightbook-probe`,
 `RACE_PROBE_DISPOSABLE=1 pnpm db:fightbook-race-probe` and
 `CASCADE_PROBE_DISPOSABLE=1 pnpm db:cascade-probe` (the last two commit rows, each deleting its own) with `DATABASE_URL` set (the commands are in CONTRIBUTING.md, "Before pushing"). They are sequential on purpose: a probe has no verdict on a half-replayed
 database. CI's `Deploy migration run` job (ruling 386) also migrates: it runs deploy.sh's own

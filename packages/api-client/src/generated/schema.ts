@@ -8962,6 +8962,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/matches/{id}/presentation-step': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Show a step of the presentation of a match on its TVs, or stop it */
+    post: operations['PresentationController_pressStep'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/tournaments/{tournamentId}/swiss-admin': {
     parameters: {
       query?: never;
@@ -13360,6 +13377,8 @@ export interface components {
       maxParticipants?: number | null;
       maxWaitlist?: number | null;
       /** @enum {string} */
+      presentationFrom?: 'off' | 'finals' | 'semis' | 'quarters';
+      /** @enum {string} */
       entrantKind?: 'individual' | 'team';
       format?: {
         /** @enum {string} */
@@ -14417,6 +14436,9 @@ export interface components {
       severity: 'info' | 'warning' | 'alert';
       title: string;
       body: string;
+    };
+    PressPresentationStepDto: {
+      step: (1 | 2 | 3 | 4) | null;
     };
     GenerateSwissDto: {
       roundCount?: number;
@@ -28179,6 +28201,29 @@ export interface operations {
       cookie?: never;
     };
     requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  PresentationController_pressStep: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PressPresentationStepDto'];
+      };
+    };
     responses: {
       200: {
         headers: {

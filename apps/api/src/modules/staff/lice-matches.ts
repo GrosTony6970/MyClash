@@ -32,16 +32,25 @@ import type { ResolvedReferee } from '../matches/resolve-match-referees';
  * (`onlyPublicTournaments`). It drops no bout: `matches.phase_id` and
  * `phases.tournament_id` are both NOT NULL.
  */
-export const LICE_MATCH_SELECT =
-  'id,status,scheduled_at,match_number_label,pool_id,red_score,blue_score,' +
-  'red_registration_id,blue_registration_id,side_order,locked_at,' +
-  // Each bout's board (slice 6, call 44): its round wins, current duel and copy.
-  `${LIST_BOARD_ROUNDS},${LIST_BOARD_RULES},` +
-  'phases!inner(type,config_json,tournaments!inner(id,name,weapon,status,scoring_config_json)),' +
-  'pools(sort_order),bracket_slots(round),swiss_rounds(round_number),' +
-  'red:registrations!matches_red_registration_id_fkey(id,persons(given_name,family_name)),' +
-  'blue:registrations!matches_blue_registration_id_fkey(id,persons(given_name,family_name)),' +
-  TEAM_SIDE_EMBEDS;
+export const LICE_MATCH_SELECT = liceMatchSelect();
+
+/**
+ * The same row with more columns of its Tournament or of its bracket slot: PostgREST takes each embed
+ * once, so a read that needs more (`presented-bout.ts`) cannot add a second one beside it.
+ */
+export function liceMatchSelect({ tournament = '', slot = '' } = {}): string {
+  return (
+    'id,status,scheduled_at,match_number_label,pool_id,red_score,blue_score,' +
+    'red_registration_id,blue_registration_id,side_order,locked_at,' +
+    // Each bout's board (slice 6, call 44): its round wins, current duel and copy.
+    `${LIST_BOARD_ROUNDS},${LIST_BOARD_RULES},` +
+    `phases!inner(type,config_json,tournaments!inner(id,name,weapon,status,scoring_config_json${tournament})),` +
+    `pools(sort_order),bracket_slots(round${slot}),swiss_rounds(round_number),` +
+    'red:registrations!matches_red_registration_id_fkey(id,persons(given_name,family_name)),' +
+    'blue:registrations!matches_blue_registration_id_fkey(id,persons(given_name,family_name)),' +
+    TEAM_SIDE_EMBEDS
+  );
+}
 
 /**
  * Everything a piste operator can act on or review. `voided` is excluded — it
