@@ -10,7 +10,7 @@ import type { PhotoEventRow } from './photo-organiser';
 import { downloadsBusy, photosUnavailable } from './photo-refusals';
 import { photosExpired } from './photo-window';
 
-/** PostgREST answers at most 1,000 rows (`PGRST_DB_MAX_ROWS`): the rows are read a page at a time. */
+/** The rows are read a page at a time. */
 export const PHOTO_DOWNLOAD_PAGE = 1000;
 
 /**

@@ -85,7 +85,7 @@ export class RefereeMatchAssignmentsService {
   }
 
   /**
-   * Every duty of the Event, both scopes, page after page (ruling 1138): PostgREST cuts a read at
+   * Every duty of the Event, both scopes, page after page (ruling 1138): PostgREST can cut a read at
    * 1,000 rows without an error, and a short list reads as a clean board. A refused page answers
    * through `databaseFailed`.
    */

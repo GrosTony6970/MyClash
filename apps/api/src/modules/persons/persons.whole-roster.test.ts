@@ -1,5 +1,5 @@
 /**
- * The roster is read whole. PostgREST cuts one read at 1000 rows and says nothing: at an Event of
+ * The roster is read whole. PostgREST can cut one read at 1000 rows and says nothing: at an Event of
  * 1001 people the 1001st was not seen, and the next import, or an add by name, added them twice.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';

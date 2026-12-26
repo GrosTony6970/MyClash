@@ -11,7 +11,7 @@ import { ArchiveService } from './archive.service';
 
 export type TableRows = Record<string, Record<string, unknown>[]>;
 
-/** The chain, awaited, answers as PostgREST does: one read stops at 1000 rows, with no word. */
+/** The chain, awaited, answers as PostgREST does: one read can stop at 1000 rows, with no word. */
 function answersAsPostgrest<T extends { current: unknown[] }>(chain: T): T {
   Object.defineProperty(chain, 'then', {
     value: (resolve: (value: { data: unknown[]; error: null }) => unknown) =>

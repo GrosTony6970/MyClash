@@ -211,7 +211,8 @@ async function knownAmong(
   return new Set(profileIds.filter((id) => !listed.has(id) || known.has(id)));
 }
 
-/** PostgREST cuts a read at this many rows, and says nothing (`PGRST_DB_MAX_ROWS` in `infra/`). */
+/** A read this long is asked again in pieces: a server with a row cap could have cut it (ours has none,
+ *  `READ_PAGE`). */
 const ROW_CAP = 1000;
 
 /**
@@ -289,7 +290,7 @@ type SlotPage = PromiseLike<PageAnswer<Row>> & {
 
 /**
  * Every `team_slots` row whose `column` is among `values`, `narrow`ed, page after page by id
- * (`readEveryRowById`) and one `.in()` piece at a time: PostgREST cuts a read at 1000 rows and
+ * (`readEveryRowById`) and one `.in()` piece at a time: PostgREST can cut a read at 1000 rows and
  * says nothing, and a cut read would leave a draft member findable. A failed read raises, as
  * `rows` does: it is never "no team rows".
  */

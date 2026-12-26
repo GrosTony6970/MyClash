@@ -56,7 +56,7 @@ export async function drawTournamentOf(
 
 /**
  * The Persons of the Event on no live Slot or Reserve of the Tournament (D16). Both reads are paged:
- * PostgREST stops at 1000 rows and says nothing, so a Person past them would be missing from the list,
+ * PostgREST can stop at 1000 rows and says nothing, so a Person past them would be missing from the list,
  * or offered while they hold a seat.
  */
 async function candidateRowsOf(

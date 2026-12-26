@@ -1734,7 +1734,7 @@ export class FightersService {
   }
 
   private async fetchCareerExchanges(matchIds: string[]): Promise<CareerExchangeInput[]> {
-    // Every one: PostgREST answers 1000 rows at most, and a career holds more.
+    // Every one: PostgREST can answer 1000 rows at most, and a career holds more.
     const rows = await readEveryRowOfListOrFault<Row>('the read of exchanges', matchIds, (piece) =>
       this.supabase.service
         .from('exchanges')
@@ -2356,7 +2356,7 @@ export class FightersService {
     >();
 
     if (nameKeys.size > 0 || hemaIds.size > 0) {
-      // Every live profile, page after page by id: PostgREST cuts one read at 1000 rows, and a
+      // Every live profile, page after page by id: PostgREST can cut one read at 1000 rows, and a
       // profile past the cut was offered as "create", a second one (closing review C-M1). Not by the
       // file's names: the match below is on trimmed lower case, which no `.in()` reproduces.
       const existing = await readEveryLiveProfileName(this.supabase.service);

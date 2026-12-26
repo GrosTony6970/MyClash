@@ -10,7 +10,7 @@ import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 beforeEach(quietFailedCalls);
 
 /**
- * The desk's reads past the cut of 1000 rows (ruling 1138): PostgREST answers 1000 rows at most
+ * The desk's reads past the cut of 1000 rows (ruling 1138): PostgREST can answer 1000 rows at most
  * and says nothing, so the Registrations and the bouts are paged by id, and a long list of Persons
  * is read in pieces of 200.
  */

@@ -184,7 +184,7 @@ export class GearService {
     personIds: string[],
   ): Promise<Map<string, CatalogWeapon[]>> {
     if (personIds.length === 0) return new Map();
-    // Paged by id, piece by piece (1138): PostgREST cuts a read at 1000 rows and says nothing.
+    // Paged by id, piece by piece (1138): PostgREST can cut a read at 1000 rows and says nothing.
     const rows = (await this.readEveryRefused(() =>
       readEveryRowInChunks<string, Record<string, unknown>>(personIds, (piece, after) => {
         const query = this.supabase.service

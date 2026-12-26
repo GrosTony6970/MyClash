@@ -5,7 +5,7 @@ import { MatchAutoLockService } from './match-auto-lock.service';
 
 /**
  * The auto-lock reads every row it needs, page after page, and only what can lock (rulings 831,
- * 841). PostgREST cuts one read at 1000 rows and says nothing: the double does too here
+ * 841). PostgREST can cut one read at 1000 rows and says nothing: the double does too here
  * (`maxRows`), so a read that stops at the cut loses rows as it would in production.
  */
 const DONE_AT = '2026-05-16T10:00:00.000Z';

@@ -1,5 +1,5 @@
 /**
- * The roster page lists everybody on the Event, by family name, then given name. PostgREST cuts one
+ * The roster page lists everybody on the Event, by family name, then given name. PostgREST can cut one
  * read at 1000 rows and says nothing: the page showed the first 1000 people only.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';

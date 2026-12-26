@@ -181,7 +181,7 @@ export class MatchAutoLockService implements OnModuleDestroy, BeforeApplicationS
   }
 
   /**
-   * Every row of one read, page after page by id: PostgREST cuts a read at 1000 rows and says
+   * Every row of one read, page after page by id: PostgREST can cut a read at 1000 rows and says
    * nothing. Once the module closes, no further page is read.
    */
   private async paged(query: () => PageQuery): Promise<Row[]> {

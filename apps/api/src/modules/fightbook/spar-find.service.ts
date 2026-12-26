@@ -321,7 +321,7 @@ export class SparFindService {
 
   /**
    * The Event's whole roster, rows that name a profile. Read page by page after the last id until
-   * a page comes back empty (`READ_PAGE`): PostgREST cuts one read at its max rows without a word.
+   * a page comes back empty (`READ_PAGE`): PostgREST can cut one read at its max rows without a word.
    */
   private async wholeRoster(eventId: string): Promise<ProfileRosterRow[]> {
     const rows: RosterRow[] = [];

@@ -14,7 +14,7 @@ export interface LiveProfileName extends Record<string, unknown> {
 }
 
 /**
- * Every live profile (`applyReachable`), page after page by id (`readEveryRowById`): PostgREST cuts
+ * Every live profile (`applyReachable`), page after page by id (`readEveryRowById`): PostgREST can cut
  * one read at 1000 rows and says nothing. A refused page is `databaseFailed`, never a shorter list:
  * a profile left out is offered as "create" (closing review C-M1).
  */

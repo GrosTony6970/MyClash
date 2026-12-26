@@ -157,7 +157,7 @@ describe('ExportsService — HEMA Ratings submission', () => {
     expect(matchQuery!.filters.some((f) => f.column === 'tournament_id')).toBe(false);
   });
 
-  // One read stops at 1000 rows with no word: a big Event sent HEMA Ratings a short submission.
+  // One read can stop at 1000 rows with no word: a big Event sent HEMA Ratings a short submission.
   it('reads the bouts and the forfeits page by page, each page after the last id', async () => {
     const { service, recorded } = makeService(BASE);
     await service.previewHemaRatingsSubmission('event-1');

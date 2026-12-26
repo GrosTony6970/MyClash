@@ -2479,7 +2479,7 @@ export class PhasesService {
    * it names the count, the cascade and the way through. API exception messages
    * are English and not i18n'd.
    *
-   * It answers the count it read. Counted by the database, never by its rows: PostgREST stops at
+   * It answers the count it read. Counted by the database, never by its rows: PostgREST can stop at
    * 1000 of them, and `generate_pools` and `generate_bracket`, which count again, would refuse a
    * larger count for ever.
    */

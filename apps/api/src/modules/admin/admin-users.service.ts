@@ -1097,9 +1097,8 @@ export class AdminUsersService {
    * — the organiser-scope predicate.
    *
    * Pages explicitly with `.range()`. The previous version issued a bare
-   * `select('user_id')` and relied on PostgREST's default 1000-row cap, which
-   * meant that past a thousand memberships it silently dropped organisers from
-   * the listing: they simply were not there, with no error and no warning.
+   * `select('user_id')`: behind a server with a row cap it would silently drop
+   * organisers from the listing past the cap, with no error and no warning.
    */
   private async fetchAllOrgMemberUserIds(): Promise<Set<string>> {
     const ids = new Set<string>();

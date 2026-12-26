@@ -13,7 +13,7 @@ const KEY_OF = {
 
 /**
  * Every row of a query view where `column` is `id`, page after page in the order of the view's own key.
- * PostgREST stops at 1000 rows and says nothing: a Tournament of 1200 Matches gave short counts and a
+ * PostgREST can stop at 1000 rows and says nothing: a Tournament of 1200 Matches gave short counts and a
  * wrong ranking.
  */
 export async function everyRowOf<T extends object>(

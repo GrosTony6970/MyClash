@@ -386,7 +386,7 @@ tile "Redis did not answer in time"; a consumer read shows "Consumers cannot be 
 on, the worker is stopping (`common/graceful-stop.ts` `isStopping`): the health monitor runs no
 check then, so it sends no alarm (a draining worker would read its own queues as unworked). The auto-lock scan (`modules/matches/match-auto-lock.service.ts`, every 60 s)
 locks a finished Pool, or a whole finished non-pool phase, once the Tournament's delay has passed
-since its last write. It reads page by page (PostgREST cuts a read at 1000 rows), skips Events
+since its last write. It reads page by page (`READ_PAGE`: a row cap of the server would lose nothing), skips Events
 that are over (completed or archived: their results are frozen, ruling 841), runs one scan at a
 time, logs a lock the database refuses and goes on, and a stop waits for the scan (ruling 831): read
 as "the scan ends after the lock in progress", the wait capped at 30 s (`SCAN_STOP_WAIT_MS`, `common/timed-scan.ts`).
@@ -1481,7 +1481,7 @@ What is **not** derivable from the DDL, and so belongs here:
     for that side, the other side still answers, and a warning names the bout and the team. The
     panel is online-only and renders nothing offline.
   - A failed read fails each of these answers, never an empty day (ruling 1138), and each read
-    PostgREST could cut at 1,000 rows is paged by id (`readEveryRowById`, `readEveryRowInChunks`).
+    with no bound of its own is paged by id (`readEveryRowById`, `readEveryRowInChunks`).
 - **A team on show** (slice 4a; rulings 1246-1249, 1250 for the bout page, 1299). The public reads
   a team's members, its bouts and who scored. Nothing new is stored, and no migration: "who
   scored" is worked out from the Exchanges at each read, by the scorer (§7.1, "A team bout's score
@@ -5385,7 +5385,7 @@ on a forced redraw, the delete of the old Pools are one transaction, called once
 the function writes it.
 
 - **The order.** Every refusal and read comes first, then the count of the fought bouts (counted by
-  the database: PostgREST stops at 1000 rows), then the correction requests that wait on the old
+  the database, not by reading the rows), then the correction requests that wait on the old
   bouts. The write counts the fought bouts again under its locks: a bout that starts in between is
   refused with the new count (`scored_bouts_would_be_discarded`), never deleted unseen. The requests
   are recorded and who asked is told only once the write is done (rulings 276, 277).
@@ -6336,7 +6336,7 @@ must follow its spar); favourites go back by recorded id.
 **The star line is live (rulings 688, 689).** The design's batch rule ("refresh after 3 new
 reviews") and "from 5 reviews" are overturned: the average moves after each review and shows from
 the first. `fightbook_star_line(p_subject)` returns `{ average, count }` over both tables in one SQL
-call (PostgREST aggregates are off, and a row read would stop at the 1000-row page). The fighter
+call (PostgREST aggregates are off, and the rows would have to be read to be counted). The fighter
 sees their own line whatever the switch says (`GET me/fightbook/settings`: `showStars`, `sparred`,
 `stars`; the settings panel shows "Sparred N times" beside "Your stars"). The 48 h grace has two
 owners on purpose, `MARK_GRACE_MS` and `fightbook_review`'s own `interval '48 hours'`; a test
@@ -8706,7 +8706,7 @@ The live referee half (`referee-conflict-rows.ts`) spans a Fighter's Pool the sa
 bout left out, the Pool bars, and a Fighter whose every bout there is voided keeps the Pool with no
 window), as the server's rule 8 does (ruling 1139); a Pool crew keeps the hull of every placed bout.
 
-The board's reads page past PostgREST's 1,000-row cut (ruling 1138;
+The board's reads are paged (ruling 1138;
 `apps/api/src/modules/schedule/schedule-grid-reads.ts`). Its bouts are read page after page by id,
 200 Phases at a time, then put back in the board's order in code: by instant (placed before
 unplaced), then label with a missing label last, then id. Its Pools, bracket slots, Swiss rounds
@@ -9602,7 +9602,7 @@ The calls made (the operator may overrule):
   (`roundCodeFromMatchRow`) and compares case-blind. No match or several matches refuse. The read
   and the compare have one owner, `tools/match-by-code.ts` (`tournamentBouts`, `matchByCode`),
   which `draft_match_schedule` uses too (§28.5d).
-  PostgREST cuts a read at 1000 rows and says nothing (ruling 831). So the tool reads the Matches
+  A server with a row cap cuts a long read and says nothing (ruling 831; ours has none). The tool reads the Matches
   page after page by id (`readEveryRowById`), and a bout past the first 1000 is found.
 - **P. The role is named by the skill's name or id** (`Déclarant` or `arbitre_declarant`), case-
   and accent-blind, among the Event's skills (`referee_skills` with `event_id` null or this Event).
@@ -10364,7 +10364,7 @@ list.
   and the team's `status` when it is out (`teams.out_status`: withdrawn, disqualified); a
   Registration has its `status` (registered, checked_in, waitlist, withdrawn, disqualified). An empty
   list means "in no Tournament". The roster, the Registrations and the team slots are each read
-  whole, page after page by id: cut at 1000 rows, a registered person would read as in none.
+  whole, page after page by id: one cut short would show a registered person as in none.
   `total` counts before `limit` and `offset`. No address, birth date or id is even read into the
   answer, and a stored name that holds an id or an at sign is null.
 - **A person is named whole** (ruling 1061.5; `persons/person-by-name.ts`, the one owner): any order,

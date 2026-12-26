@@ -562,7 +562,7 @@ export class EventsService {
     const tournamentToEvent = new Map<string, string>();
     // Events with a team Tournament: the organiser's menu offers "Teams" for those alone. The
     // phases their Tournaments' formats use (S3): the menu hides an entry none uses. Every row: the
-    // menu acts on it, and PostgREST cuts a read at 1000 rows without a word.
+    // menu acts on it, and PostgREST can cut a read at 1000 rows without a word.
     const eventsWithTeams = new Set<string>();
     const phaseUsesByEvent = new Map<string, EventPhaseUses>();
     if (eventIds.length > 0) {

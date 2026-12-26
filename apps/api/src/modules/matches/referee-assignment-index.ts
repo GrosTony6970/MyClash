@@ -156,7 +156,7 @@ export async function fetchRefereeSkillIndex(
 
 /**
  * Every active referee assignment for an event, ready for
- * `resolveMatchReferees(index, target)`, page after page (ruling 1138: PostgREST cuts a read at
+ * `resolveMatchReferees(index, target)`, page after page (ruling 1138: PostgREST can cut a read at
  * 1000 rows and says nothing, and a duty past the cut would show an empty crew).
  *
  * Rows whose person could not be name-resolved are dropped: a blank name would

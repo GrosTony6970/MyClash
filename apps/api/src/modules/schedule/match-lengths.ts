@@ -95,7 +95,7 @@ async function readBracketRounds(
   const roundByMatch = new Map<string, number | null>();
   if (bracketPhaseIds.length === 0) return { roundByMatch, finalRounds: new Map() };
 
-  // Paged by id, phase ids in pieces (1145): PostgREST cuts a read at 1000 rows and says nothing,
+  // Paged by id, phase ids in pieces (1145): PostgREST can cut a read at 1000 rows and says nothing,
   // and a bracket's final round is the highest round of ALL its rows. A phase is never split
   // across two pieces, so each piece holds whole phases.
   let data: Array<{ id: string; phase_id: string; bracket_slots: EmbeddedSlot }>;

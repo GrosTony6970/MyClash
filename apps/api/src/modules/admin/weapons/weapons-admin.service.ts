@@ -55,8 +55,8 @@ export class WeaponsAdminService {
 
     // Count fighter references per weapon with exact HEAD counts (one small
     // count query per catalog entry, ~25 total). A single unbounded
-    // .select('weapon_id') would silently truncate at the PostgREST max-rows
-    // cap (~1000) and undercount usage — the figure the super-admin relies on
+    // .select('weapon_id') carries every row to count them, and a server with a row
+    // cap would cut it and undercount usage — the figure the super-admin relies on
     // to judge whether a cascading hard-delete is safe.
     return Promise.all(
       rows.map(async (w) => {

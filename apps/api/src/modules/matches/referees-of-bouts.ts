@@ -7,7 +7,7 @@
  * (`winningAssignmentRows`). So a duty on a Pool counts each bout of it, a bout given to somebody else
  * counts for that one only, and nobody counts twice on one bout in one role, however many rows say it.
  *
- * Every read is paged by id: PostgREST cuts a read at 1000 rows and says nothing.
+ * Every read is paged by id: PostgREST can cut a read at 1000 rows and says nothing.
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { type PieceQuery, readEveryRowOfListOrFault } from '../../common/read-every-row-in-chunks';

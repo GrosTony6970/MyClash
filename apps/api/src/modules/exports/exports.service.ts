@@ -142,7 +142,7 @@ export class ExportsService {
 
   /**
    * Completed matches for these tournaments, plus the set that was forfeited. Both are read page
-   * by page: one read stops at 1000 rows with no word, and a big Event then sent HEMA Ratings a
+   * by page: one read can stop at 1000 rows with no word, and a big Event then sent HEMA Ratings a
    * short submission.
    */
   private async fetchMatches(tournamentIds: string[]): Promise<[Row[], Set<string>]> {
@@ -310,7 +310,7 @@ export class ExportsService {
   }
 
   /**
-   * Every row a read matches. One read is cut at 1000 rows with no word, so the rows are read page
+   * Every row a read matches. One read can be cut at 1000 rows with no word, so the rows are read page
    * by page BY KEY, each page after the last id, until a page comes back empty (`READ_PAGE`). The
    * race, named: an export runs while pads send hits and bouts end; by offset, a row landing
    * between two pages shifted another onto both. `build` selects `id` and sets the filters.

@@ -10,7 +10,7 @@ import type { McpRefusal } from './mcp-answer';
 import { MATCH_SELECT, toWriteMatch, type WriteMatch } from './referee-write-gate';
 
 /**
- * Every bout of the phases, page after page by id: PostgREST cuts a read at 1000 rows and says
+ * Every bout of the phases, page after page by id: PostgREST can cut a read at 1000 rows and says
  * nothing (ruling 831), and a cut read would answer "No Match" for a bout that exists.
  */
 async function everyMatch(deps: McpToolDeps, phaseIds: string[]) {

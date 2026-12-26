@@ -1,6 +1,6 @@
 /**
  * The level of each seat of the rounds with levels (`pool-tiers.ts`; S2 part 3, Task 5). The code
- * acts on this read (who ranks above whom), so it is paged: PostgREST cuts at 1000 rows, silently.
+ * acts on this read (who ranks above whom), so it is paged: PostgREST can cut at 1000 rows, silently.
  * The double ignores the projection, so the select string is asserted.
  */
 import { describe, expect, it } from 'vitest';

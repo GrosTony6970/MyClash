@@ -81,7 +81,7 @@ const messageOf = (err: unknown): string => (err instanceof Error ? err.message 
 
 /**
  * Every Match of these, 200 values to a request and page after page: 60 Pools of 21 bouts are more
- * than the 1000 rows PostgREST answers at most, and it says nothing of the rest.
+ * than the 1000 rows PostgREST can answer at most, and it says nothing of the rest.
  */
 async function readMatches(
   db: SupabaseClient,

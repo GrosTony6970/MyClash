@@ -347,7 +347,7 @@ describe('Generate Pools: the correction requests on the old bouts (rulings 276,
     expect(w.frozen.pendingEditsOf).not.toHaveBeenCalled();
   });
 
-  // PostgREST stops at 1000 rows and says nothing. Counted by its rows, 1120 fought bouts were 1000,
+  // PostgREST can stop at 1000 rows and says nothing. Counted by its rows, 1120 fought bouts were 1000,
   // and the write, which counts them all, would refuse every yes.
   it('over 1000 bouts: the count and the ids are whole', async () => {
     const id = (i: number) => `b-${String(i).padStart(4, '0')}`;

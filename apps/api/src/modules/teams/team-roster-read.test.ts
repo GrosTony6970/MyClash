@@ -162,7 +162,7 @@ describe('teamRostersOf', () => {
     expect(filtersFor(db.from, 'teams', 'in')[0]).toEqual(['id', [PARIS]]);
   });
 
-  // PostgREST answers 1000 rows at most and says nothing: the 1001st team must still be read.
+  // PostgREST can answer 1000 rows at most and says nothing: the 1001st team must still be read.
   it('reads every team past the server cut of 1000 rows', async () => {
     const many = Array.from({ length: 1001 }, (_, i) =>
       team(`t-${String(i).padStart(4, '0')}`, `Team ${i}`),

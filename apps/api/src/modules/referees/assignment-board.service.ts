@@ -1883,7 +1883,7 @@ export class AssignmentBoardService {
 
   /**
    * Every bout of these phases or Swiss rounds, page after page by id (ruling 1138: PostgREST
-   * cuts a read at 1,000 rows and says nothing, and a cut bracket would look free). A refused
+   * can cut a read at 1,000 rows and says nothing, and a cut bracket would look free). A refused
    * page answers through `databaseFailed`, like the board's other failed reads.
    */
   private async readMatchesPaged(

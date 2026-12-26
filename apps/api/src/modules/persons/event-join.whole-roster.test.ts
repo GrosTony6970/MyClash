@@ -1,5 +1,5 @@
 /**
- * Bob joins an Event of more than 1000 people by himself. PostgREST cuts one read at 1000 rows and
+ * Bob joins an Event of more than 1000 people by himself. PostgREST can cut one read at 1000 rows and
  * says nothing: past the cut, his own row, the one with his address and the one with his name were
  * not seen, and he was added a second time.
  */

@@ -13,7 +13,7 @@ import { plannedTiers } from './pool-rounds/round-field';
 
 /**
  * The reads Pools and brackets draw a Tournament's entrants from (call 7 of slice 1c-2b, ruling
- * 1138). PostgREST cuts a read at 1000 rows and says nothing, so each read is paged by id
+ * 1138). PostgREST can cut a read at 1000 rows and says nothing, so each read is paged by id
  * (`readEveryRowById`): the 1001st team or Registration is drawn too. A refused page answers
  * through `databaseFailed` (a scrubbed 500, or a 400 `database_refused`).
  */

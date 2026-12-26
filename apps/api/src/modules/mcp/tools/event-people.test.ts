@@ -258,7 +258,7 @@ describe('event_people', () => {
     expect([await clubs(0), await clubs(1)]).toEqual([['A'], ['B']]);
   });
 
-  // PostgREST cuts a read at 1000 rows: read once, the 1001st would be missing or in no Tournament.
+  // PostgREST can cut a read at 1000 rows: read once, the 1001st would be missing or in no Tournament.
   it('reads a roster and its entries past 1000 rows', async () => {
     const ids = Array.from({ length: 1001 }, (_, n) => id(1000 + n));
     const { deps } = world({

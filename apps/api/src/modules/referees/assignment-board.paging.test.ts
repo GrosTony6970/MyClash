@@ -1,5 +1,5 @@
 /**
- * The referee board reads every duty and every Registration of the Event. PostgREST cuts a read at
+ * The referee board reads every duty and every Registration of the Event. PostgREST can cut a read at
  * 1000 rows and says nothing (`maxRows` here): a duty past the cut did not exist for the checker, so
  * its referee could be booked twice at one time (hard rule 8).
  */

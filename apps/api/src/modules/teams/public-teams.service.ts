@@ -161,7 +161,7 @@ export class PublicTeamsService {
 
   /**
    * The team's bouts, red or blue, in one read: a team fights a handful of bouts, far under the
-   * 1000 rows PostgREST cuts a read at. The time order, the bouts not yet placed last.
+   * 1000 rows PostgREST can cut a read at. The time order, the bouts not yet placed last.
    */
   private async boutsOf(tournamentId: string, teamId: string): Promise<Row[]> {
     const { data, error } = await this.supabase.service

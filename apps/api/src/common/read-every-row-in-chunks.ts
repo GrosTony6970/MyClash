@@ -5,7 +5,7 @@ import { type PageAnswer, readEveryRowById } from './read-every-row-by-id';
 /**
  * Every row of a read that names its values in an `.in()` or an `.or()` list (ruling 1138): the
  * list is cut into pieces of `IN_LIST_MAX` (a long list outgrows the request line), and each
- * piece is read page after page by id (`readEveryRowById`; PostgREST cuts a read at 1000 rows and
+ * piece is read page after page by id (`readEveryRowById`; PostgREST can cut a read at 1000 rows and
  * says nothing). The pieces' rows come back in one list, piece after piece.
  *
  * A row that matches values of two pieces (a bout whose red side is in one and whose blue side is

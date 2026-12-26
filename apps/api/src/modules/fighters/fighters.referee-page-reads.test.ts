@@ -203,7 +203,7 @@ describe("a referee's own page reads a career of bouts", () => {
     });
   });
 
-  // PostgREST cuts a read at 1000 rows and says nothing: her duties are read page after page by
+  // PostgREST can cut a read at 1000 rows and says nothing: her duties are read page after page by
   // id, so a career of 1001 bouts counts every one (closing review of 6b, part 2 M4).
   it('reads her own 1001 duties page after page by id, and counts every bout', async () => {
     const matchIds = Array.from({ length: 1001 }, (_, n) => `m-${String(n + 1).padStart(4, '0')}`);

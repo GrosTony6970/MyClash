@@ -40,8 +40,9 @@ export interface SeededTable {
    */
   returning?: SupabaseRow | ((row: SupabaseRow, index: number) => SupabaseRow);
   /**
-   * The server's own cut, `PGRST_DB_MAX_ROWS`: one read answers at most this many rows, whatever
-   * its `limit` asked, and says nothing. Opt-in: a seed without it answers every row it holds.
+   * A server with a row cap (`db-max-rows`): one read answers at most this many rows, whatever its
+   * `limit` asked, and says nothing. Opt-in, and not our server's setting (`READ_PAGE`): it proves
+   * that a paged read asks for the next page. A seed without it answers every row it holds, as ours does.
    */
   maxRows?: number;
   /** The table's unique indexes, by their columns: an insert of a seeded row's values is a 23505. */

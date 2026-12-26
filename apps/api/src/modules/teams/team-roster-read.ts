@@ -15,7 +15,7 @@ import { personName } from '../referees/referee-match-assignments';
  *
  * It reads `teams`, one row per team, so a team with no member is there too, with its live
  * members embedded. A live member is a `team_slots` row with no `retired_at`. The filter runs here,
- * on the column the read selects, so the select string pins it. PostgREST cuts a read at 1000 rows
+ * on the column the read selects, so the select string pins it. PostgREST can cut a read at 1000 rows
  * and says nothing, so the read is paged by id (`readEveryRowById`), and a long id list is split
  * (`inListChunks`): rule 8 must never miss a team.
  */

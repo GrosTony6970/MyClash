@@ -4,8 +4,8 @@ import { readEveryRowOfListOrFault } from '../../common/read-every-row-in-chunks
 
 /**
  * The hits that count of the bouts `matchIds`, by bout: what the Pool and the Swiss standings read
- * the score formula, the hits and the doubles from. Every one: a Tournament of 40 Fighters has more
- * than the 1000 rows PostgREST answers at once, and it says nothing of the ones it leaves out.
+ * the score formula, the hits and the doubles from. Every one, page after page: a Tournament of 40
+ * Fighters has thousands, and a server with a row cap says nothing of the ones it leaves out.
  *
  * `computeAggregates` reads only the fields selected here, so each is a minimal `Exchange`.
  */

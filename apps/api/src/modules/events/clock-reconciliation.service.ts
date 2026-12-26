@@ -141,7 +141,7 @@ export class ClockReconciliationService {
 }
 
 /**
- * Every row of a read over a list of ids, page after page by id (PostgREST cuts a read at 1000
+ * Every row of a read over a list of ids, page after page by id (PostgREST can cut a read at 1000
  * rows and says nothing; a long list outgrows the request line). A refused page is the read's
  * failure: never a shorter report.
  */

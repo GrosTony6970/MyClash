@@ -522,7 +522,7 @@ export class AIDataQualityService {
     // clubs.name via the club_id FK. Embed it and flatten to `club_name` so the
     // same-club dedup heuristic + evidence keep working. (Selecting a bare
     // `club_name` 400s the whole query against real PostgREST.) Page after page by id: one read
-    // is cut at 1000 rows, and the scan proposed no merge among the profiles past the cut
+    // can be cut at 1000 rows, and the scan proposed no merge among the profiles past the cut
     // (closing review C-M1).
     const rows = await everyRow<
       GlobalPersonRow & { clubs?: { name: string | null } | { name: string | null }[] | null }

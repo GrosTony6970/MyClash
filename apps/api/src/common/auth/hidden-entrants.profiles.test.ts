@@ -3,7 +3,7 @@
  * ranked fighter (quick win F21). Until then its callers asked for one profile, or for a hundred.
  *
  * Two limits of PostgREST then matter. A `.in()` list is read from the URL, so a long one fails
- * the read (`IN_LIST_MAX`). And a read is cut at 1000 rows with no word (`PGRST_DB_MAX_ROWS`): a
+ * the read (`IN_LIST_MAX`). And a read can be cut at 1000 rows with no word (`PGRST_DB_MAX_ROWS`): a
  * profile whose roster rows were cut would look like one with no roster row, and count as known.
  * That is the wrong side to fail on. Its page is hidden, and its address would leave the server.
  *

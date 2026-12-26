@@ -44,8 +44,8 @@ export function entrantCountsOf(
 }
 
 /**
- * The Registrations of `tournamentIds`. Known gap, named: no paging, so past 1000 rows the count is
- * low (PostgREST's row cap).
+ * The Registrations of `tournamentIds`, in one read: our server has no row cap (`READ_PAGE`). With one,
+ * the count would be low past it.
  */
 export async function readRegistrationsOf(
   db: SupabaseClient,

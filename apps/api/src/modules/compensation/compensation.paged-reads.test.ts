@@ -1,5 +1,5 @@
 /**
- * The pay report reads every duty and every bout, page after page (ruling 1138). PostgREST cuts a
+ * The pay report reads every duty and every bout, page after page (ruling 1138). PostgREST can cut a
  * read at 1000 rows and says nothing; here it cuts at one, so a report that stopped at its first
  * page would pay less. A bout pays whoever refereed it, once: the Pool's referee is not paid for the
  * bouts somebody else took in their role.

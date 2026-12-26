@@ -16,7 +16,7 @@ export const DIRECTORY_WEAPONS_SHOWN = 3;
  * `cap` undefined keeps every weapon. The one owner, for the directory and FightBook's Find cards. A failed read throws: showing a fighter with no weapons would be a lie.
  *
  * A chunk is read in `READ_PAGE` pages in a stable total order, until a page comes back empty:
- * PostgREST cuts a read at its row cap without a word, so the loop never trusts a short page.
+ * PostgREST can cut a read at its row cap without a word, so the loop never trusts a short page.
  * The rows of one chunk are bounded by 200 ids x `MAX_FIGHTER_WEAPONS`, which both writers hold:
  * `updateMyFighterProfileSchema` (`dto/fighters.dto.ts`) and the CSV import (`parseWeaponsCell`).
  * Each fighter sits in exactly one chunk, so the order inside a chunk is the order per fighter.

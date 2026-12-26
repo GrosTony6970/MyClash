@@ -8,7 +8,7 @@ import { databaseFailed } from '../../common/database-failed';
 import type { PoolTier } from '@myclash/types/tournament-format';
 
 /**
- * The schedule board's reads (ruling 1138). PostgREST cuts a read at 1,000 rows and says nothing,
+ * The schedule board's reads (ruling 1138). PostgREST can cut a read at 1,000 rows and says nothing,
  * and a long `.in()` list outgrows the request line, so no read here names every id at once:
  *
  * - the bouts are read page after page by id, one piece of Phases at a time, then put in the

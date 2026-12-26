@@ -1,7 +1,6 @@
 /**
- * A seeded table can cut every read at the server's own cap, `PGRST_DB_MAX_ROWS` (ruling 831). The
- * real PostgREST answers at most 1000 rows and says nothing; a double that answered every row let
- * a read that loses rows past the cap pass. Opt-in, so a seed without the cap answers as before.
+ * A seeded table can cut every read as a server with a row cap does (ruling 831), so a test can prove
+ * that a paged read asks for the next page. Opt-in: our own server has no cap (`READ_PAGE`).
  */
 import { describe, expect, it } from 'vitest';
 import { supabaseFrom } from './supabase-chain';

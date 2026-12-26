@@ -7,10 +7,10 @@ import type { PhotoEventRow } from './photo-organiser';
 /** Events counted at once: each is two small counts. */
 const COUNTS_AT_ONCE = 8;
 
-/** PostgREST's own cut of any answer (`PGRST_DB_MAX_ROWS`, production). */
+/** An answer this long could have been cut by a server with a row cap. Ours has none (`READ_PAGE`). */
 const POSTGREST_MAX_ROWS = 1000;
 
-/** Below PostgREST's cut, so our own limit is the one that bites; a read that reaches it is logged. */
+/** Our own limit, below any such cap, so it is the one that bites; a read that reaches it is logged. */
 const READ_CAP = POSTGREST_MAX_ROWS - 1;
 
 /**
@@ -81,7 +81,7 @@ export class PhotoPlatformService {
     const { data, error } = await this.supabase.service.rpc('event_photo_events');
     if (error) throw new Error(error.message);
     const rows = (data ?? []) as { event_id: string }[];
-    // PostgREST cuts any answer at its row cap (`PGRST_DB_MAX_ROWS`), the cleanup job's too.
+    // A row cap on the server would cut this answer, and the cleanup job's too.
     if (rows.length >= POSTGREST_MAX_ROWS)
       this.logger.warn(`${rows.length} Events hold photos: the list may be cut`);
     return rows.map((row) => row.event_id);

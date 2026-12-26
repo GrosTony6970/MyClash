@@ -78,7 +78,7 @@ export class PersonsService {
   // ── List ────────────────────────────────────────────────────────────────────
 
   /**
-   * Everybody on the Event, by family name, then given name. Read whole, by id: one read stops at
+   * Everybody on the Event, by family name, then given name. Read whole, by id: one read can stop at
    * 1000 people. `contact`: whether the caller may read the contact fields (`mayReadContactFields`).
    */
   async listPersons(eventId: string, contact: boolean): Promise<Person[]> {

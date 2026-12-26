@@ -3,7 +3,7 @@ import { MeEventsService } from './me-events.service';
 import { filtersFor, mockSupabase, selectsFor } from '../../common/testing/supabase-chain';
 
 /**
- * Her bout counts past the cut of 1000 rows (ruling 1138): PostgREST answers 1000 rows at most
+ * Her bout counts past the cut of 1000 rows (ruling 1138): PostgREST can answer 1000 rows at most
  * and says nothing, so the bouts are paged by id, and a long list of Registrations is read in
  * pieces of 200. Her teams' bouts count too (slice 1c-2b, call 11): a team Tournament has no
  * Registration, and a Reserve fights every team Match (ruling 1106).

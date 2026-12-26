@@ -57,7 +57,7 @@ export async function readWorkshopTotals(
 }
 
 /**
- * A head count, not the rows: PostgREST returns at most 1000 rows, so counting fetched rows would
+ * A head count, not the rows: PostgREST can return at most 1000 rows, so counting fetched rows would
  * fall short on a large Event with no error.
  */
 async function countBookings(

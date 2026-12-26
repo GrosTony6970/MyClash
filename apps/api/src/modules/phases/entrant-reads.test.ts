@@ -1,5 +1,5 @@
 /**
- * The reads Pools and brackets draw from (call 7 of slice 1c-2b). PostgREST answers 1000 rows at
+ * The reads Pools and brackets draw from (call 7 of slice 1c-2b). PostgREST can answer 1000 rows at
  * most and says nothing: the 1001st team, and the 1001st Registration, must still be drawn. A
  * refused page fails through `databaseFailed`: a fault in our words (a scrubbed 500), or a 400
  * `database_refused` when the database names a refusal; never the database's text.

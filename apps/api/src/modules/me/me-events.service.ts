@@ -1155,7 +1155,7 @@ export class MeEventsService {
     ];
     const idsOf = (piece: typeof sides, team: boolean) =>
       piece.filter((side) => side.team === team).map((side) => side.id);
-    // Past 1000 bouts PostgREST cuts a read and says nothing (1138): page by id, piece by piece.
+    // Past 1000 bouts PostgREST can cut a read and says nothing (1138): page by id, piece by piece.
     // A bout whose two sides sit in two pieces is read twice: it counts once, by its id. No side,
     // no piece, no read.
     let read: Row[];

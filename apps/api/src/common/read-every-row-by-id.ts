@@ -1,7 +1,7 @@
 /**
- * Every row of a PostgREST read, page after page, by key (ruling 831). PostgREST cuts a read at
- * `PGRST_DB_MAX_ROWS` (1000) and says nothing, so a read that wants every row asks again after
- * the last id it got, until a page comes back EMPTY (`READ_PAGE`, postgrest-in-list.ts).
+ * Every row of a PostgREST read, page after page, by key (ruling 831). It asks again after the last id
+ * it got, until a page comes back EMPTY, so it loses no row under a row cap of the server, whatever its
+ * size. Ours has none today: `READ_PAGE` (postgrest-in-list.ts) says what was measured.
  *
  * By key, not by offset: a row written or removed between two pages cannot push another row onto
  * a second page or past one. A row inserted whose id sorts BEHIND the cursor is not read by this

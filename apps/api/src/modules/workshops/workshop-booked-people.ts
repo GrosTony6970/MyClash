@@ -34,7 +34,7 @@ export async function bookedPersonIds(db: SupabaseClient, scope: BookedScope): P
 
 /**
  * Every told booking of these sessions. A whole Event's Workshops can hold more than the 1000 rows
- * PostgREST answers at most, and it cuts the rest without a word: read page after page, by id,
+ * PostgREST can answer at most, and it cuts the rest without a word: read page after page, by id,
  * until a page comes back empty (`READ_PAGE`).
  */
 async function toldBookings(

@@ -235,7 +235,7 @@ describe('the audit payloads of an erased person', () => {
     },
   );
 
-  // PostgREST cuts a read at 1000 rows and says nothing. Only the first and the last row of each run
+  // PostgREST can cut a read at 1000 rows and says nothing. Only the first and the last row of each run
   // of fifty hold an email, so every page's edges and the short last page are written: a write per
   // row would cost the double a whole chain each, 2300 of them (CI timed it out at 5 s).
   it('reads page after page, by id, and scrubs every row that holds something personal', async () => {

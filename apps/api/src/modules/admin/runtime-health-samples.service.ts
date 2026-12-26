@@ -12,7 +12,7 @@ export const RETENTION_DAYS = 7;
 /** Guards the series endpoint; a caller asking for more than we retain gets what exists. */
 const MAX_WINDOW_HOURS = RETENTION_DAYS * 24;
 
-/** Rows per page of the series read: PostgREST's own cap (`PGRST_DB_MAX_ROWS`). */
+/** Rows per page of the series read. */
 export const SERIES_PAGE = 1000;
 
 interface SampleRow {
@@ -101,8 +101,8 @@ export class RuntimeHealthSamplesService {
 
   /**
    * Newest-last series for the last `hours`, for the admin trend view and the ops door's
-   * `health-history` (ops dashboard slice 4). PostgREST answers at most 1,000 rows
-   * (`PGRST_DB_MAX_ROWS`), so the read goes in pages, BY KEY: each page asks for ids above the
+   * `health-history` (ops dashboard slice 4). A server with a row cap would cut
+   * one long read without a word, so it goes in pages, BY KEY: each page asks for ids above the
    * last one seen. Not by offset: the monitor prunes old rows on the same tick that writes a new
    * one, and a prune between two offset pages shifts them, skipping a row with no error.
    */

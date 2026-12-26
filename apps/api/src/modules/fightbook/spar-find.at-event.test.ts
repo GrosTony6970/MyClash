@@ -326,7 +326,7 @@ describe('SparFindService.atEvent, a large Event', () => {
   });
 });
 
-// PostgREST cuts a read at its max rows without a word: the roster is read page by page by id.
+// PostgREST can cut a read at its max rows without a word: the roster is read page by page by id.
 describe('SparFindService.atEvent, a roster longer than one read', () => {
   // 1000 rows with no fighter on FightBook sort first by id; Julie's row is on the second page.
   const fillers = Array.from({ length: READ_PAGE }, (_, n) =>

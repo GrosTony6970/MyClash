@@ -1,6 +1,6 @@
 /**
  * The readiness page asks which Pools and bouts have a referee, and the overview how many referees each
- * Tournament has. PostgREST cuts a read at 1000 rows and says nothing (`maxRows` here), and a Pool held
+ * Tournament has. PostgREST can cut a read at 1000 rows and says nothing (`maxRows` here), and a Pool held
  * bout by bout has a row per bout and role: past the cut a staffed Pool read as one with no referee, and
  * a Tournament showed fewer referees than it has.
  */
