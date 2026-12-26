@@ -3400,6 +3400,10 @@ export const organizer = {
       resetConfirmDescription:
         "Cela supprime tous les blocs du programme ET retire de la grille des lices tous les matchs qui n'ont pas encore commencé. Les matchs commencés ou terminés gardent leur heure et leur lice. Les tournois, poules et tableaux restent — seul leur horaire est effacé.",
       resetConfirmLabel: 'Tout réinitialiser',
+      suggestConfirmTitle: 'Remplacer le programme ?',
+      suggestConfirmDescription:
+        'MyClash écrit un nouveau programme à la place de celui-ci. Blocs qui disparaissent : {count}, avec leurs noms, couleurs et horaires. Cette action est irréversible. Les matchs déjà placés sur la grille des lices ne bougent pas.',
+      suggestConfirmLabel: 'Remplacer le programme',
       generateConfirmTitle: 'Générer le programme ?',
       generateConfirmDescription:
         "Les matchs qui n'ont pas encore commencé recevront une heure de début et une lice d'après le programme enregistré. Leur heure et leur lice actuelles seront écrasées. Les matchs commencés, terminés ou placés à la main (📌) restent où ils sont.",

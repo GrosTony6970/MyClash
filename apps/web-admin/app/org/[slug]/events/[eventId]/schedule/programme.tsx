@@ -35,6 +35,12 @@ const BLOCK_TYPE_ICONS: Record<string, string> = {
   break: '☕',
 };
 
+/** The id of a bar made in this panel. */
+const newBlockId = (): string =>
+  'randomUUID' in crypto
+    ? crypto.randomUUID()
+    : `tmp-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+
 export function ProgrammePlanner({
   eventId,
   onGenerateDone,
@@ -190,6 +196,33 @@ export function ProgrammePlanner({
 
   // ── Auto-suggest ───────────────────────────────────────────────────────────
 
+  /**
+   * A suggestion replaces the whole programme and is saved at once, so it asks when there is one
+   * (ruling 1854). It counts the bars saved now: another organiser can have added some since this
+   * panel opened. When they cannot be read, nothing is replaced.
+   */
+  async function confirmAndSuggest() {
+    setSuggesting(true);
+    setError(null);
+    const saved = await loadPlannerBlocks(apiUrl, eventId);
+    setSuggesting(false);
+    if (!saved.ok) {
+      setError(t('admin.common.loadFailedNoSave'));
+      return;
+    }
+    const count = Math.max(saved.data.length, blocks.length);
+    const ok =
+      count === 0 ||
+      (await confirm({
+        cancelLabel: t('actions.cancel'),
+        title: t('organizer.schedulePage.planner.suggestConfirmTitle'),
+        description: t('organizer.schedulePage.planner.suggestConfirmDescription', { count }),
+        confirmLabel: t('organizer.schedulePage.planner.suggestConfirmLabel'),
+        danger: true,
+      }));
+    if (ok) await suggest();
+  }
+
   async function suggest() {
     // Nothing to suggest from before the sheet loads; the header's nonce can
     // change that early.
@@ -228,8 +261,8 @@ export function ProgrammePlanner({
   useEffect(() => {
     if (topSuggestNonce === mountNonceRef.current) return;
     mountNonceRef.current = topSuggestNonce;
-    void suggest();
-    // suggest is intentionally not a dependency — defining it inside the
+    void confirmAndSuggest();
+    // confirmAndSuggest is intentionally not a dependency — defining it inside the
     // component changes identity on every render; we just want the nonce
     // to drive a single call per click.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -372,10 +405,7 @@ export function ProgrammePlanner({
    */
   function addBlock() {
     if (!config) return;
-    const id =
-      typeof crypto !== 'undefined' && 'randomUUID' in crypto
-        ? crypto.randomUUID()
-        : `tmp-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    const id = newBlockId();
     const sortOrder = blocks.filter((b) => b.dayIndex === activeDay).length;
     // Continue right after the day's last block (30-min default span) rather
     // than always jumping back to the day start.
@@ -497,7 +527,7 @@ export function ProgrammePlanner({
           </div>
         )}
         <button
-          onClick={() => void suggest()}
+          onClick={() => void confirmAndSuggest()}
           data-testid="schedule-suggest"
           disabled={suggesting || !config || readOnly}
           className="w-full bg-accent hover:bg-accent-hover disabled:opacity-50 text-accent-foreground font-semibold py-2 px-4 rounded-md text-sm"
