@@ -107,7 +107,9 @@ The operator's rule, 2026-09-17:
   blank; a blank Tournament box still means "use the Event's", so that one keeps zero and
   blank apart. One number, one meaning: there is no second way to say "no break".
 - A Swiss round and a bracket round take no break. A fighter appears at most once in one.
-- The rule holds everywhere a Pool is laid: the run window, Generate and the re-fan.
+- The rule holds everywhere a Pool is laid: the run window, Generate, the re-fan, and the board
+  when a Pool is dropped on it from "Unscheduled". A Pool dragged on the board keeps the gaps and
+  the rest it has.
 
 Who the break is for: the crew as much as the fighters. On a long Pool the referee, the timekeeper
 and the scorekeeper stand through every bout, and this gives them one pause in the middle of it.
@@ -122,11 +124,12 @@ and it was what spread a small Pool across the morning. Moving Generate onto thi
 up on purpose.
 
 Every door that lays a Pool takes the break: the run window
-(`apps/api/src/modules/schedule/lay-run.ts`, applied by `schedule-run.service.ts`), Generate,
-and the re-fan (both through `match-scheduler.ts`). `boutsBeforeRest` owns how far into a queue
-the break falls — half of it, rounded down.
+(`apps/api/src/modules/schedule/lay-run.ts`, applied by `schedule-run.service.ts`), Generate
+and the re-fan (both through `match-scheduler.ts`), and the board's drop (`plan-group-drop.ts` in
+web-admin). `boutsBeforeRest`, in `@myclash/schedule-core`, owns how far into a queue the break
+falls — half of it, rounded down.
 
-The two doors reach that helper by different routes, and it is worth writing down why they
+The doors reach that helper by different routes, and it is worth writing down why they
 still agree. Generate measures a UNIT, and a unit is one Pool, laid whole on one piste. The run
 window measures a PISTE's queue, and it breaks at all only when every placed bout of the run
 names the same Pool. So both are measuring the same thing on every input either can be given:

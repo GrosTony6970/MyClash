@@ -65,6 +65,51 @@ describe('groupBracketBranches', () => {
     expect(res.units[0]!.matchIds).toHaveLength(7);
   });
 
+  it('spreads one round alone, a bout a branch, in their order', () => {
+    const quarters = slotsForBracket(8).filter((s) => s.round === 1);
+    const res = groupBracketBranches([...quarters].reverse(), 4);
+    expect(res.units.map((u) => [u.kind, u.matchIds])).toEqual([
+      ['anchor', ['R1P1']],
+      ['anchor', ['R1P2']],
+      ['anchor', ['R1P3']],
+      ['anchor', ['R1P4']],
+    ]);
+  });
+
+  it('spreads a bracket without its final as the same tree with it', () => {
+    // Sixteen Fighters on four lices, the final in a bar of its own.
+    const bar = slotsForBracket(16).filter((s) => s.round < 4);
+    const { units } = groupBracketBranches(bar, 4, { lastRound: 4 });
+    expect(units.map((u) => u.matchIds)).toEqual([
+      ['R1P1', 'R1P2', 'R2P1'],
+      ['R1P3', 'R1P4', 'R2P2'],
+      ['R1P5', 'R1P6', 'R2P3'],
+      ['R1P7', 'R1P8', 'R2P4'],
+      ['R3P1', 'R3P2'],
+    ]);
+  });
+
+  it('spreads the first round there is when the lices outnumber it', () => {
+    const late = slotsForBracket(16).filter((s) => s.round === 2 || s.round === 3);
+    const { units } = groupBracketBranches(late, 8, { lastRound: 4 });
+    expect(units.map((u) => u.matchIds)).toEqual([
+      ['R2P1'],
+      ['R2P2'],
+      ['R2P3'],
+      ['R2P4'],
+      ['R3P1', 'R3P2'],
+    ]);
+  });
+
+  it('keeps one round on the one lice there is', () => {
+    const last = [
+      { matchId: 'final', round: 3, position: 1 },
+      { matchId: 'bronze', round: 3, position: 2 },
+    ];
+    const together = [{ kind: 'converge', anchor: null, matchIds: ['final', 'bronze'] }];
+    expect(groupBracketBranches(last, 1).units).toEqual(together);
+  });
+
   it('handles byes (missing early matches) without orphaning survivors', () => {
     const survivors = slotsForBracket(8).filter(
       (s) => s.matchId !== 'R1P1' && s.matchId !== 'R1P3',
@@ -133,6 +178,15 @@ describe('groupBracketBranches — double elimination', () => {
     expect(converge!.matchIds.at(-1)).toBe('gf');
     const lbFirst = converge!.matchIds.indexOf('lb1p1');
     expect(lbFirst).toBeLessThan(converge!.matchIds.indexOf('lb4p1'));
+  });
+
+  it('spreads one losers round alone', () => {
+    const { units } = groupBracketBranches(
+      slots.filter((s) => s.round === 4),
+      2,
+      de,
+    );
+    expect(units.map((u) => u.matchIds)).toEqual([['lb1p1'], ['lb1p2']]);
   });
 
   it('assigns every match to exactly one unit', () => {

@@ -7,6 +7,8 @@ export interface PlaceableItem {
   length: number;
   /** It stays where it is. */
   fixed?: boolean;
+  /** Of a dropped run: how long the piste rests before it, after the item it follows. */
+  pause?: number;
 }
 
 export function overlaps(aAt: number, aLength: number, bAt: number, bLength: number): boolean {

@@ -15,6 +15,8 @@ const SHEET_SAVE_DELAY_MS = 500;
 export interface ProgrammeSheet {
   /** Null until the sheet has loaded, and for good if the load failed. */
   config: SuggestConfig | null;
+  /** The sheet without an edit that is not `valid`: what the board lays bouts with. */
+  valid: SuggestConfig | null;
   /** The Event's Tournaments, for the per-Tournament rows. */
   tournaments: TournamentOption[];
   loadFailed: boolean;
@@ -54,6 +56,7 @@ export function useProgrammeSheet(args: {
   const { t } = useI18n();
   const { config, setConfig, tournaments, loadFailed } = useSheetLoad(apiUrl, eventId);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [lastValid, setLastValid] = useState<SuggestConfig | null>(null);
 
   const saver = useSheetSaver(
     async (sheet) => {
@@ -71,11 +74,14 @@ export function useProgrammeSheet(args: {
     const known = new Set(tournaments.map((tournament) => tournament.id));
     const sheet = { ...next, tournaments: keepLiveRows(next.tournaments, known) };
     setConfig(sheet);
+    // The first edit of all, not valid: the sheet as it was read still is.
+    setLastValid((before) => (valid ? sheet : (before ?? config)));
     if (valid) saver.schedule(sheet);
     return sheet;
   }
 
-  return { config, tournaments, loadFailed, saveError, edit, flush: saver.flush };
+  const valid = lastValid ?? config;
+  return { config, valid, tournaments, loadFailed, saveError, edit, flush: saver.flush };
 }
 
 /**

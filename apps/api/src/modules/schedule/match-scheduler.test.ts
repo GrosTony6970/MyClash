@@ -745,6 +745,62 @@ describe('scheduleMatches — bracket-branch affinity', () => {
     expect(anchorLices.size).toBe(4);
   });
 
+  it('runs a round of four at once on four pistes, and the final round on one', () => {
+    const quarters = bracketMatches(8).filter((m) => m.bracketRound === 1);
+    const four = scheduleMatches(quarters, makeLices(4), opts).scheduledMatches;
+    expect(new Set(four.map((m) => m.liceId)).size).toBe(4);
+    expect(new Set(four.map((m) => m.scheduledAt)).size).toBe(1);
+
+    const last = quarters.slice(0, 2).map((m) => ({ ...m, lastRound: 1 }));
+    const two = scheduleMatches(last, makeLices(4), opts).scheduledMatches;
+    expect(new Set(two.map((m) => m.liceId)).size).toBe(1);
+    expect(new Set(two.map((m) => m.scheduledAt)).size).toBe(2);
+  });
+
+  it('runs the quarter-finals of a bar without its final on every piste', () => {
+    const bar = bracketMatches(16)
+      .filter((m) => m.bracketRound! < 4)
+      .map((m) => ({ ...m, lastRound: 4 }));
+    const laid = scheduleMatches(bar, makeLices(4), opts).scheduledMatches;
+    const quarters = bar.filter((m) => m.bracketRound === 2).map((m) => m.id);
+    const at = laid.filter((m) => quarters.includes(m.matchId));
+    expect(new Set(at.map((m) => m.liceId)).size).toBe(4);
+    expect(new Set(at.map((m) => m.scheduledAt)).size).toBe(1);
+  });
+
+  it('lays a round around one of its bouts placed by hand on another piste', () => {
+    const quarters = bracketMatches(8).filter((m) => m.bracketRound === 1);
+    const third = quarters[2]!;
+    const startMs = Date.parse(opts.startTime);
+    const pin = {
+      matchId: third.id,
+      liceId: makeLices(4)[0]!.id,
+      startMs,
+      endMs: startMs + third.estimatedDurationMinutes * 60_000,
+      pinned: true as const,
+    };
+    const laid = scheduleMatches(quarters, makeLices(4), { ...opts, held: [pin] });
+    // Three bouts left, three pistes left: all of them at once.
+    expect(new Set(laid.scheduledMatches.map((m) => m.scheduledAt)).size).toBe(1);
+    expect(laid.scheduledMatches.map((m) => m.liceId)).not.toContain(pin.liceId);
+  });
+
+  it.each([
+    ['fought there this morning', -4 * 60],
+    ['placed there by hand this evening', 6 * 60],
+  ])('uses every piste, whatever was %s', (_, minutes) => {
+    // The first four of a round of eight are all on piste 1, hours away from this run.
+    const round = bracketMatches(16).filter((m) => m.bracketRound === 1);
+    const held = round.slice(0, 4).map((m, i) => {
+      const startMs = Date.parse(opts.startTime) + (minutes + i * 10) * 60_000;
+      return { matchId: m.id, liceId: makeLices(4)[0]!.id, startMs, endMs: startMs + 480_000 };
+    });
+    const laid = scheduleMatches(round, makeLices(4), { ...opts, held }).scheduledMatches;
+    expect(laid).toHaveLength(4);
+    expect(new Set(laid.map((m) => m.liceId)).size).toBe(4);
+    expect(new Set(laid.map((m) => m.scheduledAt)).size).toBe(1);
+  });
+
   it('converges the semis/final onto a contributing lice, after its sub-tree', () => {
     const result = scheduleMatches(bracketMatches(32), makeLices(4), opts);
     const at = (id: string) =>

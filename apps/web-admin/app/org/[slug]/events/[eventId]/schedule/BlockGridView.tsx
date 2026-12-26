@@ -15,13 +15,14 @@
  */
 
 import { useRef, useState } from 'react';
-import { blockTint, resolveBlockAccent } from '@myclash/types';
+import { blockTint, hasStartedStatus, resolveBlockAccent } from '@myclash/types';
 import { accentClassFor, tintBgClassFor, tintBorderClassFor, tintTextClassFor } from '@myclash/ui';
 import { useI18n } from '@myclash/next-i18n/client';
 import type { LiceDrift } from './lice-drift';
 import { PinButton } from './PinButton';
 import { DRIFT_NOTICE_MIN } from './day-delay';
 import { liceSpanFromDelta } from './lice-span';
+import { landingPistes } from './plan-group-drop';
 import { liceUtilizationPct } from './lice-utilization';
 import { wouldOverlap, type SlotPlacement } from './detect-overlaps';
 import {
@@ -166,11 +167,13 @@ export function BlockGridView({
     slot: number;
     span: number;
     conflict: boolean;
-    /** Full-width (admin/break bar) vs single-lice (pool/bracket) preview. */
-    full: boolean;
+    /** The columns it covers: every one for an admin/break bar. */
+    columns: number[];
   } | null>(null);
   const dragSpanRef = useRef<number | null>(null);
   const dragKeyRef = useRef<string | null>(null);
+  /** The column under the pointer when a run was grabbed. */
+  const dragColumnRef = useRef<number | null>(null);
   // While a block/bar is being dragged, blocks/bars go pointer-events:none so
   // HTML5 drag events fall through to the drop columns beneath them — otherwise
   // a block covering a lane (e.g. a long pool) eats every drop over its own
@@ -210,6 +213,29 @@ export function BlockGridView({
       out.push({ liceIds: allLice, startSlot: brk.startSlot, endSlot: brk.startSlot + brk.span });
     }
     return out;
+  }
+  /** The lices the dragged run leaves: those of its bouts that wait. */
+  function draggedFrom(): string[] {
+    const dragged = blocks.find((b) => b.key === dragKeyRef.current)?.matches ?? [];
+    return dragged.filter((m) => !hasStartedStatus(m.status)).map((m) => m.liceId);
+  }
+  /** Where the LEFT lice of the dragged run goes when released over this column: a run grabbed
+   *  anywhere on its bar and moved straight down stays on its lices. */
+  function dropTarget(column: number): string {
+    const left = Math.min(...draggedFrom().map((id) => liceIndexById.get(id) ?? Infinity));
+    const grabbedAt = dragColumnRef.current;
+    const offset = grabbedAt === null || left === Infinity ? 0 : grabbedAt - left;
+    return lices[Math.min(lices.length - 1, Math.max(0, column - offset))]!.id;
+  }
+  /** The lices the dragged item would take when released over this column. */
+  function landsOn(column: number): string[] {
+    const allLice = lices.map((l) => l.id);
+    if (dragKeyRef.current?.startsWith('brk:')) return allLice;
+    const target = dropTarget(column);
+    const from = draggedFrom();
+    return from.length === 0
+      ? [target]
+      : [...landingPistes(new Set(from), target, allLice).values()];
   }
   // Per-lice load (match runs only, not breaks) for the column-header chip.
   const blockOccupancy = blocks.map((b) => ({
@@ -524,18 +550,13 @@ export function BlockGridView({
                 if (!isOver) onDragOverLice(lice.id);
                 const slot = snapSlot(slotFromClientY(e.clientY));
                 const span = dragSpanRef.current ?? SNAP_SLOTS;
-                const full = dragKeyRef.current?.startsWith('brk:') ?? false;
-                // A full-width bar clashes against every lice; a pool/bracket
-                // block only against its own target column.
+                const liceIds = landsOn(idx);
                 const conflict = wouldOverlap(
-                  {
-                    liceIds: full ? lices.map((l) => l.id) : [lice.id],
-                    startSlot: slot,
-                    endSlot: slot + span,
-                  },
+                  { liceIds, startSlot: slot, endSlot: slot + span },
                   occupantsExcept(dragKeyRef.current),
                 );
-                setGhost({ liceId: lice.id, slot, span, conflict, full });
+                const columns = liceIds.map((id) => liceIndexById.get(id)!);
+                setGhost({ liceId: lice.id, slot, span, conflict, columns });
               }}
               onDragLeave={() => {
                 if (isOver) onDragOverLice(null);
@@ -547,9 +568,11 @@ export function BlockGridView({
                 const slot = snapSlot(slotFromClientY(e.clientY));
                 onDragOverLice(null);
                 setGhost(null);
+                const target = dropTarget(idx);
                 dragSpanRef.current = null;
                 dragKeyRef.current = null;
-                onDropOnLice(lice.id, slot);
+                dragColumnRef.current = null;
+                onDropOnLice(target, slot);
               }}
               onDoubleClick={(e) => onCreateAtCell(snapSlot(slotFromClientY(e.clientY)))}
               className={[
@@ -703,7 +726,10 @@ export function BlockGridView({
             <div
               key={block.key}
               draggable
-              onDragStart={() => {
+              onDragStart={(e) => {
+                const { left, width } = e.currentTarget.getBoundingClientRect();
+                dragColumnRef.current =
+                  colStart - 2 + Math.floor(((e.clientX - left) / width) * (colEnd - colStart));
                 dragSpanRef.current = Math.max(1, baseEndSlot - startSlot);
                 dragKeyRef.current = block.key;
                 setDragging(true);
@@ -712,6 +738,7 @@ export function BlockGridView({
               onDragEnd={() => {
                 dragSpanRef.current = null;
                 dragKeyRef.current = null;
+                dragColumnRef.current = null;
                 setDragging(false);
                 setGhost(null);
                 onBlockDragEnd();
@@ -838,32 +865,27 @@ export function BlockGridView({
         })}
 
         {/* Drag ghost — where the block/bar would land, with a live time
-            readout. Full-width for admin/break bars, single-lice otherwise;
-            red when it would clash. */}
-        {ghost &&
-          (() => {
-            const idx = liceIndexById.get(ghost.liceId);
-            if (!ghost.full && idx == null) return null;
-            return (
-              <div
-                aria-hidden="true"
-                className={[
-                  'pointer-events-none m-px flex items-center justify-center rounded-md border-2 border-dashed text-[11px] font-semibold',
-                  ghost.conflict
-                    ? 'border-red-500 bg-red-300/40 text-red-700'
-                    : 'border-blue-500 bg-blue-300/40 text-blue-700',
-                ].join(' ')}
-                style={{
-                  gridColumn: ghost.full ? '2 / -1' : (idx ?? 0) + 2,
-                  gridRow: `${rowFor(ghost.slot)} / ${rowFor(ghost.slot + Math.max(1, ghost.span))}`,
-                  zIndex: 13,
-                }}
-              >
-                {formatSlotTime(ghost.slot, gridStartHour)}–
-                {formatSlotTime(ghost.slot + Math.max(1, ghost.span), gridStartHour)}
-              </div>
-            );
-          })()}
+            readout, on every lice it would take; red when it would clash. */}
+        {ghost && (
+          <div
+            aria-hidden="true"
+            data-testid="drag-ghost"
+            className={[
+              'pointer-events-none m-px flex items-center justify-center rounded-md border-2 border-dashed text-[11px] font-semibold',
+              ghost.conflict
+                ? 'border-red-500 bg-red-300/40 text-red-700'
+                : 'border-blue-500 bg-blue-300/40 text-blue-700',
+            ].join(' ')}
+            style={{
+              gridColumn: `${Math.min(...ghost.columns) + 2} / ${Math.max(...ghost.columns) + 3}`,
+              gridRow: `${rowFor(ghost.slot)} / ${rowFor(ghost.slot + Math.max(1, ghost.span))}`,
+              zIndex: 13,
+            }}
+          >
+            {formatSlotTime(ghost.slot, gridStartHour)}–
+            {formatSlotTime(ghost.slot + Math.max(1, ghost.span), gridStartHour)}
+          </div>
+        )}
 
         {/* "Now" marker — full-width line on the active day */}
         {nowSlot !== null && nowSlot < gridEndSlot ? (

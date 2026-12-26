@@ -16,3 +16,4 @@ export * from './event-days';
 export * from './workshop-board-geometry';
 export * from './bar-clock';
 export * from './busy-blocks';
+export * from './pool-rest';

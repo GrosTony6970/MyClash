@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import {
+  BREAK_BLOCK,
   LICE_A,
   LICE_B,
   MATCH_1,
@@ -8,6 +9,7 @@ import {
   RUN_MATCH_IDS,
   RUN_START,
   at,
+  licesFixture,
   runScheduleFixture,
   scheduleFixture,
   unscheduledFixture,
@@ -76,12 +78,13 @@ test.describe('the board moves bouts by the minute', () => {
     expect(startOf(MATCH_2) - startOf(MATCH_1)).toBe(8 * 60_000);
   });
 
-  test('a Pool of 8-minute bouts is laid 8 minutes apart and pushes what it lands on', async ({
+  test('a Pool of 8-minute bouts takes the gap and the rest of the sheet, and pushes what it lands on', async ({
     page,
   }) => {
     // Dragged from the Unscheduled panel onto 10:00 on Piste 1, where two
-    // 8-minute bouts sit back to back. The Pool takes 10:00–10:48 and both bouts
-    // go after it, each where the one before it ends.
+    // 8-minute bouts sit back to back. The Pool is laid as Generate lays it: 10 s
+    // between two bouts, and 10 minutes after the third. Both bouts go after it,
+    // each where the one before it ends.
     const [first, second] = scheduleFixture;
     const busy = [
       { ...first!, durationMinutes: 8 },
@@ -95,8 +98,9 @@ test.describe('the board moves bouts by the minute', () => {
     expect(await placementStatus(api)).toBe(200);
     const rows = api.placementRows(0);
     const inOrder = [...RUN_MATCH_IDS, MATCH_1, MATCH_2];
+    const offsetSeconds = [0, 490, 980, 2070, 2560, 3050, 3530, 4010];
     expect(inOrder.map((id) => rows.find((r) => r['matchId'] === id)?.['scheduledAt'])).toEqual(
-      inOrder.map((_, i) => new Date(Date.parse(at('10:00')) + i * 8 * 60_000).toISOString()),
+      offsetSeconds.map((s) => new Date(Date.parse(at('10:00')) + s * 1000).toISOString()),
     );
   });
 
@@ -129,7 +133,7 @@ test.describe('the board moves bouts by the minute', () => {
     expect(rows.map((r) => r['matchId']).sort()).toEqual([...RUN_MATCH_IDS].sort());
   });
 
-  test("a Pool's header spans its rest, and the grid says it is a rest", async ({ page }) => {
+  test("a Pool's header spans its rest, and the rest moves with the Pool", async ({ page }) => {
     // As the server lays it: 5-minute bouts 10 s apart, and the Pool's 10-minute
     // rest after the third. In rows, the rest leaves two rows empty.
     const offsetSeconds = [0, 310, 620, 1530, 1840, 2150];
@@ -147,7 +151,51 @@ test.describe('the board moves bouts by the minute', () => {
     await expect.poll(() => api.placementWrites().length).toBe(1);
     expect(await placementStatus(api)).toBe(200);
     const rows = api.placementRows(0);
-    expect(rows.map((r) => r['matchId']).sort()).toEqual([...RUN_MATCH_IDS].sort());
+    expect(
+      RUN_MATCH_IDS.map((id) => rows.find((r) => r['matchId'] === id)?.['scheduledAt']),
+    ).toEqual(offsetSeconds.map((s) => new Date(Date.parse(at('11:00')) + s * 1000).toISOString()));
+  });
+
+  test('a round on two pistes is dragged as one bar, and stays on two pistes', async ({ page }) => {
+    // Four quarter-finals from 10:00, two on each of the first two pistes of three. The bar is
+    // grabbed by its right half and moved straight down: it stays on Piste 1 and Piste 2.
+    const round = [0, 1, 2, 3].map((i) => ({
+      ...scheduleFixture[0]!,
+      id: RUN_MATCH_IDS[i]!,
+      matchNumberLabel: `M${i + 1}`,
+      roundCode: `LSW-B-QF-M${i + 1}`,
+      phaseType: 'single_elim',
+      liceId: i % 2 === 0 ? LICE_A : LICE_B,
+      scheduledAt: at(i < 2 ? '10:00' : '10:10'),
+      redSideId: `reg-red-qf-${i}`,
+      blueSideId: `reg-blue-qf-${i}`,
+    }));
+    const third = { ...licesFixture[1]!, id: BREAK_BLOCK, name: 'Piste 3', sort_order: 2 };
+    const lices = [...licesFixture, third];
+    const api = await mockApi(page, { schedule: round, lices, occupancy: true });
+    await page.goto(SCHEDULE_URL);
+    const bar = page
+      .locator('[draggable="true"]')
+      .filter({ has: page.getByRole('button', { name: 'Edit Quarter Finals', exact: true }) });
+    await expect(bar).toBeVisible();
+    await settledReadCount(api, SCHEDULE_PATH);
+
+    const box = (await bar.boundingBox())!;
+    await page.mouse.move(box.x + box.width * 0.75, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * 0.75, box.y + box.height + 100, { steps: 6 });
+    const ghost = (await page.getByTestId('drag-ghost').boundingBox())!;
+    expect([ghost.x, ghost.width].map(Math.round)).toEqual([box.x, box.width].map(Math.round));
+    await page.mouse.up();
+
+    await expect.poll(() => api.placementWrites().length).toBe(1);
+    expect(await placementStatus(api)).toBe(200);
+    const rows = api.placementRows(0);
+    const placed = round.map((bout) => rows.find((r) => r['matchId'] === bout.id)!);
+    expect(placed.map((r) => r['liceId'])).toEqual([LICE_A, LICE_B, LICE_A, LICE_B]);
+    const start = placed.map((r) => Date.parse(String(r['scheduledAt'])));
+    expect(start[0]).toBeGreaterThan(Date.parse(at('10:10')));
+    expect(start.map((s) => (s - start[0]!) / 60_000)).toEqual([0, 0, 10, 10]);
   });
 
   test('a drop onto a bout still running starts when that bout ends', async ({ page }) => {

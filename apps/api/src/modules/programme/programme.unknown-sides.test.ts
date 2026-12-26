@@ -188,6 +188,72 @@ describe('a double elimination without names', () => {
   });
 });
 
+describe('a re-fan of one round', () => {
+  const refanOf = async (ids: string[], bouts: SupabaseRow[]) => {
+    const supabase = mockSupabase({ ...bracketTables(), matches: { rows: bouts } });
+    const placement = { placeMatches: vi.fn(() => Promise.resolve()) };
+    const service = new ProgrammeService(supabase as never, {} as never, placement as never);
+    const { scheduled } = await service.scheduleGroupUnchecked('event-1', {
+      matchIds: ids,
+      liceIds: pistes.map((l) => l.id),
+      startTime: '2026-12-13T10:00:00.000Z',
+      mode: 'bracket-branch',
+    });
+    return { scheduled, supabase };
+  };
+
+  it('runs it at once on its four pistes', async () => {
+    const { scheduled, supabase } = await refanOf(firstRound, bracketBouts);
+    expect(new Set(scheduled.map((row) => row.liceId)).size).toBe(4);
+    expect(new Set(scheduled.map((row) => row.scheduledAt)).size).toBe(1);
+    expect(selectsFor(supabase.from, 'matches')).toContain(
+      'id, phase_id, bracket_slot_id, lice_id, scheduled_at, planned_duration_override_minutes',
+    );
+  });
+
+  it('keeps the final round on one piste, one bout after the other', async () => {
+    // A bracket of these four bouts alone: they are its last round.
+    const only = bracketBouts.filter((row) => firstRound.includes(row['id'] as string));
+    const { scheduled } = await refanOf(firstRound, only);
+    expect(new Set(scheduled.map((row) => row.liceId)).size).toBe(1);
+    expect(new Set(scheduled.map((row) => row.scheduledAt)).size).toBe(4);
+  });
+
+  it('starts after the round before it, which the board laid just before', async () => {
+    const places: Record<string, [string, string]> = {
+      'm-1-1': ['l1', '10:00'],
+      'm-1-2': ['l2', '11:00'],
+      'm-1-3': ['l3', '10:00'],
+      'm-1-4': ['l4', '10:00'],
+    };
+    const bouts = bracketBouts.map((row) => {
+      const place = places[row['id'] as string];
+      return place
+        ? { ...row, lice_id: place[0], scheduled_at: `2026-12-13T${place[1]}:00.000Z` }
+        : row;
+    });
+    const { scheduled } = await refanOf(['m-2-1', 'm-2-2'], bouts);
+    const clock = (id: string) =>
+      scheduled.find((row) => row.matchId === id)!.scheduledAt.slice(11, 16);
+    // Piste 1 is free from 10:10, but bout 2 on piste 2 ends at 11:10.
+    expect(clock('m-2-1')).toBe('11:10');
+    expect(clock('m-2-2')).toBe('11:10');
+  });
+
+  it('does not wait for a bout of another day', async () => {
+    const bouts = bracketBouts.map((row) =>
+      row['id'] === 'm-1-2'
+        ? { ...row, lice_id: 'l2', scheduled_at: '2026-12-14T11:00:00.000Z' }
+        : row,
+    );
+    const { scheduled } = await refanOf(['m-2-1', 'm-2-2'], bouts);
+    expect(scheduled.map((row) => row.scheduledAt.slice(0, 16))).toEqual([
+      '2026-12-13T10:00',
+      '2026-12-13T10:00',
+    ]);
+  });
+});
+
 describe('a re-fan whose bracket cannot be read', () => {
   it.each(['phases'])('fails on %s, and places nothing: the order would be lost', async (table) => {
     quietFailedCalls();

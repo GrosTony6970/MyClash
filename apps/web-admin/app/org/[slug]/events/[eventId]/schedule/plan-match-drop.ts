@@ -116,25 +116,34 @@ export function occupantsOnLice(args: {
  * minutes later sends them 30 minutes later. On another piste they go there alone, so they start
  * where the run was dropped. With no started bout both are the same. They never go before a started
  * one that they come after.
+ *
+ * A run on several pistes asks once for each: `fromLiceId` is the piste it leaves, `landing` every
+ * piste the run goes to. The first of its bouts starts at the drop, on whichever piste it is.
  */
 export function waitingRunDropAt(args: {
   run: readonly PlannableMatch[];
   targetLiceId: string;
   atMinutes: number;
   minuteOf: (iso: string) => number;
+  fromLiceId?: string;
+  landing?: ReadonlySet<string>;
 }): number {
-  const { run, targetLiceId, atMinutes, minuteOf } = args;
+  const { run, targetLiceId, atMinutes, minuteOf, fromLiceId } = args;
+  const landing = args.landing ?? new Set([targetLiceId]);
   const placed = run.flatMap((m) =>
     m.scheduledAt
       ? [{ ...m, at: minuteOf(m.scheduledAt), started: hasStartedStatus(m.status) }]
       : [],
   );
-  const startedHere = placed.filter((m) => m.started && m.liceId === targetLiceId);
   const waiting = placed.filter((m) => !m.started);
-  if (startedHere.length === 0 || waiting.length === 0) return atMinutes;
-  const first = Math.min(...waiting.map((m) => m.at));
-  const top = Math.min(...placed.map((m) => m.at));
-  const ends = startedHere.filter((m) => m.at < first).map((m) => m.at + m.durationMinutes);
+  const leaving = waiting.filter((m) => fromLiceId === undefined || m.liceId === fromLiceId);
+  if (leaving.length === 0) return atMinutes;
+  const goesBack = placed.some((m) => m.started && m.liceId !== null && landing.has(m.liceId));
+  const first = Math.min(...leaving.map((m) => m.at));
+  const top = Math.min(...(goesBack ? placed : waiting).map((m) => m.at));
+  const ends = placed
+    .filter((m) => m.started && m.liceId === targetLiceId && m.at < first)
+    .map((m) => m.at + m.durationMinutes);
   return Math.max(atMinutes + first - top, ...ends);
 }
 
@@ -196,6 +205,6 @@ export function planMatchDrop(args: {
  * 23.333…6 — a hair past a neighbour at 08:23:20, which reads 23.333…2. The
  * cascade "pushes" that neighbour to the time it already has.
  */
-function sameMillisecond(aMinutes: number, bMinutes: number): boolean {
+export function sameMillisecond(aMinutes: number, bMinutes: number): boolean {
   return Math.round(aMinutes * 60_000) === Math.round(bMinutes * 60_000);
 }

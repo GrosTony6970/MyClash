@@ -21,9 +21,13 @@ import {
 } from '@myclash/ui';
 import { hhmmToMinutes, localeToBcp47, minutesIntoDayInZone, zonedDay } from '@myclash/time';
 import { hhmmInZone } from './conflict-detection';
-import { hasStartedStatus, resolveBlockAccent, type CsvFormat } from '@myclash/types';
-import { comparePoolBouts } from '@myclash/types/pool-bout-order';
-import { placeMultiWithShift } from './place-with-shift';
+import {
+  hasStartedStatus,
+  resolveBlockAccent,
+  type CsvFormat,
+  type SuggestConfig,
+} from '@myclash/types';
+import { planGroupDrop, type RunPauses } from './plan-group-drop';
 import { computeHeaderRuns, type HeaderRunItem } from './compute-header-runs';
 import { POOL_HEADER_SPAN, rowShiftForSlot } from './pool-header-layout';
 import { UnscheduledPanel } from './UnscheduledPanel';
@@ -58,7 +62,7 @@ import {
   retimeBlockMinutes,
   type MinuteAssignment,
 } from './block-geometry';
-import { matchBelongsToDay, planMatchDrop, sameInstant, waitingRunDropAt } from './plan-match-drop';
+import { matchBelongsToDay, planMatchDrop, sameInstant } from './plan-match-drop';
 import { useScheduleData } from './useScheduleData';
 import { BlockGridView, type BgvBreak } from './BlockGridView';
 import { BlockEditPopover, type BlockEditDraft } from './BlockEditPopover';
@@ -82,6 +86,7 @@ import {
   parseBracketRound,
   formatDayLabel,
   buildScheduleBlocks,
+  sheetRestFor,
   type ScheduleBlock,
   computeGridEndSlot,
   computeGridStartHour,
@@ -167,6 +172,7 @@ export function ScheduleGrid({
   keptDay,
   onDayChange,
   readOnly,
+  planSheet,
 }: {
   slug: string;
   eventId: string;
@@ -183,6 +189,9 @@ export function ScheduleGrid({
    *  the Unscheduled list. Owned by the page so its generate/refresh
    *  nonces stay intact; the grid just places it. */
   configurePanel?: ReactNode;
+  /** The planner's sheet, for the gap and the rest of a Pool dropped for the first time. Null until it
+   *  is read: such a Pool is then laid with no pause, as the planner says it has no sheet. */
+  planSheet: SuggestConfig | null;
   /** Bumped by the page after each planner sheet save. The board re-reads on it. */
   sheetVersion?: number;
   /** The day shown before the page drew the board again (after a Generate or a Save). */
@@ -698,6 +707,11 @@ export function ScheduleGrid({
     }
   }
 
+  const pauses: RunPauses = {
+    gap: (planSheet?.matchGapSeconds ?? 0) / 60,
+    restOf: (tournamentId) => (planSheet ? sheetRestFor(planSheet, tournamentId) : 0),
+  };
+
   /** The pin of a card or a block: the bouts stay where they are, and the next Generate may move
    *  them. */
   function freeBouts(matchIds: string[]): void {
@@ -735,21 +749,21 @@ export function ScheduleGrid({
     history.push({ kind: 'unschedule', label: plan.label, matches: plan.prior });
   }
 
+  /** Minute assignments → where each bout now sits, as the board and the API
+   *  hold it. The moving maths is in ./block-geometry and ./plan-match-drop;
+   *  only the timezone belongs to the component. Declared above its readers — see
+   *  `handleDrop`. */
+  const placedAt = (assignments: MinuteAssignment[]) =>
+    assignments.map((a) => ({
+      id: a.id,
+      liceId: a.liceId,
+      scheduledAt: axisMinutesToTimeTz(a.atMinutes, activeDay),
+    }));
+
   /**
-   * Group drop: place every match in `groupMatchIds` back to back on the
-   * target lice from `atMinutes` (exact minutes on the axis, each bout as long
-   * as its real length), displacing any existing occupants past the group's
-   * tail via placeMultiWithShift. Shared by the pool block and the
-   * bracket-round block.
-   *
-   * The pool path used to fan the pool across every lice through a backend
-   * door that has since been deleted, which (a) scattered the group the
-   * operator just dragged as a single unit and (b) silently no-op'd on
-   * occupied targets. The group now lays out client-side on a single lice
-   * and saves each affected match's new (liceId, scheduledAt) in one batch.
-   *
-   * A bout of the group that has started stays, and the others are laid around it
-   * (ruling 1851).
+   * Group drop: a Pool, a bracket round or a block, dropped with its top left at
+   * `atMinutes` on the target lice. Where each bout goes, and what it pushes, is
+   * decided in ./plan-group-drop: the shape is kept, the rest of a Pool too.
    *
    * Resolves false when a write was refused (the board has re-read by then), so
    * the run window can stop before it re-times a run that did not move.
@@ -758,96 +772,44 @@ export function ScheduleGrid({
     groupMatchIds: Set<string>,
     targetLiceId: string,
     atMinutes: number,
+    onOneLice = false,
   ): Promise<boolean> {
     if (!activeDay) return false;
     setGroupScheduleError(null);
 
-    // 1. Gather the group's matches in the order the scheduler lays them.
-    const groupMatches = matches
-      .filter((m) => groupMatchIds.has(m.id) && !startedIds.has(m.id))
-      .sort((a, b) => comparePoolBouts(a.matchNumberLabel, b.matchNumberLabel));
-    if (groupMatches.length === 0) {
+    const plan = planGroupDrop({
+      matches,
+      groupIds: groupMatchIds,
+      targetLiceId,
+      atMinutes,
+      liceIds: visibleLices.map((l) => l.id),
+      onOneLice,
+      day: activeDay,
+      tz: eventTz,
+      gridEndMinutes: gridEndSlot * SLOT_MINUTES,
+      minuteOf: (iso) => isoToAxisMinutesTz(iso, activeDay),
+      pauses,
+    });
+    if (!plan) {
       saySomeStarted();
       return false;
     }
-    const movedIds = new Set(groupMatches.map((m) => m.id));
-    const dropAt = waitingRunDropAt({
-      run: matches.filter((m) => groupMatchIds.has(m.id)),
-      targetLiceId,
-      atMinutes,
-      minuteOf: (iso) => isoToAxisMinutesTz(iso, activeDay),
-    });
-
-    // 2. Current occupants of the target lice on the active day,
-    //    EXCLUDING the group's own matches being repositioned.
-    const occupants = matches
-      .filter(
-        (m) =>
-          m.liceId === targetLiceId &&
-          m.scheduledAt &&
-          matchBelongsToDay(m.scheduledAt, activeDay, eventTz) &&
-          !movedIds.has(m.id),
-      )
-      .map((m) => ({
-        id: m.id,
-        at: isoToAxisMinutesTz(m.scheduledAt!, activeDay),
-        length: m.durationMinutes,
-        fixed: startedIds.has(m.id),
-      }));
-
-    // 3. Group's drop set, ordered. The .at field is unused by
-    //    placeMultiWithShift (it computes the real positions); the
-    //    .length, in real minutes, is how much room the group takes.
-    const dropped = groupMatches.map((m) => ({
-      id: m.id,
-      at: 0,
-      length: m.durationMinutes,
-    }));
-
-    // 4. Compute the new layout.
-    const placement = placeMultiWithShift({
-      items: occupants,
-      dropped,
-      dropAt,
-      gridEnd: gridEndSlot * SLOT_MINUTES,
-    });
-
-    // 5. Every match whose (liceId, scheduledAt) actually changed: applied
-    //    optimistically, then saved as ONE batch the server checks as a whole —
-    //    a refusal re-reads the server. A drop that moved nothing sends nothing:
-    //    the server refuses an empty batch.
-    const rows: Placement[] = [];
-    let anyMoved = false;
-    for (const item of placement.items) {
-      const original = matches.find((m) => m.id === item.id);
-      if (!original) continue;
-      const scheduledAt = axisMinutesToTimeTz(item.at, activeDay);
-      const liceId = movedIds.has(item.id) ? targetLiceId : (original.liceId ?? targetLiceId);
-      const inPlace = sameInstant(original.scheduledAt, scheduledAt) && original.liceId === liceId;
-      const inGroup = movedIds.has(item.id);
-      if (!inPlace) anyMoved = true;
-      // The whole group is placed by hand, the bouts that did not have to move too.
-      if (inPlace && !inGroup) continue;
-      rows.push({ matchId: item.id, liceId, scheduledAt, ...(inGroup ? { pinned: true } : {}) });
+    // A drop that moved nothing sends nothing: the server refuses an empty batch.
+    if (!plan.moved) {
+      if (plan.groupIds.size < groupMatchIds.size) saySomeStarted();
+      return true;
     }
-    if (!anyMoved) rows.length = 0;
-    const moved = new Map(rows.map((row) => [row.matchId, row]));
-    setMatches(
-      matches.map((m) => {
-        const row = moved.get(m.id);
-        return row
-          ? {
-              ...m,
-              liceId: row.liceId,
-              scheduledAt: row.scheduledAt,
-              pinned: row.pinned ?? m.pinned ?? false,
-            }
-          : m;
-      }),
-    );
-    if (rows.length > 0) return commit(() => savePlacements(rows));
-    if (groupMatches.length < groupMatchIds.size) saySomeStarted();
-    return true;
+    // Applied at once, then saved as ONE batch the server checks as a whole: a refusal re-reads the
+    // server. The whole run is placed by hand, the bouts that did not have to move too; the ones it
+    // pushed are not.
+    const rows: Placement[] = placedAt(plan.rows).map(({ id, ...placed }) => ({
+      matchId: id,
+      ...placed,
+      ...(plan.groupIds.has(id) ? { pinned: true } : {}),
+    }));
+    const byId = new Map(rows.map(({ matchId, ...placed }) => [matchId, placed]));
+    setMatches(matches.map((m) => ({ ...m, ...(byId.get(m.id) ?? {}) })));
+    return commit(() => savePlacements(rows));
   }
 
   /** Pool drop — all of the pool's matches as one group. */
@@ -855,17 +817,6 @@ export function ScheduleGrid({
     const ids = new Set(matches.filter((m) => m.poolId === poolId).map((m) => m.id));
     return handleGroupDrop(ids, targetLiceId, atMinutes);
   }
-
-  /** Minute assignments → where each bout now sits, as the board and the API
-   *  hold it. The moving maths is in ./block-geometry and ./plan-match-drop;
-   *  only the timezone belongs to the component. Declared above `handleDrop`,
-   *  which reads it — see there. */
-  const placedAt = (assignments: MinuteAssignment[]) =>
-    assignments.map((a) => ({
-      id: a.id,
-      liceId: a.liceId,
-      scheduledAt: axisMinutesToTimeTz(a.atMinutes, activeDay),
-    }));
 
   /**
    * A drop on one Detailed-view cell.
@@ -1101,8 +1052,7 @@ export function ScheduleGrid({
   }, [matches]);
 
   // Drop a dragged block / unscheduled pool / round onto a lice in the block
-  // view: its matches go back to back, each as long as its real length, from
-  // the row released over. Saved as one batch by handleGroupDrop.
+  // view, from the row released over. Saved as one batch by handleGroupDrop.
   function handleBlockViewDrop(liceId: string, slot: number) {
     const payload = takeDrag();
     setDragOverLiceId(null);
@@ -1116,7 +1066,7 @@ export function ScheduleGrid({
     if (ids.length === 0 || !activeDay) return;
 
     // Drop at the grid slot the operator released over (snapped to 15 min),
-    // re-fanning the run onto the target lice and shifting any occupants.
+    // shifting any occupants.
     void handleGroupDrop(new Set(ids), liceId, snapSlot(slot) * SLOT_MINUTES);
   }
 
@@ -1396,7 +1346,7 @@ export function ScheduleGrid({
     );
     const topIso = startedThere ? block.startIso : waiting.startIso;
     const startMinutes = isoToAxisMinutesTz(topIso, activeDay);
-    return handleGroupDrop(new Set(change.matchIds), change.liceId, startMinutes);
+    return handleGroupDrop(new Set(change.matchIds), change.liceId, startMinutes, true);
   }
 
   /** The start the run window shows: the run's slot on the axis, as HH:MM. */

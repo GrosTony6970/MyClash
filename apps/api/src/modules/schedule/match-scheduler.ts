@@ -77,12 +77,15 @@ export interface SchedulerMatch {
    */
   bracketRound?: number | null;
   bracketPosition?: number | null;
+  /** The final round (gold, bronze) of this bout's bracket, also when that round is not in this run.
+   *  A run of final rounds alone stays on one Lice, one bout after the other. */
+  lastRound?: number | null;
   /** Double-elim round split (`phases.config_json`). Present on double-elim
    *  matches so branch grouping spreads only the winners bracket. */
   wbRounds?: number | null;
   lbRounds?: number | null;
-  /** The bouts of this run whose winner or loser takes a side here (`feedersOf`): it starts after
-   *  the last of them ends, on whatever piste. */
+  /** The bouts whose winner or loser takes a side here (`feedersOf`): it starts after the last of
+   *  them ends, on whatever piste. One that is not in this run counts when it is in `held`. */
   fedBy?: readonly string[];
 }
 
@@ -219,12 +222,18 @@ export function scheduleMatches(
     // All matches in one block share a phase, so the first match carrying the
     // split defines the bracket's shape.
     const shaped = matches.find((m) => m.wbRounds != null && m.lbRounds != null);
+    const finalsOnly = matches.every((m) => m.lastRound != null && m.bracketRound === m.lastRound);
+    const lastRounds = matches.flatMap((m) => m.lastRound ?? []);
     const branchUnits = groupBracketBranches(
       matches
         .filter((m) => m.bracketRound != null && m.bracketPosition != null)
         .map((m) => ({ matchId: m.id, round: m.bracketRound!, position: m.bracketPosition! })),
-      lices.length,
-      { wbRounds: shaped?.wbRounds ?? null, lbRounds: shaped?.lbRounds ?? null },
+      finalsOnly ? 1 : lices.length,
+      {
+        wbRounds: shaped?.wbRounds ?? null,
+        lbRounds: shaped?.lbRounds ?? null,
+        lastRound: lastRounds.length > 0 ? Math.max(...lastRounds) : null,
+      },
     ).units;
     const anchorUnits = branchUnits.filter((u) => u.kind === 'anchor');
     const convergeUnit = branchUnits.find((u) => u.kind === 'converge');

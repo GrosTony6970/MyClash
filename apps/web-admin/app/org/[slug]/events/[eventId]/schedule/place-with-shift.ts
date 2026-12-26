@@ -202,8 +202,8 @@ export interface PlaceMultiWithShiftInput {
   /** Current items on the target lice, EXCLUDING any of the
    *  dropped items if they were previously on this same lice. */
   items: readonly PlaceableItem[];
-  /** Pool matches in render order. Placed back to back from where
-   *  the drop lands (see `dropAt`), with no gap between them. */
+  /** Pool matches in render order. Placed one after the other from where
+   *  the drop lands (see `dropAt`), each after its own `pause`. */
   dropped: readonly PlaceableItem[];
   /** Where the pool's first match starts — later when an item that started
    *  earlier is still running there. */
@@ -248,12 +248,12 @@ export function placeMultiWithShift(input: PlaceMultiWithShiftInput): PlaceMulti
   }
 
   // 1. Place every pool match sequentially starting at dropAt.
-  //    The dropped array's order IS the pool's render order; we
-  //    just lay them out contiguously, but for a fixed item in the way.
+  //    The dropped array's order IS the pool's render order; each one
+  //    goes after its pause, and past a fixed item in the way.
   const poolPlaced: PlaceableItem[] = [];
   let cursor = dropAt;
   for (const m of dropped) {
-    const free = pastFixed(items, cursor, m.length);
+    const free = pastFixed(items, cursor + (m.pause ?? 0), m.length);
     poolPlaced.push({ ...m, at: free });
     cursor = free + m.length;
   }

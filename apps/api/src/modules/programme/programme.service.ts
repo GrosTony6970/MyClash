@@ -43,6 +43,7 @@ import { scheduleMatches, schedulerSides } from '../schedule/match-scheduler';
 import { splitByDay, type HeldWindow } from '../schedule/held-windows';
 import {
   feedersInBracket,
+  feedersOutside,
   roundSplit,
   type BracketCoords,
   type BracketShape,
@@ -56,6 +57,7 @@ import {
   type MatchLengthInput,
 } from '../schedule/match-lengths';
 import {
+  finalRoundOf,
   finalRoundsByPhase,
   isFinalsMatch,
   matchKind,
@@ -133,6 +135,13 @@ interface LengthRow {
   id: string;
   phase_id: string;
   planned_duration_override_minutes: number | null;
+}
+
+/** A bout of a bracket, with its place when it has one. */
+interface BracketBout extends LengthRow {
+  bracket_slot_id: string | null;
+  lice_id: string | null;
+  scheduled_at: string | null;
 }
 
 function lengthInput(row: LengthRow): MatchLengthInput {
@@ -839,6 +848,7 @@ export class ProgrammeService {
             matchNumberLabel: m.match_number_label,
             bracketRound: m.bracket_round,
             bracketPosition: m.bracket_position,
+            lastRound: m.last_round ?? null,
             wbRounds: m.wb_rounds,
             lbRounds: m.lb_rounds,
             fedBy: m.fed_by,
@@ -1514,11 +1524,34 @@ export class ProgrammeService {
     }
 
     const bracketSlotIds = rows.map((r) => r.bracket_slot_id).filter((id): id is string => !!id);
-    const coords = await this.loadBracketCoords(bracketSlotIds);
-    const shape =
-      dto.mode === 'bracket-branch' ? await this.loadBracketShape(bracketSlotIds) : undefined;
-    const split = roundSplit(shape);
-    const feeders = feedersInBracket(rows, coords, shape);
+    const bracket =
+      dto.mode === 'bracket-branch' ? await this.loadBracketOf(bracketSlotIds) : undefined;
+    const coords = await this.loadBracketCoords(
+      bracket?.bouts.flatMap((bout) => bout.bracket_slot_id ?? []) ?? bracketSlotIds,
+    );
+    const split = roundSplit(bracket?.shape);
+    const feeders = feedersInBracket(bracket?.bouts ?? rows, coords, bracket?.shape);
+    const lastRound = finalRoundOf(
+      (bracket?.bouts ?? []).map((bout) => coords.get(bout.bracket_slot_id ?? '')?.round ?? null),
+    );
+    // The bouts that feed this group and have a place that day, those of the round before for one:
+    // the board lays round after round, and each must start after the bouts it waits for.
+    const outside = feedersOutside(groupIds, feeders, bracket?.bouts ?? []).filter(
+      (b): b is BracketBout & { lice_id: string; scheduled_at: string } =>
+        b.lice_id !== null && b.scheduled_at !== null && zonedDay(b.scheduled_at, zone) === day,
+    );
+    const outsideLengths =
+      outside.length > 0
+        ? await resolveMatchLengths(this.supabase.service, eventId, outside.map(lengthInput))
+        : new Map<string, number>();
+    const windowOf = (
+      bout: { id: string; lice_id: string | null; scheduled_at: string | null },
+      of: ReadonlyMap<string, number>,
+    ) => {
+      const startMs = Date.parse(bout.scheduled_at!);
+      const endMs = startMs + plannedLengthOf(of, bout.id) * 60_000;
+      return { matchId: bout.id, liceId: bout.lice_id!, startMs, endMs };
+    };
 
     const result = scheduleMatches(
       rows.map((r) => {
@@ -1534,6 +1567,7 @@ export class ProgrammeService {
           matchNumberLabel: r.match_number_label,
           bracketRound: c?.round ?? null,
           bracketPosition: c?.position ?? null,
+          lastRound,
           wbRounds: split.wbRounds,
           lbRounds: split.lbRounds,
           fedBy: feeders.get(r.id) ?? [],
@@ -1550,12 +1584,10 @@ export class ProgrammeService {
         midRestMinutes: sheetRestFor(sheet, groupTournamentId),
         poolAffinity: dto.mode === 'pool' ? 'strict' : 'bracket-branch',
         liceBusyUntil,
-        held: rows.flatMap((r) => {
-          if (!hasStartedStatus(r.status)) return [];
-          const startMs = Date.parse(r.scheduled_at!);
-          const endMs = startMs + plannedLengthOf(lengths, r.id) * 60_000;
-          return [{ matchId: r.id, liceId: r.lice_id!, startMs, endMs }];
-        }),
+        held: [
+          ...rows.filter((r) => hasStartedStatus(r.status)).map((r) => windowOf(r, lengths)),
+          ...outside.map((b) => windowOf(b, outsideLengths)),
+        ],
       },
     );
 
@@ -1709,6 +1741,7 @@ export class ProgrammeService {
       wb_rounds?: number | null;
       lb_rounds?: number | null;
       fed_by?: string[];
+      last_round?: number | null;
       status: string;
       kind: MatchKind;
     }>
@@ -1780,14 +1813,14 @@ export class ProgrammeService {
       // (gold + bronze) — same classification the estimate used, so the two
       // blocks never fetch the same match twice.
       const loaded = await this.loadBracketMatches(tournamentId);
-      const rows = loaded.rows.map((r) => ({
-        ...r,
-        kind: matchKind(
-          r.phase_type,
-          r.bracket_round,
-          loaded.finalRoundByPhase.get(r.phase_id) ?? null,
-        ),
-      }));
+      const rows = loaded.rows.map((r) => {
+        const lastRound = loaded.finalRoundByPhase.get(r.phase_id) ?? null;
+        return {
+          ...r,
+          last_round: lastRound,
+          kind: matchKind(r.phase_type, r.bracket_round, lastRound),
+        };
+      });
       if (phase === 'finals') return rows.filter((r) => r.kind === 'finals');
       // 'bracket' (elimination): exclude the final round ONLY when a sibling
       // finals block will schedule it (opts.splitFinals). Without one — a legacy
@@ -1939,8 +1972,10 @@ export class ProgrammeService {
     return map;
   }
 
-  /** The type and config of the bracket these slots belong to; undefined when there is none. */
-  private async loadBracketShape(slotIds: string[]): Promise<BracketShape | undefined> {
+  /** The bracket these slots belong to, with every bout it has; undefined when there is none. */
+  private async loadBracketOf(
+    slotIds: string[],
+  ): Promise<{ shape: BracketShape; bouts: BracketBout[] } | undefined> {
     const ids = [...new Set(slotIds)];
     if (ids.length === 0) return undefined;
     // A failed read is a fault, never "no bracket": without its shape no bout waits for the bouts
@@ -1960,7 +1995,19 @@ export class ProgrammeService {
       .maybeSingle();
     if (phaseErr) throw databaseFailed('the read of phases', phaseErr);
     const row = phase as { type: string; config_json: PhaseConfig | null } | null;
-    return row ? { type: row.type, config: row.config_json ?? {} } : undefined;
+    if (!row) return undefined;
+    // The bouts that exist, never the slots: a double elimination has one past its grand final.
+    const { data: bouts, error: boutsErr } = await this.supabase.service
+      .from('matches')
+      .select(
+        'id, phase_id, bracket_slot_id, lice_id, scheduled_at, planned_duration_override_minutes',
+      )
+      .eq('phase_id', phaseId);
+    if (boutsErr) throw databaseFailed('the read of matches', boutsErr);
+    return {
+      shape: { type: row.type, config: row.config_json ?? {} },
+      bouts: (bouts ?? []) as unknown as BracketBout[],
+    };
   }
 
   /**

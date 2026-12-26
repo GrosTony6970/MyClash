@@ -1,7 +1,23 @@
 import { test, expect, type Page } from '@playwright/test';
-import { LICE_A, LICE_B, RUN_MATCH_IDS, runScheduleFixture } from './schedule-grid.fixture';
-import { dragCardToCell, dropCardOnPanel, slotOfCard } from './schedule-grid.harness';
-import { STRIP, openRunBlocks, openRunGrid } from './stateful-board';
+import {
+  LICE_A,
+  LICE_B,
+  MATCH_1,
+  MATCH_2,
+  RUN_MATCH_IDS,
+  at,
+  runScheduleFixture,
+  scheduleFixture,
+} from './schedule-grid.fixture';
+import {
+  SCHEDULE_URL,
+  dragCardToCell,
+  dropCardOnPanel,
+  mockApi,
+  settledReadCount,
+  slotOfCard,
+} from './schedule-grid.harness';
+import { SCHEDULE_PATH, STRIP, openRunBlocks, openRunGrid } from './stateful-board';
 
 /**
  * A bout that has started keeps its piste and its time, on every gesture (ruling 1851).
@@ -47,6 +63,39 @@ test.describe('a bout that has started keeps its place', () => {
     // To the minute the run starts at 10:43, on the row of 10:40.
     const moved = await slotOfCard(page, 'LSW-PA-M3', LICE_A);
     expect(Math.abs(moved - third - (target - startSlot))).toBeLessThanOrEqual(1);
+  });
+
+  test('a round whose left piste is all fought, grabbed there and moved down, keeps the other', async ({
+    page,
+  }) => {
+    const round = [0, 1].map((i) => ({
+      ...scheduleFixture[0]!,
+      id: [MATCH_1, MATCH_2][i]!,
+      roundCode: `LSW-B-SF-M${i + 1}`,
+      phaseType: 'single_elim',
+      liceId: [LICE_A, LICE_B][i]!,
+      scheduledAt: at('10:00'),
+      status: i === 0 ? 'completed' : 'scheduled',
+      redSideId: `reg-red-sf-${i}`,
+      blueSideId: `reg-blue-sf-${i}`,
+    }));
+    const api = await mockApi(page, { schedule: round, occupancy: true });
+    await page.goto(SCHEDULE_URL);
+    const bar = page
+      .locator('[draggable="true"]')
+      .filter({ has: page.getByRole('button', { name: 'Edit Semi Finals', exact: true }) });
+    await expect(bar).toBeVisible();
+    await settledReadCount(api, SCHEDULE_PATH);
+
+    const box = (await bar.boundingBox())!;
+    const x = box.x + box.width / 4;
+    await page.mouse.move(x, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(x, box.y + 200, { steps: 6 });
+    await page.mouse.up();
+
+    await expect.poll(() => api.placementWrites().length).toBe(1);
+    expect(api.placementRows(0)).toMatchObject([{ matchId: MATCH_2, liceId: LICE_B }]);
   });
 
   test('dragging its Pool earlier, where it cannot go, says why', async ({ page }) => {

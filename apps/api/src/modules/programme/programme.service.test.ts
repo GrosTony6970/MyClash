@@ -2767,6 +2767,7 @@ describe('scheduleGroup', () => {
       ) // lices
       .mockReturnValueOnce(makeChain({ data: [], error: null })) // occupants
       .mockReturnValueOnce(eventClock()) // the Event's zone
+      .mockReturnValueOnce(makeChain({ data: [], error: null })) // its bracket: no phase found
       .mockReturnValueOnce(
         makeChain({
           data: [
@@ -2778,7 +2779,6 @@ describe('scheduleGroup', () => {
           error: null,
         }),
       ) // bracket_slots
-      .mockReturnValueOnce(makeChain({ data: [], error: null })) // bracket shape: no phase found
       .mockReturnValueOnce(makeChain({ data: null, error: null })) // update sf1
       .mockReturnValueOnce(makeChain({ data: null, error: null })) // update sf2
       .mockReturnValueOnce(makeChain({ data: null, error: null })) // update f

@@ -67,6 +67,16 @@ export function feedersInBracket(
   );
 }
 
+/** The bouts that feed the group and are not in it. */
+export function feedersOutside<T extends { id: string }>(
+  group: ReadonlySet<string>,
+  feeders: ReadonlyMap<string, readonly string[]>,
+  bouts: readonly T[],
+): T[] {
+  const fed = new Set([...group].flatMap((id) => feeders.get(id) ?? []));
+  return bouts.filter((bout) => fed.has(bout.id) && !group.has(bout.id));
+}
+
 /**
  * The double-elim round split, so the branch grouping spreads only the winners bracket. Null/null
  * for a single elimination, and for a phase whose config predates the split being recorded.

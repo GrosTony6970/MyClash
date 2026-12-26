@@ -55,8 +55,8 @@ export interface MockOptions {
    *  function is asked on every read, so a spec can serve what the server holds
    *  after a write. */
   schedule?: unknown;
-  /** The answer a write to a path ending in the key gets, instead of a 200 — the
-   *  run window spec needs a refusal. */
+  lices?: unknown; // Overrides `licesFixture`, the two pistes.
+  /** The answer a write to a path ending in the key gets, instead of a 200: a refusal. */
   writeAnswers?: Record<string, { status: number; json: unknown }>;
   /** A server with a memory (./piste-occupancy): a placement is refused when its
    *  piste is still held, and every `/schedule` read serves the moved state. */
@@ -68,7 +68,7 @@ export interface MockOptions {
 /** The GET payload for a bootstrap path, or null when this spec does not own it. */
 export function readFixture(path: string, opts: MockOptions = {}): unknown | null {
   if (path.endsWith('/me')) return meFixture;
-  if (path.endsWith(`/events/${EVENT_ID}/lices`)) return licesFixture;
+  if (path.endsWith(`/events/${EVENT_ID}/lices`)) return opts.lices ?? licesFixture;
   if (path.endsWith(`/events/${EVENT_ID}/schedule`)) {
     return typeof opts.schedule === 'function'
       ? (opts.schedule as () => unknown)()

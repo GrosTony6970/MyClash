@@ -106,6 +106,7 @@ export default function SchedulePage() {
           eventId={eventId}
           onProgrammeMutated={() => setProgrammeRefreshKey((k) => k + 1)}
           sheetVersion={sheetVersion}
+          planSheet={sheet.valid}
           keptDay={boardDay}
           onDayChange={setBoardDay}
           readOnly={isReadOnly}
