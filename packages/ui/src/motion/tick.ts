@@ -26,13 +26,17 @@ export function startTick({ identity, value, armed }: TickInput): TickMemory {
 export function advanceTick(memory: TickMemory, input: TickInput): TickMemory {
   const { identity, value, armed } = input;
   const sameThing = identity === memory.identity;
-  // `Object.is`: NaN is not `===` itself, and a new object at each render would loop.
-  if (sameThing && Object.is(value, memory.value) && armed === memory.armed) return memory;
+  // NaN is not `===` itself, and a new object at each render would loop.
+  const sameNumber = value === memory.value || Object.is(value, memory.value);
+  if (sameThing && sameNumber && armed === memory.armed) return memory;
 
   const still = { ...startTick(input), beat: memory.beat };
   // Armed at the paint before too: the first landed read is drawn still (call O).
   if (!sameThing || !armed || !memory.armed) return still;
   if (value === null || memory.value === null) return still;
+  // A number that falls to 0 restarts: a new round, or a new duel's 0 that comes after its number
+  // (ruling 1819). The undo of a side's only points is drawn still too.
+  if (value === 0 && memory.value > 0) return still;
   return {
     ...still,
     beat: memory.beat + 1,

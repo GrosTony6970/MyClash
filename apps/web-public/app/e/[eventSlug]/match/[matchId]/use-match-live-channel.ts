@@ -104,9 +104,10 @@ export interface MatchLiveChannelOptions {
   realtimeDisabled: boolean;
   /**
    * Full refetch INCLUDING `/summary`. Used for the reconnect backfill, where a
-   * referee or config change made during the outage has to land too.
+   * referee or config change made during the outage has to land too. False when it did not read
+   * the bout.
    */
-  refresh: () => Promise<void>;
+  refresh: () => Promise<boolean>;
   /** Volatile-state refetch, no `/summary`. Used by the fallback poll. False when it read nothing. */
   refreshLive: () => Promise<boolean>;
   setMatch: Dispatch<SetStateAction<MatchRow>>;
@@ -152,6 +153,11 @@ export interface MatchLiveChannelOptions {
  * now go through `deriveFreshness` in `@myclash/ui`, which distinguishes
  * `polling` (slower) from `stale` (not arriving), so the two surfaces can keep
  * rendering it differently without disagreeing about what is true.
+ *
+ * And `landed`: from here on a change is news, and may move (DESIGN.md, "Layout and motion"). True
+ * once a poll has read the bout, or once the channel is up: at its first join it reads nothing and
+ * the server's picture stands; after a drop, once the catch-up read has landed. The channel of a
+ * bout hidden from the public brings nothing, so there only the poll counts. Never false again.
  */
 export function useMatchLiveChannel({
   matchId,
@@ -165,7 +171,7 @@ export function useMatchLiveChannel({
   setPenalties,
   setProtests,
   refreshLineups,
-}: MatchLiveChannelOptions): Freshness {
+}: MatchLiveChannelOptions): { freshness: Freshness; landed: boolean } {
   // Optimistic: the chip must not flash in the moment before the channel
   // reports SUBSCRIBED.
   const [connected, setConnected] = useState(true);
@@ -175,14 +181,17 @@ export function useMatchLiveChannel({
   // When a payload last landed. This, not the socket state, is what makes
   // "stale" answerable — a poll that stops landing is invisible to the channel.
   const [lastUpdateAt, setLastUpdateAt] = useState<number | null>(null);
+  const [landed, setLanded] = useState(false);
   const [now, setNow] = useState(0);
   const wasDisconnected = useRef(false);
   const visible = useDocumentVisible();
   // Who stands on each side, as last drawn: a colour swap moves each team whole (closing D Minor
   // 2). Read by the channel, which must not rejoin when the bout changes.
   const sides = useRef(sidesOf(match));
+  const hidden = useRef(match.hiddenFromPublic);
   useEffect(() => {
     sides.current = sidesOf(match);
+    hidden.current = match.hiddenFromPublic;
   });
 
   // The kill-switch degrades us before any channel exists, so it is folded in
@@ -213,11 +222,15 @@ export function useMatchLiveChannel({
     // Stamped only when a refetch READ the bout. A stamp on each poll would make
     // one that fires and fails look exactly like one that works, which is the
     // condition `stale` exists to catch.
-    const poll = () => void refreshLive().then((read) => read && setLastUpdateAt(Date.now()));
+    const poll = async () => {
+      if (!(await refreshLive())) return;
+      setLanded(true);
+      setLastUpdateAt(Date.now());
+    };
     // Fire once immediately: on starting to poll the page is stale from this
     // instant, and on a cadence change the new speed should take effect now.
-    poll();
-    const timer = setInterval(poll, cadence.pollMs);
+    void poll();
+    const timer = setInterval(() => void poll(), cadence.pollMs);
     return () => clearInterval(timer);
   }, [cadence.pollMs, refreshLive]);
 
@@ -230,7 +243,7 @@ export function useMatchLiveChannel({
 
     // One read for a burst of line-up rows (a reset voids them all at once).
     const lineups = createCoalescer(refreshLineups, 200);
-    const whole = createCoalescer(refresh, 200);
+    const whole = createCoalescer(async () => void (await refresh()), 200);
     const channel = supabase
       .channel(`match:${matchId}:live`)
       .on(
@@ -335,11 +348,14 @@ export function useMatchLiveChannel({
         if (status === 'SUBSCRIBED') {
           // Clears `degraded`, which stops a public bout's poll.
           setConnected(true);
-          // Re-fetch to catch any changes missed during the disconnection window.
-          if (wasDisconnected.current) {
-            wasDisconnected.current = false;
-            void refresh();
+          const arm = () => !hidden.current && setLanded(true);
+          if (!wasDisconnected.current) {
+            arm();
+            return;
           }
+          // Re-fetch to catch any changes missed during the disconnection window.
+          wasDisconnected.current = false;
+          void refresh().then((read) => read && arm());
         } else if (shouldStartFallbackPoll(status)) {
           // Sets `degraded`, which starts the poll effect.
           setConnected(false);
@@ -369,11 +385,12 @@ export function useMatchLiveChannel({
   // Re-derived on every render rather than stored: `stale` is a function of how
   // long ago the last payload landed, so a stored value would only ever change
   // when something else re-rendered — it would go stale about staleness.
-  return deriveFreshness({
+  const freshness = deriveFreshness({
     realtimeDisabled,
     channelStatus: cadence.channelStatus,
     pollMs: cadence.pollMs ?? undefined,
     lastUpdateAt,
     now,
   });
+  return { freshness, landed };
 }

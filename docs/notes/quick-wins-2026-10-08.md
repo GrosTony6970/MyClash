@@ -4470,6 +4470,7 @@ piece, 1820 to 1849 the ceremony screen, 1850 to 1879 the recap, 1880 to 1899 re
 | 1816   | P    | In the staff app, windows and toasts keep appearing at once: the scoring screen, the check-in desk and the gear check alike. They fade in the public app and the organisers' app.                            |
 | 1817   | Q    | A catch-up is not a moment. When more than three rows or cards arrive in one paint (a screen that comes back after a network gap), none of them enters.                                                      |
 | 1818   | —    | The exception of 1808 belongs to the clock the pad shows: its status dot (`StatusBadge` in `ScoringCenterControls`) pulses while the clock runs, also under "less motion". No screen draws `MatchClock.tsx`. |
+| 1819   | —    | A number that falls to 0 is a restart, drawn still (designer's call of 2026-12-26; it extends 1814): a new round, a new duel, the next bout. The undo of a side's only points is still too.                  |
 
 The sentence of 1811 left out the loading placeholder, which pulses too (`Skeleton`). `DESIGN.md` names it.
 

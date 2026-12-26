@@ -187,6 +187,8 @@ test('a bout answers its row, its two names, and four empty lists', () => {
     answerFor('GET', '/api/v1/matches/bout-hidden', undefined).json.hiddenFromPublic,
     true,
   );
+  const inPlay = answerFor('GET', '/api/v1/matches/bout-in-play', undefined).json;
+  assert.deepEqual([inPlay.status, inPlay.red_score, inPlay.blue_score], ['running', 3, 2]);
   assert.equal(answerFor('GET', '/api/v1/matches/bout-1/other', undefined), null);
   assert.equal(answerFor('GET', '/api/v1/matches/bout-1/summary/x', undefined), null);
 });

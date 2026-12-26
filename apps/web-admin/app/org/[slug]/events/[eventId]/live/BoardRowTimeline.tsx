@@ -43,6 +43,9 @@ export function BoardRowTimeline({ matchId, t }: { matchId: string; t: T }) {
       )}
       <MatchTimeline
         events={events}
+        // The bout that was read: it comes with its rows, and they are drawn still.
+        identity={match?.id ?? matchId}
+        armed={match !== null}
         // 'page' rather than 'compact'/'tv': those are dark-stage-tuned with a
         // height cap and an auto-pinning scroller. This sits in document flow
         // on a light admin surface.

@@ -1,8 +1,8 @@
 'use client';
 
 import { DEFAULT_EVENT_TIMEZONE, formatInZone, localeToBcp47, type AppLocale } from '@myclash/time';
-import { DuelPill, FreshnessChip, nameOrUnknown } from '@myclash/ui';
-import { liveBoardOf } from '@myclash/types/screen-board';
+import { DuelPill, FreshnessChip, ScoreNumeral, nameOrUnknown } from '@myclash/ui';
+import { liveBoardOf, scoreIdentityOf } from '@myclash/types/screen-board';
 import { boutPageHref } from '@/lib/bout-page';
 import { useParams, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
@@ -46,15 +46,16 @@ function LiveBadge({ paused = false }: { paused?: boolean }) {
  * A piste tile's score. A live surface (slice 6 plan, call 44): a running duel bout shows its open
  * duel's points with the duel pill "Duel 2 of 3 · 1–0"; any other bout its score, as before.
  */
-function TileScore({ match }: { match: LiveMatch }) {
+function TileScore({ match, armed }: { match: LiveMatch; armed: boolean }) {
   const { t } = useI18n();
   const board = liveBoardOf(match);
+  const identity = scoreIdentityOf(match.id, board);
   return (
     <>
       <p data-testid="live-score" className="mt-1 text-xl font-black tabular-nums text-foreground">
-        {board.red}
+        <ScoreNumeral value={board.red} identity={identity} armed={armed} />
         <span className="mx-1.5 text-muted">–</span>
-        {board.blue}
+        <ScoreNumeral value={board.blue} identity={identity} armed={armed} />
       </p>
       {board.pill && <DuelPill pill={board.pill} t={t} className="text-xs font-bold text-info" />}
     </>
@@ -90,7 +91,7 @@ export default function LivePage() {
   const { eventSlug } = params;
   const focusLiceId = searchParams.get('lice');
 
-  const { state, loading, freshness } = useLiveBoard(eventSlug);
+  const { state, loading, freshness, landed } = useLiveBoard(eventSlug);
   // A block named in the visitor's language (S4, ruling 85): the API may send no label.
   const nameOf = (block: NonNullable<LiveState['nextBlock']>) =>
     blockName(block, block.competitionName ?? null, t);
@@ -172,6 +173,7 @@ export default function LivePage() {
                 ls.runningMatch.id,
                 `/e/${eventSlug}/live?lice=${ls.lice.id}`,
               )}
+              armed={landed}
               pausedLabel={ls.runningMatch.status === 'paused' ? t('publicApp.live.paused') : null}
               t={t}
             />
@@ -266,7 +268,7 @@ export default function LivePage() {
                   </p>
                   {/* Red's score first, as the names above. The whole tile is a
                       link to its piste, so the shared card (a link) cannot sit here. */}
-                  <TileScore match={ls.runningMatch} />
+                  <TileScore match={ls.runningMatch} armed={landed} />
                 </div>
               ) : ls.nextMatch ? (
                 <div>

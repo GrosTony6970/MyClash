@@ -5,13 +5,24 @@
  * Motion shows that something changed, and never decorates (DESIGN.md, "Layout and motion", which
  * lists each class with its job and its length).
  *
- * Every rule sits inside the media query. For a person who asked their device for less motion the
- * rules do not exist, so there is nothing to switch off.
+ * Every rule that moves sits inside the media query. For a person who asked their device for less
+ * motion the rules do not exist, so there is nothing to switch off.
  *
  * `pnpm quality:css-vars` holds this file: each rule that moves is inside the query, each keyframe is
  * defined and played here, a part names each class, whole, and no app's stylesheet animates a class
  * of a shared part or defines a keyframe of this file again.
  */
+
+/*
+ * The box of a live score (`ScoreNumeral`), under less motion too. It cuts above and below only: a
+ * tick moves up or down, and the "10" that goes away is wider than the box of the "9" that comes.
+ */
+.motion-numeral {
+  display: inline-block;
+  position: relative;
+  overflow: visible clip;
+}
+
 @media (prefers-reduced-motion: no-preference) {
   /* A window and a side panel: the page behind them dims. */
   @keyframes dialog-backdrop-enter {
@@ -84,5 +95,96 @@
   }
   .bulk-bar-enter {
     animation: bulk-bar-enter 200ms ease-out;
+  }
+
+  /*
+   * A score rises: the new number comes from below, the old one goes out at the top.
+   *
+   * The old number (`data-from`) is drawn inside the new one's box, so it takes part in what that box
+   * does. The new number therefore fades by its ink and not by `opacity`, which would fade the old
+   * one with it; and the old one stands 0.35em ahead of the box, which carries it out.
+   */
+  @keyframes motion-tick-up {
+    from {
+      -webkit-text-fill-color: transparent;
+      transform: translateY(0.35em);
+    }
+    to {
+      -webkit-text-fill-color: currentcolor;
+      transform: translateY(0);
+    }
+  }
+  .motion-tick-up {
+    animation: motion-tick-up 240ms ease-out;
+  }
+
+  /* A score falls (an undo, a correction): the same, from above. */
+  @keyframes motion-tick-down {
+    from {
+      -webkit-text-fill-color: transparent;
+      transform: translateY(-0.35em);
+    }
+    to {
+      -webkit-text-fill-color: currentcolor;
+      transform: translateY(0);
+    }
+  }
+  .motion-tick-down {
+    animation: motion-tick-down 240ms ease-out;
+  }
+
+  /*
+   * The number that goes away, in its own ink, centred on the new one. `/ ''` keeps it from a screen
+   * reader, which would say "4 3"; the line above it is for an engine that does not know that form.
+   */
+  .motion-numeral [data-from]::after {
+    content: attr(data-from);
+    content: attr(data-from) / '';
+    position: absolute;
+    inset: 0;
+    display: flex;
+    justify-content: center;
+    -webkit-text-fill-color: currentcolor;
+  }
+  @keyframes motion-tick-out-up {
+    from {
+      opacity: 1;
+      transform: translateY(-0.35em);
+    }
+    to {
+      opacity: 0;
+      transform: translateY(-0.35em);
+    }
+  }
+  .motion-tick-up[data-from]::after {
+    animation: motion-tick-out-up 240ms ease-out forwards;
+  }
+  @keyframes motion-tick-out-down {
+    from {
+      opacity: 1;
+      transform: translateY(0.35em);
+    }
+    to {
+      opacity: 0;
+      transform: translateY(0.35em);
+    }
+  }
+  .motion-tick-down[data-from]::after {
+    animation: motion-tick-out-down 240ms ease-out forwards;
+  }
+
+  /* A row or a card that is new in its list: fades in and rises 6px. */
+  @keyframes motion-enter {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+  .motion-enter {
+    animation: motion-enter 240ms ease-out;
   }
 }

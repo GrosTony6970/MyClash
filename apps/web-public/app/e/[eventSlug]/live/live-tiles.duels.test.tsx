@@ -39,7 +39,7 @@ const stateOf = (runningMatch: LiveMatch): LiveState => ({
 });
 
 vi.mock('./use-live-board', () => ({
-  useLiveBoard: () => ({ state, loading: false, freshness: { kind: 'live' } }),
+  useLiveBoard: () => ({ state, loading: false, freshness: { kind: 'live' }, landed: true }),
 }));
 vi.mock('next/navigation', () => ({
   useParams: () => ({ eventSlug: 'e' }),

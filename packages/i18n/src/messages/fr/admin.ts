@@ -2677,6 +2677,12 @@ export const admin = {
       toastSample: 'Modifications enregistrées',
       bulkBarUsage: 'La barre des lignes sélectionnées monte · 200 ms',
       bulkBarSample: '3 lignes sélectionnées',
+      enterUsage: 'Un nouvel échange de la liste apparaît en fondu et monte · 240 ms',
+      enterSample: '#6 Camille Arnaud +1',
+      tickUsage:
+        "Le nouveau chiffre glisse à sa place, d'en bas quand le score monte et d'en haut quand il descend · 240 ms",
+      tickUp: 'Un point de plus',
+      tickDown: 'Un point de moins',
       glideLabel: 'Glissement',
       glideUsage: 'Une ligne qui change de rang glisse à sa nouvelle place · 320 ms',
     },

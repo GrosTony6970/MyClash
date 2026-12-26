@@ -36,10 +36,12 @@ import {
   runsRounds,
   shouldWarnClock,
 } from '@myclash/types';
+import { scoreIdentityOf } from '@myclash/types/screen-board';
 import { tvBoardOf, tvPlanOf } from '../tv-plan';
 import { DuelPill } from './DuelPill';
 import { useLiveMatch, type DisplayMatch, type Penalty } from '../hooks/useLiveMatch';
 import { isFreshnessAlarming } from '../hooks/realtime-freshness';
+import { ScoreNumeral } from '../motion/ScoreNumeral';
 import { useWakeLock } from '../hooks/useWakeLock';
 import { FreshnessChip } from './FreshnessChip';
 import type { ClockEvent, ExchangeRow, MatchProtest } from '../types/match-events';
@@ -288,6 +290,7 @@ export function TVScoreboard({
   const blueOnPiste = isFinalMatch ? null : match.blueOnPiste;
   // A running duel bout shows its running duel's points, a finished one its duels won (call 44).
   const scores = tvBoardOf(match);
+  const scoreIdentity = scoreIdentityOf(match.id, scores);
   // The team lines read what the board read; each draws nothing on an individual bout.
   const board: TeamShowBoard = {
     match,
@@ -313,6 +316,7 @@ export function TVScoreboard({
       logoUrl={match.redLogoUrl}
       club={match.redClub ?? null}
       score={scores.red}
+      scoreIdentity={scoreIdentity}
       sideId={match.redSideId}
       onPiste={redOnPiste}
       teamLines={corner('red')}
@@ -332,6 +336,7 @@ export function TVScoreboard({
       logoUrl={match.blueLogoUrl}
       club={match.blueClub ?? null}
       score={scores.blue}
+      scoreIdentity={scoreIdentity}
       sideId={match.blueSideId}
       onPiste={blueOnPiste}
       teamLines={corner('blue')}
@@ -576,6 +581,7 @@ function FighterColumn({
   logoUrl,
   club,
   score,
+  scoreIdentity,
   sideId,
   onPiste,
   teamLines,
@@ -593,6 +599,8 @@ function FighterColumn({
   logoUrl: string | null;
   club: { name: string; logoUrl: string | null } | null;
   score: number;
+  /** What the score counts, for its tick (`ScoreNumeral`). */
+  scoreIdentity: string;
   /** The side key: a Fighter's Registration id or a team's id; null while not known. */
   sideId: string | null;
   /** Who is on the piste for a team (slice 2b, call 9); null shows no line. */
@@ -617,7 +625,8 @@ function FighterColumn({
       className={`flex flex-col items-center justify-start gap-6 pt-6${onPiste ? ' min-w-0' : ''}`}
     >
       <p className="text-stage-score font-black leading-none tabular-nums" style={{ color: tint }}>
-        {score}
+        {/* Armed at once: the column is drawn with the bout's first read. */}
+        <ScoreNumeral value={score} identity={scoreIdentity} armed />
       </p>
       {/* Fighter photo (or team logo) above the name; side-tinted initials
           when there's neither, so red vs blue stay distinguishable on the projector. */}
@@ -999,6 +1008,9 @@ function CenterColumn({
         </p>
         <MatchTimeline
           events={events}
+          // The bout that was READ; the first read brings it with its rows, so armed at once.
+          identity={match.id}
+          armed
           scale="tv"
           tvHeight={shortHistory ? 'short' : 'tall'}
           ariaLabel={t('scoring.lice.eventsHeader')}

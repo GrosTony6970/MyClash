@@ -64,6 +64,29 @@ describe('advanceTick', () => {
     expect(next).toMatchObject({ identity: 'bout-2', value: 0, direction: null, beat: 0 });
   });
 
+  it('gives no direction when a number falls to 0: it restarts (ruling 1819)', () => {
+    const restarted = advanceTick(startTick(at(5)), at(0));
+
+    expect(restarted).toEqual({ ...at(0), beat: 0, direction: null, from: null });
+    expect(advanceTick(restarted, at(1))).toMatchObject({ beat: 1, direction: 'up', from: 0 });
+  });
+
+  it('gives no direction when a new duel comes first and its 0 comes after', () => {
+    const newDuel = advanceTick(startTick(at(5)), at(5, { identity: 'bout-1:2' }));
+
+    expect(advanceTick(newDuel, at(0, { identity: 'bout-1:2' }))).toMatchObject({
+      value: 0,
+      direction: null,
+      beat: 0,
+    });
+  });
+
+  it('takes 0 and -0 for the same number', () => {
+    const zero = startTick(at(0));
+
+    expect(advanceTick(zero, at(-0))).toBe(zero);
+  });
+
   it('gives no direction when a number is missing before or after', () => {
     expect(advanceTick(startTick(at(null)), at(1))).toMatchObject({ direction: null, beat: 0 });
     expect(advanceTick(startTick(at(1)), at(null))).toMatchObject({ direction: null, beat: 0 });

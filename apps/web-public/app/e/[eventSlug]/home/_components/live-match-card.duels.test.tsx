@@ -31,7 +31,7 @@ const DUEL_BOUT: LiveMatchCardMatch = {
 
 function draw(match: LiveMatchCardMatch) {
   document.body.innerHTML = renderToStaticMarkup(
-    <LiveMatchCard match={match} href="/e/x/match/m-1" t={t} />,
+    <LiveMatchCard match={match} href="/e/x/match/m-1" armed t={t} />,
   );
   const [red, blue] = [...document.querySelectorAll('p.text-2xl > span:not(.mx-1\\.5)')];
   return {

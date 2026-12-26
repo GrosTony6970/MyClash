@@ -27,6 +27,7 @@ import type * as React from 'react';
 import { useEffect, useRef } from 'react';
 import type { UnifiedEvent } from '../utils/exchange-timeline';
 import type { PenaltyCard } from '../types/match-events';
+import { useArrivals } from '../motion/hooks';
 import { legibleOn } from '../utils/side-color';
 import { HandMark } from './hand-mark';
 import { TeamChip } from './team-chip';
@@ -36,6 +37,13 @@ export type MatchTimelineScale = 'compact' | 'tv' | 'page';
 export interface MatchTimelineProps {
   /** Rows from `buildUnifiedTimeline` — already ordered newest-first. */
   events: UnifiedEvent[];
+  /** The bout whose history this is: another bout's list is another list, and no row of it enters. */
+  identity: string;
+  /**
+   * The surface's first read has landed: a row that comes after it enters, at scales 'tv' and
+   * 'page'. False on the pad, which gets no movement (ruling 1805).
+   */
+  armed: boolean;
   /**
    * Typography + surface treatment.
    *   'compact' — the pad's dense scroll box on a dark panel.
@@ -162,6 +170,8 @@ const STYLES: Record<MatchTimelineScale, ScaleStyles> = {
 
 export function MatchTimeline({
   events,
+  identity,
+  armed,
   scale = 'compact',
   tvHeight = 'tall',
   emptyLabel,
@@ -183,6 +193,7 @@ export function MatchTimeline({
   );
   const scrolls = scale !== 'page';
   const listRef = useRef<HTMLOListElement | null>(null);
+  const fresh = useArrivals({ identity, ids: events.map((ev) => ev.id), armed });
 
   // Rows are newest-first, so pinning to the top keeps the latest event in
   // view — the pad and the projector have no one free to scroll them. Skipped
@@ -233,6 +244,7 @@ export function MatchTimeline({
         // equal "nothing spotlit") and pointing at it lights nothing.
         const numbered = ev.number !== null;
         const active = numbered && ev.number === highlightNumber;
+        const enters = scale !== 'compact' && fresh.has(ev.id);
         return (
           <li
             key={ev.id}
@@ -242,7 +254,7 @@ export function MatchTimeline({
             // the referee scored; the only thing not yet true about it is that
             // the server has seen it, which its own "pending" mark says. It was
             // dimmed to 60% as well, which took its text to 2.25:1 (D40).
-            className={`${s.row}${active ? ` ${s.rowActive}` : ''}`}
+            className={`${s.row}${active ? ` ${s.rowActive}` : ''}${enters ? ' motion-enter' : ''}`}
             {...(onHighlightChange && numbered
               ? {
                   onPointerEnter: () => onHighlightChange(ev.number),

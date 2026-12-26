@@ -79,6 +79,13 @@ export interface LiveBoard extends ColourPair {
   leader: 'red' | 'blue' | null;
 }
 
+/**
+ * What the two numbers of a live board count: the bout, and its duel while a duel bout runs. A
+ * number ticks only while this stays the same (`ScoreNumeral`, ruling 1814).
+ */
+export const scoreIdentityOf = (boutId: string, board: Pick<LiveBoard, 'pill'>): string =>
+  `${boutId}:${board.pill?.current ?? ''}`;
+
 const leaderOf = ({ red, blue }: ColourPair): LiveBoard['leader'] =>
   red > blue ? 'red' : blue > red ? 'blue' : null;
 

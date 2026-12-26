@@ -15,8 +15,8 @@
 
 import Link from 'next/link';
 import { isLiveStatus, placementLabel, type HubLice } from '@myclash/types';
-import { DuelPill, FreshnessChip, nameOrUnknown } from '@myclash/ui';
-import { liveBoardOf } from '@myclash/types/screen-board';
+import { DuelPill, FreshnessChip, ScoreNumeral, nameOrUnknown } from '@myclash/ui';
+import { liveBoardOf, scoreIdentityOf } from '@myclash/types/screen-board';
 import { useI18n } from '@myclash/next-i18n/client';
 import { useLiveBoard, type LiveMatch } from '../live/use-live-board';
 
@@ -34,7 +34,7 @@ export function NowLiveSection({ eventSlug, lices }: Props) {
   // stale — and the chip says when the picture is old.
   // It polls whatever its channel says: a `matches` binding that falls out of the realtime
   // publication kills the channel with no rejoin, and this hub sits unattended on a venue screen.
-  const { state, freshness } = useLiveBoard(eventSlug);
+  const { state, freshness, landed } = useLiveBoard(eventSlug);
 
   const placements = new Map(lices.map((lice) => [lice.id, lice]));
   const live = (state?.lices ?? [])
@@ -70,6 +70,7 @@ export function NowLiveSection({ eventSlug, lices }: Props) {
               liceName={entry.lice.name}
               placement={placements.get(entry.lice.id) ?? null}
               match={entry.match}
+              armed={landed}
             />
           ))}
         </ul>
@@ -83,17 +84,20 @@ function LiveCard({
   liceName,
   placement,
   match,
+  armed,
 }: {
   eventSlug: string;
   liceName: string;
   placement: HubLice | null;
   match: LiveMatch;
+  armed: boolean;
 }) {
   const { t } = useI18n();
   const paused = match.status === 'paused';
   const where = placementLabel(placement?.venue?.name ?? null, placement?.area?.name ?? null);
   // A live surface (call 44): a running duel bout's points, with the duel pill.
   const board = liveBoardOf(match);
+  const identity = scoreIdentityOf(match.id, board);
 
   return (
     <li>
@@ -121,8 +125,10 @@ function LiveCard({
           <span className="text-xs text-foreground-secondary">{t('scoring.liveMatch.versus')}</span>{' '}
           {nameOrUnknown(match.blueFighterName, 'fighter', t)}
         </p>
-        <p className="mt-1 text-sm font-bold text-foreground">
-          {board.red} – {board.blue}
+        <p className="mt-1 text-sm font-bold tabular-nums text-foreground">
+          <ScoreNumeral value={board.red} identity={identity} armed={armed} />
+          {' – '}
+          <ScoreNumeral value={board.blue} identity={identity} armed={armed} />
         </p>
         {board.pill && (
           <DuelPill

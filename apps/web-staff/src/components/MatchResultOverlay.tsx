@@ -289,6 +289,8 @@ function BoutReview({
       />
       <MatchTimeline
         events={events}
+        identity="pad" // Asked only when armed: the pad gets no movement (ruling 1805).
+        armed={false}
         scale="compact"
         ariaLabel={t('scoring.lice.eventsHeader')}
         highlightNumber={highlight}

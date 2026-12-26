@@ -8,6 +8,8 @@ import { useMatchLiveChannel } from './use-match-live-channel';
  * What the bout's page says of its own picture while it polls. The page's read swallows each failure,
  * so a poll that failed looked like one that worked: a phone with no network said "Slower updates"
  * over an old score, and never "Not updating".
+ *
+ * And `landed`: the first picture is confirmed, so a change after it may move (call O).
  */
 const wire = vi.hoisted(() => ({ status: null as ((status: string) => void) | null }));
 vi.mock('../../../../../src/lib/supabase', () => {
@@ -26,6 +28,8 @@ let host: HTMLDivElement;
 let shown: ReturnType<typeof useMatchLiveChannel>;
 /** What the next poll says: did it read the bout? */
 let reads: boolean;
+/** The catch-up read after a drop: says the same, when it has landed. */
+let catchUp: () => Promise<boolean>;
 
 const BOUT = {
   status: 'running',
@@ -36,14 +40,16 @@ const BOUT = {
 const noop = () => undefined;
 const nothing = async () => undefined;
 const refreshLive = async () => reads;
+const refresh = () => catchUp();
+const HIDDEN = { ...BOUT, hiddenFromPublic: true };
 
-function Page() {
+function Page({ realtimeDisabled, hidden }: { realtimeDisabled: boolean; hidden: boolean }) {
   shown = useMatchLiveChannel({
     matchId: 'm-1',
     isFinal: false,
-    match: BOUT,
-    realtimeDisabled: false,
-    refresh: nothing,
+    match: hidden ? HIDDEN : BOUT,
+    realtimeDisabled,
+    refresh,
     refreshLive,
     setMatch: noop,
     setExchanges: noop,
@@ -58,6 +64,7 @@ beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
   reads = true;
+  catchUp = async () => reads;
   host = document.body.appendChild(document.createElement('div'));
   root = createRoot(host);
 });
@@ -67,7 +74,8 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const open = () => act(async () => root.render(<Page />));
+const open = (realtimeDisabled = false, hidden = false) =>
+  act(async () => root.render(<Page realtimeDisabled={realtimeDisabled} hidden={hidden} />));
 const say = (status: string) => act(async () => wire.status?.(status));
 const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 
@@ -76,15 +84,15 @@ describe('the freshness of a bout page that polls', () => {
     await open();
     await say('CHANNEL_ERROR');
     await wait(5_000);
-    expect(shown.kind).toBe('polling');
+    expect(shown.freshness.kind).toBe('polling');
 
     reads = false;
     await wait(17_000);
-    expect(shown.kind).toBe('stale');
+    expect(shown.freshness.kind).toBe('stale');
 
     reads = true;
     await wait(5_000);
-    expect(shown.kind).toBe('polling');
+    expect(shown.freshness.kind).toBe('polling');
   });
 
   it('one poll that fails between two that read says nothing', async () => {
@@ -95,7 +103,7 @@ describe('the freshness of a bout page that polls', () => {
     reads = true;
     await wait(6_000);
 
-    expect(shown.kind).toBe('polling');
+    expect(shown.freshness.kind).toBe('polling');
   });
 
   it('a page opened with no network says so too, while the channel tries again', async () => {
@@ -106,6 +114,64 @@ describe('the freshness of a bout page that polls', () => {
       await wait(1_000);
     }
 
-    expect(shown.kind).toBe('stale');
+    expect(shown.freshness.kind).toBe('stale');
+  });
+});
+
+describe('landed', () => {
+  it('is false until the channel is up, and stays true when the channel drops', async () => {
+    await open();
+    expect(shown.landed).toBe(false);
+
+    await say('SUBSCRIBED');
+    expect(shown.landed).toBe(true);
+
+    reads = false;
+    await say('CHANNEL_ERROR');
+    expect(shown.landed).toBe(true);
+  });
+
+  it('after a drop, waits for the catch-up read, and for one that read the bout', async () => {
+    reads = false;
+    let answer: (read: boolean) => void = noop;
+    catchUp = () => new Promise((resolve) => (answer = resolve));
+    await open();
+    await say('CHANNEL_ERROR');
+    await say('SUBSCRIBED');
+    expect(shown.landed).toBe(false);
+    await act(async () => answer(false));
+    expect(shown.landed).toBe(false);
+
+    await say('CHANNEL_ERROR');
+    await say('SUBSCRIBED');
+    await act(async () => answer(true));
+    expect(shown.landed).toBe(true);
+  });
+
+  it('on a bout hidden from the public, only the poll counts: its channel brings nothing', async () => {
+    reads = false;
+    await open(false, true);
+    await say('SUBSCRIBED');
+    expect(shown.landed).toBe(false);
+
+    reads = true;
+    await wait(5_000);
+    expect(shown.landed).toBe(true);
+  });
+
+  it('is true once a poll read the bout, with no channel', async () => {
+    await open(true);
+    expect(shown.landed).toBe(true);
+  });
+
+  it('is false while each poll fails, and true with the first one that reads', async () => {
+    reads = false;
+    await open(true);
+    await wait(5_000);
+    expect(shown.landed).toBe(false);
+
+    reads = true;
+    await wait(5_000);
+    expect(shown.landed).toBe(true);
   });
 });

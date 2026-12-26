@@ -1082,7 +1082,7 @@
     },
     "scripts/e2e-server-api-stub.mjs": {
       "verdict": "no-side-read",
-      "hits": 4,
+      "hits": 5,
       "why": "stub rows the E2E server returns; reads no side"
     },
     "scripts/lib/name-arrivals-probe.mjs": {

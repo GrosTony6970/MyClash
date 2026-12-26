@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useState } from 'react';
-import { FreshnessChip, TeamChip, sideColorsFor, statusLabelKey } from '@myclash/ui';
+import { FreshnessChip, ScoreNumeral, TeamChip, sideColorsFor, statusLabelKey } from '@myclash/ui';
 import { apiRequest } from '@myclash/api-client';
 import { formatInZone, localeToBcp47 } from '@myclash/time';
 import { getPublicApiUrl } from '@/lib/api-url';
@@ -10,7 +10,7 @@ import { BackLink } from '@/components/BackLink';
 import { ShareButton } from '@/components/ShareButton';
 import { useI18n } from '@myclash/next-i18n/client';
 import { resolveMatchWinner } from '@myclash/types';
-import { liveBoardOf } from '@myclash/types/screen-board';
+import { liveBoardOf, scoreIdentityOf } from '@myclash/types/screen-board';
 import { onPisteOf, type LineupRow } from '@myclash/types/lineups';
 import { onPisteLabel } from '@myclash/ui/on-piste';
 import type { BoutScorers } from '@myclash/types/public-team';
@@ -42,11 +42,14 @@ function ScoreBoard({
   summary,
   lineups,
   eventSlug,
+  armed,
 }: {
   match: MatchRow;
   summary: MatchSummary;
   lineups: LineupRow[];
   eventSlug: string;
+  /** The page's first read has landed: a score that changes ticks. */
+  armed: boolean;
 }) {
   const { t, locale } = useI18n();
   // Who is on for a team side (slice 2b, call 10). Nothing on a Fighter's side, nor before the
@@ -81,6 +84,7 @@ function ScoreBoard({
   // (the pill above says which duel), a completed one its duels won. Any other bout: its score.
   const plan = summaryPlanOf(summary);
   const board = liveBoardOf({ ...match, duels: plan.duels, duelCount: plan.rounds });
+  const scoreIdentity = scoreIdentityOf(match.id, board);
 
   // Score emphasis: when there's a winner, the loser's score drops to the muted ink and the
   // winner keeps the side colour; otherwise both keep it. The loser was the side colour at 40%,
@@ -116,12 +120,13 @@ function ScoreBoard({
       <div className="flex items-start justify-between gap-4">
         {/* Red side */}
         <div className="flex flex-1 flex-col items-center gap-1 text-center">
-          <span
+          <ScoreNumeral
+            value={board.red}
+            identity={scoreIdentity}
+            armed={armed}
             className={`text-6xl font-bold tabular-nums ${scoreClass('red')}`}
             style={bigScoreStyle('red')}
-          >
-            {board.red}
-          </span>
+          />
           <SideLabel
             name={summary.redName || t('scoring.liveMatch.red')}
             href={teamHref(eventSlug, summary, 'red')}
@@ -137,12 +142,13 @@ function ScoreBoard({
 
         {/* Blue side */}
         <div className="flex flex-1 flex-col items-center gap-1 text-center">
-          <span
+          <ScoreNumeral
+            value={board.blue}
+            identity={scoreIdentity}
+            armed={armed}
             className={`text-6xl font-bold tabular-nums ${scoreClass('blue')}`}
             style={bigScoreStyle('blue')}
-          >
-            {board.blue}
-          </span>
+          />
           <SideLabel
             name={summary.blueName || t('scoring.liveMatch.blue')}
             href={teamHref(eventSlug, summary, 'blue')}
@@ -284,9 +290,9 @@ export function MatchLiveView({
   }, [matchId, apiUrl, teamBout, refreshLineups]);
 
   /** Everything, summary included — the reconnect backfill, where a referee or
-   *  config change made during the outage also has to land. */
+   *  config change made during the outage also has to land. Says what `refreshLive` says. */
   const refresh = useCallback(async () => {
-    await Promise.all([
+    const [read] = await Promise.all([
       refreshLive(),
       (async () => {
         try {
@@ -299,9 +305,10 @@ export function MatchLiveView({
         }
       })(),
     ]);
+    return read;
   }, [refreshLive, matchId, apiUrl]);
 
-  const freshness = useMatchLiveChannel({
+  const { freshness, landed } = useMatchLiveChannel({
     matchId,
     isFinal,
     // The live row, not the initial one — a bout that starts while the page is
@@ -337,7 +344,13 @@ export function MatchLiveView({
           updates have stopped. */}
       {!isFinal && <FreshnessChip freshness={freshness} t={t} className="mb-4" quietWhenLive />}
 
-      <ScoreBoard match={match} summary={summary} lineups={lineups} eventSlug={eventSlug} />
+      <ScoreBoard
+        match={match}
+        summary={summary}
+        lineups={lineups}
+        eventSlug={eventSlug}
+        armed={landed}
+      />
       <OrdersReveal orders={orders} match={match} summary={summary} />
       <MatchWeaponsLines summary={summary} />
       <WhoScored
@@ -356,6 +369,7 @@ export function MatchLiveView({
         summary={summary}
         redName={summary.redName || t('scoring.liveMatch.red')}
         blueName={summary.blueName || t('scoring.liveMatch.blue')}
+        armed={landed}
       />
       <BoutHeadToHead
         matchId={matchId}

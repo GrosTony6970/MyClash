@@ -2674,6 +2674,12 @@ export const admin = {
       toastSample: 'Changes saved',
       bulkBarUsage: 'The bar of the selected rows slides up · 200 ms',
       bulkBarSample: '3 selected',
+      enterUsage: 'A new Exchange in the list fades in and rises · 240 ms',
+      enterSample: '#6 Camille Arnaud +1',
+      tickUsage:
+        'The new number slides into its place, from below when a score rises and from above when it falls · 240 ms',
+      tickUp: 'One point more',
+      tickDown: 'One point less',
       glideLabel: 'Glide',
       glideUsage: 'A row that changes rank glides to its new place · 320 ms',
     },

@@ -1,6 +1,6 @@
 'use client';
 
-import { Button, useGlide } from '@myclash/ui';
+import { Button, ScoreNumeral, useGlide } from '@myclash/ui';
 import { useRef, useState } from 'react';
 import { useI18n } from '@myclash/next-i18n/client';
 import { Section, Specimen } from './parts';
@@ -17,6 +17,11 @@ export function MotionDemo() {
       <div className="grid gap-4 md:grid-cols-3">
         <EntranceSpecimens />
         <Specimen
+          label={TICKS}
+          usage={t('admin.designSystem.motionDemo.tickUsage')}
+          sample={<TickSample />}
+        />
+        <Specimen
           label={t('admin.designSystem.motionDemo.glideLabel')}
           usage={t('admin.designSystem.motionDemo.glideUsage')}
           sample={<GlideSample />}
@@ -26,7 +31,7 @@ export function MotionDemo() {
   );
 }
 
-/** The five entrances of the shared windows, toasts and selection bar. */
+/** The entrances: the shared windows, toasts and selection bar, and a new row. */
 function EntranceSpecimens() {
   const { t } = useI18n();
   const entrances = [
@@ -54,6 +59,11 @@ function EntranceSpecimens() {
       name: 'bulk-bar-enter',
       usage: t('admin.designSystem.motionDemo.bulkBarUsage'),
       sample: t('admin.designSystem.motionDemo.bulkBarSample'),
+    },
+    {
+      name: 'motion-enter',
+      usage: t('admin.designSystem.motionDemo.enterUsage'),
+      sample: t('admin.designSystem.motionDemo.enterSample'),
     },
   ];
   return entrances.map(({ name, usage, sample }) => (
@@ -89,6 +99,34 @@ function PlayedSample({ name, text }: { name: string; text: string }) {
       >
         {t('admin.designSystem.motionDemo.play')}
       </Button>
+    </>
+  );
+}
+
+const TICKS = 'motion-tick-up · motion-tick-down';
+
+/** A live score. At 0 it restarts, so the last step down is drawn still (ruling 1819). */
+function TickSample() {
+  const { t } = useI18n();
+  const [score, setScore] = useState(5);
+  return (
+    <>
+      <p className="rounded-md bg-background p-4 text-center text-6xl font-bold tabular-nums text-foreground">
+        <ScoreNumeral value={score} identity="demo" armed />
+      </p>
+      <div className="mt-3 flex gap-2">
+        <Button variant="outline" size="sm" onClick={() => setScore((points) => points + 1)}>
+          {t('admin.designSystem.motionDemo.tickUp')}
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={score === 0}
+          onClick={() => setScore((points) => points - 1)}
+        >
+          {t('admin.designSystem.motionDemo.tickDown')}
+        </Button>
+      </div>
     </>
   );
 }

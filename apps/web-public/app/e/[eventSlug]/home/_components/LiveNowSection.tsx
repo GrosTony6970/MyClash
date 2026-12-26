@@ -91,6 +91,7 @@ export function LiveNowSection({ eventSlug, initialState, workshops, tz, nowIso 
                 key={m.id}
                 match={m}
                 href={`/e/${eventSlug}/match/${m.id}`}
+                armed={landed}
                 pausedLabel={m.status === 'paused' ? t('publicApp.live.paused') : null}
                 t={t}
               />

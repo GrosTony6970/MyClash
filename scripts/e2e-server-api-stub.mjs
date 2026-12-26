@@ -184,12 +184,23 @@ function readable(slug, cookie) {
 /**
  * Three bouts that are over (a page of one opens no live channel): one with its
  * two fighters named, one whose names are not known, and one the public may not
- * read, as the API marks it for a member of its club.
+ * read, as the API marks it for a member of its club. And one in play, at 3–2
+ * (`tests/a11y/motion-score.spec.ts`).
  */
 const BOUTS = {
   'bout-1': { names: ['Jean Dupont', 'Paul Martin'] },
   'bout-nameless': { names: ['', ''] },
   'bout-hidden': { names: ['Jean Dupont', 'Paul Martin'], hiddenFromPublic: true },
+  'bout-in-play': { names: ['Ada Lovelace', 'Mary Somerville'], inPlay: true },
+};
+
+const IN_PLAY = {
+  status: 'running',
+  red_score: 3,
+  blue_score: 2,
+  ended_at: null,
+  winner_registration_id: null,
+  end_reason: null,
 };
 
 function boutRow(id) {
@@ -205,6 +216,7 @@ function boutRow(id) {
     blue_registration_id: 'r-blue',
     winner_registration_id: 'r-red',
     end_reason: 'first_to_points',
+    ...(BOUTS[id].inPlay ? IN_PLAY : {}),
     ...(BOUTS[id].hiddenFromPublic ? { hiddenFromPublic: true } : {}),
   };
 }
