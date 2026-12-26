@@ -15,7 +15,7 @@ import type {
   SuggestConfig,
 } from '@myclash/types';
 import { hasStartedStatus } from '@myclash/types';
-import { hhmmToMinutes } from '@myclash/time';
+import { hhmmToMinutes, zonedDay } from '@myclash/time';
 import { SupabaseService } from '../supabase/supabase.service';
 import { readEntrantCounts } from '../events/entrant-counts';
 import { computeNeededMin, swissBoutCount } from './needed-minutes';
@@ -1690,7 +1690,7 @@ export class ProgrammeService {
   /**
    * Re-fan a group of matches (a pool or a single-elim bracket sub-tree) across
    * the given lices from a start time. Branch-aware for brackets; the group is
-   * seeded to land AFTER whatever already occupies those lices (no overlap).
+   * seeded to land AFTER whatever occupies those lices that day (no overlap).
    */
   async scheduleGroup(
     eventId: string,
@@ -1781,7 +1781,7 @@ export class ProgrammeService {
       .filter((l): l is { id: string; name: string; sortOrder: number } => l !== null);
     if (lices.length === 0) throw new BadRequestException('No valid lices to schedule onto');
 
-    // Seed each lice's first-free time from its existing occupants (excluding
+    // Seed each lice's first-free time from that day's occupants (excluding
     // the group) so the re-fan appends instead of overlapping them. An occupant
     // ends at its own length, resolved with the group's in one call — the same
     // lengths `MatchPlacementService` then judges the placement by.
@@ -1790,7 +1790,7 @@ export class ProgrammeService {
       .from('matches')
       .select('id, lice_id, scheduled_at, phase_id, planned_duration_override_minutes')
       .in('lice_id', dto.liceIds);
-    const occupants = (
+    const onTheirPistes = (
       (occRows ?? []) as unknown as Array<
         LengthRow & { lice_id: string | null; scheduled_at: string | null }
       >
@@ -1798,6 +1798,11 @@ export class ProgrammeService {
       (o): o is LengthRow & { lice_id: string; scheduled_at: string } =>
         !groupIds.has(o.id) && !!o.lice_id && !!o.scheduled_at,
     );
+    // Those of the day the group is laid on, on the Event's clock: Sunday's bracket does not send
+    // Saturday's Pool to Sunday evening.
+    const { zone } = await readEventClock(this.supabase.service, eventId, this.logger);
+    const day = zonedDay(dto.startTime, zone);
+    const occupants = onTheirPistes.filter((o) => zonedDay(o.scheduled_at, zone) === day);
     const lengths = await resolveMatchLengths(
       this.supabase.service,
       eventId,

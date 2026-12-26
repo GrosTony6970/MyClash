@@ -2723,6 +2723,8 @@ describe('scheduleGroup', () => {
     id,
     phases: { tournaments: { event_id: eventId } },
   });
+  const eventClock = () =>
+    makeChain({ data: { start_date: '2026-05-21', timezone: ZONE }, error: null });
   const inEvent = (...ids: string[]) =>
     makeChain({ data: ids.map((id) => matchOf(id, 'event-1')), error: null });
 
@@ -2800,7 +2802,8 @@ describe('scheduleGroup', () => {
       .mockReturnValueOnce(
         makeChain({ data: [{ id: 'l1', name: 'L1', sort_order: 0 }], error: null }),
       ) // lices
-      .mockReturnValueOnce(makeChain({ data: [], error: null })); // occupants
+      .mockReturnValueOnce(makeChain({ data: [], error: null })) // occupants
+      .mockReturnValueOnce(eventClock()); // the Event's zone
     const res = await svc.scheduleGroup(
       'event-1',
       {
@@ -2850,7 +2853,8 @@ describe('scheduleGroup', () => {
       .mockReturnValueOnce(
         makeChain({ data: [{ id: 'l1', name: 'L1', sort_order: 0 }], error: null }),
       )
-      .mockReturnValueOnce(makeChain({ data: [], error: null }));
+      .mockReturnValueOnce(makeChain({ data: [], error: null }))
+      .mockReturnValueOnce(eventClock()); // the Event's zone
 
     const res = await svc.scheduleGroup(
       'event-1',
@@ -2880,7 +2884,8 @@ describe('scheduleGroup', () => {
       .mockReturnValueOnce(
         makeChain({ data: [{ id: 'l1', name: 'L1', sort_order: 0 }], error: null }),
       )
-      .mockReturnValueOnce(makeChain({ data: [], error: null }));
+      .mockReturnValueOnce(makeChain({ data: [], error: null }))
+      .mockReturnValueOnce(eventClock()); // the Event's zone
 
     await expect(
       svc.scheduleGroup(
@@ -2921,7 +2926,8 @@ describe('scheduleGroup', () => {
       .mockReturnValueOnce(
         makeChain({ data: [{ id: 'l1', name: 'L1', sort_order: 0 }], error: null }),
       ) // lices
-      .mockReturnValueOnce(occupantsChain); // occupants
+      .mockReturnValueOnce(occupantsChain) // occupants
+      .mockReturnValueOnce(eventClock()); // the Event's zone
     const res = await svc.scheduleGroup(
       'event-1',
       {
@@ -2967,6 +2973,7 @@ describe('scheduleGroup', () => {
         makeChain({ data: [{ id: 'l1', name: 'L1', sort_order: 0 }], error: null }),
       ) // lices
       .mockReturnValueOnce(makeChain({ data: [], error: null })) // occupants
+      .mockReturnValueOnce(eventClock()) // the Event's zone
       .mockReturnValueOnce(
         makeChain({
           data: [
@@ -3033,6 +3040,7 @@ describe('scheduleGroup', () => {
         makeChain({ data: [{ id: 'l1', name: 'L1', sort_order: 0 }], error: null }),
       ) // lices
       .mockReturnValueOnce(makeChain({ data: [], error: null })) // occupants
+      .mockReturnValueOnce(eventClock()) // the Event's zone
       .mockReturnValueOnce(makeChain({ data: null, error: null })) // update r1
       .mockReturnValueOnce(makeChain({ data: null, error: null })); // update r2
 
@@ -3058,7 +3066,8 @@ describe('scheduleGroup', () => {
       .mockReturnValueOnce(
         makeChain({ data: [{ id: 'l1', name: 'L1', sort_order: 0 }], error: null }),
       ) // lices
-      .mockReturnValueOnce(makeChain({ data: [], error: null })); // occupants
+      .mockReturnValueOnce(makeChain({ data: [], error: null })) // occupants
+      .mockReturnValueOnce(eventClock()); // the Event's zone
 
     await expect(
       svc.scheduleGroup(

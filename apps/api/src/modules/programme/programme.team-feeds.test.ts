@@ -42,6 +42,7 @@ function makeService(matches: SupabaseRow[]) {
       rows: [{ event_id: 'event-1', config_json: { matchGapSeconds: 0, minRestMinutes: 0 } }],
     },
     matches: { rows: matches },
+    events: { rows: [{ id: 'event-1', start_date: '2026-11-28', timezone: 'Europe/Paris' }] },
     lices: {
       rows: [
         { id: 'l1', name: 'Piste 1', sort_order: 0, event_id: 'event-1' },

@@ -25,14 +25,19 @@ const bout = (id: string, over: SupabaseRow = {}): SupabaseRow => ({
   ...over,
 });
 
-function refan(rows: SupabaseRow[], body: { pinned?: true } = {}) {
+function refan(
+  rows: SupabaseRow[],
+  body: { pinned?: true; startTime?: string } = {},
+  others: SupabaseRow[] = [],
+) {
   const supabase = mockSupabase({
     event_programme_configs: {
       rows: [{ event_id: 'event-1', config_json: { matchGapSeconds: 0, minRestMinutes: 0 } }],
     },
-    matches: { rows },
+    matches: { rows: [...rows, ...others] },
     phases: { rows: [{ id: 'phase-1', type: 'swiss', tournament_id: 't-1' }] },
     lices: { rows: [{ id: 'l1', name: 'Piste 1', sort_order: 0, event_id: 'event-1' }] },
+    events: { rows: [{ id: 'event-1', start_date: '2026-12-19', timezone: 'America/New_York' }] },
   });
   const placement = { placeMatches: vi.fn(() => Promise.resolve()) };
   const service = new ProgrammeService(supabase as never, {} as never, placement as never);
@@ -79,5 +84,23 @@ describe('scheduleGroup with bouts that have started', () => {
     ]);
     await expect(answer).rejects.toMatchObject({ response: { code: 'bout_started', count: 1 } });
     expect(placement.placeMatches).not.toHaveBeenCalled();
+  });
+});
+
+describe('scheduleGroup and the other bouts of the pistes', () => {
+  const other = (id: string, scheduledAt: string) =>
+    bout(id, { lice_id: 'l1', scheduled_at: scheduledAt });
+
+  it("goes after the day's own bouts, and does not follow those of another day", async () => {
+    // New York is UTC-5: 02:00Z on the 20th is still the evening of the 19th.
+    const evening = other('evening', '2026-12-20T02:00:00.000Z');
+    const sunday = other('sunday', '2026-12-20T15:00:00.000Z');
+    const body = { startTime: '2026-12-19T15:00:00.000Z' };
+    expect((await refan([bout('m1')], body, [sunday]).answer).scheduled).toEqual([
+      { matchId: 'm1', liceId: 'l1', scheduledAt: '2026-12-19T15:00:00.000Z' },
+    ]);
+    expect((await refan([bout('m1')], body, [sunday, evening]).answer).scheduled).toEqual([
+      { matchId: 'm1', liceId: 'l1', scheduledAt: '2026-12-20T02:10:00.000Z' },
+    ]);
   });
 });
