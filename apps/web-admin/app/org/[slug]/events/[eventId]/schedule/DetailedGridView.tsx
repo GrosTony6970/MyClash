@@ -1,7 +1,13 @@
 'use client';
 
 import type { PointerEvent as ReactPointerEvent } from 'react';
-import { MIN_LICE_COL_PX, SLOT_HEIGHT_PX, TIME_LABEL_COL_PX } from '@myclash/schedule-core';
+import {
+  LICE_HEADER_HEIGHT_PX,
+  MIN_LICE_COL_PX,
+  SLOT_HEIGHT_PX,
+  TIME_LABEL_COL_PX,
+  VENUE_HEADER_HEIGHT_PX,
+} from '@myclash/schedule-core';
 import { DetailedBlockBars, type DetailedBar } from './DetailedBlockBars';
 import { DetailedHeaderBands } from './DetailedHeaderBands';
 import { DetailedMatchCards } from './DetailedMatchCards';
@@ -98,6 +104,7 @@ export function DetailedGridView({
         className="relative grid w-full"
         style={{
           gridTemplateColumns: `${TIME_LABEL_COL_PX}px repeat(${visibleLices.length}, minmax(${MIN_LICE_COL_PX}px, 1fr))`,
+          gridTemplateRows: `${VENUE_HEADER_HEIGHT_PX}px ${LICE_HEADER_HEIGHT_PX}px`,
           gridAutoRows: `${SLOT_HEIGHT_PX}px`,
         }}
       >

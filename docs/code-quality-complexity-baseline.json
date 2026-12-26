@@ -522,7 +522,7 @@
     "apps/web-admin/app/org/[slug]/events/[eventId]/schedule/BlockGridView.tsx:120",
     "apps/web-admin/app/org/[slug]/events/[eventId]/schedule/BlockGridView.tsx:338",
     "apps/web-admin/app/org/[slug]/events/[eventId]/schedule/DetailedBlockBars.tsx:39",
-    "apps/web-admin/app/org/[slug]/events/[eventId]/schedule/DetailedGridView.tsx:65",
+    "apps/web-admin/app/org/[slug]/events/[eventId]/schedule/DetailedGridView.tsx:71",
     "apps/web-admin/app/org/[slug]/events/[eventId]/schedule/DetailedHeaderBands.tsx:31",
     "apps/web-admin/app/org/[slug]/events/[eventId]/schedule/DetailedMatchCards.tsx:48",
     "apps/web-admin/app/org/[slug]/events/[eventId]/schedule/DetailedRunHeaders.tsx:34",

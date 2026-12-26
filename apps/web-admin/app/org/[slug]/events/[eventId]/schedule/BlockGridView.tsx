@@ -400,6 +400,7 @@ export function BlockGridView({
         className="relative grid w-full"
         style={{
           gridTemplateColumns: `${TIME_LABEL_COL_PX}px repeat(${lices.length}, minmax(${MIN_LICE_COL_PX}px, 1fr))`,
+          gridTemplateRows: `${VENUE_HEADER_HEIGHT_PX}px ${LICE_HEADER_HEIGHT_PX}px`,
           gridAutoRows: `${slotHeightPx}px`,
         }}
       >
