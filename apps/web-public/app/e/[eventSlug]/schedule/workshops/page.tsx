@@ -68,6 +68,7 @@ export default async function WorkshopSchedulePage({ params }: Props) {
           <UnlistedWorkshops
             heading={tr('publicApp.eventHome.schedule.venueTbc')}
             workshops={schedule.unplaced}
+            clock={{ tz, locale }}
             t={tr}
           />
         </div>

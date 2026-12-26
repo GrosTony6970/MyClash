@@ -1,5 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { dayChipLabel, dayHeading, eventDay, eventDays, onEventDay } from './schedule-days';
+import {
+  dayChipLabel,
+  dayHeading,
+  eventDay,
+  eventDays,
+  onEventDay,
+  shownDay,
+} from './schedule-days';
 
 /**
  * The guest schedule's days (quick win F2). A bout at 00:30 in Paris on Sunday
@@ -72,5 +79,18 @@ describe('the words for a day', () => {
   it('names the day of the key in the heading', () => {
     expect(dayHeading('2027-03-14', 'en')).toBe('Sunday 14 March');
     expect(dayHeading('2027-03-14', 'fr')).toBe('dimanche 14 mars');
+  });
+});
+
+describe('shownDay', () => {
+  it('is the day tapped while it has a chip', () => {
+    expect(shownDay('2027-05-23', ['2027-05-22', '2027-05-23'])).toBe('2027-05-23');
+    expect(shownDay('all', ['2027-05-22', '2027-05-23'])).toBe('all');
+  });
+
+  it('is every day once a new read leaves the day empty, or a single day', () => {
+    expect(shownDay('2027-05-23', ['2027-05-22', '2027-05-24'])).toBe('all');
+    expect(shownDay('2027-05-23', ['2027-05-22'])).toBe('all');
+    expect(shownDay('2027-05-22', ['2027-05-22'])).toBe('all');
   });
 });

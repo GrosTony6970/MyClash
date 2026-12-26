@@ -40,12 +40,19 @@ import { sideColorsForTokens } from '@myclash/ui';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { useI18n } from '@myclash/next-i18n/client';
-import { dayChipLabel, dayHeading, eventDay, eventDays, onEventDay } from './schedule-days';
+import {
+  dayChipLabel,
+  dayHeading,
+  eventDay,
+  eventDays,
+  onEventDay,
+  shownDay,
+} from './schedule-days';
 import { ScheduleNotShown, type NotShownReason } from './ScheduleNotShown';
 import { endGuestSession } from '@/lib/phone-alerts';
 import { ScheduleUpdatedBadge } from '@/components/me/ScheduleUpdatedBadge';
 import { useMySchedule } from '@/components/me/use-my-schedule';
-import { unknownCaller, type UnknownCaller } from '@/components/me/workshop-booking';
+import { useUnknownCaller } from '@/components/me/use-unknown-caller';
 import { refereeRoleLabel } from '@/components/me/referee-role';
 
 type TranslateFn = (key: string, vars?: Record<string, string | number>) => string;
@@ -191,10 +198,7 @@ function MySchedule() {
 
   // The schedule, the phone's copy of it, or why there is none: ONE reader (`useMySchedule`).
   const mine = useMySchedule<PersonSchedule>(eventSlug);
-  // The server knows nobody here: a visitor, or an account with no row at this
-  // Event, for which "sign in" would be false. Asked once it has said so.
-  const [unknown, setUnknown] = useState<UnknownCaller | null>(null);
-  const [dayFilter, setDayFilter] = useState<string>('all');
+  const [tappedDay, setTappedDay] = useState<string>('all');
   const [focusMode, setFocusMode] = useState(true);
   // Guest sessions get a persistent banner: claim upgrade + end-session.
   const [isGuest, setIsGuest] = useState(false);
@@ -208,16 +212,7 @@ function MySchedule() {
   }, [apiUrl]);
 
   const signedOut = mine.state === 'signedOut';
-  useEffect(() => {
-    if (!signedOut) return;
-    let left = false;
-    void unknownCaller(apiUrl).then((who) => {
-      if (!left) setUnknown(who);
-    });
-    return () => {
-      left = true;
-    };
-  }, [signedOut, apiUrl]);
+  const unknown = useUnknownCaller(signedOut);
 
   const reason: NotShownReason | null = signedOut
     ? unknown
@@ -262,6 +257,7 @@ function MySchedule() {
   // The chips, the filter and the headings below read a day one way: `schedule-days.ts`.
   const tz = schedule.timezone ?? DEFAULT_EVENT_TIMEZONE;
   const days = eventDays(allItems, tz);
+  const dayFilter = shownDay(tappedDay, days);
   const filtered = onEventDay(allItems, dayFilter, tz);
 
   // Sort by time
@@ -366,7 +362,7 @@ function MySchedule() {
           className="flex gap-2 mb-4 overflow-x-auto pb-1"
         >
           <button
-            onClick={() => setDayFilter('all')}
+            onClick={() => setTappedDay('all')}
             aria-pressed={dayFilter === 'all'}
             className={[
               'flex-shrink-0 px-3 py-1.5 rounded-lg text-sm font-medium border transition-colors',
@@ -381,7 +377,7 @@ function MySchedule() {
           {days.map((day) => (
             <button
               key={day}
-              onClick={() => setDayFilter(day)}
+              onClick={() => setTappedDay(day)}
               aria-pressed={dayFilter === day}
               className={[
                 'flex-shrink-0 px-3 py-1.5 rounded-lg text-sm font-medium border transition-colors',

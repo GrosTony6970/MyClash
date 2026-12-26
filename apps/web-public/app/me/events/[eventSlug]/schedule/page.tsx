@@ -12,11 +12,13 @@ import {
   HubNotFound,
   HubReadFailed,
 } from '@/components/me/EventHubChrome';
+import { NoScheduleHere } from '@/components/me/NoScheduleHere';
 import { ReadFailed } from '@/components/me/ReadFailed';
 import { ScheduleView } from '@/components/me/ScheduleView';
 import { phaseEndKey } from '@/components/me/schedule-model';
 import { useMyEvents, useProgramme } from '@/components/me/hooks';
 import { useMySchedule } from '@/components/me/use-my-schedule';
+import { useUnknownCaller } from '@/components/me/use-unknown-caller';
 import type { ProgrammeContextRow } from '@/components/me/types';
 
 const DEFAULT_TZ = 'Europe/Paris';
@@ -119,7 +121,11 @@ function ScheduleTab({
   const { t } = useI18n();
   const { schedule, state, loading, updatedAt, offline, retry } = useMySchedule(eventId);
   const { blocks } = useProgramme(eventId);
-  if (loading) return <Skeleton className="h-40 w-full rounded-xl" />;
+  const signedOut = state === 'signedOut';
+  const unknown = useUnknownCaller(signedOut);
+  if (signedOut && unknown)
+    return <NoScheduleHere who={unknown} returnTo={`/me/events/${slug}/schedule`} />;
+  if (loading || signedOut) return <Skeleton className="h-40 w-full rounded-xl" />;
   // The Event went hidden from her after the hub listed it (ruling 164): no Retry fixes that.
   if (state === 'notFound') return <HubNotFound />;
   // No schedule and no copy on the phone: say so and offer the retry. It was a skeleton for ever.

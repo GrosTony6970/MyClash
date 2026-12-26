@@ -20,6 +20,15 @@ export function eventDays(items: Array<{ time: string | null }>, tz: string): st
   return [...new Set(days)].sort();
 }
 
+/**
+ * The day shown for the chip tapped. A new read can leave the day with nothing on it: its chip is gone
+ * then, and so are all of them when one day is left, so the page shows every day again. The tap is
+ * kept: the day comes back with its items.
+ */
+export function shownDay(tapped: string, days: readonly string[]): string {
+  return days.length > 1 && days.includes(tapped) ? tapped : 'all';
+}
+
 /** The items under one chip: all of them for "all", else those of that day. */
 export function onEventDay<T extends { time: string | null }>(
   items: T[],
