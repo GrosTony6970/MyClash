@@ -14,17 +14,46 @@
  */
 
 import Link from 'next/link';
+import { useMemo } from 'react';
 import { isLiveStatus, placementLabel, type HubLice } from '@myclash/types';
 import { DuelPill, FreshnessChip, ScoreNumeral, nameOrUnknown } from '@myclash/ui';
 import { liveBoardOf, scoreIdentityOf } from '@myclash/types/screen-board';
 import { useI18n } from '@myclash/next-i18n/client';
-import { useLiveBoard, type LiveMatch } from '../live/use-live-board';
+import { LiveCards, useLiveCards } from '../_components/LiveCards';
+import {
+  useLiveBoard,
+  type LiveLiceState,
+  type LiveMatch,
+  type LiveState,
+} from '../live/use-live-board';
 
 interface Props {
   eventSlug: string;
   /** The SSR lice list — the only place the venue/area labels come from. */
   lices: HubLice[];
 }
+
+interface PisteInPlay {
+  lice: LiveLiceState['lice'];
+  match: LiveMatch;
+}
+
+/** One entry per piste with a bout in play, in the order of the hall. */
+function pistesInPlay(state: LiveState | null): PisteInPlay[] {
+  return (state?.lices ?? [])
+    .flatMap((entry) => {
+      const match = entry.runningMatch;
+      // `isLiveStatus` is belt-and-braces: live-state already promises this
+      // slot only ever holds a running or paused bout, but a reader that
+      // trusts a field name over a status is exactly how scheduled bouts
+      // ended up under a LIVE banner elsewhere.
+      return match && isLiveStatus(match.status) ? [{ lice: entry.lice, match }] : [];
+    })
+    .sort((a, b) => a.lice.sortOrder - b.lice.sortOrder || a.lice.name.localeCompare(b.lice.name));
+}
+
+/** A card is a piste, not a bout: a piste that takes its next bout keeps its card (call N). */
+const pisteOf = (entry: PisteInPlay) => entry.lice.id;
 
 export function NowLiveSection({ eventSlug, lices }: Props) {
   const { t } = useI18n();
@@ -37,16 +66,10 @@ export function NowLiveSection({ eventSlug, lices }: Props) {
   const { state, freshness, landed } = useLiveBoard(eventSlug);
 
   const placements = new Map(lices.map((lice) => [lice.id, lice]));
-  const live = (state?.lices ?? [])
-    .flatMap((entry) => {
-      const match = entry.runningMatch;
-      // `isLiveStatus` is belt-and-braces: live-state already promises this
-      // slot only ever holds a running or paused bout, but a reader that
-      // trusts a field name over a status is exactly how scheduled bouts
-      // ended up under a LIVE banner elsewhere.
-      return match && isLiveStatus(match.status) ? [{ lice: entry.lice, match }] : [];
-    })
-    .sort((a, b) => a.lice.sortOrder - b.lice.sortOrder || a.lice.name.localeCompare(b.lice.name));
+  // Built once a read: the entries keep their identity between two renders (`useLiveCards`).
+  const inPlay = useMemo(() => pistesInPlay(state), [state]);
+  // With the cards that fade out: the message comes after the last one has faded, not over it.
+  const live = useLiveCards(eventSlug, inPlay, pisteOf, landed);
 
   return (
     <section className="mt-6">
@@ -62,18 +85,17 @@ export function NowLiveSection({ eventSlug, lices }: Props) {
           {t('publicApp.display.nowLiveEmpty')}
         </p>
       ) : (
-        <ul className="mt-3 grid gap-3 sm:grid-cols-2">
-          {live.map((entry) => (
+        <LiveCards cards={live} armed={landed} className="mt-3 grid gap-3 sm:grid-cols-2">
+          {(entry) => (
             <LiveCard
-              key={entry.lice.id}
               eventSlug={eventSlug}
               liceName={entry.lice.name}
               placement={placements.get(entry.lice.id) ?? null}
               match={entry.match}
               armed={landed}
             />
-          ))}
-        </ul>
+          )}
+        </LiveCards>
       )}
     </section>
   );
@@ -100,50 +122,48 @@ function LiveCard({
   const identity = scoreIdentityOf(match.id, board);
 
   return (
-    <li>
-      <Link
-        href={`/e/${eventSlug}/lice/${encodeURIComponent(liceName)}/display`}
-        className="flex h-full flex-col rounded-lg border border-danger/40 bg-danger/10 p-4 transition hover:border-accent focus:outline-none focus:ring-2 focus:ring-accent"
-      >
-        <div className="flex items-center justify-between gap-2">
-          <span className="font-display text-lg font-bold">{liceName}</span>
-          {paused ? (
-            <span className="rounded-full bg-surface px-2 py-0.5 text-xs font-bold text-muted">
-              {t('publicApp.live.paused')}
-            </span>
-          ) : (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-danger px-2 py-0.5 text-xs font-bold text-danger-foreground">
-              <span className="h-1.5 w-1.5 motion-safe:animate-pulse rounded-full bg-danger-foreground" />
-              {t('publicApp.live.badge')}
-            </span>
-          )}
-        </div>
-        {where && <span className="mt-0.5 text-sm text-foreground-secondary">{where}</span>}
-        <p className="mt-2 text-sm font-bold text-foreground">{match.roundCode}</p>
-        <p className="mt-0.5 text-sm text-foreground-secondary">
-          {nameOrUnknown(match.redFighterName, 'fighter', t)}{' '}
-          <span className="text-xs text-foreground-secondary">{t('scoring.liveMatch.versus')}</span>{' '}
-          {nameOrUnknown(match.blueFighterName, 'fighter', t)}
-        </p>
-        <p className="mt-1 text-sm font-bold tabular-nums text-foreground">
-          <ScoreNumeral value={board.red} identity={identity} armed={armed} />
-          {' – '}
-          <ScoreNumeral value={board.blue} identity={identity} armed={armed} />
-        </p>
-        {board.pill && (
-          <DuelPill
-            pill={board.pill}
-            t={t}
-            className="mt-0.5 text-xs font-bold text-foreground-secondary"
-          />
+    <Link
+      href={`/e/${eventSlug}/lice/${encodeURIComponent(liceName)}/display`}
+      className="flex h-full flex-col rounded-lg border border-danger/40 bg-danger/10 p-4 transition hover:border-accent focus:outline-none focus:ring-2 focus:ring-accent"
+    >
+      <div className="flex items-center justify-between gap-2">
+        <span className="font-display text-lg font-bold">{liceName}</span>
+        {paused ? (
+          <span className="rounded-full bg-surface px-2 py-0.5 text-xs font-bold text-muted">
+            {t('publicApp.live.paused')}
+          </span>
+        ) : (
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-danger px-2 py-0.5 text-xs font-bold text-danger-foreground">
+            <span className="h-1.5 w-1.5 motion-safe:animate-pulse rounded-full bg-danger-foreground" />
+            {t('publicApp.live.badge')}
+          </span>
         )}
-        {match.tournamentName && (
-          <p className="mt-1 text-xs text-foreground-secondary">{match.tournamentName}</p>
-        )}
-        <span className="mt-2 text-sm font-semibold text-accent">
-          {t('publicApp.display.openDisplay')} →
-        </span>
-      </Link>
-    </li>
+      </div>
+      {where && <span className="mt-0.5 text-sm text-foreground-secondary">{where}</span>}
+      <p className="mt-2 text-sm font-bold text-foreground">{match.roundCode}</p>
+      <p className="mt-0.5 text-sm text-foreground-secondary">
+        {nameOrUnknown(match.redFighterName, 'fighter', t)}{' '}
+        <span className="text-xs text-foreground-secondary">{t('scoring.liveMatch.versus')}</span>{' '}
+        {nameOrUnknown(match.blueFighterName, 'fighter', t)}
+      </p>
+      <p className="mt-1 text-sm font-bold tabular-nums text-foreground">
+        <ScoreNumeral value={board.red} identity={identity} armed={armed} />
+        {' – '}
+        <ScoreNumeral value={board.blue} identity={identity} armed={armed} />
+      </p>
+      {board.pill && (
+        <DuelPill
+          pill={board.pill}
+          t={t}
+          className="mt-0.5 text-xs font-bold text-foreground-secondary"
+        />
+      )}
+      {match.tournamentName && (
+        <p className="mt-1 text-xs text-foreground-secondary">{match.tournamentName}</p>
+      )}
+      <span className="mt-2 text-sm font-semibold text-accent">
+        {t('publicApp.display.openDisplay')} →
+      </span>
+    </Link>
   );
 }

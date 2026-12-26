@@ -188,6 +188,19 @@
     animation: motion-enter 240ms ease-out;
   }
 
+  /* A card that left its list: fades out where it is, and stays unseen until its timer drops it. */
+  @keyframes motion-leave {
+    from {
+      opacity: 1;
+    }
+    to {
+      opacity: 0;
+    }
+  }
+  .motion-leave {
+    animation: motion-leave 240ms ease-out forwards;
+  }
+
   /* A name that arrives on a bracket card: slides in from the left, where the line arrives. */
   @keyframes motion-slide-in {
     from {

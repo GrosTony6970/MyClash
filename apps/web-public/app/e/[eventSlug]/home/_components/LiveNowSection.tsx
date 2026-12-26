@@ -24,9 +24,10 @@ import { FreshnessChip, useClientClock } from '@myclash/ui';
 import { useKeptAt } from '@/components/KeptPageBanner';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { useI18n } from '@myclash/next-i18n/client';
+import { LiveCards, useLiveCards } from '../../_components/LiveCards';
 import { useLiveBoard, type LiveState } from '../../live/use-live-board';
 import { highlightsOf } from '../_lib/live-highlights';
-import type { PublicWorkshop } from '../_lib/public-event-data';
+import type { HighlightMatch, PublicWorkshop } from '../_lib/public-event-data';
 import { liveWorkshops, upcomingWorkshops } from '../_lib/live-workshops';
 import { LiveMatchCard } from './LiveMatchCard';
 import { WorkshopCard } from './WorkshopCard';
@@ -41,6 +42,8 @@ interface Props {
   nowIso: string;
 }
 
+const idOf = (match: HighlightMatch) => match.id;
+
 export function LiveNowSection({ eventSlug, initialState, workshops, tz, nowIso }: Props) {
   const { t, locale } = useI18n();
   const tag = localeToBcp47(locale);
@@ -50,12 +53,16 @@ export function LiveNowSection({ eventSlug, initialState, workshops, tz, nowIso 
   const { state, freshness, landed } = useLiveBoard(eventSlug, initialState);
   // In a page the phone kept, the server's picture holds old scores (ruling 1761).
   const old = useKeptAt() !== null && !landed;
-  const highlights = highlightsOf(state);
+  // Built once a read: the cards keep their identity between two renders (`useLiveCards`).
+  const highlights = useMemo(() => highlightsOf(state), [state]);
 
   // Paused counts as live: the fighters are on the strip waiting to resume,
   // and dropping the card made pistes blink off the board on every halt.
-  const liveMatches = highlights.filter((m) => isLiveStatus(m.status));
-  const upcomingMatches = highlights.filter((m) => m.status === 'scheduled').slice(0, 5);
+  const playing = highlights.filter((m) => isLiveStatus(m.status));
+  const scheduled = highlights.filter((m) => m.status === 'scheduled').slice(0, 5);
+  // With the cards that fade out: the block goes after its last card has faded, not under it.
+  const liveCards = useLiveCards(eventSlug, playing, idOf, landed);
+  const upcomingCards = useLiveCards(eventSlug, scheduled, idOf, landed);
 
   // ── Workshops: derive live / upcoming off the shared clock. ───────────────────
   const { nowMs: clock } = useClientClock(apiUrl);
@@ -63,8 +70,8 @@ export function LiveNowSection({ eventSlug, initialState, workshops, tz, nowIso 
   const liveWs = useMemo(() => liveWorkshops(workshops, nowMs), [workshops, nowMs]);
   const upcomingWs = useMemo(() => upcomingWorkshops(workshops, nowMs), [workshops, nowMs]);
 
-  const hasLive = liveMatches.length > 0 || liveWs.length > 0;
-  const hasUpcoming = upcomingMatches.length > 0 || upcomingWs.length > 0;
+  const hasLive = liveCards.length > 0 || liveWs.length > 0;
+  const hasUpcoming = upcomingCards.length > 0 || upcomingWs.length > 0;
   if (!hasLive && !hasUpcoming) return null;
 
   return (
@@ -82,20 +89,21 @@ export function LiveNowSection({ eventSlug, initialState, workshops, tz, nowIso 
               <FreshnessChip freshness={freshness} t={t} quietWhenLive />
             </div>
           )}
-          {old && liveMatches.length > 0 && (
+          {old && liveCards.length > 0 && (
             <p className="text-sm text-foreground-secondary">{t('publicApp.noNetwork.live')}</p>
           )}
-          <div className="flex flex-col gap-3" data-live-score={landed ? undefined : ''}>
-            {(old ? [] : liveMatches).map((m) => (
-              <LiveMatchCard
-                key={m.id}
-                match={m}
-                href={`/e/${eventSlug}/match/${m.id}`}
-                armed={landed}
-                pausedLabel={m.status === 'paused' ? t('publicApp.live.paused') : null}
-                t={t}
-              />
-            ))}
+          <div data-live-score={landed ? undefined : ''}>
+            <LiveCards cards={old ? [] : liveCards} armed={landed} className="flex flex-col gap-3">
+              {(m) => (
+                <LiveMatchCard
+                  match={m}
+                  href={`/e/${eventSlug}/match/${m.id}`}
+                  armed={landed}
+                  pausedLabel={m.status === 'paused' ? t('publicApp.live.paused') : null}
+                  t={t}
+                />
+              )}
+            </LiveCards>
           </div>
           {liveWs.length > 0 && (
             <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -110,7 +118,7 @@ export function LiveNowSection({ eventSlug, initialState, workshops, tz, nowIso 
               ))}
             </div>
           )}
-          {liveMatches.length > 0 && (
+          {liveCards.length > 0 && (
             <Link
               href={`/e/${eventSlug}/live`}
               className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-accent hover:text-accent-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
@@ -126,10 +134,9 @@ export function LiveNowSection({ eventSlug, initialState, workshops, tz, nowIso 
           <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted">
             {t('publicApp.eventHome.scheduleHighlights')}
           </h2>
-          <div className="flex flex-col gap-2">
-            {upcomingMatches.map((m) => (
+          <LiveCards cards={upcomingCards} armed={landed} className="flex flex-col gap-2">
+            {(m) => (
               <Link
-                key={m.id}
                 href={`/e/${eventSlug}/match/${m.id}`}
                 className="block rounded-xl border border-border bg-surface px-4 py-3 shadow-sm transition-colors hover:border-muted focus:outline-none focus:ring-2 focus:ring-accent/40"
               >
@@ -157,8 +164,8 @@ export function LiveNowSection({ eventSlug, initialState, workshops, tz, nowIso 
                   )}
                 </div>
               </Link>
-            ))}
-          </div>
+            )}
+          </LiveCards>
           {upcomingWs.length > 0 && (
             <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
               {upcomingWs.map((w) => (

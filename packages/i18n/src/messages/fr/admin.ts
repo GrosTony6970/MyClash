@@ -2677,8 +2677,12 @@ export const admin = {
       toastSample: 'Modifications enregistrées',
       bulkBarUsage: 'La barre des lignes sélectionnées monte · 200 ms',
       bulkBarSample: '3 lignes sélectionnées',
-      enterUsage: 'Un nouvel échange de la liste apparaît en fondu et monte · 240 ms',
+      enterUsage:
+        'Un nouvel échange ou une nouvelle carte en direct apparaît en fondu et monte · 240 ms',
       enterSample: '#6 Camille Arnaud +1',
+      leaveUsage:
+        'Une carte en direct qui a quitté sa liste disparaît en fondu, sur place · 240 ms',
+      leaveSample: 'Camille Arnaud 5 – 3 Noé Lambert',
       slideInUsage: 'Un nom qui arrive sur une carte du tableau glisse depuis la gauche · 320 ms',
       slideInSample: 'Camille Arnaud',
       stampUsage: "Le score du nouveau vainqueur d'un combat du tableau se pose · 140 ms",

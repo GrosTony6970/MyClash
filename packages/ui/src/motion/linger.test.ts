@@ -44,8 +44,29 @@ describe('advanceLinger', () => {
 
     expect(shown(advance(advance(null, [a, b, c]), [b, c]))).toEqual(['a-', 'b', 'c']);
     expect(shown(advance(advance(null, [a, b, c, d]), [a, d]))).toEqual(['a', 'b-', 'c-', 'd']);
-    // The card before it moved, and a new one came: it stays behind the card it followed.
-    expect(shown(advance(advance(null, [a, b, c]), [c, a, e]))).toEqual(['c', 'a', 'b-', 'e']);
+    // The card before it moved: it stays behind the card it followed.
+    expect(shown(advance(advance(null, [a, b, c]), [c, a]))).toEqual(['c', 'a', 'b-']);
+  });
+
+  it('keeps nobody when a new card arrives at the same paint (ruling 1820)', () => {
+    const replaced = advance(advance(null, [a, b, c]), [d, b, c]);
+
+    expect(shown(replaced)).toEqual(['d', 'b', 'c']);
+    expect(replaced.beat).toBe(0);
+  });
+
+  it('drops a card that is leaving when a new card arrives (ruling 1820)', () => {
+    const leaving = advance(advance(null, [a, b, c]), [b, c]);
+    const joined = advance(leaving, [b, c, d]);
+
+    expect(shown(joined)).toEqual(['b', 'c', 'd']);
+    expect(dropLeaving(joined, leaving.beat)).toBe(joined);
+  });
+
+  it('does not take a card that comes back for a new one', () => {
+    const leaving = advance(advance(null, [a, b, c]), [b, c]);
+
+    expect(shown(advance(leaving, [a, c]))).toEqual(['a', 'b-', 'c']);
   });
 
   it('keeps the last card of a list', () => {

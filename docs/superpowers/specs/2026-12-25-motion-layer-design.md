@@ -1,6 +1,6 @@
 # The motion layer: five moments that move — design
 
-Date: 2026-12-25. Status: **approved by the operator on 2026-12-25** ("Yes design approved"); not built. Rulings 1801 to 1819
+Date: 2026-12-25. Status: **approved by the operator on 2026-12-25** ("Yes design approved"); not built. Rulings 1801 to 1820
 (`docs/notes/quick-wins-2026-10-08.md`; the block 1801 to 1899 belongs to this track). First of four
 pieces of the track "motion and moments": the motion layer, the ceremony screen, the "My Event"
 recap, replay and share a bout. Each piece has its own design. This one comes first because the
@@ -290,7 +290,9 @@ bytes; the pad's budget in `pnpm perf:bundle` is the check.
   list of the Event's screen (`display/NowLiveSection.tsx`).
 - **What:** a card that was not there at the last paint plays the entrance. A card that left stays
   for the exit, cannot be clicked or focused while it leaves, is hidden from a screen reader, then
-  goes. The cards around it glide to close or open the gap.
+  goes. The cards around it glide to close or open the gap. A card stays for its exit only when no new
+  card arrives in the same list: a card that is replaced goes at once, and the new one fades in at its
+  place (ruling 1820).
 - **The Event's screen is keyed by piste, the Event's home by bout.** On the Event's screen a
   card is a piste in play: it enters when the piste gets a bout in play and leaves when it has none.
   A piste that goes from one bout straight to the next keeps its card, and the card's content

@@ -37,8 +37,13 @@ function lingerers<T>(
   here: ReadonlyMap<string, unknown>,
   input: LingerInput<T>,
 ) {
+  const known = new Set(memory.shown.map(({ item }) => input.idOf(item)));
+  // A new card takes the place of one that goes, or of one that is leaving. Both on the screen at once
+  // would make the list a card longer for the exit alone (ruling 1820).
+  const arrived = [...here.keys()].some((id) => !known.has(id));
   // Armed at the paint before too: the first landed read is drawn still (call O).
-  if (!input.armed || !memory.armed) return { staying: new Set<Lingering<T>>(), started: false };
+  if (!input.armed || !memory.armed || arrived)
+    return { staying: new Set<Lingering<T>>(), started: false };
   const gone = memory.shown.filter(({ item }) => !here.has(input.idOf(item)));
   const newlyGone = gone.filter(({ leaving }) => !leaving);
   const started = newlyGone.length > 0 && newlyGone.length <= CATCH_UP_LIMIT;

@@ -17,6 +17,15 @@ export function MotionDemo() {
       <div className="grid gap-4 md:grid-cols-3">
         <EntranceSpecimens />
         <Specimen
+          label={LEAVE}
+          usage={t('admin.designSystem.motionDemo.leaveUsage')}
+          sample={
+            <PlayedSample name={LEAVE}>
+              {t('admin.designSystem.motionDemo.leaveSample')}
+            </PlayedSample>
+          }
+        />
+        <Specimen
           label={STAMP}
           usage={t('admin.designSystem.motionDemo.stampUsage')}
           sample={
@@ -91,6 +100,7 @@ function EntranceSpecimens() {
 }
 
 const CARD = 'rounded-md border border-border bg-surface px-3 py-2 text-sm text-foreground';
+const LEAVE = 'motion-leave';
 const STAMP = 'motion-stamp';
 /** The winner's score, as a bracket card draws it. */
 const SCORE =

@@ -86,8 +86,9 @@ export function useGlide(
 }
 
 /**
- * The items, plus those that have just left, marked `leaving` for the length of the exit. Under
- * "less motion" nobody lingers: a card that leaves is gone at that same paint.
+ * The items, plus those that have just left, marked `leaving` for the length of the exit. Nobody
+ * lingers beside a new card: one that is replaced is gone at that same paint (ruling 1820). Under
+ * "less motion" nobody lingers at all.
  *
  * The contract: an item keeps its identity (`===`) between two renders of the same data. Hand over
  * the list as the read gave it, or build it in a `useMemo`. A caller that builds new objects at each
