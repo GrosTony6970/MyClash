@@ -778,10 +778,11 @@ function AssignmentsTab({
       const r = await postPoolMove(dragged, liceId, blockStartIso);
       // Rollback IS a refetch, on the refused path as much as the accepted one:
       // the card is already drawn where the operator dropped it.
+      await loadBoard();
+      // After the read, which clears the line: said before it, a refused drop only jumped back.
       if (!r.ok) {
         setError(failureMessage(r, t, t('organizer.refereesPage.assignmentLoadFailed')));
       }
-      await loadBoard();
     } finally {
       setRunning(false);
     }
