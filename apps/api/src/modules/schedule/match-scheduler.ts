@@ -143,12 +143,6 @@ export interface ScheduledMatch {
 
 export interface ScheduleResult {
   scheduledMatches: ScheduledMatch[];
-  /** Load per Lice: { liceId → matchCount } */
-  liceLoad: Record<string, number>;
-  /** Max load imbalance as a percentage (0 = perfectly balanced) */
-  imbalancePercent: number;
-  /** Any matches that could not be scheduled (should be empty) */
-  unscheduled: string[];
 }
 
 // ── Scheduler ─────────────────────────────────────────────────────────────────
@@ -160,7 +154,7 @@ export function scheduleMatches(
 ): ScheduleResult {
   if (lices.length === 0) throw new Error('At least one Lice is required');
   if (matches.length === 0) {
-    return { scheduledMatches: [], liceLoad: {}, imbalancePercent: 0, unscheduled: [] };
+    return { scheduledMatches: [] };
   }
 
   const midRest = options.midRestMinutes * 60_000; // ms
@@ -179,7 +173,6 @@ export function scheduleMatches(
   const fighterNextFree: Record<string, number> = {};
 
   const scheduledMatches: ScheduledMatch[] = [];
-  const unscheduled: string[] = [];
 
   // Group input into "units" that must land on a single Lice together.
   // With strict affinity, matches sharing a poolId form one unit;
@@ -375,17 +368,5 @@ export function scheduleMatches(
     endOf.set(match.id, end);
   }
 
-  // Compute load balance
-  const liceLoad: Record<string, number> = {};
-  for (const lice of lices) liceLoad[lice.id] = 0;
-  for (const sm of scheduledMatches) {
-    liceLoad[sm.liceId] = (liceLoad[sm.liceId] ?? 0) + 1;
-  }
-
-  const loads = Object.values(liceLoad);
-  const maxLoad = Math.max(...loads);
-  const minLoad = Math.min(...loads);
-  const imbalancePercent = maxLoad > 0 ? Math.round(((maxLoad - minLoad) / maxLoad) * 100) : 0;
-
-  return { scheduledMatches, liceLoad, imbalancePercent, unscheduled };
+  return { scheduledMatches };
 }

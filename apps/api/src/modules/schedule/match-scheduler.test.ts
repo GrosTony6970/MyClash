@@ -6,6 +6,13 @@ import {
   type SchedulerLice,
 } from './match-scheduler';
 
+/** How many bouts each Lice that has some was given. */
+function boutsPerLice({ scheduledMatches }: ReturnType<typeof scheduleMatches>): number[] {
+  const load = new Map<string, number>();
+  for (const { liceId } of scheduledMatches) load.set(liceId, (load.get(liceId) ?? 0) + 1);
+  return [...load.values()];
+}
+
 // ── Fixtures ──────────────────────────────────────────────────────────────────
 
 const START = '2026-04-25T09:00:00.000Z';
@@ -157,7 +164,6 @@ describe('scheduleMatches', () => {
       transitionMinutes: 2,
     });
     expect(result.scheduledMatches).toHaveLength(8);
-    expect(result.unscheduled).toHaveLength(0);
   });
 
   it('assigns each match a scheduledAt timestamp', () => {
@@ -275,7 +281,7 @@ describe('scheduleMatches', () => {
     });
 
     expect(result.scheduledMatches).toHaveLength(28);
-    expect(result.imbalancePercent).toBeLessThanOrEqual(5);
+    expect(boutsPerLice(result)).toEqual([7, 7, 7, 7]);
   });
 
   it('single Lice: all matches on that Lice', () => {
@@ -290,7 +296,6 @@ describe('scheduleMatches', () => {
     for (const sm of result.scheduledMatches) {
       expect(sm.liceId).toBe('lice-1');
     }
-    expect(result.imbalancePercent).toBe(0);
   });
 
   // ── Timestamps are ordered ────────────────────────────────────────────────
@@ -319,25 +324,12 @@ describe('scheduleMatches', () => {
       transitionMinutes: 2,
     });
     expect(result.scheduledMatches).toHaveLength(0);
-    expect(result.imbalancePercent).toBe(0);
   });
 
   it('throws when no Lices provided', () => {
     expect(() =>
       scheduleMatches(makeMatches(4), [], { midRestMinutes: 10, transitionMinutes: 2 }),
     ).toThrow('Lice');
-  });
-
-  it('liceLoad tracks match count per Lice', () => {
-    const matches = makeMatches(4);
-    const lices = makeLices(2);
-    const result = scheduleMatches(matches, lices, {
-      startTime: START,
-      midRestMinutes: 10,
-      transitionMinutes: 2,
-    });
-    const totalLoad = Object.values(result.liceLoad).reduce((s, n) => s + n, 0);
-    expect(totalLoad).toBe(4);
   });
 
   // ── Pool affinity (slice 4) ────────────────────────────────────────────────
@@ -652,8 +644,7 @@ describe('scheduleMatches', () => {
       });
 
       // With no pool grouping, load should be balanced across the 2 Lices.
-      const loads = Object.values(result.liceLoad);
-      expect(loads.every((n) => n === 2)).toBe(true);
+      expect(boutsPerLice(result)).toEqual([2, 2]);
     });
 
     it('defaults to strict pool affinity (no opt-in required)', () => {
@@ -829,7 +820,6 @@ describe('scheduleMatches — bracket-branch affinity', () => {
       transitionMinutes: 2,
     });
     expect(result.scheduledMatches).toHaveLength(7);
-    expect(result.unscheduled).toHaveLength(0);
   });
 
   it('seeds a lice from liceBusyUntil so a group appends after occupants', () => {

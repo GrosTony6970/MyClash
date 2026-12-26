@@ -12,12 +12,9 @@ import { buildMatchScoringHref, STAFF_APP_PREFIX } from '../pools/_tabs/build-sc
  * click. Same-origin via Traefik `/scoring/*` avoids the dev-cert
  * prompt that blocks cross-origin staff.myclash.fr.
  */
-export function openMatchScoring(slug: string, eventId: string, matchId: string): void {
+export function openMatchScoring(matchId: string): void {
   // Full-bleed external display (no admin shell), opened as a popup
-  // from the scoring pad. `slug`/`eventId` are no longer needed for the
-  // display URL but kept in the signature for call-site compatibility.
-  void slug;
-  void eventId;
+  // from the scoring pad.
   const scoreboardHref = `/display/${matchId}`;
   const href = buildMatchScoringHref(
     STAFF_APP_PREFIX,

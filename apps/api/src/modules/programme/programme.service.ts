@@ -688,7 +688,6 @@ export class ProgrammeService {
 
     let matchesScheduled = 0;
     // Workshops are no longer scheduled by the programme generator (own board).
-    const workshopSessionsCreated = 0;
     const warnings: BlockWarning[] = [];
     const blockDiagnostics: BlockDiagnostic[] = [];
     // Sequential, no-overlap pack: sweep each day's blocks by start time
@@ -1033,7 +1032,7 @@ export class ProgrammeService {
     // Call 6: a round's Pools bar that starts before the round before it ends, as Generate left
     // the bars (the times it just wrote, else the stored ones). A warning; nothing is refused.
     warnings.push(...poolRoundOverlapWarnings(poolBarsAfter(blocksData ?? [], realizedTimes)));
-    return { matchesScheduled, workshopSessionsCreated, warnings, blockDiagnostics };
+    return { matchesScheduled, warnings, blockDiagnostics };
   }
 
   // ── Move a single fixed block (slice 5: drag in the grid) ──────────────────
@@ -1374,8 +1373,6 @@ export class ProgrammeService {
     userId: string,
   ): Promise<{
     scheduled: Array<{ matchId: string; liceId: string; scheduledAt: string }>;
-    imbalancePercent: number;
-    unscheduled: string[];
   }> {
     await this.assertWriter(eventId, userId);
     return this.scheduleGroupUnchecked(eventId, dto);
@@ -1395,11 +1392,9 @@ export class ProgrammeService {
     dto: ScheduleGroupDto,
   ): Promise<{
     scheduled: Array<{ matchId: string; liceId: string; scheduledAt: string }>;
-    imbalancePercent: number;
-    unscheduled: string[];
   }> {
     if (dto.matchIds.length === 0 || dto.liceIds.length === 0) {
-      return { scheduled: [], imbalancePercent: 0, unscheduled: dto.matchIds };
+      return { scheduled: [] };
     }
 
     // Each bout is spaced at its own planned length (`resolveMatchLengths`, below),
@@ -1605,8 +1600,6 @@ export class ProgrammeService {
         liceId: sm.liceId,
         scheduledAt: sm.scheduledAt,
       })),
-      imbalancePercent: result.imbalancePercent,
-      unscheduled: result.unscheduled,
     };
   }
 

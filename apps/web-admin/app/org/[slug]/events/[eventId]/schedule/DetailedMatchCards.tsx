@@ -39,8 +39,6 @@ interface Props {
   readOnly: boolean;
   onFree: (matchIds: string[]) => void;
   savingMatchId: string | null;
-  slug: string;
-  eventId: string;
   onDragStart: (payload: DragPayload) => void;
   onDragEnd: () => void;
 }
@@ -55,8 +53,6 @@ export function DetailedMatchCards({
   readOnly,
   onFree,
   savingMatchId,
-  slug,
-  eventId,
   onDragStart,
   onDragEnd,
 }: Props) {
@@ -83,7 +79,7 @@ export function DetailedMatchCards({
             onClick={(e) => {
               if (!(e.ctrlKey || e.metaKey)) return;
               e.preventDefault();
-              openMatchScoring(slug, eventId, m.id);
+              openMatchScoring(m.id);
             }}
             className={[
               'rounded text-xs font-medium px-1 flex items-center cursor-grab active:cursor-grabbing overflow-hidden z-10 border',

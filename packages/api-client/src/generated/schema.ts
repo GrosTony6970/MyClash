@@ -4576,7 +4576,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    /** Generate match schedule and workshop sessions from saved blocks. Optional dayIndices scopes generation to those days only. */
+    /** Generate the match schedule from the saved blocks. Optional dayIndices scopes generation to those days only. */
     post: operations['ProgrammeController_generate'];
     delete?: never;
     options?: never;

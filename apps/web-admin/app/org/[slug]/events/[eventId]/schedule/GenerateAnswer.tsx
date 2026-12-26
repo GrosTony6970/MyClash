@@ -23,7 +23,6 @@ function AnswerText({
         {ok ? '✓ ' : null}
         {t('organizer.schedulePage.generateToastSummary', {
           matches: result.matchesScheduled,
-          workshops: result.workshopSessionsCreated,
         })}
       </span>
       {nothing && <p className="mt-1">{t('organizer.schedulePage.planner.generatedNothing')}</p>}

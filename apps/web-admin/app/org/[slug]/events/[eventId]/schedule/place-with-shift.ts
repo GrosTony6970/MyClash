@@ -50,9 +50,6 @@ export interface PlaceWithShiftOutput {
   /** Items whose position changed (excluding the dropped one). Caller
    *  uses this to save the moved rows only. */
   shifted: PlaceableItem[];
-  /** True when downward shift overflowed and we fell back to
-   *  upward shift. Indicates that items above the drop point moved. */
-  upwardFallback: boolean;
 }
 
 export function placeWithShift(input: PlaceWithShiftInput): PlaceWithShiftOutput {
@@ -65,7 +62,6 @@ export function placeWithShift(input: PlaceWithShiftInput): PlaceWithShiftOutput
     return {
       items: [...items, { ...dropped, at: dropAt }].sort((a, b) => a.at - b.at),
       shifted: [],
-      upwardFallback: false,
     };
   }
 
@@ -100,7 +96,7 @@ function applyDownwardShift(
     }
     // Items that start at-or-after dropAt — push past the dropped
     // item's tail (plus any earlier cascading pushes).
-    const lastEnd = lastTailAtOrBefore(placed, item.at);
+    const lastEnd = lastTail(placed);
     if (item.at >= lastEnd) {
       placed.push(item);
       continue;
@@ -115,20 +111,13 @@ function applyDownwardShift(
   return {
     items: placed.sort((a, b) => a.at - b.at),
     shifted,
-    upwardFallback: false,
   };
 }
 
-/** Largest tail position (at+length) among the items already placed —
- *  the `at` bound excludes none of them. Used to find where the next
- *  item must start during cascade. Defaults to 0. */
-function lastTailAtOrBefore(placed: PlaceableItem[], at: number): number {
-  let best = 0;
-  for (const it of placed) {
-    const end = it.at + it.length;
-    if (end > best && it.at <= at + 1e9) best = end;
-  }
-  return best;
+/** Largest tail position (at+length) among the items already placed: where
+ *  the next item must start during cascade. Defaults to 0. */
+function lastTail(placed: PlaceableItem[]): number {
+  return Math.max(0, ...placed.map((it) => it.at + it.length));
 }
 
 /** Walk the items above the drop point in reverse, pushing them
@@ -180,7 +169,6 @@ function applyUpwardShift(
   return {
     items: placed.sort((a, b) => a.at - b.at),
     shifted,
-    upwardFallback: true,
   };
 }
 
@@ -221,9 +209,6 @@ export interface PlaceMultiWithShiftOutput {
    *  occupants OR pool matches that didn't already sit at their
    *  computed position). */
   shifted: PlaceableItem[];
-  /** True when downward shift overflowed the grid end and we fell
-   *  back to upward shift. */
-  upwardFallback: boolean;
 }
 
 /**
@@ -243,7 +228,6 @@ export function placeMultiWithShift(input: PlaceMultiWithShiftInput): PlaceMulti
     return {
       items: [...items].sort((a, b) => a.at - b.at),
       shifted: [],
-      upwardFallback: false,
     };
   }
 
@@ -271,7 +255,6 @@ export function placeMultiWithShift(input: PlaceMultiWithShiftInput): PlaceMulti
     return {
       items: final,
       shifted: collectShifted(items, poolPlaced, downward.placed),
-      upwardFallback: false,
     };
   }
 
@@ -282,7 +265,6 @@ export function placeMultiWithShift(input: PlaceMultiWithShiftInput): PlaceMulti
   return {
     items: final,
     shifted: collectShifted(items, poolPlaced, upward.placed),
-    upwardFallback: true,
   };
 }
 

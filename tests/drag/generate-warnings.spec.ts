@@ -41,7 +41,7 @@ test.describe('what the planner has to say of a bar', () => {
   ) => ({
     '/programme/generate': {
       status: 200,
-      json: { matchesScheduled, workshopSessionsCreated: 0, warnings, blockDiagnostics },
+      json: { matchesScheduled, warnings, blockDiagnostics },
     },
   });
   const line = { blockId: COMP_BLOCK, bar, startedMatches: 0, pinnedMatches: 0, licesAvailable: 2 };

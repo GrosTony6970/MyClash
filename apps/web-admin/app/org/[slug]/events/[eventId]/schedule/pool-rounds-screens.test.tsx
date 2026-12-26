@@ -150,8 +150,6 @@ describe('the admin screens of two pool rounds', () => {
     await draw(
       <MatchChip
         match={bout}
-        slug="org"
-        eventId="ev1"
         saving={false}
         onDragStart={() => undefined}
         onDragEnd={() => undefined}

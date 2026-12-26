@@ -1,7 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { SuggestConfig } from '@myclash/types';
-import { matchWindowMs, type TimeWindowMs } from '@myclash/schedule-core';
 import { databaseFailed } from '../../common/database-failed';
 import { READ_PAGE } from '../../common/postgrest-in-list';
 import { readEveryRowInChunks } from '../../common/read-every-row-in-chunks';
@@ -10,7 +9,6 @@ import { readProgrammeSheet } from '../programme/programme-sheet';
 import {
   finalRoundsByPhase,
   matchKind,
-  plannedLengthOf,
   sheetLengthFor,
   type BracketRoundRow,
 } from './planned-length';
@@ -38,16 +36,6 @@ export interface MatchLengthInput {
   phaseId: string;
   /** The Match's own number, which beats the sheet. Null when it has none. */
   plannedDurationOverrideMinutes: number | null;
-}
-
-/** A Match with a time, for the window form. */
-export interface MatchWindowInput extends MatchLengthInput {
-  scheduledAt: string | null;
-}
-
-/** A Match's planned window, plus the length it was built from. */
-export interface MatchWindow extends TimeWindowMs {
-  durationMinutes: number;
 }
 
 interface PhaseRow {
@@ -179,32 +167,6 @@ export async function resolveMatchLengths(
         finalRounds.get(input.phaseId) ?? null,
       );
       return [input.id, sheetLengthFor(kind, sheet, phase.tournament_id)];
-    }),
-  );
-}
-
-/**
- * Each Match's planned window, keyed by Match id. A Match with no time has no
- * window and maps to null — it is planned but not placed.
- *
- * The window is half-open and comes from `matchWindowMs`, which refuses a start
- * it cannot read rather than returning a window that overlaps nothing. Callers
- * that place Matches validate the time before calling, so a throw here is a
- * server fault.
- */
-export async function resolveMatchWindows(
-  db: SupabaseClient,
-  eventId: string,
-  inputs: readonly MatchWindowInput[],
-): Promise<Map<string, MatchWindow | null>> {
-  const lengths = await resolveMatchLengths(db, eventId, inputs);
-  return new Map(
-    inputs.map((input) => {
-      if (input.scheduledAt == null) return [input.id, null];
-      // A length is never missing here — the helper answers for every input —
-      // and a missing one must not read as "no window", which overlaps nothing.
-      const durationMinutes = plannedLengthOf(lengths, input.id);
-      return [input.id, { durationMinutes, ...matchWindowMs(input.scheduledAt, durationMinutes) }];
     }),
   );
 }

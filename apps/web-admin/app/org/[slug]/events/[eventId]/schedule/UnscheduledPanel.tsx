@@ -39,8 +39,6 @@ interface Props {
   onScheduleSelected: () => void;
   /** The Event is archived: the server refuses what "Schedule selected" saves. */
   readOnly: boolean;
-  slug: string;
-  eventId: string;
   /** The one match currently being written, so its chip dims. */
   savingMatchId: string | null;
   onUnscheduleDrop: () => void;
@@ -120,8 +118,6 @@ export function UnscheduledPanel({
   onToggleTicked,
   onScheduleSelected,
   readOnly,
-  slug,
-  eventId,
   savingMatchId,
   onUnscheduleDrop,
   onDragStart,
@@ -267,8 +263,6 @@ export function UnscheduledPanel({
                     <MatchChip
                       key={m.id}
                       match={m}
-                      slug={slug}
-                      eventId={eventId}
                       saving={savingMatchId === m.id}
                       onDragStart={() => onDragStart({ kind: 'match', match: m })}
                       onDragEnd={onDragEnd}

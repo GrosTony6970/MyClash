@@ -52,12 +52,9 @@ export function ProgrammePlanner({
   eventId,
   onGenerateDone,
   onBlocksChanged,
-  topSuggestNonce,
   programmeRefreshKey,
   sheet,
   readOnly,
-  generateScheduleLabel,
-  generateGridLabel,
 }: {
   eventId: string;
   /**
@@ -75,13 +72,6 @@ export function ProgrammePlanner({
    * state instead of going stale.
    */
   onBlocksChanged?: () => void;
-  /**
-   * When this number changes, the planner runs `suggest()`. Lets the
-   * page expose a "Generate schedule" button without lifting the
-   * entire config state out of this component. Increment the nonce
-   * from the parent on click.
-   */
-  topSuggestNonce?: number;
   /**
    * When this number changes, the planner re-runs its block-list
    * mount fetch. Symmetric to onBlocksChanged → gridRefreshKey: the
@@ -102,9 +92,6 @@ export function ProgrammePlanner({
    * and Reset. The rows stay open: an edit of a row is kept on this screen only.
    */
   readOnly: boolean;
-  /** Localised button labels — fall back to English defaults if unset. */
-  generateScheduleLabel?: string;
-  generateGridLabel?: string;
 }) {
   const apiUrl = getPublicApiUrl();
   const { confirm, confirmDialog } = useConfirm();
@@ -295,22 +282,6 @@ export function ProgrammePlanner({
       setSuggesting(false);
     }
   }
-
-  // Top "Generate schedule" button lives in the page header; clicking
-  // it bumps `topSuggestNonce` and we re-run suggest here. The nonce is
-  // compared with the one this mount started from. A "first run" flag used to
-  // stand in for that, and it survived StrictMode's second effect pass, which
-  // then ran Suggest on mount and replaced the saved programme.
-  const mountNonceRef = useRef(topSuggestNonce);
-  useEffect(() => {
-    if (topSuggestNonce === mountNonceRef.current) return;
-    mountNonceRef.current = topSuggestNonce;
-    void confirmAndSuggest();
-    // confirmAndSuggest is intentionally not a dependency — defining it inside the
-    // component changes identity on every render; we just want the nonce
-    // to drive a single call per click.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [topSuggestNonce]);
 
   // ── Save ───────────────────────────────────────────────────────────────────
 
@@ -575,7 +546,7 @@ export function ProgrammePlanner({
         >
           {suggesting
             ? t('organizer.schedulePage.planner.generating')
-            : `✦ ${generateScheduleLabel ?? t('organizer.schedulePage.generateScheduleAction')}`}
+            : `✦ ${t('organizer.schedulePage.generateScheduleAction')}`}
         </button>
       </aside>
 
@@ -729,7 +700,7 @@ export function ProgrammePlanner({
           >
             {generating
               ? t('organizer.schedulePage.planner.generating')
-              : `${generateGridLabel ?? t('organizer.schedulePage.generateGridAction')} →`}
+              : `${t('organizer.schedulePage.generateGridAction')} →`}
           </button>
           <button
             onClick={() => void confirmAndReset()}

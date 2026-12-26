@@ -4,7 +4,7 @@ import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { filtersFor, mockSupabase, selectsFor } from '../../common/testing/supabase-chain';
 import { PROGRAMME_CONFIG_DEFAULTS } from '../programme/dto/programme.dto';
-import { embeddedOne, resolveMatchLengths, resolveMatchWindows } from './match-lengths';
+import { embeddedOne, resolveMatchLengths } from './match-lengths';
 
 /**
  * The seeded double, not canned rows: every read here filters, and the point of
@@ -348,43 +348,5 @@ describe('resolveMatchLengths', () => {
     expect((error as Error).message).toBe(
       'a paged read of bracket matches: query_canceled (57014)',
     );
-  });
-});
-
-describe('resolveMatchWindows', () => {
-  it('builds a half-open window from the resolved length', async () => {
-    const { client } = db({
-      event_programme_configs: { rows: sheetRow({ poolMatchDurationMinutes: 7 }) },
-      phases: { rows: [phase('p1', 'pool')] },
-    });
-
-    const windows = await resolveMatchWindows(client, EVENT, [
-      {
-        id: 'm1',
-        phaseId: 'p1',
-        plannedDurationOverrideMinutes: null,
-        scheduledAt: '2026-06-06T08:00:00.000Z',
-      },
-    ]);
-
-    const start = Date.parse('2026-06-06T08:00:00.000Z');
-    expect(windows.get('m1')).toEqual({
-      durationMinutes: 7,
-      startMs: start,
-      endMs: start + 7 * 60_000,
-    });
-  });
-
-  it('gives a Match with no time no window', async () => {
-    const { client } = db({
-      event_programme_configs: { rows: sheetRow() },
-      phases: { rows: [phase('p1', 'pool')] },
-    });
-
-    const windows = await resolveMatchWindows(client, EVENT, [
-      { id: 'm1', phaseId: 'p1', plannedDurationOverrideMinutes: null, scheduledAt: null },
-    ]);
-
-    expect(windows.get('m1')).toBeNull();
   });
 });

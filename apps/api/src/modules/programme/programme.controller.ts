@@ -165,7 +165,7 @@ export class ProgrammeController {
   @ApiBearerAuth()
   @ApiOperation({
     summary:
-      'Generate match schedule and workshop sessions from saved blocks. Optional dayIndices scopes generation to those days only.',
+      'Generate the match schedule from the saved blocks. Optional dayIndices scopes generation to those days only.',
   })
   @ApiParam({ name: 'eventId', type: 'string', format: 'uuid' })
   async generate(

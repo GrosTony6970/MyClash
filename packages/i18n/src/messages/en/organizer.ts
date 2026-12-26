@@ -3337,7 +3337,7 @@ export const organizer = {
     generateScheduleAction: 'Generate schedule',
     generateGridAction: 'Generate Grid',
     configureAction: 'Configure schedule',
-    generateToastSummary: 'Generated {matches} matches, {workshops} workshops',
+    generateToastSummary: 'Generated {matches} matches',
     generateToastBlockLine: '{scheduled}/{fetched} scheduled on {lices} lice',
     generateToastShowDetails: 'Show per-block details',
     generateToastHideDetails: 'Hide per-block details',

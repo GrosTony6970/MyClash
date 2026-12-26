@@ -44,7 +44,6 @@ interface Props {
   onFree: (matchIds: string[]) => void;
   savingMatchId: string | null;
   slug: string;
-  eventId: string;
 
   runGroups: HeaderRunGroup[];
   onClearRun: (group: HeaderRunGroup) => void;
@@ -81,7 +80,6 @@ export function DetailedGridView({
   onFree,
   savingMatchId,
   slug,
-  eventId,
   runGroups,
   onClearRun,
   bars,
@@ -128,8 +126,6 @@ export function DetailedGridView({
           readOnly={readOnly}
           onFree={onFree}
           savingMatchId={savingMatchId}
-          slug={slug}
-          eventId={eventId}
           onDragStart={onDragStart}
           onDragEnd={onDragEnd}
         />

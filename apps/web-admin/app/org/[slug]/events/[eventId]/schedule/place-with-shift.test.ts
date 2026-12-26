@@ -16,7 +16,6 @@ describe('placeWithShift', () => {
       gridEnd: END,
     });
     expect(result.shifted).toEqual([]);
-    expect(result.upwardFallback).toBe(false);
     const drop = result.items.find((i) => i.id === 'drop')!;
     expect(drop.at).toBe(2);
   });
@@ -28,7 +27,6 @@ describe('placeWithShift', () => {
       dropAt: 2,
       gridEnd: END,
     });
-    expect(result.upwardFallback).toBe(false);
     const drop = result.items.find((i) => i.id === 'drop')!;
     const a = result.items.find((i) => i.id === 'a')!;
     expect(drop.at).toBe(2);
@@ -46,7 +44,6 @@ describe('placeWithShift', () => {
       dropAt: 0,
       gridEnd: END,
     });
-    expect(result.upwardFallback).toBe(false);
     const byId = Object.fromEntries(result.items.map((i) => [i.id, i.at]));
     expect(byId.drop).toBe(0);
     expect(byId.a).toBe(2);
@@ -74,7 +71,6 @@ describe('placeWithShift', () => {
       dropAt: END - 1,
       gridEnd: END,
     });
-    expect(result.upwardFallback).toBe(true);
     const drop = result.items.find((i) => i.id === 'drop')!;
     const tail = result.items.find((i) => i.id === 'tail')!;
     expect(drop.at).toBe(END - 1);
@@ -107,7 +103,6 @@ describe('placeWithShift', () => {
       dropAt: 5,
       gridEnd: END,
     });
-    expect(result.upwardFallback).toBe(false);
     expect(result.items.find((i) => i.id === 'above')!.at).toBe(0);
     expect(result.shifted.map((i) => i.id)).toEqual(['on']);
   });
@@ -123,7 +118,6 @@ describe('placeMultiWithShift', () => {
       dropAt: 10,
       gridEnd: END,
     });
-    expect(result.upwardFallback).toBe(false);
     expect(result.items.map((i) => [i.id, i.at])).toEqual([
       ['p1', 10],
       ['p2', 11],
@@ -139,7 +133,6 @@ describe('placeMultiWithShift', () => {
       dropAt: 10,
       gridEnd: END,
     });
-    expect(result.upwardFallback).toBe(false);
     // Pool occupies slots 10, 11, 12 → existing must start at 13.
     expect(result.items.find((i) => i.id === 'existing')!.at).toBe(13);
   });
@@ -151,7 +144,6 @@ describe('placeMultiWithShift', () => {
       dropAt: 10,
       gridEnd: END,
     });
-    expect(result.upwardFallback).toBe(false);
     // Pool ends at 13; a → 13, b pushes past a (15), c pushes past b (17).
     const byId = Object.fromEntries(result.items.map((i) => [i.id, i.at]));
     expect(byId.a).toBe(13);
@@ -166,7 +158,6 @@ describe('placeMultiWithShift', () => {
       dropAt: END - 2,
       gridEnd: END,
     });
-    expect(result.upwardFallback).toBe(true);
     // Pool sits at END-2 and END-1 → `tail` (was at END-1) can't be
     // pushed past the grid end, so the upward path kicks in.
     // The 'above' item gets pushed up to make room.

@@ -153,7 +153,6 @@ export interface BlockDiagnostic {
 
 export interface GenerateResult {
   matchesScheduled: number;
-  workshopSessionsCreated: number;
   warnings: BlockWarning[];
   /**
    * Per-block summary. Lets the operator see why a competition block

@@ -2204,8 +2204,6 @@ export function ScheduleGrid({
           tickedKeys={tickedKeys}
           onToggleTicked={toggleTicked}
           onScheduleSelected={() => void scheduleSelected()}
-          slug={slug}
-          eventId={eventId}
           savingMatchId={saving}
           onUnscheduleDrop={handleUnscheduleDrop}
           onDragStart={beginDrag}
@@ -2358,7 +2356,6 @@ export function ScheduleGrid({
                   onFree={freeBouts}
                   savingMatchId={saving}
                   slug={slug}
-                  eventId={eventId}
                   runGroups={headerRunsOnActiveDay}
                   // The run's header strip is no form control: its click is closed here.
                   onClearRun={readOnly ? () => undefined : askToClearRun}

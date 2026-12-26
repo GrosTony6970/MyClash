@@ -22,7 +22,6 @@ export default function SchedulePage() {
   const { isReadOnly } = useEventStatus(eventId);
 
   // Bumping these nonces tells the children to act:
-  //   - topSuggestNonce       → planner re-runs `suggest()` (Generate schedule)
   //   - gridRefreshKey        → grid remounts after a Generate Grid run so it
   //                             re-fetches matches + programme blocks (drawer → grid).
   //   - programmeRefreshKey   → planner re-runs its mount fetch after the grid
@@ -31,7 +30,6 @@ export default function SchedulePage() {
   //   - sheetVersion          → grid re-reads, WITHOUT remounting, after the planner
   //                             saves its sheet. The planner is rendered inside the
   //                             grid, so a remount would take away the box being typed in.
-  const [topSuggestNonce, _setTopSuggestNonce] = useState(0);
   const [gridRefreshKey, setGridRefreshKey] = useState(0);
   const [programmeRefreshKey, setProgrammeRefreshKey] = useState(0);
   const [sheetVersion, setSheetVersion] = useState(0);
@@ -49,8 +47,6 @@ export default function SchedulePage() {
   // Toast surfaces the GenerateResult above the grid after a Generate run.
   const [generateToast, setGenerateToast] = useState<GenerateResult | null>(null);
 
-  const generateScheduleLabel = t('organizer.schedulePage.generateScheduleAction');
-  const generateGridLabel = t('organizer.schedulePage.generateGridAction');
   const configureLabel = t('organizer.schedulePage.configureAction');
 
   return (
@@ -117,10 +113,7 @@ export default function SchedulePage() {
               </h2>
               <ProgrammePlanner
                 eventId={eventId}
-                topSuggestNonce={topSuggestNonce}
                 programmeRefreshKey={programmeRefreshKey}
-                generateScheduleLabel={generateScheduleLabel}
-                generateGridLabel={generateGridLabel}
                 onGenerateDone={(result) => {
                   setGridRefreshKey((k) => k + 1);
                   setGenerateToast(result);

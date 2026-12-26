@@ -90,12 +90,12 @@ export function CommitmentCard({
   struck = false,
   conflict,
   isNext,
-  nextLabel = 'Next',
+  nextLabel,
   isLive,
-  liveLabel = 'Live',
+  liveLabel,
   side,
   sideColors,
-  refLabel = 'REF',
+  refLabel,
   refColor,
   roleChip,
   href,
@@ -167,7 +167,7 @@ export function CommitmentCard({
         )}
       </div>
       <div className="flex flex-col items-end justify-center gap-1.5">
-        {kind === 'referee' && (
+        {kind === 'referee' && refLabel && (
           <SkillBadge color={refColor ?? 'slate'} label={refLabel} size="sm" />
         )}
         {roleChip}

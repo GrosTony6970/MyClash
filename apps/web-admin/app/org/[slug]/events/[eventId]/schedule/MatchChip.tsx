@@ -6,8 +6,6 @@ import type { ScheduleMatch } from './schedule-types';
 
 interface Props {
   match: ScheduleMatch;
-  slug: string;
-  eventId: string;
   saving: boolean;
   onDragStart: () => void;
   /** Required, not optional: a chip that starts a drag and never ends it leaves
@@ -23,7 +21,7 @@ interface Props {
  * placed cards on the Detailed view are a different component; this one is only
  * ever rendered in the Unscheduled list.
  */
-export function MatchChip({ match, slug, eventId, saving, onDragStart, onDragEnd }: Props) {
+export function MatchChip({ match, saving, onDragStart, onDragEnd }: Props) {
   const { t } = useI18n();
   // Swiss is neither pool nor bracket: it gets its own badge so an organiser
   // can tell a Swiss round from an elimination round at a glance on the grid.
@@ -39,7 +37,7 @@ export function MatchChip({ match, slug, eventId, saving, onDragStart, onDragEnd
       onClick={(e) => {
         if (!(e.ctrlKey || e.metaKey)) return;
         e.preventDefault();
-        openMatchScoring(slug, eventId, match.id);
+        openMatchScoring(match.id);
       }}
       title={`${match.roundCode || match.matchNumberLabel} · ${t('organizer.schedulePage.grid.ctrlClickHint')}`}
       className={[
