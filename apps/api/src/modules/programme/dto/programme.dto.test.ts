@@ -62,6 +62,34 @@ describe('programmeConfigSchema, the planner sheet', () => {
     expect(programmeConfigSchema.safeParse(sheet).success).toBe(false);
   });
 
+  it.each([
+    'middayBreakMinutes',
+    'poolMatchDurationMinutes',
+    'swissMatchDurationMinutes',
+    'eliminationMatchDurationMinutes',
+    'finalsMatchDurationMinutes',
+    'minRestMinutes',
+    'breakBetweenSessionsMinutes',
+    'refereeMeetingDurationMinutes',
+    'arrivalAndGearCheckMinutes',
+  ])('takes a %s of a day and refuses a longer one', (field) => {
+    expect(programmeConfigSchema.safeParse({ [field]: 1440 }).success).toBe(true);
+    expect(programmeConfigSchema.safeParse({ [field]: 1441 }).success).toBe(false);
+  });
+
+  it("holds a Tournament's own numbers and the count of rows to the same bounds", () => {
+    const row = (i: number, over = {}) => ({
+      tournamentId: `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`,
+      ...over,
+    });
+    const takes = (tournaments: object[]) =>
+      programmeConfigSchema.safeParse({ tournaments }).success;
+    expect(takes([row(1, { minRestMinutes: 1441 })])).toBe(false);
+    expect(takes([row(1, { poolMatchDurationMinutes: 1441 })])).toBe(false);
+    expect(takes(Array.from({ length: 500 }, (_, i) => row(i)))).toBe(true);
+    expect(takes(Array.from({ length: 501 }, (_, i) => row(i)))).toBe(false);
+  });
+
   it('refuses two rows for one Tournament', () => {
     const sheet = {
       tournaments: [

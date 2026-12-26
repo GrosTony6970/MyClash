@@ -1,7 +1,6 @@
 import { BadRequestException, NotFoundException, type Logger } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { addDays, DEFAULT_EVENT_TIMEZONE, isIanaZone } from '@myclash/time';
-import { eachDay } from '@myclash/schedule-core';
 import { databaseFailed } from './database-failed';
 
 /**
@@ -41,8 +40,10 @@ export async function readEventDays(db: SupabaseClient, eventId: string): Promis
   if (error) throw databaseFailed('the read of events', error);
   const row = data as { start_date: string | null; end_date: string | null } | null;
   if (!row) throw new NotFoundException('Event not found');
-  const day = (value: string | null) => value?.slice(0, 10) ?? '';
-  return Math.max(1, eachDay(day(row.start_date), day(row.end_date)).length);
+  // Counted, never listed: a last day typed in year 9999 is a number, not three million dates.
+  const day = (value: string | null) => Date.parse(value?.slice(0, 10) ?? '') / 86_400_000;
+  const days = day(row.end_date) - day(row.start_date) + 1;
+  return Number.isNaN(days) ? 1 : Math.max(1, days);
 }
 
 export interface EventClock {

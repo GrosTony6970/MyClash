@@ -17,21 +17,37 @@ interface Level {
   sheet: SuggestConfig;
 }
 
-/** From the value after `from` to `to`, which is always the last one; none when it is there or past it. */
-function ladder(from: number, to: number, stride: number): number[] {
+/**
+ * From the value after `from` to `to`, which is always the last one; none when it is there or past
+ * it. One at a time: a long rest has hundreds of levels, and the first that fits ends the search.
+ */
+function* ladder(from: number, to: number, stride: number): Generator<number> {
   const down = to < from;
-  const values: number[] = [];
   for (let v = from; down ? v > to : v < to;) {
     v = down ? Math.max(to, v - stride) : Math.min(to, v + stride);
-    values.push(v);
+    yield v;
   }
-  return values;
 }
 
-const numbers =
-  (values: number[], put: (value: number) => Partial<SuggestConfig>) =>
-  (sheet: SuggestConfig): Level[] =>
-    values.map((value) => ({ value, sheet: { ...sheet, ...put(value) } }));
+function* levels(
+  sheet: SuggestConfig,
+  minutes: Iterable<number>,
+  put: (value: number) => Partial<SuggestConfig>,
+): Generator<Level> {
+  for (const value of minutes) yield { value, sheet: { ...sheet, ...put(value) } };
+}
+
+/** The same for an hour of the day. */
+function* hours(
+  sheet: SuggestConfig,
+  minutes: Iterable<number>,
+  field: 'dayStartTime' | 'dayEndTime',
+): Generator<Level> {
+  for (const minute of minutes) {
+    const value = clampedMinToTime(minute);
+    yield { value, sheet: { ...sheet, [field]: value } };
+  }
+}
 
 type Length =
   | 'poolMatchDurationMinutes'
@@ -52,39 +68,36 @@ function shorterBouts(sheet: SuggestConfig, length: Length): Level[] {
 }
 
 /** Each step with its levels, the mildest first, in the order they are proposed (ruling 1856). */
-const STEPS: ReadonlyArray<[FitStep, (sheet: SuggestConfig) => Level[]]> = [
+const STEPS: ReadonlyArray<[FitStep, (sheet: SuggestConfig) => Iterable<Level>]> = [
   [
     'day_start',
-    (sheet) =>
-      ladder(Math.max(EARLIEST_START, hhmmToMinutes(sheet.dayStartTime)), EARLIEST_START, 15).map(
-        (min) => ({
-          value: clampedMinToTime(min),
-          sheet: { ...sheet, dayStartTime: clampedMinToTime(min) },
-        }),
-      ),
+    (sheet) => {
+      const from = Math.max(EARLIEST_START, hhmmToMinutes(sheet.dayStartTime));
+      return hours(sheet, ladder(from, EARLIEST_START, 15), 'dayStartTime');
+    },
   ],
   [
     'day_end',
-    (sheet) =>
-      ladder(Math.min(LATEST_END, hhmmToMinutes(sheet.dayEndTime)), LATEST_END, 15).map((min) => ({
-        value: clampedMinToTime(min),
-        sheet: { ...sheet, dayEndTime: clampedMinToTime(min) },
-      })),
+    (sheet) => {
+      const from = Math.min(LATEST_END, hhmmToMinutes(sheet.dayEndTime));
+      return hours(sheet, ladder(from, LATEST_END, 15), 'dayEndTime');
+    },
   ],
   [
     'lunch',
-    (sheet) =>
-      numbers(
-        ladder(Math.max(SHORTEST_LUNCH, sheet.middayBreakMinutes), SHORTEST_LUNCH, 5),
-        (middayBreakMinutes) => ({ middayBreakMinutes }),
-      )(sheet),
+    (sheet) => {
+      const from = Math.max(SHORTEST_LUNCH, sheet.middayBreakMinutes);
+      return levels(sheet, ladder(from, SHORTEST_LUNCH, 5), (middayBreakMinutes) => ({
+        middayBreakMinutes,
+      }));
+    },
   ],
   [
     'breaks',
     (sheet) =>
-      numbers(ladder(sheet.breakBetweenSessionsMinutes, 0, 5), (breakBetweenSessionsMinutes) => ({
-        breakBetweenSessionsMinutes,
-      }))(sheet),
+      levels(sheet, ladder(sheet.breakBetweenSessionsMinutes, 0, 5), (minutes) => ({
+        breakBetweenSessionsMinutes: minutes,
+      })),
   ],
   [
     'pool_rest',
@@ -92,14 +105,14 @@ const STEPS: ReadonlyArray<[FitStep, (sheet: SuggestConfig) => Level[]]> = [
       const rows = sheet.tournaments.map((row) => row.minRestMinutes ?? 0);
       const longest = Math.max(SHORTEST_POOL_REST, sheet.minRestMinutes, ...rows);
       const cut = (rest: number, value: number) => Math.min(rest, value);
-      return numbers(ladder(longest, SHORTEST_POOL_REST, 1), (value) => ({
+      return levels(sheet, ladder(longest, SHORTEST_POOL_REST, 1), (value) => ({
         minRestMinutes: cut(sheet.minRestMinutes, value),
         tournaments: sheet.tournaments.map((row) =>
           row.minRestMinutes === undefined
             ? row
             : { ...row, minRestMinutes: cut(row.minRestMinutes, value) },
         ),
-      }))(sheet);
+      }));
     },
   ],
   ['pool_bouts', (sheet) => shorterBouts(sheet, 'poolMatchDurationMinutes')],
@@ -121,8 +134,14 @@ export function fitProposals(input: LayoutInput): FitProposal[] {
   if (now === 0) return [];
 
   /** The mildest level that fits, else the strongest. */
-  const best = (levels: Level[]) =>
-    levels.find((level) => missing(level.sheet) === 0) ?? levels.at(-1);
+  const best = (of: Iterable<Level>): Level | undefined => {
+    let last: Level | undefined;
+    for (const level of of) {
+      last = level;
+      if (missing(level.sheet) === 0) break;
+    }
+    return last;
+  };
   const proposal = (changes: FitProposal['changes'], sheet: SuggestConfig): FitProposal => {
     const left = missing(sheet);
     return { changes, sheet, gives: now - left, enough: left === 0 };

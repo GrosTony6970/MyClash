@@ -6,12 +6,19 @@ import type { SuggestConfig, TournamentLengths } from '@myclash/types';
 const HH_MM = /^\d{2}:\d{2}$/;
 const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
 
+/** No number of the sheet is longer than a day: the planner walks some of them minute by minute. */
+const DAY_MINUTES = 24 * 60;
+/** Minutes where zero means "none". */
+const minutesOrNone = z.number().int().min(0).max(DAY_MINUTES);
+/** Far more rows than an Event has Tournaments. */
+const MAX_TOURNAMENT_ROWS = 500;
+
 /**
  * A bout length on the sheet: whole minutes, above zero. Zero would hide a clash
  * rather than show one (a zero-length window at 10:00 does not overlap a bout
  * that starts at 10:00), and `matchWindowMs` refuses it outright.
  */
-export const lengthMinutes = z.number().int().positive();
+export const lengthMinutes = z.number().int().positive().max(DAY_MINUTES);
 
 /** One Tournament's own lengths. A blank one reads the Event's number. */
 const tournamentLengthsSchema = z
@@ -22,7 +29,7 @@ const tournamentLengthsSchema = z
     eliminationMatchDurationMinutes: lengthMinutes.optional(),
     finalsMatchDurationMinutes: lengthMinutes.optional(),
     // Not a length: zero is meaningful here, and it means no break.
-    minRestMinutes: z.number().int().min(0).optional(),
+    minRestMinutes: minutesOrNone.optional(),
   })
   .strict();
 
@@ -43,27 +50,33 @@ const programmeConfigFields = {
   dayStartTime: z.string().regex(HH_MM).default('08:00'),
   dayEndTime: z.string().regex(HH_MM).default('19:00'),
   middayBreakStart: z.string().regex(HH_MM).default('12:00'),
-  middayBreakMinutes: z.number().int().min(0).default(60),
+  middayBreakMinutes: minutesOrNone.default(60),
   // Bouts
   poolMatchDurationMinutes: lengthMinutes.default(5),
   // No default, on purpose: absent means a Swiss bout takes the pool length.
   swissMatchDurationMinutes: lengthMinutes.optional(),
   eliminationMatchDurationMinutes: lengthMinutes.default(8),
   finalsMatchDurationMinutes: lengthMinutes.default(10),
-  matchGapSeconds: z.number().int().min(0).default(10),
+  matchGapSeconds: z
+    .number()
+    .int()
+    .min(0)
+    .max(DAY_MINUTES * 60)
+    .default(10),
   // Zero is no break, and an emptied box on the planner saves zero. A
   // Tournament's own row may carry its own.
-  minRestMinutes: z.number().int().min(0).default(10),
+  minRestMinutes: minutesOrNone.default(10),
   tournaments: z
     .array(tournamentLengthsSchema)
+    .max(MAX_TOURNAMENT_ROWS)
     .refine((rows) => new Set(rows.map((r) => r.tournamentId)).size === rows.length, {
       message: 'A Tournament has one row of lengths, not several',
     })
     .default([]),
   // Blocks
-  breakBetweenSessionsMinutes: z.number().int().min(0).default(10),
-  refereeMeetingDurationMinutes: z.number().int().min(0).default(30),
-  arrivalAndGearCheckMinutes: z.number().int().min(0).default(90),
+  breakBetweenSessionsMinutes: minutesOrNone.default(10),
+  refereeMeetingDurationMinutes: minutesOrNone.default(30),
+  arrivalAndGearCheckMinutes: minutesOrNone.default(90),
 };
 
 export const programmeConfigSchema = z.object(programmeConfigFields).strict();

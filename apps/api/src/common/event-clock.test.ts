@@ -83,6 +83,7 @@ describe('readEventDays', () => {
     ['one day', '2026-06-06', '2026-06-06', 1],
     ['no last day', '2026-06-06', null, 1],
     ['a last day before the first', '2026-06-06', '2026-06-01', 1],
+    ['a last day typed wrong', '2026-06-06', '9999-12-31', 2_912_287],
     ['a stored instant', '2026-06-06T00:00:00+00:00', '2026-06-08T00:00:00+00:00', 3],
   ])('%s', async (_, start_date, end_date, days) => {
     expect(await daysOf({ start_date, end_date })).toBe(days);
