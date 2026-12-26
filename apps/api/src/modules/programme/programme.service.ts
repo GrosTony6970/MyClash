@@ -1483,10 +1483,15 @@ export class ProgrammeService {
       (o): o is LengthRow & { lice_id: string; scheduled_at: string } =>
         !groupIds.has(o.id) && !!o.lice_id && !!o.scheduled_at,
     );
+    const { firstDay, zone } = await readEventClock(this.supabase.service, eventId, this.logger);
+    // A Swiss round paired on Friday evening is laid from "now": the Event opens on Saturday, so its
+    // bouts wait for the opening hour. No earlier day has a tab on the board.
+    const asked = zonedDay(dto.startTime, zone) ?? firstDay;
+    const opening = barInstant(firstDay, hhmmToMinutes(sheet.dayStartTime), zone)!;
+    const startTime = asked < firstDay ? opening : dto.startTime;
     // Those of the day the group is laid on, on the Event's clock: Sunday's bracket does not send
     // Saturday's Pool to Sunday evening.
-    const { zone } = await readEventClock(this.supabase.service, eventId, this.logger);
-    const day = zonedDay(dto.startTime, zone);
+    const day = zonedDay(startTime, zone);
     const occupants = onTheirPistes.filter((o) => zonedDay(o.scheduled_at, zone) === day);
     const lengths = await resolveMatchLengths(
       this.supabase.service,
@@ -1542,7 +1547,7 @@ export class ProgrammeService {
       }),
       lices,
       {
-        startTime: dto.startTime,
+        startTime,
         transitionMinutes: sheet.matchGapSeconds / 60,
         // The group's Tournament, for its rest. A bracket takes no break
         // whatever this says. Refused rather than guessed, as the run window

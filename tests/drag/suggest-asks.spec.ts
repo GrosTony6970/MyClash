@@ -85,6 +85,41 @@ test.describe('"Generate schedule" over a saved programme', () => {
     await expect(page.getByRole('button', { name: 'Apply: End at 20:00' })).toBeEnabled();
   });
 
+  test('"Apply" asks first when a bar was edited since', async ({ page }) => {
+    const sheet = { ...sheetFixture, dayEndTime: '20:00' };
+    const part = { competitionId: 't-1', competitionName: 'Sabre', competitionPhase: 'bracket' };
+    const over = [
+      { ...part, competitionRound: 1, competitionRounds: 1, minutes: 60, leftOut: true },
+    ];
+    const changes = [{ step: 'day_end', value: '20:00' }];
+    const api = await mockApi(page, {
+      writeAnswers: {
+        '/programme/suggest': {
+          status: 200,
+          json: { ...suggestionFixture, over, fit: [{ changes, sheet, gives: 60, enough: true }] },
+        },
+      },
+    });
+    let saved: unknown[] = [];
+    await page.route(`**/events/${EVENT_ID}/programme/planner/blocks`, (route) =>
+      route.fulfill({ json: saved }),
+    );
+    await page.goto(SCHEDULE_URL);
+    await page.getByTestId('schedule-suggest').click();
+    await expect(page.getByRole('button', { name: 'Apply: End at 20:00' })).toBeVisible();
+    saved = programmeFixture;
+    const before = api.writes.length;
+
+    await page.getByRole('textbox', { name: 'End time' }).first().fill('17:00');
+    await page.getByRole('button', { name: 'Apply: End at 20:00' }).click();
+    const question = page.getByRole('dialog');
+    await expect(question).toContainText(`Bars that go away: ${programmeFixture.length}`);
+    await question.getByRole('button', { name: 'Cancel' }).click();
+    expect(api.writes.length).toBe(before);
+    // Nothing was typed in the sheet either.
+    await expect(page.getByLabel('Day end')).toHaveValue(sheetFixture.dayEndTime);
+  });
+
   test('asks nothing when there is no programme yet', async ({ page }) => {
     const { button, writes } = await openPlanner(page, { json: [] });
     await button.click();

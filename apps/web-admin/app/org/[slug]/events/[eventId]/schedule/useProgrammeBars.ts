@@ -159,7 +159,12 @@ export function useProgrammeBars(args: {
           await mutateSchedule(request.url, request.init);
         }
       });
-      if (!ok) return false;
+      if (!ok) {
+        // The first of two steps can have landed: the panel reads the bars again, or its next save
+        // would be refused for a change nobody else made.
+        onProgrammeMutated?.();
+        return false;
+      }
       onCommitted?.();
       await refetch();
       onProgrammeMutated?.();

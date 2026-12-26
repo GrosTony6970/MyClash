@@ -18,19 +18,21 @@ type EventPart = Pick<UpcomingItem, 'eventId' | 'eventSlug' | 'eventName' | 'eve
 /**
  * Anna fought in March and fights again today. A bout is still to come when it waits or is being
  * fought, and its day is not over: a late one stays, one never fought in March does not. A duty is
- * until its planned end, or until its day is over when the end is not known. It starts with the
- * first bout it covers: a whole Pool's duty has no bout of its own.
+ * until its planned end, or until its day is over when the end is not known or a bout of it is still
+ * to come (`late`, `late-duties.ts`). It starts with the first bout it covers: a whole Pool's duty has
+ * no bout of its own.
  */
 export function upcomingItems(
   info: MyEventInfo,
   schedule: PersonSchedule,
   now: Date,
+  late: ReadonlySet<string>,
 ): UpcomingItem[] {
   const { zone } = eventZone(info.timezone);
   const today = zonedDay(now.toISOString(), zone)!;
   const dayNotOver = (iso: string) => (zonedDay(iso, zone) ?? '') >= today;
   const isOver = (s: RefereeSlot, start: string) =>
-    s.endsAt ? Date.parse(s.endsAt) <= now.getTime() : !dayNotOver(start);
+    s.endsAt && !late.has(s.id) ? Date.parse(s.endsAt) <= now.getTime() : !dayNotOver(start);
   const event: EventPart = {
     eventId: info.id,
     eventSlug: info.slug,

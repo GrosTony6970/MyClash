@@ -21,7 +21,10 @@ export interface DriftMatch {
 }
 
 export interface LiceDrift {
+  /** How late the next bout to be fought is. */
   driftMin: number;
+  /** How far "+N" pushes. Less than `driftMin` when a pause of the plan takes some of it back. */
+  pushMin: number;
   basisLabel: string;
   /** A bout planned from now on is late too. "Running late" moves those, and no earlier one. */
   reachesDay: boolean;
@@ -50,9 +53,9 @@ function measure(list: DriftMatch[]) {
 }
 
 /**
- * How late the plan still is for the bouts that wait after `basis`: they are fought one after the
- * other from `freeMs`, and the first one planned from now on is read (the last one, when none is).
- * Null when none waits.
+ * How late the plan still is for the bouts that wait after `basis`, fought one after the other from
+ * `freeMs`: the first of them (`nextMs`), and the first one planned from now on (`lateMs`; the last
+ * one, when none is), which is what a push moves. Null when none waits.
  */
 function stillLate(list: DriftMatch[], basis: DriftMatch, freeMs: number, nowMs: number) {
   const inOrder = [...list].sort((a, b) => startOf(a) - startOf(b));
@@ -70,7 +73,11 @@ function stillLate(list: DriftMatch[], basis: DriftMatch, freeMs: number, nowMs:
   const gapMs = gaps.length > 0 ? Math.max(0, Math.min(...gaps)) : 0;
   let startMs = freeMs + gapMs;
   for (const m of waiting.slice(0, waiting.indexOf(read))) startMs += lengthOf(m) + gapMs;
-  return { lateMs: startMs - startOf(read), reachesDay: next !== undefined };
+  return {
+    nextMs: freeMs + gapMs - startOf(waiting[0]!),
+    lateMs: startMs - startOf(read),
+    reachesDay: next !== undefined,
+  };
 }
 
 export function computeLiceDrift(matches: DriftMatch[], nowMs: number): Map<string, LiceDrift> {
@@ -85,18 +92,20 @@ export function computeLiceDrift(matches: DriftMatch[], nowMs: number): Map<stri
     const measured = measure(list);
     if (!measured) continue;
     const { basis, delayMs, freeMs } = measured;
-    const say = (ms: number, reachesDay: boolean) =>
+    const say = (ms: number, pushMs: number, reachesDay: boolean) =>
       out.set(liceId, {
         driftMin: Math.round(ms / MINUTE_MS),
+        pushMin: Math.round(pushMs / MINUTE_MS),
         basisLabel: basis.cardLabel,
         reachesDay,
       });
     if (delayMs <= 0) {
-      say(delayMs, false);
+      say(delayMs, 0, false);
       continue;
     }
     const still = stillLate(list, basis, freeMs, nowMs);
-    if (still) say(Math.max(0, Math.min(delayMs, still.lateMs)), still.reachesDay);
+    const atMost = (ms: number) => Math.max(0, Math.min(delayMs, ms));
+    if (still) say(atMost(still.nextMs), atMost(still.lateMs), still.reachesDay);
   }
   return out;
 }

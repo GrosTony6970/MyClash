@@ -25,6 +25,7 @@ describe('computeLiceDrift', () => {
     const running = m({ status: 'running', startedAt: at('11:25'), cardLabel: 'M3' });
     expect(computeLiceDrift([running, NEXT], NOW).get('L1')).toEqual({
       driftMin: 25,
+      pushMin: 25,
       basisLabel: 'M3',
       reachesDay: true,
     });
@@ -83,11 +84,26 @@ describe('computeLiceDrift', () => {
     expect(computeLiceDrift([last], NOW).has('L1')).toBe(false);
   });
 
+  it('is late before a pause, with nothing to push: the pause takes it back', () => {
+    // 11:52. The 11:30 bout went on at 11:50; two more are due before the 13:00 one.
+    const at1130 = { scheduledAt: at('11:30'), startedAt: at('11:50'), status: 'running' };
+    const day = [
+      m({ ...at1130, durationMinutes: 10 }),
+      m({ scheduledAt: at('11:40'), durationMinutes: 10 }),
+      m({ scheduledAt: at('11:50'), durationMinutes: 10 }),
+      m({ scheduledAt: at('13:00'), durationMinutes: 10 }),
+    ];
+    expect(computeLiceDrift(day, Date.parse(at('11:52'))).get('L1')).toMatchObject({
+      driftMin: 20,
+      pushMin: 0,
+    });
+  });
+
   it('counts only what a pause of the plan does not take back', () => {
     // 20 late, and the next bout is planned 15 minutes after this one's end.
     const running = m({ status: 'running', startedAt: at('11:20') });
     const d = computeLiceDrift([running, m({ scheduledAt: at('11:20') })], NOW);
-    expect(d.get('L1')?.driftMin).toBe(5);
+    expect(d.get('L1')).toMatchObject({ driftMin: 5, pushMin: 5 });
   });
 });
 
@@ -137,12 +153,12 @@ describe('a delay already caught up', () => {
       const { startedAt, endedAt } = bouts[current]!;
       const nowMs = Date.parse(endedAt ?? startedAt!) + wait * MIN;
       const before = computeLiceDrift(bouts, nowMs).get('L1')!;
-      expect(before).toMatchObject({ driftMin: LATE, reachesDay: true });
+      expect(before).toMatchObject({ driftMin: LATE, pushMin: LATE, reachesDay: true });
 
       const byPiste = computeLiceDrift(push(bouts, LATE, 0), nowMs);
-      expect(byPiste.get('L1')?.driftMin).toBe(0);
+      expect(byPiste.get('L1')).toMatchObject({ driftMin: 0, pushMin: 0 });
       const byDay = computeLiceDrift(push(bouts, LATE, nowMs), nowMs);
-      expect(byDay.get('L1')?.driftMin).toBe(0);
+      expect(byDay.get('L1')?.pushMin).toBe(0);
     },
   );
 
@@ -152,12 +168,12 @@ describe('a delay already caught up', () => {
     expect(computeLiceDrift(one, START).get('L1')?.driftMin).toBe(0);
     // 10:18: "+12" was used, and the second bout, now due at 10:17, has not started yet.
     const all = push([first, second, third], LATE, 0);
-    expect(computeLiceDrift(all, START + 18 * MIN).get('L1')?.driftMin).toBe(0);
+    expect(computeLiceDrift(all, START + 18 * MIN).get('L1')?.pushMin).toBe(0);
     // 10:07: the second was due at 10:05, so "Running late" moves the third alone.
     const nowMs = START + 7 * MIN;
     const two = push([first, second, third], LATE, nowMs);
     expect(two[1]).toEqual(second);
-    expect(computeLiceDrift(two, nowMs).get('L1')?.driftMin).toBe(0);
+    expect(computeLiceDrift(two, nowMs).get('L1')?.pushMin).toBe(0);
   });
 
   it('and the rest of it is offered when only a part was caught up', () => {

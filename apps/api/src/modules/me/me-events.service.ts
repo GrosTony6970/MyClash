@@ -55,6 +55,7 @@ import { ownBoutsFilter } from '../persons/own-bout-side';
 import { ownSidesOf } from '../teams/fought-bouts';
 import { readEachEventApart } from './upcoming-apart';
 import { type MySeat, readMySeats } from './my-team-seats';
+import { lateDuties } from './late-duties';
 import { upcomingItems } from './upcoming-items';
 
 type Row = Record<string, unknown>;
@@ -692,12 +693,12 @@ export class MeEventsService {
     );
     const { items, partial } = await readEachEventApart(
       targets,
-      async (t) =>
-        upcomingItems(
-          t.event,
-          await this.schedule.getSchedule(t.event.id, t.personId, t.personId),
-          new Date(),
-        ),
+      async (t) => {
+        const schedule = await this.schedule.getSchedule(t.event.id, t.personId, t.personId);
+        const now = new Date();
+        const late = await lateDuties(this.supabase.service, schedule.refereeSlots, now);
+        return upcomingItems(t.event, schedule, now, late);
+      },
       this.logger,
     );
     return {

@@ -32,6 +32,12 @@ describe('the planner read again with edits not saved', () => {
     expect(lunch).toMatchObject({ label: 'Big lunch', startTime: '12:30' });
   });
 
+  it('keeps both times typed here when the same bar was moved on the board', () => {
+    const mine = [{ ...POOLS, endTime: '10:30' }, LUNCH];
+    const kept = keepEdits(SEEN, mine, [bar('pools', '14:00', '17:00'), LUNCH]);
+    expect(said(kept)).toEqual(['pools 09:00-10:30', 'lunch 12:00-13:00']);
+  });
+
   it('keeps a bar added here, and leaves out one removed here', () => {
     const mine = [POOLS, bar('mine', '13:00', '14:00')];
     expect(said(keepEdits(SEEN, mine, SEEN))).toEqual(['pools 09:00-12:00', 'mine 13:00-14:00']);

@@ -73,6 +73,22 @@ describe("Suggest inside the Event's days (ruling 1855)", () => {
     ]);
   });
 
+  it('says nothing of a first day that fills up: the second has room', () => {
+    const { blocks, over, warnings } = lay(
+      [tournament('sabre', 18), tournament('longsword', 10), tournament('rapier', 6)],
+      2,
+    );
+    expect(bars(blocks).at(-1)).toBe('1 09:00-10:00 rapier');
+    expect(over).toEqual([]);
+    // Its bar alone says it is too short.
+    expect(warnings).toMatchObject([{ blockId: 'new-1', overflowMinutes: 40 }]);
+  });
+
+  it('names a part longer than a whole day: no day can hold it', () => {
+    const { over } = lay([tournament('sabre', 30)], 3);
+    expect(over).toMatchObject([{ competitionId: 'sabre', minutes: 60, leftOut: false }]);
+  });
+
   it('puts no break and no Lunch after the last day', () => {
     const { blocks } = lay([tournament('sabre', 24)], 1, {
       breakBetweenSessionsMinutes: 15,

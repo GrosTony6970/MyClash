@@ -126,6 +126,22 @@ describe('the ways to make a programme fit (rulings 1856 to 1858)', () => {
     }
   });
 
+  it('takes one minute off a Swiss bout, not two, when its length is the one of the Pools', () => {
+    const [sabre] = stats(20, 1);
+    const swiss = { ...sabre!, swissMatchCount: 60, bracketMatchCount: 0, finalsMatchCount: 0 };
+    const input = { ...inputOf(20, 1, { poolMatchDurationMinutes: 10 }), stats: [swiss] };
+    const proposals = fitProposals(input);
+    expect(proposals.flatMap((p) => p.changes.map((c) => c.step))).not.toContain('swiss_bouts');
+    for (const { sheet } of proposals) expect(sheet.swissMatchDurationMinutes).toBeUndefined();
+    // With a length of its own, it is proposed.
+    const own = { ...input, cfg: { ...input.cfg, swissMatchDurationMinutes: 10 } };
+    const step = fitProposals(own).find((p) => p.changes[0]!.step === 'swiss_bouts');
+    expect(step?.sheet).toMatchObject({
+      swissMatchDurationMinutes: 9,
+      poolMatchDurationMinutes: 10,
+    });
+  });
+
   it("shortens a Tournament's own numbers too", () => {
     const tournaments = [{ tournamentId: 't-1', poolMatchDurationMinutes: 8, minRestMinutes: 20 }];
     const proposals = fitProposals(inputOf(70, 24, { tournaments }));

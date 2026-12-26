@@ -104,3 +104,18 @@ describe('scheduleGroup and the other bouts of the pistes', () => {
     ]);
   });
 });
+
+describe('scheduleGroup before the Event begins', () => {
+  it('lays a Swiss round paired the evening before from the opening hour of the first day', async () => {
+    // Friday 21:00 in New York. The Event is on Saturday the 19th; the sheet opens at 08:00 (13:00Z).
+    const body = { startTime: '2026-12-19T02:00:00.000Z' };
+    expect((await refan([bout('m1')], body).answer).scheduled).toEqual([
+      { matchId: 'm1', liceId: 'l1', scheduledAt: '2026-12-19T13:00:00.000Z' },
+    ]);
+    // After what Saturday already holds on that piste.
+    const pool = bout('p1', { lice_id: 'l1', scheduled_at: '2026-12-19T13:00:00.000Z' });
+    expect((await refan([bout('m1')], body, [pool]).answer).scheduled).toEqual([
+      { matchId: 'm1', liceId: 'l1', scheduledAt: '2026-12-19T13:10:00.000Z' },
+    ]);
+  });
+});

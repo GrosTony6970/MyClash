@@ -10,7 +10,10 @@ const names = new Map([
 
 function drift(entries: Array<[string, number, string]>): Map<string, LiceDrift> {
   return new Map(
-    entries.map(([id, driftMin, basisLabel]) => [id, { driftMin, basisLabel, reachesDay: true }]),
+    entries.map(([id, driftMin, basisLabel]) => [
+      id,
+      { driftMin, pushMin: driftMin, basisLabel, reachesDay: true },
+    ]),
   );
 }
 
@@ -58,7 +61,7 @@ describe('suggestDayDelay', () => {
   });
 
   it('ignores a piste whose late bouts were all due before now: the control moves none', () => {
-    const due = { driftMin: 45, basisLabel: 'M1', reachesDay: false };
+    const due = { driftMin: 45, pushMin: 45, basisLabel: 'M1', reachesDay: false };
     expect(suggestDayDelay(new Map([['l1', due]]), names)).toBeNull();
   });
 

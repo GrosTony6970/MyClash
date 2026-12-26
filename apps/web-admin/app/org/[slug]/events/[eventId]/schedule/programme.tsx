@@ -115,7 +115,12 @@ export function ProgrammePlanner({
   /** What the last Suggest could not hold in the Event's days. */
   const [over, setOver] = useState<PartOver[]>([]);
   /** The ways to make it fit, with the sheet they were worked out on. */
-  const [fit, setFit] = useState<{ from: string; proposals: FitProposal[] } | null>(null);
+  const [fit, setFit] = useState<{
+    from: string;
+    /** The bars that Suggest made: "Apply" asks before it replaces any other. */
+    bars: string;
+    proposals: FitProposal[];
+  } | null>(null);
   /**
    * The one place this drawer turns a refused write into words.
    *
@@ -214,13 +219,19 @@ export function ProgrammePlanner({
    * panel opened. When they cannot be read, nothing is replaced.
    */
   async function confirmAndSuggest() {
+    const replaced = await askToReplace();
+    if (replaced) await suggest(config, replaced);
+  }
+
+  /** The bars the organiser agrees to replace, as they are saved now; null when they do not. */
+  async function askToReplace(): Promise<ProgrammeBlock[] | null> {
     setSuggesting(true);
     setError(null);
     const saved = await loadPlannerBlocks(apiUrl, eventId);
     setSuggesting(false);
     if (!saved.ok) {
       setError(t('admin.common.loadFailedNoSave'));
-      return;
+      return null;
     }
     const count = Math.max(saved.data.length, blocks.length);
     const ok =
@@ -232,13 +243,19 @@ export function ProgrammePlanner({
         confirmLabel: t('organizer.schedulePage.planner.suggestConfirmLabel'),
         danger: true,
       }));
-    // The organiser agreed to replace the bars just counted: the save is compared with those.
-    if (ok) await suggest(config, saved.data);
+    // The bars just counted: the save is compared with those.
+    return ok ? saved.data : null;
   }
 
-  /** "Apply": the numbers go in the sheet as if typed, and the day is planned again on them. */
+  /**
+   * "Apply": the numbers go in the sheet as if typed, and the day is planned again on them. No
+   * question when the bars are still the ones Suggest made; a bar added or edited since is the
+   * organiser's, and is not replaced without one.
+   */
   async function applyFit(next: SuggestConfig) {
-    await suggest(sheet.edit(next, true));
+    const untouched = JSON.stringify(blocks) === fit?.bars;
+    const replaced = untouched ? seen : await askToReplace();
+    if (replaced) await suggest(sheet.edit(next, true), replaced);
   }
 
   async function suggest(on: SuggestConfig | null, replaced: ProgrammeBlock[] = seen) {
@@ -263,7 +280,11 @@ export function ProgrammePlanner({
       setWarnings(suggestion.warnings);
       setTournamentWarnings(suggestion.tournamentWarnings);
       setOver(suggestion.over);
-      setFit({ from: JSON.stringify(on), proposals: suggestion.fit });
+      setFit({
+        from: JSON.stringify(on),
+        bars: JSON.stringify(saved),
+        proposals: suggestion.fit,
+      });
       setActiveDay(0);
     } catch (err) {
       fail(err, t('admin.common.suggestionFailed'));
@@ -411,6 +432,12 @@ export function ProgrammePlanner({
       }
     } catch (err) {
       fail(err, t('admin.common.generationFailed'));
+      // Some bars can have moved before it failed: read them, or the next save would be refused for
+      // a change nobody else made. A refusal for somebody else's change keeps its "Reload".
+      if (!isProgrammeChanged(err)) {
+        const now = await loadPlannerBlocks(apiUrl, eventId);
+        if (now.ok) reread(now.data);
+      }
     } finally {
       setGenerating(false);
     }

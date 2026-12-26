@@ -5,7 +5,7 @@ import type { ProgrammeBlock } from '@myclash/types';
  * panel, then drags Lunch on the board: Lunch takes its new time and the three numbers stay.
  *
  * Bar by bar and field by field: what the organiser changed since `seen` wins, and the rest is the
- * server's. A bar added here stays, one removed here stays out; one added on the server comes in, one
+ * server's. The start and the end go together, or a bar could end before it starts. A bar added here stays, one removed here stays out; one added on the server comes in, one
  * deleted there goes. Pure.
  */
 export function keepEdits(
@@ -27,8 +27,11 @@ export function keepEdits(
 }
 
 function withEdits(before: ProgrammeBlock, mine: ProgrammeBlock, now: ProgrammeBlock) {
+  const retimed = mine.startTime !== before.startTime || mine.endTime !== before.endTime;
   const edits = Object.entries(mine).filter(
-    ([field, value]) => value !== before[field as keyof ProgrammeBlock],
+    ([field, value]) =>
+      value !== before[field as keyof ProgrammeBlock] ||
+      (retimed && (field === 'startTime' || field === 'endTime')),
   );
   return { ...now, ...(Object.fromEntries(edits) as Partial<ProgrammeBlock>) };
 }

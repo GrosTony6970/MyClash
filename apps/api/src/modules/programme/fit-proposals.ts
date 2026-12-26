@@ -57,13 +57,17 @@ type Length =
 
 /** Every bout of one kind a minute shorter: the Event's number, and each Tournament's own. */
 function shorterBouts(sheet: SuggestConfig, length: Length): Level[] {
-  // A blank Swiss length reads the Pools'.
-  const event = sheet[length] ?? sheet.poolMatchDurationMinutes;
+  // A blank Swiss length reads the Pools', and gets shorter with them.
+  const event = sheet[length];
   const rowOf = (row: TournamentLengths) => {
     const own = row[length];
     return own === undefined ? row : { ...row, [length]: shorter(own) };
   };
-  const next = { ...sheet, [length]: shorter(event), tournaments: sheet.tournaments.map(rowOf) };
+  const next = {
+    ...sheet,
+    ...(event !== undefined && { [length]: shorter(event) }),
+    tournaments: sheet.tournaments.map(rowOf),
+  };
   return [{ value: 1, sheet: next }];
 }
 

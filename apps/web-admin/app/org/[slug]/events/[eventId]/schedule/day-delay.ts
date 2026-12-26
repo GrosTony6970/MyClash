@@ -54,11 +54,11 @@ export function suggestDayDelay(
 ): DayDelaySeed | null {
   let worst: DayDelaySeed | null = null;
   for (const [liceId, d] of drift) {
-    if (d.driftMin < DRIFT_NOTICE_MIN) continue; // early or on time
+    if (d.pushMin < DRIFT_NOTICE_MIN) continue; // early, on time, or a pause takes it back
     if (!d.reachesDay) continue; // only bouts already due are late, and this control moves none
-    if (worst && d.driftMin <= worst.deltaMin) continue;
+    if (worst && d.pushMin <= worst.deltaMin) continue;
     worst = {
-      deltaMin: d.driftMin,
+      deltaMin: d.pushMin,
       liceName: liceNameById.get(liceId) ?? '',
       basisLabel: d.basisLabel,
     };

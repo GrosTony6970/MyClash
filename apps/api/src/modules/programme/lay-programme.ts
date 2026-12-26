@@ -19,7 +19,7 @@ export interface LayoutInput {
 export interface ProgrammeLayout {
   blocks: ProgrammeBlock[];
   warnings: BlockWarning[];
-  /** The parts that got less time than they need, or none: the last day was full. */
+  /** What the last day cannot hold: the parts left out, and the ones cut short. */
   over: PartOver[];
 }
 
@@ -78,7 +78,12 @@ class DayWalk {
         suggestedEndTime: clampedMinToTime(from + needed),
         overflowMinutes: minutes,
       });
-      this.over.push({ ...overOf(part), minutes, leftOut: false });
+      // A day that fills up is not the Event's: the next one has room. A part longer than a whole day
+      // fits in none.
+      const lastDay = this.day === this.input.days - 1;
+      if (lastDay || needed > this.dayEnd - this.dayStart) {
+        this.over.push({ ...overOf(part), minutes, leftOut: false });
+      }
     }
     this.advance(needed);
   }

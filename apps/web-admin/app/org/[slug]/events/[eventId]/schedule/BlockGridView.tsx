@@ -453,14 +453,14 @@ export function BlockGridView({
                       ? t('organizer.schedulePage.blockGrid.driftLate', { min: d.driftMin })
                       : t('organizer.schedulePage.blockGrid.driftAhead', { min: -d.driftMin })}
                   </span>
-                  {late ? (
+                  {d.pushMin >= DRIFT_NOTICE_MIN ? (
                     <button
                       type="button"
-                      onClick={() => onShiftLice(lice.id, d.driftMin)}
+                      onClick={() => onShiftLice(lice.id, d.pushMin)}
                       className="rounded border border-danger/30 px-1 text-[10px] font-medium text-danger hover:bg-danger/10"
                       title={t('organizer.schedulePage.blockGrid.pushLiceTitle')}
                     >
-                      +{d.driftMin}
+                      +{d.pushMin}
                     </button>
                   ) : null}
                 </span>

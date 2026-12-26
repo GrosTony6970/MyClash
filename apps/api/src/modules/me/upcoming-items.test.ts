@@ -12,6 +12,7 @@ const names = (matches: object[], refereeSlots: object[] = []) =>
     { id: 'e-1', slug: 'open', name: 'Open', timezone: 'America/New_York' } as MyEventInfo,
     { matches, refereeSlots } as unknown as PersonSchedule,
     NOW,
+    new Set(['late duty']),
   ).map((item) => item.matchId || item.poolName);
 const bout = (id: string, status: string, scheduledAt: string | null) => ({
   id,
@@ -47,6 +48,7 @@ describe('what is still to come', () => {
         refereeSlots: [duty({ startsAt: at(13), endsAt: at(15), liceName: 'Piste 2' })],
       } as unknown as PersonSchedule,
       NOW,
+      new Set(),
     );
     expect(item).toMatchObject({ kind: 'referee', scheduledAt: at(13), liceName: 'Piste 2' });
   });
@@ -57,12 +59,14 @@ describe('what is still to come', () => {
         [],
         [
           duty({ poolName: 'ended', startsAt: at(12), endsAt: at(14) }),
+          duty({ id: 'late duty', poolName: 'late', startsAt: at(12), endsAt: at(14) }),
+          duty({ id: 'late duty', poolName: 'never', startsAt: at(12, 5), endsAt: at(14, 5) }),
           duty({ poolName: 'yesterday', startsAt: at(12, 5), endsAt: null }),
           duty({ poolName: 'nothing placed', startsAt: null, endsAt: null }),
           duty({ poolName: 'end not known', startsAt: at(12), endsAt: null }),
           duty({ matchId: 'one bout', scheduledAt: at(16), startsAt: at(16), endsAt: at(17) }),
         ],
       ),
-    ).toEqual(['end not known', 'one bout']);
+    ).toEqual(['late', 'end not known', 'one bout']);
   });
 });
