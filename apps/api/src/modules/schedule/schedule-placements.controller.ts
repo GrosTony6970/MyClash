@@ -6,12 +6,14 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Query,
   Req,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
 import type { FastifyRequest } from 'fastify';
 import { resolveRequestUserId } from '../../common/auth/request-user';
 import { SupabaseService } from '../supabase/supabase.service';
+import { ScheduleChangesService } from './changes/schedule-changes.service';
 import { FreeBoutsDto, SchedulePlacementsDto } from './dto/schedule-placements.dto';
 import { SchedulePlacementsService } from './schedule-placements.service';
 
@@ -32,6 +34,7 @@ export class SchedulePlacementsController {
   constructor(
     private readonly placements: SchedulePlacementsService,
     private readonly supabase: SupabaseService,
+    private readonly changes: ScheduleChangesService,
   ) {}
 
   /** POST /api/v1/events/:eventId/schedule/placements */
@@ -47,11 +50,11 @@ export class SchedulePlacementsController {
     @Param('eventId', ParseUUIDPipe) eventId: string,
     @Body() dto: SchedulePlacementsDto,
     @Req() req: FastifyRequest,
+    @Query('gesture', new ParseUUIDPipe({ optional: true })) gesture?: string,
   ) {
-    return this.placements.savePlacements(
-      eventId,
-      dto,
-      await resolveRequestUserId(req, this.supabase),
+    const userId = await resolveRequestUserId(req, this.supabase);
+    return this.changes.record({ eventId, userId, kind: 'place', gesture }, () =>
+      this.placements.savePlacements(eventId, dto, userId),
     );
   }
 
@@ -68,7 +71,11 @@ export class SchedulePlacementsController {
     @Param('eventId', ParseUUIDPipe) eventId: string,
     @Body() dto: FreeBoutsDto,
     @Req() req: FastifyRequest,
+    @Query('gesture', new ParseUUIDPipe({ optional: true })) gesture?: string,
   ) {
-    return this.placements.freeBouts(eventId, dto, await resolveRequestUserId(req, this.supabase));
+    const userId = await resolveRequestUserId(req, this.supabase);
+    return this.changes.record({ eventId, userId, kind: 'free', gesture }, () =>
+      this.placements.freeBouts(eventId, dto, userId),
+    );
   }
 }

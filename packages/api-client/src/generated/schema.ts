@@ -21461,7 +21461,9 @@ export interface operations {
   };
   ProgrammeController_saveBlocks: {
     parameters: {
-      query?: never;
+      query: {
+        gesture: string;
+      };
       header?: never;
       path: {
         eventId: string;
@@ -21587,7 +21589,9 @@ export interface operations {
   };
   ProgrammeController_generate: {
     parameters: {
-      query?: never;
+      query: {
+        gesture: string;
+      };
       header?: never;
       path: {
         eventId: string;
@@ -21610,7 +21614,9 @@ export interface operations {
   };
   ProgrammeController_createBlock: {
     parameters: {
-      query?: never;
+      query: {
+        gesture: string;
+      };
       header?: never;
       path: {
         eventId: string;
@@ -21633,7 +21639,9 @@ export interface operations {
   };
   ProgrammeController_moveBlock: {
     parameters: {
-      query?: never;
+      query: {
+        gesture: string;
+      };
       header?: never;
       path: {
         eventId: string;
@@ -21657,7 +21665,9 @@ export interface operations {
   };
   ProgrammeController_delayDay: {
     parameters: {
-      query?: never;
+      query: {
+        gesture: string;
+      };
       header?: never;
       path: {
         eventId: string;
@@ -21680,7 +21690,9 @@ export interface operations {
   };
   ProgrammeController_resizeBlock: {
     parameters: {
-      query?: never;
+      query: {
+        gesture: string;
+      };
       header?: never;
       path: {
         eventId: string;
@@ -21704,7 +21716,9 @@ export interface operations {
   };
   ProgrammeController_scheduleGroup: {
     parameters: {
-      query?: never;
+      query: {
+        gesture: string;
+      };
       header?: never;
       path: {
         eventId: string;
@@ -21727,7 +21741,9 @@ export interface operations {
   };
   ProgrammeController_deleteBlock: {
     parameters: {
-      query?: never;
+      query: {
+        gesture: string;
+      };
       header?: never;
       path: {
         eventId: string;
@@ -21747,7 +21763,9 @@ export interface operations {
   };
   ProgrammeController_updateBlockLabel: {
     parameters: {
-      query?: never;
+      query: {
+        gesture: string;
+      };
       header?: never;
       path: {
         eventId: string;
@@ -21771,7 +21789,9 @@ export interface operations {
   };
   ProgrammeController_resetAll: {
     parameters: {
-      query?: never;
+      query: {
+        gesture: string;
+      };
       header?: never;
       path: {
         eventId: string;
@@ -26634,7 +26654,9 @@ export interface operations {
   };
   SchedulePlacementsController_savePlacements: {
     parameters: {
-      query?: never;
+      query: {
+        gesture: string;
+      };
       header?: never;
       path: {
         eventId: string;
@@ -26657,7 +26679,9 @@ export interface operations {
   };
   SchedulePlacementsController_freeBouts: {
     parameters: {
-      query?: never;
+      query: {
+        gesture: string;
+      };
       header?: never;
       path: {
         eventId: string;
@@ -26680,7 +26704,9 @@ export interface operations {
   };
   ScheduleRunController_saveRun: {
     parameters: {
-      query?: never;
+      query: {
+        gesture: string;
+      };
       header?: never;
       path: {
         eventId: string;

@@ -90,7 +90,7 @@ function controller(req: object) {
   };
   const orgs = new OrganizationsService(supabase as never);
   const service = new ProgrammeService(supabase as never, orgs, {} as never);
-  const programme = new ProgrammeController(service, supabase as never);
+  const programme = new ProgrammeController(service, supabase as never, {} as never);
   return {
     blocks: () => programme.getPlannerBlocks('e1', req as never),
     sheet: () => programme.getPlannerSheet('e1', req as never),

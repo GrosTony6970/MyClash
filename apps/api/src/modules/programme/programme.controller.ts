@@ -11,12 +11,14 @@ import {
   Patch,
   Post,
   Put,
+  Query,
   Req,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
 import type { FastifyRequest } from 'fastify';
 import { ProgrammeService } from './programme.service';
 import { SupabaseService } from '../supabase/supabase.service';
+import { ScheduleChangesService } from '../schedule/changes/schedule-changes.service';
 import { publicReader } from '../../common/auth/competition-visibility';
 import { resolveRequestUserId } from '../../common/auth/request-user';
 import { BlockOnCompletedEvent } from '../../common/event-readonly/block-on-completed.decorator';
@@ -48,6 +50,7 @@ export class ProgrammeController {
   constructor(
     private readonly programme: ProgrammeService,
     private readonly supabase: SupabaseService,
+    private readonly changes: ScheduleChangesService,
   ) {}
 
   private callerOf(req: FastifyRequest): Promise<string> {
@@ -108,8 +111,12 @@ export class ProgrammeController {
     @Param('eventId', ParseUUIDPipe) eventId: string,
     @Body() dto: SaveProgrammeDto,
     @Req() req: FastifyRequest,
+    @Query('gesture', new ParseUUIDPipe({ optional: true })) gesture?: string,
   ) {
-    return this.programme.saveBlocks(eventId, dto, await this.callerOf(req));
+    const userId = await this.callerOf(req);
+    return this.changes.record({ eventId, userId, kind: 'save_programme', gesture }, () =>
+      this.programme.saveBlocks(eventId, dto, userId),
+    );
   }
 
   /** POST /api/v1/events/:eventId/programme/suggest */
@@ -172,8 +179,12 @@ export class ProgrammeController {
     @Param('eventId', ParseUUIDPipe) eventId: string,
     @Req() req: FastifyRequest,
     @Body() dto: GenerateProgrammeDto,
+    @Query('gesture', new ParseUUIDPipe({ optional: true })) gesture?: string,
   ) {
-    return this.programme.generate(eventId, dto, await this.callerOf(req));
+    const userId = await this.callerOf(req);
+    return this.changes.record({ eventId, userId, kind: 'generate', gesture }, () =>
+      this.programme.generate(eventId, dto, userId),
+    );
   }
 
   /** POST /api/v1/events/:eventId/programme/blocks */
@@ -189,8 +200,12 @@ export class ProgrammeController {
     @Param('eventId', ParseUUIDPipe) eventId: string,
     @Body() dto: CreateBlockDto,
     @Req() req: FastifyRequest,
+    @Query('gesture', new ParseUUIDPipe({ optional: true })) gesture?: string,
   ) {
-    return this.programme.createBlock(eventId, dto, await this.callerOf(req));
+    const userId = await this.callerOf(req);
+    return this.changes.record({ eventId, userId, kind: 'add_bar', gesture }, () =>
+      this.programme.createBlock(eventId, dto, userId),
+    );
   }
 
   /** PATCH /api/v1/events/:eventId/programme/blocks/:blockId/move */
@@ -207,8 +222,12 @@ export class ProgrammeController {
     @Param('blockId', ParseUUIDPipe) blockId: string,
     @Body() dto: MoveBlockDto,
     @Req() req: FastifyRequest,
+    @Query('gesture', new ParseUUIDPipe({ optional: true })) gesture?: string,
   ) {
-    return this.programme.moveBlock(eventId, blockId, dto, await this.callerOf(req));
+    const userId = await this.callerOf(req);
+    return this.changes.record({ eventId, userId, kind: 'edit_bar', gesture }, () =>
+      this.programme.moveBlock(eventId, blockId, dto, userId),
+    );
   }
 
   /** POST /api/v1/events/:eventId/programme/delay */
@@ -223,8 +242,12 @@ export class ProgrammeController {
     @Param('eventId', ParseUUIDPipe) eventId: string,
     @Body() dto: DelayDayDto,
     @Req() req: FastifyRequest,
+    @Query('gesture', new ParseUUIDPipe({ optional: true })) gesture?: string,
   ) {
-    return this.programme.delayDay(eventId, dto, await this.callerOf(req));
+    const userId = await this.callerOf(req);
+    return this.changes.record({ eventId, userId, kind: 'delay', gesture }, () =>
+      this.programme.delayDay(eventId, dto, userId),
+    );
   }
 
   /** PATCH /api/v1/events/:eventId/programme/blocks/:blockId/resize */
@@ -241,8 +264,12 @@ export class ProgrammeController {
     @Param('blockId', ParseUUIDPipe) blockId: string,
     @Body() dto: ResizeBlockDto,
     @Req() req: FastifyRequest,
+    @Query('gesture', new ParseUUIDPipe({ optional: true })) gesture?: string,
   ) {
-    return this.programme.resizeBlock(eventId, blockId, dto, await this.callerOf(req));
+    const userId = await this.callerOf(req);
+    return this.changes.record({ eventId, userId, kind: 'edit_bar', gesture }, () =>
+      this.programme.resizeBlock(eventId, blockId, dto, userId),
+    );
   }
 
   /** POST /api/v1/events/:eventId/programme/schedule-group */
@@ -258,8 +285,12 @@ export class ProgrammeController {
     @Param('eventId', ParseUUIDPipe) eventId: string,
     @Body() dto: ScheduleGroupDto,
     @Req() req: FastifyRequest,
+    @Query('gesture', new ParseUUIDPipe({ optional: true })) gesture?: string,
   ) {
-    return this.programme.scheduleGroup(eventId, dto, await this.callerOf(req));
+    const userId = await this.callerOf(req);
+    return this.changes.record({ eventId, userId, kind: 'group', gesture }, () =>
+      this.programme.scheduleGroup(eventId, dto, userId),
+    );
   }
 
   /** PATCH /api/v1/events/:eventId/programme/blocks/:blockId */
@@ -273,8 +304,12 @@ export class ProgrammeController {
     @Param('blockId', ParseUUIDPipe) blockId: string,
     @Body() dto: UpdateBlockLabelDto,
     @Req() req: FastifyRequest,
+    @Query('gesture', new ParseUUIDPipe({ optional: true })) gesture?: string,
   ) {
-    return this.programme.updateBlockLabel(eventId, blockId, dto, await this.callerOf(req));
+    const userId = await this.callerOf(req);
+    return this.changes.record({ eventId, userId, kind: 'edit_bar', gesture }, () =>
+      this.programme.updateBlockLabel(eventId, blockId, dto, userId),
+    );
   }
 
   /** DELETE /api/v1/events/:eventId/programme/blocks/:blockId */
@@ -291,8 +326,12 @@ export class ProgrammeController {
     @Param('eventId', ParseUUIDPipe) eventId: string,
     @Param('blockId', ParseUUIDPipe) blockId: string,
     @Req() req: FastifyRequest,
+    @Query('gesture', new ParseUUIDPipe({ optional: true })) gesture?: string,
   ) {
-    return this.programme.deleteBlock(eventId, blockId, await this.callerOf(req));
+    const userId = await this.callerOf(req);
+    return this.changes.record({ eventId, userId, kind: 'delete_bar', gesture }, () =>
+      this.programme.deleteBlock(eventId, blockId, userId),
+    );
   }
 
   /** DELETE /api/v1/events/:eventId/programme/full */
@@ -305,7 +344,14 @@ export class ProgrammeController {
       'Reset the schedule: delete every programme block AND null scheduled_at + lice_id on every match in the event that has not started',
   })
   @ApiParam({ name: 'eventId', type: 'string', format: 'uuid' })
-  async resetAll(@Param('eventId', ParseUUIDPipe) eventId: string, @Req() req: FastifyRequest) {
-    return this.programme.resetAll(eventId, await this.callerOf(req));
+  async resetAll(
+    @Param('eventId', ParseUUIDPipe) eventId: string,
+    @Req() req: FastifyRequest,
+    @Query('gesture', new ParseUUIDPipe({ optional: true })) gesture?: string,
+  ) {
+    const userId = await this.callerOf(req);
+    return this.changes.record({ eventId, userId, kind: 'reset', gesture }, () =>
+      this.programme.resetAll(eventId, userId),
+    );
   }
 }

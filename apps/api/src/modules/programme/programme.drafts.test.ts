@@ -87,7 +87,7 @@ function controller() {
   const supabase = { service: db.service };
   const orgs = new OrganizationsService(supabase as never);
   const service = new ProgrammeService(supabase as never, orgs, {} as never);
-  return new ProgrammeController(service, supabase as never);
+  return new ProgrammeController(service, supabase as never, {} as never);
 }
 
 const claimed = (userId: string) => ({ identity: { kind: 'claimed', userId, email: null } });

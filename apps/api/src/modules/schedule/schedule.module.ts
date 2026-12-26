@@ -4,6 +4,7 @@ import { MatchPlacementModule } from '../matches/match-placement.module';
 import { OrganizationsModule } from '../organizations/organizations.module';
 import { PersonsModule } from '../persons/persons.module';
 import { SupabaseModule } from '../supabase/supabase.module';
+import { ScheduleChangesModule } from './changes/schedule-changes.module';
 import { MyScheduleController } from './my-schedule.controller';
 import { LiveStateController } from './live-state.controller';
 import { LiveStateService } from './live-state.service';
@@ -19,7 +20,14 @@ import { ScheduleRunService } from './schedule-run.service';
   // alone) and PrivacyModule (imports nothing), so this edge cannot form a cycle —
   // the same reasoning programme.module.ts carries. MatchPlacementModule is a
   // leaf built to be imported by every door that places a Match.
-  imports: [AuthModule, MatchPlacementModule, OrganizationsModule, PersonsModule, SupabaseModule],
+  imports: [
+    AuthModule,
+    MatchPlacementModule,
+    OrganizationsModule,
+    PersonsModule,
+    ScheduleChangesModule,
+    SupabaseModule,
+  ],
   controllers: [
     MyScheduleController,
     LiveStateController,

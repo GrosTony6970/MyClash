@@ -57,8 +57,8 @@ bouts the server moved. The server knows. Every write door of the board and of t
 one recorder: it reads the bars and the bout places of the Event, lets the door do its work, reads them
 again, and stores only the rows that differ.
 
-- Table `schedule_changes` (0357): `id`, `event_id`, `user_id`, `kind`, `facts` (ids and numbers for the
-  button's words, never a sentence), `bars` and `bouts` (each row `{id, from, to}`; `from` or `to` is null
+- Table `schedule_changes` (0357): `id`, `event_id`, `user_id`, `kind`, `gesture` (the requests of one gesture
+  make one change: the break window sends three, "Generate Grid" two), `bars` and `bouts` (each row `{id, from, to}`; `from` or `to` is null
   for a bar that was not there), `created_at`, `undone_at`. RLS on, no read rule: closed to the web
   roles. An archive leaves it out, an erasure deletes it, the daily sweep empties it after a day.
 - A bar row holds every column that `save_programme` holds, the colour included. A bout row holds the
@@ -81,8 +81,9 @@ list with the board, and sends one request. The 6-second message stays, for a re
 - Bob moves the same bout between Alice's change and Alice's undo: the comparison in the function sees it.
 - A bout starts while the undo is being written: the function reads the status under its lock.
 - Ctrl+Z while a change is still being saved: it waits for the change, then undoes that one (as today).
-- Two changes to one Event in the same second, by two people: the recorder can put Bob's row in Alice's
-  step too. To close this, the recorder keeps only the rows its own door named as written.
+- Two changes to one Event in the same second, by two people: the recorded doors of one Event run one
+  after the other, so Bob's row is never in Alice's step. A piste changed on a bout's own page at that
+  moment is not a recorded door, and can be.
 
 ## Slices, one commit each
 

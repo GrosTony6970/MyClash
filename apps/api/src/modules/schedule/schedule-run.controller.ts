@@ -6,12 +6,14 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Query,
   Req,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
 import type { FastifyRequest } from 'fastify';
 import { resolveRequestUserId } from '../../common/auth/request-user';
 import { SupabaseService } from '../supabase/supabase.service';
+import { ScheduleChangesService } from './changes/schedule-changes.service';
 import { ScheduleRunDto } from './dto/schedule-run.dto';
 import { ScheduleRunService } from './schedule-run.service';
 
@@ -33,6 +35,7 @@ export class ScheduleRunController {
   constructor(
     private readonly scheduleRun: ScheduleRunService,
     private readonly supabase: SupabaseService,
+    private readonly changes: ScheduleChangesService,
   ) {}
 
   /** POST /api/v1/events/:eventId/schedule/run */
@@ -48,7 +51,11 @@ export class ScheduleRunController {
     @Param('eventId', ParseUUIDPipe) eventId: string,
     @Body() dto: ScheduleRunDto,
     @Req() req: FastifyRequest,
+    @Query('gesture', new ParseUUIDPipe({ optional: true })) gesture?: string,
   ) {
-    return this.scheduleRun.saveRun(eventId, dto, await resolveRequestUserId(req, this.supabase));
+    const userId = await resolveRequestUserId(req, this.supabase);
+    return this.changes.record({ eventId, userId, kind: 'run', gesture }, () =>
+      this.scheduleRun.saveRun(eventId, dto, userId),
+    );
   }
 }

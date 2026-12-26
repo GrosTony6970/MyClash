@@ -4,6 +4,7 @@ import { ProgrammeService } from './programme.service';
 import { OrganizationsModule } from '../organizations/organizations.module';
 import { NotificationSchedulingModule } from '../notifications/notification-scheduling.module';
 import { MatchPlacementModule } from '../matches/match-placement.module';
+import { ScheduleChangesModule } from '../schedule/changes/schedule-changes.module';
 
 @Module({
   // OrganizationsModule imports only UserDirectoryModule + PrivacyModule, so
@@ -15,7 +16,12 @@ import { MatchPlacementModule } from '../matches/match-placement.module';
   // import edges that re-enter it — see its header for the cycle it was cut to
   // break. A cycle here shows up only when Nest actually instantiates, so this
   // edge is proved at real boot by module-graph.test.ts, not by `tsc`.
-  imports: [OrganizationsModule, NotificationSchedulingModule, MatchPlacementModule],
+  imports: [
+    OrganizationsModule,
+    NotificationSchedulingModule,
+    MatchPlacementModule,
+    ScheduleChangesModule,
+  ],
   controllers: [ProgrammeController],
   providers: [ProgrammeService],
   exports: [ProgrammeService],
