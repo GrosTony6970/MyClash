@@ -22,6 +22,32 @@ import type { MatchPosition } from './useScheduleUndo';
 /** The kinds that hold bouts (a "run"), not a programme bar. */
 const RUN_KINDS = new Set(['pool', 'bracket', 'other']);
 
+/**
+ * A run as the board holds it NOW, from the block its window opened on. Another organiser can move the
+ * run while the window is open: a save that did not touch the start must not take it back to where it
+ * was. A bout taken off the board since, or moved to another day, is no longer of it. Null when none
+ * is left.
+ */
+export function runAsItStands<
+  Bout extends { id: string; liceId: string; startIso: string },
+  Block extends { startIso: string; matches: Bout[] },
+>(
+  block: Block,
+  matches: ReadonlyArray<{ id: string; liceId: string | null; scheduledAt: string | null }>,
+  onDay: (iso: string) => boolean,
+): Block | null {
+  const now = new Map(matches.map((m) => [m.id, m]));
+  const bouts = block.matches.flatMap((bout) => {
+    const { liceId, scheduledAt } = now.get(bout.id) ?? {};
+    return liceId && scheduledAt && onDay(scheduledAt)
+      ? [{ ...bout, liceId, startIso: scheduledAt }]
+      : [];
+  });
+  if (bouts.length === 0) return null;
+  const first = bouts.reduce((a, b) => (Date.parse(b.startIso) < Date.parse(a.startIso) ? b : a));
+  return { ...block, matches: bouts, startIso: first.startIso };
+}
+
 /** What the inline × on a run header does. */
 export interface RunUnschedulePlan {
   /** The run's own name, for the undo toast. */

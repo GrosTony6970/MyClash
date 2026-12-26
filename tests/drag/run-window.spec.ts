@@ -184,6 +184,31 @@ test.describe('schedule grid run window', () => {
     expect(Object.keys(api.runWrites()[0]!).sort()).toEqual(['matchIds', 'startAt']);
   });
 
+  test('a run moved elsewhere while its window is open is not moved back', async ({ page }) => {
+    // The window opens on a run at 07:30, on a board that opens at 07:00 for it. An organiser at
+    // another desk moves the run to 09:00: the board now opens at 08:00. The start this window shows
+    // was not touched, so a save of the length leaves the run at 09:00.
+    const from = (start: string) =>
+      runScheduleFixture().map((bout, i) => ({
+        ...bout,
+        scheduledAt: new Date(Date.parse(at(start)) + i * 5 * 60_000).toISOString(),
+      }));
+    let start = '07:30';
+    const { api } = await openRunWindow(page, { schedule: () => from(start) });
+    await expect(startField(page)).toHaveValue('07:30');
+
+    const atOpen = api.readCount(SCHEDULE_PATH);
+    start = '09:00';
+    expect(await settledReadCount(api, SCHEDULE_PATH)).toBeGreaterThan(atOpen);
+    await expect(page.getByText('07:00', { exact: true })).toHaveCount(0);
+
+    await lengthField(page).fill('6');
+    await save(page).click();
+
+    await expect.poll(() => api.runWrites().length).toBe(1);
+    expect(api.runWrites()[0]!['startAt']).toBe(at('09:00'));
+  });
+
   test('a changed start alone sends no length, read on the Event clock', async ({ page }) => {
     const { api } = await openRunWindow(page);
 

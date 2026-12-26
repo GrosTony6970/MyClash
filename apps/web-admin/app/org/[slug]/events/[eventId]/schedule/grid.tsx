@@ -44,7 +44,12 @@ import type {
   ScheduleMatch,
   UnscheduledBracketRound,
 } from './schedule-types';
-import { blockLiceChange, liceSelectionChanged, runUnschedulePlan } from './block-run-plans';
+import {
+  blockLiceChange,
+  liceSelectionChanged,
+  runUnschedulePlan,
+  runAsItStands,
+} from './block-run-plans';
 import { newBreakDraftFromCell } from './new-break-draft';
 import { minutesToHHMM, programmeBlocksForDay } from './programme-block-slots';
 import { previewDayDelay, suggestDayDelay } from './day-delay';
@@ -1203,6 +1208,9 @@ export function ScheduleGrid({
   // text against a value a re-read had changed underneath, and clear a length
   // nobody touched.
   const [openedBoutLength, setOpenedBoutLength] = useState<number | null>(null);
+  // The start it opened on, for the same reason: a re-read can change the board's first hour, and
+  // the start of the block it opened on would then read as another hour.
+  const [openedStartHHMM, setOpenedStartHHMM] = useState('');
 
   // Optimistic apply + one save for a set of (id, lice, time) updates: a run resized
   // by hand, so its bouts are pinned.
@@ -1376,6 +1384,7 @@ export function ScheduleGrid({
   /** Open a run's window on the board as it reads now. */
   function openRunWindow(block: ScheduleBlock): void {
     setOpenedBoutLength(runBoutLength(block));
+    setOpenedStartHHMM(runStartHHMM(block));
     setEditingBlock(block);
   }
 
@@ -1397,10 +1406,15 @@ export function ScheduleGrid({
    */
   async function saveRunEdit(block: ScheduleBlock, draft: BlockEditDraft): Promise<void> {
     if (!activeDay) return;
+    const run = runAsItStands(block, matches, (iso) => matchBelongsToDay(iso, activeDay, eventTz));
+    if (!run) {
+      setSaveError(t('organizer.schedulePage.editPopover.runGone'));
+      return;
+    }
     const plan = planRunWindowSave({
-      runMatchIds: block.matches.map((m) => m.id),
-      runStartIso: block.startIso,
-      shownStartHHMM: runStartHHMM(block),
+      runMatchIds: run.matches.map((m) => m.id),
+      runStartIso: run.startIso,
+      shownStartHHMM: openedStartHHMM,
       startHHMM: draft.startHHMM,
       openedBoutLength,
       boutLengthMinutes: draft.boutLengthMinutes,
@@ -1412,7 +1426,7 @@ export function ScheduleGrid({
       return;
     }
     if (liceSelectionChanged(block.liceIds, draft.liceIds)) {
-      if (!(await changeBlockLices(block, draft.liceIds))) return;
+      if (!(await changeBlockLices(run, draft.liceIds))) return;
     }
     if (plan.kind === 'nothing') return;
     const body = plan.body;
@@ -2377,7 +2391,7 @@ export function ScheduleGrid({
                 }
               : {
                   label: editingBlock?.label ?? '',
-                  startHHMM: editingBlock ? runStartHHMM(editingBlock) : '',
+                  startHHMM: openedStartHHMM,
                   endHHMM: editingBlock
                     ? slotToHHMM(isoToSlotTz(editingBlock.endIso, activeDay), gridStartHour)
                     : '',

@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { blockLiceChange, liceSelectionChanged, runUnschedulePlan } from './block-run-plans';
+import {
+  blockLiceChange,
+  liceSelectionChanged,
+  runUnschedulePlan,
+  runAsItStands,
+} from './block-run-plans';
 
 const placed = (id: string, liceId: string, scheduledAt: string, status = 'scheduled') => ({
   id,
@@ -151,5 +156,44 @@ describe('blockLiceChange', () => {
   it('declines an empty selection — there is nowhere to move the run to', () => {
     expect(blockLiceChange(pool, [])).toBeNull();
     expect(blockLiceChange({ kind: 'bracket', matches: [{ id: 'm1' }] }, [])).toBeNull();
+  });
+});
+
+describe('runAsItStands', () => {
+  const block = {
+    startIso: '2026-06-06T05:30:00.000Z',
+    matches: [
+      { id: 'a', liceId: 'l1', startIso: '2026-06-06T05:30:00.000Z' },
+      { id: 'b', liceId: 'l1', startIso: '2026-06-06T05:35:00.000Z' },
+    ],
+  };
+
+  const saturday = (iso: string) => iso.startsWith('2026-06-06');
+
+  it('has the place each bout has now, and starts with the first of them', () => {
+    const now = [
+      { id: 'b', liceId: 'l2', scheduledAt: '2026-06-06T07:00:00+00:00' },
+      { id: 'a', liceId: 'l2', scheduledAt: '2026-06-06T07:05:00+00:00' },
+    ];
+    expect(runAsItStands(block, now, saturday)).toEqual({
+      startIso: '2026-06-06T07:00:00+00:00',
+      matches: [
+        { id: 'a', liceId: 'l2', startIso: '2026-06-06T07:05:00+00:00' },
+        { id: 'b', liceId: 'l2', startIso: '2026-06-06T07:00:00+00:00' },
+      ],
+    });
+  });
+
+  it('leaves out a bout taken off the board, or moved to another day', () => {
+    const b = { id: 'b', liceId: 'l1', scheduledAt: '2026-06-06T07:00:00+00:00' };
+    const run = {
+      startIso: b.scheduledAt,
+      matches: [{ id: 'b', liceId: 'l1', startIso: b.scheduledAt }],
+    };
+    const off = { id: 'a', liceId: null, scheduledAt: null };
+    const friday = { id: 'a', liceId: 'l1', scheduledAt: '2026-06-05T07:00:00+00:00' };
+    expect(runAsItStands(block, [off, b], saturday)).toEqual(run);
+    expect(runAsItStands(block, [friday, b], saturday)).toEqual(run);
+    expect(runAsItStands(block, [friday], saturday)).toBeNull();
   });
 });
