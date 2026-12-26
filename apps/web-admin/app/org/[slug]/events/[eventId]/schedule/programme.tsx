@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type {
   BlockWarning,
+  PartOver,
   TournamentWarning,
   GenerateResult,
   ProgrammeBlock,
@@ -24,6 +25,7 @@ import type { ProgrammeSheet } from './useProgrammeSheet';
 import { ColorSwatchPicker } from '@/components/ColorSwatchPicker';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { SuggestNotes } from './SuggestNotes';
+import { SuggestOver } from './SuggestOver';
 import { displayName } from '@/lib/block-name';
 import { namesItself } from '@myclash/types/programme-names';
 
@@ -107,6 +109,8 @@ export function ProgrammePlanner({
   const [warnings, setWarnings] = useState<BlockWarning[]>([]);
   /** What the last Suggest could not estimate, a line a Tournament (S4). */
   const [tournamentWarnings, setTournamentWarnings] = useState<TournamentWarning[]>([]);
+  /** What the last Suggest could not hold in the Event's days. */
+  const [over, setOver] = useState<PartOver[]>([]);
   /**
    * The one place this drawer turns a refused write into words.
    *
@@ -244,6 +248,7 @@ export function ProgrammePlanner({
       setBlocks(saved);
       setWarnings(suggestion.warnings);
       setTournamentWarnings(suggestion.tournamentWarnings);
+      setOver(suggestion.over);
       setActiveDay(0);
     } catch (err) {
       setError(refusalMessage(err, t('admin.common.suggestionFailed')));
@@ -332,6 +337,7 @@ export function ProgrammePlanner({
       setBlocks([]);
       setWarnings([]);
       setTournamentWarnings([]);
+      setOver([]);
       setGenerateResult(null);
       onBlocksChanged?.();
     } catch (err) {
@@ -589,6 +595,7 @@ export function ProgrammePlanner({
           </div>
         )}
 
+        <SuggestOver over={over} />
         <SuggestNotes warnings={tournamentWarnings} />
 
         {/* Day tabs */}

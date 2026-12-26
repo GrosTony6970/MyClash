@@ -3429,6 +3429,13 @@ export const organizer = {
       resetConfirmDescription:
         'This clears every programme block AND removes from the lice grid every match not started yet. Matches started or finished keep their time and lice. The tournaments, pools, and brackets themselves stay — only their schedule is erased.',
       resetConfirmLabel: 'Reset everything',
+      over: {
+        title: "This does not fit in the Event's days: {time} too much.",
+        leftOut: 'Left out: {part}, {time}',
+        cutShort: 'Cut short: {part}, {time} missing',
+        hours: '{hours} h {minutes}',
+        minutes: '{minutes} min',
+      },
       suggestConfirmTitle: 'Replace the programme?',
       suggestConfirmDescription:
         'MyClash writes a new programme in the place of this one. Bars that go away: {count}, with their names, colours and times. This cannot be undone. Matches already on the lice grid do not move.',

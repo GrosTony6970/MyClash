@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import type {
   BlockDiagnostic,
+  BlockWarning,
   GenerateResult,
   ProgrammeBlock,
   ProgrammePlannerSheet,
@@ -18,7 +19,7 @@ import { hasStartedStatus } from '@myclash/types';
 import { hhmmToMinutes, zonedDay } from '@myclash/time';
 import { SupabaseService } from '../supabase/supabase.service';
 import { readEntrantCounts } from '../events/entrant-counts';
-import { computeNeededMin, swissBoutCount } from './needed-minutes';
+import { swissBoutCount } from './needed-minutes';
 import { suggestStatsOf, type SuggestTournament } from './suggest-stats';
 import { BLOCK_ROW_SELECT, blockOfRow, englishName } from './block-row';
 import { blockReader } from './estimated-parts';
@@ -31,7 +32,7 @@ import { MatchPlacementService } from '../matches/match-placement.service';
 import { boutStarted } from '../matches/bout-started';
 import { MOVABLE_STATUSES } from '../matches/fought-match';
 import { assertCanManageEvent, assertEventMember } from '../../common/auth/event-authz';
-import { barDay, barInstant, readEventClock } from '../../common/event-clock';
+import { barDay, barInstant, readEventClock, readEventDays } from '../../common/event-clock';
 import {
   hiddenTournamentIds,
   readableEvent,
@@ -64,9 +65,10 @@ import {
 } from '../schedule/planned-length';
 import { readPartLices } from './part-lices';
 import { readHeldBouts } from './held-bouts';
-import { poolBottleneckMinutes } from './pool-bottleneck';
 import { poolBarsAfter, poolRoundOverlapWarnings } from './pool-round-overlaps';
+import { layProgramme } from './lay-programme';
 import {
+  clampedMinToTime,
   DAY_LAST_MIN,
   planBlockMove,
   planDayDelay,
@@ -98,65 +100,10 @@ import {
 } from '../events/in-event';
 import { databaseFailed } from '../../common/database-failed';
 
-/**
- * `HH:MM` for a minute-of-day, CLAMPED into the day.
- *
- * The clamp is not a style choice and cannot simply be removed:
- * `event_programme_blocks.start_time` and `end_time` are Postgres `TIME`
- * columns (migration 0028), which will not accept 24:30. A bar asked to land
- * past the end of the day has to become something, and 23:59 is what it
- * becomes.
- *
- * The name says so because a clamp is a silent lie by default. Four functions
- * call this, and they are NOT equally safe:
- *
- *   - `buildSuggestion` — safe to clamp. It returns a PROPOSAL and writes
- *     nothing; an over-long day shows its last bar pinned to 23:59, which is a
- *     fair way to say "this does not fit".
- *   - `moveBlock` and `applyDayShift` — cannot reach the clamp. `planTimeShift`
- *     refuses any shift that would carry a bar past `DAY_LAST_MIN` before
- *     either of them writes, which is exactly the property that refusal buys
- *     (see block-move-plan.ts, fault 2).
- *   - `generate` — CAN reach it, and this is the one that hurts. A clamped bar
- *     is written while the bouts inside it are placed by millisecond arithmetic
- *     and roll onto the next calendar day, so the bar and its fights disagree
- *     permanently. `generate` may not refuse the way a bar move does — it warns
- *     and continues on purpose, so one over-long block does not throw away a
- *     whole generated programme — so it warns about this instead. Silence was
- *     the actual defect; the clamp is the mechanism.
- */
-function clampedMinToTime(min: number): string {
-  const clamped = Math.max(0, Math.min(min, DAY_LAST_MIN));
-  const h = Math.floor(clamped / 60);
-  const m = clamped % 60;
-  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
-}
-
 /** True when a minute-of-day has run off the end of the day and will be clamped. */
 function crossesDayEnd(min: number): boolean {
   return min > DAY_LAST_MIN;
 }
-
-/** A block Suggest proposes: the fields it sets; the rest default in `push`. */
-type SuggestedBlock = Omit<
-  ProgrammeBlock,
-  | 'id'
-  | 'eventId'
-  | 'sortOrder'
-  | 'generatedAt'
-  | 'colorHex'
-  | 'competitionRound'
-  | 'competitionRounds'
-  | 'competitionName'
-  | 'estimated'
-  | 'nameKind'
-> & {
-  competitionRound?: number;
-  competitionRounds?: number;
-  competitionName?: string;
-  estimated?: boolean;
-  nameKind?: ProgrammeBlock['nameKind'];
-};
 
 /** A bracket (non-pool) match hydrated with its resolved bracket coordinates. */
 interface BracketMatchRow {
@@ -661,262 +608,10 @@ export class ProgrammeService {
     // Workshops are scheduled on the dedicated workshop board, not the event
     // programme — the generator no longer emits workshop blocks/sessions.
 
-    // Build blocks with simple sequential placement
-    const blocks: ProgrammeBlock[] = [];
-    const warnings: Array<{
-      blockId: string;
-      message: string;
-      suggestedEndTime: string;
-      overflowMinutes: number;
-    }> = [];
-    let cursor = hhmmToMinutes(cfg.dayStartTime);
-    const dayEndMin = hhmmToMinutes(cfg.dayEndTime);
-    const middayStartMin = hhmmToMinutes(cfg.middayBreakStart);
-    const middayEndMin = middayStartMin + cfg.middayBreakMinutes;
-    let dayIndex = 0;
-    let sortOrder = 0;
-    let middayInserted = false;
-
-    const push = (partial: SuggestedBlock, neededMin = 0): void => {
-      // A zero-minute break or admin bar means "none". The programme save
-      // refuses a bar that ends where it starts, and the sheet keeps the 0, so
-      // proposing one would fail every Suggest until the 0 was changed.
-      if (partial.blockType !== 'competition' && partial.startTime === partial.endTime) return;
-      const b: ProgrammeBlock = {
-        id: `new-${sortOrder}`,
-        eventId,
-        sortOrder: sortOrder++,
-        colorHex: null,
-        generatedAt: null,
-        competitionRound: 1,
-        competitionRounds: 1,
-        competitionName: null,
-        nameKind: null,
-        // A competition block says whether its part is drawn (ruling 75); a bar never is estimated.
-        estimated: false,
-        ...partial,
-      };
-      blocks.push(b);
-      if (neededMin > 0) {
-        const allocated = hhmmToMinutes(partial.endTime) - hhmmToMinutes(partial.startTime);
-        if (allocated < neededMin) {
-          const overflow = Math.ceil(neededMin - allocated);
-          warnings.push({
-            blockId: b.id,
-            message: `Needs ${overflow} more minutes`,
-            suggestedEndTime: clampedMinToTime(
-              hhmmToMinutes(partial.startTime) + Math.ceil(neededMin),
-            ),
-            overflowMinutes: overflow,
-          });
-        }
-      }
-    };
-
-    const advance = (min: number): void => {
-      cursor += min;
-      if (cursor >= dayEndMin) {
-        dayIndex++;
-        cursor = hhmmToMinutes(cfg.dayStartTime);
-        middayInserted = false;
-      }
-    };
-
-    const maybeInsertMidday = (): void => {
-      if (!middayInserted && cursor >= middayStartMin) {
-        const duration = middayEndMin - middayStartMin;
-        const end = Math.min(cursor + duration, dayEndMin);
-        push({
-          dayIndex,
-          blockType: 'break',
-          label: null,
-          nameKind: 'lunch',
-          competitionId: null,
-          competitionPhase: null,
-          workshopId: null,
-          liceCount: 0,
-          startTime: clampedMinToTime(cursor),
-          endTime: clampedMinToTime(end),
-        });
-        cursor = end;
-        middayInserted = true;
-      }
-    };
-
-    // Admin blocks (day 1 only)
-    const regMin = cfg.arrivalAndGearCheckMinutes;
-    push({
-      dayIndex: 0,
-      blockType: 'admin',
-      label: null,
-      nameKind: 'registration',
-      competitionId: null,
-      competitionPhase: null,
-      workshopId: null,
-      liceCount: 0,
-      startTime: clampedMinToTime(cursor),
-      endTime: clampedMinToTime(cursor + regMin),
-    });
-    advance(regMin);
-
-    push({
-      dayIndex: 0,
-      blockType: 'admin',
-      label: null,
-      nameKind: 'referee_meeting',
-      competitionId: null,
-      competitionPhase: null,
-      workshopId: null,
-      liceCount: 0,
-      startTime: clampedMinToTime(cursor),
-      endTime: clampedMinToTime(cursor + cfg.refereeMeetingDurationMinutes),
-    });
-    advance(cfg.refereeMeetingDurationMinutes);
-
-    // Pool sessions: one bar per pool round, round 2 after round 1 (S2 part 2).
-    for (const { t, round, perPoolCounts, drawn } of tournamentStats.flatMap((t) =>
-      t.poolRounds.map((r) => ({ t, ...r })),
-    )) {
-      maybeInsertMidday();
-      const poolMin = sheetLengthFor('pool', cfg, t.id);
-      // Pools run strict one-per-lice, so wall-clock = the busiest lice, not
-      // ceil(total / lices), with each Pool's mid-Pool rest as Generate lays it.
-      const lices = pistes.sizedOn(t.id, 'pool', round);
-      const neededMin = poolBottleneckMinutes(
-        perPoolCounts,
-        lices,
-        poolMin,
-        cfg.matchGapSeconds,
-        sheetRestFor(cfg, t.id),
-      );
-      const alloc = Math.min(Math.ceil(neededMin), dayEndMin - cursor);
-      push(
-        {
-          dayIndex,
-          blockType: 'competition',
-          // The bar's own name, as the planner stores it: "— Pools" for one round.
-          label: null,
-          competitionId: t.id,
-          competitionName: t.name,
-          competitionPhase: 'pool',
-          competitionRound: round,
-          // Round 1 of two says "round 1": the format's count, as the block read back gives it.
-          competitionRounds: t.poolRoundCount,
-          estimated: !drawn,
-          workshopId: null,
-          // Every piste of the part, as its other bars: more Pools may be drawn.
-          liceCount: lices,
-          startTime: clampedMinToTime(cursor),
-          endTime: clampedMinToTime(cursor + alloc),
-        },
-        neededMin,
-      );
-      advance(Math.ceil(neededMin));
-      // Break after pool
-      push({
-        dayIndex,
-        blockType: 'break',
-        label: null,
-        nameKind: 'break',
-        competitionId: null,
-        competitionPhase: null,
-        workshopId: null,
-        liceCount: 0,
-        startTime: clampedMinToTime(cursor),
-        endTime: clampedMinToTime(cursor + cfg.breakBetweenSessionsMinutes),
-      });
-      advance(cfg.breakBetweenSessionsMinutes);
-    }
-
-    // Bracket sessions — elimination rounds run at the elimination duration;
-    // the final round (gold + bronze) is carved into its own Finals block at
-    // the finals duration so it can be scheduled at its longer clock length.
-    const pushBracketBlock = (
-      t: (typeof tournamentStats)[number],
-      matchCount: number,
-      durationMin: number,
-      phase: 'bracket' | 'finals',
-    ): void => {
-      if (matchCount === 0) return;
-      maybeInsertMidday();
-      const lices = pistes.sizedOn(t.id, phase, 1);
-      const neededMin = computeNeededMin(matchCount, lices, durationMin, cfg.matchGapSeconds);
-      const alloc = Math.min(Math.ceil(neededMin), dayEndMin - cursor);
-      push(
-        {
-          dayIndex,
-          blockType: 'competition',
-          label: null,
-          competitionId: t.id,
-          competitionName: t.name,
-          competitionPhase: phase,
-          estimated: !t.bracketDrawn,
-          workshopId: null,
-          liceCount: lices,
-          startTime: clampedMinToTime(cursor),
-          endTime: clampedMinToTime(cursor + alloc),
-        },
-        neededMin,
-      );
-      advance(Math.ceil(neededMin));
-    };
-
-    // Swiss sessions — one block per tournament, reserving the WHOLE phase up
-    // front (decision 7). Rounds are placed into it as they are paired.
-    for (const t of tournamentStats) {
-      if (t.swissMatchCount === 0) continue;
-      maybeInsertMidday();
-      const swissMin = sheetLengthFor('swiss', cfg, t.id);
-      const lices = pistes.sizedOn(t.id, 'swiss', 1);
-      const neededMin = computeNeededMin(t.swissMatchCount, lices, swissMin, cfg.matchGapSeconds);
-      const alloc = Math.min(Math.ceil(neededMin), dayEndMin - cursor);
-      push(
-        {
-          dayIndex,
-          blockType: 'competition',
-          label: null,
-          competitionId: t.id,
-          competitionName: t.name,
-          competitionPhase: 'swiss',
-          estimated: !t.swissDrawn,
-          workshopId: null,
-          // A Swiss round spreads ACROSS pistes (no pool affinity), so the
-          // block claims every piste of its part rather than one per group.
-          liceCount: lices,
-          startTime: clampedMinToTime(cursor),
-          endTime: clampedMinToTime(cursor + alloc),
-        },
-        neededMin,
-      );
-      advance(Math.ceil(neededMin));
-      push({
-        dayIndex,
-        blockType: 'break',
-        label: null,
-        nameKind: 'break',
-        competitionId: null,
-        competitionPhase: null,
-        workshopId: null,
-        liceCount: 0,
-        startTime: clampedMinToTime(cursor),
-        endTime: clampedMinToTime(cursor + cfg.breakBetweenSessionsMinutes),
-      });
-      advance(cfg.breakBetweenSessionsMinutes);
-    }
-
-    for (const t of tournamentStats) {
-      if (t.bracketMatchCount === 0) continue;
-      const eliminationMatchCount = t.bracketMatchCount - t.finalsMatchCount;
-      pushBracketBlock(
-        t,
-        eliminationMatchCount,
-        sheetLengthFor('elimination', cfg, t.id),
-        'bracket',
-      );
-      pushBracketBlock(t, t.finalsMatchCount, sheetLengthFor('finals', cfg, t.id), 'finals');
-    }
-
-    return { blocks, warnings, tournamentWarnings };
+    // Read last: a one-day Event is planned on one day (ruling 1855).
+    const days = await readEventDays(this.supabase.service, eventId);
+    const layout = layProgramme({ eventId, cfg, stats: tournamentStats, pistes, days });
+    return { ...layout, tournamentWarnings };
   }
 
   // ── Generate ───────────────────────────────────────────────────────────────
@@ -995,12 +690,7 @@ export class ProgrammeService {
     let matchesScheduled = 0;
     // Workshops are no longer scheduled by the programme generator (own board).
     const workshopSessionsCreated = 0;
-    const warnings: Array<{
-      blockId: string;
-      message: string;
-      suggestedEndTime: string;
-      overflowMinutes: number;
-    }> = [];
+    const warnings: BlockWarning[] = [];
     const blockDiagnostics: BlockDiagnostic[] = [];
     // Sequential, no-overlap pack: sweep each day's blocks by start time
     // with a running cursor (minutes-of-day). Every block starts no
@@ -1019,10 +709,27 @@ export class ProgrammeService {
     // come from there.
     const boutsBefore = new Map<string, Map<string, HeldWindow>>();
 
+    // An Event has a first day: its last one is read only when a bar is on a later day.
+    const laterDay = (blocksData ?? []).some(
+      (b) => Number((b as { day_index: number }).day_index) > 0,
+    );
+    const eventDays = laterDay ? await readEventDays(this.supabase.service, eventId) : 1;
+
     for (const rawBlock of blocksData ?? []) {
       // Placed, never answered (Generate answers counts): its "estimated" mark is not read here.
       const block = blockOfRow(rawBlock as Record<string, unknown>, false);
       if (dayFilter && !dayFilter.has(block.dayIndex)) continue;
+      if (block.blockType === 'competition' && block.dayIndex >= eventDays) {
+        // The Event's dates were shortened since: no bout goes on a day the hall is not booked.
+        warnings.push({
+          blockId: block.id,
+          code: 'day_not_in_event',
+          message: `"${englishName(block)}" is on day ${block.dayIndex + 1} of an Event of ${eventDays}: nothing was placed`,
+          suggestedEndTime: block.endTime,
+          overflowMinutes: 0,
+        });
+        continue;
+      }
 
       const storedStartMin = hhmmToMinutes(block.startTime);
       const storedDurationMin = Math.max(0, hhmmToMinutes(block.endTime) - storedStartMin);

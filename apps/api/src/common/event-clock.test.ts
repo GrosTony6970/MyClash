@@ -1,7 +1,7 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { eventZone, readEventClock } from './event-clock';
+import { eventZone, readEventClock, readEventDays } from './event-clock';
 import { OwnWordsError } from './log-reason';
 import { mockSupabase, selectsFor, type TableSeed } from './testing/supabase-chain';
 import { quietFailedCalls } from './testing/quiet-failed-calls';
@@ -72,4 +72,19 @@ describe('readEventClock', () => {
       await expect(run()).rejects.toThrow(String(startDate));
     });
   }
+});
+
+describe('readEventDays', () => {
+  const daysOf = (row: Record<string, unknown>) =>
+    readEventDays(mockSupabase({ events: { rows: [{ id: 'e', ...row }] } }).service as never, 'e');
+
+  it.each([
+    ['a week-end', '2026-06-06', '2026-06-07', 2],
+    ['one day', '2026-06-06', '2026-06-06', 1],
+    ['no last day', '2026-06-06', null, 1],
+    ['a last day before the first', '2026-06-06', '2026-06-01', 1],
+    ['a stored instant', '2026-06-06T00:00:00+00:00', '2026-06-08T00:00:00+00:00', 3],
+  ])('%s', async (_, start_date, end_date, days) => {
+    expect(await daysOf({ start_date, end_date })).toBe(days);
+  });
 });

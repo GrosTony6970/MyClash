@@ -100,7 +100,7 @@ function tables(bouts: SupabaseRow[], bars: SupabaseRow[], minRestMinutes: numbe
   return {
     event_programme_configs: { rows: [{ event_id: EVENT, config_json }] },
     event_programme_blocks: { rows: bars },
-    events: { rows: [{ id: EVENT, start_date: DAY, timezone: 'UTC' }] },
+    events: { rows: [{ id: EVENT, start_date: DAY, end_date: NEXT_DAY, timezone: 'UTC' }] },
     lices: { rows: [piste(1), piste(2), piste(3)] },
     tournament_phase_venues: { rows: [] },
     tournaments: { rows: [{ id: 't-1', event_id: EVENT }] },

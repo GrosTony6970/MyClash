@@ -101,7 +101,7 @@ function harness(opts: { event?: TableSeed; bars: Rows; matches?: Rows }) {
 }
 
 const eventIn = (timezone: string, startDate = '2026-05-21'): TableSeed => ({
-  rows: [{ id: EVENT, start_date: startDate, timezone }],
+  rows: [{ id: EVENT, start_date: startDate, end_date: '2027-01-01', timezone }],
 });
 
 /** The rows the first call to `fn` sent. */

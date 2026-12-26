@@ -71,6 +71,10 @@ function rowsSentTo(fn: string, n = 0): Array<Record<string, unknown>> {
   return call[1].p_rows as Array<Record<string, unknown>>;
 }
 
+/** The Event's first and last day: one day. */
+const oneDay = () =>
+  makeChain({ data: { start_date: '2026-06-02', end_date: '2026-06-02' }, error: null });
+
 function makeChain(result: unknown) {
   const promise = Promise.resolve(result);
   const chain = Object.assign(promise, {
@@ -666,7 +670,8 @@ describe('ProgrammeService', () => {
     // builds only admin/break blocks — and never a workshop block.
     fromMock
       .mockReturnValueOnce(makeChain({ data: [], error: null })) // tournaments
-      .mockReturnValueOnce(makeChain({ data: [{ id: 'l1' }], error: null })); // lices
+      .mockReturnValueOnce(makeChain({ data: [{ id: 'l1' }], error: null })) // lices
+      .mockReturnValueOnce(oneDay()); // the Event's days
 
     const suggestion = await service.suggest('event-1', SUGGEST_DTO, CALLER);
 
@@ -679,7 +684,8 @@ describe('ProgrammeService', () => {
     // keeps the 0, so a zero-minute bar would fail every Suggest until changed.
     fromMock
       .mockReturnValueOnce(makeChain({ data: [], error: null })) // tournaments
-      .mockReturnValueOnce(makeChain({ data: [{ id: 'l1' }], error: null })); // lices
+      .mockReturnValueOnce(makeChain({ data: [{ id: 'l1' }], error: null })) // lices
+      .mockReturnValueOnce(oneDay()); // the Event's days
 
     const suggestion = await service.suggest(
       'event-1',
@@ -713,7 +719,8 @@ describe('ProgrammeService', () => {
           data: Array.from({ length: 8 }, () => ({ phase_id: 'ph1' })),
           error: null,
         }),
-      ); // swiss_entrants
+      ) // swiss_entrants
+      .mockReturnValueOnce(oneDay()); // the Event's days
 
     const suggestion = await service.suggest(
       'event-1',
@@ -747,7 +754,8 @@ describe('ProgrammeService', () => {
           data: Array.from({ length: 8 }, () => ({ phase_id: 'ph1' })),
           error: null,
         }),
-      ); // swiss_entrants
+      ) // swiss_entrants
+      .mockReturnValueOnce(oneDay()); // the Event's days
 
     const suggestion = await service.suggest(
       'event-1',
@@ -856,7 +864,8 @@ describe('ProgrammeService', () => {
           ],
           error: null,
         }),
-      ); // bracket_slots coords
+      ) // bracket_slots coords
+      .mockReturnValueOnce(oneDay()); // the Event's days
 
     const suggestion = await service.suggest('event-1', suggestCfg(), CALLER);
 
@@ -880,7 +889,8 @@ describe('ProgrammeService', () => {
       .mockReturnValueOnce(makeChain({ data: [{ id: 'p1', type: 'single_elim' }], error: null })) // stats phases
       .mockReturnValueOnce(makeChain({ data: [{ id: 'p1', type: 'single_elim' }], error: null })) // loadBracketMatches phases
       .mockReturnValueOnce(makeChain({ data: [mkBracketMatch('m1', 'F', 's1')], error: null })) // bracket matches
-      .mockReturnValueOnce(makeChain({ data: [{ id: 's1', round: 1, position: 1 }], error: null })); // coords
+      .mockReturnValueOnce(makeChain({ data: [{ id: 's1', round: 1, position: 1 }], error: null })) // coords
+      .mockReturnValueOnce(oneDay()); // the Event's days
 
     const suggestion = await service.suggest('event-1', suggestCfg(), CALLER);
 

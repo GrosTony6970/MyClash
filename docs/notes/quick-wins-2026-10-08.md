@@ -4533,6 +4533,7 @@ Each is numbered here when its fix lands. **Rulings 1851 to 1899 belong to the r
 | 1852   | The organiser drags the bronze match to piste 1 at 16:00, so the whole hall can watch. The next Generate leaves it there, until they free it. A small pin on the card shows it, and one click on the pin frees it.                                                                      |
 | 1853   | Lunch is 12:00 to 13:00 and piste 3 fights through it. The organiser deletes Lunch. Every bout stays on its piste, at its time: deleting a break or an admin bar removes the bar only.                                                                                                  |
 | 1854   | The organiser has tuned the programme for an hour, and clicks "Generate schedule" to see what MyClash would propose. MyClash asks first, and says how many bars go away.                                                                                                                |
+| 1855   | The Event runs on Saturday only and its bouts need more than a day. MyClash plans Saturday and no other day. The planner names the parts left out and says how much time is missing. Generate places no bout on a day the Event does not have.                                          |
 
 ### Fixed since they were named
 

@@ -48,6 +48,40 @@ const DAY_FIRST_MIN = 0;
  */
 export const DAY_LAST_MIN = 23 * 60 + 59;
 
+/**
+ * `HH:MM` for a minute-of-day, CLAMPED into the day.
+ *
+ * The clamp is not a style choice and cannot simply be removed:
+ * `event_programme_blocks.start_time` and `end_time` are Postgres `TIME`
+ * columns (migration 0028), which will not accept 24:30. A bar asked to land
+ * past the end of the day has to become something, and 23:59 is what it
+ * becomes.
+ *
+ * The name says so because a clamp is a silent lie by default. Four functions
+ * call this, and they are NOT equally safe:
+ *
+ *   - `layProgramme` — safe to clamp. It returns a PROPOSAL and writes
+ *     nothing; an over-long day shows its last bar pinned to 23:59, which is a
+ *     fair way to say "this does not fit".
+ *   - `moveBlock` and `applyDayShift` — cannot reach the clamp. `planTimeShift`
+ *     refuses any shift that would carry a bar past `DAY_LAST_MIN` before
+ *     either of them writes, which is exactly the property that refusal buys
+ *     (see block-move-plan.ts, fault 2).
+ *   - `generate` — CAN reach it, and this is the one that hurts. A clamped bar
+ *     is written while the bouts inside it are placed by millisecond arithmetic
+ *     and roll onto the next calendar day, so the bar and its fights disagree
+ *     permanently. `generate` may not refuse the way a bar move does — it warns
+ *     and continues on purpose, so one over-long block does not throw away a
+ *     whole generated programme — so it warns about this instead. Silence was
+ *     the actual defect; the clamp is the mechanism.
+ */
+export function clampedMinToTime(min: number): string {
+  const clamped = Math.max(0, Math.min(min, DAY_LAST_MIN));
+  const h = Math.floor(clamped / 60);
+  const m = clamped % 60;
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+}
+
 /** The one bout state a bar move may retime. See fault 1 above. */
 const MOVABLE_STATUS = 'scheduled';
 

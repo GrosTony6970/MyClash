@@ -50,6 +50,8 @@ export function world(
   over: Record<string, { rows: SupabaseRow[] } | { data: null; error: unknown }>,
 ) {
   return mockSupabase({
+    // Three days: room for every part.
+    events: { rows: [{ id: EVENT, start_date: '2027-06-01', end_date: '2027-06-03' }] },
     lices: {
       rows: [
         { id: 'l1', event_id: EVENT },

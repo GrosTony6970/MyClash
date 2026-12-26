@@ -1,6 +1,7 @@
 import { BadRequestException, NotFoundException, type Logger } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { addDays, DEFAULT_EVENT_TIMEZONE, isIanaZone } from '@myclash/time';
+import { eachDay } from '@myclash/schedule-core';
 import { databaseFailed } from './database-failed';
 
 /**
@@ -28,6 +29,20 @@ export function eventZone(timezone: unknown): { zone: string; unknownZone: boole
 /** The warning for an unknown zone. The zone is quoted as stored: only a hand edit puts one there. */
 export function unknownZoneWarning(eventId: string, timezone: unknown): string {
   return `Event ${eventId}: unknown time zone ${JSON.stringify(timezone)}; days read in ${DEFAULT_EVENT_TIMEZONE}`;
+}
+
+/** How many days the Event runs: one with no last day, or a last day before the first. */
+export async function readEventDays(db: SupabaseClient, eventId: string): Promise<number> {
+  const { data, error } = await db
+    .from('events')
+    .select('start_date, end_date')
+    .eq('id', eventId)
+    .maybeSingle();
+  if (error) throw databaseFailed('the read of events', error);
+  const row = data as { start_date: string | null; end_date: string | null } | null;
+  if (!row) throw new NotFoundException('Event not found');
+  const day = (value: string | null) => value?.slice(0, 10) ?? '';
+  return Math.max(1, eachDay(day(row.start_date), day(row.end_date)).length);
 }
 
 export interface EventClock {

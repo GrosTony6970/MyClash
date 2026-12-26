@@ -48,9 +48,10 @@ export interface BlockWarning {
   blockId: string;
   /**
    * A warning a screen words itself: `pool_round_overlaps`, a Pools bar of a round that starts
-   * before the round before it ends (S2 part 2, call 6). Absent on an overflow warning.
+   * before the round before it ends (S2 part 2, call 6); `day_not_in_event`, a bar on a day the
+   * Event does not have, where Generate places nothing. Absent on an overflow warning.
    */
-  code?: 'pool_round_overlaps';
+  code?: 'pool_round_overlaps' | 'day_not_in_event';
   message: string;
   suggestedEndTime: string;
   overflowMinutes: number;
@@ -67,10 +68,24 @@ export interface TournamentWarning {
   tournamentName: string;
 }
 
+/** A part that Suggest could not hold in the Event's days, or not whole. It names itself as a bar does. */
+export interface PartOver extends Pick<
+  ProgrammeBlock,
+  'competitionName' | 'competitionPhase' | 'competitionRound' | 'competitionRounds'
+> {
+  competitionId: string;
+  /** The minutes that are missing: all it needs when it is left out. */
+  minutes: number;
+  /** It has no bar at all. Otherwise its bar is too short. */
+  leftOut: boolean;
+}
+
 export interface ProgrammeSuggestion {
   blocks: ProgrammeBlock[];
   warnings: BlockWarning[];
   tournamentWarnings: TournamentWarning[];
+  /** What does not fit in the Event's days; empty when all does. */
+  over: PartOver[];
 }
 
 export interface BlockDiagnostic {

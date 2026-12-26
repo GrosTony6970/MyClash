@@ -40,4 +40,13 @@ describe('Generate and the bars of a day', () => {
     expect(Object.keys(laid)).toEqual(['s1', 's2']);
     expect(barWrites).toEqual([{ id: 'bar-1', row: { start_time: '09:00', end_time: '12:00' } }]);
   });
+
+  it('places nothing on a day the Event does not have, and says so', async () => {
+    // The fixture's Event runs two days. This bar is on a third.
+    const { press } = world([bout('a1')], [lunch, bar({ day_index: 2 })]);
+    const { laid, barWrites, result } = await press();
+    expect(laid).toEqual({});
+    expect(barWrites).toEqual([]);
+    expect(result.warnings).toMatchObject([{ blockId: 'bar-1', code: 'day_not_in_event' }]);
+  });
 });

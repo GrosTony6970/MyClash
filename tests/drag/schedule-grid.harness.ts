@@ -9,6 +9,7 @@ import {
   meFixture,
   programmeFixture,
   sheetFixture,
+  suggestionFixture,
   refereeCrewConflictsFixture,
   refereeMatchAssignmentsFixture,
   scheduleFixture,
@@ -104,7 +105,7 @@ export function readFixture(path: string, opts: MockOptions = {}): unknown | nul
  * would fail for a reason with nothing to do with dragging.
  */
 export function writeFixture(path: string): unknown {
-  if (path.endsWith('/programme/suggest')) return { blocks: programmeFixture, warnings: [] };
+  if (path.endsWith('/programme/suggest')) return suggestionFixture;
   if (path.endsWith('/programme/config')) return sheetFixture;
   if (path.endsWith(`/events/${EVENT_ID}/programme`)) return programmeFixture;
   return {};
@@ -216,9 +217,8 @@ export async function openDetailedGrid(page: Page, opts: MockOptions = {}): Prom
  * the clock the button simply never renders and the spec would pass or fail for
  * reasons unrelated to the delay.
  *
- * 11:00 Paris on the fixture day: M1 has just gone on, late, M3 waits after it
- * (planned for 11:00), and the Lunch bar (13:00) and M2 (12:00) come later, so
- * exactly one bar and two fights sit after the cut.
+ * 11:00 Paris on the fixture day: M1 has just gone on, late, and M3 waits after it. Exactly one bar
+ * (Lunch, 13:00) and two fights (M3, 11:00; M2, 12:00) sit after the cut.
  */
 export const RUNNING_LATE_CUT = '11:00';
 

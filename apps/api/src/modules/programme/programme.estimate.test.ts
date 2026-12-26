@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { filtersFor, selectsFor } from '../../common/testing/supabase-chain';
 import {
+  EVENT,
   bout,
   parts,
   registered,
@@ -230,5 +231,21 @@ describe('Suggest says what it could not estimate', () => {
 
     expect(parts(blocks)).toEqual([['t-1', 'pool', 1, 10]]);
     expect(tournamentWarnings).toEqual([]);
+  });
+});
+
+describe("Suggest and the Event's days (ruling 1855)", () => {
+  it('plans a one-day Event on one day, and answers what it cannot hold', async () => {
+    const oneDay = { id: EVENT, start_date: '2027-06-01', end_date: '2027-06-01' };
+    const supabase = world({
+      events: { rows: [oneDay] },
+      registrations: { rows: registered('t-1', 12) },
+    });
+    // One hour: two Pools of fifteen bouts, each on its piste, need 150 minutes.
+    const { blocks, over } = await suggest(supabase, { dayEndTime: '09:00' });
+    expect(parts(blocks)).toEqual([['t-1', 'pool', 1, 60]]);
+    expect(over[0]).toMatchObject({ competitionPhase: 'pool', minutes: 90, leftOut: false });
+    expect(over.slice(1).every((part) => part.leftOut)).toBe(true);
+    expect(over.length).toBeGreaterThan(1);
   });
 });

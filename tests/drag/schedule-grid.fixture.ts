@@ -353,6 +353,14 @@ export const programmeFixture = [
   },
 ];
 
+/** What Suggest answers: the same bars, with nothing to say about them. */
+export const suggestionFixture = {
+  blocks: programmeFixture,
+  warnings: [],
+  tournamentWarnings: [],
+  over: [],
+};
+
 /**
  * The planner sheet as `GET /programme/config` returns it for an Event with no
  * saved sheet: the schema's defaults (programme.dto.ts, PROGRAMME_CONFIG_DEFAULTS).
