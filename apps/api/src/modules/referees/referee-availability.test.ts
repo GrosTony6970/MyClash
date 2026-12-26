@@ -13,7 +13,6 @@ import {
   writesTo,
 } from '../../common/testing/supabase-chain';
 import {
-  API_ROW_CAP,
   applyAvailability,
   availabilityOf,
   loadDeclaredAvailability,
@@ -79,23 +78,41 @@ describe('loadDeclaredAvailability', () => {
     ]);
   });
 
-  it.each(['event_referee_tournaments', 'event_referee_days'] as const)(
-    "a read of %s that reaches the API's row cap is a plain Error, never a cut list",
-    async (table) => {
-      const rows = Array.from({ length: API_ROW_CAP }, (_, i) =>
-        table === 'event_referee_days'
-          ? day(`p-${i}`, '2026-09-12')
-          : { event_id: 'event-1', person_id: `p-${i}`, tournament_id: 't-ls' },
-      );
-      const supabase = mockSupabase({
-        event_referee_tournaments: { rows: table === 'event_referee_tournaments' ? rows : [] },
-        event_referee_days: { rows: table === 'event_referee_days' ? rows : [] },
-      });
-      const failure = loadDeclaredAvailability(supabase.service as never, 'event-1');
-      await expect(failure).rejects.toThrow(/1000 rows reach the API's row cap$/);
-      await expect(failure).rejects.not.toHaveProperty('status');
-    },
-  );
+  const rowsOf = (table: 'event_referee_tournaments' | 'event_referee_days', n: number) =>
+    Array.from({ length: n }, (_, i) =>
+      table === 'event_referee_days'
+        ? day(`p-${i}`, '2026-09-12')
+        : { event_id: 'event-1', person_id: `p-${i}`, tournament_id: 't-ls' },
+    );
+  const TABLES = ['event_referee_tournaments', 'event_referee_days'] as const;
+
+  it.each(TABLES)('reads the 1,200 rows of %s at a big Event', async (table) => {
+    const rows = rowsOf(table, 1200);
+    const supabase = mockSupabase({
+      event_referee_tournaments: { rows: [] },
+      event_referee_days: { rows: [] },
+      [table]: { data: rows, error: null, count: 1200 },
+    });
+    const declared = await loadDeclaredAvailability(supabase.service as never, 'event-1');
+    expect(declared.size).toBe(1200);
+  });
+
+  it.each(TABLES)('a read of %s that comes back short is a plain Error', async (table) => {
+    const supabase = mockSupabase({
+      event_referee_tournaments: { rows: [] },
+      event_referee_days: { rows: [] },
+      [table]: { data: rowsOf(table, 3), error: null, count: 4 },
+    });
+    const failure = loadDeclaredAvailability(supabase.service as never, 'event-1');
+    await expect(failure).rejects.toThrow(/3 rows of 4 came back$/);
+    await expect(failure).rejects.not.toHaveProperty('status');
+    // The double answers a count whatever was asked: only the call proves the count is.
+    const asked = supabase.from.mock.calls.findIndex(([name]) => name === table);
+    const read = supabase.from.mock.results[asked]!.value as {
+      select: { mock: { calls: unknown[][] } };
+    };
+    expect(read.select.mock.calls[0]?.[1]).toEqual({ count: 'exact' });
+  });
 
   it.each(['event_referee_tournaments', 'event_referee_days'] as const)(
     'a failed read of %s is a plain Error (a 5xx), never "no restriction"',

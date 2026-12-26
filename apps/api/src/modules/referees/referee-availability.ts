@@ -30,16 +30,15 @@ type Db = Pick<SupabaseClient, 'from'>;
 const DAY_MINUTES = 1440;
 
 /**
- * PostgREST's `db-max-rows` (`PGRST_DB_MAX_ROWS`, infra compose files): a longer result is cut
- * without an error, whatever `.limit()` asks. A cut list would drop someone's ticks, which reads
- * as "no restriction", so a read that reaches it answers 5xx instead.
+ * Every row the read matched, or an error (a 5xx). A list cut short would drop somebody's ticks, which
+ * reads as "no restriction", and a server with a row cap cuts without a word: so each read asks how many
+ * rows there are too. It refused every list of 1000 rows before, for fear of the cap our server does not
+ * have (`READ_PAGE`): the referee board of an Event with 200 referees and five Tournaments did not open.
  */
-export const API_ROW_CAP = 1000;
-
-function whole<T>(rows: T[] | null, what: string): T[] {
-  const list = rows ?? [];
-  if (list.length >= API_ROW_CAP) {
-    throw new Error(`Could not read ${what}: ${list.length} rows reach the API's row cap`);
+function whole<T>({ data, count }: { data: T[] | null; count: number | null }, what: string): T[] {
+  const list = data ?? [];
+  if (count != null && list.length < count) {
+    throw new Error(`Could not read ${what}: ${list.length} rows of ${count} came back`);
   }
   return list;
 }
@@ -107,27 +106,27 @@ export async function loadDeclaredAvailability(
     byPerson.set(personId, entry);
     return entry;
   };
-  const { data: tournamentRows, error: tournamentError } = await db
+  const tournamentRead = await db
     .from('event_referee_tournaments')
-    .select('person_id, tournament_id')
+    .select('person_id, tournament_id', { count: 'exact' })
     .eq('event_id', eventId);
-  if (tournamentError) {
-    throw new Error(`Could not read referee Tournaments: ${tournamentError.message}`);
+  if (tournamentRead.error) {
+    throw new Error(`Could not read referee Tournaments: ${tournamentRead.error.message}`);
   }
-  const tournaments = whole(tournamentRows, 'referee Tournaments') as Array<{
+  const tournaments = whole(tournamentRead, 'referee Tournaments') as Array<{
     person_id: string;
     tournament_id: string;
   }>;
   for (const row of tournaments) {
     entryOf(row.person_id).tournamentIds.push(row.tournament_id);
   }
-  const { data: dayRows, error: dayError } = await db
+  const dayRead = await db
     .from('event_referee_days')
-    .select('person_id, day, from_minute, to_minute')
+    .select('person_id, day, from_minute, to_minute', { count: 'exact' })
     .eq('event_id', eventId)
     .order('day');
-  if (dayError) throw new Error(`Could not read referee days: ${dayError.message}`);
-  for (const row of whole(dayRows, 'referee days') as DayRow[]) {
+  if (dayRead.error) throw new Error(`Could not read referee days: ${dayRead.error.message}`);
+  for (const row of whole(dayRead, 'referee days') as DayRow[]) {
     entryOf(row.person_id).days.push(
       row.from_minute === null
         ? { date: row.day, fromMinute: null, toMinute: null }
