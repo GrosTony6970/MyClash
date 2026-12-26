@@ -19,6 +19,7 @@ import { resolveServerLocale } from '@myclash/next-i18n/server';
 import { EventBackLink } from './_components/EventBackLink';
 import { EventHeader } from '../_components/EventHeader';
 import { eventOrNotFound } from '../_lib/event-or-not-found';
+import { OpensInto } from '@/components/OpensInto';
 import { TournamentCard } from './_components/TournamentCard';
 import { WorkshopCard } from './_components/WorkshopCard';
 import { LiveNowSection } from './_components/LiveNowSection';
@@ -183,14 +184,15 @@ export async function PublicHome({ eventSlug, personalShell = false }: Props) {
           </div>
           <div className={CARD_SCROLL}>
             {tournaments.slice(0, 3).map((t) => (
-              <TournamentCard
-                key={t.id}
-                tournament={t}
-                eventSlug={eventSlug}
-                tz={tz}
-                locale={locale}
-                className={SCROLL_ITEM}
-              />
+              <OpensInto key={t.id} kind="tournament" id={t.slug}>
+                <TournamentCard
+                  tournament={t}
+                  eventSlug={eventSlug}
+                  tz={tz}
+                  locale={locale}
+                  className={SCROLL_ITEM}
+                />
+              </OpensInto>
             ))}
           </div>
         </section>

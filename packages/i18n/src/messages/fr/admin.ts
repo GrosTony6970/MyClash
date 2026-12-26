@@ -2692,6 +2692,10 @@ export const admin = {
       tickDown: 'Un point de moins',
       glideLabel: 'Glissement',
       glideUsage: 'Une ligne qui change de rang glisse à sa nouvelle place · 320 ms',
+      openUsage: 'Une carte touchée grandit pour devenir le haut de la page ouverte · 240 ms',
+      openCard: 'Camille Arnaud 5 – 3 Noé Lambert',
+      openPage: 'La page du combat',
+      openBack: 'Revenir à la carte',
     },
     formDemo: {
       orgNameLabel: "Nom de l'organisation",

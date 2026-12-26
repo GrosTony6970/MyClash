@@ -25,7 +25,7 @@ import {
 } from '@myclash/ui';
 import { toStandingRow, type ApiPoolStandings } from './tournament-data';
 import { sideName, type TeamHrefs } from '../../_components/team-link';
-import type { StandingRow } from './page';
+import type { StandingRow } from './tournament-data';
 import { TeamOutBadge } from '../../_components/TeamOutBadge';
 import { InBracketMark } from '../../_components/InBracketMark';
 

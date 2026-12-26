@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiRequest } from '@myclash/api-client';
 import type * as ApiClient from '@myclash/api-client';
 import { createTranslator, getMessages } from '@myclash/i18n';
-import TournamentPage, { generateMetadata } from './page';
+import TournamentPage, { generateMetadata } from './(tournament)/page';
 import { PoolMatchesView } from './PoolMatchesView';
 import { PoolsCompositionView } from './PoolsCompositionView';
 import { StandingsView } from './StandingsView';

@@ -16,10 +16,16 @@ interface Glide {
   shift: { x: number; y: number };
 }
 
+interface ViewTransitionRecord {
+  /** The pseudo-elements that it animates, under less motion too: there they last 0s. */
+  parts: string[];
+  /** What takes part in it, by name, and how long its group lasts. */
+  lengths: Record<string, string>;
+}
+
 interface MotionRecord {
   glides: Glide[];
-  /** Each view transition: the pseudo-elements that it animates. */
-  transitions: string[][];
+  transitions: ViewTransitionRecord[];
 }
 
 declare global {
@@ -31,23 +37,32 @@ declare global {
 /** Before the page loads. */
 export async function recordMotion(page: Page) {
   await page.addInitScript(() => {
-    const motion: MotionRecord = { glides: [], transitions: [] };
-    window.__motion = motion;
+    window.__motion = { glides: [], transitions: [] };
+  });
+  await recordGlides(page);
+  await recordViewTransitions(page);
+}
 
+async function recordGlides(page: Page) {
+  await page.addInitScript(() => {
     const animate = Element.prototype.animate;
     Element.prototype.animate = function (keyframes, options) {
       const place = this.getBoundingClientRect();
       const animation = animate.call(this, keyframes, options);
       const start = this.getBoundingClientRect();
       const [first] = Array.isArray(keyframes) ? keyframes : [];
-      motion.glides.push({
+      window.__motion.glides.push({
         id: this.getAttribute('data-glide-id'),
         from: String(first?.transform),
         shift: { x: start.x - place.x, y: start.y - place.y },
       });
       return animation;
     };
+  });
+}
 
+async function recordViewTransitions(page: Page) {
+  await page.addInitScript(() => {
     if (!document.startViewTransition) return;
     const startViewTransition = document.startViewTransition;
     document.startViewTransition = function (update) {
@@ -56,8 +71,23 @@ export async function recordMotion(page: Page) {
         const parts = document
           .getAnimations()
           .map((one) => (one.effect as KeyframeEffect | null)?.pseudoElement ?? '');
-        const names = parts.filter((part) => part.startsWith('::view-transition'));
-        motion.transitions.push([...new Set(names)]);
+        // React names an element for as long as the browser takes its picture: this runs before it
+        // takes the name off again.
+        const named = document.querySelectorAll<HTMLElement>('[style*="view-transition-name"]');
+        const names = [...named].map((one) => one.style.viewTransitionName);
+        const lengthOf = (name: string) =>
+          getComputedStyle(document.documentElement, `::view-transition-group(${name})`)
+            .animationDuration;
+        window.__motion.transitions.push({
+          // React itself hides the page's own picture and the overlay, with animations of no length.
+          parts: [...new Set(parts)].filter(
+            (part) =>
+              part.startsWith('::view-transition-') && part !== '::view-transition-group(root)',
+          ),
+          lengths: Object.fromEntries(
+            names.filter((name) => name !== 'none').map((name) => [name, lengthOf(name)]),
+          ),
+        });
       };
       // One that the browser skips never is ready: it plays nothing, so nothing is written down.
       transition.ready.then(write, () => {});

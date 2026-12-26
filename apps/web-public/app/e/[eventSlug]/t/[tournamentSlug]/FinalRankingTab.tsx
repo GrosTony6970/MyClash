@@ -21,7 +21,7 @@ import { getPublicApiUrl } from '@/lib/api-url';
 import { ReadFailed } from '@/components/me/ReadFailed';
 import { SelfRowFocus } from './SelfRowFocus';
 import { sideName, type TeamHrefs } from '../../_components/team-link';
-import type { BracketSlot } from './page';
+import type { BracketSlot } from './tournament-data';
 
 interface Props {
   tournamentId: string;

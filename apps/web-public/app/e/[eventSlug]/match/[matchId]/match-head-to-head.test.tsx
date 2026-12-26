@@ -8,7 +8,7 @@ import type { HeadToHead } from '@myclash/types/head-to-head';
 import { I18nProvider } from '../../../../../src/i18n/I18nProvider';
 import { BoutHeadToHead } from './match-head-to-head';
 import { mapMatchRow } from './match-row';
-import MatchPage from './page';
+import MatchPage from './(bout)/page';
 
 /**
  * The bouts between two fighters on a bout's page: the server page reads them with the login and

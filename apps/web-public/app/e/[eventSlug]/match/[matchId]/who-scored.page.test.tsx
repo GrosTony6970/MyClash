@@ -8,7 +8,7 @@ import type { BoutScorers } from '@myclash/types/public-team';
 import { I18nProvider } from '../../../../../src/i18n/I18nProvider';
 import { MatchLiveView } from './match-live-view';
 import { mapMatchRow, type MatchSummary } from './match-row';
-import MatchPage from './page';
+import MatchPage from './(bout)/page';
 
 /**
  * "Who scored" on the bout page, end to end (slice 4 plan, A8; call 15): the server page reads it

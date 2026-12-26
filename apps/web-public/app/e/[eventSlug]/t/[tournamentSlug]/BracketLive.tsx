@@ -28,7 +28,7 @@ import { useI18n } from '@myclash/next-i18n/client';
 import { refereeRoleLabel } from '@/components/me/referee-role';
 import { bracketArmed } from './bracket-armed';
 import { podiumLabels } from './podium-labels';
-import type { BracketSlot } from './page';
+import type { BracketSlot } from './tournament-data';
 
 /** A bout in play, as it was before it started. */
 function withNoLiveScore(slot: BracketSlot): BracketSlot {

@@ -533,6 +533,7 @@ Every rule here is a **distinction**, not a taste. The Overview predicts most of
 - **Do** put the class and the keyframe that a shared part plays in `packages/ui/src/motion.css`, which `theme.css` imports. An app's stylesheet holds only the motion of its own parts. A part writes the class name whole, never assembled from pieces: `pnpm quality:css-vars` reads the text.
 - **Do** write `motion-safe:animate-pulse`, never `animate-pulse` alone. Under "less motion" a pulse stops and a spinner (`animate-spin`) keeps turning: a spinner says "working", a frozen ring says "broken". One pulse has a written exception (ruling 1818): the status dot of the clock on the scoring pad, which pulses while the clock runs. It is a `StatusBadge` with `pulsesInLessMotion`, and nothing else passes that prop.
 - **In the staff app, windows, side panels, toasts and the selection bar appear at once** (ruling 1816). One rule in that app's stylesheet switches their entrances off, for the whole app, never part by part.
+- **Don't** move anything between two pages, but for three openings: a live card of the Event's home, a Tournament card of the Event's home and a line of the fighter directory grow into the top block of their page (`OpensInto`, the public app). Only the tap on that card plays it: Back, a page opened by its address, and the page's content when it takes the place of its loading state are still. The page around the card changes at once. The loading state holds the top block's box at its place, so that the card has something to grow into. The movement stays under 300ms, so that the page's content does not wait for it.
 - **Don't** tokenize the animation easing. The hand-written keyframes use the CSS keyword `ease-out` (`cubic-bezier(0,0,0.58,1)`); Tailwind's `--ease-out` is `cubic-bezier(0,0,0.2,1)`. They are different curves.
 
 The shared animations, all in `packages/ui/src/motion.css`:
@@ -550,6 +551,7 @@ The shared animations, all in `packages/ui/src/motion.css`:
 | `motion-leave`      | A live card that left, and that no new card replaces, fades out       | 240ms  |
 | `motion-slide-in`   | A name that arrives on a bracket card slides in from the left         | 320ms  |
 | `motion-stamp`      | The score of a bracket bout's new winner lands, a little larger first | 140ms  |
+| `motion-open`       | A tapped card grows into the top block of the page that it opens      | 240ms  |
 
 ### Content
 

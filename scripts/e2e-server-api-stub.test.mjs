@@ -161,6 +161,14 @@ test('a league answers its row by its slug, and its standings by its id', () => 
   assert.equal(answerFor('GET', '/api/v1/leagues/lg-1/club-standings', undefined), null);
 });
 
+test('the fighter directory has one line, whose page opens', () => {
+  const { items } = answerFor('GET', '/api/v1/fighters/public?limit=24&offset=0', undefined).json;
+  assert.deepEqual(
+    items.map(({ slug }) => [slug, answerFor('GET', `/api/v1/fighters/${slug}`, undefined).status]),
+    [['lea-martin', 200]],
+  );
+});
+
 test('a fighter answers a profile with two recent bouts, one with no Event address', () => {
   const fighter = answerFor('GET', '/api/v1/fighters/lea-martin', undefined).json;
   assert.equal(fighter.displayName, 'Léa Martin');

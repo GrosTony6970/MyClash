@@ -49,7 +49,7 @@ const ALLOWED_READERS = [`${NOTICE_DIR}/rules-changes-notice.ts`];
 const SKIP_DIRS = new Set(['node_modules', '.next', 'dist', 'dist-test', '.turbo', 'coverage']);
 const READER_RE = /common\.rulesChange\b|['"]@myclash\/types\/(?:forfeit-)?rules-change['"]/;
 // `import type … from` and `export type … from` are erased at build: they carry no code, so they
-// do not make a module client code (client components take `BracketSlot` from page.tsx this way).
+// do not make a module client code (client components take `BracketSlot` from tournament-data.ts this way).
 const TYPE_ONLY_RE = /\b(?:import|export)\s+type\b[^;]*;/g;
 const IMPORT_RE = /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)(['"])([^'"]+)\1/g;
 const USE_CLIENT_RE = /^\s*['"]use client['"];?\s*$/m;
@@ -128,7 +128,7 @@ while (queue.length > 0) {
 }
 // The walk up must reach the page that renders the notice, or it resolved no import.
 assert.ok(
-  closure.has(resolvePath(REPO_ROOT, NOTICE_DIR, 'page.tsx')),
+  closure.has(resolvePath(REPO_ROOT, NOTICE_DIR, '(tournament)', 'page.tsx')),
   `the import walk did not reach the Tournament page: ${[...closure].map(rel).join(', ')}`,
 );
 

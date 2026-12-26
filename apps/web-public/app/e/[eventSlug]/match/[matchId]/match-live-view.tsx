@@ -8,6 +8,7 @@ import { getPublicApiUrl } from '@/lib/api-url';
 import { useRealtimeDisabled } from '@/lib/supabase-browser';
 import { BackLink } from '@/components/BackLink';
 import { ShareButton } from '@/components/ShareButton';
+import { OpensInto } from '@/components/OpensInto';
 import { useI18n } from '@myclash/next-i18n/client';
 import { resolveMatchWinner } from '@myclash/types';
 import { liveBoardOf, scoreIdentityOf } from '@myclash/types/screen-board';
@@ -344,13 +345,15 @@ export function MatchLiveView({
           updates have stopped. */}
       {!isFinal && <FreshnessChip freshness={freshness} t={t} className="mb-4" quietWhenLive />}
 
-      <ScoreBoard
-        match={match}
-        summary={summary}
-        lineups={lineups}
-        eventSlug={eventSlug}
-        armed={landed}
-      />
+      <OpensInto kind="bout" id={matchId}>
+        <ScoreBoard
+          match={match}
+          summary={summary}
+          lineups={lineups}
+          eventSlug={eventSlug}
+          armed={landed}
+        />
+      </OpensInto>
       <OrdersReveal orders={orders} match={match} summary={summary} />
       <MatchWeaponsLines summary={summary} />
       <WhoScored

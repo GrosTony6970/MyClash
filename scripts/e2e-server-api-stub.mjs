@@ -256,11 +256,26 @@ function boutAnswer([id, read, ...more]) {
   return ['exchanges', 'penalties', 'protests', 'lineups'].includes(read) ? ok([]) : null;
 }
 
+/** The one line of the fighter directory: it opens the profile below. */
+const DIRECTORY_ROW = {
+  id: 'gp-lea',
+  slug: 'lea-martin',
+  displayName: 'Léa Martin',
+  givenName: 'Léa',
+  familyName: 'Martin',
+  photoUrl: null,
+  countryCode: 'FR',
+  clubName: null,
+  clubSlug: null,
+  weapons: ['longsword'],
+};
+
 /**
  * A fighter's profile, with two bouts that are over: `bout-1` of `test-event`, and `bout-2` of an
  * Event with no address, which has no page to open.
  */
 function fighterAnswer(rest) {
+  if (rest.length === 1 && rest[0] === 'public') return ok({ items: [DIRECTORY_ROW], total: 1 });
   if (rest.length !== 1 || rest[0] !== 'lea-martin') return null;
   return ok({
     id: 'gp-lea',

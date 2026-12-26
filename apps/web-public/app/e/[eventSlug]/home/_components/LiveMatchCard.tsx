@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { OPENING } from '@/components/OpensInto';
 import { DuelPill, ScoreNumeral, nameOrUnknown, type Translator } from '@myclash/ui';
 import {
   liveBoardOf,
@@ -72,6 +73,7 @@ export function LiveMatchCard({ match, href, armed, pausedLabel, t }: LiveMatchC
   return (
     <Link
       href={href}
+      transitionTypes={OPENING}
       className="block rounded-xl border border-success/40 bg-surface p-4 shadow-sm transition-colors hover:border-success focus:outline-none focus:ring-2 focus:ring-accent/40"
     >
       <div className="mb-2 flex items-center justify-between gap-2">

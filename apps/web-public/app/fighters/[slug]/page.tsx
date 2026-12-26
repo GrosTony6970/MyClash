@@ -17,6 +17,7 @@ import { FighterStatsPanel } from '@/components/fighter/FighterStatsPanel';
 import { ProfileAskToSpar } from '@/components/fightbook/ProfileAskToSpar';
 import { SparredLine } from '@/components/fightbook/SparredLine';
 import { ShareProfile } from '@/components/fighter/ShareProfile';
+import { OpensInto } from '@/components/OpensInto';
 import { ShareButton } from '@/components/ShareButton';
 import { historyBoutHref } from '@/lib/fighter-history';
 import type { FighterMedal, FighterPlacement, HemaRatings } from '@/lib/weapon-stats';
@@ -428,116 +429,118 @@ export default async function FighterPage({ params }: Props) {
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-6">
-      <div className="mb-6 flex items-start gap-4">
-        {fighter.photoUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={fighter.photoUrl}
-            alt={fighter.displayName}
-            className="h-20 w-20 rounded-full border-2 border-border object-cover"
-          />
-        ) : (
-          <div className="flex h-20 w-20 items-center justify-center rounded-full border-2 border-border bg-accent text-2xl font-black text-accent-foreground">
-            {fighter.givenName[0]}
-            {fighter.familyName[0]}
-          </div>
-        )}
-        <div className="min-w-0 flex-1">
-          <h1 className="font-display font-bold text-2xl sm:text-3xl text-foreground">
-            {fighter.displayName}
-          </h1>
-          <SparredLine line={fighter.fightbook} t={t} locale={locale} />
-          {fighter.alias && <p className="text-sm italic text-muted">{fighter.alias}</p>}
-          {fighter.clubName &&
-            (fighter.clubSlug ? (
-              <Link
-                href={`/clubs/${fighter.clubSlug}`}
-                className="block text-sm text-muted transition-colors hover:text-foreground"
-              >
-                {fighter.clubName}
-              </Link>
-            ) : (
-              // Free-text club label without a linked club row — no /clubs/
-              // page exists for it, so render plain text instead of a 404 link.
-              <p className="text-sm text-muted">{fighter.clubName}</p>
-            ))}
-          {fighter.practicingSinceYear && (
-            <p className="mt-1 text-xs text-muted">
-              {t('publicApp.fighterProfile.practicingSinceLabel', {
-                year: fighter.practicingSinceYear,
-              })}
-            </p>
-          )}
-          {fighter.hemaRatingsScore !== null && (
-            <p className="mt-1 text-xs text-accent">
-              {t('publicApp.fighterProfile.hemaRatings')}: {fighter.hemaRatingsScore.toFixed(1)}
-            </p>
-          )}
-          {(fighter.websiteUrl ||
-            fighter.instagramUrl ||
-            fighter.youtubeUrl ||
-            fighter.hemaRatings?.detailsUrl) && (
-            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-              {fighter.websiteUrl && (
-                <a
-                  href={fighter.websiteUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-muted transition-colors hover:text-foreground"
-                >
-                  {t('publicApp.fighterProfile.website')}
-                </a>
-              )}
-              {fighter.instagramUrl && (
-                <a
-                  href={fighter.instagramUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-muted transition-colors hover:text-foreground"
-                >
-                  {t('publicApp.fighterProfile.instagram')}
-                </a>
-              )}
-              {fighter.youtubeUrl && (
-                <a
-                  href={fighter.youtubeUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-muted transition-colors hover:text-foreground"
-                >
-                  {t('publicApp.fighterProfile.youtube')}
-                </a>
-              )}
-              {fighter.hemaRatings?.detailsUrl && (
-                <a
-                  href={fighter.hemaRatings.detailsUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-muted transition-colors hover:text-foreground"
-                >
-                  {t('publicApp.fighterProfile.hemaRatings')}
-                </a>
-              )}
+      <OpensInto kind="fighter" id={slug}>
+        <div className="mb-6 flex items-start gap-4">
+          {fighter.photoUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={fighter.photoUrl}
+              alt={fighter.displayName}
+              className="h-20 w-20 rounded-full border-2 border-border object-cover"
+            />
+          ) : (
+            <div className="flex h-20 w-20 items-center justify-center rounded-full border-2 border-border bg-accent text-2xl font-black text-accent-foreground">
+              {fighter.givenName[0]}
+              {fighter.familyName[0]}
             </div>
           )}
-          {/* On a phone, the Share button alone: nobody scans their own screen (ruling 2026-10-16). */}
+          <div className="min-w-0 flex-1">
+            <h1 className="font-display font-bold text-2xl sm:text-3xl text-foreground">
+              {fighter.displayName}
+            </h1>
+            <SparredLine line={fighter.fightbook} t={t} locale={locale} />
+            {fighter.alias && <p className="text-sm italic text-muted">{fighter.alias}</p>}
+            {fighter.clubName &&
+              (fighter.clubSlug ? (
+                <Link
+                  href={`/clubs/${fighter.clubSlug}`}
+                  className="block text-sm text-muted transition-colors hover:text-foreground"
+                >
+                  {fighter.clubName}
+                </Link>
+              ) : (
+                // Free-text club label without a linked club row — no /clubs/
+                // page exists for it, so render plain text instead of a 404 link.
+                <p className="text-sm text-muted">{fighter.clubName}</p>
+              ))}
+            {fighter.practicingSinceYear && (
+              <p className="mt-1 text-xs text-muted">
+                {t('publicApp.fighterProfile.practicingSinceLabel', {
+                  year: fighter.practicingSinceYear,
+                })}
+              </p>
+            )}
+            {fighter.hemaRatingsScore !== null && (
+              <p className="mt-1 text-xs text-accent">
+                {t('publicApp.fighterProfile.hemaRatings')}: {fighter.hemaRatingsScore.toFixed(1)}
+              </p>
+            )}
+            {(fighter.websiteUrl ||
+              fighter.instagramUrl ||
+              fighter.youtubeUrl ||
+              fighter.hemaRatings?.detailsUrl) && (
+              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                {fighter.websiteUrl && (
+                  <a
+                    href={fighter.websiteUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-muted transition-colors hover:text-foreground"
+                  >
+                    {t('publicApp.fighterProfile.website')}
+                  </a>
+                )}
+                {fighter.instagramUrl && (
+                  <a
+                    href={fighter.instagramUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-muted transition-colors hover:text-foreground"
+                  >
+                    {t('publicApp.fighterProfile.instagram')}
+                  </a>
+                )}
+                {fighter.youtubeUrl && (
+                  <a
+                    href={fighter.youtubeUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-muted transition-colors hover:text-foreground"
+                  >
+                    {t('publicApp.fighterProfile.youtube')}
+                  </a>
+                )}
+                {fighter.hemaRatings?.detailsUrl && (
+                  <a
+                    href={fighter.hemaRatings.detailsUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-muted transition-colors hover:text-foreground"
+                  >
+                    {t('publicApp.fighterProfile.hemaRatings')}
+                  </a>
+                )}
+              </div>
+            )}
+            {/* On a phone, the Share button alone: nobody scans their own screen (ruling 2026-10-16). */}
+            {fighter.slug && (
+              <div className="mt-3 sm:hidden">
+                <ShareButton path={`/fighters/${fighter.slug}`} />
+              </div>
+            )}
+            <ProfileAskToSpar
+              fighterId={fighter.id}
+              name={fighter.displayName}
+              apiUrl={getPublicApiUrl()}
+            />
+          </div>
           {fighter.slug && (
-            <div className="mt-3 sm:hidden">
-              <ShareButton path={`/fighters/${fighter.slug}`} />
+            <div className="hidden shrink-0 sm:block">
+              <ShareProfile slug={fighter.slug} />
             </div>
           )}
-          <ProfileAskToSpar
-            fighterId={fighter.id}
-            name={fighter.displayName}
-            apiUrl={getPublicApiUrl()}
-          />
         </div>
-        {fighter.slug && (
-          <div className="hidden shrink-0 sm:block">
-            <ShareProfile slug={fighter.slug} />
-          </div>
-        )}
-      </div>
+      </OpensInto>
 
       {fighter.bio && (
         <p className="mb-6 text-sm leading-relaxed text-foreground-secondary">{fighter.bio}</p>

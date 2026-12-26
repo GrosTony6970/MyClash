@@ -228,4 +228,42 @@
   .motion-stamp {
     animation: motion-stamp 140ms ease-out;
   }
+
+  /*
+   * A card opens into its page (`OpensInto`, the public app): the browser moves a picture of the card
+   * to the place and the size of the page's top block. The keyframes are the browser's own.
+   *
+   * 240ms, not the 320ms of a glide: React holds the page's content until the movement ends. It holds a
+   * page that shows its loading state for 300ms in any case, so a shorter movement costs no wait.
+   */
+  ::view-transition-group(.motion-open) {
+    animation-duration: 240ms;
+    animation-timing-function: ease-out;
+  }
+  /* The card's picture shrinks to a narrower block and is never blown up to a wider one. */
+  ::view-transition-old(.motion-open) {
+    width: auto;
+    max-width: 100%;
+  }
+}
+
+/*
+ * When a card opens into its page, the page itself has no name, so it is no part of the movement: it
+ * changes at once, as on every other tap. Without this line the browser takes a picture of the whole
+ * page too: the header and the spinner are gone while the card moves, and the content comes later.
+ */
+:root {
+  view-transition-name: none;
+}
+/* A tap during the movement reaches the page under it. */
+::view-transition {
+  pointer-events: none;
+}
+/* The browser plays a view transition of its own accord, so less motion takes its length away. */
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation-duration: 0s;
+  }
 }

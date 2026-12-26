@@ -21,6 +21,7 @@ import { useMemo } from 'react';
 import { formatInZone, localeToBcp47 } from '@myclash/time';
 import { isLiveStatus } from '@myclash/types';
 import { FreshnessChip, useClientClock } from '@myclash/ui';
+import { OpensInto } from '@/components/OpensInto';
 import { useKeptAt } from '@/components/KeptPageBanner';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { useI18n } from '@myclash/next-i18n/client';
@@ -95,13 +96,15 @@ export function LiveNowSection({ eventSlug, initialState, workshops, tz, nowIso 
           <div data-live-score={landed ? undefined : ''}>
             <LiveCards cards={old ? [] : liveCards} armed={landed} className="flex flex-col gap-3">
               {(m) => (
-                <LiveMatchCard
-                  match={m}
-                  href={`/e/${eventSlug}/match/${m.id}`}
-                  armed={landed}
-                  pausedLabel={m.status === 'paused' ? t('publicApp.live.paused') : null}
-                  t={t}
-                />
+                <OpensInto kind="bout" id={m.id}>
+                  <LiveMatchCard
+                    match={m}
+                    href={`/e/${eventSlug}/match/${m.id}`}
+                    armed={landed}
+                    pausedLabel={m.status === 'paused' ? t('publicApp.live.paused') : null}
+                    t={t}
+                  />
+                </OpensInto>
               )}
             </LiveCards>
           </div>

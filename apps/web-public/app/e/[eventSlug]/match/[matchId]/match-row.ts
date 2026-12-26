@@ -1,7 +1,7 @@
 /**
  * Shared, framework-agnostic match data types + the snake_case→camelCase row
  * mapper. Lives OUTSIDE the `'use client'` view module so the server component
- * (page.tsx / generateMetadata) can call `mapMatchRow` directly — calling a
+ * (`(bout)/page.tsx`, generateMetadata) can call `mapMatchRow` directly — calling a
  * function exported from a `'use client'` module on the server throws under RSC.
  *
  * Pure: no React, no I/O.

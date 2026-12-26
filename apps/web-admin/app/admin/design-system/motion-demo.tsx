@@ -1,7 +1,14 @@
 'use client';
 
 import { Button, ScoreNumeral, useGlide } from '@myclash/ui';
-import { useRef, useState, type ReactNode } from 'react';
+import {
+  addTransitionType,
+  startTransition,
+  useRef,
+  useState,
+  ViewTransition,
+  type ReactNode,
+} from 'react';
 import { useI18n } from '@myclash/next-i18n/client';
 import { Section, Specimen } from './parts';
 
@@ -43,6 +50,11 @@ export function MotionDemo() {
           label={t('admin.designSystem.motionDemo.glideLabel')}
           usage={t('admin.designSystem.motionDemo.glideUsage')}
           sample={<GlideSample />}
+        />
+        <Specimen
+          label={OPEN}
+          usage={t('admin.designSystem.motionDemo.openUsage')}
+          sample={<OpenSample />}
         />
       </div>
     </Section>
@@ -195,6 +207,53 @@ function GlideSample() {
         onClick={() => setOrder((ranks) => [...ranks.slice(-1), ...ranks.slice(0, -1)])}
       >
         {t('admin.designSystem.motionDemo.shuffle')}
+      </Button>
+    </>
+  );
+}
+
+const OPEN = 'motion-open';
+
+/** A card and the page that it opens, one at a time. As on the site, the way back is still. */
+function OpenSample() {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(false);
+  const turn = () =>
+    startTransition(() => {
+      if (!open) addTransitionType(OPEN);
+      setOpen(!open);
+    });
+  return (
+    <>
+      <div className="flex h-40 flex-col justify-end rounded-md bg-background p-4">
+        <ViewTransition
+          key={String(open)}
+          name="motion-demo-open"
+          share={{ [OPEN]: OPEN, default: 'none' }}
+          default="none"
+        >
+          <div className={open ? `${CARD} h-full` : `${CARD} w-2/3`}>
+            {t(
+              open
+                ? 'admin.designSystem.motionDemo.openPage'
+                : 'admin.designSystem.motionDemo.openCard',
+            )}
+          </div>
+        </ViewTransition>
+      </div>
+      <Button
+        variant="outline"
+        size="sm"
+        className="mt-3"
+        aria-label={t(
+          open
+            ? 'admin.designSystem.motionDemo.openBack'
+            : 'admin.designSystem.motionDemo.playNamed',
+          { name: OPEN },
+        )}
+        onClick={turn}
+      >
+        {t(open ? 'admin.designSystem.motionDemo.openBack' : 'admin.designSystem.motionDemo.play')}
       </Button>
     </>
   );

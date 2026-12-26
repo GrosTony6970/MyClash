@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useSyncExternalStore } from 'react';
 import {
   Avatar,
   DataTable,
@@ -10,6 +11,7 @@ import {
   formatCountryName,
 } from '@myclash/ui';
 import { useI18n } from '@myclash/next-i18n/client';
+import { OPENING, OpensInto } from '@/components/OpensInto';
 import { flagEmoji } from '@/lib/flag';
 import {
   directoryHref,
@@ -22,6 +24,31 @@ import {
   type DirectoryApiFighter,
   type FighterRowModel,
 } from './fighter-row-model';
+
+type List = 'table' | 'cards';
+
+/** The table shows from `md` up. */
+const wide = () => matchMedia('(min-width: 48rem)');
+const watchWidth = (changed: () => void) => {
+  const watched = wide();
+  watched.addEventListener('change', changed);
+  return () => watched.removeEventListener('change', changed);
+};
+
+/**
+ * Both lists are on the page and one is hidden, but one line alone may open into a fighter's page: the
+ * line on screen has the pair's name, its twin has one that no page bears. When a window crosses `md` the
+ * two swap names in one commit, and React's development build then logs "two <ViewTransition name=…>" by
+ * mistake; production has no such check.
+ */
+function useOpeningId() {
+  const shown = useSyncExternalStore<List | null>(
+    watchWidth,
+    () => (wide().matches ? 'table' : 'cards'),
+    () => null,
+  );
+  return (list: List, slug: string) => (list === shown ? slug : `${slug}.${list}`);
+}
 
 /**
  * The directory rows: a real `<table>` at `md`+, cards below it.
@@ -43,16 +70,19 @@ export function FighterDirectoryTable({
 }) {
   const { t, locale } = useI18n();
   const rows = toFighterRowModels(fighters);
+  const openingId = useOpeningId();
 
   return (
     <>
       <div className="hidden md:block">
-        <DesktopTable rows={rows} filters={filters} locale={locale} t={t} />
+        <DesktopTable rows={rows} filters={filters} locale={locale} openingId={openingId} t={t} />
       </div>
       <ul className="flex flex-col gap-2 md:hidden">
         {rows.map((row) => (
           <li key={row.id}>
-            <FighterCard row={row} locale={locale} t={t} />
+            <OpensInto kind="fighter" id={openingId('cards', row.slug)}>
+              <FighterCard row={row} locale={locale} t={t} />
+            </OpensInto>
           </li>
         ))}
       </ul>
@@ -141,6 +171,7 @@ function BodyRow({ row, locale }: { row: FighterRowModel; locale: string }) {
       <DataTableCell>
         <Link
           href={row.href}
+          transitionTypes={OPENING}
           className="inline-flex items-center gap-2 font-semibold text-foreground hover:text-accent hover:underline"
         >
           <Avatar name={row.initialsSource} src={row.photoUrl ?? undefined} size="sm" />
@@ -195,11 +226,13 @@ function DesktopTable({
   rows,
   filters,
   locale,
+  openingId,
   t,
 }: {
   rows: FighterRowModel[];
   filters: DirectoryFilters;
   locale: string;
+  openingId: (list: List, slug: string) => string;
   t: Translate;
 }) {
   return (
@@ -208,7 +241,9 @@ function DesktopTable({
         <HeaderRow filters={filters} t={t} />
         <tbody>
           {rows.map((row) => (
-            <BodyRow key={row.id} row={row} locale={locale} />
+            <OpensInto key={row.id} kind="fighter" id={openingId('table', row.slug)}>
+              <BodyRow row={row} locale={locale} />
+            </OpensInto>
           ))}
         </tbody>
       </DataTable>
@@ -220,6 +255,7 @@ function FighterCard({ row, locale, t }: { row: FighterRowModel; locale: string;
   return (
     <Link
       href={row.href}
+      transitionTypes={OPENING}
       className="flex items-center gap-3 rounded-lg border border-border bg-surface p-3 transition-colors hover:border-accent/60"
     >
       <Avatar name={row.initialsSource} src={row.photoUrl ?? undefined} size="md" />

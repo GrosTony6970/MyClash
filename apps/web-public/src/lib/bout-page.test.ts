@@ -74,7 +74,7 @@ describe('one builder and one wording', () => {
   const read = (...path: string[]) => readFileSync(join(...path), 'utf8');
 
   it('the bout page words its Back link by backLabelKey', () => {
-    expect(read(app, 'match', '[matchId]', 'page.tsx')).toContain(
+    expect(read(app, 'match', '[matchId]', '(bout)', 'page.tsx')).toContain(
       'backLabelKey={backLabelKey(validReturn, eventSlug)}',
     );
     expect(read(app, 'match', '[matchId]', 'match-live-view.tsx')).toContain(
@@ -83,7 +83,7 @@ describe('one builder and one wording', () => {
   });
 
   it('the bout page shares its plain address, and not a bout the public cannot read', () => {
-    expect(read(app, 'match', '[matchId]', 'page.tsx')).toContain(
+    expect(read(app, 'match', '[matchId]', '(bout)', 'page.tsx')).toContain(
       'sharePath={boutPagePath(eventSlug, matchId)}',
     );
     expect(read(app, 'match', '[matchId]', 'match-live-view.tsx')).toContain(

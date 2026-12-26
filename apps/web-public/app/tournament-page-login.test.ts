@@ -15,13 +15,16 @@ const TOURNAMENT = join(__dirname, 'e', '[eventSlug]', 't', '[tournamentSlug]');
 const read = (file: string) => readFileSync(join(TOURNAMENT, file), 'utf8');
 
 describe('the Tournament page reads its standings as the viewer', () => {
-  it.each(['page.tsx', 'stats/page.tsx'])('%s forwards the login to the standings read', (file) => {
-    const source = read(file);
-    expect(source).toContain("import { requestLoginHeader } from '@/lib/login-cookie';");
-    // The read itself carries it: the helper imported but not sent would change nothing. The
-    // page's metadata goes through the same read, so it answers a member the same way.
-    expect(source).toMatch(
-      /\/standings`,\s*\{ cache: 'no-store', headers: await requestLoginHeader\(\) \}/,
-    );
-  });
+  it.each(['(tournament)/page.tsx', 'stats/page.tsx'])(
+    '%s forwards the login to the standings read',
+    (file) => {
+      const source = read(file);
+      expect(source).toContain("import { requestLoginHeader } from '@/lib/login-cookie';");
+      // The read itself carries it: the helper imported but not sent would change nothing. The
+      // page's metadata goes through the same read, so it answers a member the same way.
+      expect(source).toMatch(
+        /\/standings`,\s*\{ cache: 'no-store', headers: await requestLoginHeader\(\) \}/,
+      );
+    },
+  );
 });

@@ -79,9 +79,11 @@ const GROUPS = {
 };
 const APP = join(__dirname, '..', '..', 'app');
 const files = () =>
-  globSync('**/page.tsx', { cwd: APP }).map(
-    (file) => `/${file.replaceAll('\\', '/').replace(/\/?page\.tsx$/, '')}`,
-  );
+  globSync('**/page.tsx', { cwd: APP }).map((file) => {
+    const route = file.replaceAll('\\', '/').replace(/\/?page\.tsx$/, '');
+    // A `(group)` folder is no part of the address.
+    return `/${route.replace(/\/?\([^)]+\)/g, '')}`;
+  });
 
 describe('every page of the app', () => {
   it('is in one group, and no group names a page that is gone', () => {

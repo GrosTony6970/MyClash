@@ -40,7 +40,7 @@ import { InBracketMark } from '../../_components/InBracketMark';
 import { SelfRowFocus } from './SelfRowFocus';
 import type { TeamHrefs } from '../../_components/team-link';
 import type { PoolStandingsRow } from '@myclash/types/pool-standings';
-import type { Pool } from './page';
+import type { Pool } from './tournament-data';
 import type { OverallColumn, OverallStandings } from './tournament-data';
 import type { FirstStandings } from './tournament-standings';
 import { TeamOutBadge } from '../../_components/TeamOutBadge';
