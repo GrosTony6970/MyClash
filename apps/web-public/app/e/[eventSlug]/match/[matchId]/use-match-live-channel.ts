@@ -107,8 +107,8 @@ export interface MatchLiveChannelOptions {
    * referee or config change made during the outage has to land too.
    */
   refresh: () => Promise<void>;
-  /** Volatile-state refetch, no `/summary`. Used by the fallback poll. */
-  refreshLive: () => Promise<void>;
+  /** Volatile-state refetch, no `/summary`. Used by the fallback poll. False when it read nothing. */
+  refreshLive: () => Promise<boolean>;
   setMatch: Dispatch<SetStateAction<MatchRow>>;
   setExchanges: Dispatch<SetStateAction<ExchangeRow[]>>;
   setPenalties: Dispatch<SetStateAction<MatchPenaltyRow[]>>;
@@ -210,10 +210,10 @@ export function useMatchLiveChannel({
 
   useEffect(() => {
     if (cadence.pollMs === null) return;
-    // Stamped only when a refetch RESOLVES. Stamping on dispatch would make a
-    // poll that fires and fails look exactly like one that works, which is the
+    // Stamped only when a refetch READ the bout. A stamp on each poll would make
+    // one that fires and fails look exactly like one that works, which is the
     // condition `stale` exists to catch.
-    const poll = () => void refreshLive().then(() => setLastUpdateAt(Date.now()));
+    const poll = () => void refreshLive().then((read) => read && setLastUpdateAt(Date.now()));
     // Fire once immediately: on starting to poll the page is stale from this
     // instant, and on a cadence change the new speed should take effect now.
     poll();
@@ -343,6 +343,8 @@ export function useMatchLiveChannel({
         } else if (shouldStartFallbackPoll(status)) {
           // Sets `degraded`, which starts the poll effect.
           setConnected(false);
+          // The picture is as old as the drop. Once: the channel says it again at each retry.
+          if (!wasDisconnected.current) setLastUpdateAt(Date.now());
           wasDisconnected.current = true;
         }
       });

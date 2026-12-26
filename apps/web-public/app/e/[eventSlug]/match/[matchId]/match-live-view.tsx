@@ -261,6 +261,8 @@ export function MatchLiveView({
    * four — see FALLBACK_POLL_MS for why that margin matters at a venue, where
    * every phone shares one public IP. Who is on the piste is a fifth read, on a
    * team bout only: a Fighter's bout stays at four.
+   *
+   * Says whether the score and the Exchanges were read: a poll that failed is no update.
    */
   const refreshLive = useCallback(async () => {
     try {
@@ -275,8 +277,9 @@ export function MatchLiveView({
       if (exRes.ok) setExchanges((await exRes.json()) as ExchangeRow[]);
       if (penaltyRes.ok) setPenalties((await penaltyRes.json()) as MatchPenaltyRow[]);
       if (protestRes.ok) setProtests(protestRes.data);
+      return matchRes.ok && exRes.ok;
     } catch {
-      // network failure — stay with current state
+      return false; // network failure — stay with current state
     }
   }, [matchId, apiUrl, teamBout, refreshLineups]);
 
