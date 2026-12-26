@@ -383,6 +383,5 @@ export {
 } from './hooks/time-simulation';
 
 // ── Motion: what moved since the last paint (DESIGN.md, "Layout and motion") ──
-export { useArrivals, useGlide, useLinger, useTick } from './motion/hooks';
-export { ENTER_MS, GLIDE_MS, LEAVE_MS, STAMP_MS, TICK_MS } from './motion/lengths';
+export { useArrivals, useGlide, useLinger } from './motion/hooks';
 export { ScoreNumeral } from './motion/ScoreNumeral';
