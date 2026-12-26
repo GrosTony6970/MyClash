@@ -8,7 +8,7 @@
  *   ✓ Day filter (Sat/Sun)
  *   ✓ Conflicts visually flagged (red border, "Conflicts with X")
  *   ✓ Referee role shown on referee items
- *   ✓ "Focus on me" vs "Show all" toggle
+ *   ✓ "Show all": the whole of the Fighter's Pools, their own bouts marked (ruled 2026-12-25)
  */
 
 import { useEffect, useState, type ReactNode } from 'react';
@@ -36,7 +36,6 @@ import { DEFAULT_EVENT_TIMEZONE, formatInZone, localeToBcp47, type AppLocale } f
 import { isLiveStatus } from '@myclash/types';
 // A duel bout's duels won, any other bout's scores (slice 6, call 37).
 import { boardOf } from '@myclash/types/screen-board';
-import { sideColorsForTokens } from '@myclash/ui';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { useI18n } from '@myclash/next-i18n/client';
@@ -48,7 +47,10 @@ import {
   onEventDay,
   shownDay,
 } from './schedule-days';
+import { PoolBoutLines, WholePoolsNotice } from './PoolBoutLines';
 import { ScheduleNotShown, type NotShownReason } from './ScheduleNotShown';
+import { ScoreLine } from './ScoreLine';
+import { poolTournaments, useWholePools, type PoolBout } from './use-whole-pools';
 import { endGuestSession } from '@/lib/phone-alerts';
 import { ScheduleUpdatedBadge } from '@/components/me/ScheduleUpdatedBadge';
 import { useMySchedule } from '@/components/me/use-my-schedule';
@@ -56,14 +58,6 @@ import { useUnknownCaller } from '@/components/me/use-unknown-caller';
 import { refereeRoleLabel } from '@/components/me/referee-role';
 
 type TranslateFn = (key: string, vars?: Record<string, string | number>) => string;
-
-/**
- * Each side's colour for this match, from the tournament's own config. This
- * page is a light surface, so a black/white side gets clamped to stay legible.
- */
-function scoreColors(match: ScheduleMatch): { red: string; blue: string } {
-  return sideColorsForTokens(match.sideColors, 'light');
-}
 
 /**
  * The side that won, from the server's `outcome` (the viewer's view, decided from the
@@ -102,6 +96,7 @@ function ResultPill({ outcome }: { outcome: ScheduleMatch['outcome'] }): ReactNo
 
 type ScheduleItem =
   | { kind: 'match'; data: ScheduleMatch; time: string | null }
+  | { kind: 'poolBout'; data: PoolBout; time: string | null }
   | { kind: 'referee'; data: RefereeSlot; time: string | null }
   | { kind: 'workshop'; data: ScheduleWorkshop; time: string | null };
 
@@ -112,14 +107,27 @@ function getTime(item: ScheduleItem): number {
   return t ? new Date(t).getTime() : Infinity;
 }
 
+const codeOf = (item: ScheduleItem): string =>
+  item.kind === 'match' || item.kind === 'poolBout' ? item.data.roundCode : '';
+
+/** Soonest first; the bouts of one time, and those with none yet, in the order of their codes. */
+function byTimeThenCode(a: ScheduleItem, b: ScheduleItem): number {
+  const [at, bt] = [getTime(a), getTime(b)];
+  if (at !== bt) return at - bt;
+  return codeOf(a).localeCompare(codeOf(b), 'en', { numeric: true });
+}
+
 /** A time on the EVENT's clock: the phone of a fighter who travelled may be on another. */
 function formatTime(iso: string | null, tz: string, t: TranslateFn, locale: AppLocale): string {
   if (!iso) return t('publicApp.mySchedule.tbd');
   return formatInZone(iso, tz, { hour: '2-digit', minute: '2-digit' }, localeToBcp47(locale));
 }
 
+/** What the person is there for: another Fighter's bout clashes with nothing of theirs. */
+type OwnItem = Exclude<ScheduleItem, { kind: 'poolBout' }>;
+const isOwn = (item: ScheduleItem): item is OwnItem => item.kind !== 'poolBout';
 /** A duty or a workshop — the items that are not bouts. */
-type OtherItem = Exclude<ScheduleItem, { kind: 'match' }>;
+type OtherItem = Exclude<OwnItem, { kind: 'match' }>;
 
 const matchKey = (match: ScheduleMatch): string => `match-${match.id}`;
 
@@ -160,13 +168,14 @@ function dutyName(slot: RefereeSlot): string {
 
 function itemKey(item: ScheduleItem): string {
   if (item.kind === 'match') return matchKey(item.data);
+  if (item.kind === 'poolBout') return `pool-bout-${item.data.matchId}`;
   if (item.kind === 'referee') return `ref-${item.data.id}`;
   return item.data.key;
 }
 
 /** The page's cards, as the clash check counts the ones it cannot see. A cancelled session will
  *  not run: nothing for the check to miss (ruling 529). */
-const cardsOf = (items: ScheduleItem[]) =>
+const cardsOf = (items: OwnItem[]) =>
   items.map((item) => ({
     key: itemKey(item),
     time: item.kind === 'workshop' && item.data.sessionCancelled ? null : item.time,
@@ -177,6 +186,8 @@ function itemLabel(item: OtherItem, t: TranslateFn): string {
     return t('publicApp.mySchedule.refereeLabel', { match: dutyName(item.data) });
   return item.data.workshopName;
 }
+
+const NO_MATCHES: ScheduleMatch[] = [];
 
 // ── Component ─────────────────────────────────────────────────────────────────
 
@@ -199,7 +210,16 @@ function MySchedule() {
   // The schedule, the phone's copy of it, or why there is none: ONE reader (`useMySchedule`).
   const mine = useMySchedule<PersonSchedule>(eventSlug);
   const [tappedDay, setTappedDay] = useState<string>('all');
-  const [focusMode, setFocusMode] = useState(true);
+  const [allAsked, setAllAsked] = useState(false);
+  const ownMatches = mine.schedule?.matches ?? NO_MATCHES;
+  // Only for somebody with a Pool: there is nothing more to show to the others, nor to somebody whose
+  // Pools went away while the page was open.
+  const hasPool = poolTournaments(ownMatches).length > 0;
+  const showAll = allAsked && hasPool;
+  const pools = useWholePools(eventSlug, ownMatches, {
+    shown: showAll,
+    readAt: mine.updatedAt,
+  });
   // Guest sessions get a persistent banner: claim upgrade + end-session.
   const [isGuest, setIsGuest] = useState(false);
 
@@ -252,6 +272,11 @@ function MySchedule() {
       data: w,
       time: w.sessionStart,
     })),
+    ...pools.bouts.map((bout): ScheduleItem => ({
+      kind: 'poolBout',
+      data: bout,
+      time: bout.scheduledAt,
+    })),
   ];
 
   // The chips, the filter and the headings below read a day one way: `schedule-days.ts`.
@@ -261,12 +286,13 @@ function MySchedule() {
   const filtered = onEventDay(allItems, dayFilter, tz);
 
   // Sort by time
-  const sorted = [...filtered].sort((a, b) => getTime(a) - getTime(b));
+  const sorted = [...filtered].sort(byTimeThenCode);
 
   // Conflict detection: overlapping windows, among the items whose end is known.
   // A Pool's clashes show on every bout of that Pool.
   const shownMatches = sorted.flatMap((item) => (item.kind === 'match' ? [item.data] : []));
-  const others = sorted.filter((item): item is OtherItem => item.kind !== 'match');
+  const own = sorted.filter(isOwn);
+  const others = own.filter((item): item is OtherItem => item.kind !== 'match');
   // A copy the phone kept before the API sent the blocks has none: no block clash to show.
   const timed = timedItems(shownMatches, others, schedule, t);
   const conflicts = spreadBlockConflicts(
@@ -302,17 +328,17 @@ function MySchedule() {
           {t('publicApp.mySchedule.title')}
         </h1>
 
-        {/* Focus toggle */}
-        <button
-          onClick={() => setFocusMode((f) => !f)}
-          aria-pressed={focusMode}
-          className="text-xs border border-border rounded-lg px-3 py-1.5 text-foreground-secondary hover:border-muted transition-colors"
-        >
-          {focusMode ? t('publicApp.mySchedule.showAll') : t('publicApp.mySchedule.focusOnMe')}
-        </button>
+        {hasPool && (
+          <button
+            onClick={() => setAllAsked((all) => !all)}
+            className="text-xs border border-border rounded-lg px-3 py-1.5 text-foreground-secondary hover:border-muted transition-colors"
+          >
+            {showAll ? t('publicApp.mySchedule.focusOnMe') : t('publicApp.mySchedule.showAll')}
+          </button>
+        )}
       </div>
 
-      <ClashCheckNotice count={uncheckedCount(cardsOf(sorted), timed)} />
+      <ClashCheckNotice count={uncheckedCount(cardsOf(own), timed)} />
 
       {mine.updatedAt != null && (
         <ScheduleUpdatedBadge updatedAt={mine.updatedAt} offline={mine.offline} tz={tz} />
@@ -404,6 +430,8 @@ function MySchedule() {
         </div>
       )}
 
+      {showAll && <WholePoolsNotice state={pools.state} onRetry={pools.retry} />}
+
       {/* Schedule items grouped by day */}
       {Array.from(byDay.entries()).map(([day, items]) => (
         <section key={day} className="mb-6">
@@ -424,14 +452,16 @@ function MySchedule() {
                   href={
                     item.kind === 'match'
                       ? boutPageHref(eventSlug, item.data.id, `/e/${eventSlug}/my-schedule`)
-                      : undefined
+                      : item.kind === 'poolBout'
+                        ? boutPageHref(eventSlug, item.data.matchId, `/e/${eventSlug}/my-schedule`)
+                        : undefined
                   }
                   className={[
                     'border-2 rounded-xl px-4 py-3 text-sm',
                     hasConflict
                       ? 'border-danger/40 bg-danger/10'
-                      : item.kind === 'match'
-                        ? 'border-border bg-surface'
+                      : item.kind === 'match' || item.kind === 'poolBout'
+                        ? `border-border ${isOwn(item) ? 'bg-surface' : 'bg-background'}`
                         : item.kind === 'referee'
                           ? 'border-info/30 bg-info/10'
                           : 'border-warning/30 bg-warning/10',
@@ -442,8 +472,14 @@ function MySchedule() {
                       {/* Time */}
                       <p className="text-xs text-foreground-secondary mb-0.5">
                         {formatTime(item.time, tz, t, locale)}
-                        {item.kind === 'match' && item.data.liceName && (
-                          <span className="ml-1">· {item.data.liceName}</span>
+                        {(item.kind === 'match' || item.kind === 'poolBout') &&
+                          item.data.liceName && (
+                            <span className="ml-1">· {item.data.liceName}</span>
+                          )}
+                        {showAll && item.kind === 'match' && (
+                          <span className="ml-2 rounded-full border border-border bg-surface px-2 py-0.5 font-bold text-foreground">
+                            {t('publicApp.mySchedule.yourMatch')}
+                          </span>
                         )}
                         {item.kind === 'referee' && item.data.poolName && (
                           <span className="ml-1">· {item.data.poolName}</span>
@@ -461,31 +497,18 @@ function MySchedule() {
                             {item.data.teamName && ` · ${item.data.teamName}`}
                           </p>
                           {item.data.status === 'completed' && (
-                            <p className="mt-0.5 flex items-center text-xs">
-                              <span className="font-mono">
-                                <span
-                                  className={
-                                    winnerSide(item.data) === 'red' ? 'font-bold' : undefined
-                                  }
-                                  style={{ color: scoreColors(item.data).red }}
-                                >
-                                  {boardOf(item.data).red}
-                                </span>
-                                <span className="text-foreground-secondary mx-1">–</span>
-                                <span
-                                  className={
-                                    winnerSide(item.data) === 'blue' ? 'font-bold' : undefined
-                                  }
-                                  style={{ color: scoreColors(item.data).blue }}
-                                >
-                                  {boardOf(item.data).blue}
-                                </span>
-                              </span>
+                            <ScoreLine
+                              board={boardOf(item.data)}
+                              winner={winnerSide(item.data)}
+                              colors={item.data.sideColors}
+                            >
                               <ResultPill outcome={item.data.outcome} />
-                            </p>
+                            </ScoreLine>
                           )}
                         </>
                       )}
+
+                      {item.kind === 'poolBout' && <PoolBoutLines bout={item.data} />}
 
                       {item.kind === 'referee' && (
                         <>
@@ -512,7 +535,7 @@ function MySchedule() {
                     </div>
 
                     {/* Status badge: a halted bout is still on the piste (`isLiveStatus`), as the hub says */}
-                    {item.kind === 'match' &&
+                    {(item.kind === 'match' || item.kind === 'poolBout') &&
                       isLiveStatus(item.data.status) &&
                       (item.data.status === 'paused' ? (
                         <span className="flex-shrink-0 rounded-full border border-border bg-background px-2 py-0.5 text-xs font-bold text-muted">

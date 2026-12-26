@@ -106,6 +106,8 @@ export interface ScheduleMatch {
    *  programme block, so the schedule can show the block end instead of the
    *  last match's start. Null when the phase/tournament can't be resolved. */
   tournamentId: string | null;
+  /** The Tournament's address: "Show all" on the guest page reads its Pools with it. */
+  tournamentSlug: string | null;
   /** Coarse programme phase for block lookup — the PROGRAMME taxonomy, which
    *  gained `swiss` as a 4th token in 0164. The key is
    *  `${tournamentId}:${phase}`, so collapsing swiss onto 'bracket' pointed a
@@ -212,7 +214,13 @@ type FighterBoutPhase = {
   type?: string | null;
   /** The pool round of a Pool phase (0313); 1 for any other. */
   round?: number | null;
-  tournaments: { id: string; name: string; scoring_config_json?: unknown; status?: string } | null;
+  tournaments: {
+    id: string;
+    name: string;
+    slug?: string | null;
+    scoring_config_json?: unknown;
+    status?: string;
+  } | null;
 } | null;
 
 @Injectable()
@@ -383,7 +391,7 @@ export class PublicScheduleService {
         lices ( name ),
         bracket_slots ( round ),
         swiss_rounds ( round_number ),
-        phases ( type, round, config_json, tournaments ( id, name, scoring_config_json, status, weapon ) )
+        phases ( type, round, config_json, tournaments ( id, name, slug, scoring_config_json, status, weapon ) )
       `,
       )
       .or(filter)
@@ -442,6 +450,7 @@ export class PublicScheduleService {
           poolName: pool?.name ?? null,
           tournamentName: phase?.tournaments?.name ?? null,
           tournamentId: phase?.tournaments?.id ?? null,
+          tournamentSlug: phase?.tournaments?.slug ?? null,
           // Per-ITEM, not per-response: one person's schedule spans tournaments,
           // and each configures its own side colours.
           sideColors: sideColorsFromScoringConfig(phase?.tournaments?.scoring_config_json),

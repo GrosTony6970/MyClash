@@ -144,13 +144,15 @@ describe('PublicScheduleService.getSchedule — referee slot times', () => {
           phases: {
             ...bout.phases,
             config_json: null,
-            tournaments: { ...bout.phases.tournaments, weapon: 'longsword' },
+            tournaments: { ...bout.phases.tournaments, weapon: 'longsword', slug: 'open' },
           },
         },
       ],
     });
     const schedule = await service.getSchedule('e-1', 'p-1', null);
     expect(schedule.matches.map((m) => m.roundCode)).toEqual(['LSW-P4-M01']);
+    // Its Tournament's address: "Show all" reads the whole Pool with it.
+    expect(schedule.matches[0]!.tournamentSlug).toBe('open');
   });
 
   it('ignores a pool bout for the phase spans', async () => {
@@ -414,7 +416,7 @@ describe("PublicScheduleService.getSchedule — a fighter's own Match lengths", 
         'blue_team:teams!matches_blue_team_id_fkey(id,name,color,logo_url), ' +
         'pools ( name, tier, sort_order ), lices ( name ), ' +
         'bracket_slots ( round ), swiss_rounds ( round_number ), ' +
-        'phases ( type, round, config_json, tournaments ( id, name, scoring_config_json, status, weapon ) )',
+        'phases ( type, round, config_json, tournaments ( id, name, slug, scoring_config_json, status, weapon ) )',
     );
   });
 

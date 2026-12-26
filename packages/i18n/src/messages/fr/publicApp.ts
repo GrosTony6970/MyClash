@@ -1930,6 +1930,9 @@ export const publicApp = {
     title: 'Mon planning',
     showAll: 'Tout afficher',
     focusOnMe: 'Me concentrer sur moi',
+    yourMatch: 'Votre match',
+    poolsLoading: 'Chargement des autres matchs de vos poules…',
+    poolsFailed: "Nous n'avons pas pu lire tous les matchs de vos poules.",
     filterByDay: 'Filtrer par jour',
     allDays: 'Tous les jours',
     emptyAll:

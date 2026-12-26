@@ -21,8 +21,33 @@ const bout = (id: string, scheduledAt: string, opponentName: string) => ({
   poolId: 'pool-1',
   poolName: 'Pool 1',
   tournamentName: 'Longsword Open',
+  tournamentSlug: 'longsword',
   liceName: 'Lice 1',
 });
+
+/** Pool 1 as the public Pool pages read it: her two bouts, and one of two others. */
+const POOLS = {
+  sideColors: { red: 'red', blue: 'blue' },
+  timezone: 'UTC',
+  pools: [
+    {
+      poolId: 'pool-1',
+      poolName: 'Pool 1',
+      matches: ['Match 1', 'Match 2', 'Match 4'].map((matchId) => ({
+        matchId,
+        roundCode: `LSW-P1-${matchId}`,
+        status: 'scheduled',
+        scheduledAt: '2027-03-13T09:05:00.000Z',
+        redFighterName: 'Grace Hopper',
+        blueFighterName: 'Hedy Lamarr',
+        redScore: 0,
+        blueScore: 0,
+        winnerSideId: null,
+        liceName: 'Lice 1',
+      })),
+    },
+  ],
+};
 
 /**
  * A fighter in Pool 1, whose bouts at 09:00 and 09:30 make it span 09:00–09:35,
@@ -93,6 +118,9 @@ const DEGRADED = {
 async function openMySchedule(page: Page, schedule: object = SCHEDULE): Promise<void> {
   await stubPublicApi(page);
   await page.route('**/api/v1/events/**/my-schedule', (route) => route.fulfill({ json: schedule }));
+  await page.route('**/api/v1/events/**/pools-with-matches', (route) =>
+    route.fulfill({ json: POOLS }),
+  );
   await page.goto('http://localhost:3001/e/test-event/my-schedule');
   await waitForPageMain(page);
 }
@@ -107,6 +135,10 @@ test('my-schedule page - axe clean and keyboard operable', async ({ page }) => {
   await focusUntil(page, toggle);
   await page.keyboard.press('Enter');
   await expect(page.getByRole('button', { name: 'Focus on me' })).toBeVisible();
+  // The whole Pool: the bout of two others, once, and her own two marked.
+  await expect(page.getByText('Grace Hopper vs Hedy Lamarr')).toHaveCount(1);
+  await expect(page.getByText('Your match', { exact: true })).toHaveCount(2);
+  await expectNoCriticalAxeViolations(page);
 
   const allDays = page.getByRole('button', { name: 'All days' });
   await focusUntil(page, allDays);

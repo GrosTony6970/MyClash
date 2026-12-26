@@ -52,6 +52,8 @@ export interface ScheduleMatch {
    *  programme block, so the section header ends no earlier than the block's end
    *  (e.g. 11:30). Null when unresolved. */
   tournamentId: string | null;
+  /** The Tournament's address, to read its whole Pools. Absent in a copy cached before the API sent it. */
+  tournamentSlug?: string | null;
   /** Coarse programme phase for block lookup — the PROGRAMME taxonomy, which
    *  carries `swiss` as a 4th token. Null unknown. */
   phase: 'pool' | 'swiss' | 'bracket' | null;

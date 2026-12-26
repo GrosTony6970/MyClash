@@ -45,7 +45,7 @@ import { matchesQuery } from './pool-matches-filter';
  * One bout of the public Pool read (`publicPoolBoutSides`): a Fighter's or a team's. Its board
  * fields (`ListBoard`): the list prints a duel bout's duels won (call 37).
  */
-interface PoolMatch extends Pick<ListBoard, 'redRoundWins' | 'blueRoundWins' | 'duels'> {
+export interface PoolMatch extends Pick<ListBoard, 'redRoundWins' | 'blueRoundWins' | 'duels'> {
   matchId: string;
   roundCode: string;
   status: string;
@@ -97,7 +97,7 @@ interface SideColors {
   blue: TournamentSideColor;
 }
 
-interface ApiResponse {
+export interface PublicPools {
   tournamentId: string;
   /** Configured fighter-side colour tokens (default red/blue), resolved to
    *  hex via `sideStyle` for the accent bar — matches the admin matches table. */
@@ -193,7 +193,7 @@ export function PoolMatchesView({
       .then((data) => {
         setFailed(!data);
         if (data) {
-          const res = data as ApiResponse;
+          const res = data as PublicPools;
           setPools(res.pools);
           if (res.sideColors) setSideColors(res.sideColors);
           if (res.timezone) setTimezone(res.timezone);
