@@ -3,7 +3,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type {
   BlockWarning,
+  FitProposal,
   PartOver,
+  SuggestConfig,
   TournamentWarning,
   GenerateResult,
   ProgrammeBlock,
@@ -111,6 +113,8 @@ export function ProgrammePlanner({
   const [tournamentWarnings, setTournamentWarnings] = useState<TournamentWarning[]>([]);
   /** What the last Suggest could not hold in the Event's days. */
   const [over, setOver] = useState<PartOver[]>([]);
+  /** The ways to make it fit, with the sheet they were worked out on. */
+  const [fit, setFit] = useState<{ from: string; proposals: FitProposal[] } | null>(null);
   /**
    * The one place this drawer turns a refused write into words.
    *
@@ -227,17 +231,22 @@ export function ProgrammePlanner({
     if (ok) await suggest();
   }
 
-  async function suggest() {
+  /** "Apply": the numbers go in the sheet as if typed, and the day is planned again on them. */
+  async function applyFit(next: SuggestConfig) {
+    await suggest(sheet.edit(next, true));
+  }
+
+  async function suggest(on: SuggestConfig | null = config) {
     // Nothing to suggest from before the sheet loads; the header's nonce can
     // change that early.
-    if (!config) return;
+    if (!on) return;
     setSuggesting(true);
     setError(null);
     try {
       await sheet.flush();
       const suggestion = await mutateSchedule<ProgrammeSuggestion>(
         `${apiUrl}/api/v1/events/${eventId}/programme/suggest`,
-        { method: 'POST', body: config },
+        { method: 'POST', body: on },
       );
       if (!suggestion) return;
       // Auto-save: every suggestion overwrites whatever was in
@@ -249,6 +258,7 @@ export function ProgrammePlanner({
       setWarnings(suggestion.warnings);
       setTournamentWarnings(suggestion.tournamentWarnings);
       setOver(suggestion.over);
+      setFit({ from: JSON.stringify(on), proposals: suggestion.fit });
       setActiveDay(0);
     } catch (err) {
       setError(refusalMessage(err, t('admin.common.suggestionFailed')));
@@ -595,7 +605,12 @@ export function ProgrammePlanner({
           </div>
         )}
 
-        <SuggestOver over={over} />
+        <SuggestOver
+          over={over}
+          proposals={fit && fit.from === JSON.stringify(config) ? fit.proposals : null}
+          disabled={suggesting || readOnly}
+          onApply={(next) => void applyFit(next)}
+        />
         <SuggestNotes warnings={tournamentWarnings} />
 
         {/* Day tabs */}

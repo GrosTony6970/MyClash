@@ -1,6 +1,6 @@
 # A programme that does not fit in the Event's days
 
-Status: ruled 2026-12-26 (rulings 1855 to 1858). Slice 1 is built; slices 2 and 3 are not. The operator's words: "Stop at the last day, also
+Status: ruled 2026-12-26 (rulings 1855 to 1858). Built the same day. The operator's words: "Stop at the last day, also
 propose optimisation, i.e. reduce fight time, reduce break, start early... You name it".
 
 ## The story
@@ -77,6 +77,6 @@ puts real bouts on Sunday, when the hall is not booked. On the board no day tab 
 
 ## Slices
 
-1. (built) Stop at the last day; the box names what is left out (server and planner).
+1. Stop at the last day; the box names what is left out (server and planner).
 2. The proposals, one number at a time, with "Apply".
 3. The "together" line.

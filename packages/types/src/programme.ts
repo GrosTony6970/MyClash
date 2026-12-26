@@ -80,12 +80,38 @@ export interface PartOver extends Pick<
   leftOut: boolean;
 }
 
+/** One number of the sheet that a proposal changes, in the order they are proposed (ruling 1856). */
+export type FitStep =
+  | 'day_start'
+  | 'day_end'
+  | 'lunch'
+  | 'breaks'
+  | 'pool_rest'
+  | 'pool_bouts'
+  | 'swiss_bouts'
+  | 'elimination_bouts'
+  | 'finals_bouts';
+
+/** A way to make the programme fit in the Event's days: one change, or several together. */
+export interface FitProposal {
+  /** `value`: the new time or minutes; for the bouts, how many minutes shorter. */
+  changes: Array<{ step: FitStep; value: string | number }>;
+  /** The whole sheet with the changes in it: what "Apply" writes. */
+  sheet: SuggestConfig;
+  /** The minutes that are no longer missing, as the planner lays the day again. */
+  gives: number;
+  /** All of it fits then. */
+  enough: boolean;
+}
+
 export interface ProgrammeSuggestion {
   blocks: ProgrammeBlock[];
   warnings: BlockWarning[];
   tournamentWarnings: TournamentWarning[];
   /** What does not fit in the Event's days; empty when all does. */
   over: PartOver[];
+  /** The ways to make it fit, the one that changes least first; empty when all fits. */
+  fit: FitProposal[];
 }
 
 export interface BlockDiagnostic {

@@ -359,6 +359,7 @@ export const suggestionFixture = {
   warnings: [],
   tournamentWarnings: [],
   over: [],
+  fit: [],
 };
 
 /**

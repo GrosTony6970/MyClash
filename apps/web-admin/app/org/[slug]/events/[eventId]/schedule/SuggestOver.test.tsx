@@ -1,7 +1,7 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { PartOver } from '@myclash/types';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { FitProposal, PartOver, SuggestConfig } from '@myclash/types';
 import { I18nProvider } from '@/i18n/I18nProvider';
 import { SuggestOver } from './SuggestOver';
 
@@ -29,11 +29,16 @@ const part = (over: Partial<PartOver>): PartOver => ({
   leftOut: true,
   ...over,
 });
-async function draw(over: PartOver[], locale: 'en' | 'fr' = 'en') {
+const onApply = vi.fn();
+async function draw(
+  over: PartOver[],
+  locale: 'en' | 'fr' = 'en',
+  proposals: FitProposal[] | null = null,
+) {
   await act(async () => {
     root.render(
       <I18nProvider locale={locale}>
-        <SuggestOver over={over} />
+        <SuggestOver over={over} proposals={proposals} disabled={false} onApply={onApply} />
       </I18nProvider>,
     );
   });
@@ -59,6 +64,47 @@ describe("what the Event's days cannot hold", () => {
     expect((await draw(OVER, 'fr'))[0]).toBe(
       "Cela ne tient pas dans les jours de l'événement : 2 h 40 de trop.",
     );
+  });
+
+  const later = { dayEndTime: '20:00' } as SuggestConfig;
+  const END: FitProposal = {
+    changes: [{ step: 'day_end', value: '20:00' }],
+    sheet: later,
+    gives: 120,
+    enough: false,
+  };
+  const BOTH: FitProposal = {
+    changes: [...END.changes, { step: 'pool_bouts', value: 1 }],
+    sheet: { ...later, poolMatchDurationMinutes: 5 },
+    gives: 160,
+    enough: true,
+  };
+
+  it('lists the ways to make it fit, and applies the sheet of the one clicked', async () => {
+    const lines = await draw(OVER, 'en', [END, BOTH]);
+    expect(lines.slice(4)).toEqual([
+      'To make it fit:',
+      'End at 20:00 · gives 2 h 00Apply',
+      'End at 20:00 + Pool bouts 1 min shorter · it all fitsApply',
+    ]);
+    const buttons = [...container.querySelectorAll('button')];
+    expect(buttons[1]!.getAttribute('aria-label')).toBe(
+      'Apply: End at 20:00 + Pool bouts 1 min shorter',
+    );
+    await act(async () => buttons[1]!.click());
+    expect(onApply).toHaveBeenCalledExactlyOnceWith(BOTH.sheet);
+  });
+
+  it('says so when nothing it may propose is enough', async () => {
+    expect((await draw(OVER, 'en', [END])).at(-1)).toBe(
+      'Even together, these changes are not enough. Add pistes or a day, or plan fewer bouts.',
+    );
+  });
+
+  it('proposes nothing once the sheet has changed', async () => {
+    await draw(OVER, 'en', null);
+    expect(container.querySelector('button')).toBeNull();
+    expect(container.textContent).not.toContain('To make it fit');
   });
 
   it('shows nothing when all of it fits', async () => {

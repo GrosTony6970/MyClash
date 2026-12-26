@@ -20,8 +20,8 @@ export interface ProgrammeSheet {
   loadFailed: boolean;
   /** The last refused save, cleared by the next save that lands. */
   saveError: string | null;
-  /** Take an edit: shown at once, saved after a pause in typing when `valid`. */
-  edit: (next: SuggestConfig, valid: boolean) => void;
+  /** Take an edit: shown at once, saved after a pause in typing when `valid`. Answers the sheet as taken. */
+  edit: (next: SuggestConfig, valid: boolean) => SuggestConfig;
   /** Send a waiting sheet now, and wait until every save has settled. */
   flush: () => Promise<void>;
 }
@@ -67,11 +67,12 @@ export function useProgrammeSheet(args: {
     (err) => setSaveError(refusalText(err, t, t('organizer.schedulePage.planner.sheetSaveFailed'))),
   );
 
-  function edit(next: SuggestConfig, valid: boolean): void {
+  function edit(next: SuggestConfig, valid: boolean): SuggestConfig {
     const known = new Set(tournaments.map((tournament) => tournament.id));
     const sheet = { ...next, tournaments: keepLiveRows(next.tournaments, known) };
     setConfig(sheet);
     if (valid) saver.schedule(sheet);
+    return sheet;
   }
 
   return { config, tournaments, loadFailed, saveError, edit, flush: saver.flush };

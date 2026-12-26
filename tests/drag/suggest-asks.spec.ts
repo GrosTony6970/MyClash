@@ -1,5 +1,10 @@
 import { test, expect, type Page } from '@playwright/test';
-import { EVENT_ID, programmeFixture } from './schedule-grid.fixture';
+import {
+  EVENT_ID,
+  programmeFixture,
+  sheetFixture,
+  suggestionFixture,
+} from './schedule-grid.fixture';
 import { SCHEDULE_URL, mockApi } from './schedule-grid.harness';
 
 /**
@@ -37,6 +42,47 @@ test.describe('"Generate schedule" over a saved programme', () => {
     await button.click();
     await question.getByRole('button', { name: 'Replace the programme' }).click();
     await expect.poll(writes).toEqual(['POST suggest', 'PUT programme']);
+  });
+
+  /** The day is too short: one click on a proposal writes it in the sheet and plans again (ruling 1856). */
+  test('"Apply" saves the sheet of the proposal, then plans the day on it', async ({ page }) => {
+    const sheet = { ...sheetFixture, dayEndTime: '20:00' };
+    const proposal = { changes: [{ step: 'day_end', value: '20:00' }], sheet, gives: 60 };
+    const part = { competitionId: 't-1', competitionName: 'Sabre', competitionPhase: 'bracket' };
+    const api = await mockApi(page, {
+      writeAnswers: {
+        '/programme/suggest': {
+          status: 200,
+          json: {
+            ...suggestionFixture,
+            over: [
+              { ...part, competitionRound: 1, competitionRounds: 1, minutes: 60, leftOut: true },
+            ],
+            fit: [{ ...proposal, enough: true }],
+          },
+        },
+      },
+    });
+    await page.route(`**/events/${EVENT_ID}/programme/planner/blocks`, (route) =>
+      route.fulfill({ json: [] }),
+    );
+    await page.goto(SCHEDULE_URL);
+    await page.getByTestId('schedule-suggest').click();
+    await page.getByRole('button', { name: 'Apply: End at 20:00' }).click();
+
+    const sent = () =>
+      api.writes.map((r) => ({
+        to: new URL(r.url()).pathname.split('/').pop(),
+        body: r.postDataJSON(),
+      }));
+    await expect
+      .poll(() => sent().map((w) => w.to))
+      .toEqual(['suggest', 'programme', 'config', 'suggest', 'programme']);
+    expect(sent()[2]!.body).toMatchObject({ dayEndTime: '20:00' });
+    expect(sent()[3]!.body).toMatchObject({ dayEndTime: '20:00' });
+    await expect(page.getByLabel('Day end')).toHaveValue('20:00');
+    // Still offered: the second answer was worked out on the sheet now shown.
+    await expect(page.getByRole('button', { name: 'Apply: End at 20:00' })).toBeEnabled();
   });
 
   test('asks nothing when there is no programme yet', async ({ page }) => {

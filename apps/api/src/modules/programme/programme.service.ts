@@ -67,6 +67,7 @@ import { readPartLices } from './part-lices';
 import { readHeldBouts } from './held-bouts';
 import { poolBarsAfter, poolRoundOverlapWarnings } from './pool-round-overlaps';
 import { layProgramme } from './lay-programme';
+import { fitProposals } from './fit-proposals';
 import {
   clampedMinToTime,
   DAY_LAST_MIN,
@@ -610,8 +611,8 @@ export class ProgrammeService {
 
     // Read last: a one-day Event is planned on one day (ruling 1855).
     const days = await readEventDays(this.supabase.service, eventId);
-    const layout = layProgramme({ eventId, cfg, stats: tournamentStats, pistes, days });
-    return { ...layout, tournamentWarnings };
+    const input = { eventId, cfg, stats: tournamentStats, pistes, days };
+    return { ...layProgramme(input), fit: fitProposals(input), tournamentWarnings };
   }
 
   // ── Generate ───────────────────────────────────────────────────────────────
