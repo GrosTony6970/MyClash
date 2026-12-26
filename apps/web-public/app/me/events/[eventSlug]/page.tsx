@@ -34,11 +34,11 @@ type TFn = ReturnType<typeof useI18n>['t'];
 /** Per-event hub — Overview is the default landing tab. */
 export default function HubOverviewPage() {
   const { eventSlug } = useParams<{ eventSlug: string }>();
-  const { events, loading, error, retry } = useMyEvents(eventSlug);
+  const { events, loading, error, signedOut, retry } = useMyEvents(eventSlug);
   const myEvent = events?.find((e) => e.event.slug === eventSlug) ?? null;
 
   if (loading) return <HubLoading />;
-  if (error) return <HubReadFailed onRetry={retry} />;
+  if (error) return <HubReadFailed onRetry={retry} signedOut={signedOut} />;
   if (!myEvent) return <HubNotFound />;
 
   return (

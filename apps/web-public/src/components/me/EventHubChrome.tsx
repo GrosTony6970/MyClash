@@ -7,6 +7,7 @@ import { SegmentedTabs } from '@myclash/ui';
 import { useI18n } from '@myclash/next-i18n/client';
 import { HUB_TAB_LABEL, hubTabPath, hubTabs, type HubTab } from './hub-tabs';
 import { ReadFailed } from './ReadFailed';
+import { SessionEnded } from './SessionEnded';
 import type { MyEvent } from './types';
 
 function fmtDate(d: string | null, tag: string): string {
@@ -77,11 +78,22 @@ export function EventHubChrome({
  * "My events" could not be read (ruling 461): said, with Try again, never read as "no such
  * Event" or "no Events". The My events list and every hub tab show it.
  */
-export function HubReadFailed({ onRetry }: { onRetry: () => void }): ReactNode {
+export function HubReadFailed({
+  onRetry,
+  signedOut,
+}: {
+  onRetry: () => void;
+  /** Her login ended while the page was open: the way back in, where a Retry failed for ever. */
+  signedOut: boolean;
+}): ReactNode {
   const { t } = useI18n();
   return (
     <main id="main-content" className="mx-auto min-h-screen max-w-2xl px-4 py-6">
-      <ReadFailed title={t('publicApp.me.events.loadFailed')} onRetry={onRetry} />
+      {signedOut ? (
+        <SessionEnded />
+      ) : (
+        <ReadFailed title={t('publicApp.me.events.loadFailed')} onRetry={onRetry} />
+      )}
     </main>
   );
 }

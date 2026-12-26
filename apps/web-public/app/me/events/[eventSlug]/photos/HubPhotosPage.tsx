@@ -14,11 +14,11 @@ import { MyPhotosPanel } from './MyPhotosPanel';
 /** The hub's Photos tab: her Event from "my events", then the form and her photos. */
 export function HubPhotosPage({ tags }: { tags: PhotoTags }) {
   const { eventSlug } = useParams<{ eventSlug: string }>();
-  const { events, loading, error, retry } = useMyEvents();
+  const { events, loading, error, signedOut, retry } = useMyEvents();
   const myEvent = events?.find((e) => e.event.slug === eventSlug) ?? null;
 
   if (loading) return <HubLoading />;
-  if (error) return <HubReadFailed onRetry={retry} />;
+  if (error) return <HubReadFailed onRetry={retry} signedOut={signedOut} />;
   if (!myEvent) return <HubNotFound />;
 
   return (

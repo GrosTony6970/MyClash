@@ -466,6 +466,7 @@ export const publicApp = {
     },
     events: {
       title: 'Mes événements',
+      sessionEnded: 'Votre session est terminée.',
       loadFailed: 'Vos événements n’ont pas pu être chargés.',
       roleCompetitor: 'Compétiteur',
       roleReferee: 'Arbitre',
@@ -1931,7 +1932,6 @@ export const publicApp = {
     focusOnMe: 'Me concentrer sur moi',
     filterByDay: 'Filtrer par jour',
     allDays: 'Tous les jours',
-    emptyDay: 'Rien de prévu ce jour-là.',
     emptyAll:
       "Votre planning est vide. Revenez une fois que l'organisateur aura publié le planning.",
     vs: 'vs',

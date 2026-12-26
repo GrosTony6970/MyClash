@@ -398,9 +398,8 @@ function MySchedule() {
         <div className="text-center py-12">
           <p className="text-4xl mb-3">📅</p>
           <p className="text-muted text-sm">
-            {dayFilter !== 'all'
-              ? t('publicApp.mySchedule.emptyDay')
-              : t('publicApp.mySchedule.emptyAll')}
+            {/* Never one day's: a day with nothing on it has no chip (`shownDay`). */}
+            {t('publicApp.mySchedule.emptyAll')}
           </p>
         </div>
       )}

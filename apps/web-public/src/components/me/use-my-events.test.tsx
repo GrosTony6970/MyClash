@@ -70,6 +70,20 @@ describe('useMyEvents', () => {
     expect(seen).toMatchObject({ error: false, loading: false, events: EVENTS });
   });
 
+  it('tells a login that ended from a read that failed: no Retry brings it back', async () => {
+    answering({ '/api/v1/me/events': [{ status: 401 }], '/api/v1/me': [{ status: 401 }] });
+    act(() => root.render(<Probe />));
+    await settle();
+    expect(seen).toMatchObject({ error: true, signedOut: true });
+  });
+
+  it('a read that failed is not a login that ended', async () => {
+    answering({ '/api/v1/me/events': [{ status: 500 }] });
+    act(() => root.render(<Probe />));
+    await settle();
+    expect(seen).toMatchObject({ error: true, signedOut: false });
+  });
+
   it('reads a body that is not a list as a failed read', async () => {
     answering({ '/api/v1/me/events': [{ status: 200, body: {} }] });
     act(() => root.render(<Probe />));

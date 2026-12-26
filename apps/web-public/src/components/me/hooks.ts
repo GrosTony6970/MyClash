@@ -15,6 +15,15 @@ function copyWith(slug?: string): MyEvent[] | null {
   return held?.some(({ event }) => event.slug === slug) ? held : null;
 }
 
+interface MyEventsRead {
+  events: MyEvent[] | null;
+  loading: boolean;
+  error: boolean;
+  /** The failed read is the server's "nobody here": a login that ended, which no Retry brings back. */
+  signedOut: boolean;
+  retry: () => void;
+}
+
 /**
  * All events the signed-in user is involved in (competitor / referee / workshops). A failed read,
  * or a body that is not a list, is `error` (ruling 461): the page says so and offers `retry`,
@@ -24,14 +33,10 @@ function copyWith(slug?: string): MyEvent[] | null {
  * the network gives no answer (ruling 1760). A copy that does not hold it says nothing: she may have joined
  * since. A read that hangs is ended after 20 seconds. Only the server's own "nobody here" takes the copy away.
  */
-export function useMyEvents(slug?: string): {
-  events: MyEvent[] | null;
-  loading: boolean;
-  error: boolean;
-  retry: () => void;
-} {
+export function useMyEvents(slug?: string): MyEventsRead {
   const [events, setEvents] = useState<MyEvent[] | null>(null);
   const [error, setError] = useState(false);
+  const [signedOut, setSignedOut] = useState(false);
   const [asked, setAsked] = useState(0);
 
   useEffect(() => {
@@ -54,6 +59,7 @@ export function useMyEvents(slug?: string): {
       if (nobody) forgetMyEvents();
       if (!list && !nobody && copy) return;
       setError(list === null);
+      setSignedOut(nobody);
       setEvents(list ?? []);
     });
     return () => {
@@ -72,7 +78,7 @@ export function useMyEvents(slug?: string): {
   // She left while the page was open: her Events leave the screen.
   useEffect(() => onDeparture(retry), [retry]);
 
-  return { events, loading: events === null, error, retry };
+  return { events, loading: events === null, error, signedOut, retry };
 }
 
 /** The event's programme blocks (lunch, ceremonies, competition windows…),

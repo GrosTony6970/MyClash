@@ -15,6 +15,7 @@ import {
 import { NoScheduleHere } from '@/components/me/NoScheduleHere';
 import { ReadFailed } from '@/components/me/ReadFailed';
 import { ScheduleView } from '@/components/me/ScheduleView';
+import { SessionEnded } from '@/components/me/SessionEnded';
 import { phaseEndKey } from '@/components/me/schedule-model';
 import { useMyEvents, useProgramme } from '@/components/me/hooks';
 import { useMySchedule } from '@/components/me/use-my-schedule';
@@ -88,11 +89,11 @@ function toContextRows(
 /** Per-event hub — Schedule tab (the in-venue "where am I due next"). */
 export default function HubSchedulePage() {
   const { eventSlug } = useParams<{ eventSlug: string }>();
-  const { events, loading, error, retry } = useMyEvents(eventSlug);
+  const { events, loading, error, signedOut, retry } = useMyEvents(eventSlug);
   const myEvent = events?.find((e) => e.event.slug === eventSlug) ?? null;
 
   if (loading) return <HubLoading />;
-  if (error) return <HubReadFailed onRetry={retry} />;
+  if (error) return <HubReadFailed onRetry={retry} signedOut={signedOut} />;
   if (!myEvent) return <HubNotFound />;
 
   return (
@@ -123,9 +124,9 @@ function ScheduleTab({
   const { blocks } = useProgramme(eventId);
   const signedOut = state === 'signedOut';
   const unknown = useUnknownCaller(signedOut);
-  if (signedOut && unknown)
-    return <NoScheduleHere who={unknown} returnTo={`/me/events/${slug}/schedule`} />;
-  if (loading || signedOut) return <Skeleton className="h-40 w-full rounded-xl" />;
+  if (unknown === 'account') return <NoScheduleHere />;
+  if (unknown === 'visitor') return <SessionEnded />;
+  if (loading || (signedOut && !unknown)) return <Skeleton className="h-40 w-full rounded-xl" />;
   // The Event went hidden from her after the hub listed it (ruling 164): no Retry fixes that.
   if (state === 'notFound') return <HubNotFound />;
   // No schedule and no copy on the phone: say so and offer the retry. It was a skeleton for ever.

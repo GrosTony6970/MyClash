@@ -59,11 +59,13 @@ const BUSY = {
 
 let container: HTMLDivElement;
 let root: Root;
+let answer: () => Promise<unknown>;
 
 beforeEach(async () => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  answer = async () => BUSY;
   apiRequest.mockImplementation(async (_base: string, path: string) => {
-    if (path.endsWith('/reschedule')) return BUSY;
+    if (path.endsWith('/reschedule')) return answer();
     if (path.endsWith('/referee-assignment-board')) return { ok: true, data: BOARD };
     if (path.endsWith('/lices'))
       return {
@@ -103,12 +105,25 @@ afterEach(() => {
   apiRequest.mockReset();
 });
 
+const fire = (target: Element, type: string) =>
+  act(async () => {
+    target.dispatchEvent(new Event(type, { bubbles: true, cancelable: true }));
+  });
+const cards = () => [...container.querySelectorAll('[draggable="true"]')];
+
+it('takes one drop at a time: the read after the first would clear why the second was refused', async () => {
+  let land = () => {};
+  answer = () => new Promise((resolve) => (land = () => resolve(BUSY)));
+  const [first, second] = cards();
+  await fire(first!, 'dragstart');
+  await fire(second!.parentElement!, 'drop');
+  expect(cards()).toHaveLength(0);
+  await act(async () => land());
+  expect(cards()).toHaveLength(2);
+});
+
 it('says why a card dropped on a busy piste went back', async () => {
-  const [first, second] = [...container.querySelectorAll('[draggable="true"]')];
-  const fire = (target: Element, type: string) =>
-    act(async () => {
-      target.dispatchEvent(new Event(type, { bubbles: true, cancelable: true }));
-    });
+  const [first, second] = cards();
   await fire(first!, 'dragstart');
   await fire(second!.parentElement!, 'drop');
 

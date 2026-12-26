@@ -25,10 +25,10 @@ function CalendarIcon({ className }: { className?: string }) {
 
 export default function MyEventsPage() {
   const { t } = useI18n();
-  const { events, loading, error, retry } = useMyEvents();
+  const { events, loading, error, signedOut, retry } = useMyEvents();
 
   if (loading) return <HubLoading />;
-  if (error) return <HubReadFailed onRetry={retry} />;
+  if (error) return <HubReadFailed onRetry={retry} signedOut={signedOut} />;
   if (!events || events.length === 0) return <ZeroState />;
 
   return (

@@ -33,7 +33,8 @@ vi.mock('../../../../../src/components/me/hooks', () => ({
   useMyEvents: () => ({
     events: [{ event: { id: 'e-1', slug: 'open-2027', timezone: 'UTC', startDate: null } }],
     loading: false,
-    error: null,
+    error: false,
+    signedOut: false,
     retry: () => undefined,
   }),
   useProgramme: () => ({ blocks: [] }),
@@ -80,8 +81,21 @@ it('tells an account on no participants list who can add it, and offers no Retry
 
 it('sends a login that ended back in, to this tab', async () => {
   await show('anonymous');
-  expect(container.textContent).toContain('Sign in to see your schedule');
+  expect(container.textContent).toContain('Your session has ended.');
   expect(container.querySelector('a')!.getAttribute('href')).toContain(
     encodeURIComponent('/me/events/open-2027/schedule'),
   );
+});
+
+it('never tells an account to sign in because the question failed', async () => {
+  vi.mocked(fetchMe).mockResolvedValue({ ok: false, kind: 'network' } as never);
+  await act(async () =>
+    root.render(
+      <I18nProvider locale="en">
+        <HubSchedulePage />
+      </I18nProvider>,
+    ),
+  );
+  expect(container.textContent).toContain('We could not load your schedule');
+  expect(container.querySelector('button')).not.toBeNull();
 });

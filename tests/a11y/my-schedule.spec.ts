@@ -160,7 +160,6 @@ test('my-schedule page - a bout after midnight shows under the chip of its own d
   await expect(main.getByText('Mary Somerville')).toBeVisible();
   await expect(main.getByRole('heading', { name: 'Sunday 14 March' })).toBeVisible();
   await expect(main.getByText('Ada Lovelace')).toHaveCount(0);
-  await expect(main.getByText('Nothing scheduled on this day.')).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Sat 13' }).click();
   await expect(main.getByText('Ada Lovelace')).toBeVisible();

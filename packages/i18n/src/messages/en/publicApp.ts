@@ -468,6 +468,7 @@ export const publicApp = {
     },
     events: {
       title: 'My events',
+      sessionEnded: 'Your session has ended.',
       loadFailed: 'Your events could not be loaded.',
       roleCompetitor: 'Competitor',
       roleReferee: 'Referee',
@@ -1921,7 +1922,6 @@ export const publicApp = {
     focusOnMe: 'Focus on me',
     filterByDay: 'Filter by day',
     allDays: 'All days',
-    emptyDay: 'Nothing scheduled on this day.',
     emptyAll: 'Your schedule is empty. Check back once the organizer publishes the schedule.',
     vs: 'vs',
     refereePrefix: 'Referee',
