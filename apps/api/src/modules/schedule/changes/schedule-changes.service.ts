@@ -1,4 +1,5 @@
 import { Injectable, Logger, UnauthorizedException } from '@nestjs/common';
+import type { ScheduleChangeKind } from '@myclash/types';
 import { assertCanManageEvent } from '../../../common/auth/event-authz';
 import { ANONYMOUS_USER_ID } from '../../../common/auth/request-user';
 import { databaseFailed } from '../../../common/database-failed';
@@ -6,14 +7,7 @@ import { captureApiException } from '../../../common/observability/sentry';
 // Value imports, not `import type`, which erases the DI metadata.
 import { OrganizationsService } from '../../organizations/organizations.service';
 import { SupabaseService } from '../../supabase/supabase.service';
-import {
-  isNothing,
-  joined,
-  planChange,
-  type Plan,
-  type PlanChange,
-  type ScheduleChangeKind,
-} from './plan-change';
+import { isNothing, joined, planChange, type Plan, type PlanChange } from './plan-change';
 import { readPlan } from './read-plan';
 
 /** How many changes Undo goes back (ruling 1860). */
@@ -52,14 +46,7 @@ export class ScheduleChangesService {
   /** Runs `door`, and keeps what it changed. A door that fails halfway is recorded too. */
   async record<T>(change: ChangeOfPlan, door: () => Promise<T>): Promise<T> {
     // Asked here too, before the reads: they are not for a stranger to start.
-    if (change.userId === ANONYMOUS_USER_ID) {
-      throw new UnauthorizedException('Organizer session required');
-    }
-    await assertCanManageEvent(
-      { supabase: this.supabase, orgs: this.orgs },
-      change.eventId,
-      change.userId,
-    );
+    await this.assertMayPlan(change.eventId, change.userId);
     return this.inTurn(change.eventId, async () => {
       const before = await readPlan(this.supabase.service, change.eventId);
       try {
@@ -70,7 +57,14 @@ export class ScheduleChangesService {
     });
   }
 
-  private inTurn<T>(eventId: string, job: () => Promise<T>): Promise<T> {
+  /** Who may change the plan of an Event, and so undo a change of it: an editor of its club. */
+  async assertMayPlan(eventId: string, userId: string): Promise<void> {
+    if (userId === ANONYMOUS_USER_ID) throw new UnauthorizedException('Organizer session required');
+    await assertCanManageEvent({ supabase: this.supabase, orgs: this.orgs }, eventId, userId);
+  }
+
+  /** Runs `job` once every door of this Event that came before it has ended. */
+  inTurn<T>(eventId: string, job: () => Promise<T>): Promise<T> {
     const mine = (this.running.get(eventId) ?? Promise.resolve()).then(job);
     const over: Promise<unknown> = mine
       .catch(() => undefined)

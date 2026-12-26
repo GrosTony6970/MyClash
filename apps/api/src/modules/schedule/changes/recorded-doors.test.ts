@@ -7,16 +7,25 @@ import 'reflect-metadata';
 import { RequestMethod } from '@nestjs/common';
 import { METHOD_METADATA } from '@nestjs/common/constants';
 import { describe, expect, it, vi } from 'vitest';
+import { BLOCK_ON_COMPLETED_EVENT_KEY } from '../../../common/event-readonly/block-on-completed.decorator';
 import { ProgrammeController } from '../../programme/programme.controller';
+import { ScheduleChangesController } from './schedule-changes.controller';
 import { SchedulePlacementsController } from '../schedule-placements.controller';
 import { ScheduleRunController } from '../schedule-run.controller';
 
 const LEFT_OUT: Record<string, string> = {
   suggest: 'writes nothing: the planner saves what it answers',
+  undoChange: 'moves a change from one button to the other: it is no new change',
+  redoChange: 'the same',
   putConfig: "the numbers of the planner's sheet are typed in a form, not on the board",
 };
 
-const controllers = [ProgrammeController, SchedulePlacementsController, ScheduleRunController];
+const controllers = [
+  ProgrammeController,
+  ScheduleChangesController,
+  SchedulePlacementsController,
+  ScheduleRunController,
+];
 const writes = controllers.flatMap((controller) =>
   Object.getOwnPropertyNames(controller.prototype)
     .filter((name) => {
@@ -50,13 +59,19 @@ async function called({ controller, name }: (typeof writes)[number]) {
 }
 
 describe('the write routes of the plan', () => {
-  it('are the thirteen of these three controllers, and the two left out', () => {
-    expect(writes).toHaveLength(15);
+  it('are the thirteen of these controllers, and the four left out', () => {
+    expect(writes).toHaveLength(17);
     for (const name of Object.keys(LEFT_OUT))
       expect(
         writes.map((write) => write.name),
         name,
       ).toContain(name);
+  });
+
+  // Generate, Reset and the delete of a bar are closed on a completed Event. Redo would run them.
+  it.each(['undoChange', 'redoChange'] as const)('%s is closed on a completed Event', (name) => {
+    const handler = ScheduleChangesController.prototype[name];
+    expect(Reflect.getMetadata(BLOCK_ON_COMPLETED_EVENT_KEY, handler)).toBe(true);
   });
 
   it.each(writes.filter(({ name }) => !(name in LEFT_OUT)))(

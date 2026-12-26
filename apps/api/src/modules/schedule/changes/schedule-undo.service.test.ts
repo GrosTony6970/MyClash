@@ -1,0 +1,286 @@
+import { ConflictException, ForbiddenException, UnauthorizedException } from '@nestjs/common';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ANONYMOUS_USER_ID } from '../../../common/auth/request-user';
+import { quietFailedCalls } from '../../../common/testing/quiet-failed-calls';
+import { mockSupabase, selectsFor, type SupabaseRow } from '../../../common/testing/supabase-chain';
+import { ScheduleChangesService } from './schedule-changes.service';
+import { ScheduleUndoService } from './schedule-undo.service';
+
+beforeEach(quietFailedCalls);
+
+const ALICE = 'alice';
+const place = (scheduled_at: string | null, over: SupabaseRow = {}): SupabaseRow => ({
+  lice_id: 'lice-1',
+  scheduled_at,
+  planned_duration_override_minutes: null,
+  pinned: false,
+  ...over,
+});
+/** A dropped bout C, and A that made room. */
+const BOUTS = [
+  { id: 'a', from: place('T10:00'), to: place('T10:10') },
+  { id: 'c', from: place('T15:00', { planned_duration_override_minutes: 7 }), to: place('T10:00') },
+];
+const ago = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString();
+const change = (over: SupabaseRow = {}): SupabaseRow => ({
+  id: 'change-1',
+  event_id: 'event-1',
+  user_id: ALICE,
+  kind: 'place',
+  bars: [],
+  bouts: BOUTS,
+  created_at: ago(1),
+  undone_at: null,
+  ...over,
+});
+const lunch: SupabaseRow = {
+  day_index: 1,
+  block_type: 'break',
+  label: null,
+  name_kind: 'lunch',
+  competition_id: null,
+  competition_phase: null,
+  competition_round: 1,
+};
+
+function setup(over: { changes?: SupabaseRow[]; bouts?: SupabaseRow[]; answer?: unknown } = {}) {
+  const bouts = over.bouts ?? BOUTS.map(({ id, to }) => ({ id, status: 'scheduled', ...to }));
+  const db = mockSupabase(
+    {
+      events: { rows: [{ id: 'event-1', organization_id: 'org-1' }] },
+      event_programme_blocks: { rows: [] },
+      lices: { rows: [{ id: 'lice-1', event_id: 'event-1' }] },
+      matches: {
+        rows: bouts.map((bout) => ({ ...bout, 'phases.tournaments.event_id': 'event-1' })),
+      },
+      schedule_changes: { rows: over.changes ?? [change()] },
+    },
+    {
+      apply_schedule_change: () => ({
+        data: over.answer === undefined ? { answer: 'done', kept: [] } : over.answer,
+        error: null,
+      }),
+    },
+  );
+  const orgs = { assertOrgRole: vi.fn(async () => undefined) };
+  const placement = { placeMatches: vi.fn(async () => undefined) };
+  const alerts = { refresh: vi.fn(async () => undefined) };
+  const service = new ScheduleUndoService(
+    db as never,
+    orgs as never,
+    new ScheduleChangesService(db as never, orgs as never),
+    placement as never,
+    alerts as never,
+  );
+  const press = (redo = false, userId = ALICE) =>
+    service.press({ eventId: 'event-1', changeId: 'change-1', userId, redo });
+  return { db, orgs, placement, alerts, service, press };
+}
+
+describe('Undo and Redo', () => {
+  it('ask the database for this change of this person, and tell the alerts of what moved', async () => {
+    const { db, alerts, press } = setup();
+    await expect(press()).resolves.toEqual({ answer: 'done', kept: [] });
+    expect(db.rpc.mock.calls).toEqual([
+      [
+        'apply_schedule_change',
+        { p_change: 'change-1', p_event: 'event-1', p_user: ALICE, p_redo: false },
+      ],
+    ]);
+    expect(alerts.refresh.mock.calls).toEqual([[['a', 'c']]]);
+  });
+
+  it('ask that the old pistes are free, at the length each bout had, and write nothing there', async () => {
+    const { placement, press } = setup();
+    await press();
+    expect(placement.placeMatches.mock.calls).toEqual([
+      [
+        'event-1',
+        [
+          {
+            matchId: 'a',
+            liceId: 'lice-1',
+            scheduledAt: 'T10:00',
+            plannedDurationOverrideMinutes: null,
+          },
+          {
+            matchId: 'c',
+            liceId: 'lice-1',
+            scheduledAt: 'T15:00',
+            plannedDurationOverrideMinutes: 7,
+          },
+        ],
+        { checkOnly: true, ownOverlapsAllowed: true },
+      ],
+    ]);
+  });
+
+  it('move nothing when another bout holds the old place: the change stays on the list', async () => {
+    const { db, placement, press } = setup();
+    placement.placeMatches.mockRejectedValueOnce(new ConflictException('piste busy'));
+    await expect(press()).rejects.toBeInstanceOf(ConflictException);
+    expect(db.rpc).not.toHaveBeenCalled();
+    expect(db.writes).toEqual([]);
+  });
+
+  it('leave a started bout out of the piste check, and out of the alerts', async () => {
+    const { placement, alerts, press } = setup({
+      bouts: [
+        { id: 'a', status: 'running', ...place('T10:10') },
+        { id: 'c', status: 'scheduled', ...place('T10:00') },
+      ],
+      answer: { answer: 'done', kept: ['a'] },
+    });
+    await expect(press()).resolves.toEqual({ answer: 'done', kept: ['a'] });
+    const [, asked] = placement.placeMatches.mock.calls[0] as unknown as [
+      string,
+      Array<{ matchId: string }>,
+    ];
+    expect(asked.map((row) => row.matchId)).toEqual(['c']);
+    expect(alerts.refresh.mock.calls).toEqual([[['c']]]);
+  });
+
+  // The function names what somebody changed, or says that it is gone: a busy piste is not the news.
+  it.each([
+    [
+      'somebody moved one of the bouts',
+      [
+        { id: 'a', status: 'scheduled', ...place('T18:00') },
+        { id: 'c', status: 'scheduled', ...place('T10:00') },
+      ],
+      BOUTS,
+    ],
+    [
+      'the old piste is gone',
+      undefined,
+      [{ ...BOUTS[0]!, from: place('T10:00', { lice_id: 'lice-gone' }) }, BOUTS[1]!],
+    ],
+  ])('do not ask for free pistes when %s', async (_, bouts, bouts_) => {
+    const { placement, alerts, press } = setup({
+      ...(bouts ? { bouts } : {}),
+      changes: [change({ bouts: bouts_ })],
+      answer: { answer: 'gone' },
+    });
+    await expect(press()).resolves.toEqual({ answer: 'gone' });
+    expect(placement.placeMatches).not.toHaveBeenCalled();
+    expect(alerts.refresh).not.toHaveBeenCalled();
+  });
+
+  it("answer none for somebody else's change, and for one the database no longer has", async () => {
+    const other = setup();
+    await expect(other.press(false, 'bob')).resolves.toEqual({ answer: 'none' });
+    expect(other.db.rpc).not.toHaveBeenCalled();
+    await expect(setup({ answer: null }).press()).resolves.toEqual({ answer: 'none' });
+    const yesterday = setup({ changes: [change({ created_at: ago(25) })] });
+    await expect(yesterday.press()).resolves.toEqual({ answer: 'none' });
+    expect(yesterday.db.rpc).not.toHaveBeenCalled();
+  });
+
+  it('are for an editor of the club', async () => {
+    const { db, orgs, press } = setup();
+    orgs.assertOrgRole.mockRejectedValueOnce(new ForbiddenException('not an editor'));
+    await expect(press()).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(press(false, ANONYMOUS_USER_ID)).rejects.toBeInstanceOf(UnauthorizedException);
+    expect(db.rpc).not.toHaveBeenCalled();
+  });
+});
+
+describe('what the two buttons read', () => {
+  it("is this person's last change, and the last one undone", async () => {
+    const { db, service } = setup({
+      changes: [
+        change({ id: 'older', created_at: ago(3) }),
+        change({ id: 'last', created_at: ago(1) }),
+        change({ id: 'bob', user_id: 'bob', created_at: ago(0.5) }),
+        change({ id: 'elsewhere', event_id: 'event-2', created_at: ago(0.5) }),
+        change({ id: 'undone-first', undone_at: ago(0.3) }),
+        change({ id: 'undone-last', undone_at: ago(0.2) }),
+      ],
+    });
+    const list = await service.list('event-1', ALICE);
+    expect([list.undo?.id, list.redo?.id]).toEqual(['last', 'undone-last']);
+    expect(selectsFor(db.from, 'schedule_changes')).toEqual([
+      'id, kind, bars, bouts',
+      'id, kind, bars, bouts',
+    ]);
+  });
+
+  it('is nothing after 24 hours', async () => {
+    const { service } = setup({ changes: [change({ created_at: ago(25) })] });
+    await expect(service.list('event-1', ALICE)).resolves.toEqual({ undo: null, redo: null });
+  });
+
+  it('says what the change did, and where the plan goes', async () => {
+    const summary = async (over: SupabaseRow) =>
+      (await setup({ changes: [change(over)] }).service.list('event-1', ALICE)).undo;
+    const off = place(null, { lice_id: null });
+    await expect(summary({})).resolves.toEqual({
+      id: 'change-1',
+      kind: 'place',
+      boutIds: ['a', 'c'],
+      bouts: 'moved',
+      bars: [],
+      goesTo: { startsAt: 'T10:00' },
+    });
+    await expect(
+      summary({ bouts: [{ id: 'a', from: off, to: place('T10:10') }] }),
+    ).resolves.toMatchObject({ bouts: 'placed', goesTo: { startsAt: 'T10:10' } });
+    await expect(
+      summary({ bouts: [{ id: 'a', from: place('T10:00'), to: off }] }),
+    ).resolves.toMatchObject({ bouts: 'taken_off', goesTo: { startsAt: 'T10:00' } });
+    await expect(
+      summary({ kind: 'delete_bar', bouts: [], bars: [{ id: 'l', from: lunch, to: null }] }),
+    ).resolves.toEqual({
+      id: 'change-1',
+      kind: 'delete_bar',
+      boutIds: [],
+      bouts: null,
+      bars: [
+        {
+          id: 'l',
+          blockType: 'break',
+          label: null,
+          nameKind: 'lunch',
+          competitionId: null,
+          competitionPhase: null,
+          competitionRound: 1,
+        },
+      ],
+      goesTo: { dayIndex: 1 },
+    });
+  });
+
+  it('names first the bar that was moved, before the bars it pushed', async () => {
+    const bar = (id: string, from: string, to: string) => ({
+      id,
+      from: { ...lunch, start_time: from },
+      to: { ...lunch, start_time: to },
+    });
+    const bars = [bar('finals', '16:00:00', '18:00:00'), bar('lunch', '12:00:00', '14:00:00')];
+    const { service } = setup({ changes: [change({ kind: 'edit_bar', bouts: [], bars })] });
+    const { undo } = await service.list('event-1', ALICE);
+    expect(undo?.bars.map(({ id }) => id)).toEqual(['lunch', 'finals']);
+  });
+
+  it('points Undo at the day the bar comes back to, and Redo at the day it goes to', async () => {
+    const bars = [{ id: 'l', from: lunch, to: { ...lunch, day_index: 2 } }];
+    const { service } = setup({
+      changes: [
+        change({ bouts: [], bars }),
+        change({ id: 'undone', bouts: [], bars, undone_at: ago(0.5) }),
+      ],
+    });
+    const { undo, redo } = await service.list('event-1', ALICE);
+    expect([undo?.goesTo, redo?.goesTo]).toEqual([{ dayIndex: 1 }, { dayIndex: 2 }]);
+  });
+
+  it('is for a member of the club who is signed in', async () => {
+    const { db, orgs, service } = setup();
+    await expect(service.list('event-1', ANONYMOUS_USER_ID)).rejects.toBeInstanceOf(
+      UnauthorizedException,
+    );
+    orgs.assertOrgRole.mockRejectedValueOnce(new ForbiddenException('not a member'));
+    await expect(service.list('event-1', ALICE)).rejects.toBeInstanceOf(ForbiddenException);
+    expect(selectsFor(db.from, 'schedule_changes')).toEqual([]);
+  });
+});

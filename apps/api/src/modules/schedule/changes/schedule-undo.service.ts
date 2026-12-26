@@ -1,0 +1,175 @@
+import { Injectable, UnauthorizedException } from '@nestjs/common';
+import type { ScheduleChangeAnswer, ScheduleChanges } from '@myclash/types';
+import { hasStartedStatus } from '@myclash/types';
+import { assertEventMember } from '../../../common/auth/event-authz';
+import { ANONYMOUS_USER_ID } from '../../../common/auth/request-user';
+import { databaseFailed } from '../../../common/database-failed';
+import { inListChunks } from '../../../common/postgrest-in-list';
+// Value imports, not `import type`, which erases the DI metadata.
+import { MatchPlacementService, type MatchPlacement } from '../../matches/match-placement.service';
+import { MatchAlertRefresherService } from '../../notifications/match-alert-refresher.service';
+import { OrganizationsService } from '../../organizations/organizations.service';
+import { SupabaseService } from '../../supabase/supabase.service';
+import { sidesOf, summaryOf, type StoredChange } from './change-summary';
+import { differs, type RowChange } from './plan-change';
+import { readPlan } from './read-plan';
+import { ScheduleChangesService } from './schedule-changes.service';
+
+/** Undo goes back 24 hours (ruling 1860): the list, and a press on a page left open. */
+const aDayAgo = () => new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+
+/** One press: whose, in which Event, on which change, and which of the two buttons. */
+export interface Press {
+  eventId: string;
+  changeId: string;
+  userId: string;
+  redo: boolean;
+}
+
+/**
+ * The two buttons of the schedule board. `apply_schedule_change` (0357) decides and writes, whole, under
+ * its locks. Two things are asked here first. The piste must be free, as for every placement: another
+ * bout can have taken the old place. And only a person's own change is found, by its id.
+ */
+@Injectable()
+export class ScheduleUndoService {
+  constructor(
+    private readonly supabase: SupabaseService,
+    private readonly orgs: OrganizationsService,
+    private readonly changes: ScheduleChangesService,
+    private readonly placement: MatchPlacementService,
+    private readonly matchAlerts: MatchAlertRefresherService,
+  ) {}
+
+  /** What each button would act on, of this person's own changes of the last 24 hours. */
+  async list(eventId: string, userId: string): Promise<ScheduleChanges> {
+    if (userId === ANONYMOUS_USER_ID) throw new UnauthorizedException('Organizer session required');
+    await assertEventMember({ supabase: this.supabase, orgs: this.orgs }, eventId, userId);
+    const [undo, redo] = await Promise.all([
+      this.newest(eventId, userId, false),
+      this.newest(eventId, userId, true),
+    ]);
+    return { undo: undo && summaryOf(undo, false), redo: redo && summaryOf(redo, true) };
+  }
+
+  /** The last change made, or the last one undone. */
+  private async newest(
+    eventId: string,
+    userId: string,
+    redo: boolean,
+  ): Promise<StoredChange | null> {
+    const own = this.supabase.service
+      .from('schedule_changes')
+      .select('id, kind, bars, bouts')
+      .eq('event_id', eventId)
+      .eq('user_id', userId)
+      .gt('created_at', aDayAgo());
+    const { data, error } = await (
+      redo
+        ? own.not('undone_at', 'is', null).order('undone_at', { ascending: false })
+        : own.is('undone_at', null).order('created_at', { ascending: false })
+    )
+      .limit(1)
+      .maybeSingle();
+    if (error) throw databaseFailed('the read of schedule_changes', error);
+    return data as unknown as StoredChange | null;
+  }
+
+  async press(press: Press): Promise<ScheduleChangeAnswer> {
+    await this.changes.assertMayPlan(press.eventId, press.userId);
+    return this.changes.inTurn(press.eventId, () => this.apply(press));
+  }
+
+  private async apply({ eventId, changeId, userId, redo }: Press): Promise<ScheduleChangeAnswer> {
+    const { data: change, error } = await this.supabase.service
+      .from('schedule_changes')
+      .select('id, kind, bars, bouts')
+      .eq('id', changeId)
+      .eq('event_id', eventId)
+      .eq('user_id', userId)
+      .gt('created_at', aDayAgo())
+      .maybeSingle();
+    if (error) throw databaseFailed('the read of schedule_changes', error);
+    if (!change) return { answer: 'none' };
+    const { bouts } = change as unknown as StoredChange;
+    await this.assertPistesFree(eventId, bouts, redo);
+
+    const { data, error: failed } = await this.supabase.service.rpc('apply_schedule_change', {
+      p_change: changeId,
+      p_event: eventId,
+      p_user: userId,
+      p_redo: redo,
+    });
+    if (failed) throw databaseFailed('the call of apply_schedule_change', failed);
+    const answer = (data as ScheduleChangeAnswer | null) ?? { answer: 'none' };
+    if (answer.answer === 'done') {
+      const moved = bouts.map((bout) => bout.id).filter((id) => !answer.kept.includes(id));
+      if (moved.length > 0) await this.matchAlerts.refresh(moved);
+    }
+    return answer;
+  }
+
+  /**
+   * Another bout can hold the old place now: refused with its name, and the change stays on the list, for
+   * a second press once the place is free. Not asked when the function will refuse the change itself: a
+   * bout moved since, or a bout or a piste that is gone. Two bouts of the change may overlap each other:
+   * they stood like that before.
+   */
+  private async assertPistesFree(
+    eventId: string,
+    bouts: readonly RowChange[],
+    redo: boolean,
+  ): Promise<void> {
+    if (bouts.length === 0) return;
+    const { here, there } = sidesOf(redo);
+    const [plan, waiting, pistes] = await Promise.all([
+      readPlan(this.supabase.service, eventId),
+      this.waitingOf(bouts.map((bout) => bout.id)),
+      this.pistesOf(eventId),
+    ]);
+    const now = new Map(plan.bouts.map((row) => [row.id, row]));
+    const going = bouts.filter((bout) => waiting.has(bout.id));
+    if (going.some((bout) => differs(now.get(bout.id), bout[here]))) return;
+    const placements = going.map((bout) => ({ matchId: bout.id, ...placementOf(bout[there]!) }));
+    if (placements.some(({ liceId }) => liceId !== null && !pistes.has(liceId))) return;
+    await this.placement.placeMatches(eventId, placements, {
+      checkOnly: true,
+      ownOverlapsAllowed: true,
+    });
+  }
+
+  /** Those of these bouts that have not started. */
+  private async waitingOf(ids: readonly string[]): Promise<Set<string>> {
+    const pages = await Promise.all(
+      inListChunks(ids).map(async (chunk) => {
+        const { data, error } = await this.supabase.service
+          .from('matches')
+          .select('id, status')
+          .in('id', chunk);
+        if (error) throw databaseFailed('the read of matches', error);
+        return (data ?? []) as Array<{ id: string; status: string }>;
+      }),
+    );
+    return new Set(
+      pages
+        .flat()
+        .filter((row) => !hasStartedStatus(row.status))
+        .map((row) => row.id),
+    );
+  }
+
+  private async pistesOf(eventId: string): Promise<Set<string>> {
+    const { data, error } = await this.supabase.service
+      .from('lices')
+      .select('id')
+      .eq('event_id', eventId);
+    if (error) throw databaseFailed('the read of lices', error);
+    return new Set(((data ?? []) as Array<{ id: string }>).map((row) => row.id));
+  }
+}
+
+const placementOf = (side: Record<string, unknown>): Omit<MatchPlacement, 'matchId'> => ({
+  liceId: side['lice_id'] as string | null,
+  scheduledAt: side['scheduled_at'] as string | null,
+  plannedDurationOverrideMinutes: side['planned_duration_override_minutes'] as number | null,
+});

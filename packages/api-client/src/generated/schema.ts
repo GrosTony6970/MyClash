@@ -4704,6 +4704,57 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/events/{eventId}/schedule/changes': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The caller's own last change of the plan, which Undo takes back, and the last one undone, which Redo does again. */
+    get: operations['ScheduleChangesController_listChanges'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/events/{eventId}/schedule/changes/{changeId}/undo': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Put one of the caller's own changes of the plan back, whole. A bout that has started stays; nothing is written when somebody changed one of its rows since. */
+    post: operations['ScheduleChangesController_undoChange'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/events/{eventId}/schedule/changes/{changeId}/redo': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Do one of the caller's own undone changes of the plan again, whole. */
+    post: operations['ScheduleChangesController_redoChange'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/events/{eventId}/ai-usage': {
     parameters: {
       query?: never;
@@ -21795,6 +21846,65 @@ export interface operations {
       header?: never;
       path: {
         eventId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  ScheduleChangesController_listChanges: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        eventId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  ScheduleChangesController_undoChange: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        eventId: string;
+        changeId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  ScheduleChangesController_redoChange: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        eventId: string;
+        changeId: string;
       };
       cookie?: never;
     };

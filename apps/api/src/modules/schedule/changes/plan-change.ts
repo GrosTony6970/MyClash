@@ -3,20 +3,6 @@
  * where it is. The rows `schedule_changes` holds and `apply_schedule_change` reads (migration 0357).
  */
 
-/** What the person did, for the words of the Undo button. */
-export type ScheduleChangeKind =
-  | 'place'
-  | 'free'
-  | 'run'
-  | 'group'
-  | 'delay'
-  | 'add_bar'
-  | 'edit_bar'
-  | 'delete_bar'
-  | 'save_programme'
-  | 'generate'
-  | 'reset';
-
 export type PlanRow = Record<string, unknown> & { id: string };
 /** The columns of a row but its id; null: the row was not there. */
 export type PlanSide = Record<string, unknown> | null;
@@ -47,6 +33,10 @@ function same(a: PlanSide, b: PlanSide): boolean {
   if (a === null || b === null) return a === b;
   return Object.keys({ ...a, ...b }).every((column) => a[column] === b[column]);
 }
+
+/** Is this row, as the plan has it now, off the side a change left it on? */
+export const differs = (now: PlanRow | undefined, side: PlanSide): boolean =>
+  !same(sideOf(now), side);
 
 const changed = ({ from, to }: RowChange): boolean => !same(from, to);
 

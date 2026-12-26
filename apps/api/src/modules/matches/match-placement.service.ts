@@ -76,6 +76,8 @@ export interface MatchPlacement {
 export interface PlaceMatchesOptions {
   /** Check and report, write nothing. `createMatch` asks before it inserts. */
   checkOnly?: true;
+  /** Undo: two bouts of the batch may overlap each other, because they stood like that before. */
+  ownOverlapsAllowed?: true;
 }
 
 interface StoredMatch {
@@ -205,7 +207,7 @@ export class MatchPlacementService {
     if (moved.length > 0) throw boutStarted(moved.length);
 
     const occupying = placements.filter(occupiesAStrip);
-    if (occupying.length > 0) await this.assertNoCollision(eventId, stored, occupying);
+    if (occupying.length > 0) await this.assertNoCollision(eventId, stored, occupying, opts);
 
     if (opts.checkOnly) return;
     // A started one the batch leaves in place has nothing to write.
@@ -264,6 +266,7 @@ export class MatchPlacementService {
     eventId: string,
     stored: Map<string, StoredMatch>,
     occupying: readonly MatchPlacement[],
+    opts: PlaceMatchesOptions,
   ): Promise<void> {
     const occupants = await this.readOccupants(
       [...new Set(occupying.map((placement) => placement.liceId as string))],
@@ -279,7 +282,7 @@ export class MatchPlacementService {
       })),
     ]);
 
-    const collisions = findLiceCollisions(
+    const found = findLiceCollisions(
       occupying.map((placement) => {
         const id = placement.matchId ?? PENDING_ID;
         return {
@@ -296,6 +299,9 @@ export class MatchPlacementService {
         durationMinutes: plannedLengthOf(lengths, row.id),
       })),
     );
+    const collisions = opts.ownOverlapsAllowed
+      ? found.filter((hit) => occupants.some((row) => row.id === hit.conflictingMatchId))
+      : found;
     if (collisions.length > 0) throw pisteBusy(collisions, PENDING_ID);
   }
 
