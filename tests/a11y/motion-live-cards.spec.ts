@@ -297,6 +297,10 @@ test("the Event's screen: a piste between two others gets a bout, and the last c
     screen: ['piste-1', 'piste-2 motion-enter', 'piste-3'],
   });
   expect(after.glides).toEqual([glideOf('piste-3', before, after)]);
+  // The card glides over what stands under the list. Its own colour is a tint, so the page's stands behind it.
+  const paper = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  expect(paper).toMatch(/^rgb\(/);
+  await expect(page.locator('[data-glide-id="piste-3"]')).toHaveCSS('background-color', paper);
 });
 
 test('with less motion: the card that left is gone at that same paint, and nothing moves', async ({

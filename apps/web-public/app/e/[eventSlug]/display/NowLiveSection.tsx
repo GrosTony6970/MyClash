@@ -54,6 +54,8 @@ function pistesInPlay(state: LiveState | null): PisteInPlay[] {
 
 /** A card is a piste, not a bout: a piste that takes its next bout keeps its card (call N). */
 const pisteOf = (entry: PisteInPlay) => entry.lice.id;
+/** The page's colour stands behind each card: its own colour is see-through, and it glides over text. */
+const LIST = 'mt-3 grid gap-3 *:rounded-lg *:bg-background sm:grid-cols-2';
 
 export function NowLiveSection({ eventSlug, lices }: Props) {
   const { t } = useI18n();
@@ -85,7 +87,7 @@ export function NowLiveSection({ eventSlug, lices }: Props) {
           {t('publicApp.display.nowLiveEmpty')}
         </p>
       ) : (
-        <LiveCards cards={live} armed={landed} className="mt-3 grid gap-3 sm:grid-cols-2">
+        <LiveCards cards={live} armed={landed} className={LIST}>
           {(entry) => (
             <LiveCard
               eventSlug={eventSlug}
