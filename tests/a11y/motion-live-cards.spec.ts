@@ -1,7 +1,7 @@
 /**
  * Moment 4 of the motion layer: on the Event's home and on the Event's screen, a card that arrives
  * fades in, a card that leaves fades out, and the others glide to their place
- * (`docs/superpowers/specs/2026-12-25-motion-layer-design.md`).
+ * (`docs/superpowers/archive/specs/2026-12-25-motion-layer-design.md`).
  *
  * No socket answers here, so both blocks poll, and a live change is the next poll's answer. The page's
  * clock stands still at each change, so a card that leaves stays until the story moves the clock on,

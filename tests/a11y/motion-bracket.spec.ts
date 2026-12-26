@@ -1,6 +1,6 @@
 /**
  * Moment 3 of the motion layer: a bracket bout ends, the winner's score is stamped and the name
- * slides into the next bout's card (`docs/superpowers/specs/2026-12-25-motion-layer-design.md`).
+ * slides into the next bout's card (`docs/superpowers/archive/specs/2026-12-25-motion-layer-design.md`).
  *
  * The server draws a bracket of four with its bronze bout (`scripts/e2e-server-api-stub-bracket.mjs`).
  * No socket answers here, so the board polls, and a live change is the next poll's answer. The page's

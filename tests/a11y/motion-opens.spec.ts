@@ -1,6 +1,6 @@
 /**
  * Moment 5 of the motion layer: a tapped card grows into the top block of the page that it opens
- * (`docs/superpowers/specs/2026-12-25-motion-layer-design.md`).
+ * (`docs/superpowers/archive/specs/2026-12-25-motion-layer-design.md`).
  *
  * The recorder writes each view transition down as it starts, with what takes part in it. What this
  * suite cannot show is a cut network: it blocks service workers.
@@ -13,6 +13,9 @@ import { expect, test, type Page } from '@playwright/test';
 import { collectPageIssues, expectNoPageIssues, stubPublicApi } from './helpers';
 import { recordMotion } from './motion-recorder';
 import { boardBout, liveState, PUBLIC } from './public-pages-stub';
+
+// Alone on a cold machine, the first test waits while the dev server compiles all the pages.
+test.setTimeout(60_000);
 
 const HOME = '/e/test-event/home';
 const LIVE = '/e/test-event/live?lice=piste-1';

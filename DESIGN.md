@@ -529,6 +529,7 @@ Every rule here is a **distinction**, not a taste. The Overview predicts most of
 - **Do** put the new value on the screen at once: the answer is never late. A movement shows where the value came from, and nobody waits for it.
 - **Don't** move anything before the surface's first read has landed. Every surface reads once after it opens, and a page that opens is still.
 - **Don't** move a number that restarts, or a list that is replaced: a new round, a new duel and a piste's next bout are other things being counted. So a score that falls to 0 is drawn still (rulings 1814 and 1819).
+- **Don't** move a catch-up. When more than three rows or cards arrive in one paint, as after a network gap, none of them enters (ruling 1817).
 - **Do** keep motion between 120–420ms and wrap every animation in a `prefers-reduced-motion` guard.
 - **Do** put the class and the keyframe that a shared part plays in `packages/ui/src/motion.css`, which `theme.css` imports. An app's stylesheet holds only the motion of its own parts. A part writes the class name whole, never assembled from pieces: `pnpm quality:css-vars` reads the text.
 - **Do** write `motion-safe:animate-pulse`, never `animate-pulse` alone. Under "less motion" a pulse stops and a spinner (`animate-spin`) keeps turning: a spinner says "working", a frozen ring says "broken". One pulse has a written exception (ruling 1818): the status dot of the clock on the scoring pad, which pulses while the clock runs. It is a `StatusBadge` with `pulsesInLessMotion`, and nothing else passes that prop.

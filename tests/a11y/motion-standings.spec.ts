@@ -1,6 +1,6 @@
 /**
  * Moment 2 of the motion layer: a Fighter's row glides to its new rank
- * (`docs/superpowers/specs/2026-12-25-motion-layer-design.md`).
+ * (`docs/superpowers/archive/specs/2026-12-25-motion-layer-design.md`).
  *
  * The server draws the standings of a Tournament with one Pool of four and a cut line under its
  * second place (`scripts/e2e-server-api-stub-standings.mjs`). No socket answers here, so both tables

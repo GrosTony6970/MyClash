@@ -322,8 +322,10 @@ cover the pages under it, such as the bout's TV screen.
 
 **The gate** is `pnpm quality:css-vars` (`scripts/lib/motion-rules.mjs`): a class with no keyframe, a class
 or a keyframe that nothing plays, a pulse with no guard, a movement outside the media query, and an app
-that defines a shared keyframe again. It reads text, so a class name is written whole.
-`tests/a11y/motion-*.spec.ts` hold the behaviour in Chromium.
+that defines a shared keyframe again. It reads text, so a class name is written whole. It reads a class
+whose rule sets `animation` or `animation-name`; `motion-open` sets only a length, so
+`tests/a11y/motion-opens.spec.ts` holds that one. `tests/a11y/motion-*.spec.ts` hold the behaviour in
+Chromium.
 
 ---
 

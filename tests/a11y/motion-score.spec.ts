@@ -1,6 +1,6 @@
 /**
  * Moment 1 of the motion layer: a score that changes ticks, and a new Exchange enters
- * (`docs/superpowers/specs/2026-12-25-motion-layer-design.md`).
+ * (`docs/superpowers/archive/specs/2026-12-25-motion-layer-design.md`).
  *
  * No socket answers here, so both surfaces poll, and a live change is the next poll's answer. Each
  * story freezes the page's clock before its change: the timer that ends a movement runs on that
