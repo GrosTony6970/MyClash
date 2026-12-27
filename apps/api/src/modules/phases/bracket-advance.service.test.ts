@@ -893,6 +893,7 @@ describe('BracketAdvanceService.syncMatchToSlot — one owner for the matches ro
   const SLOT = {
     id: 'slot-1',
     phase_id: 'ph-1',
+    round: 1,
     position: 3,
     source_b_type: 'winner_of',
     registration_a_id: null,

@@ -132,24 +132,22 @@ export function hemaRatingsRound(
       : `Swiss Round ${match.swissRound}`;
   }
   if (match.phaseType === 'double_elim') return doubleElimRound(match);
-  if (match.phaseType === 'single_elim') return singleElimRound(match.matchLabel);
+  if (match.phaseType === 'single_elim') return singleElimRound(match);
   return match.matchLabel ?? 'Elimination';
 }
 
-function singleElimRound(matchLabel: string | null): string {
-  const label = (matchLabel ?? '').toUpperCase();
-  // Bronze first: a bronze label often contains "FINAL" too.
-  if (label.includes('BRONZE') || label.includes('3RD')) return 'Bronze Final';
-  if (label.includes('FINAL') || label === 'F') return 'Final';
-  if (label.includes('SF') || label.includes('SEMI')) return 'Semi Final';
-  if (label.includes('QF') || label.includes('QUARTER')) return 'Quarter Final';
-  if (label.includes('R16') || label.includes('TOP16') || label.includes('TOP 16'))
-    return 'Round of 16';
-  if (label.includes('R32') || label.includes('TOP32') || label.includes('TOP 32'))
-    return 'Round of 32';
-  if (label.includes('R64') || label.includes('TOP64') || label.includes('TOP 64'))
-    return 'Round of 64';
-  return matchLabel ?? 'Elimination';
+/** A single elimination's round, from its place in the bracket; the label tells the two medal bouts apart. */
+function singleElimRound(
+  match: Pick<SubmissionMatch, 'phaseConfig' | 'bracketRound' | 'matchLabel'>,
+): string {
+  const rounds = match.phaseConfig?.['rounds'];
+  const round = match.bracketRound;
+  if (round === null || typeof rounds !== 'number') return 'Elimination';
+  if (round === 0) return 'Play-ins';
+  if (round === rounds) return match.matchLabel === 'BRONZE' ? 'Bronze Final' : 'Final';
+  const left = 2 ** (rounds - round + 1);
+  if (left === 4) return 'Semi Final';
+  return left === 8 ? 'Quarter Final' : `Round of ${left}`;
 }
 
 /** Winners-bracket depth label, given how many fighters remain at that round. */

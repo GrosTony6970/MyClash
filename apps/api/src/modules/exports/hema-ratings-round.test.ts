@@ -19,13 +19,27 @@ describe('hemaRatingsRound', () => {
   });
 
   it('uses HEMA Ratings vocabulary for single elimination', () => {
-    const single = (matchLabel: string) =>
-      hemaRatingsRound(match({ id: 'm', phaseType: 'single_elim', matchLabel }));
-    expect(single('F')).toBe('Final');
-    expect(single('Bronze Final')).toBe('Bronze Final'); // bronze wins over "final"
-    expect(single('SF1')).toBe('Semi Final');
-    expect(single('QF2')).toBe('Quarter Final');
-    expect(single('R16-3')).toBe('Round of 16');
+    // The labels are the ones a bracket stores: a place in the round, but for the two medal bouts.
+    const single = (bracketRound: number | null, matchLabel: string, rounds = 5) =>
+      hemaRatingsRound(
+        match({
+          id: 'm',
+          phaseType: 'single_elim',
+          phaseConfig: { rounds },
+          bracketRound,
+          matchLabel,
+        }),
+      );
+    expect(single(5, 'F')).toBe('Final');
+    expect(single(5, 'BRONZE')).toBe('Bronze Final');
+    expect(single(4, '1')).toBe('Semi Final');
+    expect(single(4, '2')).toBe('Semi Final');
+    expect(single(3, '1')).toBe('Quarter Final');
+    expect(single(2, '3')).toBe('Round of 16');
+    expect(single(1, '3')).toBe('Round of 32');
+    expect(single(0, '1')).toBe('Play-ins');
+    // A bout made by hand has no place in the bracket: never its bare number.
+    expect(single(null, '7')).toBe('Elimination');
   });
 
   it('names double-elim rounds from the wb/lb split, ending at Final', () => {

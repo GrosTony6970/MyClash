@@ -25,6 +25,7 @@ export interface GenerateBracketArgs {
     sourceBRef: string;
     bout: boolean;
     bronze: boolean;
+    label: string;
   }>;
   p_phase: string;
   p_actor: string | null;

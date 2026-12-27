@@ -1,5 +1,5 @@
 /**
- * Generate Bracket in one transaction (migration 0351, `generate_bracket`, ruling 1087). Read from the
+ * Generate Bracket in one transaction (migrations 0351 and 0358, `generate_bracket`, ruling 1087). Read from the
  * migration's text: the locks are taken in the one order that its header proves, the Tournament's row in the
  * mode that a pad's card does not wait for, every answer comes before the first change, the slots and the
  * bouts are written in the order sent, and no web role runs it. What the running database does is
@@ -11,10 +11,10 @@ import { describe, expect, it } from 'vitest';
 import { allSql, flat, functionStatement, matches } from './migration-sql';
 
 const own = flat(
-  readFileSync(join(__dirname, '..', 'migrations', '0351_generate_bracket.sql'), 'utf8').replace(
-    /--[^\n]*/g,
-    '',
-  ),
+  readFileSync(
+    join(__dirname, '..', 'migrations', '0358_bracket_medal_labels.sql'),
+    'utf8',
+  ).replace(/--[^\n]*/g, ''),
 );
 const NAME = 'public.generate_bracket(uuid, uuid, integer, text, uuid, jsonb, jsonb, uuid, uuid)';
 const body = functionStatement(allSql(), 'generate_bracket');
@@ -28,7 +28,11 @@ function inOrder(texts: string[]) {
   expect(places).toEqual([...places].sort((a, b) => a - b));
 }
 
-describe('generate_bracket of 0351', () => {
+describe('generate_bracket of 0358', () => {
+  it('writes each bout with the label the API sends, and refuses a slot without one', () => {
+    inOrder(["-> 'label') is distinct from 'string'", "s.slot ->> 'label', 'scheduled', 0, 0"]);
+  });
+
   it('takes its locks in one order: the Tournament, the phase it replaces, its bouts by id', () => {
     inOrder([
       // Never FOR UPDATE: a card names the Tournament, and a pad would wait (hard rule 3).

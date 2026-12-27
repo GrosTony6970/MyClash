@@ -141,6 +141,7 @@ describe('Generate Bracket: the one call it sends (0351)', () => {
       sourceBRef: b[1],
       bout: b[0] !== 'bye',
       bronze: a[0] === 'loser_of',
+      label: a[0] === 'loser_of' ? 'BRONZE' : round === 2 ? 'F' : String(position),
     });
     expect(w.generated.calls).toEqual([
       {

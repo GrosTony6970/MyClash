@@ -8,7 +8,8 @@
       "sourceBType": "bye",
       "sourceBRef": "bye",
       "bout": false,
-      "bronze": false
+      "bronze": false,
+      "label": "1"
     },
     {
       "round": 1,
@@ -18,7 +19,8 @@
       "sourceBType": "seed",
       "sourceBRef": "seed 3",
       "bout": true,
-      "bronze": false
+      "bronze": false,
+      "label": "2"
     },
     {
       "round": 2,
@@ -28,7 +30,8 @@
       "sourceBType": "winner_of",
       "sourceBRef": "winner of R1P2",
       "bout": true,
-      "bronze": false
+      "bronze": false,
+      "label": "F"
     },
     {
       "round": 2,
@@ -38,7 +41,8 @@
       "sourceBType": "loser_of",
       "sourceBRef": "loser of R1P2",
       "bout": true,
-      "bronze": true
+      "bronze": true,
+      "label": "BRONZE"
     }
   ],
   "fiveInDoubleElimination": [
@@ -50,7 +54,8 @@
       "sourceBType": "seed",
       "sourceBRef": "seed 5",
       "bout": true,
-      "bronze": false
+      "bronze": false,
+      "label": "1"
     },
     {
       "round": 1,
@@ -60,7 +65,8 @@
       "sourceBType": "winner_of",
       "sourceBRef": "winner of WBR0P1",
       "bout": true,
-      "bronze": false
+      "bronze": false,
+      "label": "1"
     },
     {
       "round": 1,
@@ -70,7 +76,8 @@
       "sourceBType": "seed",
       "sourceBRef": "seed 3",
       "bout": true,
-      "bronze": false
+      "bronze": false,
+      "label": "2"
     },
     {
       "round": 2,
@@ -80,7 +87,8 @@
       "sourceBType": "winner_of",
       "sourceBRef": "winner of WBR1P2",
       "bout": true,
-      "bronze": false
+      "bronze": false,
+      "label": "1"
     },
     {
       "round": 3,
@@ -90,7 +98,8 @@
       "sourceBType": "loser_of",
       "sourceBRef": "loser of WBR1P2",
       "bout": true,
-      "bronze": false
+      "bronze": false,
+      "label": "1"
     },
     {
       "round": 4,
@@ -100,7 +109,8 @@
       "sourceBType": "loser_of",
       "sourceBRef": "loser of WBR2P1",
       "bout": true,
-      "bronze": false
+      "bronze": false,
+      "label": "1"
     },
     {
       "round": 5,
@@ -110,7 +120,8 @@
       "sourceBType": "winner_of",
       "sourceBRef": "winner of LBR2P1",
       "bout": true,
-      "bronze": false
+      "bronze": false,
+      "label": "F"
     },
     {
       "round": 6,
@@ -120,7 +131,8 @@
       "sourceBType": "winner_of",
       "sourceBRef": "winner of GF",
       "bout": false,
-      "bronze": false
+      "bronze": false,
+      "label": "F"
     }
   ]
 }

@@ -102,6 +102,7 @@ import { knownSeedingMode, type PopulateBracketDto } from './dto/populate-bracke
 // Value import (not `import type`): NestJS DI dependency. A type-only import is
 // erased at runtime so the @Optional() param silently resolves to `undefined`.
 import { BracketAdvanceService } from './bracket-advance.service';
+import { bracketBoutLabel, type MedalRounds } from './bracket-bout-label';
 import { buildBracketShape, refuseBracketAboveEntrants } from './bracket-shape';
 import { bracketExists, newSlots, writeGeneratedBracket } from './generate-bracket-write';
 import {
@@ -1219,7 +1220,11 @@ export class PhasesService {
               status: 'scheduled',
               red_score: 0,
               blue_score: 0,
-              match_number_label: String(slotById.get(update.slotId)?.position ?? ''),
+              match_number_label: bracketBoutLabel(
+                phaseRow['type'] as string,
+                config as MedalRounds,
+                slotById.get(update.slotId)!.stored,
+              ),
             }
           : null;
         // The slot's LIVE bout: a voided one keeps its slot beside it (0094).

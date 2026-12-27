@@ -65,7 +65,7 @@ const slotRow = (slot) => ({
 const boutRow = (slot, w) => ({
   at: [slot.round, slot.position],
   match_rules_id: w.copy,
-  match_number_label: String(slot.position),
+  match_number_label: slot.label,
   status: 'scheduled',
   red_score: 0,
   blue_score: 0,

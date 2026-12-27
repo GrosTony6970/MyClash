@@ -5424,6 +5424,15 @@ settings and, on a forced redraw, the delete of the old bracket are one transact
 which slot has a Match and which one is the bronze match; the function holds no rule of a bracket, and
 refuses a slot without one of its keys.
 
+**The medal Matches say so** (ruling 44, migration 0358). `bracketBoutLabel`
+(`phases/bracket-bout-label.ts`) is the one writer of a bracket Match's label: `F` for the one that decides
+gold (the final, a grand final and its reset, or the winners final when the losers bracket plays for bronze),
+`BRONZE` for the one that decides bronze, else the place in the round. `isMedalMatchLabel` reads it, so the
+Finals rules (time, rounds, level steps, duels) and the finals rate of the referee's pay reach them. The code
+on the screens is unchanged (`LSW-B-F-M1`, `formatRoundCode`). The HEMA Ratings file names every round from
+its place in the bracket (`hemaRatingsRound`). A bracket drawn before 0358 keeps its old labels until it is
+drawn again.
+
 - **The order** is the Pools': every refusal and read, the count of the fought bouts, the correction
   requests that wait, then the write, which counts again under its locks. Then the requests: recorded, and
   who asked is told. A redraw that is refused, or that fails before the write is done, tells nobody.

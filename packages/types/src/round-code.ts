@@ -203,7 +203,7 @@ export function formatRoundCode(input: RoundCodeInput): string {
     middle = ['B'];
   }
 
-  return [w, ...middle, matchSegment(input.matchNumber)].filter(Boolean).join('-');
+  return [w, ...middle, matchSegment(placeOf(input))].filter(Boolean).join('-');
 }
 
 /** An i18n key plus its interpolation params — see {@link roundTokenLabel}. */
@@ -274,6 +274,17 @@ export function roundTokenLabel(token: string | null | undefined): RoundLabelDes
   if (fallback) return { key: 'common.round.bracketRound', params: { n: fallback[1]! } };
 
   return null;
+}
+
+/**
+ * The number a bout's code ends with. A medal bout is stored as `F` or `BRONZE` (`bracketBoutLabel` in the
+ * API), and its code keeps its place in the round: the bronze match of a single elimination is the second
+ * bout of the final's round, and every other medal bout is alone in its own.
+ */
+function placeOf({ matchNumber, wbRounds }: RoundCodeInput): RoundCodeInput['matchNumber'] {
+  if (matchNumber === 'F') return 1;
+  if (matchNumber === 'BRONZE') return wbRounds ? 1 : 2;
+  return matchNumber;
 }
 
 /**

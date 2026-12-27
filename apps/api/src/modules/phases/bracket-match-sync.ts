@@ -2,6 +2,8 @@ import { ConflictException, Logger } from '@nestjs/common';
 import type { SupabaseService } from '../supabase/supabase.service';
 import { hasBeenFought } from '../matches/fought-match';
 import { sidesOf } from '../matches/bout-sides';
+import { bracketBoutLabel, type MedalRounds } from './bracket-bout-label';
+import { loadPhase } from './bracket-downstream';
 import { matchRulesetForPhase, restampAfterInsert } from './match-ruleset';
 import type { SideColumns } from '../matches/winner-columns';
 import { boutSidesOfSlot, clearedSeat, holdsEntrants, type SlotSides } from './seat-columns';
@@ -30,8 +32,8 @@ const logger = new Logger('BracketMatchSync');
 export interface SyncableSlot extends SlotSides {
   id: string;
   phase_id: string;
-  /** 1-indexed position within the round; stamped as `match_number_label`. */
-  position?: number;
+  round: number;
+  position: number;
   source_b_type: string;
 }
 
@@ -199,6 +201,12 @@ function twinCleared(bout: SlotMatch, sides: Partial<SideColumns>): Partial<Side
   return {};
 }
 
+/** The label of a bout made after its bracket: the reset of a grand final, above all (`bracketBoutLabel`). */
+async function labelOfSlot(supabase: Client, slot: SyncableSlot): Promise<string> {
+  const phase = await loadPhase(supabase, slot.phase_id);
+  return bracketBoutLabel(String(phase?.type), (phase?.config_json ?? {}) as MedalRounds, slot);
+}
+
 /**
  * Create the slot's matches row, converging rather than throwing on a race.
  *
@@ -218,9 +226,9 @@ async function insertMatchForSlot(
     status: 'scheduled',
     red_score: 0,
     blue_score: 0,
+    match_number_label: await labelOfSlot(supabase, slot),
     // Tournament's ruleset, not a hardcoded TF_v1 — scoring reads the bout's copy.
     ...(await matchRulesetForPhase(supabase, slot.phase_id)),
-    match_number_label: typeof slot.position === 'number' ? String(slot.position) : null,
   });
   if (!error) {
     logger.log(`Created match for bracket slot ${slot.id}`);

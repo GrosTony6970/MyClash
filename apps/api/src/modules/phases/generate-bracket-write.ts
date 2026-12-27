@@ -2,13 +2,14 @@ import { ConflictException } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { databaseFailed } from '../../common/database-failed';
 import { entrantKindRefusal } from '../../common/entrant-kind-refusal';
+import { bracketBoutLabel } from './bracket-bout-label';
 import type { BracketShape } from './bracket-shape';
 import { callUntilAnswered } from './call-until-answered';
 import { foughtBoutsWouldGo } from './discard-fought-bouts';
 import { DEADLOCK } from './pool-rounds/pool-round-writes';
 
 /**
- * The one call of `generate_bracket` (migration 0351, ruling 1087), and the only writer of a generated
+ * The one call of `generate_bracket` (migrations 0351 and 0358, ruling 1087), and the only writer of a generated
  * bracket: the one it replaces goes, and the new one lands with every slot and bout, or nothing
  * changes. Every answer that is not `done` throws the 409 the Bracket page reads.
  */
@@ -25,6 +26,8 @@ export interface NewSlot {
   bout: boolean;
   /** The bronze match, whose slot's id the settings keep (`bronzeSlotId`). */
   bronze: boolean;
+  /** Its bout's label (`bracketBoutLabel`): the final and the bronze match say so. */
+  label: string;
 }
 
 /**
@@ -47,6 +50,7 @@ export function newSlots({ phaseType, bracket }: BracketShape): NewSlot[] {
     sourceBRef: slot.awaySource,
     bout: slot.sourceBType !== 'bye' && slot.round !== resetRound,
     bronze: phaseType === 'single_elim' && slot.sourceAType === 'loser_of',
+    label: bracketBoutLabel(phaseType, bracket, slot),
   }));
 }
 

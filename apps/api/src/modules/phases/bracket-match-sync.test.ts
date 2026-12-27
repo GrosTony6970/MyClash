@@ -186,6 +186,7 @@ describe('syncMatchToSlot — a new bout of the slot', () => {
     const slot = {
       id: 'slot-1',
       phase_id: 'ph-1',
+      round: 1,
       position: 1,
       source_b_type: 'seed',
       registration_a_id: 'r-a',
@@ -213,12 +214,47 @@ describe('syncMatchToSlot — a new bout of the slot', () => {
   });
 });
 
+// The reset of a grand final gets its bout only when it must be fought: it is a medal bout too.
+it('labels the bout it makes from the settings of its phase', async () => {
+  const supabase = mockSupabase(
+    {
+      matches: { rows: [] },
+      phases: {
+        rows: [
+          {
+            id: 'ph-1',
+            tournament_id: 't-1',
+            type: 'double_elim',
+            config_json: { wbRounds: 2, lbRounds: 2, secondChanceTarget: 'gold' },
+            tournaments: { entrant_kind: 'individual' },
+          },
+        ],
+      },
+    },
+    { stamp_match_rules: () => ({ data: rulesOf('t-1'), error: null }) },
+  );
+  const reset = {
+    id: 'slot-reset',
+    phase_id: 'ph-1',
+    round: 6,
+    position: 1,
+    source_b_type: 'winner_of',
+    registration_a_id: 'r-a',
+    registration_b_id: 'r-b',
+    team_a_id: null,
+    team_b_id: null,
+  };
+  await syncMatchToSlot(supabase.service as never, reset, { onStarted: 'skip' });
+  expect(writesTo(supabase, 'matches')[0]?.row).toMatchObject({ match_number_label: 'F' });
+});
+
 describe('syncMatchToSlot — a slot of teams', () => {
   // A team bout's Registration ids are null: the sides are known by their team ids, and the bout
   // names both columns of each side as the slot holds them.
   const TEAM_SLOT = {
     id: 'slot-1',
     phase_id: 'ph-1',
+    round: 1,
     position: 2,
     source_b_type: 'seed',
     registration_a_id: null,

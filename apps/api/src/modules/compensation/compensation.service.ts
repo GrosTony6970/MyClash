@@ -4,6 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { isMedalMatchLabel } from '@myclash/rules';
 import { SupabaseService } from '../supabase/supabase.service';
 import { pinnableCompensationPlan } from './compensation-plan-pin';
 import type {
@@ -29,8 +30,6 @@ type PaidBout = PlacedBout & {
   phases: { type: string } | Array<{ type: string }> | null;
 };
 
-const FINALS_LABEL_RE = /FINAL|^F$|GOLD|BRONZE|3RD/i;
-
 /**
  * Which rate a completed match is paid at, from its PHASE TYPE.
  *
@@ -51,7 +50,7 @@ export function compensationPhaseFor(
   if (phaseType === 'pool') return 'pool';
   if (phaseType === 'swiss') return 'swiss';
   if (phaseType === 'single_elim' || phaseType === 'double_elim') {
-    return matchNumberLabel && FINALS_LABEL_RE.test(matchNumberLabel) ? 'finals' : 'bracket';
+    return isMedalMatchLabel(matchNumberLabel) ? 'finals' : 'bracket';
   }
   return null;
 }

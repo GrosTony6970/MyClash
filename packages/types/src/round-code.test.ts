@@ -225,6 +225,16 @@ describe('formatRoundCode', () => {
     ).toBe('LSW-P1-M10');
   });
 
+  // Stored as F and BRONZE since 0358; the code people read and announce is the one it was.
+  it('keeps the place of a medal bout in its code', () => {
+    const last = { weapon: 'longsword', poolNumber: null, bracketRound: 3, bracketSize: 8 };
+    expect(formatRoundCode({ ...last, matchNumber: 'F' })).toBe('LSW-B-F-M1');
+    expect(formatRoundCode({ ...last, matchNumber: 'BRONZE' })).toBe('LSW-B-F-M2');
+    const losers = { ...last, bracketRound: 6, wbRounds: 3, lbRounds: 3 };
+    expect(formatRoundCode({ ...losers, matchNumber: 'BRONZE' })).toBe('LSW-B-LB3-M1');
+    expect(formatRoundCode({ ...losers, bracketRound: 7, matchNumber: 'F' })).toBe('LSW-B-GF-M1');
+  });
+
   it('leaves a bare numeric bracket label intact', () => {
     // bracket_slots store match_number_label = String(slot.position),
     // a bare number — it must still render cleanly.
