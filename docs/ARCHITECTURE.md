@@ -5338,9 +5338,9 @@ out entrants of the Tournament and answers `outFollowFailed` (§5.2, "Every writ
 follows the out entrants"). It deals the fighters into
 the Pools in a snake by seed (`snakeSeed`, `packages/rules/src/scheduling/snake-seeding.ts`), then
 swaps fighters between Pools (`drawPools`, `draw-pools.ts` beside it). **Clubs come first** (operator,
-2026-12-25): two fighters of one club share a Pool only when no draw avoids it. Among the draws left, the
-rated fighters are spread evenly over the Pools, then the Pools' average HEMA Ratings are as close as swaps
-can bring them. The request can turn clubs or levels off. Every swap that still helps is made, which ends on
+2026-12-25): two fighters of one club share a Pool only when no draw avoids it. Among the draws left, each
+Pool holds one fighter of each level (a row of the snake: in four Pools the four strongest are the first),
+then the Pools' average HEMA Ratings are as close as swaps inside a level can bring them. The request can turn clubs or levels off. Every swap that still helps is made, which ends on
 the fewest club pairs there can be; the seed says in which order they are tried, so another seed gives
 another draw as good. The same entries and seed give the same Pools.
 The cost report is stored on the phase and returned with the Pools; no screen shows it. There is

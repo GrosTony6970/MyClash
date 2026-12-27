@@ -106,12 +106,12 @@ describe('drawPools: then the levels', () => {
     return Math.max(...averages) - Math.min(...averages);
   };
 
-  it('makes the Pools equal within a few points, clubs apart all the same', () => {
+  it('brings the averages close by swaps inside a level, clubs apart all the same', () => {
     const next = random(5);
     for (let run = 1; run <= 40; run += 1) {
       const fighters = Array.from({ length: 24 }, (_, i) => ({
         entrantId: `f${i}`,
-        clubId: `c${i % 6}`,
+        clubId: i % 2 ? `c${i % 5}` : null,
         skillRating: Math.round(1300 + next() * 600),
         seed: i + 1,
       }));
@@ -136,6 +136,39 @@ describe('drawPools: then the levels', () => {
         (_, p) => drawn.filter((a) => a.poolIndex === p && rated.has(a.entrantId)).length,
       );
       expect(Math.max(...held) - Math.min(...held), held.join()).toBeLessThanOrEqual(1);
+    }
+  });
+
+  // The guide's promise: "spread the strongest fighters across pools". Equal averages alone put two
+  // of the four strongest in one Pool in two draws of three.
+  it('gives each Pool one Fighter of each level when no club is in the way', () => {
+    const next = random(8);
+    for (let run = 1; run <= 60; run += 1) {
+      const poolCount = 2 + Math.floor(next() * 6);
+      const fighters = field(poolCount * 5, 0, next).map((f, i) => ({
+        ...f,
+        skillRating: 1300 + ((i * 7919 + run * 104_729) % 600) + i / 100,
+      }));
+      const strongest = [...fighters].sort((a, b) => b.skillRating - a.skillRating);
+      const poolOf = new Map(
+        drawPools(fighters, poolCount, BOTH, run).map((a) => [a.entrantId, a.poolIndex]),
+      );
+      for (let level = 0; level < 5; level += 1) {
+        const row = strongest.slice(level * poolCount, (level + 1) * poolCount);
+        expect(new Set(row.map((f) => poolOf.get(f.entrantId))).size).toBe(poolCount);
+      }
+    }
+  });
+
+  // Tried and undone swaps let the sums drift, and a gain that was not there was found for ever.
+  it('ends on ratings of any size, whole or not', () => {
+    const next = random(4);
+    for (let run = 1; run <= 60; run += 1) {
+      const fighters = field(41, 5, next).map((f) => ({
+        ...f,
+        skillRating: next() * 10 ** (run % 9),
+      }));
+      expect(drawPools(fighters, 14, BOTH, run)).toHaveLength(41);
     }
   });
 
