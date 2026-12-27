@@ -10,6 +10,7 @@ import { vi } from 'vitest';
 import type { mockSupabase, TableSeed } from '../../common/testing/supabase-chain';
 import { OrganizationsService } from '../organizations/organizations.service';
 import { MeController } from './me.controller';
+import { RecapPartsService } from '../recap/recap-parts.service';
 import { MeEventsService } from './me-events.service';
 
 /** Every staff account's current PIN (`pin_changed_at`, ruling 1051). */
@@ -185,6 +186,7 @@ export function meController(
   return new MeController(
     new MeEventsService(supabase as never, { getSchedule } as never, orgs),
     supabase as never,
+    new RecapPartsService(supabase as never),
   );
 }
 

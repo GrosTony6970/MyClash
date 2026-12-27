@@ -10,6 +10,7 @@
  * Every read is paged by id: PostgREST can cut a read at 1000 rows and says nothing.
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { inListChunks } from '../../common/postgrest-in-list';
 import { type PieceQuery, readEveryRowOfListOrFault } from '../../common/read-every-row-in-chunks';
 import { winningAssignmentRows } from './resolve-match-referees';
 
@@ -40,6 +41,14 @@ export interface RefereedBout<Bout> {
   role: string | null;
 }
 
+/** Whose duties: these people's, or every duty of this Event. */
+export interface DutiesAsked {
+  column: 'person_id' | 'event_id';
+  ids: readonly string[];
+  /** Asked by person: only their duties at these Events, and not a whole career. */
+  eventIds?: readonly string[];
+}
+
 /** The three ways a duty reaches a bout: its column, and the bout's. */
 const REACHES = [
   { duty: 'match_id', bout: 'id' },
@@ -52,13 +61,28 @@ const idsOf = (rows: readonly Record<string, unknown>[], column: string): string
   ...new Set(rows.map((row) => row[column]).filter((id): id is string => typeof id === 'string')),
 ];
 
-const dutiesIn = (db: Db, column: string, ids: readonly string[]): Promise<StoredDuty[]> =>
-  readEveryRowOfListOrFault<StoredDuty>('the read of referee_assignments', ids, (piece) =>
-    db
+const dutiesIn = (
+  db: Db,
+  column: string,
+  ids: readonly string[],
+  eventIds?: string[],
+): Promise<StoredDuty[]> =>
+  readEveryRowOfListOrFault<StoredDuty>('the read of referee_assignments', ids, (piece) => {
+    const duties = db
       .from('referee_assignments')
       .select('id, person_id, scope_type, role, pool_id, lice_id, match_id')
-      .in(column, piece),
-  );
+      .in(column, piece);
+    return eventIds ? duties.in('event_id', eventIds) : duties;
+  });
+
+/** The duties asked for. A club night each week makes a long list of Events: it is cut into pieces too. */
+async function dutiesOf(db: Db, { column, ids, eventIds }: DutiesAsked): Promise<StoredDuty[]> {
+  if (!eventIds) return dutiesIn(db, column, ids);
+  const duties: StoredDuty[] = [];
+  for (const piece of inListChunks(eventIds))
+    duties.push(...(await dutiesIn(db, column, ids, piece)));
+  return duties;
+}
 
 /** Who refereed each of these bouts, bout by bout. Pure. */
 export function refereesByBout<Bout extends PlacedBout>(
@@ -100,10 +124,10 @@ export function refereesByBout<Bout extends PlacedBout>(
  */
 export async function refereesOfBouts<Bout extends PlacedBout>(
   db: Db,
-  of: { column: 'person_id' | 'event_id'; ids: readonly string[] },
+  of: DutiesAsked,
   boutsBy: (column: BoutColumn, piece: string[]) => ReturnType<PieceQuery>,
 ): Promise<RefereedBout<Bout>[]> {
-  const asked = await dutiesIn(db, of.column, of.ids);
+  const asked = await dutiesOf(db, of);
   // Each bout once: a duty on it and one on its Pool both reach it.
   const bouts = new Map<string, Bout>();
   for (const { duty, bout } of REACHES) {

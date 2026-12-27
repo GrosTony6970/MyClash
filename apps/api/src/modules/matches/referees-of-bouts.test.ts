@@ -151,6 +151,29 @@ describe('the reads', () => {
     ]);
   });
 
+  it('of a person at some Events: the duties of another Event are not read, nor their bouts', async () => {
+    const elsewhere = {
+      ...duty('d8', 'paul', 'director', { match_id: 'm8' }),
+      event_id: 'event-2',
+    };
+    const db = world([...CREW, elsewhere], [...POOL, bout('m8', { pool_id: null, lice_id: null })]);
+    // More Events than one list holds: the one Paul worked at is in the second piece.
+    const eventIds = [...Array.from({ length: 200 }, (_, n) => `night-${n}`), 'event-1'];
+    const refereed = await ask(db, { column: 'person_id', ids: ['paul'], eventIds });
+    expect(said(refereed).sort()).toEqual([
+      'm1 paul director',
+      'm2 marc director',
+      'm3 lea table',
+      'm3 paul director',
+      'm4 paul director',
+    ]);
+    const events = filtersFor(db.from, 'referee_assignments', 'in').flatMap(([column, ids]) =>
+      column === 'event_id' ? [(ids as string[]).length] : [],
+    );
+    expect(new Set(events)).toEqual(new Set([200, 1]));
+    expect(JSON.stringify(filtersFor(db.from, 'matches', 'in'))).not.toContain('m8');
+  });
+
   it('nobody asked, or nobody with a duty: nothing more is read', async () => {
     const db = world(CREW, POOL);
     expect(await ask(db, { column: 'person_id', ids: [] })).toEqual([]);

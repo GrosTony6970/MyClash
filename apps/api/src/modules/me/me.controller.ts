@@ -19,7 +19,9 @@ import { getStaffSession } from '../../common/auth/identity';
 import { QueryValue, queryWholeNumber } from '../../common/query-value';
 import { SupabaseService } from '../supabase/supabase.service';
 import { UpcomingResponseDto } from './dto/upcoming-response.dto';
+import { RecapPartsService } from '../recap/recap-parts.service';
 import { withOwnPhotos } from './me-event-photos';
+import { withRecapReady } from './me-event-recap';
 import { MeEventsService, type UpcomingAnswer } from './me-events.service';
 
 async function resolveUserId(req: FastifyRequest, supabase: SupabaseService): Promise<string> {
@@ -52,6 +54,7 @@ export class MeController {
   constructor(
     private readonly me: MeEventsService,
     private readonly supabase: SupabaseService,
+    private readonly recap: RecapPartsService,
   ) {}
 
   @Get('events')
@@ -60,13 +63,16 @@ export class MeController {
   })
   async events(@Req() req: FastifyRequest) {
     const reader = await resolveReader(req, this.supabase);
-    // Each Event also says whether she has photos there, for the Photos tab (slice 6).
-    return withOwnPhotos(
+    const now = new Date();
+    // Each Event also says whether she has photos there, for the Photos tab (slice 6), and whether
+    // her recap is ready, for the Recap tab (ruling 1907).
+    const events = await withOwnPhotos(
       this.supabase,
       await this.me.listMyEvents(reader),
       reader.userId,
-      new Date(),
+      now,
     );
+    return withRecapReady(this.recap, events, reader.userId, now);
   }
 
   @Get('upcoming')
