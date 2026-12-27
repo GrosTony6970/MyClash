@@ -4,12 +4,24 @@
  *
  * Pure: no store, no React. The caller gives the rows.
  */
-import { getEffectiveMaxDoubles } from '@myclash/types';
+import { getEffectiveMaxDoubles, maxDoubleHitZeroesScores } from '@myclash/types';
 import type { PadSeriesArgs, ServerRounds } from './pad-series';
 import { provisionalDeltas } from './pending-events';
 
 export const countsDown = (args: PadSeriesArgs) =>
   args.matchFormat.scoringDirection === 'reverse_zero_loses';
+
+/**
+ * Do this many doubles in a round wipe its board? The server's scorer asks it on every hit: from the
+ * double that reaches the limit on, the hits of the round count for nothing, before and after it.
+ */
+export function limitWipes(
+  { phaseType, matchFormat }: Pick<PadSeriesArgs, 'phaseType' | 'matchFormat'>,
+  doubles: number,
+): boolean {
+  const limit = getEffectiveMaxDoubles({ phaseType }, matchFormat);
+  return limit !== null && doubles >= limit && maxDoubleHitZeroesScores(matchFormat);
+}
 
 /**
  * The server's score of its open round, or null when it has not scored that
@@ -55,10 +67,6 @@ export function serverScore(args: PadSeriesArgs): ServerRounds | null {
     blueSideId: args.blueSideId,
   });
   const bothOut = earned.red >= matchFormat.pointCap && earned.blue >= matchFormat.pointCap;
-  const limit = getEffectiveMaxDoubles({ phaseType: args.phaseType }, matchFormat);
-  const wiped =
-    limit !== null &&
-    matchFormat.maxDoubleHitOutcome !== 'result_stands' &&
-    listed.filter((row) => row.type === 'double').length >= limit;
+  const wiped = limitWipes(args, listed.filter((row) => row.type === 'double').length);
   return bothOut || wiped ? server : null;
 }

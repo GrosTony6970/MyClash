@@ -279,6 +279,9 @@ export { pendingLevelStep } from '@myclash/rules/pad';
 /** The doubles limit a bout is fought under: none outside a pool and a Swiss round. */
 export { getEffectiveMaxDoubles } from '@myclash/rules/pad';
 
+/** Does reaching the doubles limit wipe the board? */
+export { maxDoubleHitZeroesScores } from '@myclash/rules/pad';
+
 /**
  * The server's pricer of one exchange, points or venues, and the venues a round is fought over:
  * the pad prices a queued hit and closes a venues round as the server will.

@@ -23,8 +23,6 @@
  * Pure: no store, no React. The caller gives the rows.
  */
 import {
-  applyScoringDirection,
-  belowZero,
   bestOfPlan,
   closedByTheOfficial,
   getEffectiveMaxDoubles,
@@ -39,9 +37,9 @@ import {
 import { closedDuelsOf } from '@myclash/types/duels';
 import type { ExchangeRow, Penalty } from '@myclash/ui';
 import type { OutboxEntry } from './db';
-import { countsDown, serverScore } from './pad-server-score';
+import { scoreOnPad } from './pad-score';
+import { limitWipes, serverScore } from './pad-server-score';
 import { tally, type TallyBout } from './pad-tally';
-import { provisionalDeltas } from './pending-events';
 
 type Color = 'red' | 'blue';
 
@@ -199,69 +197,6 @@ function standing(
   };
 }
 
-/**
- * A round's score on the pad: the server's part plus what the tablet holds.
- * The ONE place the pad adds a queued hit or card to a score.
- *
- * It adds in EARNED points and turns them into the score with the server's own
- * function (`applyScoringDirection`): in a bout that counts down a hit takes
- * its points off the OPPONENT, and a side stops at zero. A card's points land
- * after that, on the carded fighter's own side (`recomputeMatchScore`), so the
- * server's cards of the round are taken out before the turn and put back
- * after. In a bout that counts up this is the server's score plus the queue.
- *
- * `base` is null for a round the server has not scored: nobody has earned
- * anything in it. A card of that round the server's list already holds counts
- * (the list of cards can land before the bout's row).
- */
-function scoreOnPad(
-  args: PadSeriesArgs,
-  base: Pick<ServerRounds, 'redScore' | 'blueScore'> | null,
-  rows: {
-    serverCards: readonly Penalty[];
-    queued: readonly ExchangeRow[];
-    queuedCards: readonly Penalty[];
-  },
-) {
-  const { redSideId, blueSideId, matchFormat } = args;
-  const sum = (exchanges: readonly ExchangeRow[], penalties: readonly Penalty[]) =>
-    provisionalDeltas({ exchanges, penalties, redSideId, blueSideId });
-  const carded = sum([], rows.serverCards);
-  const hits = sum(rows.queued, []);
-  const cards = sum([], rows.queuedCards);
-
-  // What each side has earned on the server, read back from its row.
-  const part = base
-    ? { red: base.redScore - carded.red, blue: base.blueScore - carded.blue }
-    : { red: 0, blue: 0 };
-  const earned =
-    base && countsDown(args)
-      ? { red: matchFormat.pointCap - part.blue, blue: matchFormat.pointCap - part.red }
-      : part;
-  const scored = (plus: { red: number; blue: number }) => {
-    const score = applyScoringDirection(
-      matchFormat,
-      earned.red + plus.red,
-      earned.blue + plus.blue,
-    );
-    return { red: score.redScore + carded.red, blue: score.blueScore + carded.blue };
-  };
-  const sent = scored({ red: 0, blue: 0 });
-  const withHits = scored(hits);
-  const redScore = withHits.red + cards.red;
-  const blueScore = withHits.blue + cards.blue;
-  return {
-    redScore,
-    blueScore,
-    redQueued: redScore - sent.red,
-    blueQueued: blueScore - sent.blue,
-    // A bout that counts down stops at zero: how far under each side went, for
-    // the rule of both at zero. Known limit: of a side the SERVER's row already
-    // holds at zero, the tablet knows only what its own unsent hits add.
-    ...belowZero(matchFormat, earned.red + hits.red, earned.blue + hits.blue),
-  };
-}
-
 type Rounded = { round_number?: number | null };
 
 /** The round a row of the server's list counts in. None: round 1, as the server reads it (`?? 1`). */
@@ -283,6 +218,7 @@ function roundCount(args: PadSeriesArgs, round: number, serverRound: number) {
   const queuedIn = (row: Rounded) => queuedRound(row, serverRound) === round;
   const queued = args.queued.filter(queuedIn);
   const ofRound = (row: Rounded) => listedRound(row) === round;
+  const tallied = tally(args, args.exchanges.filter(ofRound), queued);
   return {
     round,
     // A round the tablet opened itself is one the server has not scored.
@@ -290,21 +226,24 @@ function roundCount(args: PadSeriesArgs, round: number, serverRound: number) {
       serverCards: args.penalties.filter(ofRound),
       queued,
       queuedCards: args.queuedPenalties.filter(queuedIn),
+      doubles: tallied.doubles,
     }),
-    ...tally(args, args.exchanges.filter(ofRound), queued),
+    ...tallied,
   };
 }
 
 /** A single-round bout: one round, never closed here. The clock ends the bout. */
 function singleRound(args: PadSeriesArgs): PadSeries {
+  const tallied = tally(args, args.exchanges, args.queued);
   const on = {
     round: 1,
     ...scoreOnPad(args, serverScore(args), {
       serverCards: args.penalties,
       queued: args.queued,
       queuedCards: args.queuedPenalties,
+      doubles: tallied.doubles,
     }),
-    ...tally(args, args.exchanges, args.queued),
+    ...tallied,
   };
   return {
     ...standing({ ...args, plan: bestOfPlan(1) }, on, [], 'server'),
@@ -337,8 +276,7 @@ function tabletRound(args: PadSeriesArgs, count: ReturnType<typeof roundCount>):
     const winnerColor = end?.endScore?.winner ?? leader(score);
     return { round: count.round, ...score, winnerColor, by: 'tablet' };
   }
-  const wiped = outcome.endReason === 'max_doubles';
-  const shown = wiped ? { redScore: 0, blueScore: 0 } : score;
+  const shown = limitWipes(args, count.doubles) ? { redScore: 0, blueScore: 0 } : score;
   return { round: count.round, ...shown, winnerColor: outcome.winnerColor, by: 'tablet' };
 }
 
