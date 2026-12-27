@@ -65,7 +65,7 @@ describe('an organisation’s new scoring ruleset', () => {
   });
 });
 
-/** TF_v1 written as a formula: (victories × pointsPerVictory + hitsGiven) / (hitsReceived + doublePenalty). */
+/** TF_v1 written as a formula: (victories × pointsPerVictory + hitsGiven) / (hitsReceived + doublePenalty, at least 1). */
 const TF_V1_FORMULA = {
   type: 'binop',
   op: '/',
@@ -82,9 +82,14 @@ const TF_V1_FORMULA = {
   },
   right: {
     type: 'binop',
-    op: '+',
-    left: { type: 'var', name: 'hitsReceived' },
-    right: { type: 'var', name: 'doublePenalty' },
+    op: 'max',
+    left: {
+      type: 'binop',
+      op: '+',
+      left: { type: 'var', name: 'hitsReceived' },
+      right: { type: 'var', name: 'doublePenalty' },
+    },
+    right: { type: 'literal', value: 1 },
   },
 };
 const TF_V1_TIEBREAKERS = [
