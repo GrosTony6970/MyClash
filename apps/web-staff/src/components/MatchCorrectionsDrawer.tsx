@@ -34,6 +34,7 @@ import { ForfeitPanel } from './ForfeitPanel';
 import type { ForfeitAsks } from '@myclash/types/forfeit-rules';
 import { padRequest } from '../offline/drill-request';
 import { voidKeptLineups } from '../offline/kept-lineups';
+import { holdsUnsentHit } from '../offline/unsent-hits';
 import { postCorrection } from '../lib/correction-post';
 import { RESET_PHRASE } from '../lib/reset-phrase';
 import { ResetMatchZone } from './ResetMatchZone';
@@ -194,6 +195,15 @@ export function MatchCorrectionsDrawer({
     return false;
   }
 
+  /** The server moves each hit it holds with its Fighter: one still on the tablet would not follow. */
+  async function swapColours() {
+    if (await holdsUnsentHit(matchId)) {
+      setError(t('scoring.corrections.swapWaitsForHits'));
+      return;
+    }
+    await post(`/api/v1/matches/${matchId}/swap-fighter-color`);
+  }
+
   async function editAsNoExchange(exchangeId: string) {
     setBusy(true);
     setError(null);
@@ -260,7 +270,7 @@ export function MatchCorrectionsDrawer({
             <button
               type="button"
               disabled={disabled || sideMissing}
-              onClick={() => void post(`/api/v1/matches/${matchId}/swap-fighter-color`)}
+              onClick={() => void swapColours()}
               className="rounded-lg border border-border px-3 py-2 text-sm font-bold hover:bg-background disabled:opacity-40"
             >
               {t('scoring.corrections.swapColor')}
