@@ -3,6 +3,8 @@
  * step and the settings Tournament tab send it. Its rules are on Match rules.
  */
 
+import type { PresentationFrom } from '@myclash/types/presentation';
+import { formatOrDamaged, storedUses } from '@myclash/types/tournament-format';
 import { bodyForKind, kindOfRow, type EntrantKind } from './entrant-kind';
 import type { TournamentFieldsValue } from './TournamentFields';
 
@@ -19,14 +21,26 @@ export const NEW_TOURNAMENT: TournamentFieldsValue = {
   maxWaitlist: null,
 };
 
-/** The form of a Tournament row, and its entrants: above zero the kind is fixed. */
+/** The settings tab's form: the wizard's fields, and one that the wizard does not have. */
+export interface TournamentTabValue extends TournamentFieldsValue {
+  /** Which bouts are presented on the big screen; null for a format with no bracket (ruling 1831). */
+  presentationFrom: PresentationFrom | null;
+}
+
+/**
+ * The form of a Tournament row, its entrants (above zero the kind is fixed), and which of its bouts
+ * are presented on the big screen, which the settings tab alone adds to its form.
+ */
 export function tournamentFormOf(row: Record<string, unknown>): {
   form: TournamentFieldsValue;
   entrantCount: number;
+  presentationFrom: PresentationFrom | null;
 } {
   const { kind, teamDefaultSize, blindLineUp, entrantCount } = kindOfRow(row);
+  const { bracket } = storedUses(formatOrDamaged(row['format_json']));
   return {
     entrantCount,
+    presentationFrom: bracket ? (row['presentation_from'] as PresentationFrom) : null,
     form: {
       entrantKind: kind,
       teamDefaultSize,
@@ -48,15 +62,24 @@ const teamOf = ({ teamDefaultSize, blindLineUp }: TournamentFieldsValue) => ({
 
 /**
  * A save's body. A null clears: the API reads an absent field as "unchanged". A team Tournament
- * sends no waitlist cap (`bodyForKind`); the kind is sent only when it differs from `storedKind`,
- * the kind as last read or saved.
+ * sends no waitlist cap (`bodyForKind`). The kind, and which bouts are presented, are sent only when
+ * they differ from the ones last read or saved: a stale tab does not take back a choice made elsewhere.
  */
 export function tournamentSaveBody(
-  form: TournamentFieldsValue,
+  form: TournamentFieldsValue & Partial<TournamentTabValue>,
   storedKind: EntrantKind,
+  storedPresentation?: PresentationFrom | null,
 ): Record<string, unknown> {
-  const { name, weapon, color, maxParticipants, maxWaitlist } = form;
-  const fields = { name: name.trim(), weapon, color, maxParticipants, maxWaitlist };
+  const { name, weapon, color, maxParticipants, maxWaitlist, presentationFrom } = form;
+  const presentation = presentationFrom !== storedPresentation ? { presentationFrom } : {};
+  const fields = {
+    name: name.trim(),
+    weapon,
+    color,
+    maxParticipants,
+    maxWaitlist,
+    ...presentation,
+  };
   return bodyForKind(fields, form.entrantKind, teamOf(form), storedKind);
 }
 

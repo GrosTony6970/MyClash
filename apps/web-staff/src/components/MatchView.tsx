@@ -12,6 +12,7 @@ import { WhoStartsDialog } from './WhoStartsDialog';
 import { DuelLostButton } from './DuelLostButton';
 import { SwapDueDialog } from './SwapDueDialog';
 import { BlindOrderDialog, BlindOrdersButton } from './BlindOrderDialog';
+import { PresentationControl } from './PresentationControl';
 import { ChangeFighterButton, fighterButtonLabel, fighterButtonLive } from './ChangeFighterButton';
 import { SwapDoneButton } from './SwapDoneButton';
 import { onPisteOfSides } from './GearSideChips';
@@ -58,6 +59,7 @@ import type { ClockPress, MatchFormatConfig, TournamentScoringConfig } from '@my
 import { boutPlanOf, protestRulesOf } from '@myclash/types';
 import type { ForfeitAsks } from '@myclash/types/forfeit-rules';
 import type { DeclaredOrdersAnswer } from '@myclash/types/lineups';
+import type { PresentationStep } from '@myclash/types/presentation';
 import type { MatchWeapons } from '@myclash/types/seat-weapons';
 import { editionOf } from '../lib/bout-edition';
 import type { PadBoutRules, SummaryTeam } from '../lib/bout-read';
@@ -147,6 +149,10 @@ export interface MatchInfo {
   roundsJson?: unknown;
   /** A round ended but the series isn't decided — show the Start-round overlay. */
   awaitingRoundAdvance?: boolean;
+  /** Can be presented on the big screen (ruling 1823): undefined while no summary said it. */
+  presentable?: boolean;
+  /** The step of that presentation now; null for none. None on a copy kept before it existed. */
+  presentationStep?: PresentationStep | null;
   /** The bout's Event is over: its results are frozen, and the protest button is off. */
   eventOver: boolean;
   /** The end-decision edition of the bout's ruleset version, as the server sent it
@@ -178,6 +184,8 @@ export interface MatchViewProps {
   readFromTabletAt?: number | null;
   /** The server's answer brought another copy of the rules than this screen showed (`nextShown`). */
   rulesChanged: boolean;
+  /** The server took a press of the presentation: the page holds its step. */
+  onPresented: (step: PresentationStep | null) => void;
 }
 
 export function MatchView({
@@ -191,6 +199,7 @@ export function MatchView({
   buildMatchHref,
   readFromTabletAt = null,
   rulesChanged,
+  onPresented,
 }: MatchViewProps) {
   const { t, locale } = useI18n();
   // The tablet does not sleep while a bout is on its screen (quick win P7).
@@ -1060,6 +1069,16 @@ export function MatchView({
         blind={blind}
         match={match}
         scheduled={boutStatus === 'scheduled' && !match.lockedAt}
+      />
+
+      <PresentationControl
+        match={match}
+        boutStatus={boutStatus}
+        online={networkStatus === 'online' && readFromTabletAt === null}
+        apiUrl={apiUrl}
+        onStep={onPresented}
+        readBout={onRefresh}
+        readLists={readListsAgain}
       />
 
       {/* Three-column scoring layout — RED | centre | BLUE */}

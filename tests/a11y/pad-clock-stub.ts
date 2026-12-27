@@ -33,6 +33,8 @@ const ROW = {
   blue_round_wins: 0,
   rounds_json: null,
   awaiting_round_advance: false,
+  // The presentation on the big screen (`pad-presentation.spec.ts`).
+  presentation_step: null as number | null,
 };
 const SUMMARY = {
   roundCode: 'P1',

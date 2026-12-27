@@ -1550,6 +1550,14 @@ export const organizer = {
       colorNone: 'Pas de couleur',
       colorHelp:
         "Optionnel. Affiche un petit point à côté du nom du tournoi dans l'interface (calendrier, poules, tableau, inscriptions).",
+      presentation: {
+        label: 'Présenter les combattants sur le grand écran',
+        help: "L'arbitre de table appuie sur « Présenter les combattants » sur la tablette d'arbitrage avant l'assaut.",
+        off: 'Désactivé',
+        finals: 'Finale et petite finale',
+        semis: 'À partir des demi-finales',
+        quarters: 'À partir des quarts de finale',
+      },
       cleanButtons: 'Nom du bouton touche propre',
       cleanButtonsHelp:
         'Une touche sans contre-frappe : le combattant qui touche marque les points. La tablette montre les boutons cochés « Sur la tablette ».',

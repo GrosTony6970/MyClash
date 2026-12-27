@@ -73,6 +73,7 @@ function screenOf(left = false) {
     left: () => left,
     noLaterShown: () => true,
     isNewestAnswer: () => true,
+    olderThanPress: () => false,
     setShown: vi.fn(),
     setUnreachable: vi.fn(),
     setLoading: vi.fn(),

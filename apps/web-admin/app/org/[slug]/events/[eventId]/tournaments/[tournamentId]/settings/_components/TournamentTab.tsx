@@ -5,21 +5,27 @@ import { useEffect, useState } from 'react';
 import { useToast } from '@myclash/ui';
 import { useOrganizerSelectedEvent } from '@/components/organizer-event-context';
 import { type EntrantKind } from '../../../_shared/entrant-kind';
-import { TournamentFields, type TournamentFieldsValue } from '../../../_shared/TournamentFields';
+import { TournamentFields } from '../../../_shared/TournamentFields';
 import { TournamentLogoField } from '../../../_shared/TournamentLogoField';
 import { apiRequest, failureMessage } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { kindRefusal } from '@/lib/named-refusal';
 import { rulesChangeRefusal } from '@/lib/rules-change-refusal';
-import { tournamentFormOf, tournamentSaveBody } from '../../../_shared/tournament-form';
+import {
+  tournamentFormOf,
+  tournamentSaveBody,
+  type TournamentTabValue,
+} from '../../../_shared/tournament-form';
 import { useSavedSnapshot } from '../../../_shared/useSavedSnapshot';
+import { PresentationField } from './PresentationField';
 import type { TabProps } from './tab-props';
 
 const apiUrl = getPublicApiUrl();
 
 /**
  * The Tournament tab: the shared Tournament fields (kind, name, link name, weapon, colour, caps)
- * and the logo. Its rules live on Match rules (wizard plan, D18).
+ * the bouts presented on the big screen, and the logo. Its rules live on Match rules (wizard plan,
+ * D18).
  */
 export function TournamentTab({
   tournamentId,
@@ -35,13 +41,16 @@ export function TournamentTab({
   const { t } = useI18n();
   const toast = useToast();
   const { refetchEvents } = useOrganizerSelectedEvent();
-  const [data, setData] = useState<TournamentFieldsValue | null>(null);
+  const [data, setData] = useState<TournamentTabValue | null>(null);
   // The logo as read: it saves at once (`TournamentLogoField`), never through this tab's Save.
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
   // Registrations plus teams, as read: above zero the kind is fixed (`entrant_kind_is_settled`).
   const [entrantCount, setEntrantCount] = useState(0);
   // The kind as last read or saved: a Save sends the kind only when the form changed it.
   const [storedKind, setStoredKind] = useState<EntrantKind>('individual');
+  // The same for the bouts presented on the big screen.
+  const [storedPresentation, setStoredPresentation] =
+    useState<TournamentTabValue['presentationFrom']>(null);
   const markSaved = useSavedSnapshot(data, onDirtyChange);
   const [saving, setSaving] = useState(false);
 
@@ -50,8 +59,10 @@ export function TournamentTab({
     void apiRequest<Record<string, unknown>>(apiUrl, `/api/v1/tournaments/${tournamentId}`).then(
       (r) => {
         if (!live || !r.ok) return;
-        const { form, entrantCount: entrants } = tournamentFormOf(r.data);
+        const { form: fields, entrantCount: entrants, presentationFrom } = tournamentFormOf(r.data);
+        const form = { ...fields, presentationFrom };
         setData(form);
+        setStoredPresentation(presentationFrom);
         setLogoUrl((r.data['logo_url'] as string | null) ?? null);
         setEntrantCount(entrants);
         setStoredKind(form.entrantKind);
@@ -70,7 +81,7 @@ export function TournamentTab({
       const sent = data;
       const r = await apiRequest(apiUrl, `/api/v1/tournaments/${tournamentId}`, {
         method: 'PATCH',
-        body: tournamentSaveBody(sent, storedKind),
+        body: tournamentSaveBody(sent, storedKind, storedPresentation),
       });
       if (!r.ok) {
         // A switch to team under a live League link (ruling 981), a change of kind once the
@@ -89,6 +100,7 @@ export function TournamentTab({
         setStoredKind(sent.entrantKind);
         void refetchEvents();
       }
+      setStoredPresentation(sent.presentationFrom);
       // What was sent is saved: an edit made while the Save was out stays in the form, unsaved.
       markSaved(sent);
       onNameSaved?.(sent.name);
@@ -114,6 +126,13 @@ export function TournamentTab({
         slugLocked
         disabled={readOnly}
       />
+      {data.presentationFrom !== null && (
+        <PresentationField
+          value={data.presentationFrom}
+          onChange={(presentationFrom) => setData({ ...data, presentationFrom })}
+          disabled={readOnly}
+        />
+      )}
       <TournamentLogoField tournamentId={tournamentId} storedUrl={logoUrl} disabled={readOnly} />
 
       <button

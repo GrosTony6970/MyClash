@@ -137,6 +137,22 @@ export const pad = {
     // "Enter again". So the words name no tablet.
     elsewhere: 'These orders were already entered. The tablet now shows them.',
   },
+  // The presentation of a final on the big screen, before its start (ruling 1822). `{name}`: a
+  // Fighter's or a team's name, "VS", or "comparison".
+  presentation: {
+    title: 'Presentation on the big screen',
+    present: 'Present the Fighters',
+    presentTeams: 'Present the teams',
+    onScreen: 'On the screen: {name}',
+    next: 'Next: {name}',
+    versus: 'VS',
+    comparison: 'comparison',
+    back: 'Back',
+    stop: 'Stop',
+    needsNetwork: 'The presentation needs the network.',
+    started: 'This bout has started, or it is locked.',
+    notTaken: 'The big screen did not change. Try again.',
+  },
   // "Change fighter" at a halt of a team bout (slice 2b, call 8): the same list as "Who starts?".
   changeFighter: {
     button: 'Change fighter',

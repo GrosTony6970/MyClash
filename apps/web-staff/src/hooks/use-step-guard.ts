@@ -11,19 +11,20 @@ export const STEP_ARMS_MS = 500;
 
 /**
  * The guard of one step's buttons, armed as they mount (`BlindOrderDialog` keys its footer by
- * step, so each step arms them again). `guarded(act)` gives a button's handlers: a tap too soon is
- * cancelled, a Confirm's submit included (`act` null: the form's submit is the action).
+ * step, so each step arms them again), and again each time `step` changes for buttons that stay
+ * (`PresentationControl`: a button drawn again would lose the focus). `guarded(act)` gives a
+ * button's handlers: a tap too soon is cancelled, a Confirm's submit included (`act` null: the form's submit is the action).
  *
  * Measured on the page's clock (`performance.now()`), which never goes back: the time of day can
  * (a clock correction), and would keep the button dead for the size of the jump. A held key's
  * repeats are no tap: a held Enter would otherwise reach the next step's button once it is armed
  * (fix-wave 1 M4).
  */
-export function useStepGuard() {
+export function useStepGuard(step?: unknown) {
   const shownAt = useRef(0);
   useLayoutEffect(() => {
     shownAt.current = performance.now();
-  }, []);
+  }, [step]);
   return (act: (() => unknown) | null) => ({
     onClick: (event: MouseEvent) => {
       if (performance.now() - shownAt.current < STEP_ARMS_MS) event.preventDefault();

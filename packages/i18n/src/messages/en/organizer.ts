@@ -1555,6 +1555,16 @@ export const organizer = {
       colorNone: 'No color',
       colorHelp:
         'Optional. Shown as a small dot next to the tournament name across the admin UI (schedule, pools, bracket, registrations).',
+      // The Tournament tab: which bouts the table referee can present on the big screen (ruling
+      // 1823). The help names the pad's button (`pad.presentation.present`) by its own words.
+      presentation: {
+        label: 'Present the Fighters on the big screen',
+        help: "The table referee presses 'Present the Fighters' on the scoring pad before the bout.",
+        off: 'Off',
+        finals: 'Final and bronze bout',
+        semis: 'From the semi-finals',
+        quarters: 'From the quarter-finals',
+      },
       cleanButtons: 'Clean hit button name',
       cleanButtonsHelp:
         'A hit with no afterblow: the fighter who lands it scores the points. The pad shows the buttons ticked "On pad".',

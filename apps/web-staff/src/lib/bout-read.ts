@@ -23,6 +23,7 @@
  * Pure but for the fetches and the caller's state it is given.
  */
 import type { MatchFormatConfig, TournamentScoringConfig } from '@myclash/types';
+import { presentationStepOf, type PresentationStep } from '@myclash/types/presentation';
 import type { BoutTeamAnswer, BoutTeamMember, DeclaredOrdersAnswer } from '@myclash/types/lineups';
 import { matchWeaponsOf, seatWeaponsOf } from '@myclash/types/seat-weapons';
 import type { MatchInfo } from '../components/MatchView';
@@ -82,6 +83,8 @@ export interface BoutRow {
   blue_round_wins: number | null;
   rounds_json: unknown;
   awaiting_round_advance: boolean | null;
+  /** The step of its presentation on the big screen (ruling 1828). Absent from an older server. */
+  presentation_step?: number | null;
   /** Not a column: the edition the server decides the bout with (`withBoutRules`). */
   decision_edition?: string;
   /** Not a column: the bout's own rules. Left out when the server could not build them. */
@@ -114,6 +117,8 @@ export interface BoutSummary {
   bestOf?: number;
   /** The bout's Event is completed or archived: its results are frozen. Absent from an older server. */
   eventOver?: boolean;
+  /** The table referee can present it on the big screen (ruling 1823). Absent from an older server. */
+  presentable?: boolean;
   /** Both teams' members. Absent from a server before slice 2a. */
   redTeam?: SummaryTeam;
   blueTeam?: SummaryTeam;
@@ -211,6 +216,7 @@ export function boutOf(raw: BoutRow, summary: BoutSummary | null): MatchInfo {
     awaitingRoundAdvance: raw.awaiting_round_advance ?? false,
     // With no summary the tablet does not know: the server still refuses what the Event froze.
     eventOver: summary?.eventOver ?? false,
+    ...presentationPartOf(raw, summary),
     decisionEdition: raw.decision_edition,
     rules: raw.rules,
   };
@@ -240,6 +246,14 @@ function teamPartOf(
       !summary || summary.matchWeapons === 'unknown'
         ? undefined
         : matchWeaponsOf(summary.matchWeapons),
+  };
+}
+
+/** Not known without a summary: "can be presented" is then the held one (`withHeldMembers`). */
+function presentationPartOf(raw: BoutRow, summary: BoutSummary | null) {
+  return {
+    presentable: summary ? summary.presentable === true : undefined,
+    presentationStep: presentationStepOf(raw.presentation_step),
   };
 }
 
@@ -287,9 +301,10 @@ function heldSide(
  * The bout of a new answer, keeping the members held for a side the answer could not read
  * ('unknown'), when `held` is the same bout and that side is the same team. Null alone says "this
  * side is no team"; another team keeps nothing. The "Blind line-up" switch and the weapon per
- * number of an answer with no summary (`undefined`) are the held ones (Calls 24, 66). So is the
- * phase of an answer with none: only the summary carries it and a bout's phase never changes, so
- * a null is a summary that did not land, and the plan keeps its phase (call 45 is then the first
+ * number of an answer with no summary (`undefined`) are the held ones (Calls 24, 66), and so is
+ * "can be presented": the control does not go in the middle of a presentation. A step left out
+ * (`undefined`: a read older than the last press) is the held one. So is the phase of an answer
+ * with none: only the summary carries it and a bout's phase never changes, so a null is a summary that did not land, and the plan keeps its phase (call 45 is then the first
  * read's alone). The screen's bout and the kept copy both go through it (`withHeldRules`).
  */
 export function withHeldMembers(next: MatchInfo, held: MatchInfo | null | undefined): MatchInfo {
@@ -301,13 +316,29 @@ export function withHeldMembers(next: MatchInfo, held: MatchInfo | null | undefi
   // `null` is "the server said none": it clears the held list; only `undefined` keeps it.
   const matchWeapons = next.matchWeapons === undefined ? held.matchWeapons : next.matchWeapons;
   const phaseType = next.phaseType ?? held.phaseType ?? next.phaseType;
+  const presentable = next.presentable ?? held.presentable;
+  // `null` is "the server said none", as for the weapons above.
+  const presentationStep =
+    next.presentationStep === undefined ? held.presentationStep : next.presentationStep;
   const same = redTeam === next.redTeam && blueTeam === next.blueTeam;
   const kept =
     blindLineUp === next.blindLineUp &&
     seatWeapons === next.seatWeapons &&
-    matchWeapons === next.matchWeapons;
+    matchWeapons === next.matchWeapons &&
+    presentable === next.presentable &&
+    presentationStep === next.presentationStep;
   if (same && kept && phaseType === next.phaseType) return next;
-  return { ...next, redTeam, blueTeam, blindLineUp, seatWeapons, matchWeapons, phaseType };
+  return {
+    ...next,
+    redTeam,
+    blueTeam,
+    blindLineUp,
+    seatWeapons,
+    matchWeapons,
+    phaseType,
+    presentable,
+    presentationStep,
+  };
 }
 
 /**
@@ -325,6 +356,16 @@ export interface ShownBout {
   readAt: number | null;
   /** The server's answer brought rules of another copy than the screen showed (sticky). */
   rulesChanged: boolean;
+}
+
+/** The bout on the screen once the server took a press of its presentation: that step, on that bout. */
+export function withPressedStep(
+  now: ShownBout | null,
+  matchId: string,
+  step: PresentationStep | null,
+): ShownBout | null {
+  if (now?.match.id !== matchId) return now;
+  return { ...now, match: { ...now.match, presentationStep: step } };
 }
 
 /**

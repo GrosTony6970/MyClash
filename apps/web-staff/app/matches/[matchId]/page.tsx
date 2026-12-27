@@ -18,7 +18,8 @@ import {
 } from '../../../src/offline/use-sync-state';
 import { useI18n } from '@myclash/next-i18n/client';
 import { getApiUrl } from '../../../src/lib/api-url';
-import type { ShownBout } from '../../../src/lib/bout-read';
+import type { PresentationStep } from '@myclash/types/presentation';
+import { withPressedStep, type ShownBout } from '../../../src/lib/bout-read';
 import { readBoutOntoScreen } from '../../../src/lib/bout-screen-read';
 import { getSyncEngine } from '../../../src/offline/sync';
 import { idFromPath, safeReturnHref, staffRoutePrefix } from '../../../src/lib/nav';
@@ -162,6 +163,17 @@ export default function MatchScoringPage() {
   // Counted, not cancelled: until a later answer lands, an earlier one is the
   // best the screen has (the later read may find no network).
   const boutReads = useRef({ asked: 0, shown: 0 });
+  // The race: a press of the presentation is answered while an older read is on its way. The press
+  // counts as asked at its answer: a read asked before it does not put the old step back.
+  const pressed = useRef({ matchId: '', read: 0 });
+  const onPresented = useCallback(
+    (step: PresentationStep | null) => {
+      if (!matchId) return;
+      pressed.current = { matchId, read: boutReads.current.asked };
+      setShown((now) => withPressedStep(now, matchId, step));
+    },
+    [matchId],
+  );
   // A read still on its way when the screen leaves (a session that ended goes to sign-in) must
   // not act on it (`readBoutOntoScreen`). Per mount, not per read: a later read cancels nothing.
   const mounted = useRef(false);
@@ -183,6 +195,7 @@ export default function MatchScoringPage() {
         boutReads.current.shown = read;
         return true;
       },
+      olderThanPress: () => pressed.current.matchId === matchId && read <= pressed.current.read,
       setShown,
       setUnreachable,
       setLoading,
@@ -233,6 +246,7 @@ export default function MatchScoringPage() {
           buildMatchHref={buildMatchHref}
           readFromTabletAt={shown?.readAt ?? null}
           rulesChanged={shown?.rulesChanged ?? false}
+          onPresented={onPresented}
         />
       ) : unreachable ? (
         <BoutNotLoadedView onRetry={readBoutAgain} />

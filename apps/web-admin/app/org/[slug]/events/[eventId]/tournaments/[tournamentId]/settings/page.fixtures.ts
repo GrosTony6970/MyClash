@@ -73,6 +73,8 @@ export const TOURNAMENT_ROW = {
   viewer_may_edit: true as boolean,
   // The phases it has (S3, `GET /tournaments/:id`): round 1 of Pools (`POOL_ROUND_ONE`), no bracket.
   phase_types: ['pool'] as string[],
+  // Which bouts the table referee can present on the big screen: the database's default.
+  presentation_from: 'finals',
   bracket: null as { id: string; type: string; started: boolean } | null,
 };
 

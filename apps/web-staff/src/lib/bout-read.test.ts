@@ -121,6 +121,7 @@ describe('readBout', () => {
         seatWeapons: [],
         // A summary with no Match weapons says none: it clears a list held (the Armoury).
         matchWeapons: null,
+        ...{ presentable: false, presentationStep: null },
       },
     });
   });

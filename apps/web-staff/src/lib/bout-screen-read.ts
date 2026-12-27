@@ -18,6 +18,12 @@ export interface BoutScreen {
   noLaterShown: () => boolean;
   /** This answer takes the screen: false when a later read's answer was shown. */
   isNewestAnswer: () => boolean;
+  /**
+   * This read was asked before the last press of the bout's presentation was answered: it may hold
+   * the step from before the press. The rest of its answer still counts, a Start the server took
+   * among it, so the step alone is left out of it (`withHeldMembers` keeps the held one).
+   */
+  olderThanPress: () => boolean;
   setShown: (next: SetStateAction<ShownBout | null>) => void;
   setUnreachable: (unreachable: boolean) => void;
   setLoading: (loading: boolean) => void;
@@ -42,7 +48,13 @@ export async function readBoutOntoScreen(
   // screen, ruling 1051). Its answer is nobody's: it shows nothing, keeps nothing, forgets nothing.
   if (screen.left()) return;
   if (answer.kind === 'unreachable') showTabletCopy(screen, held);
-  else showAnswer(screen, matchId, answer, { held, startedUnder, askedAt });
+  else showAnswer(screen, matchId, besidePress(answer, screen), { held, startedUnder, askedAt });
+}
+
+/** The answer of a read older than the last press of the presentation: all of it but the step. */
+function besidePress<Answer extends BoutRead>(answer: Answer, screen: BoutScreen): Answer {
+  if (answer.kind !== 'bout' || !screen.olderThanPress()) return answer;
+  return { ...answer, match: { ...answer.match, presentationStep: undefined } };
 }
 
 /**
