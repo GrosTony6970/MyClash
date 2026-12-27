@@ -75,8 +75,11 @@ test('a drill holds every press of the bout on the tablet, and its end sends the
 
   // A correction that needs the server answers as a dead network does.
   await page.getByTestId('open-corrections').click();
-  await page.getByRole('button', { name: 'Swap fighter color' }).click();
+  await page.getByRole('button', { name: 'Swap fighter side' }).click();
   await expect(page.getByText(NO_CONNECTION)).toBeVisible();
+  // The colour swap says more: the hit on the tablet names a colour, and would count for the other one.
+  await page.getByRole('button', { name: 'Swap fighter color' }).click();
+  await expect(page.getByText('The colours were not swapped')).toBeVisible();
 
   // Nothing of all that left the tablet.
   expect(writes).toEqual([]);
