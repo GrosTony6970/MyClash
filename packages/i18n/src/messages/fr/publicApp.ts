@@ -1291,6 +1291,8 @@ export const publicApp = {
     },
     tablistLabel: 'Sections du tournoi',
     finalRankingPending: 'Le classement final apparaîtra ici une fois tous les combats terminés.',
+    finalRankingWaits:
+      "Tous les combats sont terminés, mais des participants sont exactement à égalité. Le classement final apparaîtra ici quand l'organisateur aura dit qui passe devant.",
     finalRankingComputing:
       'Le classement final est en cours de calcul. Actualisez dans un instant.',
     pools: {

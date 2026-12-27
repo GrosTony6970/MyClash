@@ -269,7 +269,9 @@ describe('computeFinalRanking — Swiss', () => {
   const SWISS = { phaseType: 'swiss' as const };
 
   /** Swiss standings arrive already ranked by the configured tiebreak chain. */
-  const standings = [poolEntry('a', 0), poolEntry('b', 0), poolEntry('c', 0), poolEntry('d', 0)];
+  const ranked = (...ids: string[]) =>
+    ids.map((id, i) => ({ ...poolEntry(id, 0), poolRank: i + 1 }));
+  const standings = ranked('a', 'b', 'c', 'd');
 
   it('takes the standings order as given — no slots to read', () => {
     const ranking = computeFinalRanking([], standings, null, SWISS);
@@ -278,12 +280,7 @@ describe('computeFinalRanking — Swiss', () => {
   });
 
   it('awards the podium kinds, then `swiss` below fourth', () => {
-    const ranking = computeFinalRanking(
-      [],
-      [...standings, poolEntry('e', 0), poolEntry('f', 0)],
-      null,
-      SWISS,
-    );
+    const ranking = computeFinalRanking([], ranked('a', 'b', 'c', 'd', 'e', 'f'), null, SWISS);
     expect(ranking.map((e) => e.resultKind)).toEqual([
       'champion',
       'runnerUp',

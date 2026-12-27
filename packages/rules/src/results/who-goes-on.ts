@@ -55,7 +55,7 @@ export interface GoOn {
   lastRank: number | null;
   /**
    * Who would go on before any pick, in ranking order: a tie settled by the order, which ends with
-   * the alphabet (S2 part 3: the bracket never waits, `stepField`'s `wait: false`).
+   * the alphabet (S2 part 3: `stepField`'s `wait: false`).
    */
   provisional: string[];
   /** By Pool place: whole places, and the place shared between Pools. Null for 'overall'. */

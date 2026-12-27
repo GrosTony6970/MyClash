@@ -5,6 +5,7 @@ import { PhasesModule } from '../phases/phases.module';
 import { PoolStandingsModule } from '../pool-standings/pool-standings.module';
 import { SupabaseModule } from '../supabase/supabase.module';
 import { SwissCoreModule } from '../swiss/swiss-core.module';
+import { TournamentCompletionModule } from '../tournament-completion/tournament-completion.module';
 import { TournamentPlacementController } from './tournament-placement.controller';
 import { TournamentPlacementService } from './tournament-placement.service';
 
@@ -26,6 +27,8 @@ import { TournamentPlacementService } from './tournament-placement.service';
     SwissCoreModule,
     // The leaf that says when the format's last part is over (ruling 78), as for the auto-finish.
     FormatProgressModule,
+    // A leaf too: it is handed "do the places wait for the organiser?" (`onModuleInit`).
+    TournamentCompletionModule,
   ],
   controllers: [TournamentPlacementController],
   providers: [TournamentPlacementService],

@@ -46,6 +46,33 @@ export class TournamentCompletionService {
   ) {}
 
   /**
+   * Who answers "do the places of this Tournament wait for the organiser?": Fighters exactly level
+   * with no pick. Set by `TournamentPlacementService`, whose module reaches this one. Unset only in a
+   * unit test.
+   */
+  private placesWait: (tournamentId: string) => Promise<boolean> = () => Promise.resolve(false);
+
+  askPlacesOf(ask: (tournamentId: string) => Promise<boolean>): void {
+    this.placesWait = ask;
+  }
+
+  /**
+   * The places of a completed Tournament are known: its Fighters are told the results. Or they wait
+   * for the organiser, who is told that instead; the results follow the last answer.
+   */
+  private async announce(tournamentId: string): Promise<void> {
+    if (await this.placesWait(tournamentId)) this.notificationEvents.finalPlacesWait(tournamentId);
+    else await this.notificationEvents.resultsPublished(tournamentId);
+  }
+
+  /** The organiser answered for some level Fighters: the results are told once nobody is left to ask about. */
+  async announceOnceAnswered(tournamentId: string): Promise<void> {
+    if ((await this.statusOf(tournamentId)) !== 'completed') return;
+    if (await this.placesWait(tournamentId)) return;
+    await this.notificationEvents.resultsPublished(tournamentId);
+  }
+
+  /**
    * Asked when a bout ends, ends again with another result, or is put back; when a Swiss phase is
    * finalised; when a format save changed the format. Completes an open Tournament whose last part
    * is over (rule 1); runs again a completed one that has a bout to fight (a reset a correction
@@ -54,7 +81,11 @@ export class TournamentCompletionService {
   async settleAfterBout(tournamentId: string): Promise<boolean> {
     const status = await this.statusOf(tournamentId);
     if (status === 'completed') {
-      return (await this.progress.boutsLeft(tournamentId)) > 0 && (await this.reopen(tournamentId));
+      if ((await this.progress.boutsLeft(tournamentId)) > 0) return this.reopen(tournamentId);
+      // A correction may have made two Fighters level: the ranking is gone until somebody answers.
+      if (await this.placesWait(tournamentId))
+        this.notificationEvents.finalPlacesWait(tournamentId);
+      return false;
     }
     return this.completeIfOverFrom(tournamentId, status);
   }
@@ -145,7 +176,7 @@ export class TournamentCompletionService {
     if (!(await this.moveStatus(tournamentId, before, 'completed'))) return false;
     if (!announce) return true;
     try {
-      await this.notificationEvents.resultsPublished(tournamentId);
+      await this.announce(tournamentId);
     } catch (err) {
       // Put the status back, so the next ask completes and announces again.
       await this.moveStatus(tournamentId, 'completed', before);

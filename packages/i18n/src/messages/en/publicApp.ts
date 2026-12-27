@@ -1292,6 +1292,8 @@ export const publicApp = {
     },
     tablistLabel: 'Tournament sections',
     finalRankingPending: 'Final ranking will appear here once every match is complete.',
+    finalRankingWaits:
+      'Every match is complete, but some entrants are exactly level. The final ranking will appear here once the organiser has said who comes first.',
     finalRankingComputing: 'Final ranking is being computed. Refresh in a moment.',
     pools: {
       rostersPending: 'Pool rosters will be published before the event starts.',

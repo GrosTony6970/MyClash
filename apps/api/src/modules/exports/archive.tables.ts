@@ -311,6 +311,20 @@ const TABLES = {
     },
   },
 
+  // What the organiser answered about entrants exactly level (0359): the copy's places and seats
+  // stay as they were, and nobody is asked again.
+  level_picks: {
+    key: 'levelPicks',
+    collect: {
+      event: { from: 'tournaments', local: 'tournament_id', include: 'scoring' },
+      tournament: { from: 'tournaments', local: 'tournament_id', include: 'scoring' },
+    },
+    json: [
+      { path: 'groups[].registrationIds[]', map: 'registrations' },
+      { path: 'groups[].teamIds[]', map: 'teams' },
+    ],
+  },
+
   phases: {
     key: 'phases',
     collect: { event: BY_TOURNAMENT, tournament: BY_TOURNAMENT },

@@ -49,7 +49,12 @@ const TOURNAMENT = {
 
 function makeService(seed: Record<string, TableSeed>, frozenResults?: unknown) {
   const supabase = mockSupabase(
-    ...withStampedRules({ tournaments: { rows: [TOURNAMENT] }, audit_log: { rows: [] }, ...seed }),
+    ...withStampedRules({
+      tournaments: { rows: [TOURNAMENT] },
+      audit_log: { rows: [] },
+      level_picks: { rows: [] },
+      ...seed,
+    }),
   );
   const service = new PhasesService(
     supabase as never,

@@ -21,6 +21,10 @@ When the pools are over, click **Auto-populate bracket**. Choose **Overall rank*
 pools) or **By Pool place** (pool by pool: every pool's winner, then every pool's second, and so
 on). MyClash places the fighters in the first round from the pool standings.
 
+**Level at the last place?** Two fighters can be equal on every tie-break, with one place left. MyClash
+never picks one for you: the fill stops and names them. Tick who goes in (let them fight for it first,
+if you like), then click **Save and fill the bracket**.
+
 **By Pool place** keeps two fighters of the same pool apart in the first round, and puts a pool's
 two best in opposite halves of the bracket, whenever it can. If a fighter withdraws, the next
 fighter of her pool moves up, so each pool keeps its share of the places. This happens at the fill

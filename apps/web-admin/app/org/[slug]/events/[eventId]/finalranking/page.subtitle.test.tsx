@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '@myclash/ui';
 import { apiRequest } from '@myclash/api-client';
 import type * as ApiClient from '@myclash/api-client';
-import type { FinalRankingAnswer } from '@myclash/types';
+import type { FinalRankingAnswer, LevelRun } from '@myclash/types';
 import { I18nProvider } from '@/i18n/I18nProvider';
 import FinalRankingPage from './page';
 
@@ -64,13 +64,18 @@ afterEach(() => {
   container.remove();
 });
 
-async function subtitleOf(answer: FinalRankingAnswer, locale: 'en' | 'fr' = 'en') {
+async function subtitleOf(
+  answer: FinalRankingAnswer,
+  locale: 'en' | 'fr' = 'en',
+  runs: LevelRun[] = [],
+) {
   vi.mocked(apiRequest).mockImplementation(async (_base: string, path: string) => {
     if (path === '/api/v1/events/ev1/tournaments') {
       return { ok: true, data: [{ id: 't1', name: 'Sabre' }] } as never;
     }
     if (path === '/api/v1/tournaments/t1/final-ranking') return { ok: true, data: answer } as never;
     if (path === '/api/v1/tournaments/t1/bracket') return { ok: true, data: null } as never;
+    if (path === '/api/v1/tournaments/t1/level-runs') return { ok: true, data: { runs } } as never;
     throw new Error(`unexpected request ${path}`);
   });
   await act(async () => {
@@ -88,6 +93,26 @@ async function subtitleOf(answer: FinalRankingAnswer, locale: 'en' | 'fr' = 'en'
   expect(container.textContent).toContain('Ada');
   return container.querySelector('h1 + p')?.textContent ?? '';
 }
+
+// Ada and Grace are exactly level (operator, 2026-12-27). The page said "appears once the tournament is
+// decided", and nobody would have known what to do.
+it('a ranking that waits for the organiser shows who is level, and no "not decided yet"', async () => {
+  const side = (fighterName: string) => ({
+    entrantId: fighterName,
+    kind: 'individual' as const,
+    fighterName,
+    clubAbbrev: null,
+    colour: null,
+  });
+  const waits = { decided: false, source: null, entries: [], livePhaseId: null };
+  const run: LevelRun = { place: 1, state: 'open', sides: [side('Ada'), side('Grace')] };
+
+  await subtitleOf({ ...waits, waitsForOrganiser: true }, 'en', [run]);
+
+  expect(container.textContent).toContain('Level for place 1');
+  expect(container.textContent).not.toContain('appears once the tournament is decided');
+  expect(container.querySelector('table')).toBeNull();
+});
 
 describe('the line under the final ranking title', () => {
   it('places from the Pools: the last pool round, never a bracket', async () => {

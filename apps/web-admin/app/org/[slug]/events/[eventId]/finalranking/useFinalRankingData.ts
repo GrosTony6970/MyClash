@@ -57,6 +57,7 @@ export function useFinalRankingData(selectedTournament: string): {
   bracket: BracketResponse | null;
   ranking: FinalRankingAnswer | null;
   loading: boolean;
+  reread: () => void;
 } {
   const [bracket, setBracket] = useState<BracketResponse | null>(null);
   const [ranking, setRanking] = useState<FinalRankingAnswer | null>(null);
@@ -99,5 +100,5 @@ export function useFinalRankingData(selectedTournament: string): {
     onFallbackPoll: () => setRefreshKey((k) => k + 1),
   });
 
-  return { bracket, ranking, loading };
+  return { bracket, ranking, loading, reread: () => setRefreshKey((k) => k + 1) };
 }

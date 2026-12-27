@@ -11431,6 +11431,40 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/tournaments/{tournamentId}/level-runs': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Who is exactly level in the final ranking, answered or not (admin+) */
+    get: operations['LevelPicksController_runs'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/tournaments/{tournamentId}/level-picks': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Say who comes first among entrants exactly level (admin+) */
+    post: operations['LevelPicksController_pick'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/me/people/context': {
     parameters: {
       query?: never;
@@ -14764,6 +14798,13 @@ export interface components {
       rating: number;
       comment?: string | null;
       isAttributed?: boolean;
+    };
+    LevelPickDto: {
+      /** @enum {string} */
+      kind: 'seats' | 'places';
+      groups: string[][];
+      /** Format: uuid */
+      poolId?: string | null;
     };
     SiteStatsDto: {
       /**
@@ -31716,6 +31757,56 @@ export interface operations {
     requestBody?: never;
     responses: {
       201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  LevelPicksController_runs: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tournamentId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  LevelPicksController_pick: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tournamentId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['LevelPickDto'];
+      };
+    };
+    responses: {
+      /** @description Saved */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description They are not that run any more (level_run_changed): nothing was saved */
+      409: {
         headers: {
           [name: string]: unknown;
         };

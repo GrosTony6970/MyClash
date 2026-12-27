@@ -51,6 +51,17 @@ describe('the notices of the Tournament day', () => {
     });
   });
 
+  it('the final ranking that waits for the organiser', () => {
+    const title = 'Classement final en attente / Final ranking waits for you';
+    expect(texts.finalPlacesWait('Longsword')).toEqual({
+      title,
+      body:
+        'Longsword est terminé, mais des participants sont exactement à égalité. Dites qui passe devant, ou partagez la place.' +
+        ' / Longsword is over, but some entrants are exactly level. Say who comes first, or share the place.',
+      emailSubject: title,
+    });
+  });
+
   it('a referee change with no known name says "a referee", in each language', () => {
     const change = { unit: 'Pool 2', fightsInIt: false, outcome: 'replaced' as const };
     expect(refereesChanged([{ ...change, leaving: '', taking: '' }]).body).toBe(

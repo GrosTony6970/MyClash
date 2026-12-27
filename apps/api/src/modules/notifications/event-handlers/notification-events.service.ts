@@ -1,4 +1,5 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { announcesOnPublish, asEventKind } from '@myclash/types';
 import { isPublicTournamentEmbed } from '../../../common/auth/competition-visibility';
 import { logReason } from '../../../common/log-reason';
@@ -7,6 +8,7 @@ import { SupabaseService } from '../../supabase/supabase.service';
 import { isWorkshopNews, WORKSHOP_NEWS_EMBED } from '../../workshops/workshop-visibility';
 import { accountEmails } from '../account-emails';
 import * as texts from '../notice-texts/notice-texts';
+import { tellTournamentAdmins } from '../tournament-notice';
 import { dutyMessage, type DutyMessage, groupDuties } from '../../referees/duty-units';
 import { lockMessageOf } from './lock-message';
 import { lockedDuties } from './locked-duties';
@@ -32,6 +34,7 @@ export class NotificationEventsService {
   constructor(
     private readonly supabase: SupabaseService,
     private readonly scheduler: NotificationSchedulerService,
+    @Optional() private readonly config?: ConfigService,
   ) {}
 
   /**
@@ -174,6 +177,25 @@ export class NotificationEventsService {
         });
       }),
     );
+  }
+
+  /**
+   * To the club's admins: the Tournament is over, and its final ranking waits for them (level Fighters).
+   * Not waited for: a send retries for minutes when Redis is down, and a scoring pad may wait on this.
+   */
+  finalPlacesWait(tournamentId: string): void {
+    const deps = {
+      supabase: this.supabase,
+      notifications: this.scheduler,
+      logger: this.logger,
+      domain: this.config?.get<string>('DOMAIN') ?? 'myclash.localhost',
+    };
+    void tellTournamentAdmins(deps, tournamentId, {
+      kind: 'final_places_wait',
+      name: 'The final ranking notice',
+      page: 'finalranking',
+      text: texts.finalPlacesWait,
+    });
   }
 
   /**

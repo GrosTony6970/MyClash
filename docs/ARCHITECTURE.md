@@ -2892,6 +2892,31 @@ once any round has levels (decision 57), and each row says its level (`AcrossRow
 `rankingAfter` also gives `commonRows`, the same Fighters with the levels ignored: what the way back
 "one common table" reads, and the overall table the Standings tab shows for it.
 
+**Entrants exactly level wait for the organiser** (rulings 1868 to 1871). `level_picks` (0359) holds the
+organiser's answers: some entrants in groups, best group first. `seats`: these take the places left in the
+bracket, those do not. `places`: an order, or one group that shares the place. One rule reads them
+(`pickedParts`, `packages/types/src/level-picks.ts`): the newest answer that names everybody of a level run
+speaks for it. So a corrected result that puts somebody else in the run leaves the old answer without
+effect, and MyClash asks again. `rankingAfter`, `overallTable` and the Swiss standings give their rows in
+the answered order; a row nobody answered for is `levelWithAbove`.
+
+- **The bracket's fill** asks who is level at its last seat (`seatTies`, and `swissSeatTies` after a Swiss
+  phase) and refuses with 409 `level_at_cut` and the names. The automatic fill throws the same, so the
+  club's admins get "Bracket not filled". The bracket page asks (`LevelSeatsDialog.tsx`), stores the answer
+  and presses the fill again.
+- **The final places.** `finalPlaces` (`packages/types/src/final-ranking.ts`) finds the runs that neither
+  the bracket nor the Pools part. While one is open, `getFinalRanking` answers `decided: false` with
+  `waitsForOrganiser`, for every reader, the League included. `GET tournaments/:id/level-runs` lists the
+  runs, answered or not, and `POST tournaments/:id/level-picks` takes an answer for a run as the server
+  ranks it now (409 `level_run_changed`); both are for the club's admins, and open on a completed Event. A
+  shared place is one `place` for all, and the next one counts them (1, 1, 3).
+- **Who is told.** `TournamentCompletionService` asks "do the places wait?" when a Tournament ends or is
+  corrected (`askPlacesOf`: the placement service hands it the question, since its module reaches this one).
+  When they do, the club's admins get `final_places_wait`, and the Fighters get "Results published" only
+  after the last answer. A League of an Event that is over is scored again after an answer.
+- **Not asked:** with no Pools, those who lost in one round have no rank to be level on; their names order
+  them. The draw of a pool round takes its picks in its own call (§11quater.1).
+
 Every reader takes this order from `PoolRoundsService.rankingAfter`: who goes on (`roundCut`), the
 bracket's seats (`lastRoundSeeds`, `lastRoundPools`; §11sexies), the final places
 (`TournamentPlacementService`, so both final ranking pages, the League, the careers, the
@@ -5509,8 +5534,8 @@ drawn again.
   outside the part's set out. The Upper level first (by the way back of the round before: the
   Upper Fighters alone, both levels by their seats, or the common order), then the next round's
   Lower level from those left. Each part has its own tie line: `tiePicks` holds one pick per part,
-  and the 409 names the waiting part's ties, so Marie picks line by line. The cut lines and the
-  bracket take the order and never wait (`wait: false`). Prepare and Draw size and draw each
+  and the 409 names the waiting part's ties, so Marie picks line by line. The cut lines take the
+  order and never wait (`wait: false`); the bracket's fill asks first (§7.5, `seatTies`). Prepare and Draw size and draw each
   level apart (`lower` sizes, `drawTier`); a round with levels refuses Add Pool (`round_has_tiers`)
   and a draw on Pools prepared without levels (`round_tiers_not_prepared`). `write_pool_round`
   refuses a Pool or bout id that is not the round's own (0319).

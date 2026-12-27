@@ -10,9 +10,14 @@
  * A side is a Fighter's Registration or a team (ADR-022): every key here is a side key
  * (`sideKey`), the Registration id or the team id, so a team bracket ranks its teams.
  *
+ * Two sides that only their names part are never parted in silence (operator, 2026-12-27): the
+ * organiser says who comes first, or that they share the place (`LevelPick`). Until then the places
+ * are open (`levelRuns`), and the API shows no final ranking.
+ *
  * Pure: no React, no I/O.
  */
 
+import { pickedParts, type LevelPick } from './level-picks';
 import type { BracketSideWire, BracketSlotWire } from './bracket-side';
 
 /**
@@ -49,8 +54,8 @@ export interface PoolEntry {
   poolScore: number | null;
   /**
    * Her place in the Pool standings, tie-breaks included (decision 40): the ranking over the pool
-   * rounds. Null when she has none (no Pools). It orders those who never reached the bracket and
-   * those who lost in one bracket round.
+   * rounds. Entrants exactly level have the SAME rank. Null when she has none (no Pools). It orders
+   * those who never reached the bracket and those who lost in one bracket round.
    */
   poolRank: number | null;
 }
@@ -79,9 +84,9 @@ export interface RankingBracketShape {
    * third branch rather than reading slots. It belongs in this union because
    * every caller derives the value from `phases.type` and the alternative was
    * coercing it to `single_elim`, which silently produced a bracket ordering
-   * for a phase with no bracket.
+   * for a phase with no bracket. `pools` is the same absence: the last pool round decides.
    */
-  phaseType: 'single_elim' | 'double_elim' | 'swiss';
+  phaseType: 'single_elim' | 'double_elim' | 'swiss' | 'pools';
   wbRounds?: number | null;
   lbRounds?: number | null;
   /**
@@ -142,6 +147,21 @@ export interface FinalRankingAnswer {
    * Swiss phase's, else the last pool round's; null with none.
    */
   livePhaseId: string | null;
+  /**
+   * Everything is fought, and some sides are exactly level: the organiser says who comes first, or
+   * that they share the place, and the ranking is decided then. Absent when nothing waits.
+   */
+  waitsForOrganiser?: true;
+}
+
+/**
+ * Sides exactly level for `place` and the places after it: `open` while the organiser did not answer
+ * for all of them, else in the order they picked (`ordered`) or on one place (`shared`).
+ */
+export interface LevelRun {
+  place: number;
+  sides: Side[];
+  state: 'open' | 'ordered' | 'shared';
 }
 
 /** One ranked side: what a ranking entry says of the Fighter or the team. */
@@ -177,11 +197,17 @@ export function winnerLoser(slot: RankingSlot): { winner: Side; loser: Side } | 
 /** Shared accumulator: assigns place numbers and dedupes by side key. */
 export class Ranking {
   readonly entries: FinalRankingEntry[] = [];
+  /** Every run of level sides, answered or not, best place first. */
+  readonly levelRuns: LevelRun[] = [];
   private readonly placed = new Set<string>();
   private readonly poolScoreByEntrant = new Map<string, number>();
   private readonly poolRankByEntrant = new Map<string, number>();
 
-  constructor(poolEntries: PoolEntry[]) {
+  constructor(
+    poolEntries: PoolEntry[],
+    /** Newest first. */
+    private readonly picks: readonly LevelPick[] = [],
+  ) {
     for (const e of poolEntries) {
       if (e.poolScore !== null && Number.isFinite(e.poolScore)) {
         this.poolScoreByEntrant.set(e.entrantId, e.poolScore);
@@ -206,10 +232,11 @@ export class Ranking {
     side: Side,
     resultKind: FinalRankingResultKind,
     extra: Pick<FinalRankingEntry, 'eliminationRound' | 'bracketSection'> = {},
+    place = this.entries.length + 1,
   ): void {
     if (this.placed.has(side.entrantId)) return;
     this.entries.push({
-      place: this.entries.length + 1,
+      place,
       entrantId: side.entrantId,
       kind: side.kind,
       fighterName: side.fighterName,
@@ -236,6 +263,48 @@ export class Ranking {
   };
 
   /**
+   * Place sides that nothing but the Pool standings parts: the losers of one round, those who never
+   * reached the bracket. Sides level there too take the organiser's answer: an order, or one place
+   * for all; with none they are placed together for now, and the run is open. `kindOf`: how somebody at that place finished.
+   */
+  pushGroup(
+    sides: readonly Side[],
+    kindOf: (place: number) => FinalRankingResultKind,
+    extra: Pick<FinalRankingEntry, 'eliminationRound' | 'bracketSection'> = {},
+  ): void {
+    const left = sides.filter((side) => !this.placed.has(side.entrantId)).sort(this.byPoolOrder);
+    for (const run of this.runsOf(left)) {
+      const byId = new Map(run.map((side) => [side.entrantId, side]));
+      const parts = pickedParts([...byId.keys()], this.picks);
+      if (run.length > 1) {
+        const open = parts.some((part) => part.entrantIds.length > 1 && !part.shared);
+        this.levelRuns.push({
+          place: this.entries.length + 1,
+          sides: parts.flatMap((part) => part.entrantIds.map((id) => byId.get(id)!)),
+          state: open ? 'open' : parts.length > 1 ? 'ordered' : 'shared',
+        });
+      }
+      for (const { entrantIds } of parts) {
+        const place = this.entries.length + 1;
+        for (const id of entrantIds) this.push(byId.get(id)!, kindOf(place), extra, place);
+      }
+    }
+  }
+
+  /** Sorted sides, those with one Pool rank together. With no Pools nobody has a rank: each alone. */
+  private runsOf(sorted: readonly Side[]): Side[][] {
+    const runs: Side[][] = [];
+    for (const side of sorted) {
+      const rank = this.poolRankOf(side.entrantId);
+      const above = runs.at(-1)?.[0];
+      if (above && rank !== null && rank === this.poolRankOf(above.entrantId)) {
+        runs.at(-1)!.push(side);
+      } else runs.push([side]);
+    }
+    return runs;
+  }
+
+  /**
    * Push one round's worth of losers. `podiumKinds` lets double-elim mark the
    * LB-final and LB-semi losers as 3rd/4th, which is what those placings are.
    */
@@ -244,16 +313,8 @@ export class Ranking {
     extra: Pick<FinalRankingEntry, 'eliminationRound' | 'bracketSection'>,
     podiumKinds = false,
   ): void {
-    for (const side of [...losers].sort(this.byPoolOrder)) {
-      const nextPlace = this.entries.length + 1;
-      const kind: FinalRankingResultKind =
-        podiumKinds && nextPlace === 3
-          ? 'third'
-          : podiumKinds && nextPlace === 4
-            ? 'fourth'
-            : 'round';
-      this.push(side, kind, extra);
-    }
+    const podium = (place: number) => (place === 3 ? 'third' : place === 4 ? 'fourth' : 'round');
+    this.pushGroup(losers, podiumKinds ? podium : () => 'round', extra);
   }
 }
 

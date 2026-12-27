@@ -32,6 +32,10 @@ export const notices = {
     title: 'Résultats publiés',
     body: '{tournament} : les résultats sont publiés.',
   },
+  finalPlacesWait: {
+    title: 'Classement final en attente',
+    body: '{tournament} est terminé, mais des participants sont exactement à égalité. Dites qui passe devant, ou partagez la place.',
+  },
   bracketNotFilled: {
     title: 'Tableau non rempli',
     body: "Le tableau de {tournament} n'a pas pu être rempli. Appuyez sur « Remplir le tableau » pour le terminer.",

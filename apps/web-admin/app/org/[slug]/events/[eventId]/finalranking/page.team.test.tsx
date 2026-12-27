@@ -106,6 +106,7 @@ function serve(kind: 'team' | 'individual') {
         livePhaseId: 'ph1',
       },
     };
+    if (path.endsWith('/level-runs')) return { ok: true, data: { runs: [] } } as never;
     if (!(path in answers)) throw new Error(`unexpected request ${path}`);
     return { ok: true, data: answers[path] } as never;
   });
@@ -237,6 +238,7 @@ describe('Final ranking of a team Tournament', () => {
           livePhaseId: 'pool-phase-2',
         },
       };
+      if (path.endsWith('/level-runs')) return { ok: true, data: { runs: [] } } as never;
       if (!(path in answers)) throw new Error(`unexpected request ${path}`);
       return { ok: true, data: answers[path] } as never;
     });

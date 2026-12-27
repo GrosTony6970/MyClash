@@ -160,6 +160,7 @@ const CHECKS: Record<NotificationKind, Check | null> = {
   pool_round_drawn: null,
   // To the organisers of their own Event, draft and test Events included: nothing to check.
   bracket_not_filled: null,
+  final_places_wait: null,
   referee_replaced: null,
   // Checked when queued (`referee-change-notice.ts`): the duty's row is gone when this is sent.
   referee_duty_removed: null,

@@ -30,6 +30,7 @@ import {
   type ExportRow,
   type RankingHeaders,
 } from './final-ranking-export';
+import { LevelRuns } from './LevelRuns';
 import { useFinalRankingData } from './useFinalRankingData';
 import { useI18n } from '@myclash/next-i18n/client';
 import { apiRequest } from '@myclash/api-client';
@@ -73,7 +74,7 @@ export default function FinalRankingPage() {
     return () => controller.abort();
   }, [eventId]);
 
-  const { bracket, ranking: answer, loading } = useFinalRankingData(selectedTournament);
+  const { bracket, ranking: answer, loading, reread } = useFinalRankingData(selectedTournament);
 
   const maxRound = useMemo(
     () => (bracket?.slots ?? []).reduce((m, s) => Math.max(m, s.round), 0),
@@ -207,9 +208,17 @@ export default function FinalRankingPage() {
         </nav>
       )}
 
+      {!loading && answer && (
+        <LevelRuns
+          key={selectedTournament}
+          tournamentId={selectedTournament}
+          answer={answer}
+          onAnswered={reread}
+        />
+      )}
       {loading ? (
         <p className="text-sm text-muted">{t('organizer.finalRanking.loading')}</p>
-      ) : ranking.length === 0 ? (
+      ) : answer?.waitsForOrganiser ? null : ranking.length === 0 ? (
         <div className="rounded-xl border-2 border-dashed border-border py-16 text-center">
           <p className="text-sm text-muted">{t('organizer.finalRanking.emptyRanking')}</p>
         </div>

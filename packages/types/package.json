@@ -241,6 +241,10 @@
     "./word-keys": {
       "types": "./dist/word-keys.d.ts",
       "default": "./dist/word-keys.js"
+    },
+    "./level-picks": {
+      "types": "./dist/level-picks.d.ts",
+      "default": "./dist/level-picks.js"
     }
   },
   "scripts": {

@@ -62,6 +62,7 @@ export const bout = (
 
 export const build = (over: Record<string, unknown> = {}) => {
   const supabase = mockSupabase({
+    level_picks: { rows: [] },
     tournaments: {
       rows: [
         {

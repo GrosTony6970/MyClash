@@ -133,12 +133,14 @@ function seeded(
   fought2 = true,
   tiered = false,
   kind: Kind = 'individual',
+  picks: SupabaseRow[] = [],
 ) {
   const two = round2DrawnAt !== 'none';
   const round2Pools = tiered ? LEVELS.pools : [pool('pool-3', 'r2', 2, ['chloe', 'anna'])];
   const rows = (table: string, list: SupabaseRow[]) =>
     kind === 'team' ? list.map((row) => asTeams(table, row)) : list;
   return mockSupabase({
+    level_picks: { rows: picks },
     tournaments: { rows: [tournamentRow(format, kind)] },
     phases: {
       rows: [
@@ -183,8 +185,9 @@ export function roundsWorld(
   fought2 = true,
   tiered = false,
   kind: Kind = 'individual',
+  picks: SupabaseRow[] = [],
 ) {
-  const supabase = seeded(round2DrawnAt, format, open, fought2, tiered, kind);
+  const supabase = seeded(round2DrawnAt, format, open, fought2, tiered, kind, picks);
   const service = new PoolStandingsService(supabase as never, resolver as never);
   return {
     supabase,

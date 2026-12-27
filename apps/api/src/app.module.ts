@@ -58,6 +58,7 @@ import { OrganizerChatModule } from './modules/organizer-chat/organizer-chat.mod
 import { GeneratedContentModule } from './modules/generated-content/generated-content.module';
 import { TournamentQueryModule } from './modules/tournament-query/tournament-query.module';
 import { PoolStandingsModule } from './modules/pool-standings/pool-standings.module';
+import { LevelPicksModule } from './modules/level-picks/level-picks.module';
 import { PeopleContextModule } from './modules/people-context/people-context.module';
 import { SiteStatsModule } from './modules/site-stats/site-stats.module';
 import { PhotosModule } from './modules/photos/photos.module';
@@ -139,6 +140,7 @@ import { throttlerOptions } from './common/throttling/throttler-options';
     RulesetRegistryModule,
     RulesetsModule,
     PoolStandingsModule,
+    LevelPicksModule,
     PeopleContextModule,
     SiteStatsModule,
     PhotosModule,

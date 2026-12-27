@@ -3,6 +3,7 @@ import type { Exchange, RankingRule, StandingsColumn } from '@myclash/rulesets';
 import { SupabaseService } from '../supabase/supabase.service';
 // Value import ON PURPOSE — `import type` erases the DI metadata Nest needs.
 import { RulesetResolver } from '../matches/ruleset-resolver.service';
+import { levelPicksOf } from '../pool-standings/level-picks-store';
 import { computeStandingsRows, type StandingsMember } from '../pool-standings/compute-rows';
 import { applyRanking, type StandingsRow } from '@myclash/rules/results';
 import type { SwissConfig } from './dto/swiss-config.dto';
@@ -23,6 +24,7 @@ import {
   type SwissOutcome,
   type SwissResultRecord,
 } from '@myclash/rules/results';
+import { withLevels, withPicks } from '@myclash/types/level-picks';
 import type { SwissStandingsWireRow } from '@myclash/types/pool-standings';
 
 export interface SwissStandingsRow extends StandingsRow {
@@ -130,7 +132,10 @@ export class SwissStandingsService {
       roundsCompleted: rounds.filter((r) => r.status === 'completed').length,
       roundCount: config.roundCount,
       finalized: config.finalized ?? null,
-      rows: this.rankWithHeadToHead(rows, chain, records),
+      rows: withPicks(
+        withLevels(this.rankWithHeadToHead(rows, chain, records)),
+        await levelPicksOf(this.supabase.service, context.tournamentId),
+      ),
     };
   }
 

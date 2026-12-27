@@ -107,6 +107,8 @@ export interface Setup {
   size: number;
   /** The overall standings, best first (each a rank of its own). */
   field?: readonly string[];
+  /** Who is exactly level with the one above in the overall standings. */
+  level?: string;
   /** Each Pool's rows, best first: a fill by overall rank (default) or by Pool place reads them. */
   pools?: readonly (readonly string[])[];
   /** What the slots hold now, in seed order; nobody seated by default. */
@@ -250,14 +252,19 @@ const hemaRatingsOf = (field: readonly string[]) => ({
 });
 
 /** The Swiss standings, over and ranked in field order. */
-const swissOf = (field: readonly string[]) => ({
+const swissOf = (field: readonly string[], level?: string) => ({
   getSwissStandings: vi.fn(() =>
     Promise.resolve({
       phaseId: 'swiss-1',
       finalized: true,
       roundCount: 3,
       roundsCompleted: 3,
-      rows: field.map((id, i) => ({ rank: i + 1, entrantId: id, displayName: id })),
+      rows: field.map((id, i) => ({
+        rank: i + 1,
+        entrantId: id,
+        displayName: id,
+        levelWithAbove: id === level,
+      })),
     }),
   ),
 });
@@ -269,7 +276,12 @@ export function poolRoundsFor(field: readonly string[], setup: Setup) {
     ids,
     status: setup.poolsOpen ? ('in_progress' as const) : ('completed' as const),
   }));
-  return poolRoundsOf(oneRoundAfter(field, pools));
+  const after = oneRoundAfter(field, pools);
+  const rows = after.rows.map((row) => ({
+    ...row,
+    levelWithAbove: row.entrantId === setup.level,
+  }));
+  return poolRoundsOf({ ...after, rows, commonRows: rows });
 }
 
 /**
@@ -332,7 +344,7 @@ export function seedingWorld(setup: Setup) {
     orgs as never,
     { advanceByeSlots: vi.fn(() => Promise.resolve(false)) } as never,
     poolRounds as never,
-    setup.strategy === 'by-swiss-rank' ? (swissOf(field) as never) : undefined,
+    setup.strategy === 'by-swiss-rank' ? (swissOf(field, setup.level) as never) : undefined,
   );
   return { db, service, poolRounds };
 }

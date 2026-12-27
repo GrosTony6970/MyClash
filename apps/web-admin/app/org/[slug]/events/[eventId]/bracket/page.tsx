@@ -52,6 +52,7 @@ import { diffRoleAssignments } from './diff-role-assignments';
 import { seedingDriftBanner, type SeedingDrift } from './seeding-drift-banner';
 import { countPlayedMatches } from './regenerate-impact';
 import { deriveDoubleElimPodium } from './derive-de-podium';
+import { LevelSeatsDialog, levelTiesOf, type LevelTie } from './LevelSeatsDialog';
 import { slotFromMatchRow, type IncomingMatchRow } from './slot-from-match-row';
 import {
   DoubleElimPodiumOptions,
@@ -142,14 +143,6 @@ interface BracketResult {
   /** The first-round places that hold nobody once a fill has run (Call 12); 0 before. */
   emptySeats?: number;
 }
-
-/**
- * A fill's warnings (the API's `SeedingWarning`). The page draws the empty places from the bracket
- * read, which it re-reads after the fill, so the fill's own `places-empty` is not read.
- */
-type SeedingWarning =
-  | { code: 'tied-at-cut'; fighters: string[]; ranks: number[] }
-  | { code: 'places-empty'; count: number };
 
 interface OverrideModalState {
   slotId: string;
@@ -452,7 +445,8 @@ export default function BracketPage() {
    * qualified was arbitrary. Rendered beside the success line, not instead of
    * it: the bracket is seeded either way.
    */
-  const [populateWarning, setPopulateWarning] = useState<string | null>(null);
+  /** Entrants level at the last seat stopped a fill or a reseed; `again` presses it once answered. */
+  const [levelAsk, setLevelAsk] = useState<{ ties: LevelTie[]; again: () => void } | null>(null);
   // Confirm dialog state for the "no pool phase → registration seed
   // fallback" path. The BE happily seeds from registration order in
   // this case, but the operator might have expected pool standings to
@@ -825,12 +819,13 @@ export default function BracketPage() {
       // as "from pool standings".
       const r = await apiRequest<{
         source?: 'pool-standings' | 'swiss-standings' | 'registration-seed' | 'rating' | 'random';
-        warnings?: SeedingWarning[];
       }>(apiUrl, `/api/v1/tournaments/${selectedTournament}/populate-bracket`, {
         method: 'POST',
         body: { seedingMode: populateMode },
       });
       if (!r.ok) {
+        const ties = levelTiesOf(r);
+        if (ties) return setLevelAsk({ ties, again: () => void populateBracket() });
         // A strategy the Tournament's kind refuses (a team has no rating yet), the Pools gate's
         // two 409s (a Pool still running, no Pool result yet: the operator needs to know which one
         // fired), and the 400 codes of a seeding that cannot run yet (by Swiss rank with no Swiss
@@ -856,14 +851,6 @@ export default function BracketPage() {
                 ? 'organizer.bracket.autoPopulateSuccessFromSwiss'
                 : 'organizer.bracket.autoPopulateSuccess';
       setPopulateMessage(t(successKey));
-      // Named fighters, not ranks: "extend the tiebreak chain or run a barrage"
-      // is only actionable if the organiser knows who is tied.
-      const tied = (result.warnings ?? []).find((warning) => warning.code === 'tied-at-cut');
-      setPopulateWarning(
-        tied
-          ? t('organizer.bracket.seedingTiedAtCut', { fighters: tied.fighters.join(', ') })
-          : null,
-      );
       refreshBracket();
     } finally {
       setPopulating(false);
@@ -1055,6 +1042,8 @@ export default function BracketPage() {
         body: { strategy: reseedStrategy },
       });
       if (!r.ok) {
+        const ties = levelTiesOf(r);
+        if (ties) return setLevelAsk({ ties, again: () => void submitReseed() });
         // A 409 names the state: a Round 1 bout has started, so a reseed would rewrite a played
         // draw. A strategy the Tournament's kind refuses, and the fill's Pools gate (the reseed is
         // a fill, ruling 1391), are 409s too, and not a started Round 1. The fill's 400 codes of a
@@ -1574,11 +1563,6 @@ export default function BracketPage() {
                     {populateMessage}
                   </span>
                 )}
-                {populateWarning && (
-                  <span role="status" className="text-xs text-warning">
-                    {populateWarning}
-                  </span>
-                )}
               </div>
             </div>
             {bracket.phaseType === 'double_elim' && (
@@ -1653,6 +1637,18 @@ export default function BracketPage() {
           onCancel={() => setShowForceConfirm(false)}
           onYes={() => void generate(true)}
         />
+        {levelAsk && (
+          <LevelSeatsDialog
+            key={levelAsk.ties.map((tie) => tie.entrantIds.join()).join(' ')}
+            tournamentId={selectedTournament}
+            ties={levelAsk.ties}
+            onClose={() => setLevelAsk(null)}
+            onStored={() => {
+              setLevelAsk(null);
+              levelAsk.again();
+            }}
+          />
+        )}
         <FoughtBoutsConfirm
           ask={foughtAsk}
           onCancel={() => setFoughtAsk(null)}

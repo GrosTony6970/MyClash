@@ -96,7 +96,9 @@ export function FinalRankingTab({
   if (!answer.decided || ranking.length === 0) {
     return (
       <div className="rounded-xl border border-dashed border-border bg-surface p-8 text-center text-sm text-muted">
-        {t('publicApp.tournament.finalRankingPending')}
+        {answer.waitsForOrganiser
+          ? t('publicApp.tournament.finalRankingWaits')
+          : t('publicApp.tournament.finalRankingPending')}
       </div>
     );
   }

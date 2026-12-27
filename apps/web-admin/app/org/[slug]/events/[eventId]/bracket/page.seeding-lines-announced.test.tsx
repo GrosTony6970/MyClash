@@ -12,7 +12,7 @@ import { bracket, serve, server } from './page.populate-choice.fixtures';
  * The bracket page's seeding lines are announced to a screen reader (slice 10, S10 review Minor 1).
  * Each line appears on its own, after a read or a click: the places a fill left empty, the drift
  * headline, the "Pools have not finished" notice, and the fill's own answer (its success and its
- * tied-at-cut warning). Each is a status, as `PageAlert` draws a success: a reader hears it without
+ * level Fighters' question). Each is a status, as `PageAlert` draws a success: a reader hears it without
  * moving there.
  */
 
@@ -141,25 +141,66 @@ describe("the bracket page's seeding lines are statuses (S10 review Minor 1)", (
     expect(lineSaying('Bracket populated from pool standings').getAttribute('role')).toBe('status');
   });
 
-  it("the fill's warning: fighters tied at the cut", async () => {
+  // Ana and Lea are 4th and 5th, level on every tie-break, for a bracket of 4 (operator, 2026-12-25).
+  // The fill stops and asks; the alphabet gave Ana the seat, with a line that said so afterwards.
+  it('the fill that stops on two level Fighters: Lea is picked, and it is pressed again', async () => {
     server.saved = { t1: bracket('overall') };
     const served = vi.mocked(apiRequest).getMockImplementation()!;
-    vi.mocked(apiRequest).mockImplementation(async (base, path, init) =>
-      path.endsWith('/populate-bracket')
-        ? ({
-            ok: true,
-            data: {
-              source: 'pool-standings',
-              warnings: [{ code: 'tied-at-cut', fighters: ['Ana', 'Lea'], ranks: [4, 5] }],
-            },
-          } as never)
-        : served(base, path, init),
-    );
+    const tie = {
+      into: 'upper',
+      part: 0,
+      poolId: null,
+      poolName: null,
+      places: 1,
+      entrantIds: ['reg-ana', 'reg-lea'],
+      names: ['Ana', 'Lea'],
+      clubs: [null, null],
+    };
+    const refused = {
+      ok: false,
+      kind: 'http',
+      status: 409,
+      detail: 'level',
+      code: 'level_at_cut',
+      details: { ties: [tie] },
+      validationErrors: null,
+    };
+    const posts: Array<[string, unknown]> = [];
+    vi.mocked(apiRequest).mockImplementation(async (base, path, init) => {
+      if (init?.method !== 'POST') return served(base, path, init);
+      const what = path.split('/').at(-1)!;
+      posts.push([what, init.body]);
+      const answered = posts.some(([each]) => each === 'level-picks');
+      return (
+        what === 'populate-bracket' && !answered
+          ? refused
+          : { ok: true, data: { source: 'pool-standings', warnings: [] } }
+      ) as never;
+    });
     await openPage();
     await fill();
-    const warning = lineSaying(
-      'Tied on every configured tiebreak: Ana, Lea. Which of them qualified was arbitrary — extend the tiebreak chain or run a barrage if that matters.',
-    );
-    expect(warning.getAttribute('role')).toBe('status');
+
+    const dialog = document.querySelector('[role="dialog"]')!;
+    expect(dialog.textContent).toContain('Who takes the last places?');
+    const save = [...dialog.querySelectorAll('button')].find(
+      (each) => each.textContent === 'Save and fill the bracket',
+    )!;
+    expect(save.disabled).toBe(true);
+    const lea = [...dialog.querySelectorAll('label')].find((each) => each.textContent === 'Lea')!;
+    await act(async () => lea.querySelector('input')!.click());
+    await act(async () => save.click());
+
+    expect(posts.map(([what]) => what)).toEqual([
+      'populate-bracket',
+      'level-picks',
+      'populate-bracket',
+    ]);
+    expect(posts[1]![1]).toEqual({
+      kind: 'seats',
+      groups: [['reg-lea'], ['reg-ana']],
+      poolId: null,
+    });
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(lineSaying('Bracket populated from pool standings').getAttribute('role')).toBe('status');
   });
 });

@@ -10,6 +10,7 @@ import type { RankingAfter } from '../pool-standings/pool-rounds.service';
 import { bracketTakesUpperOnly } from './entrant-reads';
 import { seatByPoolPlace, seatRankingInTiers, type OutTiers } from './out-entrants';
 import { isDrawn, phaseOfRound } from './pool-phases';
+import { tieWords, type TieWords } from './pool-rounds/round-cut';
 
 /**
  * What a bracket seeds from when its Tournament has Pools (S2 part 2; spec, calls 2 and 11): the
@@ -19,8 +20,8 @@ import { isDrawn, phaseOfRound } from './pool-phases';
  *
  * A last round with levels (S2 part 3, Task 10) seeds by its way back (`stepField`, the bracket's
  * seats as the next step): places only, the Upper Fighters alone; seats, the Upper Fighters then
- * the best Lower ones at the last seeds; one common table, its order. The fill never waits for a
- * tie (`wait: false`, as today), and a Fighter out is left to `seatRankingInTiers` (rulings 1364,
+ * the best Lower ones at the last seeds; one common table, its order. Level at the last seat, the
+ * fill waits for the organiser (`seatTies`; operator, 2026-12-25), and a Fighter out is left to `seatRankingInTiers` (rulings 1364,
  * 1365): she is in the order, the tiers replace her. With seats, by a Fighter of her own level
  * (ruling 61, `seatsByLevel`).
  */
@@ -64,6 +65,32 @@ function seedingPools<P extends LastRound['byPool'][number]>(after: {
 }): P[] {
   const upperOnly = bracketTakesUpperOnly(after.format);
   return after.byPool.filter((pool) => !upperOnly || pool.tier === 'upper');
+}
+
+/**
+ * Who is level at the last bracket seat, with no answer from the organiser: the fill stops there. The
+ * parts are read as a pool round's draw reads them (`stepField`), the seats as the next step. An
+ * entrant out who may give her seat (`movable`) is no candidate.
+ */
+export function seatTies(
+  after: RankingAfter,
+  ask: { seatCount: number; seedingMode: 'overall' | 'by-pool-place' },
+  movable: OutTiers,
+): TieWords[] {
+  const cutBefore = after.rows.filter((row) => row.lastRound !== after.round);
+  const field = stepField({
+    order: after.rows,
+    commonOrder: after.commonRows,
+    byPool: after.byPool,
+    back: backOf(after),
+    next: { goOn: ask.seatCount, by: ask.seedingMode },
+    out: new Set([
+      ...cutBefore.map((row) => row.entrantId),
+      ...movable.madeWith,
+      ...movable.outBefore,
+    ]),
+  });
+  return tieWords(after, field);
 }
 
 /** The last round's Fighters, best first, ranked 1…n among them: the overall seeds' order. */

@@ -14,7 +14,7 @@
  * - then the next step's Lower level, from those no part took: Upper left first, then Lower left
  *   (with no levels, or one common table, all at once).
  * Ties are decided line by line (call 3): a part with a tie and no pick stops the read; its ties
- * wait for their pick, and later parts are not read. The bracket never waits (`wait: false`).
+ * wait for their pick, and later parts are not read. A bracket's fill asks who is level first, then reads with `wait: false`.
  */
 import type { GoOnBy, PoolTier, WayBack } from '../pool-rounds';
 import {
@@ -39,7 +39,7 @@ export interface StepInput {
   out: ReadonlySet<string>;
   /** One pick per part read, in part order; a part without a tie takes `[]`. */
   picks?: ReadonlyArray<readonly string[]>;
-  /** The bracket: never wait; a tie takes the order (`provisional`). */
+  /** False: never wait; a tie takes the order (`provisional`). */
   wait?: boolean;
 }
 

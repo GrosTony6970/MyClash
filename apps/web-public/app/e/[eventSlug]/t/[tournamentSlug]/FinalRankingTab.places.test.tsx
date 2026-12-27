@@ -69,6 +69,14 @@ describe('the public final ranking', () => {
     );
   });
 
+  // Two are exactly level: every match is complete, so "once every match is complete" is untrue.
+  it('says that it waits for the organiser when entrants are exactly level', async () => {
+    const waits = { decided: false, source: null, entries: [], waitsForOrganiser: true };
+    await draw({ ...waits, livePhaseId: null });
+    expect(container.querySelector('tbody')).toBeNull();
+    expect(container.textContent).toContain('once the organiser has said who comes first');
+  });
+
   it('says the ranking is not ready while the Tournament is not decided', async () => {
     await draw({ decided: false, source: null, entries: [], livePhaseId: null });
     expect(container.querySelector('tbody')).toBeNull();

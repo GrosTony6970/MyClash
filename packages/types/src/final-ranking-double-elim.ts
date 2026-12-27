@@ -22,8 +22,8 @@
  *                 3rd, LB semi loser is 4th) — no special-casing needed.
  *     BRONZE mode the bronze match's winner and loser. With `bronzeMatch:
  *                 false` the repechage stopped a round early, so it is the two
- *                 surviving winners of the last losers round, separated by pool
- *                 score. Never a shared third place.
+ *                 surviving winners of the last losers round, separated by the
+ *                 Pool standings. They share third only when the organiser says so.
  *
  *   then  eliminated by LOSING IN THE LOSERS BRACKET, deepest LB round first.
  *
@@ -126,9 +126,7 @@ function placeBronzePodium(slots: RankingSlot[], layout: DoubleElimLayout, r: Ra
     const wl = winnerLoser(slot);
     if (wl) survivors.push(wl.winner);
   }
-  for (const side of survivors.sort(r.byPoolOrder)) {
-    r.push(side, r.entries.length === 2 ? 'third' : 'fourth');
-  }
+  r.pushGroup(survivors, (place) => (place === 3 ? 'third' : 'fourth'));
 }
 
 /** Losers-bracket exits, deepest round first. */
@@ -179,8 +177,6 @@ export function orderDoubleElim(
     slots.filter((s) => s.round === 0),
     r,
   );
-  for (const side of (playIn.get(0) ?? []).sort(r.byPoolOrder)) {
-    r.push(side, 'round', { eliminationRound: 0, bracketSection: 'PLAYIN' });
-  }
+  r.pushRound(playIn.get(0) ?? [], { eliminationRound: 0, bracketSection: 'PLAYIN' });
   return true;
 }

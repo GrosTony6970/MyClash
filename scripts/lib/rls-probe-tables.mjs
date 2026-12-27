@@ -81,6 +81,13 @@ export const VERDICTS = [
     visible: [],
     hidden: ['5c400000-0000-4000-8000-00000000000a'],
   },
+  // What an organiser answered about level Fighters has no rule (0359).
+  {
+    table: 'level_picks',
+    key: 'id',
+    visible: [],
+    hidden: ['1e7e0000-0000-4000-8000-00000000000a'],
+  },
   // A note that a name entered a bout has no rule (0311): hidden even for a public bout.
   {
     table: 'bout_name_arrivals',
@@ -377,6 +384,8 @@ export const API_ONLY_WRITES = [
   { table: 'referee_duty_changes', key: 'id', row: 'dc400000-0000-4000-8000-00000000000a' },
   // A change of the plan, whose rows an Undo writes back (0357).
   { table: 'schedule_changes', key: 'id', row: '5c400000-0000-4000-8000-00000000000a' },
+  // An answer about level Fighters, which gives a bracket seat or a medal (0359).
+  { table: 'level_picks', key: 'id', row: '1e7e0000-0000-4000-8000-00000000000a' },
   // A name that entered a bout, which takes a referee off a duty (0311).
   { table: 'bout_name_arrivals', key: 'id', row: 'a4400000-0000-4000-8000-00000000000a' },
 ];

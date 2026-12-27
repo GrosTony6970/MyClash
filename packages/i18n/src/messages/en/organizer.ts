@@ -2894,10 +2894,16 @@ export const organizer = {
     autoPopulateSuccessFromRating: 'Bracket populated from HEMA ratings',
     autoPopulateSuccessFromRandom: 'Bracket populated from a random draw',
     autoPopulateSuccessFromSwiss: 'Bracket populated from the Swiss standings',
-    // Names the fighters, not their ranks: "extend the chain or run a barrage"
-    // is only actionable if the organiser knows who is tied.
-    seedingTiedAtCut:
-      'Tied on every configured tiebreak: {fighters}. Which of them qualified was arbitrary — extend the tiebreak chain or run a barrage if that matters.',
+    // Level on every tie-break at the last seat: the fill stops and asks who takes it.
+    levelSeats: {
+      title: 'Who takes the last places?',
+      description:
+        'They are exactly level, on every tie-break. Pick who goes into the bracket; you can let them fight for it first. MyClash then fills the bracket.',
+      save: 'Save and fill the bracket',
+      changed:
+        'A result changed meanwhile: they are not level any more. Close, and fill the bracket again.',
+      failed: 'The answer was not saved.',
+    },
     // The bracket read's count of first-round places a fill left empty (no plural form: the
     // count follows a colon).
     placesEmpty:
@@ -4054,6 +4060,24 @@ export const organizer = {
     loading: 'Loading…',
     emptyRanking:
       'The final ranking appears once the tournament is decided: its bracket played, or with no bracket, its last pool round over.',
+    // Entrants level on every tie-break: the organiser says who comes first, down to the last place.
+    level: {
+      title: 'Exactly level',
+      waits:
+        'Everything is fought, but these are level on every tie-break. Say who comes first, or that they share the place. Until you answered for all of them, nobody sees a final ranking, and a League counts nothing.',
+      adminOnly:
+        'Everything is fought, but some entrants are exactly level. An admin of the club must say who comes first; the final ranking shows then.',
+      loadFailed: 'We could not read who is level. Reload the page.',
+      fromPlace: 'Level for place {place}',
+      stateShared: 'they share the place',
+      stateOrdered: 'in the order you gave',
+      moveUp: 'Move {name} up',
+      saveOrder: 'Save this order',
+      share: 'They share place {place}',
+      change: 'Change the answer',
+      changed: 'A result changed meanwhile: they are not level any more. The list is read again.',
+      failed: 'The answer was not saved.',
+    },
     colRank: 'Rank',
     colFighter: 'Fighter',
     colTeam: 'Team',
@@ -4929,6 +4953,7 @@ export const organizer = {
       teams: 'Teams',
       teamSlots: 'Team slots',
       teamMemberRatings: 'Team ratings when named',
+      levelPicks: 'Answers about level Fighters',
       phases: 'Phases',
       pools: 'Pools',
       poolMembers: 'Pool members',

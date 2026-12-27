@@ -2897,8 +2897,15 @@ export const organizer = {
     autoPopulateSuccessFromRating: 'Tableau rempli à partir du classement HEMA',
     autoPopulateSuccessFromRandom: 'Tableau rempli par tirage aléatoire',
     autoPopulateSuccessFromSwiss: 'Tableau rempli depuis le classement suisse',
-    seedingTiedAtCut:
-      'À égalité sur tous les départages configurés : {fighters}. Le choix entre eux était arbitraire — allongez la chaîne de départages ou organisez un barrage si cela compte.',
+    levelSeats: {
+      title: 'Qui prend les dernières places ?',
+      description:
+        'Ils sont exactement à égalité, sur tous les départages. Choisissez qui entre dans le tableau ; vous pouvez d’abord les faire combattre pour la place. MyClash remplit ensuite le tableau.',
+      save: 'Enregistrer et remplir le tableau',
+      changed:
+        'Un résultat a changé entre-temps : ils ne sont plus à égalité. Fermez, puis remplissez à nouveau le tableau.',
+      failed: 'La réponse n’a pas été enregistrée.',
+    },
     placesEmpty:
       "Places du 1er tour sans personne : {count}. Leurs matchs attendent que quelqu'un y soit placé à la main.",
     autoPopulateNoPoolsTitle: 'Remplir le tableau sans données de poule ?',
@@ -4001,6 +4008,23 @@ export const organizer = {
     loading: 'Chargement…',
     emptyRanking:
       'Le classement final apparaît une fois le tournoi décidé : son tableau joué, ou sans tableau, son dernier tour de poules terminé.',
+    level: {
+      title: 'Exactement à égalité',
+      waits:
+        'Tout est combattu, mais ceux-ci sont à égalité sur tous les départages. Dites qui passe devant, ou qu’ils partagent la place. Tant que vous n’avez pas répondu pour tous, personne ne voit de classement final, et une ligue ne compte rien.',
+      adminOnly:
+        'Tout est combattu, mais des participants sont exactement à égalité. Un administrateur du club doit dire qui passe devant ; le classement final s’affiche ensuite.',
+      loadFailed: 'Impossible de lire qui est à égalité. Rechargez la page.',
+      fromPlace: 'À égalité pour la place {place}',
+      stateShared: 'ils partagent la place',
+      stateOrdered: 'dans l’ordre que vous avez donné',
+      moveUp: 'Monter {name}',
+      saveOrder: 'Enregistrer cet ordre',
+      share: 'Ils partagent la place {place}',
+      change: 'Changer la réponse',
+      changed: 'Un résultat a changé entre-temps : ils ne sont plus à égalité. La liste est relue.',
+      failed: 'La réponse n’a pas été enregistrée.',
+    },
     colRank: 'Rang',
     colFighter: 'Combattant',
     colTeam: 'Équipe',
@@ -4891,6 +4915,7 @@ export const organizer = {
       teams: 'Équipes',
       teamSlots: 'Places des équipes',
       teamMemberRatings: 'Notes des équipes à la nomination',
+      levelPicks: 'Réponses sur les égalités',
       phases: 'Phases',
       pools: 'Poules',
       poolMembers: 'Membres des poules',

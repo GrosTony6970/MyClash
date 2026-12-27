@@ -2,7 +2,7 @@ import { vi } from 'vitest';
 import type { RankingSlot } from '@myclash/types';
 import type { BracketSideWire } from '@myclash/types/bracket-side';
 import { DEFAULT_FORMAT, type TournamentFormat } from '@myclash/types/tournament-format';
-import { mockSupabase } from '../../common/testing/supabase-chain';
+import { mockSupabase, type SupabaseRow } from '../../common/testing/supabase-chain';
 import { lastPartOf, type LastPart } from '../format-progress/last-part';
 import { TournamentPlacementService } from './tournament-placement.service';
 
@@ -77,6 +77,8 @@ const swissOf = (finished: boolean) => ({
 });
 
 export interface ServiceOptions {
+  /** The rows of `level_picks`, newest first. */
+  picks?: SupabaseRow[];
   slots: unknown[];
   openMatches: number;
   standingsRows?: { rows: unknown[] };
@@ -134,6 +136,7 @@ export function makeService(opts: ServiceOptions) {
     config: {},
   }));
   const supabase = mockSupabase({
+    level_picks: { rows: opts.picks ?? [] },
     phases: {
       rows: phases.map((p) => ({
         id: p.id,
