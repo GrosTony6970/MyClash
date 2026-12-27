@@ -10781,7 +10781,9 @@ A Pool bout, a Swiss bout and a bout outside the bracket are never presented.
 channel, and no new read rule. A bout hidden from the public is polled, every 5 seconds while it can be presented
 and waits for its start (`livePollMs`). **The piste's TV goes to the presented bout** (ruling 1840), also when
 another bout is planned before it: `presentedBoutOnLice` is a read of its own, and a bout in play comes before it.
-The staff app's piste list does not ask it, and keeps the first planned bout.
+The staff app's piste list does not ask it, and keeps the first planned bout. **A bout that is moved to another piste**
+leaves the piste's channel, whose filter reads the new row: the screen also listens to the row of the bout it shows, and
+reads its piste again when that bout has another piste, or none.
 
 ### 29.3 What the screen says of the two sides
 
@@ -10844,7 +10846,8 @@ shows is in `docs/design/display-kiosk.md`; its movement is §3.4.
 - **The clock ends the step too** (`shownStepOf`). The bout and its clock are two requests. As soon as either says that
   the bout has started, the step goes, also when the other failed (`newestClock` of `useLiveMatch`).
 - **A read of the bout that fails** is one of two things (`isPassingFailure`). No network, a 408, a 429 or a 5xx says
-  nothing of the bout: the step stays, with no time limit, under the chip "Not updating". Any other refusal ends the
+  nothing of the bout: the step stays, with no time limit, under the chip "Not updating", but only while the bout on the
+  screen is the one that was read (the piste's TV goes on to another). Any other refusal ends the
   step at once and shows the error screen, since the public may not see that bout any more.
 - **Two reads that land in the wrong order.** `useLiveMatch` drops an answer older than one already taken, so the TV
   does not go back a step. A refusal counts as an answer; a passing failure does not.

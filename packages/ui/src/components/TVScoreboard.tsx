@@ -196,7 +196,7 @@ export function TVScoreboard({
 
   useRereadOn(rereadSignal, refresh);
 
-  const shown = useShownStep({ live, joinsLive });
+  const shown = useShownStep({ matchId, live, joinsLive });
   const step = Presentation && shown.step;
 
   useEffect(() => {

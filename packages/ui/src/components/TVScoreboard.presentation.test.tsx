@@ -73,6 +73,8 @@ let root: Root;
 let host: HTMLDivElement;
 
 interface Screen {
+  /** The bout that the screen shows now: the piste's TV keeps this scoreboard from bout to bout. */
+  matchId?: string;
   joinsLive?: boolean;
   slot?: typeof Show | null;
 }
@@ -91,7 +93,7 @@ function draw(screen: Screen = {}) {
   act(() =>
     root.render(
       <TVScoreboard
-        matchId="final"
+        matchId={screen.matchId ?? 'final'}
         apiBaseUrl="http://api.test"
         supabaseClient={{} as SupabaseClient}
         onBoutOver={() => {}}
@@ -138,6 +140,25 @@ describe('the scoreboard and the presentation', () => {
     expect(presented()).toBe(String(step));
     paint({ presentationStep: step }, { clock: { status: 'running' } });
     expect([board(), presented()]).toEqual([true, null]);
+  });
+
+  // The bronze bout starts on the piste, and every read of it answers 500: its clock runs unseen.
+  it('does not hold the step of the bout before, when the bout on the screen cannot be read', () => {
+    const FAILS = { status: 500, message: 'HTTP 500', refused: false };
+    paint({ presentationStep: 2 });
+    paint({ presentationStep: 2 }, { loadError: FAILS });
+    expect(presented(), 'the bout on the screen holds its own step').toBe('2');
+
+    paint({ presentationStep: 2 }, { loadError: FAILS }, { matchId: 'bronze' });
+    expect(presented()).toBeNull();
+    expect(host.textContent).toContain('scoring.scoreboard.loadError');
+  });
+
+  // No flash of the final's 0-0 while the next bout is read for the first time.
+  it('leaves the step until the next bout is read, when nothing failed', () => {
+    paint({ presentationStep: 2 });
+    paint({ presentationStep: 2 }, {}, { matchId: 'bronze' });
+    expect(presented()).toBe('2');
   });
 
   // Review Focus 5: the organiser turned the setting off with the final on the screen.

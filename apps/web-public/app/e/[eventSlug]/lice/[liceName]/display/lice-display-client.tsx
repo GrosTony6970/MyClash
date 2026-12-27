@@ -50,6 +50,19 @@ export function LiceDisplayClient({ eventSlug, liceName }: Props) {
     onFallbackPoll: () => void refresh(),
   });
 
+  // A bout that is moved to another piste is not on this one's channel any more: it is heard on its
+  // own row. Any other change of it is the channel above's, and so is the poll of a dead socket.
+  useRealtimeWithFallback({
+    channelName: `lice:${board.liceId}:shown:${shown}`,
+    table: 'matches',
+    filter: `id=eq.${shown}`,
+    enabled: Boolean(board.liceId && shown),
+    onEvent: (change) => {
+      if (change.new?.['lice_id'] !== board.liceId) void refresh();
+    },
+    onFallbackPoll: () => undefined,
+  });
+
   // web-public's channel is anonymous and RLS keeps what the Event hides off
   // it: SUBSCRIBED, it still never announces such a bout (ruling 92).
   const pollMs = liceBoardPollMs(board, lastReadFailed);
