@@ -57,9 +57,10 @@ event.
 - **One place per workshop:** a person holds one session of a workshop at a time. A waitlist
   place counts as that place.
 - **The waitlist:** when a session is full, a new booking goes on the waitlist. When a place
-  frees up, the first person on the waitlist gets it at once. When you raise the capacity, the
-  new places go to the waitlist first, in its order. MyClash tells them if they have an account,
-  and if the workshop is published.
+  frees up, the first person on the waitlist gets it at once. In a session with more people than
+  its capacity, that place closes instead: nobody gets it. When you raise the capacity, the new
+  places go to the waitlist first, in its order. MyClash tells them if they have an account, and if
+  the workshop is published.
 - **No payment:** MyClash takes no money for a workshop.
 
 ## The roster

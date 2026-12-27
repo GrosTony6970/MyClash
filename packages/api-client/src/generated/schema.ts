@@ -10683,7 +10683,7 @@ export interface paths {
     put?: never;
     /** Enroll a specified person into a session — organizer adds an attendee (workshop_lead+). Waitlisted if full. */
     post: operations['WorkshopsController_enrollPerson'];
-    /** Remove a specified person from a session — organizer deletes the booking, and the person may book again (workshop_lead+). A freed seat goes to the top of the waitlist. */
+    /** Remove a specified person from a session — organizer deletes the booking, and the person may book again (workshop_lead+). A freed seat goes to the top of the waitlist, unless the session is above its capacity. */
     delete: operations['WorkshopsController_removeBooking'];
     options?: never;
     head?: never;

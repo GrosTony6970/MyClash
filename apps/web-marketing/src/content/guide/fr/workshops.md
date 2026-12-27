@@ -62,9 +62,10 @@ réserver un atelier publié ou en cours. Le public ne voit aucun atelier en bro
   place en liste d'attente compte comme cette place.
 - **La liste d'attente :** quand une séance est complète, une nouvelle réservation va en liste
   d'attente. Quand une place se libère, la première personne de la liste d'attente l'obtient
-  aussitôt. Quand vous augmentez la capacité, les nouvelles places vont d'abord à la liste
-  d'attente, dans son ordre. MyClash prévient ces personnes si elles ont un compte et si l'atelier
-  est publié.
+  aussitôt. Dans une séance qui a plus de participants que sa capacité, cette place ferme :
+  personne ne l'obtient. Quand vous augmentez la capacité, les nouvelles places vont d'abord à la
+  liste d'attente, dans son ordre. MyClash prévient ces personnes si elles ont un compte et si
+  l'atelier est publié.
 - **Pas de paiement :** MyClash n'encaisse rien pour un atelier.
 
 ## Les inscrits

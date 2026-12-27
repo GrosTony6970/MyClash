@@ -3804,12 +3804,12 @@ export const organizer = {
     sessionNoVenue: 'Aucun site',
     overCapacity: {
       title: 'Ajouter une place pour {name} ?',
-      body: '{taken} places sur {capacity} sont prises dans cette séance. {name} en obtient une de plus et reçoit un message.',
+      body: '{taken} places sur {capacity} sont prises dans cette séance. {name} en obtient une de plus.',
       yes: 'Ajouter une place',
     },
     tooFewSeats: {
       title: 'Moins de places que de participants ?',
-      body: '{booked} personnes ont une place dans une séance, pour une capacité de {capacity}. Personne ne perd sa place : la séance reste au-dessus de sa capacité.',
+      body: "{booked} personnes ont une place dans une séance, pour une capacité de {capacity}. Personne ne perd sa place. Une place qui se libère n'est donnée à personne tant que la séance n'est pas repassée sous sa capacité.",
       yes: 'Enregistrer cette capacité',
     },
     noLimit: 'Sans limite',

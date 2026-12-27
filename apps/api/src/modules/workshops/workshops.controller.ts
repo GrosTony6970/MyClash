@@ -611,7 +611,7 @@ export class WorkshopsController {
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({
     summary:
-      'Remove a specified person from a session — organizer deletes the booking, and the person may book again (workshop_lead+). A freed seat goes to the top of the waitlist.',
+      'Remove a specified person from a session — organizer deletes the booking, and the person may book again (workshop_lead+). A freed seat goes to the top of the waitlist, unless the session is above its capacity.',
   })
   @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
   @ApiParam({ name: 'personId', type: 'string', format: 'uuid' })

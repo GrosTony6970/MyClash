@@ -3860,12 +3860,12 @@ export const organizer = {
     sessionNoVenue: 'No venue',
     overCapacity: {
       title: 'Add a seat for {name}?',
-      body: '{taken} of {capacity} seats of this session are taken. {name} gets one more, and is told.',
+      body: '{taken} of {capacity} seats of this session are taken. {name} gets one more.',
       yes: 'Add a seat',
     },
     tooFewSeats: {
       title: 'Fewer seats than people?',
-      body: '{booked} people have a seat in one session, for a capacity of {capacity}. Nobody loses a seat: the session stays above its capacity.',
+      body: '{booked} people have a seat in one session, for a capacity of {capacity}. Nobody loses a seat. A seat that frees up goes to nobody until the session is under its capacity again.',
       yes: 'Save this capacity',
     },
     noLimit: 'No limit',
