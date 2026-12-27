@@ -14,6 +14,7 @@
  *   - Rotate the remaining N-1 players clockwise each round.
  *   - Each round generates N/2 matches (for even N).
  *   - For odd N, add a "bye" player to make it even.
+ *   - Five players have an order of their own (`POOL_OF_FIVE`).
  *
  * Reference: https://en.wikipedia.org/wiki/Round-robin_tournament#Circle_method
  */
@@ -54,6 +55,26 @@ function labelWidth(n: number): number {
 }
 
 /**
+ * The bouts of a Pool of five, in the order fencing uses (FIE), two a round. The circle method made
+ * one fighter fight bouts 6 and 7 and another bouts 8 and 9. Here nobody fights twice in a row, each
+ * round leaves another fighter out, and everybody is twice the first (red) and twice the second.
+ *
+ * Three and four fighters cannot avoid two bouts in a row, and the circle method makes none from six on.
+ */
+const POOL_OF_FIVE: ReadonlyArray<readonly [number, number]> = [
+  [0, 1],
+  [2, 3],
+  [4, 0],
+  [1, 2],
+  [4, 3],
+  [0, 2],
+  [1, 4],
+  [3, 0],
+  [2, 4],
+  [3, 1],
+];
+
+/**
  * Generate a complete round-robin schedule for N players using the Berger
  * (circle method) algorithm.
  *
@@ -78,6 +99,19 @@ export function bergerSchedule(n: number, options: BergerScheduleOptions = {}): 
   const rotation = Array.from({ length: size }, (_, i) => i);
 
   const width = labelWidth(n);
+  const labelOf = (sequence: number) =>
+    `L${lice}-P${pool}-M${String(sequence).padStart(width, '0')}`;
+
+  if (n === 5) {
+    return POOL_OF_FIVE.map(([homeIndex, awayIndex], i) => ({
+      round: Math.floor(i / 2) + 1,
+      matchInRound: i % 2,
+      sequence: i + 1,
+      homeIndex,
+      awayIndex,
+      label: labelOf(i + 1),
+    }));
+  }
 
   const matches: BergerMatch[] = [];
   let sequence = 1;
@@ -96,7 +130,7 @@ export function bergerSchedule(n: number, options: BergerScheduleOptions = {}): 
         sequence,
         homeIndex: home,
         awayIndex: away,
-        label: `L${lice}-P${pool}-M${String(sequence).padStart(width, '0')}`,
+        label: labelOf(sequence),
       });
       sequence++;
     }

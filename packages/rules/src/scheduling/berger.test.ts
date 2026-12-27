@@ -75,6 +75,34 @@ describe('bergerSchedule', () => {
     }
   });
 
+  // The most common size. One fighter fought bouts 6 and 7, another bouts 8 and 9.
+  it('5 players: nobody fights twice in a row, and everybody is red twice', () => {
+    const matches = bergerSchedule(5);
+    const pairs = matches.map((m) => [m.homeIndex, m.awayIndex]);
+    pairs.slice(1).forEach((pair, i) => {
+      expect(
+        pair.filter((player) => pairs[i]!.includes(player)),
+        `bout ${i + 2}`,
+      ).toEqual([]);
+    });
+    const red = [0, 1, 2, 3, 4].map((p) => matches.filter((m) => m.homeIndex === p).length);
+    expect(red).toEqual([2, 2, 2, 2, 2]);
+    // Each round leaves one fighter out, another one each time.
+    const out = [1, 2, 3, 4, 5].map((round) => {
+      const inIt = matches
+        .filter((m) => m.round === round)
+        .flatMap((m) => [m.homeIndex, m.awayIndex]);
+      return [0, 1, 2, 3, 4].filter((p) => !inIt.includes(p));
+    });
+    expect(out.flat().sort()).toEqual([0, 1, 2, 3, 4]);
+  });
+
+  it.each([6, 7, 8, 9, 10, 11, 12])('%i players: nobody fights twice in a row', (n) => {
+    const pairs = bergerSchedule(n).map((m) => [m.homeIndex, m.awayIndex]);
+    const again = pairs.slice(1).filter((pair, i) => pair.some((p) => pairs[i]!.includes(p)));
+    expect(again).toEqual([]);
+  });
+
   it('7 players → 21 matches in 7 rounds', () => {
     const matches = bergerSchedule(7);
     expect(matches).toHaveLength(21);
