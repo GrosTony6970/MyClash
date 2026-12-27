@@ -10,6 +10,8 @@ import {
   SOLO_DELAYS,
   STRIKE_DELAY_MS,
   STRIKE_MS,
+  TEAM_COMPARE_DELAYS,
+  TEAM_SOLO_DELAYS,
   TRAVEL_MS,
 } from '../presentation/timing';
 import { ENTER_MS, GLIDE_MS, LEAVE_MS, STAMP_MS, TICK_MS } from './lengths';
@@ -55,6 +57,7 @@ describe('the length of a class in motion.css is the length of its timer', () =>
 
 /** The referee speaks over a still picture (ruling 1824). */
 describe('a step of the presentation', () => {
+  const TEN = Array.from({ length: 10 }, (_, at) => at);
   const lengths = [PHOTO_MS, RISE_MS, BLADE_MS, STRIKE_MS, TRAVEL_MS];
 
   it('has no movement longer than 420 ms', () => {
@@ -66,7 +69,7 @@ describe('a step of the presentation', () => {
     expect(STRIKE_DELAY_MS + STRIKE_MS).toBeLessThanOrEqual(1200);
   });
 
-  // Four numbers, four lines of the comparison: the last one has the longest delay.
+  // Four numbers, four lines of the comparison, ten Fighters: the last one has the longest delay.
   it.each([
     [
       'one Fighter',
@@ -76,6 +79,18 @@ describe('a step of the presentation', () => {
     [
       'the comparison',
       [COMPARE_DELAYS.name, COMPARE_DELAYS.school, COMPARE_DELAYS.line(3), COMPARE_DELAYS.met],
+    ],
+    [
+      'one team of ten',
+      [TEAM_SOLO_DELAYS.name, TEAM_SOLO_DELAYS.boutsWon, ...TEN.map(TEAM_SOLO_DELAYS.member)],
+    ],
+    [
+      'two teams of ten',
+      [
+        TEAM_COMPARE_DELAYS.name,
+        TEAM_COMPARE_DELAYS.boutsWon,
+        ...TEN.map(TEAM_COMPARE_DELAYS.member),
+      ],
     ],
   ])('has settled within 1200 ms: %s, one line after the other', (_, delays) => {
     expect([...delays].sort((a, b) => a - b)).toEqual(delays);

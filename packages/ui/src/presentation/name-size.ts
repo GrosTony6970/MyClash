@@ -34,8 +34,8 @@ const wordsOf = (name: string) => name.match(/[^\s-]+/g) ?? [];
 const lettersOf = (word: string) =>
   [...word].reduce((sum, letter, at) => sum + (isWide(letter, at) ? WIDE_LETTER : 1), 0);
 
-/** How many lines this name takes, at so many letters a line. */
-function linesOf(name: string, perLine: number): number {
+/** How many lines this name takes, at so many letters a line. `space`: the letters one is worth. */
+function linesOf(name: string, perLine: number, space = 0): number {
   let lines = 0;
   let room = 0;
   for (const letters of wordsOf(name).map(lettersOf)) {
@@ -43,7 +43,7 @@ function linesOf(name: string, perLine: number): number {
       lines += 1;
       room = perLine;
     }
-    room -= letters;
+    room -= letters + space;
   }
   return lines;
 }
@@ -54,6 +54,61 @@ export function nameSizeOf(given: string, family: string): NameSize {
     longest <= perLine && linesOf(given, perLine) + linesOf(family, perLine) <= lines;
   if (fits(HERO_LETTERS, HERO_LINES)) return 'hero';
   return fits(TITLE_LETTERS, TITLE_LINES) ? 'title' : 'name';
+}
+
+/** The colour chip before a team's name, with its space, is as wide as two letters. */
+const CHIP = 'oo ';
+/** A team's name is one text of many short words ("Lyon Blades A"), so its spaces count. */
+const SPACE = 0.5;
+
+/** The size of a team's name, on its own step: one text, after its chip. */
+export function teamNameSizeOf(name: string): NameSize {
+  const longest = Math.max(0, ...wordsOf(name).map(lettersOf));
+  const fits = (perLine: number, lines: number) =>
+    longest <= perLine && linesOf(CHIP + name, perLine, SPACE) <= lines;
+  if (fits(HERO_LETTERS, HERO_LINES)) return 'hero';
+  return fits(TITLE_LETTERS, TITLE_LINES) ? 'title' : 'name';
+}
+
+/** The types of a member's name, in `em` of the stage's own type. Each class whole, for Tailwind. */
+const MEMBER_TYPES = [
+  [1.2, 'text-[1.2em]'],
+  [1, 'text-[1em]'],
+  [0.85, 'text-[0.85em]'],
+  [0.74, 'text-[0.74em]'],
+  [0.64, 'text-[0.64em]'],
+  [0.58, 'text-[0.58em]'],
+  [0.5, 'text-[0.5em]'],
+] as const;
+/** The stage's own type, `text-stage-lead`, in stage units. */
+const LEAD = 2.08;
+
+/**
+ * How wide the body face draws a line in semibold, in `em`. Measured on 2026-12-27, letter by letter: on
+ * whole names it is right to one part in a hundred, and the hundredth is in the margin of the widths.
+ */
+function widthOf(line: string): number {
+  return [...line].reduce((sum, letter) => sum + widthOfLetter(letter), 0);
+}
+function widthOfLetter(letter: string): number {
+  if (/[ijltfr .'’-]/.test(letter)) return 0.36;
+  if (/[mwMW]/.test(letter)) return letter === letter.toUpperCase() ? 0.95 : 0.88;
+  return letter > '\u024f' || letter !== letter.toLowerCase() ? 0.72 : 0.59;
+}
+
+/** Does this line stay whole at `em` in a column this many stage units wide? */
+export const fitsOneLine = (line: string, width: number, em: number) =>
+  widthOf(line) * em * LEAD <= width;
+
+/**
+ * The largest type, `most` em at most, in which each of these lines is one line of a column this many
+ * stage units wide. A name that is longer still takes the smallest one, and wraps: it is never cut.
+ */
+export function typeThatFits(lines: readonly string[], width: number, most: number): string {
+  const fitting = MEMBER_TYPES.find(
+    ([em]) => em <= most && lines.every((line) => fitsOneLine(line, width, em)),
+  );
+  return (fitting ?? MEMBER_TYPES.at(-1)!)[1];
 }
 
 /** A school's name past this takes the smaller type, so that it has two lines at most. */
@@ -72,3 +127,10 @@ export function splitName(name: string): [given: string, family: string] {
   const at = name.indexOf(' ');
   return at === -1 ? ['', name] : [name.slice(0, at), name.slice(at + 1)];
 }
+
+/** The first letter of each of the two lines, in capitals. */
+export const initialsOf = (...lines: [given: string, family: string]) =>
+  lines
+    .map((line) => [...line][0] ?? '')
+    .join('')
+    .toUpperCase();

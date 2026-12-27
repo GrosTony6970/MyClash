@@ -152,10 +152,11 @@ describe('the scoreboard and the presentation', () => {
     expect(board()).toBe(true);
   });
 
-  it('leaves two teams their scoreboard', () => {
+  it('gives its place to two teams too', () => {
     const team = { size: 3, members: [] };
     paint({ presentationStep: 2, redTeam: team, blueTeam: team });
-    expect([board(), presented()]).toEqual([true, null]);
+    expect(presented()).not.toBeNull();
+    expect(board()).toBe(false);
   });
 
   it('is told the names and the swapped sides of this screen', () => {

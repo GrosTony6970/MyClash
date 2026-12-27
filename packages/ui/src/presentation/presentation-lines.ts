@@ -1,5 +1,6 @@
 /**
- * The four numbers of a Fighter, as the hall reads them (ruling 1826). A number that does not exist
+ * The numbers of a side, as the hall reads them: the four of a Fighter (ruling 1826), and the bouts won
+ * alone for a team, whose answer has no other (ruling 1838). A number that does not exist
  * gives no line and no dash: beside a name, a dash reads as a fault of the Fighter (ruling 1833).
  */
 import type { PresentedFighter } from '@myclash/types/presentation';

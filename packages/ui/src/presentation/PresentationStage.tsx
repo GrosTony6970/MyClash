@@ -7,6 +7,7 @@ import { Photo } from './parts';
 import type { DrawnPresentation, SideColor } from './sides';
 import { SoloScene } from './SoloScene';
 import type { StepMemory } from './step-motion';
+import { TeamCompareScene, TeamSoloScene } from './TeamScenes';
 import { Versus } from './Versus';
 
 export type Scene = 'solo' | 'pair' | 'compare';
@@ -27,6 +28,21 @@ const PHOTO_BOX: Record<Scene, { left: string; right: string }> = {
     left: 'top-[calc(var(--stage-unit)*9)] left-[calc(var(--stage-unit)*4)] w-[calc(var(--stage-unit)*23)]',
     right:
       'top-[calc(var(--stage-unit)*9)] right-[calc(var(--stage-unit)*4)] w-[calc(var(--stage-unit)*23)]',
+  },
+};
+
+/** A team's logo leaves the room to its Fighters. Around the VS it is where a Fighter's photo is. */
+const LOGO_BOX: typeof PHOTO_BOX = {
+  ...PHOTO_BOX,
+  solo: {
+    left: 'top-[calc(var(--stage-unit)*9)] left-[calc(var(--stage-unit)*6)] w-[calc(var(--stage-unit)*18)]',
+    right:
+      'top-[calc(var(--stage-unit)*9)] right-[calc(var(--stage-unit)*6)] w-[calc(var(--stage-unit)*18)]',
+  },
+  compare: {
+    left: 'top-[calc(var(--stage-unit)*9)] left-[calc(var(--stage-unit)*3)] w-[calc(var(--stage-unit)*19)]',
+    right:
+      'top-[calc(var(--stage-unit)*9)] right-[calc(var(--stage-unit)*3)] w-[calc(var(--stage-unit)*19)]',
   },
 };
 
@@ -55,7 +71,8 @@ export function PresentationStage(props: PresentationStageProps) {
   const { step, motion, from, drawn, title, mirror, connectionCue, t } = props;
   const presented = step === 1 ? 'red' : step === 2 ? 'blue' : null;
   // A comparison with no line keeps the picture of step 3 (ruling 1833).
-  const scene = presented ? 'solo' : step === 4 && drawn.lines.length > 0 ? 'compare' : 'pair';
+  const compares = step === 4 && drawn.lines.length + drawn.members.length > 0;
+  const scene = presented ? 'solo' : compares ? 'compare' : 'pair';
   const moves = motion === 'moves';
   const [left, right] = mirror ? [drawn.blue, drawn.red] : [drawn.red, drawn.blue];
 
@@ -116,7 +133,7 @@ function Photos({
         key={color}
         side={drawn[color]}
         shown={shown}
-        className={`${PHOTO_BOX[scene][at]} ${moves && shown ? move : ''}`}
+        className={`${(drawn[color].members ? LOGO_BOX : PHOTO_BOX)[scene][at]} ${moves && shown ? move : ''}`}
       />
     );
   });
@@ -134,12 +151,14 @@ function Words({
   if (scene === 'solo') {
     const side = step === 1 ? drawn.red : drawn.blue;
     const photoOnLeft = (side.color === 'red') !== mirror;
-    return <SoloScene side={side} photoOnLeft={photoOnLeft} moves={moves} t={t} />;
+    const Solo = side.members ? TeamSoloScene : SoloScene;
+    return <Solo side={side} photoOnLeft={photoOnLeft} moves={moves} t={t} />;
   }
   const [left, right] = mirror ? [drawn.blue, drawn.red] : [drawn.red, drawn.blue];
   const facing = { left, right, met: drawn.met, moves, t };
-  return scene === 'pair' ? (
-    <PairScene {...facing} />
+  if (scene === 'pair') return <PairScene {...facing} />;
+  return left.members ? (
+    <TeamCompareScene {...facing} lines={drawn.lines} members={drawn.members} />
   ) : (
     <CompareScene {...facing} lines={drawn.lines} />
   );

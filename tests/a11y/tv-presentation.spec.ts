@@ -20,6 +20,7 @@ import {
   stage,
   stepsOf,
   stubPhotos,
+  teamsOfSize,
   WITH_PHOTOS,
   type Step,
 } from './tv-presentation-stub';
@@ -109,18 +110,13 @@ test.describe('press by press', () => {
     await expect(stage(page)).toHaveCount(0);
   });
 
-  test('two teams keep their scoreboard', async ({ page }) => {
-    const team = { size: 3, members: [] };
-    const tv = await openOnFinal(page, {
-      bout: { ...WITH_PHOTOS, redTeam: team, blueTeam: team } as typeof WITH_PHOTOS,
-      presentation: { shown: false },
-    });
-    tv.bout = { ...tv.bout, presentationStep: 2 };
-    const read = page.waitForResponse('**/matches/m-1/display');
-    await readAgain(page);
-    await read;
+  // Their own stories: `tv-presentation-teams.spec.ts`.
+  test('two teams are presented too, in place of their scoreboard', async ({ page }) => {
+    const tv = await openOnFinal(page, teamsOfSize(3));
     await expect(scoreboard(page)).toBeVisible();
-    await expect(stage(page)).toHaveCount(0);
+    await press(page, tv, 2);
+    await expect(scoreboard(page)).toHaveCount(0);
+    await expect(stage(page)).toContainText('Dijon Sabres');
   });
 });
 

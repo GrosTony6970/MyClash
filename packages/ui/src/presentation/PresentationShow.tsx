@@ -11,8 +11,9 @@ import { advanceStep, NO_STEP } from './step-motion';
 import { usePresentation } from './use-presentation';
 
 /**
- * The referee presents the two Fighters of a final (ruling 1824). `TVScoreboard` mounts it for as long
- * as the bout can be presented: with no step it draws nothing, and reads what it will say.
+ * The referee presents the two Fighters or the two teams of a final (rulings 1824, 1827).
+ * `TVScoreboard` mounts it for as long as the bout can be presented: with no step it draws nothing, and
+ * reads what it will say.
  */
 export function PresentationShow({
   match,

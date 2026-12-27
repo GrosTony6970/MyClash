@@ -184,8 +184,11 @@ function sourcesOf() {
   return { fighters, headToHead, ratings, placements, rankings };
 }
 
-/** `row` is the bout as it is read. */
-export function contentOf(row: SupabaseRow = final()) {
+/** `row` is the bout as it is read; `tables` replaces what the tables hold. */
+export function contentOf(
+  row: SupabaseRow = final(),
+  tables: Record<string, { rows: SupabaseRow[] }> = {},
+) {
   const rows = [row, ...FOUGHT];
   const profiles = KNOWN_PROFILES.global_persons.rows.map((known) => ({ ...known }));
   const db = mockSupabase({
@@ -199,6 +202,7 @@ export function contentOf(row: SupabaseRow = final()) {
         global_person_id: id,
       })),
     },
+    ...tables,
   });
   const sources = sourcesOf();
   const numbers = new PresentationNumbersService(

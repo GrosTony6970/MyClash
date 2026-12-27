@@ -41,6 +41,91 @@ export const WITH_PHOTOS = {
   blueFighterPhotoUrl: MARY.photoUrl,
 };
 
+/** The names of two teams of ten, all invented. A team of three has the first three. */
+const REDS = [
+  ['Ada', 'Lovelace'],
+  ['Maria Luisa', 'Conti'],
+  ['', 'Montmorency'],
+  ['Théo', 'Bonnefoy'],
+  ['Inès', 'Castellane'],
+  ['Hugo', 'Delarue'],
+  ['Jade', 'Ollivier'],
+  ['Paul', 'Vasseur'],
+  ['Nora', 'Tisserand'],
+  ['Élodie', 'Charpentier'],
+] as const;
+const BLUES = [
+  ['Mary', 'Somerville'],
+  ['Bastien', 'Rey'],
+  ['Zoé', 'Garnier-Roux'],
+  ['Yann', 'Kerdoncuff'],
+  ['Sofia', 'Almeida'],
+  ['Quentin', 'Perrault'],
+  ['Agathe', 'de la Cour'],
+  ['Victor', 'Lemoine'],
+  ['Émile', 'Haddad'],
+  ['Clara', 'Fontaine'],
+] as const;
+type Names = readonly (readonly [string, string])[];
+
+/** A team's roster as the scoreboard's read has it, a Reserve at its end. */
+const rosterOf = (people: Names) => ({
+  size: people.length,
+  members: [
+    ...people.map((name, at) => ({
+      teamSlotId: `slot-${at + 1}`,
+      position: at + 1,
+      name: name.join(' ').trim(),
+    })),
+    { teamSlotId: 'slot-reserve', position: null, name: 'Rosa Reserve' },
+  ],
+});
+/** The same team as the presentation's answer has it. Every second Fighter has a photo. */
+const teamOf = (name: string, colour: string | null, boutsWon: object, people: Names) => ({
+  kind: 'team',
+  name,
+  colour,
+  logoUrl: null,
+  boutsWon,
+  members: people.map(([givenName, familyName], at) => ({
+    number: at + 1,
+    givenName,
+    familyName,
+    photoUrl: at % 2 === 0 ? `/photo-member-${at + 1}.svg` : null,
+  })),
+});
+
+/** Two teams in the final: what the scoreboard's read says of them, and the presentation's. */
+export function teamsOf(
+  reds: Names,
+  blues: Names,
+  names: { red: string; blue: string } = { red: 'Lyon Blades', blue: 'Dijon Sabres' },
+) {
+  return {
+    bout: {
+      ...FINAL,
+      redSideId: 'team-lyon',
+      blueSideId: 'team-dijon',
+      redFighterName: names.red,
+      blueFighterName: names.blue,
+      redClub: null,
+      blueClub: null,
+      redColour: 'gold',
+      blueColour: null,
+      redLogoUrl: '/photo-logo-lyon.svg',
+      redTeam: rosterOf(reds),
+      blueTeam: rosterOf(blues),
+    } as unknown as typeof WITH_PHOTOS,
+    presentation: {
+      shown: true,
+      red: teamOf(names.red, 'gold', { won: 10, fought: 12 }, reds),
+      blue: teamOf(names.blue, null, { won: 11, fought: 12 }, blues),
+      met: { red: 1, blue: 1, times: 2 },
+    },
+  };
+}
+export const teamsOfSize = (size: 3 | 10) => teamsOf(REDS.slice(0, size), BLUES.slice(0, size));
+
 const SQUARE = `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512"><rect width="512" height="512" fill="#475569"/><circle cx="256" cy="200" r="90" fill="#94a3b8"/></svg>`;
 
 /** The two photos answer. A story whose photo is lost routes its address again. */

@@ -68,7 +68,8 @@ describe('the two sides of a final', () => {
     expect(PRESENTATION_SELECT).toBe(
       'id,status,locked_at,red_registration_id,blue_registration_id,red_team_id,blue_team_id,' +
         'phases!inner(type,config_json,tournaments!inner(weapon,presentation_from)),bracket_slots(round,position),' +
-        `${side('red')},${side('blue')}`,
+        `${side('red')},${side('blue')},` +
+        'red_team:teams!matches_red_team_id_fkey(id,name,color,logo_url),blue_team:teams!matches_blue_team_id_fkey(id,name,color,logo_url)',
     );
     expect(selectsFor(db.from, 'matches')).toEqual([
       PRESENTATION_SELECT,
@@ -120,18 +121,6 @@ describe('a bout with nothing to show', () => {
       { status },
     ]),
     ['one that waits for its blue Fighter', { blue_registration_id: null, blue: null }],
-    // Until the slice of ruling 1827, which gives a team its answer.
-    [
-      'two teams',
-      {
-        red_registration_id: null,
-        blue_registration_id: null,
-        red: null,
-        blue: null,
-        red_team_id: 'team-lyon',
-        blue_team_id: 'team-dijon',
-      },
-    ],
   ])('%s: no other read is made', async (_name, over) => {
     const { service, db, fighters, headToHead, ratings } = contentOf(final(over));
     expect(await service.ofBout(FINAL)).toEqual({ shown: false });

@@ -7,10 +7,16 @@
  */
 import type { Presentation, PresentationStep } from '@myclash/types/presentation';
 import type { DisplayMatch } from '../types/match-events';
+import { holdersOf } from './team-members';
 
 /** The two sides on the screen, in one bout. The names are in the key: a corrected name asks again. */
 export interface Pair {
   key: string;
+  /**
+   * Who holds which number in two teams. Not in the key: when one Fighter is replaced, the TV asks for
+   * the new one, and what is held of the others stays. Null: two Fighters, or a roster not read.
+   */
+  roster: string | null;
   red: string | null;
   blue: string | null;
 }
@@ -24,13 +30,21 @@ type PairSource = Pick<
   | 'blueSideId'
   | 'redFighterName'
   | 'blueFighterName'
+  | 'redTeam'
+  | 'blueTeam'
 >;
 
 /** Null for a bout that is not presented, or that does not wait for its start: nothing is asked. */
 export function pairOf(match: PairSource): Pair | null {
   if (!match.presentable || match.status !== 'scheduled') return null;
   const { id, redSideId, blueSideId, redFighterName: red, blueFighterName: blue } = match;
-  return { key: JSON.stringify([id, redSideId, blueSideId, red, blue]), red, blue };
+  const [redTeam, blueTeam] = [holdersOf(match.redTeam), holdersOf(match.blueTeam)];
+  return {
+    key: JSON.stringify([id, redSideId, blueSideId, red, blue]),
+    roster: redTeam && blueTeam && JSON.stringify([redTeam, blueTeam]),
+    red,
+    blue,
+  };
 }
 
 export type ShownPresentation = Extract<Presentation, { shown: true }>;
@@ -63,19 +77,22 @@ export const NO_READ: ReadMemory = {
 /** The memory after this paint: the same object when neither the pair nor the step changed. */
 export function advanceRead(
   memory: ReadMemory,
-  { pair, step }: Pick<ReadMemory, 'pair' | 'step'>,
+  { pair: read, step }: Pick<ReadMemory, 'pair' | 'step'>,
 ): ReadMemory {
-  const otherPair = pair?.key !== memory.pair?.key;
-  if (!otherPair && step === memory.step) return memory;
+  const otherPair = read?.key !== memory.pair?.key;
+  // A read that says nothing of the roster does not say that somebody left.
+  const pair = !otherPair && read?.roster === null ? memory.pair : read;
+  const changed = otherPair || pair?.roster !== memory.pair?.roster;
+  if (!changed && step === memory.step) return memory;
   const starts = memory.step === null && step !== null;
-  const asks = pair !== null && (otherPair || (starts && memory.outdated));
+  const asks = pair !== null && (changed || (starts && memory.outdated));
   return {
     ...memory,
     pair,
     step,
     ask: asks ? memory.ask + 1 : memory.ask,
     outdated: asks ? false : memory.outdated,
-    late: null,
+    late: otherPair || step !== memory.step ? null : memory.late,
   };
 }
 

@@ -6,7 +6,17 @@
  * The API is stubbed (`tv-stub.ts`, `tv-presentation-stub.ts`). A box is where the browser drew a text.
  */
 import { expect, test, type Page } from '@playwright/test';
-import { ADA, MARY, openOnFinal, press, SAYS, stage, WITH_PHOTOS } from './tv-presentation-stub';
+import {
+  ADA,
+  MARY,
+  openOnFinal,
+  press,
+  SAYS,
+  stage,
+  teamsOf,
+  teamsOfSize,
+  WITH_PHOTOS,
+} from './tv-presentation-stub';
 
 /** 60 characters, and 80 of the widest letters. */
 const SCHOOL = 'Société des Arts Martiaux Historiques de la Vallée du Rhône.';
@@ -39,6 +49,30 @@ function longest(red: [string, string], blue: [string, string]) {
   };
 }
 
+/** Ten Fighters with the longest names, and two teams with names of 120 characters and of long words. */
+const LONG_PEOPLE = [
+  ['Wilhelmine', 'von Hohenfels-Brand'],
+  ['Zoé', 'Unterschweinsteigerbergers'],
+  ['Maria Anna', 'de la Cruz y Santos'],
+  ['Константин', 'Рождественский'],
+  ['BARTHOLOMEW', 'MONTGOMERY'],
+  ['', 'Montmorency'],
+  ['Bernadette', 'Hammermann'],
+  ['Jean-Baptiste', 'Delacroix-Moreau'],
+  ['Marie-Antoinette', 'de Montmorency'],
+  ['Jean-Pierre', 'Wojciechowski'],
+] as const;
+const LONG_TEAM =
+  'Association des Arts Martiaux Historiques Européens de la Vallée du Rhône, de la Saône et des Monts du Lyonnais équipe B';
+/** 120 characters too, whose words cannot share a line. */
+const WIDEST_TEAM = 'Quatrevingtmontois '.repeat(7).slice(0, 120);
+function longestTeams(size: 3 | 10, blue: string, red = LONG_TEAM) {
+  const people = LONG_PEOPLE.slice(0, size);
+  const story = teamsOf(people, [...people].reverse(), { red, blue });
+  const { tournament, bronzeBout } = longest(['', ''], ['', '']).bout;
+  return { ...story, bout: { ...story.bout, tournament, bronzeBout } };
+}
+
 const STORIES = {
   'a name of 30 characters, a word of 26 letters': longest(
     ['Wilhelmine', 'von Hohenfels-Brand'],
@@ -53,11 +87,21 @@ const STORIES = {
     ['', 'Montmorency'],
   ),
   'ten letters on each line': longest(['Bernadette', 'Hammermann'], ['Jean-Pierre', 'Wojciechow']),
+  'two teams of three': teamsOfSize(3),
+  'two teams of ten': teamsOfSize(10),
+  'two teams of three, long names': longestTeams(3, WIDEST_TEAM, `B ${WIDEST_TEAM}`.slice(0, 120)),
+  'two teams of ten, long names': longestTeams(10, 'Unterschweinsteigerbergers B'),
+  // Where the name of a team takes the most room of its type.
+  'two teams of ten, names on the edge of a size': teamsOf(LONG_PEOPLE, LONG_PEOPLE, {
+    red: 'Lames Montgomery',
+    blue: 'Compagnie Quatrevingtmontois des Chevaliers',
+  }),
 };
 
 test('the fixtures are as long as they say', () => {
   expect(SCHOOL).toHaveLength(60);
   expect(WIDE).toHaveLength(80);
+  expect(LONG_TEAM).toHaveLength(120);
   expect('Wilhelmine von Hohenfels-Brand').toHaveLength(30);
   expect('Unterschweinsteigerbergers').toHaveLength(26);
 });
@@ -138,7 +182,11 @@ for (const [width, height] of [
           const tv = await openOnFinal(page, story);
           for (const step of [1, 2, 3, 4] as const) {
             await press(page, tv, step);
-            await expect(stage(page).getByText('10 / 12').first()).toBeVisible();
+            await expect(
+              stage(page)
+                .getByText(/^1[01] \/ 12$/)
+                .first(),
+            ).toBeVisible();
             expect(await brokenWords(page), `step ${step}`).toEqual([]);
             expect(await misplaced(page), `step ${step}`).toEqual([]);
           }

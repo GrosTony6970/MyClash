@@ -91,7 +91,10 @@ async function readPresentation(
 function loadPictures(answer: Presentation) {
   if (!answer.shown) return;
   for (const side of [answer.red, answer.blue]) {
-    const urls = side.kind === 'team' ? [side.logoUrl] : [side.photoUrl, side.club?.logoUrl];
+    const urls =
+      side.kind === 'team'
+        ? [side.logoUrl, ...side.members.map(({ photoUrl }) => photoUrl)]
+        : [side.photoUrl, side.club?.logoUrl];
     for (const url of urls) if (url) new Image().src = url;
   }
 }

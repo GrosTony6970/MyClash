@@ -106,6 +106,32 @@ const show = (match: DisplayMatch = FINAL, step: PresentationStep | null = null)
   act(async () => root.render(<Screen match={match} step={step} />));
 
 describe('usePresentation', () => {
+  it('loads the logo of each team and the photos of its Fighters', async () => {
+    const member = (number: number, photoUrl: string | null) => ({
+      number,
+      givenName: 'Anna',
+      familyName: `No${number}`,
+      photoUrl,
+    });
+    const team = (name: string, logoUrl: string | null, photos: (string | null)[]) => ({
+      kind: 'team' as const,
+      name,
+      colour: null,
+      logoUrl,
+      members: photos.map((photo, at) => member(at + 1, photo)),
+    });
+    answers = [
+      {
+        shown: true,
+        red: team('Lyon Blades', '/lyon.png', ['/1.png', null, '/3.png']),
+        blue: team('Dijon Sabres', null, ['/4.png']),
+        met: null,
+      },
+    ];
+    await show();
+    expect(loaded).toEqual(['/lyon.png', '/1.png', '/3.png', '/4.png']);
+  });
+
   it('asks once for the bout, before any step, and loads the photos and the logos', async () => {
     answers = [says(5)];
     await show();

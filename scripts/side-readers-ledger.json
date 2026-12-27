@@ -402,14 +402,14 @@
       "why": "hands the ruleset each entrant and each side and winner by side key (`seatKey`, `boutSideKeys`, `sideKey`)"
     },
     "apps/api/src/modules/presentation/presentation-content.service.ts": {
-      "verdict": "individual-only",
+      "verdict": "side-key",
       "hits": 2,
-      "why": "what the big screen says of two Fighters: each side's Person comes through its Registration; a team side has none, and the answer is 'nothing to show' before any number is read (ruling 1827 gives a team its answer, in a slice of its own). `presentableInputOf` asks both kinds of each side through `sidesOf`"
+      "why": "what the big screen says of two Fighters, each side's Person through its Registration, or of two teams, each through its team embed (ruling 1827). `presentableInputOf` asks both kinds of each side through `sidesOf`, which builds each side with `sideKey`"
     },
     "apps/api/src/modules/presentation/presentation-numbers.service.ts": {
-      "verdict": "individual-only",
+      "verdict": "side-key",
       "hits": 5,
-      "why": "the numbers of those two Fighters, by the Registrations and the profiles the content service hands it: never a team; `boutsWonIn` keys the sides of the bouts it reads with `sideKey`"
+      "why": "the numbers of two Fighters (`ofBout`) or of two teams (`ofTeams`), by the ids the content service hands it: it reads their bouts by the columns of their kind (`SIDE_COLUMNS`), and `boutsWonIn` keys the sides of those bouts with `sideKey`"
     },
     "apps/api/src/modules/presentation/presentation-content.ts": {
       "verdict": "side-key",

@@ -51,6 +51,20 @@ export function boutsWonIn(
   return fought === 0 ? undefined : { won, fought };
 }
 
+/**
+ * How often two teams met, and who won: over the bouts of their Tournament, the one a team exists in
+ * (ruling 1838), whichever side each had. What counts as fought is `boutsWonIn`'s. Null: they never met.
+ */
+export function metOfTeams(bouts: readonly TournamentBout[], red: string, blue: string) {
+  const between = bouts.filter(
+    (bout) =>
+      (bout.red_team_id === red && bout.blue_team_id === blue) ||
+      (bout.red_team_id === blue && bout.blue_team_id === red),
+  );
+  const [ofRed, ofBlue] = [boutsWonIn(between, red), boutsWonIn(between, blue)];
+  return ofRed && ofBlue ? { red: ofRed.won, blue: ofBlue.won, times: ofRed.fought } : null;
+}
+
 /** A whole percent, over the bouts the profile's "Global" tab counts. */
 export function winRateOf({ matches, wins }: { matches: number; wins: number }) {
   return matches < WIN_RATE_FROM ? undefined : Math.round((wins / matches) * 100);

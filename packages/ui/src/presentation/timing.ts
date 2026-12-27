@@ -31,3 +31,15 @@ export const COMPARE_DELAYS = {
   line: (at: number) => 420 + at * 130,
   met: 900,
 };
+/** A team has up to ten Fighters: they come close behind each other. */
+export const TEAM_SOLO_DELAYS = {
+  name: 140,
+  boutsWon: 240,
+  member: (at: number) => 340 + at * 55,
+};
+export const TEAM_COMPARE_DELAYS = {
+  name: 100,
+  school: 180,
+  boutsWon: 300,
+  member: (at: number) => 400 + at * 50,
+};

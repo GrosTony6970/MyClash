@@ -63,10 +63,11 @@ describe('shownStepOf', () => {
     expect(shownStepOf({ ...FINAL, blueSideId: null }, 'idle')).toBeNull();
   });
 
-  it('is nothing on a team bout, whose scoreboard stays', () => {
+  // Ruling 1827. A roster that could not be read takes nothing away.
+  it('is the step of a team bout too', () => {
     const team = { size: 3, members: [] };
-    expect(shownStepOf({ ...FINAL, redTeam: team, blueTeam: team }, 'idle')).toBeNull();
-    expect(shownStepOf({ ...FINAL, blueTeam: 'unknown' }, 'idle')).toBeNull();
+    expect(shownStepOf({ ...FINAL, redTeam: team, blueTeam: team }, 'idle')).toBe(2);
+    expect(shownStepOf({ ...FINAL, redTeam: 'unknown', blueTeam: 'unknown' }, 'idle')).toBe(2);
   });
 });
 

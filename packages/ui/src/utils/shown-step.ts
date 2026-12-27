@@ -1,5 +1,5 @@
 /**
- * Does the TV present the two Fighters now, or show its scoreboard? Pure, and all that the root
+ * Does the TV present the two sides now, or show its scoreboard? Pure, and all that the root
  * barrel holds of the presentation: what it draws is `@myclash/ui/presentation`.
  */
 import type { PresentationStep } from '@myclash/types/presentation';
@@ -16,8 +16,6 @@ export function shownStepOf(
 ): PresentationStep | null {
   if (!match.presentable || match.status !== 'scheduled' || clockStatus !== 'idle') return null;
   if (!match.redSideId || !match.blueSideId) return null;
-  // Two teams have a presentation of their own (ruling 1827). Until it is drawn, the scoreboard stays.
-  if (match.redTeam != null || match.blueTeam != null) return null;
   return match.presentationStep ?? null;
 }
 

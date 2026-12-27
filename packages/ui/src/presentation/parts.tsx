@@ -6,6 +6,7 @@ import type { Translator } from '../types/translator';
 import { isWideText } from './name-size';
 import type { NumberKey, SoloNumber } from './presentation-lines';
 import type { DrawnSide } from './sides';
+import type { DrawnMember } from './team-members';
 
 /**
  * The parts that the scenes share. Every size here follows the stage: a key of its type scale, an
@@ -41,9 +42,41 @@ function usePicture(url: string | null) {
   return { src: url === failed ? null : url, onError: () => setFailed(url) };
 }
 
+const PHOTO = '@container aspect-square overflow-hidden';
+const photoColours = (tint: string) => ({
+  borderColor: tint,
+  background: `color-mix(in srgb, ${tint} 14%, var(--color-stage))`,
+});
+
+/** What a photo's square holds: the picture, or the initials in the side's colour (ruling 1836). */
+function Picture({
+  url,
+  initials,
+  tint,
+  fit,
+}: {
+  url: string | null;
+  initials: string;
+  tint: string;
+  fit: string;
+}) {
+  const { src, onError } = usePicture(url);
+  return src ? (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={src} alt="" onError={onError} className={`h-full w-full ${fit}`} />
+  ) : (
+    <span
+      className="flex h-full items-center justify-center font-display text-[44cqw] font-black leading-none"
+      style={{ color: tint }}
+    >
+      {initials}
+    </span>
+  );
+}
+
 /**
- * A Fighter's photo, or the initials in the side's colour (ruling 1836). `className` places it.
- * Hidden, it stays in the page: from step 2 to step 3 the same photo travels.
+ * A Fighter's photo or a team's logo, or the initials. `className` places it. Hidden, it stays in the
+ * page: from step 2 to step 3 the same photo travels.
  */
 export function Photo({
   side,
@@ -54,29 +87,41 @@ export function Photo({
   shown: boolean;
   className: string;
 }) {
-  const { src, onError } = usePicture(side.photoUrl);
-  const initials = [side.given, side.family].map((part) => [...part][0] ?? '').join('');
   return (
     <div
       data-testid={`presentation-photo-${side.color}`}
       aria-hidden={!shown}
-      className={`@container absolute aspect-square overflow-hidden border-b-[calc(var(--stage-unit)*0.6)] ${className} ${shown ? '' : 'invisible opacity-0'}`}
-      style={{
-        borderColor: side.tint,
-        background: `color-mix(in srgb, ${side.tint} 14%, var(--color-stage))`,
-      }}
+      className={`${PHOTO} absolute border-b-[calc(var(--stage-unit)*0.6)] ${className} ${shown ? '' : 'invisible opacity-0'}`}
+      style={photoColours(side.tint)}
     >
-      {src ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={src} alt="" onError={onError} className="h-full w-full object-cover" />
-      ) : (
-        <span
-          className="flex h-full items-center justify-center font-display text-[44cqw] font-black leading-none"
-          style={{ color: side.tint }}
-        >
-          {initials.toUpperCase()}
-        </span>
-      )}
+      <Picture
+        url={side.photoUrl}
+        initials={side.initials}
+        tint={side.tint}
+        // A logo is shown whole, as on the scoreboard: it is no face.
+        fit={side.members ? 'object-contain p-[6%]' : 'object-cover'}
+      />
+    </div>
+  );
+}
+
+/** The small photo of a Fighter of a team. `className` gives its width. */
+export function MemberPhoto({
+  member,
+  tint,
+  className,
+}: {
+  member: DrawnMember;
+  tint: string;
+  className: string;
+}) {
+  return (
+    <div
+      data-testid="presentation-photo-member"
+      className={`${PHOTO} border-b-[calc(var(--stage-unit)*0.35)] ${className}`}
+      style={photoColours(tint)}
+    >
+      <Picture url={member.photoUrl} initials={member.initials} tint={tint} fit="object-cover" />
     </div>
   );
 }

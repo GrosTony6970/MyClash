@@ -1,4 +1,5 @@
-import type { Presentation, PresentedFighter } from '@myclash/types/presentation';
+import type { BoutTeam, BoutTeamAnswer } from '@myclash/types/lineups';
+import type { Presentation, PresentedFighter, PresentedTeam } from '@myclash/types/presentation';
 import { describe, expect, it } from 'vitest';
 import {
   advanceRead,
@@ -112,6 +113,77 @@ describe('when the TV asks', () => {
   it('does not ask again in the middle of a presentation', () => {
     const shown = outdateRead(advanceRead(landed(), { pair: FINAL, step: 1 }), 1);
     expect(advanceRead(shown, { pair: FINAL, step: 2 }).ask).toBe(1);
+  });
+});
+
+/** Lyon Blades against Dijon Sabres: a roster can change while the step is on the screen. */
+describe('two teams', () => {
+  const roster = (...names: string[]): BoutTeam => ({
+    size: names.length,
+    members: names.map((name, at) => ({ teamSlotId: `s-${at}`, position: at + 1, name })),
+  });
+  const LYON = roster('Anna Verdier', 'Ben Morel');
+  const teams = (redTeam: BoutTeamAnswer): Pair | null =>
+    pair({
+      redFighterName: 'Lyon Blades',
+      blueFighterName: 'Dijon Sabres',
+      redTeam,
+      blueTeam: roster('Yann Roux'),
+    });
+  const team = (name: string): PresentedTeam => ({
+    kind: 'team',
+    name,
+    colour: null,
+    logoUrl: null,
+    members: [],
+  });
+  const TEAMS: Presentation = {
+    shown: true,
+    red: team('Lyon Blades'),
+    blue: team('Dijon Sabres'),
+    met: null,
+  };
+  const held = () => landRead(advanceRead(NO_READ, { pair: teams(LYON), step: 1 }), 1, TEAMS);
+
+  it('draws the answer about the two teams on the screen', () => {
+    expect(shownBy(held())).toBe(TEAMS);
+  });
+
+  it('asks again for the photo of who took a number, and keeps the answer about the others', () => {
+    const corrected = advanceRead(held(), {
+      pair: teams(roster('Zoé Lambert', 'Ben Morel')),
+      step: 1,
+    });
+    expect(corrected.ask).toBe(2);
+    expect(shownBy(corrected)).toBe(TEAMS);
+    // Two who change numbers are another roster too.
+    const swapped = advanceRead(held(), {
+      pair: teams(roster('Ben Morel', 'Anna Verdier')),
+      step: 1,
+    });
+    expect(swapped.ask).toBe(2);
+  });
+
+  // The answer landed at step 1, and the names on the screen keep their lines until the next step.
+  it('keeps the lines of the other names when one Fighter is replaced', () => {
+    const roux = teams(roster('Zoé Lambert', 'Ben Morel'));
+    expect(advanceRead(held(), { pair: roux, step: 1 }).late).toBe(1);
+    expect(advanceRead(held(), { pair: roux, step: 2 }).late).toBeNull();
+  });
+
+  it('does not ask when the same roster is read again, nor for a Reserve', () => {
+    const again = { ...LYON, members: [...LYON.members] };
+    expect(advanceRead(held(), { pair: teams(again), step: 1 }).ask).toBe(1);
+    const reserve = { teamSlotId: 's-9', position: null, name: 'Rosa Roux' };
+    const more = { ...LYON, members: [...LYON.members, reserve] };
+    expect(advanceRead(held(), { pair: teams(more), step: 1 }).ask).toBe(1);
+  });
+
+  // The rosters could not be read this time: nobody left.
+  it('does not ask when a read says nothing of the roster, nor at the next one that does', () => {
+    const lost = advanceRead(held(), { pair: teams('unknown'), step: 1 });
+    expect(lost.ask).toBe(1);
+    expect(advanceRead(lost, { pair: teams(LYON), step: 2 }).ask).toBe(1);
   });
 });
 

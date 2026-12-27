@@ -18,6 +18,7 @@ import {
   boutsWonIn,
   medalsOf,
   metOf,
+  metOfTeams,
   numbersThatExist,
   type TournamentBout,
   winRateOf,
@@ -58,6 +59,12 @@ export interface PresentedNumbers {
 
 /** The ranking without its ordered list: the places are looked up by side. */
 type Ranking = Pick<TournamentPlacements, 'byEntrantId' | 'decided'>;
+
+/** The two columns that hold a side of a bout, for a Fighter's Registration and for a team. */
+const SIDE_COLUMNS = {
+  registration: ['red_registration_id', 'blue_registration_id'],
+  team: ['red_team_id', 'blue_team_id'],
+};
 
 const A_FILL_MS = 15_000;
 const LONG_MS = 10 * 60_000;
@@ -118,7 +125,9 @@ export class PresentationNumbersService {
     // Not known to be open: then nothing of a profile is said.
     const open = opened ?? new Set<string>();
     const [bouts, met, ranks, redProfile, blueProfile] = await Promise.all([
-      this.part('the bouts of the two in this Tournament', entries, () => this.boutsOf(entries)),
+      this.part('the bouts of the two in this Tournament', entries, () =>
+        this.boutsOf(entries, 'registration'),
+      ),
       this.part<HeadToHead>('the past meetings', [id, ...entries, ...profileIds], () =>
         this.headToHead.ofBout(id),
       ),
@@ -140,6 +149,26 @@ export class PresentationNumbersService {
     };
   }
 
+  /**
+   * Two teams have the bouts won and their meetings, both of this Tournament alone (ruling 1838): one
+   * read says them all. No rank, no medals and no win rate.
+   */
+  async ofTeams(redId: string, blueId: string) {
+    const teams = [redId, blueId];
+    const bouts =
+      (await this.part('the bouts of the two teams', teams, () => this.boutsOf(teams, 'team'))) ??
+      [];
+    const numbersOf = (teamId: string) => {
+      const boutsWon = boutsWonIn(bouts, teamId);
+      return boutsWon ? { boutsWon } : {};
+    };
+    return {
+      red: numbersOf(redId),
+      blue: numbersOf(blueId),
+      met: metOfTeams(bouts, redId, blueId),
+    };
+  }
+
   /** One part of an answer: undefined when it could not be read. `about` makes its key. */
   private part<T>(
     what: string,
@@ -151,7 +180,7 @@ export class PresentationNumbersService {
       try {
         return await read();
       } catch (error) {
-        report(what, error);
+        reportPart(what, error);
         return undefined;
       }
     };
@@ -162,15 +191,15 @@ export class PresentationNumbersService {
     ) as Promise<T | undefined>;
   }
 
-  /** The bouts of the two entries: a Registration is an entry in one Tournament. */
-  private async boutsOf(entries: string[]): Promise<TournamentBout[]> {
-    const ids = entries.join(',');
+  /** The bouts of the two sides: a Registration is an entry in one Tournament, and so is a team. */
+  private async boutsOf(sides: string[], kind: keyof typeof SIDE_COLUMNS) {
+    const list = `in.(${sides.join(',')})`;
     const { data, error } = await this.supabase.service
       .from('matches')
       .select(
         'status, started_at, end_reason, red_registration_id, blue_registration_id, red_team_id, blue_team_id, winner_registration_id, winner_team_id',
       )
-      .or(`red_registration_id.in.(${ids}),blue_registration_id.in.(${ids})`);
+      .or(SIDE_COLUMNS[kind].map((column) => `${column}.${list}`).join());
     if (error) throw databaseFailed('the read of matches', error);
     return (data ?? []) as TournamentBout[];
   }
@@ -219,7 +248,7 @@ export class PresentationNumbersService {
         try {
           return await this.rankingOf(tournamentId);
         } catch (error) {
-          if (ranked) report('the ranking of a Tournament', error);
+          if (ranked) reportPart('the ranking of a Tournament', error);
           ranked = false;
           throw error;
         }
@@ -242,8 +271,8 @@ export class PresentationNumbersService {
   }
 }
 
-/** In our own words, never the database's. */
-const report = (what: string, error: unknown) =>
+/** A part that could not be read: in our own words, never the database's. */
+export const reportPart = (what: string, error: unknown) =>
   reportDatabaseFault(`${what} (${logReason(error)})`, {}, 'matches/presentation');
 
 const openProfileOf = ({ global_persons: profile }: PersonRow, open: ReadonlySet<string>) =>
