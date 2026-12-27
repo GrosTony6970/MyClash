@@ -89,8 +89,8 @@ function useFeedback(eventId: string): FeedbackSummary | null {
 
 /**
  * What people said. Names appear only where the author ticked the box that told
- * them the organiser would see it; everything else is unattributed, including
- * role segments too small to be anonymous, which the API folds into "other".
+ * them the organiser would see it; everything else is unattributed. The
+ * API folds the roles it cannot show without naming somebody into "other".
  */
 function FeedbackPanel({ summary }: { summary: FeedbackSummary }) {
   const { t } = useI18n();

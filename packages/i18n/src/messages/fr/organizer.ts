@@ -936,7 +936,7 @@ export const organizer = {
         referee: 'Arbitres',
         instructor: 'Instructeurs',
         attendee: 'Participants',
-        other: 'Trop peu pour détailler',
+        other: 'Non détaillé, pour rester anonyme',
       },
     },
     sections: {

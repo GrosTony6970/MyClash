@@ -49,13 +49,73 @@ describe('summariseFeedback', () => {
       ...rows(4, { respondentRole: 'fighter', rating: 5 }),
       row({ respondentRole: 'referee', rating: 1 }),
     ]);
-    expect(summary.segments.map((s) => s.role)).toEqual(['fighter', 'other']);
-    expect(summary.segments.find((s) => s.role === 'referee')).toBeUndefined();
-    expect(summary.segments.find((s) => s.role === 'other')).toEqual({
-      role: 'other',
-      responses: 1,
-      averageRating: 1,
-    });
+    // The fighters fold in too: "fighters: 4, avg 5" beside "5 answers, avg 4.2" gives the
+    // referee's 1 by subtraction.
+    expect(summary.segments).toEqual([{ role: 'other', responses: 5, averageRating: 4.2 }]);
+  });
+
+  it('folds the smallest shown role in, and leaves the others on their own', () => {
+    const summary = summariseFeedback([
+      ...rows(5, { respondentRole: 'fighter', rating: 5 }),
+      ...rows(3, { respondentRole: 'instructor', rating: 3 }),
+      row({ respondentRole: 'referee', rating: 1 }),
+    ]);
+    expect(summary.segments).toEqual([
+      { role: 'fighter', responses: 5, averageRating: 5 },
+      { role: 'other', responses: 4, averageRating: 2.5 },
+    ]);
+  });
+
+  it('pools two small roles, and folds nothing more once the pool holds three', () => {
+    const summary = summariseFeedback([
+      ...rows(4, { respondentRole: 'fighter', rating: 5 }),
+      ...rows(2, { respondentRole: 'referee', rating: 1 }),
+      row({ respondentRole: 'instructor', rating: 4 }),
+    ]);
+    expect(summary.segments).toEqual([
+      { role: 'fighter', responses: 4, averageRating: 5 },
+      { role: 'other', responses: 3, averageRating: 2 },
+    ]);
+  });
+
+  it('shows no breakdown at all when fewer than three people answered', () => {
+    const summary = summariseFeedback([
+      row({ respondentRole: 'fighter', rating: 5 }),
+      row({ respondentRole: 'referee', rating: 1 }),
+    ]);
+    expect(summary.segments).toEqual([]);
+    expect(summary.totalResponses).toBe(2);
+  });
+
+  it('counts only the anonymous answers: two signed ones do not hide the third', () => {
+    // The two signed ratings are printed beside their names, so "referees: 3, avg 3.7" would give
+    // the third referee's rating.
+    const signed = { isAttributed: true, respondentName: 'Jean Dupont', comment: 'Fine' };
+    const summary = summariseFeedback([
+      ...rows(4, { respondentRole: 'fighter', rating: 5 }),
+      ...rows(2, { respondentRole: 'referee', rating: 5, ...signed }),
+      row({ respondentRole: 'referee', rating: 1 }),
+    ]);
+    expect(summary.segments).toEqual([{ role: 'other', responses: 7, averageRating: 4.4 }]);
+  });
+
+  it('a role where everybody signed stands on its own from three answers', () => {
+    const summary = summariseFeedback([
+      ...rows(3, { respondentRole: 'fighter', rating: 4 }),
+      ...rows(3, { respondentRole: 'referee', rating: 2, isAttributed: true }),
+    ]);
+    expect(summary.segments.map((s) => s.role)).toEqual(['fighter', 'referee']);
+  });
+
+  it('one signed answer in a small role folds no other role in: its author chose to be named', () => {
+    const summary = summariseFeedback([
+      ...rows(4, { respondentRole: 'fighter', rating: 5 }),
+      row({ respondentRole: 'referee', rating: 1, isAttributed: true }),
+    ]);
+    expect(summary.segments).toEqual([
+      { role: 'fighter', responses: 4, averageRating: 5 },
+      { role: 'other', responses: 1, averageRating: 1 },
+    ]);
   });
 
   it('still counts a suppressed response in the total and the overall average', () => {
