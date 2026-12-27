@@ -569,7 +569,7 @@
     "apps/web-admin/app/org/[slug]/events/[eventId]/tournaments/_shared/LevelAtTimeEditor.tsx:170",
     "apps/web-admin/app/org/[slug]/events/[eventId]/tournaments/page.tsx:103",
     "apps/web-admin/app/org/[slug]/events/[eventId]/workshops/WorkshopLogoField.tsx:36",
-    "apps/web-admin/app/org/[slug]/events/[eventId]/workshops/WorkshopScheduleBoard.tsx:143",
+    "apps/web-admin/app/org/[slug]/events/[eventId]/workshops/WorkshopScheduleBoard.tsx:149",
     "apps/web-admin/app/org/[slug]/events/[eventId]/workshops/page.tsx:200",
     "apps/web-admin/app/org/[slug]/events/[eventId]/workshops/page.tsx:571",
     "apps/web-admin/app/org/[slug]/events/_components/RequestDeletionModal.tsx:27",

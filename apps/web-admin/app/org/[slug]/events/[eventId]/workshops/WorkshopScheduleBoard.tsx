@@ -14,7 +14,7 @@
  * opens earlier on a day that has something before the start hour picked.
  */
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import {
   GRID_START_HOUR,
   SLOT_HEIGHT_MAX,
@@ -76,6 +76,12 @@ export interface BoardPlacement {
   startTime: string; // ISO
   endTime: string; // ISO
 }
+
+/**
+ * On an edge of a card: the card is draggable, and the browser would start its own drag from the press,
+ * take the pointer away, and the resize would never end. The default of the mouse press is that drag.
+ */
+const noCardDrag = (e: MouseEvent) => e.preventDefault();
 
 interface Props {
   workshops: BoardWorkshop[];
@@ -353,6 +359,8 @@ export function WorkshopScheduleBoard({
     curEnd: number;
   } | null>(null);
   const resizingRef = useRef(resizing);
+  // The release of an edge is also a click on the card, which would open the roster.
+  const releasedEdge = useRef(false);
   useEffect(() => {
     resizingRef.current = resizing;
   }, [resizing]);
@@ -382,14 +390,26 @@ export function WorkshopScheduleBoard({
     }
     function onUp() {
       const r = resizingRef.current;
-      if (r) commitWorkshop(r.workshopId, r.sessionId, r.column, r.curStart, r.curEnd - r.curStart);
+      // An edge that did not move saves nothing: a save tells the people that the session moved.
+      if (r && (r.curStart !== r.baseStart || r.curEnd !== r.baseEnd)) {
+        commitWorkshop(r.workshopId, r.sessionId, r.column, r.curStart, r.curEnd - r.curStart);
+      }
+      setResizing(null);
+      // The click comes right after the release, before any timer.
+      releasedEdge.current = true;
+      window.setTimeout(() => (releasedEdge.current = false), 0);
+    }
+    /** The browser took the pointer away (a touch that became a scroll): nothing was chosen. */
+    function onCancel() {
       setResizing(null);
     }
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp, { once: true });
+    window.addEventListener('pointercancel', onCancel, { once: true });
     return () => {
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onCancel);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resizing?.sessionId, resizing?.edge]);
@@ -805,7 +825,10 @@ export function WorkshopScheduleBoard({
                               onDragEnd={() => setGhost(null)}
                               role="button"
                               tabIndex={0}
-                              onClick={() => onBlockClick?.(bl.workshopId, bl.sessionId)}
+                              onClick={() => {
+                                if (!releasedEdge.current)
+                                  onBlockClick?.(bl.workshopId, bl.sessionId);
+                              }}
                               onKeyDown={(e) => {
                                 if (e.key === 'Enter' || e.key === ' ') {
                                   e.preventDefault();
@@ -861,6 +884,7 @@ export function WorkshopScheduleBoard({
                               {/* Top resize grip */}
                               {!fixed && (
                                 <span
+                                  onMouseDown={noCardDrag}
                                   onPointerDown={(e) => {
                                     e.stopPropagation();
                                     setResizing({
@@ -904,6 +928,7 @@ export function WorkshopScheduleBoard({
                               {/* Bottom resize grip */}
                               {!fixed && (
                                 <span
+                                  onMouseDown={noCardDrag}
                                   onPointerDown={(e) => {
                                     e.stopPropagation();
                                     setResizing({
