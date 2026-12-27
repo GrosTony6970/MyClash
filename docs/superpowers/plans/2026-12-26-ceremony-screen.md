@@ -42,8 +42,8 @@ half-made feature, except the small text, which can be written but is not shown 
   After every edit of a package, build it before a consumer's typecheck or test: the apps read `dist`.
 - Between commits: `bash .claude/skills/myclash-gates/gates-select.sh`. The full chain runs once, before the
   merge. Run a gate directly, never through turbo's cache. Never two turbo builds side by side.
-- A migration takes the next free number at the moment of its commit (`0357` and `0358` below are right on
-  2026-12-26; fetch and check). Prove it with `pnpm db:migrations:replay`, then `pnpm db:review`.
+- A migration takes the next free number at the moment of its commit (`0358` and `0359` below are right on
+  2026-12-27; fetch and check). Prove it with `pnpm db:migrations:replay`, then `pnpm db:review`.
 - **Hard rule 3.** The scoring columns, the clock and the scoring presses do not change. No presentation
   press enters the pad's queue.
 - **Hard rule 4.** No new table and no new policy. A new function is revoked from
@@ -87,14 +87,14 @@ Five conditions the spec implies and that no task would meet by itself. Each has
 
 | File                                                                | Job                                                               | Task |
 | ------------------------------------------------------------------- | ----------------------------------------------------------------- | ---- |
-| `packages/db/migrations/0357_presentation_step.sql`                 | the setting, the step, the two triggers, `set_presentation_step`  | 1    |
+| `packages/db/migrations/0358_presentation_step.sql`                 | the setting, the step, the two triggers, `set_presentation_step`  | 1    |
 | `scripts/db-presentation-probe.mjs`                                 | the database rules of the step, run on a real Postgres            | 1    |
 | `packages/types/src/presentation.ts` (subpath `./presentation`)     | which bouts, the step's type, the wire shapes, the text's rule    | 1    |
 | `apps/api/src/modules/presentation/presentation.module.ts`          | the new module; nothing imports it                                | 1    |
 | `apps/api/src/modules/presentation/presentation.controller.ts`      | its routes                                                        | 1-3  |
 | `apps/api/src/modules/presentation/presentation-step.service.ts`    | the press                                                         | 1    |
 | `apps/api/src/modules/presentation/presentable-bout.ts`             | "can this row be presented", from a row as each read embeds it    | 1    |
-| `packages/db/migrations/0358_presentation_text.sql`                 | the text on the profile and on the Event's Person, and in a merge | 2    |
+| `packages/db/migrations/0359_presentation_text.sql`                 | the text on the profile and on the Event's Person, and in a merge | 2    |
 | `apps/api/src/modules/presentation/presentation-texts.service.ts`   | the organiser's list and its three choices                        | 2    |
 | `apps/web-admin/.../persons/_components/PresentationTextsPanel.tsx` | the organiser's list                                              | 2    |
 | `apps/web-public/app/profile/fighter/PresentationTextField.tsx`     | the Fighter's field                                               | 2    |
@@ -114,7 +114,7 @@ Five conditions the spec implies and that no task would meet by itself. Each has
 
 **Files:**
 
-- Create: `packages/db/migrations/0357_presentation_step.sql`, `packages/db/test/presentation-step.test.ts`
+- Create: `packages/db/migrations/0358_presentation_step.sql`, `packages/db/test/presentation-step.test.ts`
 - Create: `packages/types/src/presentation.ts`, `packages/types/src/presentation.test.ts`; add the subpath
   to `packages/types/package.json`
 - Create: `apps/api/src/modules/presentation/{presentation.module,presentation.controller,presentation-step.service,presentable-bout}.ts`
@@ -247,7 +247,7 @@ Run: `pnpm --filter @myclash/types exec vitest run src/presentation.test.ts`. Ex
       revoked from the three web roles; the press is granted to `service_role`. A text test proves no behaviour: the
       probe of Step 6 does.
 
-- [ ] **Step 5: Write `0357_presentation_step.sql`.** Header in the style of 0355: the need, what changes,
+- [ ] **Step 5: Write `0358_presentation_step.sql`.** Header in the style of 0355: the need, what changes,
       the security posture. It holds:
 
 ```sql
@@ -353,7 +353,7 @@ end; $$;
 
 **Files:**
 
-- Create: `packages/db/migrations/0358_presentation_text.sql`; extend `packages/db/test/fighter-merge-functions.test.ts`
+- Create: `packages/db/migrations/0359_presentation_text.sql`; extend `packages/db/test/fighter-merge-functions.test.ts`
 - Modify: `packages/types/src/presentation.ts` (+ test)
 - Modify: `apps/api/src/modules/fighters/dto/fighters.dto.ts` (`updateMyFighterProfileSchema`),
   `fighters.service.ts` (`update`, beside `bio`, line 721; the own-profile read)

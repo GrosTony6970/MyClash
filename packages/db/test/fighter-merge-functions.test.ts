@@ -92,7 +92,7 @@ for (const { name, signature, types, returns } of FUNCTIONS)
     });
   });
 
-describe('the short text for the big screen (0358, ruling 1825)', () => {
+describe('the short text for the big screen (0359, ruling 1825)', () => {
   it('the profile that is kept keeps its text, or takes the other’s when it has none', () => {
     const { body } = lastDefinition('merge_fighters');
     const kept = body.slice(body.lastIndexOf('update public.global_persons'));

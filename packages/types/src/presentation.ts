@@ -107,7 +107,7 @@ const LINE_BREAKS = /[\n\r\u2028\u2029]+/;
 /**
  * What is typed, as it is stored: trimmed, and '' is no text (null). 'too_long' past 80, 'line_break'
  * for \n, \r, U+2028 and U+2029. The length is JavaScript's, the one `maxLength` counts: never less
- * than the database's own (0358), so what passes here passes there.
+ * than the database's own (0359), so what passes here passes there.
  */
 export function presentationTextOf(
   input: string,

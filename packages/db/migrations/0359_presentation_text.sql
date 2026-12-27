@@ -1,4 +1,4 @@
--- 0358: one short text for the big screen (rulings 1825, 1835, 1842).
+-- 0359: one short text for the big screen (rulings 1825, 1835, 1842).
 --
 -- THE NEED. Before a final, the big screen presents each Fighter alone, with one short text under the
 -- name. The Fighter writes it once, in the profile. An organiser can replace it or hide it for their

@@ -89,7 +89,7 @@ describe('what a Fighter may hide is erased', () => {
   );
 });
 
-describe('the short text of the big screen is erased (0358, ruling 1825)', () => {
+describe('the short text of the big screen is erased (0359, ruling 1825)', () => {
   it.each(ERASURES)(
     "$name nulls the Fighter's own, and the organiser's on her roster rows",
     async ({ run }) => {

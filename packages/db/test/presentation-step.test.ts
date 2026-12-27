@@ -1,5 +1,5 @@
 /**
- * The step of a bout's presentation, and the setting that says which bouts have one (migration 0357,
+ * The step of a bout's presentation, and the setting that says which bouts have one (migration 0358,
  * rulings 1822, 1823, 1828, 1829, 1843). Read from the migrations as one text: the values, when each
  * trigger fires, and who may call what. What a real database does with them is
  * `pnpm db:presentation-probe`'s (`scripts/db-presentation-probe.mjs`).
