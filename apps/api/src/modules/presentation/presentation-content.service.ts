@@ -35,7 +35,7 @@ const sideEmbed = (side: 'red' | 'blue') =>
   `${side}:registrations!matches_${side}_registration_id_fkey(id,persons(given_name,family_name,hema_ratings_id,presentation_text,presentation_text_hidden,clubs(name,logo_url),global_persons(id,photo_url,hema_ratings_id,presentation_text,deleted_at,merged_into_id,account_deleted_at)))`;
 
 export const PRESENTATION_SELECT =
-  'locked_at,red_registration_id,blue_registration_id,red_team_id,blue_team_id,phases!inner(type,config_json,tournaments!inner(weapon,presentation_from)),bracket_slots(round,position),' +
+  'status,locked_at,red_registration_id,blue_registration_id,red_team_id,blue_team_id,phases!inner(type,config_json,tournaments!inner(weapon,presentation_from)),bracket_slots(round,position),' +
   `${sideEmbed('red')},${sideEmbed('blue')}`;
 
 type PersonRow = TextHolder & {
@@ -54,6 +54,7 @@ interface Side {
 }
 
 type BoutRow = Record<string, unknown> & {
+  status: string;
   /** Null on a team side. */
   red: Side | null;
   blue: Side | null;
@@ -110,8 +111,9 @@ export class PresentationContentService {
   ) {}
 
   /**
-   * The numbers being read or kept, by the bout and its two sides: a corrected side is another key, so
-   * a new name never stands over the old numbers. Not by `updated_at`, which every press moves.
+   * The numbers being read or kept, by the bout, its two sides, their profiles and the weapon: when one of
+   * them is corrected it is another key, so a new name never stands over the old numbers. Not by
+   * `updated_at`, which every press moves.
    */
   private readonly kept = new Map<string, Promise<PresentedNumbers>>();
 
@@ -125,6 +127,9 @@ export class PresentationContentService {
     if (!data) throw matchNotFound();
     const bout = data as unknown as BoutRow;
     const { red, blue, phases } = bout;
+    // A bout that does not wait for its start has no step (ruling 1829), so nobody draws this answer. Every
+    // final ever fought has a public address, and must not start the reads below.
+    if (bout.status !== 'scheduled') return { shown: false };
     if (!presentableBoutOf(presentableInputOf(bout)).presentable) return { shown: false };
     // Two teams (ruling 1827): their answer is a slice of its own.
     if (!red || !blue) return { shown: false };
@@ -144,7 +149,8 @@ export class PresentationContentService {
     red: Side,
     blue: Side,
   ): Promise<PresentedNumbers> {
-    const key = `${matchId} ${red.id} ${blue.id}`;
+    const people = [red, blue].map((side) => `${side.id} ${side.persons.global_persons?.id}`);
+    const key = [matchId, ...people, weapon].join(' ');
     const running = this.kept.get(key);
     if (running) return running;
 

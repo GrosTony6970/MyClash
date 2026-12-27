@@ -1,7 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { failCall } from '../../common/testing/failing-call';
 import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
-import { BLUE, contentOf, FINAL, MET, person, RED, shown } from './presentation-content.fixtures';
+import {
+  BLUE,
+  CHLOE,
+  contentOf,
+  final,
+  FINAL,
+  MET,
+  person,
+  profile,
+  RED,
+  shown,
+} from './presentation-content.fixtures';
 
 /**
  * The reads behind what the big screen says (ruling 1826): one that fails takes its own part away and
@@ -152,6 +163,29 @@ describe('one set of numbers for all who ask', () => {
       text: 'Champion 2025.',
     });
     expect(reads(world)).toEqual(ONCE);
+  });
+
+  // The entry stays; the organiser linked the wrong profile to it, and puts it right.
+  it('another profile on the same entry is read at once', async () => {
+    const world = contentOf();
+    await world.service.ofBout(FINAL);
+    world.correct({ red: { id: 'reg-anna', persons: person({ global_persons: profile(CHLOE) }) } });
+    const { red } = shown(await world.service.ofBout(FINAL));
+    for (const number of ['hemaRank', 'medals', 'winRate']) expect(red).not.toHaveProperty(number);
+  });
+
+  it('and so is another weapon of the Tournament', async () => {
+    const world = contentOf();
+    await world.service.ofBout(FINAL);
+    const phases = final()['phases'] as { tournaments: object };
+    world.correct({
+      phases: { ...phases, tournaments: { ...phases.tournaments, weapon: 'Sabre' } },
+    });
+    await world.service.ofBout(FINAL);
+    expect(world.ratings.resolveWeaponRatings.mock.calls.map(([, , weapons]) => weapons)).toEqual([
+      ['Longsword'],
+      ['Sabre'],
+    ]);
   });
 
   it('a corrected side is read at once: never a new name over the old numbers', async () => {

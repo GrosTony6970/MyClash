@@ -66,7 +66,7 @@ describe('the two sides of a final', () => {
     const side = (colour: string) =>
       `${colour}:registrations!matches_${colour}_registration_id_fkey(id,persons(given_name,family_name,hema_ratings_id,presentation_text,presentation_text_hidden,clubs(name,logo_url),global_persons(id,photo_url,hema_ratings_id,presentation_text,deleted_at,merged_into_id,account_deleted_at)))`;
     expect(PRESENTATION_SELECT).toBe(
-      'locked_at,red_registration_id,blue_registration_id,red_team_id,blue_team_id,' +
+      'status,locked_at,red_registration_id,blue_registration_id,red_team_id,blue_team_id,' +
         'phases!inner(type,config_json,tournaments!inner(weapon,presentation_from)),bracket_slots(round,position),' +
         `${side('red')},${side('blue')}`,
     );
@@ -110,6 +110,11 @@ describe('a bout with nothing to show', () => {
   it.each<[string, SupabaseRow]>([
     ['one the setting leaves out', setting('off')],
     ['a locked one', { locked_at: '2026-12-27T16:00:00Z' }],
+    // Every final ever fought has its public address: none of them may start the reads.
+    ...['running', 'paused', 'completed', 'voided'].map((status): [string, SupabaseRow] => [
+      `one that is ${status}`,
+      { status },
+    ]),
     ['one that waits for its blue Fighter', { blue_registration_id: null, blue: null }],
     // Until the slice of ruling 1827, which gives a team its answer.
     [
