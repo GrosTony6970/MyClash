@@ -436,6 +436,8 @@ export function MatchView({
     redScore,
     blueScore,
     awaitingRoundAdvance: series.awaitingStart,
+    doubles: series.doubles,
+    doublesLimit: series.doublesLimit,
   });
   const levelPending: LevelStep | null = chainApplies
     ? pendingLevelStep(

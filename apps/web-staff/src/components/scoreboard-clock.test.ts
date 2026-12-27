@@ -163,6 +163,13 @@ describe('levelChainApplies', () => {
     );
   });
 
+  it('does not apply at the doubles limit: the bout is over, not level', () => {
+    const wiped = { redScore: 0, blueScore: 0, doublesLimit: 3 };
+    expect(levelChainApplies({ ...wiped, doubles: 3 })).toBe(false);
+    expect(levelChainApplies({ ...wiped, doubles: 2 })).toBe(true);
+    expect(levelChainApplies({ ...wiped, doubles: 3, doublesLimit: null })).toBe(true);
+  });
+
   it('treats a missing score as zero', () => {
     expect(levelChainApplies({})).toBe(true);
     expect(levelChainApplies({ redScore: null, blueScore: 1 })).toBe(false);

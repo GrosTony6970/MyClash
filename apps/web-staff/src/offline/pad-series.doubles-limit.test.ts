@@ -55,6 +55,16 @@ describe('the live board at the doubles limit, with no network', () => {
     expect(series).not.toHaveProperty('redBelowZero');
   });
 
+  // The organiser overrode the result of a double loss to 5-0: the row holds it, the sheet does not.
+  it('keeps the result of a bout that is over, whatever its sheet says', () => {
+    const over = { ...ROUND_1, over: true, redScore: 5, blueScore: 0 };
+    const series = fought({
+      server: over,
+      exchanges: [row('double'), row('double'), row('double')],
+    });
+    expect(series).toMatchObject({ redScore: 5, blueScore: 0, redQueued: 0, blueQueued: 0 });
+  });
+
   it('keeps the board under the limit, where the result stands, and in a bracket', () => {
     const board = { redScore: 5, blueScore: 3 };
     expect(fought()).toMatchObject(board);

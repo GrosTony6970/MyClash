@@ -61,7 +61,8 @@ export function scoreOnPad(
     return { red: score.redScore + carded.red, blue: score.blueScore + carded.blue };
   };
   const sent = scored({ red: 0, blue: 0 });
-  const wiped = limitWipes(args, rows.doubles);
+  // A bout that is over keeps the server's row: an override or a forfeit stands beside its sheet.
+  const wiped = !args.server.over && limitWipes(args, rows.doubles);
   const withHits = wiped ? carded : scored(hits);
   const redScore = withHits.red + cards.red;
   const blueScore = withHits.blue + cards.blue;

@@ -107,13 +107,20 @@ export function suddenDeathElapsedMs(elapsedMs: number, limitMs: number | null):
  * and works the chain from the top — `advanceRound` resets both the clock and
  * the chain — so the only best-of condition left is the round BREAK, where the
  * scores on screen belong to a round that is already closed.
+ *
+ * Nor at the doubles limit: the bout ended on that double, and the 0-0 it may
+ * leave on the board is a result, not a tie to play on.
  */
 export function levelChainApplies(match: {
   redScore?: number | null;
   blueScore?: number | null;
   awaitingRoundAdvance?: boolean;
+  doubles?: number;
+  /** Null: the bout has none. */
+  doublesLimit?: number | null;
 }): boolean {
   if (match.awaitingRoundAdvance) return false;
+  if (match.doublesLimit != null && (match.doubles ?? 0) >= match.doublesLimit) return false;
   return (match.redScore ?? 0) === (match.blueScore ?? 0);
 }
 

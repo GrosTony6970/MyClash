@@ -201,7 +201,7 @@ describe('a countdown round in play at 0-0 that its sheet does NOT explain', () 
  * play. It reads 0 and -1, and the cap alone would give that round to blue.
  */
 describe('a countdown round at the doubles limit with a card on its wiped board', () => {
-  it('is closed for nobody, at 0-0: the limit comes before the cap', () => {
+  it('is closed for nobody, with the card alone on it: the limit comes before the cap', () => {
     const series = padSeries(
       bout({
         matchFormat: COUNTDOWN,
@@ -212,7 +212,7 @@ describe('a countdown round at the doubles limit with a card on its wiped board'
       }),
     );
     expect(series.closed).toEqual([
-      { round: 1, redScore: 0, blueScore: 0, winnerColor: null, by: 'tablet' },
+      { round: 1, redScore: -1, blueScore: 0, winnerColor: null, by: 'tablet' },
     ]);
     expect(series).toMatchObject({ redRoundWins: 0, blueRoundWins: 0, awaitingStart: true });
   });

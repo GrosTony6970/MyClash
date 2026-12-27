@@ -38,7 +38,7 @@ import { closedDuelsOf } from '@myclash/types/duels';
 import type { ExchangeRow, Penalty } from '@myclash/ui';
 import type { OutboxEntry } from './db';
 import { scoreOnPad } from './pad-score';
-import { limitWipes, serverScore } from './pad-server-score';
+import { serverScore } from './pad-server-score';
 import { tally, type TallyBout } from './pad-tally';
 
 type Color = 'red' | 'blue';
@@ -270,14 +270,13 @@ function tabletRound(args: PadSeriesArgs, count: ReturnType<typeof roundCount>):
   }
   // "End round" gives the round to the leader, or to the fighter the cap had
   // given it to at the tap (`pressedOn`). A round over by itself has the
-  // winner its rule names: nobody, for a round the doubles limit wiped, and
-  // the server then puts that round's board to 0-0.
+  // winner its rule names: nobody, for a round the doubles limit wiped, whose
+  // cards alone are left on the board (`scoreOnPad`), as on the server's.
   if (end || !outcome.autoOver) {
     const winnerColor = end?.endScore?.winner ?? leader(score);
     return { round: count.round, ...score, winnerColor, by: 'tablet' };
   }
-  const shown = limitWipes(args, count.doubles) ? { redScore: 0, blueScore: 0 } : score;
-  return { round: count.round, ...shown, winnerColor: outcome.winnerColor, by: 'tablet' };
+  return { round: count.round, ...score, winnerColor: outcome.winnerColor, by: 'tablet' };
 }
 
 /**
