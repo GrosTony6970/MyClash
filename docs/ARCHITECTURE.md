@@ -4919,9 +4919,12 @@ A Match's time for conflict detection is its planned window, `[scheduled_at, sch
   (572). Closed on a completed or archived Event (573). The privacy policy says so (§3, 571).
 - New enrollment when seats remain → `status='confirmed'`.
 - New enrollment when full → `status='waitlisted'` with `position=N`.
-- When a confirmed enrollment cancels → top of waitlist auto-promotes (BullMQ job, sends notification).
+- When a confirmed enrollment cancels → top of waitlist auto-promotes, when there is room under the capacity.
 - When the capacity goes up, the new seats of each session go to the waiting list first, in its order,
-  and each person is told (ruling 1864, `giveNewSeats`). A cancelled or past session gives none. "Promote"
+  and each person is told (ruling 1864, `giveNewSeats`). A cancelled or past session gives none. A
+  session above its capacity (the organiser lowered it, or added a seat) comes down as people leave: a
+  freed seat goes to the waiting list only under the capacity (ruling 1865). A draft Workshop tells nobody
+  of a seat (ruling 1866, `alert-visibility.ts`). "Promote"
   on a full session answers 409 `workshop_session_full` with the two numbers; the page asks, and sends it
   again with `overCapacity=true`.
 - Organizer can manually promote/demote.

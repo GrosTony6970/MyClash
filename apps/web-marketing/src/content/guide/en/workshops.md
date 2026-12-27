@@ -21,7 +21,7 @@ people who book.
 1. Open **Workshops**, then click **+ New workshop**.
 2. Type the **Title**. The **Slug** fills itself in from the title. Two workshops of one event
    cannot have the same slug.
-3. Set the **Capacity**: the number of places in each session. The form starts at 20.
+3. Set the **Capacity**: the number of places in each session. The form starts at 20. Empty the box for no limit.
 4. Under **Sessions**, click **Add a session** for each time slot: the day, the start and end
    times, and the **Session venue**.
 5. Tick the **Instructors**. Only the people tagged as instructors are in the list. After you
@@ -57,8 +57,9 @@ event.
 - **One place per workshop:** a person holds one session of a workshop at a time. A waitlist
   place counts as that place.
 - **The waitlist:** when a session is full, a new booking goes on the waitlist. When a place
-  frees up, the first person on the waitlist gets it at once. MyClash tells them if they have an
-  account.
+  frees up, the first person on the waitlist gets it at once. When you raise the capacity, the
+  new places go to the waitlist first, in its order. MyClash tells them if they have an account,
+  and if the workshop is published.
 - **No payment:** MyClash takes no money for a workshop.
 
 ## The roster
@@ -67,7 +68,8 @@ event.
 
 - **Add a person:** books someone already on your event's list. A full session puts them on the
   waitlist. It also works on a draft workshop, so you can prepare the list before you publish.
-- **Promote:** gives a place to someone on the waitlist.
+- **Promote:** gives a place to someone on the waitlist. In a full session, MyClash asks before it
+  adds a place.
 - **Remove:** deletes the booking. The person can book again.
 - **Present:** a tick for the people who came. It changes nothing else.
 - **Message the people booked:** writes to everyone booked.

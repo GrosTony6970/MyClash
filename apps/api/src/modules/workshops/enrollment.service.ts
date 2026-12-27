@@ -37,6 +37,7 @@ import { assertNoOtherBooking, assertNoOtherBookingFor } from './workshop-one-bo
 import { assertPersonOnEvent } from './workshop-person-on-event';
 import { tickOnBooking } from './workshop-check-in';
 import { databaseFailed } from '../../common/database-failed';
+import { IN_LIST_MAX } from '../../common/postgrest-in-list';
 
 export interface EnrollmentResult {
   id: string;
@@ -465,10 +466,11 @@ export class EnrollmentService {
       if (taken >= capacity) throw sessionFull(taken, capacity);
     }
 
-    if (!(await this.giveSeat(sessionId, { id: e.id, user_id: personId }))) {
+    if (!(await this.seat([e.id])).has(e.id)) {
       throw new BadRequestException('Person is not on the waitlist');
     }
     await this.recompactWaitlist(sessionId);
+    await this.tellSeated(sessionId, personId);
   }
 
   // ── Instructor moderation: accept / refuse ─────────────────────────────────────
@@ -571,7 +573,7 @@ export class EnrollmentService {
 
   /**
    * The capacity of a Workshop went up: its new seats go to the waiting list, in its order, session by
-   * session, and each person is told (ruling 1864). A session that is cancelled or over gives none.
+   * session, and each person is told (ruling 1864).
    *
    * The race, accepted: somebody who books between the save of the capacity and this read takes one of
    * the new seats before the first who waits. And two bookings at one instant can both see the last seat
@@ -580,19 +582,41 @@ export class EnrollmentService {
   async giveNewSeats(workshopId: string): Promise<void> {
     const { data, error } = await this.supabase.service
       .from('workshop_sessions')
-      .select('id, status, ends_at, workshops ( capacity )')
+      .select(SEATS_OF_SESSION)
       .eq('workshop_id', workshopId);
     if (error) throw databaseFailed('the read of workshop_sessions', error);
-    const rows = (data ?? []) as Array<{ id: string; status?: string; ends_at?: string | null }>;
-    for (const session of rows) {
-      if (session.status === 'cancelled') continue;
-      if (session.ends_at && Date.parse(session.ends_at) < Date.now()) continue;
-      const capacity = workshopCapacity(session);
-      const free = capacity === null ? Infinity : capacity - (await this.seatsTaken(session.id));
-      if (free > 0) await this.promoteFirst(session.id, free);
-    }
+    for (const session of (data ?? []) as SessionSeats[]) await this.fill(session);
   }
 
+  /** A seat was given up: the first who waits takes it, when there is room under the capacity. */
+  private async giveFreedSeat(sessionId: string): Promise<void> {
+    const { data, error } = await this.supabase.service
+      .from('workshop_sessions')
+      .select(SEATS_OF_SESSION)
+      .eq('id', sessionId)
+      .maybeSingle();
+    if (error) throw databaseFailed('the read of workshop_sessions', error);
+    if (data) await this.fill({ ...(data as SessionSeats), id: sessionId });
+  }
+
+  /**
+   * The free seats of a session go to the people who wait. None when it is cancelled (526) or over, nor
+   * while it holds more people than its capacity: the organiser lowered it, and it comes down as people
+   * leave (ruling 1865).
+   */
+  private async fill(session: SessionSeats): Promise<void> {
+    if (session.status === 'cancelled') return;
+    if (session.ends_at && Date.parse(session.ends_at) < Date.now()) return;
+    const capacity = workshopCapacity(session);
+    const free = capacity === null ? Infinity : capacity - (await this.seatsTaken(session.id));
+    if (free > 0) await this.promoteFirst(session.id, free);
+  }
+
+  /**
+   * The first `seats` people of the waiting list. Every seat is written before anybody is told: a notice
+   * takes time, and somebody could book the next seat meanwhile. Who left since the list was read takes
+   * no seat, and it goes to the next.
+   */
   private async promoteFirst(sessionId: string, seats: number): Promise<void> {
     const { data, error } = await this.supabase.service
       .from('workshop_enrollments')
@@ -601,41 +625,46 @@ export class EnrollmentService {
       .eq('status', 'waitlisted')
       .order('position', { ascending: true });
     if (error) throw databaseFailed('the read of workshop_enrollments', error);
-    let given = 0;
-    for (const booking of (data ?? []) as WaitingBooking[]) {
-      if (given >= seats) break;
-      // One who left meanwhile takes no seat: it goes to the next.
-      if (await this.giveSeat(sessionId, booking)) given += 1;
+    const waiting = (data ?? []) as WaitingBooking[];
+    const seated: WaitingBooking[] = [];
+    for (let next = 0; next < waiting.length && seated.length < seats;) {
+      const asked = waiting.slice(next, next + Math.min(seats - seated.length, IN_LIST_MAX));
+      next += asked.length;
+      const given = await this.seat(asked.map((booking) => booking.id));
+      seated.push(...asked.filter((booking) => given.has(booking.id)));
     }
-    if (given > 0) await this.recompactWaitlist(sessionId);
-  }
-
-  private async giveFreedSeat(sessionId: string): Promise<void> {
-    // A seat freed in a cancelled session goes to nobody: the session does not run (526).
-    if (await isSessionCancelled(this.supabase.service, sessionId)) return;
-    await this.promoteFirst(sessionId, 1);
+    if (seated.length === 0) return;
+    await this.recompactWaitlist(sessionId);
+    for (const { user_id } of seated) if (user_id) await this.tellSeated(sessionId, user_id);
   }
 
   /**
-   * One who waits takes a seat, and is told once it is written. The write asks that they still wait: a
-   * person refused, cancelled or promoted since the list was read is not given a seat, nor told of one.
-   * False then.
+   * These bookings take a seat, those that still wait: a person refused, cancelled or promoted since the
+   * list was read is not given one. Answers the ids that were seated.
    */
-  private async giveSeat(sessionId: string, promoted: WaitingBooking): Promise<boolean> {
+  private async seat(ids: readonly string[]): Promise<Set<string>> {
     const { data, error } = await this.supabase.service
       .from('workshop_enrollments')
       .update({ status: 'confirmed', position: null })
-      .eq('id', promoted.id)
+      .in('id', ids)
       .eq('status', 'waitlisted')
       .select('id');
     if (error) throw databaseFailed('the write of workshop_enrollments', error);
-    if (!data?.length) return false;
+    return new Set(((data ?? []) as Array<{ id: string }>).map((row) => row.id));
+  }
 
-    if (promoted.user_id) {
-      await this.bookingAlert(sessionId, promoted.user_id);
-      await this.notificationEvents.waitlistPromoted(sessionId, promoted.user_id);
+  /** Best effort, as `bookingAlert`: the seat is given, and the next person must still be told. */
+  private async tellSeated(sessionId: string, personId: string): Promise<void> {
+    await this.bookingAlert(sessionId, personId);
+    try {
+      await this.notificationEvents.waitlistPromoted(sessionId, personId);
+    } catch (err) {
+      this.logger.warn(
+        `Booking ${personId} in session ${sessionId} not told of its seat: ${
+          err instanceof Error ? err.message : String(err)
+        }`,
+      );
     }
-    return true;
   }
 
   private async recompactWaitlist(sessionId: string): Promise<void> {
@@ -690,6 +719,14 @@ function refuseWhenNoRoom(session: unknown, isFull: boolean): void {
       message: 'This workshop is full and keeps no waiting list.',
     });
   }
+}
+
+/** What says whether a session has seats to give, and how many. */
+const SEATS_OF_SESSION = 'id, status, ends_at, workshops ( capacity )';
+interface SessionSeats {
+  id: string;
+  status?: string | null;
+  ends_at?: string | null;
 }
 
 interface WaitingBooking {

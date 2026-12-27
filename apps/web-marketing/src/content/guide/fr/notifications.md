@@ -34,7 +34,7 @@ compte n'en reçoit aucune, seulement ce que vous envoyez à la main.
 Comme un tournoi se termine tout seul quand son tableau a un vainqueur, ou quand son événement se
 termine (voir [Ce que MyClash fait seul](/guide/automation)), l'annonce des résultats part seule.
 
-**Pour un événement en brouillon, rien n'est envoyé**, sauf une place libérée en liste d'attente.
+**Pour un événement en brouillon, rien n'est envoyé.**
 **Pour un événement de Test**, les rappels de combat, les messages aux arbitres et les places en
 liste d'attente partent ; les résultats et les changements d'atelier non.
 

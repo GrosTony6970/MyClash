@@ -609,6 +609,14 @@ describe('notification worker', () => {
 
   it('falls back to email for immediate jobs when no push subscriptions exist', async () => {
     const from = makeSupabaseFrom({
+      // A draft Workshop tells nobody (ruling 1866): this one is published.
+      workshop_sessions: {
+        data: {
+          status: 'scheduled',
+          workshops: { status: 'published', events: { status: 'published' } },
+        },
+        error: null,
+      },
       push_subscriptions: {
         data: [],
         error: null,

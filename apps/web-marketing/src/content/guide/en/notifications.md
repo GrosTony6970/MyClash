@@ -33,7 +33,7 @@ none of them, only what you send by hand.
 Since a tournament completes by itself when its bracket has a champion, or when its event completes
 (see [What MyClash does by itself](/en/guide/automation)), the results notice goes out on its own.
 
-**At a Draft event, nothing is sent**, except a waiting-list place. **At a Test event**, bout
+**At a Draft event, nothing is sent.** **At a Test event**, bout
 reminders, referee messages and waiting-list places are sent; results and workshop changes are
 not.
 

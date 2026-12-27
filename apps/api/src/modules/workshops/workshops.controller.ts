@@ -632,6 +632,7 @@ export class WorkshopsController {
   })
   @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
   @ApiParam({ name: 'userId', type: 'string', format: 'uuid' })
+  @ApiQuery({ name: 'overCapacity', required: false, enum: ['true'] })
   async promote(
     @Param('id', ParseUUIDPipe) id: string,
     @Param('userId', ParseUUIDPipe) userId: string,

@@ -139,6 +139,7 @@ function buildFake(opts: {
     }
     // workshop_enrollments — a chainable filter builder.
     const filters: { col: string; val: unknown }[] = [];
+    const among: { col: string; vals: unknown[] }[] = [];
     let op: 'select' | 'count' | 'insert' | 'update' | 'delete' = 'select';
     let countMode = false;
     let updatePayload: Record<string, unknown> | null = null;
@@ -146,9 +147,13 @@ function buildFake(opts: {
     let limitN: number | null = null;
 
     const matched = () =>
-      rows.filter((r) =>
-        filters.every((f) => (r as unknown as Record<string, unknown>)[f.col] === f.val),
-      );
+      rows.filter((r) => {
+        const row = r as unknown as Record<string, unknown>;
+        return (
+          filters.every((f) => row[f.col] === f.val) &&
+          among.every((f) => f.vals.includes(row[f.col]))
+        );
+      });
 
     /** The update on the rows that match EVERY filter, once they are all in. */
     const landed = () => {
@@ -198,6 +203,10 @@ function buildFake(opts: {
       },
       eq: (col: string, val: unknown) => {
         filters.push({ col, val });
+        return builder;
+      },
+      in: (col: string, vals: unknown[]) => {
+        among.push({ col, vals });
         return builder;
       },
       order: (col: string) => {

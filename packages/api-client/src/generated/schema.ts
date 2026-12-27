@@ -30797,8 +30797,8 @@ export interface operations {
   };
   WorkshopsController_promote: {
     parameters: {
-      query: {
-        overCapacity: boolean;
+      query?: {
+        overCapacity?: 'true';
       };
       header?: never;
       path: {

@@ -5,10 +5,16 @@
  * raised the capacity to 16, the three who waited stayed waiting: the next person to book went before
  * them.
  */
+import { Logger } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import { failCall } from '../../common/testing/failing-call';
 import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
-import { mockSupabase, writesTo, type SupabaseRow } from '../../common/testing/supabase-chain';
+import {
+  mockSupabase,
+  selectsFor,
+  writesTo,
+  type SupabaseRow,
+} from '../../common/testing/supabase-chain';
 import { EnrollmentService } from './enrollment.service';
 import { WorkshopsController } from './workshops.controller';
 
@@ -50,7 +56,8 @@ function setup(capacity: number | null, bookings: SupabaseRow[], sessions = [ses
   const seated = () =>
     writesTo(db, 'workshop_enrollments')
       .filter((write) => (write.row as SupabaseRow)['status'] === 'confirmed')
-      .map((write) => String(write.filters[0]!.args[1]).replace('e-', ''));
+      .flatMap((write) => write.filters[0]!.args[1] as string[])
+      .map((id) => id.replace('e-', ''));
   return { db, service, told, alert, seated };
 }
 
@@ -141,6 +148,14 @@ describe('a capacity that went up', () => {
     }
   });
 
+  it('reads the state, the end and the capacity of each session', async () => {
+    const { db, service } = setup(3, three());
+    await service.giveNewSeats('w-1');
+    expect(selectsFor(db.from, 'workshop_sessions')).toEqual([
+      'id, status, ends_at, workshops ( capacity )',
+    ]);
+  });
+
   it('counts each session on its own', async () => {
     const bookings = [
       booking('ana', 'confirmed'),
@@ -170,7 +185,8 @@ describe('a person who left the waiting list meanwhile', () => {
 
   it('takes no seat and is told nothing: the seat goes to the next', async () => {
     const { db, service, told, alert } = setup(1, waiting());
-    failCall(db.from, { table: 'workshop_enrollments', verb: 'update', answer: noRow });
+    const missed = { table: 'workshop_enrollments', verb: 'update', answer: noRow } as const;
+    failCall(db.from, missed);
     await service.giveNewSeats('w-1');
     expect(told.mock.calls).toEqual([['s-1', 'second']]);
     expect(alert.mock.calls).toEqual([['s-1', 'second']]);
@@ -181,7 +197,7 @@ describe('a person who left the waiting list meanwhile', () => {
     await service.giveNewSeats('w-1');
     const [seat] = writesTo(db, 'workshop_enrollments');
     expect(seat!.filters.map(({ method, args }) => [method, ...args])).toEqual([
-      ['eq', 'id', 'e-first'],
+      ['in', 'id', ['e-first']],
       ['eq', 'status', 'waitlisted'],
     ]);
   });
@@ -191,6 +207,61 @@ describe('a person who left the waiting list meanwhile', () => {
     failCall(db.from, { table: 'workshop_enrollments', verb: 'update', answer: noRow });
     await expect(service.promote('s-1', 'first')).rejects.toThrow('not on the waitlist');
     expect(told).not.toHaveBeenCalled();
+  });
+});
+
+describe('the seats are written before anybody is told', () => {
+  it('in one write, then the list is numbered again, then the messages go out', async () => {
+    const { db, service, told } = setup(3, [
+      booking('ana', 'confirmed'),
+      booking('first', 'waitlisted', 1),
+      booking('second', 'waitlisted', 2),
+      booking('third', 'waitlisted', 3),
+    ]);
+    const before: number[] = [];
+    told.mockImplementation(async () => {
+      before.push(writesTo(db, 'workshop_enrollments').length);
+    });
+    await service.giveNewSeats('w-1');
+    const rows = writesTo(db, 'workshop_enrollments').map((write) => write.row as SupabaseRow);
+    expect(rows[0]).toEqual({ status: 'confirmed', position: null });
+    expect(rows.slice(1).every((row) => !('status' in row))).toBe(true);
+    // Every write was done when the first message left.
+    expect(before).toEqual([rows.length, rows.length]);
+  });
+
+  it('a message that fails stops neither the next one nor the save', async () => {
+    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const { service, told } = setup(2, [
+      booking('first', 'waitlisted', 1),
+      booking('second', 'waitlisted', 2),
+    ]);
+    told.mockRejectedValueOnce(new Error('queue down'));
+    await service.giveNewSeats('w-1');
+    expect(told.mock.calls.map((call: unknown[]) => call[1])).toEqual(['first', 'second']);
+    expect(String(warn.mock.calls[0]![0])).toContain('not told of its seat: queue down');
+    warn.mockRestore();
+  });
+});
+
+// 16 of 12 since the organiser lowered the capacity: it comes down as people leave (ruling 1865).
+describe('a seat given up in a session above its capacity', () => {
+  const people = (n: number) => Array.from({ length: n }, (_, i) => booking(`p${i}`, 'confirmed'));
+
+  it.each([
+    ['closes while more people are in than the capacity', 5, []],
+    ['closes when the session is just full', 4, []],
+    ['goes to the first who waits once there is room', 3, ['wendy']],
+  ])('%s', async (_, left, expected) => {
+    // The double removes no row: `left` people are in once the one who cancels is gone.
+    const { service, seated } = setup(4, [...people(left), booking('wendy', 'waitlisted', 1)]);
+    const gone = { data: [{ id: 'e-out', status: 'confirmed' }], error: null };
+    const { db } = {
+      db: (service as unknown as { supabase: ReturnType<typeof mockSupabase> }).supabase,
+    };
+    failCall(db.from, { table: 'workshop_enrollments', verb: 'delete', answer: gone });
+    await service.cancel('s-1', 'out');
+    expect(seated()).toEqual(expected);
   });
 });
 

@@ -145,7 +145,8 @@ const CHECKS: Record<NotificationKind, Check | null> = {
   workshop_moved: workshopMoveIsNews,
   referee_duty_moved: dutyMoveIsNews,
   workshop_cancelled: null,
-  waitlist_promoted: null,
+  // A draft tells nobody, as when it moves (ruling 1866).
+  waitlist_promoted: workshopIsPublic,
   exchange_edit_rejected: null,
   exchange_edit_approved: null,
   organizer_broadcast: null,

@@ -56,6 +56,7 @@ const CHECKED: Array<[NotificationKind, Read]> = [
   ['assignment_changed', DUTY],
   ['follow_workshop_starting', SESSION],
   ['workshop_starting', SESSION],
+  ['waitlist_promoted', SESSION],
 ];
 
 function baseTables(): Record<string, TableSeed> {
@@ -180,6 +181,7 @@ describe.each([
 describe.each([
   ["a followed instructor's Workshop alert", 'follow_workshop_starting'],
   ['the alert of a booked Workshop (ruling 210)', 'workshop_starting'],
+  ['the news of a seat (ruling 1866)', 'waitlist_promoted'],
 ] as Array<[string, NotificationKind]>)('%s', (_, kind) => {
   it.each([
     ['a draft Workshop', 's-draft', false],

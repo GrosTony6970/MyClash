@@ -22,7 +22,7 @@ et gérer les personnes qui réservent.
 1. Ouvrez **Ateliers**, puis cliquez sur **+ Nouvel atelier**.
 2. Saisissez le **Titre**. Le **Slug** se remplit à partir du titre. Deux ateliers d'un même
    événement ne peuvent pas avoir le même slug.
-3. Réglez la **Capacité** : le nombre de places de chaque séance. Le formulaire part de 20.
+3. Réglez la **Capacité** : le nombre de places de chaque séance. Le formulaire part de 20. Videz la case pour ne pas mettre de limite.
 4. Sous **Séances**, cliquez sur **Ajouter une séance** pour chaque créneau : le jour, l'heure de
    début et de fin, et le **Site de la séance**.
 5. Cochez les **Instructeurs**. Seules les personnes marquées comme instructeurs sont dans la
@@ -62,7 +62,9 @@ réserver un atelier publié ou en cours. Le public ne voit aucun atelier en bro
   place en liste d'attente compte comme cette place.
 - **La liste d'attente :** quand une séance est complète, une nouvelle réservation va en liste
   d'attente. Quand une place se libère, la première personne de la liste d'attente l'obtient
-  aussitôt. MyClash la prévient si elle a un compte.
+  aussitôt. Quand vous augmentez la capacité, les nouvelles places vont d'abord à la liste
+  d'attente, dans son ordre. MyClash prévient ces personnes si elles ont un compte et si l'atelier
+  est publié.
 - **Pas de paiement :** MyClash n'encaisse rien pour un atelier.
 
 ## Les inscrits
@@ -72,7 +74,8 @@ réserver un atelier publié ou en cours. Le public ne voit aucun atelier en bro
 - **Ajouter une personne :** inscrit quelqu'un qui est déjà dans la liste de votre événement. Une
   séance complète le met en liste d'attente. Cela marche aussi sur un atelier en brouillon, pour
   préparer la liste avant de publier.
-- **Promouvoir :** donne une place à quelqu'un de la liste d'attente.
+- **Promouvoir :** donne une place à quelqu'un de la liste d'attente. Dans une séance complète,
+  MyClash demande avant d'ajouter une place.
 - **Retirer :** supprime la réservation. La personne peut réserver de nouveau.
 - **Présent :** une coche pour les personnes venues. Elle ne change rien d'autre.
 - **Écrire aux inscrits :** écrit à toutes les personnes inscrites.

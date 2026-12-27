@@ -33,6 +33,7 @@ import {
   scopedTo,
   selectsFor,
   writesTo,
+  type RecordedWrite,
   type TableSeed,
 } from '../../common/testing/supabase-chain';
 import { OrganizationsService } from '../organizations/organizations.service';
@@ -74,7 +75,8 @@ const CLUBS = {
   workshop_sessions: {
     rows: [
       { id: SESSION_B, workshop_id: 'w-b', workshops: { capacity: 2 } },
-      { id: SESSION_A, workshop_id: 'w-a', workshops: { capacity: 2 } },
+      // Three seats: the double keeps the row that a delete takes, so Tom's counts to the end.
+      { id: SESSION_A, workshop_id: 'w-a', workshops: { capacity: 3 } },
     ],
   },
   workshops: {
@@ -156,12 +158,16 @@ function req(userId?: string) {
 const remove = (personId: string, userId?: string, session = SESSION_A) =>
   controller.removeBooking(session, personId, req(userId));
 
+/** The one booking of a write that names its rows in a list (a seat given). */
+const idsOf = (write: RecordedWrite) =>
+  (write.filters.find((f) => f.method === 'in' && f.args[0] === 'id')?.args[1] as string[])?.[0];
+
 const bookingWrites = () =>
   writesTo(db, 'workshop_enrollments').map((write) => ({
     op: write.op,
     session: scopedTo(write, 'workshop_session_id'),
     person: scopedTo(write, 'user_id'),
-    id: scopedTo(write, 'id'),
+    id: scopedTo(write, 'id') ?? idsOf(write),
     row: write.row,
   }));
 

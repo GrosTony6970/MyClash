@@ -43,7 +43,18 @@ function tables(settings: SupabaseRow | null, phones: SupabaseRow[] = [PHONE]) {
     notification_preferences: { rows: settings ? [{ user_id: LEA, ...settings }] : [] },
     push_subscriptions: { rows: phones },
     event_broadcast_recipients: { rows: [{ id: 'r-lea' }] },
-    // What the send gate reads for the lock message and for a bout alert: both public.
+    // What the send gate reads for a waitlist place, the lock message and a bout alert: all public.
+    workshop_sessions: {
+      rows: [
+        {
+          id: THING,
+          ...{
+            status: 'scheduled',
+            workshops: { status: 'published', events: { status: 'published' } },
+          },
+        },
+      ],
+    },
     referee_assignments: {
       rows: [{ id: THING, events: { status: 'published' }, pools: null, matches: null }],
     },
