@@ -20,12 +20,12 @@
  *   2. Group    — fighters on equal points, or inside the same score band.
  *   3. Downfloat— a group that cannot close sends its lowest-ranked members to
  *                 the next one: one for parity, more if it cannot be paired.
- *   4. Pair     — fold (top half vs bottom half) or adjacent (1v2, 3v4), with
- *                 backtracking to avoid rematches.
+ *   4. Pair     — fold (top half vs bottom half) or adjacent (1v2, 3v4), as
+ *                 close to it as a round without rematches allows.
  *
- * Steps 3 and 4 are decided together, in `closeBracket`. Choosing the downfloat
+ * Steps 3 and 4 are decided together, in `closeGroups`. Choosing the downfloat
  * before searching is what makes an engine force rematches that did not need to
- * happen — see its docstring.
+ * happen — see `closableSize`.
  *
  * Pairing value vs ranking value: Swiss groups fighters on EQUAL value, so it
  * is paired on discrete Swiss points (or organiser-defined score bands) rather
@@ -35,12 +35,11 @@
  */
 
 import {
+  fewestRematches,
   haveMetLookup,
-  idealPairs,
-  newBudget,
-  searchMatching,
+  pairBracket,
+  type HaveMet,
   type IndexPair,
-  type SearchBudget,
 } from './swiss-matching';
 
 export type SwissGrouping = { kind: 'points' } | { kind: 'scoreBands'; boundaries: number[] };
@@ -70,7 +69,7 @@ export interface SwissPairing {
    */
   aId: string;
   bId: string;
-  /** These two have met before; only ever true when no alternative existed. */
+  /** These two have met before: true only when no round of this field, with this bye, avoids it. */
   rematch: boolean;
 }
 
@@ -173,23 +172,10 @@ export function planSwissRound(
   }
 
   // 3 + 4. Downfloat and pair, best group first.
-  const pairings: SwissPairing[] = [];
-  const budget = newBudget();
-  let carried: SwissPlayer[] = [];
-
-  for (let i = 0; i < groups.length; i += 1) {
-    const isLast = i === groups.length - 1;
-    const bracket = sortByRank([...carried, ...groups[i]!]);
-
-    const closed = closeBracket(bracket, opts.pairingMethod, isLast, budget, warnings);
-    carried = closed.floated;
-    pairings.push(
-      ...closed.indexPairs.map(([x, y], offset) =>
-        toPairing(bracket[x]!, bracket[y]!, pairings.length + offset, closed.met(x, y), warnings),
-      ),
-    );
-  }
-
+  const haveMet = haveMetLookup(rest);
+  const pairings = closeGroups(rest, groups, haveMet, opts.pairingMethod, warnings).map(
+    ([a, b], i) => toPairing(rest[a]!, rest[b]!, i, haveMet(a, b), warnings),
+  );
   return { pairings, byeRegistrationId: bye?.registrationId ?? null, warnings };
 }
 
@@ -241,48 +227,70 @@ function groupByPoints(players: SwissPlayer[]): SwissPlayer[][] {
 }
 
 /**
- * Close one bracket: pair as much of it as can be paired without a rematch,
- * and float the remainder down.
+ * Close every group in turn, best first: pair as much of it as can be paired
+ * and float the others down. The pairs are places in `field`.
  *
- * The downfloat is ESCALATING, which is the part that stops the engine forcing
- * avoidable rematches. Fixing bracket membership before searching means a
- * bracket can be handed two fighters who have already met while a perfectly
- * legal pairing existed one group down — a 4-fighter field hits this in round 3.
- * So the largest even prefix that pairs cleanly wins, and everyone below it
- * floats. This is what FIDE does when a bracket cannot be paired, and it only
- * ever triggers where the plain downfloat would have failed.
- *
- * The last bracket cannot float — the field is even, so it has to close. That
- * is the only place a forced rematch can happen, and it is warned about rather
- * than thrown: a running event cannot stall on a pairing search.
+ * The last group cannot float — the field is even, so it has to close. That is
+ * the only place a rematch can happen, and only as many as this field cannot
+ * do without. It is warned about rather than thrown: a running event cannot
+ * stall on a pairing.
  */
-function closeBracket(
-  bracket: SwissPlayer[],
+function closeGroups(
+  field: SwissPlayer[],
+  groups: SwissPlayer[][],
+  haveMet: HaveMet,
   method: SwissPairingMethod,
-  isLast: boolean,
-  budget: SearchBudget,
   warnings: SwissWarning[],
-): { indexPairs: IndexPair[]; floated: SwissPlayer[]; met: (i: number, j: number) => boolean } {
-  const met = haveMetLookup(bracket);
+): IndexPair[] {
+  const placeOf = new Map(field.map((p, i) => [p.registrationId, i]));
+  const places = groups.map((group) => group.map((p) => placeOf.get(p.registrationId)!));
+  const pairs: IndexPair[] = [];
+  let floated: number[] = [];
+  places.forEach((group, i) => {
+    const bracket = [...floated, ...group].sort((a, b) => a - b);
+    if (i === places.length - 1) {
+      pairs.push(...pairBracket(bracket, method, haveMet));
+      if (fewestRematches(bracket, haveMet) === 0) return;
+      const registrationIds = bracket.map((place) => field[place]!.registrationId);
+      warnings.push({ code: 'no-perfect-matching', registrationIds });
+      return;
+    }
+    const size = closableSize(bracket, places.slice(i + 1).flat(), haveMet);
+    pairs.push(...pairBracket(bracket.slice(0, size), method, haveMet));
+    floated = bracket.slice(size);
+  });
+  return pairs;
+}
 
-  if (isLast) {
-    if (bracket.length === 0) return { indexPairs: [], floated: [], met };
-    const solved = searchMatching(bracket, met, method, bracket.length, budget);
-    if (solved) return { indexPairs: solved, floated: [], met };
-
-    warnings.push({
-      code: 'no-perfect-matching',
-      registrationIds: bracket.map((p) => p.registrationId),
-    });
-    return { indexPairs: idealPairs(bracket.length, method), floated: [], met };
+/**
+ * How many of a bracket's best-ranked fighters are paired in it; the others
+ * float down. Zero when nobody can be.
+ *
+ * The most that can be paired without a rematch, and that leave the rest of
+ * the field able to close with no more rematches than it needed with them. Asking
+ * the second half is what stops the engine forcing an avoidable rematch: a
+ * bracket that closes on its own can leave two who have met alone at the
+ * bottom. A 6-fighter field hits that in round 3, and a 4-fighter field the
+ * plainer case, a bracket that cannot be paired at all.
+ */
+function closableSize(
+  bracket: readonly number[],
+  below: readonly number[],
+  haveMet: HaveMet,
+): number {
+  const needed = fewestRematches([...bracket, ...below], haveMet);
+  let size = bracket.length - (bracket.length % 2);
+  while (size > 0) {
+    const others = [...bracket.slice(size), ...below];
+    if (
+      fewestRematches(bracket.slice(0, size), haveMet) === 0 &&
+      fewestRematches(others, haveMet) === needed
+    ) {
+      return size;
+    }
+    size -= 2;
   }
-
-  // Largest even prefix first, shrinking by two so parity is never broken.
-  for (let size = bracket.length - (bracket.length % 2); size >= 2; size -= 2) {
-    const solved = searchMatching(bracket, met, method, size, budget);
-    if (solved) return { indexPairs: solved, floated: bracket.slice(size), met };
-  }
-  return { indexPairs: [], floated: bracket, met };
+  return 0;
 }
 
 function toPairing(
