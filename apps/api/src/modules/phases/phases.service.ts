@@ -439,13 +439,14 @@ export class PhasesService {
       }
     }
 
-    // Still guard against an obviously-impossible request (e.g. 5 pools for
-    // 3 fighters would leave silent gaps). Allowed when fighterCount is 0
-    // because every pool is intentionally empty.
-    if (fighterCount > 0 && poolCount > fighterCount) {
-      throw new BadRequestException(
-        `Cannot create ${poolCount} pools with only ${fighterCount} fighters`,
-      );
+    // An asked count is not capped, it is refused: a Pool of one has no bout, and its Fighter would
+    // wait all day (the later rounds' rule, `round-field.ts`). Allowed when fighterCount is 0
+    // because every pool is intentionally empty, and one Pool always is.
+    if (fighterCount > 0 && poolCount > Math.max(1, Math.floor(fighterCount / 2))) {
+      throw new BadRequestException({
+        code: 'pool_size_below_two',
+        message: `Cannot create ${poolCount} pools with only ${fighterCount} fighters`,
+      });
     }
 
     // Algorithm phase. When no fighters are registered we skip seeding +

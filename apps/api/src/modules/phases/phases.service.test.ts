@@ -617,11 +617,30 @@ describe('PhasesService', () => {
       expect(generated.calls).toEqual([]);
     });
 
-    it('an explicit poolCount equal to the field makes every pool a singleton, and no matches', async () => {
-      // poolCount === fighterCount clears the guard above (3 is not > 3), so all
-      // three pools hold one fighter and the berger skip has to fire three times.
-      // The existing singleton test reaches that guard once; this proves it holds
-      // on repeat rather than by luck of there being a single pool.
+    // Eight fighters and the "+" pressed up to five Pools: two of them had one Fighter, and no bout.
+    it.each([
+      [3, 2],
+      [3, 3],
+      [8, 5],
+    ])('refuses %i fighters in %i Pools: a Pool of one has no bout', async (count, poolCount) => {
+      const { service, generated } = makeService({
+        phases: { rows: [BRACKET_PHASE_HERE] },
+        tournaments: { rows: TOURNAMENTS },
+        registrations: {
+          rows: [
+            ...Array.from({ length: count }, (_, i) => reg(`r${i + 1}`, i + 1)),
+            ...REG_DECOYS,
+          ],
+        },
+      });
+      const refused = await service
+        .generatePools('tournament-1', { poolCount }, false)
+        .catch((error: BadRequestException) => error.getResponse());
+      expect(refused).toMatchObject({ code: 'pool_size_below_two' });
+      expect(generated.calls).toEqual([]);
+    });
+
+    it('takes as many Pools as pairs', async () => {
       const { service } = makeService({
         phases: { rows: [BRACKET_PHASE_HERE] },
         tournaments: { rows: TOURNAMENTS },
@@ -630,9 +649,9 @@ describe('PhasesService', () => {
         },
       });
 
-      const result = await service.generatePools('tournament-1', { poolCount: 3 }, false);
-      expect(result.poolCount).toBe(3);
-      expect(result.totalMatches).toBe(0);
+      const result = await service.generatePools('tournament-1', { poolCount: 1 }, false);
+      expect(result.poolCount).toBe(1);
+      expect(result.totalMatches).toBe(3);
     });
 
     it('caps poolCount at floor(N/2), not at a constant (7 fighters, targetSize=2 → 3 pools)', async () => {

@@ -425,7 +425,8 @@ export default function PoolsPage() {
     // Before the overwrite question: a format without Pools is no "Pools exist" (S3).
     if (saidNotInFormat(r) || asksToConfirm(r)) return null;
     return (
-      namedRefusal(r, t) ?? discardFailureMessage(r, t, t('admin.common.poolGenerationFailed'))
+      namedRefusal(r, t, seatKind === 'team') ??
+      discardFailureMessage(r, t, t('admin.common.poolGenerationFailed'))
     );
   }
 
