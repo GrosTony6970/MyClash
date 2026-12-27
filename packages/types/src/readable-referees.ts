@@ -95,7 +95,7 @@ export interface ReadableAutoAssignDraft {
     unit?: string | undefined;
     /** The start as an ISO instant, null when it has no time yet. */
     start: string | null;
-    /** MyClash cannot check every Fighter of a team there (ruling 1126). */
+    /** MyClash cannot check everybody who fights there (ruling 1126). */
     uncheckedFighters?: true;
     places: ReadablePlannedPlace[];
   }>;

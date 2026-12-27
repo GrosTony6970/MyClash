@@ -206,10 +206,10 @@ export interface AssignmentBoardPool {
   /** Swiss-only: `swiss_rounds.id`, so the frontend can target the round's clear path. */
   swissRoundId?: string;
   /**
-   * True on a unit that holds a team rule 8 cannot fully see (`uncheckedTeam`, ADR-016
-   * 2026-11-13): a Pool with such a team on a seat, a bracket bout with one on a side. Such a
-   * team has a Slot with no name, or a member with no Global Person. The screens that assign
-   * referees say so. Absent on every other unit, a fully named and linked team's included.
+   * True on a unit where rule 8 cannot see everybody who fights (ADR-016, 2026-11-13): a team with
+   * a Slot with no name or a member with no Global Person (`uncheckedTeam`), or a Fighter whose
+   * Person has none, on a seat or a side. The screens that assign referees say so. Absent on every
+   * other unit.
    */
   uncheckedFighters?: true;
   /**
@@ -537,7 +537,7 @@ export interface JudgedVerdict {
   skippedMatchIds: string[];
   /** The bouts of the Pool left out because they have started (ruling 1068). */
   startedMatchIds: string[];
-  /** A judged unit holds a team rule 8 cannot fully see: the unit's own `uncheckedFighters`. */
+  /** Rule 8 cannot see everybody who fights in a judged unit: the unit's own `uncheckedFighters`. */
   uncheckedFighters: boolean;
 }
 

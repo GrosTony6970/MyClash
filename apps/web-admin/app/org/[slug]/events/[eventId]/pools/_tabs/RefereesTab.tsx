@@ -49,9 +49,17 @@ interface Props {
   /** The pool round shown (S2 part 2): the tab staffs its Pools only. */
   round?: number;
   isReadOnly: boolean;
+  /** The page says the rule-8 notice above its tabs: a team Tournament's does, so no card repeats it. */
+  uncheckedSaidAbove: boolean;
 }
 
-export function RefereesTab({ eventId, tournamentId, round = 1, isReadOnly }: Props) {
+export function RefereesTab({
+  eventId,
+  tournamentId,
+  round = 1,
+  isReadOnly,
+  uncheckedSaidAbove,
+}: Props) {
   const { locale, t } = useI18n();
   const {
     board,
@@ -185,8 +193,7 @@ export function RefereesTab({ eventId, tournamentId, round = 1, isReadOnly }: Pr
               pool={pool}
               liceName={pool.liceId ? (liceNameById.get(pool.liceId) ?? null) : null}
               isReadOnly={isReadOnly || board.locked}
-              // The Pools page says the rule-8 notice once, above every tab.
-              showUncheckedNotice={false}
+              showUncheckedNotice={!uncheckedSaidAbove}
               busy={busy}
               skillNameById={skillNameById}
               skillColorById={skillColorById}

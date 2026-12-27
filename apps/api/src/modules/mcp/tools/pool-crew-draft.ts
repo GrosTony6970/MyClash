@@ -260,7 +260,7 @@ export function registerPoolCrewDraft(
         'the place on each (`keeps`; empty: nobody); `nobodyOn`: bouts with nobody left; each of the ' +
         '`warnings`, in its `words`: their yes goes over exactly those; `unchanged`: so already. Places ' +
         'are judged one after the other: when two people swap, the first shows two roles, true only ' +
-        'until the second is written; say so. A `notice` says that MyClash cannot check a team of this ' +
+        'until the second is written; say so. A `notice` says that MyClash cannot check somebody of this ' +
         'Pool: say it, it blocks nothing. A `club` (null: no club) means a shared name: say it. ' +
         'Refused: a referee who fights, referees or teaches at that time, or is not available; who is ' +
         'not on the list or lacks the role (draft_referee_roster); a Pool that has started, or whose ' +

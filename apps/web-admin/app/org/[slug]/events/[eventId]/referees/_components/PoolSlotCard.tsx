@@ -52,8 +52,8 @@ export interface PoolCardPool<S extends PoolCardRoleSlot> {
   scheduledStart: string | null;
   scheduledEnd: string | null;
   /**
-   * Set only when a team of the Pool is unchecked (the board's `uncheckedFighters`): a Slot with no
-   * name, or a named member with no Global Person. A Pool of checked teams does not carry it.
+   * Set only when somebody who fights there is unchecked (the board's `uncheckedFighters`): a team's
+   * Slot with no name, or a Fighter with no Global Person. A Pool of checked Fighters does not carry it.
    */
   uncheckedFighters?: true;
   /** The unit's bouts, voided ones left out. */
@@ -108,9 +108,9 @@ export function PoolSlotCard<S extends PoolCardRoleSlot>({
   /** The assignments timeslot grid hides the in-card lice line — the
    *  column header already carries it. */
   showLice?: boolean;
-  /** Say on the card when its team's Fighters cannot be checked (rule 8). On by default, so a
-   *  screen that assigns referees cannot forget it; the Pools page says it once for the whole
-   *  page instead, so its Referees tab turns it off. */
+  /** Say on the card when its Fighters cannot be checked (rule 8). On by default, so a screen that
+   *  assigns referees cannot forget it; the Pools page of a team Tournament says it once for the
+   *  whole page instead, so its Referees tab turns it off. */
   showUncheckedNotice?: boolean;
 }) {
   const { locale, t } = useI18n();

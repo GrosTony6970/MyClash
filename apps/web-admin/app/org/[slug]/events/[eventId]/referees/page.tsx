@@ -174,7 +174,7 @@ interface AssignmentBoardPool {
    * bracket/finals card, every bout of the (round × piste) for a Swiss card.
    */
   matchIds?: string[];
-  /** True on a team Pool: rule 8 cannot check its unnamed Fighters, and its card says so. */
+  /** True when rule 8 cannot check somebody who fights there: its card says so. */
   uncheckedFighters?: true;
   /** The unit's bouts, voided ones left out. */
   boutCount: number;

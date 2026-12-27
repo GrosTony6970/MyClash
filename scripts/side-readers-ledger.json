@@ -449,8 +449,8 @@
     },
     "apps/api/src/modules/referees/team-fighters.ts": {
       "verdict": "side-key",
-      "hits": 2,
-      "why": "referee rule 8's people of a side: each bout side keyed with `sideKey` (`sidesOf`), a Registration's Fighter or every named member of a team with a Global Person (`personIdsByTeam`, ruling 1106); the two hits are the bout's Registration columns beside its team columns"
+      "hits": 4,
+      "why": "referee rule 8's people of a side: each bout side keyed with `sideKey` (`sidesOf`), a Registration's Fighter or every named member of a team with a Global Person (`personIdsByTeam`, ruling 1106); two hits are the bout's Registration columns beside its team columns, two are the same columns in `holdsUnknownFighter`, which asks for a single Fighter with no Global Person (`flagUncheckedUnits` asks for the teams beside it, by `teamIdsOf`)"
     },
     "apps/api/src/modules/referees/swiss-board-units.ts": {
       "verdict": "individual-only",

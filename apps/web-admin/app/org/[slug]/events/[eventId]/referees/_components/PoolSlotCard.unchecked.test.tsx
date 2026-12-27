@@ -105,6 +105,11 @@ describe('the referee board card of a team Pool', () => {
     expect(container.textContent).toContain('Fighters');
   });
 
+  it('says it for a Pool of Fighters when one has no MyClash profile', async () => {
+    await render({ ...fighterPool, uncheckedFighters: true });
+    expect(note()?.textContent).toBe(NOTICE);
+  });
+
   it('leaves the note to the page that turns it off (the Pools page says it once)', async () => {
     await render(teamPool, false);
     expect(note()).toBeNull();

@@ -1378,6 +1378,7 @@ export default function PoolsPage() {
           tournamentId={selectedTournament}
           round={round}
           isReadOnly={isReadOnly}
+          uncheckedSaidAbove={seatKind === 'team'}
         />
       )}
 

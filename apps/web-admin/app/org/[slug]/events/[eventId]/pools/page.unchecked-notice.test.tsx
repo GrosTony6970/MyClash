@@ -32,7 +32,11 @@ vi.mock('@/components/organizer-event-context', () => ({
 }));
 vi.mock('./_tabs/MatchesTab', () => ({ MatchesTab: () => <p data-tab="matches" /> }));
 vi.mock('./_tabs/StandingsTab', () => ({ StandingsTab: () => null }));
-vi.mock('./_tabs/RefereesTab', () => ({ RefereesTab: () => <p data-tab="referees" /> }));
+vi.mock('./_tabs/RefereesTab', () => ({
+  RefereesTab: ({ uncheckedSaidAbove }: { uncheckedSaidAbove: boolean }) => (
+    <p data-tab="referees" data-said-above={String(uncheckedSaidAbove)} />
+  ),
+}));
 vi.mock('@myclash/api-client', async (importOriginal) => ({
   ...(await importOriginal<typeof ApiClient>()),
   apiRequest: vi.fn(),
@@ -210,6 +214,21 @@ describe('Pools page: the rule-8 notice', () => {
       expect(note()).toBeNull();
     });
   }
+
+  // The page says nothing for Fighters, so the cards of the tab must: they were told to stay quiet.
+  it.each([
+    ['team', 'true'],
+    ['individual', 'false'],
+  ] as const)(
+    'tells the referees tab of a %s Tournament whether it said it',
+    async (kind, said) => {
+      serve(kind);
+      await openOn('referees');
+      expect(
+        container.querySelector('[data-tab="referees"]')?.getAttribute('data-said-above'),
+      ).toBe(said);
+    },
+  );
 
   // Review, fix round 1: the note read the loaded Pools, which are null while they load and stay
   // null when their read fails, while the Referees tab still staffs the team Pool.

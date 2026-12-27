@@ -130,8 +130,8 @@ export function instructorClashes(
 }
 
 /**
- * The instructors of a session to come on the board whom MyClash cannot check: added by name, with no
- * profile to find their fights and duties by. Each name once.
+ * The instructors of a session with a time whom MyClash cannot check: their profile was deleted, so
+ * nothing finds their fights and duties. Each name once.
  */
 export function unknownInstructors(workshops: ReadonlyArray<ClashWorkshop>): string[] {
   const taught = workshops.filter((w) =>

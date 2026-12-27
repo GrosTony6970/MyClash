@@ -46,7 +46,7 @@ export interface PoolCrewCheck {
   sharesARole: boolean;
   /** The roles asked that one place of it takes, two or more by place: only one of them can be set. */
   onePlace: string[][];
-  /** The Pool holds a team MyClash cannot fully check (ruling 1126). */
+  /** Somebody who fights in the Pool cannot be checked (ruling 1126). */
   uncheckedFighters: boolean;
   /** How many live bouts the Pool has. */
   bouts: number;

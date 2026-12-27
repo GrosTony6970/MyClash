@@ -67,6 +67,8 @@
     "src/modules/referees/name-arrivals.fixtures.ts",
     // The referee board over one Tournament, shared by the tests of its crew writes. It imports vitest.
     "src/modules/referees/assignment-board.crew-writes.fixtures.ts",
+    // The referee board with a team Pool beside open ones, shared by its two test files. It imports vitest.
+    "src/modules/referees/assignment-board.team-pool.fixtures.ts",
     // The lock of an Event's duties over doubled senders, shared by its two test files. It imports vitest.
     "src/modules/referees/referee-lock.fixtures.ts",
     // The one "no raw id in a tool's output" check every MCP tool test runs. It imports vitest.

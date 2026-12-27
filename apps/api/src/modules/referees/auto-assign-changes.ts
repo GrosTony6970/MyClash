@@ -67,7 +67,7 @@ export interface PlannedUnit {
   /** The Tournament and the unit, as the board names it. */
   unitName: string;
   start: string | null;
-  /** The unit holds a team MyClash cannot fully check (ruling 1126). */
+  /** Somebody who fights in the unit cannot be checked (ruling 1126). */
   uncheckedFighters: boolean;
   places: PlannedPlace[];
 }

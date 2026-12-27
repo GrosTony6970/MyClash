@@ -53,7 +53,7 @@ export function registerAutoAssignDraft(
         "`timezone` the Event's own zone): each place that changes, by its name or its `roles`, who " +
         'takes it (`takes`; `role` and `bouts` only when it is not the whole place) and who goes ' +
         '(`leaves`); and each `empty` place, for `some` of its bouts or `all`, with its reasons in ' +
-        'their `words`. `uncheckedFighters`: MyClash cannot check a team there; say the `notice` ' +
+        'their `words`. `uncheckedFighters`: MyClash cannot check a Fighter there; say the `notice` ' +
         'too, it blocks nothing. Then how many others stay as they are (`unitsAsTheyAre`), how many ' +
         'made by hand stay (`keptByHand`), and how many Pools, rounds and bouts have started and ' +
         'are left alone (`startedUnits`). The plan is whole here. If too long to say, never cut it in ' +

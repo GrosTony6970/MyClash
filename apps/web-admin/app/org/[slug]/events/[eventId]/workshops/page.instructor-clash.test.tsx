@@ -169,7 +169,7 @@ describe('an instructor busy elsewhere at the same time', () => {
     expect(document.body.querySelectorAll('[draggable="true"]').length).toBeGreaterThan(0);
   });
 
-  // Zoé was added by name only: she could teach and referee at one time, and no card would turn red.
+  // Zoé's MyClash profile was deleted: she could teach and referee at one time, and no card would turn red.
   it('names the instructors nobody can check, once each', async () => {
     const zoe = { globalPersonId: null, displayName: 'Zoé' };
     const workshops = READS['/api/v1/events/ev1/workshops'] as unknown[];
