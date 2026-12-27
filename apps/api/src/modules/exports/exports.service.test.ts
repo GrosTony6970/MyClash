@@ -149,6 +149,8 @@ describe('ExportsService — HEMA Ratings submission', () => {
     const matchQuery = recorded.find((entry) => entry.table === 'matches');
     expect(matchQuery).toBeDefined();
     expect(matchQuery!.select).toContain('phases!inner');
+    // The round is named from the bout's place: without `position` the bronze match reads "Final".
+    expect(matchQuery!.select).toContain('bracket_slots ( round, position )');
     expect(matchQuery!.filters).toContainEqual({
       op: 'in',
       column: 'phases.tournament_id',

@@ -34,6 +34,7 @@ export function match(overrides: Partial<SubmissionMatch> & { id: string }): Sub
     phaseConfig: null,
     poolSortOrder: 0,
     bracketRound: null,
+    bracketPosition: null,
     swissRound: null,
     matchLabel: null,
     ...overrides,

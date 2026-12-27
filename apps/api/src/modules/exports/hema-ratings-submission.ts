@@ -67,6 +67,8 @@ export interface SubmissionMatch {
   phaseConfig: Record<string, unknown> | null;
   poolSortOrder: number | null;
   bracketRound: number | null;
+  /** Its place in that round: the bronze match of a single elimination is the second of the last one. */
+  bracketPosition: number | null;
   /**
    * `swiss_rounds.round_number`. Required rather than optional: this shape has
    * exactly two producers (`toSubmissionMatch` and the test fixture), so making

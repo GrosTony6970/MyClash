@@ -57,6 +57,7 @@ export function toSubmissionMatch(row: Row, forfeitedMatchIds: Set<string>): Sub
     phaseConfig: (phase?.['config_json'] as Record<string, unknown> | null) ?? null,
     poolSortOrder: typeof pool?.['sort_order'] === 'number' ? pool['sort_order'] : null,
     bracketRound: typeof slot?.['round'] === 'number' ? slot['round'] : null,
+    bracketPosition: typeof slot?.['position'] === 'number' ? slot['position'] : null,
     // Reads null until the query selects the `swiss_rounds` embed, which has to
     // wait for `matches.swiss_round_id` to exist — naming an unknown column in
     // the select 400s the WHOLE PostgREST query and empties the export for

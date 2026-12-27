@@ -3,8 +3,9 @@
  * the one that decides bronze, and its place in the round for every other.
  *
  * It is the one fact a scoreboard, the pad and the clock have of a bout beside its phase, and
- * `isMedalMatchLabel` (`@myclash/rules`) reads it: the Finals rules, the length on the schedule and the
- * referee's pay follow from it. A bracket used to label every bout with its place, so the final was "1"
+ * `isMedalMatchLabel` (`@myclash/rules`) reads it: the Finals rules and the referee's pay follow from it.
+ * The schedule reads no label: it calls "finals" the last round that has a bout (`isFinalsMatch`), which is
+ * another bout when a losers bracket plays for bronze. A bracket used to label every bout with its place, so the final was "1"
  * and was fought and paid under the bracket's rules (ruling 44 named it, engines R1 built it).
  *
  * Nobody reads the label itself: the code on the screens makes `M1` of it (`formatRoundCode`).

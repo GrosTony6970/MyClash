@@ -117,7 +117,13 @@ export function matchOutcome(
 export function hemaRatingsRound(
   match: Pick<
     SubmissionMatch,
-    'phaseType' | 'phaseConfig' | 'poolSortOrder' | 'bracketRound' | 'matchLabel' | 'swissRound'
+    | 'phaseType'
+    | 'phaseConfig'
+    | 'poolSortOrder'
+    | 'bracketRound'
+    | 'bracketPosition'
+    | 'matchLabel'
+    | 'swissRound'
   >,
 ): string {
   if (match.phaseType === 'pool') {
@@ -136,15 +142,15 @@ export function hemaRatingsRound(
   return match.matchLabel ?? 'Elimination';
 }
 
-/** A single elimination's round, from its place in the bracket; the label tells the two medal bouts apart. */
+/** A single elimination's round, from its place in the bracket: a bracket drawn before 0358 has old labels. */
 function singleElimRound(
-  match: Pick<SubmissionMatch, 'phaseConfig' | 'bracketRound' | 'matchLabel'>,
+  match: Pick<SubmissionMatch, 'phaseConfig' | 'bracketRound' | 'bracketPosition'>,
 ): string {
   const rounds = match.phaseConfig?.['rounds'];
   const round = match.bracketRound;
   if (round === null || typeof rounds !== 'number') return 'Elimination';
   if (round === 0) return 'Play-ins';
-  if (round === rounds) return match.matchLabel === 'BRONZE' ? 'Bronze Final' : 'Final';
+  if (round === rounds) return match.bracketPosition === 2 ? 'Bronze Final' : 'Final';
   const left = 2 ** (rounds - round + 1);
   if (left === 4) return 'Semi Final';
   return left === 8 ? 'Quarter Final' : `Round of ${left}`;

@@ -2920,6 +2920,50 @@ describe('PhasesService', () => {
     });
   });
 
+  // Two Fighters: Round 1 is the final. Its bout was lost, and the fill makes it again.
+  it('populateBracket labels the final it makes as the final', async () => {
+    const active = { tournament_id: 'tournament-1', status: 'registered', bib_number: null };
+    const { service: svc, supabase } = makeService({
+      phases: {
+        rows: [
+          {
+            id: 'bracket-phase-1',
+            type: 'single_elim',
+            config_json: { rounds: 1 },
+            tournament_id: 'tournament-1',
+            tournaments: { ...TF, events: { organization_id: 'org-1' } },
+          },
+        ],
+      },
+      bracket_slots: {
+        rows: [
+          {
+            id: 'slot-final',
+            phase_id: 'bracket-phase-1',
+            round: 1,
+            position: 1,
+            source_a_ref: 'seed 1',
+            source_b_ref: 'seed 2',
+          },
+        ],
+      },
+      matches: { rows: [] },
+      registrations: {
+        rows: [
+          { id: 'reg-a', seed: 1, ...active },
+          { id: 'reg-b', seed: 2, ...active },
+        ],
+      },
+      tournaments: { rows: [{ id: 'tournament-1', ...TF }] },
+      audit_log: { rows: [] },
+    });
+
+    await svc.populateBracket('tournament-1', {}, 'system', { seats: 'keep-seated' });
+
+    const made = writesTo(supabase, 'matches').filter((write) => write.op === 'insert');
+    expect(made.map((write) => (write.row as SupabaseRow)['match_number_label'])).toEqual(['F']);
+  });
+
   // ── populateBracket — perPool guard + source field ─────────────────────────
 
   describe('populateBracket — pool-gate honesty', () => {

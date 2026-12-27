@@ -158,7 +158,7 @@ export class ExportsService {
             id, end_reason, winner_registration_id, match_number_label,
             red_registration_id, blue_registration_id,
             pools ( sort_order ),
-            bracket_slots ( round ),
+            bracket_slots ( round, position ),
             swiss_rounds ( round_number ),
             phases!inner ( tournament_id, type, round, config_json ),
             red_reg:registrations!red_registration_id ( id, person_id ),
