@@ -73,7 +73,6 @@
     "apps/api/src/modules/programme/programme.service.ts",
     "apps/api/src/modules/referees/assignment-board.service.test.ts",
     "apps/api/src/modules/referees/assignment-board.service.ts",
-    "apps/api/src/modules/referees/assignment-board.team-pool.test.ts",
     "apps/api/src/modules/referees/event-commitments.test.ts",
     "apps/api/src/modules/referees/qualifications.service.test.ts",
     "apps/api/src/modules/referees/qualifications.service.ts",
