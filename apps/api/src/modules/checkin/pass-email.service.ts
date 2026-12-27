@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { insertAuditLog } from '../../common/audit-log';
 import { MailService } from '../mail/mail.service';
@@ -10,7 +10,7 @@ import { databaseFailed } from '../../common/database-failed';
 /** Result of one mail-out, as the organiser's button reports it. */
 export interface PassMailOutResult {
   sent: number;
-  /** Already held a pass, and `resend` was not asked for. */
+  /** Already got a pass, by email or on their own device, and `resend` was not asked for. */
   skipped: number;
   /** Had an address but the send failed. Named so the organiser can chase them. */
   failed: string[];
@@ -55,17 +55,27 @@ export class PassEmailService {
   /**
    * Issue and mail a pass to every unclaimed roster entry with an address.
    *
-   * `resend: false` (the default) SKIPS anyone who already holds a pass, and
+   * `resend: false` (the default) SKIPS anyone who already got a pass, and
    * that default is load-bearing. Issuing replaces the previous token, so a
    * second mail-out after adding three fighters on the Friday would otherwise
-   * kill the link every one of Thursday's recipients is already holding.
+   * kill the link every one of Thursday's recipients is already holding. A pass
+   * whose email failed was got by nobody (`mailed_at`, 0360): it is sent again.
+   *
+   * Refused while the platform's email is switched off: nobody would be mailed,
+   * and the screen said "sent 80".
    */
   async mailPasses(eventId: string, userId: string, resend: boolean): Promise<PassMailOutResult> {
     await this.assertCanMail(eventId, userId);
+    if (await this.mail.isSwitchedOff()) {
+      throw new ConflictException({
+        code: 'email_switched_off',
+        message: 'Email is switched off on this platform: no pass was sent.',
+      });
+    }
 
     const roster = await this.unclaimedRoster(eventId);
     const withoutEmail = roster.filter((person) => !person.email).length;
-    const existing = resend ? new Set<string>() : await this.personsWithPass(eventId);
+    const existing = resend ? new Set<string>() : await this.personsWhoGotAPass(eventId);
 
     const targets = roster.filter((person) => person.email && !existing.has(person.id));
     const result = await this.sendAll(eventId, targets);
@@ -120,13 +130,20 @@ export class PassEmailService {
     return (data ?? []) as Array<{ id: string; given_name: string; email: string | null }>;
   }
 
-  private async personsWithPass(eventId: string): Promise<Set<string>> {
+  /** Who opened their pass, or was mailed one. */
+  private async personsWhoGotAPass(eventId: string): Promise<Set<string>> {
     const { data, error } = await this.supabase.service
       .from('event_passes')
-      .select('person_id')
+      .select('person_id, issued_via, mailed_at')
       .eq('event_id', eventId);
     if (error) throw databaseFailed('the read of event_passes', error);
-    return new Set(((data ?? []) as Array<{ person_id: string }>).map((row) => row.person_id));
+    const passes = (data ?? []) as Array<{
+      person_id: string;
+      issued_via: string;
+      mailed_at: string | null;
+    }>;
+    const got = passes.filter((pass) => pass.issued_via === 'self' || pass.mailed_at !== null);
+    return new Set(got.map((pass) => pass.person_id));
   }
 
   private async sendAll(
@@ -150,6 +167,7 @@ export class PassEmailService {
               passUrl: this.passUrl(event.slug, issued.token),
             });
             sent += 1;
+            await this.noteMailed(person.id, issued.token);
           } catch (err) {
             // One bad address must not abandon the rest of the roster. The
             // organiser gets the list back and can chase them individually.
@@ -161,6 +179,15 @@ export class PassEmailService {
     }
 
     return { sent, failed };
+  }
+
+  /** The email went: a note that fails says so in the log, never "not sent". */
+  private async noteMailed(personId: string, token: string): Promise<void> {
+    try {
+      await this.pass.markMailed(token);
+    } catch (err) {
+      this.logger.error(`the pass of ${personId} was mailed, not noted: ${(err as Error).message}`);
+    }
   }
 
   private async eventForEmail(eventId: string): Promise<{ name: string; slug: string }> {

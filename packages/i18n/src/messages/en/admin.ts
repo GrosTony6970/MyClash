@@ -348,12 +348,14 @@ export const admin = {
       resend: 'Send again to everyone',
       confirmSendTitle: 'Email event passes?',
       confirmSendBody:
-        'Every roster entry without a MyClash account, and with an email on file, gets a personal pass link. Anyone who already has one is skipped.',
+        'Every roster entry without a MyClash account, and with an email on file, gets a personal pass link. Anyone who already got one is skipped; if their email failed, it is sent again.',
       confirmResendTitle: 'Send again to everyone?',
       confirmResendBody:
         'This issues a NEW pass for everyone, which stops the links already sent from working. Only do this if the old links must be retired.',
       result: '{sent} sent, {skipped} already had one, {withoutEmail} with no email address.',
-      failed: 'Could not send to: {addresses}',
+      failed: 'Could not send to: {addresses}. Press "Email passes" again to retry them.',
+      emailOff:
+        'Email is switched off on the platform: no pass was sent. Ask the platform administrator.',
       error: 'The mail-out failed. Nothing was sent.',
     },
     addParticipantButton: '+ Add participant',

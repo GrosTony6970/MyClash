@@ -347,11 +347,14 @@ export const admin = {
       confirmSendTitle: 'Envoyer les pass par email ?',
       confirmResendTitle: 'Renvoyer à tout le monde ?',
       confirmSendBody:
-        "Chaque inscrit sans compte MyClash, et dont l'adresse email est connue, reçoit un lien de pass personnel. Ceux qui en ont déjà un sont ignorés.",
+        "Chaque inscrit sans compte MyClash, et dont l'adresse email est connue, reçoit un lien de pass personnel. Ceux qui l'ont déjà reçu sont ignorés ; si leur email a échoué, il repart.",
       confirmResendBody:
         'Cela génère un NOUVEAU pass pour tout le monde et rend inutilisables les liens déjà envoyés. À ne faire que si les anciens liens doivent être annulés.',
       result: '{sent} envoyés, {skipped} en avaient déjà un, {withoutEmail} sans adresse email.',
-      failed: 'Envoi impossible vers : {addresses}',
+      failed:
+        'Envoi impossible vers : {addresses}. Appuyez à nouveau sur « Envoyer les pass » pour réessayer.',
+      emailOff:
+        'Les emails sont coupés sur la plateforme : aucun pass envoyé. Demandez à l’administrateur de la plateforme.',
       error: "L'envoi a échoué. Rien n'a été envoyé.",
     },
     addParticipantButton: '+ Ajouter un participant',

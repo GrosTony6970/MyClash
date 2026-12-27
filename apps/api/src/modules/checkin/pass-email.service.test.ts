@@ -16,8 +16,18 @@ const NO_EMAIL = { id: 'p3', given_name: 'Jo', family_name: 'Lane', email: null 
  * against a query being added upstream. The ordered-mock desync this avoids is
  * a known defect class here.
  */
-function supabaseFor(opts: { roster?: unknown[]; existingPasses?: Array<{ person_id: string }> }) {
-  const passes = supabaseChain({ data: opts.existingPasses ?? [], error: null });
+function supabaseFor(opts: {
+  roster?: unknown[];
+  existingPasses?: Array<{ person_id: string; issued_via?: string; mailed_at?: string | null }>;
+}) {
+  const passes = supabaseChain({
+    data: (opts.existingPasses ?? []).map((pass) => ({
+      issued_via: 'email',
+      mailed_at: '2026-12-20T10:00:00Z',
+      ...pass,
+    })),
+    error: null,
+  });
   const byTable: Record<string, ChainResult> = {
     events: { data: { organization_id: 'org-1', name: 'FAL 2026', slug: 'fal-2026' }, error: null },
     persons: { data: opts.roster ?? [], error: null },
@@ -36,8 +46,8 @@ function deps(overrides: { issue?: unknown; send?: unknown } = {}) {
   const issue = overrides.issue ?? vi.fn(() => Promise.resolve({ token: 'raw', expiresAt: null }));
   const send = overrides.send ?? vi.fn(() => Promise.resolve());
   return {
-    pass: { issue },
-    mail: { sendEventPass: send },
+    pass: { issue, markMailed: vi.fn(() => Promise.resolve()) },
+    mail: { sendEventPass: send, isSwitchedOff: vi.fn(() => Promise.resolve(false)) },
     orgs: { assertOrgRole: vi.fn(() => Promise.resolve()) },
     config: { get: vi.fn(() => 'myclash.fr') },
     issue,
@@ -115,6 +125,57 @@ describe('PassEmailService.mailPasses', () => {
     expect(result).toMatchObject({ sent: 1, skipped: 1 });
     expect(d.issue).toHaveBeenCalledTimes(1);
     expect(d.issue).toHaveBeenCalledWith(EVENT, OMAR.id, 'email');
+  });
+
+  // Clara's email failed on Thursday. A second press counted her as "skipped", for ever.
+  it('sends again to a person whose email failed, and to nobody who opened their own pass', async () => {
+    const supabase = supabaseFor({
+      roster: [CLARA, OMAR],
+      existingPasses: [
+        { person_id: CLARA.id, mailed_at: null },
+        { person_id: OMAR.id, issued_via: 'self', mailed_at: null },
+      ],
+    });
+    const { service, d } = build(supabase);
+
+    await expect(service.mailPasses(EVENT, USER, false)).resolves.toMatchObject({
+      sent: 1,
+      skipped: 1,
+    });
+
+    expect(d.issue.mock.calls).toEqual([[EVENT, CLARA.id, 'email']]);
+    expect(supabase.passes.select).toHaveBeenCalledWith('person_id, issued_via, mailed_at');
+  });
+
+  it('notes a pass as mailed once its email went, and not when it failed', async () => {
+    const supabase = supabaseFor({ roster: [CLARA, OMAR] });
+    const d = deps({
+      issue: vi.fn((_event: string, person: string) =>
+        Promise.resolve({ token: `raw-${person}`, expiresAt: null }),
+      ),
+      send: vi.fn(({ to }: { to: string }) =>
+        to === OMAR.email ? Promise.reject(new Error('bounced')) : Promise.resolve(),
+      ),
+    });
+    const { service } = build(supabase, d);
+
+    await expect(service.mailPasses(EVENT, USER, false)).resolves.toMatchObject({
+      sent: 1,
+      failed: [OMAR.email],
+    });
+    expect(d.pass.markMailed.mock.calls).toEqual([[`raw-${CLARA.id}`]]);
+  });
+
+  // The screen said "sent 80", nobody got anything, and all 80 were skipped from then on.
+  it('refuses while email is switched off, and issues nothing', async () => {
+    const d = deps();
+    d.mail.isSwitchedOff.mockResolvedValue(true);
+    const { service } = build(supabaseFor({ roster: [CLARA] }), d);
+
+    await expect(service.mailPasses(EVENT, USER, false)).rejects.toMatchObject({
+      response: { code: 'email_switched_off' },
+    });
+    expect(d.issue).not.toHaveBeenCalled();
   });
 
   it('re-issues to everyone only when resend is explicitly asked for', async () => {

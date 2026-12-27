@@ -59,6 +59,8 @@ export class PassService {
         // longer produce.
         last_scanned_at: null,
         scan_count: 0,
+        // Its email did not go yet (`markMailed`).
+        mailed_at: null,
         updated_at: new Date().toISOString(),
       },
       { onConflict: 'event_id,person_id' },
@@ -66,6 +68,18 @@ export class PassService {
     if (error) throw databaseFailed('the write of event_passes', error);
 
     return { token, expiresAt };
+  }
+
+  /**
+   * The mail provider took the email of this pass (0360): the next mail-out leaves its holder alone.
+   * Named by its token: a pass issued again meanwhile was not mailed.
+   */
+  async markMailed(token: string): Promise<void> {
+    const { error } = await this.supabase.service
+      .from('event_passes')
+      .update({ mailed_at: new Date().toISOString() })
+      .eq('token_hash', hashPassToken(token));
+    if (error) throw databaseFailed('the write of event_passes', error);
   }
 
   /**

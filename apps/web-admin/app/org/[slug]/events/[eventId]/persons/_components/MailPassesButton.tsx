@@ -96,10 +96,12 @@ function useMailPasses(eventId: string, confirm: Confirm) {
           setResult(r.data);
           return;
         }
-        // A refused mail-out names the reason — no sender configured, a person
-        // with no address, the provider refusing the batch. All of them used to
-        // read "Could not send the passes."
-        const message = failureMessage(r, t, t('admin.orgPersons.passes.error'));
+        // A refused mail-out names the reason: email switched off on the platform, or the
+        // API's own sentence. All of them used to read "Could not send the passes."
+        const message =
+          r.kind === 'http' && r.code === 'email_switched_off'
+            ? t('admin.orgPersons.passes.emailOff')
+            : failureMessage(r, t, t('admin.orgPersons.passes.error'));
         if (message) setError(message);
       })
       .finally(() => setBusy(false));
