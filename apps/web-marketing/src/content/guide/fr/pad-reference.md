@@ -65,6 +65,9 @@ bouton pilote l'écran de la salle (voir [Les écrans dans la salle](/guide/venu
 - Touchez-le une fois pour le premier combattant. Ensuite, **Suivant : …** nomme ce qui vient :
   l'autre combattant, le VS, la comparaison. « À l'écran : … » dit ce que la salle voit maintenant.
 - **Retour** revient d'une étape. **Arrêter** ramène le tableau de score.
+- Deux équipes avec un ordre de passage à l'aveugle : une fois les deux ordres déclarés, **Suivant : ordres
+  déclarés** vient après la comparaison. Il ramène le tableau de score avec les deux ordres. Touchez
+  ensuite **Démarrer**.
 - **Démarrer** met fin à la présentation, à n'importe quelle étape, et les boutons disparaissent.
   Leur place reste vide jusqu'à la fin du combat : aucun autre bouton ne bouge sous votre doigt.
 - Après chaque étape, les boutons attendent une demi-seconde : un double appui ne saute personne.

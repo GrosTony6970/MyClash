@@ -71,6 +71,7 @@ who fights before the most important bouts of the day.
 | 1826 | The numbers: bouts won in this Tournament, HEMA Ratings rank for its weapon, medals, win rate. And how often the two met.                                                                                  |
 | 1827 | A team is presented too, in the same four steps: its logo and name, the bouts it won, and a small photo and a name for each of its Fighters. No small text.                                                |
 | 1828 | The bout remembers its step, on the server. Not a message that is lost, and not a separate page.                                                                                                           |
+| 1846 | After the comparison of two teams whose blind orders are revealed, the main button brings back the scoreboard, with the two orders. The table then presses Start. (2026-12-27.)                            |
 
 This gives the pad one new control. The rule "nothing of this track touches the pad's scoring screen"
 stands for the rest: the scoring columns, the clock and the scoring presses do not change.
@@ -265,7 +266,9 @@ only for a bout that can be presented, is not started, is not locked and has its
 - During: the step that the TV shows ("On the screen: Anna Verdier"), "Back", the next step by its name as
   the main button ("Next: Chloé Marchand", "Next: VS", "Next: comparison"), and "Stop", which brings the
   scoreboard back.
-- On the last step the main button goes away. The Start of the clock is where it always is. After the Start the place of
+- On the last step the main button goes away, but for one case (1846): two teams with a blind line-up whose orders are
+  revealed. There it says "Next: declared orders", sends the same as "Stop", and brings back the scoreboard, which shows
+  the two orders until the Start. The Start of the clock is where it always is. After the Start the place of
   the control stays, empty, until the bout ends (2026-12-27): no button may move under the finger.
 - The new step shows when the server has taken it. A press that fails says so beside the button, and the
   step stays as it was. With no answer the pad says that the server did not answer: it does not know what the hall sees.

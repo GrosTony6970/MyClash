@@ -62,6 +62,8 @@ teams**) shows above the scores until the bout starts. It drives the hall's scre
 - Tap it once for the first fighter. Then **Next: …** names what comes: the other fighter, the VS,
   the comparison. "On the screen: …" says what the hall sees now.
 - **Back** goes one step back. **Stop** brings the scoreboard back.
+- Two teams with a blind line-up: once both orders are declared, **Next: declared orders** comes after
+  the comparison. It brings the scoreboard back with the two orders. Then press **Start**.
 - **Start** ends the presentation at any step, and the buttons go away. Their place stays empty until the
   bout ends, so that no other button moves under your finger.
 - After each step the buttons wait half a second, so that a double tap skips nobody.

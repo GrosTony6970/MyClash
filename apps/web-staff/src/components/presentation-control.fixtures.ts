@@ -41,6 +41,8 @@ export interface Drawn {
   match?: Partial<MatchInfo>;
   boutStatus?: string;
   online?: boolean;
+  /** Both teams' declared orders are revealed on this tablet. */
+  ordersRevealed?: boolean;
   locale?: 'en' | 'fr';
 }
 
@@ -56,13 +58,14 @@ const page = { setStep: (_step: PresentationStep | null): void => undefined };
 export const readStep = (step: PresentationStep | null) => page.setStep(step);
 
 /** The page around the control: it holds the step, as `app/matches/[matchId]/page.tsx` does. */
-function Page({ match, boutStatus = 'scheduled', online = true }: Drawn) {
+function Page({ match, boutStatus = 'scheduled', online = true, ordersRevealed = false }: Drawn) {
   const [step, setStep] = useState(match?.presentationStep ?? null);
   useEffect(() => void (page.setStep = setStep), []);
   return createElement(PresentationControl, {
     match: { ...FINAL, ...match, presentationStep: step },
     boutStatus,
     online,
+    ordersRevealed,
     apiUrl: '',
     onStep: (taken: PresentationStep | null) => {
       steps.push(taken);

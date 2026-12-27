@@ -1075,6 +1075,7 @@ export function MatchView({
         match={match}
         boutStatus={boutStatus}
         online={networkStatus === 'online' && readFromTabletAt === null}
+        ordersRevealed={blind.pair !== null}
         apiUrl={apiUrl}
         onStep={onPresented}
         readBout={onRefresh}

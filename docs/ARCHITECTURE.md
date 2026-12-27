@@ -10864,6 +10864,9 @@ ends, so that "End match" does not move up under the finger.
   `pressStep` sends it now or not at all, and gives it up after 5 seconds. With no answer, or a server fault, the pad does
   not know what the hall sees, and says that the server did not answer. It goes through `padRequest`, so
   the offline drill stops it. Scoring, the clock and their queue (§10) do not know of it.
+- **"Next: declared orders"** (ruling 1846) is "Stop" by another name: step null, and no step of its own. It is on step 4
+  of a team bout alone, when the Tournament's line-up is blind (`blindApplies`) and the tablet holds the revealed pair
+  (`useBlindOrders`).
 - **The page holds the step.** A read of the bout asked before a press was answered gives all it knows but the step
   (`olderThanPress`), so an old answer does not put the old step back.
 - One of the three 409s of §29.2, or an Event that is over, makes the pad read the bout, its clock and its lists again,

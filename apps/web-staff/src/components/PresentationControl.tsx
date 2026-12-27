@@ -4,6 +4,7 @@ import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode }
 import type { PresentationStep } from '@myclash/types/presentation';
 import { useI18n } from '@myclash/next-i18n/client';
 import { useStepGuard } from '../hooks/use-step-guard';
+import { blindApplies } from '../lib/blind-orders';
 import { sideMissing } from '../lib/bout-sides';
 import { pressStep, type PressRefusal } from '../lib/presentation-press';
 import { refusalMessage, type Translate } from '../lib/refusal-copy';
@@ -15,6 +16,8 @@ interface PresentationControlProps {
   boutStatus: string;
   /** The server can be reached, as far as the pad knows. */
   online: boolean;
+  /** Both teams' declared orders are revealed on this tablet. */
+  ordersRevealed: boolean;
   apiUrl: string;
   /** The server took a press: the step is on the big screen. The page holds it. */
   onStep: (step: PresentationStep | null) => void;
@@ -189,7 +192,12 @@ function Steps(props: StepsProps) {
           {match.redTeamId ? t('pad.presentation.presentTeams') : t('pad.presentation.present')}
         </StepButton>
       ) : (
-        <Running step={step} shows={shows} buttonOf={buttonOf} />
+        <Running
+          step={step}
+          shows={shows}
+          thenOrders={blindApplies(match) && props.ordersRevealed}
+          buttonOf={buttonOf}
+        />
       )}
     </div>
   );
@@ -240,10 +248,16 @@ const MAIN_PLACE = 'min-w-0 flex-1 md:max-w-sm';
 function Running({
   step,
   shows,
+  thenOrders,
   buttonOf,
 }: {
   step: PresentationStep;
   shows: string[];
+  /**
+   * The scoreboard shows two declared orders until the Start, and the presentation covers it: after the
+   * comparison the way on is "Stop" by another name (ruling 1846).
+   */
+  thenOrders: boolean;
   buttonOf: ButtonOf;
 }) {
   const { t } = useI18n();
@@ -255,6 +269,10 @@ function Running({
       {step < LAST_STEP ? (
         <StepButton main next {...buttonOf((step + 1) as PresentationStep)}>
           {t('pad.presentation.next', { name: shows[step]! })}
+        </StepButton>
+      ) : thenOrders ? (
+        <StepButton main next {...buttonOf(null)}>
+          {t('pad.presentation.next', { name: t('pad.presentation.declaredOrders') })}
         </StepButton>
       ) : (
         // Its place stays empty: "Back" must not come under the finger that pressed "Next".

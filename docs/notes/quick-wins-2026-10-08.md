@@ -4510,6 +4510,7 @@ call); `docs/ARCHITECTURE.md` §29 says what the code does now. The block 1822 t
 | 1843   | One presentation on a piste at a time. A press on one bout ends the presentation of any other bout of that piste, and so does the start of a bout there.                                                        |
 | 1844   | If the tablet loses the network during the presentation and the table starts the bout, the TV keeps the presentation until the tablet is back. Then the scoreboard comes, with the score.                       |
 | 1845   | The presentation is a written exception to two motion rules: its lines come in one after the other, and more than three of them may enter together.                                                             |
+| 1846   | After the comparison of two teams whose blind orders are revealed, the pad's main button is "Next: declared orders". It sends what "Stop" sends: the scoreboard, with the two orders. (Operator, 2026-12-27.)   |
 
 What the table does not say, settled while it was built:
 

@@ -59,6 +59,7 @@ describe('which bouts have the control', () => {
       match: older,
       boutStatus: 'scheduled',
       online: false,
+      ordersRevealed: false,
       apiUrl: '',
       onStep: () => undefined,
       readBout,
@@ -319,6 +320,8 @@ describe('its mount in the bout screen', () => {
 
   it('reads the tablet’s own clock, and a bout from the tablet’s copy has no network', () => {
     expect(mount).toContain('boutStatus={boutStatus}');
+    // The pair that the tablet follows, which it holds only once both are declared.
+    expect(mount).toContain('ordersRevealed={blind.pair !== null}');
     expect(mount).toContain("online={networkStatus === 'online' && readFromTabletAt === null}");
   });
 

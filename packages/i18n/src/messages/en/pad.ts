@@ -147,6 +147,8 @@ export const pad = {
     next: 'Next: {name}',
     versus: 'VS',
     comparison: 'comparison',
+    // After the comparison of two teams: the scoreboard, with "Declared orders" on it (`tv.orders`).
+    declaredOrders: 'declared orders',
     back: 'Back',
     stop: 'Stop',
     needsNetwork: 'The presentation needs the network.',

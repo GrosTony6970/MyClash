@@ -109,6 +109,7 @@ export const pad = {
     next: 'Suivant : {name}',
     versus: 'VS',
     comparison: 'comparaison',
+    declaredOrders: 'ordres déclarés',
     back: 'Retour',
     stop: 'Arrêter',
     needsNetwork: 'La présentation a besoin du réseau.',
