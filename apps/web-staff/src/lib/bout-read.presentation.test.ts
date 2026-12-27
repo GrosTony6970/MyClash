@@ -110,11 +110,14 @@ describe('a read of the bout beside a press', () => {
   beforeEach(() => db.reads.clear());
   afterEach(() => vi.unstubAllGlobals());
 
-  /** One read of the bout, whose row says `step`, onto a screen that shows step 2. */
+  /**
+   * One read of the bout, whose row says `step`. The bout was read and kept at step 1, then the table
+   * pressed: the screen shows step 2, and a press writes no copy.
+   */
   async function readOver(step: number | null, olderThanPress: boolean) {
-    const at2 = boutOf(row({ presentation_step: 2 }), SUMMARY);
-    await keepBout(at2, 1, undefined);
-    let shown: ShownBout | null = shownOf(at2);
+    const at1 = boutOf(row({ presentation_step: 1 }), SUMMARY);
+    await keepBout(at1, 1, undefined);
+    let shown: ShownBout | null = withPressedStep(shownOf(at1), 'final', 2);
     vi.stubGlobal(
       'fetch',
       vi.fn(async (url: string) =>
@@ -143,7 +146,8 @@ describe('a read of the bout beside a press', () => {
   it('asked before the press: the step stays, and the rest of the answer is taken', async () => {
     const { shown, kept } = await readOver(1, true);
     expect(shown.presentationStep).toBe(2);
-    expect(kept.presentationStep).toBe(2);
+    // The copy keeps the step of its last read: with no network the control is off, whatever it says.
+    expect(kept.presentationStep).toBe(1);
     // Its other news counts: a Start that the server took is never thrown away for a step.
     expect(shown.redScore).toBe(1);
   });

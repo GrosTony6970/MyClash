@@ -18,6 +18,13 @@ type Stub = Awaited<ReturnType<typeof openBout>>;
 type Step = 1 | 2 | 3 | 4 | null;
 const FINAL = { redName: 'Anna Verdier', blueName: 'Chloé Marchand', presentable: true };
 
+/** A tablet on its side, one held upright, a phone. */
+const SIZES = [
+  [1024, 768],
+  [768, 1024],
+  [360, 740],
+] as const;
+
 const control = (page: Page) => page.getByTestId('presentation-control');
 const onScreen = (page: Page) => page.getByTestId('presentation-on-screen');
 const notice = (page: Page) => page.getByTestId('presentation-notice');
@@ -158,6 +165,77 @@ test('Space with the focus on "Next" starts the clock, and sends no step', async
   expect(presses).toEqual([2]);
 });
 
+// A button that gives way hands its focus on: a keyboard is never sent back to the top of the page.
+test('the keyboard alone presents the final, and Space on the last step starts the clock', async ({
+  page,
+}) => {
+  const { stub, presses } = await openFinal(page);
+  await button(page, 'Present the Fighters').focus();
+  for (const next of ['Next: Chloé Marchand', 'Next: VS', 'Next: comparison']) {
+    await page.waitForTimeout(550);
+    await page.keyboard.press('Enter');
+    await expect(button(page, next)).toBeFocused();
+  }
+  await page.waitForTimeout(550);
+  await page.keyboard.press('Enter');
+  await expect(onScreen(page)).toHaveText('On the screen: comparison');
+  await expect(control(page)).toBeFocused();
+  // One Enter too many moves nothing.
+  await page.waitForTimeout(550);
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Space', { delay: 100 });
+  await expect(status(page)).toHaveAttribute('data-status', 'running');
+  await expect.poll(() => stub.sent).toEqual(['POST /clock start']);
+  expect(presses).toEqual([1, 2, 3, 4]);
+});
+
+/** Presses the clock's one large button, and names each button that now stands where it was. */
+async function underThePress(page: Page, then: string) {
+  const { x, y, width, height } = (await primary(page).boundingBox())!;
+  await primary(page).tap();
+  await expect(status(page)).toHaveAttribute('data-status', then);
+  return page.evaluate(
+    (was) => {
+      const found = new Set<string>();
+      for (let down = 1; down < was.height; down += 3) {
+        const there = document.elementFromPoint(was.x + was.width / 2, was.y + down);
+        const button = there?.closest<HTMLElement>('button');
+        if (button) found.add(button.dataset['testid'] ?? button.textContent!);
+      }
+      return [...found];
+    },
+    { x, y, width, height },
+  );
+}
+
+// "End match" stands under the clock's large button, and the control over it. When its band went,
+// everything moved up, and a quick second tap asked whether to end the bout.
+for (const [width, height] of SIZES) {
+  for (const step of [null, 2] as const) {
+    test(`the clock's button stays under the finger at ${width} x ${height}, ${step ? 'on step 2' : 'before the first press'}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      await openFinal(page, step);
+      await primary(page).scrollIntoViewIfNeeded();
+      expect(await underThePress(page, 'running')).toEqual(['clock-primary-button']);
+      await expect(control(page)).toHaveCount(0);
+      expect(await underThePress(page, 'halted')).toEqual(['clock-primary-button']);
+      expect(await underThePress(page, 'running')).toEqual(['clock-primary-button']);
+    });
+  }
+}
+
+test('a pad opened on a bout in play has no empty band', async ({ page }) => {
+  const now = new Date().toISOString();
+  const { stub } = await openFinal(page, 2);
+  stub.row = { ...stub.row, status: 'running', presentation_step: null };
+  stub.clock = { status: 'running', activeMs: 0, runningFrom: now, startedAt: now };
+  await page.reload();
+  await expect(status(page)).toHaveAttribute('data-status', 'running');
+  await expect(page.getByTestId('presentation-place')).toHaveCount(0);
+});
+
 test('a read of the bout from before the press does not put the old step back', async ({
   page,
 }) => {
@@ -274,11 +352,7 @@ const LONG_TEAMS = {
 
 const widthOf = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth);
 
-for (const [width, height] of [
-  [1024, 768],
-  [768, 1024],
-  [360, 740],
-] as const) {
+for (const [width, height] of SIZES) {
   for (const locale of ['en', 'fr'] as const) {
     test(`fits ${width} x ${height} in ${locale}: the longest names, beside the whole scoring pad`, async ({
       page,

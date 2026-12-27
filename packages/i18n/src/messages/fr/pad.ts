@@ -113,7 +113,8 @@ export const pad = {
     stop: 'Arrêter',
     needsNetwork: 'La présentation a besoin du réseau.',
     started: 'Cet assaut a commencé, ou il est verrouillé.',
-    notTaken: "Le grand écran n'a pas changé. Réessayez.",
+    noAnswer: "Le serveur n'a pas répondu. Réessayez.",
+    notOffered: "Cet assaut n'est plus présenté.",
   },
   changeFighter: {
     button: 'Changer de combattant',

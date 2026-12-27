@@ -66,9 +66,10 @@ bouton pilote l'écran de la salle (voir [Les écrans dans la salle](/guide/venu
   l'autre combattant, le VS, la comparaison. « À l'écran : … » dit ce que la salle voit maintenant.
 - **Retour** revient d'une étape. **Arrêter** ramène le tableau de score.
 - **Démarrer** met fin à la présentation, à n'importe quelle étape, et les boutons disparaissent.
+  Leur place reste vide jusqu'à la fin du combat : aucun autre bouton ne bouge sous votre doigt.
 - Après chaque étape, les boutons attendent une demi-seconde : un double appui ne saute personne.
 - La présentation demande le réseau et n'est jamais gardée pour plus tard. Quand un appui échoue,
-  l'étape reste la même et la tablette le dit : touchez de nouveau.
+  la tablette dit pourquoi. Si le serveur n'a pas répondu, touchez de nouveau.
 
 ## Marquer
 

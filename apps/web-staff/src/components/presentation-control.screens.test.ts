@@ -8,131 +8,34 @@
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { act, createElement, useState } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
-import type { PresentationStep } from '@myclash/types/presentation';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, createElement } from 'react';
+import { describe, expect, it, vi } from 'vitest';
 import { STEP_ARMS_MS } from '../hooks/use-step-guard';
-import { I18nProvider } from '../i18n/I18nProvider';
 import { boutStatusOnPad } from '../offline/pad-clock';
-import type { MatchInfo } from './MatchView';
 import { PresentationControl } from './PresentationControl';
-
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
-const FINAL: MatchInfo = {
-  id: 'final',
-  matchNumberLabel: 'F',
-  status: 'scheduled',
-  redRegistrationId: 'reg-anna',
-  blueRegistrationId: 'reg-chloe',
-  redScore: 0,
-  blueScore: 0,
-  redFighterName: 'Anna Verdier',
-  blueFighterName: 'Chloé Marchand',
-  lockedAt: null,
-  eventOver: false,
-  presentable: true,
-  presentationStep: null,
-};
-const TEAMS: Partial<MatchInfo> = {
-  redRegistrationId: null,
-  blueRegistrationId: null,
-  redTeamId: 'team-lyon',
-  blueTeamId: 'team-dijon',
-  redFighterName: 'Lyon Blades',
-  blueFighterName: 'Dijon Sabres',
-};
-
-interface Drawn {
-  match?: Partial<MatchInfo>;
-  boutStatus?: string;
-  online?: boolean;
-  locale?: 'en' | 'fr';
-}
-
-let root: Root | null = null;
-let host: HTMLDivElement;
-let pageNow = 1_000_000;
-const readBout = vi.fn();
-const readLists = vi.fn();
-const steps: (PresentationStep | null)[] = [];
-
-/** The page around the control: it holds the step, as `app/matches/[matchId]/page.tsx` does. */
-function Page({ match, boutStatus = 'scheduled', online = true }: Drawn) {
-  const [step, setStep] = useState(match?.presentationStep ?? null);
-  return createElement(PresentationControl, {
-    match: { ...FINAL, ...match, presentationStep: step },
-    boutStatus,
-    online,
-    apiUrl: '',
-    onStep: (taken: PresentationStep | null) => {
-      steps.push(taken);
-      setStep(taken);
-    },
-    readBout,
-    readLists,
-  });
-}
-
-async function draw({ locale = 'en', ...page }: Drawn = {}) {
-  if (!root) {
-    host = document.body.appendChild(document.createElement('div'));
-    root = createRoot(host);
-  }
-  await act(async () =>
-    root!.render(createElement(I18nProvider, { locale, children: createElement(Page, page) })),
-  );
-  // A hand taps a control that was drawn a moment ago.
-  pageNow += STEP_ARMS_MS;
-}
-
-const words = () => [...host.querySelectorAll('button')].map((b) => b.textContent);
-const live = () =>
-  [...host.querySelectorAll('button')]
-    .filter((b) => b.getAttribute('aria-disabled') !== 'true')
-    .map((b) => b.textContent);
-const onScreen = () => host.querySelector('[data-testid="presentation-on-screen"]')?.textContent;
-const notice = () => host.querySelector('[data-testid="presentation-notice"]')?.textContent ?? null;
-const button = (name: string) => {
-  const found = [...host.querySelectorAll('button')].find((b) => b.textContent === name);
-  if (!found) throw new Error(`no button "${name}", but ${JSON.stringify(words())}`);
-  return found;
-};
-const tapNow = (name: string) => act(async () => button(name).click());
-async function tap(name: string) {
-  pageNow += STEP_ARMS_MS;
-  await tapNow(name);
-}
-
-/** The bodies of the presses, in order. */
-const sent = () =>
-  vi.mocked(fetch).mock.calls.map(([url, init]) => {
-    expect(url).toBe('/api/v1/matches/final/presentation-step');
-    expect(init?.method).toBe('POST');
-    return (JSON.parse(init!.body as string) as { step: number | null }).step;
-  });
-const serverAnswers = (answer: () => Response | Promise<Response>) =>
-  vi.stubGlobal(
-    'fetch',
-    vi.fn((_url: string, _init?: RequestInit) => Promise.resolve(answer())),
-  );
-const refusal = (status: number, code?: string) => () => Response.json({ code }, { status });
-
-beforeEach(() => {
-  vi.spyOn(performance, 'now').mockImplementation(() => pageNow);
-  serverAnswers(() => Response.json({ presentationStep: 1 }));
-});
-afterEach(async () => {
-  await act(async () => root?.unmount());
-  host?.remove();
-  root = null;
-  steps.length = 0;
-  readBout.mockClear();
-  readLists.mockClear();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-});
+import {
+  FINAL,
+  TEAMS,
+  readBout,
+  readLists,
+  steps,
+  draw,
+  words,
+  live,
+  onScreen,
+  notice,
+  button,
+  tapNow,
+  tap,
+  sent,
+  serverAnswers,
+  refusal,
+  host,
+  readStep,
+  show,
+  waitMs,
+  type Drawn,
+} from './presentation-control.fixtures';
 
 describe('which bouts have the control', () => {
   it.each<[string, Drawn]>([
@@ -152,7 +55,6 @@ describe('which bouts have the control', () => {
 
   it('a kept copy with neither field does not throw', async () => {
     const { presentable: _presentable, presentationStep: _step, ...older } = FINAL;
-    root = createRoot((host = document.body.appendChild(document.createElement('div'))));
     const control = createElement(PresentationControl, {
       match: older,
       boutStatus: 'scheduled',
@@ -162,9 +64,7 @@ describe('which bouts have the control', () => {
       readBout,
       readLists,
     });
-    await act(async () =>
-      root!.render(createElement(I18nProvider, { locale: 'en', children: control })),
-    );
+    await show(control);
     expect(host.innerHTML).toBe('');
   });
 
@@ -172,7 +72,8 @@ describe('which bouts have the control', () => {
     await draw({ match: { presentationStep: 2 } });
     expect(words()).toContain('Stop');
     await draw({ boutStatus: boutStatusOnPad('scheduled', 'running') });
-    expect(host.innerHTML).toBe('');
+    expect(words()).toEqual([]);
+    expect(host.querySelector('[data-testid="presentation-control"]')).toBeNull();
   });
 });
 
@@ -284,17 +185,29 @@ describe('a press', () => {
     await draw();
     await tap('Present the Fighters');
     await tapNow('Next: Chloé Marchand');
-    pageNow += STEP_ARMS_MS - 1;
+    waitMs(STEP_ARMS_MS - 1);
     await tapNow('Next: Chloé Marchand');
     expect(sent()).toEqual([1]);
-    pageNow += 1;
+    waitMs(1);
     await tapNow('Next: Chloé Marchand');
     expect(sent()).toEqual([1, 2]);
   });
 
   it.each([
-    ['the server fails', refusal(500), 'The big screen did not change. Try again.', false],
-    ['no answer of the network', refusal(503), 'The presentation needs the network.', false],
+    ['the server fails', refusal(500), 'The server did not answer. Try again.', false],
+    ['no answer of the network', refusal(503), 'The server did not answer. Try again.', false],
+    [
+      'read-only mode',
+      refusal(503, 'read_only_mode'),
+      'MyClash is in maintenance. This cannot be saved for now — try again in a moment.',
+      false,
+    ],
+    [
+      'the PIN is disabled',
+      refusal(403, 'staff_account_disabled'),
+      "This tablet's staff account is disabled, so nothing will save. Ask an organiser.",
+      false,
+    ],
     [
       'the bout started on another tablet',
       refusal(409, 'presentation_not_waiting'),
@@ -304,7 +217,13 @@ describe('a press', () => {
     [
       'the organiser turned the setting off',
       refusal(409, 'presentation_not_offered'),
-      'The big screen did not change. Try again.',
+      'This bout is not presented any more.',
+      true,
+    ],
+    [
+      'the Event is over',
+      refusal(403, 'event_results_frozen'),
+      'This bout is not presented any more.',
       true,
     ],
   ] as const)('refused, %s: the step stays, and the screen says so', async (...story) => {
@@ -324,6 +243,27 @@ describe('a press', () => {
     await tap('Next: VS');
     expect(notice(), 'a press that is taken clears it').toBeNull();
   });
+
+  // The line stood beside live buttons, and said what was not true any more.
+  it('a refusal goes when the network returns', async () => {
+    serverAnswers(refusal(500));
+    await draw({ match: { presentationStep: 2 } });
+    await tap('Next: VS');
+    await draw({ online: false });
+    expect(notice()).toBe('The presentation needs the network.');
+    await draw({ online: true });
+    expect(notice()).toBeNull();
+  });
+
+  it('a refusal goes when the step changes: another tablet pressed', async () => {
+    serverAnswers(refusal(500));
+    await draw({ match: { presentationStep: 2 } });
+    await tap('Next: VS');
+    expect(notice()).toBe('The server did not answer. Try again.');
+    await act(async () => readStep(3));
+    expect(onScreen()).toBe('On the screen: VS');
+    expect(notice()).toBeNull();
+  });
 });
 
 describe('the next bout on the same screen', () => {
@@ -331,7 +271,7 @@ describe('the next bout on the same screen', () => {
     serverAnswers(refusal(500));
     await draw();
     await tap('Present the Fighters');
-    expect(notice()).toBe('The big screen did not change. Try again.');
+    expect(notice()).toBe('The server did not answer. Try again.');
     serverAnswers(() => new Promise<Response>(() => undefined));
     await tap('Present the Fighters');
 

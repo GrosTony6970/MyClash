@@ -151,7 +151,8 @@ export const pad = {
     stop: 'Stop',
     needsNetwork: 'The presentation needs the network.',
     started: 'This bout has started, or it is locked.',
-    notTaken: 'The big screen did not change. Try again.',
+    noAnswer: 'The server did not answer. Try again.',
+    notOffered: 'This bout is not presented any more.',
   },
   // "Change fighter" at a halt of a team bout (slice 2b, call 8): the same list as "Who starts?".
   changeFighter: {

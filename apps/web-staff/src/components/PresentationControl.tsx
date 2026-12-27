@@ -1,11 +1,12 @@
 'use client';
 
-import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import type { PresentationStep } from '@myclash/types/presentation';
 import { useI18n } from '@myclash/next-i18n/client';
 import { useStepGuard } from '../hooks/use-step-guard';
 import { sideMissing } from '../lib/bout-sides';
 import { pressStep, type PressRefusal } from '../lib/presentation-press';
+import { refusalMessage, type Translate } from '../lib/refusal-copy';
 import type { MatchInfo } from './MatchView';
 
 interface PresentationControlProps {
@@ -24,41 +25,84 @@ interface PresentationControlProps {
 
 const LAST_STEP: PresentationStep = 4;
 
-const REFUSAL_WORDS: Record<PressRefusal, string> = {
-  offline: 'pad.presentation.needsNetwork',
-  started: 'pad.presentation.started',
-  not_offered: 'pad.presentation.notTaken',
-  failed: 'pad.presentation.notTaken',
-};
+const NO_ANSWER = 'pad.presentation.noAnswer';
+
+function refusalWords(refusal: PressRefusal, t: Translate): string | null {
+  switch (refusal.reason) {
+    case 'no_answer':
+      return t(NO_ANSWER);
+    case 'started':
+      return t('pad.presentation.started');
+    case 'not_offered':
+      return t('pad.presentation.notOffered');
+    case 'refused':
+      return refusalMessage(refusal.failure, t, NO_ANSWER);
+  }
+}
+
+/** Where the control stood, and how high it was. */
+interface Place {
+  bout: string;
+  height: number;
+}
 
 /**
  * The table referee presents the two sides of a final on the big screen, step by step (rulings
  * 1822, 1823). It is here only while the bout waits for its start: the tap on Start takes it away
  * at once, with a network or with none (1829). A press needs the network and is never kept (1830).
+ *
+ * Its place stays, empty, until the bout ends. "End match" stands under the clock's large button: when
+ * the band goes, at the Start or at a halt, it comes under the finger of a quick second tap.
  */
 export function PresentationControl(props: PresentationControlProps) {
   const { match, boutStatus } = props;
+  const [place, setPlace] = useState<Place | null>(null);
+  const inPlay = boutStatus === 'running' || boutStatus === 'paused';
+  const kept = place?.bout === match.id && inPlay ? place : null;
+  if (place !== kept) setPlace(kept);
+
   const waits = boutStatus === 'scheduled' && !match.lockedAt && !match.eventOver;
-  if (!match.presentable || !waits || sideMissing(match)) return null;
-  // By bout: a press on its way, or a refusal, is not the next bout's.
-  return <Steps key={match.id} {...props} step={match.presentationStep ?? null} />;
+  if (match.presentable && waits && !sideMissing(match)) {
+    const step = match.presentationStep ?? null;
+    // By bout: a press on its way, or a refusal, is not the next bout's.
+    return <Steps key={match.id} {...props} step={step} onGone={setPlace} />;
+  }
+  if (!kept) return null;
+  return (
+    <div
+      aria-hidden
+      data-testid="presentation-place"
+      className="mx-4 mt-3"
+      style={{ height: kept.height }}
+    />
+  );
 }
 
-/** The one press on its way, and why the last one was refused. */
-function usePress({ match, apiUrl, onStep, readBout, readLists }: PresentationControlProps) {
+/** The one press on its way, and what the pad says of the last one that was refused. */
+function usePress(
+  { match, apiUrl, online, onStep, readBout, readLists }: PresentationControlProps,
+  step: PresentationStep | null,
+) {
+  const { t } = useI18n();
   const [busy, setBusy] = useState(false);
-  const [refusal, setRefusal] = useState<PressRefusal | null>(null);
+  const [refusal, setRefusal] = useState<string | null>(null);
+  // It is about the step and the network of its press: with another one it says nothing true.
+  const [about, setAbout] = useState({ step, online });
+  if (about.step !== step || about.online !== online) {
+    setAbout({ step, online });
+    setRefusal(null);
+  }
   // The race: a second tap before the screen is drawn again. The state above is a draw late.
   const underWay = useRef(false);
 
-  async function press(step: PresentationStep | null) {
+  async function press(to: PresentationStep | null) {
     if (underWay.current) return;
     underWay.current = true;
     setBusy(true);
-    const answer = await pressStep(apiUrl, match.id, step);
+    const answer = await pressStep(apiUrl, match.id, to);
     underWay.current = false;
     setBusy(false);
-    setRefusal(answer.ok ? null : answer.reason);
+    setRefusal(answer.ok ? null : refusalWords(answer, t));
     if (answer.ok) return onStep(answer.step);
     // Read again only on these two. The server is well then: a read that meets a failing server
     // takes the bout off the pad.
@@ -70,6 +114,27 @@ function usePress({ match, apiUrl, onStep, readBout, readLists }: PresentationCo
   return { press, busy, refusal };
 }
 
+/**
+ * The focus of a button that gives way goes to the button of the next step, or stays on the control
+ * itself where there is none: "Back" must not come under the key that pressed "Next" either.
+ */
+function useKeptFocus(step: PresentationStep | null) {
+  const control = useRef<HTMLDivElement>(null);
+  const inside = useRef(false);
+  useLayoutEffect(() => {
+    if (!inside.current || document.activeElement !== document.body) return;
+    const next = control.current?.querySelector<HTMLElement>('[data-next-step]');
+    (next ?? control.current)?.focus();
+  }, [step]);
+  return {
+    ref: control,
+    tabIndex: -1,
+    // React tells no blur of a button that it takes away itself.
+    onFocus: () => void (inside.current = true),
+    onBlur: () => void (inside.current = false),
+  };
+}
+
 /** Firefox presses a button at the release of Space, whatever its press did: Space is the clock's. */
 function leaveSpaceToTheClock(event: KeyboardEvent) {
   if (event.code === 'Space') event.preventDefault();
@@ -79,26 +144,38 @@ function leaveSpaceToTheClock(event: KeyboardEvent) {
 type ButtonOf = (to: PresentationStep | null, off?: boolean) => Tap & { off: boolean };
 type Tap = ReturnType<ReturnType<typeof useStepGuard>>;
 
-function Steps(props: PresentationControlProps & { step: PresentationStep | null }) {
-  const { match, online, step } = props;
+interface StepsProps extends PresentationControlProps {
+  step: PresentationStep | null;
+  /** The control goes away: where it stood. */
+  onGone: (place: Place) => void;
+}
+
+function Steps(props: StepsProps) {
+  const { match, online, step, onGone } = props;
   const { t } = useI18n();
-  const { press, busy, refusal } = usePress(props);
+  const { press, busy, refusal } = usePress(props, step);
+  const { ref, ...focus } = useKeptFocus(step);
+  const bout = match.id;
+  // Read as it goes away, not as it is drawn: the tablet may have been turned since.
+  useLayoutEffect(() => {
+    const control = ref.current;
+    return () => {
+      if (control) onGone({ bout, height: control.offsetHeight });
+    };
+  }, [ref, bout, onGone]);
   // A step's buttons stand where the last step's were: a double tap must not skip a Fighter.
   const guarded = useStepGuard(step);
   const buttonOf: ButtonOf = (to, off = false) => ({
     off: off || !online,
     ...guarded(off || !online ? null : () => press(to)),
   });
-  const why = online ? refusal && REFUSAL_WORDS[refusal] : REFUSAL_WORDS.offline;
-  // Beside the buttons and not under them: the Start below must not move under a finger.
-  const notice = why && (
-    <p role="status" data-testid="presentation-notice" className="text-sm font-bold text-warning">
-      {t(why)}
-    </p>
-  );
+  const why = online ? refusal : t('pad.presentation.needsNetwork');
+  const shows = stepNames(match, t);
 
   return (
     <div
+      ref={ref}
+      {...focus}
       role="group"
       aria-label={t('pad.presentation.title')}
       aria-busy={busy}
@@ -106,15 +183,52 @@ function Steps(props: PresentationControlProps & { step: PresentationStep | null
       onKeyUp={leaveSpaceToTheClock}
       className="mx-4 mt-3 flex flex-wrap items-center justify-center gap-2 aria-busy:opacity-70"
     >
+      <Said shown={step === null ? null : shows[step - 1]!} why={why} />
       {step === null ? (
-        <>
-          <StepButton {...buttonOf(1)}>
-            {match.redTeamId ? t('pad.presentation.presentTeams') : t('pad.presentation.present')}
-          </StepButton>
-          {notice}
-        </>
+        <StepButton next {...buttonOf(1)}>
+          {match.redTeamId ? t('pad.presentation.presentTeams') : t('pad.presentation.present')}
+        </StepButton>
       ) : (
-        <Running match={match} step={step} buttonOf={buttonOf} notice={notice} />
+        <Running step={step} shows={shows} buttonOf={buttonOf} />
+      )}
+    </div>
+  );
+}
+
+/** What each step shows, in their order. */
+const stepNames = (match: MatchInfo, t: Translate) => [
+  match.redFighterName || t('scoring.lice.red'),
+  match.blueFighterName || t('scoring.lice.blue'),
+  t('pad.presentation.versus'),
+  t('pad.presentation.comparison'),
+];
+
+/**
+ * What the big screen shows now, and why a press did nothing. One region that is always there: a screen
+ * reader says what comes into it, and not a region that comes with its words. Beside the buttons and not
+ * under them: the Start below must not move under a finger.
+ */
+function Said({ shown, why }: { shown: string | null; why: string | null }) {
+  const { t } = useI18n();
+  const look = shown
+    ? 'min-w-0 basis-full text-center md:flex-1 md:basis-0 md:text-left'
+    : why
+      ? 'order-last text-center'
+      : 'sr-only';
+  return (
+    <div role="status" className={`text-sm font-bold ${look}`}>
+      {shown && (
+        <p
+          data-testid="presentation-on-screen"
+          className="line-clamp-2 break-words text-foreground"
+        >
+          {t('pad.presentation.onScreen', { name: shown })}
+        </p>
+      )}
+      {why && (
+        <p data-testid="presentation-notice" className="text-warning">
+          {why}
+        </p>
       )}
     </div>
   );
@@ -122,43 +236,24 @@ function Steps(props: PresentationControlProps & { step: PresentationStep | null
 
 const MAIN_PLACE = 'min-w-0 flex-1 md:max-w-sm';
 
-/** What the big screen shows now, and the ways on from it. */
+/** The ways on from the step on the big screen. */
 function Running({
-  match,
   step,
+  shows,
   buttonOf,
-  notice,
 }: {
-  match: MatchInfo;
   step: PresentationStep;
+  shows: string[];
   buttonOf: ButtonOf;
-  notice: ReactNode;
 }) {
   const { t } = useI18n();
-  // What each step shows, in their order.
-  const shows = [
-    match.redFighterName || t('scoring.lice.red'),
-    match.blueFighterName || t('scoring.lice.blue'),
-    t('pad.presentation.versus'),
-    t('pad.presentation.comparison'),
-  ];
   return (
     <>
-      <div className="min-w-0 basis-full text-center md:flex-1 md:basis-0 md:text-left">
-        <p
-          role="status"
-          data-testid="presentation-on-screen"
-          className="line-clamp-2 break-words text-sm font-bold text-foreground"
-        >
-          {t('pad.presentation.onScreen', { name: shows[step - 1]! })}
-        </p>
-        {notice}
-      </div>
       <StepButton {...buttonOf((step - 1) as PresentationStep, step === 1)}>
         {t('pad.presentation.back')}
       </StepButton>
       {step < LAST_STEP ? (
-        <StepButton main {...buttonOf((step + 1) as PresentationStep)}>
+        <StepButton main next {...buttonOf((step + 1) as PresentationStep)}>
           {t('pad.presentation.next', { name: shows[step]! })}
         </StepButton>
       ) : (
@@ -178,12 +273,15 @@ function Running({
  */
 function StepButton({
   main = false,
+  next = false,
   off,
   children,
   ...handlers
 }: {
   /** The one that goes on to the next step. */
   main?: boolean;
+  /** The one that takes the focus of a button that gives way to it. */
+  next?: boolean;
   off: boolean;
   children: ReactNode;
 } & Tap) {
@@ -194,6 +292,7 @@ function StepButton({
     <button
       type="button"
       aria-disabled={off}
+      data-next-step={next || undefined}
       {...handlers}
       className={`min-h-[44px] min-w-[44px] rounded-lg border-2 px-4 py-2 text-sm font-bold touch-manipulation aria-disabled:opacity-40 ${look}`}
     >

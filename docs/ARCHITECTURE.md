@@ -10854,15 +10854,17 @@ shows is in `docs/design/display-kiosk.md`; its movement is §3.4.
 ### 29.5 On the pad
 
 `PresentationControl` is drawn while the bout is presentable and waits for its start by the tablet's own clock. The tap
-on Start takes it away at once, before the server answers and with no network.
+on Start takes it away at once, before the server answers and with no network. Its place stays, empty, until the bout
+ends, so that "End match" does not move up under the finger.
 
 - **A press never enters the offline queue** (ruling 1830): sent late, it would cover the scoreboard of a bout in play.
-  `pressStep` sends it now or not at all, and no answer in 5 seconds is "no network". It goes through `padRequest`, so
+  `pressStep` sends it now or not at all, and gives it up after 5 seconds. With no answer, or a server fault, the pad does
+  not know what the hall sees, and says that the server did not answer. It goes through `padRequest`, so
   the offline drill stops it. Scoring, the clock and their queue (§10) do not know of it.
 - **The page holds the step.** A read of the bout asked before a press was answered gives all it knows but the step
   (`olderThanPress`), so an old answer does not put the old step back.
-- One of the three 409s of §29.2 makes the pad read the bout, its clock and its lists again, and the control goes when the
-  bout has started or cannot be presented any more. No other failure makes it read again.
+- One of the three 409s of §29.2, or an Event that is over, makes the pad read the bout, its clock and its lists again,
+  and the control goes when the bout has started or cannot be presented any more. No other failure makes it read again.
 - A pad has no live channel. A second tablet that was already open shows an old step until it reads the bout again; its
   press names a step, so the TV may go to another step than its user expects, and the next press puts that right.
 

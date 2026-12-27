@@ -265,9 +265,10 @@ only for a bout that can be presented, is not started, is not locked and has its
 - During: the step that the TV shows ("On the screen: Anna Verdier"), "Back", the next step by its name as
   the main button ("Next: Chloé Marchand", "Next: VS", "Next: comparison"), and "Stop", which brings the
   scoreboard back.
-- On the last step the main button goes away. The Start of the clock is where it always is.
+- On the last step the main button goes away. The Start of the clock is where it always is. After the Start the place of
+  the control stays, empty, until the bout ends (2026-12-27): no button may move under the finger.
 - The new step shows when the server has taken it. A press that fails says so beside the button, and the
-  step stays as it was.
+  step stays as it was. With no answer the pad says that the server did not answer: it does not know what the hall sees.
 - With no network: the buttons are off, with "The presentation needs the network."
 - The Space bar and the other keys of the pad keep their work: none of them drives the presentation.
 - 44 px targets, tokens only, no movement.

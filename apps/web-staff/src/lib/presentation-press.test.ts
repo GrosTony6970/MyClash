@@ -63,30 +63,44 @@ describe('a press of the presentation', () => {
     ['the bout started, or it is locked', refusal(409, 'presentation_not_waiting'), 'started'],
     ['the setting leaves it out', refusal(409, 'presentation_not_offered'), 'not_offered'],
     ['a side is not known any more', refusal(409, 'presentation_side_missing'), 'not_offered'],
-    ['another 409', refusal(409, 'staff_account_disabled'), 'failed'],
-    ['the Event is over', refusal(403, 'event_over'), 'failed'],
-    ['the server fails', refusal(500), 'failed'],
-    ['read-only mode', refusal(503, 'read_only_mode'), 'failed'],
-    ['the service worker answers for a dead network', offlineResponse(), 'offline'],
-    ['the edge has no server behind it', new Response('<html>', { status: 503 }), 'offline'],
+    ['the Event is completed', refusal(403, 'event_results_frozen'), 'not_offered'],
+    ['the Event is archived', refusal(403, 'event_archived'), 'not_offered'],
+    // The press can have reached the server in each of these: nobody here knows what the hall sees.
+    ['the server fails', refusal(500), 'no_answer'],
+    ['the edge gave the server up', refusal(504), 'no_answer'],
+    ['the service worker answers for a dead network', offlineResponse(), 'no_answer'],
+    ['the edge has no server behind it', new Response('<html>', { status: 503 }), 'no_answer'],
   ] as const)('%s', async (_name, answer, reason) => {
     const fetchFn = serverAnswers(() => answer.clone());
     expect(await pressStep(API, 'final', 2)).toEqual({ ok: false, reason });
     expect(fetchFn).toHaveBeenCalledTimes(1);
   });
 
-  it('no network at all is offline', async () => {
+  it.each([
+    ['a disabled PIN', 403, 'staff_account_disabled'],
+    ['read-only mode', 503, 'read_only_mode'],
+    ['too many presses', 429, 'TOO_MANY_REQUESTS'],
+  ])('%s is a refusal of its own, handed on whole for its words', async (_name, status, code) => {
+    serverAnswers(() => refusal(status, code));
+    expect(await pressStep(API, 'final', 2)).toEqual({
+      ok: false,
+      reason: 'refused',
+      failure: expect.objectContaining({ status, code }) as unknown,
+    });
+  });
+
+  it('no network at all is no answer', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))),
     );
-    expect(await pressStep(API, 'final', 2)).toEqual({ ok: false, reason: 'offline' });
+    expect(await pressStep(API, 'final', 2)).toEqual({ ok: false, reason: 'no_answer' });
   });
 
   it('the offline drill answers as a dead network: nothing is sent', async () => {
     const fetchFn = serverAnswers(() => Response.json({ presentationStep: 2 }));
     startOfflineDrill();
-    expect(await pressStep(API, 'final', 2)).toEqual({ ok: false, reason: 'offline' });
+    expect(await pressStep(API, 'final', 2)).toEqual({ ok: false, reason: 'no_answer' });
     expect(fetchFn).not.toHaveBeenCalled();
   });
 });
@@ -99,7 +113,7 @@ describe('a server that does not answer', () => {
     return said;
   }
 
-  it('is offline after 5 seconds, not before, and the request is dropped', async () => {
+  it('is given up after 5 seconds, not before, and the request is dropped', async () => {
     vi.useFakeTimers();
     const fetchFn = serverAnswers(() => new Promise<Response>(() => undefined));
     const said = pressed();
@@ -109,13 +123,13 @@ describe('a server that does not answer', () => {
 
     await vi.advanceTimersByTimeAsync(1);
     expect(PRESS_ANSWER_MS).toBe(5_000);
-    expect(said).toEqual([{ ok: false, reason: 'offline' }]);
+    expect(said).toEqual([{ ok: false, reason: 'no_answer' }]);
     expect(fetchFn.mock.calls[0]![1]!.signal!.aborted).toBe(true);
     expect(fetchFn).toHaveBeenCalledTimes(1);
   });
 
   // An organiser's own login on the pad: a 401 renews it first, and that request takes no signal.
-  it('is offline after 5 seconds too while the login is renewed', async () => {
+  it('is given up after 5 seconds too while the login is renewed', async () => {
     vi.useFakeTimers();
     vi.stubGlobal(
       'fetch',
@@ -125,6 +139,6 @@ describe('a server that does not answer', () => {
     );
     const said = pressed();
     await vi.advanceTimersByTimeAsync(PRESS_ANSWER_MS);
-    expect(said).toEqual([{ ok: false, reason: 'offline' }]);
+    expect(said).toEqual([{ ok: false, reason: 'no_answer' }]);
   });
 });

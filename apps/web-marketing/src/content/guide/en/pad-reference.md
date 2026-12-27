@@ -62,10 +62,11 @@ teams**) shows above the scores until the bout starts. It drives the hall's scre
 - Tap it once for the first fighter. Then **Next: …** names what comes: the other fighter, the VS,
   the comparison. "On the screen: …" says what the hall sees now.
 - **Back** goes one step back. **Stop** brings the scoreboard back.
-- **Start** ends the presentation at any step, and the buttons go away.
+- **Start** ends the presentation at any step, and the buttons go away. Their place stays empty until the
+  bout ends, so that no other button moves under your finger.
 - After each step the buttons wait half a second, so that a double tap skips nobody.
-- The presentation needs the network and is never kept to send later. When a press fails, the step
-  stays as it was and the pad says so: tap again.
+- The presentation needs the network and is never kept to send later. When a press fails, the
+  pad says why. If the server did not answer, tap again.
 
 ## Scoring
 
