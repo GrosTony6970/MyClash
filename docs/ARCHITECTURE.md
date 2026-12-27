@@ -8530,7 +8530,7 @@ These are intentionally **not** in scope for v1.0 but are tracked here:
 
 ### 23.1 Overview
 
-Organisations can compensate referees using a token-based system. Referees earn points per completed match based on their role and the competition phase. Tokens are converted to a monetary amount via configurable tiered brackets.
+Organisations can compensate referees using a token-based system. Referees earn points per completed match based on their role and the competition phase. Tokens are converted to a monetary amount via configurable tiered brackets: the highest tier whose minimum is reached (`compensation/plan-rows.ts`), so a total between two tiers earns the lower one. A save writes the new rates or tiers first and deletes the others after, so a refused save leaves the plan as it was.
 
 ### 23.2 Database (migration `0027_referee_compensation.sql`)
 
@@ -8556,7 +8556,7 @@ POST   /api/v1/organizations/:orgId/compensation-plans              create org p
 PATCH  /api/v1/compensation-plans/:planId                           update name/description/visibility
 DELETE /api/v1/compensation-plans/:planId                           delete own plan
 PUT    /api/v1/compensation-plans/:planId/role-rates                replace all role rates
-PUT    /api/v1/compensation-plans/:planId/tiers                     replace all tiers
+PUT    /api/v1/compensation-plans/:planId/tiers                     replace all tiers (400 tier_minimum_twice)
 
 GET    /api/v1/events/:eventId/compensation/settings                get plan + cap
 PUT    /api/v1/events/:eventId/compensation/settings                set plan + cap

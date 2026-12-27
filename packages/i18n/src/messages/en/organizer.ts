@@ -2708,6 +2708,8 @@ export const organizer = {
     deleteConfirm: 'Delete this plan?',
     saveRatesError: 'Could not save rates.',
     saveTiersError: 'Could not save tiers.',
+    tierMinimumTwice:
+      'Two tiers start at the same number of points. Give each its own minimum; nothing was saved.',
     ratesSaved: 'Rates saved. This plan is your club’s: every Event that uses it pays these rates.',
     tiersSaved: 'Tiers saved. This plan is your club’s: every Event that uses it pays these tiers.',
     builtInPlans: 'Built-in plans',

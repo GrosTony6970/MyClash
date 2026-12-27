@@ -21,6 +21,7 @@ import type {
   UpdatePlanDto,
   UpsertEventSettingsDto,
 } from './dto/compensation.dto';
+import { amountOf, assertTiersApart, replacePlanRows } from './plan-rows';
 import { databaseFailed } from '../../common/database-failed';
 import { type PlacedBout, refereesOfBouts } from '../matches/referees-of-bouts';
 
@@ -169,22 +170,16 @@ export class CompensationService {
     if (plan.builtIn) throw new ForbiddenException('Built-in plans cannot be modified');
     if (plan.organizationId) await this.requireOrgAdmin(userId, plan.organizationId);
 
-    await this.supabase.service
-      .from('referee_compensation_role_rates')
-      .delete()
-      .eq('plan_id', planId);
-
-    if (rates.length > 0) {
-      const { error } = await this.supabase.service.from('referee_compensation_role_rates').insert(
-        rates.map((r) => ({
-          plan_id: planId,
-          referee_role: r.refereeRole,
-          compensation_phase: r.compensationPhase,
-          tokens_per_match: r.tokensPerMatch,
-        })),
-      );
-      if (error) throw databaseFailed('the write of referee_compensation_role_rates', error);
-    }
+    await replacePlanRows(
+      this.supabase.service,
+      'referee_compensation_role_rates',
+      planId,
+      rates.map((r) => ({
+        referee_role: r.refereeRole,
+        compensation_phase: r.compensationPhase,
+        tokens_per_match: r.tokensPerMatch,
+      })),
+    );
 
     return this.getPlanWithDetails(planId);
   }
@@ -198,19 +193,17 @@ export class CompensationService {
     if (plan.builtIn) throw new ForbiddenException('Built-in plans cannot be modified');
     if (plan.organizationId) await this.requireOrgAdmin(userId, plan.organizationId);
 
-    await this.supabase.service.from('referee_compensation_tiers').delete().eq('plan_id', planId);
-
-    if (tiers.length > 0) {
-      const { error } = await this.supabase.service.from('referee_compensation_tiers').insert(
-        tiers.map((t) => ({
-          plan_id: planId,
-          min_tokens: t.minTokens,
-          max_tokens: t.maxTokens ?? null,
-          amount: t.amount,
-        })),
-      );
-      if (error) throw databaseFailed('the write of referee_compensation_tiers', error);
-    }
+    assertTiersApart(tiers);
+    await replacePlanRows(
+      this.supabase.service,
+      'referee_compensation_tiers',
+      planId,
+      tiers.map((t) => ({
+        min_tokens: t.minTokens,
+        max_tokens: t.maxTokens ?? null,
+        amount: t.amount,
+      })),
+    );
 
     return this.getPlanWithDetails(planId);
   }
@@ -380,7 +373,7 @@ export class CompensationService {
       // Tier amount clamped to the event's floor/cap. Floor last → the minimum
       // is guaranteed for anyone who refereed (every person in `acc` has ≥1
       // counted match); if floor > cap, the floor wins.
-      const amountOwed = clampCompensationAmount(this.resolveTier(totalTokens, tiers), cap, floor);
+      const amountOwed = clampCompensationAmount(amountOf(totalTokens, tiers), cap, floor);
 
       const payment = paymentMap.get(personId);
       referees.push({
@@ -486,18 +479,6 @@ export class CompensationService {
       roleRates: rates,
       tiers,
     };
-  }
-
-  private resolveTier(
-    totalTokens: number,
-    tiers: Array<{ minTokens: number; maxTokens: number | null; amount: number }>,
-  ): number {
-    for (const tier of tiers) {
-      const aboveMin = totalTokens >= Number(tier.minTokens);
-      const belowMax = tier.maxTokens === null || totalTokens <= Number(tier.maxTokens);
-      if (aboveMin && belowMax) return Number(tier.amount);
-    }
-    return 0;
   }
 
   /** A failed read is not a verdict: it throws, here and in `requireEventOrgAdmin`. */

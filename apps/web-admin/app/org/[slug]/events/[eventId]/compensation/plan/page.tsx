@@ -64,6 +64,15 @@ function planToTierRows(plan: CompensationPlan): TierRow[] {
   }));
 }
 
+/** A new tier starts above the last one: two tiers from one number of points are refused. */
+function nextTier(rows: readonly TierRow[]): TierRow {
+  if (rows.length === 0) return { minTokens: '0', maxTokens: '', amount: '0' };
+  const last = Math.max(
+    ...rows.map((row) => Math.max(parseFloat(row.minTokens) || 0, parseFloat(row.maxTokens) || 0)),
+  );
+  return { minTokens: String(last + 1), maxTokens: '', amount: '0' };
+}
+
 export default function OrgCompensationPlansPage() {
   // Locale-aware `t` for the new help copy specifically: the module-level
   // `t` this page imports is bound to EN and would never translate.
@@ -287,9 +296,10 @@ export default function OrgCompensationPlansPage() {
         { method: 'PUT', body: { tiers } },
       );
       if (!r.ok) {
-        // Overlapping or non-contiguous tiers are refused by range. That
-        // sentence is the only thing that tells the operator which row to fix.
-        const message = failureMessage(r, t, t('organizer.compensationSettings.saveTiersError'));
+        const twice = r.kind === 'http' && r.code === 'tier_minimum_twice';
+        const message = twice
+          ? t('organizer.compensationSettings.tierMinimumTwice')
+          : failureMessage(r, t, t('organizer.compensationSettings.saveTiersError'));
         if (message) setSaveError(message);
         return;
       }
@@ -616,12 +626,7 @@ export default function OrgCompensationPlansPage() {
                     </div>
                     <div className="flex gap-2 items-center">
                       <button
-                        onClick={() =>
-                          setTierRows((prev) => [
-                            ...prev,
-                            { minTokens: '0', maxTokens: '', amount: '0' },
-                          ])
-                        }
+                        onClick={() => setTierRows((prev) => [...prev, nextTier(prev)])}
                         className="text-xs text-muted hover:text-foreground-secondary border border-border rounded px-2 py-1"
                       >
                         {t('organizer.compensationSettings.addRow')}

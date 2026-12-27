@@ -56,8 +56,8 @@ Open the **Compensation plan** tab. Built-in plans cannot be changed: make your 
 </aside>
 
 - A new plan starts empty: every rate and every amount is 0. It does not copy the FFAMHE plan.
-- **A total between two tiers pays 0.** With half points, 9.5 falls between 0–9 and 10–19. Make
-  each tier start where the one before it ends.
+- **A total between two tiers pays the lower one.** With half points, 9.5 falls between 0–9 and
+  10–19: it pays what 0–9 pays. A total above the last maximum pays the last tier.
 - A referee role you added yourself earns 0 until you give it a rate.
 - A plan that an event still uses cannot be deleted.
 

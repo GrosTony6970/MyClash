@@ -62,8 +62,9 @@ Ouvrez l'onglet **Plan de compensation**. Les plans intégrés ne se modifient p
 
 - Un nouveau plan part vide : chaque taux et chaque montant vaut 0. Il ne copie pas le plan
   FFAMHE.
-- **Un total entre deux paliers paie 0.** Avec des demi-points, 9,5 tombe entre 0–9 et 10–19.
-  Faites commencer chaque palier là où finit le précédent.
+- **Un total entre deux paliers paie le palier du dessous.** Avec des demi-points, 9,5 tombe entre
+  0–9 et 10–19 : il paie ce que paie 0–9. Un total au-dessus du dernier maximum paie le dernier
+  palier.
 - Un rôle d'arbitre que vous avez ajouté vous-même gagne 0 tant que vous ne lui donnez pas de taux.
 - Un plan qu'un événement utilise encore ne peut pas être supprimé.
 

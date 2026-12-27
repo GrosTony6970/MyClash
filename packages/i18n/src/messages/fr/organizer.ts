@@ -2708,6 +2708,8 @@ export const organizer = {
     deleteConfirm: 'Supprimer ce plan ?',
     saveRatesError: 'Impossible de sauvegarder les taux.',
     saveTiersError: 'Impossible de sauvegarder les paliers.',
+    tierMinimumTwice:
+      'Deux paliers commencent au même nombre de points. Donnez à chacun son minimum ; rien n’a été enregistré.',
     ratesSaved:
       'Taux enregistrés. Ce barème est celui de votre club : chaque événement qui l’utilise paie ces taux.',
     tiersSaved:
