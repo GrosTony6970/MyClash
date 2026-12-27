@@ -153,6 +153,26 @@ export function buildWinnersSlots(
 }
 
 /**
+ * Where the losers of the winners bracket drop in, per size of the losers bracket: one number per
+ * mixed round, 0 when absent. The slot at place p (from 0) takes the loser of place `p XOR number`.
+ *
+ * Straight down, a fighter meets the one she just beat: seed 4 beats seed 5, loses, drops, and her
+ * first bout there is against seed 5. Crossed, a losers bracket of 64 holds less than one such
+ * rematch on average, where it held 13.
+ *
+ * The numbers come from trying every crossing (up to 64; 128 one round at a time) on coin-flip
+ * results, and keeping one with the fewest rematches. The last mixed round has one slot, and the
+ * one before it cannot be made better: some rematches there cannot be avoided.
+ */
+const CROSSING: Record<number, readonly number[]> = {
+  8: [1],
+  16: [3],
+  32: [3, 3],
+  64: [15, 3, 2],
+  128: [8, 15, 4, 0, 1],
+};
+
+/**
  * The two source refs for one losers-bracket slot at LB round k, position p.
  *
  * `entryRound` is the first WB round whose losers drop in — 1 without a
@@ -164,6 +184,7 @@ function lbSources(
   k: number,
   pos: number,
   entryRound: number,
+  crossing: readonly number[],
 ): Pick<DoubleElimSlot, 'homeSource' | 'awaySource' | 'sourceAType' | 'sourceBType'> {
   if (k === 1) {
     // Drop round: position j pairs the entry-round losers at positions 2j-1, 2j.
@@ -176,11 +197,12 @@ function lbSources(
   }
   if (k % 2 === 0) {
     // Mixed round: LB survivors meet the losers dropping out of WB round
-    // (entryRound - 1) + k/2 + 1. Both sides have the same match count, so the
-    // positions map 1:1.
+    // (entryRound - 1) + k/2 + 1. Both sides have the same match count, and the
+    // losers cross over (`CROSSING`).
+    const from = ((pos - 1) ^ (crossing[k / 2 - 1] ?? 0)) + 1;
     return {
       homeSource: `winner of LBR${k - 1}P${pos}`,
-      awaySource: `loser of WBR${entryRound + k / 2}P${pos}`,
+      awaySource: `loser of WBR${entryRound + k / 2}P${from}`,
       sourceAType: 'winner_of',
       sourceBType: 'loser_of',
     };
@@ -217,7 +239,7 @@ export function buildLosersSlots(
           round: wbRounds + k,
           position: pos,
           section: 'LB',
-          ...lbSources(k, pos, entryRound),
+          ...lbSources(k, pos, entryRound, CROSSING[repechageEntrySize] ?? []),
         }),
       );
     }
