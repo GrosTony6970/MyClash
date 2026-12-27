@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { Injectable, Optional, type OnModuleInit } from '@nestjs/common';
 import {
   finalPlaces,
@@ -8,7 +9,7 @@ import {
   type LevelRun,
   type PoolEntry,
 } from '@myclash/types';
-import { levelRuns, type LevelPick } from '@myclash/types/level-picks';
+import type { LevelPick } from '@myclash/types/level-picks';
 // Value imports (NOT `import type`) — DI-injected, so the runtime needs the
 // class metadata preserved.
 import { FormatProgressService } from '../format-progress/format-progress.service';
@@ -39,6 +40,8 @@ export interface TournamentPlacements {
   byEntrantId: Map<string, TournamentPlacement>;
   ordered: Array<{ entrantId: string } & TournamentPlacement>;
   decided: boolean;
+  /** Everything is fought, and level entrants wait for the organiser: no place is to be shown. */
+  waitsForOrganiser?: true;
 }
 
 /** The places a Tournament has once everything is fought, or null; and the phase to follow. */
@@ -93,9 +96,15 @@ export class TournamentPlacementService implements OnModuleInit {
     this.completion?.askPlacesOf((tournamentId) => this.waitsForOrganiser(tournamentId));
   }
 
-  /** Everything is fought and some sides are level, with no answer yet. */
-  async waitsForOrganiser(tournamentId: string): Promise<boolean> {
-    return (await this.getFinalRanking(tournamentId)).waitsForOrganiser === true;
+  /**
+   * Everything is fought and some sides are level, with no answer yet: a key of those runs, so that
+   * another tie is another notice. Null: nothing waits.
+   */
+  async waitsForOrganiser(tournamentId: string): Promise<string | null> {
+    const open = (await this.levelRunsOf(tournamentId)).filter((run) => run.state === 'open');
+    if (open.length === 0) return null;
+    const ids = open.flatMap((run) => run.sides.map((side) => side.entrantId)).sort();
+    return createHash('sha256').update(ids.join()).digest('hex').slice(0, 16);
   }
 
   /** Every run of level sides of a Tournament that is over, answered or not; none before. */
@@ -152,7 +161,7 @@ export class TournamentPlacementService implements OnModuleInit {
 
   /** The placements of one Tournament: its final ranking, by side key. */
   async getTournamentPlacements(tournamentId: string): Promise<TournamentPlacements> {
-    const { decided, entries } = await this.getFinalRanking(tournamentId);
+    const { decided, entries, waitsForOrganiser } = await this.getFinalRanking(tournamentId);
     const totalRanked = entries.length;
     const ordered = entries.map((entry) => ({
       entrantId: entry.entrantId,
@@ -163,7 +172,7 @@ export class TournamentPlacementService implements OnModuleInit {
     const byEntrantId = new Map(
       ordered.map(({ entrantId, ...placement }) => [entrantId, placement]),
     );
-    return { byEntrantId, ordered, decided };
+    return { byEntrantId, ordered, decided, ...(waitsForOrganiser ? { waitsForOrganiser } : {}) };
   }
 
   /**
@@ -175,33 +184,27 @@ export class TournamentPlacementService implements OnModuleInit {
     if (!standings?.phaseId) return { placed: null, livePhaseId };
 
     // Swiss has no team path: every row is a Fighter.
-    const entries = sharedRankOf(
-      standings.rows.map((row) => ({ ...row, levelWithAbove: row.levelWithAbove === true })),
-    ).map(({ row, poolRank }): PoolEntry => ({
+    const entries = standings.rows.map((row): PoolEntry => ({
       entrantId: row.entrantId,
       kind: 'individual',
       fighterName: row.displayName,
       clubAbbrev: row.club?.abbreviation ?? row.club?.name ?? null,
       colour: null,
       poolScore: null,
-      poolRank,
+      poolRank: row.levelRank ?? row.rank,
     }));
     const places = finalPlaces([], entries, { bracket: { phaseType: 'swiss' }, picks });
     return { placed: { source: 'swiss' as const, places }, livePhaseId: standings.phaseId };
   }
 }
 
-/** Each row with its rank, one rank for those level with each other. */
-const sharedRankOf = <R extends { rank: number; levelWithAbove: boolean }>(rows: readonly R[]) =>
-  levelRuns(rows).flatMap((run) => run.map((row) => ({ row, poolRank: run[0]!.rank })));
-
 /**
  * The Pools' entrants, best first: the ranking over the rounds, its rank their Pool place, one rank for
- * those level with no answer. Exported
+ * those level before any answer (`levelRank`). Exported
  * for the pool rounds' simulation, which ranks a whole Tournament through it.
  */
 export function poolEntriesOf(after: RankingAfter): PoolEntry[] {
-  return sharedRankOf(after.rows).map(({ row, poolRank }) => {
+  return after.rows.map((row) => {
     const rawScore = row.stats?.['score'];
     const score = typeof rawScore === 'number' ? rawScore : Number(rawScore);
     return {
@@ -211,7 +214,7 @@ export function poolEntriesOf(after: RankingAfter): PoolEntry[] {
       clubAbbrev: row.club?.abbreviation ?? row.club?.name ?? null,
       colour: row.colour,
       poolScore: Number.isFinite(score) ? score : null,
-      poolRank,
+      poolRank: row.levelRank ?? row.rank,
     };
   });
 }

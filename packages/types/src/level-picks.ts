@@ -61,20 +61,20 @@ export function levelRuns<R extends { levelWithAbove: boolean }>(rows: readonly 
 
 /**
  * The rows with each run in its picked order, the ranks where they were. Who shares a place, or waits
- * for an answer, is still `levelWithAbove`.
+ * for an answer, is still `levelWithAbove`. `levelRank` is the rank before any answer, one for the
+ * whole run: the final places are found from it, so an answer can be given again.
  */
 export function withPicks<R extends LevelRow>(
   rows: readonly R[],
   picks: readonly LevelPick[],
-): R[] {
-  if (picks.length === 0) return [...rows];
+): Array<R & { levelRank: number }> {
   return levelRuns(rows).flatMap((run) => {
     const byId = new Map(run.map((row) => [row.entrantId, row]));
-    const parts = pickedParts([...byId.keys()], picks);
-    return parts
+    const levelRank = run[0]!.rank;
+    return pickedParts([...byId.keys()], picks)
       .flatMap(({ entrantIds }) =>
         entrantIds.map((id, i) => ({ ...byId.get(id)!, levelWithAbove: i > 0 })),
       )
-      .map((row, i) => ({ ...row, rank: run[i]!.rank }));
+      .map((row, i) => ({ ...row, rank: run[i]!.rank, levelRank }));
   });
 }

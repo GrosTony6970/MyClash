@@ -439,12 +439,6 @@ export default function BracketPage() {
   const [populating, setPopulating] = useState(false);
   const [populateMode, setPopulateMode] = useState<'overall' | 'by-pool-place'>('overall');
   const [populateMessage, setPopulateMessage] = useState<string | null>(null);
-  /**
-   * A draw that SUCCEEDED but that the organiser should look at — currently
-   * only a tie at the qualification cut, where which of two level fighters
-   * qualified was arbitrary. Rendered beside the success line, not instead of
-   * it: the bracket is seeded either way.
-   */
   /** Entrants level at the last seat stopped a fill or a reseed; `again` presses it once answered. */
   const [levelAsk, setLevelAsk] = useState<{ ties: LevelTie[]; again: () => void } | null>(null);
   // Confirm dialog state for the "no pool phase → registration seed

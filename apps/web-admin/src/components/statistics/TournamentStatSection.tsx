@@ -344,13 +344,13 @@ export function TournamentStatSection({
                 {t('organizer.eventStats.tournament.podium')}
               </h4>
               <ol className="flex flex-wrap gap-3">
-                {summary.podium.map((p, i) => (
+                {summary.podium.map((p) => (
                   <li
-                    key={p.place}
+                    key={`${p.place}-${p.fighterName}-${p.club ?? ''}`}
                     className="flex items-center gap-2 rounded-md border border-border bg-background px-3 py-2"
                   >
                     <span className="text-lg" aria-hidden="true">
-                      {MEDALS[i] ?? `${p.place}.`}
+                      {MEDALS[p.place - 1] ?? `${p.place}.`}
                     </span>
                     <span>
                       <span className="block text-sm font-medium text-foreground">

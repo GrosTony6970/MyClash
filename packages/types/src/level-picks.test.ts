@@ -74,15 +74,17 @@ describe('withPicks', () => {
 
   it('moves the rows of a run and no rank, and says who is level still', () => {
     expect(withPicks(ROWS, [seats(['zoe'], ['alice', 'ben'])])).toEqual([
-      row('ann', 1),
-      row('zoe', 2),
-      row('alice', 3),
-      row('ben', 4, true),
-      row('tom', 5),
+      { ...row('ann', 1), levelRank: 1 },
+      { ...row('zoe', 2), levelRank: 2 },
+      { ...row('alice', 3), levelRank: 2 },
+      { ...row('ben', 4, true), levelRank: 2 },
+      { ...row('tom', 5), levelRank: 5 },
     ]);
   });
 
-  it('changes nothing with no pick', () => {
-    expect(withPicks(ROWS, [])).toEqual(ROWS);
+  it('moves nobody with no pick, and says who was level', () => {
+    const picked = withPicks(ROWS, []);
+    expect(picked).toMatchObject(ROWS);
+    expect(picked.map((r) => r.levelRank)).toEqual([1, 2, 2, 2, 5]);
   });
 });

@@ -168,14 +168,14 @@ export type SeedingWarning = { code: 'places-empty'; count: number };
 /**
  * Where a bracket's seeding stands relative to the standings it was drawn from.
  *
- * FOUR states, not a boolean. `pending` is what an organiser sees the moment a
+ * Not a boolean. `level`: entrants exactly level at the last seat, who wait for the organiser. `pending` is what an organiser sees the moment a
  * pool bout goes back in play, and the transition out of it is the whole point:
  * `pending → fresh` means the bracket healed itself when the bout was replayed,
  * `pending → stale` means the re-seed was refused because an R1 bout had
  * already started. A boolean would show the same red flag for both.
  */
 export interface SeedingDrift {
-  state: 'fresh' | 'stale' | 'pending' | 'not-applicable';
+  state: 'fresh' | 'stale' | 'pending' | 'level' | 'not-applicable';
   /** The ranking source the diff ran against, or null when it did not run. */
   source: 'pool-standings' | 'swiss-standings' | null;
   /** R1/R0 slots whose seeded fighter no longer matches the standings. */
@@ -2231,7 +2231,11 @@ export class PhasesService {
     // claim. This is the state an organiser sees the instant they reopen a
     // pool bout, and it must not read as an error: the bracket is about to
     // heal itself when the bout is replayed.
-    if (!resolved.ok) return pending;
+    if (!resolved.ok) {
+      // Level at the last seat: no bout heals it. Once a first-round bout started, nobody can be asked.
+      if (resolved.reason !== 'level_at_cut') return pending;
+      return blockingMatchIds.length > 0 ? notApplicable : { ...pending, state: 'level' };
+    }
 
     const changedSlotIds = diffR1SeedingPlan(
       buildR1SeedingPlan(resolved.rankings, seedSlots),

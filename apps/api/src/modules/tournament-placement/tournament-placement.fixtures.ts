@@ -1,6 +1,7 @@
 import { vi } from 'vitest';
 import type { RankingSlot } from '@myclash/types';
 import type { BracketSideWire } from '@myclash/types/bracket-side';
+import { withPicks, type LevelPick } from '@myclash/types/level-picks';
 import { DEFAULT_FORMAT, type TournamentFormat } from '@myclash/types/tournament-format';
 import { mockSupabase, type SupabaseRow } from '../../common/testing/supabase-chain';
 import { lastPartOf, type LastPart } from '../format-progress/last-part';
@@ -110,6 +111,12 @@ function progressDouble(opts: ServiceOptions, phases: PoolPhase[]) {
   return { lastPartOver: vi.fn().mockResolvedValue({ livePhaseId, ...answer }) };
 }
 
+const picksOf = (opts: ServiceOptions): LevelPick[] =>
+  (opts.picks ?? []).map((row) => ({
+    kind: row['kind'] as LevelPick['kind'],
+    groups: (row['groups'] as Array<{ registrationIds: string[] }>).map((g) => g.registrationIds),
+  }));
+
 function rankingDouble(opts: ServiceOptions, phases: PoolPhase[]) {
   return {
     rankingAfter: opts.rankingFails
@@ -117,7 +124,8 @@ function rankingDouble(opts: ServiceOptions, phases: PoolPhase[]) {
       : vi.fn().mockResolvedValue({
           format: opts.format ?? DEFAULT_FORMAT,
           phases,
-          rows: (opts.standingsRows ?? STANDINGS).rows,
+          // As the real service answers: the organiser's order laid over the rows.
+          rows: withPicks((opts.standingsRows ?? STANDINGS).rows as never[], picksOf(opts)),
           roundOver: opts.openMatches === 0,
         }),
   };

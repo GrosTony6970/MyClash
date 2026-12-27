@@ -2912,10 +2912,11 @@ the answered order; a row nobody answered for is `levelWithAbove`.
   shared place is one `place` for all, and the next one counts them (1, 1, 3).
 - **Who is told.** `TournamentCompletionService` asks "do the places wait?" when a Tournament ends or is
   corrected (`askPlacesOf`: the placement service hands it the question, since its module reaches this one).
-  When they do, the club's admins get `final_places_wait`, and the Fighters get "Results published" only
-  after the last answer. A League of an Event that is over is scored again after an answer.
-- **Not asked:** with no Pools, those who lost in one round have no rank to be level on; their names order
-  them. The draw of a pool round takes its picks in its own call (§11quater.1).
+  When they do, the club's admins get `final_places_wait`, and the results are held back
+  (`tournaments.results_withheld`): the Fighters get "Results published" once nobody is level without an
+  answer, by an answer or by a correction. A Tournament completed by hand asks the same (`announce`). A League of an Event that is over is scored again after an answer.
+- **Not asked:** under a bracket with no Pools before it, those who lost in one round have no Pool rank;
+  their names order them, after a Swiss phase too. The draw of a pool round takes its picks in its own call (§11quater.1).
 
 Every reader takes this order from `PoolRoundsService.rankingAfter`: who goes on (`roundCut`), the
 bracket's seats (`lastRoundSeeds`, `lastRoundPools`; §11sexies), the final places

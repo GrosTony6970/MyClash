@@ -4355,6 +4355,8 @@ export const organizer = {
     // fought in the bracket.
     seedingDriftPending:
       'A pool result has changed. The bracket re-seeds itself as soon as that pool is finished again — nothing to do here yet.',
+    seedingDriftLevel:
+      'Entrants are exactly level for the last places of the bracket. Press “Auto-populate bracket” and say who takes them.',
     seedingDriftStaleOne:
       'One first-round place no longer matches the standings this bracket was seeded from.',
     seedingDriftStaleMany:

@@ -130,7 +130,7 @@ export class LevelPicksService {
    */
   private async follow(tournamentId: string, tournament: TournamentFacts): Promise<void> {
     const steps = [
-      () => this.completion.announceOnceAnswered(tournamentId),
+      () => this.completion.placesMoved(tournamentId, 'answer'),
       ...(tournament.eventOver ? [() => this.leagues.recomputeForEvent(tournament.eventId)] : []),
     ];
     for (const step of steps) {

@@ -42,7 +42,7 @@ export interface RankingAfter {
   /** The round asked for: `'last'` is the format's last. */
   round: PoolRound;
   /** Every Fighter of the drawn rounds up to this one, best first, by the Tournament's card. */
-  rows: Array<AcrossRow<PoolStandingsRow>>;
+  rows: Array<AcrossRow<PoolStandingsRow> & { levelRank?: number }>;
   /**
    * The same Fighters as one table, the levels ignored (S2 part 3): what "one common table" reads.
    * Equal to `rows` in a Tournament without levels.
@@ -129,7 +129,10 @@ export class PoolRoundsService {
     if (!('rows' in table)) return table;
     if (asked === 1) {
       const rows = withPicks(withLevels(table.rows), picks);
-      return { ...table, rows: rows.map(({ levelWithAbove: _level, ...row }) => row) };
+      return {
+        ...table,
+        rows: rows.map(({ levelWithAbove: _level, levelRank: _rank, ...row }) => row),
+      };
     }
     const format = await formatOfTournament(db, tournamentId);
     const { tables, chain } = await this.tablesUpTo(tournamentId, phases, asked, format);

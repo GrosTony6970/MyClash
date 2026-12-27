@@ -199,6 +199,7 @@ export class Ranking {
   readonly entries: FinalRankingEntry[] = [];
   /** Every run of level sides, answered or not, best place first. */
   readonly levelRuns: LevelRun[] = [];
+  private readonly picks: readonly LevelPick[];
   private readonly placed = new Set<string>();
   private readonly poolScoreByEntrant = new Map<string, number>();
   private readonly poolRankByEntrant = new Map<string, number>();
@@ -206,8 +207,10 @@ export class Ranking {
   constructor(
     poolEntries: PoolEntry[],
     /** Newest first. */
-    private readonly picks: readonly LevelPick[] = [],
+    picks: readonly LevelPick[] = [],
   ) {
+    // Who took the bracket seats was not asked who comes first after it.
+    this.picks = picks.filter((pick) => pick.kind === 'places');
     for (const e of poolEntries) {
       if (e.poolScore !== null && Number.isFinite(e.poolScore)) {
         this.poolScoreByEntrant.set(e.entrantId, e.poolScore);

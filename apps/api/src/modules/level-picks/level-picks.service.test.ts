@@ -37,7 +37,7 @@ function setup({ eventStatus = 'running', entrantKind = 'individual' } = {}) {
   const orgs = { assertOrgRole: vi.fn(async () => undefined) };
   const after = { rows: ROWS, commonRows: ROWS, byPool: [{ poolId: 'p-2', rows: POOL_2 }] };
   const runs = [{ place: 2, state: 'open', sides: ['lea', 'marc', 'tom'].map(side) }];
-  const completion = { announceOnceAnswered: vi.fn(async () => undefined) };
+  const completion = { placesMoved: vi.fn(async () => undefined) };
   const leagues = { recomputeForEvent: vi.fn(async () => undefined) };
   const service = new LevelPicksService(
     db as never,
@@ -71,7 +71,7 @@ describe('the final places', () => {
       action: 'tournament.level_picked',
       entity_id: T,
     });
-    expect(t.completion.announceOnceAnswered).toHaveBeenCalledWith(T);
+    expect(t.completion.placesMoved).toHaveBeenCalledWith(T, 'answer');
     // The League is scored when the Event ends: it did not yet.
     expect(t.leagues.recomputeForEvent).not.toHaveBeenCalled();
   });
@@ -116,7 +116,7 @@ describe('the final places', () => {
 
   it('stay saved when what follows them fails', async () => {
     const t = setup({ eventStatus: 'completed' });
-    t.completion.announceOnceAnswered.mockRejectedValue(new Error('redis down'));
+    t.completion.placesMoved.mockRejectedValue(new Error('redis down'));
     const warned = vi.fn();
     (t.service as unknown as { logger: { warn: unknown } }).logger.warn = warned;
 
@@ -136,7 +136,7 @@ describe('the bracket seats', () => {
     await t.pick('seats', [['marc'], ['lea']]);
 
     expect(t.saved()).toEqual([stored('seats', ['marc'], ['lea', 'tom'])]);
-    expect(t.completion.announceOnceAnswered).not.toHaveBeenCalled();
+    expect(t.completion.placesMoved).not.toHaveBeenCalled();
   });
 
   it('are read in one Pool when they are level there only', async () => {

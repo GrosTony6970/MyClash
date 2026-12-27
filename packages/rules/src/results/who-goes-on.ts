@@ -151,7 +151,7 @@ function poolPlaceChoice(
 ): Choice {
   const pools = input.byPool.map((pool) => ({
     poolId: pool.poolId,
-    rows: pool.rows.filter((row) => !input.out.has(row.entrantId)),
+    rows: stillInOf(pool.rows, input.out),
   }));
   const rank = new Map(input.order.map((row) => [row.entrantId, row.rank]));
   const ranking = pools.map((pool) => ({
@@ -179,6 +179,22 @@ function poolPlaceChoice(
     if (tie) ties.push(tie);
   }
   return { provisional, ties, poolPlaces: { whole, shared: shared ? whole + 1 : null } };
+}
+
+/**
+ * A Pool's rows still in, each level with the one above among THEM: only when everybody between the two
+ * is level as well. A mark that spoke of a Fighter now out was read as one about whoever stands above her.
+ */
+function stillInOf(rows: readonly PoolPlaceRow[], out: ReadonlySet<string>): PoolPlaceRow[] {
+  const kept: PoolPlaceRow[] = [];
+  let level = true;
+  for (const row of rows) {
+    level &&= row.levelWithAbove;
+    if (out.has(row.entrantId)) continue;
+    kept.push({ ...row, levelWithAbove: kept.length > 0 && level });
+    level = true;
+  }
+  return kept;
 }
 
 /** The places every Pool fills whole within `goOn` seats. */

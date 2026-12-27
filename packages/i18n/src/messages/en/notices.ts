@@ -35,12 +35,12 @@ export const notices = {
     title: 'Results published',
     body: '{tournament} results are now published.',
   },
-  // To the organisers: the bracket did not fill itself after the last Pool or Swiss bout.
   // To the organisers, after the last bout: the API shows no final ranking until they answer.
   finalPlacesWait: {
     title: 'Final ranking waits for you',
     body: '{tournament} is over, but some entrants are exactly level. Say who comes first, or share the place.',
   },
+  // To the organisers: the bracket did not fill itself after the last Pool or Swiss bout.
   bracketNotFilled: {
     title: 'Bracket not filled',
     body: 'The bracket of {tournament} could not be filled. Press “Auto-populate bracket” to finish it.',

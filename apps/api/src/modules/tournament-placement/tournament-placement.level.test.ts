@@ -66,17 +66,17 @@ describe('a Tournament whose Fighters are exactly level', () => {
   it('waits under a bracket too, for those it did not reach', async () => {
     const slots = [bout('f', [1, 1], [side('ben'), side('tom')], [5, 3], 'ben')];
     const service = makeService({ slots, openMatches: 0, standingsRows });
-    await expect(service.waitsForOrganiser('tournament-1')).resolves.toBe(true);
+    await expect(service.waitsForOrganiser('tournament-1')).resolves.toMatch(/^[0-9a-f]{16}$/);
   });
 
   it('asks nothing while a bout is left', async () => {
     const service = makeService({ ...POOLS, openMatches: 1 });
-    await expect(service.waitsForOrganiser('tournament-1')).resolves.toBe(false);
+    await expect(service.waitsForOrganiser('tournament-1')).resolves.toBeNull();
     await expect(service.levelRunsOf('tournament-1')).resolves.toEqual([]);
   });
 
   it('hands its question to the service that ends a Tournament, when the module starts', async () => {
-    const asked: Array<(id: string) => Promise<boolean>> = [];
+    const asked: Array<(id: string) => Promise<string | null>> = [];
     const completion = { askPlacesOf: vi.fn((ask) => void asked.push(ask)) };
     const service = new TournamentPlacementService(
       {} as never,
@@ -86,16 +86,10 @@ describe('a Tournament whose Fighters are exactly level', () => {
       undefined,
       completion as unknown as TournamentCompletionService,
     );
-    vi.spyOn(service, 'getFinalRanking').mockResolvedValue({
-      decided: false,
-      source: null,
-      entries: [],
-      livePhaseId: null,
-      waitsForOrganiser: true,
-    });
+    vi.spyOn(service, 'waitsForOrganiser').mockResolvedValue('abc');
 
     service.onModuleInit();
 
-    await expect(asked[0]!('tournament-1')).resolves.toBe(true);
+    await expect(asked[0]!('tournament-1')).resolves.toBe('abc');
   });
 });

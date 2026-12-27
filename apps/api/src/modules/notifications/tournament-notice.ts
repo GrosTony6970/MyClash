@@ -27,6 +27,8 @@ export interface TournamentNotice {
   kind: NotificationKind;
   /** The log's name of the notice: "The bracket notice". */
   name: string;
+  /** What makes it another notice, past the one of the day (`ScheduledNotificationJob`); the Tournament alone if absent. */
+  subject?: string;
   /** The page of the Event its link opens, on this Tournament. */
   page: 'bracket' | 'finalranking';
   text: (tournament: string) => NoticeEmailText;
@@ -45,7 +47,7 @@ interface TournamentRow {
 export async function tellTournamentAdmins(
   d: TournamentNoticeDeps,
   tournamentId: string,
-  { kind, name, page, text }: TournamentNotice,
+  { kind, name, page, subject, text }: TournamentNotice,
 ): Promise<void> {
   const what = `${name} of Tournament ${tournamentId}`;
   try {
@@ -56,6 +58,7 @@ export async function tellTournamentAdmins(
     await tellClubAdmins(d, event.organization_id, what, {
       kind,
       entityId: tournamentId,
+      ...(subject ? { subject } : {}),
       ...text(tournament.name),
       url,
     });

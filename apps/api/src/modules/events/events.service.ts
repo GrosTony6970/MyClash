@@ -979,7 +979,7 @@ export class EventsService {
   /**
    * After a Tournament's status write: a draft that goes to published or running resends the lock
    * messages the send gate dropped while it was one (ruling 186), and completing it publishes its
-   * results. A draft marked completed sends the results only: its duties are over (191).
+   * results, or tells the organisers that they wait for them (`announce`). A draft marked completed sends the results only: its duties are over (191).
    */
   private async afterTournamentStatus(
     before: { id: string; event_id: string; status?: unknown },
@@ -991,7 +991,9 @@ export class EventsService {
     // Not best effort, and asked on every save as completed (ruling 192): a failure fails the
     // save, which is written, so the organiser saves again and that save sends the missed notices
     // (a sent one is held for a day). A draft or test Event tells nobody (rulings 196, 197).
-    if (next === 'completed') await this.notificationEvents.resultsPublished(before.id);
+    if (next !== 'completed') return;
+    if (this.tournamentCompletion) await this.tournamentCompletion.announce(before.id);
+    else await this.notificationEvents.resultsPublished(before.id);
   }
 
   /** Best effort, as the first-publish announcement: the publish stands whatever the sending does. */

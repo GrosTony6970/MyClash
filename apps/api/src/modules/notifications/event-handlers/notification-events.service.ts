@@ -182,8 +182,9 @@ export class NotificationEventsService {
   /**
    * To the club's admins: the Tournament is over, and its final ranking waits for them (level Fighters).
    * Not waited for: a send retries for minutes when Redis is down, and a scoring pad may wait on this.
+   * `waits` names who is level: another tie on the same day is another notice.
    */
-  finalPlacesWait(tournamentId: string): void {
+  finalPlacesWait(tournamentId: string, waits: string): void {
     const deps = {
       supabase: this.supabase,
       notifications: this.scheduler,
@@ -194,6 +195,7 @@ export class NotificationEventsService {
       kind: 'final_places_wait',
       name: 'The final ranking notice',
       page: 'finalranking',
+      subject: `${tournamentId}-${waits}`,
       text: texts.finalPlacesWait,
     });
   }

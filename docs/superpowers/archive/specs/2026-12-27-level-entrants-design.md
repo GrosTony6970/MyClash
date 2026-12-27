@@ -27,7 +27,7 @@ At the end of a Tournament with Pools only, the same rule gave "Alice" the gold 
 ## What does not change
 
 - The draw of a pool round has its own question, sent with the draw.
-- A bracket with no Pools: those who lost in one round have nothing to be level on. Their names order
-  them, as before.
+- A bracket with no Pools before it: the Pools are what parts those who lost in one round. Their names
+  order them, as before, after a Swiss phase too.
 - No score and no rank is stored: an answer orders entrants that the engine finds level. When a corrected
   result changes who is level, the old answer has no effect and MyClash asks again.

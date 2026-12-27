@@ -4298,6 +4298,8 @@ export const organizer = {
     voidRecordFailed: 'Impossible d’annuler cet enregistrement.',
     seedingDriftPending:
       'Un résultat de poule a changé. Le tableau se réamorce tout seul dès que cette poule est de nouveau terminée — rien à faire ici pour l’instant.',
+    seedingDriftLevel:
+      'Des participants sont exactement à égalité pour les dernières places du tableau. Appuyez sur « Remplir le tableau » et dites qui les prend.',
     seedingDriftStaleOne:
       'Une place du premier tour ne correspond plus au classement d’où ce tableau a été tiré.',
     seedingDriftStaleMany:

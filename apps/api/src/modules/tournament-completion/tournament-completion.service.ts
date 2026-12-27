@@ -46,30 +46,73 @@ export class TournamentCompletionService {
   ) {}
 
   /**
-   * Who answers "do the places of this Tournament wait for the organiser?": Fighters exactly level
-   * with no pick. Set by `TournamentPlacementService`, whose module reaches this one. Unset only in a
-   * unit test.
+   * Who answers "do the places of this Tournament wait for the organiser?": a key of the runs of
+   * Fighters exactly level with no pick, or null. Set by `TournamentPlacementService`, whose module
+   * reaches this one. Unset only in a unit test.
    */
-  private placesWait: (tournamentId: string) => Promise<boolean> = () => Promise.resolve(false);
+  private placesWait: (tournamentId: string) => Promise<string | null> = () =>
+    Promise.resolve(null);
 
-  askPlacesOf(ask: (tournamentId: string) => Promise<boolean>): void {
+  askPlacesOf(ask: (tournamentId: string) => Promise<string | null>): void {
     this.placesWait = ask;
   }
 
   /**
-   * The places of a completed Tournament are known: its Fighters are told the results. Or they wait
-   * for the organiser, who is told that instead; the results follow the last answer.
+   * A Tournament is completed, by itself or by the organiser. Its places are known: its Fighters are
+   * told the results. Or they wait for the organiser, who is told that instead, and the results are
+   * held back (`results_withheld`, 0359) until nobody is level without an answer.
    */
-  private async announce(tournamentId: string): Promise<void> {
-    if (await this.placesWait(tournamentId)) this.notificationEvents.finalPlacesWait(tournamentId);
-    else await this.notificationEvents.resultsPublished(tournamentId);
+  async announce(tournamentId: string): Promise<void> {
+    const waits = await this.placesWait(tournamentId);
+    if (waits === null) return this.notificationEvents.resultsPublished(tournamentId);
+    await this.withhold(tournamentId, true);
+    this.notificationEvents.finalPlacesWait(tournamentId, waits);
   }
 
-  /** The organiser answered for some level Fighters: the results are told once nobody is left to ask about. */
-  async announceOnceAnswered(tournamentId: string): Promise<void> {
+  /**
+   * The places of a completed Tournament moved, by an answer or a correction. Held-back results are told
+   * once nothing waits; only those: an old Event completed in silence stays silent (ruling 190), and an
+   * answer changed later is no news. A correction that makes another tie tells the organisers; an answer
+   * with another run left does not, for they are looking at it.
+   */
+  async placesMoved(tournamentId: string, by: 'answer' | 'correction'): Promise<void> {
     if ((await this.statusOf(tournamentId)) !== 'completed') return;
-    if (await this.placesWait(tournamentId)) return;
-    await this.notificationEvents.resultsPublished(tournamentId);
+    const waits = await this.placesWait(tournamentId);
+    if (waits !== null) {
+      if (by === 'correction') this.notificationEvents.finalPlacesWait(tournamentId, waits);
+      return;
+    }
+    // Compare-and-set: of two answers at once, one tells.
+    if (!(await this.isWithheld(tournamentId)) || !(await this.withhold(tournamentId, false)))
+      return;
+    try {
+      await this.notificationEvents.resultsPublished(tournamentId);
+    } catch (err) {
+      await this.withhold(tournamentId, true);
+      throw err;
+    }
+  }
+
+  private async isWithheld(tournamentId: string): Promise<boolean> {
+    const { data, error } = await this.db()
+      .from('tournaments')
+      .select('id, results_withheld')
+      .eq('id', tournamentId)
+      .maybeSingle();
+    if (error) throw new Error(`tournament read failed: ${error.message}`);
+    return (data as { results_withheld?: boolean } | null)?.results_withheld === true;
+  }
+
+  /** True when this call changed it. */
+  private async withhold(tournamentId: string, withheld: boolean): Promise<boolean> {
+    const { data, error } = await this.db()
+      .from('tournaments')
+      .update({ results_withheld: withheld })
+      .eq('id', tournamentId)
+      .eq('results_withheld', !withheld)
+      .select('id');
+    if (error) throw new Error(`tournament results write failed: ${error.message}`);
+    return (data ?? []).length > 0;
   }
 
   /**
@@ -82,9 +125,10 @@ export class TournamentCompletionService {
     const status = await this.statusOf(tournamentId);
     if (status === 'completed') {
       if ((await this.progress.boutsLeft(tournamentId)) > 0) return this.reopen(tournamentId);
-      // A correction may have made two Fighters level: the ranking is gone until somebody answers.
-      if (await this.placesWait(tournamentId))
-        this.notificationEvents.finalPlacesWait(tournamentId);
+      // Not waited for: it reads the whole final ranking, and a scoring pad waits on this save.
+      void this.placesMoved(tournamentId, 'correction').catch((err: unknown) =>
+        this.logger.warn(`After a correction in Tournament ${tournamentId}: ${describe(err)}`),
+      );
       return false;
     }
     return this.completeIfOverFrom(tournamentId, status);
@@ -225,6 +269,8 @@ export class TournamentCompletionService {
     return this.supabase.service;
   }
 }
+
+const describe = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
 function isOpen(status: string | undefined): status is (typeof OPEN_STATUSES)[number] {
   return (OPEN_STATUSES as readonly string[]).includes(status ?? '');

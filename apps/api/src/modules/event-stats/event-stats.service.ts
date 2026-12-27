@@ -78,7 +78,7 @@ function roundPct(part: number, whole: number): number {
 }
 
 /**
- * Top three of the final ranking (`TournamentPlacementService`, the one owner of the final places).
+ * Places 1 to 3 of the final ranking, more than three names when some share a place (`TournamentPlacementService`, the one owner of the final places).
  * Before, the podium was made here from the bracket alone, with no Pool standings: two semi-final
  * losers with no bronze bout were parted by their names, and a Tournament with no bracket had none.
  */
@@ -89,7 +89,7 @@ function topThreeFrom(
   // A Tournament not published yet sends no bracket and no shape: no podium.
   if (!standings || !('phaseType' in standings)) return [];
   return ranking.entries
-    .slice(0, 3)
+    .filter((e) => e.place <= 3)
     .map((e) => ({ place: e.place, fighterName: e.fighterName, club: e.clubAbbrev ?? null }));
 }
 

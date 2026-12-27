@@ -77,6 +77,13 @@ describe('finalPlaces: sides exactly level', () => {
     expect(open(finalPlaces(BRACKET, FIELD))).toEqual([]);
   });
 
+  // Tom was given the last seat, Alice was not asked about. Both lost a semi-final.
+  it('wait though an answer about the bracket seats named one of them', () => {
+    const level = FIELD.map((entry) => ({ ...entry, poolRank: 1 }));
+    const seats: LevelPick = { kind: 'seats', groups: [['tom'], ['marc', 'alice']] };
+    expect(open(finalPlaces(BRACKET, level, { picks: [seats] }))).toEqual(['3: alice tom']);
+  });
+
   it('wait among those who never reached the bracket', () => {
     const out = [...FIELD, { ...poolEntry('una', 0), poolRank: 4 }];
     expect(open(finalPlaces(BRACKET, out))).toEqual(['5: marc una']);

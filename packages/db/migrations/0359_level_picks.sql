@@ -13,6 +13,9 @@
 --     seats Fighters or teams, never both. One group of a `places` answer: they share the place.
 -- Who answered is in the audit log (`tournament.level_picked`).
 --
+-- And one column, `tournaments.results_withheld`: the Tournament ended with Fighters level, so they were
+-- not told "results published" yet. True until they are.
+--
 -- THE KEYS. The Tournament's key CASCADEs. The ids inside `groups` have no key: a Fighter who is no longer
 -- in the field is in no run, so the id is read by nobody.
 --
@@ -30,6 +33,11 @@ comment on table public.level_picks is
   'What the organiser answered about sides exactly level: who takes a bracket seat, or a final place (0359).';
 
 create index level_picks_tournament_idx on public.level_picks (tournament_id, picked_at desc);
+
+alter table public.tournaments add column results_withheld boolean not null default false;
+
+comment on column public.tournaments.results_withheld is
+  'The Tournament ended with entrants exactly level: its Fighters are told the results after the last answer (0359).';
 
 alter table public.level_picks enable row level security;
 revoke insert, update, delete on table public.level_picks from anon, authenticated, public;

@@ -115,3 +115,14 @@ describe('seedingDriftBanner', () => {
     }
   });
 });
+
+it('Fighters level for the last seat: the organiser is told what to press, never to regenerate', () => {
+  expect(
+    seedingDriftBanner({
+      state: 'level',
+      source: 'pool-standings',
+      changedSlotIds: [],
+      blockingMatchIds: [],
+    }),
+  ).toEqual({ headline: { key: 'organizer.bracketPage.seedingDriftLevel' }, remedies: [] });
+});

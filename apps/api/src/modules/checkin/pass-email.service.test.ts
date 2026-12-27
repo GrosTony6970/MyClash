@@ -143,7 +143,8 @@ describe('PassEmailService.mailPasses', () => {
       skipped: 1,
     });
 
-    expect(d.issue.mock.calls).toEqual([[EVENT, CLARA.id, 'email']]);
+    expect(d.issue).toHaveBeenCalledTimes(1);
+    expect(d.issue).toHaveBeenCalledWith(EVENT, CLARA.id, 'email');
     expect(supabase.passes.select).toHaveBeenCalledWith('person_id, issued_via, mailed_at');
   });
 
