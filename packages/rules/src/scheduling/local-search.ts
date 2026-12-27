@@ -2,13 +2,14 @@
  * packages/rules/src/scheduling/local-search.ts
  *
  * Local search optimizer for pool assignments.
- * ARCHITECTURE.md §11quater.1: "Iterate K = max(50, fighters * 2) times:
- * pick a random pair of fighters in different pools; if swapping reduces
- * total cost, accept."
+ * The search of a later pool round (`round-draw.ts`): K times, pick a random pair of fighters in
+ * different pools; if swapping reduces total cost, accept. Generate Pools draws with
+ * `draw-pools.ts`, and stores the report made here.
  *
  * Pure function — no DB, no I/O. Uses a seeded PRNG for determinism.
  */
 import { pairKey } from './pair-key';
+import { ratingSpread } from './pool-strength';
 import type { Fighter, PoolAssignment } from './snake-seeding';
 
 export interface PoolAssignmentSettings {
@@ -21,7 +22,7 @@ export interface PoolAssignmentSettings {
  * The costs of a pool round's draw (S2 part 2), beside the club and skill ones. A pair that met
  * in an earlier round costs as a pair of one club (100), so a neighbour swap (60, below) is worth
  * parting it and a swap two rows away (240) is not. A Fighter in a slot whose `row` is not her
- * `homeRow` costs 30 × the difference squared. Without them the search is Generate Pools' own.
+ * `homeRow` costs 30 × the difference squared. Without them the cost is the clubs' and the ratings' alone.
  */
 export interface RoundCosts {
   /** Each pair that met, as `pairKey(a, b)`. */
@@ -42,7 +43,8 @@ export interface CostReport {
  * Compute the total cost of a pool assignment.
  * Lower is better.
  *
- * Cost = (school_weight × same_club_pairs) + (skill_weight × skill_variance)
+ * Cost = 100 for each pair of one club, plus the spread of the Pools' ratings on a scale that stays
+ * under 100: clubs come first, whatever the ratings (operator, 2026-12-25).
  */
 export function computeCost(
   assignments: PoolAssignment[],
@@ -81,15 +83,9 @@ export function computeCost(
 
   // Skill balance cost
   if (settings.enforceSkillBalance) {
-    const poolMeans = pools.map((pool) => {
-      const rated = pool.filter((f) => f.skillRating !== null);
-      if (rated.length === 0) return 0;
-      return rated.reduce((sum, f) => sum + (f.skillRating ?? 0), 0) / rated.length;
-    });
-
-    const overallMean = poolMeans.reduce((s, m) => s + m, 0) / poolMeans.length;
-    const variance = poolMeans.reduce((s, m) => s + (m - overallMean) ** 2, 0) / poolMeans.length;
-    cost += variance;
+    // Rising with the spread, and never one pair's worth: half of it at a spread of 100 points.
+    const spread = ratingSpread(pools);
+    cost += (100 * spread) / (spread + 100 ** 2);
   }
 
   return cost + roundCost(assignments, pools, fighterMap, costs);
@@ -149,7 +145,7 @@ export function mulberry32(seed: number) {
  * @param settings     Constraint settings
  * @param iterations   Number of swap attempts (default: max(50, fighters.length * 2))
  * @param seed         PRNG seed for determinism (default: 42)
- * @param costs        A pool round's costs (`RoundCosts`); none for Generate Pools
+ * @param costs        A pool round's costs (`RoundCosts`)
  */
 export function localSearch(
   assignments: PoolAssignment[],
@@ -240,15 +236,7 @@ export function buildCostReport(
     return { poolIndex, count, pairs };
   });
 
-  // Skill variance
-  const poolMeans = pools.map((pool) => {
-    const rated = pool.filter((f) => f.skillRating !== null);
-    if (rated.length === 0) return 0;
-    return rated.reduce((sum, f) => sum + (f.skillRating ?? 0), 0) / rated.length;
-  });
-  const overallMean = poolMeans.reduce((s, m) => s + m, 0) / poolMeans.length;
-  const skillVariance =
-    poolMeans.reduce((s, m) => s + (m - overallMean) ** 2, 0) / poolMeans.length;
+  const skillVariance = ratingSpread(pools);
 
   const totalSameClubPairs = sameClubPairsPerPool.reduce((s, p) => s + p.count, 0);
 

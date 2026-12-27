@@ -11,9 +11,8 @@ import {
   Optional,
 } from '@nestjs/common';
 import {
-  snakeSeed,
-  localSearch,
   buildCostReport,
+  drawPools,
   bergerSchedule,
   doubleElimBracket,
   type Fighter,
@@ -429,7 +428,7 @@ export class PhasesService {
       const targetSize = dto.targetSize ?? POOL_TARGET_DEFAULT;
       poolCount = Math.max(1, Math.ceil(fighterCount / targetSize));
       // Round-robin requires ≥ 2 fighters per pool. With a small targetSize
-      // and an odd fighterCount, the ceil rounds up and snakeSeed leaves the
+      // and an odd fighterCount, the ceil rounds up and the draw leaves the
       // last pool with one fighter — bergerSchedule(1) throws and the whole
       // request 500s (prod incident 2026-05-29). Cap poolCount at
       // floor(N/2): the operator gets a slightly larger last pool instead of
@@ -499,18 +498,10 @@ export class PhasesService {
         enforceSkillBalance: dto.enforceSkillBalance ?? true,
       };
 
-      const initial = snakeSeed(fighters, poolCount);
-      const optimized = localSearch(
-        initial,
-        fighters,
-        poolCount,
-        settings,
-        undefined,
-        dto.seed ?? 42,
-      );
-      costReport = buildCostReport(optimized, fighters, poolCount, settings);
+      const drawn = drawPools(fighters, poolCount, settings, dto.seed ?? 42);
+      costReport = buildCostReport(drawn, fighters, poolCount, settings);
 
-      for (const a of optimized) {
+      for (const a of drawn) {
         const existing = poolMap.get(a.poolIndex) ?? [];
         existing.push(a.entrantId);
         poolMap.set(a.poolIndex, existing);

@@ -12,6 +12,7 @@
 export { snakeSeed, sortBySkill, computePoolSizes } from './snake-seeding';
 export type { Fighter, PoolAssignment } from './snake-seeding';
 
+export { drawPools } from './draw-pools';
 export { localSearch, computeCost, buildCostReport, mulberry32 } from './local-search';
 export type { PoolAssignmentSettings, CostReport, RoundCosts } from './local-search';
 // The Pools of a new pool round (S2 part 2).

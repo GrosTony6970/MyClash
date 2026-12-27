@@ -5335,11 +5335,13 @@ This is a v1 feature. The organizer admin gets two assistant tools — pool popu
 `BoutWritesController` (`apps/api/src/modules/bout-writes/`): after the write, it follows the
 out entrants of the Tournament and answers `outFollowFailed` (§5.2, "Every writer of Pool bouts
 follows the out entrants"). It deals the fighters into
-the Pools in a snake by seed (`snakeSeed`, `packages/rules/src/scheduling/snake-seeding.ts`).
-Then it swaps fighters between Pools to lower a cost (`localSearch`,
-`packages/rules/src/scheduling/local-search.ts`). The cost keeps fighters of one club apart and
-balances skill by HEMA Ratings; the request can turn either off. The search makes
-`max(50, fighters * 2)` swap attempts from a fixed seed, so the same entries give the same Pools.
+the Pools in a snake by seed (`snakeSeed`, `packages/rules/src/scheduling/snake-seeding.ts`), then
+swaps fighters between Pools (`drawPools`, `draw-pools.ts` beside it). **Clubs come first** (operator,
+2026-12-25): two fighters of one club share a Pool only when no draw avoids it. Among the draws left, the
+rated fighters are spread evenly over the Pools, then the Pools' average HEMA Ratings are as close as swaps
+can bring them. The request can turn clubs or levels off. Every swap that still helps is made, which ends on
+the fewest club pairs there can be; the seed says in which order they are tried, so another seed gives
+another draw as good. The same entries and seed give the same Pools.
 The cost report is stored on the phase and returned with the Pools; no screen shows it. There is
 no `/pool-populator` page and no live cost recomputation on drag.
 

@@ -169,19 +169,20 @@ describe("the Pool readers rate a fighter by the roster row's id first", () => {
       phases: { rows: [] },
       tournaments: { rows: [LONGSWORD] },
       registrations: {
-        rows: [reg('rA', 1, PERSON_A), ...[2, 3, 4].map((seed) => reg(`rN${seed}`, seed, UNRATED))],
+        rows: [
+          reg('rA', 1, PERSON_A),
+          reg('rB', 2, PERSON_B),
+          ...[3, 4].map((seed) => reg(`rN${seed}`, seed, UNRATED)),
+        ],
       },
     });
 
     await service.generatePools('tournament-1', { poolCount: 2 }, false);
 
-    expect(resolveWeightedRatings).toHaveBeenCalledWith(['hA'], 'longsword');
-    // Two fighters per Pool: A's 1500 in one, nobody rated in the other. Rated by the profile
-    // alone, all four are unrated and the Pools cannot differ in skill at all.
-    const { costReport } = generated.calls[0]!.p_config as {
-      costReport: { skillVariance: number };
-    };
-    expect(costReport.skillVariance).toBeGreaterThan(0);
+    expect(resolveWeightedRatings).toHaveBeenCalledWith(['hA', 'hB'], 'longsword');
+    // A's 1500 in one Pool, B's 1400 in the other. By the profile alone A is unrated: no spread.
+    const config = generated.calls[0]!.p_config as { costReport: { skillVariance: number } };
+    expect(config.costReport.skillVariance).toBe(2500);
     expect(selectsFor(supabase.from, 'registrations')[0]).toBe(
       `id, seed, bib_number, persons(club_id, ${RATED_EMBED})`,
     );
