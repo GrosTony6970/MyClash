@@ -3,19 +3,8 @@
 import { usePathname } from 'next/navigation';
 import { LegalFooter } from '@myclash/ui';
 import { useI18n } from '@myclash/next-i18n/client';
+import { isDisplayRoute } from '../lib/display-routes';
 import { getLegalUrl } from '../lib/legal-url';
-
-/**
- * `/display/[matchId]` is the hall screen and `/display/wall/[eventId]` is the
- * control-room wall — both chromeless by definition (see
- * `docs/design/display-kiosk.md`), so neither takes a footer.
- *
- * Kept narrow rather than a blanket `^/display/` prefix: a prefix would
- * silently strip the footer off any future page that happens to live under
- * /display but is not a hall screen. A new projector surface should have to
- * name itself here.
- */
-const DISPLAY_ROUTE = /^\/display\/(?:wall\/)?[^/]+\/?$/;
 
 /**
  * The routes whose shell has a sidebar: `SuperAdminShell` (`/admin`) and
@@ -42,9 +31,7 @@ export function AppLegalFooter({
   const path = usePathname();
   const { t, locale } = useI18n();
 
-  if (placement === 'page' && path && (DISPLAY_ROUTE.test(path) || hasSidebarShell(path))) {
-    return null;
-  }
+  if (placement === 'page' && (isDisplayRoute(path) || hasSidebarShell(path))) return null;
 
   return (
     <LegalFooter

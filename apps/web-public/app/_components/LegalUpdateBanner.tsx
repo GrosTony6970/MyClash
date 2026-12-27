@@ -1,9 +1,11 @@
 'use client';
 
+import { usePathname } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { useI18n } from '@myclash/next-i18n/client';
 import { fetchMe } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
+import { isDisplayRoute } from '../../src/lib/display-routes';
 import { currentLegalVersionFields, getLegalUrl } from '../../src/lib/legal-url';
 
 /**
@@ -15,11 +17,15 @@ import { currentLegalVersionFields, getLegalUrl } from '../../src/lib/legal-url'
  * and already agreed to a prior version; what is outstanding is an update, and
  * it can wait until they are not standing on a piste.
  *
+ * Never on a big screen (`isDisplayRoute`): nobody there can read it and accept, and it pushes the
+ * scoreboard down.
+ *
  * `pendingLegal` comes from `GET /api/v1/me`, which every surface already
  * calls, so this costs no extra round trip on the common (empty) path.
  */
 export function LegalUpdateBanner() {
   const { t, locale } = useI18n();
+  const onBigScreen = isDisplayRoute(usePathname());
   const [pending, setPending] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [dismissed, setDismissed] = useState(false);
@@ -64,7 +70,7 @@ export function LegalUpdateBanner() {
     }
   }, []);
 
-  if (dismissed || pending.length === 0) return null;
+  if (dismissed || pending.length === 0 || onBigScreen) return null;
 
   return (
     <div
