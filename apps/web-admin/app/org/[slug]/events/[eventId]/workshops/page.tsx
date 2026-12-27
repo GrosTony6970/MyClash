@@ -47,7 +47,8 @@ import {
 import { TOURNAMENT_COLORS } from '@myclash/types/word-keys';
 import { WorkshopScheduleBoard, type WorkshopBreak } from './WorkshopScheduleBoard';
 import { useInstructorClashes } from './use-instructor-clashes';
-import { changedTexts, formTexts, WorkshopTextFields } from './WorkshopTextFields';
+import { changedFields, workshopFields, type WorkshopBoxes } from './workshop-fields';
+import { WorkshopTextFields } from './WorkshopTextFields';
 import { sessionDeleteQuestion } from './session-delete-question';
 import { instructorUntickQuestion } from './instructor-untick-question';
 import { InstructorDetailsPanel } from './InstructorDetailsPanel';
@@ -169,33 +170,54 @@ const BADGE_TONE: Record<RosterEntry['status'], string> = {
   refused: 'bg-danger/10 text-danger',
 };
 
-const EMPTY_FORM = {
+const EMPTY_BOXES: WorkshopBoxes = {
   title: '',
-  slug: '',
   category: '',
   level: '',
   weapon: '',
   language: 'fr',
   capacity: 20,
-  durationMinutes: '' as string | number,
+  durationMinutes: '',
   description: '',
   /** The catalogue line and what to know or bring (557): a blank box clears it. */
   shortDescription: '',
   prerequisites: '',
-  /** The two texts as the form opened them: a save sends only a changed one (two writers). */
-  textsAsLoaded: { shortDescription: '', prerequisites: '' },
-  venueId: '' as string,
-  color: '' as string,
+  venueId: '',
+  color: '',
   status: 'draft',
   /** Off by default (543). */
   autoCheckIn: false,
-  /** On by default (0280). The instructor sets it too: an edit sends it only when flipped here. */
+  /** On by default (0280). */
   waitlistEnabled: true,
-  waitlistAsLoaded: true,
+};
+const EMPTY_FORM = {
+  ...EMPTY_BOXES,
+  slug: '',
+  /** The fields as stored: an edit sends only what changed (two writers). */
+  stored: workshopFields(EMPTY_BOXES),
   /** One line per session (rulings 515, 524). */
   sessions: [blankLine('')] as SessionLine[],
   instructorIds: [] as string[],
 };
+
+/** A stored Workshop in the boxes of its form. The list has no description: it is read after. */
+const boxesOf = (w: Workshop): WorkshopBoxes => ({
+  title: w.title,
+  category: w.category ?? '',
+  level: w.level ?? '',
+  weapon: w.weapon ?? '',
+  language: w.language ?? 'fr',
+  capacity: w.capacity ?? 20,
+  durationMinutes: w.durationMinutes ?? '',
+  description: '',
+  shortDescription: w.shortDescription ?? '',
+  prerequisites: w.prerequisites ?? '',
+  venueId: w.venueId ?? '',
+  color: w.color ?? '',
+  status: w.status,
+  autoCheckIn: w.autoCheckIn === true,
+  waitlistEnabled: w.waitlistEnabled,
+});
 
 export default function WorkshopsAdminPage() {
   const params = useParams<{ slug: string; eventId: string }>();
@@ -308,7 +330,11 @@ export default function WorkshopsAdminPage() {
     setExistingLogoUrl(null);
   }
 
+  // Which opening of the form is on screen: a description read for an earlier one is dropped.
+  const formOpening = useRef(0);
+
   function openCreate() {
+    formOpening.current += 1;
     setEditingId(null);
     setForm(EMPTY_FORM);
     setFormError(null);
@@ -320,28 +346,12 @@ export default function WorkshopsAdminPage() {
     setEditingId(w.id);
     resetLogoState();
     setExistingLogoUrl(w.coverImageUrl ?? null);
+    const opening = (formOpening.current += 1);
+    const boxes = boxesOf(w);
     setForm({
-      title: w.title,
+      ...boxes,
       slug: w.slug,
-      category: w.category ?? '',
-      level: w.level ?? '',
-      weapon: w.weapon ?? '',
-      language: w.language ?? 'fr',
-      capacity: w.capacity ?? 20,
-      durationMinutes: w.durationMinutes ?? '',
-      description: '',
-      shortDescription: w.shortDescription ?? '',
-      prerequisites: w.prerequisites ?? '',
-      textsAsLoaded: {
-        shortDescription: w.shortDescription ?? '',
-        prerequisites: w.prerequisites ?? '',
-      },
-      venueId: w.venueId ?? '',
-      color: w.color ?? '',
-      status: w.status,
-      autoCheckIn: w.autoCheckIn === true,
-      waitlistEnabled: w.waitlistEnabled,
-      waitlistAsLoaded: w.waitlistEnabled,
+      stored: workshopFields(boxes),
       sessions: linesOf(w.sessions, eventTz, w.venueId ?? ''),
       instructorIds: w.instructors
         .map((i) => i.globalPersonId)
@@ -351,13 +361,20 @@ export default function WorkshopsAdminPage() {
     setShowCreate(true);
     // Enrich with the long description (not present in the list payload).
     void (async () => {
-      // Silent: the description just stays blank, and the save below only
-      // touches it when one was typed.
+      // Silent: the description just stays blank, and a blank box that was
+      // blank from the start is not sent.
       const r = await apiRequest<{ descriptionMd?: string | null }>(
         apiUrl,
         `/api/v1/workshops/${w.id}`,
       );
-      if (r.ok) setForm((f) => ({ ...f, description: r.data.descriptionMd ?? '' }));
+      if (!r.ok || opening !== formOpening.current) return;
+      const description = r.data.descriptionMd ?? '';
+      setForm((f) => ({
+        ...f,
+        // Typed before the answer: the organiser's words stay in the box.
+        description: f.description || description,
+        stored: { ...f.stored, descriptionMd: description.trim() || null },
+      }));
     })();
   }
 
@@ -370,6 +387,7 @@ export default function WorkshopsAdminPage() {
   } | null>(null);
 
   function closeModal() {
+    formOpening.current += 1;
     setShowCreate(false);
     setEditingId(null);
     setDetailsFor(null);
@@ -561,11 +579,11 @@ export default function WorkshopsAdminPage() {
     setRefreshKey((k) => k + 1);
   }
 
-  /** The texts this save sent are now stored: a later save of the still-open form compares
-   *  against them (a refused session keeps it open), so a box emptied then is sent. */
-  function textsStored() {
-    const sent = { shortDescription: form.shortDescription, prerequisites: form.prerequisites };
-    setForm((f) => ({ ...f, textsAsLoaded: sent }));
+  /** What this save sent is now stored: a later save of the still-open form compares against it
+   *  (a refused session keeps it open), so a box emptied then is sent. */
+  function fieldsStored() {
+    const stored = workshopFields(form);
+    setForm((f) => ({ ...f, stored }));
   }
 
   async function handleSubmit() {
@@ -594,27 +612,10 @@ export default function WorkshopsAdminPage() {
         const patchRes = await apiRequest(apiUrl, `/api/v1/workshops/${editingId}`, {
           method: 'PATCH',
           body: {
-            title: form.title.trim(),
-            category: form.category.trim() || null,
-            level: form.level.trim() || null,
-            weapon: form.weapon.trim() || null,
-            language: form.language,
-            capacity: form.capacity,
-            durationMinutes: form.durationMinutes ? Number(form.durationMinutes) : null,
-            status: form.status,
-            color: form.color || null,
-            venueId: form.venueId || null,
-            autoCheckIn: form.autoCheckIn,
-            ...(form.waitlistEnabled !== form.waitlistAsLoaded && {
-              waitlistEnabled: form.waitlistEnabled,
-            }),
-            ...changedTexts(form, form.textsAsLoaded),
+            ...changedFields(form.stored, workshopFields(form)),
             // Clear a saved logo when the operator removed it. Setting a
             // new logo goes through the dedicated upload endpoint below.
             ...(logoRemoved ? { coverImageUrl: null } : {}),
-            // Only touch the description when one was typed, so editing
-            // other fields never silently wipes an existing description.
-            ...(form.description.trim() ? { descriptionMd: form.description.trim() } : {}),
           },
         });
         if (!patchRes.ok) {
@@ -622,7 +623,7 @@ export default function WorkshopsAdminPage() {
           if (message) setFormError(message);
           return;
         }
-        textsStored();
+        fieldsStored();
 
         // Reconcile instructors against the chosen set.
         const currentIds = new Set(
@@ -665,22 +666,9 @@ export default function WorkshopsAdminPage() {
       const r = await apiRequest<{ id: string }>(apiUrl, `/api/v1/events/${eventId}/workshops`, {
         method: 'POST',
         body: {
-          title: form.title.trim(),
+          ...workshopFields(form),
           // A link name typed in the box may still end in a hyphen ("sabre-").
           slug: slugFromName(form.slug),
-          category: form.category.trim() || null,
-          level: form.level.trim() || null,
-          weapon: form.weapon.trim() || undefined,
-          language: form.language,
-          capacity: form.capacity,
-          durationMinutes: form.durationMinutes ? Number(form.durationMinutes) : null,
-          descriptionMd: form.description.trim() || null,
-          status: form.status,
-          color: form.color || undefined,
-          venueId: form.venueId || undefined,
-          autoCheckIn: form.autoCheckIn,
-          waitlistEnabled: form.waitlistEnabled,
-          ...formTexts(form),
         },
       });
       if (!r.ok) {
@@ -691,7 +679,7 @@ export default function WorkshopsAdminPage() {
         return;
       }
       const created = r.data;
-      textsStored();
+      fieldsStored();
 
       for (const globalPersonId of form.instructorIds) {
         const added = await apiRequest(apiUrl, `/api/v1/workshops/${created.id}/instructors`, {

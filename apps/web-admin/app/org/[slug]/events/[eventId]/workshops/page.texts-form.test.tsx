@@ -66,6 +66,11 @@ const READS = {
   '/api/v1/workshops/w-1': { descriptionMd: null },
 };
 
+const WORKSHOPS = `/api/v1/events/${EVENT_ID}/workshops` as const;
+const DESCRIBED = { ...READS, '/api/v1/workshops/w-1': { descriptionMd: 'Six hours of cuts.' } };
+const description = () =>
+  document.body.querySelector<HTMLTextAreaElement>('[role="dialog"] textarea[rows="3"]')!;
+
 let page: OpenedPage;
 afterEach(() => page.unmount());
 
@@ -83,6 +88,70 @@ const patchBody = () =>
     .mock.calls.find(
       ([, p, init]) => p === '/api/v1/workshops/w-1' && init?.method === 'PATCH',
     )?.[2]?.body;
+
+describe("the Workshop form's description", () => {
+  it('can be emptied', async () => {
+    page = await openEventPage(<WorkshopsAdminPage />, DESCRIBED, {
+      'PATCH /api/v1/workshops/w-1': {},
+    });
+    await press('Edit');
+    expect(description().value).toBe('Six hours of cuts.');
+    await act(async () => type(description(), ''));
+    await press('Save');
+    expect(patchBody()).toEqual({ descriptionMd: null });
+  });
+
+  it('is not sent when it was not touched, nor when it could not be read', async () => {
+    const { '/api/v1/workshops/w-1': _unread, ...unread } = DESCRIBED;
+    for (const reads of [DESCRIBED, unread]) {
+      page = await openEventPage(<WorkshopsAdminPage />, reads, {
+        'PATCH /api/v1/workshops/w-1': {},
+      });
+      await press('Edit');
+      await press('Save');
+      expect(patchBody()).toEqual({});
+      if (reads === DESCRIBED) page.unmount();
+      vi.mocked(apiRequest).mockClear();
+    }
+  });
+
+  /** The page with the read of the description held back until `answer()`. */
+  async function openSlow() {
+    page = await openEventPage(<WorkshopsAdminPage />, DESCRIBED, {
+      'PATCH /api/v1/workshops/w-1': {},
+    });
+    const server = vi.mocked(apiRequest).getMockImplementation()!;
+    let answer = () => {};
+    const slow = new Promise<void>((resolve) => (answer = resolve));
+    vi.mocked(apiRequest).mockImplementation(async (...args) => {
+      if (args[1] === '/api/v1/workshops/w-1' && !args[2]?.method) await slow;
+      return server(...args);
+    });
+    return async () => {
+      answer();
+      await page.settle();
+    };
+  }
+
+  it('keeps what was typed before the stored one came', async () => {
+    const answer = await openSlow();
+    await press('Edit');
+    await act(async () => type(description(), 'New words'));
+    await answer();
+    expect(description().value).toBe('New words');
+    await press('Save');
+    expect(patchBody()).toEqual({ descriptionMd: 'New words' });
+  });
+
+  it('never lands in the form of another Workshop', async () => {
+    const answer = await openSlow();
+    await press('Edit');
+    await press('Cancel');
+    await press('+ New workshop');
+    await answer();
+    expect(description().value).toBe('');
+  });
+});
 
 describe("the Workshop form's two short texts", () => {
   it('shows the stored ones, and saves a written one and an emptied one (null clears it)', async () => {
@@ -108,9 +177,33 @@ describe("the Workshop form's two short texts", () => {
     await press('Edit');
     await press('Save');
 
-    expect(patchBody()).toMatchObject({ title: 'Saturday longsword' });
-    expect(patchBody()).not.toHaveProperty('shortDescription');
-    expect(patchBody()).not.toHaveProperty('prerequisites');
+    expect(patchBody()).toEqual({});
+  });
+
+  // The instructor made it "beginner" and wrote it in French on their own page, after this list was read.
+  it('sends the one field that was changed, and no old value of another', async () => {
+    page = await openEventPage(<WorkshopsAdminPage />, READS, {
+      'PATCH /api/v1/workshops/w-1': {},
+    });
+    await press('Edit');
+    const title = document.body.querySelector<HTMLInputElement>(
+      '[role="dialog"] input[type="text"]',
+    )!;
+    await act(async () => type(title, 'Sunday longsword'));
+    await press('Save');
+
+    expect(patchBody()).toEqual({ title: 'Sunday longsword' });
+  });
+
+  it('keeps a Workshop with no limit of seats without one', async () => {
+    const [stored] = READS[WORKSHOPS] as Array<Record<string, unknown>>;
+    const reads = { ...READS, [WORKSHOPS]: [{ ...stored, capacity: null }] };
+    page = await openEventPage(<WorkshopsAdminPage />, reads, {
+      'PATCH /api/v1/workshops/w-1': {},
+    });
+    await press('Edit');
+    await press('Save');
+    expect(patchBody()).not.toHaveProperty('capacity');
   });
 
   it('sends both on a new Workshop', async () => {

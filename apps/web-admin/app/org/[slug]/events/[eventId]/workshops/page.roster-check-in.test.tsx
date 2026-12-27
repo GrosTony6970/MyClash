@@ -289,7 +289,7 @@ describe("the Workshop's auto check-in switch (543)", () => {
     await press('Edit');
     await press('Save');
 
-    expect(sent('PATCH')).toMatchObject({ autoCheckIn: true });
+    expect(sent('PATCH')).not.toHaveProperty('autoCheckIn');
   });
 });
 

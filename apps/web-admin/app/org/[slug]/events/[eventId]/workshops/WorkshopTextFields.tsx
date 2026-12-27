@@ -13,29 +13,6 @@ interface Texts {
   prerequisites: string;
 }
 
-/** What a new Workshop's save sends: trimmed, a blank box as null. */
-export function formTexts(form: Texts): {
-  shortDescription: string | null;
-  prerequisites: string | null;
-} {
-  return {
-    shortDescription: form.shortDescription.trim() || null,
-    prerequisites: form.prerequisites.trim() || null,
-  };
-}
-
-/**
- * What an edit's save sends: only a text changed since the form opened. The instructor writes
- * them too (557), from a page this form never sees: an untouched box sent back would wipe what
- * they wrote meanwhile. A text both changed: the last save wins.
- */
-export function changedTexts(
-  form: Texts,
-  asLoaded: Texts,
-): Partial<{ shortDescription: string | null; prerequisites: string | null }> {
-  return changedBoxes(['shortDescription', 'prerequisites'], form, asLoaded);
-}
-
 /**
  * The boxes `keys` changed since the form opened, each trimmed, a blank one as null. The one rule
  * of a field two people write (the organiser here, the instructor from their own page): a box not
