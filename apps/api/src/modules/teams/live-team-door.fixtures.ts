@@ -122,6 +122,7 @@ function doorOver(rows: Rows, world: LiveWorld) {
         ],
       },
       bracket_slots: { rows: world.slots ?? [] },
+      level_picks: { rows: [] },
       ...world.more,
     },
   });
