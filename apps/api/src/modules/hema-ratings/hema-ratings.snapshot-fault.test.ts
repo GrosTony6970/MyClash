@@ -68,7 +68,7 @@ describe('a "by rating" draw whose ratings snapshot read fails', () => {
     });
 
     const error = await service
-      .generatePools('tournament-1', { poolCount: 2 }, false)
+      .generatePools('tournament-1', { poolCount: 1 }, false)
       .catch((e: unknown) => e);
 
     expect(error).toBeInstanceOf(OwnWordsError);
@@ -89,7 +89,7 @@ describe('a "by rating" draw whose ratings snapshot read fails', () => {
     });
 
     const error = await service
-      .generatePools('tournament-1', { poolCount: 2 }, false)
+      .generatePools('tournament-1', { poolCount: 1 }, false)
       .catch((e: unknown) => e);
 
     expect(error).toBeInstanceOf(OwnWordsError);
@@ -183,7 +183,7 @@ describe('a "by rating" draw whose ratings snapshot read fails', () => {
     });
 
     const error = await service
-      .generatePools('t-team', { poolCount: 2, teamSpread: 'rating' })
+      .generatePools('t-team', { poolCount: 1, teamSpread: 'rating' })
       .catch((e: unknown) => e);
 
     expect(error).toBeInstanceOf(OwnWordsError);

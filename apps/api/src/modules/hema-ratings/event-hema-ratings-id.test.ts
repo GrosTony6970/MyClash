@@ -168,14 +168,16 @@ describe("the Pool readers rate a fighter by the roster row's id first", () => {
     const { service, supabase, generated } = makeService({
       phases: { rows: [] },
       tournaments: { rows: [LONGSWORD] },
-      registrations: { rows: [reg('rA', 1, PERSON_A), reg('rN', 2, UNRATED)] },
+      registrations: {
+        rows: [reg('rA', 1, PERSON_A), ...[2, 3, 4].map((seed) => reg(`rN${seed}`, seed, UNRATED))],
+      },
     });
 
     await service.generatePools('tournament-1', { poolCount: 2 }, false);
 
     expect(resolveWeightedRatings).toHaveBeenCalledWith(['hA'], 'longsword');
-    // One fighter per Pool: A's 1500 against nobody rated. Rated by the profile
-    // alone, both are unrated and the Pools cannot differ in skill at all.
+    // Two fighters per Pool: A's 1500 in one, nobody rated in the other. Rated by the profile
+    // alone, all four are unrated and the Pools cannot differ in skill at all.
     const { costReport } = generated.calls[0]!.p_config as {
       costReport: { skillVariance: number };
     };
