@@ -6213,7 +6213,7 @@ result. Scans refused for `already_asked`, `bad_event` or
 `not_on_fightbook` in a transaction of their own leave their code, and the same scanner then scans
 it: only committed transactions show this, because a savepoint's rollback would restore a burnt
 code. Three races there are not FightBook's: two Saves of one Fighter's medals (0343), where the second
-waits on the person's row and its list stands alone, and two of the big screen's presentation (0358,
+waits on the person's row and its list stands alone, and two of the big screen's presentation (0359,
 §29.2): two presses on one piste, and a Start during a press on another bout. The probe refuses to run unless
 `RACE_PROBE_DISPOSABLE=1` says the database may be thrown away.
 
@@ -10722,7 +10722,7 @@ Before a final, the table referee presents the two sides on the big screen, step
 scoring pad: red alone, blue alone, both around the VS, the comparison (`docs/HIERARCHY.md`,
 **Presentation**). The Start of the bout brings the scoreboard back. Rulings 1822 to 1845; design:
 `docs/superpowers/archive/specs/2026-12-26-ceremony-screen-design.md`. Code: `apps/api/src/modules/presentation`,
-`packages/ui/src/presentation`, `PresentationControl.tsx` in `apps/web-staff`. Migrations `0358` and `0359`.
+`packages/ui/src/presentation`, `PresentationControl.tsx` in `apps/web-staff`. Migrations `0359` and `0360`.
 
 ### 29.1 Which bouts
 

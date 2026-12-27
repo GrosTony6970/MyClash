@@ -312,7 +312,7 @@ describe('the keys an audit payload loses', () => {
     expect(scrubPii(MERGE.payload_json, 0)).toEqual(SCRUBBED);
   });
 
-  it('cover the short text of the big screen, which a merge writes with both profiles (0359)', () => {
+  it('cover the short text of the big screen, which a merge writes with both profiles (0360)', () => {
     const source = { display_name: 'Léa', presentation_text: 'Never late.' };
     expect(scrubPii({ source }, 0)).toEqual({
       source: { display_name: 'Léa', presentation_text: REDACTED },

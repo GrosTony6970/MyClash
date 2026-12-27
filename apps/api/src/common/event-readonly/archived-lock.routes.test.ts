@@ -203,9 +203,9 @@ describe('the archived-Event lock, API-wide', () => {
     // refused on a completed Event, as "New team".
     // 221: the pin of the schedule board `POST events/:eventId/schedule/free` (0355), placed by its
     // Event as the board's save beside it.
-    // 224: the step of a bout's presentation `POST matches/:id/presentation-step` (0358), placed by its
+    // 224: the step of a bout's presentation `POST matches/:id/presentation-step` (0359), placed by its
     // bout: nobody presents a bout of an archived Event.
-    // 225: the organiser's text for the big screen `PUT persons/:id/presentation-text` (0359), placed by
+    // 225: the organiser's text for the big screen `PUT persons/:id/presentation-text` (0360), placed by
     // its Person and not opted out, unlike the Person's own fields (222b): nothing is presented any more.
     expect(placed).toHaveLength(225);
     expect(LISTS.NAMED_OPEN).toHaveLength(0);

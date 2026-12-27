@@ -1,5 +1,5 @@
 /**
- * The short text for the big screen (migration 0359, ruling 1825): what a merge does with it, and what
+ * The short text for the big screen (migration 0360, ruling 1825): what a merge does with it, and what
  * its two columns take. The profile that is kept keeps its own text, or takes the other's when it has
  * none; a revert leaves it there, as it leaves the bio.
  */

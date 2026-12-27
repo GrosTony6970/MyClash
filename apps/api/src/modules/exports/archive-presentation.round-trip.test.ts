@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { makeService } from './archive.fixtures';
 
 /**
- * An Event saved while a rehearsal of its final was on the big screen, then restored (0358): the
+ * An Event saved while a rehearsal of its final was on the big screen, then restored (0359): the
  * copy keeps which bouts can be presented, the organiser's short texts, and opens on no presentation.
  */
 const ROWS = {
@@ -43,7 +43,7 @@ describe('the presentation in an archive', () => {
     ]);
   });
 
-  it("carries the organiser's texts for the big screen, and what is hidden (0359, ruling 1825)", async () => {
+  it("carries the organiser's texts for the big screen, and what is hidden (0360, ruling 1825)", async () => {
     const texts = [
       { presentation_text: 'Champion 2025.', presentation_text_hidden: false },
       { presentation_text: null, presentation_text_hidden: true },

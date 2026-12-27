@@ -111,7 +111,7 @@ const INVISIBLE = /^[\s\p{Default_Ignorable_Code_Point}\p{Control}\u2800]*$/u;
 /**
  * What is typed, as it is stored: trimmed, with no half emoji, and a text with no visible character is
  * no text (null). 'too_long' past 80, 'line_break' for \n, \r, U+2028 and U+2029. The length is
- * JavaScript's, the one `maxLength` counts: never less than the database's own (0359), so what passes
+ * JavaScript's, the one `maxLength` counts: never less than the database's own (0360), so what passes
  * here passes there.
  */
 export function presentationTextOf(

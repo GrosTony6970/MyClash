@@ -605,7 +605,7 @@ jobs:
         if: ${{ !cancelled() && steps.replay.outcome == 'success' }}
         run: pnpm db:merge-probe
 
-      # Rulings 1829 and 1843 (0358): a bout that is not waiting holds no presentation step, and one
+      # Rulings 1829 and 1843 (0359): a bout that is not waiting holds no presentation step, and one
       # bout of a piste is presented at a time. Triggers and one function; this runs them.
       # After a replay that succeeded, whatever the probes above said: they are independent.
       - name: Probe the presentation of a bout
