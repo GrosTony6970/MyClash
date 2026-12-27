@@ -2,7 +2,9 @@
  * Can this bout be presented on the big screen now, and at which step is it (rulings 1823, 1828)?
  *
  * Which bouts a setting holds is `@myclash/types/presentation`'s. This adds what the bout's row says:
- * a bout that waits for a Fighter has nobody to present, and a locked one is closed to the table.
+ * a bout that waits for a Fighter has nobody to present, and a locked one is closed to the table. So is
+ * every bout of an Event that is over: "Stop" is refused there, and a TV must not stay in a presentation
+ * that nobody can end.
  * Every read of the API that says "presentable" asks here, so the pad and the TV cannot disagree.
  *
  * Plain functions over a row, with no Nest provider: the staff and the matches modules read them.
@@ -13,6 +15,7 @@ import {
   presentationStepOf,
   type BoutPlace,
 } from '@myclash/types/presentation';
+import { isOver } from '../../common/live-status';
 import { sidesOf } from '../matches/bout-sides';
 
 type Row = Record<string, unknown>;
@@ -24,24 +27,27 @@ export interface PresentableInput {
   /** Both sides are known. */
   sides: boolean;
   locked: boolean;
+  /** Its Event is completed or archived. */
+  over: boolean;
 }
 
-export function presentableBoutOf({ from, place, sides, locked }: PresentableInput) {
+export function presentableBoutOf({ from, place, sides, locked, over }: PresentableInput) {
   return {
-    presentable: sides && !locked && canBePresented(from, place),
+    presentable: sides && !locked && !over && canBePresented(from, place),
     bronze: isBronzeBout(place),
   };
 }
 
-/**
- * The question's input, from a `matches` row read with its side columns, `locked_at`,
- * `phases(type,config_json,tournaments(presentation_from))` and `bracket_slots(round,position)`.
- */
+/** The columns of a `matches` row that the question reads, for a read that asks nothing else. */
+export const PRESENTABLE_SELECT =
+  'locked_at,red_registration_id,blue_registration_id,red_team_id,blue_team_id,phases!inner(type,config_json,tournaments!inner(presentation_from,events!inner(status))),bracket_slots(round,position)';
+
+/** The question's input, from a `matches` row read with the columns of `PRESENTABLE_SELECT`. */
 export function presentableInputOf(row: Row): PresentableInput {
   const phase = row['phases'] as {
     type?: string | null;
     config_json?: Row | null;
-    tournaments?: { presentation_from?: unknown } | null;
+    tournaments?: { presentation_from?: unknown; events?: { status?: unknown } | null } | null;
   } | null;
   const slot = row['bracket_slots'] as { round?: number; position?: number } | null;
   const { red, blue } = sidesOf(row);
@@ -55,6 +61,7 @@ export function presentableInputOf(row: Row): PresentableInput {
     },
     sides: red !== null && blue !== null,
     locked: Boolean(row['locked_at']),
+    over: isOver(phase?.tournaments?.events?.status),
   };
 }
 

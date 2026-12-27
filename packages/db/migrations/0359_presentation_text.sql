@@ -381,5 +381,3 @@ revoke execute on function public.merge_fighters(uuid, uuid, uuid, text, jsonb, 
 grant execute on function public.merge_fighters(uuid, uuid, uuid, text, jsonb, jsonb) to service_role;
 
 notify pgrst, 'reload schema';
-
-notify pgrst, 'reload schema';

@@ -7,7 +7,7 @@ import { ANON, displayRow, serviceOn } from './staff.service.display.fixtures';
  * the bronze bout (rulings 1823, 1828). The bout is the final of a single elimination of 8.
  */
 
-const boutOf = (from: string, over: SupabaseRow = {}): SupabaseRow => {
+const boutOf = (from: string, over: SupabaseRow = {}, eventStatus = 'running'): SupabaseRow => {
   const phases = displayRow('m1')['phases'] as { tournaments: Record<string, unknown> };
   return displayRow('m1', {
     presentation_step: 2,
@@ -15,7 +15,11 @@ const boutOf = (from: string, over: SupabaseRow = {}): SupabaseRow => {
     phases: {
       type: 'single_elim',
       config_json: { bracketSize: 8 },
-      tournaments: { ...phases.tournaments, presentation_from: from },
+      tournaments: {
+        ...phases.tournaments,
+        presentation_from: from,
+        events: { status: eventStatus },
+      },
     },
     ...over,
   });
@@ -54,6 +58,11 @@ describe('StaffService.getPublicMatchDisplay: the presentation', () => {
     }
   });
 
+  it('gives none on an Event that is over', async () => {
+    const { payload } = await read(boutOf('finals', {}, 'completed'));
+    expect(payload).toMatchObject({ presentable: false, presentationStep: null });
+  });
+
   it('a Pool bout is never presented', async () => {
     const { payload } = await read(displayRow('m1', { presentation_step: 1 }));
     expect(payload).toMatchObject({
@@ -69,12 +78,13 @@ describe('StaffService.getPublicMatchDisplay: the presentation', () => {
 
     const [select] = selectsFor(from, 'matches');
     expect(select).toContain(
-      'phases(type,config_json,tournaments(id,name,weapon,scoring_config_json,seat_weapons,armoury,presentation_from))',
+      'phases(type,config_json,tournaments(id,name,weapon,scoring_config_json,seat_weapons,armoury,presentation_from,events(status)))',
     );
     expect(select).toContain('bracket_slots(round,position)');
     // The step and the lock are the bout's own columns.
     expect(select).toMatch(/^\*,/);
     expect(payload.tournament).toMatchObject({ id: 't-1', name: 'Longsword Open' });
     expect(payload.tournament).not.toHaveProperty('presentation_from');
+    expect(payload.tournament).not.toHaveProperty('events');
   });
 });

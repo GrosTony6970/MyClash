@@ -5,7 +5,7 @@
  *
  * One presentation on a piste at a time is the database's rule (0358). A bout moved to this piste can
  * still leave two: the one planned first is shown, of those that can be. A step stays on the row of a
- * bout that was locked or lost a side, and that bout must not hide the one behind it.
+ * bout that was locked, and that bout must not hide the one behind it.
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { onlyPublicTournaments } from '../../common/auth/competition-visibility';
@@ -16,7 +16,7 @@ import { liceMatchSelect } from './lice-matches';
 /** The piste list's row, with what says whether the bout can be presented. */
 export const PRESENTED_MATCH_SELECT =
   'red_team_id,blue_team_id,' +
-  liceMatchSelect({ tournament: ',presentation_from', slot: ',position' });
+  liceMatchSelect({ tournament: ',presentation_from,events(status)', slot: ',position' });
 
 /** More steps than moved bouts leave on one piste: the row that can be shown is among them. */
 const STEPS_READ = 8;

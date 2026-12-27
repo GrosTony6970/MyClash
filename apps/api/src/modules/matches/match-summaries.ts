@@ -36,10 +36,11 @@ type Row = Record<string, unknown>;
 
 /**
  * The bout's Tournament: its name, weapon and page, the blind line-up switch (slice 5), its
- * weapon per number (slice 7c, a label only), and which bouts can be presented (ruling 1823).
+ * weapon per number (slice 7c, a label only), and which bouts can be presented (ruling 1823): none once
+ * the Event is over.
  */
 export const SUMMARY_TOURNAMENT_SELECT =
-  'id, weapon, name, slug, scoring_config_json, blind_line_up, seat_weapons, armoury, presentation_from';
+  'id, weapon, name, slug, scoring_config_json, blind_line_up, seat_weapons, armoury, presentation_from, events(status)';
 
 /** The view names a team side by its team, with its colour and no club (0284). */
 const VIEW_SELECT =

@@ -401,6 +401,11 @@
       "hits": 1,
       "why": "hands the ruleset each entrant and each side and winner by side key (`seatKey`, `boutSideKeys`, `sideKey`)"
     },
+    "apps/api/src/modules/presentation/presentable-bout.ts": {
+      "verdict": "side-key",
+      "hits": 2,
+      "why": "`PRESENTABLE_SELECT` reads both kinds of each side's id, for the press and for a save that leaves bouts out: `presentableInputOf` asks through `sidesOf`, which builds each side with `sideKey`, whether both sides are known"
+    },
     "apps/api/src/modules/presentation/presentation-content.service.ts": {
       "verdict": "side-key",
       "hits": 2,
@@ -415,11 +420,6 @@
       "verdict": "side-key",
       "hits": 4,
       "why": "`boutsWonIn` keys each side and the winner of a bout with `sideKey`, a Registration or a team, and the engine names the outcome"
-    },
-    "apps/api/src/modules/presentation/presentation-step.service.ts": {
-      "verdict": "side-key",
-      "hits": 2,
-      "why": "reads both kinds of each side's id to refuse a press on a bout that waits for a Fighter or a team: `presentableInputOf` (`presentable-bout.ts`) asks it through `sidesOf`, which builds each side with `sideKey`"
     },
     "apps/api/src/modules/privacy/subject-export.service.ts": {
       "verdict": "side-key",
@@ -1094,6 +1094,11 @@
       "why": "`liveProtestsOf` counts a side's protests by side key through `isRowOfSide` (`:19`): a Fighter's or a team's, a side with no key counts none; no side token left, listed by hand",
       "byHand": true
     },
+    "scripts/db-presentation-probe.mjs": {
+      "verdict": "side-key",
+      "hits": 9,
+      "why": "seeds one bout of two Fighters and one of two teams, and takes each of the four sides away"
+    },
     "scripts/db-synthetic-fixture.mjs": {
       "verdict": "individual-only",
       "hits": 12,
@@ -1248,6 +1253,16 @@
       "verdict": "side-key",
       "hits": 21,
       "why": "slice 6 part 2 (rulings 1427, 1430): the reserve's three writers find a seat and its bouts by the entrant's id in both kinds of column, take a reserve of the Tournament's own kind, and swap the leaver for the reserve in whichever column holds it"
+    },
+    "packages/db/migrations/0358_presentation_step.sql": {
+      "verdict": "side-key",
+      "hits": 6,
+      "why": "a bout holds the step of its presentation only while both its sides are known: the trigger and the press coalesce the Registration and the team of each side"
+    },
+    "scripts/lib/presentation-race.mjs": {
+      "verdict": "individual-only",
+      "hits": 2,
+      "why": "seeds two bouts of two Fighters on one piste, to press and to start at once; it reads no side"
     },
     "scripts/lib/pool-seat-team-probe.mjs": {
       "verdict": "side-key",

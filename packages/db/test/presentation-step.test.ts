@@ -28,11 +28,14 @@ describe('the setting and the step', () => {
 });
 
 describe('a bout that is not waiting holds no step', () => {
-  it('its own: before any write of its status or its step', () => {
+  it('its own: before any write of its status, its step or a side', () => {
     expect(triggerStatement(sql, 'matches_step_ends_with_the_wait')).toBe(
       'create trigger matches_step_ends_with_the_wait ' +
-        'before insert or update of status, presentation_step on public.matches for each row ' +
-        "when (new.presentation_step is not null and new.status <> 'scheduled') " +
+        'before insert or update of status, presentation_step, ' +
+        'red_registration_id, blue_registration_id, red_team_id, blue_team_id on public.matches ' +
+        "for each row when (new.presentation_step is not null and (new.status <> 'scheduled' " +
+        'or coalesce(new.red_registration_id, new.red_team_id) is null ' +
+        'or coalesce(new.blue_registration_id, new.blue_team_id) is null)) ' +
         'execute function public.matches_step_ends_with_the_wait();',
     );
     expect(functionStatement(sql, 'matches_step_ends_with_the_wait')).toContain(
@@ -64,7 +67,9 @@ describe('set_presentation_step', () => {
   it('locks the piste, then writes under its own conditions, then ends the other steps', () => {
     const steps = [
       'from public.lices where id = v_lice for no key update',
-      "where id = p_match and status = 'scheduled' and (p_step is null or locked_at is null)",
+      "where id = p_match and status = 'scheduled' and (p_step is null or (locked_at is null " +
+        'and coalesce(red_registration_id, red_team_id) is not null ' +
+        'and coalesce(blue_registration_id, blue_team_id) is not null))',
       'if not found then return false; end if;',
       'if p_step is not null and v_lice is not null then',
       'for no key update skip locked',

@@ -3,8 +3,8 @@ import { displayPresentationOf, presentableBoutOf, presentableInputOf } from './
 
 /**
  * Can this bout be presented now (ruling 1823)? By its Tournament's setting and its place
- * (`@myclash/types/presentation`), with both sides known and no lock. Anna Verdier meets Chloé
- * Marchand in the Longsword Open, a single elimination of 8.
+ * (`@myclash/types/presentation`), with both sides known, no lock, and an Event that is not over. Anna
+ * Verdier meets Chloé Marchand in the Longsword Open, a single elimination of 8.
  */
 
 type Row = Record<string, unknown>;
@@ -25,6 +25,13 @@ const FINAL: Row = {
 };
 const phase = (over: Row, from = 'finals') => ({
   phases: { ...(FINAL['phases'] as Row), ...over, tournaments: { presentation_from: from } },
+});
+/** The final's Event, in this status. */
+const event = (status: string) => ({
+  phases: {
+    ...(FINAL['phases'] as Row),
+    tournaments: { presentation_from: 'finals', events: { status } },
+  },
 });
 const answerOf = (over: Row = {}) => presentableBoutOf(presentableInputOf({ ...FINAL, ...over }));
 
@@ -63,6 +70,9 @@ describe('presentableBoutOf, from a bout as a read holds it', () => {
     ['a bout made by hand', { bracket_slots: null, ...phase({}, 'quarters') }, NO],
     ['the final, with the setting off', phase({}, 'off'), NO],
     ['the final, locked', { locked_at: '2026-12-26T16:00:00Z' }, NO],
+    ['the final of a running Event', event('running'), YES],
+    ['the final of a completed Event', event('completed'), NO],
+    ['the final of an archived Event', event('archived'), NO],
     ['the final, blue not known yet', { blue_registration_id: null }, NO],
     ['the final, red not known yet', { red_registration_id: null }, NO],
     [
@@ -91,8 +101,14 @@ describe('displayPresentationOf, what the TV is told', () => {
     });
   });
 
+  // "Stop" is refused once the Event is over: the TV must not stay in the presentation.
   it('no step for a bout that is no longer presentable, whatever the row holds', () => {
-    for (const over of [phase({}, 'off'), { locked_at: 'now' }, { red_registration_id: null }]) {
+    for (const over of [
+      phase({}, 'off'),
+      { locked_at: 'now' },
+      { red_registration_id: null },
+      event('completed'),
+    ]) {
       expect(displayPresentationOf({ ...FINAL, ...over })).toEqual({
         presentable: false,
         presentationStep: null,

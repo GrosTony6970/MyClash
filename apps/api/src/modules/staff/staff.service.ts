@@ -1551,8 +1551,8 @@ export class StaffService {
         //   - match_rules: the bout's own copy of its rules, the only source of its match format
         //     (the Tournament's may be partial, and moves on after the bout starts).
         //   - the team sides: a team's name, colour and logo (call 6).
-        //   - presentation_from and the slot's position: can the bout be presented (ruling 1823).
-        '*,lices(id,name,events(id,slug,name,status)),red:registrations!matches_red_registration_id_fkey(id,persons(given_name,family_name,club_id,clubs(name,logo_url),global_persons(photo_url))),blue:registrations!matches_blue_registration_id_fkey(id,persons(given_name,family_name,club_id,clubs(name,logo_url),global_persons(photo_url))),phases(type,config_json,tournaments(id,name,weapon,scoring_config_json,seat_weapons,armoury,presentation_from)),pools(id,name,sort_order),bracket_slots(round,position),swiss_rounds(round_number),match_rules(ruleset_code,ruleset_version,ruleset_config),' +
+        //   - presentation_from, the Event's status, the slot's position: can the bout be presented (1823).
+        '*,lices(id,name,events(id,slug,name,status)),red:registrations!matches_red_registration_id_fkey(id,persons(given_name,family_name,club_id,clubs(name,logo_url),global_persons(photo_url))),blue:registrations!matches_blue_registration_id_fkey(id,persons(given_name,family_name,club_id,clubs(name,logo_url),global_persons(photo_url))),phases(type,config_json,tournaments(id,name,weapon,scoring_config_json,seat_weapons,armoury,presentation_from,events(status))),pools(id,name,sort_order),bracket_slots(round,position),swiss_rounds(round_number),match_rules(ruleset_code,ruleset_version,ruleset_config),' +
           TEAM_SIDE_EMBEDS,
       )
       .eq('id', matchId)
@@ -1926,8 +1926,9 @@ export class StaffService {
         seat_weapons?: unknown;
         /** Read for the bout's own weapons (`teamsOf`); never sent on `tournament`. */
         armoury?: unknown;
-        /** Read for the bout's presentation; never sent on `tournament`. */
+        /** Read for the bout's presentation, both; never sent on `tournament`. */
         presentation_from?: unknown;
+        events?: unknown;
       };
     } | null;
     const pool = match['pools'] as {
@@ -2101,9 +2102,9 @@ function withEventKind(account: unknown): unknown {
  * A Tournament embed with its Armoury and its presentation setting left out: the TV payload's
  * `tournament` keeps its keys.
  */
-function tournamentOfDisplay<T extends { armoury?: unknown; presentation_from?: unknown }>(
-  tournament: T,
-): Omit<T, 'armoury' | 'presentation_from'> {
-  const { armoury: _stock, presentation_from: _setting, ...rest } = tournament;
+function tournamentOfDisplay<
+  T extends { armoury?: unknown; presentation_from?: unknown; events?: unknown },
+>(tournament: T): Omit<T, 'armoury' | 'presentation_from' | 'events'> {
+  const { armoury: _stock, presentation_from: _setting, events: _event, ...rest } = tournament;
   return rest;
 }

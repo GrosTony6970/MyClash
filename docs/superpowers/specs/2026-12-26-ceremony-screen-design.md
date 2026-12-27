@@ -167,7 +167,9 @@ presented".
 
 - **One rule, one owner (1829):** a bout whose status is not `scheduled` holds no step. A trigger on
   `matches` clears it, because the status has many writers (the clock, a late press, a forfeit, a reset).
-  A reset clears it too, since the bout was not `scheduled` before it.
+  A reset clears it too, since the bout was not `scheduled` before it. The same trigger clears it when a side goes
+  away (2026-12-27): a corrected semi-final empties the final, then fills it, and the presentation must not come back
+  with no press.
 - **One presentation on a piste (1843).** The press ends the others of its piste in the same write. The trigger that clears a started bout's step clears the piste's other steps too. A bout with no piste stands alone. No unique index: moving a bout to another piste must never fail because of a step. If two are left on one piste by such a move, the TV takes the one planned first.
 - **The press names the step it wants,** not "one more". Two tablets that press together land on one of the
   two steps, and a press sent twice changes nothing.
@@ -179,7 +181,8 @@ presented".
 - **The TV's own check:** it draws a step only when the bout's status is `scheduled`. The status and the step are on one row and come in one answer, so they agree. The clock is another request, which may fail alone: as soon as the TV reads a clock that runs, it draws the scoreboard, whatever the step.
 - **It is not in the audit log.** It is no part of the bout's record.
 - **The piste's TV finds the presented bout (1840)** with a read of its own: today's read stops at eight bouts, and the staff app's piste list uses it too and must not change.
-- **A change of the setting** to one that leaves a presented bout out ends that presentation at the TV's next read.
+- **A change of the setting** to one that leaves a presented bout out ends that presentation, and no other.
+- **An Event that is over** presents nothing: "Stop" is refused there, so the TV must not stay in a presentation.
 
 ### The content
 

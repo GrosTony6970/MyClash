@@ -18,7 +18,11 @@ const SIDES = {
 };
 const GRAND_FINAL = 8;
 
-function over(settings: Record<string, string>, bracketBout: Record<string, unknown> = {}) {
+function over(
+  settings: Record<string, string>,
+  bracketBout: Record<string, unknown> = {},
+  eventStatus = 'running',
+) {
   const seed = summarySeed();
   const rowsOf = (table: string) => (seed[table] as { rows: Record<string, unknown>[] }).rows;
   const db = mockSupabase({
@@ -32,6 +36,7 @@ function over(settings: Record<string, string>, bracketBout: Record<string, unkn
       rows: rowsOf('tournaments').map((row) => ({
         ...row,
         presentation_from: settings[row['id'] as string],
+        events: { status: eventStatus },
       })),
     },
     matches: {
@@ -73,6 +78,12 @@ describe('presentable, on the summary', () => {
     expect(await read()).toEqual(NONE);
   });
 
+  // The server refuses the press there: the pad shows no control that it would refuse.
+  it('is false once the Event is over', async () => {
+    const { read } = over({ t1: 'finals', t2: 'finals' }, {}, 'completed');
+    expect(await read()).toEqual(NONE);
+  });
+
   it('is read with the reads the summary already makes', async () => {
     const { db, read } = over({ t1: 'finals', t2: 'finals' });
 
@@ -85,7 +96,7 @@ describe('presentable, on the summary', () => {
     );
     expect(bouts).toContain('bracket_slots(round, position)');
     expect(selectsFor(db.from, 'tournaments')).toEqual([
-      'id, weapon, name, slug, scoring_config_json, blind_line_up, seat_weapons, armoury, presentation_from',
+      'id, weapon, name, slug, scoring_config_json, blind_line_up, seat_weapons, armoury, presentation_from, events(status)',
     ]);
   });
 });

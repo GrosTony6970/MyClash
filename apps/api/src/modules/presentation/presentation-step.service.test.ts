@@ -73,8 +73,8 @@ describe('the press', () => {
 
     expect(filtersFor(db.from, 'matches', 'eq')).toEqual([['id', 'm-1']]);
     expect(selectsFor(db.from, 'matches')).toEqual([
-      'red_registration_id,blue_registration_id,red_team_id,blue_team_id,' +
-        'phases!inner(type,config_json,tournaments!inner(presentation_from)),' +
+      'locked_at,red_registration_id,blue_registration_id,red_team_id,blue_team_id,' +
+        'phases!inner(type,config_json,tournaments!inner(presentation_from,events!inner(status))),' +
         'bracket_slots(round,position)',
     ]);
   });

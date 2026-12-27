@@ -4,7 +4,7 @@
  * nothing else would ever complete, completes with it, and its fighters get their results.
  */
 import { describe, expect, it, vi } from 'vitest';
-import { mockSupabase } from '../../common/testing/supabase-chain';
+import { filtersFor, mockSupabase } from '../../common/testing/supabase-chain';
 import { EventsService } from './events.service';
 
 const EVENT = 'e-open';
@@ -23,6 +23,7 @@ function setup(status: string) {
       ],
     },
     tournaments: { rows: [] },
+    matches: { rows: [] },
   });
   const order: string[] = [];
   const completion = {
@@ -46,7 +47,7 @@ function setup(status: string) {
     undefined,
     completion as never,
   );
-  return { service, completion, order };
+  return { db, service, completion, order };
 }
 
 describe('an Event saved as completed completes its open Tournaments (ruling 892)', () => {
@@ -57,6 +58,16 @@ describe('an Event saved as completed completes its open Tournaments (ruling 892
 
     expect(completion.completeOpenTournaments).toHaveBeenCalledWith(EVENT, { announce: true });
     expect(order).toEqual(['complete', 'recompute']);
+  });
+
+  // Nobody can press "Stop" there any more (`presentation-setting.ts`).
+  it('ends the presentations on its screens', async () => {
+    const { db, service } = setup('running');
+    await service.updateEvent(EVENT, { status: 'completed' }, 'u');
+    expect(filtersFor(db.from, 'matches', 'eq')).toContainEqual([
+      'phases.tournaments.event_id',
+      EVENT,
+    ]);
   });
 
   it('completes them silently when the Event goes straight from draft: old news (ruling 190)', async () => {

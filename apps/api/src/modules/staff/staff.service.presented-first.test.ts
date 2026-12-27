@@ -112,6 +112,7 @@ describe("the piste's TV and the presented bout", () => {
       'one the setting leaves out now',
       { ...withSetting('off'), bracket_slots: { round: 3, position: 1 } },
     ],
+    ['one of an Event that is over', withEvent('completed')],
     ['one of another piste', { lice_id: 'lice-2' }],
   ])('does not go to %s', async (_name, over) => {
     const { answer } = await board([...planned(1), presented(9, over)]);
@@ -133,7 +134,7 @@ describe("the piste's TV and the presented bout", () => {
     ]);
     expect(PRESENTED_MATCH_SELECT).toMatch(/^red_team_id,blue_team_id,/);
     expect(PRESENTED_MATCH_SELECT).toContain(
-      'phases!inner(type,config_json,tournaments!inner(id,name,weapon,status,scoring_config_json,presentation_from))',
+      'phases!inner(type,config_json,tournaments!inner(id,name,weapon,status,scoring_config_json,presentation_from,events(status)))',
     );
     expect(PRESENTED_MATCH_SELECT).toContain('bracket_slots(round,position)');
     expect(filtersFor(supabase.from, 'matches', 'eq').slice(1)).toEqual([
@@ -156,6 +157,11 @@ function withSetting(from: string) {
   return {
     phases: { ...phases, tournaments: { ...phases.tournaments, presentation_from: from } },
   };
+}
+
+function withEvent(status: string) {
+  const { phases } = presented(9);
+  return { phases: { ...phases, tournaments: { ...phases.tournaments, events: { status } } } };
 }
 
 describe("the staff app's reads of a piste, with a presented bout on it", () => {

@@ -6212,8 +6212,9 @@ answer stays: never a take-back AND a spar); and a pick while a profile is held 
 result. Scans refused for `already_asked`, `bad_event` or
 `not_on_fightbook` in a transaction of their own leave their code, and the same scanner then scans
 it: only committed transactions show this, because a savepoint's rollback would restore a burnt
-code. One race there is not FightBook's: two Saves of one Fighter's medals (0343), where the second
-waits on the person's row and its list stands alone. The probe refuses to run unless
+code. Three races there are not FightBook's: two Saves of one Fighter's medals (0343), where the second
+waits on the person's row and its list stands alone, and two of the big screen's presentation (0358,
+§29.2): two presses on one piste, and a Start during a press on another bout. The probe refuses to run unless
 `RACE_PROBE_DISPOSABLE=1` says the database may be thrown away.
 
 **Accepted race: a switch-off does not stop a pick that already read "FightBook on".** The pick
@@ -10737,23 +10738,27 @@ Tournament), `semis` or `quarters`. Each value holds the ones before it. `canBeP
 
 A Pool bout, a Swiss bout and a bout outside the bracket are never presented.
 
-- **Presentable now** (`presentableBoutOf`) adds what the bout's row says: both sides are known, and the bout
-  is not locked. The display payload, the pad's summary, the piste TV's read, the press and the public read all
+- **Presentable now** (`presentableBoutOf`) adds what the bout's row says: both sides are known, the bout is not
+  locked, and its Event is not over, because "Stop" is refused there. The display payload, the pad's summary, the piste TV's read, the press and the public read all
   ask it, so the pad and the TV cannot disagree.
 - **The setting** is on the Tournament tab of the settings, only for a format that ends with a bracket (§5.2a);
   the wizard does not have it. It is a column, not a rule: it moves no bout's copy of the rules, and it can
   change during the Event.
-- **A save that changes it ends every presentation of that Tournament** (`endPresentationsOnChange`), because
-  a TV hears the `matches` rows and not the Tournament's. A failure there is logged and does not refuse the save:
-  each TV asks the setting again at its next read.
+- **A save that changes it ends the presentations that the new choice leaves out**, and no other
+  (`endPresentationsOnChange`, which asks `presentableBoutOf`): from "Final" to "From the semi-finals" during the
+  final, the final stays on the screen. The save writes the bouts because a TV hears the `matches` rows and not the
+  Tournament's. A save that ends the Event does the same for its bouts. A failure there is logged and does not refuse
+  the save: each TV asks again at its next read. The nightly job that ends an Event writes no bout.
 
 ### 29.2 The step
 
 `matches.presentation_step` is 1 (red), 2 (blue), 3 (both), 4 (the comparison), or null: not presented.
 
-- **Only a bout that waits for its start holds a step** (ruling 1829). The trigger
-  `matches_step_ends_with_the_wait` clears the step of a bout whose status is not `scheduled`, whoever writes it:
-  the status has many writers. A reset, or a forfeit taken back, does not bring a step back.
+- **Only a bout that waits for its start, with both its sides, holds a step** (ruling 1829). The trigger
+  `matches_step_ends_with_the_wait` clears the step of a bout whose status is not `scheduled`, or that has lost a
+  side, whoever writes it: both have many writers. A reset, or a forfeit taken back, does not bring a step back. Nor
+  does a semi-final that is corrected: it empties the sides of the final, then fills them, and the referee presses again.
+  A side that is replaced in one write leaves the step, and the TV shows the new Fighter.
 - **One presentation on a piste at a time** (ruling 1843). The press ends the other presentations of its piste
   in the same write, and the trigger `matches_start_ends_piste_steps` ends them when a bout of the piste starts.
   There is no unique index, because moving a bout to another piste must not fail for a step. A bout with no piste
@@ -10764,9 +10769,10 @@ A Pool bout, a Swiss bout and a bout outside the bracket are never presented.
   setting) and `presentation_not_waiting` (the bout has started, or it is locked). Null is "Stop": it skips the
   first two and is taken on a locked bout too, or nobody could end that presentation.
 - **The write** is the Postgres function `set_presentation_step`, for the service role alone.
-  `pnpm db:presentation-probe` runs it and the two triggers in CI.
-- **The races.** The press against the Start of the same bout: the press writes only a bout still `scheduled`, so
-  a press that comes second is refused. Two presses on one piste: they wait on the piste's row, and the last one
+  `pnpm db:presentation-probe` runs it and the two triggers in CI, and `pnpm db:fightbook-race-probe` runs two of the
+  races below on two connections.
+- **The races.** The press against the Start of the same bout, or against the loss of a side: the press writes only a
+  bout still `scheduled` with both its sides, so a press that comes second is refused. Two presses on one piste: they wait on the piste's row, and the last one
   stays. A press on one bout against the Start of another: each skips a row that the other holds (`skip locked`)
   when it ends the piste's other steps, so the two never wait for each other.
 - The step is no part of the bout's record: it is not in the audit log, and a restored archive opens on none.

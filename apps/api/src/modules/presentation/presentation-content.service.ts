@@ -25,7 +25,7 @@ const sideEmbed = (side: 'red' | 'blue') =>
   `${side}:registrations!matches_${side}_registration_id_fkey(id,persons(given_name,family_name,hema_ratings_id,presentation_text,presentation_text_hidden,clubs(name,logo_url),global_persons(id,photo_url,hema_ratings_id,presentation_text,deleted_at,merged_into_id,account_deleted_at)))`;
 
 export const PRESENTATION_SELECT =
-  'id,status,locked_at,red_registration_id,blue_registration_id,red_team_id,blue_team_id,phases!inner(type,config_json,tournaments!inner(weapon,presentation_from)),bracket_slots(round,position),' +
+  'id,status,locked_at,red_registration_id,blue_registration_id,red_team_id,blue_team_id,phases!inner(type,config_json,tournaments!inner(weapon,presentation_from,events!inner(status))),bracket_slots(round,position),' +
   `${sideEmbed('red')},${sideEmbed('blue')},${TEAM_SIDE_EMBEDS}`;
 
 type BoutRow = Record<string, unknown> & {

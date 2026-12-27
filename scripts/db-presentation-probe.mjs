@@ -16,7 +16,9 @@
  *     and a forfeit before the start, end no other bout's;
  *   - a step written on a bout that is not waiting is not kept, whoever writes it, and a reset or a
  *     forfeit taken back brings none back;
- *   - a press on a started bout, a locked one or an unknown one answers false and changes nothing;
+ *   - a side that goes away takes the step with it, for good, and a side that is replaced does not;
+ *   - a press on a started bout, a locked one, one that waits for a side or an unknown one answers false
+ *     and changes nothing;
  *     "Stop" is taken on a locked bout, and ends its own bout's presentation only;
  *   - a bout with no piste stands alone; a bout moves to a piste that has a presentation;
  *   - the values of the step and of the setting, and the setting of a new Tournament;
@@ -46,15 +48,20 @@ if (!databaseUrl) {
 }
 
 const sql = postgres(databaseUrl, { max: 1 });
-const EXPECTED_CHECKS = 38;
+const EXPECTED_CHECKS = 52;
 
 const TOURNAMENT = id(30);
 const PHASE = id(31);
 const COPY = id(32);
+/** The Tournament of the two teams: one Tournament holds one kind of side. */
+const TEAMS = { tournament: id(33), phase: id(34), copy: id(35) };
 const PISTE_1 = id(41);
 const PISTE_2 = id(42);
-/** Two bouts on Piste 1, one on Piste 2, two with no piste. */
-const BOUT = { a: id(51), b: id(52), c: id(53), d: id(54), e: id(55) };
+/** Anna and Chloé are in every bout; Zoé takes Anna's place in one. Lyon and Dijon are two teams. */
+const [ANNA, CHLOE, ZOE] = [id(61), id(62), id(63)];
+const [LYON, DIJON] = [id(71), id(72)];
+/** Two bouts on Piste 1, one on Piste 2, two with no piste; `f` is the teams', with none either. */
+const BOUT = { a: id(51), b: id(52), c: id(53), d: id(54), e: id(55), f: id(56) };
 
 async function seed(tx) {
   await tx`INSERT INTO organizations (id, slug, name) VALUES (${id(20)}, 'presentation-probe-club', 'Presentation Probe Club')`;
@@ -63,9 +70,27 @@ async function seed(tx) {
   await tx`INSERT INTO lices (id, event_id, name) VALUES
     (${PISTE_1}, ${id(21)}, 'Piste 1'), (${PISTE_2}, ${id(21)}, 'Piste 2')`;
   await tx`INSERT INTO tournaments (id, event_id, slug, name) VALUES (${TOURNAMENT}, ${id(21)}, 'longsword', 'Longsword')`;
-  await tx`INSERT INTO phases (id, tournament_id, type) VALUES (${PHASE}, ${TOURNAMENT}, 'single_elim')`;
-  await tx`INSERT INTO match_rules (id, tournament_id, ruleset_code, ruleset_version, ruleset_config, scoring_config_json, digest)
-    VALUES (${COPY}, ${TOURNAMENT}, 'TF_v1', '1.1.0', '{}', '{}', 'presentation-probe')`;
+  await tx`INSERT INTO tournaments (id, event_id, slug, name, entrant_kind) VALUES (${TEAMS.tournament}, ${id(21)}, 'teams', 'Teams', 'team')`;
+  for (const [tournament, phase, copy] of [
+    [TOURNAMENT, PHASE, COPY],
+    [TEAMS.tournament, TEAMS.phase, TEAMS.copy],
+  ]) {
+    await tx`INSERT INTO phases (id, tournament_id, type) VALUES (${phase}, ${tournament}, 'single_elim')`;
+    await tx`INSERT INTO match_rules (id, tournament_id, ruleset_code, ruleset_version, ruleset_config, scoring_config_json, digest)
+      VALUES (${copy}, ${tournament}, 'TF_v1', '1.1.0', '{}', '{}', 'presentation-probe')`;
+  }
+  for (const [at, side] of [ANNA, CHLOE, ZOE].entries()) {
+    const person = id(65 + at);
+    await tx`INSERT INTO persons (id, event_id, given_name, family_name) VALUES (${person}, ${id(21)}, ${`Fighter ${at}`}, 'Probe')`;
+    await tx`INSERT INTO registrations (id, tournament_id, person_id) VALUES (${side}, ${TOURNAMENT}, ${person})`;
+  }
+  for (const [team, slug] of [
+    [LYON, 'lyon'],
+    [DIJON, 'dijon'],
+  ])
+    await tx`INSERT INTO teams (id, tournament_id, name, slug, size) VALUES (${team}, ${TEAMS.tournament}, ${slug}, ${slug}, 3)`;
+  await tx`INSERT INTO matches (id, phase_id, match_rules_id, status, red_team_id, blue_team_id)
+    VALUES (${BOUT.f}, ${TEAMS.phase}, ${TEAMS.copy}, 'scheduled', ${LYON}, ${DIJON})`;
   for (const [bout, piste] of [
     [BOUT.a, PISTE_1],
     [BOUT.b, PISTE_1],
@@ -73,8 +98,8 @@ async function seed(tx) {
     [BOUT.d, null],
     [BOUT.e, null],
   ])
-    await tx`INSERT INTO matches (id, phase_id, match_rules_id, lice_id, status)
-      VALUES (${bout}, ${PHASE}, ${COPY}, ${piste}, 'scheduled')`;
+    await tx`INSERT INTO matches (id, phase_id, match_rules_id, lice_id, status, red_registration_id, blue_registration_id)
+      VALUES (${bout}, ${PHASE}, ${COPY}, ${piste}, 'scheduled', ${ANNA}, ${CHLOE})`;
 }
 
 const press = async (q, bout, step) =>
@@ -88,12 +113,13 @@ const status = (q, bout, to) => q`UPDATE matches SET status = ${to} WHERE id = $
 
 /** The step of each bout, by its letter. */
 async function steps(q) {
-  const rows = await q`SELECT id, presentation_step AS step FROM matches WHERE phase_id = ${PHASE}`;
+  const rows =
+    await q`SELECT id, presentation_step AS step FROM matches WHERE phase_id IN (${PHASE}, ${TEAMS.phase})`;
   const byId = new Map(rows.map((row) => [row.id, row.step]));
   return Object.fromEntries(Object.entries(BOUT).map(([letter, bout]) => [letter, byId.get(bout)]));
 }
 
-const NONE = { a: null, b: null, c: null, d: null, e: null };
+const NONE = { a: null, b: null, c: null, d: null, e: null, f: null };
 
 async function pressing(tx) {
   await scenario(tx, async (q) => {
@@ -157,8 +183,8 @@ async function onlyAWaitingBoutHoldsAStep(tx) {
     });
   }
   await scenario(tx, async (q) => {
-    await q`INSERT INTO matches (id, phase_id, match_rules_id, status, presentation_step)
-      VALUES (${id(59)}, ${PHASE}, ${COPY}, 'running', 2)`;
+    await q`INSERT INTO matches (id, phase_id, match_rules_id, status, red_registration_id, blue_registration_id, presentation_step)
+      VALUES (${id(59)}, ${PHASE}, ${COPY}, 'running', ${ANNA}, ${CHLOE}, 2)`;
     const [row] = await q`SELECT presentation_step AS step FROM matches WHERE id = ${id(59)}`;
     check('nor on a bout made in play', row.step, null);
   });
@@ -173,6 +199,46 @@ async function onlyAWaitingBoutHoldsAStep(tx) {
       check(`a presented bout ${what}, holds none`, await steps(q), NONE);
     });
   }
+}
+
+/** The final is presented when a protest reopens the semi-final: its sides are emptied, then filled. */
+async function onlyABoutWithBothSidesHoldsAStep(tx) {
+  const sides = (q, write, bout = BOUT.a) => q`UPDATE matches SET ${q(write)} WHERE id = ${bout}`;
+  for (const [what, letter, column, side] of [
+    ['the red Fighter', 'a', 'red_registration_id', ANNA],
+    ['the blue Fighter', 'a', 'blue_registration_id', CHLOE],
+    ['the red team', 'f', 'red_team_id', LYON],
+    ['the blue team', 'f', 'blue_team_id', DIJON],
+  ]) {
+    await scenario(tx, async (q) => {
+      await press(q, BOUT[letter], 4);
+      check(`with ${what}, the bout holds its step`, await steps(q), { ...NONE, [letter]: 4 });
+      await sides(q, { [column]: null }, BOUT[letter]);
+      await sides(q, { [column]: side }, BOUT[letter]);
+      check(`${what} goes away and comes back: the step does not`, await steps(q), NONE);
+    });
+  }
+  await scenario(tx, async (q) => {
+    await press(q, BOUT.a, 4);
+    await sides(q, { red_registration_id: ZOE });
+    check('a Fighter who is replaced in one write leaves the step', await steps(q), {
+      ...NONE,
+      a: 4,
+    });
+  });
+  await scenario(tx, async (q) => {
+    await sides(q, { blue_registration_id: null });
+    await write(q, BOUT.a, 2);
+    check('a step written on a bout that waits for a side is not kept', await steps(q), NONE);
+  });
+  await scenario(tx, async (q) => {
+    await press(q, BOUT.b, 1);
+    await sides(q, { blue_registration_id: null });
+    check('a press on it is refused', await press(q, BOUT.a, 2), false);
+    check('and leaves the presentation of its piste', await steps(q), { ...NONE, b: 1 });
+    check('Stop on it is taken', await press(q, BOUT.a, null), true);
+    check('and ends no other either', await steps(q), { ...NONE, b: 1 });
+  });
 }
 
 async function refused(tx) {
@@ -257,6 +323,7 @@ try {
       await pressing(tx);
       await starting(tx);
       await onlyAWaitingBoutHoldsAStep(tx);
+      await onlyABoutWithBothSidesHoldsAStep(tx);
       await refused(tx);
       await pistes(tx);
       await values(tx);

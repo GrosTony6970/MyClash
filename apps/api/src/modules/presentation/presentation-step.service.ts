@@ -3,7 +3,7 @@ import { canBePresented, type PresentationStep } from '@myclash/types/presentati
 import { databaseFailed } from '../../common/database-failed';
 import { matchNotFound } from '../matches/pad-refusals';
 import { SupabaseService } from '../supabase/supabase.service';
-import { presentableInputOf } from './presentable-bout';
+import { PRESENTABLE_SELECT, presentableInputOf } from './presentable-bout';
 
 /** The codes of the refusals below, each a 409. The pad says them in the reader's language. */
 export const PRESENTATION_SIDE_MISSING = 'presentation_side_missing';
@@ -14,12 +14,14 @@ export const PRESENTATION_NOT_WAITING = 'presentation_not_waiting';
  * The table referee's press: the step of a bout's presentation on the big screen (rulings 1822, 1828).
  *
  * The press names the step it wants, so a press sent twice changes nothing. `set_presentation_step`
- * (0358) owns the rest in one write: the bout still waits for its start, it is not locked, and the
- * other presentation of its piste ends. Its `false` is the answer to a press that lost against a Start.
+ * (0358) owns the rest in one write: the bout still waits for its start with both its sides, it is not
+ * locked, and the other presentation of its piste ends. Its `false` is the answer to a press that lost
+ * against a Start.
  *
- * Two things are asked here, before it: both sides are known, and the Tournament's setting holds this
- * bout. THE RACE, accepted: either may change between this read and the write. The step is then on the
- * row, and no TV draws it: `displayPresentationOf` asks both again at each read.
+ * Two things are asked here, before it: both sides are known, which has a word of its own for the pad,
+ * and the Tournament's setting holds this bout. THE RACE, accepted: the setting may change between this
+ * read and the write. The step is then on the row, and no TV draws it: `displayPresentationOf` asks the
+ * setting again at each read.
  */
 @Injectable()
 export class PresentationStepService {
@@ -48,9 +50,7 @@ export class PresentationStepService {
   private async assertOffered(matchId: string): Promise<void> {
     const { data, error } = await this.supabase.service
       .from('matches')
-      .select(
-        'red_registration_id,blue_registration_id,red_team_id,blue_team_id,phases!inner(type,config_json,tournaments!inner(presentation_from)),bracket_slots(round,position)',
-      )
+      .select(PRESENTABLE_SELECT)
       .eq('id', matchId)
       .maybeSingle();
     if (error) throw databaseFailed('the read of matches', error);

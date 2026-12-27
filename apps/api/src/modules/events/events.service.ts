@@ -152,7 +152,7 @@ import {
   type EntrantKind,
 } from './tournament-kind';
 import { seatWeaponsColumnOf } from './seat-weapons';
-import { endPresentationsOnChange } from './presentation-setting';
+import { endPresentationsOfOverEvent, endPresentationsOnChange } from './presentation-setting';
 import { armouryColumnOf, armouryWriteRefusal, assertOneWeaponSource } from './armoury-stock';
 import { assertTeamRulesFit } from '../teams/composition/rules-fit';
 import { compositionCountsOf } from '../teams/composition/composition-counts';
@@ -972,6 +972,7 @@ export class EventsService {
     next: string | undefined,
     firstPublish: boolean,
   ): Promise<void> {
+    await endPresentationsOfOverEvent(this.supabase.service, eventId, next, this.logger);
     if (!isLive(next)) return;
     if (firstPublish) await this.announceFirstPublish(eventId);
     if (before.status === 'draft') await this.resendLockMessages(eventId, null);

@@ -5,6 +5,7 @@ import {
   type EmbedNode,
   embedsFromSelect,
 } from '../../common/testing/supabase-select-parse';
+import { PRESENTABLE_SELECT } from '../presentation/presentable-bout';
 import { PRESENTATION_SELECT } from '../presentation/presentation-content.service';
 import { LICE_MATCH_SELECT } from '../staff/lice-matches';
 import { PRESENTED_MATCH_SELECT } from '../staff/presented-bout';
@@ -34,6 +35,7 @@ const BOUT_SELECTS = {
   ROUND_CONTEXT_SELECT,
   LICE_MATCH_SELECT,
   PRESENTED_MATCH_SELECT,
+  PRESENTABLE_SELECT,
   PRESENTATION_SELECT,
   ROUND_SELECT,
   BOUT_COLUMNS,
@@ -94,7 +96,12 @@ describe('the columns of a bout read', () => {
   /** What says whether a bout can be presented sits inside these embeds: read, not skipped. */
   it.each([
     ['PRESENTED_MATCH_SELECT', 'tournaments', 'presentation_from'],
+    ['PRESENTED_MATCH_SELECT', 'events', 'status'],
     ['PRESENTED_MATCH_SELECT', 'bracket_slots', 'position'],
+    ['PRESENTABLE_SELECT', 'tournaments', 'presentation_from'],
+    ['PRESENTABLE_SELECT', 'events', 'status'],
+    ['PRESENTABLE_SELECT', 'bracket_slots', 'position'],
+    ['PRESENTATION_SELECT', 'events', 'status'],
     ['PRESENTATION_SELECT', 'tournaments', 'presentation_from'],
     ['PRESENTATION_SELECT', 'global_persons', 'presentation_text'],
     ['ROUND_SELECT', 'bracket_slots', 'position'],

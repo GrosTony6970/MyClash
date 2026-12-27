@@ -67,7 +67,7 @@ them:
 | `db-merge-probe.mjs`          | `pnpm db:merge-probe`          | `merge_fighters`, `revert_fighter_merge`, a Fighter's saved lists     |
 | `db-presentation-probe.mjs`   | `pnpm db:presentation-probe`   | The step of a bout's presentation: the press and the two triggers     |
 | `db-fightbook-probe.mjs`      | `pnpm db:fightbook-probe`      | The FightBook functions, one call after another                       |
-| `db-fightbook-race-probe.mjs` | `pnpm db:fightbook-race-probe` | Two FightBook calls, or two Saves of one Fighter, at once             |
+| `db-fightbook-race-probe.mjs` | `pnpm db:fightbook-race-probe` | Two FightBook calls, two Saves of one Fighter or two presses, at once |
 | `db-cascade-probe.mjs`        | `pnpm db:cascade-probe`        | Deleting an Event, a Tournament, a phase or a club, on committed rows |
 
 ## Scripts other tools call

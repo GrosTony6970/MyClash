@@ -126,7 +126,7 @@ Before a final, the table referee presents the two sides from the scoring pad ([
 - **The clock is heard apart.** When it runs while the bout's own read fails, the step goes, and the error screen shows until the next good read.
 - **The tablet is off the network and the table starts the bout:** the TV cannot know, and keeps the step until the tablet is back (ruling 1844).
 
-**When the scoreboard comes back:** at the Start of the bout, at any step; at "Stop"; when another bout of the piste is presented or starts; when the organiser changes the Tournament's setting; and when the bout is locked or loses a side. No step ends by itself with time (ruling 1841).
+**When the scoreboard comes back:** at the Start of the bout, at any step; at "Stop"; when another bout of the piste is presented or starts; when the organiser changes the Tournament's setting to one that leaves this bout out; when the bout is locked or loses a side (a semi-final that is corrected takes it off, and the referee presses again); and when the Event is over. No step ends by itself with time (ruling 1841).
 
 **The piste's screen goes to the presented bout**, also when another one is planned before it (ruling 1840). A bout in play comes first, and a bout that has just ended keeps its result card for its seconds. After "Stop" the screen goes back to the bout that is planned first.
 

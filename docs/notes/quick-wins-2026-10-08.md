@@ -4513,8 +4513,7 @@ call); `docs/ARCHITECTURE.md` §29 says what the code does now. The block 1822 t
 
 What the table does not say, settled while it was built:
 
-- **1823.** A save that changes the setting ends every presentation of that Tournament at once, also when the
-  new choice still holds the bout.
+- **1823.** A save that changes the setting ends the presentations that the new choice leaves out, and no other.
 - **1824.** "VS" is a word of its own, "VS" in both languages: the bout page's word is "contre" in French.
 - **1825.** "Not me?", which unlinks an account from its profile, clears the profile's text. The bio stays.
 - **1826.** The final rankings of decided Tournaments and the HEMA Ratings ranks are kept for ten minutes for

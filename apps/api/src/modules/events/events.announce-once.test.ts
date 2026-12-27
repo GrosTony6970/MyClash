@@ -35,6 +35,7 @@ function setup(status: string, firstPublishedAt: string | null, kind = 'standard
       ],
     },
     tournaments: { rows: [] },
+    matches: { rows: [] },
   });
   const notificationEvents = {
     lockedDutiesPublished: vi.fn(),

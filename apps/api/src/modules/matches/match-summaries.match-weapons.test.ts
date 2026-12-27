@@ -73,7 +73,7 @@ describe("the bout's own weapons on the summary", () => {
     const summaries = await read();
     expect('matchWeapons' in summaries.get('pool')!).toBe(false);
     expect(selectsFor(db.from, 'tournaments')).toEqual([
-      'id, weapon, name, slug, scoring_config_json, blind_line_up, seat_weapons, armoury, presentation_from',
+      'id, weapon, name, slug, scoring_config_json, blind_line_up, seat_weapons, armoury, presentation_from, events(status)',
     ]);
     // The summary's reads before the Armoury, as literals (`match-summaries.seat-weapons.test.ts`).
     expect(tablesOf(db)).toEqual({
@@ -100,7 +100,7 @@ describe("the bout's own weapons on the summary", () => {
     expect('matchWeapons' in summaries.get('bracket')!).toBe(false);
     // The double answers the seeded row whatever the select names: only the literal goes red.
     expect(selectsFor(db.from, 'tournaments')).toEqual([
-      'id, weapon, name, slug, scoring_config_json, blind_line_up, seat_weapons, armoury, presentation_from',
+      'id, weapon, name, slug, scoring_config_json, blind_line_up, seat_weapons, armoury, presentation_from, events(status)',
     ]);
     // Paged by id: the page that comes back short ends it, so the read asks twice, one select.
     expect([...new Set(selectsFor(db.from, 'match_weapons'))]).toEqual([MATCH_WEAPONS_SELECT]);
