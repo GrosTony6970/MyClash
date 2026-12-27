@@ -27,11 +27,12 @@ vi.mock('@myclash/api-client', async (importOriginal) => ({
   apiRequest: vi.fn(),
 }));
 vi.mock('./WorkshopScheduleBoard', () => ({ WorkshopScheduleBoard: () => null }));
+const STAGE_LOGO = 'Stage logo';
 // The cropper draws on a canvas, which jsdom has not: its result is handed over by a button.
 vi.mock('./WorkshopLogoField', () => ({
   WorkshopLogoField: ({ onStage }: { onStage: (blob: Blob, url: string) => void }) => (
     <button type="button" onClick={() => onStage(new Blob(['x']), 'blob:logo')}>
-      Stage logo
+      {STAGE_LOGO}
     </button>
   ),
 }));
@@ -76,7 +77,7 @@ describe('a refused logo', () => {
     const start = box('[aria-label="Start time"]');
     await act(async () => type(start, '10:00'));
     await act(async () => start.dispatchEvent(new FocusEvent('focusout', { bubbles: true })));
-    await press('Stage logo');
+    await press(STAGE_LOGO);
     await press('Create');
     const first = page.writes();
     expect(first).toEqual([

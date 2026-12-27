@@ -1479,6 +1479,7 @@ export default function WorkshopsAdminPage() {
                 type="number"
                 value={form.capacity}
                 min={1}
+                aria-label={t('organizer.workshopsPage.capacityLabel')}
                 placeholder={t('organizer.workshopsPage.noLimit')}
                 onChange={(e) =>
                   setForm((f) => ({ ...f, capacity: capacityTyped(e.target.value) }))
