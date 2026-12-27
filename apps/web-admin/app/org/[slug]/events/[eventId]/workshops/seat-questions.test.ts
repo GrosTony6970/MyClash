@@ -34,7 +34,7 @@ describe('overCapacityQuestion', () => {
 
   it('asks for a full session only, in both languages', () => {
     expect(overCapacityQuestion(refused('workshop_session_full'), 'Zoe', t)?.description).toBe(
-      '13 of 12 seats of this session are taken. Zoe gets one more, and is told.',
+      '13 of 12 seats of this session are taken. Zoe gets one more.',
     );
     expect(overCapacityQuestion(refused('workshop_session_full'), 'Zoe', fr)?.title).toBe(
       'Ajouter une place pour Zoe ?',

@@ -155,6 +155,8 @@ export type SentCall<F> = { ok: true; id?: string } | { ok: false; failure: F };
  * Send the calls one after the other, and write each created session's id into its line at once.
  * A save that fails half-way keeps the form open with those ids, so saving again updates the
  * sessions already created instead of creating them twice: a creation is no longer an upsert.
+ * The venue goes in too: a line with none was created in the Workshop's (ruling 525), and read as
+ * "no venue" by the next save, it would take the session out of it.
  */
 export async function applySessionEdits<F>(
   calls: readonly SessionCall[],
@@ -165,7 +167,13 @@ export async function applySessionEdits<F>(
   for (const call of calls) {
     const sent = await send(call);
     if (!sent.ok) return { lines: next, failure: sent.failure };
-    if (call.method === 'POST' && sent.id) next[call.line] = { ...next[call.line]!, id: sent.id };
+    if (call.method === 'POST' && sent.id) {
+      next[call.line] = {
+        ...next[call.line]!,
+        id: sent.id,
+        venueId: call.body.venueId ?? '',
+      };
+    }
   }
   return { lines: next, failure: null };
 }

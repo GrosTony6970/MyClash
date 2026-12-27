@@ -192,6 +192,13 @@ test('a hand that shakes on the edge changes nothing', async ({ page }) => {
   expect(saves()).toEqual([]);
 });
 
+test('a break under a session keeps its own buttons', async ({ page }) => {
+  await openBoard(page, [{ ...PAUSE, startTime: '09:15', endTime: '09:45' }]);
+  await page.getByText('Pause', { exact: true }).last().hover();
+  await page.getByRole('button', { name: 'Edit block' }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+});
+
 test('an edge pulled into a break can be pulled back', async ({ page }) => {
   const { saves, card } = await openBoard(page, [{ ...PAUSE, startTime: '09:45' }]);
   const box = (await card('Dagger').boundingBox())!;

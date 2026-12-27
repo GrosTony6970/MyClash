@@ -821,6 +821,9 @@ export function WorkshopScheduleBoard({
                           // A cancelled card is struck through and stays put (rulings 526, 528).
                           const fixed = readOnly || bl.cancelled;
                           const struck = bl.cancelled ? 'line-through' : '';
+                          // Over a break the edges alone are above its bar: under it they could
+                          // not be pulled, and a whole card would hide the bar's own buttons.
+                          const grip = overBreak ? 'z-20' : '';
                           return (
                             <div
                               key={bl.sessionId}
@@ -862,7 +865,9 @@ export function WorkshopScheduleBoard({
                                     ].join('\n')
                               }
                               className={[
-                                'group absolute overflow-hidden rounded-md border px-1.5 py-1 shadow-sm hover:brightness-95',
+                                'group absolute overflow-hidden rounded-md border px-1.5 py-1 shadow-sm',
+                                // A filter would hold the edges down with the card, under the bar.
+                                overBreak ? '' : 'hover:brightness-95',
                                 // A live and a cancelled card in one room and hour: side by side (552).
                                 bl.lane === 'start'
                                   ? 'left-0.5 right-1/2'
@@ -871,8 +876,7 @@ export function WorkshopScheduleBoard({
                                     : 'left-0.5 right-0.5',
                                 fixed ? '' : 'cursor-grab',
                                 // While resized it may cross a cancelled card at full width: on top.
-                                // Over a break too: under its bar, the edge could not be pulled back.
-                                r || overBreak ? 'z-20' : '',
+                                r ? 'z-20' : '',
                                 // Cancelled: neutral grey at full ink, struck through. It was the
                                 // colour at 60%, under 3:1 (known-deviations D29).
                                 conflict
@@ -914,7 +918,7 @@ export function WorkshopScheduleBoard({
                                       curEnd: bl.endSlot,
                                     });
                                   }}
-                                  className="absolute left-0 right-0 top-0 h-1.5 touch-none cursor-ns-resize bg-black/15"
+                                  className={`absolute left-0 right-0 top-0 h-1.5 touch-none cursor-ns-resize bg-black/15 ${grip}`}
                                 />
                               )}
                               {bl.cancelled && (
@@ -959,7 +963,7 @@ export function WorkshopScheduleBoard({
                                       curEnd: bl.endSlot,
                                     });
                                   }}
-                                  className="absolute bottom-0 left-0 right-0 h-1.5 touch-none cursor-ns-resize bg-black/15"
+                                  className={`absolute bottom-0 left-0 right-0 h-1.5 touch-none cursor-ns-resize bg-black/15 ${grip}`}
                                 />
                               )}
                             </div>

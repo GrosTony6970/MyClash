@@ -219,4 +219,22 @@ describe('a save that fails half-way, saved again', () => {
     await applySessionEdits(sessionEdits(first.lines, [], TZ, 90, ''), first.lines, send);
     expect(posted).toEqual(['2027-06-07']);
   });
+
+  it("leaves a session in the Workshop's venue it was created in, at the next save", async () => {
+    const line: SessionLine = { ...blankLine(''), day: '2027-06-06', start: '14:00' };
+    const { lines } = await applySessionEdits(
+      sessionEdits([line], [], TZ, 90, 'v-hall'),
+      [line],
+      async () => ({ ok: true as const, id: 's-sunday' }),
+    );
+    const saved: ExistingSession = {
+      id: 's-sunday',
+      startsAt: '2027-06-06T12:00:00.000Z',
+      endsAt: '2027-06-06T13:30:00.000Z',
+      venueId: 'v-hall',
+      areaId: null,
+    };
+    // The logo was refused, the list has reloaded, and the organiser presses Save again.
+    expect(sessionEdits(lines, [saved], TZ, 90, 'v-hall')).toEqual([]);
+  });
 });
