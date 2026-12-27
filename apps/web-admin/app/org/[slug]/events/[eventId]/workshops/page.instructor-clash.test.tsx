@@ -26,7 +26,10 @@ vi.mock('@myclash/api-client', async (importOriginal) => ({
   apiRequest: vi.fn(),
 }));
 
-const PAUL = { globalPersonId: 'gp-paul', displayName: 'Paul' };
+const PAUL: { globalPersonId: string | null; displayName: string } = {
+  globalPersonId: 'gp-paul',
+  displayName: 'Paul',
+};
 const MARIE = { globalPersonId: 'gp-marie', displayName: 'Marie' };
 
 /** One session on 3 May (Paris = UTC+2), in the venue given. */
@@ -164,6 +167,26 @@ describe('an instructor busy elsewhere at the same time', () => {
     expect(document.body.textContent).not.toContain(UNCHECKED);
     expect(document.body.textContent).not.toContain('Checking when the instructors fight');
     expect(document.body.querySelectorAll('[draggable="true"]').length).toBeGreaterThan(0);
+  });
+
+  // Zoé was added by name only: she could teach and referee at one time, and no card would turn red.
+  it('names the instructors nobody can check, once each', async () => {
+    const zoe = { globalPersonId: null, displayName: 'Zoé' };
+    const workshops = READS['/api/v1/events/ev1/workshops'] as unknown[];
+    await openBoard({
+      ...READS,
+      '/api/v1/events/ev1/workshops': [
+        ...workshops,
+        workshop('w-4', 'Messer', zoe, '14:00', '15:00', 'Hall'),
+        workshop('w-5', 'Sabre', zoe, '15:00', '16:00', 'Hall'),
+      ],
+    });
+    expect(document.body.textContent).toContain('because they have no MyClash profile: Zoé.');
+  });
+
+  it('says nothing of it when each instructor has a profile', async () => {
+    await openBoard(READS);
+    expect(document.body.textContent).not.toContain('no MyClash profile');
   });
 
   it('says the fights and refereeing were not checked when they cannot be read', async () => {

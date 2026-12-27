@@ -28,7 +28,7 @@ vi.mock('@myclash/api-client', async (importOriginal) => ({
 }));
 
 const NOTICE =
-  'MyClash cannot check these Fighters: a seat may have no name, or a member no MyClash profile';
+  'MyClash cannot check these Fighters: a seat may have no name, or a person no MyClash profile';
 
 const refereeDraft = (id: string, summary: string, uncheckedFighters?: true) => ({
   id,

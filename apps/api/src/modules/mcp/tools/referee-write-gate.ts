@@ -241,7 +241,7 @@ export function impossibleRefusal(
 
 /**
  * A swap the checker allows: its level, each Discouraged reason with its words, and whether the
- * bout's unit holds a team rule 8 cannot fully see (the board's `uncheckedFighters`, ruling 1126).
+ * bout's unit holds somebody rule 8 cannot see (the board's `uncheckedFighters`, ruling 1126).
  */
 export interface SwapVerdict {
   level: 'fine' | 'discouraged';
@@ -249,7 +249,7 @@ export interface SwapVerdict {
   uncheckedFighters: boolean;
 }
 
-/** What the referee screens say of a team MyClash cannot fully check, in English. */
+/** What the referee screens say of Fighters MyClash cannot check, in English. */
 export const uncheckedFightersWords = (): string =>
   english('organizer.refereesPage.uncheckedFighters');
 
@@ -260,8 +260,8 @@ export const uncheckedFightersWords = (): string =>
 export function uncheckedFightersNotice(match: WriteMatch, person: WritePerson): string {
   const where = match.poolNumber === null ? `on ${match.code}` : `in Pool ${match.poolNumber}`;
   return (
-    `${uncheckedFightersWords()} (teams ${where}). If ` +
-    `${person.displayName} fights for one of them, MyClash cannot see it. This notice blocks ` +
+    `${uncheckedFightersWords()} (${where}). If ` +
+    `${person.displayName} is one of them, MyClash cannot see it. This notice blocks ` +
     'nothing.'
   );
 }

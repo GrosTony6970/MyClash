@@ -119,7 +119,10 @@ describe('teamMemberPersonsOf', () => {
 });
 
 describe('flagUncheckedUnits', () => {
-  const unchecked = new Set(['team-paris']);
+  const unchecked = {
+    teamIds: new Set(['team-paris']),
+    registrationIds: new Set(['reg-eve']),
+  };
 
   it('marks a Pool with an unchecked team on a seat, and not a Pool of checked teams', () => {
     const [paris, lyon] = flagUncheckedUnits(
@@ -145,7 +148,21 @@ describe('flagUncheckedUnits', () => {
     expect(lyon).not.toHaveProperty('uncheckedFighters');
   });
 
-  it('leaves a unit of Fighters as it is', () => {
+  // Eve was entered by an import that made her no profile: MyClash cannot see that she also referees.
+  it('marks a Pool, and a bout, of a Fighter with no Global Person', () => {
+    const eve = { ...seat('reg-eve', 'individual'), personId: null };
+    const fought = { ...bout('sw-1', null, null), blueRegistrationId: 'reg-eve' };
+    const marked = flagUncheckedUnits(
+      [
+        unit('pool-a', { members: [seat('reg-anna', 'individual'), eve] }),
+        unit('match-sw1', { kind: 'swiss', matches: [fought] }),
+      ],
+      unchecked,
+    );
+    expect(marked.map((u) => u.uncheckedFighters)).toEqual([true, true]);
+  });
+
+  it('leaves a unit of known Fighters as it is', () => {
     const open = unit('pool-a', { members: [seat('reg-anna', 'individual')] });
     expect(flagUncheckedUnits([open], unchecked)).toEqual([open]);
   });

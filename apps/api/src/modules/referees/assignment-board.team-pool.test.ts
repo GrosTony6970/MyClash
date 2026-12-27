@@ -312,6 +312,25 @@ describe('the referee board — the members of a team (rule 8 by member, ruling 
     expect(rows.pools.find((p) => p.id === 'match-tb-1')?.uncheckedFighters).toBe(true);
   });
 
+  // Ben's Person is linked to no Global Person: nothing would stop him from refereeing his own bout.
+  it('marks the bracket bout of a Fighter MyClash knows no profile of', async () => {
+    const entered = (id: string, globalPersonId: string | null) => ({
+      id,
+      person_id: `p-${id}`,
+      tournament_id: 't-open',
+      status: 'registered',
+      persons: { global_person_id: globalPersonId },
+    });
+    const { service } = makeService({
+      ...seedWith(PARIS_LINKED),
+      registrations: { rows: [entered('reg-anna', 'g-anna'), entered('reg-ben', null)] },
+    });
+
+    const rows = await boardRows(service);
+
+    expect(rows.pools.filter((p) => p.uncheckedFighters).map((p) => p.id)).toContain('match-ob-1');
+  });
+
   it('marks nothing when every team is named and linked', async () => {
     const { service } = makeService(seedWith(PARIS_LINKED));
 

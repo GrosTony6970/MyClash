@@ -73,17 +73,31 @@ export function teamIdsOf(unit: {
   return [...ids];
 }
 
+/** The Registrations a unit holds with no Global Person: on its seats, and on its bouts' sides. */
+function holdsUnknownFighter(
+  unit: AssignmentBoardPool,
+  unknownRegistrationIds: ReadonlySet<string>,
+): boolean {
+  if (unit.members.some((seat) => seat.kind !== 'team' && seat.personId === null)) return true;
+  return unit.matches.some((bout) =>
+    [bout.redRegistrationId, bout.blueRegistrationId].some(
+      (id) => id !== null && unknownRegistrationIds.has(id),
+    ),
+  );
+}
+
 /**
- * The units, each marked `uncheckedFighters` when it holds a team rule 8 cannot fully see: a Pool
- * by a team on a seat, a bracket bout by a team on a side. A unit of checked teams only, or of
- * Fighters only, is left as it is.
+ * The units, each marked `uncheckedFighters` when rule 8 cannot see all who fight in it: a team not
+ * fully known, or a Fighter whose Person is linked to no Global Person. A Pool is read by its seats, a
+ * Swiss round and a bracket bout by their sides.
  */
 export function flagUncheckedUnits(
   units: readonly AssignmentBoardPool[],
-  uncheckedTeamIds: ReadonlySet<string>,
+  unchecked: { teamIds: ReadonlySet<string>; registrationIds: ReadonlySet<string> },
 ): AssignmentBoardPool[] {
   return units.map((unit) =>
-    teamIdsOf(unit).some((id) => uncheckedTeamIds.has(id))
+    teamIdsOf(unit).some((id) => unchecked.teamIds.has(id)) ||
+    holdsUnknownFighter(unit, unchecked.registrationIds)
       ? { ...unit, uncheckedFighters: true as const }
       : unit,
   );

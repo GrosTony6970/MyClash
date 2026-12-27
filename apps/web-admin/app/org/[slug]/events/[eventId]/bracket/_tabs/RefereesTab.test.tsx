@@ -119,7 +119,7 @@ describe('a bracket bout card', () => {
 /** Slice 1c-2a, call 9: the board marks a bout whose team rule 8 cannot check; the card says so. */
 describe('a bracket bout card of a team that cannot be checked', () => {
   const NOTICE =
-    'MyClash cannot check these Fighters: a seat may have no name, or a member no MyClash profile';
+    'MyClash cannot check these Fighters: a seat may have no name, or a person no MyClash profile';
 
   it('shows the notice on the bout the board flags, and on no other', async () => {
     await render([

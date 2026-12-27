@@ -97,9 +97,9 @@ export const TOURNAMENT_DRAFT_END =
   ' The `confirmation` is good for ten minutes, for the same person and app.' +
   REPLACED_PER_TOURNAMENT;
 
-/** The notice of a draft whose Pool holds a team MyClash cannot fully check: a person's is a swap's. */
+/** The notice of a draft whose Pool holds Fighters MyClash cannot check: a person's is a swap's. */
 const UNCHECKED_NOTICE =
-  `${uncheckedFightersWords()}. If a referee fights for one of them, MyClash cannot see it. This notice ` +
+  `${uncheckedFightersWords()}. If a referee is one of them, MyClash cannot see it. This notice ` +
   'blocks nothing.';
 
 /** The Event's organisation, for the admin bar. */

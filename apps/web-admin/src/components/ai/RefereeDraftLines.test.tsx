@@ -247,7 +247,7 @@ describe('the words of a plan of auto-assign', () => {
       'a Pool or a bout whose name cannot be shown, no time yet',
       'Centre: nobody found. Fights at the same time, Needs rest after another duty',
       'a role whose name cannot be shown: Marc Roux',
-      'MyClash cannot check these Fighters: a seat may have no name, or a member no MyClash profile',
+      'MyClash cannot check these Fighters: a seat may have no name, or a person no MyClash profile',
       '12 other Pools, rounds and bouts stay as they are',
       '1 assignment made by hand stays',
       '2 Pools, rounds and bouts have started and are left alone',

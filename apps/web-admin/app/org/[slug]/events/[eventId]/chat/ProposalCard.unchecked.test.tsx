@@ -11,7 +11,7 @@ import { ProposalCard, type ChatProposal } from './ProposalCard';
  * note blocks nothing: Confirm stays.
  */
 const NOTICE =
-  'MyClash cannot check these Fighters: a seat may have no name, or a member no MyClash profile';
+  'MyClash cannot check these Fighters: a seat may have no name, or a person no MyClash profile';
 
 const refereeProposal = (uncheckedFighters?: true): ChatProposal => ({
   id: 'd-1',

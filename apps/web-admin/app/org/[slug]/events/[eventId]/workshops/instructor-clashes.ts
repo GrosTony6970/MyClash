@@ -11,7 +11,8 @@
  *
  * A session counts when it is not cancelled, over `sessionWindowMs`: the window the referee
  * checker reads too (ADR-016), so the two boards agree. Times are half-open, so 10:00-11:00 does not clash with 11:00-12:00. A session with
- * no venue has no card, but it still teaches at its time.
+ * no venue has no card, but it still teaches at its time. An instructor with no profile is not checked,
+ * and the board says so (`unknownInstructors`; hard rule 8).
  *
  * Pure: no React, no DOM.
  */
@@ -126,6 +127,20 @@ export function instructorClashes(
   addTeachingClashes(sessions, out);
   addBusyClashes(sessions, busy, words, out);
   return out;
+}
+
+/**
+ * The instructors of a session to come on the board whom MyClash cannot check: added by name, with no
+ * profile to find their fights and duties by. Each name once.
+ */
+export function unknownInstructors(workshops: ReadonlyArray<ClashWorkshop>): string[] {
+  const taught = workshops.filter((w) =>
+    w.sessions.some((s) => !isCancelledSession(s) && sessionWindowMs(s) !== null),
+  );
+  const names = taught.flatMap((w) =>
+    w.instructors.flatMap((i) => (i.globalPersonId ? [] : [i.displayName])),
+  );
+  return [...new Set(names)];
 }
 
 /** The instructors the board needs busy times for: a change re-reads them. */

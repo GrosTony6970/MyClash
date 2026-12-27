@@ -2478,7 +2478,7 @@ export const organizer = {
       teamMayMoveReferees:
         "{team} : si une personne qui arrive ou change de place devait arbitrer à l'heure d'un combat de cette équipe, MyClash lui retire cet arbitrage",
       teamNotFullyChecked:
-        "{team} : MyClash ne peut pas vérifier toute l'équipe face aux arbitres (une place vide, ou un membre sans profil MyClash). Cela ne bloque rien.",
+        "{team} : MyClash ne peut pas vérifier toute l'équipe face aux arbitres (une place vide, ou une personne sans profil MyClash). Cela ne bloque rien.",
       deleteTeam: "Supprimer l'équipe {team} de {tournament}. C'est définitif.",
       deleteTeamMembers:
         "Dans l'équipe : {names}. Ces personnes restent à l'événement, sans équipe dans ce tournoi.",
@@ -3905,6 +3905,8 @@ export const organizer = {
       busyUnchecked: "Les combats et l'arbitrage des instructeurs n'ont pas pu être vérifiés.",
       busyChecking: "Vérification des combats et de l'arbitrage des instructeurs…",
       unscheduleAria: 'Déprogrammer',
+      unknownInstructors:
+        "MyClash ne peut pas vérifier quand ces instructeurs combattent ou arbitrent, car ils n'ont pas de profil MyClash : {names}.",
       deleteBlockAria: 'Supprimer le bloc',
       editBlockAria: 'Modifier le bloc',
       editShort: 'modifier',
@@ -5258,7 +5260,7 @@ export const organizer = {
     fightersSection: 'Combattants',
     teamsSection: 'Équipes',
     uncheckedFighters:
-      'MyClash ne peut pas vérifier ces combattants : une place peut être sans nom, ou un membre sans profil MyClash',
+      'MyClash ne peut pas vérifier ces combattants : une place peut être sans nom, ou une personne sans profil MyClash',
     previewAutoAssign: 'Lancer le calcul',
     previewingState: 'Calcul…',
     previewFailed: "Impossible de calculer la proposition d'affectation.",

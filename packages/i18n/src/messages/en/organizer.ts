@@ -3956,6 +3956,8 @@ export const organizer = {
       refereesClash: '{name} referees {against} at this time',
       fightsClash: '{name} fights in {against} at this time',
       busyUnchecked: 'Fights and refereeing could not be checked for the instructors.',
+      unknownInstructors:
+        'MyClash cannot check when these instructors fight or referee, because they have no MyClash profile: {names}.',
       busyChecking: 'Checking when the instructors fight or referee…',
       unscheduleAria: 'Unschedule',
       deleteBlockAria: 'Delete block',
@@ -5293,7 +5295,7 @@ export const organizer = {
     fightersSection: 'Fighters',
     teamsSection: 'Teams',
     uncheckedFighters:
-      'MyClash cannot check these Fighters: a seat may have no name, or a member no MyClash profile',
+      'MyClash cannot check these Fighters: a seat may have no name, or a person no MyClash profile',
     previewAutoAssign: 'Preview auto assign',
     previewingState: 'Computing…',
     previewFailed: 'Could not compute auto-assign preview.',

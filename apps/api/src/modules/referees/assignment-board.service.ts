@@ -1518,7 +1518,12 @@ export class AssignmentBoardService {
         drafts,
         await resolveMatchLengths(this.supabase.service, eventId, lengthInputsOf(drafts)),
       ),
-      uncheckedTeamIds,
+      {
+        teamIds: uncheckedTeamIds,
+        registrationIds: new Set(
+          registrations.flatMap((r) => (r.global_person_id === null ? [r.id] : [])),
+        ),
+      },
     );
 
     // Fighter source-of-truth: pool_members. listRegistrations above is

@@ -18,7 +18,12 @@ import { useEffect, useMemo, useState } from 'react';
 import { apiRequest } from '@myclash/api-client';
 import type { Translator } from '@myclash/next-i18n/client';
 import type { WorkshopInstructorBusy } from '@myclash/types';
-import { instructorClashes, instructorKey, type ClashWorkshop } from './instructor-clashes';
+import {
+  instructorClashes,
+  instructorKey,
+  unknownInstructors,
+  type ClashWorkshop,
+} from './instructor-clashes';
 
 /** Where the read of the instructors' fights and refereeing stands, as the board says it. */
 export type BusyCheck = 'checking' | 'checked' | 'failed';
@@ -52,7 +57,7 @@ export function useInstructorClashes(
   enabled: boolean,
   workshops: ReadonlyArray<ClashWorkshop>,
   t: Translator,
-): { lines: Map<string, string[]>; check: BusyCheck } {
+): { lines: Map<string, string[]>; check: BusyCheck; unknown: string[] } {
   const [read, setRead] = useState<BusyRead>({ key: null, busy: [], failed: false });
   const key = instructorKey(workshops);
 
@@ -88,5 +93,5 @@ export function useInstructorClashes(
   }, [workshops, read.busy, t]);
 
   const check: BusyCheck = read.key !== key ? 'checking' : read.failed ? 'failed' : 'checked';
-  return { lines, check };
+  return { lines, check, unknown: unknownInstructors(workshops) };
 }

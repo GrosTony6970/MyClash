@@ -196,8 +196,8 @@ describe('draft_pool_crew saves one draft', () => {
     createDraftFromAction.mockResolvedValue(savedDraft({ uncheckedFighters: true }));
     expect(await run([PAUL_DIRECTS]).result).toMatchObject({
       notice:
-        'MyClash cannot check these Fighters: a seat may have no name, or a member no MyClash profile. ' +
-        'If a referee fights for one of them, MyClash cannot see it. This notice blocks nothing.',
+        'MyClash cannot check these Fighters: a seat may have no name, or a person no MyClash profile. ' +
+        'If a referee is one of them, MyClash cannot see it. This notice blocks nothing.',
     });
   });
 

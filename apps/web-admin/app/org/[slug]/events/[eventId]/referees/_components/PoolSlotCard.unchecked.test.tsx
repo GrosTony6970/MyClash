@@ -11,7 +11,7 @@ import { PoolSlotCard, type PoolCardPool, type PoolCardRoleSlot } from './PoolSl
  * the card says so. A Pool of Fighters carries no such note.
  */
 const NOTICE =
-  'MyClash cannot check these Fighters: a seat may have no name, or a member no MyClash profile';
+  'MyClash cannot check these Fighters: a seat may have no name, or a person no MyClash profile';
 
 const slot: PoolCardRoleSlot = {
   slotIndex: 1,

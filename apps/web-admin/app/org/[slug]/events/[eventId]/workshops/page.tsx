@@ -1158,6 +1158,7 @@ export default function WorkshopsAdminPage() {
           readOnly={isReadOnly}
           personClashes={personClashes.lines}
           busyCheck={personClashes.check}
+          unknownInstructors={personClashes.unknown}
           onPlace={(wid, sid, placement) => void handlePlaceSession(wid, sid, placement)}
           onBlockClick={(_wid, sessionId) => void openRoster(sessionId)}
           onUnschedule={isReadOnly ? undefined : (sessionId) => void handleUnschedule(sessionId)}

@@ -97,6 +97,8 @@ interface Props {
   /** Until the instructors' fights and refereeing are read, or when they cannot be: said, never
    *  shown as clear. */
   busyCheck: BusyCheck;
+  /** The instructors with no profile: nobody can say when they fight or referee. */
+  unknownInstructors: readonly string[];
   onPlace: (workshopId: string, sessionId: string | null, placement: BoardPlacement) => void;
   /** A card was clicked: the page opens that session's roster. */
   onBlockClick?: (workshopId: string, sessionId: string) => void;
@@ -155,6 +157,7 @@ export function WorkshopScheduleBoard({
   readOnly,
   personClashes,
   busyCheck,
+  unknownInstructors,
   onPlace,
   onBlockClick,
   onUnschedule,
@@ -581,6 +584,13 @@ export function WorkshopScheduleBoard({
       {busyCheck === 'checking' && (
         <p role="status" className="text-sm text-muted">
           {t('organizer.workshopsPage.board.busyChecking')}
+        </p>
+      )}
+      {unknownInstructors.length > 0 && (
+        <p role="note" className="text-sm text-info">
+          {t('organizer.workshopsPage.board.unknownInstructors', {
+            names: unknownInstructors.join(', '),
+          })}
         </p>
       )}
       {/* Day tabs + toolbar */}
