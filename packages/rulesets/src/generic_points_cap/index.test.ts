@@ -229,8 +229,7 @@ describe('Generic_PointsCap', () => {
       blueSideId: 'r2',
       winnerSideId: 'r1',
       endReason: null,
-      // The recorded winner decides; the board agrees with it here.
-      redScore: 2,
+      redScore: 3,
       blueScore: 0,
       exchanges: [
         makeEx({ id: 'e1', sequence: 1, firstStrikerColor: 'red' }),
@@ -251,6 +250,36 @@ describe('Generic_PointsCap', () => {
       // r1 won 3-0: 1 * 1000 + 3. r2 lost: 0 * 1000 - 3.
       expect(scores().get('r1')).toBe(1003);
       expect(scores().get('r2')).toBe(-3);
+    });
+
+    // A Swiss table ranked by score. Ann won 6-0 by forfeit, Bea won a fought 5-4: the table showed
+    // +6 and +1, and the score put Bea first.
+    it('counts a forfeit and a card as the board does', () => {
+      const won = (id: string, winner: string, redScore: number, blueScore: number) => ({
+        ...bout,
+        id,
+        redSideId: winner,
+        blueSideId: `${winner}-rival`,
+        winnerSideId: winner,
+        redScore,
+        blueScore,
+      });
+      const table = Generic_PointsCap.scorePoolFighters({
+        entrantIds: ['ann', 'bea', 'cam'],
+        completedMatches: [
+          { ...won('forfeit', 'ann', 6, 0), exchanges: [] },
+          { ...won('fought', 'bea', 5, 4), exchanges: [] },
+          // Three hits given, and a card that took one point back.
+          won('carded', 'cam', 2, 0),
+        ],
+        afterblowMode: 'full',
+        config: {},
+      });
+      expect([...table]).toEqual([
+        ['ann', 1006],
+        ['bea', 1001],
+        ['cam', 1002],
+      ]);
     });
 
     it('returns a score for a fighter who fought nothing', () => {

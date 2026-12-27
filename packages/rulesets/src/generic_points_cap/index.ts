@@ -187,39 +187,34 @@ function matchOver(
  * multiplier is what keeps a win ahead of any realistic differential, so the
  * two orderings compose into one number.
  *
- * Points for and against are re-derived from each bout's exchanges rather than
- * read off the stored match score, because this ruleset remaps every hit to its
- * configured `pointValues.hit` first.
+ * Points for and against are the ones the board finished on, as in the table's own
+ * columns: the server scored every hit by this ruleset already, and only the stored
+ * score holds a forfeit and the cards. Added up from the hits again, a 6-0 won by
+ * forfeit counted for nothing and ranked under a fought 5-4.
  */
 function scoreFighters({
   entrantIds,
   completedMatches,
-  config,
 }: {
   entrantIds: string[];
   completedMatches: ScoredMatch[];
-  config: GenericPointsCapConfig;
 }): Map<string, number> {
   const stats = new Map(entrantIds.map((id) => [id, { wins: 0, ptsFor: 0, ptsAgainst: 0 }]));
 
   for (const match of completedMatches) {
-    // No ceiling here, and that is now the RULE rather than an omission: this
-    // ruleset has no max-doubles concept at all (`metadata.hasMaxDoubles` is
-    // false), so there is nothing for pool standings to zero. `phaseType`
-    // stays undefined because a finished bout carries no phase.
-    const score = computeScore({ phaseType: undefined }, match.exchanges, config);
+    const [redScore, blueScore] = [match.redScore ?? 0, match.blueScore ?? 0];
     const red = stats.get(match.redSideId);
     const blue = stats.get(match.blueSideId);
 
     if (red) {
       red.wins += match.winnerSideId === match.redSideId ? 1 : 0;
-      red.ptsFor += score.redScore;
-      red.ptsAgainst += score.blueScore;
+      red.ptsFor += redScore;
+      red.ptsAgainst += blueScore;
     }
     if (blue) {
       blue.wins += match.winnerSideId === match.blueSideId ? 1 : 0;
-      blue.ptsFor += score.blueScore;
-      blue.ptsAgainst += score.redScore;
+      blue.ptsFor += blueScore;
+      blue.ptsAgainst += redScore;
     }
   }
 
@@ -265,12 +260,8 @@ const GENERIC_SHARED = {
     );
   },
 
-  scorePoolFighters({ entrantIds, completedMatches, config }: ScorePoolFightersInput) {
-    return scoreFighters({
-      entrantIds,
-      completedMatches,
-      config: normalizeGenericPointsCapConfig(config),
-    });
+  scorePoolFighters({ entrantIds, completedMatches }: ScorePoolFightersInput) {
+    return scoreFighters({ entrantIds, completedMatches });
   },
 
   standingsColumns: GENERIC_STANDINGS_COLUMNS,
