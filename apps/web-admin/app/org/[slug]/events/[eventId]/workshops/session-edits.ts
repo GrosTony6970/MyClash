@@ -93,6 +93,22 @@ const timesOf = (line: SessionLine, tz: string, durationMinutes: number | null) 
   });
 
 /**
+ * The first line whose session would end before it starts, or as it starts: "14:00 to 13:00" is a typing
+ * mistake. One that ends in the small hours ends the next day, and is right (`workshopSessionTimes`).
+ */
+export function lineEndingTooEarly(
+  lines: readonly SessionLine[],
+  tz: string,
+  durationMinutes: number | null,
+): SessionLine | null {
+  const tooEarly = (line: SessionLine) => {
+    const times = line.cancelled ? null : timesOf(line, tz, durationMinutes);
+    return times !== null && Date.parse(times.endTime) <= Date.parse(times.startTime);
+  };
+  return lines.find(tooEarly) ?? null;
+}
+
+/**
  * The calls a save sends, in order: each line's update or creation, then the removals. A line with
  * no day or start is no session: a new one is skipped, an existing one is removed. An existing
  * line is sent only when its times or its venue changed (`sessionWrite`), keeping its room unless

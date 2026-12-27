@@ -3859,6 +3859,8 @@ export const organizer = {
     sessionVenueLabel: 'Session venue',
     sessionNoVenue: 'No venue',
     addSession: 'Add a session',
+    sessionEndsTooEarly:
+      'A session starts at {start} and ends at {end}: the end must come after the start.',
     removeSessionAria: 'Remove this session',
     startTimeAria: 'Start time',
     endTimeAria: 'End time',

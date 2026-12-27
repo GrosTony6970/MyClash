@@ -84,6 +84,32 @@ async function refused(write: Promise<unknown>) {
   expect(sessionWrites()).toEqual([]);
 }
 
+describe('a session that would end before it starts', () => {
+  const at = (time: string) => `2027-06-05T${time}:00.000Z`;
+
+  it('is refused when it is made and when it is moved, before any write', async () => {
+    for (const endTime of [at('13:00'), at('14:00')]) {
+      const times = { startTime: at('14:00'), endTime };
+      await refused(service.createSession(WORKSHOP_A, times, LEAD));
+      await refused(service.updateSession(SESSION, times, LEAD));
+    }
+  });
+
+  it('is judged with the stored time when a move names one of the two', async () => {
+    build([{ ...SESSIONS[0], starts_at: at('10:00'), ends_at: at('11:00') }]);
+    await refused(service.updateSession(SESSION, { startTime: at('12:00') }, LEAD));
+    await refused(service.updateSession(SESSION, { endTime: at('09:00') }, LEAD));
+    await service.updateSession(SESSION, { endTime: at('12:00') }, LEAD);
+    expect(sessionWrites()).toHaveLength(1);
+  });
+
+  it('does not stop a write that names no time: an old one can still be cancelled', async () => {
+    build([{ ...SESSIONS[0], starts_at: at('14:00'), ends_at: at('13:00') }]);
+    await service.updateSession(SESSION, { venueId: 'venue-a2', areaId: null }, LEAD);
+    expect(sessionWrites()).toHaveLength(1);
+  });
+});
+
 describe('editing a session (ruling 80)', () => {
   it("refuses another club's venue, before writing", async () => {
     await refused(service.updateSession(SESSION, { venueId: 'venue-b' }, LEAD));

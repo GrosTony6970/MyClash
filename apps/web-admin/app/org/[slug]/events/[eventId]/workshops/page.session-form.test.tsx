@@ -137,6 +137,19 @@ describe('the Workshop form, its sessions', () => {
     });
   });
 
+  it('sends nothing for a session that would end before it starts, and says which', async () => {
+    await open();
+    await press('Edit');
+    const end = fields('End time')[0]!;
+    await act(async () => type(end, '09:00'));
+    await act(async () => end.dispatchEvent(new FocusEvent('focusout', { bubbles: true })));
+    await press('Save');
+    expect(page.writes()).toEqual([]);
+    expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain(
+      'A session starts at 10:00 and ends at 09:00: the end must come after the start.',
+    );
+  });
+
   it('removes a session whose line was removed', async () => {
     await open();
     await press('Edit');

@@ -18,6 +18,7 @@ import { nextSlugFromName } from './slug-from-name';
 import {
   applySessionEdits,
   blankLine,
+  lineEndingTooEarly,
   linesOf,
   removedSessions,
   sessionEdits,
@@ -589,6 +590,12 @@ export default function WorkshopsAdminPage() {
   async function handleSubmit() {
     if (!form.title.trim() || !slugFromName(form.slug)) {
       setFormError(t('admin.common.titleAndSlugRequired'));
+      return;
+    }
+    const tooEarly = lineEndingTooEarly(form.sessions, eventTz, formDuration);
+    if (tooEarly) {
+      const { start, end } = tooEarly;
+      setFormError(t('organizer.workshopsPage.sessionEndsTooEarly', { start, end }));
       return;
     }
     setFormSaving(true);

@@ -3803,6 +3803,8 @@ export const organizer = {
     sessionVenueLabel: 'Site de la séance',
     sessionNoVenue: 'Aucun site',
     addSession: 'Ajouter une séance',
+    sessionEndsTooEarly:
+      'Une séance commence à {start} et finit à {end} : la fin doit venir après le début.',
     removeSessionAria: 'Retirer cette séance',
     startTimeAria: 'Heure de début',
     endTimeAria: 'Heure de fin',

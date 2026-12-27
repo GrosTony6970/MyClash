@@ -281,6 +281,13 @@ interface RawWorkshop {
   workshop_instructors: RawInstructor[] | null;
 }
 
+/** 14:00 to 13:00 is a mistake: the board drew a sliver, and a teacher's clash went unseen. */
+function assertEndsAfterStart(start: string | null | undefined, end: string | null | undefined) {
+  if (start && end && Date.parse(end) <= Date.parse(start)) {
+    throw new BadRequestException('A session must end after it starts');
+  }
+}
+
 /** A new Workshop's row, with the defaults of a form that left a field out. */
 function newWorkshopRow(eventId: string, dto: CreateWorkshopDto, weapon: string | null) {
   return {
@@ -924,6 +931,7 @@ export class WorkshopsService {
   async createSession(workshopId: string, dto: CreateSessionDto, userId: string) {
     const eventId = await this.resolveWorkshopEvent(workshopId);
     await this.assertCanManageEvent(eventId, userId);
+    assertEndsAfterStart(dto.startTime, dto.endTime);
 
     if (dto.venueId) {
       await this.assertVenueBelongsToEventsOrg(dto.venueId, eventId);
@@ -998,6 +1006,9 @@ export class WorkshopsService {
     }
     await this.assertSessionPlace(sessionId, eventId, dto);
     const before = await this.sessionPlace(sessionId);
+    if (dto.startTime !== undefined || dto.endTime !== undefined) {
+      assertEndsAfterStart(dto.startTime ?? before?.startsAt, dto.endTime ?? before?.endsAt);
+    }
 
     const updates: Record<string, unknown> = {};
     if (dto.startTime !== undefined) updates['starts_at'] = dto.startTime;

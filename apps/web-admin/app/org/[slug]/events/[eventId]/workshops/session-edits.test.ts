@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   applySessionEdits,
   blankLine,
+  lineEndingTooEarly,
   linesOf,
   removedSessions,
   sessionEdits,
@@ -37,6 +38,24 @@ describe('linesOf', () => {
 
   it("gives one blank line, with the Workshop's venue, to a Workshop with no session", () => {
     expect(linesOf([], TZ, 'v-default')).toEqual([blankLine('v-default')]);
+  });
+});
+
+describe('lineEndingTooEarly', () => {
+  const line = (start: string, end: string) => ({ ...saturdayLine, start, end });
+  const found = (...lines: SessionLine[]) => lineEndingTooEarly(lines, TZ, 60);
+
+  it('finds the line whose end is typed before its start, or at it', () => {
+    const wrong = line('14:00', '13:00');
+    expect(found(saturdayLine, wrong)).toBe(wrong);
+    expect(found(line('14:00', '14:00'))).not.toBeNull();
+  });
+
+  it('takes an end in the small hours, no end, no day, and a cancelled line', () => {
+    expect(found(line('23:00', '00:30'))).toBeNull();
+    expect(found(line('14:00', ''))).toBeNull();
+    expect(found({ ...line('14:00', '13:00'), day: '' })).toBeNull();
+    expect(found({ ...line('14:00', '13:00'), cancelled: true })).toBeNull();
   });
 });
 
