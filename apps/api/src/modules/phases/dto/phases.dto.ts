@@ -10,7 +10,8 @@ export const generatePoolsSchema = z
      * Explicit number of pools. Mutually exclusive with targetSize.
      * If neither provided, defaults to targetSize=8.
      */
-    poolCount: z.number().int().min(1).optional(),
+    // 500 as in a later pool round: with nobody entered yet, nothing else limits it.
+    poolCount: z.number().int().min(1).max(500).optional(),
     /**
      * Target fighters per pool (e.g. 8 → ceil(fighters/8) pools).
      * Mutually exclusive with poolCount. 3 to 12, the Format tab's range (ruling 68).

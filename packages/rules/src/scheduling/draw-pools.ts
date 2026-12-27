@@ -16,9 +16,17 @@
  * Pure: the same field and seed draw the same Pools.
  */
 import type { PoolAssignmentSettings } from './local-search';
-import { meanOf, poolMean, varianceOf } from './pool-strength';
+import { meanOf, poolMean } from './pool-strength';
 import { shuffledWith } from './shuffled-with';
 import { snakeSeed, type Fighter, type PoolAssignment } from './snake-seeding';
+
+/**
+ * Two averages within a point of each other are equal, and a swap that brings the Pools closer by
+ * less than 1 % is not made. So the swaps for the third goal are counted: each cuts the spread by
+ * 1 % at least, down to one point.
+ */
+const EQUAL = 1;
+const worthIt = (then: number, now: number): boolean => now > EQUAL && then < now * 0.99;
 
 /** What one Pool holds, as far as a swap is judged by it. */
 interface PoolState {
@@ -33,8 +41,8 @@ interface PoolState {
  * It ends on the fewest club pairs there can be, not on a dead end: while a club has two Fighters
  * more in one Pool than in another, that other Pool, as long or one shorter, holds somebody whose
  * club is no worse served in the first, and swapping the two parts a pair. A club spread within one
- * is spread as well as it can be. Every swap lowers the first of the three that it changes, so it
- * does end.
+ * is spread as well as it can be. Every swap lowers the first of the three that it changes, the first
+ * two by whole numbers and the third by its share (`worthIt`), so it does end, and soon.
  */
 export function drawPools(
   fighters: Fighter[],
@@ -50,30 +58,25 @@ export function drawPools(
   const pools = Array.from({ length: poolCount }, () => emptyPool());
   for (const { poolIndex, fighter } of slots) move(pools[poolIndex]!, fighter, 1);
   const field = meanOf(fighters.flatMap((f) => (f.skillRating === null ? [] : [f.skillRating])));
-  const spreadOf = () => varianceOf(pools.map((pool) => poolMean(pool.sum, pool.rated, field)));
+  const levels = levelsOf(pools, field);
 
-  const inTurn = shuffledWith(slots, seed);
-  let spread = spreadOf();
   /** Swap the Fighters of two slots if it helps. */
   const tried = (a: (typeof slots)[number], b: (typeof slots)[number]): boolean => {
     if (a.poolIndex === b.poolIndex) return false;
     const [from, to] = [pools[a.poolIndex]!, pools[b.poolIndex]!];
-    const pairs = settings.enforceSchoolSeparation ? pairsAdded(from, to, a.fighter, b.fighter) : 0;
-    const uneven = settings.enforceSkillBalance ? unevenness(from, to, a.fighter, b.fighter) : 0;
-    const worse = pairs > 0 || (pairs === 0 && uneven > 0);
-    const level = pairs === 0 && uneven === 0;
-    if (worse || (level && !settings.enforceSkillBalance)) return false;
-    exchange(from, to, a.fighter, b.fighter);
-    const then = spreadOf();
-    if (level && then >= spread - 1e-9) {
-      exchange(from, to, b.fighter, a.fighter);
+    const helps = judge(from, to, a.fighter, b.fighter, settings);
+    if (helps === 'no') return false;
+    const now = levels.spread();
+    levels.swap(from, to, a.fighter, b.fighter);
+    if (helps === 'if-closer' && !worthIt(levels.spread(), now)) {
+      levels.swap(from, to, b.fighter, a.fighter);
       return false;
     }
     [a.fighter, b.fighter] = [b.fighter, a.fighter];
-    spread = then;
     return true;
   };
 
+  const inTurn = shuffledWith(slots, seed);
   for (let helped = true; helped;) {
     helped = false;
     for (let i = 0; i < inTurn.length; i += 1) {
@@ -83,6 +86,41 @@ export function drawPools(
     }
   }
   return slots.map(({ poolIndex, fighter }) => ({ poolIndex, entrantId: fighter.entrantId }));
+}
+
+/** Whether a swap helps by the clubs, then by the rated Fighters; else it does if the levels come closer. */
+function judge(
+  from: PoolState,
+  to: PoolState,
+  a: Fighter,
+  b: Fighter,
+  { enforceSchoolSeparation, enforceSkillBalance }: PoolAssignmentSettings,
+): 'yes' | 'no' | 'if-closer' {
+  const pairs = enforceSchoolSeparation ? pairsAdded(from, to, a, b) : 0;
+  if (pairs !== 0) return pairs < 0 ? 'yes' : 'no';
+  if (!enforceSkillBalance) return 'no';
+  const uneven = unevenness(from, to, a, b);
+  if (uneven !== 0) return uneven < 0 ? 'yes' : 'no';
+  return 'if-closer';
+}
+
+/** How far apart the Pools' averages are, kept in two running sums: a swap is judged at once in any field. */
+function levelsOf(pools: readonly PoolState[], field: number) {
+  const offsetOf = (pool: PoolState) => poolMean(pool.sum, pool.rated, field) - field;
+  let sum = pools.reduce((total, pool) => total + offsetOf(pool), 0);
+  let squares = pools.reduce((total, pool) => total + offsetOf(pool) ** 2, 0);
+  const count = (pool: PoolState, by: 1 | -1) => {
+    sum += by * offsetOf(pool);
+    squares += by * offsetOf(pool) ** 2;
+  };
+  return {
+    spread: () => squares / pools.length - (sum / pools.length) ** 2,
+    swap: (from: PoolState, to: PoolState, a: Fighter, b: Fighter) => {
+      for (const pool of [from, to]) count(pool, -1);
+      exchange(from, to, a, b);
+      for (const pool of [from, to]) count(pool, 1);
+    },
+  };
 }
 
 const emptyPool = (): PoolState => ({ clubs: new Map(), sum: 0, rated: 0 });
