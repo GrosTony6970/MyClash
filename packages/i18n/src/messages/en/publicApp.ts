@@ -916,6 +916,8 @@ export const publicApp = {
         fieldModel: 'Model',
         fieldApiKey: 'API key',
         fieldApiKeyKeep: '•••••••• (leave blank to keep current key)',
+        newProviderHint: 'A new provider needs its own API key.',
+        providerMoved: 'This key moved to another provider since you opened it. Nothing was saved.',
         fieldApiKeyPlaceholder: 'Paste your provider API key',
         fieldBudget: 'Monthly budget (EUR)',
         fieldBudgetPlaceholder: 'Unlimited',

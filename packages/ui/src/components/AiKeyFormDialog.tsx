@@ -21,7 +21,7 @@ export interface AiKeyFormValues {
   label: string;
   provider: AiKeyProvider;
   model: string | null;
-  /** Empty string in edit mode means "keep the current key". */
+  /** Empty string in edit mode means "keep the current key": never beside a new provider. */
   apiKey: string;
   monthlyBudgetEur: number | null;
 }
@@ -77,6 +77,7 @@ export function AiKeyFormDialog({
 }: AiKeyFormDialogProps) {
   const dialogRef = useRef<HTMLFormElement>(null);
   const titleId = useId();
+  const hintId = useId();
   const accent = useAccentScope();
   const [label, setLabel] = useState('');
   const [provider, setProvider] = useState<AiKeyProvider>('anthropic');
@@ -111,9 +112,11 @@ export function AiKeyFormDialog({
     setModel((prev) => (opts.some((m) => m.id === prev) ? prev : defaultModelId(opts)));
   }
 
-  // In create mode an API key is required; in edit mode it may be left blank.
-  const canSubmit =
-    label.trim().length > 0 && (mode === 'edit' || apiKey.trim().length >= 10) && !busy;
+  // In edit mode the key may be left blank, unless the provider changed: a secret belongs to the
+  // company that issued it.
+  const isNewProvider = mode === 'edit' && initial !== undefined && provider !== initial.provider;
+  const mayKeepKey = mode === 'edit' && !isNewProvider;
+  const canSubmit = label.trim().length > 0 && (mayKeepKey || apiKey.trim().length >= 10) && !busy;
 
   function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
@@ -202,15 +205,21 @@ export function AiKeyFormDialog({
               type="password"
               autoComplete="off"
               value={apiKey}
+              aria-describedby={isNewProvider ? hintId : undefined}
               onChange={(e) => setApiKey(e.target.value)}
               placeholder={
-                mode === 'edit' && initial?.keyLast4
+                mayKeepKey && initial?.keyLast4
                   ? key('fieldApiKeyKeep')
                   : key('fieldApiKeyPlaceholder')
               }
               className={`mt-1 ${inputClass}`}
             />
           </label>
+          {isNewProvider && (
+            <p id={hintId} className="text-xs text-muted">
+              {key('newProviderHint')}
+            </p>
+          )}
 
           <label className="block text-sm font-medium text-foreground-secondary">
             {key('fieldBudget')}

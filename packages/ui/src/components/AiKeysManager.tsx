@@ -161,7 +161,14 @@ export function AiKeysManager({
         credentials: 'include',
         body: JSON.stringify(body),
       });
-      if (!res.ok) throw new Error(key('saveError'));
+      if (!res.ok) {
+        const refusal = (await res.json().catch(() => null)) as { code?: string } | null;
+        if (refusal?.code !== 'ai_key_new_provider_needs_key') throw new Error(key('saveError'));
+        // Somebody moved this key to another provider since the list was read: show the new list.
+        setDialog({ open: false, editing: null });
+        await loadKeys();
+        throw new Error(key('providerMoved'));
+      }
       setDialog({ open: false, editing: null });
       await loadKeys();
       onChanged?.();

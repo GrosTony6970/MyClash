@@ -165,11 +165,20 @@ export class AiKeyStore {
   }
 
   async update(ownerId: string | null, id: string, input: UpdateKeyInput): Promise<AiKeyListItem> {
-    const provider = input.provider;
+    // A secret belongs to the company that issued it. Without a new one the stored provider stays:
+    // it is compared, never written, so a save that crosses another one cannot move the secret either.
+    if (input.provider && !input.apiKey) {
+      if (input.provider !== (await this.getProvider(ownerId, id))) {
+        throw new BadRequestException({
+          code: 'ai_key_new_provider_needs_key',
+          message: 'A new provider needs its own API key.',
+        });
+      }
+    }
     // If a model is supplied we validate against the effective provider (new one
     // if changing, else the stored one).
     if (input.model != null) {
-      const effectiveProvider = provider ?? (await this.getProvider(ownerId, id));
+      const effectiveProvider = input.provider ?? (await this.getProvider(ownerId, id));
       if (!isValidModelForProvider(effectiveProvider, input.model)) {
         throw new BadRequestException(
           `Unknown model "${input.model}" for provider "${effectiveProvider}"`,
@@ -178,7 +187,7 @@ export class AiKeyStore {
     }
     const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
     if (input.label !== undefined) patch['label'] = input.label;
-    if (input.provider !== undefined) patch['provider'] = input.provider;
+    if (input.provider !== undefined && input.apiKey) patch['provider'] = input.provider;
     if (input.model !== undefined) patch['model'] = input.model;
     if (input.monthlyBudgetEur !== undefined) patch['monthly_budget_eur'] = input.monthlyBudgetEur;
     if (input.apiKey) {

@@ -915,6 +915,9 @@ export const publicApp = {
         fieldModel: 'Modèle',
         fieldApiKey: 'Clé API',
         fieldApiKeyKeep: '•••••••• (laisser vide pour conserver la clé actuelle)',
+        newProviderHint: 'Un nouveau fournisseur demande sa propre clé API.',
+        providerMoved:
+          "Cette clé a changé de fournisseur depuis l'ouverture. Rien n'a été enregistré.",
         fieldApiKeyPlaceholder: 'Collez la clé API de votre fournisseur',
         fieldBudget: 'Budget mensuel (EUR)',
         fieldBudgetPlaceholder: 'Illimité',

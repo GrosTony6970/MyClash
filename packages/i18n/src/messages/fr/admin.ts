@@ -1824,6 +1824,9 @@ export const admin = {
       fieldModel: 'Modèle',
       fieldApiKey: 'Clé API',
       fieldApiKeyKeep: '•••••••• (laisser vide pour conserver la clé actuelle)',
+      newProviderHint: 'Un nouveau fournisseur demande sa propre clé API.',
+      providerMoved:
+        "Cette clé a changé de fournisseur depuis l'ouverture. Rien n'a été enregistré.",
       fieldApiKeyPlaceholder: 'Coller la clé API du fournisseur',
       fieldBudget: 'Budget mensuel (EUR)',
       fieldBudgetPlaceholder: 'Illimité',
