@@ -136,8 +136,7 @@ export function bracketPhaseType(
 
 /** The bracket shape needed to read a double-elim podium. */
 export interface PodiumShape {
-  // Widened with the payload: harmless here, since this only ever tests for
-  // double-elim and returns undefined for an empty slot list anyway.
+  // Widened with the payload: this only ever tests for double-elim.
   phaseType?: TournamentPhaseType;
   wbRounds?: number | null;
   lbRounds?: number | null;
@@ -146,8 +145,7 @@ export interface PodiumShape {
   bronzeMatch?: boolean | null;
 }
 
-// This was the correct implementation while three other copies drifted; it is
-// now the shared one in @myclash/types, which says the same thing.
+// The shared rule of @myclash/types: the recorded winner, never the scores.
 function winnerSide(s: BracketSlot | null): 'red' | 'blue' | null {
   if (!s) return null;
   return resolveMatchWinner({

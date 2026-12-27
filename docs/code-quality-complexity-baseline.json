@@ -152,7 +152,6 @@
     "apps/web-public/app/e/[eventSlug]/t/[tournamentSlug]/(tournament)/page.tsx",
     "apps/web-public/app/e/[eventSlug]/t/[tournamentSlug]/PoolMatchesView.tsx",
     "apps/web-public/app/e/[eventSlug]/t/[tournamentSlug]/StandingsView.tsx",
-    "apps/web-public/app/e/[eventSlug]/t/[tournamentSlug]/tournament-data.ts",
     "apps/web-public/app/fighters/[slug]/page.tsx",
     "apps/web-public/app/me/PersonalSpaceDashboard.tsx",
     "apps/web-public/app/me/instructor/InstructorDashboard.tsx",
