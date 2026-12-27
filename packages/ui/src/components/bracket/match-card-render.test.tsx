@@ -122,6 +122,18 @@ describe('MatchCard words', () => {
   });
 });
 
+// The clock halted, the bout is still on the piste: its card went grey, as one not started.
+it.each([
+  ['running', true],
+  ['paused', true],
+  ['scheduled', false],
+])('a %s bout looks live: %s', (status, live) => {
+  const html = markup({ status, winnerSideId: null }, null);
+  expect(html.includes('animate-pulse')).toBe(live);
+  expect(html.includes('border-amber-200')).toBe(live);
+  expect(html.includes('bg-amber-100')).toBe(live);
+});
+
 describe("MatchCard winner's score", () => {
   // The chip is a solid fill in the side's colour. It wrote white whatever the colour, so the
   // winning score of a yellow or a white side could not be read (known-deviations D26).

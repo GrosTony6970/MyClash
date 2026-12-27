@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { resolveMatchWinner } from '@myclash/types';
+import { isLiveStatus, resolveMatchWinner } from '@myclash/types';
 import { knownBoardOf } from '@myclash/types/screen-board';
 import { accentClassFor, accentInkClassFor, tintBgClassFor } from '../../utils/color-token';
 import { SkillBadge } from '../SkillBadge';
@@ -64,6 +64,7 @@ function statusPill(status: string, t: RoundTranslator): { label: string; cls: s
     case 'completed':
       return { label, cls: 'bg-emerald-100 text-emerald-700' };
     case 'running':
+    case 'paused':
       return { label, cls: 'bg-amber-100 text-amber-800' };
     case 'ready':
       return { label, cls: 'bg-amber-100 text-amber-700' };
@@ -93,8 +94,8 @@ export function MatchCard({
 }: MatchCardProps) {
   const isTbd =
     (slot.redFighterName === null || slot.blueFighterName === null) && slot.status !== 'completed';
-  const isLive = slot.status === 'running';
-  const isReadyOrLive = slot.status === 'ready' || slot.status === 'running';
+  const isLive = isLiveStatus(slot.status);
+  const isReadyOrLive = slot.status === 'ready' || isLive;
   const isCompleted = slot.status === 'completed';
   const pill = statusPill(slot.status, t);
   const redWins = isCompleted && winsThisRow('red', slot);

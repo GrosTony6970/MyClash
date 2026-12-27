@@ -31,6 +31,16 @@ describe('computeLiceDrift', () => {
     });
   });
 
+  // Halted for a doctor: the Lice fell back on the bout before, which had ended on time.
+  it('measures a halted bout as one that runs', () => {
+    const done = m({ scheduledAt: at('10:55'), status: 'completed', endedAt: at('11:00') });
+    const halted = m({ status: 'paused', startedAt: at('11:25'), cardLabel: 'M3' });
+    expect(computeLiceDrift([done, halted, NEXT], NOW).get('L1')).toMatchObject({
+      driftMin: 25,
+      basisLabel: 'M3',
+    });
+  });
+
   it('falls back to the last completed match finishing vs its planned end', () => {
     // scheduled 11:00, 5-min slot → planned end 11:05; actually ended 11:20 → 15 late.
     const done = m({ status: 'completed', endedAt: at('11:20'), cardLabel: 'M2' });

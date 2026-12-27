@@ -9,6 +9,8 @@
  *
  * Pure: no React, no I/O. A heuristic: `durationMinutes` is the planned slot.
  */
+import { isLiveStatus } from '@myclash/types';
+
 export interface DriftMatch {
   liceId: string | null;
   scheduledAt: string | null;
@@ -37,7 +39,7 @@ const lengthOf = (m: DriftMatch) => m.durationMinutes * MINUTE_MS;
 /** The bout the delay is measured on, its delay, and when its Lice is free again. */
 function measure(list: DriftMatch[]) {
   const running = list
-    .filter((m) => m.status === 'running' && m.startedAt)
+    .filter((m) => isLiveStatus(m.status) && m.startedAt)
     .sort((a, b) => startOf(b) - startOf(a))[0];
   if (running) {
     const startedMs = Date.parse(running.startedAt!);

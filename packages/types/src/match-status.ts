@@ -21,6 +21,9 @@
 /** `matches.status` — the five values the DB CHECK constraint allows. */
 export type MatchStatus = 'scheduled' | 'running' | 'paused' | 'completed' | 'voided';
 
+/** The statuses of a bout on the piste now, for a query. `isLiveStatus` is the test. */
+export const LIVE_STATUSES = ['running', 'paused'] as const;
+
 /**
  * Whether a match status means "happening on the piste right now".
  *
@@ -33,7 +36,7 @@ export type MatchStatus = 'scheduled' | 'running' | 'paused' | 'completed' | 'vo
  * hold a status that came off a JSON payload as a bare string.
  */
 export function isLiveStatus(status: string | null | undefined): boolean {
-  return status === 'running' || status === 'paused';
+  return (LIVE_STATUSES as readonly unknown[]).includes(status);
 }
 
 /** The statuses of a bout that has started: being fought, halted, or over. */

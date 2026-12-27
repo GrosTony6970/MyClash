@@ -13,7 +13,12 @@ import { ROUND_CODE_INPUTS, roundCodeFromMatchRow } from '../matches/round-code.
 import { logReason, unreadable } from '../../common/log-reason';
 import { storageFailed } from '../../common/storage-answer';
 import { ensurePublicBucket } from '../../common/storage-bucket';
-import { asEventKind, countsTowardStats, type ImportRowProblem } from '@myclash/types';
+import {
+  asEventKind,
+  countsTowardStats,
+  LIVE_STATUSES,
+  type ImportRowProblem,
+} from '@myclash/types';
 import { isPublicTournamentEmbed } from '../../common/auth/competition-visibility';
 import { firstPubliclyKnown, publiclyKnownProfileIds } from '../../common/auth/hidden-entrants';
 import { sanitizePostgrestFilterValue } from '../../common/postgrest-filter';
@@ -1400,9 +1405,13 @@ export class FightersService {
       'id, status, scheduled_at, created_at, match_number_label, red_registration_id, blue_registration_id, winner_registration_id, end_reason, red_score, blue_score, ' +
       ROUND_CODE_INPUTS;
 
-    // Running matches (usually 0–1) plus the most recent completed ones.
+    // The bout on the piste, a halted one too (usually 0–1), plus the most recent completed ones.
     const [liveRes, completedRes] = await Promise.all([
-      this.supabase.service.from('matches').select(columns).or(orFilter).eq('status', 'running'),
+      this.supabase.service
+        .from('matches')
+        .select(columns)
+        .or(orFilter)
+        .in('status', [...LIVE_STATUSES]),
       this.supabase.service
         .from('matches')
         .select(columns)

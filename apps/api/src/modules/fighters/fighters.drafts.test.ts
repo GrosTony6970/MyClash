@@ -131,6 +131,17 @@ describe("a fighter's pages show public Tournaments of public Events only (rulin
     }
   });
 
+  // The referee halted the clock: the bout left the live list, and was in no history either.
+  it("asks the profile's live bouts for a halted one too", async () => {
+    const { db, service } = build();
+    const recent = service as unknown as {
+      getRecentMatchesForProfile(id: string): Promise<unknown[]>;
+    };
+    await recent.getRecentMatchesForProfile('gp-lea');
+    expect(filtersFor(db.from, 'matches', 'in')).toEqual([['status', ['running', 'paused']]]);
+    expect(filtersFor(db.from, 'matches', 'eq')).toEqual([['status', 'completed']]);
+  });
+
   it("names the profile's recent bouts by their code, never by their stored label", async () => {
     const bout = {
       id: 'm-1',

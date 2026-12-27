@@ -15,7 +15,7 @@
  */
 
 import { useRef, useState } from 'react';
-import { blockTint, hasStartedStatus, resolveBlockAccent } from '@myclash/types';
+import { blockTint, hasStartedStatus, isLiveStatus, resolveBlockAccent } from '@myclash/types';
 import { accentClassFor, tintBgClassFor, tintBorderClassFor, tintTextClassFor } from '@myclash/ui';
 import { useI18n } from '@myclash/next-i18n/client';
 import type { LiceDrift } from './lice-drift';
@@ -710,7 +710,7 @@ export function BlockGridView({
           const pinnedHere = block.matches.map((m) => m.id).filter((id) => pinnedIds.has(id));
           const allDone =
             block.matches.length > 0 && block.matches.every((m) => m.status === 'completed');
-          const anyRunning = block.matches.some((m) => m.status === 'running');
+          const anyRunning = block.matches.some((m) => isLiveStatus(m.status));
           // A completed run turns neutral grey at full ink; the Tournament's colour stays on the
           // stripe. It was faded to 60%, which took its text under 3:1 (known-deviations D29).
           const tone = hasConflict

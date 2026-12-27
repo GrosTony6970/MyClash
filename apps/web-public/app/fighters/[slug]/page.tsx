@@ -21,7 +21,7 @@ import { OpensInto } from '@/components/OpensInto';
 import { ShareButton } from '@/components/ShareButton';
 import { historyBoutHref } from '@/lib/fighter-history';
 import type { FighterMedal, FighterPlacement, HemaRatings } from '@/lib/weapon-stats';
-import type { PublicSparLine } from '@myclash/types';
+import { isLiveStatus, type PublicSparLine } from '@myclash/types';
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -420,7 +420,7 @@ export default async function FighterPage({ params }: Props) {
 
   const { fighter } = result;
 
-  const live = fighter.recentMatches.filter((match) => match.status === 'running');
+  const live = fighter.recentMatches.filter((match) => isLiveStatus(match.status));
   const history = fighter.recentMatches.filter((match) => match.status === 'completed');
   const mainClubs = fighter.clubs.filter((club) => club.role === 'main');
   const secondaryClubs = fighter.clubs.filter((club) => club.role === 'secondary');

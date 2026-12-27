@@ -25,6 +25,7 @@ import {
 } from '@myclash/ui';
 import {
   DEFAULT_SCORING_CONFIG,
+  isLiveStatus,
   resolveMatchWinner,
   type TournamentSideColor,
 } from '@myclash/types';
@@ -523,7 +524,7 @@ function StatusPill({ status }: { status: string }) {
   const classes =
     status === 'completed'
       ? 'bg-success/10 text-success'
-      : status === 'running'
+      : isLiveStatus(status)
         ? 'bg-warning/10 text-warning'
         : 'bg-border text-foreground-secondary';
   return (
