@@ -92,6 +92,30 @@ for (const { name, signature, types, returns } of FUNCTIONS)
     });
   });
 
+describe('the short text for the big screen (0358, ruling 1825)', () => {
+  it('the profile that is kept keeps its text, or takes the other’s when it has none', () => {
+    const { body } = lastDefinition('merge_fighters');
+    const kept = body.slice(body.lastIndexOf('update public.global_persons'));
+    expect(kept).toContain('where id = p_target_id;');
+    expect(kept).toContain(
+      'presentation_text = coalesce(v_target.presentation_text, v_source.presentation_text),',
+    );
+  });
+
+  it('each of its two columns takes one line of 80 characters, and an empty text is none', () => {
+    const fits =
+      "check (char_length(presentation_text) between 1 and 80 and presentation_text !~ '[\\n\\r]')";
+    const text = files.map((file) => flat(sqlOf(file))).join(' ');
+    expect(text).toContain(
+      `alter table public.global_persons add column presentation_text text constraint global_persons_presentation_text_fits ${fits};`,
+    );
+    expect(text).toContain(
+      `alter table public.persons add column presentation_text text constraint persons_presentation_text_fits ${fits}, ` +
+        'add column presentation_text_hidden boolean not null default false;',
+    );
+  });
+});
+
 /** The functions besides the pair that write the record of their own write: nothing the masker changes. */
 const OWN_RECORD = ['generate_bracket', 'generate_pools', 'write_pool_round'];
 

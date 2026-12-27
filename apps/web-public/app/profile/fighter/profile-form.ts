@@ -32,6 +32,7 @@ export interface FighterProfile {
   dateOfBirth?: string | null;
   gender_category?: GenderCategory | null;
   bio?: string | null;
+  presentationText?: string | null;
   alias?: string | null;
   website_url?: string | null;
   instagram_url?: string | null;
@@ -64,6 +65,7 @@ export interface FormState {
   dateOfBirth: string;
   gender: GenderCategory | '';
   bio: string;
+  presentationText: string;
   alias: string;
   websiteUrl: string;
   instagramUrl: string;
@@ -120,6 +122,7 @@ export function formFromProfile(
     dateOfBirth: formatDob(profile.dateOfBirth ?? ''),
     gender: profile.gender_category ?? '',
     bio: profile.bio ?? '',
+    presentationText: profile.presentationText ?? '',
     alias: profile.alias ?? '',
     websiteUrl: profile.website_url ?? '',
     instagramUrl: profile.instagram_url ?? '',

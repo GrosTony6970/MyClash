@@ -81,6 +81,17 @@ const READS = {
   ],
   '/api/v1/events/ev1/referees': [],
   '/api/v1/events/ev1/instructors': [],
+  '/api/v1/events/ev1/presentation-texts': [
+    {
+      personId: 'p-1',
+      name: 'Ana Roux',
+      clubName: null,
+      tournamentNames: ['Longsword'],
+      profileText: 'Never late.',
+      eventText: 'Champion 2025.',
+      source: 'event',
+    },
+  ],
 };
 
 /** The server takes a row's own fields on an archived Event (ruling 222b). */

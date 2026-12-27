@@ -72,6 +72,7 @@ const READS: Record<string, unknown> = {
   '/api/v1/events/ev1/tournaments': [{ id: 't-1', name: 'Longsword Zeta', color: null }],
   '/api/v1/events/ev1/referees': [],
   '/api/v1/events/ev1/instructors': [],
+  '/api/v1/events/ev1/presentation-texts': [],
 };
 
 let container: HTMLDivElement;

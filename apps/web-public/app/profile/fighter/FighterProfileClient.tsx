@@ -24,6 +24,7 @@ import { hemaNumberProblem, hemaNumberToSend, refusedForTakenNumber } from './he
 import { InsightCard } from './InsightCard';
 import { MedalImport } from './MedalImport';
 import { NoLinkedProfile } from './NoLinkedProfile';
+import { PresentationTextField } from './PresentationTextField';
 import { answersNoProfile, ProfileLoadFailed } from './ProfileLoadFailed';
 import {
   formFromProfile,
@@ -218,6 +219,7 @@ const emptyForm: FormState = {
   dateOfBirth: '',
   gender: '',
   bio: '',
+  presentationText: '',
   alias: '',
   websiteUrl: '',
   instagramUrl: '',
@@ -620,6 +622,7 @@ export function FighterProfileClient({
         dateOfBirth: dateOfBirthIso,
         genderCategory: form.gender || null,
         bio: form.bio || undefined,
+        presentationText: form.presentationText,
         // null-to-clear for the new identity fields (see project_zod_null_to_clear).
         alias: form.alias.trim() || null,
         websiteUrl: form.websiteUrl.trim() || null,
@@ -833,6 +836,10 @@ export function FighterProfileClient({
             onChange={(event) => updateField('bio', event.target.value)}
           />
         </label>
+        <PresentationTextField
+          value={form.presentationText}
+          onChange={(value) => updateField('presentationText', value)}
+        />
 
         <div className="mt-4">
           <h2 className="mb-2 font-display font-semibold text-lg sm:text-xl text-foreground">

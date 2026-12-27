@@ -205,7 +205,9 @@ describe('the archived-Event lock, API-wide', () => {
     // Event as the board's save beside it.
     // 224: the step of a bout's presentation `POST matches/:id/presentation-step` (0357), placed by its
     // bout: nobody presents a bout of an archived Event.
-    expect(placed).toHaveLength(224);
+    // 223: the organiser's text for the big screen `PUT persons/:id/presentation-text` (0358), placed by
+    // its Person and not opted out, unlike the Person's own fields (222b): nothing is presented any more.
+    expect(placed).toHaveLength(225);
     expect(LISTS.NAMED_OPEN).toHaveLength(0);
   });
 });

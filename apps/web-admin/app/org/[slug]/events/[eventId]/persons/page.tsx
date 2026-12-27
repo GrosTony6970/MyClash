@@ -36,6 +36,9 @@ import {
 import { DeleteParticipantModal } from './_components/DeleteParticipantModal';
 import { GenderSelect } from './_components/GenderSelect';
 import { MailPassesButton } from './_components/MailPassesButton';
+import { PresentationTextsPanel } from './_components/PresentationTextsPanel';
+import { RosterModeTabs, useRosterMode } from './_components/RosterModeTabs';
+import { usePresentationTexts } from './_components/use-presentation-texts';
 import { WaitingListPanel } from './_components/WaitingListPanel';
 import { WithdrawControls, type EntryStatus } from './_components/WithdrawControls';
 import {
@@ -199,24 +202,12 @@ export default function ParticipantsPage() {
     instructorFilter,
     setInstructorFilter,
   } = useRosterFilters();
-  /** Slice 5: top-level mode toggle. 'persons' shows the existing roster
-   *  view; 'waiting-list' renders per-tournament waitlist tables instead. */
-  const [mode, setMode] = useState<'persons' | 'waiting-list'>(() => {
-    if (typeof window === 'undefined') return 'persons';
-    return window.location.hash === '#waiting-list' ? 'waiting-list' : 'persons';
-  });
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const desired = mode === 'waiting-list' ? '#waiting-list' : '';
-    if (window.location.hash !== desired) {
-      // The query holds the Tournament tab: keep it.
-      const { pathname, search } = window.location;
-      window.history.replaceState(null, '', `${pathname}${search}${desired}`);
-    }
-  }, [mode]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [refreshKey, setRefreshKey] = useState(0);
   const refresh = useCallback(() => setRefreshKey((k) => k + 1), []);
+  const presentationTexts = usePresentationTexts(apiUrl, eventId, refreshKey);
+  // Which list the page shows: the roster, the waiting lists, or the texts of the big screen.
+  const [mode, setMode] = useRosterMode(presentationTexts.offered);
 
   // Global profiles already linked to a person in this event. Used to grey out
   // matching suggestions in the Add-Participant typeahead so operators can't
@@ -1190,14 +1181,14 @@ export default function ParticipantsPage() {
           >
             {t('admin.orgPersons.csvImport')}
           </Link>
-          {/* A read, not a save: open on an archived Event too. Closed over the waiting
-              list, which is not the rows it would write. */}
+          {/* A read, not a save: open on an archived Event too. Closed over the other
+              lists, which are not the rows it would write. */}
           <CsvExportMenu
             t={t}
             locale={locale}
             label={t('organizer.persons.export.button')}
             onExport={exportRoster}
-            disabled={mode === 'waiting-list' || filteredPersons.length === 0}
+            disabled={mode !== 'persons' || filteredPersons.length === 0}
             className="border border-border hover:border-border text-foreground-secondary font-medium py-2 px-4 rounded-lg text-sm transition-colors disabled:opacity-50"
           />
           <button
@@ -1214,34 +1205,11 @@ export default function ParticipantsPage() {
 
       <PageAlert outcome={readFailure} className="mb-4" />
 
-      {/* Slice 5: top-level mode toggle. 'Persons' is the existing roster
-       *  view; 'Waiting list' renders per-tournament queue tables instead. */}
-      <div className="mb-4 inline-flex rounded-lg border border-border bg-surface p-0.5">
-        <button
-          type="button"
-          onClick={() => setMode('persons')}
-          className={[
-            'rounded-md px-3 py-1.5 text-sm font-medium transition-colors',
-            mode === 'persons'
-              ? 'bg-accent text-accent-foreground'
-              : 'text-foreground-secondary hover:bg-background',
-          ].join(' ')}
-        >
-          {t('admin.orgPersons.modePersons')}
-        </button>
-        <button
-          type="button"
-          onClick={() => setMode('waiting-list')}
-          className={[
-            'rounded-md px-3 py-1.5 text-sm font-medium transition-colors',
-            mode === 'waiting-list'
-              ? 'bg-accent text-accent-foreground'
-              : 'text-foreground-secondary hover:bg-background',
-          ].join(' ')}
-        >
-          {t('admin.orgPersons.modeWaitingList')}
-        </button>
-      </div>
+      <RosterModeTabs mode={mode} onChange={setMode} textsOffered={presentationTexts.offered} />
+
+      {mode === 'presentation-texts' && (
+        <PresentationTextsPanel apiUrl={apiUrl} texts={presentationTexts} readOnly={isReadOnly} />
+      )}
 
       {mode === 'waiting-list' && (
         <WaitingListPanel

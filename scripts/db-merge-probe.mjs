@@ -30,6 +30,9 @@
  *   - one live profile holds a HEMA Ratings number (ruling 1270, 0299): the index, what a merge and
  *     its revert do with the number, and 0299's clean-up on profiles that share one, run again here
  *     (lib/merge-probe-hema-number.mjs);
+ *   - the profile that is kept keeps its short text for the big screen, or takes the other's when it has
+ *     none, and each of its two columns takes 80 characters on one line (ruling 1825, 0358;
+ *     lib/merge-probe-presentation-text.mjs);
  *   - a Fighter's medals, clubs and weapons are each replaced in one write (0343): a refused row keeps
  *     the saved list (lib/merge-probe-fighter-lists.mjs);
  *   - every refusal, in the words the API answers (P0001 = 400, P0002 = 404; 125);
@@ -74,6 +77,7 @@ import { fightBookMovesWithTheMerge } from './lib/merge-probe-fightbook.mjs';
 import { dailyLimitMovesWithTheMerge } from './lib/merge-probe-fightbook-limit.mjs';
 import { listsReplacedInOneWrite } from './lib/merge-probe-fighter-lists.mjs';
 import { oneLiveProfilePerNumber } from './lib/merge-probe-hema-number.mjs';
+import { presentationTextFollowsTheMerge } from './lib/merge-probe-presentation-text.mjs';
 
 const databaseUrl = process.env['DATABASE_URL'];
 if (!databaseUrl) {
@@ -86,7 +90,7 @@ if (!databaseUrl) {
 /** What the database said on the way: 0299 says how many numbers it cleared. */
 const heard = [];
 const sql = postgres(databaseUrl, { max: 1, onnotice: ({ message }) => heard.push(message) });
-const EXPECTED_CHECKS = 147;
+const EXPECTED_CHECKS = 155;
 
 // ── Refusals (ruling 125) ───────────────────────────────────────────────────
 async function refusalsBeforeAnyMerge(q) {
@@ -254,6 +258,7 @@ try {
       await erasedDuplicateStaysErased(tx);
       await oneLiveProfilePerNumber(tx, heard);
       await listsReplacedInOneWrite(tx);
+      await presentationTextFollowsTheMerge(tx);
       await refusals(tx);
       await allOrNothing(tx);
       await onlyTheServiceRole(tx);

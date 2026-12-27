@@ -244,6 +244,8 @@ export interface PublicDirectoryFighter {
  *  - `email`, `claimed_by_user_id` — contact/account PII, never public. This
  *    list is what keeps them off the public profile; erasure also nulls
  *    `email` (GLOBAL_PERSON_NULLED).
+ *  - `presentation_text` — the short text of the big screen: written for the hall, not for this page
+ *    (ruling 1842).
  *  - `merged_into_id`, `deleted_at` — merge bookkeeping. The reads filter on
  *    them rather than publishing them.
  *  - `is_fighter` / `is_referee` / `is_workshop_participant` / `is_instructor`
@@ -719,6 +721,7 @@ export class FightersService {
       updates['hema_ratings_id'] = storedHemaRatingsId(dto.hemaRatingsId);
     if (dto.photoUrl !== undefined) updates['photo_url'] = dto.photoUrl;
     if (dto.bio !== undefined) updates['bio'] = dto.bio;
+    if (dto.presentationText !== undefined) updates['presentation_text'] = dto.presentationText;
     if (dto.dateOfBirth !== undefined) updates['date_of_birth'] = dto.dateOfBirth;
     if (dto.genderCategory !== undefined) updates['gender_category'] = dto.genderCategory;
     // Public-profile identity fields: trim and coerce blank → null so an emptied
@@ -778,6 +781,7 @@ export class FightersService {
     return {
       ...row,
       dateOfBirth: (row['date_of_birth'] as string | null) ?? null,
+      presentationText: (row['presentation_text'] as string | null) ?? null,
       clubs: await this.applyMainClubFallback(
         userId,
         row,

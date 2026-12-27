@@ -24,6 +24,8 @@ export const GLOBAL_PERSON_NULLED = [
   'email',
   'photo_url',
   'bio',
+  // The short text of the big screen: the Fighter's own words (ruling 1825).
+  'presentation_text',
   'alias',
   'website_url',
   'instagram_url',
@@ -54,6 +56,8 @@ export const WORKSHOP_INSTRUCTOR_NULLED = ['bio', 'affiliation', 'photo_url'] as
 export const PERSON_NULLED = [
   'email',
   'notes',
+  // An organiser's words about the person, for the big screen of their Event (ruling 1825).
+  'presentation_text',
   'date_of_birth',
   'gender_category',
   'hema_ratings_id',
@@ -85,6 +89,7 @@ export const AUDIT_PII_KEYS = new Set([
   'practicing_since_year',
   'notes',
   'bio',
+  'presentation_text',
   'phone',
   'phone_number',
   'photo_url',

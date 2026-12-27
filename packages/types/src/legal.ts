@@ -54,6 +54,13 @@ export const LEGAL_POLICIES: Readonly<Record<LegalDocumentKind, LegalPolicy>> = 
   },
   privacy: {
     kind: 'privacy',
+    // 2026-12-27: the short text for the big screen (rulings 1825, 1842). §2.1 says who writes it (the
+    // Fighter on the profile, with no approval; an organiser for one Event, over the profile's or for
+    // a Fighter who has none), who can change it and when it goes; §5 says who sees it (the public of
+    // the Event, on its screens and their public addresses, and the organisers before that) and that
+    // the public profile does not show it; §6.1 erases it with the account. Bumped: new data that the
+    // public sees; everyone is asked to accept the new text.
+    //
     // 2026-12-25: §9 lists `mc_signed_out`, `mc_guest_left` and `mc_staff_left`,
     // the notes of a sign-out made with no network. Bumped: cookies the text did not state.
     //
@@ -149,7 +156,7 @@ export const LEGAL_POLICIES: Readonly<Record<LegalDocumentKind, LegalPolicy>> = 
     // this one — Sentry self-hosted, no transfers outside the EU, analytics
     // cookies behind a consent panel that did not exist, and a 30-day
     // deletion grace period. See docs/decisions/ADR-012-cookie-consent.md.
-    version: '2026-12-25',
+    version: '2026-12-27',
     path: { en: '/en/privacypolicy', fr: '/privacypolicy' },
   },
 };

@@ -672,6 +672,10 @@ export const publicApp = {
     directoryScopeNote:
       'Désactiver ces options vous retire de l’annuaire et de la recherche. Cela ne masque pas vos résultats lors des événements publics — ils restent sur les pages de chaque événement, comme toujours.',
     bio: 'Bio',
+    bigScreenText: 'Texte pour le grand écran',
+    bigScreenTextHelp:
+      "Affiché dans la salle quand l'arbitre vous présente avant une finale. Un organisateur peut le changer.",
+    charactersLeft: 'Caractères restants : {count}',
     alias: 'Alias',
     aliasHint: 'Un surnom affiché sous votre nom, visible publiquement.',
     links: 'Liens',

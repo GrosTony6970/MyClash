@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { GENDER_CATEGORIES } from '@myclash/types/gender';
 import { MAX_FIGHTER_WEAPONS } from '../fighter-weapon-names';
 import { countryCodeSchema } from '../../../common/country-code';
+import { presentationTextSchema } from '../../../common/presentation-text';
 import { queryText, queryWholeNumber } from '../../../common/query-value';
 
 const createFighterSchema = z
@@ -46,6 +47,8 @@ const updateFighterSchema = z
     hemaRatingsId: z.string().optional(),
     photoUrl: z.string().optional(),
     bio: z.string().max(2000).optional(),
+    // The short text of the big screen (ruling 1825): '' or null clears it.
+    presentationText: presentationTextSchema.nullable().optional(),
     dateOfBirth: z.string().optional(),
     // Public-profile identity fields. `.nullable().optional()` so the FE can send
     // `null` to clear (see project_zod_null_to_clear); a plain `.optional()` would

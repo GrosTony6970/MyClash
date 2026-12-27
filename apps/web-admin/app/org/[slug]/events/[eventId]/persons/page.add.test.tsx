@@ -35,6 +35,7 @@ const READS = {
   '/api/v1/events/ev1/tournaments': [{ id: 't1', name: 'Longsword' }],
   '/api/v1/events/ev1/referees': [],
   '/api/v1/events/ev1/instructors': [],
+  '/api/v1/events/ev1/presentation-texts': [],
   '/api/v1/clubs?q=Lyon&searchAbv=true': [{ id: 'c1', name: 'Lyon Escrime', abbreviation: null }],
   '/api/v1/global-persons?q=Ana': [
     { id: 'g1', display_name: 'Ana Red', given_name: 'Ana', family_name: 'Red', clubs: null },

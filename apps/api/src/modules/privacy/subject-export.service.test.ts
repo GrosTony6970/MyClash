@@ -230,6 +230,39 @@ describe('subject table census', () => {
   });
 
   it.each([
+    ['global_persons', { id: 'gp-1', claimed_by_user_id: 'u-1' }, { id: 'gp-other' }],
+    ['persons', { id: 'p-1', claimed_by_user_id: 'u-1' }, { id: 'p-other' }],
+  ])('exports the short text of the big screen, on %s (ruling 1825)', async (table, own, other) => {
+    // The Fighter's own on the profile, the organiser's on the Event's Person: both are about her.
+    const supabase = mockSupabase({
+      [table]: {
+        rows: [
+          { ...own, presentation_text: 'Never late.' },
+          { ...other, presentation_text: 'Of somebody else' },
+        ],
+      },
+    });
+    const service = new SubjectExportService(supabase as never);
+    const fetchDirect = (
+      service as unknown as {
+        fetchDirect: (table: string, spec: unknown, anchors: unknown) => Promise<unknown[]>;
+      }
+    ).fetchDirect.bind(service);
+
+    const rows = await fetchDirect(table, SUBJECT_EXPORT_TABLES[table], {
+      uid: 'u-1',
+      globalPersonIds: ['gp-1'],
+      personIds: ['p-1'],
+      registrationIds: [],
+      matchIds: [],
+    });
+
+    expect(rows).toEqual([expect.objectContaining({ presentation_text: 'Never late.' })]);
+    // The double ignores projections: only this holds that the read takes every column.
+    expect(selectsFor(supabase.from, table)).toContain('*');
+  });
+
+  it.each([
     'event_referees',
     'event_referee_days',
     'event_referee_tournaments',

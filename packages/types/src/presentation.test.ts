@@ -2,9 +2,13 @@ import { describe, expect, it } from 'vitest';
 import {
   canBePresented,
   isBronzeBout,
+  pasteOnOneLine,
   PRESENTATION_FROM,
+  PRESENTATION_TEXT_MAX,
   presentationStepOf,
+  presentationTextOf,
   presentedStageOf,
+  shownPresentationText,
   type BoutPlace,
 } from './presentation';
 
@@ -223,4 +227,88 @@ describe('presentationStepOf', () => {
     ['2', null],
     [null, null],
   ])('%j is %j', (value, step) => expect(presentationStepOf(value)).toBe(step));
+});
+
+/** The small text of a Fighter's own step (rulings 1825, 1835). */
+describe('presentationTextOf', () => {
+  const eighty = 'a'.repeat(PRESENTATION_TEXT_MAX);
+
+  it('takes 80 characters, and refuses 81', () => {
+    expect(PRESENTATION_TEXT_MAX).toBe(80);
+    expect(presentationTextOf(eighty)).toEqual({ text: eighty });
+    expect(presentationTextOf(`${eighty}a`)).toEqual({ refused: 'too_long' });
+  });
+
+  it('cuts the spaces at the ends, and does not count them', () => {
+    expect(presentationTextOf(`  ${eighty}  `)).toEqual({ text: eighty });
+    expect(presentationTextOf(' Never  late. ')).toEqual({ text: 'Never  late.' });
+  });
+
+  it.each([
+    ['a new line', '\n'],
+    ['a carriage return', '\r'],
+    ['a line separator', '\u2028'],
+    ['a paragraph separator', '\u2029'],
+  ])('refuses %s', (_name, mark) => {
+    expect(presentationTextOf(`Never${mark}late.`)).toEqual({ refused: 'line_break' });
+  });
+
+  it.each(['', '   '])('reads %j as no text', (input) => {
+    expect(presentationTextOf(input)).toEqual({ text: null });
+  });
+
+  it('keeps markup as it was typed: a screen shows it as text', () => {
+    expect(presentationTextOf('<b>Anna</b>')).toEqual({ text: '<b>Anna</b>' });
+  });
+});
+
+describe('pasteOnOneLine', () => {
+  /** A text box as the browser has it: what `setRangeText` does, and the caret after it. */
+  const box = (value: string, selectionStart = value.length, selectionEnd = selectionStart) => ({
+    value,
+    selectionStart,
+    selectionEnd,
+    setRangeText(text: string, start: number, end: number) {
+      this.value = this.value.slice(0, start) + text + this.value.slice(end);
+    },
+  });
+
+  /** The text after the paste; null when it is left to the browser. */
+  const after = (into: ReturnType<typeof box>, pasted: string) =>
+    pasteOnOneLine(into, pasted) ? into.value : null;
+
+  it.each(['\n', '\r', '\r\n', '\n\n', '\u2028', '\u2029'])(
+    'makes one space of the line break %j',
+    (mark) => {
+      expect(after(box(''), `Never${mark}late.`)).toBe('Never late.');
+    },
+  );
+
+  it('pastes where the caret is, over what is selected', () => {
+    expect(after(box('I am never late.', 5, 10), 'not\nyet')).toBe('I am not yet late.');
+  });
+
+  it('cuts what does not fit, as the browser does, and leaves the rest of the text', () => {
+    const typed = 'b'.repeat(PRESENTATION_TEXT_MAX - 3);
+    expect(after(box(typed, 0), 'a\naaaa')).toBe(`a a${typed}`);
+  });
+
+  it('leaves a paste with no line break to the browser', () => {
+    const typed = box('Never ');
+    expect(after(typed, 'late.')).toBeNull();
+    expect(typed.value).toBe('Never ');
+  });
+});
+
+describe('shownPresentationText', () => {
+  const both = { profileText: 'From the profile', eventText: 'From the organiser' };
+
+  it.each([
+    ['profile', both, 'From the profile'],
+    ['profile', { ...both, profileText: null }, null],
+    ['event', both, 'From the organiser'],
+    ['hidden', both, null],
+  ] as const)('%s, over %j', (source, texts, shown) => {
+    expect(shownPresentationText({ ...texts, source })).toBe(shown);
+  });
 });

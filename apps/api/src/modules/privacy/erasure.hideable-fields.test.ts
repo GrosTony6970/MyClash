@@ -38,25 +38,26 @@ function erasure() {
   return { service, writes: supabase.writes };
 }
 
+const ERASURES = [
+  {
+    name: 'redactSubject',
+    run: (service: ErasureService) => service.redactSubject('u1'),
+    // The roster rows it reaches: those the account has claimed.
+    rosterRows: ['claimed_by_user_id', 'u1'],
+  },
+  {
+    name: 'anonymiseGlobalPerson',
+    run: (service: ErasureService) => service.anonymiseGlobalPerson('g1'),
+    // Those linked to the profile.
+    rosterRows: ['global_person_id', 'g1'],
+  },
+];
+
 describe('what a Fighter may hide is erased', () => {
   // Every column behind a choice of the Fighter's public profile. Erasure nulls it: what the
   // Fighter may hide describes the person; the public route hides an erased profile, but the
   // super-admin list, the Event rosters and the exports read the columns.
   const HIDEABLE = Object.values(VISIBILITY_FIELDS).flatMap((field) => [...field.columns]);
-  const ERASURES = [
-    {
-      name: 'redactSubject',
-      run: (service: ErasureService) => service.redactSubject('u1'),
-      // The roster rows it reaches: those the account has claimed.
-      rosterRows: ['claimed_by_user_id', 'u1'],
-    },
-    {
-      name: 'anonymiseGlobalPerson',
-      run: (service: ErasureService) => service.anonymiseGlobalPerson('g1'),
-      // Those linked to the profile.
-      rosterRows: ['global_person_id', 'g1'],
-    },
-  ];
   it.each(ERASURES)('$name nulls each such column of the profile', async ({ run }) => {
     const { service, writes } = erasure();
     await run(service);
@@ -84,6 +85,22 @@ describe('what a Fighter may hide is erased', () => {
         hema_ratings_id: null,
       });
       expect(roster[0]!.filters.map((f) => f.args)).toEqual([rosterRows]);
+    },
+  );
+});
+
+describe('the short text of the big screen is erased (0358, ruling 1825)', () => {
+  it.each(ERASURES)(
+    "$name nulls the Fighter's own, and the organiser's on her roster rows",
+    async ({ run }) => {
+      const { service, writes } = erasure();
+      await run(service);
+
+      for (const table of ['global_persons', 'persons']) {
+        const written = writes.filter((w) => w.table === table);
+        expect(written, table).toHaveLength(1);
+        expect(written[0]!.row, table).toHaveProperty('presentation_text', null);
+      }
     },
   );
 });

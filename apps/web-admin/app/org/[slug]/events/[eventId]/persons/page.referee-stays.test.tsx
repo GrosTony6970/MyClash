@@ -49,6 +49,7 @@ const READS = {
   '/api/v1/events/ev1/tournaments': [],
   '/api/v1/events/ev1/referees': [{ personId: 'gp-1' }],
   '/api/v1/events/ev1/instructors': [],
+  '/api/v1/events/ev1/presentation-texts': [],
 };
 const refusal = (code: string) => ({
   ok: false as const,

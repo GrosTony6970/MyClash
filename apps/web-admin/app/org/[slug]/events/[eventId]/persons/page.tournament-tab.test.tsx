@@ -77,6 +77,7 @@ const READS: Record<string, unknown> = {
   ],
   '/api/v1/events/ev1/referees': [],
   '/api/v1/events/ev1/instructors': [],
+  '/api/v1/events/ev1/presentation-texts': [],
 };
 
 async function settle() {

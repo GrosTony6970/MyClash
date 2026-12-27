@@ -76,6 +76,7 @@ describe('a new order of the waiting list that the server refuses', () => {
         '/api/v1/events/ev1/tournaments': [{ id: 't-1', name: 'Longsword Open', color: null }],
         '/api/v1/events/ev1/referees': [],
         '/api/v1/events/ev1/instructors': [],
+        '/api/v1/events/ev1/presentation-texts': [],
       },
       {
         [REORDER]: () => {

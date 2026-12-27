@@ -67,6 +67,7 @@ const READS = {
   '/api/v1/events/ev1/tournaments': [{ id: 't-1', name: 'Longsword', color: null }],
   '/api/v1/events/ev1/referees': [],
   '/api/v1/events/ev1/instructors': [],
+  '/api/v1/events/ev1/presentation-texts': [],
 };
 
 /** The texts of the files the page handed to the browser to save. */

@@ -47,6 +47,7 @@ const READS = {
   '/api/v1/events/ev1/tournaments': [{ id: 't-1', name: 'Longsword', color: null }],
   '/api/v1/events/ev1/referees': [],
   '/api/v1/events/ev1/instructors': [],
+  '/api/v1/events/ev1/presentation-texts': [],
 };
 const ANA = 'POST /api/v1/events/ev1/referees/gp-1';
 const BO = 'POST /api/v1/events/ev1/referees/gp-2';

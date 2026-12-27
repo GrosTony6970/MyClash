@@ -99,3 +99,64 @@ export function canBePresented(from: unknown, place: BoutPlace): boolean {
 export function presentationStepOf(value: unknown): PresentationStep | null {
   return value === 1 || value === 2 || value === 3 || value === 4 ? value : null;
 }
+
+/** The small text of a Fighter's own step: one line of typing (rulings 1825, 1835). */
+export const PRESENTATION_TEXT_MAX = 80;
+const LINE_BREAKS = /[\n\r\u2028\u2029]+/;
+
+/**
+ * What is typed, as it is stored: trimmed, and '' is no text (null). 'too_long' past 80, 'line_break'
+ * for \n, \r, U+2028 and U+2029. The length is JavaScript's, the one `maxLength` counts: never less
+ * than the database's own (0358), so what passes here passes there.
+ */
+export function presentationTextOf(
+  input: string,
+): { text: string | null } | { refused: 'too_long' | 'line_break' } {
+  const text = input.trim();
+  if (text.length > PRESENTATION_TEXT_MAX) return { refused: 'too_long' };
+  if (LINE_BREAKS.test(text)) return { refused: 'line_break' };
+  return { text: text === '' ? null : text };
+}
+
+/** What the paste needs of an `<input>`: this package has no DOM. */
+interface TextBox {
+  value: string;
+  selectionStart: number | null;
+  selectionEnd: number | null;
+  setRangeText(text: string, start: number, end: number, mode: 'end'): void;
+}
+
+/**
+ * A paste of several lines, on one: each line break becomes a space, and what does not fit is cut. A
+ * browser drops the line break and joins the two words. True when the box was written: the caller
+ * then stops the browser's own paste and sends the box's `input` event, as a key press does.
+ */
+export function pasteOnOneLine(box: TextBox, pasted: string): boolean {
+  if (!LINE_BREAKS.test(pasted)) return false;
+  const start = box.selectionStart ?? box.value.length;
+  const end = box.selectionEnd ?? start;
+  const room = PRESENTATION_TEXT_MAX - (box.value.length - (end - start));
+  const line = pasted.split(LINE_BREAKS).join(' ').slice(0, Math.max(room, 0));
+  box.setRangeText(line, start, end, 'end');
+  return true;
+}
+
+/** One Fighter of the organiser's list, `GET events/:eventId/presentation-texts`. */
+export interface PresentationTextRow {
+  personId: string;
+  name: string;
+  clubName: string | null;
+  tournamentNames: string[];
+  profileText: string | null;
+  /** Kept while it is hidden, so that the organiser finds it again. */
+  eventText: string | null;
+  source: 'profile' | 'event' | 'hidden';
+}
+
+/** What the TV shows: the one rule, for the organiser's list and for the TV's own read. */
+export function shownPresentationText(
+  row: Pick<PresentationTextRow, 'profileText' | 'eventText' | 'source'>,
+): string | null {
+  if (row.source === 'hidden') return null;
+  return row.source === 'event' ? row.eventText : row.profileText;
+}

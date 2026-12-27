@@ -8979,6 +8979,40 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/events/{eventId}/presentation-texts': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List the big screen texts of an event's fighters */
+    get: operations['PresentationTextsController_list'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/persons/{id}/presentation-text': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Replace or hide a person's big screen text for their event */
+    put: operations['PresentationTextsController_choose'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/tournaments/{tournamentId}/swiss-admin': {
     parameters: {
       query?: never;
@@ -13548,6 +13582,7 @@ export interface components {
       hemaRatingsId?: string;
       photoUrl?: string;
       bio?: string;
+      presentationText?: string | null;
       dateOfBirth?: string;
       alias?: string | null;
       websiteUrl?: string | null;
@@ -13617,6 +13652,7 @@ export interface components {
       hemaRatingsId?: string;
       photoUrl?: string;
       bio?: string;
+      presentationText?: string | null;
       dateOfBirth?: string;
       alias?: string | null;
       websiteUrl?: string | null;
@@ -14439,6 +14475,11 @@ export interface components {
     };
     PressPresentationStepDto: {
       step: (1 | 2 | 3 | 4) | null;
+    };
+    PresentationTextChoiceDto: {
+      /** @enum {string} */
+      source: 'profile' | 'hidden' | 'event';
+      text?: string;
     };
     GenerateSwissDto: {
       roundCount?: number;
@@ -28226,6 +28267,48 @@ export interface operations {
     };
     responses: {
       200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  PresentationTextsController_list: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        eventId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  PresentationTextsController_choose: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PresentationTextChoiceDto'];
+      };
+    };
+    responses: {
+      204: {
         headers: {
           [name: string]: unknown;
         };

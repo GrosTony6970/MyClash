@@ -103,14 +103,18 @@ describe('mayReadContactFields (rulings 1259, 1267)', () => {
   // The contact fields are those an erasure nulls on a roster row it reaches, the HEMA Ratings id
   // apart: the public list of participants reads it, until then and on a row no erasure reaches (a
   // linked, unclaimed one with another address or none, 1269). A new column of `persons` turns this
-  // red: it is read for every member or it is one of them.
-  it('leaves out of a roster row the fields an erasure nulls but the HEMA Ratings id, and no other column', () => {
+  // red: it is read for every member or it is one of them. One more is left out, and says nothing of
+  // the person: whether the organiser hid the text of the big screen (0358), which goes with that text.
+  it('leaves out of a roster row the fields an erasure nulls but the HEMA Ratings id, and the mark of a hidden text', () => {
     const columns = [...(schema.columns.get('persons') ?? [])];
     expect(columns.length).toBeGreaterThan(10);
     const read = columnsFromSelect(PERSON_SELECT_WITHOUT_CONTACT, {});
     expect(read.filter((column) => !columns.includes(column))).toEqual([]);
     expect(columns.filter((column) => !read.includes(column)).sort()).toEqual(
-      PERSON_NULLED.filter((column) => column !== 'hema_ratings_id').sort(),
+      [
+        ...PERSON_NULLED.filter((column) => column !== 'hema_ratings_id'),
+        'presentation_text_hidden',
+      ].sort(),
     );
   });
 

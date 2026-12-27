@@ -676,6 +676,10 @@ export const publicApp = {
     directoryScopeNote:
       'Turning these off removes you from the directory and from search. It does not hide your results at public events — those stay on each event’s own pages, as they always have.',
     bio: 'Bio',
+    bigScreenText: 'Text for the big screen',
+    bigScreenTextHelp:
+      'Shown in the hall when the referee presents you before a final. An organiser can change it.',
+    charactersLeft: 'Characters left: {count}',
     alias: 'Alias',
     aliasHint: 'A nickname shown below your name, publicly visible.',
     links: 'Links',
