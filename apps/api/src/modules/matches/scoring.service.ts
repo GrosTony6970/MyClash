@@ -80,6 +80,7 @@ import { isLevelBout } from './time-limit-result';
 import { correctedClosedRound, type ClosedRound } from './closed-round-correction';
 import {
   correctionOutcome,
+  endNoLongerHeld,
   type CorrectionInput,
   type CorrectionOutcome,
 } from './correction-outcome';
@@ -171,7 +172,7 @@ type FailedScoreWrite = 'report' | 'throw';
 
 /**
  * Whether a recompute judges a finished bout's result again (`judge`), keeps it (`keep`, 1206), or
- * judges it only when the sheet gives another score than the row holds (`judge-if-moved`).
+ * judges it only when the sheet gives another score or end than the row holds (`judge-if-moved`).
  */
 type ResultCheck = 'judge' | 'judge-if-moved' | 'keep';
 
@@ -279,7 +280,8 @@ export class ScoringService {
    * The recompute that nobody corrected anything for: a hit or a card sent again, a finished bout
    * put back as an override found it. The sheet may still give another score than the row holds (the
    * first send stopped before its recompute, a hit was voided under the override), and then the
-   * result is judged as after a correction. With the same score it stands: the correction's question
+   * result is judged as after a correction; so it is when the ruleset ended the bout and no longer does
+   * (`endNoLongerHeld`). Else it stands: the correction's question
    * hands back any bout ended on time in a running Event, changed or not (`correctionOutcome`).
    */
   async recomputeSheetAgain(
@@ -373,7 +375,9 @@ export class ScoringService {
     // unless a colour swap asks (ruling 1206: the result follows the Fighter), or nothing moved
     // under a sheet that is only read again (`recomputeSheetAgain`).
     const moved =
-      score.redScore !== bout.stored.redScore || score.blueScore !== bout.stored.blueScore;
+      score.redScore !== bout.stored.redScore ||
+      score.blueScore !== bout.stored.blueScore ||
+      endNoLongerHeld(bout.stored.endReason, decision);
     const judged = result === 'judge' || (result === 'judge-if-moved' && moved);
     const correction =
       match.status === 'completed' && judged ? await this.correctionOrNone(bout, scored) : null;

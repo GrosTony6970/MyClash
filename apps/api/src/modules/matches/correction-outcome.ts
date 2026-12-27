@@ -80,6 +80,20 @@ const DECIDED_ON_THE_BOARD: readonly string[] = [
   'max_doubles_result_stands',
 ];
 
+/**
+ * Whether the sheet no longer holds the end the ruleset gave a finished bout: its last double voided,
+ * the score still 0-0. Never for `time_limit`: the clock ended that bout, and the sheet does not say so.
+ */
+export function endNoLongerHeld(
+  storedReason: string | null,
+  engine: { isOver: boolean; reason: string | null },
+): boolean {
+  if (storedReason === 'time_limit' || !DECIDED_ON_THE_BOARD.includes(storedReason ?? '')) {
+    return false;
+  }
+  return !engine.isOver || engine.reason !== storedReason;
+}
+
 export function correctionOutcome(input: CorrectionInput): CorrectionOutcome {
   const { bout, score, engine, staysFinished, laterBoutFought, drawAllowed } = input;
   if (bout.status !== 'completed') return { kind: 'unchanged' };
