@@ -24,6 +24,9 @@ Open the link your organiser gave you, or scan its QR code. Type your **Username
   - **No exchange**: nothing valid, then pick the reason.
 - **Resume** restarts the clock.
 
+_Before a final:_ **Present the Fighters** shows the first fighter on the hall's screen. Tap **Next** at
+the pace of the referee's voice. **Start** brings the scoreboard back.
+
 ## 3. Fix a mistake
 
 **Undo last entry** takes back the last thing you entered (key U). It works even without wifi.
@@ -45,8 +48,8 @@ without network, tap **End match**; check the score first. The result screen the
 ## 6. The wifi drops
 
 The bar at the top turns grey: **OFFLINE - exchanges queued locally**. _Keep going._ Everything
-you enter is sent when the network comes back. Only the corrections and reopening an ended bout
-need the network: they are refused until it comes back.
+you enter is sent when the network comes back. Only the corrections, reopening an ended bout
+and presenting a final need the network: they are refused until it comes back.
 
 ## Call the organiser when
 

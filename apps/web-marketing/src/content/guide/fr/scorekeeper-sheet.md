@@ -25,6 +25,9 @@ combat sous **SUIVANT**.
   - **Aucun échange** : rien de valable, puis choisissez la raison.
 - **Reprendre** relance le chrono.
 
+_Avant une finale :_ **Présenter les combattants** montre le premier combattant sur l'écran de la
+salle. Touchez **Suivant** au rythme de la voix de l'arbitre. **Démarrer** ramène le tableau de score.
+
 ## 3. Corriger une erreur
 
 **Annuler la dernière saisie** revient sur la dernière saisie (touche U). Ça marche même sans
@@ -47,8 +50,9 @@ résultat propose ensuite le combat suivant.
 ## 6. Le wifi tombe
 
 La barre du haut devient grise : **HORS LIGNE - échanges en attente locale**. _Continuez._ Tout ce
-que vous saisissez est envoyé au retour du réseau. Seules les corrections et la réouverture d'un
-combat terminé demandent le réseau : elles sont refusées jusqu'à son retour.
+que vous saisissez est envoyé au retour du réseau. Seules les corrections, la réouverture d'un
+combat terminé et la présentation d'une finale demandent le réseau : elles sont refusées jusqu'à son
+retour.
 
 ## Appelez l'organisateur quand
 

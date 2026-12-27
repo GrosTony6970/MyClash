@@ -49,6 +49,7 @@ It is designed around three convictions:
 - **Archive & restore**: export a lossless, round-trippable JSON archive of a whole event or tournament, then restore it (with a restore-preview step) as a distinct backup/migration path, alongside the flat CSV/JSON/PDF/HEMA-Ratings exports.
 - **Event photos**: switch photos on for an Event (off, live at once, or approve first), print the QR poster, approve or delete what people send, read the reports, and download every photo as one zip. Every photo is deleted 30 days after the Event.
 - **Event day**: a live control room and a day view of every piste; staff logins by job (scoring, check-in desk, gear check, photos), each with a PIN; a simulated clock to rehearse the day before it happens.
+- **Present the finalists on the big screen**: choose, for each Tournament with a bracket, which bouts can be presented (none, the final and the bronze bout, from the semi-finals, from the quarter-finals). Read the short texts that the Fighters wrote for the screen, and replace or hide one for the Event.
 - **After the Event**: collect feedback from the people who came, and read it in a debrief.
 
 ### For scorekeepers and Event-day staff
@@ -58,6 +59,7 @@ It is designed around three convictions:
 - Penalty cards, and **protests**: one tap when a fighter disputes a call. A protest is counted for the fighter and never changes the score.
 - Match clock with halt/resume; best-of-N rounds.
 - Undo the last entry (a hit, a card or a protest).
+- **Present the two sides of a final** on the big screen, before the Start: "Present the Fighters", then "Next" at the rhythm of the referee's voice. The Start brings the scoreboard back. It needs the network; scoring does not.
 - Always shows explicit network/sync state. A whole bout can be scored with no network, and the next bout opens offline too. "Practice going offline" is a drill that rehearses it.
 - **Check-in desk**: tick people in as they arrive, by name or by scanning their Event pass.
 - **Gear check**: record whose equipment was checked.
@@ -75,6 +77,7 @@ It is designed around three convictions:
 - **Photos**: send photos to one of your own Events from your personal space, see their status, and delete them.
 - A public fighter profile, listed in the fighter directory or hidden from it, as you choose.
 - **Medals from HEMA Ratings**: type your HEMA Ratings number on your profile, then ask MyClash to look for your medals on your HEMA Ratings page. You tick the ones to add; nothing is added without you.
+- **Your text for the big screen**: one line of 80 characters on your profile, shown in the hall when you are presented before a final. It is not on your public profile. An organiser can change it or hide it for their Event.
 - Download all your data, or delete your account.
 - **My Schedule**: unified view of fights, refereeing, workshops with conflict markers.
 - Push notifications for upcoming matches, workshops, schedule changes. The alert of a match follows its piste: on a late piste it says so, with how many bouts come first, and "You are next" goes out when the bout before starts. The same for a referee's duty.
@@ -105,6 +108,7 @@ It is designed around three convictions:
 - **Changes you can see**: when a hit lands, a rank changes, a winner goes on or a bout starts, the page shows it with a short movement. The answer is on the screen at once, and a device set to "less motion" shows no movement.
 - **Head-to-head**: a bout's page says how many times the two fighters have met and who won, with each bout as a link. A fighter's history shows the same for any opponent ("Meetings"). Forfeits given before the bout and club bouts are listed, not counted.
 - **TV and projector screens**: a scoreboard per bout, a screen per piste and one for the whole Event, with each fighter's cards and protests. A screen can swap sides, go fullscreen and stay awake.
+- **The presentation of a final**: before the bout, the same screens show each Fighter alone (photo, school, own text, bouts won, HEMA Ratings rank, medals, win rate), then both around a "VS", then their numbers face to face. Two teams are shown with their logos and their Fighters.
 - **Event photos**: the Event's photo page, newest first, with a Report button on each photo. Anyone at the venue can send photos by scanning the QR poster, with no account.
 - Public pages for Leagues and for the fighter directory.
 - Following works for anonymous users too (saved on their device), but push notifications and cross-device sync require a quick magic-link claim.
@@ -209,7 +213,7 @@ Three tiers: super admin, platform admin and platform viewer (read only).
 | **FightBook**                  | Sparring-partner finder: requests, an Inbox, agreed spars, thank-yous, favourites, blocks, safety reports, floor tools.                                                             |
 | **Event photos**               | Photos sent by phone to an Event's public page, moderated, kept 30 days in their own storage bucket.                                                                                |
 | **Protest counter**            | A fighter's protests, recorded on the pad, shown on the TV and in the statistics; never part of the score.                                                                          |
-| **Display screens**            | TV and projector views of a bout, a piste or the whole Event.                                                                                                                       |
+| **Display screens**            | TV and projector views of a bout, a piste or the whole Event, and the presentation of a final.                                                                                      |
 
 ---
 

@@ -392,7 +392,9 @@ Admin has a tighter eyebrow: `text-[11px] font-semibold uppercase tracking-[0.14
 
 ### The stage scale
 
-The projector surfaces have a type scale of their own, and it is the only set of `--text-*` keys in `theme.css`: `--text-stage-score`, `-clock`, `-verdict`, `-name`, `-subtitle`, `-club`, `-row`, `-label` and `-meta`, used as `text-stage-score` and so on. Each is a `clamp()` built by one rule — the cap is the fixed size it replaced, the slope is the cap ÷ 19.2 in `vw` — so it resolves to exactly the old size on a 1920px projector and shrinks in a smaller window instead of overflowing its column. The score and the clock also cap against `vh`. They belong to the stage (`TVScoreboard`, `LiceWaitingDisplay`, the display wall) and nowhere else: app chrome uses the table above. See [`docs/design/display-kiosk.md`](docs/design/display-kiosk.md).
+The projector surfaces have a type scale of their own, and it is the only set of `--text-*` keys in `theme.css`: `--text-stage-score`, `-clock`, `-verdict`, `-name`, `-subtitle`, `-club`, `-row`, `-label` and `-meta`, used as `text-stage-score` and so on. Each is a `clamp()` built by one rule — the cap is the fixed size it replaced, the slope is the cap ÷ 19.2 in `vw` — so it resolves to exactly the old size on a 1920px projector and shrinks in a smaller window instead of overflowing its column. The score and the clock also cap against `vh`. They belong to the stage (`TVScoreboard`, `LiceWaitingDisplay`, the display wall, the presentation) and nowhere else: app chrome uses the table above. See [`docs/design/display-kiosk.md`](docs/design/display-kiosk.md).
+
+The presentation of a final has five keys of its own: `--text-stage-vs`, `-hero`, `-title`, `-figure` and `-lead`. Same rule, with the size of the approved picture at 1920px as the cap, and each one caps against `vh`, since these scenes fill the screen. What is no text there (a photo's square, a margin) counts in `--stage-unit`, a hundredth of the largest 16:9 picture that the screen holds, 19.2px at most. The name of the presented Fighter or team, the initials and the VS are in the display face. The rest is in the body face, the Fighter's own text and the names inside a team included.
 
 ## Layout
 
@@ -484,6 +486,7 @@ The list above is the signature, not the inventory. The barrel (`packages/ui/src
 - **`HandMark`** — a raised hand, the mark of a protest, on the pad's protest button, the TV chip and the Match history. It is an icon with a meaning, drawn in `currentColor`; the FoilMark is still the only ornament.
 - **Screen hooks** — `useWakeLock`, `useFullscreen` and `useDisplayMirror`, for a pad or a projector that must stay awake, fill the screen and swap sides.
 - **`@myclash/ui/scan`** — `useCameraScanner`, the camera QR scanner. It is a subpath on purpose: the root barrel ships to every app, and only the screens that scan should carry the decoder.
+- **`@myclash/ui/presentation`** — `PresentationShow`, the presentation of a final's two Fighters or two teams on the big screen. A subpath for the same reason: only the TV screens load it.
 
 ## Do's and Don'ts
 
@@ -530,6 +533,7 @@ Every rule here is a **distinction**, not a taste. The Overview predicts most of
 - **Don't** move anything before the surface's first read has landed. Every surface reads once after it opens, and a page that opens is still.
 - **Don't** move a number that restarts, or a list that is replaced: a new round, a new duel and a piste's next bout are other things being counted. So a score that falls to 0 is drawn still (rulings 1814 and 1819).
 - **Don't** move a catch-up. When more than three rows or cards arrive in one paint, as after a network gap, none of them enters (ruling 1817).
+- **The presentation of a final on the big screen is a written exception to two of these rules** (ruling 1845): its lines come in one after the other, and more than three of them enter together. It is a scene that a person drives, not a value that changed. A press plays one step: the photo comes in and the lines rise; the photos travel, the blades meet and the VS is struck; the comparison comes in line by line. For two teams it is the same, with the logos in place of the photos and the Fighters as the lines. The other rules hold: no movement is longer than 420ms, a step has settled within 1.2s, and then nothing moves. "Back", the return to the scoreboard, and a screen that opens or comes back from a gap are still. Under "less motion" each step is drawn at once. Nothing else takes this exception.
 - **Do** keep motion between 120–420ms and wrap every animation in a `prefers-reduced-motion` guard.
 - **Do** put the class and the keyframe that a shared part plays in `packages/ui/src/motion.css`, which `theme.css` imports. An app's stylesheet holds only the motion of its own parts. A part writes the class name whole, never assembled from pieces: `pnpm quality:css-vars` reads the text.
 - **Do** write `motion-safe:animate-pulse`, never `animate-pulse` alone. Under "less motion" a pulse stops and a spinner (`animate-spin`) keeps turning: a spinner says "working", a frozen ring says "broken". One pulse has a written exception (ruling 1818): the status dot of the clock on the scoring pad, which pulses while the clock runs. It is a `StatusBadge` with `pulsesInLessMotion`, and nothing else passes that prop.
@@ -539,20 +543,27 @@ Every rule here is a **distinction**, not a taste. The Overview predicts most of
 
 The shared animations, all in `packages/ui/src/motion.css`:
 
-| Class               | Job                                                                   | Length |
-| ------------------- | --------------------------------------------------------------------- | ------ |
-| `dialog-enter`      | The page behind a window or a side panel dims                         | 120ms  |
-| `dialog-card-enter` | A window fades in, rises 4px and grows to its size                    | 140ms  |
-| `sheet-enter`       | A side panel slides in from the right                                 | 180ms  |
-| `toast-enter`       | A toast slides down into its place                                    | 180ms  |
-| `bulk-bar-enter`    | The bar of the selected rows slides up when the first one is ticked   | 200ms  |
-| `motion-tick-up`    | A score rises: the new number slides in from below (`ScoreNumeral`)   | 240ms  |
-| `motion-tick-down`  | A score falls: the new number slides in from above (`ScoreNumeral`)   | 240ms  |
-| `motion-enter`      | A new Exchange or a new live card fades in and rises 6px              | 240ms  |
-| `motion-leave`      | A live card that left fades out, if no new card arrives in its list   | 240ms  |
-| `motion-slide-in`   | A name that arrives on a bracket card slides in from the left         | 320ms  |
-| `motion-stamp`      | The score of a bracket bout's new winner lands, a little larger first | 140ms  |
-| `motion-open`       | A tapped card grows into the top block of the page that it opens      | 240ms  |
+| Class                        | Job                                                                                                  | Length |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------- | ------ |
+| `dialog-enter`               | The page behind a window or a side panel dims                                                        | 120ms  |
+| `dialog-card-enter`          | A window fades in, rises 4px and grows to its size                                                   | 140ms  |
+| `sheet-enter`                | A side panel slides in from the right                                                                | 180ms  |
+| `toast-enter`                | A toast slides down into its place                                                                   | 180ms  |
+| `bulk-bar-enter`             | The bar of the selected rows slides up when the first one is ticked                                  | 200ms  |
+| `motion-tick-up`             | A score rises: the new number slides in from below (`ScoreNumeral`)                                  | 240ms  |
+| `motion-tick-down`           | A score falls: the new number slides in from above (`ScoreNumeral`)                                  | 240ms  |
+| `motion-enter`               | A new Exchange or a new live card fades in and rises 6px                                             | 240ms  |
+| `motion-leave`               | A live card that left fades out, if no new card arrives in its list                                  | 240ms  |
+| `motion-slide-in`            | A name that arrives on a bracket card slides in from the left                                        | 320ms  |
+| `motion-stamp`               | The score of a bracket bout's new winner lands, a little larger first                                | 140ms  |
+| `motion-open`                | A tapped card grows into the top block of the page that it opens                                     | 240ms  |
+| `motion-present-left`        | Presentation: the photo or the logo of the side alone comes in from the left                         | 420ms  |
+| `motion-present-right`       | The same, from the right                                                                             | 420ms  |
+| `motion-present-rise`        | Presentation: a line rises, each after the one above it (`--present-delay`)                          | 300ms  |
+| `motion-present-blade-left`  | Presentation: the blade of the left side cuts in from the edge to the middle                         | 380ms  |
+| `motion-present-blade-right` | The same, from the right edge                                                                        | 380ms  |
+| `motion-present-strike`      | Presentation: the VS is struck as the blades meet, 300ms after the press                             | 420ms  |
+| `motion-present-travel`      | Presentation: a photo, its wash, a blade or the VS goes to its place in the next step (a transition) | 420ms  |
 
 ### Content
 

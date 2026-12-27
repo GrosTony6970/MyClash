@@ -59,6 +59,7 @@ ugly, but cheaper than renumbering. Append new sections at the end instead.
 - [26. AI Infrastructure (T-1212)](#26-ai-infrastructure-t-1212)
 - [27. Event Photos](#27-event-photos)
 - [28. MCP connector](#28-mcp-connector)
+- [29. The presentation on the big screen](#29-the-presentation-on-the-big-screen)
 
 ---
 
@@ -203,7 +204,8 @@ Used at each Lice by a designated scorekeeper. One device per Lice. Functions:
 - Per-exchange entry: clean hit (red/blue, with the hit buttons the ruleset gives), afterblow (with retaliation value), double, no-exchange.
 - Undo last entry (a hit or a card).
 - End match → the server records the result.
-- Scoring works offline; it queues exchanges to IndexedDB and syncs when the network returns. Re-open, clock Reset, Unlock and the corrections drawer need the network, except the direct card in the drawer, which is queued like a hit.
+- Scoring works offline; it queues exchanges to IndexedDB and syncs when the network returns. Re-open, clock Reset, Unlock, the presentation and the corrections drawer need the network, except the direct card in the drawer, which is queued like a hit.
+- Presentation of a final's two sides on the big screen, step by step, before the Start (§29).
 
 ### 2.3 Organizer Admin (responsive web, desktop-first)
 
@@ -273,7 +275,7 @@ App: `apps/web-marketing/` — Astro pages under `src/pages/`, built with `astro
 - **Supabase** handles: auth, storage, realtime broadcast, the Postgres database itself.
 - **NestJS** handles: business logic, ruleset engine, bracket generation, statistics aggregation, HEMA Ratings sync, complex transactions.
 
-The Next.js frontends talk to **NestJS for mutations** and to **Supabase Realtime for live read-side subscriptions**. Reads can also go through NestJS for aggregation endpoints. This split keeps domain logic in the API while keeping realtime trivial. The exception is a decision that must read and write in one transaction: merging two fighters, settling a fighter's status, Swiss pairing and the FightBook asks are Postgres functions, held in CI by the database probes (`pnpm db:merge-probe`, `pnpm db:fightbook-probe` and `pnpm db:fightbook-race-probe`; the status and Swiss functions inside `pnpm db:rls-probe`).
+The Next.js frontends talk to **NestJS for mutations** and to **Supabase Realtime for live read-side subscriptions**. Reads can also go through NestJS for aggregation endpoints. This split keeps domain logic in the API while keeping realtime trivial. The exception is a decision that must read and write in one transaction: merging two fighters, settling a fighter's status, Swiss pairing, the press of a presentation and the FightBook asks are Postgres functions, held in CI by the database probes (`pnpm db:merge-probe`, `pnpm db:presentation-probe`, `pnpm db:fightbook-probe` and `pnpm db:fightbook-race-probe`; the status and Swiss functions inside `pnpm db:rls-probe`).
 
 ### 3.3 Frontend "multi-threading"
 
@@ -320,11 +322,21 @@ that React holds a page after its loading state in any case. The bout's page and
 `loading.tsx` of their own, in a route group (`(bout)`, `(tournament)`): without the group it would also
 cover the pages under it, such as the bout's TV screen.
 
+**The presentation of a final (§29) is a sixth moment, and a written exception** (ruling 1845): its lines come in
+one after the other, and more than three enter together, because a person drives it. The other rules hold. A step
+that goes up is a press, and moves (`advanceStep`, `packages/ui/src/presentation/step-motion.ts`). "Back", the
+return to the scoreboard, a TV that opens and a TV back from a gap are still. The photos, their washes, the blades
+and the VS stay the same elements from step to step (`PresentationStage`), so they travel by a CSS transition,
+`motion-present-travel`. No movement is longer than 420 ms and a step has settled within 1.2 s: the delays are in
+`packages/ui/src/presentation/timing.ts`, and `packages/ui/src/motion/lengths.test.ts` holds them equal to
+`motion.css`. `tests/a11y/tv-presentation*.spec.ts` hold the behaviour.
+
 **The gate** is `pnpm quality:css-vars` (`scripts/lib/motion-rules.mjs`): a class with no keyframe, a class
 or a keyframe that nothing plays, a pulse with no guard, a movement outside the media query, and an app
 that defines a shared keyframe again. It reads text, so a class name is written whole. It reads a class
 whose rule sets `animation` or `animation-name`; `motion-open` sets only a length, so
-`tests/a11y/motion-opens.spec.ts` holds that one. `tests/a11y/motion-*.spec.ts` hold the behaviour in
+`tests/a11y/motion-opens.spec.ts` holds that one, and `motion-present-travel` is a transition, so
+`tests/a11y/tv-presentation.spec.ts` holds it. `tests/a11y/motion-*.spec.ts` hold the behaviour in
 Chromium.
 
 ---
@@ -1694,15 +1706,15 @@ assistant, MCP or a script, and is changed in its settings (`…/tournaments/[to
 The wizard asks only for what makes this Tournament different; its three steps are the first three
 settings tabs, on the same fields.
 
-| Wizard step | Settings tab (hash)                   | Holds                                                                                                  | Fields (`tournaments/_shared/`)                            |
-| ----------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------- |
-| Tournament  | Tournament (`#tournament`)            | kind, a team's size and blind line-up, name, link name, weapon, colour, caps; the logo (settings only) | `TournamentFields`, `tournament-form.ts`                   |
-| Format      | Format (`#format`)                    | the venue of each phase; "Move matches now" (settings only)                                            | `PhaseVenuePicks`, `usePhaseVenues`                        |
-| Match rules | Match rules (`#match-rules`)          | ruleset, penalty list, the forfeit rules in a fold (settings only, individual only), team bout, rules  | `ruleset-move.tsx`, `PenaltyPickField`, `MatchRulesFields` |
-|             | Team rules (`#team-rules`)            | a team Tournament only (§5.2)                                                                          |                                                            |
-|             | Scoring pad (`#scoring-pad`)          | side colours, buttons, quick penalties, protest limit, a live sample                                   | `display-form.ts`, `DisplayPreview`                        |
-|             | Ruleset values (`#ruleset-values`)    | TF v1's own numbers; a ruleset with none says so                                                       | `TfRulesetControls`                                        |
-|             | Auto-lock, Recap (`#locks`, `#recap`) |                                                                                                        |                                                            |
+| Wizard step | Settings tab (hash)                   | Holds                                                                                                                         | Fields (`tournaments/_shared/`)                            |
+| ----------- | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| Tournament  | Tournament (`#tournament`)            | kind, a team's size and blind line-up, name, link name, weapon, colour, caps; settings only: the logo, the presentation (§29) | `TournamentFields`, `tournament-form.ts`                   |
+| Format      | Format (`#format`)                    | the venue of each phase; "Move matches now" (settings only)                                                                   | `PhaseVenuePicks`, `usePhaseVenues`                        |
+| Match rules | Match rules (`#match-rules`)          | ruleset, penalty list, the forfeit rules in a fold (settings only, individual only), team bout, rules                         | `ruleset-move.tsx`, `PenaltyPickField`, `MatchRulesFields` |
+|             | Team rules (`#team-rules`)            | a team Tournament only (§5.2)                                                                                                 |                                                            |
+|             | Scoring pad (`#scoring-pad`)          | side colours, buttons, quick penalties, protest limit, a live sample                                                          | `display-form.ts`, `DisplayPreview`                        |
+|             | Ruleset values (`#ruleset-values`)    | TF v1's own numbers; a ruleset with none says so                                                                              | `TfRulesetControls`                                        |
+|             | Auto-lock, Recap (`#locks`, `#recap`) |                                                                                                                               |                                                            |
 
 - **The first step makes the draft.** It sends no ruleset and no penalty list: the server gives the
   standard ruleset, and the Event's penalty list applies, else the built-in. The last button opens
@@ -7766,24 +7778,24 @@ own value of it (ruling 1764, `throttle-own-servers.ts`): a `GET` from a local a
 door to the API, writes on every request. They shared one count of 120 a minute, and the 121st page view in a
 minute failed for everybody.
 
-| Scope                                                                                                                                                                                          | Limit                                                |
-| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| Default — every route, reads and writes alike                                                                                                                                                  | 120 req/min/IP                                       |
-| Venue doors — `magic-link`, `password-login`, `public-login`, `public-signup`, `public-choose-password`                                                                                        | 60 req/hour/IP                                       |
-| `public-password-reset-confirm`, `signup-choose-password`                                                                                                                                      | 10 req/hour/IP                                       |
-| Login **per email** — `password-login` + `public-login` share a bucket                                                                                                                         | 10 req/hour                                          |
-| Mails **per email** — `public-signup` + `magic-link` share a bucket                                                                                                                            | 10 req/hour                                          |
-| Current password **per account** — password change + account deletion                                                                                                                          | 10 req/hour                                          |
-| Wrong staff PINs **per (Event, username)** — a good PIN does not count                                                                                                                         | 10 req/hour                                          |
-| Club sign-up, password-reset request                                                                                                                                                           | 5 req/hour/IP                                        |
-| FightBook **per account** — spar requests, open calls, QR scans: a bucket each                                                                                                                 | 20 req/hour                                          |
-| FightBook QR codes minted **per account**                                                                                                                                                      | 60 req/hour                                          |
-| Medal proposals from HEMA Ratings **per account** (§11.2)                                                                                                                                      | 5 req/hour                                           |
-| Admin reads — `/admin/users`, fighter merge audit-log, the staff live board                                                                                                                    | 600 req/min/IP                                       |
-| Public live reads — a Match and its exchanges, penalties, protests and line-ups, who scored on a team bout, a team's page, the Event live state, a piste's current bout, the public photo list | 600 req/min/IP                                       |
-| Catalog reads — `/clubs`, `/global-persons`                                                                                                                                                    | 300 req/min/IP                                       |
-| Event persons lookup                                                                                                                                                                           | 30 req/min/IP                                        |
-| AI natural-language query                                                                                                                                                                      | 60/hour per (tournament, user); admin-settable 1–500 |
+| Scope                                                                                                                                                                                                                                                | Limit                                                |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| Default — every route, reads and writes alike                                                                                                                                                                                                        | 120 req/min/IP                                       |
+| Venue doors — `magic-link`, `password-login`, `public-login`, `public-signup`, `public-choose-password`                                                                                                                                              | 60 req/hour/IP                                       |
+| `public-password-reset-confirm`, `signup-choose-password`                                                                                                                                                                                            | 10 req/hour/IP                                       |
+| Login **per email** — `password-login` + `public-login` share a bucket                                                                                                                                                                               | 10 req/hour                                          |
+| Mails **per email** — `public-signup` + `magic-link` share a bucket                                                                                                                                                                                  | 10 req/hour                                          |
+| Current password **per account** — password change + account deletion                                                                                                                                                                                | 10 req/hour                                          |
+| Wrong staff PINs **per (Event, username)** — a good PIN does not count                                                                                                                                                                               | 10 req/hour                                          |
+| Club sign-up, password-reset request                                                                                                                                                                                                                 | 5 req/hour/IP                                        |
+| FightBook **per account** — spar requests, open calls, QR scans: a bucket each                                                                                                                                                                       | 20 req/hour                                          |
+| FightBook QR codes minted **per account**                                                                                                                                                                                                            | 60 req/hour                                          |
+| Medal proposals from HEMA Ratings **per account** (§11.2)                                                                                                                                                                                            | 5 req/hour                                           |
+| Admin reads — `/admin/users`, fighter merge audit-log, the staff live board                                                                                                                                                                          | 600 req/min/IP                                       |
+| Public live reads — a Match and its exchanges, penalties, protests and line-ups, who scored on a team bout, a team's page, the Event live state, a piste's current bout, what the big screen says of a presented bout (§29.3), the public photo list | 600 req/min/IP                                       |
+| Catalog reads — `/clubs`, `/global-persons`                                                                                                                                                                                                          | 300 req/min/IP                                       |
+| Event persons lookup                                                                                                                                                                                                                                 | 30 req/min/IP                                        |
+| AI natural-language query                                                                                                                                                                                                                            | 60/hour per (tournament, user); admin-settable 1–500 |
 
 `req.ip` is resolved through `trustProxy` on the Fastify adapter
 (`apps/api/src/common/trust-proxy.ts`): one hop, believed only when the direct caller is
@@ -10700,6 +10712,171 @@ disconnected.
   `PUT /user`, `/user/oauth/grants` and `/logout` (each refused) and `GET /user` (200). The
   other endpoints (identities, factors, passkeys, reauthenticate and the rest) are taken from the
   release notes, not probed.
+
+---
+
+## 29. The presentation on the big screen
+
+Before a final, the table referee presents the two sides on the big screen, step by step, from the
+scoring pad: red alone, blue alone, both around the VS, the comparison (`docs/HIERARCHY.md`,
+**Presentation**). The Start of the bout brings the scoreboard back. Rulings 1822 to 1845; design:
+`docs/superpowers/specs/2026-12-26-ceremony-screen-design.md`. Code: `apps/api/src/modules/presentation`,
+`packages/ui/src/presentation`, `PresentationControl.tsx` in `apps/web-staff`. Migrations `0358` and `0359`.
+
+### 29.1 Which bouts
+
+`tournaments.presentation_from` says where the presentations begin: `off`, `finals` (the default of every
+Tournament), `semis` or `quarters`. Each value holds the ones before it. `canBePresented`
+(`@myclash/types/presentation`) is the one owner of "does this setting hold this bout?":
+
+| Value      | Single elimination         | Double elimination, second chance for gold                    | Double elimination, second chance for bronze                |
+| ---------- | -------------------------- | ------------------------------------------------------------- | ----------------------------------------------------------- |
+| `finals`   | the final, the bronze bout | the grand final, its reset, the last bout of the losers' side | the winners' final, the bronze bout when the format has one |
+| `semis`    | and the semi-finals        | and the winners' final                                        | and the winners' semi-finals                                |
+| `quarters` | and the quarter-finals     | and the winners' semi-finals                                  | and the winners' quarter-finals                             |
+
+A Pool bout, a Swiss bout and a bout outside the bracket are never presented.
+
+- **Presentable now** (`presentableBoutOf`) adds what the bout's row says: both sides are known, and the bout
+  is not locked. The display payload, the pad's summary, the piste TV's read, the press and the public read all
+  ask it, so the pad and the TV cannot disagree.
+- **The setting** is on the Tournament tab of the settings, only for a format that ends with a bracket (§5.2a);
+  the wizard does not have it. It is a column, not a rule: it moves no bout's copy of the rules, and it can
+  change during the Event.
+- **A save that changes it ends every presentation of that Tournament** (`endPresentationsOnChange`), because
+  a TV hears the `matches` rows and not the Tournament's. A failure there is logged and does not refuse the save:
+  each TV asks the setting again at its next read.
+
+### 29.2 The step
+
+`matches.presentation_step` is 1 (red), 2 (blue), 3 (both), 4 (the comparison), or null: not presented.
+
+- **Only a bout that waits for its start holds a step** (ruling 1829). The trigger
+  `matches_step_ends_with_the_wait` clears the step of a bout whose status is not `scheduled`, whoever writes it:
+  the status has many writers. A reset, or a forfeit taken back, does not bring a step back.
+- **One presentation on a piste at a time** (ruling 1843). The press ends the other presentations of its piste
+  in the same write, and the trigger `matches_start_ends_piste_steps` ends them when a bout of the piste starts.
+  There is no unique index, because moving a bout to another piste must not fail for a step. A bout with no piste
+  stands alone.
+- **The press** is `POST matches/:id/presentation-step` with the step it wants, never "one more", so a press sent
+  twice changes nothing. Who may press is who may score the Match (`authorizeMatchScoring`), and an over Event is
+  refused. Then come three 409s, each with its code: `presentation_side_missing`, `presentation_not_offered` (the
+  setting) and `presentation_not_waiting` (the bout has started, or it is locked). Null is "Stop": it skips the
+  first two and is taken on a locked bout too, or nobody could end that presentation.
+- **The write** is the Postgres function `set_presentation_step`, for the service role alone.
+  `pnpm db:presentation-probe` runs it and the two triggers in CI.
+- **The races.** The press against the Start of the same bout: the press writes only a bout still `scheduled`, so
+  a press that comes second is refused. Two presses on one piste: they wait on the piste's row, and the last one
+  stays. A press on one bout against the Start of another: each skips a row that the other holds (`skip locked`)
+  when it ends the piste's other steps, so the two never wait for each other.
+- The step is no part of the bout's record: it is not in the audit log, and a restored archive opens on none.
+
+**How a TV hears it.** The step is on the `matches` row, so the live channel of §9.2 already carries it: no new
+channel, and no new read rule. A bout hidden from the public is polled, every 5 seconds while it can be presented
+and waits for its start (`livePollMs`). **The piste's TV goes to the presented bout** (ruling 1840), also when
+another bout is planned before it: `presentedBoutOnLice` is a read of its own, and a bout in play comes before it.
+The staff app's piste list does not ask it, and keeps the first planned bout.
+
+### 29.3 What the screen says of the two sides
+
+`GET matches/:id/presentation` is public and has the door of the display payload: a hidden bout answers as an
+unknown one, 404. It answers `{ shown: false }` for a bout that has started or cannot be presented. It does not ask
+for a step: from the moment both sides are known, the answer, the short text included, is open at that address,
+before the first press.
+
+| Said of a Fighter | Rule                                                                                                                    |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Name, club, photo | As the scoreboard has them; the name in its two parts                                                                   |
+| The short text    | §29.6                                                                                                                   |
+| Bouts won         | Won and fought in this Tournament, Pools and bracket together. A forfeit before the Start is not counted                |
+| HEMA Ratings rank | For the Tournament's weapon, by the HEMA Ratings number only, never by the name                                         |
+| Medals            | One count: the podium places on MyClash and the medals written on the profile (`medalCountOf`, the profile's own count) |
+| Win rate          | The profile's "Global" rate, from 10 counted bouts                                                                      |
+| Past meetings     | How often the two met and who won (§11quinquies.8), or nothing when they never met                                      |
+
+A number that does not exist, or could not be read, is left out, with no zero and no dash in its place (ruling 1833). The answer
+does not say that a part failed. **A Fighter whose profile the public cannot open** has the name, the club, the
+photo, the organiser's text and the bouts won, and nothing else.
+
+**A team** has its name, colour and logo, its bouts won, and its named Slot holders by number, with their photos.
+Its past meetings count this Tournament only. It has no rank, medals, win rate or text (rulings 1827, 1838).
+
+**What it never tells:** an id, an email or a bio, and of a team **the declared Order, or whether there is one**.
+With a blind line-up the Order is a secret until the reveal, so the code reads no `match_orders` row, no line-up and
+no switch. Reserves are left out.
+
+**What is kept in memory** (`PresentationNumbersService`). The reads are many and the route has no login: ranking
+one Tournament is some 50 reads, and a career ranks each Tournament of a Fighter.
+
+| Kept                                          | For        | Effect                                                                                  |
+| --------------------------------------------- | ---------- | --------------------------------------------------------------------------------------- |
+| Each part of an answer, by what it is about   | 15 seconds | All the TVs of a hall share one read. A corrected side is another key                   |
+| The final ranking of a **decided** Tournament | 10 minutes | A corrected old result can show 10 minutes late; one that is not decided is asked again |
+| The HEMA Ratings rank, by number and weapon   | 10 minutes | The list is new once a night                                                            |
+
+Only the big screen reads these copies: the profile and the Leagues ask the ranking itself. The bout, the names, the
+members of a team and the text are read each time, so a last change shows. "Can the public open this profile?" is one of the 15-second parts, and is in
+nothing that is kept for longer. A read that fails is not kept.
+
+### 29.4 On the TV
+
+`TVScoreboard` takes a required `presentation` slot, as `teamShow` (§10.2). The three screens of a bout (the
+piste's, the bout's, the organisers' popup) hand it `PresentationShow` from the subpath `@myclash/ui/presentation`;
+the root barrel carries none of it, and `packages/ui/scripts/check-scan-subpath.mjs` holds that. What each step
+shows is in `docs/design/display-kiosk.md`; its movement is §3.4.
+
+- **The step is drawn at the press, from what the scoreboard already holds.** The public read only adds to it. The TV
+  asks it as soon as it holds a bout that can be presented, long before the first press. It asks again when a side
+  or a team's roster changes, 5 seconds after a failure, and at the first step when the answer is older than a
+  minute. It never draws the numbers of a side that left (`read-memory.ts`).
+- **The clock ends the step too** (`shownStepOf`). The bout and its clock are two requests. As soon as either says that
+  the bout has started, the step goes, also when the other failed (`newestClock` of `useLiveMatch`).
+- **A read of the bout that fails** is one of two things (`isPassingFailure`). No network, a 408, a 429 or a 5xx says
+  nothing of the bout: the step stays, with no time limit, under the chip "Not updating". Any other refusal ends the
+  step at once and shows the error screen, since the public may not see that bout any more.
+- **Two reads that land in the wrong order.** `useLiveMatch` drops an answer older than one already taken, so the TV
+  does not go back a step. A refusal counts as an answer; a passing failure does not.
+- **One case is left** (ruling 1844): the tablet loses the network and the table starts the bout. The server does not
+  know, so the TV keeps the presentation until the tablet is back.
+
+### 29.5 On the pad
+
+`PresentationControl` is drawn while the bout is presentable and waits for its start by the tablet's own clock. The tap
+on Start takes it away at once, before the server answers and with no network.
+
+- **A press never enters the offline queue** (ruling 1830): sent late, it would cover the scoreboard of a bout in play.
+  `pressStep` sends it now or not at all, and no answer in 5 seconds is "no network". It goes through `padRequest`, so
+  the offline drill stops it. Scoring, the clock and their queue (§10) do not know of it.
+- **The page holds the step.** A read of the bout asked before a press was answered gives all it knows but the step
+  (`olderThanPress`), so an old answer does not put the old step back.
+- One of the three 409s of §29.2 makes the pad read the bout, its clock and its lists again, and the control goes when the
+  bout has started or cannot be presented any more. No other failure makes it read again.
+- A pad has no live channel. A second tablet that was already open shows an old step until it reads the bout again; its
+  press names a step, so the TV may go to another step than its user expects, and the next press puts that right.
+
+### 29.6 The Fighter's short text
+
+One line of 80 characters at most, shown on the Fighter's own step (rulings 1825, 1835, 1842).
+
+- **`global_persons.presentation_text`** is the Fighter's own, for every Event. She writes it on her profile page, and no
+  approval is asked.
+- **`persons.presentation_text` and `persons.presentation_text_hidden`** are the organiser's, for one Event. The profile
+  is never written. "Hide" keeps the Event's text under it.
+- **Which text counts** has one owner for the organiser's list and the public read (`textSourceOf`, then
+  `shownPresentationText`): hidden, else the Event's text, else the profile's, and that one only for a profile the public
+  can open.
+- **What passes** is `presentationTextOf`: trimmed, no line break, and a text with no visible character is none. Two CHECKs
+  repeat the length and the line break. The text is drawn as text, never as markup.
+- **The organiser's doors**, for the role `editor` and above: `GET events/:eventId/presentation-texts` lists the Fighters of
+  the individual Tournaments that can present a bout; `PUT persons/:id/presentation-text` takes `event` with a text,
+  `hidden`, or `profile`. The change is refused on an archived Event. The audit log keeps who chose what, without the
+  text.
+- **Where it is public:** the public read of §29.3 and the screens that draw it, nothing else. It is not on the public
+  profile or in a list; the Fighter's own profile page and the organiser's list are behind a login.
+- **Personal data.** "Download my data" carries both texts. An erasure clears both, with the reach of §12.1, and masks them in
+  the audit log. "Not me?" in the personal space, which unlinks the account, clears the profile's text. A merge keeps the
+  text of the profile that stays, or takes the other's when it has none. The Event archive carries the setting and
+  the organiser's texts, so a restored Event shows what it showed. The privacy policy names the text.
 
 ---
 

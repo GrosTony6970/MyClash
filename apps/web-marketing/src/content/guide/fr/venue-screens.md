@@ -48,6 +48,52 @@ tourné vers le public. La fenêtre suit la tablette au combat suivant.
 Un marqueur connecté avec un PIN n'a pas ce bouton : utilisez l'écran de lice. Dans **En
 direct**, la ligne d'une lice a aussi **TV ↗**, qui ouvre le même tableau de score.
 
+## Avant une finale : présenter les deux combattants
+
+Pendant que l'arbitre parle à la salle, le marqueur montre les deux combattants sur l'écran de lice,
+une étape à la fois :
+
+1. le combattant rouge seul : la photo, le nom, le club, un texte court, et jusqu'à quatre chiffres
+   (assauts gagnés dans ce tournoi, rang HEMA Ratings, médailles, taux de victoire) ;
+2. le combattant bleu seul, de la même façon ;
+3. les deux autour d'un **VS**, avec le nombre de fois où ils se sont rencontrés ;
+4. leurs chiffres face à face.
+
+Deux équipes sont présentées de la même façon, avec leurs logos, les assauts qu'elles ont gagnés et
+les noms de leurs combattants.
+
+- **Vous choisissez quels combats.** Dans les paramètres du tournoi, onglet **Tournoi** : **Présenter
+  les combattants sur le grand écran**. Le réglage de départ est **Finale et petite finale** ; les
+  autres choix sont **Désactivé**, **À partir des demi-finales** et **À partir des quarts de finale**.
+  Seul un tournoi avec un tableau a ce réglage.
+- **Le marqueur appuie.** Avant le début du combat, la tablette affiche **Présenter les combattants**.
+  Ensuite, le bouton principal dit ce qui vient (**Suivant : …**), **Retour** revient d'une étape, et
+  **Arrêter** ramène le tableau de score. **Démarrer** met fin à la présentation, à n'importe quelle
+  étape. Rien n'avance tout seul.
+- **L'écran de lice passe seul à ce combat,** même quand un autre est prévu avant lui. Un combat en
+  cours passe toujours en premier.
+- **Il faut le réseau.** Sans réseau, les boutons sont éteints, et on marque comme d'habitude. Si la
+  tablette perd le réseau pendant une présentation et que le combat commence, l'écran garde la
+  présentation jusqu'au retour de la tablette.
+- **Ce qui manque n'est pas affiché.** Sans photo, l'écran montre les initiales. Le taux de victoire
+  s'affiche à partir de 10 combats.
+
+### Les textes courts des combattants
+
+Un combattant écrit une ligne sur son propre profil (voir
+[Pour vos combattants](/guide/for-fighters)). Elle s'affiche sans que personne ne la valide : lisez
+donc les textes avant le jour J.
+
+Ouvrez **Participants**, puis **Textes du grand écran** (_Éditeur_ ou plus). La liste montre les
+combattants des tournois qui peuvent présenter un combat, avec le texte que l'écran affichera ; elle
+apparaît dès qu'un tel tournoi a un combattant. Une équipe n'a pas de texte. Pour chaque combattant :
+
+- **Changer pour cet événement** écrit un autre texte, même pour un combattant qui n'en a pas ;
+- **Masquer** n'affiche aucun texte ;
+- **Utiliser le texte du profil** revient à celui du combattant.
+
+Ce que vous changez ne vaut que pour votre événement : le profil du combattant ne change pas.
+
 ## Le mur : toutes les lices d'un coup
 
 Pour votre propre table : une ligne par lice, celles qui ont besoin de vous d'abord, avec le

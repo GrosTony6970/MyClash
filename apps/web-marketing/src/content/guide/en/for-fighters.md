@@ -66,6 +66,13 @@ reminder before a bout, a refereeing duty or a workshop, **Schedule changes**, *
 published**, and more. They arrive as phone notifications, or by email if you have not enabled
 them.
 
+## Your text for the big screen
+
+Before a final, the referee can present you on the hall's screen, with your photo, your club and one
+short text of your own. Write it on your fighter profile, in **Text for the big screen**, under your
+bio: one line, 80 characters at most. It shows without anyone approving it, at every event that
+presents you. An organiser can change it or hide it for their own event. Empty the box to have none.
+
 ## Workshops
 
 On a workshop's page, **Register** books a place; when it is full, **Join waitlist**. **Cancel
@@ -82,6 +89,8 @@ others following you, turn off **Allow others to follow me** in your settings.
   tournament's page also shows your HEMA rating. _Never your email._
 - On your fighter profile, you choose what is public (**Public visibility**). **Appear in the
   public fighter directory** is on by default; **Let search engines index my profile** is off.
+- Your text for the big screen is not on your public profile. It is public at the event, on the
+  screens that present you.
 
 ## On your phone
 

@@ -34,6 +34,8 @@ the scorekeeper what the pad looks like without wifi.
 - **Undo last entry** takes back the last thing entered.
 - **Penalties**: search the penalty list and give a card.
 - **End match** when the bout is over. **Match actions** opens the corrections.
+- Before a final, **Present the Fighters** shows the two fighters on the hall's screen, step by step
+  (see [Screens at the venue](/en/guide/venue-screens)).
 
 The score on the pad is calculated by MyClash from the exchanges entered, with the tournament's
 ruleset.
@@ -43,7 +45,7 @@ ruleset.
 The bar at the top of the pad says **ONLINE** in green. When the network goes, it turns grey and
 says that the exchanges are queued on the tablet. Keep scoring: hits, cards and clock presses
 are kept on the tablet and sent as soon as the network comes back. Only the corrections (in
-**Match actions**) need the network.
+**Match actions**) and the presentation of a final need the network.
 
 ## Follow every piste
 

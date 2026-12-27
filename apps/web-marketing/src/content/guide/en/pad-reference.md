@@ -45,12 +45,27 @@ voice or by phone.", do that.
 | Penalties                                                 | off                            | yes           | yes                                                              | off                                   |
 | Protests                                                  | off                            | yes           | yes                                                              | yes                                   |
 | **Undo last entry**                                       | whenever something was entered |               |                                                                  |                                       |
+| **Present the Fighters**, before a final                  | yes (needs the network)        | —             | —                                                                | —                                     |
 
 The exchange buttons are off while the clock runs: the referee halts, the scorekeeper pauses,
 enters the exchange, and resumes.
 
 **Keys:** the space bar starts and pauses the clock (it never reopens a bout), D enters a double,
 U undoes the last entry. Keys do nothing while a dialog is open or a field is being typed in.
+
+## Present the fighters before a final
+
+On a final, and on the other bouts your organiser chose, **Present the Fighters** (**Present the
+teams**) shows above the scores until the bout starts. It drives the hall's screen (see
+[Screens at the venue](/en/guide/venue-screens)).
+
+- Tap it once for the first fighter. Then **Next: …** names what comes: the other fighter, the VS,
+  the comparison. "On the screen: …" says what the hall sees now.
+- **Back** goes one step back. **Stop** brings the scoreboard back.
+- **Start** ends the presentation at any step, and the buttons go away.
+- After each step the buttons wait half a second, so that a double tap skips nobody.
+- The presentation needs the network and is never kept to send later. When a press fails, the step
+  stays as it was and the pad says so: tap again.
 
 ## Scoring
 
@@ -117,8 +132,8 @@ Everything in **Match actions** needs the network, except the direct card.
 
 - _Queued without network:_ hits, cards, protests, the clock (start, pause, resume, end), rounds
   and extra time.
-- _Needs the network:_ **Re-open match**, clock **Reset**, unlocking a bout, forfeits, and
-  everything in **Match actions** except the direct card.
+- _Needs the network:_ **Re-open match**, clock **Reset**, unlocking a bout, forfeits, the
+  presentation of a final, and everything in **Match actions** except the direct card.
 - A bout ended offline says "Ended on this tablet. The server has not confirmed it yet." It cannot
   be reopened until the network is back.
 

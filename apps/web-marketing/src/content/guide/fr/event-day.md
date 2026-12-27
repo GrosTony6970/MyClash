@@ -35,6 +35,8 @@ deux minutes qui montre au marqueur la tablette sans wifi.
 - **Annuler la dernière saisie** revient sur la dernière saisie.
 - **Pénalités** : cherchez dans la liste des pénalités et donnez un carton.
 - **Terminer le match** quand le combat est fini. **Actions du match** ouvre les corrections.
+- Avant une finale, **Présenter les combattants** montre les deux combattants sur l'écran de la salle,
+  étape par étape (voir [Les écrans dans la salle](/guide/venue-screens)).
 
 Le score affiché est calculé par MyClash à partir des échanges saisis, avec le règlement du
 tournoi.
@@ -44,7 +46,8 @@ tournoi.
 La barre en haut de la tablette affiche **EN LIGNE** en vert. Quand le réseau tombe, elle devient
 grise et indique que les échanges sont en attente sur la tablette. Continuez à marquer : les
 touches, les cartons et le chrono sont gardés sur la tablette et envoyés dès que le réseau
-revient. Seules les corrections (dans **Actions du match**) ont besoin du réseau.
+revient. Seules les corrections (dans **Actions du match**) et la présentation d'une finale ont besoin
+du réseau.
 
 ## Suivre toutes les lices
 

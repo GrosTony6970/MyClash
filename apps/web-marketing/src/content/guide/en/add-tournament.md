@@ -58,7 +58,9 @@ On your event, open **Tournaments** and click **Create tournament**. The form ha
 
 Every tournament has a settings page with the same three tabs, plus **Scoring pad** (the side colors
 and the buttons of the pad), **Ruleset values**, **Auto-lock** and **Recap**. The tournament's logo
-is on the **Tournament** tab, and its forfeit rules are on **Match rules**.
+is on the **Tournament** tab, and its forfeit rules are on **Match rules**. The **Tournament** tab also
+says which bouts can be presented on the hall's screen (see
+[Screens at the venue](/en/guide/venue-screens)).
 Change what you need and click **Save changes**.
 
 ![The settings page of a tournament](../../../assets/guide/02-tournament-settings.png)

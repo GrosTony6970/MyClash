@@ -47,6 +47,7 @@ dit « Non envoyé : pas de réseau. Appelez de vive voix ou par téléphone. »
 | Pénalités                                                           | éteintes                 | oui             | oui                                                                | éteintes                                 |
 | Réclamations                                                        | éteintes                 | oui             | oui                                                                | oui                                      |
 | **Annuler la dernière saisie**                                      | dès qu'une saisie existe |                 |                                                                    |                                          |
+| **Présenter les combattants**, avant une finale                     | oui (demande le réseau)  | —               | —                                                                  | —                                        |
 
 Les boutons d'échange sont éteints pendant que le chrono tourne : l'arbitre arrête, le marqueur
 met en pause, saisit l'échange, et reprend.
@@ -54,6 +55,20 @@ met en pause, saisit l'échange, et reprend.
 _Les touches du clavier :_ la barre d'espace démarre et met en pause le chrono (elle ne rouvre
 jamais un combat), D saisit un double, U annule la dernière saisie. Elles ne font rien quand une
 fenêtre est ouverte ou qu'on écrit dans un champ.
+
+## Présenter les combattants avant une finale
+
+Sur une finale, et sur les autres combats que votre organisateur a choisis, **Présenter les
+combattants** (**Présenter les équipes**) s'affiche au-dessus des scores jusqu'au début du combat. Ce
+bouton pilote l'écran de la salle (voir [Les écrans dans la salle](/guide/venue-screens)).
+
+- Touchez-le une fois pour le premier combattant. Ensuite, **Suivant : …** nomme ce qui vient :
+  l'autre combattant, le VS, la comparaison. « À l'écran : … » dit ce que la salle voit maintenant.
+- **Retour** revient d'une étape. **Arrêter** ramène le tableau de score.
+- **Démarrer** met fin à la présentation, à n'importe quelle étape, et les boutons disparaissent.
+- Après chaque étape, les boutons attendent une demi-seconde : un double appui ne saute personne.
+- La présentation demande le réseau et n'est jamais gardée pour plus tard. Quand un appui échoue,
+  l'étape reste la même et la tablette le dit : touchez de nouveau.
 
 ## Marquer
 
@@ -124,7 +139,8 @@ Tout ce qui est dans **Actions du match** demande le réseau, sauf le carton dir
 - _En attente sans réseau :_ les touches, les cartons, les réclamations, le chrono (démarrer,
   pause, reprendre, terminer), les manches et la prolongation.
 - _Demande le réseau :_ **Rouvrir le match**, **Réinitialiser** le chrono, déverrouiller un
-  combat, les forfaits, et tout ce qui est dans **Actions du match** sauf le carton direct.
+  combat, les forfaits, la présentation d'une finale, et tout ce qui est dans **Actions du match**
+  sauf le carton direct.
 - Un combat terminé hors ligne indique qu'il a été terminé sur la tablette et que le serveur ne
   l'a pas encore confirmé. Il ne peut pas être rouvert avant le retour du réseau.
 

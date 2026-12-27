@@ -4480,9 +4480,9 @@ The sentence of 1811 left out the loading placeholder, which pulses too (`Skelet
 
 Taken while the design was written, and approved with it on 2026-12-26. The operator decided 1822 to
 1828; 1829 to 1845 are calls of the designer, which the operator may overturn one by one. 1833 and 1834
-were told to the operator, with no objection. Spec:
-`docs/superpowers/specs/2026-12-26-ceremony-screen-design.md` (with the reason of each call).
-The block 1822 to 1849 is this one's.
+were told to the operator, with no objection. **1822 to 1845 are done**, built on 2026-12-26 and
+2026-12-27. Spec: `docs/superpowers/specs/2026-12-26-ceremony-screen-design.md` (with the reason of each
+call); `docs/ARCHITECTURE.md` §29 says what the code does now. The block 1822 to 1849 is this one's.
 
 | Ruling | Ruling                                                                                                                                                                                                          |
 | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -4510,6 +4510,16 @@ The block 1822 to 1849 is this one's.
 | 1843   | One presentation on a piste at a time. A press on one bout ends the presentation of any other bout of that piste, and so does the start of a bout there.                                                        |
 | 1844   | If the tablet loses the network during the presentation and the table starts the bout, the TV keeps the presentation until the tablet is back. Then the scoreboard comes, with the score.                       |
 | 1845   | The presentation is a written exception to two motion rules: its lines come in one after the other, and more than three of them may enter together.                                                             |
+
+What the table does not say, settled while it was built:
+
+- **1823.** A save that changes the setting ends every presentation of that Tournament at once, also when the
+  new choice still holds the bout.
+- **1824.** "VS" is a word of its own, "VS" in both languages: the bout page's word is "contre" in French.
+- **1825.** "Not me?", which unlinks an account from its profile, clears the profile's text. The bio stays.
+- **1826.** The final rankings of decided Tournaments and the HEMA Ratings ranks are kept for ten minutes for
+  this screen, so a corrected old result can show ten minutes late there.
+- **1838.** The number of the Fighters stands between the two names. It is the Slot's number, not the Order.
 
 ### Rulings — operator, 2026-12-13 to 2026-12-18: the multi-weapon team Tournament (the armoury)
 

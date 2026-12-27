@@ -61,7 +61,9 @@ gardé montre **Reprendre la configuration** dans la liste.
 Chaque tournoi a une page **Paramètres du tournoi** avec les trois mêmes onglets, plus **Tablette
 d'arbitrage** (les couleurs des côtés et les boutons de la tablette), **Valeurs du règlement**,
 **Verrouillage auto** et **Récap**. Le logo du tournoi est dans l'onglet **Tournoi**, et ses règles
-de forfait dans **Règles des matchs**. Modifiez ce qu'il faut et cliquez sur **Enregistrer**.
+de forfait dans **Règles des matchs**. L'onglet **Tournoi** dit aussi quels combats peuvent être
+présentés sur l'écran de la salle (voir [Les écrans dans la salle](/guide/venue-screens)). Modifiez
+ce qu'il faut et cliquez sur **Enregistrer**.
 
 ![La page de réglages d'un tournoi](../../../assets/guide/02-tournament-settings.png)
 

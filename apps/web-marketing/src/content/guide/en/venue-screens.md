@@ -45,6 +45,49 @@ default, for a screen that faces the audience. The window follows the pad to the
 A scorekeeper who signed in with a PIN does not have this button: use the piste screen. In
 **Live**, a piste's row also has **TV ↗**, which opens the same scoreboard.
 
+## Before a final: present the two fighters
+
+While the referee speaks to the hall, the scorekeeper shows the two fighters on the piste screen,
+one step at a time:
+
+1. the red fighter alone: the photo, the name, the club, a short text, and up to four numbers
+   (bouts won in this tournament, HEMA Ratings rank, medals, win rate);
+2. the blue fighter alone, the same way;
+3. both around a **VS**, with how many times they have met;
+4. their numbers face to face.
+
+Two teams are presented the same way, with their logos, the bouts they won and the names of their
+fighters.
+
+- **You choose which bouts.** In the tournament's settings, on the **Tournament** tab: **Present the
+  Fighters on the big screen**. It starts on **Final and bronze bout**; the other choices are **Off**,
+  **From the semi-finals** and **From the quarter-finals**. Only a tournament with a bracket has it.
+- **The scorekeeper presses.** Before the start of the bout, the pad shows **Present the Fighters**.
+  Then the main button says what comes next (**Next: …**), **Back** goes one step back, and **Stop**
+  brings the scoreboard back. **Start** ends the presentation at any step. Nothing moves on by itself.
+- **The piste screen goes to that bout by itself,** also when another one is planned before it. A bout
+  being fought always comes first.
+- **It needs the network.** Without it the buttons are off, and scoring goes on as usual. If the
+  tablet loses the network during a presentation and the bout starts, the screen keeps the
+  presentation until the tablet is back.
+- **What is missing is not shown.** Without a photo, the screen shows the initials. The win rate
+  shows from 10 bouts.
+
+### The fighters' short texts
+
+A fighter writes one line on their own profile (see [For your fighters](/en/guide/for-fighters)). It
+shows without anyone approving it, so read the texts before the day.
+
+Open **Participants**, then **Big screen texts** (_Editor_ or above). It lists the fighters of the
+tournaments that can present a bout, with the text the screen will show, and appears once such a
+tournament has a fighter. A team has no text. For each fighter:
+
+- **Change for this Event** writes another text, also for a fighter who has none;
+- **Hide** shows no text;
+- **Use the profile's text** goes back to the fighter's own.
+
+What you change is for your event only: the fighter's profile stays as it is.
+
 ## The wall: every piste at once
 
 For your own table: one row per piste, the pistes that need you first, with the score, the state

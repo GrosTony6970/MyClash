@@ -68,6 +68,14 @@ voulez : un rappel avant un combat, un arbitrage ou un atelier, **Changements d'
 **Résultats publiés**, et d'autres. Elles arrivent en notifications sur le téléphone, ou par
 e-mail si vous ne les avez pas activées.
 
+## Votre texte pour le grand écran
+
+Avant une finale, l'arbitre peut vous présenter sur l'écran de la salle, avec votre photo, votre club
+et un texte court à vous. Écrivez-le sur votre profil combattant, dans **Texte pour le grand écran**,
+sous votre bio : une ligne, 80 caractères au plus. Il s'affiche sans que personne ne le valide, à
+chaque événement qui vous présente. Un organisateur peut le changer ou le masquer pour son propre
+événement. Videz la case pour ne rien afficher.
+
 ## Les ateliers
 
 Sur la page d'un atelier, **S'inscrire** réserve une place ; quand il est complet, **Rejoindre la
@@ -85,6 +93,8 @@ que personne ne vous suive, désactivez **Autoriser les autres à me suivre** da
 - Sur votre profil combattant, vous choisissez ce qui est public (**Visibilité publique**).
   **Apparaître dans l’annuaire public des combattants** est activé par défaut ; **Autoriser les
   moteurs de recherche à indexer mon profil** est désactivé.
+- Votre texte pour le grand écran n'est pas sur votre profil public. Il est public pendant
+  l'événement, sur les écrans qui vous présentent.
 
 ## Sur votre téléphone
 
