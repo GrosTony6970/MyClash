@@ -21,8 +21,8 @@ Open **Rulesets** in your organisation menu to see them all.
 ## The built-in scoring rulesets
 
 - **TF_v1**: a deep hit is worth 2, a shallow hit 1. The pool score is the wins (3 each) plus the
-  points scored, divided by the hits received plus a penalty that grows with the doubles. Pools
-  are ranked by that score, then the wins, then the fewest doubles, then the fewest hits received.
+  points scored, divided by the hits received plus a penalty that grows with the doubles (never
+  by less than 1). Pools are ranked by that score, then the wins, then the fewest doubles, then the fewest hits received.
 - **Points Cap (Premier à N points)**: the first fighter to reach the point cap wins. One target, worth 1.
   Pools are ranked by wins, then the difference of points, then the points scored.
 
@@ -42,7 +42,7 @@ You need the **Admin** role (or **Owner**) in your organisation.
    - **Score formula**: how a fighter's pool score is calculated. You build it from numbers, the
      fighter's results (wins, draws, losses, doubles, hits given, hits received, points received)
      and the four operations. **at least** sets a floor: "hits received at least 1" is never less
-     than 1. Under the formula, **What each word means** explains each one: hits
+     than 1. Put brackets around it under a division, or the floor is on the whole result. Under the formula, **What each word means** explains each one: hits
      received counts how many times the fighter was hit, points received adds up what those hits
      were worth. If the bottom of a division is zero, the formula divides by 1. MyClash checks the
      formula; it never runs code typed in a form.

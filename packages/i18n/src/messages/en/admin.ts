@@ -1442,7 +1442,7 @@ export const admin = {
       hitsReceived:
         'How many times the fighter was hit. A deep hit counts once, whatever it is worth. An afterblow counts as a hit on the fighter who struck first, but not in a Tournament scored by venues.',
       pointsReceived:
-        "The points the opponents' hits scored on the fighter, by the value of each target. A deep hit worth 2 adds 2.",
+        "The points the opponents' hits scored on the fighter, by the value of each target. A deep hit worth 2 adds 2. Scored by venues, a clean hit is 1 and an afterblow counts for nothing.",
       pointsPerVictory:
         'A number from Constants, the same for every fighter. Multiply Victories by it to give each win its weight.',
       pointsPerTie: 'A number from Constants, the same for every fighter, for each draw.',

@@ -23,7 +23,7 @@ Ouvrez **Rulesets** dans le menu de votre organisation pour les voir tous.
 
 - **TF_v1** : une touche profonde vaut 2, une touche superficielle 1. Le score de poule, ce sont
   les victoires (3 chacune) plus les points marqués, divisés par les touches reçues plus une
-  pénalité qui grandit avec les doubles. Les poules se classent selon ce score, puis les
+  pénalité qui grandit avec les doubles (jamais par moins de 1). Les poules se classent selon ce score, puis les
   victoires, puis le moins de doubles, puis le moins de touches reçues.
 - **Points Cap (Premier à N points)** : le premier qui atteint la limite de points gagne. Une seule
   cible, qui vaut 1. Les poules se classent selon les victoires, puis la différence de points,
@@ -46,7 +46,8 @@ Il faut le rôle **Administrateur** (ou **Propriétaire**) dans votre organisati
    - **Formule de score** : comment se calcule le score de poule d'un combattant. Vous la
      construisez avec des nombres, les résultats du combattant (victoires, nuls, défaites,
      doubles, touches données, touches reçues, points reçus) et les quatre opérations. **au moins**
-     pose un plancher : « touches reçues au moins 1 » ne descend jamais sous 1. Sous la formule, **Ce que veut dire chaque mot** explique chacun : touches reçues compte le nombre de
+     pose un plancher : « touches reçues au moins 1 » ne descend jamais sous 1. Mettez-le entre
+     parenthèses sous une division, sinon le plancher porte sur tout le résultat. Sous la formule, **Ce que veut dire chaque mot** explique chacun : touches reçues compte le nombre de
      fois où le combattant a été touché, points reçus additionne ce que valaient ces touches. Si le
      bas d'une division vaut zéro, la formule divise par 1. MyClash vérifie la formule ; il
      n'exécute jamais de code saisi dans un formulaire.
