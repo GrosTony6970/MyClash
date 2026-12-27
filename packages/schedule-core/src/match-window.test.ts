@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hullMs, matchWindowMs, overlapsHalfOpen } from './match-window';
+import { hullMs, matchWindowMs, onTwoPistesAtOnce, overlapsHalfOpen } from './match-window';
 
 const at = (iso: string) => Date.parse(iso);
 const MIN = 60_000;
@@ -107,5 +107,27 @@ describe('hullMs', () => {
     const b = matchWindowMs('2027-06-21T09:00:00.000Z', 5);
     expect(hullMs([a, b])).toEqual(hullMs([b, a]));
     expect(hullMs([a, b])!.startMs).toBe(at('2027-06-21T09:00:00.000Z'));
+  });
+});
+
+describe('onTwoPistesAtOnce', () => {
+  const bout = (liceId: string | null, hhmm: string | null) => ({
+    liceId,
+    window: hhmm === null ? null : matchWindowMs(`2027-06-21T${hhmm}:00.000Z`, 10),
+  });
+
+  it.each([
+    [
+      'two pistes at the same time, whatever is between them',
+      true,
+      [bout('1', '10:00'), bout('1', '10:10'), bout('2', '10:05')],
+    ],
+    ['two pistes, one after the other', false, [bout('1', '10:00'), bout('2', '10:10')]],
+    ['one piste, two bouts at the same time', false, [bout('1', '10:00'), bout('1', '10:05')]],
+    ['a bout with no piste yet', false, [bout('1', '10:00'), bout(null, '10:00')]],
+    ['a bout with no time yet', false, [bout('1', '10:00'), bout('2', null)]],
+    ['no bout', false, []],
+  ])('%s: %s', (_what, answer, bouts) => {
+    expect(onTwoPistesAtOnce(bouts)).toBe(answer);
   });
 });

@@ -10,6 +10,7 @@ import {
   type RefereeCommitment,
 } from './referee-checker';
 import {
+  ALL_OFF,
   ALL_ON,
   D0,
   D1,
@@ -178,5 +179,15 @@ describe('confirmed-over reasons (ruling 135)', () => {
       ]),
     ).toEqual([{ code: 'own_pool', label: 'A' }]);
     expect(parseStoredReasons(null)).toEqual([]);
+  });
+});
+
+describe('two_pistes', () => {
+  it('refuses a whole Pool with bouts on two pistes at once, with every switch off', () => {
+    const verdict = check([], { ...poolB, onTwoPistes: true }, ALL_OFF);
+    expect(verdict).toEqual({
+      level: 'impossible',
+      reasons: [{ code: 'two_pistes', level: 'impossible', against: null, confirmed: false }],
+    });
   });
 });

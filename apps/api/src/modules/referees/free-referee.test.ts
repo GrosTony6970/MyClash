@@ -27,6 +27,7 @@ const target = (over: Partial<RefereeTarget> = {}): Omit<RefereeTarget, 'role'> 
   groupId: null,
   matchIds: ['semi-1'],
   window: at(0),
+  onTwoPistes: false,
   tournamentId: 't-1',
   day: '2026-12-13',
   slot: null,

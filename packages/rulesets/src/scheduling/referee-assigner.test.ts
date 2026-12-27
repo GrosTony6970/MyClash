@@ -44,6 +44,7 @@ function pool(id: string, slot: number | null, from: number, to: number, bouts =
       groupId: id,
       matchIds: Array.from({ length: bouts }, (_, i) => `${id}-m${i}`),
       window: w(from, to),
+      onTwoPistes: false,
       tournamentId: 'longsword',
       day: '2026-10-03',
       slot,
@@ -175,6 +176,18 @@ describe('the checker decides who may take a slot', () => {
     expect(picked(r)).toEqual(['A:free']);
     const alone = assignReferees([pool('A', 0, 0, 60)], [ref('lea', 9)], RANKED, off);
     expect(reasonsOf(alone)).toEqual(['A:own_pool']);
+  });
+
+  it('proposes nobody for a Pool with bouts on two pistes at once, and says why', () => {
+    const split = pool('A', 0, 0, 60);
+    const r = assignReferees(
+      [{ ...split, target: { ...split.target, onTwoPistes: true } }],
+      [ref('ann')],
+      RANKED,
+      rules(),
+    );
+    expect(picked(r)).toEqual([]);
+    expect(reasonsOf(r)).toEqual(['A:two_pistes']);
   });
 
   it('holds a kept (manual) duty against the candidate', () => {

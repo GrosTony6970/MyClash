@@ -29,6 +29,7 @@ const target = (over: Partial<RefereeTarget> = {}): RefereeTarget => ({
   groupId: null,
   matchIds: ['bout-1'],
   window: null,
+  onTwoPistes: false,
   role: 'arbitre_table',
   tournamentId: 't-1',
   day: null,

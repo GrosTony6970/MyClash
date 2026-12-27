@@ -62,3 +62,18 @@ export function hullMs(windows: readonly TimeWindowMs[]): TimeWindowMs | null {
 export function overlapsHalfOpen(a: TimeWindowMs, b: TimeWindowMs): boolean {
   return a.startMs < b.endMs && b.startMs < a.endMs;
 }
+
+/**
+ * True when two of these bouts share an instant on two different pistes: nobody can referee them all.
+ * A bout with no window or no piste is nowhere yet, and two on one piste are one place.
+ */
+export function onTwoPistesAtOnce(
+  bouts: ReadonlyArray<{ liceId: string | null; window: TimeWindowMs | null }>,
+): boolean {
+  const placed = bouts.flatMap(({ liceId, window }) =>
+    liceId !== null && window !== null ? [{ liceId, window }] : [],
+  );
+  return placed.some((a, i) =>
+    placed.slice(i + 1).some((b) => a.liceId !== b.liceId && overlapsHalfOpen(a.window, b.window)),
+  );
+}

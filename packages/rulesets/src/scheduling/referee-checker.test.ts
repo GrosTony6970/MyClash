@@ -27,6 +27,7 @@ describe('levels', () => {
       'referees_overlap',
       'teaches_overlap',
       'outside_availability',
+      'two_pistes',
     ]);
     expect(REFEREE_REASON_CODES.filter((c) => levelOf(c) === 'discouraged')).toEqual([
       'own_pool',
@@ -254,6 +255,7 @@ describe('a Swiss phase is a group, not a Pool', () => {
     groupId: 'round-3',
     matchIds: ['s1', 's2'],
     window: w(120, 150),
+    onTwoPistes: false,
     role: 'declarant',
     tournamentId: 'longsword',
     day: D0,

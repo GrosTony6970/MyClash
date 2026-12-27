@@ -3205,6 +3205,7 @@ export const organizer = {
       referees_overlap: 'arbitre déjà au même moment ({against})',
       teaches_overlap: 'anime un atelier au même moment ({against})',
       outside_availability: 'hors de ses disponibilités déclarées',
+      two_pistes: 'cette poule a des matchs sur deux pistes au même moment',
       own_pool: 'combat dans cette poule ({against})',
       own_pool_span:
         'combat dans une poule, une phase suisse ou un tableau en cours au même moment ({against})',
@@ -5105,6 +5106,7 @@ export const organizer = {
       referees_overlap: 'Arbitre déjà au même moment',
       teaches_overlap: 'Anime un atelier au même moment',
       outside_availability: 'Indisponible pour ce tournoi, ce jour ou cette heure',
+      two_pistes: 'Cette poule a des matchs sur deux pistes au même moment',
       own_pool: 'Combat dans cette poule',
       own_pool_span:
         'Combat dans une poule, une phase suisse ou un tableau en cours au même moment',

@@ -8,7 +8,7 @@
  * Two levels:
  *   - Impossible: no switch, no override. Refereeing one's own Match; fighting,
  *     refereeing elsewhere (any hall) or teaching a Workshop at an overlapping time;
- *     outside one's declared availability.
+ *     outside one's declared availability; a whole Pool with bouts on two pistes at once.
  *   - Discouraged: each rule has one per-Event switch; the organiser may go ahead
  *     after confirming. One's own Pool at another time; two roles on one unit;
  *     attending a Workshop at an overlapping time; refereeing while a Pool, a Swiss phase
@@ -227,6 +227,7 @@ export function checkReferee(args: {
       ...loadReasons(target, duties, switches),
       ...workshopReasons(target, mine, switches),
       ...availabilityReasons(target, availability),
+      ...(target.onTwoPistes ? [reason('two_pistes', null)] : []),
     ]),
   );
 }

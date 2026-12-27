@@ -230,6 +230,12 @@ describe('AssignmentBoardService.judgeWrite', () => {
       code: 'referee_impossible',
       reasons: [expect.objectContaining({ code: 'referees_overlap' })],
     });
+    // The whole Pool at once is the same two places.
+    const whole = await refusal(write({ personId: 'ref', poolId: 'pool-d', confirm: true }));
+    expect(whole.getResponse()).toMatchObject({
+      code: 'referee_impossible',
+      reasons: [expect.objectContaining({ code: 'two_pistes' })],
+    });
   });
 
   it("counts the whole crew against the day's bout cap, not one bout at a time", async () => {

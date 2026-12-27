@@ -39,6 +39,8 @@ export function refereeReasonText(
       return t('organizer.refereeBoard.reasons.teaches_overlap', v);
     case 'outside_availability':
       return t('organizer.refereeBoard.reasons.outside_availability');
+    case 'two_pistes':
+      return t('organizer.refereeBoard.reasons.two_pistes');
     case 'own_pool':
       return t('organizer.refereeBoard.reasons.own_pool', v);
     case 'own_pool_span':
@@ -81,6 +83,8 @@ export function emptyPlaceText(t: Translate, code: string): string {
       return t('organizer.refereesPage.unassignedReasons.teaches_overlap');
     case 'outside_availability':
       return t('organizer.refereesPage.unassignedReasons.outside_availability');
+    case 'two_pistes':
+      return t('organizer.refereesPage.unassignedReasons.two_pistes');
     case 'own_pool':
       return t('organizer.refereesPage.unassignedReasons.own_pool');
     case 'own_pool_span':

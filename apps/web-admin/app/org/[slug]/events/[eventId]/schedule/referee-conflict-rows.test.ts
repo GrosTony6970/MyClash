@@ -13,6 +13,7 @@ import {
   onBout,
   onPool,
 } from './referee-conflict-rows.fixtures';
+import type { RefereeConflictMatch } from './referee-conflict-rows';
 
 describe('buildRefereeConflictRows — overlap (Impossible)', () => {
   it('flags a referee whose bout runs into the one they referee', () => {
@@ -183,6 +184,23 @@ describe('buildRefereeConflictRows — Pools', () => {
             against: expect.objectContaining({ id: 'P2a' }),
           }),
         ],
+      }),
+    ]);
+  });
+
+  it('flags a whole-Pool crew as soon as two of its bouts are on two pistes at once', () => {
+    const [first, second] = pool1;
+    const rowsWith = (over: Partial<RefereeConflictMatch>) =>
+      build({
+        matches: [first!, { ...second!, ...over }],
+        assignments: [onPool('p1')],
+        registrations: [],
+      });
+    expect(rowsWith({ liceId: 'lice-2' })).toEqual([]);
+    expect(rowsWith({ liceId: 'lice-2', scheduledAt: first!.scheduledAt })).toEqual([
+      expect.objectContaining({
+        level: 'impossible',
+        reasons: [expect.objectContaining({ code: 'two_pistes' })],
       }),
     ]);
   });

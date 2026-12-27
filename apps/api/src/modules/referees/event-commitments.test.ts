@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { AssignmentBoardPool } from './assignment-board.service';
 import {
   assignmentTarget,
+  boutTarget,
   boardClock,
   buildCommitments,
   dutyOn,
@@ -515,11 +516,22 @@ describe('targets', () => {
       groupId: 'pool-a',
       matchIds: ['a1', 'a2'],
       window: { startMs: ms('10:00'), endMs: ms('10:20') },
+      onTwoPistes: false,
       role: 'decl',
       tournamentId: 't-ls',
       day: '2026-10-03',
       slot: 0,
     });
+  });
+
+  it('a Pool with a bout dragged to another piste at the same time is on two pistes, one bout is not', () => {
+    const [first, second] = poolA.matches;
+    const dragged = { ...second!, liceId: 'another', scheduledAt: first!.scheduledAt };
+    const split = { ...poolA, matches: [{ ...first!, liceId: 'one' }, dragged] };
+    expect(unitTarget(split, 'decl', clock).onTwoPistes).toBe(true);
+    expect(boutTarget(split, dragged.id, 'decl', clock)?.onTwoPistes).toBe(false);
+    const voided = { ...split, matches: [split.matches[0]!, { ...dragged, status: 'voided' }] };
+    expect(unitTarget(voided, 'decl', clock).onTwoPistes).toBe(false);
   });
 
   it('a Swiss unit and a bracket bout are Match-scoped, and an unplaced one has no day', () => {

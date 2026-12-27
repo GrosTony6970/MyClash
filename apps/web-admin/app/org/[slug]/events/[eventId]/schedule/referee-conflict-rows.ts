@@ -14,7 +14,7 @@
  * (`blockSpans`, ruling 1139: a voided bout left out, no earlier than the end of a Pool-phase
  * bar it overlaps; a Fighter whose every bout there is voided keeps the Pool, with no window);
  * a duty is a Pool's hull or a bout's window — so it reports own_match, fights_overlap,
- * referees_overlap, own_pool, own_pool_span and two_roles as the cards stand now.
+ * referees_overlap, two_pistes, own_pool, own_pool_span and two_roles as the cards stand now.
  * Teaching, attending, availability, rest and the daily bout cap (ADR-019: day slots and
  * days on the Event clock) need data the board does not hold; the server's
  * half (`useRefereeCrewConflicts`, re-read after each move) reports those. So do a Swiss
@@ -55,6 +55,7 @@ import {
   blockSpans,
   hullMs,
   matchWindowMs,
+  onTwoPistesAtOnce,
   poolBarKey,
   type TimeWindowMs,
 } from '@myclash/schedule-core';
@@ -264,6 +265,12 @@ function dutyTarget(a: RefereeConflictAssignment, index: BoardIndex): RefereeTar
       groupId: a.poolId,
       matchIds: bouts.map((b) => b.id),
       window: poolWindow(bouts),
+      // A voided bout is on no piste, as the server's.
+      onTwoPistes: onTwoPistesAtOnce(
+        bouts
+          .filter((b) => b.status !== 'voided')
+          .map((b) => ({ liceId: b.liceId, window: windowOf(b) })),
+      ),
     };
   }
   const bout = a.matchId ? index.byId.get(a.matchId) : undefined;
@@ -277,6 +284,7 @@ function dutyTarget(a: RefereeConflictAssignment, index: BoardIndex): RefereeTar
     groupId: bout.poolId,
     matchIds: [bout.id],
     window: windowOf(bout),
+    onTwoPistes: false,
   };
 }
 

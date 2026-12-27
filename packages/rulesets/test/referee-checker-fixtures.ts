@@ -45,6 +45,7 @@ export const poolB: RefereeTarget = {
   groupId: 'pool-b',
   matchIds: ['b1', 'b2'],
   window: w(120, 180),
+  onTwoPistes: false,
   role: 'declarant',
   tournamentId: 'longsword',
   day: D0,

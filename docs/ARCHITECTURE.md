@@ -5652,7 +5652,8 @@ not already sit in that role on the unit (`all_qualified_already_seated`), and a
 candidate is picked: the engine never proposes what the organiser would have to confirm (Discouraged:
 own Pool or Swiss phase, a Pool, Swiss phase or bracket running, two roles, attending a Workshop, rest,
 the daily cap) or could not assign at all
-(Impossible: own bout, fighting, refereeing or teaching at an overlapping time, outside availability).
+(Impossible: own bout, fighting, refereeing or teaching at an overlapping time, outside availability, a
+whole Pool with bouts on two pistes at once).
 Among the Fine candidates it prefers the higher rating (`rating_based_ordering`), then the less loaded
 (`workload_balance`). An empty slot says why by the checker's codes, one per reason that refused a
 qualified referee.

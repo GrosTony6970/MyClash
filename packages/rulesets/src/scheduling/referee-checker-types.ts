@@ -16,6 +16,7 @@ export const REFEREE_REASON_CODES = [
   'referees_overlap',
   'teaches_overlap',
   'outside_availability',
+  'two_pistes',
   'own_pool',
   'own_pool_span',
   'two_roles',
@@ -33,6 +34,7 @@ const IMPOSSIBLE: ReadonlySet<RefereeReasonCode> = new Set<RefereeReasonCode>([
   'referees_overlap',
   'teaches_overlap',
   'outside_availability',
+  'two_pistes',
 ]);
 
 export function levelOf(code: RefereeReasonCode): RefereeLevel {
@@ -95,6 +97,8 @@ export interface RefereeTarget {
   groupId: string | null;
   matchIds: readonly string[];
   window: TimeWindowMs | null;
+  /** Two of its bouts share an instant on two pistes (`onTwoPistesAtOnce`): too much for one person. */
+  onTwoPistes: boolean;
   role: string;
   tournamentId: string;
   /** The target's date (`YYYY-MM-DD`) on the Event clock, or null when it has no time. */
@@ -119,7 +123,7 @@ export interface RefereeReason {
   code: RefereeReasonCode;
   level: RefereeLevel;
   /**
-   * What it clashes with. Null for availability. For the cap it is the day, and its label is
+   * What it clashes with. Null for availability and for two pistes. For the cap it is the day, and its label is
    * the day's bout total: a confirm at 7 does not cover 8.
    */
   against: {
