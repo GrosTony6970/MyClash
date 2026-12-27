@@ -203,6 +203,8 @@ describe('buildRefereeConflictRows — Pools', () => {
         reasons: [expect.objectContaining({ code: 'two_pistes' })],
       }),
     ]);
+    const over = { liceId: 'lice-2', scheduledAt: first!.scheduledAt, status: 'voided' };
+    expect(rowsWith(over)).toEqual([]);
   });
 
   it('says nothing about rest or the daily cap: those are the server section (C8)', () => {

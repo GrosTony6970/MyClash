@@ -126,6 +126,13 @@ describe('onTwoPistesAtOnce', () => {
     ['one piste, two bouts at the same time', false, [bout('1', '10:00'), bout('1', '10:05')]],
     ['a bout with no piste yet', false, [bout('1', '10:00'), bout(null, '10:00')]],
     ['a bout with no time yet', false, [bout('1', '10:00'), bout('2', null)]],
+    ['a voided bout', false, [bout('1', '10:00'), { ...bout('2', '10:00'), status: 'voided' }]],
+    [
+      'a bout that is over',
+      false,
+      [bout('1', '10:00'), { ...bout('2', '10:00'), status: 'completed' }],
+    ],
+    ['a running bout', true, [bout('1', '10:00'), { ...bout('2', '10:00'), status: 'running' }]],
     ['no bout', false, []],
   ])('%s: %s', (_what, answer, bouts) => {
     expect(onTwoPistesAtOnce(bouts)).toBe(answer);

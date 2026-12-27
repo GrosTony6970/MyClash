@@ -238,6 +238,40 @@ describe('AssignmentBoardService.judgeWrite', () => {
     });
   });
 
+  it('turns a crew of the whole Pool red once one of its bouts is dragged away', async () => {
+    const crewed = (second: object) => ({
+      ...ROWS,
+      pools: [
+        pool('pool-d', 'Pool D', [
+          { ...bout('m-5', '11:00', 'reg-ben', 'reg-cleo'), liceId: 'lice-1' },
+          { ...bout('m-6', '11:00', 'reg-dan', 'reg-eve'), ...second },
+        ]),
+      ],
+      assignments: [
+        {
+          id: 'r-1',
+          person_id: 'ref',
+          pool_id: 'pool-d',
+          match_id: null,
+          role: 'arbitre_declarant',
+        },
+      ],
+    });
+    const rows = vi.spyOn(
+      service as unknown as { loadBoardRows: (eventId: string) => Promise<unknown> },
+      'loadBoardRows',
+    );
+    rows.mockResolvedValue(crewed({ liceId: 'lice-1', scheduledAt: null }));
+    expect((await service.checkEvent('event-1')).conflicts).toEqual([]);
+    rows.mockResolvedValue(crewed({ liceId: 'lice-2' }));
+    expect((await service.checkEvent('event-1')).conflicts).toEqual([
+      expect.objectContaining({
+        level: 'impossible',
+        reasons: [expect.objectContaining({ code: 'two_pistes' })],
+      }),
+    ]);
+  });
+
   it("counts the whole crew against the day's bout cap, not one bout at a time", async () => {
     vi.spyOn(
       service as unknown as { loadBoardRows: (eventId: string) => Promise<unknown> },

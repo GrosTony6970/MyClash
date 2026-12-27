@@ -3205,7 +3205,8 @@ export const organizer = {
       referees_overlap: 'arbitre déjà au même moment ({against})',
       teaches_overlap: 'anime un atelier au même moment ({against})',
       outside_availability: 'hors de ses disponibilités déclarées',
-      two_pistes: 'cette poule a des matchs sur deux pistes au même moment',
+      two_pistes:
+        'cette poule a des matchs sur deux pistes au même moment : déplacez-en un, ou affectez ses matchs un par un',
       own_pool: 'combat dans cette poule ({against})',
       own_pool_span:
         'combat dans une poule, une phase suisse ou un tableau en cours au même moment ({against})',

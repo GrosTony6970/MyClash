@@ -56,7 +56,9 @@ Ouvrez **Arbitres**. L'**Espace arbitres** a quatre onglets : **Liste**, **Affec
 
 Certaines règles n'ont pas d'interrupteur : personne n'arbitre son propre combat, personne
 n'arbitre en même temps qu'il combat, qu'il arbitre ailleurs ou qu'il anime un atelier, et
-personne n'arbitre en dehors des disponibilités qu'il a déclarées.
+personne n'arbitre en dehors des disponibilités qu'il a déclarées. Si vous glissez un match d'une
+poule sur une autre piste, à l'heure de ses autres matchs, personne ne peut prendre la poule
+entière : déplacez ce match, ou affectez les matchs un par un.
 
 Les autres sont des vérifications que vous pouvez désactiver sous **Règles vérifiées** :
 **Sa poule** (arbitrer une poule où l'on combat, à un autre moment), **Poule en cours** (arbitrer

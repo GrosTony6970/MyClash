@@ -65,13 +65,16 @@ export function overlapsHalfOpen(a: TimeWindowMs, b: TimeWindowMs): boolean {
 
 /**
  * True when two of these bouts share an instant on two different pistes: nobody can referee them all.
- * A bout with no window or no piste is nowhere yet, and two on one piste are one place.
+ * A bout with no window or no piste is nowhere yet, one that is over or voided is on none any more,
+ * and two on one piste are one place.
  */
 export function onTwoPistesAtOnce(
-  bouts: ReadonlyArray<{ liceId: string | null; window: TimeWindowMs | null }>,
+  bouts: ReadonlyArray<{ liceId: string | null; window: TimeWindowMs | null; status?: string }>,
 ): boolean {
-  const placed = bouts.flatMap(({ liceId, window }) =>
-    liceId !== null && window !== null ? [{ liceId, window }] : [],
+  const placed = bouts.flatMap(({ liceId, window, status }) =>
+    liceId !== null && window !== null && status !== 'voided' && status !== 'completed'
+      ? [{ liceId, window }]
+      : [],
   );
   return placed.some((a, i) =>
     placed.slice(i + 1).some((b) => a.liceId !== b.liceId && overlapsHalfOpen(a.window, b.window)),

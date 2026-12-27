@@ -53,7 +53,8 @@ Open **Referees**. The **Referee workspace** has four tabs: **List**, **Assignme
 
 Some rules have no switch: nobody referees their own bout, nobody referees while they fight,
 referee elsewhere or teach a workshop at the same time, and nobody referees outside the
-availability they declared.
+availability they declared. If you drag a bout of a pool to another piste at the time of its other
+bouts, nobody can take the whole pool: move the bout, or give the bouts a referee one by one.
 
 The others are checks you can switch off under **Rules checked**: **Own Pool** (refereeing a pool
 you fight in, at another time), **Pool running** (refereeing while your own pool runs elsewhere),

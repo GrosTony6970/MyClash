@@ -78,9 +78,10 @@ The checker returns one of three levels, with every reason that applies.
 - refereeing another Pool or Match at an overlapping time, in any hall;
 - refereeing while teaching a Workshop at an overlapping time;
 - refereeing outside one's declared availability;
-- refereeing a whole Pool that has two bouts at the same time on two pistes (2026-12-27). MyClash
-  never draws a Pool that way; a bout dragged by hand does. Its bouts take a crew each, or the bout
-  goes back.
+- refereeing a whole Pool that has two bouts at the same time on two pistes (2026-12-27). A bout
+  dragged by hand does that; Generate then lays the rest of its Pool around it. Its bouts take a
+  crew each, or the bout goes back. Known limit: when a name enters a bout of such a Pool and its
+  crew has to go, nobody can take the place, and the organisers read that nobody is free.
 
 A Pool, Match or Workshop session with no time cannot overlap anything until it gets a time.
 

@@ -3218,7 +3218,8 @@ export const organizer = {
       referees_overlap: 'already referees at the same time ({against})',
       teaches_overlap: 'teaches a Workshop at the same time ({against})',
       outside_availability: 'outside their declared availability',
-      two_pistes: 'this Pool has bouts on two pistes at the same time',
+      two_pistes:
+        'this Pool has bouts on two pistes at the same time: move one, or give its bouts a referee one by one',
       own_pool: 'fights in this Pool ({against})',
       own_pool_span:
         'fights in a Pool, Swiss phase or bracket running at the same time ({against})',

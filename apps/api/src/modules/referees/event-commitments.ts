@@ -209,11 +209,8 @@ export function unitTarget(
     groupId: groupIdOf(unit),
     matchIds: unit.matches.map((m) => m.id),
     window: unitWindowMs(unit),
-    // A voided bout is on no piste.
     onTwoPistes: onTwoPistesAtOnce(
-      unit.matches
-        .filter((bout) => bout.status !== 'voided')
-        .map((bout) => ({ liceId: bout.liceId, window: boutWindowMs(bout) })),
+      unit.matches.map((bout) => ({ ...bout, window: boutWindowMs(bout) })),
     ),
     role,
     tournamentId: unit.tournamentId,

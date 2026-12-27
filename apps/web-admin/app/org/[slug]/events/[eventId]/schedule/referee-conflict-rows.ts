@@ -265,12 +265,7 @@ function dutyTarget(a: RefereeConflictAssignment, index: BoardIndex): RefereeTar
       groupId: a.poolId,
       matchIds: bouts.map((b) => b.id),
       window: poolWindow(bouts),
-      // A voided bout is on no piste, as the server's.
-      onTwoPistes: onTwoPistesAtOnce(
-        bouts
-          .filter((b) => b.status !== 'voided')
-          .map((b) => ({ liceId: b.liceId, window: windowOf(b) })),
-      ),
+      onTwoPistes: onTwoPistesAtOnce(bouts.map((b) => ({ ...b, window: windowOf(b) }))),
     };
   }
   const bout = a.matchId ? index.byId.get(a.matchId) : undefined;
