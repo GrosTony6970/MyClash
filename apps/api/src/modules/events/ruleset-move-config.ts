@@ -37,7 +37,7 @@ import {
   normalizeTournamentScoringConfig,
   validateTournamentRulesetConfig,
 } from './tournament-config';
-import { assertDuelsPlayable, assertSeriesHeld } from './duels-rule';
+import { assertDuelsPlayable, assertLevelChainsPlayable, assertSeriesHeld } from './duels-rule';
 import { assertSwapRulePlayable, objectOr } from './swap-rule';
 import type { EntrantKind } from './tournament-kind';
 
@@ -99,6 +99,7 @@ function mergedSettings(
     const own = engineFormatOr(stored['matchFormat'] ?? {});
     const format = parseMatchFormatConfig(formatAfterPatch(own, sent['matchFormat']));
     assertDuelsPlayable(format, entrant);
+    assertLevelChainsPlayable(format);
     if (entrant === 'team') assertSwapRulePlayable(format);
     settings = { ...settings, matchFormat: format };
   }

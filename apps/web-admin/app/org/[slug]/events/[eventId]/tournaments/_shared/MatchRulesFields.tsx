@@ -43,13 +43,16 @@ const venuesOn = (rules: SwapRules): boolean =>
   grammarOf(rules.row).hasVenues && rules.form?.scoringUnit === 'venues';
 
 /**
- * Whether a save must wait: a level chain ending in extra time (the API's schema refuses it, and
- * the editor says why in place), or a team rule the scoring refuses (ruling 1288).
+ * Whether a save must wait: a level chain that cannot be played (the API refuses it, and the
+ * editor says why in place), or a team rule the scoring refuses (ruling 1288).
  */
 export function matchRulesHeld(rules: SwapRules): boolean {
   const { form } = rules;
   if (!form) return true;
-  return !levelChainsAreValid(form.levelAtTime) || teamRulesHeld(rules, venuesOn(rules));
+  return (
+    !levelChainsAreValid(form.levelAtTime, form.teamDuels !== null) ||
+    teamRulesHeld(rules, venuesOn(rules))
+  );
 }
 
 /** What every section reads: the form, what the ruleset starts from (none: no badge), a setter. */
@@ -107,6 +110,7 @@ export function MatchRulesFields({
       <DoublesSection {...part} />
       <LevelAtTimeEditor
         value={data.levelAtTime}
+        bracketMayDraw={data.teamDuels !== null}
         onChange={(levelAtTime) => part.set({ levelAtTime })}
         t={t}
       />

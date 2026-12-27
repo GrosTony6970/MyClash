@@ -1520,6 +1520,10 @@ export const organizer = {
       levelMoveStepDown: 'Descendre',
       levelLastStepMustBeTerminal:
         'La dernière étape doit être Enregistrer un nul ou Mort subite. Une suite qui se termine par une prolongation peut revenir à égalité indéfiniment : l’assaut ne pourrait jamais se terminer.',
+      levelNothingAfterDraw:
+        'Enregistrer un nul termine l’assaut : une étape placée après ne sert jamais. Mettez-le à la fin.',
+      levelNoDrawInBracket:
+        'Un assaut de tableau doit avoir un vainqueur : après un nul, personne ne passe au tour suivant. Choisissez Mort subite.',
       levelStepDrawHint: 'L’assaut est terminé et compte comme un nul pour les deux tireurs.',
       levelStepSuddenDeathHint: 'On continue sans chrono jusqu’à ce qu’un tireur mène.',
       afterblowModeHelp:
@@ -5107,7 +5111,8 @@ export const organizer = {
       referees_overlap: 'Arbitre déjà au même moment',
       teaches_overlap: 'Anime un atelier au même moment',
       outside_availability: 'Indisponible pour ce tournoi, ce jour ou cette heure',
-      two_pistes: 'Cette poule a des matchs sur deux pistes au même moment',
+      two_pistes:
+        'Cette poule a des matchs sur deux pistes au même moment : déplacez-en un, ou affectez ses matchs un par un',
       own_pool: 'Combat dans cette poule',
       own_pool_span:
         'Combat dans une poule, une phase suisse ou un tableau en cours au même moment',

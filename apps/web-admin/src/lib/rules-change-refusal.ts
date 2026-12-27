@@ -4,6 +4,7 @@ import {
   type RulesChange,
   type RulesChangeCode,
 } from '@myclash/types/rules-change';
+import type { LevelChainFault } from '@myclash/types/level-chains';
 import type { DuelsRefusal } from '@myclash/types/team-duels';
 import type { SwapRuleRefusal } from '@myclash/types/team-swap';
 
@@ -90,6 +91,23 @@ export function duelsRefusalMessage(
   return t(DUELS_REFUSAL_KEY[code as DuelsRefusal['code']]);
 }
 
+/**
+ * A level-at-time chain that cannot be played (`levelChainFault`): the editor says it in place, and
+ * the settings save's 400 says it again.
+ */
+const LEVEL_FAULT_KEY: Record<LevelChainFault, string> = {
+  ends_in_extra_time: 'organizer.tournaments.settings.levelLastStepMustBeTerminal',
+  level_step_after_draw: 'organizer.tournaments.settings.levelNothingAfterDraw',
+  level_bracket_draw: 'organizer.tournaments.settings.levelNoDrawInBracket',
+};
+export const levelFaultKey = (fault: LevelChainFault): string => LEVEL_FAULT_KEY[fault];
+
+function levelRefusalMessage(failure: ApiFailure, t: (key: string) => string): string | null {
+  const code = failureCode(failure);
+  if (code === null || !Object.hasOwn(LEVEL_FAULT_KEY, code)) return null;
+  return t(levelFaultKey(code as LevelChainFault));
+}
+
 const detailsOf = (failure: ApiFailure) =>
   'details' in failure ? (failure.details ?? undefined) : undefined;
 
@@ -102,8 +120,11 @@ export function rulesChangeRefusal(failure: ApiFailure, t: (key: string) => stri
       details?.['cause'] === 'ruleset' ? FORFEIT_INVALID_KEY.ruleset : FORFEIT_INVALID_KEY.changes,
     );
   }
-  const teamRule = swapRefusalMessage(failure, t) ?? duelsRefusalMessage(failure, t);
-  if (teamRule !== null) return teamRule;
+  const matchRule =
+    swapRefusalMessage(failure, t) ??
+    duelsRefusalMessage(failure, t) ??
+    levelRefusalMessage(failure, t);
+  if (matchRule !== null) return matchRule;
   if (code === null || !Object.hasOwn(REFUSAL_KEY, code)) return null;
   if (code === RULES_CHANGE_CODES.closed && details?.['closedBy'] === 'event') {
     return t(CLOSED_BY_EVENT_KEY);

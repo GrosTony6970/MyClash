@@ -1527,6 +1527,10 @@ export const organizer = {
       levelMoveStepDown: 'Move down',
       levelLastStepMustBeTerminal:
         'The last step must be Record a draw or Sudden death. A chain ending in extra time can come back level for ever, so the bout could never be finished.',
+      levelNothingAfterDraw:
+        'Record a draw ends the bout: a step after it is never played. Move it to the end.',
+      levelNoDrawInBracket:
+        'A bracket bout needs a winner: after a draw, nobody goes on to the next round. Choose Sudden death.',
       levelStepDrawHint: 'The bout is over and counts as a draw for both fighters.',
       levelStepSuddenDeathHint: 'Play on with no clock until one fighter leads.',
       afterblowModeHelp:
@@ -5144,7 +5148,8 @@ export const organizer = {
       referees_overlap: 'Already referees at the same time',
       teaches_overlap: 'Teaches a Workshop at the same time',
       outside_availability: 'Unavailable for this tournament, day or time',
-      two_pistes: 'This Pool has bouts on two pistes at the same time',
+      two_pistes:
+        'This Pool has bouts on two pistes at the same time: move one, or give its bouts a referee one by one',
       own_pool: 'Fights in this Pool',
       own_pool_span: 'Fights in a Pool, Swiss phase or bracket running at the same time',
       two_roles: 'Already holds another role here',

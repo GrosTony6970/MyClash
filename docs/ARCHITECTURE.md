@@ -2687,7 +2687,10 @@ while it was built (`docs/superpowers/archive/specs/2026-11-13-team-tournaments-
   `events/duels-rule.ts`, a 400 named by the code). A change of kind writes no format, so the API
   also asks it when a save changes the kind (`assertKindSwitchPlayable`). A team Tournament whose
   format holds duels is refused the change to individual (`duels_on_individual`). The organiser
-  removes the duels first.
+  removes the duels first. The level-at-time chains are judged on the merged format too
+  (`levelChainsFault`, `@myclash/types/level-chains`, which the editor asks as well): no step after
+  a draw (`level_step_after_draw`), and no draw in the bracket or the finals but in a series of
+  duels (`level_bracket_draw`).
 - **The plan.** One owner, `seriesPlan(match, format)`, answers
   `{ rounds, fightAll, extra, duels }`.
   - Without the key, the plan is `bestOfPlan(getEffectiveBestOf(…))`: no extra round, and `duels`

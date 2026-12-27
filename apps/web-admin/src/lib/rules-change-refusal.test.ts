@@ -145,6 +145,15 @@ describe('rulesChangeRefusal', () => {
     );
   });
 
+  it('words the 400 of a level chain that cannot be played', () => {
+    expect(rulesChangeRefusal(refused(400, 'level_bracket_draw'), english)).toMatch(
+      /^A bracket bout needs a winner/,
+    );
+    expect(rulesChangeRefusal(refused(400, 'level_step_after_draw'), french)).toMatch(
+      /^Enregistrer un nul termine/,
+    );
+  });
+
   // The settings save's 400 and the Tournament tab's switch to individual (slice 6, B11b; call 20).
   it.each([
     [

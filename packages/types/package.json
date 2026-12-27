@@ -198,6 +198,10 @@
       "types": "./dist/tournament-query-refusals.d.ts",
       "default": "./dist/tournament-query-refusals.js"
     },
+    "./level-chains": {
+      "types": "./dist/level-chains.d.ts",
+      "default": "./dist/level-chains.js"
+    },
     "./team-duels": {
       "types": "./dist/team-duels.d.ts",
       "default": "./dist/team-duels.js"

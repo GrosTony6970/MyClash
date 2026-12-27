@@ -58,6 +58,27 @@ describe('a save of a series of duels', () => {
     expect(body).toMatchObject({ code: 'swap_with_duels' });
   });
 
+  it.each([
+    [
+      'a step after a draw',
+      { pool: [{ kind: 'draw' }, { kind: 'sudden_death' }] },
+      'level_step_after_draw',
+    ],
+    ['a draw in the bracket', { bracket: [{ kind: 'draw' }] }, 'level_bracket_draw'],
+    ['a draw in the finals', { finals: [{ kind: 'draw' }] }, 'level_bracket_draw'],
+  ])('refuses %s, on a Tournament with no duels', (_what, levelAtTime, code) => {
+    for (const entrant of ['individual', 'team'] as const) {
+      const { status, body } = refusalOf(() => save(entrant, { levelAtTime }));
+      expect(status).toBe(400);
+      expect(body).toMatchObject({ code });
+    }
+  });
+
+  it('takes a bracket duel that ends in a draw: an extra duel decides the bout', () => {
+    const sent = { teamDuels: DUELS, levelAtTime: { bracket: [{ kind: 'draw' }] } };
+    expect(save('team', sent)['matchFormat']).toMatchObject(sent);
+  });
+
   it('refuses best-of above 1 in a phase beside duels (`duels_with_best_of`)', () => {
     const { status, body } = refusalOf(() =>
       save('team', { teamDuels: DUELS, bestOf: { pool: 3 } }),

@@ -15,6 +15,8 @@
  */
 
 import type { LevelStep } from '@myclash/types';
+import { levelChainFault } from '@myclash/types/level-chains';
+import { levelFaultKey } from '@/lib/rules-change-refusal';
 
 type Translate = (key: string, values?: Record<string, string | number>) => string;
 
@@ -48,28 +50,28 @@ const PHASE_LABEL_KEYS: Array<{ key: LevelPhaseKey; labelKey: string }> = [
 /** The default a newly added step starts as — terminal, so a chain stays valid. */
 const NEW_STEP: LevelStep = { kind: 'sudden_death' };
 
-/**
- * Does this chain end on a terminal step?
- *
- * The API refuses one that does not, and so does the engine's schema. Shown
- * here as well because a chain ending in extra time can come back level for
- * ever, and an organiser who has just built one deserves to be told before the
- * save rather than by a 400 that names a field they cannot see.
- */
-export function chainIsValid(steps: LevelStep[]): boolean {
-  return steps.length > 0 && steps[steps.length - 1]?.kind !== 'extra_time';
-}
+/** A Pool bout may end level; a bracket or medal bout only as one duel of a series. */
+const mayDrawIn = (key: LevelPhaseKey, bracketMayDraw: boolean) => key === 'pool' || bracketMayDraw;
 
-export function levelChainsAreValid(chains: LevelAtTimeChains): boolean {
-  return PHASE_LABEL_KEYS.every(({ key }) => chainIsValid(chains[key]));
+/**
+ * Can every chain be played? The API refuses one that cannot (`levelChainFault`, the one owner).
+ * Asked here as well, to hold the save: an organiser who has just built one is told in place.
+ */
+export function levelChainsAreValid(chains: LevelAtTimeChains, bracketMayDraw: boolean): boolean {
+  return PHASE_LABEL_KEYS.every(
+    ({ key }) => levelChainFault(chains[key], mayDrawIn(key, bracketMayDraw)) === null,
+  );
 }
 
 export function LevelAtTimeEditor({
   value,
+  bracketMayDraw,
   onChange,
   t,
 }: {
   value: LevelAtTimeChains;
+  /** `bracketMayDraw` of the format: a series of duels. */
+  bracketMayDraw: boolean;
   onChange: (next: LevelAtTimeChains) => void;
   t: Translate;
 }) {
@@ -90,6 +92,7 @@ export function LevelAtTimeEditor({
             key={key}
             label={t(labelKey)}
             steps={value[key]}
+            mayDraw={mayDrawIn(key, bracketMayDraw)}
             onChange={(steps) => setPhase(key, steps)}
             t={t}
           />
@@ -102,19 +105,28 @@ export function LevelAtTimeEditor({
 interface PhaseChainProps {
   label: string;
   steps: LevelStep[];
+  mayDraw: boolean;
   onChange: (steps: LevelStep[]) => void;
   t: Translate;
 }
 
-function PhaseChain({ label, steps, onChange, t }: PhaseChainProps) {
+/** A draw ends the bout, so a new step goes before it. */
+function withNewStep(steps: LevelStep[]): LevelStep[] {
+  const at = steps[steps.length - 1]?.kind === 'draw' ? steps.length - 1 : steps.length;
+  return [...steps.slice(0, at), NEW_STEP, ...steps.slice(at)];
+}
+
+function moved(steps: LevelStep[], index: number, by: number): LevelStep[] {
+  const next = [...steps];
+  const [step] = next.splice(index, 1);
+  if (step) next.splice(index + by, 0, step);
+  return next;
+}
+
+function PhaseChain({ label, steps, mayDraw, onChange, t }: PhaseChainProps) {
+  const fault = levelChainFault(steps, mayDraw);
   const replace = (index: number, step: LevelStep) =>
     onChange(steps.map((s, i) => (i === index ? step : s)));
-  const move = (index: number, by: number) => {
-    const next = [...steps];
-    const [moved] = next.splice(index, 1);
-    if (moved) next.splice(index + by, 0, moved);
-    onChange(next);
-  };
 
   return (
     <div>
@@ -125,10 +137,11 @@ function PhaseChain({ label, steps, onChange, t }: PhaseChainProps) {
             key={index}
             phaseLabel={label}
             step={step}
+            mayDraw={mayDraw}
             index={index}
             total={steps.length}
             onReplace={(next) => replace(index, next)}
-            onMove={(by) => move(index, by)}
+            onMove={(by) => onChange(moved(steps, index, by))}
             onRemove={() => onChange(steps.filter((_, i) => i !== index))}
             t={t}
           />
@@ -137,18 +150,17 @@ function PhaseChain({ label, steps, onChange, t }: PhaseChainProps) {
 
       <button
         type="button"
-        onClick={() => onChange([...steps, NEW_STEP])}
+        onClick={() => onChange(withNewStep(steps))}
         className="mt-2 rounded-md border border-border px-3 py-1.5 text-xs font-medium text-foreground-secondary hover:bg-background"
       >
         + {t('organizer.tournaments.settings.levelAddStep')}
       </button>
 
-      {!chainIsValid(steps) && (
-        <p className="mt-2 text-xs text-danger">
-          {t('organizer.tournaments.settings.levelLastStepMustBeTerminal')}
-        </p>
+      {fault ? (
+        <p className="mt-2 text-xs text-danger">{t(levelFaultKey(fault))}</p>
+      ) : (
+        <p className="mt-1 text-xs text-muted">{hintFor(steps, t)}</p>
       )}
-      {chainIsValid(steps) && <p className="mt-1 text-xs text-muted">{hintFor(steps, t)}</p>}
     </div>
   );
 }
@@ -157,6 +169,7 @@ function PhaseChain({ label, steps, onChange, t }: PhaseChainProps) {
 interface StepRowProps {
   phaseLabel: string;
   step: LevelStep;
+  mayDraw: boolean;
   index: number;
   /** How many steps the chain holds — the last one cannot move down, and a
    *  chain of one cannot lose its only step. */
@@ -167,7 +180,8 @@ interface StepRowProps {
   t: Translate;
 }
 
-function StepRow({ phaseLabel, step, index, total, onReplace, onMove, onRemove, t }: StepRowProps) {
+function StepRow(props: StepRowProps) {
+  const { phaseLabel, step, mayDraw, index, total, onReplace, onMove, onRemove, t } = props;
   const secondsLabel = t('organizer.tournaments.settings.levelStepSeconds');
   return (
     <li className="flex flex-wrap items-center gap-2">
@@ -178,7 +192,10 @@ function StepRow({ phaseLabel, step, index, total, onReplace, onMove, onRemove, 
         onChange={(e) => onReplace(stepOfKind(e.target.value, step))}
         className="rounded-md border border-border px-3 py-2 text-sm"
       >
-        {LEVEL_STEP_OPTIONS.map((o) => (
+        {/* A stored draw stays in the list until it is changed: the box must say what is stored. */}
+        {LEVEL_STEP_OPTIONS.filter(
+          (o) => mayDraw || o.value !== 'draw' || step.kind === 'draw',
+        ).map((o) => (
           <option key={o.value} value={o.value}>
             {t(o.labelKey)}
           </option>
