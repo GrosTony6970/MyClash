@@ -52,6 +52,7 @@ apps/*/next-env.d.ts
 .astro/
 out/
 coverage/
+.vitest/
 *.tsbuildinfo
 # Generated OpenAPI spec, written to the repo root by `pnpm openapi:emit`. The
 # committed artefact is packages/api-client/src/generated/schema.ts, not this.
