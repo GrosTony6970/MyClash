@@ -67,6 +67,51 @@ describe('placeWorkshopBlock', () => {
     expect(r.shifted).toEqual([]);
   });
 
+  // The 12:00 session runs over lunch in one room, as the form allows. Another card goes to 16:00.
+  it('moves no session that the drop does not touch, also one over a break or over another', () => {
+    const r = placeWorkshopBlock({
+      occupants: [
+        { id: 'over-lunch', slot: 48, span: 12 },
+        { id: 'x', slot: 72, span: 12 },
+        { id: 'over-x', slot: 78, span: 12 },
+      ],
+      obstacles: [{ slot: 48, span: 12 }],
+      dropped: { span: 12 },
+      dropSlot: 96,
+      gridEndSlot: GRID_END,
+    });
+    expect(r).toEqual({ slot: 96, shifted: [] });
+  });
+
+  it('pushes what a pushed session lands on, and stops there', () => {
+    const r = placeWorkshopBlock({
+      occupants: [
+        { id: 'a', slot: 12, span: 12 },
+        { id: 'b', slot: 24, span: 12 },
+        { id: 'far', slot: 60, span: 12 },
+      ],
+      obstacles: [{ slot: 60, span: 6 }],
+      dropped: { span: 12 },
+      dropSlot: 12,
+      gridEndSlot: GRID_END,
+    });
+    expect(r.shifted).toEqual([
+      { id: 'a', slot: 24 },
+      { id: 'b', slot: 36 },
+    ]);
+  });
+
+  it('leaves a block whose edge was pulled where it starts, also over a break', () => {
+    const r = placeWorkshopBlock({
+      occupants: [{ id: 'after', slot: 36, span: 12 }],
+      obstacles: [{ slot: 24, span: 12 }],
+      dropped: { span: 28, resized: true },
+      dropSlot: 12,
+      gridEndSlot: GRID_END,
+    });
+    expect(r).toEqual({ slot: 12, shifted: [{ id: 'after', slot: 40 }] });
+  });
+
   it('clamps a shifted occupant to the grid end on overflow', () => {
     const r = placeWorkshopBlock({
       occupants: [{ id: 'a', slot: 12, span: 12 }],

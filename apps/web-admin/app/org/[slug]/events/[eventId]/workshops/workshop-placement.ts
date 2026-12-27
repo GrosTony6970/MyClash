@@ -26,7 +26,8 @@ export interface PlaceInput {
   occupants: ReadonlyArray<SlottedItem>;
   /** The day's break bars — fixed, never moved. */
   obstacles: ReadonlyArray<Interval>;
-  dropped: { span: number };
+  /** `resized`: an edge was pulled, so the block stays where it is, also over a break. */
+  dropped: { span: number; resized?: boolean };
   dropSlot: number;
   /** Exclusive end-of-grid slot; pushes clamp to here. */
   gridEndSlot: number;
@@ -66,23 +67,33 @@ function firstFree(
 /**
  * Place `dropped` at `dropSlot` (pushed past any break it lands on), then
  * cascade overlapping occupants downward, each clearing the dropped block,
- * the breaks, and earlier-pushed occupants.
+ * the breaks, and the other occupants.
+ *
+ * Only what the drop touches moves: the occupants the dropped block lands on,
+ * and those that a pushed one lands on. A session that overlapped the break or
+ * another session before stays: the organiser did not touch it, and a move is
+ * told to its people.
  */
 export function placeWorkshopBlock(input: PlaceInput): PlaceResult {
   const { occupants, obstacles, dropped, dropSlot, gridEndSlot } = input;
 
-  const placedSlot = firstFree(dropSlot, dropped.span, obstacles, gridEndSlot);
+  const placedSlot = dropped.resized
+    ? dropSlot
+    : firstFree(dropSlot, dropped.span, obstacles, gridEndSlot);
 
-  const blockers: Interval[] = [...obstacles, { slot: placedSlot, span: dropped.span }];
+  const pushers: Interval[] = [{ slot: placedSlot, span: dropped.span }];
+  const blockers: Interval[] = [...obstacles, ...pushers];
   const shifted: Array<{ id: string; slot: number }> = [];
 
   // A cancelled card stays where it is, and the dropped block may sit on it (ruling 528).
   const holdingRoom = occupants.filter((occ) => !occ.cancelled);
   for (const occ of [...holdingRoom].sort((a, b) => a.slot - b.slot)) {
-    let slot = occ.slot;
-    const collides = blockers.some((b) => overlaps(slot, occ.span, b.slot, b.span));
-    if (collides) slot = firstFree(occ.slot, occ.span, blockers, gridEndSlot);
-    if (slot !== occ.slot) shifted.push({ id: occ.id, slot });
+    const pushed = pushers.some((b) => overlaps(occ.slot, occ.span, b.slot, b.span));
+    const slot = pushed ? firstFree(occ.slot, occ.span, blockers, gridEndSlot) : occ.slot;
+    if (slot !== occ.slot) {
+      shifted.push({ id: occ.id, slot });
+      pushers.push({ slot, span: occ.span });
+    }
     blockers.push({ slot, span: occ.span });
   }
 

@@ -42,7 +42,7 @@ const workshop = (id: string, title: string, start: string, end: string) => ({
 
 test.use({ viewport: { width: 1400, height: 1400 } });
 
-async function openBoard(page: Page) {
+async function openBoard(page: Page, breaks: unknown[] = []) {
   const api = await mockApi(page);
   const reads: Record<string, unknown> = {
     [`/events/${EVENT_ID}`]: { ...eventFixture, start_date: DAY, end_date: DAY },
@@ -54,7 +54,7 @@ async function openBoard(page: Page) {
       workshop('dagger', 'Dagger', '09:00', '10:00'),
       workshop('messer', 'Messer', '14:00', '15:00'),
     ],
-    [`/events/${EVENT_ID}/workshop-breaks`]: [],
+    [`/events/${EVENT_ID}/workshop-breaks`]: breaks,
     [`/events/${EVENT_ID}/workshop-instructor-busy`]: { busy: [] },
   };
   await page.route('**/api/v1/**', async (route) => {
@@ -119,4 +119,18 @@ test('a click on the edge saves nothing: its people would be told that it moved'
   await page.mouse.click(box.x + box.width / 2, box.y + 3);
   await page.waitForTimeout(300);
   expect(saves()).toEqual([]);
+});
+
+test('an edge pulled over a break leaves the session where it starts', async ({ page }) => {
+  const pause = { id: 'pause', dayIndex: 0, startTime: '10:15', endTime: '10:45', label: 'Pause' };
+  const { saves, card } = await openBoard(page, [pause]);
+  const box = (await card('Dagger').boundingBox())!;
+  const edge = { x: box.x + box.width / 2, y: box.y + box.height - 3 };
+
+  await page.mouse.move(edge.x, edge.y);
+  await page.mouse.down();
+  await page.mouse.move(edge.x, edge.y + box.height / 2, { steps: 12 });
+  await page.mouse.up();
+
+  await expect.poll(saves).toEqual([['dagger-session', at('09:00'), at('10:30')]]);
 });

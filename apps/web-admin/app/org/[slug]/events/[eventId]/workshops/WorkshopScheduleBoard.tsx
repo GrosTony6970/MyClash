@@ -287,6 +287,7 @@ export function WorkshopScheduleBoard({
     column: AreaColumn,
     startSlot: number,
     span: number,
+    resized = false,
   ) {
     const occupants = blocks
       .filter((bl) => bl.columnKey === column.key && bl.sessionId !== sessionId)
@@ -299,7 +300,7 @@ export function WorkshopScheduleBoard({
     const result = placeWorkshopBlock({
       occupants,
       obstacles: obstaclesExcept(),
-      dropped: { span: Math.max(1, span) },
+      dropped: { span: Math.max(1, span), resized },
       dropSlot: startSlot,
       gridEndSlot: totalSlots,
     });
@@ -392,7 +393,14 @@ export function WorkshopScheduleBoard({
       const r = resizingRef.current;
       // An edge that did not move saves nothing: a save tells the people that the session moved.
       if (r && (r.curStart !== r.baseStart || r.curEnd !== r.baseEnd)) {
-        commitWorkshop(r.workshopId, r.sessionId, r.column, r.curStart, r.curEnd - r.curStart);
+        commitWorkshop(
+          r.workshopId,
+          r.sessionId,
+          r.column,
+          r.curStart,
+          r.curEnd - r.curStart,
+          true,
+        );
       }
       setResizing(null);
       // The click comes right after the release, before any timer.
