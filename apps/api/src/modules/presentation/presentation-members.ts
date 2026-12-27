@@ -24,7 +24,10 @@ export const presentedPersonOf = (person: NamedPerson): PresentedPerson => ({
 
 type Members = PresentedTeam['members'];
 
-/** The screen holds two rows of five. A team has ten numbers at most (0281). */
+/**
+ * The screen holds two rows of five. A team's size is ten at most (0281), but no check holds a member's
+ * number to that size, so the list is cut here.
+ */
 const MOST = 10;
 
 /**

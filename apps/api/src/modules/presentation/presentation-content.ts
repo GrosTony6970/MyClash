@@ -1,6 +1,6 @@
 /**
  * What the big screen says of the two sides of a presented bout (rulings 1826, 1833): the rules, as
- * plain functions over rows already read. `PresentationContentService` holds the reads.
+ * plain functions over rows already read. `PresentationNumbersService` holds the reads.
  */
 import { boutOutcomes } from '@myclash/rulesets';
 import type { HeadToHead } from '@myclash/types/head-to-head';

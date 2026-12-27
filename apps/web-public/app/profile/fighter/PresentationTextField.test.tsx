@@ -69,7 +69,7 @@ describe('the field', () => {
     open('Never late.');
     expect(box().value).toBe('Never late.');
     expect(described(box())).toEqual([
-      'Shown in the hall when the referee presents you before a final. An organiser can change it.',
+      'Shown in the hall when the referee presents you before a bout. An organiser can change it.',
       'Characters left: 69',
     ]);
   });
@@ -77,7 +77,7 @@ describe('the field', () => {
   it('is in French, with the page’s "vous"', () => {
     open('', 'fr');
     expect(described(labelled('Texte pour le grand écran'))).toEqual([
-      "Affiché dans la salle quand l'arbitre vous présente avant une finale. Un organisateur peut le changer.",
+      "Affiché dans la salle quand l'arbitre vous présente avant un assaut. Un organisateur peut le changer.",
       'Caractères restants : 80',
     ]);
   });

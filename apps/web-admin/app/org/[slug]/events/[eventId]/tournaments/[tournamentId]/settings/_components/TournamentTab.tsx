@@ -23,7 +23,7 @@ import type { TabProps } from './tab-props';
 const apiUrl = getPublicApiUrl();
 
 /**
- * The Tournament tab: the shared Tournament fields (kind, name, link name, weapon, colour, caps)
+ * The Tournament tab: the shared Tournament fields (kind, name, link name, weapon, colour, caps),
  * the bouts presented on the big screen, and the logo. Its rules live on Match rules (wizard plan,
  * D18).
  */

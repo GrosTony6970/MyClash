@@ -1,5 +1,6 @@
 /**
- * The presentation of the two Fighters, as `TVScoreboard` mounts it (ruling 1824). Types only: the
+ * The presentation of the two Fighters or the two teams, as `TVScoreboard` mounts it (rulings 1824 and
+ * 1827). Types only: the
  * scenes live in the subpath `@myclash/ui/presentation` (`PresentationShow`), which the root barrel
  * never reaches, and each screen hands them to the scoreboard as a prop, as it does the team lines.
  */

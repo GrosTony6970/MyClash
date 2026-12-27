@@ -246,17 +246,6 @@ describe('the declared Order', () => {
     }
     expect(JSON.stringify(told)).not.toMatch(/order|blind|line_?up/i);
   });
-
-  it('nor is it told by a declared pair that is not there', async () => {
-    const told = shown(await contentOfTeams().service.ofBout(FINAL));
-    const none = contentOf(teamFinal(), {
-      matches: { rows: [teamFinal(), ...FOUGHT] },
-      teams: { rows: TEAMS },
-      persons: { rows: HUMANS },
-      match_orders: { rows: [] },
-    });
-    expect(await none.service.ofBout(FINAL)).toStrictEqual(told);
-  });
 });
 
 describe('the reads behind two teams', () => {

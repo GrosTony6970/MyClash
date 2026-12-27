@@ -77,7 +77,7 @@ It is designed around three convictions:
 - **Photos**: send photos to one of your own Events from your personal space, see their status, and delete them.
 - A public fighter profile, listed in the fighter directory or hidden from it, as you choose.
 - **Medals from HEMA Ratings**: type your HEMA Ratings number on your profile, then ask MyClash to look for your medals on your HEMA Ratings page. You tick the ones to add; nothing is added without you.
-- **Your text for the big screen**: one line of 80 characters on your profile, shown in the hall when you are presented before a final. It is not on your public profile. An organiser can change it or hide it for their Event.
+- **Your text for the big screen**: one line of 80 characters on your profile, shown in the hall when you are presented before a bout. It is not on your public profile. An organiser can change it or hide it for their Event.
 - Download all your data, or delete your account.
 - **My Schedule**: unified view of fights, refereeing, workshops with conflict markers.
 - Push notifications for upcoming matches, workshops, schedule changes. The alert of a match follows its piste: on a late piste it says so, with how many bouts come first, and "You are next" goes out when the bout before starts. The same for a referee's duty.

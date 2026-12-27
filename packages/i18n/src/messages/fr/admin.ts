@@ -361,7 +361,7 @@ export const admin = {
     bigScreen: {
       mode: 'Textes du grand écran',
       intro:
-        "Le grand écran affiche ce texte quand l'arbitre présente le combattant avant une finale. Le combattant l'écrit sur son profil. Ce que vous changez ici ne vaut que pour cet événement.",
+        "Le grand écran affiche ce texte quand l'arbitre présente le combattant avant un assaut. Le combattant l'écrit sur son profil. Ce que vous changez ici ne vaut que pour cet événement.",
       colText: 'Texte sur le grand écran',
       colSource: "D'où il vient",
       none: 'Aucun texte',

@@ -364,7 +364,7 @@ export const admin = {
     bigScreen: {
       mode: 'Big screen texts',
       intro:
-        'The big screen shows this text when the referee presents the fighter before a final. The fighter writes it on their profile. What you change here is for this event only.',
+        'The big screen shows this text when the referee presents the fighter before a bout. The fighter writes it on their profile. What you change here is for this event only.',
       colText: 'Text on the big screen',
       colSource: 'Where it comes from',
       none: 'No text',

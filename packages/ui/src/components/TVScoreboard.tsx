@@ -109,8 +109,8 @@ export interface TVScoreboardProps {
    */
   teamShow: TeamShow | null;
   /**
-   * The presentation of a final's two Fighters (`PresentationShow` from
-   * `@myclash/ui/presentation`, ruling 1824), drawn in place of the scoreboard for as long as the
+   * The presentation of a bout's two Fighters or two teams (`PresentationShow` from
+   * `@myclash/ui/presentation`, rulings 1824 and 1827), drawn in place of the scoreboard for as long as the
    * table referee presents them. A component and required, for the same two reasons as `teamShow`.
    */
   presentation: PresentationShowSlot | null;

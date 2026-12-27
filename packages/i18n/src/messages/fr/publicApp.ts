@@ -674,7 +674,7 @@ export const publicApp = {
     bio: 'Bio',
     bigScreenText: 'Texte pour le grand écran',
     bigScreenTextHelp:
-      "Affiché dans la salle quand l'arbitre vous présente avant une finale. Un organisateur peut le changer.",
+      "Affiché dans la salle quand l'arbitre vous présente avant un assaut. Un organisateur peut le changer.",
     charactersLeft: 'Caractères restants : {count}',
     alias: 'Alias',
     aliasHint: 'Un surnom affiché sous votre nom, visible publiquement.',
