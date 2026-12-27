@@ -9,11 +9,8 @@
  * ── Order ────────────────────────────────────────────────────────────────────
  *
  *   1st / 2nd
- *     GOLD mode   the last PLAYED grand final. The reset slot exists whenever
- *                 the option is on but is only played when the losers-bracket
- *                 entrant wins the first grand final, so an unplayed reset must
- *                 fall back to the grand final rather than reading as an
- *                 undecided bracket.
+ *     GOLD mode   the reset once it is over, else the grand final (`titleBout`).
+ *                 Nobody while a reset is owed.
  *     BRONZE mode the winners-bracket FINAL. There is no grand final at all —
  *                 the WB final decides gold and silver on its own.
  *
@@ -46,6 +43,7 @@ import {
   type RankingSlot,
   type Side,
 } from './final-ranking-core';
+import { titleBout } from './title-bout';
 
 /** The derived round numbers this ordering needs, with legacy-safe defaults. */
 interface DoubleElimLayout {
@@ -86,12 +84,7 @@ function placeTitle(slots: RankingSlot[], layout: DoubleElimLayout, r: Ranking):
   if (layout.isBronze) {
     deciding = at(layout.wbRounds);
   } else {
-    const gfRound = layout.lastLbRound + 1;
-    // Reset first, but only if it was actually PLAYED: reading the highest
-    // round unconditionally would find an unplayed reset and report the whole
-    // tournament as undecided.
-    const reset = at(gfRound + 1);
-    deciding = reset && winnerLoser(reset) ? reset : at(gfRound);
+    deciding = titleBout(slots, layout);
   }
 
   const wl = deciding ? winnerLoser(deciding) : null;

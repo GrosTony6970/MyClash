@@ -21,6 +21,7 @@ export * from './event-slug';
 export * from './slug';
 export * from './status-toggle';
 export * from './final-ranking';
+export { titleBout } from './title-bout';
 export * from './html';
 export * from './event-photos';
 export * from './league-ranking';

@@ -13,7 +13,12 @@ import type { PodiumData } from '@myclash/ui';
 import type { BracketSlotWire } from '@myclash/types/bracket-side';
 import type { PoolStandingsRow, StandingsCut } from '@myclash/types/pool-standings';
 import type { PoolTier } from '@myclash/types/tournament-format';
-import { extractBronzeMatch, resolveMatchWinner, type RulesChangeNotice } from '@myclash/types';
+import {
+  extractBronzeMatch,
+  resolveMatchWinner,
+  titleBout,
+  type RulesChangeNotice,
+} from '@myclash/types';
 import type { PoolMember, PoolReferee } from './PoolsCompositionView';
 
 /** One row of a Pool's standings: a Fighter or a team (its chip's data, as the API sends it). */
@@ -190,10 +195,8 @@ interface PodiumSlots {
  * Single-elim: position 1 at maxRound is the final, position 2 (when present)
  * the bronze match, found by `extractBronzeMatch`.
  *
- * Double-elim, GOLD: gold/silver come from the last PLAYED grand final — the
- * reset slot exists whenever the option is on but is only played when the
- * losers-bracket entrant wins, so reading maxRound blindly would show an
- * undecided podium forever. Nobody plays for bronze: 3rd is whoever lost the
+ * Double-elim, GOLD: gold/silver come from the reset once it is over, else the
+ * grand final, and stay empty while a reset is owed (`titleBout`). Nobody plays for bronze: 3rd is whoever lost the
  * losers-bracket final, 4th the LB semi's loser.
  *
  * Double-elim, BRONZE: there is no grand final at all. Gold/silver come from
@@ -231,9 +234,8 @@ function podiumSlots(bracketSlots: BracketSlot[], shape?: PodiumShape): PodiumSl
   }
 
   const gfRound = wbRounds + lbRounds + 1;
-  const reset = at(gfRound + 1);
   return {
-    final: reset && reset.status === 'completed' ? reset : at(gfRound),
+    final: titleBout(bracketSlots, { wbRounds, lbRounds }),
     bronze: at(gfRound - 1),
     fourthSlot: at(gfRound - 2),
     bronzeIsMatch: false,
