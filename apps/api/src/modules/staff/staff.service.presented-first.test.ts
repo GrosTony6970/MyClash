@@ -92,6 +92,19 @@ describe("the piste's TV and the presented bout", () => {
     expect(answer.current?.id).toBe('the-final');
   });
 
+  // Two steps left on one piste, and the first bout can no longer be shown: it does not hide the other.
+  it.each<[string, SupabaseRow]>([
+    ['locked', { locked_at: at(8) }],
+    ['without its blue Fighter', { blue_registration_id: null }],
+  ])('finds the presented bout behind one that is %s', async (_name, over) => {
+    const { answer } = await board([
+      ...planned(1),
+      presented(9, { id: 'the-bronze', ...over }),
+      presented(10),
+    ]);
+    expect(answer.current?.id).toBe('the-final');
+  });
+
   it.each<[string, SupabaseRow]>([
     ['one that lost a side', { blue_registration_id: null }],
     ['a locked one', { locked_at: at(8) }],
@@ -111,7 +124,7 @@ describe("the piste's TV and the presented bout", () => {
     expect((await board(matches, MEMBER)).answer.current?.id).toBe('the-final');
   });
 
-  it('asks for one waiting bout with a step, by its time, with each column that decides', async () => {
+  it('asks for the waiting bouts with a step, by their time, with each column that decides', async () => {
     const { supabase } = await board([...planned(1), presented(9)]);
 
     expect(selectsFor(supabase.from, 'matches')).toEqual([
@@ -134,7 +147,7 @@ describe("the piste's TV and the presented bout", () => {
       'scheduled_at',
       { ascending: true, nullsFirst: false },
     ]);
-    expect(filtersFor(supabase.from, 'matches', 'limit').at(-1)).toEqual([1]);
+    expect(filtersFor(supabase.from, 'matches', 'limit').at(-1)).toEqual([8]);
   });
 });
 

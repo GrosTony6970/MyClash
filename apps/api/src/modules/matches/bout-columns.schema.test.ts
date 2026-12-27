@@ -1,9 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { buildMigrationSchema } from '../../common/testing/migration-schema';
-import { columnsFromSelect, embedsFromSelect } from '../../common/testing/supabase-select-parse';
+import {
+  columnsFromSelect,
+  type EmbedNode,
+  embedsFromSelect,
+} from '../../common/testing/supabase-select-parse';
 import { LICE_MATCH_SELECT } from '../staff/lice-matches';
+import { PRESENTED_MATCH_SELECT } from '../staff/presented-bout';
 import { BOUT_RULES } from './bout-rules';
 import { BOUT_COLUMNS } from './clock.service';
+import { ROUND_SELECT } from './match-summaries';
 import { MATCH_ROW_SELECT, ROUND_CONTEXT_SELECT } from './scoring.service';
 
 /**
@@ -26,8 +32,17 @@ const BOUT_SELECTS = {
   MATCH_ROW_SELECT,
   ROUND_CONTEXT_SELECT,
   LICE_MATCH_SELECT,
+  PRESENTED_MATCH_SELECT,
+  ROUND_SELECT,
   BOUT_COLUMNS,
 };
+
+/** Every embed of a select that names a column of its own, whatever its depth. */
+const embedsAtAnyDepth = (nodes: readonly EmbedNode[]): EmbedNode[] =>
+  nodes.flatMap((node) => [
+    ...(node.columns.length > 0 ? [node] : []),
+    ...embedsAtAnyDepth(node.embeds),
+  ]);
 
 /** The columns a select names that `table` does not have. Refuses a select that names none. */
 function missingColumns(table: string, columns: string[], where: string): string[] {
@@ -63,6 +78,25 @@ describe('the columns of a bout read', () => {
       missing,
       'a bout read names a column `matches` does not have; PostgREST 400s it and the bout is not scored',
     ).toEqual([]);
+  });
+
+  it('asks each table a bout embeds, at any depth, only for columns it has', () => {
+    const missing = Object.entries(BOUT_SELECTS).flatMap(([name, select]) =>
+      embedsAtAnyDepth(embedsFromSelect(select, {})).flatMap((embed) =>
+        missingColumns(embed.target, embed.columns, name),
+      ),
+    );
+    expect(missing, 'an embed names a column its table does not have').toEqual([]);
+  });
+
+  /** What says whether a bout can be presented sits inside these embeds: read, not skipped. */
+  it.each([
+    ['PRESENTED_MATCH_SELECT', 'tournaments', 'presentation_from'],
+    ['PRESENTED_MATCH_SELECT', 'bracket_slots', 'position'],
+    ['ROUND_SELECT', 'bracket_slots', 'position'],
+  ] as const)('checks %s down to %s.%s', (name, table, column) => {
+    const embeds = embedsAtAnyDepth(embedsFromSelect(BOUT_SELECTS[name], {}));
+    expect(embeds.find((embed) => embed.target === table)?.columns).toContain(column);
   });
 
   /**

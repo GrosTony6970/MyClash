@@ -4,7 +4,8 @@
  * the staff app's piste list asks that one too.
  *
  * One presentation on a piste at a time is the database's rule (0358). A bout moved to this piste can
- * still leave two: the one planned first is shown.
+ * still leave two: the one planned first is shown, of those that can be. A step stays on the row of a
+ * bout that was locked or lost a side, and that bout must not hide the one behind it.
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { onlyPublicTournaments } from '../../common/auth/competition-visibility';
@@ -17,6 +18,9 @@ export const PRESENTED_MATCH_SELECT =
   'red_team_id,blue_team_id,' +
   liceMatchSelect({ tournament: ',presentation_from', slot: ',position' });
 
+/** More steps than moved bouts leave on one piste: the row that can be shown is among them. */
+const STEPS_READ = 8;
+
 export async function presentedBoutOnLice(
   db: SupabaseClient,
   liceId: string,
@@ -27,8 +31,8 @@ export async function presentedBoutOnLice(
     .eq('status', 'scheduled')
     .not('presentation_step', 'is', null)
     .order('scheduled_at', { ascending: true, nullsFirst: false })
-    .limit(1);
+    .limit(STEPS_READ);
   if (error) throw databaseFailed('the read of matches', error);
-  const [row] = (data ?? []) as unknown as Array<Record<string, unknown>>;
-  return row && presentableBoutOf(presentableInputOf(row)).presentable ? row : null;
+  const rows = (data ?? []) as unknown as Array<Record<string, unknown>>;
+  return rows.find((row) => presentableBoutOf(presentableInputOf(row)).presentable) ?? null;
 }

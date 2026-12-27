@@ -50,7 +50,7 @@ const VIEW_SELECT =
  * so are its sides, whose ids and team logos the view does not carry, its lock, and its place in the
  * bracket (the position tells the bronze bout from the final).
  */
-const ROUND_SELECT =
+export const ROUND_SELECT =
   'id, lice_id, locked_at, red_registration_id, blue_registration_id, red_team_id, blue_team_id, current_round, ' +
   'red_round_wins, blue_round_wins, rounds_json, awaiting_round_advance, ' +
   'match_rules(ruleset_code, ruleset_version, ruleset_config), bracket_slots(round, position), ' +
