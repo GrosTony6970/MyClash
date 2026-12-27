@@ -23,7 +23,7 @@ interface Span {
 export interface HeldPlaces {
   byMatch: ReadonlyMap<string, HeldWindow>;
   /** The first start at or after `from` where a bout of this length overlaps nothing that a
-   *  started bout holds, for any of the keys: a piste (with the gap on each side), a side. */
+   *  started bout holds, for any of the keys: a piste (with the gap on each side), a side, a Pool. */
   firstFree(from: number, lengthMs: number, keys: readonly string[]): number;
   /** Holds a piste for one more time: a bout laid in this run, or a Pool's rest. */
   hold(liceId: string, span: Span): void;
@@ -45,6 +45,8 @@ export function heldPlaces(
     if (!window) continue;
     add(match.redSideId, window);
     add(match.blueSideId, window);
+    // One crew referees the whole Pool: it is on one piste at a time.
+    if (match.poolId) add(match.poolId, window);
   }
   return {
     byMatch,

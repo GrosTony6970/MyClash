@@ -347,7 +347,13 @@ export function scheduleMatches(
         (id) => endOf.get(id) ?? held.byMatch.get(id)?.endMs ?? startTime,
       ),
     );
-    const start = held.firstFree(earliest, length, [liceId, match.redSideId, match.blueSideId]);
+    const busy = [
+      liceId,
+      match.redSideId,
+      match.blueSideId,
+      ...(match.poolId ? [match.poolId] : []),
+    ];
+    const start = held.firstFree(earliest, length, busy);
     const end = start + length;
 
     scheduledMatches.push({

@@ -34,6 +34,11 @@ describe('Generate leaves a bout placed by hand', () => {
     expect((await press()).laid).toEqual({ a2: '09:00 l1', a3: '09:20 l1', b2: '09:10 l2' });
   });
 
+  it('and lays the rest of its Pool around it: one crew referees them all', async () => {
+    const { press } = world([bout('a1'), pinned('a2', 'l3', '09:10'), bout('a3'), bout('a4')]);
+    expect((await press()).laid).toEqual({ a1: '09:00 l1', a3: '09:20 l1', a4: '09:30 l1' });
+  });
+
   it('and moves neither Lunch nor the end of the bar for it', async () => {
     const { press, bars } = world([bout('a1'), pinned('a2', 'l1', '16:00')], [bar(), lunch]);
     const { barWrites, result } = await press();
