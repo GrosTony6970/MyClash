@@ -163,6 +163,37 @@ describe('a capacity that went up', () => {
   });
 });
 
+// The instructor refuses "first" in the instant between the read of the list and the write.
+describe('a person who left the waiting list meanwhile', () => {
+  const waiting = () => [booking('first', 'waitlisted', 1), booking('second', 'waitlisted', 2)];
+  const noRow = { data: [], error: null };
+
+  it('takes no seat and is told nothing: the seat goes to the next', async () => {
+    const { db, service, told, alert } = setup(1, waiting());
+    failCall(db.from, { table: 'workshop_enrollments', verb: 'update', answer: noRow });
+    await service.giveNewSeats('w-1');
+    expect(told.mock.calls).toEqual([['s-1', 'second']]);
+    expect(alert.mock.calls).toEqual([['s-1', 'second']]);
+  });
+
+  it('is asked for in the write itself', async () => {
+    const { db, service } = setup(1, waiting());
+    await service.giveNewSeats('w-1');
+    const [seat] = writesTo(db, 'workshop_enrollments');
+    expect(seat!.filters.map(({ method, args }) => [method, ...args])).toEqual([
+      ['eq', 'id', 'e-first'],
+      ['eq', 'status', 'waitlisted'],
+    ]);
+  });
+
+  it('is not promoted by the organiser either', async () => {
+    const { db, service, told } = setup(5, waiting());
+    failCall(db.from, { table: 'workshop_enrollments', verb: 'update', answer: noRow });
+    await expect(service.promote('s-1', 'first')).rejects.toThrow('not on the waitlist');
+    expect(told).not.toHaveBeenCalled();
+  });
+});
+
 describe('the two routes', () => {
   function door() {
     const calls: string[] = [];

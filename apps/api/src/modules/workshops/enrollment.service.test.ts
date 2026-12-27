@@ -150,6 +150,13 @@ function buildFake(opts: {
         filters.every((f) => (r as unknown as Record<string, unknown>)[f.col] === f.val),
       );
 
+    /** The update on the rows that match EVERY filter, once they are all in. */
+    const landed = () => {
+      const hits = matched();
+      for (const hit of hits) Object.assign(hit, updatePayload);
+      return hits;
+    };
+
     const builder: Record<string, unknown> = {
       select: (_cols: string, cfg?: { count?: string; head?: boolean }) => {
         // A delete lands when its read-back is asked, once every filter is in:
@@ -159,6 +166,8 @@ function buildFake(opts: {
           for (const h of hits) rows.splice(rows.indexOf(h), 1);
           return Promise.resolve({ data: hits, error: null });
         }
+        // So does an update: it answers the rows it changed.
+        if (op === 'update') return Promise.resolve({ data: landed(), error: null });
         op = 'select';
         if (cfg?.count) countMode = true;
         return builder;
@@ -189,9 +198,6 @@ function buildFake(opts: {
       },
       eq: (col: string, val: unknown) => {
         filters.push({ col, val });
-        if (op === 'update' && updatePayload) {
-          for (const h of matched()) Object.assign(h, updatePayload);
-        }
         return builder;
       },
       order: (col: string) => {
@@ -216,6 +222,7 @@ function buildFake(opts: {
       },
       // Count queries (head:true) are awaited directly.
       then: (resolve: (v: { count: number; data: Row[]; error: null }) => unknown) => {
+        if (op === 'update') return resolve({ count: landed().length, data: [], error: null });
         let list = matched();
         if (orderCol) {
           list = [...list].sort(

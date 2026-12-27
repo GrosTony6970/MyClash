@@ -465,15 +465,10 @@ export class EnrollmentService {
       if (taken >= capacity) throw sessionFull(taken, capacity);
     }
 
-    const { error } = await this.supabase.service
-      .from('workshop_enrollments')
-      .update({ status: 'confirmed', position: null })
-      .eq('id', e.id);
-    if (error) throw databaseFailed('the write of workshop_enrollments', error);
-    await this.bookingAlert(sessionId, personId);
-
+    if (!(await this.giveSeat(sessionId, { id: e.id, user_id: personId }))) {
+      throw new BadRequestException('Person is not on the waitlist');
+    }
     await this.recompactWaitlist(sessionId);
-    await this.notificationEvents.waitlistPromoted(sessionId, personId);
   }
 
   // ── Instructor moderation: accept / refuse ─────────────────────────────────────
@@ -579,8 +574,8 @@ export class EnrollmentService {
    * session, and each person is told (ruling 1864). A session that is cancelled or over gives none.
    *
    * The race, accepted: somebody who books between the save of the capacity and this read takes one of
-   * the new seats before the first who waits. No session goes above its capacity for it: the seats are
-   * counted here.
+   * the new seats before the first who waits. And two bookings at one instant can both see the last seat
+   * free, here as in `book`: nothing locks the session.
    */
   async giveNewSeats(workshopId: string): Promise<void> {
     const { data, error } = await this.supabase.service
@@ -606,41 +601,41 @@ export class EnrollmentService {
       .eq('status', 'waitlisted')
       .order('position', { ascending: true });
     if (error) throw databaseFailed('the read of workshop_enrollments', error);
-    const first = ((data ?? []) as WaitingBooking[]).slice(0, seats);
-    for (const booking of first) await this.giveSeat(sessionId, booking);
-    if (first.length > 0) await this.recompactWaitlist(sessionId);
+    let given = 0;
+    for (const booking of (data ?? []) as WaitingBooking[]) {
+      if (given >= seats) break;
+      // One who left meanwhile takes no seat: it goes to the next.
+      if (await this.giveSeat(sessionId, booking)) given += 1;
+    }
+    if (given > 0) await this.recompactWaitlist(sessionId);
   }
 
   private async giveFreedSeat(sessionId: string): Promise<void> {
     // A seat freed in a cancelled session goes to nobody: the session does not run (526).
     if (await isSessionCancelled(this.supabase.service, sessionId)) return;
-    const { data: top, error } = await this.supabase.service
-      .from('workshop_enrollments')
-      .select('id, user_id')
-      .eq('workshop_session_id', sessionId)
-      .eq('status', 'waitlisted')
-      .order('position', { ascending: true })
-      .limit(1)
-      .maybeSingle();
-
-    if (error) throw databaseFailed('the read of workshop_enrollments', error);
-    if (!top) return; // no one on waitlist
-    await this.giveSeat(sessionId, top as WaitingBooking);
-    await this.recompactWaitlist(sessionId);
+    await this.promoteFirst(sessionId, 1);
   }
 
-  /** One who waits takes a seat, and is told once it is written. */
-  private async giveSeat(sessionId: string, promoted: WaitingBooking): Promise<void> {
-    const { error } = await this.supabase.service
+  /**
+   * One who waits takes a seat, and is told once it is written. The write asks that they still wait: a
+   * person refused, cancelled or promoted since the list was read is not given a seat, nor told of one.
+   * False then.
+   */
+  private async giveSeat(sessionId: string, promoted: WaitingBooking): Promise<boolean> {
+    const { data, error } = await this.supabase.service
       .from('workshop_enrollments')
       .update({ status: 'confirmed', position: null })
-      .eq('id', promoted.id);
+      .eq('id', promoted.id)
+      .eq('status', 'waitlisted')
+      .select('id');
     if (error) throw databaseFailed('the write of workshop_enrollments', error);
+    if (!data?.length) return false;
 
     if (promoted.user_id) {
       await this.bookingAlert(sessionId, promoted.user_id);
       await this.notificationEvents.waitlistPromoted(sessionId, promoted.user_id);
     }
+    return true;
   }
 
   private async recompactWaitlist(sessionId: string): Promise<void> {
@@ -659,7 +654,8 @@ export class EnrollmentService {
         this.supabase.service
           .from('workshop_enrollments')
           .update({ position: i + 1 })
-          .eq('id', e.id),
+          .eq('id', e.id)
+          .eq('status', 'waitlisted'),
       ),
     );
   }

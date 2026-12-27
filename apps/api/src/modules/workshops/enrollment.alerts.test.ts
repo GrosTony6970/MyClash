@@ -15,6 +15,8 @@ import { EnrollmentService } from './enrollment.service';
 const SESSION = 's-1';
 const NONE = { data: null, error: null };
 const OK = { data: null, error: null };
+/** Zoé still waited: the write that seats her answers her row. */
+const SEATED = { data: [{ id: 'e-2' }], error: null };
 const row = (data: unknown) => ({ data, error: null });
 const count = (n: number) => ({ data: null, error: null, count: n });
 
@@ -105,8 +107,8 @@ describe('a seat given up, or given', () => {
   it('a cancelled seat loses its alert, and the person promoted in its place gets hers', async () => {
     const { service, asked, writesWhenAsked } = build([
       row([{ id: 'e-1', status: 'confirmed' }]), // the delete, and the row it removed
-      row({ id: 'e-2', user_id: 'zoe-row' }), // the top of the waitlist
-      OK, // her promotion
+      row([{ id: 'e-2', user_id: 'zoe-row' }]), // the top of the waitlist
+      SEATED, // her promotion
       row([]), // nobody left on the waitlist
     ]);
 
@@ -124,8 +126,8 @@ describe('a seat given up, or given', () => {
     vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
     const { service, supabase, asked, waitlistPromoted } = build([
       row([{ id: 'e-1', status: 'confirmed' }]),
-      row({ id: 'e-2', user_id: 'zoe-row' }),
-      OK,
+      row([{ id: 'e-2', user_id: 'zoe-row' }]),
+      SEATED,
       row([]),
     ]);
     asked.mockRejectedValueOnce(new Error('queue down'));
@@ -159,7 +161,7 @@ describe('a seat given up, or given', () => {
     async (action) => {
       const { service, asked, writesWhenAsked } = build([
         row({ id: 'e-2', status: 'waitlisted' }),
-        OK,
+        SEATED,
         row([]),
       ]);
 
@@ -174,8 +176,8 @@ describe('a seat given up, or given', () => {
     const { service, asked, writesWhenAsked } = build([
       row({ id: 'e-1', status: 'confirmed' }),
       OK, // the refusal
-      row({ id: 'e-2', user_id: 'zoe-row' }),
-      OK,
+      row([{ id: 'e-2', user_id: 'zoe-row' }]),
+      SEATED,
       row([]),
     ]);
 
