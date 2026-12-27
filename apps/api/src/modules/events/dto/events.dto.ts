@@ -220,12 +220,14 @@ const targetValuesSchema = z
  * to a visible 0 untouched, and `deepMergeJson` writes a null through rather
  * than skipping it — so this CLEARS a stored 90 rather than merging away.
  */
-const timeLimitSecondsOrNull = z
-  .number()
-  .min(0)
-  .max(3600)
-  .nullish()
-  .transform((seconds) => (seconds === 0 ? null : seconds));
+const zeroIsNoLimit = (max: number) =>
+  z
+    .number()
+    .min(0)
+    .max(max)
+    .nullish()
+    .transform((limit) => (limit === 0 ? null : limit));
+const timeLimitSecondsOrNull = zeroIsNoLimit(3600);
 
 const timeLimitsSecondsSchema = z
   .object({
@@ -338,7 +340,7 @@ const matchFormatSchema = z
     timerMode: z.enum(['countdown', 'countup']).optional(),
     timeLimitsSeconds: timeLimitsSecondsSchema.optional(),
     softClockLimitSeconds: z.number().min(0).max(600).optional(),
-    maxDoubleHits: z.number().min(0).max(20).nullish(),
+    maxDoubleHits: zeroIsNoLimit(20),
     // The schema is `.strict()`, so a key the organiser surface sends and this
     // does not list 400s the whole PATCH. The ceiling has been configurable for
     // a long time; what it DOES only became a choice with the three outcomes.

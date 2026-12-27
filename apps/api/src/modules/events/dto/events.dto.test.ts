@@ -159,6 +159,13 @@ describe('UpdateTournamentDto — rulesetConfig.matchFormat', () => {
       });
     });
 
+    it('and so does a doubles limit of zero: its hint says "0 = no limit" too', () => {
+      const doublesOf = (maxDoubleHits: number | null) =>
+        schema.parse({ rulesetConfig: { matchFormat: { maxDoubleHits } } }).rulesetConfig;
+      expect(doublesOf(0)).toEqual({ matchFormat: { maxDoubleHits: null } });
+      expect(doublesOf(3)).toEqual({ matchFormat: { maxDoubleHits: 3 } });
+    });
+
     it('keeps an explicit null a null', () => {
       expect(parsedLimits({ pool: null, bracket: 90, finals: 90 })['pool']).toBeNull();
     });
