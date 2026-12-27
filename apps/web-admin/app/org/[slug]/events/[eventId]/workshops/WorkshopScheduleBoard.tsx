@@ -354,6 +354,8 @@ export function WorkshopScheduleBoard({
     sessionId: string;
     column: AreaColumn;
     edge: 'top' | 'bottom';
+    /** Where the pointer was pressed: the edge follows it from there. */
+    pressY: number;
     baseStart: number;
     baseEnd: number;
     curStart: number;
@@ -367,17 +369,12 @@ export function WorkshopScheduleBoard({
   }, [resizing]);
   useEffect(() => {
     if (!resizing) return;
-    const startY = { v: 0, set: false };
     function onMove(ev: PointerEvent) {
-      const r = resizingRef.current;
-      if (!r) return;
-      if (!startY.set) {
-        startY.v = ev.clientY;
-        startY.set = true;
-      }
-      const delta = Math.round((ev.clientY - startY.v) / slotHeightPx);
       setResizing((cur) => {
         if (!cur) return cur;
+        const delta = Math.round((ev.clientY - cur.pressY) / slotHeightPx);
+        // A hand that shakes on a session of 10:00 to 10:50 is no change to 10:45.
+        if (delta === 0) return { ...cur, curStart: cur.baseStart, curEnd: cur.baseEnd };
         if (cur.edge === 'bottom') {
           const curEnd = Math.min(
             totalSlots,
@@ -426,6 +423,7 @@ export function WorkshopScheduleBoard({
   const [breakDrag, setBreakDrag] = useState<{
     id: string;
     mode: 'move' | 'top' | 'bottom';
+    pressY: number;
     baseStart: number;
     baseEnd: number;
     curStart: number;
@@ -437,17 +435,11 @@ export function WorkshopScheduleBoard({
   }, [breakDrag]);
   useEffect(() => {
     if (!breakDrag) return;
-    const startY = { v: 0, set: false };
     function onMove(ev: PointerEvent) {
-      const d = breakDragRef.current;
-      if (!d) return;
-      if (!startY.set) {
-        startY.v = ev.clientY;
-        startY.set = true;
-      }
-      const delta = Math.round((ev.clientY - startY.v) / slotHeightPx);
       setBreakDrag((cur) => {
         if (!cur) return cur;
+        const delta = Math.round((ev.clientY - cur.pressY) / slotHeightPx);
+        if (delta === 0) return { ...cur, curStart: cur.baseStart, curEnd: cur.baseEnd };
         const dur = cur.baseEnd - cur.baseStart;
         if (cur.mode === 'move') {
           const curStart = Math.min(Math.max(0, snapSlot(cur.baseStart + delta)), totalSlots - dur);
@@ -470,16 +462,23 @@ export function WorkshopScheduleBoard({
     function onUp() {
       const d = breakDragRef.current;
       const b = dayBreaks.find((x) => x.id === d?.id);
-      if (d && b && onUpdateBreak) {
+      // A click moves nothing, so it saves nothing.
+      const moved = d && (d.curStart !== d.baseStart || d.curEnd !== d.baseEnd);
+      if (moved && b && onUpdateBreak) {
         onUpdateBreak(b, breakTimesFromSlots(d.curStart, d.curEnd, startHour));
       }
       setBreakDrag(null);
     }
+    function onCancel() {
+      setBreakDrag(null);
+    }
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp, { once: true });
+    window.addEventListener('pointercancel', onCancel, { once: true });
     return () => {
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onCancel);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [breakDrag?.id, breakDrag?.mode]);
@@ -813,6 +812,11 @@ export function WorkshopScheduleBoard({
                           const roomClash = conflictIds.has(bl.sessionId);
                           const personLines = personClashes.get(bl.sessionId) ?? [];
                           const conflict = roomClash || personLines.length > 0;
+                          const overBreak = dayBreaks.some(
+                            (br) =>
+                              hhmmToSlot(br.startTime, startHour) < endSlot &&
+                              startSlot < hhmmToSlot(br.endTime, startHour),
+                          );
                           const color = bl.color;
                           // A cancelled card is struck through and stays put (rulings 526, 528).
                           const fixed = readOnly || bl.cancelled;
@@ -838,6 +842,8 @@ export function WorkshopScheduleBoard({
                                   onBlockClick?.(bl.workshopId, bl.sessionId);
                               }}
                               onKeyDown={(e) => {
+                                // A key pressed on the card's own ✕ is for the ✕.
+                                if (e.target !== e.currentTarget) return;
                                 if (e.key === 'Enter' || e.key === ' ') {
                                   e.preventDefault();
                                   onBlockClick?.(bl.workshopId, bl.sessionId);
@@ -865,7 +871,8 @@ export function WorkshopScheduleBoard({
                                     : 'left-0.5 right-0.5',
                                 fixed ? '' : 'cursor-grab',
                                 // While resized it may cross a cancelled card at full width: on top.
-                                r ? 'z-10' : '',
+                                // Over a break too: under its bar, the edge could not be pulled back.
+                                r || overBreak ? 'z-20' : '',
                                 // Cancelled: neutral grey at full ink, struck through. It was the
                                 // colour at 60%, under 3:1 (known-deviations D29).
                                 conflict
@@ -900,13 +907,14 @@ export function WorkshopScheduleBoard({
                                       sessionId: bl.sessionId,
                                       column: c,
                                       edge: 'top',
+                                      pressY: e.clientY,
                                       baseStart: bl.startSlot,
                                       baseEnd: bl.endSlot,
                                       curStart: bl.startSlot,
                                       curEnd: bl.endSlot,
                                     });
                                   }}
-                                  className="absolute left-0 right-0 top-0 h-1.5 cursor-ns-resize bg-black/15"
+                                  className="absolute left-0 right-0 top-0 h-1.5 touch-none cursor-ns-resize bg-black/15"
                                 />
                               )}
                               {bl.cancelled && (
@@ -944,13 +952,14 @@ export function WorkshopScheduleBoard({
                                       sessionId: bl.sessionId,
                                       column: c,
                                       edge: 'bottom',
+                                      pressY: e.clientY,
                                       baseStart: bl.startSlot,
                                       baseEnd: bl.endSlot,
                                       curStart: bl.startSlot,
                                       curEnd: bl.endSlot,
                                     });
                                   }}
-                                  className="absolute bottom-0 left-0 right-0 h-1.5 cursor-ns-resize bg-black/15"
+                                  className="absolute bottom-0 left-0 right-0 h-1.5 touch-none cursor-ns-resize bg-black/15"
                                 />
                               )}
                             </div>
@@ -977,6 +986,7 @@ export function WorkshopScheduleBoard({
                           setBreakDrag({
                             id: b.id,
                             mode: 'move',
+                            pressY: e.clientY,
                             baseStart: startSlot,
                             baseEnd: endSlot,
                             curStart: startSlot,
@@ -995,13 +1005,14 @@ export function WorkshopScheduleBoard({
                               setBreakDrag({
                                 id: b.id,
                                 mode: 'top',
+                                pressY: e.clientY,
                                 baseStart: startSlot,
                                 baseEnd: endSlot,
                                 curStart: startSlot,
                                 curEnd: endSlot,
                               });
                             }}
-                            className="absolute left-0 right-0 top-0 h-1.5 cursor-ns-resize bg-muted/50"
+                            className="absolute left-0 right-0 top-0 h-1.5 touch-none cursor-ns-resize bg-muted/50"
                           />
                         )}
                         <span className="text-sm font-semibold">
@@ -1046,13 +1057,14 @@ export function WorkshopScheduleBoard({
                               setBreakDrag({
                                 id: b.id,
                                 mode: 'bottom',
+                                pressY: e.clientY,
                                 baseStart: startSlot,
                                 baseEnd: endSlot,
                                 curStart: startSlot,
                                 curEnd: endSlot,
                               });
                             }}
-                            className="absolute bottom-0 left-0 right-0 h-1.5 cursor-ns-resize bg-muted/50"
+                            className="absolute bottom-0 left-0 right-0 h-1.5 touch-none cursor-ns-resize bg-muted/50"
                           />
                         )}
                       </div>

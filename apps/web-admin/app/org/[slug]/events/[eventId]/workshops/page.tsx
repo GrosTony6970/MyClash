@@ -209,7 +209,7 @@ const boxesOf = (w: Workshop): WorkshopBoxes => ({
   level: w.level ?? '',
   weapon: w.weapon ?? '',
   language: w.language ?? 'fr',
-  capacity: w.capacity ?? 20,
+  capacity: w.capacity ?? '',
   durationMinutes: w.durationMinutes ?? '',
   description: '',
   shortDescription: w.shortDescription ?? '',
@@ -220,6 +220,12 @@ const boxesOf = (w: Workshop): WorkshopBoxes => ({
   autoCheckIn: w.autoCheckIn === true,
   waitlistEnabled: w.waitlistEnabled,
 });
+
+/** The capacity box: empty is no limit, and a Workshop has one seat at least. */
+const capacityTyped = (typed: string): number | '' => {
+  const seats = parseInt(typed, 10);
+  return Number.isNaN(seats) ? '' : Math.max(1, seats);
+};
 
 /** The person of a booking, or 'Unknown' when their roster row was deleted. */
 const nameOf = (person: RosterEntry['persons'], t: Translator): string =>
@@ -507,8 +513,9 @@ export default function WorkshopsAdminPage() {
             );
       return r.ok ? { ok: true, id: r.data?.id } : { ok: false, failure: r };
     });
-    if (!done.failure) return true;
+    // The ids of the sessions just made: a later refusal (the logo) keeps the form open on them.
     setForm((f) => ({ ...f, sessions: done.lines }));
+    if (!done.failure) return true;
     const message = failureMessage(done.failure, t, t('admin.common.saveFailed'));
     if (message) setFormError(message);
     setRefreshKey((k) => k + 1);
@@ -531,6 +538,9 @@ export default function WorkshopsAdminPage() {
       // workshop itself is already saved. No signal here, so the abort
       // `failureMessage` answers null for cannot arrive.
       const reason = t('admin.common.saveFailed');
+      // The Workshop and its sessions are saved: a second save edits them, it makes no second one.
+      setEditingId(workshopId);
+      setRefreshKey((k) => k + 1);
       throw new Error(failureMessage(r, t, reason) ?? reason);
     }
   }
@@ -620,8 +630,10 @@ export default function WorkshopsAdminPage() {
         if (!(await mayDeleteSession(dropped.id))) return;
       }
       if (current && !(await mayUntickInstructors(current, form.instructorIds))) return;
-      const tooFew = current && tooFewSeatsQuestion(form.capacity, current.sessions, t);
-      if (tooFew && form.capacity !== current.capacity && !(await confirm(tooFew))) return;
+      const { capacity } = changedFields(form.stored, workshopFields(form));
+      const tooFew =
+        current && capacity ? tooFewSeatsQuestion(capacity, current.sessions, t) : null;
+      if (tooFew && !(await confirm(tooFew))) return;
       if (editingId) {
         const patchRes = await apiRequest(apiUrl, `/api/v1/workshops/${editingId}`, {
           method: 'PATCH',
@@ -1467,8 +1479,9 @@ export default function WorkshopsAdminPage() {
                 type="number"
                 value={form.capacity}
                 min={1}
+                placeholder={t('organizer.workshopsPage.noLimit')}
                 onChange={(e) =>
-                  setForm((f) => ({ ...f, capacity: parseInt(e.target.value) || 1 }))
+                  setForm((f) => ({ ...f, capacity: capacityTyped(e.target.value) }))
                 }
                 className="w-full border border-border rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-accent"
               />

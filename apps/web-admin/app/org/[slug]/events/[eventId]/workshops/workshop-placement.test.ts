@@ -112,7 +112,7 @@ describe('placeWorkshopBlock', () => {
     expect(r).toEqual({ slot: 12, shifted: [{ id: 'after', slot: 40 }] });
   });
 
-  it('clamps a shifted occupant to the grid end on overflow', () => {
+  it('leaves an occupant that has no room before the end of the grid: it would overlap there too', () => {
     const r = placeWorkshopBlock({
       occupants: [{ id: 'a', slot: 12, span: 12 }],
       obstacles: [],
@@ -121,7 +121,7 @@ describe('placeWorkshopBlock', () => {
       gridEndSlot: 30,
     });
     expect(r.slot).toBe(12);
-    expect(r.shifted).toEqual([{ id: 'a', slot: 18 }]); // 24 would overflow → clamp to 30−12
+    expect(r.shifted).toEqual([]); // 24 would end at 36, past 30
   });
 
   // Saturday 10:00 in Room A was cancelled; another Workshop is dropped there (ruling 528).

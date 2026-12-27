@@ -89,7 +89,10 @@ export function placeWorkshopBlock(input: PlaceInput): PlaceResult {
   const holdingRoom = occupants.filter((occ) => !occ.cancelled);
   for (const occ of [...holdingRoom].sort((a, b) => a.slot - b.slot)) {
     const pushed = pushers.some((b) => overlaps(occ.slot, occ.span, b.slot, b.span));
-    const slot = pushed ? firstFree(occ.slot, occ.span, blockers, gridEndSlot) : occ.slot;
+    const free = pushed ? firstFree(occ.slot, occ.span, blockers, gridEndSlot) : occ.slot;
+    // No room before the end of the board: it stays, in red. Moved, it would overlap all the same.
+    const fits = !blockers.some((b) => overlaps(free, occ.span, b.slot, b.span));
+    const slot = pushed && fits ? free : occ.slot;
     if (slot !== occ.slot) {
       shifted.push({ id: occ.id, slot });
       pushers.push({ slot, span: occ.span });

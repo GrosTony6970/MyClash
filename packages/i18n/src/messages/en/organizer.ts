@@ -3868,6 +3868,7 @@ export const organizer = {
       body: '{booked} people have a seat in one session, for a capacity of {capacity}. Nobody loses a seat: the session stays above its capacity.',
       yes: 'Save this capacity',
     },
+    noLimit: 'No limit',
     addSession: 'Add a session',
     sessionEndsTooEarly:
       'A session starts at {start} and ends at {end}: the end must come after the start.',

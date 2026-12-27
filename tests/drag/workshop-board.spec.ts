@@ -40,9 +40,18 @@ const workshop = (id: string, title: string, start: string, end: string) => ({
   ],
 });
 
+const PAUSE = {
+  id: 'pause',
+  dayIndex: 0,
+  startTime: '10:15',
+  endTime: '10:45',
+  label: 'Pause',
+  color: null,
+};
+
 test.use({ viewport: { width: 1400, height: 1400 } });
 
-async function openBoard(page: Page, breaks: unknown[] = []) {
+async function openBoard(page: Page, breaks: unknown[] = [], daggerEnds = '10:00') {
   const api = await mockApi(page);
   const reads: Record<string, unknown> = {
     [`/events/${EVENT_ID}`]: { ...eventFixture, start_date: DAY, end_date: DAY },
@@ -51,7 +60,7 @@ async function openBoard(page: Page, breaks: unknown[] = []) {
       { id: HALL, name: 'Hall', hosts_workshop: true, venue_areas: null },
     ],
     [`/events/${EVENT_ID}/workshops`]: [
-      workshop('dagger', 'Dagger', '09:00', '10:00'),
+      workshop('dagger', 'Dagger', '09:00', daggerEnds),
       workshop('messer', 'Messer', '14:00', '15:00'),
     ],
     [`/events/${EVENT_ID}/workshop-breaks`]: breaks,
@@ -64,7 +73,13 @@ async function openBoard(page: Page, breaks: unknown[] = []) {
     return route.fallback();
   });
   await page.goto(`${ADMIN}/org/${ORG_SLUG}/events/${EVENT_ID}/workshops`);
-  await page.getByRole('button', { name: 'Workshop schedule' }).click();
+  // A click before the page is live does nothing, on a busy machine.
+  await expect(async () => {
+    await page.getByRole('button', { name: 'Workshop schedule' }).click();
+    await expect(page.locator('main [draggable][role="button"]').first()).toBeVisible({
+      timeout: 1000,
+    });
+  }).toPass();
   /** The saves of a session: which one, from when to when. */
   const saves = () =>
     api.writes
@@ -73,7 +88,13 @@ async function openBoard(page: Page, breaks: unknown[] = []) {
         const { startTime, endTime } = r.postDataJSON() as { startTime: string; endTime: string };
         return [new URL(r.url()).pathname.split('/').pop(), startTime, endTime];
       });
-  return { saves, card: (title: string) => page.locator('[role="button"]', { hasText: title }) };
+  const writes = () =>
+    api.writes.map((r) => `${r.method()} ${new URL(r.url()).pathname.split('/').pop()}`);
+  return {
+    saves,
+    writes,
+    card: (title: string) => page.locator('[role="button"]', { hasText: title }),
+  };
 }
 
 test('pulling the edge of a card makes the session longer, and opens nothing', async ({ page }) => {
@@ -122,8 +143,7 @@ test('a click on the edge saves nothing: its people would be told that it moved'
 });
 
 test('an edge pulled over a break leaves the session where it starts', async ({ page }) => {
-  const pause = { id: 'pause', dayIndex: 0, startTime: '10:15', endTime: '10:45', label: 'Pause' };
-  const { saves, card } = await openBoard(page, [pause]);
+  const { saves, card } = await openBoard(page, [PAUSE]);
   const box = (await card('Dagger').boundingBox())!;
   const edge = { x: box.x + box.width / 2, y: box.y + box.height - 3 };
 
@@ -133,4 +153,52 @@ test('an edge pulled over a break leaves the session where it starts', async ({ 
   await page.mouse.up();
 
   await expect.poll(saves).toEqual([['dagger-session', at('09:00'), at('10:30')]]);
+});
+
+test('a click on a break saves nothing, and a pull moves it', async ({ page }) => {
+  const { writes } = await openBoard(page, [PAUSE]);
+  const bar = (await page.getByText('Pause', { exact: false }).last().boundingBox())!;
+  const at_ = { x: bar.x + 20, y: bar.y + bar.height / 2 };
+  await page.mouse.click(at_.x, at_.y);
+  await page.waitForTimeout(200);
+  expect(writes()).toEqual([]);
+
+  await page.mouse.move(at_.x, at_.y);
+  await page.mouse.down();
+  await page.mouse.move(at_.x, at_.y + 120, { steps: 10 });
+  await page.mouse.up();
+  await expect.poll(writes).toEqual(['PATCH pause']);
+});
+
+test('Enter on the ✕ of a card takes the session off, and opens no roster', async ({ page }) => {
+  const { writes, card } = await openBoard(page);
+  await card('Dagger').getByRole('button', { name: 'Unschedule' }).focus();
+  await page.keyboard.press('Enter');
+  await expect.poll(writes).toEqual(['DELETE dagger-session']);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+// The session runs 09:00 to 09:50: snapped to a quarter of an hour, it would end at 09:45.
+test('a hand that shakes on the edge changes nothing', async ({ page }) => {
+  const { saves, card } = await openBoard(page, [], '09:50');
+  const box = (await card('Dagger').boundingBox())!;
+  for (const y of [box.y + box.height - 3, box.y + 3]) {
+    await page.mouse.move(box.x + box.width / 2, y);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width / 2, y + 1);
+    await page.mouse.up();
+  }
+  await page.waitForTimeout(300);
+  expect(saves()).toEqual([]);
+});
+
+test('an edge pulled into a break can be pulled back', async ({ page }) => {
+  const { saves, card } = await openBoard(page, [{ ...PAUSE, startTime: '09:45' }]);
+  const box = (await card('Dagger').boundingBox())!;
+  const edge = { x: box.x + box.width / 2, y: box.y + box.height - 3 };
+  await page.mouse.move(edge.x, edge.y);
+  await page.mouse.down();
+  await page.mouse.move(edge.x, edge.y - box.height / 2, { steps: 12 });
+  await page.mouse.up();
+  await expect.poll(saves).toEqual([['dagger-session', at('09:00'), at('09:30')]]);
 });

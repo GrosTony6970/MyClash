@@ -71,6 +71,22 @@ const DESCRIBED = { ...READS, '/api/v1/workshops/w-1': { descriptionMd: 'Six hou
 const description = () =>
   document.body.querySelector<HTMLTextAreaElement>('[role="dialog"] textarea[rows="3"]')!;
 
+const capacity = () =>
+  document.body.querySelector<HTMLInputElement>('[role="dialog"] input[type="number"]')!;
+const SESSION = {
+  id: 's-1',
+  startsAt: '2026-05-02T08:00:00.000Z',
+  endsAt: '2026-05-02T09:00:00.000Z',
+  locationLabel: null,
+  venueId: null,
+  areaId: null,
+  venue: null,
+  area: null,
+  capacity: 12,
+  confirmedCount: 0,
+  status: 'scheduled',
+};
+
 let page: OpenedPage;
 afterEach(() => page.unmount());
 
@@ -202,8 +218,45 @@ describe("the Workshop form's two short texts", () => {
       'PATCH /api/v1/workshops/w-1': {},
     });
     await press('Edit');
+    expect(capacity().value).toBe('');
+    expect(capacity().placeholder).toBe('No limit');
     await press('Save');
-    expect(patchBody()).not.toHaveProperty('capacity');
+    expect(patchBody()).toEqual({});
+  });
+
+  // 25 people are booked in it: a question about seats, for a title, would be about nothing.
+  it('asks nothing about seats when the capacity was not touched', async () => {
+    const [stored] = READS[WORKSHOPS] as Array<Record<string, unknown>>;
+    const sessions = [{ ...SESSION, confirmedCount: 25 }];
+    for (const limit of [null, 12]) {
+      const reads = { ...READS, [WORKSHOPS]: [{ ...stored, capacity: limit, sessions }] };
+      page = await openEventPage(<WorkshopsAdminPage />, reads, {
+        'PATCH /api/v1/workshops/w-1': {},
+      });
+      await press('Edit');
+      const title = document.body.querySelector<HTMLInputElement>(
+        '[role="dialog"] input[type="text"]',
+      )!;
+      await act(async () => type(title, 'Sunday longsword'));
+      await press('Save');
+      expect(patchBody()).toEqual({ title: 'Sunday longsword' });
+      vi.mocked(apiRequest).mockClear();
+      if (limit === null) page.unmount();
+    }
+  });
+
+  it('sets a limit, takes it away, and lets the number be typed again', async () => {
+    page = await openEventPage(<WorkshopsAdminPage />, READS, {
+      'PATCH /api/v1/workshops/w-1': {},
+    });
+    await press('Edit');
+    await act(async () => type(capacity(), ''));
+    expect(capacity().value).toBe('');
+    await act(async () => type(capacity(), '20'));
+    expect(capacity().value).toBe('20');
+    await act(async () => type(capacity(), ''));
+    await press('Save');
+    expect(patchBody()).toEqual({ capacity: null });
   });
 
   it('sends both on a new Workshop', async () => {

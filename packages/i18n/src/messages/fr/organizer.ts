@@ -3812,6 +3812,7 @@ export const organizer = {
       body: '{booked} personnes ont une place dans une séance, pour une capacité de {capacity}. Personne ne perd sa place : la séance reste au-dessus de sa capacité.',
       yes: 'Enregistrer cette capacité',
     },
+    noLimit: 'Sans limite',
     addSession: 'Ajouter une séance',
     sessionEndsTooEarly:
       'Une séance commence à {start} et finit à {end} : la fin doit venir après le début.',

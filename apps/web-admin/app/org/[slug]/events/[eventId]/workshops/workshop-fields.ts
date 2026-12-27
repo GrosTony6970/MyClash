@@ -12,7 +12,8 @@ export interface WorkshopBoxes {
   level: string;
   weapon: string;
   language: string;
-  capacity: number;
+  /** '' for no limit. */
+  capacity: number | '';
   durationMinutes: string | number;
   description: string;
   shortDescription: string;
@@ -33,7 +34,7 @@ export function workshopFields(boxes: WorkshopBoxes) {
     level: text(boxes.level),
     weapon: text(boxes.weapon),
     language: boxes.language,
-    capacity: boxes.capacity,
+    capacity: boxes.capacity === '' ? null : boxes.capacity,
     durationMinutes: boxes.durationMinutes ? Number(boxes.durationMinutes) : null,
     descriptionMd: text(boxes.description),
     shortDescription: text(boxes.shortDescription),
