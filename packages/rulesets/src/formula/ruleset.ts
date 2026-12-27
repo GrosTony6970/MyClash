@@ -171,10 +171,11 @@ export function createFormulaRuleset(
       );
     },
 
-    scorePoolFighters({ entrantIds, completedMatches, afterblowMode }) {
+    scorePoolFighters({ entrantIds, completedMatches, afterblowMode, config: runtimeConfig }) {
+      const unit = normalizeGenericPointsCapConfig(runtimeConfig).matchFormat.scoringUnit;
       return new Map(
         entrantIds.map((id) => {
-          const stats = deriveFighterStats(id, completedMatches, afterblowMode);
+          const stats = deriveFighterStats(id, completedMatches, { afterblowMode, unit });
           return [id, evaluateFormula(config.scoreFormula, buildFormulaScope(stats, config))];
         }),
       );

@@ -12,6 +12,7 @@ import { boutPoints } from '@myclash/types/series-board';
 import { sideKey } from '@myclash/types/side-key';
 import { sideLabel } from '../matches/side-label';
 import { boutSideKeys, seatKey, type CompletedBout, type StandingsMember } from './pool-rows';
+import { scoredMatchFormat } from '../matches/scored-match-format';
 import { poolScoresByRegistration } from './ruleset-scores';
 
 /**
@@ -98,6 +99,8 @@ export function computeStandingsRows(input: ComputeRowsInput): StandingsRow[] {
     aggByReg.set(seatKey(member), { wins: 0, targetPoints: 0, timesHit: 0, doubles: 0 });
   }
 
+  const { scoringUnit: unit } = scoredMatchFormat(runtimeConfig, ruleset);
+  const pricing = { afterblowMode, unit };
   for (const m of completedMatches) {
     const sides = boutSideKeys(m);
     const red = sides && statsByReg.get(sides.redSideId);
@@ -139,7 +142,7 @@ export function computeStandingsRows(input: ComputeRowsInput): StandingsRow[] {
         rulesetMatch,
         matchExchanges,
         winnerSideId === entrantId,
-        afterblowMode,
+        pricing,
       );
       acc.wins += a.wins;
       acc.targetPoints += a.targetPoints;

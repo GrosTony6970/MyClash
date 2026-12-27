@@ -18,7 +18,10 @@ import {
   type DoublePenaltyFormula,
 } from './score';
 import { TFv1DefaultConfig, type TFv1Config } from './config';
-import type { Exchange, Match } from '../types';
+import type { AfterblowMode, Exchange, Match } from '../types';
+
+/** A points Tournament under this afterblow mode. */
+const points = (afterblowMode: AfterblowMode) => ({ afterblowMode, unit: 'points' as const });
 
 // ── Fixtures ──────────────────────────────────────────────────────────────────
 
@@ -135,21 +138,21 @@ describe('computeScore — ruleset-configured inputs', () => {
 describe('computeAggregates', () => {
   it('counts clean hit for red striker', () => {
     const ex = makeExchange({ type: 'clean', firstStrikerColor: 'red', firstStrikeValue: 1 });
-    const agg = computeAggregates('reg-red', BASE_MATCH, [ex], false);
+    const agg = computeAggregates('reg-red', BASE_MATCH, [ex], false, points('full'));
     expect(agg.targetPoints).toBe(1);
     expect(agg.timesHit).toBe(0);
   });
 
   it('counts times_hit for blue when red strikes clean', () => {
     const ex = makeExchange({ type: 'clean', firstStrikerColor: 'red', firstStrikeValue: 1 });
-    const agg = computeAggregates('reg-blue', BASE_MATCH, [ex], false);
+    const agg = computeAggregates('reg-blue', BASE_MATCH, [ex], false, points('full'));
     expect(agg.targetPoints).toBe(0);
     expect(agg.timesHit).toBe(1);
   });
 
   it('counts 2pt clean hit', () => {
     const ex = makeExchange({ type: 'clean', firstStrikerColor: 'red', firstStrikeValue: 2 });
-    const agg = computeAggregates('reg-red', BASE_MATCH, [ex], false);
+    const agg = computeAggregates('reg-red', BASE_MATCH, [ex], false, points('full'));
     expect(agg.targetPoints).toBe(2);
   });
 
@@ -161,20 +164,20 @@ describe('computeAggregates', () => {
       afterblowValue: 1,
     });
     // Red struck first → red gains 1pt, red receives afterblow → red timesHit+1
-    const redAgg = computeAggregates('reg-red', BASE_MATCH, [ex], false);
+    const redAgg = computeAggregates('reg-red', BASE_MATCH, [ex], false, points('full'));
     expect(redAgg.targetPoints).toBe(1);
     expect(redAgg.timesHit).toBe(1);
 
     // Blue landed afterblow → blue gains afterblow_value
-    const blueAgg = computeAggregates('reg-blue', BASE_MATCH, [ex], false);
+    const blueAgg = computeAggregates('reg-blue', BASE_MATCH, [ex], false, points('full'));
     expect(blueAgg.targetPoints).toBe(1);
     expect(blueAgg.timesHit).toBe(0);
   });
 
   it('double: counts toward doubles for both fighters', () => {
     const ex = makeExchange({ type: 'double', firstStrikerColor: null, firstStrikeValue: null });
-    const redAgg = computeAggregates('reg-red', BASE_MATCH, [ex], false);
-    const blueAgg = computeAggregates('reg-blue', BASE_MATCH, [ex], false);
+    const redAgg = computeAggregates('reg-red', BASE_MATCH, [ex], false, points('full'));
+    const blueAgg = computeAggregates('reg-blue', BASE_MATCH, [ex], false, points('full'));
     expect(redAgg.doubles).toBe(1);
     expect(blueAgg.doubles).toBe(1);
     expect(redAgg.targetPoints).toBe(0);
@@ -187,7 +190,7 @@ describe('computeAggregates', () => {
       firstStrikerColor: null,
       firstStrikeValue: null,
     });
-    const agg = computeAggregates('reg-red', BASE_MATCH, [ex], false);
+    const agg = computeAggregates('reg-red', BASE_MATCH, [ex], false, points('full'));
     expect(agg.targetPoints).toBe(0);
     expect(agg.timesHit).toBe(0);
     expect(agg.doubles).toBe(0);
@@ -200,17 +203,17 @@ describe('computeAggregates', () => {
       firstStrikeValue: 2,
       voided: true,
     });
-    const agg = computeAggregates('reg-red', BASE_MATCH, [ex], false);
+    const agg = computeAggregates('reg-red', BASE_MATCH, [ex], false, points('full'));
     expect(agg.targetPoints).toBe(0);
   });
 
   it('win flag sets wins=1', () => {
-    const agg = computeAggregates('reg-red', BASE_MATCH, [], true);
+    const agg = computeAggregates('reg-red', BASE_MATCH, [], true, points('full'));
     expect(agg.wins).toBe(1);
   });
 
   it('loss sets wins=0', () => {
-    const agg = computeAggregates('reg-red', BASE_MATCH, [], false);
+    const agg = computeAggregates('reg-red', BASE_MATCH, [], false, points('full'));
     expect(agg.wins).toBe(0);
   });
 });

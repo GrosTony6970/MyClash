@@ -5,18 +5,17 @@
  *
  * Pure function. No DB, no I/O.
  */
-import type { AfterblowMode } from '../afterblow';
 import type { ScoredMatch } from '../domain';
 import { boutOutcomes } from '../match-format';
-import { computeAggregates } from '../tf_v1/score';
+import { computeAggregates, type ExchangePricing } from '../tf_v1/score';
 import type { DerivedFighterStats } from './types';
 
 /**
  * `completedMatches` carry their own exchanges, so there is no second `Map`
  * argument to keep in step with them — the caller used to build one by walking
- * the same array this walks. `afterblowMode` is required: it changes every
- * number below, and a parameter that defaults to 'full' while the product
- * default is 'deductive' silently scores a bout the wrong way.
+ * the same array this walks. `pricing` is required: the afterblow
+ * mode and the scoring unit change every number below, and a parameter that defaults to 'full' while
+ * the product default is 'deductive' silently scores a bout the wrong way.
  *
  * TWO QUESTIONS, TWO SOURCES. `hitsGiven`, `hitsReceived` and `pointsReceived`
  * come from the exchanges. W/D/L comes from the bout's own result, through
@@ -41,7 +40,7 @@ import type { DerivedFighterStats } from './types';
 export function deriveFighterStats(
   entrantId: string,
   completedMatches: ScoredMatch[],
-  afterblowMode: AfterblowMode,
+  pricing: ExchangePricing,
 ): DerivedFighterStats {
   const stats: DerivedFighterStats = {
     victories: 0,
@@ -61,8 +60,8 @@ export function deriveFighterStats(
     // TF_v1's own counter, once per side. Its win flag is not read: W/D/L comes
     // from `boutOutcomes` below.
     const opponentId = isRed ? match.blueSideId : match.redSideId;
-    const mine = computeAggregates(entrantId, match, match.exchanges, false, afterblowMode);
-    const theirs = computeAggregates(opponentId, match, match.exchanges, false, afterblowMode);
+    const mine = computeAggregates(entrantId, match, match.exchanges, false, pricing);
+    const theirs = computeAggregates(opponentId, match, match.exchanges, false, pricing);
     stats.hitsGiven += mine.targetPoints;
     stats.hitsReceived += mine.timesHit;
     stats.pointsReceived += theirs.targetPoints;

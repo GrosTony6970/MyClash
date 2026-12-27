@@ -8,7 +8,10 @@
  */
 import { describe, expect, it } from 'vitest';
 import { deriveFighterStats } from '@myclash/rules';
-import type { Exchange, ScoredMatch } from '../types';
+import type { AfterblowMode, Exchange, ScoredMatch } from '../types';
+
+/** A points Tournament under this afterblow mode. */
+const points = (afterblowMode: AfterblowMode) => ({ afterblowMode, unit: 'points' as const });
 
 describe('deriveFighterStats', () => {
   function exchange(
@@ -98,7 +101,7 @@ describe('deriveFighterStats', () => {
       ),
     ];
 
-    const stats = deriveFighterStats('fighter-A', bouts, 'full');
+    const stats = deriveFighterStats('fighter-A', bouts, points('full'));
     expect(stats.victories).toBe(1);
     expect(stats.ties).toBe(1);
     expect(stats.losses).toBe(1);
@@ -112,7 +115,7 @@ describe('deriveFighterStats', () => {
     // The 'skips non-completed matches' case that used to sit here went with the
     // `status` field: `completedMatches` is finished bouts by contract, so a
     // scheduled one cannot be passed at all. This is the filter that remains.
-    const stats = deriveFighterStats('C', [bout('m1', 'A', 'B', [], 0, 0)], 'full');
+    const stats = deriveFighterStats('C', [bout('m1', 'A', 'B', [], 0, 0)], points('full'));
     expect(stats).toEqual({
       victories: 0,
       ties: 0,
@@ -162,12 +165,12 @@ describe('deriveFighterStats at the doubles ceiling', () => {
   });
 
   it('counts a LOSS for both, not a victory for whoever was ahead', () => {
-    expect(deriveFighterStats('A', [ceilingBout('max_doubles')], 'full')).toMatchObject({
+    expect(deriveFighterStats('A', [ceilingBout('max_doubles')], points('full'))).toMatchObject({
       victories: 0,
       losses: 1,
       ties: 0,
     });
-    expect(deriveFighterStats('B', [ceilingBout('max_doubles')], 'full')).toMatchObject({
+    expect(deriveFighterStats('B', [ceilingBout('max_doubles')], points('full'))).toMatchObject({
       victories: 0,
       losses: 1,
       ties: 0,
@@ -178,10 +181,13 @@ describe('deriveFighterStats at the doubles ceiling', () => {
     // 'max_doubles_result_stands' keeps the board, and the server stores its
     // leader as the winner: that is what counts.
     const stands = { ...ceilingBout('max_doubles_result_stands'), winnerSideId: 'A' };
-    expect(deriveFighterStats('A', [stands], 'full')).toMatchObject({ victories: 1, losses: 0 });
+    expect(deriveFighterStats('A', [stands], points('full'))).toMatchObject({
+      victories: 1,
+      losses: 0,
+    });
     // No winner stored is a draw, though red is one hit ahead (spec
     // 2026-11-27-bout-result-is-stored): the board decides nothing on its own.
-    expect(deriveFighterStats('A', [ceilingBout(null)], 'full')).toMatchObject({
+    expect(deriveFighterStats('A', [ceilingBout(null)], points('full'))).toMatchObject({
       victories: 0,
       ties: 1,
     });
@@ -224,11 +230,11 @@ describe('deriveFighterStats scores the bout that was fought', () => {
   };
 
   it('honours the recorded winner over the hits on the board', () => {
-    expect(deriveFighterStats('A', [forfeited], 'full')).toMatchObject({
+    expect(deriveFighterStats('A', [forfeited], points('full'))).toMatchObject({
       victories: 0,
       losses: 1,
     });
-    expect(deriveFighterStats('B', [forfeited], 'full')).toMatchObject({
+    expect(deriveFighterStats('B', [forfeited], points('full'))).toMatchObject({
       victories: 1,
       losses: 0,
     });
@@ -250,7 +256,7 @@ describe('deriveFighterStats scores the bout that was fought', () => {
       exchanges: [ex(1, 'red')],
     };
 
-    expect(deriveFighterStats('A', [wiped], 'full')).toMatchObject({
+    expect(deriveFighterStats('A', [wiped], points('full'))).toMatchObject({
       victories: 0,
       ties: 1,
       losses: 0,
@@ -260,7 +266,7 @@ describe('deriveFighterStats scores the bout that was fought', () => {
   it('still counts the hits that were landed, which is a different question', () => {
     // `hitsGiven`/`hitsReceived` come from the exchanges, not from the result.
     // A really did land two, and forfeiting does not un-land them.
-    expect(deriveFighterStats('A', [forfeited], 'full')).toMatchObject({
+    expect(deriveFighterStats('A', [forfeited], points('full'))).toMatchObject({
       hitsGiven: 2,
       hitsReceived: 0,
     });
@@ -296,20 +302,20 @@ describe('deriveFighterStats afterblow netting', () => {
   it('nets by the mode it is HANDED, which is now a required argument', () => {
     // Full: attacker keeps 2, defender keeps 1. Deductive: attacker 2-1 = 1,
     // defender 0. Nothing defaults, so a caller cannot silently pick 'full'.
-    expect(deriveFighterStats('A', [afterblowBout], 'full').hitsGiven).toBe(2);
-    expect(deriveFighterStats('B', [afterblowBout], 'full').hitsGiven).toBe(1);
-    expect(deriveFighterStats('A', [afterblowBout], 'deductive').hitsGiven).toBe(1);
-    expect(deriveFighterStats('B', [afterblowBout], 'deductive').hitsGiven).toBe(0);
+    expect(deriveFighterStats('A', [afterblowBout], points('full')).hitsGiven).toBe(2);
+    expect(deriveFighterStats('B', [afterblowBout], points('full')).hitsGiven).toBe(1);
+    expect(deriveFighterStats('A', [afterblowBout], points('deductive')).hitsGiven).toBe(1);
+    expect(deriveFighterStats('B', [afterblowBout], points('deductive')).hitsGiven).toBe(0);
   });
 
   it('counts the fighter who struck first as hit once, and their points by mode', () => {
     // A struck first (2) and took the afterblow (1): one hit on A, worth 1 in
     // full and 0 in deductive (the retaliation pays the defender nothing).
-    expect(deriveFighterStats('A', [afterblowBout], 'full')).toMatchObject({
+    expect(deriveFighterStats('A', [afterblowBout], points('full'))).toMatchObject({
       hitsReceived: 1,
       pointsReceived: 1,
     });
-    expect(deriveFighterStats('A', [afterblowBout], 'deductive')).toMatchObject({
+    expect(deriveFighterStats('A', [afterblowBout], points('deductive'))).toMatchObject({
       hitsReceived: 1,
       pointsReceived: 0,
     });
@@ -342,7 +348,7 @@ describe('deriveFighterStats: hits received is a count, points received is point
         },
       ],
     };
-    expect(deriveFighterStats('A', [deep], 'full')).toMatchObject({
+    expect(deriveFighterStats('A', [deep], points('full'))).toMatchObject({
       hitsReceived: 1,
       pointsReceived: 2,
     });

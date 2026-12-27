@@ -16,8 +16,12 @@ import {
   boutOutcomes,
   createFormulaRuleset,
   deriveFighterStats,
+  tfV1AsFormula,
 } from '../src';
-import type { Exchange, ScoredMatch } from '../src/types';
+import type { AfterblowMode, Exchange, ScoredMatch } from '../src/types';
+
+/** A points Tournament under this afterblow mode. */
+const points = (afterblowMode: AfterblowMode) => ({ afterblowMode, unit: 'points' as const });
 
 const hit = (seq: number, over: Partial<Exchange>): Exchange => ({
   id: `ex-${seq}`,
@@ -75,7 +79,7 @@ describe('a card after a doubles-limit draw (ruling 1009)', () => {
   });
 
   it('is a draw for a club formula: no victory for the fighter ahead', () => {
-    expect(deriveFighterStats('R', [CARD_AFTER_DRAW], 'full')).toMatchObject({
+    expect(deriveFighterStats('R', [CARD_AFTER_DRAW], points('full'))).toMatchObject({
       victories: 0,
       ties: 1,
       losses: 0,
@@ -87,5 +91,57 @@ describe('a card after a doubles-limit draw (ruling 1009)', () => {
     // Red: no win, 1 point, never hit, 4 doubles: (0 x 3 + 1) / (0 + 4 x 3 / 3) = 0.25.
     // A win counted for the leader would read (3 + 1) / 4 = 1.
     expect(pool(TF_v1).get('R')).toBe(0.25);
+  });
+});
+
+/**
+ * A Tournament scored by venues, "full" afterblow. Red hits a 3-point target clean, then both hit in an
+ * afterblow, 1-1. The bout reads 1-0. The Pool table gave red 4 points and blue 1, and a time hit to red.
+ */
+describe('a venues bout in the Pool table (operator, 2026-12-25)', () => {
+  const VENUES: ScoredMatch = {
+    ...CARD_AFTER_DRAW,
+    winnerSideId: 'R',
+    endReason: 'time_limit',
+    redScore: 1,
+    blueScore: 0,
+    exchanges: [
+      hit(1, { firstStrikerColor: 'red', firstStrikeValue: 3 }),
+      hit(2, {
+        type: 'afterblow',
+        firstStrikerColor: 'red',
+        firstStrikeValue: 1,
+        afterblowValue: 1,
+      }),
+    ],
+  };
+  const config = { matchFormat: { scoringUnit: 'venues' } };
+  const scoreOf = (ruleset: typeof TF_v1, id: string) =>
+    ruleset.scorePoolFighters!({
+      entrantIds: ['R', 'B'],
+      completedMatches: [VENUES],
+      afterblowMode: 'full',
+      config,
+    }).get(id);
+
+  it('gives a venue one point and an afterblow nothing, in TF_v1 as in a club formula', () => {
+    // Red: a win and 1 venue, never hit: 3 + 1. Blue: no point, hit once.
+    expect(scoreOf(TF_v1, 'R')).toBe(4);
+    expect(scoreOf(TF_v1, 'B')).toBe(0);
+    const copy = tfV1AsFormula();
+    const club = createFormulaRuleset('Club_TF', '1.0.0', 'Club', copy.formula, EDITION_2026_10);
+    expect(scoreOf(club, 'R')).toBe(4);
+    expect(scoreOf(club, 'B')).toBe(0);
+  });
+
+  it('counts the same bout in points as it did', () => {
+    const inPoints = deriveFighterStats('R', [VENUES], points('full'));
+    expect(inPoints).toMatchObject({ hitsGiven: 4, hitsReceived: 1, pointsReceived: 1 });
+    const inVenues = { afterblowMode: 'full', unit: 'venues' } as const;
+    expect(deriveFighterStats('R', [VENUES], inVenues)).toMatchObject({
+      hitsGiven: 1,
+      hitsReceived: 0,
+      pointsReceived: 0,
+    });
   });
 });

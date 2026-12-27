@@ -34,7 +34,10 @@
 import { describe, it, expect } from 'vitest';
 import { computeAggregates, computeMatchScore, computeScore } from '../src/tf_v1/score';
 import { TFv1DefaultConfig } from '../src/tf_v1/config';
-import type { Exchange, Match } from '../src/types';
+import type { AfterblowMode, Exchange, Match } from '../src/types';
+
+/** A points Tournament under this afterblow mode. */
+const points = (afterblowMode: AfterblowMode) => ({ afterblowMode, unit: 'points' as const });
 
 const RED = 'reg-red';
 const BLUE = 'reg-blue';
@@ -131,8 +134,8 @@ describe('afterblow netting — synthetic golden', () => {
     });
 
     it('computeAggregates agrees with computeMatchScore, per fighter', () => {
-      const red = computeAggregates(RED, match, exchanges, true, mode);
-      const blue = computeAggregates(BLUE, match, exchanges, false, mode);
+      const red = computeAggregates(RED, match, exchanges, true, points(mode));
+      const blue = computeAggregates(BLUE, match, exchanges, false, points(mode));
       const score = computeMatchScore(match, exchanges, TFv1DefaultConfig, mode);
 
       // The drift catcher: two independent implementations of the same rule.
@@ -157,8 +160,8 @@ describe('afterblow netting — synthetic golden', () => {
       expect(computeMatchScore(match, withoutVoided, TFv1DefaultConfig, mode)).toEqual(
         computeMatchScore(match, exchanges, TFv1DefaultConfig, mode),
       );
-      expect(computeAggregates(RED, match, withoutVoided, true, mode)).toEqual(
-        computeAggregates(RED, match, exchanges, true, mode),
+      expect(computeAggregates(RED, match, withoutVoided, true, points(mode))).toEqual(
+        computeAggregates(RED, match, exchanges, true, points(mode)),
       );
     });
   });
@@ -172,7 +175,7 @@ describe('afterblow netting — synthetic golden', () => {
    */
   it('computeScore, end to end from exchanges', () => {
     const score = (reg: string, isWinner: boolean, mode: 'full' | 'deductive') =>
-      computeScore(computeAggregates(reg, match, exchanges, isWinner, mode));
+      computeScore(computeAggregates(reg, match, exchanges, isWinner, points(mode)));
 
     expect(score(RED, true, 'full')).toBe(4.5);
     expect(score(BLUE, false, 'full')).toBe(1.5);

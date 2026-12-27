@@ -151,7 +151,7 @@ export type { DoublePenaltyFormula, DoublePenaltySpec } from './tf_v1/double-pen
 // @myclash/rulesets: they normalise an unvalidated config first, and that is
 // resolution.
 export { WIN_BONUS, computeAggregates, computeScore } from './tf_v1/score';
-export type { FighterAggregates, ScoreOptions } from './tf_v1/score';
+export type { ExchangePricing, FighterAggregates, ScoreOptions } from './tf_v1/score';
 
 // Competition scheduling — pools, seeding, brackets, Swiss — is reached through
 // `@myclash/rules/scheduling`, NOT from this barrel. Nothing the scoring pad runs

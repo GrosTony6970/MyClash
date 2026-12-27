@@ -2133,6 +2133,10 @@ doubles(F)           = count of double exchanges in F's matches
 n_doubles(F)         = doubles(F)
 ```
 
+Each exchange is priced as its Match priced it, by the one pricer (`exchangeDeltas`): the afterblow mode
+nets an afterblow, and in a Tournament scored by venues a clean hit is 1 whatever its button and an
+afterblow counts for nothing here either, neither points nor a time hit (operator, 2026-12-25).
+
 ### 6.2 Score formula
 
 ```

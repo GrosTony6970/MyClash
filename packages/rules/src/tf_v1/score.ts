@@ -15,8 +15,9 @@
  * Covered end to end in both modes by
  * `packages/rulesets/test/tf_v1.afterblow-golden.test.ts`.
  */
-import { computeAfterblowDeltas, type AfterblowMode } from '../afterblow';
+import { exchangeDeltas, type AfterblowMode } from '../afterblow';
 import type { Exchange, Match } from '../domain';
+import type { ScoringUnit } from '../match-format';
 import { doublePenalty, type DoublePenaltySpec } from './double-penalty';
 
 export const WIN_BONUS = 3;
@@ -30,9 +31,20 @@ export interface FighterAggregates {
   doubles: number;
 }
 
+/** What an exchange is worth to the bout it was fought in: the Tournament's mode and unit. */
+export interface ExchangePricing {
+  afterblowMode: AfterblowMode;
+  unit: ScoringUnit;
+}
+
 /**
  * Compute per-fighter aggregates from non-voided exchanges.
  * ARCHITECTURE.md §6.1.
+ *
+ * Each exchange is priced as the bout priced it (`exchangeDeltas`, the one pricer): in venues a
+ * clean hit is 1 whatever its button, and an afterblow is nothing, neither points nor a time hit
+ * (operator, 2026-12-25). This table used to price them by itself, in points: an afterblow left
+ * the bout at 0-0 and gave both fighters a point here. `pricing` is required for that reason.
  *
  * `match` is narrowed to the one field this reads. It used to take a whole
  * `Match`, which meant the API's standings builder -- holding PostgREST rows,
@@ -45,70 +57,27 @@ export function computeAggregates(
   match: Pick<Match, 'redSideId'>,
   exchanges: Exchange[],
   isWinner: boolean,
-  afterblowMode: AfterblowMode = 'full',
+  { afterblowMode, unit }: ExchangePricing,
 ): FighterAggregates {
-  const isRed = match.redSideId === entrantId;
-  const myColor = isRed ? 'red' : 'blue';
-  const opponentColor = isRed ? 'blue' : 'red';
-
-  const active = exchanges.filter((e) => !e.voided);
-
-  let targetPoints = 0;
-  let timesHit = 0;
-  let doubles = 0;
-
-  for (const ex of active) {
-    switch (ex.type) {
-      case 'clean':
-        if (ex.firstStrikerColor === myColor) {
-          // I struck first (clean hit) → I gain first_strike_value
-          targetPoints += ex.firstStrikeValue ?? 0;
-        } else if (ex.firstStrikerColor === opponentColor) {
-          // Opponent struck me → I was hit
-          timesHit += 1;
-        }
-        break;
-
-      case 'afterblow': {
-        // Raw button values are stored; the mode decides how they net. In
-        // 'deductive' the afterblow is subtracted from the attacker and the
-        // afterblow-lander gains 0.
-        const { attackerDelta, defenderDelta } = computeAfterblowDeltas(
-          afterblowMode,
-          ex.firstStrikeValue ?? 0,
-          ex.afterblowValue ?? 0,
-        );
-        if (ex.firstStrikerColor === myColor) {
-          // I struck first → I gain the (possibly deducted) attacker points
-          targetPoints += attackerDelta;
-          // NOTE: in afterblow, the FIRST striker receives the afterblow
-          // (opponent landed afterblow on me) → I was hit
-          timesHit += 1;
-        } else if (ex.firstStrikerColor === opponentColor) {
-          // Opponent struck first → I landed the afterblow → I gain the
-          // defender points (0 in deductive mode)
-          targetPoints += defenderDelta;
-        }
-        break;
-      }
-
-      case 'double':
-        // Both struck simultaneously — no points, counts toward penalty
-        doubles += 1;
-        break;
-
-      case 'no_exchange':
-        // No score effect
-        break;
-    }
-  }
-
-  return {
+  const mine = match.redSideId === entrantId ? 'red' : 'blue';
+  const agg: FighterAggregates = {
     wins: isWinner ? 1 : 0,
-    targetPoints,
-    timesHit,
-    doubles,
+    targetPoints: 0,
+    timesHit: 0,
+    doubles: 0,
   };
+  for (const ex of exchanges) {
+    if (ex.voided) continue;
+    // Both struck at once: no points, and it counts toward the penalty.
+    if (ex.type === 'double') agg.doubles += 1;
+    agg.targetPoints += exchangeDeltas(ex, afterblowMode, unit)[mine];
+    if (ex.firstStrikerColor === null) continue;
+    const struckFirst = ex.firstStrikerColor === mine;
+    // A clean hit lands on the other fighter. In an afterblow it is the FIRST striker who is hit back.
+    if (ex.type === 'clean' && !struckFirst) agg.timesHit += 1;
+    if (ex.type === 'afterblow' && struckFirst && unit !== 'venues') agg.timesHit += 1;
+  }
+  return agg;
 }
 
 /**

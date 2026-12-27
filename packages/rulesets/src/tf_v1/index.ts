@@ -102,7 +102,7 @@ const TF_V1_SHARED = {
           match,
           match.exchanges,
           match.winnerSideId === regId,
-          afterblowMode,
+          { afterblowMode, unit: cfg.matchFormat.scoringUnit },
         );
         running.wins += bout.wins;
         running.targetPoints += bout.targetPoints;

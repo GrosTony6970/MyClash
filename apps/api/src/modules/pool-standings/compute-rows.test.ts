@@ -209,6 +209,29 @@ describe('computeStandingsRows — points for and against', () => {
   });
 });
 
+// The Tournament is scored by venues: the hit columns price an exchange as its bout did.
+it('prices the hits in the unit the Tournament is scored in', () => {
+  const fought = [
+    exchange({ firstStrikeValue: 3 }),
+    exchange({ id: 'x-2', sequence: 2, type: 'afterblow', afterblowValue: 1 }),
+  ];
+  const tableIn = (scoringUnit: string, ruleset = stubRuleset().ruleset) =>
+    computeStandingsRows(
+      input({
+        columns: [col('hitsGiven'), col('hitsReceived')],
+        completedMatches: [bout('m-1', A, 1, B, 0, A)],
+        exchangesByMatch: new Map([['m-1', fought]]),
+        runtimeConfig: { matchFormat: { scoringUnit } },
+        ruleset,
+      }),
+    );
+  expect(statsOf(tableIn('venues'), A)).toMatchObject({ hitsGiven: 1, hitsReceived: 0 });
+  expect(statsOf(tableIn('points'), A)).toMatchObject({ hitsGiven: 4, hitsReceived: 1 });
+  // A ruleset with no venues plays in points, whatever its Tournament stores.
+  const noVenues = { ...stubRuleset().ruleset, metadata: { hasVenues: false } } as never;
+  expect(statsOf(tableIn('venues', noVenues), A)).toMatchObject({ hitsGiven: 4, hitsReceived: 1 });
+});
+
 describe('computeStandingsRows — only the declared columns', () => {
   it('gives a fighter exactly the columns the ruleset declared, and no extras', () => {
     const rows = computeStandingsRows(input({ columns: [col('W'), col('L')] }));
