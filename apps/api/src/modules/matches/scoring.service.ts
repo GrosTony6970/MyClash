@@ -169,8 +169,11 @@ const MATCH_READ = 'the read of matches';
  */
 type FailedScoreWrite = 'report' | 'throw';
 
-/** Whether a recompute judges a finished bout's result again (`judge`) or keeps it (`keep`, 1206). */
-type ResultCheck = 'judge' | 'keep';
+/**
+ * Whether a recompute judges a finished bout's result again (`judge`), keeps it (`keep`, 1206), or
+ * judges it only when the sheet gives another score than the row holds (`judge-if-moved`).
+ */
+type ResultCheck = 'judge' | 'judge-if-moved' | 'keep';
 
 /** A team side's `size`, from its embed in `MATCH_ROW_SELECT`; null when there is no team. */
 const teamSizeOf = (team: unknown): number | null =>
@@ -273,6 +276,20 @@ export class ScoringService {
   }
 
   /**
+   * The recompute that nobody corrected anything for: a hit or a card sent again, a finished bout
+   * put back as an override found it. The sheet may still give another score than the row holds (the
+   * first send stopped before its recompute, a hit was voided under the override), and then the
+   * result is judged as after a correction. With the same score it stands: the correction's question
+   * hands back any bout ended on time in a running Event, changed or not (`correctionOutcome`).
+   */
+  async recomputeSheetAgain(
+    matchId: string,
+    causedAt?: string,
+  ): Promise<{ redScore: number; blueScore: number }> {
+    return this.recompute(matchId, causedAt, 'judge-if-moved');
+  }
+
+  /**
    * `recomputeMatchScore`'s body; `result` says whether a finished bout's result is judged. A bout
    * that cannot be read is reported as a failed score write is, or a fault (`failed`).
    */
@@ -353,11 +370,13 @@ export class ScoringService {
 
     // A bout that was ALREADY completed: the score just moved under a result
     // somebody recorded. `correctionOutcome` owns what happens to that result,
-    // unless a colour swap asks (ruling 1206: the result follows the Fighter).
+    // unless a colour swap asks (ruling 1206: the result follows the Fighter), or nothing moved
+    // under a sheet that is only read again (`recomputeSheetAgain`).
+    const moved =
+      score.redScore !== bout.stored.redScore || score.blueScore !== bout.stored.blueScore;
+    const judged = result === 'judge' || (result === 'judge-if-moved' && moved);
     const correction =
-      match.status === 'completed' && result === 'judge'
-        ? await this.correctionOrNone(bout, scored)
-        : null;
+      match.status === 'completed' && judged ? await this.correctionOrNone(bout, scored) : null;
     const outcome = correction?.outcome ?? { kind: 'unchanged' };
     // The side effects of an un-completion run BEFORE the row write, because
     // `onMatchUncompleted` can REFUSE and there is no transaction to undo a

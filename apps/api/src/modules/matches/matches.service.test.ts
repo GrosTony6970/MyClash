@@ -21,6 +21,7 @@ const FETCH_FAILED = { code: '', message: 'TypeError: fetch failed', details: ''
 
 const mockScoring = {
   recomputeMatchScore: vi.fn().mockResolvedValue({ redScore: 0, blueScore: 0 }),
+  recomputeSheetAgain: vi.fn().mockResolvedValue({ redScore: 0, blueScore: 0 }),
   // Every correction asks before it writes: `matches.correction-doors.test.ts`.
   assertCorrectionLands: vi.fn().mockResolvedValue(undefined),
 };
@@ -339,7 +340,7 @@ describe('MatchesService', () => {
       expect(selectsFor(supabase.from, 'matches')).toEqual(['status, back_in_play_at']);
       // The bout is scored again: a first recompute that threw left its score stale.
       // (`scoreReplayedHit`; an over Event's replay is `matches.replay-over-event.test.ts`.)
-      expect(mockScoring.recomputeMatchScore).toHaveBeenCalledWith('m1', undefined);
+      expect(mockScoring.recomputeSheetAgain).toHaveBeenCalledWith('m1', undefined);
     });
 
     // A `client_uuid` is unique across every bout. A hit saved for bout m2, sent again to m1, is

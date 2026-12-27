@@ -43,7 +43,7 @@ function setup(eventStatus: string, lockedAt: string | null = null, bout: object
     events: { rows: [{ id: 'event-1', status: eventStatus }] },
     platform_roles: { rows: [] },
   });
-  const scoring = { recomputeMatchScore: vi.fn() };
+  const scoring = { recomputeSheetAgain: vi.fn() };
   const service = new MatchesService(
     db as never,
     scoring as never,
@@ -67,7 +67,7 @@ describe('MatchesService.createExchange — a repeated hit on an over Event', ()
         }),
       ).resolves.toEqual(SAVED);
       expect(db.writes).toEqual([]);
-      expect(scoring.recomputeMatchScore).not.toHaveBeenCalled();
+      expect(scoring.recomputeSheetAgain).not.toHaveBeenCalled();
     },
   );
 
@@ -92,7 +92,7 @@ describe('MatchesService.createExchange — a repeated hit on an over Event', ()
         userId: ORGANISER,
       }),
     ).resolves.toEqual(SAVED);
-    expect(scoring.recomputeMatchScore).toHaveBeenCalledWith('m1', undefined);
+    expect(scoring.recomputeSheetAgain).toHaveBeenCalledWith('m1', undefined);
   });
 
   // The bout ended on this hit, its answer was lost; the desk pressed Reopen to correct it
@@ -108,7 +108,7 @@ describe('MatchesService.createExchange — a repeated hit on an over Event', ()
         userId: ORGANISER,
       }),
     ).resolves.toEqual(SAVED);
-    expect(scoring.recomputeMatchScore).not.toHaveBeenCalled();
+    expect(scoring.recomputeSheetAgain).not.toHaveBeenCalled();
   });
 
   it('scores a bout put back in play before the hit was saved', async () => {
@@ -119,7 +119,7 @@ describe('MatchesService.createExchange — a repeated hit on an over Event', ()
     await service.createExchange('m1', { ...HIT, clientUuid: 'uuid-saved' } as never, {
       userId: ORGANISER,
     });
-    expect(scoring.recomputeMatchScore).toHaveBeenCalledWith('m1', undefined);
+    expect(scoring.recomputeSheetAgain).toHaveBeenCalledWith('m1', undefined);
   });
 
   it('does not score a voided bout: its sheet stays', async () => {
@@ -128,7 +128,7 @@ describe('MatchesService.createExchange — a repeated hit on an over Event', ()
     await service.createExchange('m1', { ...HIT, clientUuid: 'uuid-saved' } as never, {
       userId: ORGANISER,
     });
-    expect(scoring.recomputeMatchScore).not.toHaveBeenCalled();
+    expect(scoring.recomputeSheetAgain).not.toHaveBeenCalled();
   });
 
   // Archived too: the route passes the archived lock (ruling 240), so this

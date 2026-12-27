@@ -1385,7 +1385,9 @@ What is **not** derivable from the DDL, and so belongs here:
     1180, ADR-022): the number stays when the row goes. The API checks a stamp against the bout's
     teams and clears one that does not fit (ruling 1183); a body with no stamp is a pad of before
     2b and is saved as before. An edit of a hit keeps its stamps (ruling 1178). The colour swap
-    swaps the stamps with the colour and the deltas (ruling 1193).
+    swaps the stamps with the colour and the deltas (ruling 1193). A hit names a colour, so the pad
+    does not send the swap while the tablet holds a hit of the bout the server does not have
+    (`offline/unsent-hits.ts`).
   - **Retired rows** (0298): the roster write keeps a member's row when nothing changes, and
     retires a row it takes off (`retired_at`) for one of two reasons: a hit, a card, a protest, a
     line-up or an Order names it (0301 adds the Order), or the team has a Match that is
@@ -4529,7 +4531,11 @@ bouts is where an official sees that entries still wait.
 ### 10.3 Conflict resolution
 
 - Each hit and each card carries a **client-generated UUID** (`client_uuid`) and a monotonic **client sequence number**. A press (of the clock, of a round, a step of a level bout) carries its UUID and no sequence.
-- Server is idempotent: inserting an exchange with an existing UUID is a no-op.
+- Server is idempotent: inserting an exchange with an existing UUID is a no-op. A saved hit or card
+  sent again scores its bout again (`matches/replayed-entry.ts`), for the first send may have stopped
+  before the score. A finished bout is judged again only when its score moved
+  (`ScoringService.recomputeSheetAgain`), and so is one that is finished again once an override over it
+  is taken back.
 - The server's lists are what the screen shows. The bout screen reads the bout and its two lists again at the end of each send and when the network is back, and draws the rows the tablet still holds on top of them (`offline/pending-events.ts`, `padSeries`); a row the server already holds is counted once, by its `client_uuid`. Since entries are append-only with an explicit sequence, conflicts are bounded. (`offline/reconcile.ts`, an older merge of the server's list into the tablet's store, has no caller.)
 - **Voids** are never destructive: a voided exchange remains in the table with `voided=true`. Replays do not lose data.
 

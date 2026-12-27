@@ -43,6 +43,7 @@ function setup(eventStatus: string, lockedAt: string | null = null) {
   const askedWithWrites: number[] = [];
   const scoring = {
     recomputeMatchScore: vi.fn().mockResolvedValue({ redScore: 0, blueScore: 0 }),
+    recomputeSheetAgain: vi.fn(),
     assertCorrectionLands: vi.fn(async () => void askedWithWrites.push(db.writes.length)),
   };
   const service = new PenaltiesService(

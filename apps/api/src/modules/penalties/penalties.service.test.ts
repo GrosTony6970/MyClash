@@ -38,7 +38,7 @@ describe('PenaltiesService', () => {
     });
     const service = new PenaltiesService(
       supabase as never,
-      { recomputeMatchScore: vi.fn() } as never,
+      { recomputeMatchScore: vi.fn(), recomputeSheetAgain: vi.fn() } as never,
       undefined,
       undefined,
       undefined,
@@ -111,7 +111,7 @@ describe('PenaltiesService', () => {
     const recomputeMatchScore = vi.fn();
     const service = new PenaltiesService(
       supabase as never,
-      { recomputeMatchScore } as never,
+      { recomputeMatchScore, recomputeSheetAgain: vi.fn() } as never,
       undefined,
       undefined,
       undefined,
@@ -185,7 +185,7 @@ describe('PenaltiesService', () => {
     const recomputeMatchScore = vi.fn();
     const service = new PenaltiesService(
       supabase as never,
-      { recomputeMatchScore } as never,
+      { recomputeMatchScore, recomputeSheetAgain: vi.fn() } as never,
       undefined,
       undefined,
       undefined,
@@ -239,7 +239,7 @@ describe('PenaltiesService', () => {
     });
     const service = new PenaltiesService(
       supabase as never,
-      { recomputeMatchScore } as never,
+      { recomputeMatchScore, recomputeSheetAgain: vi.fn() } as never,
       undefined,
       undefined,
       undefined,
@@ -291,7 +291,7 @@ describe('PenaltiesService', () => {
     });
     const service = new PenaltiesService(
       supabase as never,
-      { recomputeMatchScore: vi.fn() } as never,
+      { recomputeMatchScore: vi.fn(), recomputeSheetAgain: vi.fn() } as never,
       undefined,
       undefined,
       undefined,
@@ -342,7 +342,7 @@ describe('PenaltiesService', () => {
     });
     const service = new PenaltiesService(
       supabase as never,
-      { recomputeMatchScore: vi.fn() } as never,
+      { recomputeMatchScore: vi.fn(), recomputeSheetAgain: vi.fn() } as never,
       undefined,
       undefined,
       undefined,
@@ -389,7 +389,7 @@ describe('PenaltiesService', () => {
     });
     const service = new PenaltiesService(
       supabase as never,
-      { recomputeMatchScore: vi.fn() } as never,
+      { recomputeMatchScore: vi.fn(), recomputeSheetAgain: vi.fn() } as never,
       undefined,
       undefined,
       undefined,
@@ -451,7 +451,7 @@ describe('PenaltiesService', () => {
     const forfeits = { createForfeit: vi.fn().mockResolvedValue(undefined) };
     const service = new PenaltiesService(
       supabase as never,
-      { recomputeMatchScore: vi.fn() } as never,
+      { recomputeMatchScore: vi.fn(), recomputeSheetAgain: vi.fn() } as never,
       undefined,
       undefined,
       forfeits as never,
@@ -505,7 +505,7 @@ describe('PenaltiesService', () => {
     });
     const service = new PenaltiesService(
       supabase as never,
-      { recomputeMatchScore: vi.fn() } as never,
+      { recomputeMatchScore: vi.fn(), recomputeSheetAgain: vi.fn() } as never,
       undefined,
       undefined,
       undefined,
@@ -558,7 +558,7 @@ describe('PenaltiesService', () => {
     });
     const service = new PenaltiesService(
       supabase as never,
-      { recomputeMatchScore: vi.fn() } as never,
+      { recomputeMatchScore: vi.fn(), recomputeSheetAgain: vi.fn() } as never,
       undefined,
       undefined,
       { createForfeit: vi.fn().mockResolvedValue(undefined) } as never,
@@ -626,7 +626,7 @@ describe('PenaltiesService', () => {
     });
     const service = new PenaltiesService(
       supabase as never,
-      { recomputeMatchScore: vi.fn() } as never,
+      { recomputeMatchScore: vi.fn(), recomputeSheetAgain: vi.fn() } as never,
       undefined,
       undefined,
       {} as never,
@@ -685,7 +685,7 @@ describe('PenaltiesService', () => {
     });
     const service = new PenaltiesService(
       supabase as never,
-      { recomputeMatchScore: vi.fn() } as never,
+      { recomputeMatchScore: vi.fn(), recomputeSheetAgain: vi.fn() } as never,
       undefined,
       undefined,
       undefined,
@@ -755,7 +755,7 @@ describe('PenaltiesService', () => {
     const status = fighterStatusDouble();
     const service = new PenaltiesService(
       supabase as never,
-      { recomputeMatchScore: vi.fn() } as never,
+      { recomputeMatchScore: vi.fn(), recomputeSheetAgain: vi.fn() } as never,
       undefined,
       undefined,
       forfeits as never,
@@ -836,7 +836,7 @@ describe('PenaltiesService', () => {
     status.settle.mockRejectedValueOnce(new Error('connection reset'));
     const service = new PenaltiesService(
       supabase as never,
-      { recomputeMatchScore: vi.fn() } as never,
+      { recomputeMatchScore: vi.fn(), recomputeSheetAgain: vi.fn() } as never,
       undefined,
       undefined,
       { createForfeit: vi.fn().mockResolvedValue(undefined) } as never,
@@ -879,7 +879,7 @@ describe('PenaltiesService', () => {
     const status = fighterStatusDouble();
     const service = new PenaltiesService(
       supabase as never,
-      { recomputeMatchScore: vi.fn() } as never,
+      { recomputeMatchScore: vi.fn(), recomputeSheetAgain: vi.fn() } as never,
       undefined,
       undefined,
       {} as never,
@@ -940,7 +940,7 @@ describe('PenaltiesService', () => {
     });
     const service = new PenaltiesService(
       supabase as never,
-      { recomputeMatchScore: vi.fn() } as never,
+      { recomputeMatchScore: vi.fn(), recomputeSheetAgain: vi.fn() } as never,
       undefined,
       undefined,
       undefined,

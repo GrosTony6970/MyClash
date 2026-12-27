@@ -27,7 +27,7 @@ type Row = Record<string, unknown>;
 export interface BoutDeps {
   db: Client;
   clock?: Pick<ClockService, 'getClockState' | 'clockAction'>;
-  scoring?: Pick<ScoringService, 'recomputeMatchScore'>;
+  scoring?: Pick<ScoringService, 'recomputeMatchScore' | 'recomputeSheetAgain'>;
   logger: Pick<Logger, 'log' | 'warn'>;
 }
 
@@ -327,9 +327,9 @@ export async function reopenClockTakenBack(
 
 /**
  * Ruling 322: while the record stood, the bout kept the record's result whatever was added to its
- * sheet. Back in play, it reads the sheet again (ruling 330 for the Pool bouts put back with it).
- * NOT a bout the restore leaves completed (an override over a bout fought to its end): a recompute
- * would hand a time-ended bout of a running Event back to its referee.
+ * sheet. It reads the sheet again (ruling 330 for the Pool bouts put back with it). A bout the
+ * restore leaves completed (an override over a bout fought to its end) is judged again only when its
+ * score moved, a hit voided under the override: a bout ended on time stays ended.
  *
  * Never throws: the void is saved by now.
  */
@@ -338,12 +338,9 @@ export async function readSheetAgain(
   matchId: string,
   previous: Row,
 ): Promise<void> {
-  if (previous['status'] === 'completed') {
-    deps.logger.log(`Match ${matchId} is completed again as it was: its sheet was not read`);
-    return;
-  }
   try {
-    await deps.scoring?.recomputeMatchScore(matchId);
+    if (previous['status'] === 'completed') await deps.scoring?.recomputeSheetAgain(matchId);
+    else await deps.scoring?.recomputeMatchScore(matchId);
   } catch (err) {
     deps.logger.warn(`Match ${matchId} did not read its sheet again after a forfeit's void`, err);
   }

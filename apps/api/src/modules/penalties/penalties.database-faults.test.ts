@@ -79,7 +79,10 @@ function setup(over: Record<string, TableSeed> = {}) {
     },
     ...over,
   });
-  const scoring = { recomputeMatchScore: vi.fn().mockResolvedValue(undefined) };
+  const scoring = {
+    recomputeMatchScore: vi.fn().mockResolvedValue(undefined),
+    recomputeSheetAgain: vi.fn(),
+  };
   const service = new PenaltiesService(
     db as never,
     scoring as never,

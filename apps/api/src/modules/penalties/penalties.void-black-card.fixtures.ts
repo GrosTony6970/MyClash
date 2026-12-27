@@ -232,6 +232,7 @@ export function setup(seed: Seed = {}) {
   });
   const scoring = {
     recomputeMatchScore: vi.fn().mockResolvedValue({ redScore: 2, blueScore: 1 }),
+    recomputeSheetAgain: vi.fn(),
     assertCorrectionLands: vi.fn().mockResolvedValue(undefined),
   };
   // One settle for both services: a story reads every settle of its doors, in order.

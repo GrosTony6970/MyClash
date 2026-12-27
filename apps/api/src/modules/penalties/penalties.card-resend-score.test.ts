@@ -183,3 +183,38 @@ describe('a resent black card leaves the score alone', () => {
     vi.restoreAllMocks();
   });
 });
+
+/**
+ * A yellow or red card costs points too, and its first send may have stopped between the card and
+ * the score. Its resend was answered "saved", with the score left as it was.
+ */
+describe('a resent yellow or red card scores its bout again', () => {
+  const red = (over: object = {}, bout: object = {}) => {
+    const card = { ...SAVED, card: 'red', causes_match_forfeit: false, ...over };
+    const again = fighter({ cards: [card], bout } as Seed);
+    const send = (body: object = {}) => again.send({ directCard: 'red', ...body });
+    return { ...again, send };
+  };
+
+  it('at the time of the card, and answers the saved row', async () => {
+    const again = red();
+    const at = new Date(Date.now() - 60_000).toISOString();
+
+    await expect(
+      again.send({ occurredAt: at, sentAt: new Date().toISOString() }),
+    ).resolves.toMatchObject({ card: 'red' });
+
+    expect(again.scoring.recomputeSheetAgain.mock.calls).toEqual([['m1', expect.any(String)]]);
+    // Never the correction's question: nobody corrected anything.
+    expect(recomputes(again)).toEqual([]);
+    expect(forfeitsOf(again)).toEqual([]);
+  });
+
+  it('not when the card was voided since', async () => {
+    const again = red({ voided: true });
+
+    await again.send();
+
+    expect(again.scoring.recomputeSheetAgain).not.toHaveBeenCalled();
+  });
+});

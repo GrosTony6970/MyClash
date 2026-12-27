@@ -116,9 +116,9 @@ describe('MatchForfeitsService.voidForfeit — the sheet after a take-back (ruli
     expect(writtenWhenAsked).toEqual([2]);
   });
 
-  it('a bout the restore leaves completed is not scored again', async () => {
+  it('a bout the restore leaves completed is judged again only if its score moved', async () => {
     // An organiser's correction over a bout that was fought to its end: with
-    // no correction asked, a recompute would hand it back to its referee.
+    // no correction asked, a plain recompute would hand it back to its referee.
     const db = seeded({
       status: 'completed',
       red_score: 5,
@@ -126,11 +126,12 @@ describe('MatchForfeitsService.voidForfeit — the sheet after a take-back (ruli
       winner_registration_id: 'red',
       end_reason: 'time_limit',
     });
-    const scoring = { recomputeMatchScore: vi.fn() };
+    const scoring = { recomputeMatchScore: vi.fn(), recomputeSheetAgain: vi.fn() };
 
     await forfeitsOver(db, scoring).voidForfeit('forfeit-1');
 
     expect(scoring.recomputeMatchScore).not.toHaveBeenCalled();
+    expect(scoring.recomputeSheetAgain.mock.calls).toEqual([[BOUT]]);
   });
 
   it('a sheet that cannot be read does not undo the take-back', async () => {

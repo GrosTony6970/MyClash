@@ -141,6 +141,7 @@ export function teamCardBout(setup: Setup = {}) {
   };
   const scoring = {
     recomputeMatchScore: vi.fn().mockResolvedValue({ redScore: 2, blueScore: 3 }),
+    recomputeSheetAgain: vi.fn(),
     assertCorrectionLands: vi.fn().mockResolvedValue(undefined),
   };
   const status = fighterStatusDouble();

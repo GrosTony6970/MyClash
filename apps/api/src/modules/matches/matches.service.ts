@@ -39,6 +39,7 @@ import { statusWinnerColumns } from './status-winner';
 import { assertVoidable } from './unnamed-pool-bout';
 import { unplayedMatchColumns } from './unplayed-match-columns';
 import { BOUT_RULES, afterblowModeOf, boutEngineOf, boutRulesOf } from './bout-rules';
+import { scoreReplayedEntry } from './replayed-entry';
 import { rescoreAfterSave } from './rescore-after-save';
 import { scoredMatchFormat, scoredRuleset } from './scored-match-format';
 import { nextSequence } from './timeline-sequence';
@@ -696,41 +697,15 @@ export class MatchesService {
     return data;
   }
 
-  /**
-   * A hit sent again, already saved, scores its bout again: the write of the hit and the score
-   * of the bout are two steps, and a recompute that threw (a ruleset read that failed is a 5xx
-   * since 62ad709c) left the bout's score stale, a cap reached and never completed. The resend
-   * was answered "saved" with no recompute. A recompute reads the whole sheet, so a sheet that
-   * is unchanged changes nothing.
-   *
-   * Only while the saved hit still speaks for its bout, as a press sent again
-   * (`savedPressSpeaksForBout`). Not when a door put the bout back in play after the hit was
-   * saved: the desk's Reopen of a bout fought to its cap is not read again (ruling 331), and the
-   * resend completed it before the referee could correct it. Not on a voided bout, whose sheet
-   * stays. Not on an Event that is over: its results are frozen, and a replay there writes
-   * nothing (`matches.replay-over-event.test.ts`). A recompute that threw wrote no mark, so the
-   * case this heals passes.
-   */
-  private async scoreReplayedHit(
+  /** A saved hit sent again scores its bout again (`scoreReplayedEntry`). */
+  private scoreReplayedHit(
     matchId: string,
     dto: CreateExchangeDto,
     saved: Record<string, unknown>,
   ): Promise<void> {
-    const { data, error } = await this.supabase.service
-      .from('matches')
-      .select('status, back_in_play_at')
-      .eq('id', matchId)
-      .maybeSingle();
-    if (error) throw new Error(`Could not read a match's status: ${error.message}`);
-    const bout = data as { status?: string; back_in_play_at?: string | null } | null;
-    if (!bout || bout.status === 'voided') return;
-    const mark = bout.back_in_play_at;
-    const savedAt = saved['recorded_at'];
-    if (typeof mark === 'string') {
-      if (typeof savedAt !== 'string' || Date.parse(mark) >= Date.parse(savedAt)) return;
-    }
-    if (await this.frozenResults?.isEventOver(matchId)) return;
-    await this.scoring.recomputeMatchScore(matchId, scoredAtServer(dto));
+    const { supabase, scoring, frozenResults } = this;
+    const deps = { db: supabase.service, scoring, frozenResults };
+    return scoreReplayedEntry(deps, matchId, saved, scoredAtServer(dto));
   }
 
   /**

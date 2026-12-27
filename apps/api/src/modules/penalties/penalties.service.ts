@@ -46,6 +46,7 @@ import { matchLocked } from '../matches/match-locked';
 import { isSideOfBout, namedSideOf, sideKindsOf, type BoutSideKinds } from '../matches/named-side';
 import { checkedEntryStamp, insertKeepingWho, type EntryStamp } from '../matches/slot-stamps';
 import { rescoreAfterSave } from '../matches/rescore-after-save';
+import { scoreReplayedEntry } from '../matches/replayed-entry';
 import { cardChangeLocked, tournamentClockOf } from '../events/tournament-clock';
 import { OrganizationsService } from '../organizations/organizations.service';
 import { dropSpentBlackCardReview, takeBackBlackCardForfeit } from './black-card-undo';
@@ -1692,7 +1693,9 @@ export class PenaltiesService {
   }
 
   /**
-   * A card the server already holds is answered as it is. If it is a live black card, its
+   * A card the server already holds is answered as it is, once a live one has scored its bout again
+   * (`scoreReplayedEntry`): the first send may have written the card and then failed on the score.
+   * A black card's resend scores by itself, before its forfeit (ruling 1213). If it is one, its
    * review is brought up to date first: the first send may have written the card and then
    * failed on the review, and the tablet's retry is the only send left to repair it. So is its
    * Fighter's status, which the settle works out again: the first send wrote the card, then
@@ -1706,7 +1709,13 @@ export class PenaltiesService {
    * resend's time of the card, where the clock ends.
    */
   private async replayAnswer(stored: Row, context?: PenaltyActor, causedAt?: string): Promise<Row> {
-    if (stored['card'] !== 'black' || stored['voided'] === true) return stored;
+    if (stored['voided'] === true) return stored;
+    if (stored['card'] !== 'black') {
+      const { supabase, scoring, frozenResults } = this;
+      const deps = { db: supabase.service, scoring, frozenResults };
+      await scoreReplayedEntry(deps, String(stored['match_id']), stored, causedAt);
+      return stored;
+    }
     const side = savedCardSide(stored);
     const match = await this.getMatchContext(String(stored['match_id']));
     if (side.kind === 'team') {

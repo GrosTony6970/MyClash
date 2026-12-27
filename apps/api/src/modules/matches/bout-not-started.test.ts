@@ -79,7 +79,7 @@ function setup(status: string, seed: Record<string, TableSeed> = {}) {
     penalty_rulesets: { rows: [] },
     ...seed,
   });
-  const scoring = { recomputeMatchScore: vi.fn() };
+  const scoring = { recomputeMatchScore: vi.fn(), recomputeSheetAgain: vi.fn() };
   const matches = new MatchesService(
     db as never,
     scoring as never,

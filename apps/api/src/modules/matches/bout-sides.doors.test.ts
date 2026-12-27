@@ -113,6 +113,7 @@ function scoringSetup(sides: SupabaseRow) {
   );
   const scoring = {
     recomputeMatchScore: vi.fn(),
+    recomputeSheetAgain: vi.fn(),
     recomputeKeepingResult: vi.fn(),
     assertNoRecordHolds: vi.fn(),
   };

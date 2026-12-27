@@ -99,7 +99,10 @@ function pad(
     matches: { rows: [{ ...TEAM_BOUT, ...bout }] },
     team_slots: { rows },
   });
-  const scoring = { recomputeMatchScore: vi.fn().mockResolvedValue({ redScore: 0, blueScore: 0 }) };
+  const scoring = {
+    recomputeMatchScore: vi.fn().mockResolvedValue({ redScore: 0, blueScore: 0 }),
+    recomputeSheetAgain: vi.fn().mockResolvedValue({ redScore: 0, blueScore: 0 }),
+  };
   const service = new MatchesService(
     db as never,
     scoring as never,
