@@ -141,6 +141,7 @@ async function show(match: DisplayMatch, status = 'ended') {
         supabaseClient={{} as SupabaseClient}
         onBoutOver={() => {}}
         teamShow={TeamShowLines}
+        presentation={null}
         t={words}
       />,
     );
@@ -295,6 +296,7 @@ describe('the top scorer under the verdict: what it says', () => {
           supabaseClient={{} as SupabaseClient}
           onBoutOver={() => {}}
           teamShow={TeamShowLines}
+          presentation={null}
           mirror
           t={words}
         />,

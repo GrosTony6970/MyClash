@@ -111,6 +111,7 @@ function render(): string {
       supabaseClient={{} as SupabaseClient}
       onBoutOver={() => {}}
       teamShow={TeamShowLines}
+      presentation={null}
       t={words}
     />,
   );

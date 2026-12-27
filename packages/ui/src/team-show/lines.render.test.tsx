@@ -155,6 +155,7 @@ function render(teamShow: TeamShow | null = TeamShowLines, mirror = false): stri
       supabaseClient={{} as SupabaseClient}
       onBoutOver={() => {}}
       teamShow={teamShow}
+      presentation={null}
       mirror={mirror}
       t={words}
     />,

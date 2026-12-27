@@ -104,7 +104,7 @@ export interface LivePollInput {
   pollMs?: number;
   channelStatus: string | null;
   connected: boolean;
-  match: { hiddenFromPublic?: boolean } | null;
+  match: { hiddenFromPublic?: boolean; presentable?: boolean; status?: string } | null;
   loadError: unknown;
 }
 
@@ -124,12 +124,16 @@ export interface LivePollInput {
  * no faster than LIVE_POLL_MS. The admin projector asks 1.5 s for a dead socket;
  * at that pace all day, three screens behind one venue address would spend the
  * shared per-address limit on these routes.
+ *
+ * A hidden bout that can be presented and waits for its start polls at LIVE_POLL_MS
+ * itself: each press of the table is on the screen at the next read (ruling 1828).
  */
 export function livePollMs(input: LivePollInput): number | null {
   const { pollMs } = input;
   if (!pollMs || pollMs <= 0) return null;
   if (input.channelStatus !== null && !input.connected) return pollMs;
   const hidden = input.match?.hiddenFromPublic === true;
+  if (hidden && input.match?.presentable && input.match.status === 'scheduled') return LIVE_POLL_MS;
   return hidden || input.loadError !== null ? Math.max(pollMs, LIVE_POLL_MS) : null;
 }
 

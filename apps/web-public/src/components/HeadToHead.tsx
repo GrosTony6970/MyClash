@@ -62,8 +62,8 @@ export function headingOf(
   onABout: boolean,
   t: Translator,
 ): string {
-  if (count.meetings === 1) return t('publicApp.headToHead.metOnce');
-  if (count.meetings > 1) return t('publicApp.headToHead.met', { count: count.meetings });
+  if (count.meetings === 1) return t('tv.presentation.metOnce');
+  if (count.meetings > 1) return t('tv.presentation.met', { count: count.meetings });
   if (lines.some((line) => line.fought)) return t('publicApp.headToHead.clubOnly');
   if (lines.length === 0) {
     // A history lists a bout in play too: the two may be fighting now.
@@ -75,7 +75,7 @@ export function headingOf(
 /** "Martin 1 · Dupont 1", then the draws and the double losses when there is one. */
 function countLine({ nameA, nameB, count }: HeadToHeadShown, t: Translator): string {
   const { winsA, winsB, draws, doubleLosses } = count;
-  const parts = [t('publicApp.headToHead.wins', { nameA, winsA, nameB, winsB })];
+  const parts = [t('tv.presentation.wins', { nameA, winsA, nameB, winsB })];
   if (draws === 1) parts.push(t('publicApp.headToHead.oneDraw'));
   if (draws > 1) parts.push(t('publicApp.headToHead.draws', { count: draws }));
   if (doubleLosses === 1) parts.push(t('publicApp.headToHead.oneDoubleLoss'));

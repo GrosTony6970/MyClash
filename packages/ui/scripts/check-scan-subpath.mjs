@@ -1,10 +1,10 @@
 /**
- * The camera scanner stays behind `@myclash/ui/scan`, and the TV's team lines behind
- * `@myclash/ui/team-show`.
+ * The camera scanner stays behind `@myclash/ui/scan`, the TV's team lines behind
+ * `@myclash/ui/team-show`, and the presentation of a final behind `@myclash/ui/presentation`.
  *
  * Run by `@myclash/ui`'s own build (it lives here, not in /scripts, because the web Dockerfiles copy only packages), right after tsc, because a vitest test cannot see
  * the dist it is part of (turbo's `^build` does not build the package's own dist first).
- * Three promises, all invisible to the typechecker:
+ * Four promises, all invisible to the typechecker:
  *   1. `dist/scan/decoder.js` still loads jsQR with a dynamic `import('jsqr')`. Compiled as
  *      `require` it would put ~13KB in every page of every app that reaches the subpath.
  *   2. `dist/index.js` (the root barrel, shipped to every app) never mentions the scanner.
@@ -17,6 +17,9 @@
  *      lines carry (`packages/ui` takes only types from them, which compile to nothing), nor the
  *      subpath by its own name (`@myclash/ui/team-show`). Nor may any require the API's series
  *      sums (`SERVER_ONLY`: `@myclash/types/series-board`, slice 6).
+ *   4. The same for the presentation (ruling 1824): no path into `dist/presentation/`, nor the
+ *      values of `@myclash/types/presentation`. The root holds which step to show
+ *      (`utils/shown-step`), and the slot's types compile to nothing.
  * `packages/types/scripts/check-root-barrel.mjs` holds a second copy of this require walk, for the
  * types root: the Docker builds copy packages only, so the walk cannot live in /scripts, and no
  * package imports another's script. A fix to the walk here is owed there too.
@@ -41,6 +44,16 @@ export const TEAM_SHOW_ONLY = [
   '@myclash/ui/team-show',
 ];
 
+/** The folders of the dist that only their own subpath may load, with the names they are loaded by. */
+const OFF_THE_ROOT = [
+  { folder: 'team-show', what: 'the team lines', names: TEAM_SHOW_ONLY },
+  {
+    folder: 'presentation',
+    what: 'the presentation',
+    names: ['@myclash/ui/presentation', '@myclash/types/presentation'],
+  },
+];
+
 const REQUIRE = /\brequire\(\s*["']([^"']+)["']\s*\)/gu;
 
 /** The emitted file a relative `require` loads; null when none is there. */
@@ -53,9 +66,8 @@ function resolveRequire(fromFile, specifier) {
 }
 
 /** The broken promises of the root's require graph: each names the file and what it requires. */
-export function checkRootWalk(distDir, forbidden = TEAM_SHOW_ONLY) {
+export function checkRootWalk(distDir) {
   const problems = [];
-  const teamShow = join(distDir, 'team-show') + sep;
   const seen = new Set();
   const queue = [join(distDir, 'index.js')];
   while (queue.length > 0) {
@@ -70,16 +82,22 @@ export function checkRootWalk(distDir, forbidden = TEAM_SHOW_ONLY) {
         );
         continue;
       }
-      if (forbidden.some((name) => specifier === name || specifier.startsWith(`${name}/`))) {
-        problems.push(`dist/${where} requires ${specifier}: only @myclash/ui/team-show may.`);
+      const named = OFF_THE_ROOT.find(({ names }) =>
+        names.some((name) => specifier === name || specifier.startsWith(`${name}/`)),
+      );
+      if (named) {
+        problems.push(`dist/${where} requires ${specifier}: only @myclash/ui/${named.folder} may.`);
         continue;
       }
       if (!specifier.startsWith('.')) continue;
       const target = resolveRequire(file, specifier);
       if (target === null) continue;
-      if (target.startsWith(teamShow)) {
+      const inside = OFF_THE_ROOT.find(({ folder }) =>
+        target.startsWith(join(distDir, folder) + sep),
+      );
+      if (inside) {
         problems.push(
-          `dist/${where} requires ${specifier}: the team lines must stay off the root.`,
+          `dist/${where} requires ${specifier}: ${inside.what} must stay off the root.`,
         );
         continue;
       }

@@ -2715,6 +2715,9 @@ export const admin = {
       glideLabel: 'Glide',
       glideUsage: 'A row that changes rank glides to its new place · 320 ms',
       openUsage: 'A tapped card grows into the top of the page it opens · 240 ms',
+      presentUsage:
+        'The presentation of a final on the big screen: the photos come in, the blades meet, the VS is struck, the lines rise · 420 ms at most, still after 1.2 s',
+      travelUsage: 'A photo goes to its place in the next step of the presentation · 420 ms',
       openCard: 'Camille Arnaud 5 – 3 Noé Lambert',
       openPage: "The bout's page",
       openBack: 'Back to the card',

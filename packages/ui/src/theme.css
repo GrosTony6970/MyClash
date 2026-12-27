@@ -121,7 +121,8 @@
 
   /* ── Stage type scale, fluid ────────────────────────────────────────────
    * The ONLY --text-* keys in this file, and they are jurisdictionally narrow:
-   * the projector/kiosk stage surfaces ONLY (TVScoreboard, LiceWaitingDisplay).
+   * the projector/kiosk stage surfaces ONLY (TVScoreboard, LiceWaitingDisplay, the
+   * presentation of a final's two Fighters).
    * Never use them for app chrome — app type is the stock Tailwind scale
    * stepped by breakpoints (DESIGN.md → Typography).
    *
@@ -148,6 +149,19 @@
   --text-stage-row: clamp(0.75rem, 0.94vw, 1.125rem); /* was text-lg */
   --text-stage-label: clamp(0.7rem, 0.83vw, 1rem); /* was text-base */
   --text-stage-meta: clamp(0.65rem, 0.73vw, 0.875rem); /* was text-sm */
+
+  /* The presentation of the two Fighters (ruling 1824). By the same rule, with the approved mockup's
+   * size at 1920px as the cap, and each caps against vh too: these scenes fill the screen, so a
+   * short, wide window (a browser with its bars on a TV) would cut their last line. */
+  --text-stage-vs: clamp(4rem, min(13.96vw, 24.81vh), 16.75rem); /* 268px: the VS */
+  --text-stage-hero: clamp(2.25rem, min(7.4vw, 13.15vh), 8.875rem); /* 142px: a name, alone */
+  --text-stage-figure: clamp(1.375rem, min(4.38vw, 7.78vh), 5.25rem); /* 84px: a number */
+  --text-stage-title: clamp(1.25rem, min(4.01vw, 7.13vh), 4.8125rem); /* 77px: a longer name */
+  --text-stage-lead: clamp(0.75rem, min(2.08vw, 3.7vh), 2.5rem); /* 40px: a school, a text */
+
+  /* What is no text on those scenes (a photo's square, a margin) counts in this unit: a hundredth of
+   * the largest 16:9 picture that the screen holds, and 19.2px at most, as the type above. */
+  --stage-unit: min(1vw, 1.7778vh, 1.2rem);
 
   /* ── Stacking layers ────────────────────────────────────────────────────
    * Tailwind ships NO --z-index-* defaults, so every key here is a pure

@@ -92,6 +92,7 @@ function render(translate: typeof t = t): string {
       supabaseClient={{} as SupabaseClient}
       onBoutOver={() => {}}
       teamShow={null}
+      presentation={null}
       t={translate}
     />,
   );

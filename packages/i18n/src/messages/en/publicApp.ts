@@ -731,10 +731,8 @@ export const publicApp = {
     levelAdvanced: 'Advanced',
     statsGlobalTab: 'Global',
     matches: 'Matches',
-    winRate: 'Win rate',
     doubleHits: 'Double hits',
     exchanges: 'Exchanges',
-    hemaRank: 'HEMA Ratings rank',
     hemaRankBest: 'Best HEMA Ratings rank',
     hemaProfileLink: 'HEMA Ratings',
     eventsAttended: 'Events attended',
@@ -757,7 +755,6 @@ export const publicApp = {
     formDrawShort: 'D',
     statsForEvent: 'Pick an event…',
     statsForWeapon: 'Pick a weapon…',
-    medals: 'Medals',
     medalsGold: 'Gold medals',
     medalsSilver: 'Silver medals',
     medalsBronze: 'Bronze medals',
@@ -2065,14 +2062,11 @@ export const publicApp = {
   },
   // The bouts between two fighters (rulings 1740, 1741): on a bout's page and in a history.
   headToHead: {
-    met: 'They have met {count} times',
-    metOnce: 'They have met once',
     notFought: 'They have not fought each other yet',
     // They fought at their club only: a club bout is listed, never counted.
     clubOnly: 'They have only fought each other in club Events',
     firstMeeting: 'First meeting on MyClash',
     noneFinished: 'No finished bout between them yet',
-    wins: '{nameA} {winsA} · {nameB} {winsB}',
     draws: '{count} draws',
     oneDraw: '1 draw',
     doubleLosses: '{count} double losses',

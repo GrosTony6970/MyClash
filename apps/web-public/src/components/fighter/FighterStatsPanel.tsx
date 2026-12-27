@@ -154,13 +154,13 @@ export function FighterStatsPanel({ fighter, career, refereeStats }: FighterStat
         <Stat label={t('publicApp.fighterProfile.matches')} value={active.matches} />
         <Stat label={t('publicApp.fighterProfile.totalWins')} value={active.wins} />
         <Stat label={t('publicApp.fighterProfile.totalLosses')} value={active.losses} />
-        <Stat label={t('publicApp.fighterProfile.winRate')} value={winRate} />
+        <Stat label={t('tv.presentation.winRate')} value={winRate} />
       </div>
 
       {hasMedals && (
         <div className="rounded-lg border border-border bg-background px-3 py-3">
           <p className="text-[11px] uppercase tracking-widest text-muted">
-            {t('publicApp.fighterProfile.medals')}
+            {t('tv.presentation.medals')}
           </p>
           <div className="mt-1 flex items-center gap-4">
             <span className="flex items-center gap-1.5">
@@ -197,7 +197,7 @@ export function FighterStatsPanel({ fighter, career, refereeStats }: FighterStat
           <p className="text-[11px] uppercase tracking-widest text-muted">
             {statTab === 'global'
               ? t('publicApp.fighterProfile.hemaRankBest')
-              : t('publicApp.fighterProfile.hemaRank')}
+              : t('tv.presentation.hemaRank')}
           </p>
           {hema != null ? (
             <>

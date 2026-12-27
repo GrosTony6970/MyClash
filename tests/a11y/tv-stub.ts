@@ -67,6 +67,8 @@ export interface PisteTv {
   clock?: object;
   /** What the piste's read answers. Default: it names the bout, nothing waits. */
   board?: object;
+  /** What to say of the two sides of a bout that is presented (`LiveBout`). */
+  presentation?: object | 500;
 }
 
 export const BOARD = {
@@ -94,6 +96,32 @@ export const NEXT_BOUT = {
   nextMatch: null,
 };
 
+/**
+ * The final of the Longsword, waiting for its start: the table referee can present its two Fighters
+ * (ruling 1824). The Event hides it from the public, so the TV reads the bout again every five seconds;
+ * a story that does not want to wait calls `press` of `tv-presentation-stub.ts`.
+ */
+export const FINAL = {
+  ...BOUT,
+  status: 'scheduled',
+  phaseType: 'single_elim',
+  matchNumberLabel: 'F',
+  redScore: 0,
+  blueScore: 0,
+  startedAt: null,
+  poolName: null,
+  roundToken: 'F',
+  tournament: { name: 'Longsword Open' },
+  redClub: { name: 'Salle des Trois Lames', logoUrl: null },
+  blueClub: { name: "Cercle de l'Estoc", logoUrl: null },
+  nextMatchId: null,
+  nextMatch: null,
+  hiddenFromPublic: true,
+  presentable: true,
+  presentationStep: null as 1 | 2 | 3 | 4 | null,
+  bronzeBout: false,
+};
+
 export const IDLE = { status: 'idle', activeMs: 0, runningFrom: null, events: [] };
 
 /** What a bout's reads answer. A story can change both while the screen is up. */
@@ -104,24 +132,36 @@ export interface LiveBout {
   exchanges?: object[];
   /** While true, the bout's reads are never answered: a read that hangs. */
   hangs?: boolean;
+  /** What to say of the two sides of a bout that is presented; 500: the read fails. Default: nothing. */
+  presentation?: object | 500;
+  /** While true, the bout's own read (`/display`) answers 500. */
+  displayFails?: boolean;
 }
 
-/** One bout's five reads. */
+/** One bout's five reads, and the presentation's. */
 export async function stubBout(
   page: Page,
   id: string,
   bout: object,
   clock: object,
   exchanges: object[] = [],
+  presentation?: object,
 ) {
-  await stubLiveBout(page, id, { bout, clock, exchanges });
+  await stubLiveBout(page, id, { bout, clock, exchanges, presentation });
 }
 
 async function stubLiveBout(page: Page, id: string, live: LiveBout) {
   // A route that is never fulfilled is a request that never answers.
   const answer = (route: Route, json: () => unknown) =>
     live.hangs ? undefined : route.fulfill({ json: json() });
-  await page.route(`**/api/v1/matches/${id}/display`, (route) => answer(route, () => live.bout));
+  await page.route(`**/api/v1/matches/${id}/display`, (route) =>
+    live.displayFails ? route.fulfill({ status: 500, json: {} }) : answer(route, () => live.bout),
+  );
+  await page.route(`**/api/v1/matches/${id}/presentation`, (route) =>
+    live.presentation === 500
+      ? route.fulfill({ status: 500, json: {} })
+      : answer(route, () => live.presentation ?? { shown: false }),
+  );
   await page.route(`**/api/v1/matches/${id}/clock`, (route) => answer(route, () => live.clock));
   await page.route(`**/api/v1/matches/${id}/exchanges`, (route) =>
     answer(route, () => live.exchanges ?? []),
@@ -151,6 +191,7 @@ export async function stubPisteTv(page: Page, tv: PisteTv = {}): Promise<PisteBo
     reads: 0,
     bout: tv.bout ?? BOUT,
     clock: tv.clock ?? HALTED,
+    presentation: tv.presentation,
     atNextRead: null,
   };
   await stubPublicApi(page);

@@ -18,4 +18,14 @@ export const tv = {
   topTwo: 'meilleurs marqueurs {first} et {second}, {points}',
   topTied: '{n} à égalité de meilleur marqueur, {points}',
   duelLost: 'perdu',
+  presentation: {
+    versus: 'VS',
+    boutsWon: 'Assauts gagnés dans ce tournoi',
+    hemaRank: 'Rang HEMA Ratings',
+    medals: 'Médailles',
+    winRate: 'Taux de victoire',
+    met: 'Déjà {count} rencontres',
+    metOnce: 'Déjà une rencontre',
+    wins: '{nameA} {winsA} · {nameB} {winsB}',
+  },
 } as const satisfies DeepString<typeof enTv>;

@@ -25,17 +25,28 @@ export interface PisteScreen {
   hold: 'none' | 'asking' | 'holding' | 'leaving';
   /** How many times a hold began. The scoreboard reads its bout again when it changes. */
   holds: number;
+  /**
+   * The bout on screen took the place of the waiting card or of another bout, in front of the hall. It
+   * is false for a bout that a page load or the end of a network gap brought: that one is drawn still.
+   */
+  joinsLive: boolean;
 }
 
 export type PisteScreenEvent =
-  /** A read of the piste landed. */
-  | { type: 'board'; board: LiceBoard }
+  /** A read of the piste landed. `afterGap`: the reads before it had failed for a while. */
+  | { type: 'board'; board: LiceBoard; afterGap?: boolean }
   /** The read of "is this bout over" landed. A read that failed says `over: false`. */
   | { type: 'judged'; matchId: string; over: boolean }
   /** The scoreboard's countdown reached zero, or the screen's cap did. */
   | { type: 'cardDone' };
 
-export const NEW_SCREEN: PisteScreen = { board: EMPTY_BOARD, shown: null, hold: 'none', holds: 0 };
+export const NEW_SCREEN: PisteScreen = {
+  board: EMPTY_BOARD,
+  shown: null,
+  hold: 'none',
+  holds: 0,
+  joinsLive: false,
+};
 
 /**
  * The longest a bout the piste no longer names stays on screen. The
@@ -44,8 +55,12 @@ export const NEW_SCREEN: PisteScreen = { board: EMPTY_BOARD, shown: null, hold: 
  */
 export const HOLD_CAP_MS = 8_000;
 
-function showThePiste(screen: PisteScreen, board: LiceBoard): PisteScreen {
-  return { ...screen, board, shown: board.matchId, hold: 'none' };
+function showThePiste(screen: PisteScreen, board: LiceBoard, afterGap = false): PisteScreen {
+  const sameBout = board.matchId === screen.shown;
+  // Before its first read the screen draws an empty waiting card: that is still the page load.
+  const wasOn = screen.board !== EMPTY_BOARD && !afterGap;
+  const joinsLive = sameBout ? screen.joinsLive : wasOn;
+  return { ...screen, board, shown: board.matchId, hold: 'none', joinsLive };
 }
 
 export function pisteScreen(screen: PisteScreen, event: PisteScreenEvent): PisteScreen {
@@ -54,7 +69,7 @@ export function pisteScreen(screen: PisteScreen, event: PisteScreenEvent): Piste
       const { board } = event;
       const namesTheShownBout = board.matchId === screen.shown;
       if (screen.shown === null || namesTheShownBout || screen.hold === 'leaving') {
-        return showThePiste(screen, board);
+        return showThePiste(screen, board, event.afterGap);
       }
       // The newest read is kept: it is what the screen shows when the hold ends.
       if (screen.hold === 'holding') return { ...screen, board };

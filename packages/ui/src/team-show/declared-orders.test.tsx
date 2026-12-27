@@ -103,6 +103,7 @@ function render(mirror = false): string {
       supabaseClient={{} as SupabaseClient}
       onBoutOver={() => {}}
       teamShow={TeamShowLines}
+      presentation={null}
       mirror={mirror}
       t={words}
     />,

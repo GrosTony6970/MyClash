@@ -150,8 +150,16 @@ export function useLiveMatch(
   // (and the first SUBSCRIBE doesn't double-fetch over the initial load).
   const wasDisconnected = useRef(false);
 
+  // Two reads can land in the wrong order (two presses of the table, a poll beside an event): an
+  // answer older than one already taken is dropped, or the TV goes back a step. An answer is not
+  // dropped because a newer read is OUT: on a link slower than the poll none would be taken.
+  const asked = useRef(0);
+  const answered = useRef(0);
   const refresh = useCallback(async () => {
+    const mine = ++asked.current;
     const read = await readLiveMatch(apiBaseUrl, matchId);
+    if (mine < answered.current) return;
+    answered.current = mine;
     if (!read.ok) {
       setLoadError(read.error);
       return;

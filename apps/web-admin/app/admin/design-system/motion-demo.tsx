@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
   ViewTransition,
+  type CSSProperties,
   type ReactNode,
 } from 'react';
 import { useI18n } from '@myclash/next-i18n/client';
@@ -56,6 +57,7 @@ export function MotionDemo() {
           usage={t('admin.designSystem.motionDemo.openUsage')}
           sample={<OpenSample />}
         />
+        <PresentationSpecimens />
       </div>
     </Section>
   );
@@ -207,6 +209,102 @@ function GlideSample() {
         onClick={() => setOrder((ranks) => [...ranks.slice(-1), ...ranks.slice(0, -1)])}
       >
         {t('admin.designSystem.motionDemo.shuffle')}
+      </Button>
+    </>
+  );
+}
+
+const PRESENT =
+  'motion-present-left · motion-present-right · motion-present-blade-left · motion-present-blade-right · motion-present-strike · motion-present-rise';
+
+/** The presentation of a final's two Fighters on the big screen. */
+function PresentationSpecimens() {
+  const { t } = useI18n();
+  return (
+    <>
+      <Specimen
+        label={PRESENT}
+        usage={t('admin.designSystem.motionDemo.presentUsage')}
+        sample={<PresentSample />}
+      />
+      <Specimen
+        label={TRAVEL}
+        usage={t('admin.designSystem.motionDemo.travelUsage')}
+        sample={<TravelSample />}
+      />
+    </>
+  );
+}
+
+/** Small: all that one press of the table plays (ruling 1824). */
+function PresentSample() {
+  const { t } = useI18n();
+  const [plays, setPlays] = useState(0);
+  const when = (name: string) => (plays > 0 ? name : '');
+  return (
+    <>
+      <div
+        key={plays}
+        className="relative h-40 overflow-hidden rounded-md bg-stage text-stage-foreground"
+      >
+        <div
+          className={`absolute left-0 top-15 h-0.5 w-1/2 bg-corner-red ${when('motion-present-blade-left')}`}
+        />
+        <div
+          className={`absolute right-0 top-15 h-0.5 w-1/2 bg-corner-blue ${when('motion-present-blade-right')}`}
+        />
+        <div
+          className={`absolute left-4 top-8 size-14 bg-corner-red ${when('motion-present-left')}`}
+        />
+        <div
+          className={`absolute right-4 top-8 size-14 bg-corner-blue ${when('motion-present-right')}`}
+        />
+        <p
+          className={`absolute top-9 w-full text-center font-display text-5xl font-black leading-none ${when('motion-present-strike')}`}
+        >
+          {t('tv.presentation.versus')}
+        </p>
+        <p
+          className={`absolute bottom-6 w-full text-center text-sm ${when('motion-present-rise')}`}
+          style={{ '--present-delay': '500ms' } as CSSProperties}
+        >
+          {t('admin.designSystem.motionDemo.leaveSample')}
+        </p>
+      </div>
+      <Button
+        variant="outline"
+        size="sm"
+        className="mt-3"
+        aria-label={t('admin.designSystem.motionDemo.playNamed', { name: PRESENT })}
+        onClick={() => setPlays((count) => count + 1)}
+      >
+        {t('admin.designSystem.motionDemo.play')}
+      </Button>
+    </>
+  );
+}
+
+const TRAVEL = 'motion-present-travel';
+
+/** A photo between its place alone and its place beside the VS. On the TV, "Back" is still. */
+function TravelSample() {
+  const { t } = useI18n();
+  const [beside, setBeside] = useState(false);
+  return (
+    <>
+      <div className="relative h-40 overflow-hidden rounded-md bg-stage">
+        <div
+          className={`absolute aspect-square bg-corner-red ${beside ? `left-8 top-6 w-16 ${TRAVEL}` : 'left-3 top-3 w-32'}`}
+        />
+      </div>
+      <Button
+        variant="outline"
+        size="sm"
+        className="mt-3"
+        aria-label={t('admin.designSystem.motionDemo.playNamed', { name: TRAVEL })}
+        onClick={() => setBeside((was) => !was)}
+      >
+        {t('admin.designSystem.motionDemo.play')}
       </Button>
     </>
   );

@@ -192,6 +192,19 @@ describe('livePollMs — when and how often a live scoreboard polls', () => {
     expect(livePollMs({ ...fast, loadError: { status: 0 } })).toBe(LIVE_POLL_MS);
   });
 
+  // A press of the table must not take ten seconds to show in the hall. The bout is polled at the
+  // shortest pace that a hidden one may have, and only while it waits for its start.
+  it('polls a hidden bout that can be presented at the live pace, until it starts', () => {
+    const waits = { hiddenFromPublic: true, presentable: true, status: 'scheduled' };
+    expect(livePollMs({ ...quiet, match: waits })).toBe(LIVE_POLL_MS);
+    expect(livePollMs({ ...quiet, pollMs: 1_500, match: waits })).toBe(LIVE_POLL_MS);
+
+    expect(livePollMs({ ...quiet, match: { ...waits, status: 'running' } })).toBe(10_000);
+    expect(livePollMs({ ...quiet, match: { ...waits, presentable: false } })).toBe(10_000);
+    // On a public Event the live channel says it.
+    expect(livePollMs({ ...quiet, match: { ...waits, hiddenFromPublic: false } })).toBeNull();
+  });
+
   it('never polls a surface that asked for no poll', () => {
     for (const pollMs of [undefined, 0]) {
       expect(

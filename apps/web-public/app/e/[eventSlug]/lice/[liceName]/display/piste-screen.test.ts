@@ -33,6 +33,29 @@ const judged = (matchId: string, over: boolean): PisteScreenEvent => ({
 });
 const CARD_DONE: PisteScreenEvent = { type: 'cardDone' };
 
+/** May the presentation that a new bout brings move? The hall has to have seen another picture. */
+describe('joinsLive', () => {
+  it('is false for the bout that the first read of the piste names: the page was loaded', () => {
+    expect(after(read('m-1')).joinsLive).toBe(false);
+  });
+
+  it('is true for a bout that takes the place of the waiting card, or of another bout', () => {
+    expect(after(read(null), read('m-1')).joinsLive).toBe(true);
+    expect(after(read('m-1'), read('m-2'), judged('m-1', false)).joinsLive).toBe(true);
+  });
+
+  it('keeps its answer while the piste names the same bout', () => {
+    expect(after(read('m-1'), read('m-1')).joinsLive).toBe(false);
+    expect(after(read(null), read('m-1'), read('m-1')).joinsLive).toBe(true);
+  });
+
+  // The hall's wifi was gone for minutes: what comes back is a catch-up, not a moment.
+  it('is false for the bout that the first read after a gap names', () => {
+    const afterGap: PisteScreenEvent = { type: 'board', board: names('m-1'), afterGap: true };
+    expect(after(read(null), afterGap).joinsLive).toBe(false);
+  });
+});
+
 describe('pisteScreen', () => {
   it('shows what the piste says when nothing is on screen', () => {
     expect(after(read('m-1'))).toMatchObject({ shown: 'm-1', hold: 'none' });

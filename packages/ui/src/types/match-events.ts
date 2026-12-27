@@ -37,6 +37,7 @@ import type {
   OnPisteRow,
 } from '@myclash/types/lineups';
 import type { MatchWeapons } from '@myclash/types/seat-weapons';
+import type { PresentedBout } from './presented-bout';
 
 export type MatchStatus = 'scheduled' | 'running' | 'paused' | 'completed' | 'voided';
 
@@ -258,7 +259,7 @@ export interface MatchProtest {
  * module. `useLiveMatch` re-exports both, so the package's long-standing public
  * surface is unchanged.
  */
-export interface DisplayMatch {
+export interface DisplayMatch extends PresentedBout {
   id: string;
   status: MatchStatus;
   /**

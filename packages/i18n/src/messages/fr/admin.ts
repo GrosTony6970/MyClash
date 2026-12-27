@@ -2718,6 +2718,9 @@ export const admin = {
       glideLabel: 'Glissement',
       glideUsage: 'Une ligne qui change de rang glisse à sa nouvelle place · 320 ms',
       openUsage: 'Une carte touchée grandit pour devenir le haut de la page ouverte · 240 ms',
+      presentUsage:
+        "La présentation d'une finale sur le grand écran : les photos entrent, les lames se rejoignent, le VS frappe, les lignes montent · 420 ms au plus, immobile après 1,2 s",
+      travelUsage: "Une photo rejoint sa place dans l'étape suivante de la présentation · 420 ms",
       openCard: 'Camille Arnaud 5 – 3 Noé Lambert',
       openPage: 'La page du combat',
       openBack: 'Revenir à la carte',

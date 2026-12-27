@@ -230,6 +230,107 @@
   }
 
   /*
+   * The presentation of the two Fighters of a final (`@myclash/ui/presentation`, ruling 1824). A press
+   * of the table referee plays one step, and a step has settled within 1.2s. `both` keeps a part that
+   * waits for its turn unseen until then.
+   */
+
+  /* The photo of the Fighter who is presented comes in from its side of the screen. */
+  @keyframes motion-present-left {
+    from {
+      opacity: 0;
+      transform: translateX(calc(var(--stage-unit) * -8));
+    }
+    to {
+      opacity: 1;
+      transform: translateX(0);
+    }
+  }
+  .motion-present-left {
+    animation: motion-present-left 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  @keyframes motion-present-right {
+    from {
+      opacity: 0;
+      transform: translateX(calc(var(--stage-unit) * 8));
+    }
+    to {
+      opacity: 1;
+      transform: translateX(0);
+    }
+  }
+  .motion-present-right {
+    animation: motion-present-right 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  /* A line (the name, the school, the text, a number) rises, each one after the line above it. */
+  @keyframes motion-present-rise {
+    from {
+      opacity: 0;
+      transform: translateY(calc(var(--stage-unit) * 1.6));
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+  .motion-present-rise {
+    animation: motion-present-rise 300ms ease-out var(--present-delay) both;
+  }
+
+  /* Two thin blades cut in from the edges of the screen and meet in the middle. */
+  @keyframes motion-present-blade-left {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(0);
+    }
+  }
+  .motion-present-blade-left {
+    animation: motion-present-blade-left 380ms cubic-bezier(0.7, 0, 0.3, 1) both;
+  }
+  @keyframes motion-present-blade-right {
+    from {
+      transform: translateX(100%);
+    }
+    to {
+      transform: translateX(0);
+    }
+  }
+  .motion-present-blade-right {
+    animation: motion-present-blade-right 380ms cubic-bezier(0.7, 0, 0.3, 1) both;
+  }
+
+  /* The VS is struck where the blades meet, as they meet. */
+  @keyframes motion-present-strike {
+    from {
+      opacity: 0;
+      transform: scale(2.4);
+    }
+    70% {
+      opacity: 1;
+      transform: scale(0.96);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+  .motion-present-strike {
+    animation: motion-present-strike 420ms cubic-bezier(0.2, 0.8, 0.2, 1) 300ms both;
+  }
+
+  /*
+   * What stays from one step to the next (the photos, their washes, the blades, the VS) goes to its new
+   * place and size. The class comes with the step that moves and goes with one that is still ("Back").
+   */
+  .motion-present-travel {
+    transition: 420ms cubic-bezier(0.16, 1, 0.3, 1);
+    transition-property: left, right, top, width, font-size, opacity;
+  }
+
+  /*
    * A card opens into its page (`OpensInto`, the public app): the browser moves a picture of the card
    * to the place and the size of the page's top block. The keyframes are the browser's own.
    *

@@ -25,6 +25,10 @@
     "./team-show": {
       "types": "./dist/team-show/index.d.ts",
       "default": "./dist/team-show/index.js"
+    },
+    "./presentation": {
+      "types": "./dist/presentation/index.d.ts",
+      "default": "./dist/presentation/index.js"
     }
   },
   "scripts": {

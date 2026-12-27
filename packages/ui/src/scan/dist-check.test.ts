@@ -94,6 +94,24 @@ describe('check-scan-subpath: the root never reaches the team lines', () => {
     );
   });
 
+  // Ruling 1824: every public page loads the root, and only the TVs present a final.
+  it.each([
+    ['its folder', 'require("../presentation");', 'the presentation must stay off the root'],
+    ['a file of it', 'require("../presentation/sides");', 'requires ../presentation/sides'],
+    ['the subpath by name', 'require("@myclash/ui/presentation");', '@myclash/ui/presentation'],
+    ['its rules', 'require("@myclash/types/presentation");', '@myclash/types/presentation'],
+  ])('names a root module that reaches the presentation: %s', (_, body, said) => {
+    const files = { ...tv(body), 'presentation/index.js': '', 'presentation/sides.js': '' };
+    const result = run(LAZY, ROOT, files);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(said);
+  });
+
+  it('passes a root that holds only which step to show', () => {
+    const files = { ...tv('require("../utils/shown-step");'), 'utils/shown-step.js': '' };
+    expect(run(LAZY, ROOT, files).status).toBe(0);
+  });
+
   it('follows the walk past the first file: a leak in a module the root reaches through another', () => {
     const files = { ...tv(''), 'utils/flow.js': 'require("../team-show");' };
     const result = run(LAZY, ROOT, files);

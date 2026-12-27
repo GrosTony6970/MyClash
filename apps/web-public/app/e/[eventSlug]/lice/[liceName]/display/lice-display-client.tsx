@@ -33,10 +33,8 @@ export function LiceDisplayClient({ eventSlug, liceName }: Props) {
   // realtime event, the fallback poll and the hidden-board poll. The bout on
   // screen (`shown`) is not always the bout the piste names: a bout that is
   // over keeps the screen for its card's time.
-  const { board, shown, rereadSignal, lastReadFailed, refresh, cardDone } = usePisteScreen(
-    eventSlug,
-    liceName,
-  );
+  const { board, shown, rereadSignal, joinsLive, lastReadFailed, refresh, cardDone } =
+    usePisteScreen(eventSlug, liceName);
 
   // Realtime subscription: any matches row on this lice changing —
   // status flip (scheduled→running→completed), schedule/reassignment
@@ -96,6 +94,7 @@ export function LiceDisplayClient({ eventSlug, liceName }: Props) {
         eventSlug={eventSlug}
         onBoutOver={cardDone}
         rereadSignal={rereadSignal}
+        joinsLive={joinsLive}
         mirror={mirror}
       />
       {controls}

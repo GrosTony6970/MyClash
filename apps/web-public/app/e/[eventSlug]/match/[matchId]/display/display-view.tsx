@@ -3,6 +3,7 @@
 import { useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { TVScoreboard } from '@myclash/ui';
+import { PresentationShow } from '@myclash/ui/presentation';
 import { TeamShowLines } from '@myclash/ui/team-show';
 import { useI18n } from '@myclash/next-i18n/client';
 import { getPublicApiUrl } from '@/lib/api-url';
@@ -21,6 +22,8 @@ interface Props {
   onBoutOver?: (nextMatchId: string) => void;
   /** The piste TV's word to the scoreboard: read the bout again now. */
   rereadSignal?: number;
+  /** The piste TV's word: it had something else on the screen before this bout. */
+  joinsLive?: boolean;
   /** Blue on the left, for a screen that faces the public. */
   mirror?: boolean;
 }
@@ -34,7 +37,14 @@ interface Props {
  * fullscreen surface + cursor hide so a forgotten mouse doesn't show
  * on the projection.
  */
-export function DisplayView({ matchId, eventSlug, onBoutOver, rereadSignal, mirror }: Props) {
+export function DisplayView({
+  matchId,
+  eventSlug,
+  onBoutOver,
+  rereadSignal,
+  joinsLive,
+  mirror,
+}: Props) {
   const { t } = useI18n();
   const router = useRouter();
   const toNextBout = useCallback(
@@ -53,6 +63,8 @@ export function DisplayView({ matchId, eventSlug, onBoutOver, rereadSignal, mirr
         rereadSignal={rereadSignal}
         mirror={mirror}
         teamShow={TeamShowLines}
+        presentation={PresentationShow}
+        joinsLive={joinsLive}
         // This screen runs unattended on a projector for a whole day, so it
         // cannot depend on the websocket alone: when the channel failed to
         // join, the board silently froze mid-bout and someone had to walk over

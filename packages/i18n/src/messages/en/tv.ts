@@ -23,4 +23,18 @@ export const tv = {
   topTied: '{n} tied for top scorer, {points}',
   /** Beside the team that lost a duel by "Duel lost" (ruling 1243), in the duel strip. */
   duelLost: 'lost',
+  /**
+   * The presentation of the two Fighters of a final (ruling 1824). The public profile and the bout's
+   * head-to-head read these words here too: one word, one place, on every public page.
+   */
+  presentation: {
+    versus: 'VS',
+    boutsWon: 'Bouts won in this Tournament',
+    hemaRank: 'HEMA Ratings rank',
+    medals: 'Medals',
+    winRate: 'Win rate',
+    met: 'They have met {count} times',
+    metOnce: 'They have met once',
+    wins: '{nameA} {winsA} · {nameB} {winsB}',
+  },
 } as const satisfies MessageTree;

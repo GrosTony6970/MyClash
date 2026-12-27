@@ -29,6 +29,28 @@ describe('the single-bout TV moves to the next bout without a page load', () => 
 });
 
 /**
+ * The presentation of a final (ruling 1824) is a part that each screen hands to the scoreboard. A
+ * screen that hands `null` type-checks and shows a 0–0 scoreboard while the referee speaks. The piste
+ * TV is drawn by the same view.
+ */
+describe('the public TVs present the Fighters of a final', () => {
+  const read = (...path: string[]) => readFileSync(join(__dirname, ...path), 'utf8');
+
+  it('the view hands the scoreboard the presentation, and the screen says whether it was on', () => {
+    const view = read('display-view.tsx');
+    expect(view).toContain("import { PresentationShow } from '@myclash/ui/presentation';");
+    expect(view).toContain('presentation={PresentationShow}');
+    expect(view).toContain('joinsLive={joinsLive}');
+  });
+
+  it('the piste TV gives the word, from what it had on the screen', () => {
+    const piste = join('..', '..', '..', 'lice', '[liceName]', 'display');
+    expect(read(piste, 'lice-display-client.tsx')).toContain('joinsLive={joinsLive}');
+    expect(read(piste, 'use-piste-screen.ts')).toContain('joinsLive: screen.joinsLive');
+  });
+});
+
+/**
  * Only the piste TV keeps a bout its piste no longer names, so only it tells
  * the scoreboard to read its bout again. The two screens that follow a bout's
  * own address take no bout off the screen, and send no such word.

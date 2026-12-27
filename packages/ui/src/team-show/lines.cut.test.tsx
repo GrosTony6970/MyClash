@@ -120,6 +120,7 @@ function mount(match: DisplayMatch, exchanges: ExchangeRow[]) {
       supabaseClient={{} as SupabaseClient}
       onBoutOver={() => {}}
       teamShow={TeamShowLines}
+      presentation={null}
       t={(key) => key}
     />,
   );

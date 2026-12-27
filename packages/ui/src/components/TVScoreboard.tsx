@@ -42,9 +42,11 @@ import { DuelPill } from './DuelPill';
 import { useLiveMatch, type DisplayMatch, type Penalty } from '../hooks/useLiveMatch';
 import { isFreshnessAlarming } from '../hooks/realtime-freshness';
 import { ScoreNumeral } from '../motion/ScoreNumeral';
+import { useShownStep } from '../hooks/useShownStep';
 import { useWakeLock } from '../hooks/useWakeLock';
 import { FreshnessChip } from './FreshnessChip';
 import type { ClockEvent, ExchangeRow, MatchProtest } from '../types/match-events';
+import type { PresentationShowSlot } from '../types/presentation-slot';
 import type { TeamShow, TeamShowBoard } from '../types/team-show-slot';
 import { sideStyle, legibleOn } from '../utils/side-color';
 import { buildUnifiedTimeline, isRowOfSide } from '../utils/exchange-timeline';
@@ -106,6 +108,17 @@ export interface TVScoreboardProps {
    * next screen someone adds. Null draws none (a test).
    */
   teamShow: TeamShow | null;
+  /**
+   * The presentation of a final's two Fighters (`PresentationShow` from
+   * `@myclash/ui/presentation`, ruling 1824), drawn in place of the scoreboard for as long as the
+   * table referee presents them. A component and required, for the same two reasons as `teamShow`.
+   */
+  presentation: PresentationShowSlot | null;
+  /**
+   * The screen around the scoreboard had something else on it (the piste TV's waiting card), so the
+   * first bout here is no page load: a presentation that brings it plays its first movement.
+   */
+  joinsLive?: boolean;
   className?: string;
 }
 
@@ -154,6 +167,8 @@ export function TVScoreboard({
   pollMs,
   mirror = false,
   teamShow: TeamLines,
+  presentation: Presentation,
+  joinsLive = false,
   className,
   t,
 }: TVScoreboardProps): React.ReactElement | null {
@@ -179,6 +194,9 @@ export function TVScoreboard({
   const boutOver = boutIsOver(match?.status, clockStatus);
 
   useRereadOn(rereadSignal, refresh);
+
+  const shown = useShownStep({ match, clockStatus, freshness, joinsLive });
+  const step = Presentation && shown.step;
 
   useEffect(() => {
     if (!boutOver) {
@@ -234,7 +252,8 @@ export function TVScoreboard({
     return () => clearTimeout(id);
   }, [alarming]);
 
-  if (loadError) {
+  // While a step is on the screen, one failed read does not take it away in front of the hall.
+  if (loadError && step === null) {
     return (
       <div
         className={`flex min-h-screen items-center justify-center bg-gray-950 p-8 text-white ${className ?? ''}`}
@@ -351,7 +370,20 @@ export function TVScoreboard({
   // left↔right so the display reads right on a TV facing the audience.
   const [leftColumn, rightColumn] = mirror ? [blueColumn, redColumn] : [redColumn, blueColumn];
 
-  return (
+  // Mounted with no step too: it reads ahead what it will say of the two sides.
+  const presentation = Presentation && match.presentable && (
+    <Presentation
+      match={match}
+      step={step}
+      live={shown.live}
+      mirror={mirror}
+      names={{ red: redName, blue: blueName }}
+      connectionCue={connectionCue}
+      apiBaseUrl={apiBaseUrl}
+      t={t}
+    />
+  );
+  const scoreboard = step === null && (
     <div className={`flex min-h-screen flex-col bg-gray-950 text-white ${className ?? ''}`}>
       <TVHeader
         match={match}
@@ -393,6 +425,12 @@ export function TVScoreboard({
 
       <TVFooter match={match} t={t} />
     </div>
+  );
+  return (
+    <>
+      {presentation}
+      {scoreboard}
+    </>
   );
 }
 

@@ -84,6 +84,7 @@ function render(mirror = false): HTMLElement {
       supabaseClient={{} as SupabaseClient}
       onBoutOver={() => {}}
       teamShow={null}
+      presentation={null}
       t={words}
       mirror={mirror}
     />,

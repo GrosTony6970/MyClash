@@ -18,11 +18,16 @@ export interface PisteScreenView {
   /** Changes when a hold begins: the scoreboard reads its bout again. */
   rereadSignal: number;
   lastReadFailed: boolean;
+  /** The bout on screen came while the hall was watching (`PisteScreen`). */
+  joinsLive: boolean;
   /** Read the piste again. The one path of every trigger: mount, channel, polls. */
   refresh: () => Promise<void>;
   /** The scoreboard's countdown reached zero. */
   cardDone: () => void;
 }
+
+/** Reads that failed for this long are a gap. A drop of some seconds is none. */
+const GAP_MS = 30_000;
 
 /** The reads of the piste: once on mount, then whenever `refresh` is called. */
 function usePisteReads(eventSlug: string, liceName: string, dispatch: Dispatch<PisteScreenEvent>) {
@@ -33,12 +38,19 @@ function usePisteReads(eventSlug: string, liceName: string, dispatch: Dispatch<P
   // last one asked would take none at all on a link slower than the poll.
   const asked = useRef(0);
   const answered = useRef(0);
+  const failsSince = useRef<number | null>(null);
   const refresh = useCallback(async () => {
     const mine = ++asked.current;
     const next = await readLiceBoard(eventSlug, liceName);
     if (mine < answered.current) return;
     answered.current = mine;
-    if (next) dispatch({ type: 'board', board: next });
+    if (next) {
+      const afterGap = failsSince.current !== null && Date.now() - failsSince.current > GAP_MS;
+      failsSince.current = null;
+      dispatch({ type: 'board', board: next, afterGap });
+    } else {
+      failsSince.current ??= Date.now();
+    }
     setLastReadFailed(next === null);
   }, [eventSlug, liceName, dispatch]);
 
@@ -112,6 +124,7 @@ export function usePisteScreen(eventSlug: string, liceName: string): PisteScreen
     board: screen.board,
     shown: screen.shown,
     rereadSignal: screen.holds,
+    joinsLive: screen.joinsLive,
     lastReadFailed,
     refresh,
     cardDone,

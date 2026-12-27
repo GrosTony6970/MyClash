@@ -1747,7 +1747,7 @@ function FighterStatsCard({
       <div className="grid grid-cols-2 gap-2">
         <div className="col-span-2 rounded-lg border border-border bg-background px-3 py-3">
           <p className="text-[11px] uppercase tracking-widest text-muted">
-            {t('publicApp.fighterProfile.medals')}
+            {t('tv.presentation.medals')}
           </p>
           <div className="mt-1 flex items-center gap-4">
             <span className="flex items-center gap-1.5">
@@ -1780,7 +1780,7 @@ function FighterStatsCard({
         <DashboardStat label={t('publicApp.fighterProfile.matches')} value={active.matches} />
         <DashboardStat label={t('publicApp.fighterProfile.totalWins')} value={active.wins} />
         <DashboardStat label={t('publicApp.fighterProfile.totalLosses')} value={active.losses} />
-        <DashboardStat label={t('publicApp.fighterProfile.winRate')} value={winRate} />
+        <DashboardStat label={t('tv.presentation.winRate')} value={winRate} />
         <DashboardStat label={t('publicApp.fighterProfile.winLossRatio')} value={ratio} />
         <DashboardStat
           label={t('publicApp.fighterProfile.doubleHitPercentage')}
@@ -1791,7 +1791,7 @@ function FighterStatsCard({
         {statTab !== 'global' && (
           <div className="col-span-2 rounded-lg border border-border bg-background px-3 py-3">
             <p className="text-[11px] uppercase tracking-widest text-muted">
-              {t('publicApp.fighterProfile.hemaRank')}
+              {t('tv.presentation.hemaRank')}
             </p>
             {hema != null ? (
               <>

@@ -727,10 +727,8 @@ export const publicApp = {
     levelAdvanced: 'Avancé',
     statsGlobalTab: 'Global',
     matches: 'Combats',
-    winRate: 'Taux de victoire',
     doubleHits: 'Coups doubles',
     exchanges: 'Échanges',
-    hemaRank: 'Rang HEMA Ratings',
     hemaRankBest: 'Meilleur rang HEMA Ratings',
     hemaProfileLink: 'HEMA Ratings',
     eventsAttended: 'Événements disputés',
@@ -753,7 +751,6 @@ export const publicApp = {
     formDrawShort: 'N',
     statsForEvent: 'Choisir un événement…',
     statsForWeapon: 'Choisir une arme…',
-    medals: 'Médailles',
     medalsGold: "Médailles d'or",
     medalsSilver: "Médailles d'argent",
     medalsBronze: 'Médailles de bronze',
@@ -2078,14 +2075,11 @@ export const publicApp = {
   },
   // The bouts between two fighters (rulings 1740, 1741): on a bout's page and in a history.
   headToHead: {
-    met: 'Déjà {count} rencontres',
-    metOnce: 'Déjà une rencontre',
     notFought: 'Aucun match entre ces deux combattants pour le moment',
     // They fought at their club only: a club bout is listed, never counted.
     clubOnly: 'Rencontres en événement de club seulement',
     firstMeeting: 'Première rencontre sur MyClash',
     noneFinished: 'Aucun match terminé entre ces deux combattants pour le moment',
-    wins: '{nameA} {winsA} · {nameB} {winsB}',
     draws: '{count} matchs nuls',
     oneDraw: '1 match nul',
     doubleLosses: '{count} doubles défaites',
