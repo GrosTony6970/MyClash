@@ -47,6 +47,7 @@ import { NotificationSchedulingModule } from '../notifications/notification-sche
     CsvImportService,
     HeadToHeadService,
   ],
-  exports: [FightersService],
+  // HeadToHeadService: the presentation of a final says how often the two met.
+  exports: [FightersService, HeadToHeadService],
 })
 export class FightersModule {}

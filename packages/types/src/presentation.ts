@@ -171,3 +171,52 @@ export function shownPresentationText(
   if (row.source === 'hidden') return null;
   return row.source === 'event' ? row.eventText : row.profileText;
 }
+
+/** A person as the big screen names one: the name in the two parts it is typed in. */
+export interface PresentedPerson {
+  /** Empty for a Fighter with no first name. */
+  givenName: string;
+  familyName: string;
+  photoUrl: string | null;
+}
+
+/**
+ * What the big screen says of a Fighter (ruling 1826). A number is absent when it does not exist: never
+ * a zero, never a dash (ruling 1833).
+ */
+export interface PresentedFighter extends PresentedPerson {
+  kind: 'fighter';
+  club: { name: string; logoUrl: string | null } | null;
+  /** What `shownPresentationText` says. */
+  text: string | null;
+  /** In this Tournament, Pools and bracket together. */
+  boutsWon?: { won: number; fought: number };
+  /** For the Tournament's weapon. */
+  hemaRank?: number;
+  medals?: number;
+  /** A whole percent. */
+  winRate?: number;
+}
+
+/** What the big screen says of a team, its named members in the order of their numbers (1827, 1839). */
+export interface PresentedTeam {
+  kind: 'team';
+  name: string;
+  colour: string | null;
+  logoUrl: string | null;
+  boutsWon?: { won: number; fought: number };
+  members: (PresentedPerson & { number: number })[];
+}
+
+export type PresentedSide = PresentedFighter | PresentedTeam;
+
+/** `GET matches/:id/presentation`. `shown: false`: this bout is not presented. */
+export type Presentation =
+  | { shown: false }
+  | {
+      shown: true;
+      red: PresentedSide;
+      blue: PresentedSide;
+      /** How often the two met, and who won; null when they never did. */
+      met: { red: number; blue: number; times: number } | null;
+    };

@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useI18n } from '@myclash/next-i18n/client';
+import { medalCountOf } from '@myclash/types/medal-count';
 import {
   ZERO_WEAPON_STAT,
   hemaRatingOfTab,
@@ -103,17 +104,7 @@ export function FighterStatsPanel({ fighter, career, refereeStats }: FighterStat
     statTab === 'global'
       ? manualMedals
       : manualMedals.filter((m) => weaponKey(m.weapon) === statTab);
-  const medals = {
-    gold:
-      placements.filter((p) => p.place === 1).length +
-      scopedManual.filter((m) => m.rank === 1).length,
-    silver:
-      placements.filter((p) => p.place === 2).length +
-      scopedManual.filter((m) => m.rank === 2).length,
-    bronze:
-      placements.filter((p) => p.place === 3).length +
-      scopedManual.filter((m) => m.rank === 3).length,
-  };
+  const medals = medalCountOf(placements, scopedManual);
   const hasMedals = medals.gold + medals.silver + medals.bronze > 0;
 
   // HEMA rank re-scopes with the weapon; on Global we surface the top-rated one.

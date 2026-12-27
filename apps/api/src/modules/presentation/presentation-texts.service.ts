@@ -6,6 +6,7 @@ import { databaseFailed } from '../../common/database-failed';
 import { databaseReason } from '../../common/log-reason';
 import { readEveryRowOfListOrFault } from '../../common/read-every-row-in-chunks';
 import { SupabaseService } from '../supabase/supabase.service';
+import { openProfileIds, type TextHolder, textSourceOf } from './presentation-text-source';
 
 /** What the organiser presses: a text for this Event, "Hide", or "Use the profile's text". */
 export type PresentationTextChoice =
@@ -23,13 +24,10 @@ type EntryRow = {
   id: string;
   tournament_id: string;
   person_id: string;
-  persons: {
+  persons: TextHolder & {
     given_name: string;
     family_name: string;
-    presentation_text: string | null;
-    presentation_text_hidden: boolean;
     clubs: { name: string } | null;
-    global_persons: { presentation_text: string | null } | null;
   };
 };
 
@@ -47,19 +45,16 @@ function presentsFighters({ presentation_from, entrant_kind, format_json }: Tour
   return format === 'damaged' || format.ending !== 'none';
 }
 
-const sourceOf = (person: EntryRow['persons']): PresentationTextRow['source'] => {
-  if (person.presentation_text_hidden) return 'hidden';
-  return person.presentation_text === null ? 'profile' : 'event';
-};
-
-const rowOf = ({ person_id, persons }: EntryRow, tournamentNames: string[]) => ({
+const rowOf = (
+  { person_id, persons }: EntryRow,
+  tournamentNames: string[],
+  open: ReadonlySet<string>,
+) => ({
   personId: person_id,
   name: `${persons.given_name} ${persons.family_name}`.trim(),
   clubName: persons.clubs?.name ?? null,
   tournamentNames,
-  profileText: persons.global_persons?.presentation_text ?? null,
-  eventText: persons.presentation_text,
-  source: sourceOf(persons),
+  ...textSourceOf(persons, open),
 });
 
 /**
@@ -84,10 +79,17 @@ export class PresentationTextsService {
         this.supabase.service
           .from('registrations')
           .select(
-            'id, tournament_id, person_id, persons!inner(given_name, family_name, presentation_text, presentation_text_hidden, clubs(name), global_persons(presentation_text))',
+            'id, tournament_id, person_id, persons!inner(given_name, family_name, presentation_text, presentation_text_hidden, clubs(name), global_persons(id, presentation_text, deleted_at, merged_into_id, account_deleted_at))',
           )
           .in('tournament_id', ids)
           .in('status', ['registered', 'checked_in']),
+    );
+    // Asked of the profiles that have a text: the others have nothing to hide.
+    const open = await openProfileIds(
+      this.supabase,
+      entries
+        .map(({ persons }) => persons.global_persons)
+        .filter((profile) => profile?.presentation_text),
     );
     const byPerson = new Map<string, EntryRow[]>();
     for (const entry of entries) {
@@ -96,7 +98,11 @@ export class PresentationTextsService {
     return [...byPerson.values()]
       .sort(([a], [b]) => byName(a!.persons, b!.persons))
       .map((of) =>
-        rowOf(of[0]!, of.map((entry) => names.get(entry.tournament_id)!).sort(NAME_ORDER.compare)),
+        rowOf(
+          of[0]!,
+          of.map((entry) => names.get(entry.tournament_id)!).sort(NAME_ORDER.compare),
+          open,
+        ),
       );
   }
 

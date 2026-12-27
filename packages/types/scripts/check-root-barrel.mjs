@@ -9,7 +9,8 @@
  * lines) are for the API and the ruleset screens, which load them through their own subpaths; the
  * root re-exports their types only, which compile to nothing. `series-board` (a duel bout's points,
  * slice 6) is the server's: a screen prints a board through `screen-board`. `presentation` is for the
- * API, the TV and the pad: no other page of an app needs it. The walk follows every
+ * API, the TV and the pad, and `medal-count` for the API and a Fighter's profile: no other page of an
+ * app needs them. The walk follows every
  * relative `require` from `dist/index.js`, so a value import from any root module is seen, not only
  * one in the barrel. No file reached may require any of these modules, by path or by its subpath
  * name, and every relative `require` must resolve to a file: one that does not would hide what
@@ -20,7 +21,13 @@ import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /** The modules only their own subpaths may load. */
-export const OFF_ROOT = ['rules-change', 'forfeit-rules-change', 'series-board', 'presentation'];
+export const OFF_ROOT = [
+  'rules-change',
+  'forfeit-rules-change',
+  'series-board',
+  'presentation',
+  'medal-count',
+];
 
 const REQUIRE = /\brequire\(\s*["']([^"']+)["']\s*\)/gu;
 

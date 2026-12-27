@@ -191,6 +191,9 @@ const EXPECTED_PUBLIC = [
   // Who was on the piste for each team, read as its protests are: a hidden bout answers [] (0296).
   'GET /matches/:id/lineups',
   'GET /matches/:id/penalties',
+  // What the TVs say of the two sides of a final: the bout's own gate, and nothing of a profile the
+  // public may not open (ruling 1826).
+  'GET /matches/:id/presentation',
   // A bout's protests, read as its cards are: a hidden bout answers [] (0276).
   'GET /matches/:id/protests',
   'GET /matches/:id/summary',

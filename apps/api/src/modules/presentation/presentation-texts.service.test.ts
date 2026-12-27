@@ -11,6 +11,7 @@ import {
   type SupabaseRow,
   writesTo,
 } from '../../common/testing/supabase-chain';
+import { ANNA, HIDDEN, KNOWN_PROFILES, profile } from './presentation-content.fixtures';
 import { PresentationTextsService } from './presentation-texts.service';
 
 /** The organiser's list of the small texts, and what each of its three presses writes (ruling 1825). */
@@ -35,7 +36,7 @@ const person = (over: SupabaseRow = {}) => ({
   presentation_text: null,
   presentation_text_hidden: false,
   clubs: { name: 'Lyon Longsword' },
-  global_persons: { presentation_text: 'Never late.' },
+  global_persons: profile(ANNA),
   ...over,
 });
 const entry = (id: string, over: SupabaseRow = {}): SupabaseRow => ({
@@ -49,6 +50,7 @@ const entry = (id: string, over: SupabaseRow = {}): SupabaseRow => ({
 
 function over(tournaments: SupabaseRow[], registrations: SupabaseRow[]) {
   const db = mockSupabase({
+    ...KNOWN_PROFILES,
     tournaments: { rows: tournaments },
     registrations: { rows: registrations },
   });
@@ -81,8 +83,16 @@ describe('the list: one row a Fighter', () => {
     // Read page after page: the same select each time.
     expect([...new Set(selectsFor(db.from, 'registrations'))]).toEqual([
       'id, tournament_id, person_id, persons!inner(given_name, family_name, presentation_text, ' +
-        'presentation_text_hidden, clubs(name), global_persons(presentation_text))',
+        'presentation_text_hidden, clubs(name), global_persons(id, presentation_text, deleted_at, ' +
+        'merged_into_id, account_deleted_at))',
     ]);
+  });
+
+  it('asks who may be known of the profiles with a text alone', async () => {
+    const silent = person({ global_persons: profile('gp-silent', { presentation_text: null }) });
+    const { db, service } = over([LONGSWORD], [entry('anna'), entry('2', { persons: silent })]);
+    await service.list(EVENT);
+    expect(filtersFor(db.from, 'global_persons', 'in')).toEqual([['id', [ANNA]]]);
   });
 
   it.each([
@@ -96,6 +106,20 @@ describe('the list: one row a Fighter', () => {
       null,
     ],
     ['no profile at all', { global_persons: null }, 'profile', null],
+    // The TV says nothing of a profile the public cannot open, so the list promises nothing of it.
+    ['a profile hidden from the public', { global_persons: profile(HIDDEN) }, 'profile', null],
+    [
+      'an erased profile',
+      { global_persons: profile(ANNA, { account_deleted_at: '2026-12-01T00:00:00Z' }) },
+      'profile',
+      null,
+    ],
+    [
+      'a hidden profile, and the organiser’s text',
+      { global_persons: profile(HIDDEN), presentation_text: 'Champion 2025.' },
+      'event',
+      'Champion 2025.',
+    ],
   ] as const)('%s', async (_name, held, source, shown) => {
     const [row] = await list([LONGSWORD], [entry('anna', { persons: person(held) })]);
     expect(row!.source).toBe(source);
@@ -160,6 +184,12 @@ describe('the list: whose bouts can be presented', () => {
     const { db, service } = over([{ ...LONGSWORD, presentation_from: 'off' }], []);
     expect(await service.list(EVENT)).toEqual([]);
     expect(queriedTables(db.from)).toEqual(['tournaments']);
+  });
+
+  it('nor is a lost read of who may be known: read as nobody, it would hide a text', async () => {
+    const { db, service } = over([LONGSWORD], [entry('anna')]);
+    failCall(db.from, { table: 'global_persons', verb: 'select' });
+    await expect(service.list(EVENT)).rejects.toThrow('profile read failed');
   });
 
   it.each(['tournaments', 'registrations'])(

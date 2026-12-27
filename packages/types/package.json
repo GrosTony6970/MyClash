@@ -78,6 +78,10 @@
       "types": "./dist/medal-proposals.d.ts",
       "default": "./dist/medal-proposals.js"
     },
+    "./medal-count": {
+      "types": "./dist/medal-count.d.ts",
+      "default": "./dist/medal-count.js"
+    },
     "./merge-clash": {
       "types": "./dist/merge-clash.d.ts",
       "default": "./dist/merge-clash.js"

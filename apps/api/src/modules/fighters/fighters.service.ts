@@ -788,7 +788,7 @@ export class FightersService {
         await this.getFighterClubLinks(String(row['id'])),
       ),
       weapons: await this.getFighterWeaponLinks(String(row['id'])),
-      medals: await this.getFighterMedalLinks(String(row['id'])),
+      medals: await this.manualMedalsOf(String(row['id'])),
     };
   }
 
@@ -1361,7 +1361,7 @@ export class FightersService {
       weapons: await this.noneIfUnread(this.getFighterWeaponLinks(id)),
       // Manual/imported podiums are publicly readable (RLS grants SELECT); surface
       // them by slug so the shared stats panel shows the same medals as /me.
-      medals: await this.noneIfUnread(this.getFighterMedalLinks(id)),
+      medals: await this.noneIfUnread(this.manualMedalsOf(id)),
       // Live + recent completed matches for the profile's "recent results" strip.
       recentMatches: await this.getRecentMatchesForProfile(id),
     };
@@ -1521,7 +1521,8 @@ export class FightersService {
     return data ?? [];
   }
 
-  private async getFighterMedalLinks(fighterId: string): Promise<Row[]> {
+  /** The medals written on the profile. Who may open the profile is the caller's question. */
+  async manualMedalsOf(fighterId: string): Promise<Array<Row & { rank: number }>> {
     const { data, error } = await this.supabase.service
       .from('fighter_manual_medals')
       .select('competition, year, rank, weapon')

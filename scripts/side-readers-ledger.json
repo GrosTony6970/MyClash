@@ -401,6 +401,16 @@
       "hits": 1,
       "why": "hands the ruleset each entrant and each side and winner by side key (`seatKey`, `boutSideKeys`, `sideKey`)"
     },
+    "apps/api/src/modules/presentation/presentation-content.service.ts": {
+      "verdict": "individual-only",
+      "hits": 7,
+      "why": "what the big screen says of two Fighters: the Person, the career and the rating come through each side's Registration; a team side has none, and the answer is 'nothing to show' before any number is read (ruling 1827 gives a team its answer, in a slice of its own). `presentableInputOf` asks both kinds of each side through `sidesOf`"
+    },
+    "apps/api/src/modules/presentation/presentation-content.ts": {
+      "verdict": "side-key",
+      "hits": 4,
+      "why": "`boutsWonIn` keys each side and the winner of a bout with `sideKey`, a Registration or a team, and the engine names the outcome"
+    },
     "apps/api/src/modules/presentation/presentation-step.service.ts": {
       "verdict": "side-key",
       "hits": 2,
