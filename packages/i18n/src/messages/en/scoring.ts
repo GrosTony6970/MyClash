@@ -493,7 +493,7 @@ export const scoring = {
       'The Event is over: your correction was sent for review. The exchange stays until it is approved.',
     swapColor: 'Swap fighter color',
     swapWaitsForHits:
-      'The colours were not swapped: this tablet still holds a hit of this bout that the server does not have. Wait until it is sent, or settle it in Review.',
+      'The colours were not swapped: this tablet still holds a hit or a lost duel of this bout that the server does not have. Wait until it is sent, or settle it in Review.',
     swapSide: 'Swap fighter side',
     resetMatch: 'Reset match',
     adjustSeconds: 'Seconds to adjust',

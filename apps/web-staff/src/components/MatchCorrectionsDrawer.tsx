@@ -34,7 +34,7 @@ import { ForfeitPanel } from './ForfeitPanel';
 import type { ForfeitAsks } from '@myclash/types/forfeit-rules';
 import { padRequest } from '../offline/drill-request';
 import { voidKeptLineups } from '../offline/kept-lineups';
-import { holdsUnsentHit } from '../offline/unsent-hits';
+import { swapColoursWhenSent } from '../offline/colour-swap';
 import { postCorrection } from '../lib/correction-post';
 import { RESET_PHRASE } from '../lib/reset-phrase';
 import { ResetMatchZone } from './ResetMatchZone';
@@ -197,11 +197,17 @@ export function MatchCorrectionsDrawer({
 
   /** The server moves each hit it holds with its Fighter: one still on the tablet would not follow. */
   async function swapColours() {
-    if (await holdsUnsentHit(matchId)) {
-      setError(t('scoring.corrections.swapWaitsForHits'));
-      return;
+    // Before the first wait: a second tap would swap back.
+    setBusy(true);
+    setError(null);
+    const send = () => post(`/api/v1/matches/${matchId}/swap-fighter-color`);
+    try {
+      const answer = await swapColoursWhenSent(matchId, send);
+      if (answer === 'waits') setError(t('scoring.corrections.swapWaitsForHits'));
+    } catch {
+      setError(t('scoring.corrections.actionFailed'));
     }
-    await post(`/api/v1/matches/${matchId}/swap-fighter-color`);
+    setBusy(false);
   }
 
   async function editAsNoExchange(exchangeId: string) {

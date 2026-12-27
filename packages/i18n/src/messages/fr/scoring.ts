@@ -466,7 +466,7 @@ export const scoring = {
       'L’événement est terminé : votre correction est envoyée pour validation. L’échange reste affiché tant qu’elle n’est pas approuvée.',
     swapColor: 'Inverser les couleurs',
     swapWaitsForHits:
-      'Les couleurs n’ont pas été inversées : cette tablette garde encore une touche de cet assaut que le serveur n’a pas. Attendez son envoi, ou réglez-la dans « Examiner ».',
+      'Les couleurs n’ont pas été inversées : cette tablette garde encore une touche ou un duel perdu de cet assaut que le serveur n’a pas. Attendez l’envoi, ou réglez la saisie dans « Examiner ».',
     swapSide: 'Inverser les côtés',
     resetMatch: 'Réinitialiser le match',
     adjustSeconds: 'Secondes à ajuster',
