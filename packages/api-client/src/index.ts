@@ -28,6 +28,7 @@ export {
   isArchivedEventRefusal,
 } from './failure-message';
 export { fetchMe, ME_PATH } from './me';
+export { acceptLegal, onLegalAccepted, readPendingLegal } from './legal';
 export { fetchRenewingLogin, renewLogin } from './renew-login';
 export { finishSignOut, isSignOutHeard, leaveLogin, type SignOutEnd } from './sign-out';
 export { owedSignOut, oweSignOut, settleSignOut, type LoginKind } from './owed-note';

@@ -1480,7 +1480,7 @@ export class AuthService {
   ): Promise<{ pending: LegalDocumentKind[] }> {
     const user = await this.requireUser(request);
     const versions = this.legal.assertCurrent(accepted);
-    await this.legal.recordForUser(user.id, versions, {
+    await this.legal.acceptForUser(user.id, versions, {
       ip: request.ip ?? null,
       userAgent:
         typeof request.headers['user-agent'] === 'string' ? request.headers['user-agent'] : null,

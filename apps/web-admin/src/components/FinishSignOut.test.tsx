@@ -181,10 +181,4 @@ describe('the wiring of the app', () => {
       /<FinishSignOut>\s+<ToastProvider>\s+<RuntimeBanner \/>\s+<LegalUpdateBanner \/>\s+\{children\}/,
     );
   });
-
-  it('the terms banner ends its read of the login with the page', () => {
-    const banner = read('app/_components/LegalUpdateBanner.tsx');
-    expect(banner).toContain('signal: controller.signal');
-    expect(banner).toContain('return () => controller.abort();');
-  });
 });

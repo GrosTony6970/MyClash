@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { LEGAL_DOCUMENT_KINDS, type LegalDocumentKind } from '@myclash/types';
+import { acceptLegal, onLegalAccepted } from '@myclash/api-client';
 import { localeToBcp47 } from '@myclash/time';
 import { useI18n } from '@myclash/next-i18n/client';
 import { currentLegalVersionFields, getLegalUrl } from '@/lib/legal-url';
@@ -33,6 +34,7 @@ export function LegalSection({ apiUrl }: { apiUrl: string }) {
   const [data, setData] = useState<LegalStatus | null>(null);
   const [status, setStatus] = useState<Status>('loading');
   const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<'stale' | 'failed' | null>(null);
 
   // Inline rather than a `useCallback` the effect calls: the
   // `react-hooks/set-state-in-effect` rule (error, max-warnings 0) flags an
@@ -65,25 +67,14 @@ export function LegalSection({ apiUrl }: { apiUrl: string }) {
     }
   }, [apiUrl]);
 
+  // Hears its own button and the banner's.
+  useEffect(() => onLegalAccepted(() => void reload()), [reload]);
+
   async function acceptCurrent() {
     setBusy(true);
-    try {
-      const res = await fetch(`${apiUrl}/api/v1/me/legal`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(currentLegalVersionFields()),
-      });
-      // A 400 means this bundle is older than what is published — reloading is
-      // the only honest fix, since we cannot accept text we did not display.
-      if (!res.ok) {
-        window.location.reload();
-        return;
-      }
-      await reload();
-    } finally {
-      setBusy(false);
-    }
+    const end = await acceptLegal(apiUrl, currentLegalVersionFields());
+    setProblem(end === 'saved' ? null : end);
+    setBusy(false);
   }
 
   function formatDate(iso: string): string {
@@ -154,6 +145,11 @@ export function LegalSection({ apiUrl }: { apiUrl: string }) {
             >
               {busy ? t('legal.banner.accepting') : t('legal.settings.acceptCurrent')}
             </button>
+          )}
+          {problem && (
+            <p role="alert" className="mt-2 text-sm text-danger">
+              {problem === 'stale' ? t('legal.accept.stale') : t('legal.banner.saveError')}
+            </p>
           )}
         </>
       )}

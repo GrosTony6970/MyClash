@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { BadRequestException } from '@nestjs/common';
 import { LEGAL_POLICIES } from '@myclash/types';
+import { OwnWordsError } from '../../common/log-reason';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { LegalAcceptanceService } from './legal-acceptance.service';
 
 const insertMock = vi.fn();
@@ -94,6 +96,21 @@ describe('LegalAcceptanceService', () => {
     it('does not throw when the insert fails — the account already exists', async () => {
       insertMock.mockResolvedValue({ error: { message: 'boom' } });
       await expect(service.recordForUser('user-1', CURRENT)).resolves.toBeUndefined();
+    });
+  });
+
+  describe('acceptForUser', () => {
+    it('writes the same rows as a signup', async () => {
+      await service.acceptForUser('user-1', CURRENT, { ip: '203.0.113.4' });
+      const rows = insertMock.mock.calls[0]?.[0] as Array<Record<string, unknown>>;
+      expect(rows.map((r) => r['document_kind']).sort()).toEqual(['privacy', 'terms']);
+      expect(rows[0]).toMatchObject({ user_id: 'user-1', ip: '203.0.113.4' });
+    });
+
+    it('a failed insert is a fault: an unrecorded consent must not read as given', async () => {
+      quietFailedCalls();
+      insertMock.mockResolvedValue({ error: { message: 'boom' } });
+      await expect(service.acceptForUser('user-1', CURRENT)).rejects.toBeInstanceOf(OwnWordsError);
     });
   });
 

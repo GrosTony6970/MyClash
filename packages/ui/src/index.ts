@@ -339,6 +339,8 @@ export type {
 
 export { LegalFooter } from './components/LegalFooter';
 export type { LegalFooterProps, LegalFooterLink } from './components/LegalFooter';
+export { LegalUpdateBanner } from './components/LegalUpdateBanner';
+export type { LegalUpdateBannerProps } from './components/LegalUpdateBanner';
 export { InstallAppButton } from './components/InstallAppButton';
 export type { InstallAppButtonProps } from './components/InstallAppButton';
 export { InstallOfferCapture } from './components/InstallOfferCapture';

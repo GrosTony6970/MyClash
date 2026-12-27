@@ -4,7 +4,7 @@
 
 /** The groups of words every page of the organiser site loads. */
 export const ADMIN_CORE_WORDS =
-  'actions auth.login common common.apiFailure common.bracket common.csvExport common.leaveGuard common.passwordRules common.pointDistribution common.programme common.round common.rulesChange common.scan common.simulatedTime common.standings common.standingsCut common.status common.unknownName legal legal.banner metadata navigation offline organizer.teams.composition scoring.boutFlow scoring.clock scoring.freshness scoring.lice scoring.liveMatch scoring.onPiste scoring.pad scoring.penalties scoring.rounds scoring.scoreboard statusHelp statusHelp.clock statusHelp.event statusHelp.fields statusHelp.match statusHelp.organization statusHelp.phaseVisibility statusHelp.registration statusHelp.review statusHelp.ruleset statusHelp.tournament statusHelp.workshop tv';
+  'actions auth.login common common.apiFailure common.bracket common.csvExport common.leaveGuard common.passwordRules common.pointDistribution common.programme common.round common.rulesChange common.scan common.simulatedTime common.standings common.standingsCut common.status common.unknownName legal legal.accept legal.banner metadata navigation offline organizer.teams.composition scoring.boutFlow scoring.clock scoring.freshness scoring.lice scoring.liveMatch scoring.onPiste scoring.pad scoring.penalties scoring.rounds scoring.scoreboard statusHelp statusHelp.clock statusHelp.event statusHelp.fields statusHelp.match statusHelp.organization statusHelp.phaseVisibility statusHelp.registration statusHelp.review statusHelp.ruleset statusHelp.tournament statusHelp.workshop tv';
 
 /** The groups each page loads on top of them, by route. */
 export const ADMIN_ROUTE_WORDS: Readonly<Record<string, string>> = {
@@ -95,17 +95,17 @@ export const ADMIN_ROUTE_WORDS: Readonly<Record<string, string>> = {
   '/admin/weapons':
     'admin.common admin.fieldNames admin.notifications admin.reviewQueue admin.shell admin.weapons admin.workspaceSwitcher',
   '/auth/choose-password':
-    'admin.common app auth.choosePassword auth.oauth auth.resetPassword auth.signup legal.accept',
-  '/auth/oauth/callback': 'admin.common auth.oauth auth.signup legal.accept',
+    'admin.common app auth.choosePassword auth.oauth auth.resetPassword auth.signup',
+  '/auth/oauth/callback': 'admin.common auth.oauth auth.signup',
   '/dashboard': 'admin.dashboard',
   '/display/[matchId]': '',
   '/display/wall/[eventId]': 'organizer.live',
   '/leagues': 'admin.common leagueWorkspace leagueWorkspace.list organizer.leagues organizer.shell',
   '/leagues/[leagueId]':
     'admin.adminLeagues admin.adminRulesetsReview admin.leagues admin.rulesets leagueWorkspace organizer.leagues organizer.shell organizer.teams organizer.tournaments',
-  '/login': 'admin.common app auth.oauth auth.signup legal.accept',
+  '/login': 'admin.common app auth.oauth auth.signup',
   '/org/[slug]':
-    'admin.common admin.shell admin.workspaceSwitcher auth.oauth auth.signup legal.accept organizer.archive organizer.clockReport organizer.dashboard organizer.debrief organizer.eventHub organizer.events organizer.shell organizer.startOfDay',
+    'admin.common admin.shell admin.workspaceSwitcher auth.oauth auth.signup organizer.archive organizer.clockReport organizer.dashboard organizer.debrief organizer.eventHub organizer.events organizer.shell organizer.startOfDay',
   '/org/[slug]/events':
     'admin.common admin.shell admin.workspaceSwitcher common.country organizer.archive organizer.clockReport organizer.dashboard organizer.debrief organizer.deletionRequest organizer.eventHub organizer.events organizer.fieldNames organizer.newEvent organizer.shell organizer.startOfDay organizer.venues',
   '/org/[slug]/events/[eventId]':
@@ -209,6 +209,6 @@ export const ADMIN_ROUTE_WORDS: Readonly<Record<string, string>> = {
   '/org/[slug]/venues':
     'admin.common admin.leagues admin.shell admin.workspaceSwitcher organizer.archive organizer.clockReport organizer.debrief organizer.eventHub organizer.fieldNames organizer.shell organizer.startOfDay organizer.venues',
   '/reset-password': 'app auth.resetPassword auth.signup',
-  '/signup': 'admin.common app auth.oauth auth.signup legal.accept',
-  '/signup/oauth/callback': 'admin.common auth.oauth auth.signup legal.accept',
+  '/signup': 'admin.common app auth.oauth auth.signup',
+  '/signup/oauth/callback': 'admin.common auth.oauth auth.signup',
 };

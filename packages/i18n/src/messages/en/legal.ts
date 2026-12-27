@@ -14,8 +14,11 @@ export const legal = {
   guestNotice: 'By continuing you agree to the {terms} and the {privacy}.',
   banner: {
     title: 'Our terms have been updated',
-    body: 'Please review and accept the current version to keep using MyClash.',
-    review: 'Review and accept',
+    body: 'Open each changed text to read it. You can then accept.',
+    readTerms: 'Read the Terms of Service',
+    readPrivacy: 'Read the Privacy Policy',
+    accept: 'I have read and accept',
+    saveError: 'Your acceptance was not saved. Try again.',
     accepting: 'Saving…',
     dismiss: 'Later',
   },

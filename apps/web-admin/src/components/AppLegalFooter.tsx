@@ -17,6 +17,10 @@ import { getLegalUrl } from '../lib/legal-url';
  */
 const DISPLAY_ROUTE = /^\/display\/(?:wall\/)?[^/]+\/?$/;
 
+export function isDisplayRoute(path: string | null): boolean {
+  return path !== null && DISPLAY_ROUTE.test(path);
+}
+
 /**
  * The routes whose shell has a sidebar: `SuperAdminShell` (`/admin`) and
  * `OrganizerAdminShell` (`/org/[slug]`). Those shells render the links under
@@ -42,7 +46,7 @@ export function AppLegalFooter({
   const path = usePathname();
   const { t, locale } = useI18n();
 
-  if (placement === 'page' && path && (DISPLAY_ROUTE.test(path) || hasSidebarShell(path))) {
+  if (placement === 'page' && (isDisplayRoute(path) || hasSidebarShell(path))) {
     return null;
   }
 
