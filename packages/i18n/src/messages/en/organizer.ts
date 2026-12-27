@@ -1527,8 +1527,8 @@ export const organizer = {
       levelMoveStepDown: 'Move down',
       levelLastStepMustBeTerminal:
         'The last step must be Record a draw or Sudden death. A chain ending in extra time can come back level for ever, so the bout could never be finished.',
-      levelNothingAfterDraw:
-        'Record a draw ends the bout: a step after it is never played. Move it to the end.',
+      levelStepNeverPlayed:
+        'A step after Record a draw or Sudden death is never played: both end the bout. Put it before them, or remove it.',
       levelNoDrawInBracket:
         'A bracket bout needs a winner: after a draw, nobody goes on to the next round. Choose Sudden death.',
       levelStepDrawHint: 'The bout is over and counts as a draw for both fighters.',

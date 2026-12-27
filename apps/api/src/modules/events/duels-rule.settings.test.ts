@@ -62,11 +62,11 @@ describe('a save of a series of duels', () => {
     [
       'a step after a draw',
       { pool: [{ kind: 'draw' }, { kind: 'sudden_death' }] },
-      'level_step_after_draw',
+      'level_step_never_played',
     ],
     ['a draw in the bracket', { bracket: [{ kind: 'draw' }] }, 'level_bracket_draw'],
     ['a draw in the finals', { finals: [{ kind: 'draw' }] }, 'level_bracket_draw'],
-  ])('refuses %s, on a Tournament with no duels', (_what, levelAtTime, code) => {
+  ])('refuses %s, on a Tournament of either kind', (_what, levelAtTime, code) => {
     for (const entrant of ['individual', 'team'] as const) {
       const { status, body } = refusalOf(() => save(entrant, { levelAtTime }));
       expect(status).toBe(400);
@@ -74,9 +74,10 @@ describe('a save of a series of duels', () => {
     }
   });
 
-  it('takes a bracket duel that ends in a draw: an extra duel decides the bout', () => {
+  // Ruling 1241: the extra duel is played as a single bracket bout is, to extra time and sudden death.
+  it('refuses a draw in the bracket of a series of duels too: its extra duel could end level', () => {
     const sent = { teamDuels: DUELS, levelAtTime: { bracket: [{ kind: 'draw' }] } };
-    expect(save('team', sent)['matchFormat']).toMatchObject(sent);
+    expect(refusalOf(() => save('team', sent)).body).toMatchObject({ code: 'level_bracket_draw' });
   });
 
   it('refuses best-of above 1 in a phase beside duels (`duels_with_best_of`)', () => {

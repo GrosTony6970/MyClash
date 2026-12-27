@@ -149,8 +149,8 @@ describe('rulesChangeRefusal', () => {
     expect(rulesChangeRefusal(refused(400, 'level_bracket_draw'), english)).toMatch(
       /^A bracket bout needs a winner/,
     );
-    expect(rulesChangeRefusal(refused(400, 'level_step_after_draw'), french)).toMatch(
-      /^Enregistrer un nul termine/,
+    expect(rulesChangeRefusal(refused(400, 'level_step_never_played'), french)).toMatch(
+      /^Une étape placée après/,
     );
   });
 

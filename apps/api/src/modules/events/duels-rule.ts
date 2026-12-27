@@ -6,11 +6,6 @@
  */
 import { BadRequestException } from '@nestjs/common';
 import { TeamDuelsSchema } from '@myclash/rulesets';
-import {
-  levelChainsFault,
-  type LevelChainFault,
-  type LevelChainsFormat,
-} from '@myclash/types/level-chains';
 import { duelsRefusal, type DuelsFormat, type DuelsRefusal } from '@myclash/types/team-duels';
 import { changedSinceRead } from './audited-rules-write';
 import { objectOr } from './swap-rule';
@@ -26,21 +21,6 @@ export function assertDuelsPlayable(format: DuelsFormat, entrant: EntrantKind): 
   const refusal = duelsRefusal(format, entrant);
   if (!refusal) return;
   throw new BadRequestException({ code: refusal.code, message: REFUSED[refusal.code] });
-}
-
-const LEVEL_REFUSED: Record<LevelChainFault, string> = {
-  ends_in_extra_time: 'The last step of a level bout must be a draw or sudden death.',
-  level_step_after_draw: 'A draw ends the bout: no step can come after it.',
-  level_bracket_draw: 'A bracket bout needs a winner: its level steps cannot record a draw.',
-};
-
-/**
- * Throws 400, named by the fault, when a level-at-time chain of `format` cannot be played. Asked on
- * the merged format, with its series of duels: only there may a bracket's chain record a draw.
- */
-export function assertLevelChainsPlayable(format: LevelChainsFormat): void {
-  const code = levelChainsFault(format);
-  if (code) throw new BadRequestException({ code, message: LEVEL_REFUSED[code] });
 }
 
 /**

@@ -148,6 +148,7 @@ const LIST_REFUSALS: ReadonlyMap<string, string> = new Map([
   ['bracket_changed_meanwhile', 'organizer.aiAssistant.bracketChangedMeanwhile'],
   ['bracket_exists', 'organizer.aiAssistant.bracketExists'],
   ['format_damaged', FORMAT_DAMAGED],
+  ['pool_size_below_two', 'organizer.pools.rounds.refusal.pool_size_below_two'],
   ['round_already_drawn', 'organizer.aiAssistant.roundAlreadyDrawn'],
   ['round_changed_meanwhile', 'organizer.aiAssistant.roundChangedMeanwhile'],
   ['round_not_over', 'organizer.aiAssistant.roundNotOver'],

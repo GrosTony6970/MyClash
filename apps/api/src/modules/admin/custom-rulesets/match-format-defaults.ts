@@ -11,6 +11,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { MatchFormatConfigSchema, normalizeMatchFormatConfig } from '@myclash/rulesets';
 import { inEngineWords } from '../../events/tournament-config';
+import { assertLevelChainsPlayable } from '../../events/level-rule';
 import { assertSwapRulePlayable } from '../../events/swap-rule';
 
 // Duels are set on the Tournament, never held by a club ruleset (slice 6 plan, call 21; ruling
@@ -44,7 +45,8 @@ function unknownKeys(format: Record<string, unknown>): string[] {
 
 /**
  * The format to store: null for none, else the author's own keys as sent. A 400 otherwise, and for
- * a swap rule the rest of the format cannot play: a club ruleset serves team Tournaments too.
+ * a swap rule the rest of the format cannot play (a club ruleset serves team Tournaments too), or a
+ * level-at-time chain that no bout can.
  */
 export function validateMatchFormatDefaults(raw: unknown): Record<string, unknown> | null {
   if (raw === null || raw === undefined) return null;
@@ -56,7 +58,9 @@ export function validateMatchFormatDefaults(raw: unknown): Record<string, unknow
   if (unknown.length > 0) {
     throw new BadRequestException(`Unknown match format setting: ${unknown.join(', ')}`);
   }
-  assertSwapRulePlayable(inEngineWords(() => normalizeMatchFormatConfig(format)));
+  const whole = inEngineWords(() => normalizeMatchFormatConfig(format));
+  assertSwapRulePlayable(whole);
+  assertLevelChainsPlayable(whole);
   return format;
 }
 

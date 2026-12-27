@@ -1520,8 +1520,8 @@ export const organizer = {
       levelMoveStepDown: 'Descendre',
       levelLastStepMustBeTerminal:
         'La dernière étape doit être Enregistrer un nul ou Mort subite. Une suite qui se termine par une prolongation peut revenir à égalité indéfiniment : l’assaut ne pourrait jamais se terminer.',
-      levelNothingAfterDraw:
-        'Enregistrer un nul termine l’assaut : une étape placée après ne sert jamais. Mettez-le à la fin.',
+      levelStepNeverPlayed:
+        'Une étape placée après Enregistrer un nul ou Mort subite ne sert jamais : les deux terminent l’assaut. Placez-la avant, ou retirez-la.',
       levelNoDrawInBracket:
         'Un assaut de tableau doit avoir un vainqueur : après un nul, personne ne passe au tour suivant. Choisissez Mort subite.',
       levelStepDrawHint: 'L’assaut est terminé et compte comme un nul pour les deux tireurs.',

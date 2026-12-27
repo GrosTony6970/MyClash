@@ -153,6 +153,23 @@ describe('a match format holding a swap rule', () => {
   });
 });
 
+/** A new Tournament copies its ruleset's format unread: a chain no bout can play stops here. */
+describe('a match format with a level chain that cannot be played', () => {
+  const inBracket = { levelAtTime: { bracket: [{ kind: 'draw' }] } };
+  it.each([
+    ['a club formula', { matchFormatDefaults: inBracket }, 'level_bracket_draw'],
+    ['a TF_v1 copy', { tfConfig: { matchFormat: inBracket } }, 'level_bracket_draw'],
+    [
+      'a Swiss chain with a step after a draw',
+      { matchFormatDefaults: { levelAtTime: { swiss: [{ kind: 'draw' }, { kind: 'draw' }] } } },
+      'level_step_never_played',
+    ],
+  ])('is refused by the update: %s', async (_name, body, code) => {
+    const answer = service.update('r1', body as never, 'actor');
+    await expect(answer).rejects.toMatchObject({ response: { code } });
+  });
+});
+
 /**
  * Duels are the Tournament's, never a club ruleset's (slice 6 plan, call 21): the organiser sets
  * them on the Tournament. Every club door answers the unknown-key 400 it gives any other key.

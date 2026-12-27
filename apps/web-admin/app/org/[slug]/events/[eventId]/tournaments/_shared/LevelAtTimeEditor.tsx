@@ -47,31 +47,26 @@ const PHASE_LABEL_KEYS: Array<{ key: LevelPhaseKey; labelKey: string }> = [
   { key: 'finals', labelKey: 'organizer.tournaments.settings.levelAtTimeFinals' },
 ];
 
-/** The default a newly added step starts as — terminal, so a chain stays valid. */
-const NEW_STEP: LevelStep = { kind: 'sudden_death' };
+/** What a newly added step starts as: the one kind that another step can follow. */
+const NEW_STEP: LevelStep = { kind: 'extra_time', seconds: 60 };
 
-/** A Pool bout may end level; a bracket or medal bout only as one duel of a series. */
-const mayDrawIn = (key: LevelPhaseKey, bracketMayDraw: boolean) => key === 'pool' || bracketMayDraw;
+/** A Pool bout may end level; a bracket or medal bout needs a winner. */
+const mayDrawIn = (key: LevelPhaseKey) => key === 'pool';
 
 /**
  * Can every chain be played? The API refuses one that cannot (`levelChainFault`, the one owner).
  * Asked here as well, to hold the save: an organiser who has just built one is told in place.
  */
-export function levelChainsAreValid(chains: LevelAtTimeChains, bracketMayDraw: boolean): boolean {
-  return PHASE_LABEL_KEYS.every(
-    ({ key }) => levelChainFault(chains[key], mayDrawIn(key, bracketMayDraw)) === null,
-  );
+export function levelChainsAreValid(chains: LevelAtTimeChains): boolean {
+  return PHASE_LABEL_KEYS.every(({ key }) => levelChainFault(chains[key], mayDrawIn(key)) === null);
 }
 
 export function LevelAtTimeEditor({
   value,
-  bracketMayDraw,
   onChange,
   t,
 }: {
   value: LevelAtTimeChains;
-  /** `bracketMayDraw` of the format: a series of duels. */
-  bracketMayDraw: boolean;
   onChange: (next: LevelAtTimeChains) => void;
   t: Translate;
 }) {
@@ -92,7 +87,7 @@ export function LevelAtTimeEditor({
             key={key}
             label={t(labelKey)}
             steps={value[key]}
-            mayDraw={mayDrawIn(key, bracketMayDraw)}
+            mayDraw={mayDrawIn(key)}
             onChange={(steps) => setPhase(key, steps)}
             t={t}
           />
@@ -110,9 +105,9 @@ interface PhaseChainProps {
   t: Translate;
 }
 
-/** A draw ends the bout, so a new step goes before it. */
+/** The last step ends the bout, so a new one goes before it; after a chain that ends in extra time. */
 function withNewStep(steps: LevelStep[]): LevelStep[] {
-  const at = steps[steps.length - 1]?.kind === 'draw' ? steps.length - 1 : steps.length;
+  const at = steps[steps.length - 1]?.kind === 'extra_time' ? steps.length : steps.length - 1;
   return [...steps.slice(0, at), NEW_STEP, ...steps.slice(at)];
 }
 

@@ -14,6 +14,7 @@ import {
  */
 const DRAW = { kind: 'draw' } as const;
 const SUDDEN = { kind: 'sudden_death' } as const;
+const EXTRA = { kind: 'extra_time', seconds: 60 } as const;
 const CHAINS: LevelAtTimeChains = { pool: [DRAW], bracket: [SUDDEN], finals: [SUDDEN] };
 
 let root: Root;
@@ -23,17 +24,12 @@ afterEach(async () => {
   document.body.innerHTML = '';
 });
 
-async function show(value: LevelAtTimeChains, bracketMayDraw = false) {
+async function show(value: LevelAtTimeChains) {
   function Host() {
     const [state, setState] = useState(value);
     chains = state;
     return (
-      <LevelAtTimeEditor
-        value={state}
-        bracketMayDraw={bracketMayDraw}
-        onChange={setState}
-        t={(key) => key.split('.').at(-1)!}
-      />
+      <LevelAtTimeEditor value={state} onChange={setState} t={(key) => key.split('.').at(-1)!} />
     );
   }
   const host = document.body.appendChild(document.createElement('div'));
@@ -51,36 +47,34 @@ const press = async (label: string, index = 0) => {
 };
 
 describe('the level-at-time editor', () => {
-  it('puts a new step before the draw that ends the bout', async () => {
+  it('puts a new step, extra time, before the one that ends the bout', async () => {
     await show(CHAINS);
     await press('+ levelAddStep');
-    expect(chains.pool).toEqual([SUDDEN, DRAW]);
-    expect(levelChainsAreValid(chains, false)).toBe(true);
+    expect(chains.pool).toEqual([EXTRA, DRAW]);
+    await press('+ levelAddStep', 1);
+    expect(chains.bracket).toEqual([EXTRA, SUDDEN]);
+    expect(levelChainsAreValid(chains)).toBe(true);
   });
 
   it('says so when a step is moved under the draw, and holds the save', async () => {
-    await show({ ...CHAINS, pool: [SUDDEN, DRAW] });
+    await show({ ...CHAINS, pool: [EXTRA, DRAW] });
     await press('levelMoveStepDown');
-    expect(chains.pool).toEqual([DRAW, SUDDEN]);
-    expect(document.body.textContent).toContain('levelNothingAfterDraw');
-    expect(levelChainsAreValid(chains, false)).toBe(false);
+    expect(chains.pool).toEqual([DRAW, EXTRA]);
+    expect(document.body.textContent).toContain('levelStepNeverPlayed');
+    expect(levelChainsAreValid(chains)).toBe(false);
   });
 
-  it('offers no draw for the bracket and the finals, but in a series of duels', async () => {
+  it('offers no draw for the bracket and the finals', async () => {
     await show(CHAINS);
     expect(offered('levelAtTimePool')).toContain('draw');
     expect(offered('levelAtTimeBracket')).not.toContain('draw');
     expect(offered('levelAtTimeFinals')).not.toContain('draw');
-    await act(async () => root.unmount());
-    await show(CHAINS, true);
-    expect(offered('levelAtTimeBracket')).toContain('draw');
   });
 
   it('shows a draw stored for the bracket as it is, and says what is wrong', async () => {
     await show({ ...CHAINS, bracket: [DRAW] });
     expect(box('levelAtTimeBracket').value).toBe('draw');
     expect(document.body.textContent).toContain('levelNoDrawInBracket');
-    expect(levelChainsAreValid(chains, false)).toBe(false);
-    expect(levelChainsAreValid(chains, true)).toBe(true);
+    expect(levelChainsAreValid(chains)).toBe(false);
   });
 });

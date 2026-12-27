@@ -97,7 +97,7 @@ export function duelsRefusalMessage(
  */
 const LEVEL_FAULT_KEY: Record<LevelChainFault, string> = {
   ends_in_extra_time: 'organizer.tournaments.settings.levelLastStepMustBeTerminal',
-  level_step_after_draw: 'organizer.tournaments.settings.levelNothingAfterDraw',
+  level_step_never_played: 'organizer.tournaments.settings.levelStepNeverPlayed',
   level_bracket_draw: 'organizer.tournaments.settings.levelNoDrawInBracket',
 };
 export const levelFaultKey = (fault: LevelChainFault): string => LEVEL_FAULT_KEY[fault];

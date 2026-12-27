@@ -49,10 +49,7 @@ const venuesOn = (rules: SwapRules): boolean =>
 export function matchRulesHeld(rules: SwapRules): boolean {
   const { form } = rules;
   if (!form) return true;
-  return (
-    !levelChainsAreValid(form.levelAtTime, form.teamDuels !== null) ||
-    teamRulesHeld(rules, venuesOn(rules))
-  );
+  return !levelChainsAreValid(form.levelAtTime) || teamRulesHeld(rules, venuesOn(rules));
 }
 
 /** What every section reads: the form, what the ruleset starts from (none: no badge), a setter. */
@@ -110,7 +107,6 @@ export function MatchRulesFields({
       <DoublesSection {...part} />
       <LevelAtTimeEditor
         value={data.levelAtTime}
-        bracketMayDraw={data.teamDuels !== null}
         onChange={(levelAtTime) => part.set({ levelAtTime })}
         t={t}
       />

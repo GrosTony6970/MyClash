@@ -37,7 +37,8 @@ import {
   normalizeTournamentScoringConfig,
   validateTournamentRulesetConfig,
 } from './tournament-config';
-import { assertDuelsPlayable, assertLevelChainsPlayable, assertSeriesHeld } from './duels-rule';
+import { assertDuelsPlayable, assertSeriesHeld } from './duels-rule';
+import { assertLevelChainsPlayable } from './level-rule';
 import { assertSwapRulePlayable, objectOr } from './swap-rule';
 import type { EntrantKind } from './tournament-kind';
 
