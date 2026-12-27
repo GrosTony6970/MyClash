@@ -1,13 +1,17 @@
 // runtime-health.service.test.ts
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
+import { unreadable } from '../../common/log-reason';
 import { AdminRuntimeHealthService } from './runtime-health.service';
 import { DEFAULT_ALERT_SETTINGS } from './dto/runtime-health.dto';
 import { collectPhotoStorage } from './runtime-health/photo-storage-collector';
 
 const settingsService = { getSettings: async () => ({ ...DEFAULT_ALERT_SETTINGS }) } as never;
 
-function make(overrides: Partial<ConstructorParameters<typeof AdminRuntimeHealthService>[1]> = {}) {
-  return new AdminRuntimeHealthService(settingsService, {
+function make(
+  overrides: Partial<ConstructorParameters<typeof AdminRuntimeHealthService>[1]> = {},
+  settings: unknown = settingsService,
+) {
+  return new AdminRuntimeHealthService(settings as never, {
     collectDb: async () => ({
       maxConnections: 100,
       connectionsByState: { active: 8, idle: 31, idleInTransaction: 3, total: 42 },
@@ -71,6 +75,27 @@ describe('AdminRuntimeHealthService.collect', () => {
     expect(result.disk).toEqual({ status: 'unavailable', error: 'ops-runner unreachable' });
     expect(result.database.status).toBe('healthy');
     expect(result.overall).toBe('unavailable');
+  });
+
+  it('still answers when the alert settings cannot be read, by the default limits', async () => {
+    const getSettings = vi.fn().mockRejectedValue(unreadable('the read of x', {}));
+    const res = await make(
+      { collectDb: async () => Promise.reject(new Error('down')) },
+      {
+        getSettings,
+      },
+    ).collect();
+    expect(getSettings).toHaveBeenCalledOnce();
+    expect(res.database.status).toBe('unavailable');
+    expect(res.disk.status).toBe('healthy');
+  });
+
+  it('judges by the settings it is given, and reads none', async () => {
+    const getSettings = vi.fn();
+    const given = { ...DEFAULT_ALERT_SETTINGS, diskWarnPct: 50, diskCritPct: 60 };
+    const res = await make({}, { getSettings }).collect(given);
+    expect(res.disk.status).toBe('critical');
+    expect(getSettings).not.toHaveBeenCalled();
   });
 
   it('reports a healthy photo bucket with its name and response time', async () => {

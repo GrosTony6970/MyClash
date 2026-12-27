@@ -3239,6 +3239,7 @@ export const admin = {
       },
       settings: {
         title: "Paramètres d'alerte",
+        loadError: "Impossible de charger les paramètres d'alerte.",
         enabled: 'Alertes activées',
         recipients: 'E-mails destinataires (séparés par des virgules)',
         emailLevel: 'E-mail sur',

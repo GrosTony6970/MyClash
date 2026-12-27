@@ -7,6 +7,8 @@ import { WatcherPing } from './watcher-ping';
 
 interface DepsOptions {
   settings?: Partial<typeof DEFAULT_ALERT_SETTINGS>;
+  /** Is the database's API down? Asked at each read of the settings. */
+  settingsDown?: () => boolean;
   snapshot: Record<string, { status: string }>;
   state?: Record<string, unknown> | null;
   stopping?: () => boolean;
@@ -54,9 +56,13 @@ export function makeDeps(opts: DepsOptions) {
     set: async (k: string, v: string) => void store.set(k, v),
     del: async (k: string) => void store.delete(k),
   };
-  const mail = { sendNotification: vi.fn(async () => undefined) };
+  const mail = { sendNotification: vi.fn(async (_mail: { to: string }) => undefined) };
   const samples = { record: vi.fn(async () => true), prune: vi.fn(async () => 0) };
-  const collect = vi.fn(async () => ({ checkedAt: 'now', overall: 'healthy', ...opts.snapshot }));
+  const collect = vi.fn(async (_settings?: unknown) => ({
+    checkedAt: 'now',
+    overall: 'healthy',
+    ...opts.snapshot,
+  }));
   const { fire, pingFetch, wake, watcher } = agentWires(redis, opts);
   const signIns = { tick: vi.fn(async (_now: number) => 'nothing' as const) };
   const traffic = { tick: vi.fn(async (_now: number) => 'nothing' as const) };
@@ -64,11 +70,10 @@ export function makeDeps(opts: DepsOptions) {
     { add: async () => undefined } as never, // queue (onModuleInit not exercised here)
     { collect } as never,
     {
-      getSettings: async () => ({
-        ...DEFAULT_ALERT_SETTINGS,
-        recipientEmails: ['ops@x.io'],
-        ...opts.settings,
-      }),
+      getSettings: async () => {
+        if (opts.settingsDown?.()) throw new Error('the read of the settings: no code');
+        return { ...DEFAULT_ALERT_SETTINGS, recipientEmails: ['ops@x.io'], ...opts.settings };
+      },
     } as never,
     samples as never,
     mail as never,

@@ -2,7 +2,9 @@
 import { Injectable } from '@nestjs/common';
 import { RUNTIME_HEALTH_TIMEOUT } from '@myclash/types';
 import { BoundedCallTimeout } from '../../common/bounded-call';
+import { isFailedRead } from '../../common/database-failed';
 import type { RuntimeHealthAlertSettingsService } from './runtime-health-alert-settings.service';
+import { DEFAULT_ALERT_SETTINGS } from './dto/runtime-health.dto';
 import type {
   ContainersMetric,
   DbMetric,
@@ -71,8 +73,9 @@ export class AdminRuntimeHealthService {
     private readonly collectors: Collectors,
   ) {}
 
-  async collect(): Promise<RuntimeHealthResponseDto> {
-    const settings = await this.settingsService.getSettings();
+  /** `given`: the monitor's own reading of the settings, so one tick judges and emails by one set. */
+  async collect(given?: RuntimeHealthAlertSettings): Promise<RuntimeHealthResponseDto> {
+    const settings = given ?? (await this.limits());
     const [db, redis, queues, disk, photos, containerRows] = await Promise.allSettled([
       this.collectors.collectDb(),
       this.collectors.collectRedis(),
@@ -106,6 +109,19 @@ export class AdminRuntimeHealthService {
       photoStorage,
       containers,
     };
+  }
+
+  /**
+   * The limits the tiles are judged by. With the database out of reach they are the default ones: the
+   * page that says the database does not answer must still load. The failed read is in the log.
+   */
+  private async limits(): Promise<RuntimeHealthAlertSettings> {
+    try {
+      return await this.settingsService.getSettings();
+    } catch (err) {
+      if (!isFailedRead(err)) throw err;
+      return { ...DEFAULT_ALERT_SETTINGS };
+    }
   }
 
   private mapPhotoStorage(r: PromiseSettledResult<PhotoStorageReading>): PhotoStorageMetric {

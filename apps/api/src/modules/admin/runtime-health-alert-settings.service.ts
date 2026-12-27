@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
+import { databaseFailed } from '../../common/database-failed';
 import { SupabaseService } from '../supabase/supabase.service';
 import { DEFAULT_ALERT_SETTINGS, type RuntimeHealthAlertSettings } from './dto/runtime-health.dto';
 
@@ -25,8 +26,12 @@ interface SettingsRow {
 export class RuntimeHealthAlertSettingsService {
   constructor(private readonly supabase: SupabaseService) {}
 
+  /**
+   * The stored settings, or the defaults when nothing is stored yet. A read that failed is a fault,
+   * never the defaults: they have no recipient, and a save made over them would drop the stored ones.
+   */
   async getSettings(): Promise<RuntimeHealthAlertSettings> {
-    const { data } = await this.supabase.service
+    const { data, error } = await this.supabase.service
       .from('runtime_health_alert_settings')
       .select(
         'enabled, recipient_emails, email_level, check_interval_minutes, cooldown_minutes, ' +
@@ -35,6 +40,7 @@ export class RuntimeHealthAlertSettingsService {
       )
       .eq('setting_key', SETTING_KEY)
       .maybeSingle();
+    if (error) throw databaseFailed('the read of runtime_health_alert_settings', error);
     return mergeRow(data as SettingsRow | null);
   }
 
@@ -46,6 +52,7 @@ export class RuntimeHealthAlertSettingsService {
     const merged: RuntimeHealthAlertSettings = { ...current, ...patch };
     assertThresholdOrder(merged);
 
+    const updatedAt = new Date().toISOString();
     const { error } = await this.supabase.service.from('runtime_health_alert_settings').upsert(
       {
         setting_key: SETTING_KEY,
@@ -62,13 +69,14 @@ export class RuntimeHealthAlertSettingsService {
         disk_crit_pct: merged.diskCritPct,
         queue_backlog_warn: merged.queueBacklogWarn,
         queue_backlog_crit: merged.queueBacklogCrit,
-        updated_at: new Date().toISOString(),
+        updated_at: updatedAt,
         updated_by: actorUserId,
       },
       { onConflict: 'setting_key' },
     );
     if (error) throw new Error(error.message);
-    return this.getSettings();
+    // Not read back: a read that failed here would say that a save which landed did not.
+    return { ...merged, updatedAt };
   }
 }
 

@@ -3227,6 +3227,7 @@ export const admin = {
       },
       settings: {
         title: 'Alert settings',
+        loadError: 'Could not load the alert settings.',
         enabled: 'Alerts enabled',
         recipients: 'Recipient emails (comma-separated)',
         emailLevel: 'Email on',
