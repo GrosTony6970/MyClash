@@ -5,6 +5,7 @@ import type { Presentation } from '@myclash/types/presentation';
 import { vi } from 'vitest';
 import { mockSupabase, type SupabaseRow } from '../../common/testing/supabase-chain';
 import { PresentationContentService } from './presentation-content.service';
+import { PresentationNumbersService } from './presentation-numbers.service';
 
 export const FINAL = 'm-final';
 export const ANNA = 'gp-anna';
@@ -112,24 +113,46 @@ const FOUGHT = [
   }),
 ];
 
-const CAREERS: Record<string, object> = {
-  [ANNA]: {
-    stats: { overall: { matches: 50, wins: 34 } },
-    tournamentPlacements: [{ place: 1 }, { place: 3 }, { place: 4 }, { place: null }],
-  },
-  [CHLOE]: { stats: { overall: { matches: 9, wins: 9 } }, tournamentPlacements: [] },
+/** The bouts the profile counts, and the Tournaments of each. */
+const CAREERS: Record<string, { matches: number; wins: number; tournaments: string[] }> = {
+  [ANNA]: { matches: 50, wins: 34, tournaments: ['t-2022', 't-2023', 't-2024', 't-today'] },
+  [CHLOE]: { matches: 9, wins: 9, tournaments: ['t-2022', 't-today'] },
 };
+
+/** A decided ranking, its places by profile (the real one: by Registration). */
+export const rankingWith = (places: Record<string, number>) => ({
+  decided: true,
+  byEntrantId: new Map(Object.entries(places).map(([id, place]) => [id, { place }])),
+});
+const NOT_DECIDED = { ...rankingWith({}), decided: false };
+
+/** A career as the real one is built: a Tournament whose ranking fails has no place, and no word of it. */
+async function careerOf(
+  id: string,
+  _query: object,
+  { placesOf }: { placesOf: (tournament: string) => Promise<ReturnType<typeof rankingWith>> },
+) {
+  const { matches, wins, tournaments } = CAREERS[id]!;
+  const tournamentPlacements: Array<{ place: number | null }> = [];
+  for (const tournament of tournaments) {
+    const ranking = await placesOf(tournament).catch(() => NOT_DECIDED);
+    tournamentPlacements.push({ place: ranking.byEntrantId.get(id)?.place ?? null });
+  }
+  return { stats: { overall: { matches, wins } }, tournamentPlacements };
+}
 const MANUAL: Record<string, object[]> = { [ANNA]: [{ rank: 2 }, { rank: 5 }], [CHLOE]: [] };
 
-/** `row` is the bout as it is read. The sources of the numbers are doubles: each has its own tests. */
-export function contentOf(row: SupabaseRow = final()) {
-  const rows = [row, ...FOUGHT];
-  const db = mockSupabase({
-    matches: { rows },
-    ...KNOWN_PROFILES,
-  });
+/** The sources of the numbers, as doubles: each has its own tests. */
+function sourcesOf() {
+  const rankings: Record<string, ReturnType<typeof rankingWith>> = {
+    't-2022': rankingWith({ [ANNA]: 1, [CHLOE]: 5 }),
+    't-2023': rankingWith({ [ANNA]: 3 }),
+    't-2024': rankingWith({ [ANNA]: 4 }),
+    't-today': NOT_DECIDED,
+  };
+  const placements = { getTournamentPlacements: vi.fn(async (id: string) => rankings[id]!) };
   const fighters = {
-    getCareerForFighter: vi.fn(async (id: string) => CAREERS[id]),
+    getCareerForFighter: vi.fn(careerOf),
     manualMedalsOf: vi.fn(async (id: string) => MANUAL[id]),
   };
   const headToHead = {
@@ -158,15 +181,46 @@ export function contentOf(row: SupabaseRow = final()) {
         ]),
     ),
   };
-  const service = new PresentationContentService(
+  return { fighters, headToHead, ratings, placements, rankings };
+}
+
+/** `row` is the bout as it is read. */
+export function contentOf(row: SupabaseRow = final()) {
+  const rows = [row, ...FOUGHT];
+  const profiles = KNOWN_PROFILES.global_persons.rows.map((known) => ({ ...known }));
+  const db = mockSupabase({
+    matches: { rows },
+    ...KNOWN_PROFILES,
+    global_persons: { rows: profiles },
+    persons: {
+      rows: profiles.map(({ id }) => ({
+        id: `p-${id}`,
+        event_id: 'ev-draft',
+        global_person_id: id,
+      })),
+    },
+  });
+  const sources = sourcesOf();
+  const numbers = new PresentationNumbersService(
     db as never,
-    fighters as never,
-    headToHead as never,
-    ratings as never,
+    sources.fighters as never,
+    sources.headToHead as never,
+    sources.ratings as never,
+    sources.placements as never,
   );
+  const service = new PresentationContentService(db as never, numbers);
   /** The organiser corrects the bout: the next read holds this row. */
   const correct = (over: SupabaseRow) => void (rows[0] = { ...rows[0], ...over });
-  return { service, db, fighters, headToHead, ratings, correct };
+  /** From now on this profile is known through a draft Event's roster alone. */
+  const closeProfile = (id: string) =>
+    void Object.assign(
+      profiles.find((known) => known.id === id)!,
+      {
+        claimed_by_user_id: null,
+        made_outside_roster: false,
+      },
+    );
+  return { service, db, ...sources, correct, closeProfile };
 }
 
 /** What the screen says of Anna. */

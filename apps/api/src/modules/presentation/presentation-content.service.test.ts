@@ -78,8 +78,12 @@ describe('the two sides of a final', () => {
     expect(filtersFor(db.from, 'matches', 'or')).toEqual([
       ['red_registration_id.in.(reg-anna,reg-chloe),blue_registration_id.in.(reg-anna,reg-chloe)'],
     ]);
-    // The public career: no option, so no card and no protest is read.
-    expect(fighters.getCareerForFighter.mock.calls).toEqual([[ANNA], [CHLOE]]);
+    // The public career, all weapons: no card and no protest is asked for.
+    const own = { placesOf: expect.any(Function) as unknown };
+    expect(fighters.getCareerForFighter.mock.calls).toStrictEqual([
+      [ANNA, {}, own],
+      [CHLOE, {}, own],
+    ]);
     expect(fighters.manualMedalsOf.mock.calls).toEqual([[ANNA], [CHLOE]]);
     expect(headToHead.ofBout.mock.calls).toEqual([[FINAL]]);
     expect(ratings.resolveWeaponRatings.mock.calls).toEqual([
@@ -178,7 +182,7 @@ describe('a Fighter whose profile the public cannot open', () => {
         text: null,
         boutsWon,
       });
-      expect(fighters.getCareerForFighter.mock.calls).toEqual([[CHLOE]]);
+      expect(fighters.getCareerForFighter.mock.calls.map(([id]) => id)).toEqual([CHLOE]);
       expect(fighters.manualMedalsOf.mock.calls).toEqual([[CHLOE]]);
       expect(ratings.resolveWeaponRatings.mock.calls[0]?.[0]).toEqual(['445566']);
     },

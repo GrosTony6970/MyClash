@@ -48,7 +48,7 @@
     // An invented HEMA Ratings fighter page. Imported by tests and nothing else.
     "src/modules/hema-ratings/hema-ratings-results.fixtures.ts",
     "src/modules/staff/live-board.fixtures.ts",
-    // The final of the Longsword Open, shared by the two test files of what the big screen says of its
+    // The final of the Longsword Open, shared by the test files of what the big screen says of its
     // sides. It imports vitest.
     "src/modules/presentation/presentation-content.fixtures.ts",
     "src/modules/swiss/swiss.fixtures.ts",

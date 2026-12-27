@@ -403,8 +403,13 @@
     },
     "apps/api/src/modules/presentation/presentation-content.service.ts": {
       "verdict": "individual-only",
-      "hits": 7,
-      "why": "what the big screen says of two Fighters: the Person, the career and the rating come through each side's Registration; a team side has none, and the answer is 'nothing to show' before any number is read (ruling 1827 gives a team its answer, in a slice of its own). `presentableInputOf` asks both kinds of each side through `sidesOf`"
+      "hits": 2,
+      "why": "what the big screen says of two Fighters: each side's Person comes through its Registration; a team side has none, and the answer is 'nothing to show' before any number is read (ruling 1827 gives a team its answer, in a slice of its own). `presentableInputOf` asks both kinds of each side through `sidesOf`"
+    },
+    "apps/api/src/modules/presentation/presentation-numbers.service.ts": {
+      "verdict": "individual-only",
+      "hits": 5,
+      "why": "the numbers of those two Fighters, by the Registrations and the profiles the content service hands it: never a team; `boutsWonIn` keys the sides of the bouts it reads with `sideKey`"
     },
     "apps/api/src/modules/presentation/presentation-content.ts": {
       "verdict": "side-key",

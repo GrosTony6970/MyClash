@@ -124,7 +124,8 @@ describe('one set of numbers for all who ask', () => {
     ratings.resolveWeaponRatings.mock.calls.length,
   ];
   const ONCE = [2, 2, 1, 1];
-  const TWICE = [4, 4, 2, 2];
+  /** The rank is kept for longer: `presentation-numbers.kept.test.ts`. */
+  const TWICE = [4, 4, 2, 1];
 
   it('three TVs that ask at once share one', async () => {
     const world = contentOf();

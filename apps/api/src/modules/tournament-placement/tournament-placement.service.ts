@@ -37,6 +37,9 @@ export interface TournamentPlacements {
   decided: boolean;
 }
 
+/** Who a career asks for the places of a Tournament: this service, or a caller that keeps its answers. */
+export type PlacesOf = (tournamentId: string) => Promise<Pick<TournamentPlacements, 'byEntrantId'>>;
+
 /** Not decided yet: no place, and the phase to follow until it is. */
 const undecided = (livePhaseId: string | null): FinalRankingAnswer => ({
   decided: false,

@@ -40,7 +40,10 @@ import { editedProfileGone, isLiveProfile, pickedProfileGone } from './live-prof
 import { readEveryLiveProfileName } from './live-profile-names';
 // Value import (NOT `import type`) — DI-injected, so the runtime needs the
 // class metadata preserved.
-import { TournamentPlacementService } from '../tournament-placement/tournament-placement.service';
+import {
+  type PlacesOf,
+  TournamentPlacementService,
+} from '../tournament-placement/tournament-placement.service';
 // Value import for the same DI reason as TournamentPlacementService above.
 import { ErasureService } from '../privacy/erasure.service';
 import type {
@@ -1115,7 +1118,7 @@ export class FightersService {
   async getCareerForFighter(
     fighterId: string,
     query: { year?: string; weapon?: string } = {},
-    opts: { includePenalties?: boolean } = {},
+    opts: { includePenalties?: boolean; placesOf?: PlacesOf } = {},
   ) {
     const registrations = await this.fetchCareerRegistrations(fighterId, query);
     const registrationIds = registrations.map((registration) => registration.id);
@@ -1135,6 +1138,7 @@ export class FightersService {
     );
     const placementByRegistrationId = await this.computeTournamentPlacements(
       registrations.filter((registration) => foughtRegistrationIds.has(registration.id)),
+      opts.placesOf,
     );
     // Cards received are private — only fetched for the fighter's own dashboard,
     // never the public `/fighters/:slug` career projection.
@@ -1166,7 +1170,8 @@ export class FightersService {
    * the public tournament page and league scoring use, so the number on the
    * profile matches the bracket. Best-effort per tournament: a failing lookup
    * leaves that placement unset rather than breaking dashboard load. The service
-   * is optional (absent in some unit tests → no placements).
+   * is optional (absent in some unit tests → no placements). `placesOf` stands in for it: the big
+   * screen's, which keeps the decided rankings for a time and notes one that fails.
    *
    * Callers pass only registrations the fighter actually fought in. Whether a
    * placement is *awarded* turns on the tournament being decided (the service
@@ -1176,9 +1181,11 @@ export class FightersService {
    */
   private async computeTournamentPlacements(
     registrations: CareerRegistrationInput[],
+    placesOf: PlacesOf | undefined = this.placement &&
+      ((tournamentId) => this.placement!.getTournamentPlacements(tournamentId)),
   ): Promise<Map<string, TournamentPlacement>> {
     const placements = new Map<string, TournamentPlacement>();
-    if (!this.placement) return placements;
+    if (!placesOf) return placements;
 
     // Per-build memo — a fighter's registrations cluster onto a handful of
     // tournaments, so fetch each tournament's full-field placement once.
@@ -1187,7 +1194,7 @@ export class FightersService {
       let byRegistrationId = byTournament.get(registration.tournamentId);
       if (!byRegistrationId) {
         try {
-          const result = await this.placement.getTournamentPlacements(registration.tournamentId);
+          const result = await placesOf(registration.tournamentId);
           byRegistrationId = result.byEntrantId;
         } catch {
           // A single tournament's bracket/standings failing must never break the
