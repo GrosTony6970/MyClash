@@ -25,7 +25,7 @@ export function PresentationShow({
   apiBaseUrl,
   t,
 }: PresentationShowProps) {
-  const { answer, late } = usePresentation(apiBaseUrl, match, step);
+  const { answer, late, still } = usePresentation(apiBaseUrl, match, step);
   const [memory, setMemory] = useState(NO_STEP);
   const next = advanceStep(memory, { step, live, bout: match.id });
   if (next !== memory) setMemory(next);
@@ -38,6 +38,7 @@ export function PresentationShow({
       motion={next.motion}
       from={next.from}
       drawn={drawnOf(match, names, answer, late === step)}
+      textStill={still}
       title={titleOf(match, t)}
       mirror={mirror}
       connectionCue={connectionCue}

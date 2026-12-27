@@ -8,14 +8,14 @@ import {
   heldAnswer,
   landRead,
   NO_READ,
-  outdateRead,
   pairOf,
+  rereadText,
   retryRead,
   type ShownPresentation,
 } from './read-memory';
 
-/** After this long the first step asks once more: a text can change at the last moment. */
-const FRESH_MS = 60_000;
+/** While a step is on the screen: the organiser can hide or replace a text at any moment. */
+const TEXT_AGAIN_MS = 10_000;
 /** A read that failed is asked again after this long, while the bout waits for its start. */
 const RETRY_MS = 5_000;
 /** A read that hangs is given up. The first answer of a busy server can take a dozen seconds. */
@@ -26,6 +26,8 @@ export interface PresentationRead {
   answer: ShownPresentation | null;
   /** The step that was on the screen when the first answer landed (`ReadMemory`). */
   late: PresentationStep | null;
+  /** What came in last plays no movement (`ReadMemory`). */
+  still: boolean;
 }
 
 /**
@@ -42,8 +44,9 @@ export function usePresentation(
   const next = advanceRead(memory, { pair: pairOf(match), step });
   if (next !== memory) setMemory(next);
 
-  const { ask } = next;
+  const { ask, late, still } = next;
   const waits = next.pair !== null;
+  const answered = next.answered === ask;
   const matchId = match.id;
   useEffect(() => {
     if (!waits) return undefined;
@@ -59,7 +62,6 @@ export function usePresentation(
       }
       loadPictures(answer);
       setMemory((held) => landRead(held, ask, answer));
-      timer = setTimeout(() => setMemory((held) => outdateRead(held, ask)), FRESH_MS);
     });
     return () => {
       wanted = false;
@@ -68,7 +70,14 @@ export function usePresentation(
     };
   }, [apiBaseUrl, matchId, waits, ask]);
 
-  return { answer: heldAnswer(next), late: next.late };
+  const reads = step !== null && answered;
+  useEffect(() => {
+    if (!reads) return undefined;
+    const timer = setTimeout(() => setMemory((held) => rereadText(held, ask)), TEXT_AGAIN_MS);
+    return () => clearTimeout(timer);
+  }, [reads, ask]);
+
+  return { answer: heldAnswer(next), late, still };
 }
 
 /** Null for every failure: the TV says nothing of it, it asks again. */

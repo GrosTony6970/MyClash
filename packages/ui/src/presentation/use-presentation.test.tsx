@@ -76,7 +76,7 @@ const FINAL: DisplayMatch = {
 };
 
 /** Anna against Chloé, Anna with this many medals. */
-const says = (medals: number): Presentation => ({
+const says = (medals: number, text: string | null = null): Presentation => ({
   shown: true,
   red: {
     kind: 'fighter',
@@ -84,7 +84,7 @@ const says = (medals: number): Presentation => ({
     familyName: 'Verdier',
     photoUrl: '/anna.png',
     club: { name: 'Salle des Trois Lames', logoUrl: '/lames.png' },
-    text: null,
+    text,
     medals,
   },
   blue: {
@@ -100,7 +100,9 @@ const says = (medals: number): Presentation => ({
 
 function Screen({ match, step }: { match: DisplayMatch; step: PresentationStep | null }) {
   const { answer } = usePresentation('http://api.test', match, step);
-  return answer?.red.kind === 'fighter' ? `Anna has ${answer.red.medals}` : 'no numbers';
+  if (answer?.red.kind !== 'fighter') return 'no numbers';
+  const { medals, text } = answer.red;
+  return `Anna has ${medals}${text === null ? '' : `: ${text}`}`;
 }
 const show = (match: DisplayMatch = FINAL, step: PresentationStep | null = null) =>
   act(async () => root.render(<Screen match={match} step={step} />));
@@ -141,8 +143,10 @@ describe('usePresentation', () => {
     expect(host.textContent).toBe('Anna has 5');
     expect(loaded).toEqual(['/anna.png', '/lames.png']);
 
+    // The first press asks for the text. The others ask nothing.
+    answers = [says(5)];
     for (const step of [1, 2, 3, 4] as const) await show({ ...FINAL }, step);
-    expect(asked).toHaveLength(1);
+    expect(asked).toHaveLength(2);
   });
 
   it('asks nothing for a bout that cannot be presented, or that has started', async () => {
@@ -180,24 +184,71 @@ describe('usePresentation', () => {
     expect(host.textContent).toBe('Anna has 5');
   });
 
-  it('asks again at the first step when the answer is older than a minute', async () => {
-    answers = [says(5), says(6)];
+  // Case A: the text was read when the semi-final ended, and the organiser hid it since.
+  it('draws no text from before the first press, and asks at once, however young the answer', async () => {
+    answers = [says(5, 'A rude text.')];
+    await show();
+    await wait(1_000);
+    answers = ['hangs'];
+    await show(FINAL, 1);
+    expect(asked).toHaveLength(2);
+    expect(host.textContent).toBe('Anna has 5');
+
+    // The read fails: the text stays away, and it is asked for again.
+    answers = [says(5, 'Left-handed.')];
+    await wait(READ_LIMIT_MS);
+    expect(host.textContent).toBe('Anna has 5');
+    await wait(5_000);
+    expect(host.textContent).toBe('Anna has 5: Left-handed.');
+  });
+
+  // Case B: "Stop", then "Present" a few seconds later.
+  it('asks again when the table stops and presents again', async () => {
+    answers = [says(5), says(5, 'A rude text.')];
+    await show();
+    await show(FINAL, 1);
+    await wait(0);
+    expect(host.textContent).toBe('Anna has 5: A rude text.');
+
+    await show(FINAL, null);
+    answers = ['hangs'];
+    await show(FINAL, 1);
+    expect(asked).toHaveLength(3);
+    expect(host.textContent).toBe('Anna has 5');
+  });
+
+  it('asks again every 10 seconds while a step is on the screen: a hidden text goes', async () => {
+    answers = [says(5), says(5, 'A rude text.'), says(5, 'A rude text.'), says(5)];
+    await show();
+    await show(FINAL, 1);
+    await wait(9_999);
+    expect(asked).toHaveLength(2);
+    await wait(1);
+    expect(asked).toHaveLength(3);
+    // A press in between does not start the ten seconds again.
+    await wait(6_000);
+    await show(FINAL, 2);
+    await wait(4_000);
+    expect(asked).toHaveLength(4);
+    expect(host.textContent).toBe('Anna has 5');
+  });
+
+  it('asks nothing more before the first press, after "Stop", or once the bout has started', async () => {
+    answers = [says(5), says(5)];
     await show();
     await wait(60_000);
     expect(asked).toHaveLength(1);
-
     await show(FINAL, 1);
+    await wait(5_000);
+    await show(FINAL, null);
+    await wait(60_000);
     expect(asked).toHaveLength(2);
-    await wait(0);
-    expect(host.textContent).toBe('Anna has 6');
-  });
 
-  it('does not ask again at the first step while the answer is younger', async () => {
-    answers = [says(5), says(6)];
-    await show();
-    await wait(59_000);
+    answers = [says(5)];
     await show(FINAL, 1);
-    await wait(0);
-    expect(asked).toHaveLength(1);
+    await wait(5_000);
+    await show({ ...FINAL, status: 'running' }, null);
+    await wait(60_000);
+    expect(asked).toHaveLength(3);
   });
 });

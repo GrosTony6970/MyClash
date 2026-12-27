@@ -92,7 +92,9 @@ apparaît dès qu'un tel tournoi a un combattant. Une équipe n'a pas de texte. 
 - **Masquer** n'affiche aucun texte ;
 - **Utiliser le texte du profil** revient à celui du combattant.
 
-Ce que vous changez ne vaut que pour votre événement : le profil du combattant ne change pas.
+Ce que vous changez ne vaut que pour votre événement : le profil du combattant ne change pas. Vous
+pouvez le faire aussi pendant la présentation : un texte à l'écran disparaît ou change en une dizaine
+de secondes.
 
 ## Le mur : toutes les lices d'un coup
 

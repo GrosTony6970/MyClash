@@ -6,20 +6,24 @@ import {
   heldAnswer,
   landRead,
   NO_READ,
-  outdateRead,
   pairOf,
+  rereadText,
   retryRead,
   type Pair,
   type ReadMemory,
 } from './read-memory';
 
-const fighter = (givenName: string, familyName: string): PresentedFighter => ({
+const fighter = (
+  givenName: string,
+  familyName: string,
+  text: string | null = null,
+): PresentedFighter => ({
   kind: 'fighter',
   givenName,
   familyName,
   photoUrl: null,
   club: null,
-  text: null,
+  text,
   medals: 5,
 });
 const says = (red: PresentedFighter, blue: PresentedFighter): Presentation => ({
@@ -29,8 +33,8 @@ const says = (red: PresentedFighter, blue: PresentedFighter): Presentation => ({
   met: null,
 });
 
-const ANNA = fighter('Anna', 'Verdier');
-const CHLOE = fighter('Chloé', 'Marchand');
+const ANNA = fighter('Anna', 'Verdier', 'Left-handed.');
+const CHLOE = fighter('Chloé', 'Marchand', 'Third final in a row.');
 const ZOE = fighter('Zoé', 'Lambert');
 
 const pair = (more: Partial<Parameters<typeof pairOf>[0]> = {}): Pair | null =>
@@ -50,6 +54,9 @@ const CORRECTED = pair({ redSideId: 'reg-zoe', redFighterName: 'Zoé Lambert' })
 
 const asked = (step: 1 | 2 | 3 | 4 | null = null) => advanceRead(NO_READ, { pair: FINAL, step });
 const landed = () => landRead(asked(), asked().ask, says(ANNA, CHLOE));
+/** At this step, with the answer that was asked at the start. */
+const presented = (step: 1 | 2 | 3 | 4) =>
+  landRead(advanceRead(landed(), { pair: FINAL, step }), 2, says(ANNA, CHLOE));
 const shownBy = (memory: ReadMemory) => heldAnswer(memory);
 
 describe('pairOf', () => {
@@ -61,7 +68,7 @@ describe('pairOf', () => {
 });
 
 describe('when the TV asks', () => {
-  it('asks once, as soon as it holds a bout that can be presented, and not at each press', () => {
+  it('asks as soon as it holds a bout that can be presented, and then at the first press alone', () => {
     const first = asked();
     expect(first.ask).toBe(1);
     expect(advanceRead(first, { pair: pair(), step: null })).toBe(first);
@@ -70,7 +77,7 @@ describe('when the TV asks', () => {
       (memory, step) => advanceRead(memory, { pair: pair(), step }),
       landed(),
     );
-    expect(pressed.ask).toBe(1);
+    expect(pressed.ask).toBe(2);
   });
 
   it('asks again after a read that failed, unless another question is out already', () => {
@@ -94,25 +101,107 @@ describe('when the TV asks', () => {
     expect(advanceRead(started, { pair: FINAL, step: null }).ask).toBe(2);
   });
 
-  // A text changed at the last moment, or a part the server could not read: the first press repairs it.
-  it('asks once more at the first step when its answer is old, and draws the old one meanwhile', () => {
-    const old = outdateRead(landed(), 1);
-    expect(old.ask).toBe(1);
+  // "Stop", then "Present" again: it is another presentation, whatever the age of the answer.
+  it('asks at every start of a presentation, and not at a step in its middle', () => {
+    const stopped = advanceRead(presented(1), { pair: FINAL, step: null });
+    expect(stopped.ask).toBe(2);
+    const again = advanceRead(stopped, { pair: FINAL, step: 1 });
+    expect(again.ask).toBe(3);
+    expect(advanceRead(again, { pair: FINAL, step: 2 }).ask).toBe(3);
+  });
+});
 
-    const first = advanceRead(old, { pair: FINAL, step: 1 });
-    expect(first.ask).toBe(2);
-    expect(shownBy(first)).not.toBeNull();
-    expect(advanceRead(first, { pair: FINAL, step: 2 }).ask).toBe(2);
+/** The organiser hides or replaces a text: the hall must not see the old one (ruling 1825). */
+describe('the text on the screen', () => {
+  const without = (side: PresentedFighter) => ({ ...side, text: null });
+  const reread = (memory: ReadMemory) => rereadText(memory, memory.ask);
+
+  // The answer was read ahead when the semi-final ended, ten minutes before.
+  it('waits for an answer asked after the start: the name and the numbers do not', () => {
+    const start = advanceRead(landed(), { pair: FINAL, step: 1 });
+    expect(shownBy(start)).toStrictEqual(says(without(ANNA), without(CHLOE)));
+    // The answer to the question before the start is dropped, if it was still out.
+    expect(landRead(start, 1, says(ANNA, CHLOE))).toBe(start);
+    expect(shownBy(landRead(start, 2, says(ANNA, CHLOE)))).toStrictEqual(says(ANNA, CHLOE));
   });
 
-  it('does not ask at the first step when its answer is fresh', () => {
-    expect(advanceRead(landed(), { pair: FINAL, step: 1 }).ask).toBe(1);
+  it('stays away while that answer fails, through its next questions and the next steps', () => {
+    const start = advanceRead(landed(), { pair: FINAL, step: 1 });
+    const failed = advanceRead(retryRead(start, 2), { pair: FINAL, step: 2 });
+    expect(failed.ask).toBe(3);
+    expect(shownBy(failed)).toStrictEqual(says(without(ANNA), without(CHLOE)));
   });
 
-  // The rule is the FIRST step, as this TV sees it: an answer that gets old in the middle waits.
-  it('does not ask again in the middle of a presentation', () => {
-    const shown = outdateRead(advanceRead(landed(), { pair: FINAL, step: 1 }), 1);
-    expect(advanceRead(shown, { pair: FINAL, step: 2 }).ask).toBe(1);
+  it('is asked for again after "Stop" and "Present"', () => {
+    const stopped = advanceRead(presented(1), { pair: FINAL, step: null });
+    const again = advanceRead(stopped, { pair: FINAL, step: 1 });
+    expect(shownBy(again)).toStrictEqual(says(without(ANNA), without(CHLOE)));
+  });
+
+  // The bronze bout took the screen, its answer never came, and the final is back.
+  it('does not come back with a bout that comes back in the middle of its presentation', () => {
+    const bronze = advanceRead(presented(2), { pair: pair({ id: 'bronze' }), step: 1 });
+    const back = advanceRead(bronze, { pair: FINAL, step: 3 });
+    expect(shownBy(back)).toStrictEqual(says(without(ANNA), without(CHLOE)));
+  });
+
+  it('is asked for again while a step is on the screen, once the last question is answered', () => {
+    const shown = presented(1);
+    expect(shown.answered).toBe(2);
+    expect(reread(shown).ask).toBe(3);
+    // One that is out is not asked over: the first answer of a busy server takes a dozen seconds.
+    expect(reread(reread(shown)).ask).toBe(3);
+    expect(rereadText(shown, 1)).toBe(shown);
+    expect(reread(advanceRead(shown, { pair: FINAL, step: null })).ask).toBe(2);
+    expect(reread(landed()).ask).toBe(1);
+  });
+
+  it('changes or goes with that answer, and nothing else does', () => {
+    const asking = reread(presented(1));
+    // The question itself takes nothing away.
+    expect(shownBy(asking)).toStrictEqual(says(ANNA, CHLOE));
+
+    // A part of the numbers could not be read this time: what the hall reads stays.
+    const { medals: _medals, ...lost } = without(ANNA);
+    const hidden = landRead(asking, 3, says(lost, { ...CHLOE, text: 'Champion.' }));
+    expect(shownBy(hidden)).toStrictEqual(says(without(ANNA), { ...CHLOE, text: 'Champion.' }));
+    expect(hidden.answered).toBe(3);
+  });
+
+  it('comes in still with that answer, until the next step', () => {
+    expect(presented(1).still).toBe(false);
+    const changed = landRead(reread(presented(1)), 3, says(ANNA, CHLOE));
+    expect(changed.still).toBe(true);
+    expect(advanceRead(changed, { pair: FINAL, step: 2 }).still).toBe(false);
+  });
+
+  // The question for the text is out when a side is corrected: the next answer is a whole one.
+  it('a corrected side asks for the whole answer again', () => {
+    const corrected = advanceRead(reread(presented(1)), { pair: CORRECTED, step: 1 });
+    expect(shownBy(landRead(corrected, 4, says(ZOE, CHLOE)))).toStrictEqual(says(ZOE, CHLOE));
+    const failed = retryRead(reread(presented(1)), 3);
+    expect(landRead(failed, 4, says(ANNA, CHLOE)).still).toBe(true);
+  });
+
+  // The profile was closed to the public since: its numbers must go too.
+  it('is alone in a next answer: the one of another start is taken whole', () => {
+    const read = landRead(reread(presented(1)), 3, says(ANNA, CHLOE));
+    const stopped = advanceRead(read, { pair: FINAL, step: null });
+    const again = advanceRead(stopped, { pair: FINAL, step: 1 });
+    const { medals: _medals, ...closed } = ANNA;
+    const answer = landRead(again, 4, says(closed, CHLOE));
+    expect(shownBy(answer)).toStrictEqual(says(closed, CHLOE));
+    expect(answer.still).toBe(false);
+  });
+
+  // The server's word came for another pair: this TV learns of the change by its own read.
+  it('goes on asking after an answer that says nothing of the two sides', () => {
+    const start = advanceRead(landed(), { pair: FINAL, step: 1 });
+    const nothing = landRead(start, 2, { shown: false });
+    expect(nothing.answered).toBe(2);
+    expect(reread(nothing).ask).toBe(3);
+    const other = landRead(start, 2, says(ZOE, CHLOE));
+    expect(shownBy(other)).toStrictEqual(says(without(ANNA), without(CHLOE)));
   });
 });
 
@@ -164,6 +253,11 @@ describe('two teams', () => {
     expect(swapped.ask).toBe(2);
   });
 
+  it('is not asked for a text: a team has none', () => {
+    const shown = held();
+    expect(rereadText(shown, 1)).toBe(shown);
+  });
+
   // The answer landed at step 1, and the names on the screen keep their lines until the next step.
   it('keeps the lines of the other names when one Fighter is replaced', () => {
     const roux = teams(roster('Zoé Lambert', 'Ben Morel'));
@@ -202,7 +296,7 @@ describe('which answer is drawn', () => {
 
   it('drops the answer to an older question', () => {
     // About the same two Fighters: nothing but its number says that it is the old one.
-    const again = advanceRead(outdateRead(landed(), 1), { pair: FINAL, step: 1 });
+    const again = advanceRead(landed(), { pair: FINAL, step: 1 });
     expect(again.ask).toBe(2);
     expect(landRead(again, 1, says({ ...ANNA, medals: 4 }, CHLOE))).toBe(again);
   });
@@ -228,7 +322,6 @@ describe('late: the step that was drawn before the first answer landed', () => {
 
   it('is nothing when the answer was there before the first press, or is only a newer one', () => {
     expect(landed().late).toBeNull();
-    const again = advanceRead(outdateRead(landed(), 1), { pair: FINAL, step: 1 });
-    expect(landRead(again, 2, says(ANNA, CHLOE)).late).toBeNull();
+    expect(presented(1).late).toBeNull();
   });
 });

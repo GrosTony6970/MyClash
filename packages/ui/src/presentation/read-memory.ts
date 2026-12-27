@@ -4,6 +4,9 @@
  *
  * The first answer can take several seconds, so the TV asks as soon as it holds a bout that can be
  * presented, long before the first press, and not at each press.
+ *
+ * The text is another matter. The organiser may have hidden it since, so the hall sees only one that was
+ * asked for after the presentation started, and it is asked for again while a step is on the screen.
  */
 import type { Presentation, PresentationStep } from '@myclash/types/presentation';
 import type { DisplayMatch } from '../types/match-events';
@@ -56,8 +59,12 @@ export interface ReadMemory {
   ask: number;
   /** The last answer, and the pair it is about. */
   held: { key: string; presentation: ShownPresentation } | null;
-  /** The answer is old: the first step asks again. */
-  outdated: boolean;
+  /** The last question that got its answer. */
+  answered: number;
+  /** The question is for the text: the hall reads the rest of the last answer, and that stays. */
+  textOnly: boolean;
+  /** The answer to such a question came at this step: what it brings plays no movement. */
+  still: boolean;
   /**
    * The step that was on the screen when the first answer about this pair landed. The hall is reading
    * it: what comes in is added, and nothing that is there changes its place.
@@ -70,7 +77,9 @@ export const NO_READ: ReadMemory = {
   step: null,
   ask: 0,
   held: null,
-  outdated: false,
+  answered: 0,
+  textOnly: false,
+  still: false,
   late: null,
 };
 
@@ -85,14 +94,17 @@ export function advanceRead(
   const changed = otherPair || pair?.roster !== memory.pair?.roster;
   if (!changed && step === memory.step) return memory;
   const starts = memory.step === null && step !== null;
-  const asks = pair !== null && (changed || (starts && memory.outdated));
+  const asks = pair !== null && (changed || starts);
+  const moved = otherPair || step !== memory.step;
   return {
     ...memory,
     pair,
     step,
     ask: asks ? memory.ask + 1 : memory.ask,
-    outdated: asks ? false : memory.outdated,
-    late: otherPair || step !== memory.step ? null : memory.late,
+    textOnly: asks ? false : memory.textOnly,
+    held: otherPair || starts ? withTextOf(memory.held, null) : memory.held,
+    still: moved ? false : memory.still,
+    late: moved ? null : memory.late,
   };
 }
 
@@ -100,11 +112,31 @@ export function advanceRead(
 export function landRead(memory: ReadMemory, ask: number, presentation: Presentation): ReadMemory {
   const { pair, step, held } = memory;
   if (ask !== memory.ask || pair === null) return memory;
-  if (!presentation.shown || !isAbout(presentation, pair)) return memory;
+  const answered = { ...memory, answered: ask };
+  if (!presentation.shown || !isAbout(presentation, pair)) return answered;
+  const again = held?.key === pair.key;
+  if (again && memory.textOnly) {
+    return { ...answered, held: withTextOf(held, presentation), still: true };
+  }
   return {
-    ...memory,
+    ...answered,
     held: { key: pair.key, presentation },
-    late: held?.key === pair.key ? memory.late : step,
+    late: again ? memory.late : step,
+  };
+}
+
+/** What is held, with the two texts of this answer; with no answer, without a text. */
+function withTextOf(held: ReadMemory['held'], fresh: ShownPresentation | null): ReadMemory['held'] {
+  if (held === null) return null;
+  const side = (color: 'red' | 'blue') => {
+    const was = held.presentation[color];
+    const said = fresh?.[color];
+    if (was.kind === 'team') return was;
+    return { ...was, text: said?.kind === 'fighter' ? said.text : null };
+  };
+  return {
+    ...held,
+    presentation: { ...held.presentation, red: side('red'), blue: side('blue') },
   };
 }
 
@@ -115,9 +147,15 @@ function isAbout({ red, blue }: ShownPresentation, pair: Pair): boolean {
   return nameOf(red) === pair.red && nameOf(blue) === pair.blue;
 }
 
-/** The answer to this question had its time. */
-export function outdateRead(memory: ReadMemory, ask: number): ReadMemory {
-  return ask === memory.ask ? { ...memory, outdated: true } : memory;
+/**
+ * Time to ask for the text again: a step is on the screen, and this question has its answer. A team has
+ * no text.
+ */
+export function rereadText(memory: ReadMemory, ask: number): ReadMemory {
+  const { pair, step, held, answered } = memory;
+  if (pair === null || step === null || ask !== memory.ask || ask !== answered) return memory;
+  if (held?.presentation.red.kind === 'team') return memory;
+  return { ...memory, ask: ask + 1, textOnly: true };
 }
 
 /** This question got no answer: ask again. */

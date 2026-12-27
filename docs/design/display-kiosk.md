@@ -116,7 +116,8 @@ Before a final, the table referee presents the two sides from the scoring pad ([
 - **No photo, no logo, or one that does not load:** the initials, large, in the side's colour. A school with no logo shows its name alone.
 - **No text:** the numbers move up. A team has no text.
 - **A number that does not exist** has no place. A line of the comparison needs a value on both sides; when two Fighters have no such line, step 4 keeps the picture of step 3. Two who never met have no line about it.
-- **The numbers are not there yet:** the step is drawn at the press from what the scoreboard already holds: the name, the school, the photo of a Fighter, the names inside a team. The text and the numbers come in when they land.
+- **The numbers are not there yet:** the step is drawn at the press from what the scoreboard already holds: the name, the school, the photo of a Fighter, the names inside a team. The numbers come in when they land.
+- **The text** is asked for at every start of a presentation, so that one the organiser has hidden never shows. It comes in a moment after the press, or not at all while that read fails. Its place is above the numbers. When it lands after the numbers can be read, it goes under them, and nothing moves for it. While a step is on the screen the TV asks for the text every 10 seconds: a hidden one goes, and a replaced one changes, still.
 
 **When the network fails.**
 

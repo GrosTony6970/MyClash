@@ -14,7 +14,10 @@ import type { DrawnMember } from './team-members';
  * The older small keys (`text-stage-club`, …) do not follow the height of a short, wide window.
  */
 
-/** A line that rises into its place when the step moves, `delay` ms after the press. */
+/**
+ * A line that rises into its place when the step moves, `delay` ms after the press. It is settled as the
+ * line comes: a later paint neither cuts its movement nor gives it one.
+ */
 export function Rise({
   moves,
   delay,
@@ -26,9 +29,10 @@ export function Rise({
   className?: string;
   children: React.ReactNode;
 }) {
+  const [rises] = useState(moves);
   return (
     <div
-      className={moves ? `motion-present-rise ${className}` : className}
+      className={rises ? `motion-present-rise ${className}` : className}
       style={{ '--present-delay': `${delay}ms` } as React.CSSProperties}
     >
       {children}

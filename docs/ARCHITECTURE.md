@@ -10827,8 +10827,14 @@ shows is in `docs/design/display-kiosk.md`; its movement is §3.4.
 
 - **The step is drawn at the press, from what the scoreboard already holds.** The public read only adds to it. The TV
   asks it as soon as it holds a bout that can be presented, long before the first press. It asks again when a side
-  or a team's roster changes, 5 seconds after a failure, and at the first step when the answer is older than a
-  minute. It never draws the numbers of a side that left (`read-memory.ts`).
+  or a team's roster changes, and 5 seconds after a failure. It never draws the numbers of a side that left
+  (`read-memory.ts`).
+- **The short text has a stricter rule**, because the organiser can hide it at any moment. The TV asks again at every
+  start of a presentation, and draws a text only from an answer that it asked for after that start: until then, and while
+  that read fails, the name and the numbers stand without it. While a step is on the screen it asks every 10 seconds, and
+  takes nothing but the text from that answer, with no movement. So a text that is hidden or replaced changes within some
+  10 seconds, with no press. No cache on the way holds a text: §29.3 reads it each time, the route sends no caching
+  header, and the TV asks with `no-store`.
 - **The clock ends the step too** (`shownStepOf`). The bout and its clock are two requests. As soon as either says that
   the bout has started, the step goes, also when the other failed (`newestClock` of `useLiveMatch`).
 - **A read of the bout that fails** is one of two things (`isPassingFailure`). No network, a 408, a 429 or a 5xx says

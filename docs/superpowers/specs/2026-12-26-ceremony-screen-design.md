@@ -206,8 +206,12 @@ text, and the numbers that exist. And how often the two met.
 
 **When it is read.** These are many reads, so the TV asks once per bout, as soon as it holds a bout that can
 be presented and has not started, and not at each press. It asks again when a side of the bout changes, and
-once more at the first step when that first answer is older than a minute (a text changed at the last
-moment). The photos and the logos are loaded at the same time.
+at every start of a presentation. The photos and the logos are loaded at the same time.
+
+**The text is never an old one** (2026-12-27, after the review of the branch). The organiser can hide it at any
+moment, so the TV draws a text only from an answer that it asked for after this presentation started. Until then, or
+while that read fails, the step has the name, the photo, the club and the numbers. While a step is on the screen the TV
+asks for the text every 10 seconds, so a hidden or a replaced text changes with no press and no movement.
 
 **When it is not there.** If the read fails or is late, the step is drawn at once from what the scoreboard
 already holds: the name, the club, the photo. The numbers and the text come in when they land. A photo that

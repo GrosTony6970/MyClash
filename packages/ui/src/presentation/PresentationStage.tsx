@@ -53,6 +53,8 @@ export interface PresentationStageProps extends Pick<StepMemory, 'motion' | 'fro
   bout: string;
   step: PresentationStep;
   drawn: DrawnPresentation;
+  /** A text that comes in now is no part of the step's movement. */
+  textStill?: boolean;
   /** The Tournament and the round. */
   title: string;
   mirror: boolean;
@@ -144,6 +146,7 @@ function Words({
   scene,
   step,
   drawn,
+  textStill = false,
   mirror,
   moves,
   t,
@@ -151,8 +154,12 @@ function Words({
   if (scene === 'solo') {
     const side = step === 1 ? drawn.red : drawn.blue;
     const photoOnLeft = (side.color === 'red') !== mirror;
-    const Solo = side.members ? TeamSoloScene : SoloScene;
-    return <Solo side={side} photoOnLeft={photoOnLeft} moves={moves} t={t} />;
+    const solo = { side, photoOnLeft, moves, t };
+    return side.members ? (
+      <TeamSoloScene {...solo} />
+    ) : (
+      <SoloScene {...solo} textMoves={moves && !textStill} />
+    );
   }
   const [left, right] = mirror ? [drawn.blue, drawn.red] : [drawn.red, drawn.blue];
   const facing = { left, right, met: drawn.met, moves, t };

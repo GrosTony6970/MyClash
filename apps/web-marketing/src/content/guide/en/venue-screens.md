@@ -86,7 +86,8 @@ tournament has a fighter. A team has no text. For each fighter:
 - **Hide** shows no text;
 - **Use the profile's text** goes back to the fighter's own.
 
-What you change is for your event only: the fighter's profile stays as it is.
+What you change is for your event only: the fighter's profile stays as it is. You can do it during
+the presentation too: a text on the screen goes or changes within some ten seconds.
 
 ## The wall: every piste at once
 
