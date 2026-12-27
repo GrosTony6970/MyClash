@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { drawPools } from './draw-pools';
 import { buildCostReport, type PoolAssignmentSettings } from './local-search';
-import type { Fighter } from './snake-seeding';
+import { snakeSeed, sortBySkill, type Fighter, type PoolAssignment } from './snake-seeding';
 
 /**
  * Four Pools for 24 Fighters of six clubs, with both switches on. A draw with one Fighter of each
@@ -57,6 +57,10 @@ const pairsIn = (fighters: Fighter[], poolCount: number, seed: number, settings 
   return report.sameClubPairsPerPool.reduce((sum, pool) => sum + pool.count, 0);
 };
 
+/** How many Fighters each Pool has. */
+const sizesOf = (drawn: readonly PoolAssignment[], poolCount: number) =>
+  Array.from({ length: poolCount }, (_, p) => drawn.filter((a) => a.poolIndex === p).length);
+
 describe('drawPools: clubs first', () => {
   it('holds the fewest club pairs any draw can, whatever the ratings', () => {
     const next = random(12);
@@ -106,7 +110,7 @@ describe('drawPools: then the levels', () => {
     return Math.max(...averages) - Math.min(...averages);
   };
 
-  it('brings the averages close by swaps inside a level, clubs apart all the same', () => {
+  it('brings the averages close, clubs apart all the same', () => {
     const next = random(5);
     for (let run = 1; run <= 40; run += 1) {
       const fighters = Array.from({ length: 24 }, (_, i) => ({
@@ -140,27 +144,34 @@ describe('drawPools: then the levels', () => {
   });
 
   // The guide's promise: "spread the strongest fighters across pools". Equal averages alone put two
-  // of the four strongest in one Pool in two draws of three.
-  it('gives each Pool one Fighter of each level when no club is in the way', () => {
+  // of the four strongest in one Pool in two draws of three; swaps alone, once clubs were in the way,
+  // stopped on a dead end in one draw of twelve.
+  it('gives each Pool one Fighter of each level, whatever the clubs, and keeps the Pool sizes', () => {
     const next = random(8);
-    for (let run = 1; run <= 60; run += 1) {
-      const poolCount = 2 + Math.floor(next() * 6);
-      const fighters = field(poolCount * 5, 0, next).map((f, i) => ({
-        ...f,
-        skillRating: 1300 + ((i * 7919 + run * 104_729) % 600) + i / 100,
-      }));
-      const strongest = [...fighters].sort((a, b) => b.skillRating - a.skillRating);
-      const poolOf = new Map(
-        drawPools(fighters, poolCount, BOTH, run).map((a) => [a.entrantId, a.poolIndex]),
+    for (let run = 1; run <= 200; run += 1) {
+      const count = 4 + Math.floor(next() * 60);
+      const poolCount = 2 + Math.floor(next() * (Math.floor(count / 2) - 1));
+      const fighters = field(count, Math.floor(next() * 8), next);
+      const strongest = sortBySkill(fighters).map((f) => f.entrantId);
+      const drawn = drawPools(fighters, poolCount, BOTH, run);
+      const poolOf = new Map(drawn.map((a) => [a.entrantId, a.poolIndex]));
+      const doubled = strongest.filter((id, rank) =>
+        strongest
+          .slice(rank - (rank % poolCount), rank)
+          .some((above) => poolOf.get(above) === poolOf.get(id)),
       );
-      for (let level = 0; level < 5; level += 1) {
-        const row = strongest.slice(level * poolCount, (level + 1) * poolCount);
-        expect(new Set(row.map((f) => poolOf.get(f.entrantId))).size).toBe(poolCount);
-      }
+      expect(doubled, `run ${run}: ${count} in ${poolCount}`).toEqual([]);
+      expect(sizesOf(drawn, poolCount)).toEqual(sizesOf(snakeSeed(fighters, poolCount), poolCount));
     }
   });
 
-  // Tried and undone swaps let the sums drift, and a gain that was not there was found for ever.
+  // The largest field a Tournament's cap allows. Drawn by trying every pair of Fighters it took
+  // seconds, in which the API answered nobody.
+  it('draws a thousand Fighters without a stop', () => {
+    const fighters = field(1000, 40, random(6));
+    expect(pairsIn(fighters, 84, 1)).toBe(fewestPairs(fighters, 84));
+  });
+
   it('ends on ratings of any size, whole or not', () => {
     const next = random(4);
     for (let run = 1; run <= 60; run += 1) {

@@ -1385,9 +1385,9 @@ What is **not** derivable from the DDL, and so belongs here:
     1180, ADR-022): the number stays when the row goes. The API checks a stamp against the bout's
     teams and clears one that does not fit (ruling 1183); a body with no stamp is a pad of before
     2b and is saved as before. An edit of a hit keeps its stamps (ruling 1178). The colour swap
-    swaps the stamps with the colour and the deltas (ruling 1193). A hit names a colour, so the pad
-    does not send the swap while the tablet holds a hit of the bout the server does not have
-    (`offline/unsent-hits.ts`).
+    swaps the stamps with the colour and the deltas (ruling 1193). A hit and a "Duel lost" name a colour,
+    so the pad does not send the swap while the tablet holds one of the bout the server does not have
+    (`offline/colour-swap.ts`).
   - **Retired rows** (0298): the roster write keeps a member's row when nothing changes, and
     retires a row it takes off (`retired_at`) for one of two reasons: a hit, a card, a protest, a
     line-up or an Order names it (0301 adds the Order), or the team has a Match that is
@@ -4533,8 +4533,8 @@ bouts is where an official sees that entries still wait.
 - Each hit and each card carries a **client-generated UUID** (`client_uuid`) and a monotonic **client sequence number**. A press (of the clock, of a round, a step of a level bout) carries its UUID and no sequence.
 - Server is idempotent: inserting an exchange with an existing UUID is a no-op. A saved hit or card
   sent again scores its bout again (`matches/replayed-entry.ts`), for the first send may have stopped
-  before the score. A finished bout is judged again only when its score moved
-  (`ScoringService.recomputeSheetAgain`), and so is one that is finished again once an override over it
+  before the score. A finished bout is judged again only when its score moved,
+  or when the sheet no longer holds the end the ruleset gave it (`ScoringService.recomputeSheetAgain`), and so is one that is finished again once an override over it
   is taken back.
 - The server's lists are what the screen shows. The bout screen reads the bout and its two lists again at the end of each send and when the network is back, and draws the rows the tablet still holds on top of them (`offline/pending-events.ts`, `padSeries`); a row the server already holds is counted once, by its `client_uuid`. Since entries are append-only with an explicit sequence, conflicts are bounded. (`offline/reconcile.ts`, an older merge of the server's list into the tablet's store, has no caller.)
 - **Voids** are never destructive: a voided exchange remains in the table with `voided=true`. Replays do not lose data.
@@ -5343,12 +5343,13 @@ This is a v1 feature. The organizer admin gets two assistant tools — pool popu
 out entrants of the Tournament and answers `outFollowFailed` (§5.2, "Every writer of Pool bouts
 follows the out entrants"). It deals the fighters into
 the Pools in a snake by seed (`snakeSeed`, `packages/rules/src/scheduling/snake-seeding.ts`), then
-swaps fighters between Pools (`drawPools`, `draw-pools.ts` beside it). **Clubs come first** (operator,
-2026-12-25): two fighters of one club share a Pool only when no draw avoids it. Among the draws left, each
-Pool holds one fighter of each level (a row of the snake: in four Pools the four strongest are the first),
-then the Pools' average HEMA Ratings are as close as swaps inside a level can bring them. The request can turn clubs or levels off. Every swap that still helps is made, which ends on
-the fewest club pairs there can be; the seed says in which order they are tried, so another seed gives
-another draw as good. The same entries and seed give the same Pools.
+moves those the rules below ask for (`drawPools`, `draw-pools.ts` beside it). **Clubs come first**
+(operator, 2026-12-25): two fighters of one club share a Pool only when no draw avoids it. Each Pool
+holds one fighter of each level (a row of the snake: in four Pools the four strongest are the first). Both
+always hold together, in any field: the file's header says why. Then the Pools' average HEMA Ratings
+come closer, by exchanges that keep the two. The request can turn clubs or averages off. The seed says in
+which order fighters are placed and Pools compared, so another seed may give another draw, as good. The same
+entries and seed give the same Pools.
 The cost report is stored on the phase and returned with the Pools; no screen shows it. There is
 no `/pool-populator` page and no live cost recomputation on drag.
 
@@ -5771,7 +5772,8 @@ until the team is out (`event-commitments.ts` and `block-commitments.ts`, sides 
 `sideKey`). A member with no Global
 Person is left out of the map, so the checker cannot see them, nor a Slot with no name. The board
 marks a unit that holds such a team with `uncheckedFighters: true`: a Pool with it on a seat, a
-bracket bout with it on a side (`uncheckedTeam`, one owner). The screens that assign referees then
+bracket bout with it on a side (`uncheckedTeam`, one owner). It marks a unit the same for a single
+Fighter whose Person has no Global Person. The screens that assign referees then
 show the notice "MyClash cannot check these Fighters" (`UncheckedFightersNotice`, one owner of its
 words): the referee board's card of that Pool, the Pools page of a team Tournament (once, above
 its tabs, not on Standings), and the AI assistant's referee draft that names a team Pool or a
