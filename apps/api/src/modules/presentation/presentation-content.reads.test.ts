@@ -133,6 +133,26 @@ describe('one set of numbers for all who ask', () => {
     expect(reads(world)).toEqual(ONCE);
   });
 
+  // The door takes an id in any mix of cases, and Postgres reads them all as one bout.
+  it('one bout has one set, however its address is written', async () => {
+    const world = contentOf();
+    const from = world.db.from.getMockImplementation()!;
+    world.db.from.mockImplementation((table) => {
+      const chain = from(table);
+      const eq = chain.eq.getMockImplementation() as (...args: unknown[]) => unknown;
+      chain.eq.mockImplementation((column: unknown, value: unknown) =>
+        eq(column, String(value).toLowerCase()),
+      );
+      return chain;
+    });
+    for (const spelt of [FINAL, FINAL.toUpperCase(), 'm-FiNaL']) {
+      expect(shown(await world.service.ofBout(spelt)).red).toStrictEqual(RED);
+    }
+    expect(reads(world)).toEqual(ONCE);
+    // Nor does the spelling go on to the read of the meetings, which shares by it too.
+    expect(world.headToHead.ofBout.mock.calls).toEqual([[FINAL]]);
+  });
+
   it('is kept for 15 seconds, then read again', async () => {
     const world = contentOf();
     await world.service.ofBout(FINAL);

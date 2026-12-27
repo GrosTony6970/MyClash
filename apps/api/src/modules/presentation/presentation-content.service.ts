@@ -35,7 +35,7 @@ const sideEmbed = (side: 'red' | 'blue') =>
   `${side}:registrations!matches_${side}_registration_id_fkey(id,persons(given_name,family_name,hema_ratings_id,presentation_text,presentation_text_hidden,clubs(name,logo_url),global_persons(id,photo_url,hema_ratings_id,presentation_text,deleted_at,merged_into_id,account_deleted_at)))`;
 
 export const PRESENTATION_SELECT =
-  'status,locked_at,red_registration_id,blue_registration_id,red_team_id,blue_team_id,phases!inner(type,config_json,tournaments!inner(weapon,presentation_from)),bracket_slots(round,position),' +
+  'id,status,locked_at,red_registration_id,blue_registration_id,red_team_id,blue_team_id,phases!inner(type,config_json,tournaments!inner(weapon,presentation_from)),bracket_slots(round,position),' +
   `${sideEmbed('red')},${sideEmbed('blue')}`;
 
 type PersonRow = TextHolder & {
@@ -54,6 +54,7 @@ interface Side {
 }
 
 type BoutRow = Record<string, unknown> & {
+  id: string;
   status: string;
   /** Null on a team side. */
   red: Side | null;
@@ -113,7 +114,8 @@ export class PresentationContentService {
   /**
    * The numbers being read or kept, by the bout, its two sides, their profiles and the weapon: when one of
    * them is corrected it is another key, so a new name never stands over the old numbers. Not by
-   * `updated_at`, which every press moves.
+   * `updated_at`, which every press moves. The bout's id is the database's, never the one in the address:
+   * a uuid can be typed in any mix of cases, and each would be a key, and a set of reads, of its own.
    */
   private readonly kept = new Map<string, Promise<PresentedNumbers>>();
 
@@ -134,7 +136,7 @@ export class PresentationContentService {
     // Two teams (ruling 1827): their answer is a slice of its own.
     if (!red || !blue) return { shown: false };
 
-    const numbers = await this.numbersOf(matchId, phases.tournaments.weapon, red, blue);
+    const numbers = await this.numbersOf(bout.id, phases.tournaments.weapon, red, blue);
     return {
       shown: true,
       red: { ...fighterOf(red.persons, numbers.open), ...numbers.red },

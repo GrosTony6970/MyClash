@@ -66,7 +66,7 @@ describe('the two sides of a final', () => {
     const side = (colour: string) =>
       `${colour}:registrations!matches_${colour}_registration_id_fkey(id,persons(given_name,family_name,hema_ratings_id,presentation_text,presentation_text_hidden,clubs(name,logo_url),global_persons(id,photo_url,hema_ratings_id,presentation_text,deleted_at,merged_into_id,account_deleted_at)))`;
     expect(PRESENTATION_SELECT).toBe(
-      'status,locked_at,red_registration_id,blue_registration_id,red_team_id,blue_team_id,' +
+      'id,status,locked_at,red_registration_id,blue_registration_id,red_team_id,blue_team_id,' +
         'phases!inner(type,config_json,tournaments!inner(weapon,presentation_from)),bracket_slots(round,position),' +
         `${side('red')},${side('blue')}`,
     );
