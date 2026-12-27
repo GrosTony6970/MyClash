@@ -4481,7 +4481,7 @@ The sentence of 1811 left out the loading placeholder, which pulses too (`Skelet
 Taken while the design was written, and approved with it on 2026-12-26. The operator decided 1822 to
 1828; 1829 to 1845 are calls of the designer, which the operator may overturn one by one. 1833 and 1834
 were told to the operator, with no objection. **1822 to 1845 are done**, built on 2026-12-26 and
-2026-12-27. Spec: `docs/superpowers/specs/2026-12-26-ceremony-screen-design.md` (with the reason of each
+2026-12-27. Spec: `docs/superpowers/archive/specs/2026-12-26-ceremony-screen-design.md` (with the reason of each
 call); `docs/ARCHITECTURE.md` §29 says what the code does now. The block 1822 to 1849 is this one's.
 
 | Ruling | Ruling                                                                                                                                                                                                          |

@@ -1,8 +1,10 @@
 # The ceremony screen: the referee presents the Fighters — design
 
-Date: 2026-12-26. Status: **approved by the operator on 2026-12-26** ("Yes design approved"), not built. Second piece of the track
-"motion and moments" (the first is `archive/specs/2026-12-25-motion-layer-design.md`). Rulings 1822 to
-1849 belong to it; the ones taken here are in the two tables below.
+Date: 2026-12-26. Status: approved by the operator on 2026-12-26 ("Yes design approved"), **built on
+2026-12-27**. `docs/ARCHITECTURE.md` §29 says what the code does now; the closing notes at the end say where
+it differs from this text. Second piece of the track "motion and moments" (the first is
+`2026-12-25-motion-layer-design.md`). Rulings 1822 to 1849 belong to it; the ones taken here are in the two
+tables below.
 
 ## In plain words
 
@@ -367,3 +369,36 @@ then nobody can press.
 - Where the organiser's list sits on the Participants page, as a panel or a tab.
 - How the photos travel between steps 2 and 3 (`useGlide` or the browser's view transitions).
 - The exact stage sizes, inside the fit rule.
+
+## Closing notes (2026-12-27)
+
+What the build and its reviews changed, and why:
+
+- **A hidden text is never drawn from an old answer.** The TV reads the two sides long before the first press.
+  "Hide" is the only protection of a text that nobody approves, so the text waits for an answer asked after the
+  presentation started, and the TV asks again every ten seconds while a step is on the screen. A text that lands
+  after the numbers can be read goes under them: nothing moves.
+- **A bout that loses a side loses its step**, in the database. A corrected semi-final empties the final and fills
+  it again, and the TV would have gone back to the comparison with no press. The referee presses again.
+- **An Event that is over presents nothing.** "Stop" is refused there, so a TV could not have left the presentation.
+- **Only a failure that passes holds the step** (no answer, 408, 429, 5xx). A refusal ends it: the public may not
+  see this bout any more. The hold has no time limit, because the TV cannot know better.
+- **The control's place on the pad stays, empty, until the bout ends.** "End match" stands under the clock's large
+  button, and came under the finger after the Start, and again after the first halt.
+- **An older read of the pad loses its step alone.** It can carry a Start that the server took.
+- **After the comparison, a team bout with a revealed blind line-up has one more button** (ruling 1846, the
+  operator): it brings back the scoreboard with the two orders, which the presentation had covered.
+- **"This is not me" clears the profile's text.** It would have been read in a hall under the name of somebody who
+  left the profile.
+- **The rankings of decided Tournaments and the HEMA Ratings rank are kept ten minutes** by the API. A corrected
+  result of an old Tournament can show that late in the medals and the win rate.
+- **In step 4 the Slot's number stands between the names of two teams.** The lines are sorted by it, and it is not
+  the secret Order. In step 3 a team shows its bouts won.
+- **The piste's TV also listens to the bout it shows.** A bout moved to another piste stayed on the old piste's TV;
+  that was older than this work, and a presented final made it visible.
+- **"Our terms have been updated" shows on no big screen**: the new policy version of this work would have put it
+  in front of the hall.
+- The public app's bundle budget went from 390 to 391 KiB, with the operator's agreement.
+
+Known and left: a job that ends an Event at night tells no TV, which learns of it at its next read; the row of the
+blind line-up's "Orders" button still goes at the Start; a second tablet shows an old step until it reads the bout again.

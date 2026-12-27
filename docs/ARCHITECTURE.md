@@ -10721,7 +10721,7 @@ disconnected.
 Before a final, the table referee presents the two sides on the big screen, step by step, from the
 scoring pad: red alone, blue alone, both around the VS, the comparison (`docs/HIERARCHY.md`,
 **Presentation**). The Start of the bout brings the scoreboard back. Rulings 1822 to 1845; design:
-`docs/superpowers/specs/2026-12-26-ceremony-screen-design.md`. Code: `apps/api/src/modules/presentation`,
+`docs/superpowers/archive/specs/2026-12-26-ceremony-screen-design.md`. Code: `apps/api/src/modules/presentation`,
 `packages/ui/src/presentation`, `PresentationControl.tsx` in `apps/web-staff`. Migrations `0358` and `0359`.
 
 ### 29.1 Which bouts
