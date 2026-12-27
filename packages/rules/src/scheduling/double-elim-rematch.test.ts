@@ -14,19 +14,22 @@ function random(seed: number): () => number {
   };
 }
 
+/** Who stands on a side, by the refs of the bouts played before it. A ref nobody filled is a fault. */
+function sideOf(source: string, known: ReadonlyMap<string, number>): number {
+  const who = source.startsWith('seed ') ? Number(source.slice(5)) : known.get(source);
+  if (who === undefined) throw new Error(`nobody comes from "${source}"`);
+  return who;
+}
+
 /** One bracket played to the losers final: the losers-bracket rounds that held a rematch. */
 function rematchRounds(bracket: DoubleElimBracket, next: () => number): number[] {
   const known = new Map<string, number>();
-  const met = new Set<string>();
+  const met = new Set<number>();
   const rounds: number[] = [];
   for (const slot of bracket.slots) {
     if (slot.section === 'GF' || slot.section === 'RESET') continue;
-    const side = (source: string) =>
-      source.startsWith('seed ') ? Number(source.slice(5)) : known.get(source)!;
-    const [a, b] = [side(slot.homeSource), side(slot.awaySource)];
-    expect(a, `${slot.homeSource} and ${slot.awaySource} are known`).toBeDefined();
-    expect(b, `${slot.homeSource} and ${slot.awaySource} are known`).toBeDefined();
-    const pair = [a, b].sort((x, y) => x - y).join();
+    const [a, b] = [sideOf(slot.homeSource, known), sideOf(slot.awaySource, known)];
+    const pair = Math.min(a, b) * 1000 + Math.max(a, b);
     const losers = slot.section === 'LB';
     const round = losers ? slot.round - bracket.wbRounds : slot.round;
     if (met.has(pair)) rounds.push(round);
@@ -51,7 +54,8 @@ describe('the losers bracket keeps those who met apart', () => {
   ])('%i fighters, cut to %i', (count, cut, most, first) => {
     const bracket = doubleElimBracket(count, { repechageEntrySize: cut });
     const next = random(2027);
-    const runs = 400;
+    // The bigger the bracket, the more each run says: the same work for each size.
+    const runs = Math.min(400, Math.round(12_800 / count));
     const rounds = Array.from({ length: runs }, () => rematchRounds(bracket, next)).flat();
     expect(rounds.length / runs).toBeLessThan(most);
     expect(Math.min(...rounds)).toBeGreaterThanOrEqual(first);
