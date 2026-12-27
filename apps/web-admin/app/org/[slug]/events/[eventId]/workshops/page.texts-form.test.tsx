@@ -3,7 +3,13 @@ import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { apiRequest } from '@myclash/api-client';
 import type * as ApiClient from '@myclash/api-client';
-import { EVENT_ID, openEventPage, type, type OpenedPage } from '../archived-page.fixtures';
+import {
+  EVENT_ID,
+  FAILED_READ,
+  openEventPage,
+  type,
+  type OpenedPage,
+} from '../archived-page.fixtures';
 import WorkshopsAdminPage from './page';
 
 /**
@@ -118,7 +124,7 @@ describe("the Workshop form's description", () => {
   });
 
   it('is not sent when it was not touched, nor when it could not be read', async () => {
-    const { '/api/v1/workshops/w-1': _unread, ...unread } = DESCRIBED;
+    const unread = { ...READS, '/api/v1/workshops/w-1': FAILED_READ };
     for (const reads of [DESCRIBED, unread]) {
       page = await openEventPage(<WorkshopsAdminPage />, reads, {
         'PATCH /api/v1/workshops/w-1': {},
