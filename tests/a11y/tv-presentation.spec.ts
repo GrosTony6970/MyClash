@@ -251,7 +251,7 @@ test.describe('when something is missing', () => {
   }) => {
     const tv = await openOnFinal(page);
     await press(page, tv, 2);
-    tv.displayFails = true;
+    tv.displayFails = 500;
     const failed = page.waitForResponse(
       (answer) => answer.url().endsWith('/m-1/display') && answer.status() === 500,
     );
@@ -261,10 +261,51 @@ test.describe('when something is missing', () => {
     await page.waitForTimeout(500);
     await expect(stage(page)).toHaveAttribute('data-step', '2');
     await expect(stage(page)).toContainText('Somerville');
+    await expect(stage(page)).toContainText('Not updating');
 
-    tv.displayFails = false;
+    tv.displayFails = undefined;
     await press(page, tv, 3);
     await expect(stage(page)).toContainText('VS');
+    await expect(stage(page)).not.toContainText('Not updating');
+  });
+
+  // The organiser hides the Tournament: the public may not see this bout any more.
+  test('a bout that is refused leaves the screen at once, with its photo and its text', async ({
+    page,
+  }) => {
+    const tv = await openOnFinal(page);
+    await press(page, tv, 2);
+    await expect(stage(page)).toContainText(MARY.text);
+    tv.displayFails = 404;
+    await readAgain(page);
+    await expect(stage(page)).toHaveCount(0);
+    await expect(page.getByText('Somerville')).toHaveCount(0);
+    await expect(page.locator('img[src^="/photo-"]')).toHaveCount(0);
+    await expect(page.getByText(/404/)).toBeVisible();
+  });
+
+  // The clock is another request than the bout. It alone says that the table pressed Start.
+  test('the start of the clock ends the step, also when the read of the bout fails', async ({
+    page,
+  }) => {
+    const tv = await openOnFinal(page);
+    await press(page, tv, 2);
+    tv.displayFails = 500;
+    tv.clock = {
+      status: 'running',
+      activeMs: 0,
+      runningFrom: new Date().toISOString(),
+      events: [],
+    };
+    await readAgain(page);
+    await expect(stage(page)).toHaveCount(0);
+
+    // The bout answers again: its scoreboard is back.
+    tv.displayFails = undefined;
+    tv.bout = { ...tv.bout, status: 'running', presentationStep: null };
+    await readAgain(page);
+    await expect(page.getByText('Mary Somerville').first()).toBeVisible();
+    await expect(stage(page)).toHaveCount(0);
   });
 
   test('a photo that is lost shows the initials, at every step', async ({ page }) => {

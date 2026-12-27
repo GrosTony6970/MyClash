@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { act, useEffect } from 'react';
+import { act, useEffect, type ReactElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { DisplayMatch } from '../types/match-events';
 import type { PresentationShowProps } from '../types/presentation-slot';
+import type { FreshnessChipProps } from './FreshnessChip';
 import { TVScoreboard } from './TVScoreboard';
 
 /**
@@ -16,7 +17,9 @@ import { TVScoreboard } from './TVScoreboard';
 interface Live {
   match: DisplayMatch | null;
   clock: { status: string };
-  loadError: { status: number; message: string } | null;
+  /** What a failed read heard of the clock; else the same as `clock`. */
+  newestClock?: { status: string };
+  loadError: { status: number; message: string; refused: boolean } | null;
   freshness: { kind: string };
 }
 const live = vi.hoisted(() => ({ now: {} as unknown }));
@@ -28,6 +31,7 @@ vi.mock('../hooks/useLiveMatch', () => ({
     elapsedMs: 0,
     connected: true,
     refresh: async () => {},
+    newestClock: (live.now as Live).clock,
     ...(live.now as Live),
   }),
 }));
@@ -178,7 +182,8 @@ it('hands the connection chip on when the TV has stopped hearing from the server
 });
 
 describe('a read of the bout that fails', () => {
-  const FAILED = { loadError: { status: 500, message: 'lost' } };
+  const FAILED = { loadError: { status: 500, message: 'lost', refused: false } };
+  const REFUSED = { loadError: { status: 404, message: 'Match not found', refused: true } };
 
   it('leaves the step on the screen, and the presentation goes on from there', () => {
     paint({});
@@ -190,6 +195,33 @@ describe('a read of the bout that fails', () => {
     paint({ presentationStep: 3 });
     expect(presented()).toBe('3');
     expect(mounts).toBe(1);
+  });
+
+  // The Tournament is unpublished, or the bout deleted: the hall must not go on reading about a person.
+  it('takes the step away at once when the bout is refused', () => {
+    paint({ presentationStep: 2 });
+    paint({ presentationStep: 2 }, REFUSED);
+    expect(presented()).toBeNull();
+    expect(host.textContent).toContain('scoring.scoreboard.loadError');
+    expect(host.textContent).not.toMatch(/Verdier|Marchand/);
+  });
+
+  // As for a bout in play today: its board is not drawn while its read fails.
+  it('ends the step when the clock runs all the same, and shows the failure', () => {
+    paint({ presentationStep: 2 });
+    paint({ presentationStep: 2 }, { ...FAILED, newestClock: { status: 'running' } });
+    expect(presented()).toBeNull();
+    expect(host.textContent).toContain('scoring.scoreboard.loadError');
+  });
+
+  it('says beside the step that nothing comes in, though the live channel is up', () => {
+    const chip = () => (told?.connectionCue as ReactElement<FreshnessChipProps> | null)?.props;
+    paint({ presentationStep: 2 });
+    expect(chip()).toBeUndefined();
+    paint({ presentationStep: 2 }, FAILED);
+    expect(chip()?.freshness).toEqual({ kind: 'stale' });
+    paint({ presentationStep: 2 });
+    expect(chip()).toBeUndefined();
   });
 
   it('still says so on the scoreboard', () => {

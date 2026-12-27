@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { ClockSnapshot, ExchangeRow, MatchProtest, Penalty } from '../types/match-events';
 import { deriveFreshness, livePollMs, type Freshness } from './realtime-freshness';
-import { readLiveMatch } from './live-match-read';
+import { isPassingFailure, readLiveMatch } from './live-match-read';
 import { NO_SIDE_ROWS, sideRowsAfter, type SideRows } from './side-rows';
 import { createCoalescer, type Coalescer } from './coalesce';
 import { keepOnPiste, type LiveDisplayMatch, type OnPisteMemory } from './on-piste-memory';
@@ -36,7 +36,13 @@ export interface UseLiveMatchResult {
   /** Elapsed ms including the in-flight running interval, ticked
    *  every 50ms while the clock is running. */
   elapsedMs: number;
-  loadError: { status: number; message: string } | null;
+  /**
+   * The newest clock heard of the bout in `match`, also beside a read of the bout that failed. For
+   * the one question "has it started?" of a TV that presents it; every other part reads `clock`.
+   */
+  newestClock: ClockSnapshot | null;
+  /** `refused`: since the last good read, one was refused and did not only fail in passing. */
+  loadError: { status: number; message: string; refused: boolean } | null;
   /**
    * Realtime channel connection: `true` once the Supabase channel reports
    * SUBSCRIBED, `false` on CLOSED / CHANNEL_ERROR / TIMED_OUT. Lets a display
@@ -136,7 +142,8 @@ export function useLiveMatch(
   const [exchanges, setExchanges] = useState<ExchangeRow[]>([]);
   const [clock, setClock] = useState<ClockSnapshot | null>(null);
   const [elapsedMs, setElapsedMs] = useState(0);
-  const [loadError, setLoadError] = useState<{ status: number; message: string } | null>(null);
+  const [newestClock, setNewestClock] = useState<ClockSnapshot | null>(null);
+  const [loadError, setLoadError] = useState<UseLiveMatchResult['loadError']>(null);
   const [connected, setConnected] = useState(false);
   // The channel's own last word, kept separately from `connected` because
   // `deriveFreshness` distinguishes "never joined yet" (null) from "joined and
@@ -152,18 +159,30 @@ export function useLiveMatch(
 
   // Two reads can land in the wrong order (two presses of the table, a poll beside an event): an
   // answer older than one already taken is dropped, or the TV goes back a step. An answer is not
-  // dropped because a newer read is OUT: on a link slower than the poll none would be taken.
+  // dropped because a newer read is OUT: on a link slower than the poll none would be taken. Nor
+  // because a newer one failed in passing: that one said nothing. A refusal is an answer, or an older
+  // read would bring a hidden bout back. The clock keeps an order of its own (`clockAsked`).
   const asked = useRef(0);
   const answered = useRef(0);
+  const clockAsked = useRef(0);
   const refresh = useCallback(async () => {
     const mine = ++asked.current;
     const read = await readLiveMatch(apiBaseUrl, matchId);
     if (mine < answered.current) return;
-    answered.current = mine;
+    const sameBout = sideRows.current.matchId === matchId;
+    const newClock = mine > clockAsked.current;
     if (!read.ok) {
-      setLoadError(read.error);
+      const refused = !isPassingFailure(read.error.status);
+      if (refused) answered.current = mine;
+      setLoadError((last) => ({ ...read.error, refused: refused || last?.refused === true }));
+      // The piste TV keeps the bout before on the screen: this clock is not that bout's.
+      if (read.clock && sameBout && newClock) {
+        clockAsked.current = mine;
+        setNewestClock(read.clock);
+      }
       return;
     }
+    answered.current = mine;
     setLoadError(null);
     // Stamped only on a SUCCESSFUL payload. Stamping on every attempt would
     // make a poll that fires and fails look exactly like one that works,
@@ -180,6 +199,10 @@ export function useLiveMatch(
     setProtests(rows.protests);
     setExchanges(rows.exchanges);
     setClock(rows.clock);
+    if (!sameBout || (read.clock && newClock)) {
+      clockAsked.current = mine;
+      setNewestClock(rows.clock);
+    }
     setElapsedMs(rows.clock ? computeElapsedMs(rows.clock) : 0);
   }, [apiBaseUrl, matchId]);
 
@@ -362,6 +385,7 @@ export function useLiveMatch(
     exchanges,
     clock,
     elapsedMs,
+    newestClock,
     loadError,
     connected,
     freshness,

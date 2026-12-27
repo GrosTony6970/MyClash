@@ -40,7 +40,7 @@ import { scoreIdentityOf } from '@myclash/types/screen-board';
 import { tvBoardOf, tvPlanOf } from '../tv-plan';
 import { DuelPill } from './DuelPill';
 import { useLiveMatch, type DisplayMatch, type Penalty } from '../hooks/useLiveMatch';
-import { isFreshnessAlarming } from '../hooks/realtime-freshness';
+import { isFreshnessAlarming, type Freshness } from '../hooks/realtime-freshness';
 import { ScoreNumeral } from '../motion/ScoreNumeral';
 import { useShownStep } from '../hooks/useShownStep';
 import { useWakeLock } from '../hooks/useWakeLock';
@@ -178,8 +178,9 @@ export function TVScoreboard({
   // this board asks about the DATA. A polling surface reports connected:false
   // while being perfectly fresh, which is exactly the ambiguity that let a dead
   // websocket look healthy here for weeks.
+  const live = useLiveMatch(apiBaseUrl, matchId, supabaseClient, pollMs);
   const { match, penalties, protests, exchanges, clock, elapsedMs, loadError, freshness, refresh } =
-    useLiveMatch(apiBaseUrl, matchId, supabaseClient, pollMs);
+    live;
 
   // ── Auto-rollover state machine ────────────────────────────────
   // When the clock transitions INTO 'ended', start a countdown.
@@ -195,7 +196,7 @@ export function TVScoreboard({
 
   useRereadOn(rereadSignal, refresh);
 
-  const shown = useShownStep({ match, clockStatus, freshness, joinsLive });
+  const shown = useShownStep({ live, joinsLive });
   const step = Presentation && shown.step;
 
   useEffect(() => {
@@ -252,7 +253,7 @@ export function TVScoreboard({
     return () => clearTimeout(id);
   }, [alarming]);
 
-  // While a step is on the screen, one failed read does not take it away in front of the hall.
+  // A step stays on the screen through a read that fails in passing (`useShownStep`).
   if (loadError && step === null) {
     return (
       <div
@@ -302,7 +303,9 @@ export function TVScoreboard({
   const isFinalMatch = match.status === 'completed' || match.status === 'voided';
   const isLiveBout = match.status === 'running' || match.status === 'paused';
   const showCue = !isFinalMatch && (alarming ? graceElapsed : isLiveBout);
-  const connectionCue = showCue ? <FreshnessChip freshness={freshness} t={t} /> : null;
+  // Past the error screen with an error: a step holds, and the hall sees that nothing comes in.
+  const cue: Freshness | null = loadError ? { kind: 'stale' } : showCue ? freshness : null;
+  const connectionCue = cue && <FreshnessChip freshness={cue} t={t} />;
   // Nobody is on the piste once the bout is completed or voided, as the public page says: the
   // end card of the day's last bout names no one (closing D Minor 1).
   const redOnPiste = isFinalMatch ? null : match.redOnPiste;

@@ -22,7 +22,8 @@ vi.mock('react', () => ({
 }));
 
 const reads = vi.hoisted(() => ({ answers: [] as unknown[], asked: 0 }));
-vi.mock('./live-match-read', () => ({
+vi.mock('./live-match-read', async (original) => ({
+  ...(await original<typeof import('./live-match-read')>()),
   readLiveMatch: async () => {
     reads.asked += 1;
     return reads.answers.shift() ?? { ok: false, error: { status: 0, message: 'no answer' } };

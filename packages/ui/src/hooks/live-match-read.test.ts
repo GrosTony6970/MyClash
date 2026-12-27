@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { readLiveMatch } from './live-match-read';
+import { CLOCK_WAIT_MS, isPassingFailure, readLiveMatch } from './live-match-read';
 
 const API = 'https://api.example.test';
 const ID = 'match-1';
@@ -71,7 +71,7 @@ describe('readLiveMatch — the five reads behind a live scoreboard', () => {
         '/penalties': () => json([]),
         '/protests': () => json([]),
         '/exchanges': () => json([]),
-        '/clock': () => json({}),
+        '/clock': () => json({ detail: 'x' }, 404),
       }) as never,
     );
 
@@ -86,6 +86,61 @@ describe('readLiveMatch — the five reads behind a live scoreboard', () => {
     );
 
     expect(read).toEqual({ ok: false, error: { status: 0, message: 'fetch failed' } });
+  });
+});
+
+/**
+ * The table starts the bout while the bout's own read fails. The clock is another request, and a TV
+ * that presents the Fighters must hear it (ruling 1829).
+ */
+describe('readLiveMatch — the clock beside a failed read of the bout', () => {
+  const RUNNING = { status: 'running', activeMs: 0, runningFrom: '2027-03-13T09:00:00.000Z' };
+  const lost = () => {
+    throw new TypeError('fetch failed');
+  };
+  const besides = {
+    '/penalties': () => json([]),
+    '/protests': () => json([]),
+    '/exchanges': () => json([]),
+    '/clock': () => json(RUNNING),
+  };
+
+  it('is handed on when the bout is refused', async () => {
+    const display = { '/display': () => json({ detail: 'lost' }, 500) };
+    expect(await readLiveMatch(API, ID, api({ ...besides, ...display }) as never)).toEqual({
+      ok: false,
+      error: { status: 500, message: 'lost' },
+      clock: RUNNING,
+    });
+  });
+
+  it('is handed on when the request of the bout is lost, and other requests with it', async () => {
+    const answers = { ...besides, '/display': lost, '/penalties': lost };
+    expect(await readLiveMatch(API, ID, api(answers) as never)).toEqual({
+      ok: false,
+      error: { status: 0, message: 'fetch failed' },
+      clock: RUNNING,
+    });
+  });
+
+  it('is not waited for when it hangs: the failure is said', async () => {
+    vi.useFakeTimers();
+    const answers = api({ ...besides, '/display': lost });
+    const hangs = (url: string) =>
+      url.endsWith('/clock') ? new Promise<Response>(() => {}) : answers(url);
+    const read = readLiveMatch(API, ID, hangs as never);
+    await vi.advanceTimersByTimeAsync(CLOCK_WAIT_MS);
+    expect(await read).toEqual({ ok: false, error: { status: 0, message: 'fetch failed' } });
+    vi.useRealTimers();
+  });
+});
+
+describe('isPassingFailure', () => {
+  it.each([0, 408, 429, 500, 502, 503, 504])('%i says nothing of the bout', (status) => {
+    expect(isPassingFailure(status)).toBe(true);
+  });
+  it.each([400, 401, 403, 404, 410, 422])('%i refuses it', (status) => {
+    expect(isPassingFailure(status)).toBe(false);
   });
 });
 

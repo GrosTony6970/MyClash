@@ -134,8 +134,8 @@ export interface LiveBout {
   hangs?: boolean;
   /** What to say of the two sides of a bout that is presented; 500: the read fails. Default: nothing. */
   presentation?: object | 500;
-  /** While true, the bout's own read (`/display`) answers 500. */
-  displayFails?: boolean;
+  /** The status that the bout's own read (`/display`) fails with. Default: it answers. */
+  displayFails?: number;
 }
 
 /** One bout's five reads, and the presentation's. */
@@ -155,7 +155,9 @@ async function stubLiveBout(page: Page, id: string, live: LiveBout) {
   const answer = (route: Route, json: () => unknown) =>
     live.hangs ? undefined : route.fulfill({ json: json() });
   await page.route(`**/api/v1/matches/${id}/display`, (route) =>
-    live.displayFails ? route.fulfill({ status: 500, json: {} }) : answer(route, () => live.bout),
+    live.displayFails
+      ? route.fulfill({ status: live.displayFails, json: {} })
+      : answer(route, () => live.bout),
   );
   await page.route(`**/api/v1/matches/${id}/presentation`, (route) =>
     live.presentation === 500

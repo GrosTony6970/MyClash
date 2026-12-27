@@ -2,27 +2,30 @@
 
 import type { PresentationStep } from '@myclash/types/presentation';
 import { useState } from 'react';
-import type { ClockSnapshot, DisplayMatch } from '../types/match-events';
 import { advanceScreen, NOTHING_DRAWN, shownStepOf } from '../utils/shown-step';
-import type { Freshness } from './realtime-freshness';
+import type { UseLiveMatchResult } from './useLiveMatch';
 
 /**
  * The step of the presentation that a TV draws now, and whether what arrives may move. The rules are
  * in `utils/shown-step.ts`. The memory is adjusted during render, as the motion hooks do it.
+ *
+ * A read of the bout that fails in passing leaves the step on the screen, in front of the hall. One
+ * that is refused ends it: the public may not see this bout any more. So does a clock that runs, also
+ * when it is heard beside a failed read.
  */
 export function useShownStep({
-  match,
-  clockStatus,
-  freshness,
+  live: { match, newestClock, loadError, freshness },
   joinsLive,
 }: {
-  match: DisplayMatch | null;
-  clockStatus: ClockSnapshot['status'];
-  freshness: Freshness;
+  live: Pick<UseLiveMatchResult, 'match' | 'newestClock' | 'loadError' | 'freshness'>;
   joinsLive: boolean;
 }): { step: PresentationStep | null; live: boolean } {
   const [memory, setMemory] = useState(NOTHING_DRAWN);
   const next = advanceScreen(memory, { match, stale: freshness.kind === 'stale', joinsLive });
   if (next !== memory) setMemory(next);
-  return { step: match && shownStepOf(match, clockStatus), live: next.live };
+  const seen = match && !loadError?.refused;
+  return {
+    step: seen ? shownStepOf(match, newestClock?.status ?? 'idle') : null,
+    live: next.live,
+  };
 }
