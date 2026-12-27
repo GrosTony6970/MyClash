@@ -114,8 +114,8 @@ The operator's rule, 2026-09-17:
 Who the break is for: the crew as much as the fighters. On a long Pool the referee, the timekeeper
 and the scorekeeper stand through every bout, and this gives them one pause in the middle of it.
 The fighters are already spaced by the draw. `bergerSchedule` puts a repeated fighter in two
-neighbouring bouts only in a Pool of three, four or five; from six fighters up it never does
-(`packages/rules/src/scheduling/berger.ts`). In those three small Pools a fighter can be called
+neighbouring bouts only in a Pool of three or four; from five fighters up it never does
+(`packages/rules/src/scheduling/berger.ts`). In those two small Pools a fighter can be called
 back after the gap alone, and the operator accepted it: a Pool of four is six short bouts, and
 waiting out a rest between them would cost the day more than it buys the fighter.
 

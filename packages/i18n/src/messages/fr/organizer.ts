@@ -3175,7 +3175,7 @@ export const organizer = {
         'Tous les points marqués dans ses combats. Plus il y en a, meilleure est la place.',
       doubles: 'Le nombre de doubles dans ses combats. Moins il y en a, meilleure est la place.',
       hitsReceived:
-        'Le nombre de touches nettes et de contre-frappes reçues. Les doubles ne comptent pas. Moins il y en a, meilleure est la place.',
+        'Le nombre de touches nettes et de contre-frappes reçues. Les doubles ne comptent pas. Moins il y en a, meilleure est la place. En mode venues, seules les touches nettes comptent.',
       rulesetChain: 'Départage ici selon la liste propre au règlement, dans son ordre.',
     },
     tiebreak: {
@@ -4604,9 +4604,9 @@ export const organizer = {
         doubles:
           "Doubles (les deux combattants touchent en même temps) ; moins il y en a, mieux c'est.",
         hitsGiven:
-          'Points marqués par les touches de ce combattant, selon la valeur de chaque cible, contre-frappes comprises.',
+          'Points marqués par les touches de ce combattant, selon la valeur de chaque cible, contre-frappes comprises. En mode venues, une touche nette vaut 1 et une contre-frappe ne compte pas.',
         hitsReceived:
-          "Nombre de fois où ce combattant a été touché, contre-frappes comprises ; une touche profonde compte une fois. Moins il y en a, mieux c'est.",
+          "Nombre de fois où ce combattant a été touché, contre-frappes comprises ; une touche profonde compte une fois. Moins il y en a, mieux c'est. En mode venues, une touche nette vaut 1 et une contre-frappe ne compte pas.",
         status: 'Indique si tous les matchs de poule de ce combattant sont terminés.',
       },
     },

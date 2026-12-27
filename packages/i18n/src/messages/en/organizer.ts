@@ -3185,7 +3185,7 @@ export const organizer = {
       ptsScored: 'All the points this fighter scored in their bouts. More points, higher place.',
       doubles: 'How many doubles there were in this fighter’s bouts. Fewer doubles, higher place.',
       hitsReceived:
-        'How many clean hits and afterblows this fighter took. Doubles do not count. Fewer hits, higher place.',
+        'How many clean hits and afterblows this fighter took. Doubles do not count. Fewer hits, higher place. Scored by venues, only the clean hits count.',
       rulesetChain: 'Ranks here by the ruleset’s own list of tiebreaks, in its own order.',
     },
     tiebreak: {
@@ -4649,9 +4649,9 @@ export const organizer = {
         diff: 'Differential: points scored minus points conceded.',
         doubles: 'Double hits (both fighters land at once); fewer is better.',
         hitsGiven:
-          "Points this fighter's hits scored, by the value of each target, afterblows included.",
+          "Points this fighter's hits scored, by the value of each target, afterblows included. Scored by venues, a clean hit is 1 and an afterblow counts for nothing.",
         hitsReceived:
-          'Times this fighter was hit, afterblows included; a deep hit counts once. Fewer is better.',
+          'Times this fighter was hit, afterblows included; a deep hit counts once. Fewer is better. Scored by venues, a clean hit is 1 and an afterblow counts for nothing.',
         status: "Whether this fighter's pool matches are all completed.",
       },
     },

@@ -1431,9 +1431,9 @@ export const admin = {
       doubleHits:
         'Le nombre de doubles auxquels le combattant a pris part. Chaque double compte pour les deux combattants.',
       hitsGiven:
-        'Les points marqués par les touches du combattant, selon la valeur de chaque cible. Une touche profonde qui vaut 2 ajoute 2.',
+        'Les points marqués par les touches du combattant, selon la valeur de chaque cible. Une touche profonde qui vaut 2 ajoute 2. En mode venues, une touche nette vaut 1 et une contre-frappe ne compte pas.',
       hitsReceived:
-        'Le nombre de fois où le combattant a été touché. Une touche profonde compte une fois, quelle que soit sa valeur. Une contre-frappe compte comme une touche sur le combattant qui a frappé en premier.',
+        'Le nombre de fois où le combattant a été touché. Une touche profonde compte une fois, quelle que soit sa valeur. Une contre-frappe compte comme une touche sur le combattant qui a frappé en premier, sauf dans un tournoi compté en venues.',
       pointsReceived:
         'Les points marqués sur le combattant par les touches adverses, selon la valeur de chaque cible. Une touche profonde qui vaut 2 ajoute 2.',
       pointsPerVictory:
