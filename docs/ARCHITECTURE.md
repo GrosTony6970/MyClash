@@ -4920,6 +4920,10 @@ A Match's time for conflict detection is its planned window, `[scheduled_at, sch
 - New enrollment when seats remain → `status='confirmed'`.
 - New enrollment when full → `status='waitlisted'` with `position=N`.
 - When a confirmed enrollment cancels → top of waitlist auto-promotes (BullMQ job, sends notification).
+- When the capacity goes up, the new seats of each session go to the waiting list first, in its order,
+  and each person is told (ruling 1864, `giveNewSeats`). A cancelled or past session gives none. "Promote"
+  on a full session answers 409 `workshop_session_full` with the two numbers; the page asks, and sends it
+  again with `overCapacity=true`.
 - Organizer can manually promote/demote.
 - A person's schedule reads a booking by what it IS (`apps/api/src/modules/persons/person-workshops.ts`):
   anybody the person's privacy lets in reads the seats; the person alone reads their waitlist places,

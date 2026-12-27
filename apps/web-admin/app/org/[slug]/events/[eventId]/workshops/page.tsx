@@ -53,6 +53,7 @@ import { WorkshopTextFields } from './WorkshopTextFields';
 import { sessionDeleteQuestion } from './session-delete-question';
 import { instructorUntickQuestion } from './instructor-untick-question';
 import { InstructorDetailsPanel } from './InstructorDetailsPanel';
+import { overCapacityQuestion, tooFewSeatsQuestion } from './seat-questions';
 import { workshopDeleteQuestion, workshopDeleteRefusal } from './workshop-delete';
 import { WorkshopLogoField } from './WorkshopLogoField';
 import { WorkshopsTableHeader } from './WorkshopsTableHeader';
@@ -73,7 +74,7 @@ import { RosterName } from './RosterName';
 import { useWorkshopListFilters } from './useWorkshopListFilters';
 import { useEventStatus } from '../_hooks/useEventStatus';
 import { Time24Input } from '@/components/Time24Input';
-import { useI18n } from '@myclash/next-i18n/client';
+import { useI18n, type Translator } from '@myclash/next-i18n/client';
 import { apiRequest, failureCode, failureMessage, type ApiFailure } from '@myclash/api-client';
 import { PROFILE_NOT_LIVE_CODE } from '@myclash/types/profile-not-live';
 import { slugCharacters, slugFromName } from '@myclash/types';
@@ -219,6 +220,10 @@ const boxesOf = (w: Workshop): WorkshopBoxes => ({
   autoCheckIn: w.autoCheckIn === true,
   waitlistEnabled: w.waitlistEnabled,
 });
+
+/** The person of a booking, or 'Unknown' when their roster row was deleted. */
+const nameOf = (person: RosterEntry['persons'], t: Translator): string =>
+  person ? `${person.givenName} ${person.familyName}` : t('organizer.workshopsPage.unknownPerson');
 
 export default function WorkshopsAdminPage() {
   const params = useParams<{ slug: string; eventId: string }>();
@@ -615,6 +620,8 @@ export default function WorkshopsAdminPage() {
         if (!(await mayDeleteSession(dropped.id))) return;
       }
       if (current && !(await mayUntickInstructors(current, form.instructorIds))) return;
+      const tooFew = current && tooFewSeatsQuestion(form.capacity, current.sessions, t);
+      if (tooFew && form.capacity !== current.capacity && !(await confirm(tooFew))) return;
       if (editingId) {
         const patchRes = await apiRequest(apiUrl, `/api/v1/workshops/${editingId}`, {
           method: 'PATCH',
@@ -765,10 +772,14 @@ export default function WorkshopsAdminPage() {
 
   async function handlePromote(sessionId: string, entry: RosterEntry) {
     const { path, method } = rosterRequests(sessionId, entry).promote;
-    const r = await apiRequest(apiUrl, path, { method });
+    let r = await apiRequest(apiUrl, path, { method });
+    // A full session: the server says so with its own count, and the organiser may add a seat.
+    const question = r.ok ? null : overCapacityQuestion(r, nameOf(entry.persons, t), t);
+    if (question) {
+      if (!(await confirm(question))) return;
+      r = await apiRequest(apiUrl, `${path}?overCapacity=true`, { method });
+    }
     if (!r.ok) {
-      // A full session refuses the promotion by name. The write had no success
-      // check at all, so the roster just re-rendered unchanged.
       const message = failureMessage(r, t, t('admin.common.promoteFailed'));
       if (message) toast.error(message);
       return;

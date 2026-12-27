@@ -10699,7 +10699,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    /** Promote waitlisted person to confirmed (workshop_lead+) */
+    /** Promote waitlisted person to confirmed (workshop_lead+). 409 workshop_session_full, with taken and capacity, when every seat is taken; overCapacity=true adds a seat. */
     post: operations['WorkshopsController_promote'];
     delete?: never;
     options?: never;
@@ -30797,7 +30797,9 @@ export interface operations {
   };
   WorkshopsController_promote: {
     parameters: {
-      query?: never;
+      query: {
+        overCapacity: boolean;
+      };
       header?: never;
       path: {
         id: string;

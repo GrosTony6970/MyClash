@@ -28,6 +28,7 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
+import { WORKSHOP_SESSION_FULL_CODE } from '@myclash/types';
 import { NotificationSchedulerService } from '../../workers/notification-scheduler.worker';
 import { NotificationEventsService } from '../notifications/event-handlers/notification-events.service';
 import { SupabaseService } from '../supabase/supabase.service';
@@ -166,7 +167,10 @@ export class EnrollmentService {
   /** Every seat of the session is taken. Capacity comes from the parent workshop; null = unlimited. */
   private async isFull(session: unknown, sessionId: string): Promise<boolean> {
     const capacity = workshopCapacity(session);
-    if (capacity === null) return false;
+    return capacity !== null && (await this.seatsTaken(sessionId)) >= capacity;
+  }
+
+  private async seatsTaken(sessionId: string): Promise<number> {
     // A count that failed is an error: read as 0 booked, a full Workshop took one more.
     const { count: confirmedCount, error } = await this.supabase.service
       .from('workshop_enrollments')
@@ -175,7 +179,7 @@ export class EnrollmentService {
       .eq('status', 'confirmed');
     if (error)
       throw new Error(`The seats of session ${sessionId} were not counted: ${error.message}`);
-    return (confirmedCount ?? 0) >= capacity;
+    return confirmedCount ?? 0;
   }
 
   /** `created` is set when this call inserted the booking; an existing one comes back without. */
@@ -425,7 +429,7 @@ export class EnrollmentService {
     const [removed] = (data ?? []) as Array<{ status: string }>;
     // Freeing a confirmed seat promotes the top of the waitlist.
     if (removed?.status === 'confirmed') {
-      await this.promoteNextWaitlisted(sessionId);
+      await this.giveFreedSeat(sessionId);
     }
     // A place left on the waitlist closes up, or the next booking takes a number already held.
     if (removed?.status === 'waitlisted') {
@@ -435,16 +439,19 @@ export class EnrollmentService {
 
   // ── Promote specific person (organizer action) ────────────────────────────────
 
-  async promote(sessionId: string, personId: string): Promise<void> {
-    if (await isSessionCancelled(this.supabase.service, sessionId)) {
-      throw sessionCancelledRefusal();
-    }
-    const { data: enrollment } = await this.supabase.service
+  /**
+   * The organiser gives a waiting person a seat. When every seat is taken it is refused with the two
+   * numbers, and the page asks: "12 of 12, add a seat?" (ruling 1864). `overCapacity` is the yes.
+   */
+  async promote(sessionId: string, personId: string, overCapacity = false): Promise<void> {
+    const session = await this.bookableSession(sessionId);
+    const { data: enrollment, error: unread } = await this.supabase.service
       .from('workshop_enrollments')
       .select('id, status')
       .eq('workshop_session_id', sessionId)
       .eq('user_id', personId)
       .maybeSingle();
+    if (unread) throw databaseFailed('the read of workshop_enrollments', unread);
 
     if (!enrollment) throw new NotFoundException('Enrollment not found');
 
@@ -452,11 +459,17 @@ export class EnrollmentService {
     if (e.status !== 'waitlisted') {
       throw new BadRequestException('Person is not on the waitlist');
     }
+    const capacity = workshopCapacity(session);
+    if (!overCapacity && capacity !== null) {
+      const taken = await this.seatsTaken(sessionId);
+      if (taken >= capacity) throw sessionFull(taken, capacity);
+    }
 
-    await this.supabase.service
+    const { error } = await this.supabase.service
       .from('workshop_enrollments')
       .update({ status: 'confirmed', position: null })
       .eq('id', e.id);
+    if (error) throw databaseFailed('the write of workshop_enrollments', error);
     await this.bookingAlert(sessionId, personId);
 
     await this.recompactWaitlist(sessionId);
@@ -531,7 +544,7 @@ export class EnrollmentService {
     await this.bookingAlert(sessionId, personId);
 
     if (wasConfirmed) {
-      await this.promoteNextWaitlisted(sessionId);
+      await this.giveFreedSeat(sessionId);
     }
   }
 
@@ -561,10 +574,47 @@ export class EnrollmentService {
 
   // ── Private: promote top waitlisted ──────────────────────────────────────────
 
-  private async promoteNextWaitlisted(sessionId: string): Promise<void> {
+  /**
+   * The capacity of a Workshop went up: its new seats go to the waiting list, in its order, session by
+   * session, and each person is told (ruling 1864). A session that is cancelled or over gives none.
+   *
+   * The race, accepted: somebody who books between the save of the capacity and this read takes one of
+   * the new seats before the first who waits. No session goes above its capacity for it: the seats are
+   * counted here.
+   */
+  async giveNewSeats(workshopId: string): Promise<void> {
+    const { data, error } = await this.supabase.service
+      .from('workshop_sessions')
+      .select('id, status, ends_at, workshops ( capacity )')
+      .eq('workshop_id', workshopId);
+    if (error) throw databaseFailed('the read of workshop_sessions', error);
+    const rows = (data ?? []) as Array<{ id: string; status?: string; ends_at?: string | null }>;
+    for (const session of rows) {
+      if (session.status === 'cancelled') continue;
+      if (session.ends_at && Date.parse(session.ends_at) < Date.now()) continue;
+      const capacity = workshopCapacity(session);
+      const free = capacity === null ? Infinity : capacity - (await this.seatsTaken(session.id));
+      if (free > 0) await this.promoteFirst(session.id, free);
+    }
+  }
+
+  private async promoteFirst(sessionId: string, seats: number): Promise<void> {
+    const { data, error } = await this.supabase.service
+      .from('workshop_enrollments')
+      .select('id, user_id')
+      .eq('workshop_session_id', sessionId)
+      .eq('status', 'waitlisted')
+      .order('position', { ascending: true });
+    if (error) throw databaseFailed('the read of workshop_enrollments', error);
+    const first = ((data ?? []) as WaitingBooking[]).slice(0, seats);
+    for (const booking of first) await this.giveSeat(sessionId, booking);
+    if (first.length > 0) await this.recompactWaitlist(sessionId);
+  }
+
+  private async giveFreedSeat(sessionId: string): Promise<void> {
     // A seat freed in a cancelled session goes to nobody: the session does not run (526).
     if (await isSessionCancelled(this.supabase.service, sessionId)) return;
-    const { data: top } = await this.supabase.service
+    const { data: top, error } = await this.supabase.service
       .from('workshop_enrollments')
       .select('id, user_id')
       .eq('workshop_session_id', sessionId)
@@ -573,15 +623,20 @@ export class EnrollmentService {
       .limit(1)
       .maybeSingle();
 
+    if (error) throw databaseFailed('the read of workshop_enrollments', error);
     if (!top) return; // no one on waitlist
-    const promoted = top as { id: string; user_id?: string | null };
+    await this.giveSeat(sessionId, top as WaitingBooking);
+    await this.recompactWaitlist(sessionId);
+  }
 
-    await this.supabase.service
+  /** One who waits takes a seat, and is told once it is written. */
+  private async giveSeat(sessionId: string, promoted: WaitingBooking): Promise<void> {
+    const { error } = await this.supabase.service
       .from('workshop_enrollments')
       .update({ status: 'confirmed', position: null })
       .eq('id', promoted.id);
+    if (error) throw databaseFailed('the write of workshop_enrollments', error);
 
-    await this.recompactWaitlist(sessionId);
     if (promoted.user_id) {
       await this.bookingAlert(sessionId, promoted.user_id);
       await this.notificationEvents.waitlistPromoted(sessionId, promoted.user_id);
@@ -640,6 +695,20 @@ function refuseWhenNoRoom(session: unknown, isFull: boolean): void {
     });
   }
 }
+
+interface WaitingBooking {
+  id: string;
+  user_id?: string | null;
+}
+
+/** Every seat is taken: the numbers, for the question the page asks. */
+const sessionFull = (taken: number, capacity: number) =>
+  new ConflictException({
+    code: WORKSHOP_SESSION_FULL_CODE,
+    message: 'Every seat of this session is taken.',
+    taken,
+    capacity,
+  });
 
 /** Read `workshops.capacity` off a nested session row. */
 function workshopCapacity(session: unknown): number | null {

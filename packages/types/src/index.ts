@@ -38,6 +38,7 @@ export * from './penalties';
 export * from './pin-strength';
 export * from './programme';
 export * from './schedule-changes';
+export * from './workshop-session-full';
 // Types only: what the Apply of a people draft did, answered by the API (slice S6).
 export type {
   DraftReport,

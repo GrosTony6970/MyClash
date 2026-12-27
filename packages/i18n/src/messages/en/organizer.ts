@@ -3858,6 +3858,16 @@ export const organizer = {
     sessionsLabel: 'Sessions',
     sessionVenueLabel: 'Session venue',
     sessionNoVenue: 'No venue',
+    overCapacity: {
+      title: 'Add a seat for {name}?',
+      body: '{taken} of {capacity} seats of this session are taken. {name} gets one more, and is told.',
+      yes: 'Add a seat',
+    },
+    tooFewSeats: {
+      title: 'Fewer seats than people?',
+      body: '{booked} people have a seat in one session, for a capacity of {capacity}. Nobody loses a seat: the session stays above its capacity.',
+      yes: 'Save this capacity',
+    },
     addSession: 'Add a session',
     sessionEndsTooEarly:
       'A session starts at {start} and ends at {end}: the end must come after the start.',

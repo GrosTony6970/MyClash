@@ -240,6 +240,43 @@ describe('the roster of a Workshop session', () => {
     expect(rosterReads()).toBe(2);
   });
 
+  // 2 of 2 seats are taken (ruling 1864): one press added a third, and asked nothing.
+  describe('"Promote" on a full session', () => {
+    const PROMOTE = '/api/v1/workshop-sessions/s-1/promote/Zoe-row';
+    beforeEach(() => {
+      const server = vi.mocked(apiRequest).getMockImplementation()!;
+      vi.mocked(apiRequest).mockImplementation(async (base, path, init) =>
+        path === PROMOTE
+          ? {
+              ok: false,
+              kind: 'http',
+              status: 409,
+              detail: 'Every seat of this session is taken.',
+              code: 'workshop_session_full',
+              details: { taken: 2, capacity: 2 },
+              validationErrors: null,
+            }
+          : server(base, path, init),
+      );
+    });
+
+    it('asks with the count, and adds the seat on a yes', async () => {
+      await click(lineOf('Zoe Roux'), 'Promote');
+      const question = [...document.querySelectorAll('[role="dialog"]')].at(-1)!;
+      expect(question.textContent).toContain('Add a seat for Zoe Roux?');
+      expect(question.textContent).toContain('2 of 2 seats of this session are taken.');
+      await click(question, 'Add a seat');
+      expect(writes()).toEqual([`POST ${PROMOTE}`, `POST ${PROMOTE}?overCapacity=true`]);
+      expect(rosterReads()).toBe(2);
+    });
+
+    it('sends nothing more on Cancel', async () => {
+      await click(lineOf('Zoe Roux'), 'Promote');
+      await click([...document.querySelectorAll('[role="dialog"]')].at(-1)!, 'Cancel');
+      expect(writes()).toEqual([`POST ${PROMOTE}`]);
+    });
+  });
+
   it('offers no "Promote" on a cancelled session: nobody takes a seat there (ruling 526)', async () => {
     const [session] = WORKSHOP.sessions;
     session!.status = 'cancelled';

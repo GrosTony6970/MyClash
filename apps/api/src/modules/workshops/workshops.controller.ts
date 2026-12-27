@@ -19,6 +19,7 @@ import {
   HttpStatus,
   NotFoundException,
   Param,
+  ParseBoolPipe,
   ParseUUIDPipe,
   Patch,
   Post,
@@ -296,7 +297,10 @@ export class WorkshopsController {
     @Req() req: FastifyRequest,
   ) {
     const userId = await getUserId(req, this.supabase);
-    return this.workshops.updateWorkshop(id, dto, userId);
+    const workshop = await this.workshops.updateWorkshop(id, dto, userId);
+    // The waiting list takes the new seats before anybody else books one (ruling 1864).
+    if (dto.capacity !== undefined) await this.enrollment.giveNewSeats(id);
+    return workshop;
   }
 
   @Delete('workshops/:id')
@@ -622,17 +626,21 @@ export class WorkshopsController {
 
   @Post('workshop-sessions/:id/promote/:userId')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Promote waitlisted person to confirmed (workshop_lead+)' })
+  @ApiOperation({
+    summary:
+      'Promote waitlisted person to confirmed (workshop_lead+). 409 workshop_session_full, with taken and capacity, when every seat is taken; overCapacity=true adds a seat.',
+  })
   @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
   @ApiParam({ name: 'userId', type: 'string', format: 'uuid' })
   async promote(
     @Param('id', ParseUUIDPipe) id: string,
     @Param('userId', ParseUUIDPipe) userId: string,
     @Req() req: FastifyRequest,
+    @Query('overCapacity', new ParseBoolPipe({ optional: true })) overCapacity?: boolean,
   ) {
     // userId here is personId (named userId in the API spec for consistency)
     await this.workshops.authorizeSession(id, await getUserId(req, this.supabase));
-    await this.enrollment.promote(id, userId);
+    await this.enrollment.promote(id, userId, overCapacity);
     return { ok: true };
   }
 
