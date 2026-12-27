@@ -18,6 +18,22 @@ const TF = op(
   op('+', v('hitsReceived'), v('doublePenalty')),
 );
 
+describe('renderFormula: max', () => {
+  const lit = (value: number): FormulaNode => ({ type: 'literal', value });
+  const node = (op: '+' | '/' | 'max', left: FormulaNode, right: FormulaNode): FormulaNode => ({
+    type: 'binop',
+    op,
+    left,
+    right,
+  });
+
+  it('writes it with its own brackets, and adds none around it', () => {
+    const bottom = node('max', node('+', lit(2), lit(3)), lit(1));
+    expect(renderFormula(node('/', lit(9), bottom))).toBe('9 / max(2 + 3, 1)');
+    expect(renderFormula(node('+', bottom, lit(4)))).toBe('max(2 + 3, 1) + 4');
+  });
+});
+
 describe('renderFormula', () => {
   it('renders raw variable keys by default, parenthesising only by precedence', () => {
     // * binds tighter than /, so the left product needs no parens; the right sum

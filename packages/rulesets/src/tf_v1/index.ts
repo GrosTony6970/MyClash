@@ -137,7 +137,8 @@ const TF_V1_SHARED = {
     targets: TFv1DefaultConfig.targets,
     deepTargetDefault: TFv1DefaultConfig.targetValues.deepTarget,
     shallowTargetDefault: TFv1DefaultConfig.targetValues.shallowTarget,
-    scoreFormula: 'score = (wins × winBonus + targetPoints) / (timesHit + doublePenalty(doubles))',
+    scoreFormula:
+      'score = (wins × winBonus + targetPoints) / max(timesHit + doublePenalty(doubles), 1)',
   },
 } satisfies Omit<Ruleset, 'version' | 'decisionEdition' | 'isMatchOver'>;
 

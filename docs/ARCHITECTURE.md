@@ -2143,12 +2143,13 @@ afterblow counts for nothing here either, neither points nor a time hit (operato
 WIN_BONUS         = 3
 DOUBLE_PENALTY(n) = n * (n - 1) / 3        -- a(n) = n(n-1)/3, n = total doubles
 SCORE(F)          = (wins(F) * WIN_BONUS + target_points(F))
-                  / (times_hit(F) + DOUBLE_PENALTY(n_doubles(F)))
+                  / max(1, times_hit(F) + DOUBLE_PENALTY(n_doubles(F)))
 ```
 
 **Edge cases:**
 
-- If denominator = 0 (no hits received, no doubles): SCORE = numerator (treat as if denominator = 1). Document this explicitly.
+- The bottom is never less than 1 (operator, 2026-12-25). It is less only for a fighter never hit: 0 with no
+  double or one, and 2/3 with two. Divided by 2/3, two doubles gave her more than none (16.5 against 11).
 - Score is rounded to 1 decimal for display, but stored as full precision.
 
 ### 6.3 Ranking & tiebreakers
@@ -2956,12 +2957,12 @@ pins _which_ coded version the fork tracks, so a later TF_v1@2.0.0 cannot silent
 An organisation's **Clone** or **Adopt** of TF_v1 (or of a coded fork of it) is a **formula**
 ruleset the club can edit freely (rulings 1005-1008), like a copy of Points cap (ruling 133). It
 starts from `tfV1AsFormula(tf_config)` (`packages/rulesets/src/tf_v1/as-formula.ts`):
-`(victories × pointsPerVictory + hitsGiven) / (hitsReceived + doublePenalty)`, the source's win
+`(victories × pointsPerVictory + hitsGiven) / max(hitsReceived + doublePenalty, 1)`, the source's win
 bonus, double penalty and targets, TF_v1's tie-breakers and afterblow rule. Until edited it scores
 and ranks exactly as TF_v1, which `tf_v1.as-formula.parity.test.ts` proves on the FAL 2026 data and
 on the afterblow golden bout. Three formula rules make that hold, for every club formula:
 `hitsReceived` is TF_v1's times-hit count (`pointsReceived` is the points those hits were worth),
-`x / 0 = x`, and the server's bout score counts the value of the button pressed. Both count a win
+`max` is the larger of its two sides, and the server's bout score counts the value of the button pressed. Both count a win
 from the bout's stored winner only: a finished bout's result is its stored winner and end reason,
 never its score (`winnerColorFrom`, `boutOutcomes`; spec
 `docs/superpowers/archive/specs/2026-11-27-bout-result-is-stored-design.md`, rulings 1009-1010).

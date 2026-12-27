@@ -220,7 +220,7 @@ describe('one pool round: the answers of before, by Pool', () => {
         "ruleset": {
           "contentFingerprint": null,
           "label": "TF_v1",
-          "scoreFormula": "score = (wins × winBonus + targetPoints) / (timesHit + doublePenalty(doubles))",
+          "scoreFormula": "score = (wins × winBonus + targetPoints) / max(timesHit + doublePenalty(doubles), 1)",
         },
         "rulesetCode": "TF_v1",
         "rulesetVersion": "1.0.0",

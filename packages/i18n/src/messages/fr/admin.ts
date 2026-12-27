@@ -1309,6 +1309,7 @@ export const admin = {
     doublePenaltyNone: 'Aucune pénalité de double touche',
     doublePenaltyCustom: 'Formule personnalisée…',
     scoreEquals: 'Score =',
+    atLeast: 'au moins',
     formulaHelp:
       "Composer une formule à l'aide des chips de variables et d'opérateurs. La formule est évaluée par combattant.",
     formulaEmpty: 'Aucun jeton pour le moment. Ajouter une variable ou un nombre pour commencer.',

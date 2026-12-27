@@ -3,11 +3,11 @@
  *
  * Pure recursive evaluator for the FormulaRuleset AST.
  *
- * Division by zero divides by 1: `x / 0 = x`. It is TF_v1's rule (a fighter
- * never hit and with no doubles scores the raw top half, `computeScore` in
- * `../tf_v1/score.ts`), so a club formula written like TF_v1 ranks an unbeaten
- * fighter first rather than last. It also keeps every result finite: never
- * NaN or Infinity. Missing variables resolve to 0.
+ * Division by zero divides by 1: `x / 0 = x`. So a club formula that divides
+ * by the hits received ranks an unbeaten fighter first rather than last, and
+ * every result is finite: never NaN or Infinity. TF_v1 never divides by less
+ * than 1 (`computeScore` in `../tf_v1/score.ts`), which a formula writes with
+ * `max`. Missing variables resolve to 0.
  */
 import type { FormulaNode, VariableKey } from './types';
 
@@ -28,5 +28,7 @@ export function evaluateFormula(node: FormulaNode, scope: FormulaScope): number 
       return left * right;
     case '/':
       return right === 0 ? left : left / right;
+    case 'max':
+      return Math.max(left, right);
   }
 }

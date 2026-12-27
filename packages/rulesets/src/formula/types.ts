@@ -51,8 +51,8 @@ export type {
 
 const VariableSchema = z.enum(FORMULA_VARIABLE_KEYS);
 
-/** The four arithmetic operators a formula may use, as data. */
-const FORMULA_OPERATORS = ['+', '-', '*', '/'] as const satisfies readonly BinaryOperator[];
+/** The operators a formula may use, as data. */
+const FORMULA_OPERATORS = ['+', '-', '*', '/', 'max'] as const satisfies readonly BinaryOperator[];
 const OperatorSchema = z.enum(FORMULA_OPERATORS);
 
 /**

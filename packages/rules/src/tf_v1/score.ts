@@ -1,7 +1,7 @@
 /**
  * The TF_v1 ranking score, and the aggregates it reads.
  *
- * SCORE = (wins x winBonus + targetPoints) / (timesHit + doublePenalty(doubles))
+ * SCORE = (wins x winBonus + targetPoints) / max(1, timesHit + doublePenalty(doubles))
  * ARCHITECTURE.md 6.1 and 6.2.
  *
  * ── What stayed behind ──────────────────────────────────────────────────────
@@ -95,20 +95,15 @@ export interface ScoreOptions {
 /**
  * Compute TF_v1 score for a fighter.
  * ARCHITECTURE.md §6.2:
- *   SCORE = (wins * winBonus + targetPoints) / (timesHit + doublePenalty(doubles))
+ *   SCORE = (wins * winBonus + targetPoints) / max(1, timesHit + doublePenalty(doubles))
  *
- * Edge case: if denominator = 0, treat as denominator = 1.
+ * Never divided by less than 1 (operator, 2026-12-25). A Fighter never hit is divided by the penalty
+ * alone, and the federal one is 2/3 for two doubles: she scored 16.5 with two doubles, and 11 with none.
  */
 export function computeScore(agg: FighterAggregates, opts: ScoreOptions = {}): number {
   const numerator = agg.wins * (opts.winBonus ?? WIN_BONUS) + agg.targetPoints;
   const denominator = agg.timesHit + doublePenalty(agg.doubles, opts.doublePenaltyFormula);
-
-  // Edge case: denominator = 0 → treat as 1 (ARCHITECTURE.md §6.2)
-  if (denominator === 0) {
-    return numerator;
-  }
-
-  return numerator / denominator;
+  return numerator / Math.max(1, denominator);
 }
 
 // ── Match score ───────────────────────────────────────────────────────────────

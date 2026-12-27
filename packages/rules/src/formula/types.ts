@@ -29,7 +29,8 @@ export const FORMULA_VARIABLE_KEYS = [
 
 export type VariableKey = (typeof FORMULA_VARIABLE_KEYS)[number];
 
-export type BinaryOperator = '+' | '-' | '*' | '/';
+/** `max`: the larger of its two sides, for a bottom that must never fall under 1 (TF_v1's own rule). */
+export type BinaryOperator = '+' | '-' | '*' | '/' | 'max';
 
 export type FormulaNode =
   | { type: 'literal'; value: number }

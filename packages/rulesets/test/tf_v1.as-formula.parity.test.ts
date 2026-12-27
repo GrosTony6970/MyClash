@@ -117,6 +117,8 @@ const POOL = [
 
 /** A fighter never hit, with no doubles: the zero denominator. */
 const UNBEATEN = [bout('u1', 'A', 'B', 'A', [clean('red', 2), clean('red', 1)])];
+/** The same with two doubles: the federal penalty is 2/3, under 1. */
+const TWO_DOUBLES = [bout('u2', 'A', 'B', 'A', [...UNBEATEN[0]!.exchanges, double(), double()])];
 
 function scores(ruleset: Ruleset, matches: ScoredMatch[], mode: AfterblowMode, config?: unknown) {
   const ids = [...new Set(matches.flatMap((m) => [m.redSideId, m.blueSideId]))];
@@ -133,6 +135,7 @@ describe.each(['full', 'deductive'] as const)('TF_v1 as a formula — bouts, %s 
     ['the afterblow golden bout', [GOLDEN]],
     ['a pool of three', POOL],
     ['an unbeaten fighter', UNBEATEN],
+    ['one never hit, with two doubles', TWO_DOUBLES],
   ] as const)('%s scores the same as TF_v1', (_name, matches) => {
     expect(scores(formulaCopy(), [...matches], mode)).toEqual(
       scores(TF_v1, [...matches], mode, {}),

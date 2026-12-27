@@ -615,7 +615,7 @@
     "apps/web-admin/src/components/league/ScoringSystemPreview.tsx:21",
     "apps/web-admin/src/components/organizer-event-context.tsx:113",
     "apps/web-admin/src/components/rulesets/AfterblowGrammarEditor.tsx:66",
-    "apps/web-admin/src/components/rulesets/FormulaEditor.tsx:54",
+    "apps/web-admin/src/components/rulesets/FormulaEditor.tsx:58",
     "apps/web-admin/src/components/rulesets/PenaltyEntriesEditor.tsx:235",
     "apps/web-admin/src/components/rulesets/PenaltyEntriesEditor.tsx:342",
     "apps/web-admin/src/components/rulesets/PenaltyEntriesEditor.tsx:56",

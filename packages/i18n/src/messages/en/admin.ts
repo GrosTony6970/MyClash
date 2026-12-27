@@ -1317,6 +1317,8 @@ export const admin = {
     doublePenaltyNone: 'No double-hit penalty',
     doublePenaltyCustom: 'Custom formula…',
     scoreEquals: 'Score =',
+    // The operator between two terms: "hits received + double penalty at least 1".
+    atLeast: 'at least',
     formulaHelp:
       'Compose a formula using the variable and operator chips. The formula is evaluated per fighter.',
     formulaEmpty: 'No tokens yet. Add a variable or a number to start.',

@@ -12131,7 +12131,7 @@ export interface components {
                     /** @enum {string} */
                     type: 'binop';
                     /** @enum {string} */
-                    op: '+' | '-' | '*' | '/';
+                    op: '+' | '-' | '*' | '/' | 'max';
                     left: components['schemas']['CreateCustomRulesetDto'];
                     right: components['schemas']['CreateCustomRulesetDto'];
                   }
@@ -12209,7 +12209,7 @@ export interface components {
                     /** @enum {string} */
                     type: 'binop';
                     /** @enum {string} */
-                    op: '+' | '-' | '*' | '/';
+                    op: '+' | '-' | '*' | '/' | 'max';
                     left: components['schemas']['UpdateCustomRulesetDto'];
                     right: components['schemas']['UpdateCustomRulesetDto'];
                   }

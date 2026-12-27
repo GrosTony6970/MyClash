@@ -14,8 +14,10 @@ export interface RenderFormulaOptions {
 }
 
 // +/- bind looser than */, matching the authoring editor's own renderer so the
-// symbolic and substituted views read identically.
+// symbolic and substituted views read identically. `max(a, b)` brings its own
+// brackets, so nothing around it needs more.
 function precedence(op: BinaryOperator): number {
+  if (op === 'max') return 3;
   return op === '+' || op === '-' ? 1 : 2;
 }
 
@@ -42,6 +44,7 @@ export function renderFormula(node: FormulaNode, opts: RenderFormulaOptions = {}
   if (node.type === 'var') return renderTerm(node.name, opts);
   const left = renderFormula(node.left, opts);
   const right = renderFormula(node.right, opts);
+  if (node.op === 'max') return `max(${left}, ${right})`;
   const leftP =
     node.left.type === 'binop' && precedence(node.op) > precedence(node.left.op)
       ? `(${left})`

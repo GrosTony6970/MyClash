@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { FORMULA_VARIABLE_KEYS } from '@myclash/rulesets';
+import { FORMULA_VARIABLE_KEYS, renderFormula } from '@myclash/rulesets';
 import type { BinaryOperator, FormulaNode, VariableKey } from '@myclash/rulesets';
 import { useI18n } from '@myclash/next-i18n/client';
 
@@ -26,7 +26,11 @@ interface Props {
   variables?: readonly VariableKey[];
 }
 
-const OPERATORS: BinaryOperator[] = ['+', '-', '*', '/'];
+const OPERATORS: BinaryOperator[] = ['+', '-', '*', '/', 'max'];
+
+/** An operator as the author reads it: `max` between two terms says "at least". */
+const operatorLabel = (t: ReturnType<typeof useI18n>['t'], op: BinaryOperator): string =>
+  op === 'max' ? t('admin.rulesets.atLeast') : op;
 
 function variableLabel(t: ReturnType<typeof useI18n>['t'], v: VariableKey): string {
   return t(`admin.rulesets.variables.${v}`);
@@ -41,7 +45,7 @@ function tokenLabel(t: ReturnType<typeof useI18n>['t'], token: Token): string {
     case 'var':
       return variableLabel(t, token.name);
     case 'op':
-      return token.op;
+      return operatorLabel(t, token.op);
     case 'literal':
       return String(token.value);
     case 'lparen':
@@ -159,9 +163,9 @@ export function FormulaEditor({
             type="button"
             onClick={() => appendOp(op)}
             disabled={disabled}
-            className="h-8 w-8 rounded-md border border-red-200 bg-red-50 font-mono text-sm font-bold text-red-700 hover:bg-red-100 disabled:opacity-50"
+            className="h-8 min-w-8 rounded-md border border-red-200 bg-red-50 px-2 font-mono text-sm font-bold text-red-700 hover:bg-red-100 disabled:opacity-50"
           >
-            {op}
+            {operatorLabel(t, op)}
           </button>
         ))}
         <button
@@ -212,7 +216,9 @@ export function FormulaEditor({
           {t('admin.rulesets.preview')}
         </span>
         {ast ? (
-          <code className="font-mono text-foreground">{renderAst(ast, t)}</code>
+          <code className="font-mono text-foreground">
+            {renderFormula(ast, { label: (key) => variableLabel(t, key) })}
+          </code>
         ) : (
           // No formula means a reason: the parser always gives one.
           <span className="italic text-danger">{t(FORMULA_ERROR_KEY[error!])}</span>
@@ -249,7 +255,7 @@ function VariableMeanings({ variables }: { variables: readonly VariableKey[] }) 
 function astToTokens(ast: FormulaNode | null): Token[] {
   if (!ast) return [];
   const out: Token[] = [];
-  function walk(node: FormulaNode, parentOp?: BinaryOperator) {
+  function walk(node: FormulaNode, needsMoreThan = -1) {
     if (node.type === 'literal') {
       out.push({ kind: 'literal', value: node.value });
       return;
@@ -258,34 +264,23 @@ function astToTokens(ast: FormulaNode | null): Token[] {
       out.push({ kind: 'var', name: node.name });
       return;
     }
-    const needsParens = parentOp !== undefined && precedence(parentOp) > precedence(node.op);
+    const needsParens = precedence(node.op) <= needsMoreThan;
     if (needsParens) out.push({ kind: 'lparen' });
-    walk(node.left, node.op);
+    walk(node.left, precedence(node.op) - 1);
     out.push({ kind: 'op', op: node.op });
-    walk(node.right, node.op);
+    // The parser reads left to right: without brackets, `a - (b - c)` came back as `a - b - c`.
+    walk(node.right, precedence(node.op));
     if (needsParens) out.push({ kind: 'rparen' });
   }
   walk(ast);
   return out;
 }
 
-function renderAst(ast: FormulaNode, t: ReturnType<typeof useI18n>['t']): string {
-  if (ast.type === 'literal') return String(ast.value);
-  if (ast.type === 'var') return variableLabel(t, ast.name);
-  const left = renderAst(ast.left, t);
-  const right = renderAst(ast.right, t);
-  const leftP =
-    ast.left.type === 'binop' && precedence(ast.op) > precedence(ast.left.op) ? `(${left})` : left;
-  const rightP =
-    ast.right.type === 'binop' && precedence(ast.op) >= precedence(ast.right.op)
-      ? `(${right})`
-      : right;
-  return `${leftP} ${ast.op} ${rightP}`;
-}
-
 // ── Shunting-yard parser ─────────────────────────────────────────────────
 
+/** `max` binds the loosest: "hits received + penalty at least 1" is the sum, at least 1. */
 function precedence(op: BinaryOperator): number {
+  if (op === 'max') return 0;
   return op === '+' || op === '-' ? 1 : 2;
 }
 

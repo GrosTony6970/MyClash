@@ -47,7 +47,21 @@ describe('evaluateFormula', () => {
     expect(evaluateFormula(bin('/', lit(10), lit(2)), scope)).toBe(5);
   });
 
-  it('divides by 1 on division by zero, as TF_v1 does (never NaN/Infinity)', () => {
+  it('gives the larger side of a max', () => {
+    const atLeastOne = (value: number) =>
+      evaluateFormula(
+        {
+          type: 'binop',
+          op: 'max',
+          left: { type: 'literal', value },
+          right: { type: 'literal', value: 1 },
+        },
+        {} as never,
+      );
+    expect([0, 0.5, 1, 4].map(atLeastOne)).toEqual([1, 1, 1, 4]);
+  });
+
+  it('divides by 1 on division by zero (never NaN/Infinity)', () => {
     expect(evaluateFormula(bin('/', lit(5), lit(0)), scope)).toBe(5);
     expect(evaluateFormula(bin('/', lit(0), lit(0)), scope)).toBe(0);
   });

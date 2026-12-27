@@ -372,3 +372,19 @@ describe('isMatchOver', () => {
     expect(bracket.isOver).toBe(false);
   });
 });
+
+// Two wins and 5 points, never hit. Two doubles gave 16.5 where none gave 11: 11 / (2 x 1 / 3).
+describe('a fighter never hit is never helped by a double (operator, 2026-12-25)', () => {
+  const never = (doubles: number) =>
+    computeScore({ wins: 2, targetPoints: 5, timesHit: 0, doubles });
+
+  it('scores the top alone while the penalty is under 1, and less from there', () => {
+    expect([0, 1, 2].map(never)).toEqual([11, 11, 11]);
+    expect(never(3)).toBe(5.5);
+    expect(never(4)).toBe(2.75);
+  });
+
+  it('changes nothing for a fighter who was hit', () => {
+    expect(computeScore({ wins: 2, targetPoints: 5, timesHit: 1, doubles: 2 })).toBeCloseTo(6.6);
+  });
+});

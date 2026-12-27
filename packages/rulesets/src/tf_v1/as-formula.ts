@@ -6,11 +6,11 @@
  * `test/tf_v1.as-formula.parity.test.ts` proves it on the FAL 2026 data and on
  * the afterblow golden bout. TF_v1 itself stays coded.
  *
- *   score = (victories × pointsPerVictory + hitsGiven) / (hitsReceived + doublePenalty)
+ *   score = (victories × pointsPerVictory + hitsGiven) / max(hitsReceived + doublePenalty, 1)
  *
  * It holds because the formula language reads TF_v1's own numbers:
  * `hitsReceived` is TF_v1's times-hit count, `hitsGiven` its target points,
- * `x / 0 = x` its zero-denominator rule, and `doublePenalty` the same
+ * `max` its bottom that never falls under 1, and `doublePenalty` the same
  * `doublePenalty(n, spec)`.
  *
  * `tfConfig` is the source's stored `tf_config` (a copy of a copy carries its
@@ -40,7 +40,12 @@ const TF_V1_SCORE_FORMULA: FormulaNode = {
     left: { type: 'binop', op: '*', left: v('victories'), right: v('pointsPerVictory') },
     right: v('hitsGiven'),
   },
-  right: { type: 'binop', op: '+', left: v('hitsReceived'), right: v('doublePenalty') },
+  right: {
+    type: 'binop',
+    op: 'max',
+    left: { type: 'binop', op: '+', left: v('hitsReceived'), right: v('doublePenalty') },
+    right: { type: 'literal', value: 1 },
+  },
 };
 
 /** Every field set: a copy of TF_v1 states each rule rather than leaving one to a default. */
