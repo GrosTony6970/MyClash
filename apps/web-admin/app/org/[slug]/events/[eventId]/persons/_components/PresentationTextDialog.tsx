@@ -5,6 +5,7 @@ import { useI18n } from '@myclash/next-i18n/client';
 import {
   pasteOnOneLine,
   PRESENTATION_TEXT_MAX,
+  presentationTextOf,
   type PresentationTextRow,
 } from '@myclash/types/presentation';
 import { Button, FormField, Modal } from '@myclash/ui';
@@ -26,7 +27,8 @@ export function PresentationTextDialog(props: {
   const formId = useId();
   const [text, setText] = useState(row.eventText ?? row.profileText ?? '');
   const [pressed, setPressed] = useState(false);
-  const empty = text.trim() === '';
+  const read = presentationTextOf(text);
+  const empty = 'text' in read && read.text === null;
   return (
     <Modal
       open

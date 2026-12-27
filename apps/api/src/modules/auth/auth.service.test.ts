@@ -2642,6 +2642,19 @@ describe('AuthService', () => {
       expect(scopedTo(cleared, 'claimed_by_user_id')).toBe(USER);
     });
 
+    // A hall would else read, in large, the words of somebody who left this profile (ruling 1825).
+    // The bio stays: its page has always kept it.
+    it('takes the short text of the big screen with it, in the same write, and nothing else', async () => {
+      mockAuthUser({ id: USER, email: 'fighter@example.com' });
+      const seeded = seedLinks([{ id: 'global-1', claimed_by_user_id: USER }]);
+
+      await service.unlinkGlobalPerson(session());
+
+      expect(writesTo(seeded, 'global_persons').map(({ row }) => row)).toEqual([
+        { claimed_by_user_id: null, presentation_text: null, updated_at: expect.any(String) },
+      ]);
+    });
+
     // Idempotent by contract: the UI offers the button whether or not a link
     // exists. Reporting somebody else's profile here is the same defect as
     // clearing it, one step earlier.

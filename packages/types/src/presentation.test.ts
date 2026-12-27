@@ -257,6 +257,39 @@ describe('presentationTextOf', () => {
     expect(presentationTextOf(input)).toEqual({ text: null });
   });
 
+  it.each([
+    ['a zero-width space', '\u200b'],
+    ['a zero-width joiner', '\u200d'],
+    ['a word joiner', '\u2060'],
+    ['a byte order mark', '\ufeff'],
+    ['a soft hyphen', '\u00ad'],
+    ['a Hangul filler', '\u3164'],
+    ['an empty Braille cell', '\u2800'],
+    ['a direction mark', '\u202e'],
+    ['several, with spaces', ' \u200b \u2060\u00ad '],
+  ])('reads %s alone as no text: the hall would see nothing', (_name, input) => {
+    expect(presentationTextOf(input)).toEqual({ text: null });
+  });
+
+  it('keeps an invisible mark inside a text: an emoji may be made with one', () => {
+    const family = '\u{1f469}\u200d\u{1f680}';
+    expect(presentationTextOf(family)).toEqual({ text: family });
+  });
+
+  // Postgres refuses half an emoji in JSON, and the whole save of the profile with it.
+  it.each([
+    ['its first half', 'Never late \ud83d', 'Never late'],
+    ['its second half', '\ude00 Never late', 'Never late'],
+    ['the two halves, apart', 'a\ud83db\ude00c', 'abc'],
+    ['half an emoji alone', '\ud83d', null],
+  ])('drops half an emoji: %s', (_name, input, text) => {
+    expect(presentationTextOf(input)).toEqual({ text });
+  });
+
+  it('keeps a whole emoji', () => {
+    expect(presentationTextOf('Never late \u{1f600}')).toEqual({ text: 'Never late \u{1f600}' });
+  });
+
   it('keeps markup as it was typed: a screen shows it as text', () => {
     expect(presentationTextOf('<b>Anna</b>')).toEqual({ text: '<b>Anna</b>' });
   });
@@ -291,6 +324,14 @@ describe('pasteOnOneLine', () => {
   it('cuts what does not fit, as the browser does, and leaves the rest of the text', () => {
     const typed = 'b'.repeat(PRESENTATION_TEXT_MAX - 3);
     expect(after(box(typed, 0), 'a\naaaa')).toBe(`a a${typed}`);
+  });
+
+  it('never leaves half an emoji at the cut', () => {
+    const typed = 'b'.repeat(PRESENTATION_TEXT_MAX - 4);
+    // Room for four: "a", the space, "c" and the first half of the emoji.
+    expect(after(box(typed), 'a\nc\u{1f600}')).toBe(`${typed}a c`);
+    // Room for five: the emoji fits.
+    expect(after(box(typed.slice(1)), 'a\nc\u{1f600}')).toBe(`${typed.slice(1)}a c\u{1f600}`);
   });
 
   it('leaves a paste with no line break to the browser', () => {

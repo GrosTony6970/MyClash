@@ -591,7 +591,7 @@ export const publicApp = {
     unlinkAction: 'Not me?',
     unlinkConfirmTitle: 'Unlink this profile?',
     unlinkConfirmBody:
-      'Your match history, referee history, and event records stay as they are — only the link to your account is removed. You can find and claim a different profile afterwards.',
+      'Your match history, referee history, and event records stay as they are — only the link to your account and your big screen text are removed. You can find and claim a different profile afterwards.',
     unlinkConfirmYes: 'Yes, unlink',
     unlinkError: 'Could not unlink. Try again in a moment.',
     roles: {

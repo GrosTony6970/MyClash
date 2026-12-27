@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { apiRequest, failureMessage, type ApiFailure } from '@myclash/api-client';
 import { useI18n } from '@myclash/next-i18n/client';
 import type { PresentationTextRow } from '@myclash/types/presentation';
-import { Button } from '@myclash/ui';
+import { Button, useToast } from '@myclash/ui';
 import { errorOutcome, PageAlert } from '@/components/PageAlert';
 import { PresentationTextDialog } from './PresentationTextDialog';
 import { PresentationTextsTable } from './PresentationTextsTable';
@@ -12,23 +12,36 @@ import type { PresentationTexts } from './use-presentation-texts';
 
 type Choice = { source: 'event'; text: string } | { source: 'hidden' } | { source: 'profile' };
 
+/** One literal key per press: what was done, said politely once the server took it. */
+const DONE_WORD: Record<Choice['source'], string> = {
+  event: 'admin.orgPersons.bigScreen.doneChange',
+  hidden: 'admin.orgPersons.bigScreen.doneHide',
+  profile: 'admin.orgPersons.bigScreen.doneProfile',
+};
+
 /** One press at a time: `sending` closes the others, or a second one could land first. */
 function useTextSave(apiUrl: string, onSaved: () => void) {
   const { t } = useI18n();
+  const toast = useToast();
   const [sending, setSending] = useState(false);
+  // The row of the last press in the table: the focus goes back to it. The window gives its own back.
+  const [pressed, setPressed] = useState<string | null>(null);
   const [refused, setRefused] = useState<string | null>(null);
 
-  async function save(personId: string, choice: Choice): Promise<boolean> {
+  async function save({ personId, name }: PresentationTextRow, choice: Choice): Promise<boolean> {
     setSending(true);
+    setPressed(choice.source === 'event' ? null : personId);
     setRefused(null);
     const path = `/api/v1/persons/${personId}/presentation-text`;
     const answer = await apiRequest(apiUrl, path, { method: 'PUT', body: choice });
     setSending(false);
-    if (answer.ok) onSaved();
-    else setRefused(failureMessage(answer, t, t('admin.orgPersons.bigScreen.saveError')));
+    if (answer.ok) {
+      toast.success(t(DONE_WORD[choice.source], { name }));
+      onSaved();
+    } else setRefused(failureMessage(answer, t, t('admin.orgPersons.bigScreen.saveError')));
     return answer.ok;
   }
-  return { sending, refused, forget: () => setRefused(null), save };
+  return { sending, pressed, refused, forget: () => setRefused(null), save };
 }
 
 function LostRead({ failure, onRetry }: { failure: ApiFailure; onRetry: () => void }) {
@@ -59,7 +72,7 @@ export function PresentationTextsPanel({
   readOnly: boolean;
 }) {
   const { t } = useI18n();
-  const { sending, refused, forget, save } = useTextSave(apiUrl, reload);
+  const { sending, pressed, refused, forget, save } = useTextSave(apiUrl, reload);
   const [changing, setChanging] = useState<PresentationTextRow | null>(null);
   const change = (row: PresentationTextRow | null) => {
     forget();
@@ -79,7 +92,8 @@ export function PresentationTextsPanel({
         closed={readOnly || sending}
         closedReason={readOnly ? t('organizer.deletionRequest.archivedReadOnly') : undefined}
         onChange={change}
-        onChoose={(row, source) => void save(row.personId, { source })}
+        pressed={pressed}
+        onChoose={(row, source) => void save(row, { source })}
       />
       {changing && (
         <PresentationTextDialog
@@ -88,7 +102,7 @@ export function PresentationTextsPanel({
           refused={refused}
           onCancel={() => change(null)}
           onSave={(text) =>
-            void save(changing.personId, { source: 'event', text }).then(
+            void save(changing, { source: 'event', text }).then(
               (saved) => saved && setChanging(null),
             )
           }

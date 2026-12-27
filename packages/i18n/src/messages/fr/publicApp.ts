@@ -586,7 +586,7 @@ export const publicApp = {
     unlinkAction: "Ce n'est pas moi ?",
     unlinkConfirmTitle: 'Délier ce profil ?',
     unlinkConfirmBody:
-      "Votre historique de matchs, d'arbitrage et d'événements reste inchangé — seul le lien avec votre compte est retiré. Vous pourrez rechercher et revendiquer un autre profil ensuite.",
+      "Votre historique de matchs, d'arbitrage et d'événements reste inchangé — seuls le lien avec votre compte et votre texte pour le grand écran sont retirés. Vous pourrez rechercher et revendiquer un autre profil ensuite.",
     unlinkConfirmYes: 'Oui, délier',
     unlinkError: 'Impossible de délier. Réessayez dans un instant.',
     roles: {

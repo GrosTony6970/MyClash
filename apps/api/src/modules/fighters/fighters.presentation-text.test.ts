@@ -71,6 +71,8 @@ describe("the text on the Fighter's own page", () => {
     ["'' clears it", '', null],
     ['spaces alone clear it', '   ', null],
     ['null clears it', null, null],
+    ['invisible marks alone clear it', '\u200b\u2060', null],
+    ['half an emoji is dropped', 'Never late.\ud83d', 'Never late.'],
   ])('is stored: %s', async (_name, typed, stored) => {
     const { written } = await save(typed);
     expect(written).toEqual([{ presentation_text: stored, updated_at: expect.any(String) }]);

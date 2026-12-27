@@ -101,6 +101,17 @@ const table = () =>
 const sent = () =>
   vi.mocked(apiRequest).mock.calls.findLast(([, , init]) => init?.method === 'PUT');
 const reading = () => vi.mocked(apiRequest).mock.calls.filter(([, path]) => path === TEXTS).length;
+/** What the page says politely, once done: the toasts, without their mark. */
+const said = () =>
+  [...document.body.querySelectorAll('[aria-live="polite"] [role="status"]')].map(
+    (toast) => toast.lastElementChild?.textContent,
+  );
+/** The one button that every row keeps, whatever its text is. */
+const changeOf = (name: string) =>
+  button(
+    'Change for this Event',
+    [...document.body.querySelectorAll('tbody tr')].find((tr) => tr.textContent?.includes(name)),
+  );
 const dialog = () => document.body.querySelector<HTMLElement>('[role="dialog"]');
 const box = () => dialog()!.querySelector('input')!;
 
@@ -195,6 +206,8 @@ describe('"Change for this Event"', () => {
         stored = [row({ eventText: 'Champion 2025.', source: 'event' })];
       },
     });
+    // A real press gives the button the focus; the window gives it back when it closes.
+    changeOf('Anna Verdier')!.focus();
     await press('Change for this Event');
     expect(dialog()!.querySelector('h2')?.textContent).toBe('Text of Anna Verdier for this Event');
     expect([box().value, box().maxLength]).toEqual(['Never late.', 80]);
@@ -209,6 +222,8 @@ describe('"Change for this Event"', () => {
     ]);
     expect(dialog()).toBeNull();
     expect(table()[0]!.cells.slice(2)).toEqual(['Champion 2025.', 'For this Event']);
+    expect(said()).toEqual(['The text of Anna Verdier is changed for this Event.']);
+    expect(document.activeElement).toBe(changeOf('Anna Verdier'));
   });
 
   it('opens a hidden row on the Event’s own text, still stored', async () => {
@@ -228,10 +243,10 @@ describe('"Change for this Event"', () => {
     expect(reading()).toBe(1);
   });
 
-  it('an empty text is not sent: "Hide" shows none', async () => {
+  it.each(['   ', '\u200b'])('an empty text is not sent, %j: "Hide" shows none', async (typed) => {
     await openTexts([row()]);
     await press('Change for this Event');
-    await act(async () => type(box(), '   '));
+    await act(async () => type(box(), typed));
     await press('Save changes', dialog()!);
     expect(dialog()!.querySelector('[role="alert"]')?.textContent).toBe(
       'Write a text. To show none, use "Hide".',
@@ -263,6 +278,37 @@ describe('"Hide" and "Use the profile\'s text"', () => {
     expect(reading()).toBe(2);
   });
 
+  it.each([
+    [
+      'Hide',
+      { eventText: 'Champion 2025.', source: 'hidden' },
+      'The text of Anna Verdier is hidden for this Event.',
+    ],
+    [
+      "Use the profile's text",
+      { source: 'profile' },
+      'The text of Anna Verdier comes from the profile again.',
+    ],
+  ] as const)(
+    '%s takes its own button away: the focus stays on the row, and a status says what was done',
+    async (label, after, words) => {
+      const chloe = row({ personId: 'p-chloe', name: 'Chloé Marchand' });
+      let stored = [chloe, row({ eventText: 'Champion 2025.', source: 'event' })];
+      await openTexts(() => stored, {
+        [PUT_ANNA]: () => {
+          stored = [chloe, row(after)];
+        },
+      });
+      const anna = document.body.querySelectorAll('tbody tr')[1]!;
+      button(label, anna)!.focus();
+      await press(label, anna);
+
+      expect(button(label, anna)).toBeUndefined();
+      expect(document.activeElement).toBe(changeOf('Anna Verdier'));
+      expect(said()).toEqual([words]);
+    },
+  );
+
   it('a refused press says so, and changes no row', async () => {
     await openTexts([row()], { [PUT_ANNA]: FAULT });
     await press('Hide');
@@ -270,6 +316,8 @@ describe('"Hide" and "Use the profile\'s text"', () => {
       'Could not save the text.',
     );
     expect(table()[0]!.cells[3]).toBe('From the profile');
+    expect(document.activeElement).toBe(changeOf('Anna Verdier'));
+    expect(said()).toEqual([]);
   });
 });
 

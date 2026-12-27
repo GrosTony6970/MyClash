@@ -58,8 +58,12 @@ export const LEGAL_POLICIES: Readonly<Record<LegalDocumentKind, LegalPolicy>> = 
     // Fighter on the profile, with no approval; an organiser for one Event, over the profile's or for
     // a Fighter who has none), who can change it and when it goes; §5 says who sees it (the public of
     // the Event, on its screens and their public addresses, and the organisers before that) and that
-    // the public profile does not show it; §6.1 erases it with the account. Bumped: new data that the
-    // public sees; everyone is asked to accept the new text.
+    // the public profile does not show it; §6.1 erases it with the account, and §2.1 also when the
+    // person unlinks the profile. The text is shown before a bout of the final stages, not of the final
+    // alone: the organiser's setting reaches the quarter-finals. §5 says, for the profile photo too,
+    // that an Event's screens show it: the scoreboard already did. §4 gains the purpose "presenting the
+    // fighters of a final to the hall", on the organiser's and our legitimate interest. Bumped: new
+    // data that the public sees; everyone is asked to accept the new text.
     //
     // 2026-12-25: §9 lists `mc_signed_out`, `mc_guest_left` and `mc_staff_left`,
     // the notes of a sign-out made with no network. Bumped: cookies the text did not state.

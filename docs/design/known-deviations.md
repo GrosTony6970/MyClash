@@ -182,10 +182,10 @@ It shares the product palette **by copy, not by import**. Of the thirteen colour
 
 **Rule broken:** Components — build from `@myclash/ui`.
 
-| Style                     | What                                                                                   | Where                                                                                                                                                                                                                                                                                                        |
-| ------------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `@myclash/ui` `FormField` | The light admin-red field. The intended one.                                           | 20 call sites in 10 files (2026-12-17; see D5): the design-system page, three organiser Workshops panels, the Teams screen's team fields and members, the Team rules tab, its weapon pickers and its Armoury rows, and the gender select of the Person dialogs. Every other admin form hand-rolls its field. |
-| raw tokenized inputs      | No shared component; hand-rolled `border border-border bg-surface … focus:ring-accent` | `/me` pages, e.g. `apps/web-public/app/me/events/[eventSlug]/workshops/page.tsx:378`, and the admin forms `FormField` never reached                                                                                                                                                                          |
+| Style                     | What                                                                                   | Where                                                                                                                                                                                                                                                                                                                                                                                  |
+| ------------------------- | -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@myclash/ui` `FormField` | The light admin-red field. The intended one.                                           | 21 call sites in 11 files (2026-12-27; see D5): the design-system page, three organiser Workshops panels, the Teams screen's team fields and members, the Team rules tab, its weapon pickers and its Armoury rows, the gender select of the Person dialogs, and the window that changes a big screen text (`PresentationTextDialog.tsx`). Every other admin form hand-rolls its field. |
+| raw tokenized inputs      | No shared component; hand-rolled `border border-border bg-surface … focus:ring-accent` | `/me` pages, e.g. `apps/web-public/app/me/events/[eventSlug]/workshops/page.tsx:378`, and the admin forms `FormField` never reached                                                                                                                                                                                                                                                    |
 
 The second row keeps growing, which is the cost of leaving the decision open. Each of these is a
 field helper local to one feature, written since the entry was opened:
@@ -201,7 +201,8 @@ field helper local to one feature, written since the entry was opened:
   (slice 7b, 2026-12-09), on the tokens of the profile page's own local `Field`
   (`FighterProfileClient.tsx`). Hand-rolled on purpose: `FormField` on the public app is this
   entry's open decision. The HEMA Ratings number box beside it, `HemaRatingsNumberField.tsx`
-  (2026-12-22), is the same.
+  (2026-12-22), and the text for the big screen under the bio, `PresentationTextField.tsx`
+  (2026-12-27), are the same.
 - **The runtime-health alert settings** —
   `apps/web-admin/app/admin/system-versions/RuntimeHealthCard.tsx:444`, a local `inputClass`.
 

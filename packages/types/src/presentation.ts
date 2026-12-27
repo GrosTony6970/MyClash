@@ -103,19 +103,25 @@ export function presentationStepOf(value: unknown): PresentationStep | null {
 /** The small text of a Fighter's own step: one line of typing (rulings 1825, 1835). */
 export const PRESENTATION_TEXT_MAX = 80;
 const LINE_BREAKS = /[\n\r\u2028\u2029]+/;
+/** Half an emoji, left by a cut. Postgres refuses one in JSON, and the whole save with it. */
+const LONE_SURROGATES = /\p{Surrogate}/gu;
+/** Nothing a hall can see: spaces, zero-width marks, soft hyphens, fillers, the empty Braille cell. */
+const INVISIBLE = /^[\s\p{Default_Ignorable_Code_Point}\p{Control}\u2800]*$/u;
 
 /**
- * What is typed, as it is stored: trimmed, and '' is no text (null). 'too_long' past 80, 'line_break'
- * for \n, \r, U+2028 and U+2029. The length is JavaScript's, the one `maxLength` counts: never less
- * than the database's own (0359), so what passes here passes there.
+ * What is typed, as it is stored: trimmed, with no half emoji, and a text with no visible character is
+ * no text (null). 'too_long' past 80, 'line_break' for \n, \r, U+2028 and U+2029. The length is
+ * JavaScript's, the one `maxLength` counts: never less than the database's own (0359), so what passes
+ * here passes there.
  */
 export function presentationTextOf(
   input: string,
 ): { text: string | null } | { refused: 'too_long' | 'line_break' } {
-  const text = input.trim();
+  const text = input.replace(LONE_SURROGATES, '').trim();
+  if (INVISIBLE.test(text)) return { text: null };
   if (text.length > PRESENTATION_TEXT_MAX) return { refused: 'too_long' };
   if (LINE_BREAKS.test(text)) return { refused: 'line_break' };
-  return { text: text === '' ? null : text };
+  return { text };
 }
 
 /** What the paste needs of an `<input>`: this package has no DOM. */
@@ -127,16 +133,21 @@ interface TextBox {
 }
 
 /**
- * A paste of several lines, on one: each line break becomes a space, and what does not fit is cut. A
- * browser drops the line break and joins the two words. True when the box was written: the caller
- * then stops the browser's own paste and sends the box's `input` event, as a key press does.
+ * A paste of several lines, on one: each line break becomes a space, and what does not fit is cut,
+ * never through an emoji. A browser drops the line break and joins the two words. True when the box was
+ * written: the caller then stops the browser's own paste and sends the box's `input` event, as a key
+ * press does.
  */
 export function pasteOnOneLine(box: TextBox, pasted: string): boolean {
   if (!LINE_BREAKS.test(pasted)) return false;
   const start = box.selectionStart ?? box.value.length;
   const end = box.selectionEnd ?? start;
   const room = PRESENTATION_TEXT_MAX - (box.value.length - (end - start));
-  const line = pasted.split(LINE_BREAKS).join(' ').slice(0, Math.max(room, 0));
+  const line = pasted
+    .split(LINE_BREAKS)
+    .join(' ')
+    .slice(0, Math.max(room, 0))
+    .replace(LONE_SURROGATES, '');
   box.setRangeText(line, start, end, 'end');
   return true;
 }

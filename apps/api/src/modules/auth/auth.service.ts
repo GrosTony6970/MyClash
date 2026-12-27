@@ -1407,8 +1407,8 @@ export class AuthService {
   // ── §6: unlink the current user from their global profile ──────────────
 
   /**
-   * "This isn't me." Wipes claimed_by_user_id on the row currently
-   * linked to the caller. Idempotent — if no row matches, returns ok
+   * "This isn't me." Wipes claimed_by_user_id, and the short text of the big screen, on the row
+   * currently linked to the caller. Idempotent — if no row matches, returns ok
    * with linked: false. The user can immediately autolink again on
    * next login if the original match was the right one; otherwise
    * the manual self-service claim path remains open.
@@ -1423,7 +1423,12 @@ export class AuthService {
 
     const { data, error } = await this.supabase.service
       .from('global_persons')
-      .update({ claimed_by_user_id: null, updated_at: new Date().toISOString() })
+      .update({
+        claimed_by_user_id: null,
+        // Its author leaves: no hall reads their words under this name (ruling 1825). The bio stays.
+        presentation_text: null,
+        updated_at: new Date().toISOString(),
+      })
       .eq('claimed_by_user_id', user.id)
       .select('id');
     if (error) {
