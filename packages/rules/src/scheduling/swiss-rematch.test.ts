@@ -68,9 +68,11 @@ function play(
   return Array.from({ length: rounds }, () => {
     const plan = planSwissRound(players, { pairingMethod: method, grouping });
     const field = players.filter((p) => p.registrationId !== plan.byeRegistrationId);
+    const held = plan.pairings.filter((p) => p.rematch).length;
     const answer = {
-      held: plan.pairings.filter((p) => p.rematch).length,
-      fewest: fewestRematches(field),
+      held,
+      // None is the fewest there is: every pairing is tried only for a round that holds one.
+      fewest: held === 0 ? 0 : fewestRematches(field),
       paired: new Set(plan.pairings.flatMap((p) => [p.aId, p.bId])).size,
     };
     const byId = new Map(players.map((p) => [p.registrationId, { ...p }]));

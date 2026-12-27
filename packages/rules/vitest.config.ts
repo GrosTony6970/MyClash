@@ -6,6 +6,9 @@ export default defineConfig({
     // and a cache shared by every package is wiped by a dozen runs at once (ENOTEMPTY).
     fsModuleCachePath: 'node_modules/.vitest-cache',
     environment: 'node',
+    // Vitest's default is 5 s. The simulations play hundreds of phases: about a second here, and
+    // five times that on the CI machine. Only a test that hangs is slower.
+    testTimeout: 30_000,
     include: ['src/**/*.test.ts'],
     coverage: {
       provider: 'v8',
