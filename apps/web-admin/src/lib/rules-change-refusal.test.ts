@@ -6,6 +6,7 @@ import {
   duelsRefusalMessage,
   rulesChangeRefusal,
   swapRefusalKey,
+  matchFormatRefusalMessage,
   swapRefusalMessage,
 } from './rules-change-refusal';
 
@@ -143,6 +144,16 @@ describe('rulesChangeRefusal', () => {
     expect(swapRefusalMessage(refused(400, 'swap_with_duels'), french)).toBe(
       "Une règle de changement ne peut pas servir avec une série de duels. Ne choisissez aucune règle de changement, ou choisissez Relais ou Survivant comme match d'équipe.",
     );
+  });
+
+  it('words it on the ruleset screens too, beside a swap rule', () => {
+    expect(matchFormatRefusalMessage(refused(400, 'level_bracket_draw'), french)).toMatch(
+      /^Un assaut de tableau doit avoir un vainqueur/,
+    );
+    expect(matchFormatRefusalMessage(refused(400, 'swap_with_duels'), english)).toMatch(
+      /^A swap rule cannot be used/,
+    );
+    expect(matchFormatRefusalMessage(refused(400, 'other'), english)).toBeNull();
   });
 
   it('words the 400 of a level chain that cannot be played', () => {

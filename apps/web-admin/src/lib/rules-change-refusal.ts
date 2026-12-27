@@ -108,6 +108,17 @@ function levelRefusalMessage(failure: ApiFailure, t: (key: string) => string): s
   return t(levelFaultKey(code as LevelChainFault));
 }
 
+/**
+ * The words of the refusals a ruleset's own match format can meet (`validateMatchFormatDefaults`): a
+ * swap rule or a level chain that cannot be played. For the ruleset screens and their Import.
+ */
+export function matchFormatRefusalMessage(
+  failure: ApiFailure,
+  t: (key: string) => string,
+): string | null {
+  return swapRefusalMessage(failure, t) ?? levelRefusalMessage(failure, t);
+}
+
 const detailsOf = (failure: ApiFailure) =>
   'details' in failure ? (failure.details ?? undefined) : undefined;
 
@@ -120,10 +131,7 @@ export function rulesChangeRefusal(failure: ApiFailure, t: (key: string) => stri
       details?.['cause'] === 'ruleset' ? FORFEIT_INVALID_KEY.ruleset : FORFEIT_INVALID_KEY.changes,
     );
   }
-  const matchRule =
-    swapRefusalMessage(failure, t) ??
-    duelsRefusalMessage(failure, t) ??
-    levelRefusalMessage(failure, t);
+  const matchRule = matchFormatRefusalMessage(failure, t) ?? duelsRefusalMessage(failure, t);
   if (matchRule !== null) return matchRule;
   if (code === null || !Object.hasOwn(REFUSAL_KEY, code)) return null;
   if (code === RULES_CHANGE_CODES.closed && details?.['closedBy'] === 'event') {

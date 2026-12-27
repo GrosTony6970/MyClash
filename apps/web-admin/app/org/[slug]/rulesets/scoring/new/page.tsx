@@ -23,7 +23,7 @@ import {
 import { DEFAULT_AFTERBLOW_GRAMMAR } from '../../../../../../src/components/rulesets/AfterblowGrammarEditor';
 import { rulesetEditorKind } from '../../../../../../src/components/rulesets/ruleset-kind';
 import { getPublicApiUrl } from '@/lib/api-url';
-import { swapRefusalMessage } from '@/lib/rules-change-refusal';
+import { matchFormatRefusalMessage } from '@/lib/rules-change-refusal';
 import { BackLink } from '@/components/BackLink';
 
 const apiUrl = getPublicApiUrl();
@@ -249,7 +249,7 @@ export default function OrgNewScoringRulesetPage() {
                 );
                 if (!r.ok) {
                   const message =
-                    swapRefusalMessage(r, t) ??
+                    matchFormatRefusalMessage(r, t) ??
                     failureMessage(r, t, t('admin.rulesets.actionFailed'));
                   if (message) setError(message);
                   setBusy(false);

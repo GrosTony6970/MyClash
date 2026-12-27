@@ -27,7 +27,7 @@ import { ForkLineagePanel } from '../../../../../../../src/components/rulesets/L
 import { rulesetEditorKind } from '../../../../../../../src/components/rulesets/ruleset-kind';
 import { rulesetUpdateBody } from '../../../../../../../src/components/rulesets/coded-ruleset-body';
 import { getPublicApiUrl } from '@/lib/api-url';
-import { swapRefusalMessage } from '@/lib/rules-change-refusal';
+import { matchFormatRefusalMessage } from '@/lib/rules-change-refusal';
 import { BackLink } from '@/components/BackLink';
 
 const apiUrl = getPublicApiUrl();
@@ -292,7 +292,7 @@ export default function OrgEditScoringRulesetPage() {
                 );
                 if (!r.ok) {
                   const message =
-                    swapRefusalMessage(r, t) ??
+                    matchFormatRefusalMessage(r, t) ??
                     failureMessage(r, t, t('admin.rulesets.actionFailed'));
                   if (message) setError(message);
                   setBusy(false);
