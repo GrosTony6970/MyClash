@@ -65,7 +65,7 @@ teams**) shows above the scores until the bout starts. It drives the hall's scre
 - Two teams with a blind line-up: once both orders are declared, **Next: declared orders** comes after
   the comparison. It brings the scoreboard back with the two orders. Then press **Start**.
 - **Start** ends the presentation at any step, and the buttons go away. Their place stays empty until the
-  bout ends, so that no other button moves under your finger.
+  bout ends.
 - After each step the buttons wait half a second, so that a double tap skips nobody.
 - The presentation needs the network and is never kept to send later. When a press fails, the
   pad says why. If the server did not answer, tap again.

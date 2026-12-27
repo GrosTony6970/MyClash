@@ -69,7 +69,7 @@ bouton pilote l'écran de la salle (voir [Les écrans dans la salle](/guide/venu
   déclarés** vient après la comparaison. Il ramène le tableau de score avec les deux ordres. Touchez
   ensuite **Démarrer**.
 - **Démarrer** met fin à la présentation, à n'importe quelle étape, et les boutons disparaissent.
-  Leur place reste vide jusqu'à la fin du combat : aucun autre bouton ne bouge sous votre doigt.
+  Leur place reste vide jusqu'à la fin du combat.
 - Après chaque étape, les boutons attendent une demi-seconde : un double appui ne saute personne.
 - La présentation demande le réseau et n'est jamais gardée pour plus tard. Quand un appui échoue,
   la tablette dit pourquoi. Si le serveur n'a pas répondu, touchez de nouveau.

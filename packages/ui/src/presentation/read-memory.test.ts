@@ -195,6 +195,15 @@ describe('the text on the screen', () => {
   });
 
   // The server's word came for another pair: this TV learns of the change by its own read.
+  it('goes with an answer that says nothing of it: another name on the server, or no presentation', () => {
+    const again = rereadText(presented(1), 2);
+    const corrected = says(fighter('Anna', 'Verdierre'), CHLOE);
+    for (const answer of [corrected, { shown: false } as const]) {
+      const after = shownBy(landRead(again, again.ask, answer));
+      expect(after).toMatchObject({ red: { ...ANNA, text: null }, blue: { ...CHLOE, text: null } });
+    }
+  });
+
   it('goes on asking after an answer that says nothing of the two sides', () => {
     const start = advanceRead(landed(), { pair: FINAL, step: 1 });
     const nothing = landRead(start, 2, { shown: false });

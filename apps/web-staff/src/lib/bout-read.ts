@@ -305,7 +305,8 @@ function heldSide(
  * "can be presented": the control does not go in the middle of a presentation. A step left out
  * (`undefined`: a read older than the last press) is the held one. So is the phase of an answer
  * with none: only the summary carries it and a bout's phase never changes, so a null is a summary that
- * did not land, and the plan keeps its phase (call 45 is then the first read's alone). The screen's bout and the kept copy both go through it (`withHeldRules`).
+ * did not land, and the plan keeps its phase (call 45 is then the first read's alone). The screen's
+ * bout and the kept copy both go through it (`withHeldRules`).
  */
 export function withHeldMembers(next: MatchInfo, held: MatchInfo | null | undefined): MatchInfo {
   if (!held || held.id !== next.id) return next;

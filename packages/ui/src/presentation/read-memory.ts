@@ -113,7 +113,10 @@ export function landRead(memory: ReadMemory, ask: number, presentation: Presenta
   const { pair, step, held } = memory;
   if (ask !== memory.ask || pair === null) return memory;
   const answered = { ...memory, answered: ask };
-  if (!presentation.shown || !isAbout(presentation, pair)) return answered;
+  if (!presentation.shown || !isAbout(presentation, pair)) {
+    // It does not say that the text on the screen may stay: the organiser may have hidden it.
+    return memory.textOnly ? { ...answered, held: withTextOf(held, null) } : answered;
+  }
   const again = held?.key === pair.key;
   if (again && memory.textOnly) {
     return { ...answered, held: withTextOf(held, presentation), still: true };

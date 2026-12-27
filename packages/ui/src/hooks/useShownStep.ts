@@ -10,10 +10,9 @@ import type { UseLiveMatchResult } from './useLiveMatch';
  * in `utils/shown-step.ts`. The memory is adjusted during render, as the motion hooks do it.
  *
  * A read of the bout that fails in passing leaves the step on the screen, in front of the hall. One
- * that is refused ends it: the public may not see this bout any more. And a failed read holds the step of
- * its own bout only: the piste's TV went on to `matchId`, which may be in play, while `match` is still the
- * bout before. So does a clock that runs, also
- * when it is heard beside a failed read.
+ * that is refused ends it: the public may not see this bout any more. So does a clock that runs, also when it
+ * is heard beside a failed read. And a failed read holds the step of its own bout only: the piste's TV went
+ * on to `matchId`, which may be in play, while `match` is still the bout before.
  */
 export function useShownStep({
   matchId,

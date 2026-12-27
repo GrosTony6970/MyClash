@@ -93,8 +93,9 @@ create trigger matches_start_ends_piste_steps
   execute function public.matches_start_ends_piste_steps();
 
 -- The press. True when the bout took it. "Stop" (null) is taken on a locked bout too, or nobody could
--- end its presentation. A bout that lost a side takes no step: it must not end the piste's other one. The piste's row is locked first: two presses at once on two bouts of one piste
--- come one after the other, and the last one wins.
+-- end its presentation. A bout that lost a side takes no step: it must not end the piste's other one.
+-- The piste's row is locked first: two presses at once on two bouts of one piste come one after the
+-- other, and the last one wins.
 create function public.set_presentation_step(p_match uuid, p_step smallint)
 returns boolean
 language plpgsql

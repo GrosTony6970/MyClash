@@ -8,14 +8,6 @@ import {
   presentableInputOf,
 } from '../presentation/presentable-bout';
 
-/**
- * Ends the presentations that a save leaves out, after that save. The TVs hear a change on the bouts'
- * rows, and none on the Tournament's or the Event's: a TV on a healthy live link would keep the final on
- * its screen after the organiser turned the setting off.
- *
- * Best effort: the save stands, and every TV obeys it at its next read (`displayPresentationOf`), so a
- * failure here is logged and never refuses it.
- */
 interface Log {
   warn: (message: string) => void;
 }
@@ -44,6 +36,13 @@ export async function endPresentationsOfOverEvent(
 }
 
 /**
+ * Ends the presentations that a save leaves out, after that save. The TVs hear a change on the bouts'
+ * rows, and none on the Tournament's or the Event's: a TV on a healthy live link would keep the final on
+ * its screen after the organiser turned the setting off.
+ *
+ * Best effort: the save stands, and every TV obeys it at its next read (`displayPresentationOf`), so a
+ * failure here is logged and never refuses it.
+ *
  * Which ones are left out, the owner of "presentable" says, over the rows as the save left them. THE
  * RACE, accepted: a press can land between this read and the write. It was asked the new setting, or no
  * TV draws its step.
