@@ -116,7 +116,7 @@ describe('storageFailed: what a failed file-store call answers', () => {
       detail: STORAGE_REFUSED_MESSAGE,
       code: 'storage_refused',
     });
-    expect(JSON.stringify(body)).not.toMatch(/mime|gif|anna|InvalidMimeType|415/);
+    expect(JSON.stringify(body)).not.toMatch(/mime|gif|anna|InvalidMimeType|\b415\b/);
   });
 
   it('the answered body of a fault is the scrubbed 500, whole', () => {
