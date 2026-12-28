@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { Injectable, Logger } from '@nestjs/common';
+import { RESTARTABLE_COMPONENTS } from './restartable-components';
 import {
   readJsonIfExists,
   readTextIfExists,
@@ -79,26 +80,8 @@ const infrastructureServiceKeys: Record<string, string> = {
   'supabase-studio': 'supabaseStudio',
 };
 
-/**
- * UI keys for components that the admin UI may surface lifecycle buttons for.
- * Mirrored by [`system-actions.service.ts`](./system-actions.service.ts) and
- * by the ops-runner allowlist; the backend re-validates on POST so this is
- * purely a display hint.
- */
-const restartableKeys: ReadonlySet<string> = new Set([
-  'worker',
-  'web-admin',
-  'web-public',
-  'web-staff',
-  'web-marketing',
-  'redis',
-  'supabaseAuth',
-  'supabaseRealtime',
-  'supabaseStorage',
-  'postgrest',
-  'supabaseMeta',
-  'supabaseStudio',
-]);
+/** The components the admin UI may show buttons for: a hint, the server asks again on POST. */
+const restartableKeys: ReadonlySet<string> = new Set(Object.keys(RESTARTABLE_COMPONENTS));
 
 @Injectable()
 export class AdminSystemVersionsService {

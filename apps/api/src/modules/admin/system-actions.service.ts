@@ -161,7 +161,10 @@ export class AdminSystemActionsService {
     if (!isValidAction(action)) {
       throw new BadRequestException('Invalid component action.');
     }
-    const composeService = RESTARTABLE_COMPONENTS[componentKey];
+    // Its own keys alone: `constructor` is a property of every object.
+    const composeService = this.isRestartable(componentKey)
+      ? RESTARTABLE_COMPONENTS[componentKey]
+      : undefined;
     if (!composeService) {
       throw new ForbiddenException('This component is not controllable from the admin UI.');
     }

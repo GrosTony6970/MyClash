@@ -39,10 +39,11 @@ describe('AdminSystemActionsService', () => {
     vi.clearAllMocks();
   });
 
-  it('rejects a non-allowlisted component key with 403', async () => {
+  // `constructor` is a property of every object, and passed the look-up.
+  it.each(['postgres', 'constructor'])('rejects the component key %s with 403', async (key) => {
     const fetchImpl = vi.fn();
     const service = makeService(fetchImpl as unknown as typeof fetch);
-    await expect(service.runComponentAction('postgres', 'restart', 'actor')).rejects.toThrow(
+    await expect(service.runComponentAction(key, 'restart', 'actor')).rejects.toThrow(
       ForbiddenException,
     );
     expect(fetchImpl).not.toHaveBeenCalled();

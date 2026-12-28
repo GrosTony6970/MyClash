@@ -50,6 +50,20 @@ describe('sanitizeRequest', () => {
     expect(leaks(EMAIL)(result?.path ?? '')).toBe(false);
   });
 
+  // Cut at every comma, the second id of a list was a "member" of its own and stayed.
+  it.each([
+    [`(id.in.(${UUID},${UUID}),name.eq.x)`, '(id.in.<redacted>,name.eq.<redacted>)'],
+    [`(name.eq."Roux, ${NAME}",id.is.null)`, '(name.eq.<redacted>,id.is.<redacted>)'],
+    [
+      `(and(a.eq.${UUID},b.eq.1),not.or(c.eq.${NAME},d.gt.2))`,
+      '(and(a.eq.<redacted>,b.eq.<redacted>),not.or(c.eq.<redacted>,d.gt.<redacted>))',
+    ],
+    [`(${NAME})`, '(<redacted>)'],
+  ])('keeps no value of %s', (filter, kept) => {
+    const result = sanitizeRequest(`https://app.myclash.fr/rest/v1/persons?or=${filter}`);
+    expect(result?.path).toBe(`persons?or=${kept}`);
+  });
+
   it('redacts a not.eq. filter without losing the negation', () => {
     const result = sanitizeRequest(`https://app.myclash.fr/rest/v1/persons?id=not.eq.${UUID}`);
 
@@ -112,6 +126,19 @@ describe('sanitizeMessage', () => {
     expect(leaks(UUID)(message)).toBe(false);
     expect(leaks(EMAIL)(message)).toBe(false);
     expect(message).toContain('Key (event_id, email)=(<redacted>)');
+  });
+
+  it.each([
+    [
+      `invalid input syntax for type uuid: "${NAME}"`,
+      'invalid input syntax for type uuid: "<redacted>"',
+    ],
+    [
+      `new row for relation "persons" violates check constraint "ck" Failing row contains (${UUID}, ${EMAIL} (old), null).`,
+      'new row for relation "persons" violates check constraint "ck" Failing row contains (<redacted>).',
+    ],
+  ])('keeps the names of the schema and no value of %s', (message, kept) => {
+    expect(sanitizeMessage(message)).toBe(kept);
   });
 
   it('leaves a value-free message untouched', () => {

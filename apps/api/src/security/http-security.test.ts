@@ -19,6 +19,13 @@ describe('HTTP security configuration', () => {
     expect(origins).not.toContain('*');
   });
 
+  it('lets a page on localhost in for development alone', () => {
+    const local = (domain: string) =>
+      buildCorsOrigins(domain).filter((origin) => origin.startsWith('http://localhost'));
+    expect(local('myclash.fr')).toEqual([]);
+    expect(local('myclash.localhost')).toHaveLength(3);
+  });
+
   it('uses secure httpOnly sameSite=lax session cookies in production', () => {
     expect(buildSessionCookieOptions({ env: 'production', maxAge: 3600 })).toMatchObject({
       httpOnly: true,
