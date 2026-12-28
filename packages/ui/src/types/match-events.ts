@@ -120,6 +120,8 @@ export interface ExchangeRow {
    * (slice 4, calls 23, 17 and 24): what each side gained, priced when the row was written by the
    * server's one pricer; the member each team had on (0297; null with no stamp); the row this one
    * corrects (0019); and the server's time of the row. Optional: absent from a row the pad built.
+   * `corrected_exchange_id` is read by the public page of a bout too (ruling 1970), so its live
+   * channel carries it.
    */
   red_score_delta?: number;
   blue_score_delta?: number;

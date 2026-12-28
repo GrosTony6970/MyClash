@@ -118,11 +118,11 @@ describe('withRecapReady', () => {
       return { ask, costOf, answer: () => answer() };
     }
 
-    it('is waited for three seconds: then the list answers false, and it is reported once', async () => {
+    it('is waited for ten seconds: then the list answers false, and it is reported once', async () => {
       const { ask } = hanging();
       const settled = vi.fn();
       const list = ask().then(settled);
-      await vi.advanceTimersByTimeAsync(2_999);
+      await vi.advanceTimersByTimeAsync(9_999);
       expect(settled).not.toHaveBeenCalled();
       await vi.advanceTimersByTimeAsync(1);
       await list;
@@ -136,7 +136,7 @@ describe('withRecapReady', () => {
     it('its late answer is kept: the next page has the tab, and asks nothing', async () => {
       const { ask, costOf, answer } = hanging();
       const list = ask();
-      await vi.advanceTimersByTimeAsync(3_000);
+      await vi.advanceTimersByTimeAsync(10_000);
       expect(await list).toEqual({ [OPEN]: false });
       answer();
       await vi.advanceTimersByTimeAsync(0);
@@ -149,7 +149,7 @@ describe('withRecapReady', () => {
       let fail = (_: Error): void => undefined;
       const parts = { partsOfUser: () => new Promise((_, reject) => (fail = reject)) };
       const list = withRecapReady(parts as never, [listed(eventRow())], 'u-lea', EVENING);
-      await vi.advanceTimersByTimeAsync(3_000);
+      await vi.advanceTimersByTimeAsync(10_000);
       expect((await list)[0]?.recapReady).toBe(false);
       fail(new Error('lost, long after'));
       vi.useRealTimers();

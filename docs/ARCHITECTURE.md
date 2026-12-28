@@ -10965,7 +10965,7 @@ memory of the API process, by account and Event (`partsOfUser`):
 - Only an Event whose first day has come is asked.
 - While a Tournament still holds the person back, their duties and Workshops are not read.
 - When a read fails, the fault is reported and every Event of that answer says `recapReady: false`. A missing tab is better than
-  an empty personal space. A read that gives no answer in three seconds is the same; its late answer is still kept.
+  an empty personal space. A read that gives no answer in ten seconds is the same; its late answer is still kept.
 
 The recap and the message use `partsOf`, which keeps nothing.
 

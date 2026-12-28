@@ -64,8 +64,9 @@ export interface MatchTimelineProps {
   /**
    * Shared timeline number to spotlight, or null. Paired with the bout-flow
    * chart on the surfaces that show both: scrubbing the chart lights the row,
-   * and pointing at a row lights the chart. Both key off `ev.number`, which is
-   * the same figure on every surface by construction.
+   * and pointing at a row lights the chart. Both key off `ev.number`: the chart
+   * and the list of ONE surface share it, by construction. Two surfaces can
+   * differ on a corrected bout (`exchange-timeline.ts`).
    */
   highlightNumber?: number | null;
   /** Provide to let rows drive the highlight. Omit for a static list. */

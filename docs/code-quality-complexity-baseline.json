@@ -806,7 +806,7 @@
     "packages/ui/src/components/CountryCombobox.tsx:27",
     "packages/ui/src/components/FormField.tsx:84",
     "packages/ui/src/components/LiceWaitingDisplay.tsx:48",
-    "packages/ui/src/components/MatchTimeline.tsx:171",
+    "packages/ui/src/components/MatchTimeline.tsx:172",
     "packages/ui/src/components/Modal.tsx:76",
     "packages/ui/src/components/PromptDialog.tsx:64",
     "packages/ui/src/components/RatingHistoryChart.tsx:24",
