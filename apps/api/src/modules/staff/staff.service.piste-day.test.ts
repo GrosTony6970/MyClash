@@ -20,6 +20,8 @@ const PISTE = { id: LICE, name: 'Piste 1', event_id: 'ev', sort_order: 0, events
 const bout = (id: string, scheduled_at: string | null, over: Row = {}): Row =>
   displayRow(id, {
     ...{ lice_id: LICE, lices: PISTE, scheduled_at, started_at: null, match_number_label: id },
+    // Every write of a bout stamps it (0181): the last press of its clock too.
+    ...{ updated_at: over['started_at'] ?? scheduled_at, ended_at: null },
     ...over,
   });
 const running = (id: string, time: string | null, over: Row = {}) =>
@@ -124,6 +126,9 @@ describe('the next bout of the bout on a hall screen', () => {
     for (const shown of [
       fought('late', at('17:00', SATURDAY), moved),
       running('late', at('17:00', SATURDAY), moved),
+      // Halted on Saturday evening, resumed on Sunday: its start stays Saturday's.
+      running('late', at('17:00', SATURDAY), { updated_at: at('10:30') }),
+      fought('late', at('17:00', SATURDAY), { ended_at: at('10:45') }),
     ]) {
       expect(await piste([shown, ...others]).nextOf('late')).toBe('b');
     }
@@ -199,6 +204,16 @@ describe('the bout on a piste', () => {
       'is one of yesterday that is fought today',
       ['late', 'a'],
       [running('late', at('17:00', SATURDAY), { started_at: at('10:30') }), bout('a', at('10:50'))],
+    ],
+    [
+      'is one of yesterday that was resumed today, after two bouts of today',
+      ['resumed', 'a'],
+      [
+        running('resumed', at('17:00', SATURDAY), { updated_at: at('10:44') }),
+        fought('m1', at('10:20')),
+        fought('m2', at('10:30')),
+        bout('a', at('10:50')),
+      ],
     ],
     [
       'is not one left running yesterday while a bout of today waits',

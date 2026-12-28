@@ -244,7 +244,7 @@ export class LiveStateService {
     const onLices = this.supabase.service
       .from('matches')
       .select(
-        'id,status,scheduled_at,started_at,match_number_label,lice_id,red_score,blue_score,' +
+        'id,status,scheduled_at,started_at,updated_at,match_number_label,lice_id,red_score,blue_score,' +
           // Each bout's board (slice 6, call 44): its round wins, current duel and copy.
           `${LIST_BOARD_ROUNDS},${LIST_BOARD_RULES},` +
           'red:registrations!matches_red_registration_id_fkey(id,persons(given_name,family_name)),' +

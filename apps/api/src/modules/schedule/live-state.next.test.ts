@@ -24,6 +24,8 @@ const bout = (id: string, scheduledAt: string | null, over: Bout = {}): Bout => 
   status: 'scheduled',
   scheduled_at: scheduledAt,
   started_at: null,
+  // Every write of a bout stamps it (0181).
+  updated_at: over['started_at'] ?? scheduledAt,
   match_number_label: id,
   phases: { tournaments: { name: 'T', status: 'running' } },
   'phases.tournaments.status': 'running',
@@ -201,6 +203,14 @@ describe('the bout being fought on a piste', () => {
       'is one planned yesterday and fought today',
       'late',
       [live('late', yesterday, at('10:30')), bout('alice', at('10:45'))],
+    ],
+    [
+      'is one halted yesterday and resumed today',
+      'resumed',
+      [
+        { ...live('resumed', yesterday, yesterday), updated_at: at('10:40') },
+        bout('alice', at('10:45')),
+      ],
     ],
     [
       'is one that is halted',

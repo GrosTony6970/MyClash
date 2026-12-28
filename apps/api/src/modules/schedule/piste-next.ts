@@ -33,17 +33,29 @@ export function pisteDayAt(iso: string, zone: string): string {
   return hhmmToMinutes(hhmm) < EVENT_CLOSING_HOUR * 60 ? addDays(day, -1)! : day;
 }
 
+/**
+ * When a bout was last fought, or null before its start. A final halted on Saturday evening and resumed on
+ * Sunday keeps Saturday's `started_at`: while it is on, the last write of its row says when (0181 stamps
+ * each one, a Resume and a Halt too), and its end once it is over.
+ */
+function foughtAt(bout: Row): string | null {
+  const { status, started_at: started, updated_at: touched, ended_at: ended } = bout;
+  const last = isLiveStatus(status as string) ? touched : started && ended;
+  return ((last || started) as string | null | undefined) ?? null;
+}
+
 /** The day of one bout: the one it is fought on, whatever the plan said; else the planned one, else now's. */
 export function dayOfBout(bout: Row, zone: string, nowIso: string): PisteDay {
-  const { scheduled_at: planned, started_at: started } = bout as Partial<PisteBout>;
-  return { day: pisteDayAt(started ?? planned ?? nowIso, zone), zone, nowIso };
+  const planned = bout['scheduled_at'] as string | null;
+  return { day: pisteDayAt(foughtAt(bout) ?? planned ?? nowIso, zone), zone, nowIso };
 }
 
 const isOn = ({ day, zone }: PisteDay, at: unknown): boolean =>
   typeof at === 'string' && pisteDayAt(at, zone) === day;
 const plannedOn = (today: PisteDay, bout: Row): boolean => isOn(today, bout['scheduled_at']);
-/** A bout of yesterday's plan that is fought today is on the piste today. */
-const startedOn = (today: PisteDay, bout: Row): boolean => isOn(today, bout['started_at']);
+/** A bout of another day's plan that is fought today: it is on the piste, whatever it comes after. */
+const carriedInto = (today: PisteDay, bout: Row): boolean =>
+  isLiveStatus(bout['status'] as string) && !plannedOn(today, bout) && isOn(today, foughtAt(bout));
 
 /** A bout still to be fought in a Tournament its organiser completed: it will not be. */
 function isClosed(m: Row): boolean {
@@ -83,10 +95,13 @@ function playingOnPiste<B extends Row>(
   startedToday: readonly PisteBout[],
   today: PisteDay,
 ): B | null {
-  const ofToday = bouts.filter((m) => plannedOn(today, m) || startedOn(today, m));
+  const ofToday = bouts.filter((m) => plannedOn(today, m));
   const playing = inPlay(inPisteOrder([...(ofToday as unknown as PisteBout[]), ...startedToday]));
-  const on = playing.find((m) => m.status === 'running') ?? playing[0];
-  return bouts.find((m) => m['id'] === on?.id) ?? null;
+  const on =
+    playing.find((m) => m.status === 'running') ??
+    bouts.find((m) => carriedInto(today, m)) ??
+    playing[0];
+  return bouts.find((m) => m['id'] === on?.['id']) ?? null;
 }
 
 /** How many bouts of the queue a piste's screen is sent. */

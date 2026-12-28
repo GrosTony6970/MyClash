@@ -1641,7 +1641,7 @@ export class StaffService {
       .from('matches')
       .select(
         // `!inner` all the way to the Tournament, for `onlyPublicTournaments`.
-        'id,status,scheduled_at,started_at,match_number_label,red:registrations!matches_red_registration_id_fkey(id,persons(given_name,family_name)),blue:registrations!matches_blue_registration_id_fkey(id,persons(given_name,family_name)),phases!inner(config_json,tournaments!inner(weapon,status)),pools(sort_order),bracket_slots(round),swiss_rounds(round_number),' +
+        'id,status,scheduled_at,started_at,updated_at,match_number_label,red:registrations!matches_red_registration_id_fkey(id,persons(given_name,family_name)),blue:registrations!matches_blue_registration_id_fkey(id,persons(given_name,family_name)),phases!inner(config_json,tournaments!inner(weapon,status)),pools(sort_order),bracket_slots(round),swiss_rounds(round_number),' +
           TEAM_SIDE_EMBEDS,
       )
       .eq('lice_id', liceId)
