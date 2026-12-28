@@ -4358,28 +4358,11 @@ export class EventsService {
       'hero',
     );
 
-    // Upsert themes.hero_image_url. The themes row may or may not
-    // exist for a freshly-created event; mirror the existing-row
-    // check pattern from EventThemesService.upsertTheme so we
-    // INSERT on first save and UPDATE thereafter.
-    const { data: existing } = await this.supabase.service
+    // An Event has one theme (0363): made on the first save, changed after.
+    const { error } = await this.supabase.service
       .from('themes')
-      .select('id')
-      .eq('event_id', eventId)
-      .maybeSingle();
-
-    if (existing) {
-      const { error: updateError } = await this.supabase.service
-        .from('themes')
-        .update({ hero_image_url: url })
-        .eq('id', (existing as { id: string }).id);
-      if (updateError) throw databaseFailed('the write of themes', updateError);
-    } else {
-      const { error: insertError } = await this.supabase.service
-        .from('themes')
-        .insert({ event_id: eventId, hero_image_url: url });
-      if (insertError) throw databaseFailed('the write of themes', insertError);
-    }
+      .upsert({ event_id: eventId, hero_image_url: url }, { onConflict: 'event_id' });
+    if (error) throw databaseFailed('the write of themes', error);
 
     return { url };
   }

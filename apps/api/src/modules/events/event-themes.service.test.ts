@@ -19,6 +19,7 @@ function chain(result: unknown) {
     single: vi.fn().mockResolvedValue(result),
     insert: vi.fn(() => state),
     update: vi.fn(() => state),
+    upsert: vi.fn(() => state),
   };
   return state;
 }
@@ -69,9 +70,14 @@ describe('EventThemesService', () => {
     // It also must NOT carry the retired color / font / custom_css fields
     // (0086): per-event color overrides are deprecated in favour of the
     // unified MyClash design.
-    expect(themeChain.update).toHaveBeenCalledTimes(1);
-    const calls = themeChain.update.mock.calls as unknown as Array<[Record<string, unknown>]>;
-    const themeUpdatePayload = calls[0]![0];
+    expect(themeChain.upsert).toHaveBeenCalledTimes(1);
+    const calls = themeChain.upsert.mock.calls as unknown as Array<
+      [Record<string, unknown>, unknown]
+    >;
+    const [themeUpdatePayload, options] = calls[0]!;
+    // One theme per Event (0363): made or changed in one statement.
+    expect(options).toEqual({ onConflict: 'event_id' });
+    expect(themeUpdatePayload['event_id']).toBe('event-1');
     expect(themeUpdatePayload).not.toHaveProperty('logo_url');
     expect(themeUpdatePayload).not.toHaveProperty('primary_color');
     expect(themeUpdatePayload).not.toHaveProperty('secondary_color');

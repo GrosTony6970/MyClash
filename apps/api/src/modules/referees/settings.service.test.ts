@@ -120,4 +120,43 @@ describe('SettingsService', () => {
     expect(fromMock).toHaveBeenCalledTimes(1);
     expect(getChain.update).not.toHaveBeenCalled();
   });
+
+  describe('the first read of an Event', () => {
+    const ROW = { id: 'settings-1', event_id: 'event-1', tournament_id: null };
+    const none = { data: null, error: null };
+
+    it('reads the row another request made at the same moment', async () => {
+      const taken = makeChain({ data: null, error: { code: '23505' } });
+      const made = makeChain({ data: { ...ROW, max_bouts_per_day: 4 }, error: null });
+      fromMock
+        .mockReturnValueOnce(makeChain(none))
+        .mockReturnValueOnce(taken)
+        .mockReturnValueOnce(made);
+      await expect(service.getSettings('event-1')).resolves.toMatchObject({
+        id: 'settings-1',
+        maxBoutsPerDay: 4,
+      });
+    });
+
+    // The rules an organiser set went back to the defaults on every read.
+    it('makes no row of defaults when the read failed', async () => {
+      const failed = makeChain({ data: null, error: { code: '57014' } });
+      fromMock.mockReturnValueOnce(failed);
+      await expect(service.getSettings('event-1')).rejects.toThrow(
+        'the read of pool_assignment_settings',
+      );
+      expect(fromMock).toHaveBeenCalledTimes(1);
+      expect(failed.insert).not.toHaveBeenCalled();
+    });
+
+    it('fails when the row cannot be made, and does not ask for ever', async () => {
+      fromMock
+        .mockReturnValueOnce(makeChain(none))
+        .mockReturnValueOnce(makeChain({ data: null, error: { code: '57014' } }));
+      await expect(service.getSettings('event-1')).rejects.toThrow(
+        'the write of pool_assignment_settings',
+      );
+      expect(fromMock).toHaveBeenCalledTimes(2);
+    });
+  });
 });

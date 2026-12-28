@@ -65,22 +65,12 @@ export class EventThemesService {
     }
 
     const values = this.toThemeRow(eventId, dto);
-    const { data: existing, error: existingError } = await this.supabase.service
+    // One statement: an Event has one theme (0363), whoever saves first.
+    const { data, error } = await this.supabase.service
       .from('themes')
-      .select('id')
-      .eq('event_id', eventId)
-      .maybeSingle();
-
-    if (existingError) throw databaseFailed('the read of themes', existingError);
-
-    const query = existing
-      ? this.supabase.service
-          .from('themes')
-          .update(values)
-          .eq('id', (existing as { id: string }).id)
-      : this.supabase.service.from('themes').insert(values);
-
-    const { data, error } = await query.select('*').single();
+      .upsert(values, { onConflict: 'event_id' })
+      .select('*')
+      .single();
     if (error) throw databaseFailed('the write of themes', error);
     return this.toThemeResponse(data, eventLogoUrl);
   }

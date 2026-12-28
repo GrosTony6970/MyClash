@@ -1822,18 +1822,9 @@ describe('EventsService', () => {
       data: { id: 'event-1', organization_id: 'org-1' },
       error: null,
     });
-    // 2) themes existing-row check — returns null so we INSERT
-    const themesSelectChain = makeChain({ data: null, error: null });
-    themesSelectChain.maybeSingle.mockResolvedValue({ data: null, error: null });
-    // 3) themes insert — used to capture the payload
-    const themesInsertResult = Promise.resolve({ data: null, error: null });
-    const themesInsertChain = {
-      insert: vi.fn().mockReturnValue(themesInsertResult),
-    };
-    fromMock
-      .mockReturnValueOnce(eventChain)
-      .mockReturnValueOnce(themesSelectChain)
-      .mockReturnValueOnce(themesInsertChain);
+    // 2) the Event's one theme, made or changed (0363)
+    const themes = { upsert: vi.fn().mockResolvedValue({ data: null, error: null }) };
+    fromMock.mockReturnValueOnce(eventChain).mockReturnValueOnce(themes);
     assertOrgRole.mockResolvedValue(undefined);
 
     const storage = {
@@ -1871,11 +1862,9 @@ describe('EventsService', () => {
     expect(uploadedPath).toMatch(/^events\/event-1\/hero-\d+-hero\.png$/);
     // The themes upsert carries hero_image_url — NOT logo_url
     // (which migration 0084 moved to events.logo_url).
-    expect(themesInsertChain.insert).toHaveBeenCalledWith(
-      expect.objectContaining({
-        event_id: 'event-1',
-        hero_image_url: 'https://cdn.test/events/event-1/hero.png',
-      }),
+    expect(themes.upsert).toHaveBeenCalledWith(
+      { event_id: 'event-1', hero_image_url: 'https://cdn.test/events/event-1/hero.png' },
+      { onConflict: 'event_id' },
     );
   });
 

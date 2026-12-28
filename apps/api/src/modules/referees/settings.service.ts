@@ -8,7 +8,7 @@
 
 import { Injectable } from '@nestjs/common';
 import { SupabaseService } from '../supabase/supabase.service';
-import { databaseFailed } from '../../common/database-failed';
+import { databaseFailed, isUniqueViolation } from '../../common/database-failed';
 
 export interface PoolAssignmentSettings {
   id: string;
@@ -57,17 +57,19 @@ export class SettingsService {
   // ── Get settings (the Event's row) ────────────────────────────────────────────
 
   async getSettings(eventId: string): Promise<PoolAssignmentSettings> {
-    const { data: eventSettings } = await this.supabase.service
+    return (await this.storedSettings(eventId)) ?? this.createDefaults(eventId);
+  }
+
+  /** The Event's row, or null when it has none yet. A read that failed is no "none yet": it throws. */
+  private async storedSettings(eventId: string): Promise<PoolAssignmentSettings | null> {
+    const { data, error } = await this.supabase.service
       .from('pool_assignment_settings')
       .select('*')
       .eq('event_id', eventId)
       .is('tournament_id', null)
       .maybeSingle();
-
-    if (eventSettings) return this.map(eventSettings as Record<string, unknown>);
-
-    // Auto-create defaults
-    return this.createDefaults(eventId);
+    if (error) throw databaseFailed('the read of pool_assignment_settings', error);
+    return data ? this.map(data as Record<string, unknown>) : null;
   }
 
   // ── Create or update settings ─────────────────────────────────────────────────
@@ -117,7 +119,7 @@ export class SettingsService {
     return this.map(data as Record<string, unknown>);
   }
 
-  // ── Create defaults (called on event creation) ────────────────────────────────
+  // ── Create defaults (called on the first read) ────────────────────────────────
 
   async createDefaults(eventId: string): Promise<PoolAssignmentSettings> {
     const { data, error } = await this.supabase.service
@@ -143,8 +145,10 @@ export class SettingsService {
       .single();
 
     if (error) {
-      // May already exist (race condition) — return existing
-      return this.getSettings(eventId);
+      // Another request made it between the read and this write: one row per Event (0363).
+      const made = isUniqueViolation(error) ? await this.storedSettings(eventId) : null;
+      if (made) return made;
+      throw databaseFailed('the write of pool_assignment_settings', error);
     }
 
     return this.map(data as Record<string, unknown>);
