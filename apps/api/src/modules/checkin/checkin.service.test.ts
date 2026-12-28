@@ -3,8 +3,10 @@ import type { FastifyRequest } from 'fastify';
 import { CheckinService } from './checkin.service';
 import {
   mockSupabase as mockTables,
+  scopedTo,
   selectsFor,
   supabaseChain,
+  writesTo,
 } from '../../common/testing/supabase-chain';
 
 /**
@@ -264,6 +266,45 @@ describe('CheckinService.listRoster', () => {
 });
 
 describe('CheckinService.markArrived', () => {
+  /** One arrival row of p1 on file, and the desk of staff-1 that marks p1. */
+  function marking(row: Record<string, unknown> | null) {
+    const stored = row && { event_id: 'event-1', person_id: 'p1', ...row };
+    const supabase = mockSupabase({
+      persons: { data: { id: 'p1' }, error: null },
+      workshop_enrollments: { data: [], error: null },
+      event_arrivals: [
+        // The insert that ignores a row already there answers no row for it.
+        { data: stored ? null : { person_id: 'p1', state: 'present', via: 'search' }, error: null },
+        { data: row?.['state'] === 'absent' ? { ...stored, state: 'present' } : null, error: null },
+        { data: stored, error: null },
+      ],
+    });
+    const service = new CheckinService(
+      supabase as never,
+      staffDouble('checkin').service as never,
+      passDouble() as never,
+    );
+    const mark = () => service.markArrived(REQ, 'p1', { via: 'search' } as never);
+    return { mark, written: () => writesTo(supabase, 'event_arrivals') };
+  }
+
+  it('lets the first check-in stand: a second desk is answered with it', async () => {
+    const first = { state: 'present', via: 'qr', marked_at: '2026-08-08T07:58:00Z' };
+    const { mark, written } = marking(first);
+    await expect(mark()).resolves.toMatchObject(first);
+    // The one write that could change the row names the state it replaces.
+    const [insert, again] = written();
+    expect(insert).toMatchObject({ op: 'upsert' });
+    expect(again).toMatchObject({ op: 'update' });
+    expect(scopedTo(again, 'state')).toBe('absent');
+  });
+
+  it('marks again an arrival that was undone', async () => {
+    const { mark, written } = marking({ state: 'absent', via: 'qr', marked_at: 'before' });
+    await expect(mark()).resolves.toMatchObject({ state: 'present' });
+    expect(written()[1]).toMatchObject({ op: 'update', row: { state: 'present', via: 'search' } });
+  });
+
   it('upserts on (event_id, person_id) so a double tap cannot make two rows', async () => {
     const staff = staffDouble('checkin');
     const arrivals = supabaseChain({ data: { person_id: 'p1', state: 'present' }, error: null });
@@ -288,7 +329,7 @@ describe('CheckinService.markArrived', () => {
     // one row. Without the conflict target this is an INSERT that races.
     expect(arrivals.upsert).toHaveBeenCalledWith(
       expect.objectContaining({ person_id: 'p1', state: 'present', via: 'qr' }),
-      { onConflict: 'event_id,person_id' },
+      { onConflict: 'event_id,person_id', ignoreDuplicates: true },
     );
   });
 
@@ -432,7 +473,7 @@ describe('CheckinService.redeemPass — the QR fast lane', () => {
 
     expect(arrivals.upsert).toHaveBeenCalledWith(
       expect.objectContaining({ via: 'qr', state: 'present', person_id: 'p1' }),
-      { onConflict: 'event_id,person_id' },
+      { onConflict: 'event_id,person_id', ignoreDuplicates: true },
     );
   });
 

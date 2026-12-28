@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { PassService } from './pass.service';
 import { hashPassToken } from './pass-token';
-import { mockSupabase, supabaseChain, queriedTables } from '../../common/testing/supabase-chain';
+import {
+  mockSupabase,
+  queriedTables,
+  selectsFor,
+  supabaseChain,
+} from '../../common/testing/supabase-chain';
 
 const TOKEN = 'k'.repeat(43);
 
@@ -86,7 +91,7 @@ describe('PassService.issue', () => {
 describe('PassService.resolve', () => {
   it('looks the token up by its HASH, never by the raw value', async () => {
     const passes = supabaseChain({
-      data: { id: 'pass-1', person_id: 'person-1', expires_at: null, scan_count: 3 },
+      data: { id: 'pass-1', person_id: 'person-1', events: null, scan_count: 3 },
       error: null,
     });
     const supabase = mockSupabase({ event_passes: { data: null, error: null } });
@@ -101,7 +106,7 @@ describe('PassService.resolve', () => {
 
   it('scopes the lookup to the scanning event', async () => {
     const passes = supabaseChain({
-      data: { id: 'pass-1', person_id: 'person-1', expires_at: null, scan_count: 0 },
+      data: { id: 'pass-1', person_id: 'person-1', events: null, scan_count: 0 },
       error: null,
     });
     const supabase = mockSupabase({ event_passes: { data: null, error: null } });
@@ -142,7 +147,7 @@ describe('PassService.resolve', () => {
         data: {
           id: 'pass-1',
           person_id: 'person-1',
-          expires_at: '2020-01-01T00:00:00.000Z',
+          events: { end_date: '2020-01-01' },
           scan_count: 0,
         },
         error: null,
@@ -153,9 +158,27 @@ describe('PassService.resolve', () => {
     await expect(service.resolve(TOKEN, 'event-1')).rejects.toThrow(/pass_expired/);
   });
 
+  it('takes the pass of an Event that was postponed, whatever end it had on the day of issue', async () => {
+    const supabase = mockSupabase({
+      event_passes: {
+        data: {
+          ...{ id: 'pass-1', person_id: 'person-1', scan_count: 0 },
+          ...{ expires_at: '2020-01-01T00:00:00.000Z', events: { end_date: '2999-01-01' } },
+        },
+        error: null,
+      },
+    });
+    await expect(new PassService(supabase as never).resolve(TOKEN, 'event-1')).resolves.toEqual({
+      personId: 'person-1',
+    });
+    expect(selectsFor(supabase.from, 'event_passes')).toContain(
+      'id,person_id,scan_count,events(end_date)',
+    );
+  });
+
   it('records the scan instead of consuming the pass — it is presented all weekend', async () => {
     const passes = supabaseChain({
-      data: { id: 'pass-1', person_id: 'person-1', expires_at: null, scan_count: 3 },
+      data: { id: 'pass-1', person_id: 'person-1', events: null, scan_count: 3 },
       error: null,
     });
     const supabase = mockSupabase({ event_passes: { data: null, error: null } });
@@ -176,7 +199,6 @@ describe('PassService.preview', () => {
     const supabase = mockSupabase({
       event_passes: {
         data: {
-          expires_at: null,
           persons: { given_name: 'Marie', family_name: 'Dubois' },
           events: { name: 'FAL 2026', slug: 'fal-2026', start_date: '2026-08-08' },
         },
@@ -207,9 +229,8 @@ describe('PassService.preview', () => {
     const supabase = mockSupabase({
       event_passes: {
         data: {
-          expires_at: '2020-01-01T00:00:00.000Z',
           persons: { given_name: 'Marie', family_name: 'Dubois' },
-          events: { name: 'FAL 2026', slug: 'fal-2026', start_date: '2026-08-08' },
+          events: { name: 'FAL 2020', slug: 'fal-2020', start_date: null, end_date: '2020-01-01' },
         },
         error: null,
       },

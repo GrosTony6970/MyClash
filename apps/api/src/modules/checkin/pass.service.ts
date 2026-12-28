@@ -31,6 +31,15 @@ export interface PassPreview {
  * the two apart is what lets the gear desk adopt scanning later without
  * inheriting an arrival write it must not make.
  */
+/**
+ * By the Event's end as it is now, never by `expires_at`, which holds the end the Event had when the
+ * pass was issued: postponed a month, the Event refused every pass at its door.
+ */
+function isExpired(event: { end_date: string | null } | null): boolean {
+  const expiry = passExpiryFor(event?.end_date ?? null);
+  return expiry !== null && new Date(expiry).getTime() < Date.now();
+}
+
 @Injectable()
 export class PassService {
   constructor(private readonly supabase: SupabaseService) {}
@@ -98,7 +107,7 @@ export class PassService {
 
     const { data, error } = await this.supabase.service
       .from('event_passes')
-      .select('id,person_id,expires_at,scan_count')
+      .select('id,person_id,scan_count,events(end_date)')
       .eq('token_hash', hashPassToken(token))
       .eq('event_id', eventId)
       .maybeSingle();
@@ -107,14 +116,14 @@ export class PassService {
     const pass = data as {
       id: string;
       person_id: string;
-      expires_at: string | null;
       scan_count: number | null;
+      events: { end_date: string | null } | null;
     } | null;
     // Same message for "no such token" and "wrong event": a desk cannot act on
     // the difference, and distinguishing them would turn the scanner into an
     // oracle for which tokens exist.
     if (!pass) throw new NotFoundException('pass_not_recognized');
-    if (pass.expires_at && new Date(pass.expires_at).getTime() < Date.now()) {
+    if (isExpired(pass.events)) {
       throw new NotFoundException('pass_expired');
     }
 
@@ -139,18 +148,22 @@ export class PassService {
 
     const { data, error } = await this.supabase.service
       .from('event_passes')
-      .select('expires_at,persons(given_name,family_name),events(name,slug,start_date)')
+      .select('persons(given_name,family_name),events(name,slug,start_date,end_date)')
       .eq('token_hash', hashPassToken(token))
       .maybeSingle();
     if (error) throw databaseFailed('the read of event_passes', error);
 
     const row = data as {
-      expires_at: string | null;
       persons: { given_name: string; family_name: string } | null;
-      events: { name: string; slug: string; start_date: string | null } | null;
+      events: {
+        name: string;
+        slug: string;
+        start_date: string | null;
+        end_date: string | null;
+      } | null;
     } | null;
     if (!row?.persons || !row.events) throw new NotFoundException('pass_not_recognized');
-    if (row.expires_at && new Date(row.expires_at).getTime() < Date.now()) {
+    if (isExpired(row.events)) {
       throw new NotFoundException('pass_expired');
     }
 
