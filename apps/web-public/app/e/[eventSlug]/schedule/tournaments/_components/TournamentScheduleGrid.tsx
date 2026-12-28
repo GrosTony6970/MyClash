@@ -31,6 +31,7 @@ import {
   useClientClock,
 } from '@myclash/ui';
 import {
+  adjacentRuns,
   formatSlotTime,
   isoToSlot,
   nowSlotForDay,
@@ -108,6 +109,12 @@ export function TournamentScheduleGrid({ data, eventSlug, emptyLabel }: Props) {
   const dayBreaks = breaks.filter((b) => b.dayIndex === activeDay.index);
   const dayEstimates = estimates.filter((e) => e.dayIndex === activeDay.index);
   const liceIndexById = new Map(lices.map((l, i) => [l.id, i]));
+  // One piece per group of a run's pistes that are side by side: a piste between them looks free.
+  const dayPieces = dayBlocks.flatMap((block) =>
+    adjacentRuns(block.liceIds.flatMap((id) => liceIndexById.get(id) ?? [])).map(
+      ([first, last]) => ({ block, colStart: first + 2, colEnd: last + 3 }),
+    ),
+  );
 
   // Body row for a slot: row 1 = venue band, row 2 = lice header, slot 0 → row 3.
   const rowFor = (slot: number): number => slot + 3;
@@ -283,13 +290,8 @@ export function TournamentScheduleGrid({ data, eventSlug, emptyLabel }: Props) {
           ))}
 
           {/* Pool / bracket blocks — span their lice column(s) */}
-          {dayBlocks.map((block) => {
-            const indices = block.liceIds
-              .map((id) => liceIndexById.get(id))
-              .filter((i): i is number => i != null);
-            if (indices.length === 0) return null;
-            const colStart = Math.min(...indices) + 2;
-            const colEnd = Math.max(...indices) + 3;
+          {dayPieces.map(({ block, colStart, colEnd }) => {
+            const key = `${block.key}|${colStart}`;
             const startSlot = isoToSlot(block.startIso, dayKey, tz, startHour);
             const endSlot = isoToSlot(block.endIso, dayKey, tz, startHour);
             const blockHeightPx = Math.max(1, endSlot - startSlot) * SLOT_HEIGHT_PX;
@@ -340,7 +342,7 @@ export function TournamentScheduleGrid({ data, eventSlug, emptyLabel }: Props) {
 
             return block.tournamentSlug ? (
               <Link
-                key={block.key}
+                key={key}
                 href={`/e/${eventSlug}/t/${encodeURIComponent(block.tournamentSlug)}`}
                 title={title}
                 className={`${className} hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-accent/40`}
@@ -349,7 +351,7 @@ export function TournamentScheduleGrid({ data, eventSlug, emptyLabel }: Props) {
                 {body}
               </Link>
             ) : (
-              <div key={block.key} title={title} className={className} style={style}>
+              <div key={key} title={title} className={className} style={style}>
                 {body}
               </div>
             );

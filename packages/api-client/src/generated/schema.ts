@@ -12934,6 +12934,7 @@ export interface components {
     };
     MoveBlockDto: {
       newStartTime: string;
+      newEndTime?: string;
     };
     DelayDayDto: {
       dayIndex: number;

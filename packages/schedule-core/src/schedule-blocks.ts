@@ -1,7 +1,8 @@
 /**
  * Build the "block" model for the schedule board: collapse scheduled matches
  * into ONE block per pool / per bracket round. A run fanned across several
- * lices is a single block that SPANS those lice columns (`liceIds`), sized to
+ * lices is a single block on those lice columns (`liceIds`; `adjacentRuns` cuts
+ * its drawing where a column between them is not its own), sized to
  * its ACTUAL span — the hull of its matches' windows, earliest start → latest
  * end (ADR-017) — with the nested match details (code · start · lice ·
  * fighters) for the inline accordion + per-lice counts. The span is
@@ -55,7 +56,7 @@ export interface ScheduleBlockMatch {
 
 export interface ScheduleBlock {
   key: string;
-  /** Every lice this block occupies; min→max = its column span. Length 1 for a pool. */
+  /** Every lice this block occupies, side by side or not. Length 1 for a pool. */
   liceIds: string[];
   label: string;
   tournamentName: string | null;
@@ -67,6 +68,20 @@ export interface ScheduleBlock {
   endIso: string;
   matchCount: number;
   matches: ScheduleBlockMatch[];
+}
+
+/**
+ * Columns, cut into groups that are side by side: `[first, last]` of each, left to right. A round on
+ * pistes 1 and 3 is drawn as two pieces, so that piste 2, which it leaves free, looks free.
+ */
+export function adjacentRuns(columns: readonly number[]): Array<[first: number, last: number]> {
+  const runs: Array<[number, number]> = [];
+  for (const column of [...columns].sort((a, b) => a - b)) {
+    const run = runs.at(-1);
+    if (run && column <= run[1] + 1) run[1] = column;
+    else runs.push([column, column]);
+  }
+  return runs;
 }
 
 /**

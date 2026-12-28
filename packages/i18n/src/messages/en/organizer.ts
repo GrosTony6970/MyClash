@@ -3624,7 +3624,7 @@ export const organizer = {
       generateConfirmLabel: 'Place the bouts',
       generatedNothing:
         'Nothing landed on the grid. See the status of each block below, fix the flagged ones and try again.',
-      diagNoMatches: ' · no matches in this competition — has the draw run?',
+      diagNoMatches: ' · no bouts to place: the draw has not run, or every bout is voided',
       diagNoLices: ' · block requested 0 pistes',
       diagStarted: ' · started or finished, left in place: {count}',
       diagPinned: ' · placed by hand, left in place: {count}',

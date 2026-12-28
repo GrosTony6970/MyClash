@@ -54,6 +54,7 @@ function programme(seeded: {
   bouts?: SupabaseRow[];
   sessions?: SupabaseRow[];
   breaks?: SupabaseRow[];
+  config?: Partial<ProgrammeConfigDto>;
 }) {
   const count = (args: Record<string, unknown>) => ({
     data: (args['p_rows'] as unknown[]).length,
@@ -66,7 +67,7 @@ function programme(seeded: {
           { id: EVENT, start_date: '2026-05-23', end_date: '2026-05-24', timezone: 'Europe/Paris' },
         ],
       },
-      event_programme_configs: { rows: [{ event_id: EVENT, config_json: sheet() }] },
+      event_programme_configs: { rows: [{ event_id: EVENT, config_json: sheet(seeded.config) }] },
       event_programme_blocks: { rows: seeded.bars ?? [stored()] },
       tournaments: { rows: [{ id: T1, event_id: EVENT, name: 'Longsword', format_json: null }] },
       phases: { rows: [{ id: 'phase-1', type: 'pool', tournament_id: T1 }] },
@@ -223,6 +224,56 @@ describe('a shift that would push the day past its end (ruling 1877)', () => {
     const { db, service } = programme({});
     const move = service.moveBlock(EVENT, BAR, { newStartTime: '18:30' }, 'u-1');
     expect(await refusalOf(move)).toMatchObject({ code: 'outside_day_hours', from: '18:30' });
+    expect(db.writes).toEqual([]);
+  });
+});
+
+/** The window of a bar sends its new start and its new end as one move. */
+describe('a bar moved with a new end', () => {
+  const party = stored({ day_index: 2, start_time: '20:00:00', end_time: '24:00:00' });
+  const open = { dayHours: [{ dayIndex: 2, start: '08:00', end: '23:59' }] };
+  const moved = (dto: { newStartTime: string; newEndTime?: string }, bars = [party]) => {
+    const { db, service } = programme({ bars, config: open });
+    return { db, refusal: refusalOf(service.moveBlock(EVENT, BAR, dto, 'u-1')) };
+  };
+
+  it('goes from 20:00-24:00 to 21:00-24:00: its old end is not carried past midnight', async () => {
+    const { db, refusal } = moved({ newStartTime: '21:00', newEndTime: '24:00' });
+    expect(await refusal).toBeNull();
+    expect(db.writes.map((write) => write.row)).toEqual([
+      { start_time: '21:00', end_time: '24:00' },
+    ]);
+  });
+
+  it('pushes the bars after it by the change of its start, never of its end', async () => {
+    const bars = [
+      stored({ day_index: 2, start_time: '17:00:00', end_time: '18:00:00' }),
+      stored({ id: 'later', day_index: 2, start_time: '19:00:00', end_time: '20:00:00' }),
+    ];
+    const { db, refusal } = moved({ newStartTime: '17:30', newEndTime: '19:15' }, bars);
+    expect(await refusal).toBeNull();
+    expect(db.writes.map((write) => write.row)).toEqual([
+      { start_time: '17:30', end_time: '19:15' },
+      { start_time: '19:30', end_time: '20:30' },
+    ]);
+  });
+
+  it('sets the end alone when the start stays', async () => {
+    const { db, refusal } = moved({ newStartTime: '20:00', newEndTime: '22:00' });
+    expect(await refusal).toBeNull();
+    expect(db.writes.map((write) => write.row)).toEqual([{ end_time: '22:00' }]);
+  });
+
+  it('is refused when it would end before it starts, and moves nothing', async () => {
+    const { db, refusal } = moved({ newStartTime: '21:00', newEndTime: '21:00' });
+    expect(await refusal).toMatchObject({ message: expect.stringContaining('after start') });
+    expect(db.writes).toEqual([]);
+    expect(db.rpc).not.toHaveBeenCalled();
+  });
+
+  it('dragged with no new end keeps its length, so past midnight it is still refused', async () => {
+    const { db, refusal } = moved({ newStartTime: '21:00' });
+    expect(await refusal).toMatchObject({ code: 'schedule_past_midnight', from: '00:00' });
     expect(db.writes).toEqual([]);
   });
 });

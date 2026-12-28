@@ -8646,7 +8646,7 @@ POST   /api/v1/events/:eventId/programme/suggest                  auto-suggest (
 POST   /api/v1/events/:eventId/programme/generate                 run the scheduler over saved blocks
 POST   /api/v1/events/:eventId/programme/blocks                   append one admin/break block
 PATCH  /api/v1/events/:eventId/programme/blocks/:blockId          rename one block
-PATCH  /api/v1/events/:eventId/programme/blocks/:blockId/move     move a block; cascade the day's matches
+PATCH  /api/v1/events/:eventId/programme/blocks/:blockId/move     move a block, with its new end or its length; cascade the day's matches
 PATCH  /api/v1/events/:eventId/programme/blocks/:blockId/resize   change a block's end time only
 DELETE /api/v1/events/:eventId/programme/blocks/:blockId          delete a block; its matches keep their places
 POST   /api/v1/events/:eventId/programme/delay                    push the rest of a day back by N minutes

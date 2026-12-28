@@ -55,12 +55,12 @@ afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
-const draw = (now: string) => {
+const draw = (now: string, data = DATA) => {
   clock.nowMs = Date.parse(now);
   act(() =>
     root.render(
       <I18nProvider locale="en">
-        <TournamentScheduleGrid data={DATA} eventSlug="open" emptyLabel="Nothing" />
+        <TournamentScheduleGrid data={data} eventSlug="open" emptyLabel="Nothing" />
       </I18nProvider>,
     ),
   );
@@ -87,6 +87,25 @@ describe('the timetable', () => {
     expect(name.parentElement!.className).toContain('sticky');
     // At the top: this Event names no venue above them.
     expect(name.parentElement!.style.top).toBe('0px');
+  });
+});
+
+describe('a round on pistes 1 and 3', () => {
+  it('leaves piste 2 free', () => {
+    const semis: TournamentScheduleData['blocks'][number] = {
+      ...{ key: 'sf', dayIndex: 0, liceIds: ['l1', 'l3'], label: 'Semi-finals', matchCount: 2 },
+      ...{ tournamentName: null, tournamentColor: null, tournamentSlug: null, estimated: false },
+      ...{ startIso: '2026-12-19T10:00:00Z', endIso: '2026-12-19T10:30:00Z' },
+      kind: 'bracket',
+    };
+    const box = draw('2026-12-19T14:00:00Z', {
+      ...DATA,
+      lices: ['l1', 'l2', 'l3'].map((id) => ({ id, name: id, venues: null })),
+      blocks: [semis],
+    });
+    const pieces = [...box.querySelectorAll<HTMLElement>('[title*="Semi-finals"]')];
+    // Column 1 is the time ruler: piste 1 is column 2.
+    expect(pieces.map((piece) => piece.style.gridColumn).sort()).toEqual(['2 / 3', '4 / 5']);
   });
 });
 

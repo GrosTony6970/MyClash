@@ -124,20 +124,26 @@ describe('programme bar requests', () => {
    * move step arriving at /resize would silently stop the day cascading, and
    * nothing about the step's own shape would show it.
    */
-  it('routes a popover save to three different endpoints, in order', () => {
+  it('routes a popover save to its endpoints, in order', () => {
     const steps = breakEditSteps(
       { label: 'Lunch', storedLabel: null, startTime: '12:00', endTime: '13:00', colorHex: null },
       { label: 'Long lunch', startHHMM: '11:30', endHHMM: '13:15', colorHex: '' },
     );
 
-    expect(steps.map((s) => s.kind)).toEqual(['label', 'move', 'resize']);
+    expect(steps.map((s) => s.kind)).toEqual(['label', 'move']);
     expect(steps.map((step) => barEditRequest(target, 'b-1', step))).toEqual([
       {
         url: `${BASE}/b-1`,
         init: { method: 'PATCH', body: { label: 'Long lunch', colorHex: null } },
       },
-      { url: `${BASE}/b-1/move`, init: { method: 'PATCH', body: { newStartTime: '11:30' } } },
-      { url: `${BASE}/b-1/resize`, init: { method: 'PATCH', body: { newEndTime: '13:15' } } },
+      {
+        url: `${BASE}/b-1/move`,
+        init: { method: 'PATCH', body: { newStartTime: '11:30', newEndTime: '13:15' } },
+      },
     ]);
+    expect(barEditRequest(target, 'b-1', { kind: 'resize', newEndTime: '13:15' })).toEqual({
+      url: `${BASE}/b-1/resize`,
+      init: { method: 'PATCH', body: { newEndTime: '13:15' } },
+    });
   });
 });

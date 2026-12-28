@@ -3596,7 +3596,7 @@ export const organizer = {
       generateConfirmLabel: 'Placer les combats',
       generatedNothing:
         "Rien n'a été placé sur la grille. Statut par bloc ci-dessous — corrigez les blocs signalés et réessayez.",
-      diagNoMatches: ' · aucun match dans cette compétition — le tirage a-t-il été effectué ?',
+      diagNoMatches: ' · aucun combat à placer : le tirage n’est pas fait, ou tous sont annulés',
       diagNoLices: ' · le bloc demande 0 lice',
       diagStarted: ' · commencés ou terminés, laissés en place : {count}',
       diagPinned: ' · placés à la main, laissés en place : {count}',

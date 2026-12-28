@@ -80,6 +80,7 @@ import { fitProposals } from './fit-proposals';
 import {
   clampedMinToTime,
   DAY_LAST_MIN,
+  MIDNIGHT_MIN,
   planBlockMove,
   planDayDelay,
   type MoveCandidateMatch,
@@ -177,6 +178,16 @@ function assertBarStillThere(
     code: BAR_CHANGED_CODE,
   });
 }
+
+/** With a new end, the plan carries the new length: 20:00-24:00 moved to 21:00-24:00 is three hours,
+ *  and does not cross midnight. */
+const endingAt = (bars: readonly MoveDayBlock[], id: string, endMin: number): MoveDayBlock[] =>
+  bars.map((bar) => (bar.id === id ? { ...bar, endMin } : bar));
+
+const endNotAfterStart = (bar: ProgrammeBlock, start: string, end: string) =>
+  new BadRequestException(
+    `Block "${englishName(bar)}" end (${end}) must be after start (${start})`,
+  );
 
 function lengthInput(row: LengthRow): MatchLengthInput {
   return {
@@ -1072,7 +1083,8 @@ export class ProgrammeService {
    * cascade-shift every match scheduled at or after the block's old
    * start by the same Δ. Keeps the visual order of the grid intact:
    * forward drags push later matches forward; backward drags pull
-   * them back. Other days are untouched.
+   * them back. Other days are untouched. The bar keeps its length, unless
+   * the window that moved it sends its new end too.
    *
    * Reads everything, then decides in `planBlockMove`, then writes. The order
    * matters: the plan can refuse the whole move (a shift that would carry a bar
@@ -1082,7 +1094,7 @@ export class ProgrammeService {
   async moveBlock(
     eventId: string,
     blockId: string,
-    dto: { newStartTime: string },
+    dto: { newStartTime: string; newEndTime?: string },
     userId: string,
   ): Promise<{
     block: ProgrammeBlock;
@@ -1095,13 +1107,18 @@ export class ProgrammeService {
     const block = blockOfRow(blockRow, false);
 
     const deltaMin = hhmmToMinutes(dto.newStartTime) - hhmmToMinutes(block.startTime);
+    const newEndMin = dto.newEndTime === undefined ? null : hhmmToMinutes(dto.newEndTime);
+    if (newEndMin !== null && newEndMin <= hhmmToMinutes(dto.newStartTime)) {
+      throw endNotAfterStart(block, dto.newStartTime, dto.newEndTime!);
+    }
     if (deltaMin === 0) {
-      const read = await blockReader(this.supabase.service, eventId);
-      return {
-        block: read(blockRow),
-        deltaMinutes: 0,
-        shiftedMatches: 0,
-      };
+      const still = await this.resizeBlock(
+        eventId,
+        blockId,
+        { newEndTime: dto.newEndTime },
+        userId,
+      );
+      return { ...still, deltaMinutes: 0, shiftedMatches: 0 };
     }
 
     // The bar's day, so the cascade shifts only that day's bouts, and the
@@ -1122,7 +1139,8 @@ export class ProgrammeService {
           oldStartMin: hhmmToMinutes(block.startTime),
           blockDateIso,
           zone: clock.zone,
-          dayBlocks,
+          dayBlocks:
+            newEndMin === null ? dayBlocks : endingAt(dayBlocks, blockId, newEndMin - deltaMin),
           matches,
         });
       },
@@ -1336,7 +1354,10 @@ export class ProgrammeService {
     for (const s of plan.blockShifts) {
       const { data: updatedRow, error: updatedErr } = await this.supabase.service
         .from('event_programme_blocks')
-        .update({ start_time: clampedMinToTime(s.startMin), end_time: clampedMinToTime(s.endMin) })
+        .update({
+          start_time: clampedMinToTime(s.startMin),
+          end_time: s.endMin === MIDNIGHT_MIN ? '24:00' : clampedMinToTime(s.endMin),
+        })
         .eq('id', s.id)
         .select(BLOCK_ROW_SELECT)
         // None for a bar somebody deleted meanwhile: there is nothing left to move.
@@ -1372,9 +1393,7 @@ export class ProgrammeService {
     const nextStart = dto.newStartTime ?? block.startTime;
     const nextEnd = dto.newEndTime ?? block.endTime;
     if (hhmmToMinutes(nextEnd) <= hhmmToMinutes(nextStart)) {
-      throw new BadRequestException(
-        `Block "${englishName(block)}" end (${nextEnd}) must be after start (${nextStart})`,
-      );
+      throw endNotAfterStart(block, nextStart, nextEnd);
     }
 
     const patch: Record<string, unknown> = {};

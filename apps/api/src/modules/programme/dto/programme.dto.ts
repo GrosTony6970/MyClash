@@ -180,11 +180,13 @@ export class SaveProgrammeDto extends createZodDto(saveProgrammeSchema) {}
  * Move a single programme block to a new start time on the same day.
  * Cascade-shifts every match scheduled at or after the block's OLD
  * start by the same Δ — keeps the visual ordering of the grid intact
- * when the operator drags a fixed bar.
+ * when the operator drags a fixed bar. The bar keeps its length, unless
+ * `newEndTime` (the bar's window) says where it ends.
  */
 const moveBlockSchema = z
   .object({
     newStartTime: z.string().regex(HH_MM),
+    newEndTime: z.string().regex(HH_MM).optional(),
   })
   .strict();
 export class MoveBlockDto extends createZodDto(moveBlockSchema) {}

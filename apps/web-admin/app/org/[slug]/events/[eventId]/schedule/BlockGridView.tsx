@@ -3,7 +3,8 @@
 /**
  * BlockGridView — the unified, editable schedule board. Pool / bracket-round
  * blocks are placed by start time on a lice-column time grid; a run fanned
- * across several lices is ONE block spanning those columns. Admin/break blocks
+ * across several lices is ONE block on those columns, in one piece where they are
+ * side by side; each piece is the whole block for a drag or a click. Admin/break blocks
  * are full-width bars. A time ruler runs down the left to the day's end.
  *
  * Each block carries an edit affordance (✎), a bottom edge to resize TIME, and
@@ -38,6 +39,7 @@ import {
   SNAP_SLOTS,
   TIME_LABEL_COL_PX,
   VENUE_HEADER_HEIGHT_PX,
+  adjacentRuns,
   computeVenueGroups,
   formatSlotTime,
   isoToSlot,
@@ -260,6 +262,20 @@ export function BlockGridView({
     startSlot: isoToSlot(b.startIso, baseDate, timezone, gridStartHour),
     endSlot: isoToSlot(b.endIso, baseDate, timezone, gridStartHour),
   }));
+
+  /** What is drawn of each run: one piece per group of its lices that are side by side. */
+  const pieces = blocks.flatMap((block) => {
+    const columns =
+      liceResize?.key === block.key
+        ? liceResize.previewIndices
+        : block.liceIds.flatMap((id) => liceIndexById.get(id) ?? []);
+    return adjacentRuns(columns).map(([first, last], i, runs) => ({
+      block,
+      colStart: first + 2,
+      colEnd: last + 3,
+      isLast: i === runs.length - 1,
+    }));
+  });
 
   const venueGroups = computeVenueGroups(lices);
   // Body row for a slot: row 1 = venue band, row 2 = lice header, slot 0 → row 3.
@@ -716,14 +732,7 @@ export function BlockGridView({
         })}
 
         {/* Pool / bracket blocks — span their lice column(s) */}
-        {blocks.map((block) => {
-          const indices = block.liceIds
-            .map((id) => liceIndexById.get(id))
-            .filter((i): i is number => i != null);
-          if (indices.length === 0) return null;
-          const previewIdx = liceResize?.key === block.key ? liceResize.previewIndices : indices;
-          const colStart = Math.min(...previewIdx) + 2;
-          const colEnd = Math.max(...previewIdx) + 3;
+        {pieces.map(({ block, colStart, colEnd, isLast }) => {
           const startSlot = isoToSlot(block.startIso, baseDate, timezone, gridStartHour);
           const baseEndSlot = isoToSlot(block.endIso, baseDate, timezone, gridStartHour);
           const endSlot = timeResize?.key === block.key ? timeResize.previewEndSlot : baseEndSlot;
@@ -755,7 +764,9 @@ export function BlockGridView({
           const opacityClass = dimmed ? 'opacity-30' : '';
           return (
             <div
-              key={block.key}
+              // The last piece holds the right edge: its key stays while that edge is dragged and
+              // the pieces join, or the drag would lose its handle.
+              key={isLast ? block.key : `${block.key}|${colStart}`}
               draggable
               onDragStart={(e) => {
                 const { left, width } = e.currentTarget.getBoundingClientRect();
@@ -892,40 +903,44 @@ export function BlockGridView({
                 className="absolute inset-x-0 bottom-0 z-20 h-1.5 cursor-row-resize bg-transparent hover:bg-black/20"
               />
               {/* right edge — resize LICE span */}
-              <div
-                role="separator"
-                aria-label={t('organizer.schedulePage.blockGrid.resizeLicesAria', {
-                  label: block.label,
-                })}
-                onPointerDown={(ev) => beginLiceResize(ev, block)}
-                className="absolute inset-y-0 right-0 z-20 w-1.5 cursor-col-resize bg-transparent hover:bg-black/20"
-              />
+              {isLast && (
+                <div
+                  role="separator"
+                  aria-label={t('organizer.schedulePage.blockGrid.resizeLicesAria', {
+                    label: block.label,
+                  })}
+                  onPointerDown={(ev) => beginLiceResize(ev, block)}
+                  className="absolute inset-y-0 right-0 z-20 w-1.5 cursor-col-resize bg-transparent hover:bg-black/20"
+                />
+              )}
             </div>
           );
         })}
 
         {/* Drag ghost — where the block/bar would land, with a live time
             readout, on every lice it would take; red when it would clash. */}
-        {ghost && (
-          <div
-            aria-hidden="true"
-            data-testid="drag-ghost"
-            className={[
-              'pointer-events-none m-px flex items-center justify-center rounded-md border-2 border-dashed text-[11px] font-semibold',
-              ghost.conflict
-                ? 'border-red-500 bg-red-300/40 text-red-700'
-                : 'border-blue-500 bg-blue-300/40 text-blue-700',
-            ].join(' ')}
-            style={{
-              gridColumn: `${Math.min(...ghost.columns) + 2} / ${Math.max(...ghost.columns) + 3}`,
-              gridRow: `${rowFor(ghost.slot)} / ${rowFor(ghost.slot + Math.max(1, ghost.span))}`,
-              zIndex: 13,
-            }}
-          >
-            {formatSlotTime(ghost.slot, gridStartHour)}–
-            {formatSlotTime(ghost.slot + Math.max(1, ghost.span), gridStartHour)}
-          </div>
-        )}
+        {ghost &&
+          adjacentRuns(ghost.columns).map(([first, last]) => (
+            <div
+              key={`ghost-${first}`}
+              aria-hidden="true"
+              data-testid="drag-ghost"
+              className={[
+                'pointer-events-none m-px flex items-center justify-center rounded-md border-2 border-dashed text-[11px] font-semibold',
+                ghost.conflict
+                  ? 'border-red-500 bg-red-300/40 text-red-700'
+                  : 'border-blue-500 bg-blue-300/40 text-blue-700',
+              ].join(' ')}
+              style={{
+                gridColumn: `${first + 2} / ${last + 3}`,
+                gridRow: `${rowFor(ghost.slot)} / ${rowFor(ghost.slot + Math.max(1, ghost.span))}`,
+                zIndex: 13,
+              }}
+            >
+              {formatSlotTime(ghost.slot, gridStartHour)}–
+              {formatSlotTime(ghost.slot + Math.max(1, ghost.span), gridStartHour)}
+            </div>
+          ))}
 
         {/* "Now" marker — full-width line on the active day */}
         {nowSlot !== null && nowSlot < gridEndSlot ? (

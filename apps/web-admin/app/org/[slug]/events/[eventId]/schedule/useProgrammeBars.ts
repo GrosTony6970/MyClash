@@ -136,9 +136,8 @@ export function useProgrammeBars(args: {
    * Send a bar write and settle the board around it.
    *
    * The requests run in SEQUENCE inside a single `commit`, never as a fan-out:
-   * `/move` cascades the rest of the day and `/resize` does not, so running them
-   * out of order changes the result, and a refusal has to stop the remaining
-   * steps rather than send them against a bar the server did not update.
+   * a refusal has to stop the remaining steps rather than send them against a
+   * bar the server did not update.
    *
    * Several requests are one gesture, so one Undo: they carry the same id.
    */
