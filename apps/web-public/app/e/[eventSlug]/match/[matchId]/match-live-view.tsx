@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { FreshnessChip } from '@myclash/ui';
 import { apiRequest } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
@@ -19,6 +19,7 @@ import { MatchWeaponsLines } from './match-weapons';
 import { MatchEventFeed } from './match-event-feed';
 import { BoutHeadToHead } from './match-head-to-head';
 import { ScoreBoard } from './score-board';
+import { summaryOnSides } from './summary-sides';
 import { useShownStep } from './use-shown-step';
 import { WhoScored } from './who-scored';
 import { liveSheet } from './who-scored-read';
@@ -75,7 +76,13 @@ export function MatchLiveView({
   const apiUrl = getPublicApiUrl();
   const { t } = useI18n();
   const [match, setMatch] = useState<MatchRow>(initialMatch);
-  const [summary, setSummary] = useState<MatchSummary>(initialSummary);
+  const [named, setNamed] = useState<MatchSummary>(initialSummary);
+  // Every part below reads this one: the names stand on the sides that the bout has now (ruling 1982).
+  const { redSideId, blueSideId } = match;
+  const summary = useMemo(
+    () => summaryOnSides(named, redSideId, blueSideId),
+    [named, redSideId, blueSideId],
+  );
   const [exchanges, setExchanges] = useState<ExchangeRow[]>(initialExchanges);
   const [penalties, setPenalties] = useState<MatchPenaltyRow[]>(initialPenalties);
   const [protests, setProtests] = useState<MatchProtest[]>(initialProtests);
@@ -140,7 +147,7 @@ export function MatchLiveView({
           const res = await fetch(`${apiUrl}/api/v1/matches/${matchId}/summary`, {
             credentials: 'include',
           });
-          if (res.ok) setSummary((await res.json()) as MatchSummary);
+          if (res.ok) setNamed((await res.json()) as MatchSummary);
         } catch {
           // network failure — stay with current state
         }

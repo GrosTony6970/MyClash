@@ -24,6 +24,10 @@ const view = (id: string, over: Record<string, unknown>) => ({
   phase_type: 'pool',
   red_team_color: null,
   blue_team_color: null,
+  red_registration_id: `red-of-${id}`,
+  blue_registration_id: `blue-of-${id}`,
+  red_team_id: null,
+  blue_team_id: null,
   ...over,
 });
 

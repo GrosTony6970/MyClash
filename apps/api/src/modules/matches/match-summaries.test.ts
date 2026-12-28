@@ -36,6 +36,8 @@ describe('matchSummaries', () => {
       poolName: 'Pool B',
       tournamentName: 'Open Longsword',
       liceName: 'Lice 4',
+      redSideId: 'red-of-pool',
+      blueSideId: 'blue-of-pool',
       redName: 'Red pool',
       redClub: 'AAA',
       blueName: 'Blue pool',
@@ -122,6 +124,7 @@ describe('matchSummaries', () => {
             red_club: null,
             red_team_color: 'teal',
             blue_team_color: 'amber',
+            ...{ red_registration_id: null, red_team_id: 'lyon' },
           },
         ],
       },
@@ -139,6 +142,7 @@ describe('matchSummaries', () => {
     const summaries = await matchSummaries(supabase.service as never, ['pool'], null);
 
     expect(summaries.get('pool')).toMatchObject({
+      redSideId: 'lyon',
       redName: 'Lyon Blades',
       redClub: null,
       redColour: 'teal',
@@ -218,7 +222,7 @@ describe('matchSummaries', () => {
     const { from } = await read();
 
     expect(selectsFor(from, 'vw_tournament_query_matches')).toEqual([
-      'match_id, match_number_label, status, pool_id, pool_name, bracket_round, swiss_round, red_name, blue_name, red_club, blue_club, tournament_id, event_id, phase_id, phase_type, red_team_color, blue_team_color',
+      'match_id, match_number_label, status, pool_id, pool_name, bracket_round, swiss_round, red_name, blue_name, red_club, blue_club, tournament_id, event_id, phase_id, phase_type, red_team_color, blue_team_color, red_registration_id, blue_registration_id, red_team_id, blue_team_id',
     ]);
     expect(selectsFor(from, 'matches')).toEqual([
       'id, lice_id, locked_at, red_registration_id, blue_registration_id, red_team_id, blue_team_id, current_round, red_round_wins, blue_round_wins, rounds_json, awaiting_round_advance, match_rules(ruleset_code, ruleset_version, ruleset_config), bracket_slots(round, position), red_team:teams!matches_red_team_id_fkey(logo_url, slug), blue_team:teams!matches_blue_team_id_fkey(logo_url, slug)',

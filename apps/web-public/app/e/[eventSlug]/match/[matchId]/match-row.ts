@@ -74,6 +74,9 @@ export interface MatchSummary {
   poolName?: string;
   weapon?: string;
   eventName?: string;
+  /** Whose names these are: each side's key, as `MatchRow` has it. An older API sends none (`summaryOnSides`). */
+  redSideId?: string | null;
+  blueSideId?: string | null;
   redName: string;
   blueName: string;
   redClub: string | null;

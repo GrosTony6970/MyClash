@@ -47,6 +47,8 @@ export const SUMMARY: MatchSummary = {
   roundCode: 'LSW-SF1',
   matchLabel: 'SF1',
   eventName: 'Open des Deux Rives',
+  redSideId: 'reg-lea',
+  blueSideId: 'reg-marc',
   redName: 'Léa Fontaine',
   blueName: 'Marc Petit',
   redClub: null,

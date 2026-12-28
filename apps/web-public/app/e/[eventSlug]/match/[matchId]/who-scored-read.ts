@@ -35,7 +35,9 @@ export function liveSheet(
  * the team page's), and a void in an earlier round rewrites only that round's snapshot (its winner
  * stays, ruling 247), so each closed round's score is in the key too. A void
  * in a round the doubles limit wiped moves no score (it stays 0-0), so the live sheet's counts are
- * in the key as well (closing review 2, M1). Null unless `hasScorers`: then no table, and no read.
+ * in the key as well (closing review 2, M1). A colour swap of a level board moves none of these, and
+ * the answer is by colour, so the team on red is in the key too (ruling 1982). Null unless
+ * `hasScorers`: then no table, and no read.
  * Its twin is the TV's `scorersKey` (`packages/ui/src/team-show/top-scorer.ts`): the TV's payload
  * has no team ids, so it counts every Exchange row instead; change both together.
  */
@@ -57,6 +59,7 @@ export function scorersBoard(
   const closed = (match.roundsJson ?? []).map((r) => `${r.redScore}-${r.blueScore}`).join(',');
   const { redScore, blueScore, redRoundWins, blueRoundWins } = match;
   return [
+    match.redTeamId,
     redScore,
     blueScore,
     redRoundWins,

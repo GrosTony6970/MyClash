@@ -85,6 +85,12 @@ const TEAMS = {
   winner_team_id: 'team-cedres',
 };
 
+/** Whose names a summary holds: a team or a Registration on each side, as the API says it. */
+export const sidesOf = (row) => ({
+  redSideId: row.red_team_id ?? row.red_registration_id,
+  blueSideId: row.blue_team_id ?? row.blue_registration_id,
+});
+
 const TEN_AND_ONE = ['RR', 'BB', 'RBR', '', 'RR', 'BBB', 'RDR', 'BRB', 'BB', 'RR', 'RBR'];
 /** The ten duels and the extra one, each closed on its hits; blue is given the one nobody fought. */
 const tenAndOne = TEN_AND_ONE.map((hits, index) => {

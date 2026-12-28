@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { bracketOf, SEMI_FINALS } from './e2e-server-api-stub-bracket.mjs';
 import { headToHeadAnswer } from './e2e-server-api-stub-head-to-head.mjs';
 import { leagueAnswer } from './e2e-server-api-stub-league.mjs';
-import { REPLAY_BOUTS } from './e2e-server-api-stub-replay.mjs';
+import { REPLAY_BOUTS, sidesOf } from './e2e-server-api-stub-replay.mjs';
 import { RANKED_POOL, standingsAnswer } from './e2e-server-api-stub-standings.mjs';
 import { teamAnswer } from './e2e-server-api-stub-team.mjs';
 
@@ -237,6 +237,7 @@ function boutSummary(id) {
     roundCode: 'LSW-P1-M03',
     eventName: 'Open de Lyon',
     tournamentName: 'Longsword Open',
+    ...sidesOf(boutRow(id)),
     redName,
     blueName,
     redClub: null,

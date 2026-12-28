@@ -16,6 +16,7 @@ import { Logger } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { bracketToken } from '@myclash/types';
 import { seatWeaponsField } from '@myclash/types/seat-weapons';
+import { sideKey } from '@myclash/types/side-key';
 import { getEffectiveBestOf, normalizeMatchFormatConfig } from '@myclash/rulesets';
 import type { Ruleset } from '@myclash/rulesets';
 import { asRow, boutEngineOf } from './bout-rules';
@@ -44,11 +45,11 @@ export const SUMMARY_TOURNAMENT_SELECT =
 
 /** The view names a team side by its team, with its colour and no club (0284). */
 const VIEW_SELECT =
-  'match_id, match_number_label, status, pool_id, pool_name, bracket_round, swiss_round, red_name, blue_name, red_club, blue_club, tournament_id, event_id, phase_id, phase_type, red_team_color, blue_team_color';
+  'match_id, match_number_label, status, pool_id, pool_name, bracket_round, swiss_round, red_name, blue_name, red_club, blue_club, tournament_id, event_id, phase_id, phase_type, red_team_color, blue_team_color, red_registration_id, blue_registration_id, red_team_id, blue_team_id';
 
 /**
  * `lice_id` is on the bout's row, not on the view; so is its copy of its rules (its format), and
- * so are its sides, whose ids and team logos the view does not carry, its lock, and its place in the
+ * so are its sides, whose team logos the view does not carry, its lock, and its place in the
  * bracket (the position tells the bronze bout from the final).
  */
 export const ROUND_SELECT =
@@ -80,6 +81,10 @@ interface ViewRow {
   /** The team's colour name on a team side; null on a Fighter's side. */
   red_team_color: string | null;
   blue_team_color: string | null;
+  red_registration_id: string | null;
+  blue_registration_id: string | null;
+  red_team_id: string | null;
+  blue_team_id: string | null;
 }
 
 /** What the other tables say, keyed by their id. */
@@ -234,6 +239,9 @@ function summaryOf(row: ViewRow, context: SummaryContext) {
     poolName: row.pool_name ?? '',
     tournamentName: (tournament?.['name'] as string | null | undefined) ?? '',
     liceName: (liceId ? (context.lices.get(liceId)?.['name'] as string | null) : null) ?? '',
+    // Whose names these are, from the row that holds the names: a page tells an old summary by it.
+    redSideId: sideKey(row.red_registration_id, row.red_team_id),
+    blueSideId: sideKey(row.blue_registration_id, row.blue_team_id),
     redName: row.red_name ?? '',
     redClub: row.red_club ?? null,
     blueName: row.blue_name ?? '',
