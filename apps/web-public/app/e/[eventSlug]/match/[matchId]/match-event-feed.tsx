@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useRef } from 'react';
+import { useMemo, useRef, type ReactNode } from 'react';
 import { BoutFlowChart, MatchTimeline, buildUnifiedTimeline } from '@myclash/ui';
 import { DEFAULT_MATCH_FORMAT_CONFIG, DEFAULT_SCORING_CONFIG, runsRounds } from '@myclash/types';
 import { inTheirPlace } from '@myclash/types/corrected-hits';
@@ -33,6 +33,7 @@ export function MatchEventFeed({
   blueName,
   armed,
   replay,
+  children,
 }: {
   exchanges: ExchangeRow[];
   penalties: MatchPenaltyRow[];
@@ -44,6 +45,11 @@ export function MatchEventFeed({
   /** The page's first read has landed: a row that comes after it enters. */
   armed: boolean;
   replay: PageReplay;
+  /**
+   * What stands under the line and its buttons, over the list: "who scored" (ruling 1983). Between the board and the
+   * line it took the big score off a phone's screen while the bout played again.
+   */
+  children: ReactNode;
 }) {
   const { t } = useI18n();
   // The tournament's own config now reaches this page (via /summary), so the
@@ -148,6 +154,8 @@ export function MatchEventFeed({
           controls={controls}
         />
       )}
+
+      {children}
 
       <h2 className="mb-2 text-sm font-semibold tracking-wide text-muted uppercase">{header}</h2>
 

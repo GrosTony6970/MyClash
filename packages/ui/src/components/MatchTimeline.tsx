@@ -146,7 +146,8 @@ const STYLES: Record<MatchTimelineScale, ScaleStyles> = {
     box: 'rounded-lg border border-border bg-surface p-3 space-y-1 shadow-xs',
     empty: 'text-center text-sm text-muted py-6',
     cardText: true,
-    rowActive: 'bg-background rounded-md -mx-1 px-1',
+    // Outlined: the fill alone is 1.05:1 on the card, and the replay of a bout counts on this row.
+    rowActive: 'bg-background rounded-md -mx-2 px-2 ring-2 ring-inset ring-foreground',
   },
   // Explicit dark-stage classes, NOT semantic tokens: the display stage is a
   // hardcoded bg-gray-950 inside light-themed apps, so text-foreground and

@@ -115,7 +115,9 @@ const show = (row: object = {}, summary = SUMMARY, exchanges = HITS) =>
             blueName="Marc Petit"
             armed
             replay={{ shown: null, quiet: false, contentKey: null, onShow: () => undefined }}
-          />
+          >
+            {null}
+          </MatchEventFeed>
         </BeforePaint>
       </I18nProvider>,
     ),

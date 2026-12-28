@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_SCORING_CONFIG } from '@myclash/types';
 
 import { HAND_PATHS } from './hand-mark';
-import { MatchTimeline } from './MatchTimeline';
+import { MatchTimeline, type MatchTimelineScale } from './MatchTimeline';
 import { buildUnifiedTimeline } from '../utils/exchange-timeline';
 
 /**
@@ -62,12 +62,13 @@ const events = buildUnifiedTimeline({
 });
 
 /** The `<li>` of each row, newest first. */
-function rows(highlightNumber: number | null): string[] {
+function rows(highlightNumber: number | null, scale?: MatchTimelineScale): string[] {
   const html = renderToStaticMarkup(
     <MatchTimeline
       events={events}
       identity="match-1"
       armed
+      scale={scale}
       highlightNumber={highlightNumber}
       redColour={null}
       blueColour={null}
@@ -121,6 +122,19 @@ describe('MatchTimeline — a protest row', () => {
   it('still lets a numbered row be spotlit', () => {
     expect(hitRow(rows(1))).toContain('rounded-md -mx-1 px-1');
     expect(protestRow(rows(1))).not.toContain('rounded-md -mx-1 px-1');
+  });
+
+  // The replay of a finished bout counts on this row, and its fill alone is 1.05:1 on the card.
+  it('outlines the spotlit row on the public page alone, where a ring moves no text', () => {
+    const classOf = (at: number | null, scale: MatchTimelineScale) =>
+      /class="([^"]*)"/u.exec(hitRow(rows(at, scale))!)![1]!;
+    const added = (scale: MatchTimelineScale) =>
+      classOf(1, scale).replace(classOf(null, scale), '');
+    expect(added('page')).toBe(
+      ' bg-background rounded-md -mx-2 px-2 ring-2 ring-inset ring-foreground',
+    );
+    expect(added('compact')).toBe(' bg-surface rounded-md -mx-1 px-1');
+    expect(added('tv')).toBe(' bg-gray-800 rounded-md -mx-1 px-1');
   });
 });
 

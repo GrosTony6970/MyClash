@@ -15,7 +15,7 @@ import {
 } from './who-scored-read';
 
 /**
- * "Who scored" under the result of a team bout: one table per team (rulings 1250, 1299; slice 4
+ * "Who scored", under the line of a team bout and its buttons (ruling 1983): one table per team (rulings 1250, 1299; slice 4
  * plan, A8). Drawn only on a completed bout between two teams. A bout ended by forfeit after hits
  * adds one muted line when its board is the forfeit's, not the hits' (ruling 1302). A series of
  * duels lists its duels above the tables (`DuelList`, slice 6 call 35).
@@ -58,7 +58,7 @@ export function WhoScored({
   if (!answer || (tables.length === 0 && duels.length === 0)) return null;
 
   return (
-    <section className="mt-4 rounded-xl border border-border bg-surface p-4 shadow-sm">
+    <section className="mb-4 rounded-xl border border-border bg-surface p-4 shadow-sm">
       <h2 className="mb-3 text-sm font-semibold tracking-wide text-muted uppercase">
         {t('publicApp.team.whoScored.title')}
       </h2>

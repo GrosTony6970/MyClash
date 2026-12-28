@@ -204,14 +204,6 @@ export function MatchLiveView({
       </OpensInto>
       <OrdersReveal orders={orders} match={match} summary={summary} />
       <MatchWeaponsLines summary={summary} />
-      <WhoScored
-        matchId={matchId}
-        match={match}
-        live={liveSheet(exchanges, penalties)}
-        initial={initialScorers}
-        redName={summary.redName || t('scoring.liveMatch.red')}
-        blueName={summary.blueName || t('scoring.liveMatch.blue')}
-      />
       <MatchEventFeed
         exchanges={exchanges}
         penalties={penalties}
@@ -222,7 +214,16 @@ export function MatchLiveView({
         blueName={summary.blueName || t('scoring.liveMatch.blue')}
         armed={landed}
         replay={replay}
-      />
+      >
+        <WhoScored
+          matchId={matchId}
+          match={match}
+          live={liveSheet(exchanges, penalties)}
+          initial={initialScorers}
+          redName={summary.redName || t('scoring.liveMatch.red')}
+          blueName={summary.blueName || t('scoring.liveMatch.blue')}
+        />
+      </MatchEventFeed>
       <BoutHeadToHead
         matchId={matchId}
         match={match}

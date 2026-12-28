@@ -7,6 +7,7 @@ import {
   back,
   beats,
   browserWith,
+  hit,
   line,
   openBout,
   openOnClock,
@@ -94,6 +95,32 @@ for (const locale of ['en', 'fr'] as const)
         width,
       );
     });
+
+test('a series of duels on a phone: a score of the past and its way back are on one screen, and the lit hit is outlined where it stood', async ({
+  page,
+}) => {
+  await page.setViewportSize(PHONE);
+  await openBout(page, 'bout-of-duels');
+  const words = async () => (await hit(page, 1).locator('span').first().boundingBox())!;
+  const before = await words();
+  await play(page).click();
+  await expect.poll(async () => (await picture(page)).lit).toBe(1);
+  await pause(page).click();
+  const [score, button] = [
+    (await page.locator('.motion-numeral').first().boundingBox())!,
+    (await back(page).boundingBox())!,
+  ];
+  // "Who scored" stood between the two: they were 1,286 px apart with five duels (ruling 1983).
+  expect(button.y + button.height - score.y).toBeLessThan(PHONE.height - 150);
+  const scored = (await page.getByRole('heading', { name: 'Who scored' }).boundingBox())!;
+  expect(scored.y).toBeGreaterThan(button.y);
+
+  expect((await picture(page)).lit).toBe(1);
+  expect(await words()).toEqual(before);
+  const edge = await hit(page, 1).evaluate((row) => getComputedStyle(row).boxShadow);
+  expect(edge).toMatch(/2px inset/u);
+  await expectNoCriticalAxeViolations(page);
+});
 
 test('with the keyboard: it is reached after Play while it stands, and leaves the focus on Play', async ({
   page,

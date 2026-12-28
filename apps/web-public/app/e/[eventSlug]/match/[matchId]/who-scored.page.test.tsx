@@ -7,7 +7,7 @@ import type * as ApiClient from '@myclash/api-client';
 import type { BoutScorers } from '@myclash/types/public-team';
 import { I18nProvider } from '../../../../../src/i18n/I18nProvider';
 import { MatchLiveView } from './match-live-view';
-import { mapMatchRow, type MatchSummary } from './match-row';
+import { mapMatchRow, type ExchangeRow, type MatchSummary } from './match-row';
 import MatchPage from './(bout)/page';
 
 /**
@@ -107,6 +107,20 @@ const SUMMARY: MatchSummary = {
   blueColour: null,
   redLogoUrl: null,
   blueLogoUrl: null,
+};
+
+/** One hit, so the bout has a line. */
+const HIT: ExchangeRow = {
+  id: 'x1',
+  sequence: 1,
+  type: 'clean',
+  voided: false,
+  occurredAt: '2027-06-21T10:01:00.000Z',
+  clockTimeMs: 5_000,
+  scoringSide: 'red',
+  scoreDelta: 1,
+  defenderDelta: null,
+  round_number: 1,
 };
 
 /** The reads by `fetch`: the bout and its summary; the hits and the cards are empty. */
@@ -210,7 +224,7 @@ describe('a bout that ends while the page is open', () => {
             initialMatch={mapMatchRow(TEAM_BOUT)}
             initialScorers={null}
             initialSummary={SUMMARY}
-            initialExchanges={[]}
+            initialExchanges={[HIT]}
             initialPenalties={[]}
             initialProtests={[]}
             initialLineups={[]}
@@ -236,5 +250,12 @@ describe('a bout that ends while the page is open', () => {
     expect(scorerReads()).toEqual([['https://api.test', SCORERS, {}]]);
     expect(container.textContent).toContain('Who scored');
     expect(container.querySelector('caption')?.textContent).toBe('Lyon Blades');
+    // Under the line, so the score that a replay moves is near its buttons (ruling 1983).
+    const headings = [...container.querySelectorAll('h2, svg[role="img"]')];
+    expect(headings.map((one) => (one.matches('svg') ? 'the line' : one.textContent))).toEqual([
+      'the line',
+      'Who scored',
+      'Exchange history',
+    ]);
   });
 });
