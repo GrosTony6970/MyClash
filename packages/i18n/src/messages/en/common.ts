@@ -120,15 +120,15 @@ export const common = {
   loading: 'Loading...',
   // A page held until a sign-out made with no network is done (FinishSignOut), on every page of web-admin.
   loggingOut: 'Logging out...',
-  // Rendered by the shared PasswordChecklist in packages/ui, on every
-  // surface where a password is chosen. Kept at the top level rather than
-  // under publicApp because web-admin's signup reads them too.
+  // The shared PasswordChecklist (packages/ui): read by web-admin and web-public.
   passwordRules: {
     length: 'At least 12 characters',
     uppercase: 'At least one uppercase letter',
     lowercase: 'At least one lowercase letter',
     digit: 'At least one digit',
     special: 'At least one symbol (! ? # @ …)',
+    met: '(done)',
+    notMet: '(missing)',
   },
   refreshing: 'Refreshing...',
   none: 'None',

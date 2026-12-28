@@ -40,6 +40,18 @@ describe('createCoalescer', () => {
     expect(run).toHaveBeenCalledTimes(2);
   });
 
+  it('keeps running through a steady stream, one run a window', async () => {
+    const run = instantRun();
+    const c = createCoalescer(run, 200);
+    // A signal each 50 ms for two seconds: the window was moved at each one, and nothing ran till the end.
+    for (let i = 0; i < 40; i++) {
+      c.schedule();
+      await vi.advanceTimersByTimeAsync(50);
+    }
+    expect(run.mock.calls.length).toBeGreaterThanOrEqual(10);
+    expect(run.mock.calls.length).toBeLessThanOrEqual(11);
+  });
+
   it('does not fire a trailing run when nothing followed the first', async () => {
     const run = instantRun();
     const c = createCoalescer(run, 200);

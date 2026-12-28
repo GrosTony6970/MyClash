@@ -83,6 +83,8 @@ export const common = {
     lowercase: 'Au moins une minuscule',
     digit: 'Au moins un chiffre',
     special: 'Au moins un symbole (! ? # @ …)',
+    met: '(fait)',
+    notMet: '(manque)',
   },
   refreshing: 'Actualisation...',
   none: 'Aucun',

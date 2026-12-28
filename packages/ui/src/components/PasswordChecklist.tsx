@@ -44,6 +44,11 @@ export function PasswordChecklist({ failing, t, className }: PasswordChecklistPr
         return (
           <li key={rule} className={failed ? 'text-muted' : 'text-success'}>
             <span aria-hidden>{failed ? '○' : '✓'}</span> {t(key)}
+            {/* The mark is drawn, not read out. */}
+            <span className="sr-only">
+              {' '}
+              {failed ? t('common.passwordRules.notMet') : t('common.passwordRules.met')}
+            </span>
           </li>
         );
       })}

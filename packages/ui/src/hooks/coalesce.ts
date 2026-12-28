@@ -41,6 +41,8 @@ export function createCoalescer(run: () => Promise<void>, delayMs: number): Coal
   let rerunWanted = false;
   /** Inside the window since the last run started. */
   let cooling = false;
+  /** A signal arrived inside that window. */
+  let trailingWanted = false;
 
   async function invoke(): Promise<void> {
     inFlight = true;
@@ -56,11 +58,20 @@ export function createCoalescer(run: () => Promise<void>, delayMs: number): Coal
     }
   }
 
+  /** One window. A signal inside it owes one run, at its end: the window itself is never moved. */
   function startCooling(): void {
     cooling = true;
     timer = setTimeout(() => {
       timer = null;
       cooling = false;
+      if (!trailingWanted) return;
+      trailingWanted = false;
+      if (inFlight) {
+        rerunWanted = true;
+        return;
+      }
+      startCooling();
+      void invoke();
     }, delayMs);
   }
 
@@ -82,14 +93,7 @@ export function createCoalescer(run: () => Promise<void>, delayMs: number): Coal
       // Inside the window: collapse into one trailing run. Re-arming the timer
       // would let a long burst starve the trailing run indefinitely, so the
       // window that is already running is left alone.
-      if (timer !== null) {
-        clearTimeout(timer);
-        timer = setTimeout(() => {
-          timer = null;
-          cooling = false;
-          void invoke();
-        }, delayMs);
-      }
+      trailingWanted = true;
     },
 
     cancel(): void {
@@ -99,6 +103,7 @@ export function createCoalescer(run: () => Promise<void>, delayMs: number): Coal
       }
       cooling = false;
       rerunWanted = false;
+      trailingWanted = false;
     },
   };
 }
