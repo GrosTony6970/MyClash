@@ -7,10 +7,9 @@
  * bout of Sunday that waits.
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { addDays, dayStartUtcIso, hhmmToMinutes, utcToZonedParts } from '@myclash/time';
 import { isLiveStatus } from '@myclash/types';
 import { databaseFailed } from '../../common/database-failed';
-import { EVENT_CLOSING_HOUR } from '../../common/event-open-window';
+import { pisteDayAt, pisteDayWindow } from '../../common/piste-day';
 import { firstWaiting, inPisteOrder, inPlay, type PisteBout } from '../../workers/piste-queue';
 
 type Row = Record<string, unknown>;
@@ -21,16 +20,6 @@ export interface PisteDay {
   day: string;
   zone: string;
   nowIso: string;
-}
-
-/**
- * The day a piste is on at this moment: until the closing hour of ruling 154, the evening before's. The one
- * edge of a day here, for now and for a planned time: a bout planned at 00:05 follows the final of 23:50.
- */
-export function pisteDayAt(iso: string, zone: string): string {
-  // The moment comes from a Date or a stored instant, and `zone` from eventZone: both always read.
-  const { day, hhmm } = utcToZonedParts(iso, zone)!;
-  return hhmmToMinutes(hhmm) < EVENT_CLOSING_HOUR * 60 ? addDays(day, -1)! : day;
 }
 
 /**
@@ -164,14 +153,15 @@ export async function readStartedAndOver(
   { day, zone }: Pick<PisteDay, 'day' | 'zone'>,
 ): Promise<StartedBout[]> {
   if (liceIds.length === 0) return [];
+  const { start, end } = pisteDayWindow(day, zone);
   const { data, error } = await db
     .from('matches')
     .select('id,lice_id,status,scheduled_at,started_at,match_number_label')
     .in('lice_id', liceIds)
     .eq('status', 'completed')
     .not('started_at', 'is', null)
-    .gte('scheduled_at', dayStartUtcIso(day, zone, EVENT_CLOSING_HOUR)!)
-    .lt('scheduled_at', dayStartUtcIso(addDays(day, 1)!, zone, EVENT_CLOSING_HOUR)!);
+    .gte('scheduled_at', start)
+    .lt('scheduled_at', end);
   if (error) throw databaseFailed('the read of matches', error);
   return (data ?? []) as StartedBout[];
 }

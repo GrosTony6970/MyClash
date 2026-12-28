@@ -31,7 +31,8 @@ import { unknownZoneWarning } from '../../common/event-clock';
 import { boardClock, selectProgrammeBlocks } from './select-programme-block';
 import { BLOCK_ROW_SELECT, blockOfRow } from '../programme/block-row';
 import { blockReader } from '../programme/estimated-parts';
-import { pisteBoard, pisteDayAt, readStartedAndOver } from './piste-next';
+import { pisteDayAt } from '../../common/piste-day';
+import { pisteBoard, readStartedAndOver } from './piste-next';
 
 /** A bout on the hall board; its board fields (`ListBoard`): a duel bout's pill (call 44). */
 export interface LiveMatch extends ListBoard {

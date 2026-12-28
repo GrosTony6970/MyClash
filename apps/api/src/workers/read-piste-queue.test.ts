@@ -48,6 +48,7 @@ describe('the queue of a piste', () => {
   const idsOf = async (rows: SupabaseRow[], piste = PISTE, when = at('11:00')) =>
     (await readPisteQueue(seeded(...rows).service as never, piste, when)).map((bout) => bout.id);
 
+  // From 06:00 to 06:00 on the clock of the Event (ruling 154).
   it('asks for the bouts of the piste, that day by the clock of the Event, voided ones left out', async () => {
     const db = seeded(boutRow('m4', '11:00'));
 
@@ -61,10 +62,10 @@ describe('the queue of a piste', () => {
     expect(filtersFor(db.from, 'matches', 'eq')).toEqual([['lice_id', 'piste-2']]);
     expect(filtersFor(db.from, 'matches', 'neq')).toEqual([['status', 'voided']]);
     expect(filtersFor(db.from, 'matches', 'gte')).toEqual([
-      ['scheduled_at', '2026-05-01T22:00:00.000Z'],
+      ['scheduled_at', '2026-05-02T04:00:00.000Z'],
     ]);
     expect(filtersFor(db.from, 'matches', 'lt')).toEqual([
-      ['scheduled_at', '2026-05-02T22:00:00.000Z'],
+      ['scheduled_at', '2026-05-03T04:00:00.000Z'],
     ]);
   });
 
@@ -75,8 +76,8 @@ describe('the queue of a piste', () => {
   });
 
   it.each<[string, SupabaseRow]>([
-    ['one left unplayed the day before', { scheduled_at: '2026-05-01T21:59:00.000Z' }],
-    ['one of the next day', { scheduled_at: '2026-05-02T22:00:00.000Z' }],
+    ['one left unplayed the evening before', { scheduled_at: '2026-05-02T03:59:00.000Z' }],
+    ['one of the next day', { scheduled_at: '2026-05-03T04:00:00.000Z' }],
     ['one on another piste', { lice_id: 'piste-3' }],
     ['a voided one', { status: 'voided' }],
     ['one of a draft Tournament', inTournament({ ...PUBLIC, status: 'draft' })],
@@ -103,6 +104,50 @@ describe('the queue of a piste', () => {
     const morning = boutRow('m2', null, { scheduled_at: '2026-05-02T14:00:00.000Z' });
     expect(await idsOf([morning], newYork, '2026-05-03T01:00:00.000Z')).toEqual(['m2']);
   });
+
+  // The final at 23:50 and the bronze bout at 00:05, asked for at either one; the morning is another day.
+  it.each([
+    [
+      'in Paris',
+      'Europe/Paris',
+      '2026-05-02T21:50:00Z',
+      '2026-05-02T22:05:00Z',
+      '2026-05-03T07:00:00Z',
+    ],
+    [
+      'in New York',
+      'America/New_York',
+      '2026-05-03T03:50:00Z',
+      '2026-05-03T04:05:00Z',
+      '2026-05-03T13:00:00Z',
+    ],
+    // The clocks go back at 03:00, and forward at 02:00: the evening has 25 hours, and 23.
+    [
+      'on the night of the winter time',
+      'Europe/Paris',
+      '2026-10-24T21:50:00Z',
+      '2026-10-24T22:05:00Z',
+      '2026-10-25T05:00:00Z',
+    ],
+    [
+      'on the night of the summer time',
+      'Europe/Paris',
+      '2026-03-28T22:50:00Z',
+      '2026-03-28T23:05:00Z',
+      '2026-03-29T04:00:00Z',
+    ],
+  ])(
+    'keeps a bout planned after midnight with the final before it, %s',
+    async (_, zone, final, bronze, morning) => {
+      const rows = Object.entries({ m1: final, m2: bronze, m3: morning }).map(
+        ([id, scheduled_at]) =>
+          boutRow(id, null, { scheduled_at: new Date(scheduled_at).toISOString() }),
+      );
+      expect(await idsOf(rows, { ...PISTE, zone }, final)).toEqual(['m1', 'm2']);
+      expect(await idsOf(rows, { ...PISTE, zone }, bronze)).toEqual(['m1', 'm2']);
+      expect(await idsOf(rows, { ...PISTE, zone }, morning)).toEqual(['m3']);
+    },
+  );
 
   it('a read that fails throws: it is not a piste on time', async () => {
     await expect(readPisteQueue(broken().service as never, PISTE, at('11:00'))).rejects.toThrow(

@@ -61,6 +61,7 @@ import { readPlatformTier } from '../../common/auth/platform-role';
 import { eventZone, unknownZoneWarning } from '../../common/event-clock';
 import { eventOpenWindow, hasClosed } from '../../common/event-open-window';
 import { isOver } from '../../common/live-status';
+import { pisteDayAt } from '../../common/piste-day';
 import { OrganizationsService } from '../organizations/organizations.service';
 import { PhasesService } from '../phases/phases.service';
 import { RulesetResolver } from '../matches/ruleset-resolver.service';
@@ -81,13 +82,7 @@ import {
 import { buildBoardAccounts, canScore } from './board-accounts';
 import type { LiveBoardPayload, LiveBoardProgress } from './live-board-payload';
 import { resolveMatchLengths } from '../schedule/match-lengths';
-import {
-  dayOfBout,
-  nextAfter,
-  pisteBoard,
-  pisteDayAt,
-  readStartedAndOver,
-} from '../schedule/piste-next';
+import { dayOfBout, nextAfter, pisteBoard, readStartedAndOver } from '../schedule/piste-next';
 import { normalizeTournamentLockConfig } from '../events/tournament-config';
 import type {
   CreateStaffAccountDto,

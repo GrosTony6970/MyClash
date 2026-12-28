@@ -5260,7 +5260,8 @@ fighter, drops it (§11septies.10).
   to ring at 10:50. On a piste that is on time she reads the words that were queued. On a late one she
   reads "Piste 2 is running late: 3 bouts before yours. We will tell you when you are next.". When her
   bout is being fought or is over, nothing is sent. The rules are one pure module (`piste-queue.ts`), fed
-  by `read-piste-queue.ts`: the bouts of the piste on that day of the Event, in public Tournaments, voided
+  by `read-piste-queue.ts`: the bouts of the piste on that day of the Event (from 06:00 to 06:00, as on the
+  screens of the hall: `common/piste-day.ts`), in public Tournaments, voided
   ones and the ones a completed Tournament left unfought left out, in the order of `compareLiceMatchOrder`. Late = two or more bouts
   before hers are not over although their planned start is 3 minutes gone or more: one of them may be
   in play, so the other is overdue. A bout that was skipped, or left paused, stops counting once two later
@@ -5291,7 +5292,7 @@ fighter, drops it (§11septies.10).
   - Named, not closed. With two worker processes both alerts can ring in one minute. On a late piste where one bout is skipped, the Fighters of the two bouts fought next read that it is late, and
     no "next": the skipped bout still counts until both have started (ruling 1708). When the organiser shifts
     the plan by about 20 minutes or more, the bout in play keeps its old time, and the gap to the next one
-    reads as a planned break: that one bout gets its planned alert, and no "next". A pad that needs more than 15 seconds to send one bout again calls the next one's Fighters, though it was fought. A piste that runs past midnight reads the new day's bouts: one planned before midnight gets its planned alert, and no "next". An account with no phone set up counts as told. The piste a moved bout
+    reads as a planned break: that one bout gets its planned alert, and no "next". A pad that needs more than 15 seconds to send one bout again calls the next one's Fighters, though it was fought. Past midnight, a piste where no bout was on in the last half hour calls only a bout due within half an hour (`justFoughtOn`: a Start on the clock, or the End of a bout started within the hour and not given up; who closes an evening's forgotten bout at 00:31 wakes nobody): a late piste run on paper calls nobody else then, nor does a bout longer than an hour. A final whose Fighters become known then is told all the same: its planned alert, overdue, rings at once. An account with no phone set up counts as told. The piste a moved bout
     LEFT is not looked at: its next Start or End is. A planned alert that rang for nobody (the bout was over at its minute, and was put back since) is made up for by "You are next", but for the first bout of the day. Results of a piste run on
     paper, typed in one go afterwards, can call people to bouts already fought. A team's bout alerts nobody,
     as before.

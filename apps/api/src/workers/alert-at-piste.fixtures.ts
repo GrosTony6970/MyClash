@@ -14,9 +14,12 @@ import {
   type ScheduledNotificationJob,
 } from './notification-scheduler.worker';
 
-/** An instant of the day, by the clock of the hall. */
-export const at = (time: string): string =>
-  new Date(`2026-05-02T${time.length === 5 ? `${time}:00` : time}+02:00`).toISOString();
+/** An instant of the day, by the clock of the hall; `24:05` is 00:05 of the next one. */
+export const at = (time: string): string => {
+  const [hours = 0, minutes = 0, seconds = 0] = time.split(':').map(Number);
+  const midnight = Date.parse('2026-05-02T00:00:00+02:00');
+  return new Date(midnight + ((hours * 60 + minutes) * 60 + seconds) * 1000).toISOString();
+};
 
 export const PUBLIC = { weapon: 'longsword', status: 'running', events: { status: 'running' } };
 

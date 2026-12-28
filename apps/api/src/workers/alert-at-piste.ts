@@ -145,7 +145,7 @@ async function nextMessage(
   const piste = (await readBoutAtPiste(db, boutId))?.piste;
   if (!piste) return NO_LONGER_NEXT;
   const bouts = await readPisteQueue(db, piste, now.toISOString());
-  const next = nextUp(bouts, now);
+  const next = nextUp(bouts, now, piste.zone);
   if (!next || next.bout.id !== boutId) return NO_LONGER_NEXT;
   if (await worksThere(db, alert, duty, { bouts, now })) return AT_WORK_THERE;
   const startsAt = String(next.bout.scheduled_at);
