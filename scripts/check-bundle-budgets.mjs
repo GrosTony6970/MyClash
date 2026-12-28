@@ -79,12 +79,15 @@ export const budgets = [
   // Raised on 2026-12-23 (operator): Sentry 11.12 → 11.29 measured 391,449 against 370 KiB. It adds
   // 15 KB to every page of the three apps: it ships as a few flat files now, and Turbopack cannot
   // leave out the parts nobody calls. 390 KiB.
+  // Raised on 2026-12-28 (operator, ruling 1887): 402,536 measured against 390 KiB. The new sentences of
+  // the review of 2026-12-25 are part of it; every page here still loads the whole public dictionary in
+  // both languages (web-admin does not, below). 450 KiB, the operator's figure.
   {
     name: 'web-public every page load',
     type: 'page-load',
     root: join('apps', 'web-public'),
     app: 'web-public',
-    budgetBytes: 390 * 1024,
+    budgetBytes: 450 * 1024,
   },
   // The pad's raised on 2026-10-17 (operator, "Pad budget"): 327,694 measured
   // against 320 KiB when the end decision gained its editions, the headroom
