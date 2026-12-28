@@ -114,6 +114,7 @@ export default function SchedulePage() {
           hoursSheet={sheet.stored}
           onExtendDay={sheet.extendDay}
           askedPiste={askedPiste}
+          firstDraw={gridRefreshKey === 0}
           keptDay={boardDay}
           onDayChange={setBoardDay}
           readOnly={isReadOnly}

@@ -175,6 +175,7 @@ export function ScheduleGrid({
   sheetVersion,
   keptDay,
   askedPiste,
+  firstDraw,
   onDayChange,
   readOnly,
   planSheet,
@@ -209,6 +210,8 @@ export function ScheduleGrid({
   sheetVersion?: number;
   /** The day shown before the page drew the board again (after a Generate or a Save). */
   keptDay?: string | null;
+  /** False once the page drew the board again, after a Generate: the organiser is at the setup. */
+  firstDraw: boolean;
   /** The piste of the link that opened the page (`?piste=`, from Live): it is brought into view. */
   askedPiste: string | null;
   /** Told each day the board shows, so the page can hand it back as `keptDay`. */
@@ -942,6 +945,16 @@ export function ScheduleGrid({
   }
 
   const unscheduled = useMemo(() => matches.filter((m) => !m.scheduledAt || !m.liceId), [matches]);
+
+  // The page opened on a plan that is complete: the bouts take the room of the setup beside them, which was
+  // a third of a laptop (UX U46). Decided once, at the first read, so that placing the last bout never
+  // folds the panel under the hand; a bout taken off the board opens it, for that is where it goes. The
+  // organiser's own choice wins, and stays.
+  const [openedComplete, setOpenedComplete] = useState<boolean | null>(null);
+  if (openedComplete === null && !loading) {
+    setOpenedComplete(firstDraw && matches.length > 0 && unscheduled.length === 0);
+  }
+  const panelFolded = panelCollapsed ?? (openedComplete === true && unscheduled.length === 0);
 
   // Slice 4: group unscheduled pool matches so the operator can drag
   // a whole pool onto a cell instead of placing fights one by one.
@@ -2216,8 +2229,8 @@ export function ScheduleGrid({
       >
         <UnscheduledPanel
           readOnly={readOnly}
-          panelCollapsed={panelCollapsed}
-          onToggleCollapsed={() => setPanelCollapsed((v) => !v)}
+          panelCollapsed={panelFolded}
+          onToggleCollapsed={() => setPanelCollapsed(!panelFolded)}
           panelWidth={panelWidth}
           onBeginResize={beginPanelResize}
           unscheduled={unscheduled}

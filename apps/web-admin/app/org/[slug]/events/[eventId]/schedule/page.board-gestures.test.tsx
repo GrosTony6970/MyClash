@@ -119,6 +119,40 @@ describe('the × of a run on the Blocks view', () => {
   });
 });
 
+describe('the panel beside the board (UX U46)', () => {
+  const placed = { liceId: 'L1', scheduledAt: `${DAY}T09:00:00.000Z` };
+  const planned = { [`${EVENT}/schedule`]: [bout('m1', placed)] };
+  const panel = () =>
+    document.querySelector('[aria-label="Expand panel"], [aria-label="Collapse panel"]') ??
+    [...document.querySelectorAll('button')].find((b) => /^[«»]$/.test(b.textContent ?? ''))!;
+
+  it('is folded when the plan is complete, and opens once a bout leaves the board', async () => {
+    page = await openEventPage(
+      <SchedulePage />,
+      reads(planned),
+      new Proxy({}, { has: () => true, get: () => ({}) }),
+    );
+    expect(panel().getAttribute('aria-expanded')).toBe('false');
+    await press(document.querySelector<HTMLElement>('button[aria-label^="Unschedule"]')!);
+    await press(
+      [...windowOf()!.querySelectorAll('button')].find((b) => b.textContent === 'Clear')!,
+    );
+    expect(panel().getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('is open while something waits, and as the organiser left it once they chose', async () => {
+    page = await openEventPage(<SchedulePage />, reads());
+    expect(panel().getAttribute('aria-expanded')).toBe('true');
+    page.unmount();
+    page = await openEventPage(<SchedulePage />, reads(planned));
+    await press(panel() as HTMLElement);
+    page.unmount();
+    page = await openEventPage(<SchedulePage />, reads(planned));
+    expect(panel().getAttribute('aria-expanded')).toBe('true');
+    window.localStorage.clear();
+  });
+});
+
 describe('the window of a new bar', () => {
   it('keeps what was typed when the server refuses it, and says why in the window', async () => {
     page = await openEventPage(<SchedulePage />, reads());

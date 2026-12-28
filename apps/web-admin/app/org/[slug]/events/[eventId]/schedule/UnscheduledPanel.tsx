@@ -141,6 +141,9 @@ export function UnscheduledPanel({
   ].filter((key) => tickedKeys.has(key)).length;
   return (
     <div
+      // Folded, the whole rail takes the bout that is dragged off the board.
+      onDragOver={panelCollapsed ? (e) => e.preventDefault() : undefined}
+      onDrop={panelCollapsed ? onUnscheduleDrop : undefined}
       style={panelCollapsed ? undefined : ({ '--panel-w': `${panelWidth}px` } as CSSProperties)}
       className={
         panelCollapsed

@@ -124,6 +124,11 @@ export function writeFixture(path: string): unknown {
 const SCHEDULE_PATH = `/events/${EVENT_ID}/schedule`;
 
 export async function mockApi(page: Page, opts: MockOptions = {}): Promise<Harness> {
+  // These specs read and use the panel beside the board, which a complete plan folds (UX U46).
+  await page.addInitScript(() => {
+    const key = 'myclash.schedule.panelCollapsed';
+    if (window.localStorage.getItem(key) === null) window.localStorage.setItem(key, '0');
+  });
   const writes: Request[] = [];
   const reads: string[] = [];
   // Seeded from the schedule this spec serves; from then on the model is the
