@@ -9,7 +9,7 @@ import type { StandingsColumn } from '../../../../src/components/tournament-cont
  * Format one cell against its column definition.
  *
  * `decimals` matters: the ruleset score column is a ratio and ships
- * `decimals: 2`. Printing it raw would show 4.666666666666667 on a piste.
+ * `decimals`. Printing it raw would show 4.666666666666667 on a piste.
  */
 function formatStat(column: StandingsColumn, value: number | string | undefined): string {
   if (value === undefined || value === null) return '—';

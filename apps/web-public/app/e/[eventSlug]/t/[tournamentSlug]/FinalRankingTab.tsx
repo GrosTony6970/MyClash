@@ -18,6 +18,7 @@ import { useEffect, useState } from 'react';
 
 import { isOwnSide, roundGroupName, TeamChip, type FinalRankingEntry } from '@myclash/ui';
 import type { FinalRankingAnswer } from '@myclash/types';
+import { scoreText } from '@myclash/types/score-decimals';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { ReadFailed } from '@/components/me/ReadFailed';
 import { SelfRowFocus } from './SelfRowFocus';
@@ -132,7 +133,7 @@ export function FinalRankingTab({
         </thead>
         <tbody>
           {ranking.map((entry) => {
-            const poolScoreText = entry.poolScore != null ? entry.poolScore.toFixed(2) : '—';
+            const poolScoreText = entry.poolScore != null ? scoreText(entry.poolScore) : '—';
             const isYou = isOwnSide(entry.entrantId, highlightSideId);
             return (
               <tr

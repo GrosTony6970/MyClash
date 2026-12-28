@@ -2152,7 +2152,8 @@ SCORE(F)          = (wins(F) * WIN_BONUS + target_points(F))
 
 - The bottom is never less than 1 (operator, 2026-12-25). It is less only for a fighter never hit: 0 with no
   double or one, and 2/3 with two. Divided by 2/3, two doubles gave her more than none (16.5 against 11).
-- Score is rounded to 1 decimal for display, but stored as full precision.
+- The standings compare the score at 4 decimals and every table prints 4 (ruling 1880): `SCORE_DECIMALS`,
+  `packages/types/src/score-decimals.ts`. The formula itself rounds nothing.
 
 ### 6.3 Ranking & tiebreakers
 
@@ -2171,7 +2172,8 @@ Spot-checked against `https://lyonamhe.fr/resultat_fal2026.html` Pool ranking, e
 > First of the Longsword Pool ranking: V=4, Pts+=37, Pts−=10, Dbl=2, Score=4.6
 > SCORE = (4 × 3 + 37) / (10 + 2×1/3) = 49 / 10.67 = 4.59 ≈ **4.6** ✓
 
-Implementation must reproduce these scores byte-for-byte.
+Implementation must reproduce these scores byte-for-byte. The order of three pairs differs, accepted by
+ruling 1880: the page compared two decimals (longsword 24/25 and 44/45, sidesword 7/8).
 
 ### 6.5 Configurable parameters (in `events.ruleset_config`)
 

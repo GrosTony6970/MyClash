@@ -10,6 +10,7 @@ import type {
 } from '@myclash/rulesets';
 import { useI18n } from '@myclash/next-i18n/client';
 import { apiRequest } from '@myclash/api-client';
+import { scoreText } from '@myclash/types/score-decimals';
 
 interface PreviewRow {
   stats: { victories: number; ties: number; losses: number };
@@ -136,7 +137,7 @@ export function RulesetPreviewPanel({
                 })}
               </span>
               <span className="font-mono font-semibold text-foreground">
-                {Number.isFinite(row.score) ? row.score.toFixed(2) : '—'}
+                {Number.isFinite(row.score) ? scoreText(row.score) : '—'}
               </span>
             </li>
           ))}

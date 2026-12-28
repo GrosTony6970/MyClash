@@ -268,7 +268,7 @@ describe('computeStandingsRows — the ruleset score', () => {
     expect(stub.scorePoolFighters).not.toHaveBeenCalled();
   });
 
-  it('takes the score from the ruleset and rounds it to two decimals', () => {
+  it('takes the score from the ruleset and rounds it to four decimals (ruling 1880)', () => {
     const stub = stubRuleset({ [A]: 3.14159, [B]: 2 });
 
     const rows = computeStandingsRows(
@@ -280,7 +280,7 @@ describe('computeStandingsRows — the ruleset score', () => {
     );
 
     expect(stub.scorePoolFighters).toHaveBeenCalledOnce();
-    expect(statsOf(rows, A)['score']).toBe(3.14);
+    expect(statsOf(rows, A)['score']).toBe(3.1416);
     expect(statsOf(rows, B)['score']).toBe(2);
   });
 
@@ -297,7 +297,7 @@ describe('computeStandingsRows — the ruleset score', () => {
     );
 
     expect(stub.scorePoolFighters).toHaveBeenCalledOnce();
-    expect(statsOf(rows, A)['score']).toBe(3.14);
+    expect(statsOf(rows, A)['score']).toBe(3.1416);
   });
 });
 

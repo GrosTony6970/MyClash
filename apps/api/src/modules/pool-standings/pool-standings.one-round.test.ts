@@ -22,7 +22,7 @@ describe('one pool round: the answers of before, overall', () => {
       {
         "columns": [
           {
-            "decimals": 2,
+            "decimals": 4,
             "key": "score",
             "label": "Score",
             "sortDesc": true,

@@ -26,15 +26,20 @@ interface Published {
   doubles: number;
   /** The formula's, to one decimal. */
   score: number;
-  /** The page's own, on the two rows where it differs: it rounded to two decimals, then to one. */
-  _published_score?: number;
 }
 
 /**
- * The one pair the page has the other way round, by rank. The second's score is exactly 1.125: the page
- * put it below 1.13. Here it is rounded to 1.13, the two are level, and fewer doubles go first.
+ * The three pairs the page has the other way round, by rank (ruling 1880, accepted). The page compared
+ * two decimals: 1.3805 and 1.3846 were level at 1.38, and more wins went first. MyClash compares four,
+ * so the higher score goes first. No other pair may differ.
  */
-const HALF = { longsword: [33, 34], sidesword: [] } as const;
+const SWAPPED = {
+  longsword: [
+    [24, 25],
+    [44, 45],
+  ],
+  sidesword: [[7, 8]],
+};
 
 const fixture = JSON.parse(
   readFileSync(
@@ -165,18 +170,18 @@ describe.each([TF_v1, TF_v1_1_0_0])('FAL 2026 fought under TF_v1 $version', (rul
             pts_plus: row.pts_plus,
             pts_minus: row.pts_minus,
             doubles: row.doubles,
-            score: row._published_score ?? row.score,
+            score: row.score,
           })),
         ),
       );
     });
 
-    it('ranks them in the published order', () => {
-      const [first, second] = HALF[weapon];
-      const place = (rank: number) => (rank === first ? second : rank === second ? first : rank);
-      expect(table.map((row) => row.entrantId)).toEqual(
-        [...published].sort((a, b) => place(a.rank)! - place(b.rank)!).map((row) => row.name),
-      );
+    it('ranks them in the published order, but for the accepted pairs', () => {
+      const order = published.map((row) => row.name);
+      for (const [first, second] of SWAPPED[weapon]) {
+        [order[first! - 1], order[second! - 1]] = [order[second! - 1]!, order[first! - 1]!];
+      }
+      expect(table.map((row) => row.entrantId)).toEqual(order);
     });
   });
 });

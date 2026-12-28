@@ -14,7 +14,9 @@ This file is the agent contract. It holds the rules that cannot be inferred from
 2. **TF_v1 must reproduce the FAL 2026 reference data byte-for-byte.** A failing golden test
    (`packages/rulesets/test/tf_v1.fal2026.test.ts`, fixture
    `packages/rulesets/test/fixtures/fal2026.json`) means the engine is wrong — fix the engine,
-   never the snapshot.
+   never the snapshot. The ORDER differs on three accepted pairs (ruling 1880): the page compared
+   scores at two decimals, MyClash compares four. Longsword 24/25 and 44/45, sidesword 7/8
+   (`apps/api/src/modules/pool-standings/fal2026-table.golden.test.ts`). No other pair may differ.
 3. **Offline scoring is non-negotiable.** Any change to the scoring app must preserve full offline
    functionality, and the offline tests must pass: `tests/e2e/06-offline-sync.spec.ts`,
    `tests/e2e/08-offline-custom-ruleset.spec.ts`, `tests/e2e/40-offline-bout.spec.ts` and

@@ -13,6 +13,7 @@ import { fetchRenewingLogin } from '@myclash/api-client';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { useRealtimeWithFallback } from '@/lib/supabase-browser';
 import { getPublicApiUrl } from '@/lib/api-url';
+import { scoreText } from '@myclash/types/score-decimals';
 import { useI18n } from '@myclash/next-i18n/client';
 import {
   CutLineRow,
@@ -309,7 +310,7 @@ export function StandingsTable({
                     <td className="px-2 py-2 text-center">{row.pointsAgainst}</td>
                     <td className="px-2 py-2 text-center">{row.doubles}</td>
                     <td className="bg-accent/5 py-2 px-2 text-right font-mono font-bold text-foreground">
-                      {row.score.toFixed(2)}
+                      {scoreText(row.score)}
                     </td>
                   </tr>
                   {cutRows(idx)}

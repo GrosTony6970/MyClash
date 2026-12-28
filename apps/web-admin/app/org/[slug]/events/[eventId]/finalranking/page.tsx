@@ -39,6 +39,7 @@ import { ReadFailed } from '@/components/ReadFailed';
 import { openPrintWindow } from '@/lib/print-window';
 import { downloadCsv } from '@/lib/csv-file';
 import { slugFromName, type CsvFormat } from '@myclash/types';
+import { scoreText } from '@myclash/types/score-decimals';
 import { useTournamentChoice } from '@/hooks/useTournamentChoice';
 import { seatKindOf } from '../pools/pool-seats';
 
@@ -101,7 +102,7 @@ export default function FinalRankingPage() {
         fighter: entry.fighterName,
         club: entry.clubAbbrev ?? '',
         result: resultLabel(entry, maxRound, t),
-        poolScore: entry.poolScore != null ? entry.poolScore.toFixed(2) : '',
+        poolScore: entry.poolScore != null ? scoreText(entry.poolScore) : '',
       })),
     [ranking, maxRound, t],
   );
@@ -271,7 +272,7 @@ export default function FinalRankingPage() {
                   {resultLabel(entry, maxRound, t)}
                 </DataTableCell>
                 <DataTableCell className="text-right font-mono tabular-nums text-foreground-secondary">
-                  {entry.poolScore != null ? entry.poolScore.toFixed(2) : '—'}
+                  {entry.poolScore != null ? scoreText(entry.poolScore) : '—'}
                 </DataTableCell>
               </DataTableRow>
             ))}

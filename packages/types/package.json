@@ -246,6 +246,10 @@
       "types": "./dist/level-picks.d.ts",
       "default": "./dist/level-picks.js"
     },
+    "./score-decimals": {
+      "types": "./dist/score-decimals.d.ts",
+      "default": "./dist/score-decimals.js"
+    },
     "./day-hours": {
       "types": "./dist/day-hours.d.ts",
       "default": "./dist/day-hours.js"
