@@ -198,7 +198,19 @@ it('the unlock counts every row it reopened, past the page the server answers', 
     duty(`d-${1000 + n}`, 'zoe', { pool: `p-${n}` }, { status: 'confirmed' }),
   );
   const { service } = makeService(rows);
-  await expect(service.unlock('event-1')).resolves.toEqual({ reopened: 1001 });
+  // One turn of it: this double keeps its rows as they were, and the turns are the next test's.
+  await expect(service['openLocked']('event-1')).resolves.toBe(1001);
+});
+
+it('the unlock asks again, for a duty made while it waited (0365), and stops when none is left', async () => {
+  const { service } = makeService([]);
+  const counts = [9, 1, 0, 5];
+  const openLocked = vi.spyOn(service as never, 'openLocked') as unknown as {
+    mockImplementation: (answer: () => Promise<number>) => { mock: { calls: unknown[] } };
+  };
+  const asked = openLocked.mockImplementation(async () => counts.shift()!);
+  await expect(service.unlock('event-1')).resolves.toEqual({ reopened: 10 });
+  expect(asked.mock.calls).toHaveLength(3);
 });
 
 /** UX U4: one assignment on a locked board. The write is one database transaction (0365), given here. */

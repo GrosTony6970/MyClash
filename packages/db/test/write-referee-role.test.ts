@@ -48,7 +48,10 @@ describe('write_referee_role_through_lock (0365)', () => {
   it('opens the locked duties, writes, and locks them again, under one lock', () => {
     inOrder(body, [
       LOCK,
-      "set status = 'assigned' where r.id = any (v_locked)",
+      // The update itself names the duties it opened: read before it, they could be another moment's.
+      "set status = 'assigned' where r.event_id = p_event_id and r.status = 'confirmed' returning r.id",
+      'into v_locked from opened o',
+      'r.id <> all (v_locked)',
       'v_said := public.write_referee_role(',
       "set status = 'confirmed'",
       'return v_said',

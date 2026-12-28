@@ -13,8 +13,10 @@
 --
 -- THE RACES. It takes the Event's duties lock first, as `write_referee_role` does (the same session takes it
 -- twice without waiting), so the other writes of a crew run before it or after it. The lock and the unlock
--- of the board take no such lock (named in 0336): each waits for the rows held here, then reads them as
--- they are after this commit.
+-- of the board take no such lock (named in 0336). An Unlock that commits first leaves no locked duty for
+-- the first statement here to open, so none is locked again: that statement is the one that names them. An
+-- Unlock that comes second waits for the rows held here, but cannot see the ones this makes: it asks again
+-- until nothing is left (`RefereeLockService.unlock`).
 --
 -- ── Security posture ────────────────────────────────────────────────────────
 --
@@ -46,15 +48,21 @@ declare
 begin
   perform pg_advisory_xact_lock(hashtextextended('referee-duties:' || p_event_id::text, 0));
 
-  select coalesce(array_agg(r.id) filter (where r.status = 'confirmed'), '{}'),
-         coalesce(array_agg(r.id) filter (where r.status = 'assigned'), '{}')
-    into v_locked, v_open
-    from public.referee_assignments r
-   where r.event_id = p_event_id;
+  with opened as (
+    update public.referee_assignments r
+       set status = 'assigned'
+     where r.event_id = p_event_id
+       and r.status = 'confirmed'
+    returning r.id
+  )
+  select coalesce(array_agg(o.id), '{}') into v_locked from opened o;
 
-  update public.referee_assignments r
-     set status = 'assigned'
-   where r.id = any (v_locked);
+  select coalesce(array_agg(r.id), '{}')
+    into v_open
+    from public.referee_assignments r
+   where r.event_id = p_event_id
+     and r.status = 'assigned'
+     and r.id <> all (v_locked);
 
   v_said := public.write_referee_role(
     p_event_id, p_role, p_other_roles, p_pool_id, p_match_ids, p_waiting_only,

@@ -300,15 +300,29 @@ export class RefereeLockService {
    * "starting soon" waits in the queue and is dropped at its minute while its duty is unlocked
    * (`alert-still-wanted.ts`, ruling 220). The next lock sets the alerts again, and tells the moves made
    * meanwhile (`tell`).
+   *
+   * THE RACE. "Change a referee" on the Live board (0365) may be writing: this waits for the rows it holds,
+   * and does not see the one it makes, which alone would keep the board locked. So it asks until nothing is
+   * left, three times at most: each more takes another change in the same instant.
    */
   async unlock(eventId: string): Promise<{ reopened: number }> {
+    let reopened = 0;
+    for (let turn = 0; turn < 3; turn += 1) {
+      const opened = await this.openLocked(eventId);
+      reopened += opened;
+      if (opened === 0) break;
+    }
+    return { reopened };
+  }
+
+  private async openLocked(eventId: string): Promise<number> {
     const { count, error } = await this.supabase.service
       .from('referee_assignments')
       .update({ status: 'assigned' }, { count: 'exact' })
       .eq('event_id', eventId)
       .eq('status', 'confirmed');
     if (error) throw new Error(`Could not unlock the referee assignments: ${error.message}`);
-    return { reopened: count ?? 0 };
+    return count ?? 0;
   }
 
   /** The assigned duty rows of the Event, page after page, with what says whether each is public. */
