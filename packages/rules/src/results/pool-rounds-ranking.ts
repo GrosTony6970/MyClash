@@ -7,7 +7,8 @@
  *   Level on the chain: her rank in the round before, then the one before that.
  * - `stage-first`: the same groups, each by the average of each column over her rounds. Level: her
  *   rank in her last round, then the rounds before. `score-first`: the averages, all together.
- * Then the alphabet, never in silence: `levelWithAbove` says so.
+ * Then the alphabet, never in silence: `levelWithAbove` says so. Three whom these steps leave in a
+ * circle, one of them having missed a round, are level too (`levelGroups`).
  *
  * With levels (S2 part 3, decisions 27, 57) the stage is the round reached, then the level: Upper
  * above Lower above none, whatever the card; with them, "score first" is "stage first".
@@ -142,6 +143,35 @@ function stepsOf(card: RankingCard, chain: readonly RankingRule[]): Step[] {
   return card === 'stage-first' ? [byStage, byChain(chain), level] : [byChain(chain), level];
 }
 
+/**
+ * `entries` best first, those level together in one group, which keeps the order they were given in.
+ *
+ * A Fighter who missed a round is compared over the rounds both fought, so three can run in a circle:
+ * Zoe before Ann by round 1, and Mia, who was not in it, level with each. No order of the three is
+ * right, and a plain sort gave one that hung on their names. They are one level group, so the
+ * organiser is asked who comes first (rulings 1868, 1871).
+ *
+ * `net`: how many come before her, less how many come after. The first k all come before the others
+ * exactly when their nets add up to -k(n - k): what happens inside the k cancels out.
+ */
+function levelGroups(entries: readonly Entry[], counts: Step): Entry[][] {
+  const net = entries.map((me) =>
+    entries.reduce((sum, other) => sum + Math.sign(counts(me, other)), 0),
+  );
+  const best = entries.map((_, i) => i).sort((a, b) => net[a]! - net[b]!);
+  const groups: Entry[][] = [];
+  let [from, sum] = [0, 0];
+  best.forEach((at, i) => {
+    sum += net[at]!;
+    const k = i + 1;
+    if (sum !== k * (k - entries.length)) return;
+    const group = best.slice(from, k).sort((a, b) => a - b);
+    groups.push(group.map((index) => entries[index]!));
+    from = k;
+  });
+  return groups;
+}
+
 function decidingBetween(
   above: Entry,
   me: Entry,
@@ -187,14 +217,13 @@ export function rankWithinPools<P extends { poolId: string; rows: readonly Stand
   const steps = [byChain(chain), byRanks(() => lastEarlier)];
   const counts = (a: Entry, b: Entry) => steps.reduce((found, step) => found || step(a, b), 0);
   return byPool.map((pool) => {
-    // A stable sort: those level on every step keep the table's order, the alphabet.
-    const sorted = pool.rows.map(asEntry).sort(counts);
+    // Those level keep the table's order, the alphabet.
+    const groups = levelGroups(pool.rows.map(asEntry), counts);
     return {
       ...pool,
-      rows: sorted.map((entry, i) => ({
-        ...(entry.row as R),
-        levelWithAbove: i > 0 && counts(sorted[i - 1]!, entry) === 0,
-      })),
+      rows: groups.flatMap((group) =>
+        group.map((entry, i) => ({ ...(entry.row as R), levelWithAbove: i > 0 })),
+      ),
     };
   });
 }
@@ -215,21 +244,23 @@ export function rankAcrossRounds<R extends StandingsRow>(
   const steps = stepsOf(tiers && card === 'score-first' ? 'stage-first' : card, chain);
   const counts = (a: Entry, b: Entry) => steps.reduce((found, step) => found || step(a, b), 0);
   const { only } = options;
-  const sorted = entriesOf(tables, card, tiers)
+  const byName = entriesOf(tables, card, tiers)
     .filter((entry) => !only || only.has(entry.row.entrantId))
     .sort(
       (a, b) =>
-        counts(a, b) ||
         byCodepoint(a.row.displayName, b.row.displayName) ||
         byCodepoint(a.row.entrantId, b.row.entrantId),
     );
+  const groups = levelGroups(byName, counts);
+  const first = new Set(groups.map((group) => group[0]));
+  const sorted = groups.flat();
   return sorted.map((entry, i) => ({
     ...(entry.row as R),
     stats: entry.stats,
     rank: i + 1,
     decidingTiebreak: i === 0 ? null : decidingBetween(sorted[i - 1]!, entry, chain),
     lastRound: entry.lastRound,
-    levelWithAbove: i > 0 && counts(sorted[i - 1]!, entry) === 0,
+    levelWithAbove: !first.has(entry),
     ...(entry.tier === null ? {} : { tier: entry.tier }),
   }));
 }

@@ -3289,7 +3289,7 @@ export const organizer = {
       buchholz:
         'Adds up the Swiss points of everybody this fighter met. Stronger opponents, higher place. A bye adds nothing.',
       buchholzCut1:
-        'The same sum as Buchholz, without the opponent who has the fewest points. One weak opponent then costs nothing.',
+        'The same sum as Buchholz, without the opponent who has the fewest points. One weak opponent then costs nothing. A bye counts as the weakest opponent.',
       sonnebornBerger:
         'Adds up the Swiss points of everybody this fighter beat, and half the points of everybody they drew with. A loss or a bye adds nothing.',
       opponentWinPct:

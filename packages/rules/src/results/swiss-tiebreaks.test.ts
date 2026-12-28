@@ -11,9 +11,11 @@ const record = (
   registrationId: string,
   swissPts: number,
   bouts: Array<[string, 'win' | 'draw' | 'loss']> = [],
+  byes = 0,
 ): SwissResultRecord => ({
   registrationId,
   swissPts,
+  byes,
   bouts: bouts.map(([opponentId, outcome]) => ({ opponentId, outcome })),
 });
 
@@ -78,8 +80,32 @@ describe('opponentTiebreaks', () => {
     // A bye already scored its points; it is deliberately absent from `bouts`,
     // so it contributes 0 to every opponent-derived key. FIDE's virtual
     // opponent is a documented follow-up.
-    const byeOnly = opponentTiebreaks([record('a', 3), record('b', 0, [])]);
+    const byeOnly = opponentTiebreaks([record('a', 3, [], 1), record('b', 0, [])]);
     expect(byeOnly.get('a')!.buchholz).toBe(0);
+    expect(byeOnly.get('a')!.buchholzCut1).toBe(0);
+  });
+
+  it('cuts the bye, the weakest opponent, never a real one beside it', () => {
+    // Ana and Ben both met Cleo (6) and Dan (3). Ana had a bye in the third round, Ben met Eve (0).
+    // The bye is worth what Eve is worth: the cut takes one of them out, and leaves both with 9.
+    const met: Array<[string, 'win']> = [
+      ['cleo', 'win'],
+      ['dan', 'win'],
+    ];
+    const keys2 = opponentTiebreaks([
+      record('ana', 9, met, 1),
+      record('ben', 9, [...met, ['eve', 'win']]),
+      record('cleo', 6),
+      record('dan', 3),
+      record('eve', 0),
+    ]);
+    expect(keys2.get('ana')).toMatchObject({ buchholz: 9, buchholzCut1: 9 });
+    expect(keys2.get('ben')).toMatchObject({ buchholz: 9, buchholzCut1: 9 });
+  });
+
+  it('cuts one opponent only: a second bye stays in, at 0', () => {
+    const keys2 = opponentTiebreaks([record('ana', 9, [['cleo', 'win']], 2), record('cleo', 6)]);
+    expect(keys2.get('ana')).toMatchObject({ buchholz: 6, buchholzCut1: 6 });
   });
 
   it('scores an opponent outside the field as 0 rather than breaking', () => {

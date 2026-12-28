@@ -3279,7 +3279,7 @@ export const organizer = {
       buchholz:
         'Additionne les points suisses de tous les adversaires rencontrés. Plus ils sont forts, meilleure est la place. Une ronde d’exempt n’ajoute rien.',
       buchholzCut1:
-        'La même somme que le Buchholz, sans l’adversaire qui a le moins de points. Un seul adversaire faible ne coûte alors plus rien.',
+        'La même somme que le Buchholz, sans l’adversaire qui a le moins de points. Un seul adversaire faible ne coûte alors plus rien. Une ronde d’exempt compte comme l’adversaire le plus faible.',
       sonnebornBerger:
         'Additionne les points suisses des adversaires battus, et la moitié des points de ceux avec qui il y a eu un nul. Une défaite ou une ronde d’exempt n’ajoute rien.',
       opponentWinPct:
