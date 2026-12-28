@@ -14102,7 +14102,7 @@ export interface components {
     };
     CreatePenaltyRulesetDto: {
       /** Format: uuid */
-      ownerOrganizationId: string;
+      ownerOrganizationId: string | null;
       code: string;
       version: string;
       name: string;
@@ -14155,7 +14155,7 @@ export interface components {
     };
     ImportPenaltyRulesetCsvDto: {
       /** Format: uuid */
-      ownerOrganizationId?: string;
+      ownerOrganizationId?: string | null;
       /** Format: uuid */
       eventId?: string;
       code: string;

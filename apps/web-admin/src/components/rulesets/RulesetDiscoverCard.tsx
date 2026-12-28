@@ -16,6 +16,8 @@ export interface RulesetDiscoverCardProps {
    * falls back to a generic "another organization" label in that case.
    */
   ownerOrganizationName: string | null;
+  /** The platform made it: it belongs to no organisation. */
+  ofPlatform?: boolean;
   /** For a coded fork: the name of the built-in it reuses. Renders a lineage line. */
   forkedFromName?: string | null;
   /** Small metadata pills (grammar summary / scope), pre-labelled by the page. */
@@ -45,6 +47,7 @@ export function RulesetDiscoverCard({
   description,
   isBuiltIn,
   ownerOrganizationName,
+  ofPlatform = false,
   forkedFromName,
   chips = [],
   lineage,
@@ -55,7 +58,9 @@ export function RulesetDiscoverCard({
   const sourceLabel = isBuiltIn
     ? t('admin.rulesets.discover.builtinSource')
     : t('admin.rulesets.discover.sharedBy', {
-        org: ownerOrganizationName ?? t('admin.rulesets.discover.anotherOrg'),
+        org:
+          ownerOrganizationName ??
+          t(ofPlatform ? 'admin.rulesets.discover.platform' : 'admin.rulesets.discover.anotherOrg'),
       });
 
   return (

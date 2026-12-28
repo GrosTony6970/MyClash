@@ -77,6 +77,7 @@ export default function AdminPenaltyRulesetsPage() {
       const r = await apiRequest(apiUrl, '/api/v1/penalty-rulesets/import-csv', {
         method: 'POST',
         body: {
+          ownerOrganizationId: null,
           code: importForm.code.trim(),
           version: importForm.version.trim() || '1',
           name: importForm.name.trim(),

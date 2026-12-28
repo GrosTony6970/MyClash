@@ -77,7 +77,8 @@ export class VoidPenaltyDto extends createZodDto(voidPenaltySchema) {}
 
 const createPenaltyRulesetSchema = z
   .object({
-    ownerOrganizationId: z.uuid(),
+    /** Null: a ruleset of the platform, which belongs to no club. A super admin makes it. */
+    ownerOrganizationId: z.uuid().nullable(),
     code: z.string().max(100),
     version: z.string().max(50),
     name: z.string().max(200),
@@ -98,7 +99,8 @@ export class CreatePenaltyRulesetDto extends createZodDto(createPenaltyRulesetSc
 
 const importPenaltyRulesetCsvSchema = z
   .object({
-    ownerOrganizationId: z.uuid().optional(),
+    /** The club, or null for a ruleset of the platform. Absent: the club of `eventId`. */
+    ownerOrganizationId: z.uuid().nullable().optional(),
     eventId: z.uuid().optional(),
     code: z.string(),
     version: z.string(),

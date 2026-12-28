@@ -12,6 +12,8 @@ interface CatalogPenaltyRow {
   description: string | null;
   built_in: boolean;
   owner_organization_name: string | null;
+  /** Made by the platform, for every club. */
+  of_platform: boolean;
   accumulation_scope: 'match' | 'phase' | 'tournament';
   /** Server-computed divergence from the built-in; null for the built-in. */
   lineage: { base: string; status: BucketStatus } | null;
@@ -31,6 +33,7 @@ export function toPenaltyDiscoverCards(
     description: row.description,
     isBuiltIn: row.built_in,
     ownerOrganizationName: row.owner_organization_name,
+    ofPlatform: row.of_platform,
     chips: [t(`admin.penaltyRulesets.scope.${row.accumulation_scope}`)],
     lineage: row.lineage,
     adoptHref: `/org/${slug}/rulesets/penalty/new?cloneFrom=${row.id}`,

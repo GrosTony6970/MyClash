@@ -1068,8 +1068,31 @@ describe('PenaltiesService.listRulesetCatalogForOrg', () => {
     const penaltyChain = supabase.service.from.mock.results[idx]?.value as {
       or: ReturnType<typeof vi.fn>;
     };
+    // A public ruleset of the platform has no owner, and `neq` never matches an empty value.
     expect(penaltyChain.or).toHaveBeenCalledWith(
-      expect.stringContaining('owner_organization_id.neq.org-me'),
+      'built_in.eq.true,and(public_visibility.eq.true,owner_organization_id.is.null),' +
+        'and(public_visibility.eq.true,owner_organization_id.neq.org-me)',
+    );
+  });
+
+  it('gives the pickers of a club its own rows and those of the platform, shared ones included', async () => {
+    const supabase = catalogSupabase({ penalty_rulesets: [] });
+    const service = new PenaltiesService(
+      supabase as never,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      fighterStatusDouble(),
+    );
+    await service.listRulesetsForOrg('org-me', 'user-1');
+    const read = supabase.service.from.mock.results
+      .map((result) => result.value as { or: ReturnType<typeof vi.fn> })
+      .find((chain) => chain.or.mock.calls.length > 0);
+    expect(read!.or).toHaveBeenCalledWith(
+      'built_in.eq.true,and(public_visibility.eq.true,owner_organization_id.is.null),' +
+        'owner_organization_id.eq.org-me',
     );
   });
 

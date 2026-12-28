@@ -1594,6 +1594,7 @@ export const admin = {
       builtinSource: 'Intégré à la plateforme',
       sharedBy: 'Partagé par {org}',
       anotherOrg: 'une autre organisation',
+      platform: 'la plateforme, pour tous les clubs',
       adopt: 'Adopter',
       loadError: 'Impossible de charger le catalogue.',
       empty: 'Aucun ruleset à découvrir pour le moment.',

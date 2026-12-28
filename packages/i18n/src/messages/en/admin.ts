@@ -1599,6 +1599,7 @@ export const admin = {
       builtinSource: 'Platform built-in',
       sharedBy: 'Shared by {org}',
       anotherOrg: 'another organisation',
+      platform: 'the platform, for every club',
       adopt: 'Adopt',
       loadError: 'Could not load the catalog.',
       empty: 'No rulesets to discover yet.',

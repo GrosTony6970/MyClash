@@ -174,6 +174,10 @@ export interface CatalogPenaltyRulesetSummary {
 type CatalogPenaltyRow = Omit<CatalogPenaltyRulesetSummary, 'owner_organization_name' | 'lineage'> &
   Row & { owner_organization_id: string | null };
 
+/** The rows of the platform, there for every club: the built-in, and what a super admin shared. */
+const PLATFORM_ROWS =
+  'built_in.eq.true,and(public_visibility.eq.true,owner_organization_id.is.null)';
+
 @Injectable()
 export class PenaltiesService {
   private readonly logger = new Logger(PenaltiesService.name);
@@ -239,10 +243,7 @@ export class PenaltiesService {
   async getRulesetFor(rulesetId: string, userId: string): Promise<Row> {
     const ruleset = (await this.getRuleset(rulesetId)) as Row;
     if (!ruleset['built_in'] && !ruleset['public_visibility']) {
-      await this.assertUserCanManageOrg(
-        (ruleset['owner_organization_id'] as string | null) ?? '',
-        userId,
-      );
+      await this.assertUserCanManageOrg(ruleset['owner_organization_id'] as string | null, userId);
     }
     return ruleset;
   }
@@ -360,7 +361,7 @@ export class PenaltiesService {
   }
 
   async createRuleset(dto: CreatePenaltyRulesetDto, userId?: string) {
-    await this.assertUserCanManageOrg(dto.ownerOrganizationId, userId);
+    await this.assertCanChangeRulesetOf(dto.ownerOrganizationId, userId);
     const insertRow: Record<string, unknown> = {
       owner_organization_id: dto.ownerOrganizationId,
       code: dto.code,
@@ -398,9 +399,10 @@ export class PenaltiesService {
 
   async importRulesetCsv(dto: ImportPenaltyRulesetCsvDto, userId?: string) {
     const ownerOrganizationId =
-      dto.ownerOrganizationId ??
-      (dto.eventId ? await this.getEventOrganizationId(dto.eventId) : null);
-    if (!ownerOrganizationId) {
+      dto.ownerOrganizationId === undefined && dto.eventId
+        ? await this.getEventOrganizationId(dto.eventId)
+        : dto.ownerOrganizationId;
+    if (ownerOrganizationId === undefined) {
       throw new BadRequestException('ownerOrganizationId or eventId is required');
     }
     const parsed = parsePenaltyRulesetCsv(dto.csv, {
@@ -417,7 +419,8 @@ export class PenaltiesService {
         version: parsed.version,
         name: parsed.name,
         accumulationScope: parsed.accumulationScope,
-        publicVisibility: false,
+        // A ruleset of the platform is there for every club.
+        publicVisibility: ownerOrganizationId === null,
         entries: parsed.entries.map((entry) => ({
           groupNumber: entry.groupNumber,
           refNumber: entry.refNumber,
@@ -438,7 +441,7 @@ export class PenaltiesService {
    */
   async exportRulesetJson(id: string, userId?: string): Promise<RulesetExportEnvelope> {
     const row = (await this.getRuleset(id)) as Row;
-    await this.assertUserCanManageOrg(row['owner_organization_id'] as string, userId);
+    await this.assertUserCanManageOrg(row['owner_organization_id'] as string | null, userId);
     if (row['built_in']) {
       throw new BadRequestException('Built-in penalty rulesets cannot be exported.');
     }
@@ -548,7 +551,7 @@ export class PenaltiesService {
         throw new ForbiddenException('Only super-admin can edit the built-in penalty ruleset');
       }
     } else {
-      await this.assertUserCanManageOrg(row['owner_organization_id'] as string, userId);
+      await this.assertCanChangeRulesetOf(row['owner_organization_id'] as string | null, userId);
     }
 
     // Immutability guard: once a tournament or event pins a custom penalty
@@ -616,7 +619,7 @@ export class PenaltiesService {
     if (row['built_in']) {
       throw new ForbiddenException('The built-in penalty ruleset cannot be deleted');
     }
-    await this.assertUserCanManageOrg(row['owner_organization_id'] as string, userId);
+    await this.assertCanChangeRulesetOf(row['owner_organization_id'] as string | null, userId);
 
     // Delist ≠ delete: a penalty ruleset a tournament or event still pins must
     // resolve forever. getEffectiveRuleset* reads the live row by id and the pin
@@ -660,7 +663,7 @@ export class PenaltiesService {
     if (existing.public_visibility) {
       throw new BadRequestException('This ruleset is already shared platform-wide');
     }
-    await this.assertUserCanManageOrg(existing.owner_organization_id ?? '', userId);
+    await this.assertCanChangeRulesetOf(existing.owner_organization_id, userId);
 
     const { data, error } = await this.supabase.service
       .from('penalty_rulesets')
@@ -775,7 +778,7 @@ export class PenaltiesService {
 
   /**
    * List penalty rulesets relevant to an organization: the built-in (always
-   * visible) + any rulesets owned by `orgId`. Used by the organizer-facing
+   * visible), the platform's shared ones, there for every club, + any rulesets owned by `orgId`. Used by the organizer-facing
    * /org/[slug]/rulesets/penalty page and the tournament settings dropdown
    * to avoid showing other orgs' public rulesets.
    */
@@ -786,7 +789,7 @@ export class PenaltiesService {
       // The entries embed rides along for the computed lineage lamp; `*` alone
       // carries the parent card/forfeit columns it also needs.
       .select(`*, penalty_ruleset_entries(group_number, ref_number, sanctions)`)
-      .or(`built_in.eq.true,owner_organization_id.eq.${orgId}`)
+      .or(`${PLATFORM_ROWS},owner_organization_id.eq.${orgId}`)
       // Archived rulesets stay resolvable for tournaments that pin them but must
       // not reappear in the Manage list or the tournament pin dropdown this feeds
       // (delist ≠ delete).
@@ -819,9 +822,9 @@ export class PenaltiesService {
         'id, code, version, description, built_in, owner_organization_id, public_visibility, ' +
           PENALTY_LINEAGE_COLUMNS,
       )
-      // Built-in (any org can adopt) OR another org's approved-public row. The
-      // and(...) branch excludes this org's own public rows — Manage shows those.
-      .or(`built_in.eq.true,and(public_visibility.eq.true,owner_organization_id.neq.${orgId})`)
+      // Built-in (any org can adopt), OR a public row of the platform or of another org. This org's
+      // own public rows stay out: Manage shows those. `neq` alone drops a row with no owner.
+      .or(`${PLATFORM_ROWS},and(public_visibility.eq.true,owner_organization_id.neq.${orgId})`)
       // An archived shared ruleset leaves the Discover catalog too — it can no
       // longer be adopted, only resolved for tournaments already pinned to it.
       .is('archived_at', null)
@@ -848,6 +851,7 @@ export class PenaltiesService {
       owner_organization_name: r.owner_organization_id
         ? (names.get(r.owner_organization_id) ?? null)
         : null,
+      of_platform: !r.built_in && r.owner_organization_id === null,
       accumulation_scope: r.accumulation_scope,
       lineage: lineage.get(r.id) ?? null,
     }));
@@ -1639,10 +1643,26 @@ export class PenaltiesService {
     return this.getEventOrganizationId((data as Row)['event_id'] as string);
   }
 
-  private async assertUserCanManageOrg(orgId: string, userId?: string): Promise<void> {
+  /** `orgId` null: a ruleset of the platform, which no club manages. */
+  private async assertUserCanManageOrg(orgId: string | null, userId?: string): Promise<void> {
     if (!userId) throw new UnauthorizedException('Authentication required');
     if (await this.isPlatformStaffAdmin(userId)) return;
+    if (orgId === null) throw new ForbiddenException('This ruleset belongs to the platform');
     if (this.orgs) await this.orgs.assertOrgRole(orgId, userId, 'admin');
+  }
+
+  /**
+   * Who may make or change a ruleset: an admin of its club, or a platform admin for them. One of the
+   * platform (no club) is there for every club, so a super admin alone changes it, as the built-in.
+   */
+  private async assertCanChangeRulesetOf(owner: string | null, userId?: string): Promise<void> {
+    if (owner !== null) return this.assertUserCanManageOrg(owner, userId);
+    if (!userId) throw new UnauthorizedException('Authentication required');
+    if (!(await this.isSuperAdmin(userId))) {
+      throw new ForbiddenException(
+        'Only a super admin can manage a penalty ruleset of the platform',
+      );
+    }
   }
 
   /**
@@ -1784,7 +1804,7 @@ export class PenaltiesService {
     if (existing.built_in) {
       throw new ForbiddenException('The built-in penalty ruleset is always published');
     }
-    await this.assertUserCanManageOrg(existing.owner_organization_id ?? '', userId);
+    await this.assertCanChangeRulesetOf(existing.owner_organization_id, userId);
     await this.assertPenaltyRulesetValid(id);
 
     // The current version slot may already hold a DIFFERENT snapshot (freeze-at-pin
@@ -2022,7 +2042,7 @@ export class PenaltiesService {
     if (existing.built_in) {
       throw new ForbiddenException('The built-in penalty ruleset cannot be rolled back');
     }
-    await this.assertUserCanManageOrg(existing.owner_organization_id ?? '', userId);
+    await this.assertCanChangeRulesetOf(existing.owner_organization_id, userId);
     if (await this.isPenaltyRulesetReferenced(id)) {
       throw new ConflictException(
         'This penalty ruleset is in use by a tournament, an event or a bout and cannot be rolled back. Duplicate it instead.',
@@ -2090,7 +2110,7 @@ export class PenaltiesService {
       }
       return;
     }
-    await this.assertUserCanManageOrg(existing.owner_organization_id ?? '', userId);
+    await this.assertCanChangeRulesetOf(existing.owner_organization_id, userId);
   }
 }
 
