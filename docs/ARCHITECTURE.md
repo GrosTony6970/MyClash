@@ -1589,8 +1589,8 @@ What is **not** derivable from the DDL, and so belongs here:
     caption says the same words to a screen reader only. One component draws who scored,
     `WhoScoredTable` (`app/e/[eventSlug]/_components/`): the team page's totals and the bout
     page's tables. It takes the translator as a prop, so a server render and a client part draw
-    the same markup. The bout page shows one table per team under the result of a completed bout
-    between two teams (`match/[matchId]/who-scored.tsx`, ruling 1250). On a bout of rounds: a
+    the same markup. The bout page shows one table per team, under the line of a completed bout
+    between two teams and over its list of hits (`match/[matchId]/who-scored.tsx`, rulings 1250, 1983). On a bout of rounds: a
     column per round, the total, one Taken column (a total), "Rounds won {own}–{other}" above it, and "From cards" as a
     footer row, per round, when a card gave a point in any round. A round's header reads "R1" on
     screen and "Round 1" to a screen reader. A bout of one round keeps the totals layout. A round
@@ -3412,7 +3412,8 @@ label: the table and the filter of each binding decide what the screen hears.
   server render reads the list beside the protests; its fallback poll reads it on a team bout only,
   so a Fighter's bout stays at four requests from a venue's one shared address. A `matches` row
   that brings another side (a colour swap moves each team whole) makes the page read the whole
-  bout again, the summary with it, coalesced: the names and who is on follow the team. On both
+  bout again, the summary with it, coalesced: the names and who is on follow the team. Until that
+  read lands, `summaryOnSides` puts each name on the side it belongs to (§31.7). On both
   screens, the TV and the public page, the line under a team shows only while the bout is not
   completed and not voided. On a series of duels (slice 6b) the same `/display` re-read feeds the
   TV's strip and "next": they read each line-up row's `duel` (`duelListOf`, `duelDefaultOf`), and
@@ -3497,8 +3498,9 @@ label: the table and the filter of each binding decide what the screen hears.
   completed bout. That key holds the two scores, the round wins and each closed round's score: a
   void in an earlier round of a best-of bout rewrites only that round's snapshot in `rounds_json`
   and keeps the round's winner (ruling 247). It also holds the count of live Exchanges and live
-  cards (`liveSheet`): a void in a round the doubles limit wiped leaves it 0-0. Any other change
-  of the bout reads nothing. A bout reopened into play shows no table until it is completed again.
+  cards (`liveSheet`): a void in a round the doubles limit wiped leaves it 0-0. And it holds the team
+  on red: the answer is by colour, and a colour swap of a level board moves no score (ruling 1982).
+  Any other change of the bout reads nothing. A bout reopened into play shows no table until it is completed again.
   With two reads in flight, only the answer for the board on screen is kept. The server render
   reads it once when the bout is already completed.
 - **Write-side**: clients write through NestJS, which writes to Postgres in a transaction. The realtime broadcast is a side-effect of the row change, not a separate publish step. This makes "what's broadcast" and "what's persisted" trivially consistent. Only the API writes a Match and what is recorded on it (`matches`, `exchanges`, `match_events`, `match_penalties`, `match_forfeits`, `match_protests`, `match_lineups`, `match_orders`) and deletes a phase or a Registration (migrations `0238`, `0276`, `0296` and `0301`: no write policy and no write grant for anon or authenticated on the eight, no DELETE grant on `phases` and `registrations`).
@@ -11136,7 +11138,7 @@ tab, the two sentences of the banner, and the switch. The budget did not move. `
 ## 31. A finished Match, played again and shared
 
 On the public page of a finished Match, one press plays it again, hit after hit, in 15 seconds at most. One more press sends
-a picture that tells it. Rulings 1950 to 1981; design: `docs/superpowers/archive/specs/2026-12-28-bout-replay-design.md`. Code: in
+a picture that tells it. Rulings 1950 to 1983; design: `docs/superpowers/archive/specs/2026-12-28-bout-replay-design.md`. Code: in
 `apps/web-public`, the folders `src/lib/replay` and `src/lib/picture`, and the page's own files in
 `app/e/[eventSlug]/match/[matchId]`; `corrected-hits.ts` and `was-fought.ts` of `@myclash/types`; the line's builder,
 `packages/ui/src/utils/bout-flow.ts`.
@@ -11194,13 +11196,20 @@ down plays from cap to cap (ruling 1971).
 counter, the line and the list are of one step at every paint.
 
 - **A step belongs to the Match that was played.** `boutKeyOf` makes one key of what the Match says: its result, hits, cards and format. A poll
-  that brings the same rows in new lists has the same key, and the replay goes on. A corrected hit, a reopening or a hiding has another one:
+  that brings the same rows in new lists has the same key, and the replay goes on. A corrected hit, a reopening or a colour swap has another one:
   `useShownStep` drops the step in the render that brings it. So no replay leaves an old score on a live Match.
+- **A hiding is not told to an open page.** The live channel never carries it: the row of the Match does not change when its Event or its Tournament
+  is hidden. So a page that is open keeps what was public when it was opened, with Play and the picture. A new visitor gets "not found". The read of a
+  member of the club says "hidden", and then both buttons go. A visitor's page that polls, because its channel is down, reads no hits any more: it
+  loses the line and Play, and keeps the score.
 - **Between the two halves of a correction** the line does not end on the score. Play goes away for that moment, and comes back.
 - **What stops it there:** Pause, a press on the line, a key on it, a tap on a hit of the list, a hidden tab. A Round's button
   goes to the start of that Round and stops there. A mouse that only passes over stops nothing. Play goes on from there.
 - **While it stands still**, the board holds a score of the past above the winner's name. "Back to the result" is then in the place of the picture's
-  button (ruling 1976). The winner's line and the status never leave the page.
+  button (ruling 1976). The winner's line and the status never leave the page. Nothing long stands between the board and that row: "who scored" is
+  under it (ruling 1983), so the score and the way back are on one screen of a phone. The weapons of a team Match do stand there.
+- **The hit that the replay stands on** has an outline in the list, on the public page alone (`MatchTimeline`, scale `page`). It is drawn inside the row,
+  so no text moves.
 - **What moves** is the score, through `ScoreNumeral` (§3.4). Each start, each jump and each Round is a new count, drawn still. Under a beat
   of 240 ms no number slides, because the next one would cut it. With "less motion" the replay plays, and nothing slides.
 - **A screen reader** hears Play or Pause. The sentence under the line is silent while it plays, and the result is said once at the end.
@@ -11215,7 +11224,8 @@ too, so Play is in the page that it sends. The words are a namespace of their ow
 - **The tools that draw** are one more file, asked for with the first picture.
 - **The page of a live Match** asks for no file of it. Its own scripts are 2,859 bytes gzip heavier, for the door to that part (ruling 1981).
 - **The gates.** `absent`, in `scripts/check-bundle-budgets.mjs`, knows one sentence of `replay` in each language. `tests/a11y/bout-replay-live.spec.ts`
-  reads each script that a live Match asks for. The budget of every page did not move.
+  reads each script that a live Match asks for. The budget of every page went from 391 to 392 KiB (400,391 bytes measured), for the
+  outline of the lit hit and the sentence under the line.
 
 ### 31.6 The picture
 
@@ -11251,6 +11261,19 @@ fought, of a double loss, of one given up at 0–0, or when a name could not be 
   content and the language that it shows, so an old picture is never behind the button.
 - **The button** is "Share the picture", or "Save the picture" where the browser cannot share a file. The server cannot know which, so the button keeps its
   place and is seen once the page is awake. When the picture cannot be made it goes away.
+
+### 31.7 Each name with its side
+
+The page holds the Match's row and its summary, which has the names. They are two reads, and the live channel pushes the row alone. After a colour swap
+the page held the new sides and the old names, so it said that the loser had won, and so did a picture sent then (ruling 1982).
+
+- **The summary says whose names it holds**: `redSideId` and `blueSideId`, the `sideKey` of each side, from the row of the view that holds the names.
+- **`summaryOnSides`** (`summary-sides.ts`) gives the page a summary on the sides that the Match has now. All that belongs to a side moves with it: name,
+  club, team colour, logo, team page, members, weapons. It does not matter which of the two reads is the older, nor whether the next one fails.
+  Every part of the page and the picture read that one summary, on a live Match too.
+- **A side that the summary does not know** has no name until the next summary: the page prints "Fighter 2", and there is no picture.
+- **What the summary cannot put right.** The hits change colour in rows of their own, which the channel brings one after another. For that moment the list and
+  the line can put a hit on the other side. The line does not end on the score then, as a rule, so there is no Play.
 
 ---
 

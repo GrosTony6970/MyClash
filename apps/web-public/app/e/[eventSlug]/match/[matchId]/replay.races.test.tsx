@@ -93,6 +93,10 @@ describe('a bout that ends while its page is open', () => {
     await act(async () => vi.advanceTimersByTimeAsync(0));
     expect(fetchMock).toHaveBeenCalled();
   };
+  const readIt = (row: object) => {
+    world.row = { ...ROW, ...row };
+    return poll();
+  };
 
   it('a poll that brings the same rows does not stop the replay', async () => {
     await openLiveThenEnd();
@@ -144,16 +148,20 @@ describe('a bout that ends while its page is open', () => {
   });
 
   it.each([
-    ['reopened', { status: 'running', winner_registration_id: null, end_reason: null }],
-    ['hidden', { hiddenFromPublic: true }],
-  ])('%s, it loses Play and has its own score in the same paint', async (_what, row) => {
+    ['reopened', { status: 'running', winner_registration_id: null, end_reason: null }, push],
+    // The channel never says it: only the read of a member of its club does, and the page reads when it polls.
+    ['hidden', { hiddenFromPublic: true }, readIt],
+  ])('%s, it loses Play and has its own score in the same paint', async (_what, row, comes) => {
     await openLiveThenEnd();
     await play();
     await wait(BEAT * 2);
+    /** The board at each change of the page, from the one that takes the replay's button away. */
     const boards: string[] = [];
-    const watch = new MutationObserver(() => boards.push(board()));
+    const watch = new MutationObserver(() => {
+      if (!button('Pause')) boards.push(board());
+    });
     watch.observe(page(), { subtree: true, childList: true, characterData: true });
-    await push(row);
+    await comes(row);
     await wait(BEAT * 20);
     watch.disconnect();
     expect(new Set(boards)).toEqual(new Set(['3–2']));

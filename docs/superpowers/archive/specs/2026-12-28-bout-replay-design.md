@@ -225,21 +225,25 @@ too, and the replay moves only by a press. `docs/design/web-public.md`; the guid
 
 What the build and its reviews changed, and why. The text above is as it was before the build; where the two differ, this part is right.
 
-| #    | Ruling                                                                                                                                                                                                                                                                         | Commits                  |
-| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------ |
-| 1972 | **A comeback never starts from a score that the final one cannot follow without a number going down**, nor from one below 0. Boards 0–3, 0–2, 1–2, 2–2, 3–2 say "From 0–2 down to 3–2": only a card takes the 3 back to 2, and no sentence tells a card (1959).                | `752058f9a`              |
-| 1973 | **"Ahead from the first hit" speaks of the score, not of who struck first.** An afterblow worth more than the hit counts as the winner's.                                                                                                                                      | `27a64c9e8`, `752058f9a` |
-| 1974 | **A result put by hand with the same score plays.** The replay ends on the printed score, so nothing false is shown. 1957 said that every such result fails by itself; only one with another score does.                                                                       | `27a64c9e8`              |
-| 1975 | **"The loser has 0" means 0 or less.** So a bout that counts down to its normal end has no story: its loser always ends on 0.                                                                                                                                                  | `27a64c9e8`              |
-| 1976 | **"Back to the result" while a replay stands still**, in the place of the picture's button. A replay left on Pause showed a score of the past beside "Completed", which is the first anti-goal. The row has two places and never three, so a phone keeps no empty line for it. | `ee0d22cdc`, `5ce6e9a62` |
-| 1977 | **A late part that does not load leaves the page as it is**, without Play, and is reported. The next opening asks for it again. The error took the whole page away, with the final score.                                                                                      | `6a90cd552`              |
-| 1978 | **The bout's summary gives the Event's name.** The page did not hold it, and reading the Event there took every page of the public app over its limit.                                                                                                                         | `5ce6e9a62`              |
-| 1979 | **The final score stands under the three sentences that do not say it, and the round whose line is drawn is named**: "Round 3: 3–0". A picture with no result tells nothing.                                                                                                   | `5ce6e9a62`              |
-| 1980 | **No picture of a bout given up at 0–0**, in points, in rounds or in duels: it would only show that somebody gave up. A 0–0 of doubles keeps its picture.                                                                                                                      | `d1c74cb6e`              |
-| 1981 | **A live bout's page changes too.** It has the right numbers from round 2 on, a line wiped as its board in the pause after a round that its doubles ended, and 2,859 bytes gzip more in its own scripts. It asks for no file of the late part, and shows no button.            | `d5d6b3398`, `e9f0c1926` |
+| #    | Ruling                                                                                                                                                                                                                                                                                         | Commits                  |
+| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
+| 1972 | **A comeback never starts from a score that the final one cannot follow without a number going down**, nor from one below 0. Boards 0–3, 0–2, 1–2, 2–2, 3–2 say "From 0–2 down to 3–2": only a card takes the 3 back to 2, and no sentence tells a card (1959).                                | `752058f9a`              |
+| 1973 | **"Ahead from the first hit" speaks of the score, not of who struck first.** An afterblow worth more than the hit counts as the winner's.                                                                                                                                                      | `27a64c9e8`, `752058f9a` |
+| 1974 | **A result put by hand with the same score plays.** The replay ends on the printed score, so nothing false is shown. 1957 said that every such result fails by itself; only one with another score does.                                                                                       | `27a64c9e8`              |
+| 1975 | **"The loser has 0" means 0 or less.** So a bout that counts down to its normal end has no story: its loser always ends on 0.                                                                                                                                                                  | `27a64c9e8`              |
+| 1976 | **"Back to the result" while a replay stands still**, in the place of the picture's button. A replay left on Pause showed a score of the past beside "Completed", which is the first anti-goal. The row has two places and never three, so a phone keeps no empty line for it.                 | `ee0d22cdc`, `5ce6e9a62` |
+| 1977 | **A late part that does not load leaves the page as it is**, without Play, and is reported. The next opening asks for it again. The error took the whole page away, with the final score.                                                                                                      | `6a90cd552`              |
+| 1978 | **The bout's summary gives the Event's name.** The page did not hold it, and reading the Event there took every page of the public app over its limit.                                                                                                                                         | `5ce6e9a62`              |
+| 1979 | **The final score stands under the three sentences that do not say it, and the round whose line is drawn is named**: "Round 3: 3–0". A picture with no result tells nothing.                                                                                                                   | `5ce6e9a62`              |
+| 1980 | **No picture of a bout given up at 0–0**, in points, in rounds or in duels: it would only show that somebody gave up. A 0–0 of doubles keeps its picture.                                                                                                                                      | `d1c74cb6e`              |
+| 1981 | **A live bout's page changes too.** It has the right numbers from round 2 on, a line wiped as its board in the pause after a round that its doubles ended, and 2,859 bytes gzip more in its own scripts. It asks for no file of the late part, and shows no button.                            | `d5d6b3398`, `e9f0c1926` |
+| 1982 | **A side's name goes with its side.** After a colour swap the page and the picture never put a name on the side of the other one, not for one paint, and not when the read of the names fails. A side whose name is not read yet has none: the page says "Fighter 2", and there is no picture. | `731835036`              |
+| 1983 | **"Who scored" stands under the line and Play's row**, over the list of hits. Between the board and the line it took the big score off a phone's screen while the bout played, and "Back to the result" was 1,286 px under the board with five duels. It is 326 px.                            | `c7a30b896`              |
 
 **Where the code differs from the text:**
 
+- **A hidden bout** (1956). A bout reopened loses both buttons at once, and a hidden one does not. The live channel says nothing of a hiding, so an open
+  page keeps what was public when it was opened. A new visitor gets "not found". A member of the club whose read says "hidden" loses both.
 - **A round's button** stops the replay too, at the start of that round (1965 names the line and the list).
 - **The line of the last round** (1961) stands on the picture when the winner won that round and also ends ahead on it. A duel lost by a ruling keeps its own
   points, and one that nobody fought has none: the scores of the rounds stand there.
@@ -250,11 +254,18 @@ What the build and its reviews changed, and why. The text above is as it was bef
   the TV draw with the same builder, so they changed with it.
 - **A bout from 1–5 to 7–6** takes nearly nine seconds, not eight: the start has a beat too.
 - **"Was it fought?"** moved to `@myclash/types/was-fought`, since the page asks it as the server does.
-- **Every page of the public app** is 269 bytes gzip heavier (400,102 to 400,371), nearly all of it the shared line. The limit was not raised. 13 bytes are
-  left, so the next change of that app will need the raise that the operator allowed.
+- **Every page of the public app** is 269 bytes gzip heavier (400,102 to 400,371), nearly all of it the shared line. The corrections after the
+  whole review took 20 bytes more (400,391), so the limit went from 391 to 392 KiB, as the operator had allowed.
+
+- **Under the line** the sentence says "Lead changes: 1", for "1 lead changes". The pad's end screen and the TV say the same words.
+- **The hit that the replay stands on** has an outline in the list. Its fill alone was hard to see.
 
 **Known and left.**
 
+- After a colour swap the channel brings the hits one after another, each with its new colour. For that moment the list and the line can put a hit on the
+  other side; the names, the score and the winner are right.
+- A page that polls, because its channel is down, does not read the names again. When a side is given to somebody else meanwhile, it says "Fighter 2" until
+  the channel is back or the page is opened again.
 - The share window was tried in Chromium alone, with a double. A press on a real iPhone and on a real Android phone was never tried, nor were Safari and Firefox.
 - When a finished bout opens and its late file does not come, Play stands there for less than a second and does nothing. The browser's console then holds one message
   about hydration.
@@ -266,4 +277,4 @@ What the build and its reviews changed, and why. The text above is as it was bef
 - The names of weapons and Pools are the organiser's words, so a picture in French can say "Longsword".
 
 For later, in the code: the reasons that wipe a board are written in two places (`priced-sheets.ts` of the API, `bout-flow.ts` of `packages/ui`), and could have one owner
-in `@myclash/rules`. `scripts/e2e-server-api-stub.mjs` is at 396 lines of 400, so a new bout goes in `e2e-server-api-stub-replay.mjs`.
+in `@myclash/rules`. `scripts/e2e-server-api-stub.mjs` is at 399 lines of 400, so a new bout goes in `e2e-server-api-stub-replay.mjs`.

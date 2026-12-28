@@ -71,12 +71,17 @@ const push = (over: object) => {
   world.row = { ...ROW, ...over };
   return act(async () => wire.matches?.({ new: world.row }));
 };
-/** The channel drops, and the page reads the bout at once. */
+/** The channel drops, and the page reads the bout at once. It came back before, if it was down. */
 const poll = async () => {
+  await act(async () => wire.status?.('SUBSCRIBED'));
   const before = read.mock.calls.length;
   await act(async () => wire.status?.('CHANNEL_ERROR'));
   await act(async () => vi.advanceTimersByTimeAsync(0));
   expect(read.mock.calls.length).toBeGreaterThan(before);
+};
+const readIt = (over: object) => {
+  world.row = { ...ROW, ...over };
+  return poll();
 };
 /** From the end on, the page still reads the bout. */
 const openLiveThenEnd = async () => {
@@ -160,12 +165,13 @@ describe('a corrected bout', () => {
 });
 
 describe.each([
-  ['reopened', LIVE],
-  ['hidden', { hiddenFromPublic: true }],
-])('a bout that is %s in the middle of the making', (_, over) => {
+  ['reopened', LIVE, push],
+  // The channel never says it: only the read of a member of its club does, and the page reads when it polls.
+  ['hidden', { hiddenFromPublic: true }, readIt],
+])('a bout that is %s in the middle of the making', (_, over, comes) => {
   it('has no button, its file comes too late, and finished again it has the new one', async () => {
     await openLiveThenEnd();
-    await push(over);
+    await comes(over);
     expect(button(SHARE)).toBeUndefined();
     expect(asked[0]!.signal.aborted).toBe(true);
     await asked[0]!.comes();
