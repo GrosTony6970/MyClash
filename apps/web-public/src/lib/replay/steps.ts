@@ -32,6 +32,12 @@ export type ReplayStep =
 
 export const winnerOf = (bout: FinishedBout): 'red' | 'blue' | null => resolveMatchWinner(bout);
 
+/** Two values of a bout, the winner's first. In a draw red's, the side the page draws first (1962). */
+export const winnerFirst = <Value>(
+  bout: FinishedBout,
+  { red, blue }: { red: Value; blue: Value },
+): readonly [Value, Value] => (winnerOf(bout) === 'blue' ? [blue, red] : [red, blue]);
+
 /**
  * Do the lines tell this bout's result (1956, 1957)? The one answer for the button, the story and the
  * line of the picture. Two events at least: one alone is no replay.

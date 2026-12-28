@@ -9,19 +9,13 @@ import { runsRounds } from '@myclash/types';
 import { givenUp, wasFought } from '@myclash/types/was-fought';
 import type { BoutFlowSeries } from '@myclash/ui';
 import { isPublicResult, type FoughtRound } from './bout-rounds';
-import { canPlay, winnerOf, type FinishedBout, type Pair } from './steps';
+import { canPlay, winnerFirst, winnerOf, type FinishedBout, type Pair } from './steps';
 
 export type Story =
   | { kind: 'comeback'; from: Pair; to: Pair; unit: 'points' | 'rounds' | 'duels' }
   | { kind: 'lastHit' }
   | { kind: 'leadChanges'; count: number }
   | { kind: 'aheadFromStart' };
-
-/** The winner's number first. In a draw red's, the side the page draws first (1962). */
-const winnerFirst =
-  (bout: FinishedBout) =>
-  ({ red, blue }: { red: number; blue: number }): Pair =>
-    winnerOf(bout) === 'blue' ? [blue, red] : [red, blue];
 
 const behind = ([own, other]: Pair): number => other - own;
 
@@ -67,9 +61,8 @@ export function storyOf(bout: FinishedBout, rounds: readonly FoughtRound[]): Sto
   if (!winnerOf(bout) || !canPlay(bout, rounds)) return null;
   const inRounds = runsRounds(bout.plan);
   const line = rounds[0]!.series;
-  const scores = (inRounds ? rounds.map(({ winsAfter }) => winsAfter) : line.points).map(
-    winnerFirst(bout),
-  );
+  const boards = inRounds ? rounds.map(({ winsAfter }) => winsAfter) : line.points;
+  const scores = boards.map((board) => winnerFirst(bout, board));
   const to = scores.at(-1)!;
   // A winner on the lower or the same score has no story, nor has a bout whose loser has nothing (1959):
   // cards can put a score below 0.
@@ -125,7 +118,7 @@ export function pictureOf(
   if (!runsRounds(bout.plan)) return { ...told, line: last.series, rows: [] };
   // The last round's line, when the winner won it (1961) and its line shows it: a duel lost by a ruling
   // keeps its own points, and one that nobody fought has none.
-  const ends = rounds.map(({ series }) => winnerFirst(bout)(series.points.at(-1)!));
+  const ends = rounds.map(({ series }) => winnerFirst(bout, series.points.at(-1)!));
   const winner = winnerOf(bout);
   const shown = winner && last.closed?.winnerColor === winner && behind(ends.at(-1)!) < 0;
   return shown ? { ...told, line: last.series, rows: [] } : { ...told, line: null, rows: ends };

@@ -9,7 +9,7 @@ import { boutName, type Translator } from '@myclash/ui';
 import { faceOf, type CardFace, type CardWords } from '../picture/card-face';
 import { roundOf } from '../round-of';
 import type { FoughtRound } from './bout-rounds';
-import { winnerOf, type FinishedBout, type Pair } from './steps';
+import { winnerFirst, winnerOf, type FinishedBout, type Pair } from './steps';
 import {
   pictureOf,
   printedResultOf,
@@ -39,10 +39,6 @@ interface Words {
 
 /** The dash stands between the two numbers, so a score under zero has a minus. */
 const scoreOf = (pair: Pair) => pair.map((one) => String(one).replace('-', '−')).join('–');
-
-/** Two values of a bout, the winner's first. */
-const pairOf = <Value>(bout: FinishedBout, { red, blue }: { red: Value; blue: Value }) =>
-  winnerOf(bout) === 'blue' ? ([blue, red] as const) : ([red, blue] as const);
 
 function sentenceOf(story: Story, { say }: Words): string {
   if (story.kind === 'lastHit') return say('replay.story.lastHit');
@@ -87,12 +83,12 @@ function saidOf(
   const { say } = words;
   const { plan } = bout;
   const inRounds = runsRounds(plan);
-  const score = pairOf(bout, printedResultOf(bout));
+  const score = winnerFirst(bout, printedResultOf(bout));
 
   let lineName = '';
   if (inRounds && line) {
     const round = roundNameOf(rounds.at(-1)!.round, plan, words);
-    const end = pairOf(bout, line.points.at(-1)!);
+    const end = winnerFirst(bout, line.points.at(-1)!);
     lineName = say('replay.roundScore', { round, score: scoreOf(end) });
   }
   if (story) {
@@ -134,8 +130,8 @@ export function boutFaceOf(
   if (!picture) return null;
   const { kind, line, rows } = picture;
   const words: Words = { say, t };
-  const [first, second] = pairOf(bout, names);
-  const points = line?.points.map((point) => pairOf(bout, point));
+  const [first, second] = winnerFirst(bout, names);
+  const points = line?.points.map((point) => winnerFirst(bout, point));
   const drawn = points && {
     hers: points.map(([own]) => own),
     other: points.map(([, other]) => other),

@@ -124,7 +124,7 @@ describe('while it plays', () => {
     expect(picture()).toEqual(['1–2', '1–2', '3']);
     await wait(BEAT * 3);
     expect(button('Lecture')).toBeDefined();
-    expect(page().textContent).toContain('Fin de la relecture : Léa Fontaine 3, Marc Petit 2');
+    expect(page().textContent).toContain('Fin du replay : Léa Fontaine 3, Marc Petit 2');
   });
 });
 

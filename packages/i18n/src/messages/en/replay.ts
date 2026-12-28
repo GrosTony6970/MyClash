@@ -1,7 +1,7 @@
 import type { MessageTree } from '../../message-tree.js';
 
 /**
- * The words of a finished bout that plays again, and of its picture (rulings 1950 to 1971). The late part of the bout's public page
+ * The words of a finished bout that plays again, and of its picture (rulings 1950 to 1983). The late part of the bout's public page
  * alone loads them: they are not in `surfaces/public.ts`, whose words are in every page of the public site.
  */
 export const replay = {

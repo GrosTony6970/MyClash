@@ -307,7 +307,7 @@ test('a screen reader: the line’s sentence is silent while it plays, and the a
 
 for (const [locale, word, end] of [
   ['en', 'Play', 'End of the replay: Léa Fontaine 7, Marc Petit 6'],
-  ['fr', 'Lecture', 'Fin de la relecture : Léa Fontaine 7, Marc Petit 6'],
+  ['fr', 'Lecture', 'Fin du replay : Léa Fontaine 7, Marc Petit 6'],
 ] as const)
   test(`${locale}: Play is in the page that the server sends, and the browser draws the same`, async ({
     page,

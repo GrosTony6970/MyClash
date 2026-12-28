@@ -1,14 +1,15 @@
 import type { DeepString } from '../../message-tree.js';
 import type { replay as enReplay } from '../en/replay.js';
 
+// The late part of a finished bout's page alone loads these words (rulings 1950 to 1983), as the English file says.
 // Locked to EN's exact shape: a missing or extra key is a tsc error here.
 export const replay = {
   play: 'Lecture',
   pause: 'Pause',
   backToResult: 'Revenir au résultat',
-  ended: 'Fin de la relecture : {red} {redScore}, {blue} {blueScore}',
-  endedInRounds: 'Fin de la relecture : {red} {redScore}, {blue} {blueScore} en manches',
-  endedInDuels: 'Fin de la relecture : {red} {redScore}, {blue} {blueScore} en duels',
+  ended: 'Fin du replay : {red} {redScore}, {blue} {blueScore}',
+  endedInRounds: 'Fin du replay : {red} {redScore}, {blue} {blueScore} en manches',
+  endedInDuels: 'Fin du replay : {red} {redScore}, {blue} {blueScore} en duels',
   emptyRound: 'Cette manche ne compte aucun échange.',
   emptyDuel: 'Ce duel ne compte aucun échange.',
   sharePicture: 'Partager l’image',
