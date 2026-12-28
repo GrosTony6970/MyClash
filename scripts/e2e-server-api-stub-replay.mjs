@@ -4,6 +4,7 @@
  *
  * `bout-comeback`: Léa Fontaine is 1–5 down after four hits, and beats Marc Petit 7–6. One round, with
  * the time of each hit; hit 7 is a double.
+ * `bout-given-up`: the first three hits of the same bout, and then Marc Petit gives up: it does not play.
  * `bout-best-of-3`: Léa Fontaine beats Marc Petit 2–1 in rounds, in the Pools. Their hits are numbered
  * 1 to 9, round 2 is the hits 4 and 5, and hit 7 is a double.
  * `bout-of-duels`: Les Cèdres and Les Cygnes noirs win a duel each of two, and Les Cèdres the extra one.
@@ -99,7 +100,9 @@ export const REPLAY_BOUTS = {
     summary: {
       roundCode: 'LSW-SF1',
       phaseType: 'single_elim',
-      matchLabel: 'SF1',
+      matchLabel: '1',
+      roundToken: 'SF',
+      weapon: 'Longsword',
       matchFormat: { ...matchFormat, pointCap: 7, bestOf: ONE },
     },
     exchanges: timedHits(
@@ -114,6 +117,12 @@ export const REPLAY_BOUTS = {
       ['B', 1, 131],
       ['R', 2, 161],
     ),
+  },
+  'bout-given-up': {
+    names: ['Léa Fontaine', 'Marc Petit'],
+    row: { red_score: 2, blue_score: 1, current_round: 1, end_reason: 'forfeit' },
+    summary: { phaseType: 'pool', matchLabel: '1', poolName: 'Pool 3', weapon: 'Longsword' },
+    exchanges: timedHits(['R', 1, 9], ['B', 1, 21], ['R', 1, 34]),
   },
   'bout-best-of-3': {
     names: ['Léa Fontaine', 'Marc Petit'],

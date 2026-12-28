@@ -69,7 +69,7 @@ const SEED: Record<string, TableSeed> = {
     ],
   },
   pools: { rows: [{ id: 'p2', sort_order: 1 }] },
-  events: { rows: [{ id: 'event-1', timezone: 'Europe/Lisbon' }] },
+  events: { rows: [{ id: 'event-1', name: 'Open des Deux Rives', timezone: 'Europe/Lisbon' }] },
   matches: {
     rows: [
       {

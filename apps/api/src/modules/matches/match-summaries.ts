@@ -18,10 +18,10 @@ import { bracketToken } from '@myclash/types';
 import { seatWeaponsField } from '@myclash/types/seat-weapons';
 import { getEffectiveBestOf, normalizeMatchFormatConfig } from '@myclash/rulesets';
 import type { Ruleset } from '@myclash/rulesets';
-import { isOver } from '../../common/live-status';
 import { asRow, boutEngineOf } from './bout-rules';
 import type { RulesetResolver } from './ruleset-resolver.service';
 import { scoredMatchFormat } from './scored-match-format';
+import { summaryEventOf } from './summary-event';
 import { summaryPhaseOf } from './summary-phase';
 import { summaryTeams, teamLinksOf, type SummaryTeams } from './summary-teams';
 import { buildRoundCode, bracketCodeConfig } from './round-code.helper';
@@ -165,7 +165,7 @@ async function contextOf(
       byId('pools', 'id, sort_order'),
       views.map((row) => row.pool_id),
     ),
-    events: await rowsById(db, byId('events', 'id, timezone, status'), eventIds),
+    events: await rowsById(db, byId('events', 'id, name, timezone, status'), eventIds),
     lices: await rowsById(
       db,
       byId('lices', 'id, name'),
@@ -214,7 +214,6 @@ function summaryOf(row: ViewRow, context: SummaryContext) {
   const tournament = context.tournaments.get(row.tournament_id);
   const weapon = (tournament?.['weapon'] as string | null | undefined) ?? null;
   const bout = context.bouts.get(row.match_id);
-  const event = context.events.get(row.event_id);
   // The format the bout is fought under: its copy's, not its Tournament's of now (ruling E: the
   // public bout page shows the bout's copy).
   const matchFormat = boutMatchFormat(row.match_id, bout, context.rulesets.get(row.match_id));
@@ -240,10 +239,7 @@ function summaryOf(row: ViewRow, context: SummaryContext) {
     blueName: row.blue_name ?? '',
     blueClub: row.blue_club ?? null,
     ...teamLooksOf(row, bout, tournament),
-    // The venue's wall clock, for the public match view's times.
-    eventTimezone: (event?.['timezone'] as string | null | undefined) ?? 'Europe/Paris',
-    // The Event's results are frozen: the pad's protest button goes off (the server refuses too).
-    eventOver: isOver(event?.['status']),
+    ...summaryEventOf(context.events.get(row.event_id)),
     referees,
     weapon: weapon ?? '',
     // For the pad opened straight on a bout: which scoring config to read, and

@@ -27,7 +27,6 @@ describe('matchSummaries', () => {
   it('names a Pool bout on a piste, with its rounds and its referee', async () => {
     const { summaries } = await read();
     const { matchFormat, ...rest } = summaries.get('pool')!;
-
     expect(rest).toEqual({
       matchLabel: 'L1-P1-M3',
       roundCode: 'LSW-P2-M3',
@@ -48,6 +47,7 @@ describe('matchSummaries', () => {
       blueTeamSlug: null,
       tournamentSlug: 'open-longsword',
       blindLineUp: false,
+      eventName: 'Open des Deux Rives',
       eventTimezone: 'Europe/Lisbon',
       referees: ['Rita Ref'],
       weapon: 'longsword',
@@ -227,7 +227,7 @@ describe('matchSummaries', () => {
     ]);
     expect(selectsFor(from, 'phases')).toEqual(['id, config_json']);
     expect(selectsFor(from, 'pools')).toEqual(['id, sort_order']);
-    expect(selectsFor(from, 'events')).toEqual(['id, timezone, status']);
+    expect(selectsFor(from, 'events')).toEqual(['id, name, timezone, status']);
     expect(selectsFor(from, 'lices')).toEqual(['id, name']);
   });
 

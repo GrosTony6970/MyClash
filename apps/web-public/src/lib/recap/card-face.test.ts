@@ -53,6 +53,7 @@ describe('the cover', () => {
     expect(others).toHaveLength(1);
     expect(cover).toEqual({
       ground: 'red',
+      score: '',
       kicker: 'Open des Deux Rives\n12–13 December 2026',
       big: '',
       suffix: '',

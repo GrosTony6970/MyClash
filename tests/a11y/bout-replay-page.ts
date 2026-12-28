@@ -3,10 +3,15 @@ import { expect, type Page } from '@playwright/test';
 import { stubPublicApi, waitForPageMain } from './helpers';
 import { PUBLIC } from './public-pages-stub';
 
+export { browserWith } from './recap-stub';
+
 export const PHONE = { width: 390, height: 844 };
 const BEAT = 800;
 
 export const play = (page: Page) => page.getByRole('button', { name: 'Play', exact: true });
+export const back = (page: Page) =>
+  page.getByRole('button', { name: 'Back to the result', exact: true });
+export const pictureButton = (page: Page) => page.getByTestId('share-picture');
 export const pause = (page: Page) => page.getByRole('button', { name: 'Pause', exact: true });
 export const line = (page: Page) => page.getByRole('img', { name: /^Running score of/u });
 export const hit = (page: Page, number: number) =>

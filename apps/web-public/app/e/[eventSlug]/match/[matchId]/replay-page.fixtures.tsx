@@ -1,4 +1,4 @@
-import { act } from 'react';
+import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { DEFAULT_MATCH_FORMAT_CONFIG } from '@myclash/types';
@@ -43,6 +43,7 @@ export const ROW: Record<string, unknown> = {
 export const SUMMARY: MatchSummary = {
   roundCode: 'LSW-SF1',
   matchLabel: 'SF1',
+  eventName: 'Open des Deux Rives',
   redName: 'Léa Fontaine',
   blueName: 'Marc Petit',
   redClub: null,
@@ -112,9 +113,10 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-/** The late part is a module of its own: it lands a moment after the page. */
+/** The late part is a module of its own, and so are the tools that draw: they land a moment after the page. */
 export async function settle() {
   await act(async () => void (await import('./finished-bout')));
+  await act(async () => void (await import('../../../../../src/lib/picture/card-picture')));
   await act(async () => void (await vi.advanceTimersByTimeAsync(0)));
 }
 
@@ -126,29 +128,35 @@ export async function open(
 ) {
   world.row = { ...ROW, ...row };
   world.exchanges = exchanges;
-  await act(async () =>
-    root.render(
-      <I18nProvider locale={locale}>
-        <MatchLiveView
-          matchId="m-1"
-          eventSlug="test-event"
-          initialMatch={mapMatchRow(world.row)}
-          initialScorers={null}
-          initialSummary={summary}
-          initialExchanges={exchanges}
-          initialPenalties={[]}
-          initialProtests={[]}
-          initialLineups={[]}
-          initialHeadToHead={null}
-          backHref="/e/test-event/home"
-          backLabelKey="publicApp.tournament.backToEventHome"
-          sharePath="/e/test-event/match/m-1"
-        />
-      </I18nProvider>,
-    ),
+  draw = (locale) => (
+    <I18nProvider locale={locale}>
+      <MatchLiveView
+        matchId="m-1"
+        eventSlug="test-event"
+        initialMatch={mapMatchRow(world.row)}
+        initialScorers={null}
+        initialSummary={summary}
+        initialExchanges={exchanges}
+        initialPenalties={[]}
+        initialProtests={[]}
+        initialLineups={[]}
+        initialHeadToHead={null}
+        backHref="/e/test-event/home"
+        backLabelKey="publicApp.tournament.backToEventHome"
+        sharePath="/e/test-event/match/m-1"
+      />
+    </I18nProvider>
   );
+  await redraw(locale);
   await settle();
 }
+
+let draw: (locale: 'en' | 'fr') => ReactNode;
+/** The same page in another language, as the menu of the header does it; null: the page is left. */
+export const redraw = async (locale: 'en' | 'fr' | null) => {
+  await act(async () => root.render(locale && draw(locale)));
+  await act(async () => void (await vi.advanceTimersByTimeAsync(0)));
+};
 
 export async function wait(ms: number) {
   for (let left = ms; left > 0; left -= 100)

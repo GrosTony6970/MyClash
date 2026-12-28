@@ -235,6 +235,7 @@ function boutSummary(id) {
   const [redName, blueName] = BOUTS[id].names;
   return {
     roundCode: 'LSW-P1-M03',
+    eventName: 'Open de Lyon',
     redName,
     blueName,
     redClub: null,

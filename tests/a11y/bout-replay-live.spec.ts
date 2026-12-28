@@ -13,12 +13,20 @@ const play = (page: Page) => page.getByRole('button', { name: 'Play', exact: tru
 const numerals = (page: Page) => page.locator('main .motion-numeral');
 const rows = (page: Page) => page.locator('li[data-event-number]');
 
-/** The scripts that the page asks for from now on, those that hold the words of the late part marked. */
+/** What only the tools that draw a picture ask of a canvas. */
+const DRAWING = '.toBlob(';
+
+/** The scripts that the page asks for from now on: those that hold the words of the late part, or draw a picture. */
 function scriptsOf(page: Page) {
-  const bodies: Promise<{ late: boolean }>[] = [];
+  const bodies: Promise<{ late: boolean; draws: boolean }>[] = [];
   page.on('response', (response: Response) => {
     if (response.request().resourceType() !== 'script') return;
-    bodies.push(response.text().then((body) => ({ late: body.includes(LATE_WORDS) })));
+    bodies.push(
+      response.text().then((body) => ({
+        late: body.includes(LATE_WORDS),
+        draws: body.includes(DRAWING),
+      })),
+    );
   });
   return () => Promise.all(bodies);
 }
@@ -47,6 +55,7 @@ test('a finished bout asks for the late part; a bout in play asks for none of it
     await one.goto(`${PUBLIC}/e/test-event/match/${id}`);
     await waitForPageMain(one);
     await one.waitForLoadState('load');
+    await one.mouse.wheel(0, 2_000);
     await one.waitForTimeout(1_500);
     return { one, asked: await scripts() };
   };
@@ -54,10 +63,13 @@ test('a finished bout asks for the late part; a bout in play asks for none of it
   const over = await open('bout-comeback');
   await expect(play(over.one)).toBeVisible();
   expect(over.asked.filter(({ late }) => late).length).toBeGreaterThan(0);
+  expect(over.asked.filter(({ draws }) => draws).length).toBeGreaterThan(0);
+  // The page needs no tool that draws to show Play: they are a file of their own.
+  expect(over.asked.filter(({ late, draws }) => late && draws)).toEqual([]);
 
   const live = await open('bout-in-play');
   expect(live.asked.length).toBeGreaterThan(5);
-  expect(live.asked.filter(({ late }) => late)).toEqual([]);
+  expect(live.asked.filter(({ late, draws }) => late || draws)).toEqual([]);
   await expect(play(live.one)).toHaveCount(0);
 });
 

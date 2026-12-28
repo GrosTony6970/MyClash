@@ -9,7 +9,8 @@ import { ShareCard } from './ShareCard';
 const share = vi.hoisted(() => vi.fn(async (_file: File) => 'shared' as const));
 vi.mock('@/lib/picture/share-picture', () => ({
   browserDoors: () => ({}),
-  canSharePicture: () => true,
+  sharesPictures: () => true,
+  SAYS_FOR_MS: {},
   sharePicture: share,
 }));
 

@@ -1,5 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
-import { canSharePicture, sharePicture, type PictureDoors } from './share-picture';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { canSharePicture, sharePicture, sharesPictures, type PictureDoors } from './share-picture';
 
 const CARD = new File(['a card'], 'myclash-recap-2.png', { type: 'image/png' });
 
@@ -59,6 +59,20 @@ describe('a browser that shares no file', () => {
     const phone = doors();
     expect(canSharePicture(CARD, phone)).toBe(true);
     expect(phone.canShare.mock.calls).toEqual([[{ files: [CARD] }]]);
+  });
+});
+
+describe('before the first picture is there', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('this browser is asked about a picture all the same', () => {
+    const canShare = vi.fn(({ files }: { files: File[] }) => files[0]!.type === 'image/png');
+    vi.stubGlobal('navigator', { canShare, share: () => Promise.resolve() });
+    expect(sharesPictures()).toBe(true);
+    expect(sharesPictures(CARD)).toBe(true);
+    expect(canShare.mock.lastCall![0].files).toEqual([CARD]);
+    vi.stubGlobal('navigator', { canShare });
+    expect(sharesPictures()).toBe(false);
   });
 });
 

@@ -7,14 +7,17 @@ import { createTranslator } from '@myclash/i18n/runtime';
 import { useI18n } from '@myclash/next-i18n/client';
 import { runsRounds } from '@myclash/types';
 import { Button, type Translator } from '@myclash/ui';
+import type { CardFace } from '@/lib/picture/card-face';
 import type { FoughtRound } from '@/lib/replay/bout-rounds';
+import { boutFaceOf } from '@/lib/replay/bout-face';
 import { replayStepsOf } from '@/lib/replay/steps';
 import { useReplay, type Replay, type Shown } from '@/lib/replay/use-replay';
 import { summaryPlanOf, type MatchRow, type MatchSummary } from './match-row';
+import { PictureButton } from './picture-button';
 
 /**
  * The part of a bout's page that loads late, and only for a finished bout (ruling 1969): the buttons under
- * the line, the clock of the replay, and their words. A live bout's page asks for no file of it.
+ * the line, the clock of the replay, the picture, and their words. A live bout's page asks for no file of it.
  */
 
 /** This part alone loads them: they are not in the words of every page. */
@@ -26,9 +29,11 @@ export type ReplayControls = Pick<Replay, 'jumpTo'>;
 export interface FinishedBoutProps {
   match: MatchRow;
   summary: MatchSummary;
+  /** Their hits stand in their place (ruling 1970). */
   rounds: readonly FoughtRound[];
   /** The round that is drawn has no hit, so no line: this part says so in its place. */
   empty: boolean;
+  /** As the page prints them, with other words for a name that it could not read. */
   redName: string;
   blueName: string;
   /** What the bout is: another one stops the replay (`useShownStep`). Null: it is not public. */
@@ -37,7 +42,7 @@ export interface FinishedBoutProps {
   controls: Ref<ReplayControls>;
 }
 
-/** Under the line of a finished bout: Play, and a place beside it. */
+/** Under the line of a finished bout: Play, and beside it the picture. */
 export function FinishedBout({
   match,
   summary,
@@ -49,12 +54,14 @@ export function FinishedBout({
   onShow,
   controls,
 }: FinishedBoutProps) {
-  const { locale } = useI18n();
+  const { t, locale } = useI18n();
   const say = useMemo(() => createTranslator({ replay: WORDS[locale] }), [locale]);
-  const steps = useMemo(
-    () => replayStepsOf({ ...match, plan: summaryPlanOf(summary) }, rounds),
-    [match, summary, rounds],
-  );
+  const bout = useMemo(() => ({ ...match, plan: summaryPlanOf(summary) }), [match, summary]);
+  const steps = useMemo(() => replayStepsOf(bout, rounds), [bout, rounds]);
+  const face = useMemo(() => {
+    const names = { red: summary.redName, blue: summary.blueName };
+    return boutFaceOf(bout, rounds, names, summary, say, t);
+  }, [bout, rounds, summary, say, t]);
   // The bout whose replay has just ended: its result is said once, and never that of a corrected one.
   const [ended, setEnded] = useState<string | null>(null);
   const replay = useReplay(steps, contentKey, (shown) => {
@@ -64,12 +71,12 @@ export function FinishedBout({
   const { jumpTo } = replay;
   useImperativeHandle(controls, () => ({ jumpTo }));
 
-  const line = empty && <EmptyRound say={say} duel={summaryPlanOf(summary).duels} />;
-  if (!steps) return line;
+  const line = empty && <EmptyRound say={say} duel={bout.plan.duels} />;
+  if (!steps && !face) return line;
   return (
     <>
       {line}
-      <ReplayButtons replay={replay} say={say} />
+      <Buttons replay={steps && replay} face={face} say={say} />
       <span role="status" className="sr-only">
         {ended === contentKey && resultWords(say, match, summary, redName, blueName)}
       </span>
@@ -78,40 +85,57 @@ export function FinishedBout({
 }
 
 /**
- * Play, and the way back to the result: there while a replay stands still, when the board holds a score of the
- * past over the winner's name.
+ * One row, two places, and never three. Play has the first. The second has the picture's button; while a replay stands
+ * still, when the board holds a score of the past over the winner's name, it has the way back to the result.
  *
- * Nothing moves when it comes or goes: its place is kept, the last of the row. `invisible` takes it away from the
- * keyboard and from a screen reader too. A button between the two sends it to a line of its own on a phone.
+ * A bout that does not play has the picture alone, and a bout with no picture has Play and the way back.
  */
-function ReplayButtons({ replay, say }: { replay: Replay; say: Translator }) {
-  const { playing, step, play, pause, reset } = replay;
+function Buttons({
+  replay,
+  face,
+  say,
+}: {
+  replay: Replay | null;
+  face: CardFace | null;
+  say: Translator;
+}) {
   const first = useRef<HTMLButtonElement>(null);
+  const playing = replay?.playing ?? false;
+  const stands = !!replay?.step && !playing;
   const goBack = () => {
-    reset();
+    replay?.reset();
     // This button goes away, and the keyboard must not be lost with it.
     first.current?.focus({ preventScroll: true });
   };
   return (
     <div className="mb-4 flex flex-wrap gap-3">
-      <Button
-        ref={first}
-        type="button"
-        onClick={playing ? pause : play}
-        leftIcon={<Mark playing={playing} />}
-        // One width for its two words: what stands beside it does not move.
-        className="min-h-11 min-w-28"
-      >
-        {say(playing ? 'replay.pause' : 'replay.play')}
-      </Button>
-      <Button
-        type="button"
-        variant="outline"
-        onClick={goBack}
-        className={step && !playing ? 'min-h-11' : 'invisible min-h-11'}
-      >
-        {say('replay.backToResult')}
-      </Button>
+      {replay && (
+        <Button
+          ref={first}
+          type="button"
+          onClick={playing ? replay.pause : replay.play}
+          leftIcon={<Mark playing={playing} />}
+          // One width for its two words: what stands beside it does not move.
+          className="min-h-11 min-w-28"
+        >
+          {say(playing ? 'replay.pause' : 'replay.play')}
+        </Button>
+      )}
+      {/* Both stand in one cell, as wide as the wider, and one is seen. So nothing moves when they change places.
+          `invisible` takes the other one away from the keyboard and from a screen reader too. */}
+      <div className="grid justify-items-start [&>button]:col-start-1 [&>button]:row-start-1">
+        {face && <PictureButton face={face} playing={playing} away={stands} say={say} />}
+        {replay && (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={goBack}
+            className={stands ? 'min-h-11' : 'invisible min-h-11'}
+          >
+            {say('replay.backToResult')}
+          </Button>
+        )}
+      </div>
     </div>
   );
 }

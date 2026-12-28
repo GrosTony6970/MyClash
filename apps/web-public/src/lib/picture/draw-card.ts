@@ -1,11 +1,11 @@
 /**
- * One card on a canvas of 1080 × 1350: the approved look, "the poster" (rulings 1903, 1920). One flat
- * colour, and a number that fills it. The sizes are the mockup's: 1% of the card's width is 10.8 pixels here.
+ * One card on a canvas of 1080 × 1350: the approved look, "the poster" (rulings 1903, 1920, 1952). One flat
+ * colour, and a number or a sentence that fills it. The sizes are the mockup's: 1% of the card's width is 10.8 pixels here.
  *
  * A card is built from its foot up, so that the number takes the room that the words leave. It knows no React and
  * no network, and each text goes through `fitWhole`: none leaves its box.
  */
-import type { CardFace } from './card-face';
+import type { CardFace, CardLine } from './card-face';
 import {
   BASELINE,
   fit,
@@ -94,11 +94,18 @@ const DETAIL_GAP = 20;
 /** At least this under the small line at the top. */
 const BIG_GAP = 34;
 
+/** A "g" of one line does not touch a "d" of the next. */
+const POSTER_LEADING = 1.08;
+
 /** With rows or a line under it, the number and its sentence are smaller. */
 const TIGHT = { big: 410, sentence: 82 };
 const ROW_HEIGHT = 104;
 const FOUR_ROWS_HEIGHT = 88;
+const MORE_ROWS_HEIGHT = 64;
 const LINE_HEIGHT = 270;
+/** The widths of the two lines, and the one of both when nobody won. */
+const LINE = { hers: 15, other: 8, even: 12 };
+const DOT = 17;
 /** The other side's line is fainter than hers, and still seen. */
 export const OTHER_LINE_ALPHA = 0.6;
 
@@ -208,7 +215,8 @@ function fitRows(pen: Pen, rows: CardFace['rows']): { left: Fitted; right: Fitte
 }
 
 function drawRows(pen: Pen, rows: CardFace['rows'], bottom: number): number {
-  const height = rows.length > 2 ? FOUR_ROWS_HEIGHT : ROW_HEIGHT;
+  const height =
+    rows.length > 4 ? MORE_ROWS_HEIGHT : rows.length > 2 ? FOUR_ROWS_HEIGHT : ROW_HEIGHT;
   const top = bottom - rows.length * height;
   for (const [at, { left, right }] of fitRows(pen, rows).entries()) {
     const y = top + at * height;
@@ -221,19 +229,22 @@ function drawRows(pen: Pen, rows: CardFace['rows'], bottom: number): number {
   return top;
 }
 
-/** Her score and the other one, a step at each event, hers on top and with a dot at its end. */
-function drawLine({ ctx }: Pen, { hers, other }: NonNullable<CardFace['line']>, bottom: number) {
-  const dot = 17;
-  const top = bottom - LINE_HEIGHT;
+/**
+ * Her score and the other one, a step at each event, hers on top and with a dot at its end. A score that never
+ * moves (a bout of doubles) is a flat line, and takes no more room than its dot.
+ */
+function drawLine({ ctx }: Pen, { hers, other, even }: CardLine, bottom: number) {
   const [low, high] = [Math.min(...hers, ...other), Math.max(...hers, ...other)];
-  const x = (at: number) => EDGE + (at * (INNER - 2 * dot)) / (hers.length - 1);
+  const height = high === low ? 2 * DOT : LINE_HEIGHT;
+  const top = bottom - height;
+  const x = (at: number) => EDGE + (at * (INNER - 2 * DOT)) / (hers.length - 1);
   const y = (score: number) =>
-    bottom - dot - ((score - low) * (LINE_HEIGHT - 2 * dot)) / (high - low);
+    bottom - DOT - ((score - low) * (height - 2 * DOT)) / (high - low || 1);
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
   for (const { scores, width, alpha } of [
-    { scores: other, width: 8, alpha: OTHER_LINE_ALPHA },
-    { scores: hers, width: 15, alpha: 1 },
+    { scores: other, width: even ? LINE.even : LINE.other, alpha: OTHER_LINE_ALPHA },
+    { scores: hers, width: even ? LINE.even : LINE.hers, alpha: 1 },
   ]) {
     ctx.globalAlpha = alpha;
     ctx.lineWidth = width;
@@ -246,7 +257,7 @@ function drawLine({ ctx }: Pen, { hers, other }: NonNullable<CardFace['line']>, 
     ctx.stroke();
   }
   ctx.beginPath();
-  ctx.arc(x(hers.length - 1), y(hers.at(-1) ?? low), dot, 0, 2 * Math.PI);
+  ctx.arc(x(hers.length - 1), y(hers.at(-1) ?? low), DOT, 0, 2 * Math.PI);
   ctx.fill();
   return top;
 }
@@ -289,8 +300,25 @@ function drawBig(pen: Pen, { big, suffix }: CardFace, most: number, top: number,
     write(pen, text, () => BIG_EDGE + start, y + drop);
 }
 
+/** A sentence with lines of its own, all in one size: as large as the longest of them and the room let it be. */
+function fitPoster(pen: Pen, sentence: string, room: number): Fitted {
+  const lines = sentence.split('\n');
+  const size = Math.min(TYPES.headline.size, room / (lines.length * POSTER_LEADING));
+  const type: TextType = { ...TYPES.headline, lines: 1, size, leading: POSTER_LEADING };
+  return { lines, type, size: Math.min(...lines.map((line) => fit(pen, type, line, INNER).size)) };
+}
+
+function fitSentence(pen: Pen, face: CardFace, tight: boolean, room: number): Fitted {
+  const { big, sentence, wholeSentence } = face;
+  if (sentence.includes('\n')) return fitPoster(pen, sentence, room);
+  const numbered = tight ? { ...TYPES.sentence, size: TIGHT.sentence } : TYPES.sentence;
+  const type: TextType = big ? numbered : TYPES.headline;
+  const leasts = wholeSentence ? ([...type.leasts, 48, 40] as const) : type.leasts;
+  return fit(pen, { ...type, leasts }, sentence, INNER);
+}
+
 function drawNumberCard(pen: Pen, face: CardFace, top: number, bottom: number) {
-  const { rows, line, big } = face;
+  const { rows, line, big, score } = face;
   let y = bottom - REST;
   const tight = rows.length > 0 || line !== null;
   if (line) y = drawLine(pen, line, y) - GAP;
@@ -302,20 +330,25 @@ function drawNumberCard(pen: Pen, face: CardFace, top: number, bottom: number) {
     write(pen, detail, fromLeft, y);
     y -= DETAIL_GAP;
   }
-  const numbered = tight ? { ...TYPES.sentence, size: TIGHT.sentence } : TYPES.sentence;
-  const sentence = fit(pen, big ? numbered : TYPES.headline, face.sentence, INNER);
+  if (score) {
+    const under = fit(pen, TYPES.sentence, score, INNER);
+    y -= heightOf(under);
+    write(pen, under, fromLeft, y);
+    y -= DETAIL_GAP;
+  }
+  const sentence = fitSentence(pen, face, tight, y - top - BIG_GAP);
   y -= heightOf(sentence);
   write(pen, sentence, fromLeft, y);
   if (big) drawBig(pen, face, tight ? TIGHT.big : TYPES.big.size, top + BIG_GAP, y - GAP);
 }
 
-/** `portrait`: the photo, or the initials that stand there without one. Only the cover draws it. */
+/** `portrait`: the photo, or the initials that stand there without one. Only the cover of a recap draws it. */
 export function drawCard(
   ctx: CanvasRenderingContext2D,
   face: CardFace,
   inks: CardInks,
   faces: { display: string; body: string },
-  portrait: HTMLImageElement | string,
+  portrait: HTMLImageElement | string = '',
 ): PlacedText[] {
   const pen: Pen = { ctx, fonts: faces, placed: [] };
   const { fill, ink } = GROUND_INKS[face.ground];

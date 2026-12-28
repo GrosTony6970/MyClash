@@ -67,6 +67,11 @@ export interface MatchSummary {
   roundCode: string;
   /** The stored label (`L1-P1-M01`, `Final`): never shown; the plan reads the Final's count by it. */
   matchLabel: string;
+  /** Where it was fought, for the bout's picture: the round's own token, the Pool, the weapon, the Event. An older API sends less. */
+  roundToken?: string | null;
+  poolName?: string;
+  weapon?: string;
+  eventName?: string;
   redName: string;
   blueName: string;
   redClub: string | null;

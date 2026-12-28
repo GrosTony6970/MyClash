@@ -1,43 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { RecapCard } from '@myclash/types/recap';
 import type { CardFace } from './card-face';
-import type { PlacedText } from './card-pen';
-import { drawCard, type CardInks } from './draw-card';
+import { EDGE, FACES, HEIGHT, INKS, recorder, RIGHT, touching, WIDTH } from './canvas.fixtures';
+import { drawCard } from './draw-card';
 import { bestWin, EVERY_CARD, faceOf, facesIn, place, recapOf } from '../recap/recap.fixtures';
-
-const INKS: CardInks = {
-  accent: 'the accent',
-  accentForeground: 'the ink on the accent',
-  foreground: 'the foreground',
-  background: 'the background',
-  gold: 'the gold',
-};
-const FACES = { display: 'Display, system-ui', body: 'Body, system-ui' };
-const [WIDTH, HEIGHT, EDGE] = [1080, 1350, 64];
-/** Where every text ends at the latest. On the left the number alone hangs out, to `EDGE`. */
-const RIGHT = WIDTH - 86;
-
-type Call = { does: string; fill: string; font: string; args: unknown[] };
-
-/** A context that notes each call with the ink and the type of that moment. A letter is `em` as wide as its type. */
-function recorder(em = 0.55) {
-  const calls: Call[] = [];
-  const state = { fillStyle: '', font: '', letterSpacing: '0px' };
-  // A text is set in a third of its size, and enlarged.
-  const sizeNow = () => Number(/([\d.]+)px/.exec(state.font)?.[1]);
-  const widthOf = (text: string) =>
-    [...text].length * (em * sizeNow() + Number.parseFloat(state.letterSpacing));
-  const ctx = new Proxy(state, {
-    get: (target, name: string) => {
-      if (name === 'measureText') return (text: string) => ({ width: widthOf(text) });
-      if (name in target) return target[name as keyof typeof state];
-      return (...args: unknown[]) =>
-        calls.push({ does: name, fill: state.fillStyle, font: state.font, args });
-    },
-  }) as unknown as CanvasRenderingContext2D;
-  const named = (does: string) => calls.filter((call) => call.does === does);
-  return { ctx, calls, named };
-}
 
 const LONG_NAME = 'Maximilienne-Alexandrine Papadopoulou-Montgomery de la Tour V'.slice(0, 60);
 const LONG_EVENT =
@@ -111,12 +77,6 @@ const cases = (['en', 'fr'] as const).flatMap((locale) =>
   ),
 );
 
-const overlap = (one: PlacedText, other: PlacedText) =>
-  one.x < other.x + other.width &&
-  other.x < one.x + one.width &&
-  one.y < other.y + other.height &&
-  other.y < one.y + one.height;
-
 describe('a card drawn on a canvas', () => {
   // The two faces of the site are 0.5 to 0.6 of their type wide: 0.62 is wider than any real text.
   it.each(cases)('keeps every text inside its frame, and apart: %s', (_name, face) => {
@@ -130,10 +90,7 @@ describe('a card drawn on a canvas', () => {
       expect(x + width, text).toBeLessThanOrEqual(RIGHT);
       expect(y + height, text).toBeLessThanOrEqual(HEIGHT - EDGE);
     }
-    const touching = placed.flatMap((one, at) =>
-      placed.slice(at + 1).flatMap((other) => (overlap(one, other) ? [[one, other]] : [])),
-    );
-    expect(touching).toEqual([]);
+    expect(touching(placed)).toEqual([]);
   });
 
   it.each(cases)('draws each word it says that it placed: %s', (_name, face) => {

@@ -112,7 +112,7 @@ interface Story {
 }
 
 /** Records what the page shares, and the addresses of its pictures that it gives back. */
-async function browserWith(page: Page, window: ShareWindow) {
+export async function browserWith(page: Page, window: ShareWindow) {
   await page.addInitScript((does) => {
     const seen = { shared: [] as ShareData[], made: [] as string[], revoked: [] as string[] };
     Object.assign(globalThis, { seen });

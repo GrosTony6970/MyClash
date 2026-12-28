@@ -1,16 +1,19 @@
 /**
- * A replay that stands still: the board holds a score of the past, and a second button brings the result
- * back. The page is drawn on the SERVER (`scripts/e2e-server-api-stub-replay.mjs`).
+ * A replay that stands still: the board holds a score of the past, and a button brings the result back. It takes the
+ * place of the picture's button meanwhile, so the row holds two and never three. The page is drawn on the SERVER (`scripts/e2e-server-api-stub-replay.mjs`).
  */
 import { expect, test, type Page } from '@playwright/test';
 import {
+  back,
   beats,
+  browserWith,
   line,
   openBout,
   openOnClock,
   pause,
   PHONE,
   picture,
+  pictureButton,
   play,
 } from './bout-replay-page';
 import { expectNoCriticalAxeViolations, stubPublicApi, waitForPageMain } from './helpers';
@@ -25,7 +28,6 @@ const WORDS = {
     picture: 'Enregistrer l’image',
   },
 } as const;
-const back = (page: Page) => page.getByRole('button', { name: 'Back to the result', exact: true });
 
 /** The top of what stands around the buttons, the page's height and its scroll. */
 const places = (page: Page) =>
@@ -44,7 +46,7 @@ const places = (page: Page) =>
 
 for (const locale of ['en', 'fr'] as const)
   for (const width of [390, 1280])
-    test(`${locale}, ${width} px: it comes and goes, and nothing moves, beside a third button too`, async ({
+    test(`${locale}, ${width} px: it takes the place of the picture’s button and gives it back, in one row, and nothing moves`, async ({
       page,
       context,
     }) => {
@@ -52,42 +54,42 @@ for (const locale of ['en', 'fr'] as const)
       const button = (name: string) => page.getByRole('button', { name, exact: true });
       await context.addCookies([{ name: 'mc_locale', value: locale, url: PUBLIC }]);
       await page.setViewportSize({ width, height: 844 });
+      // "Save the picture": the longest words of that button.
+      await browserWith(page, 'none');
       await stubPublicApi(page);
       await page.goto(`${PUBLIC}/e/test-event/match/bout-comeback`);
       await waitForPageMain(page);
-      await expect(button(words.play)).toBeVisible();
+      await button(words.play).scrollIntoViewIfNeeded();
+      await expect(button(words.picture)).toBeEnabled({ timeout: 20_000 });
 
-      const comesAndGoes = async () => {
-        await button(words.play).scrollIntoViewIfNeeded();
-        const still = await places(page);
-        const first = (await button(words.play).boundingBox())!;
-        await expect(button(words.back)).toHaveCount(0);
-        await button(words.play).click();
-        await expect(button(words.back)).toHaveCount(0);
-        expect(await places(page)).toEqual(still);
-        await button(words.pause).click();
-        await expect(button(words.back)).toBeVisible();
-        expect(await places(page)).toEqual(still);
-        const own = (await button(words.back).boundingBox())!;
-        expect(Math.min(own.width, own.height)).toBeGreaterThanOrEqual(44);
-        expect(own.x + own.width).toBeLessThanOrEqual(width - 16);
-        expect(await button(words.play).boundingBox()).toEqual(first);
-        await button(words.back).click();
-        await expect(button(words.back)).toHaveCount(0);
-        expect(await places(page)).toEqual(still);
-        return { oneRow: own.y === first.y };
+      const row = async (second: string) => {
+        const [one, other] = [button(words.play).or(button(words.pause)), button(second)];
+        const [left, right] = [(await one.boundingBox())!, (await other.boundingBox())!];
+        expect(right.y).toBe(left.y);
+        expect(right.x).toBeGreaterThan(left.x + left.width);
+        expect(right.x + right.width).toBeLessThanOrEqual(width - 16);
+        expect(Math.min(right.width, right.height)).toBeGreaterThanOrEqual(44);
+        return { left, x: right.x };
       };
-      expect(await comesAndGoes()).toEqual({ oneRow: true });
+      const still = await places(page);
+      const first = await row(words.picture);
+      await expect(button(words.back)).toHaveCount(0);
 
-      // The picture's button stands between the two, with its longest words: on a phone the last one has a line
-      // of its own, and on a computer the three stand in one.
-      await button(words.play).evaluate((one, name) => {
-        const third = one.nextElementSibling!.cloneNode() as HTMLElement;
-        third.classList.remove('invisible');
-        third.textContent = name;
-        one.after(third);
-      }, words.picture);
-      expect(await comesAndGoes()).toEqual({ oneRow: width > 390 });
+      await button(words.play).click();
+      expect(await row(words.picture)).toEqual(first);
+      await expect(button(words.back)).toHaveCount(0);
+      expect(await places(page)).toEqual(still);
+
+      await button(words.pause).click();
+      expect(await row(words.back)).toEqual(first);
+      await expect(button(words.picture)).toHaveCount(0);
+      expect(await places(page)).toEqual(still);
+
+      await button(words.back).click();
+      expect(await row(words.picture)).toEqual(first);
+      await expect(button(words.back)).toHaveCount(0);
+      await expect(button(words.picture)).toBeEnabled();
+      expect(await places(page)).toEqual(still);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
         width,
       );
@@ -99,10 +101,11 @@ test('with the keyboard: it is reached after Play while it stands, and leaves th
   await page.setViewportSize(PHONE);
   await openOnClock(page, 'bout-comeback');
   const before = await picture(page);
-  // Not there: the keyboard goes from Play to the next thing of the page.
+  // Not there: the keyboard goes from Play to the picture's button.
+  await expect(pictureButton(page)).toBeEnabled({ timeout: 20_000 });
   await play(page).focus();
   await page.keyboard.press('Tab');
-  await expect(page.locator('main :focus')).toHaveCount(0);
+  await expect(pictureButton(page)).toBeFocused();
 
   await play(page).focus();
   await page.keyboard.press('Enter');

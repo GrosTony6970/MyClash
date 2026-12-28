@@ -25,6 +25,17 @@ export function canSharePicture(file: File, doors: PictureDoors): boolean {
   return doors.share !== undefined && (doors.canShare?.({ files: [file] }) ?? false);
 }
 
+/**
+ * What the button says of itself. Before the first picture is drawn it asks with an empty one, so it keeps its word
+ * when the pictures come.
+ */
+export const sharesPictures = (
+  file = new File([''], 'picture.png', { type: 'image/png' }),
+): boolean => canSharePicture(file, browserDoors());
+
+/** How long a button says what a press did. A failure stays longer: it must be read. */
+export const SAYS_FOR_MS = { saved: 2000, failed: 6000 };
+
 /** Call it in the press itself: Safari refuses a window that opens after a wait. */
 export async function sharePicture(file: File, doors: PictureDoors): Promise<SharePictureOutcome> {
   if (canSharePicture(file, doors)) {

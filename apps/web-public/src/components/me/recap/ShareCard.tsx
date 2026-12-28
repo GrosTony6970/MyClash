@@ -5,17 +5,12 @@ import { useI18n } from '@myclash/next-i18n/client';
 import { Button, type Translator } from '@myclash/ui';
 import {
   browserDoors,
-  canSharePicture,
+  SAYS_FOR_MS,
   sharePicture,
+  sharesPictures,
   type SharePictureOutcome,
 } from '@/lib/picture/share-picture';
 import { useSharePress } from '@/lib/use-share-press';
-
-/** A failure stays longer: it must be read. A share and a closed window say nothing. */
-const SHOWS_MS = { saved: 2000, failed: 6000 };
-
-/** What the browser says of a card before the first one is drawn: the button keeps its word when they come. */
-const anyCard = () => new File([''], 'card.png', { type: 'image/png' });
 
 /**
  * The card that a press is about.
@@ -61,7 +56,7 @@ export function ShareCard({
   say: Translator;
 }) {
   const { t } = useI18n();
-  const { outcome, press } = useSharePress<SharePictureOutcome>(SHOWS_MS);
+  const { outcome, press } = useSharePress<SharePictureOutcome>(SAYS_FOR_MS);
   const { take, pressEvents } = useHeldCard(inView);
 
   const share = (event: MouseEvent) => {
@@ -75,9 +70,7 @@ export function ShareCard({
       : outcome === 'failed'
         ? say('recap.page.saveFailed')
         : '';
-  const action = canSharePicture(files?.[0] ?? anyCard(), browserDoors())
-    ? t('publicApp.share.share')
-    : say('recap.page.save');
+  const action = sharesPictures(files?.[0]) ? t('publicApp.share.share') : say('recap.page.save');
 
   return (
     <>
