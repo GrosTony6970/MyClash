@@ -17,7 +17,7 @@
  */
 
 import { useI18n } from '@myclash/next-i18n/client';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { bandsOf, type SwissPlayer } from '@myclash/rules/scheduling';
 import type { SwissGrouping } from '../useSwissAdmin';
 
@@ -100,16 +100,11 @@ export function GroupingField({
 
       {grouping.kind === 'scoreBands' && (
         <div className="space-y-2">
-          <label className="block text-xs font-medium text-foreground-secondary">
-            {t('organizer.swiss.configure.boundariesLabel')}
-            <input
-              value={boundaries.join(', ')}
-              disabled={disabled}
-              onChange={(e) => onChange({ kind: 'scoreBands', boundaries: parse(e.target.value) })}
-              placeholder="0.2, 0.4, 0.6, 0.8"
-              className="mt-1 w-full rounded-md border border-border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-accent/30"
-            />
-          </label>
+          <BoundariesInput
+            boundaries={boundaries}
+            disabled={disabled}
+            onChange={(next) => onChange({ kind: 'scoreBands', boundaries: next })}
+          />
           <p className="text-xs text-muted">{t('organizer.swiss.configure.boundariesHint')}</p>
           <BandPreview bands={bands} players={players} />
         </div>
@@ -117,6 +112,40 @@ export function GroupingField({
 
       {disabled && disabledReason && <p className="text-xs text-warning">{disabledReason}</p>}
     </fieldset>
+  );
+}
+
+/**
+ * The box keeps the text as typed while it reads as the numbers in force: rewritten from them on each
+ * key, "0." became "0" and "0.25" could not be typed. Leaving the box shows the numbers that count.
+ */
+function BoundariesInput({
+  boundaries,
+  disabled,
+  onChange,
+}: {
+  boundaries: number[];
+  disabled: boolean;
+  onChange: (next: number[]) => void;
+}) {
+  const { t } = useI18n();
+  const [typed, setTyped] = useState<string | null>(null);
+  const inForce = boundaries.join(', ');
+  return (
+    <label className="block text-xs font-medium text-foreground-secondary">
+      {t('organizer.swiss.configure.boundariesLabel')}
+      <input
+        value={typed !== null && parse(typed).join(', ') === inForce ? typed : inForce}
+        disabled={disabled}
+        onChange={(e) => {
+          setTyped(e.target.value);
+          onChange(parse(e.target.value));
+        }}
+        onBlur={() => setTyped(null)}
+        placeholder="0.2, 0.4, 0.6, 0.8"
+        className="mt-1 w-full rounded-md border border-border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-accent/30"
+      />
+    </label>
   );
 }
 
@@ -162,10 +191,11 @@ function BandPreview({
   );
 }
 
-/** "0.2, 0.4" → [0.2, 0.4]. Non-numbers dropped; the API validates the rest. */
+/** "0.2, 0.4" → [0.2, 0.4]. Blanks (`Number('')` is 0) and non-numbers dropped; the API validates the rest. */
 function parse(raw: string): number[] {
   return raw
     .split(',')
-    .map((part) => Number(part.trim()))
+    .filter((part) => part.trim() !== '')
+    .map(Number)
     .filter((value) => Number.isFinite(value));
 }
