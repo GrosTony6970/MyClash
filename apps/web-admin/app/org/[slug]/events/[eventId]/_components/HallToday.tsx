@@ -37,7 +37,7 @@ export function HallToday({
   reviews: number;
 }) {
   const { t } = useI18n();
-  const { rows, progress, freshness } = useLiveBoard(eventId);
+  const { rows, progress, freshness, error } = useLiveBoard(eventId);
   const { nowMs, serverNowMs } = useSecondsClock(getPublicApiUrl());
   const stateOf = useBoardStates(rows, nowMs, serverNowMs);
   const base = `/org/${slug}/events/${eventId}`;
@@ -51,6 +51,11 @@ export function HallToday({
           {t('organizer.eventHub.hall.title')}
         </h2>
         <StaleNumbers freshness={freshness} />
+        {!rows && error && (
+          <p role="alert" className="text-sm text-danger">
+            {t('organizer.live.unread')}
+          </p>
+        )}
         {rows && (
           <SummaryStats
             rows={rows}

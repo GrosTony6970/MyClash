@@ -7,7 +7,7 @@ import { UNFOUGHT_BRACKET, bracketReads } from './page.archived.fixtures';
 import BracketPage from './page';
 
 /**
- * A click on a bout's card opens the bout's window, as its pencil does; "Score" is a link of its own
+ * A click on a bout's card, or Enter, opens the bout's window, as its pencil does; "Score" is a link of its own
  * to the scoring pad, and the window leads to the bout's page (ruling 1881).
  */
 vi.mock('next/navigation', () => ({
@@ -46,8 +46,11 @@ it('opens the window of the bout, with a link to its page, and keeps the pad one
   expect(searchParams.get('return')).toBe(window.location.href);
   expect(document.body.querySelector('[role="dialog"]')).toBeNull();
 
-  await act(async () => card.querySelector<HTMLElement>('[role="button"]')!.click());
+  // By the keyboard: the press is used up here, or it goes on into the window's first link.
+  const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+  await act(async () => card.querySelector('[role="button"]')!.dispatchEvent(enter));
   await page.settle();
+  expect(enter.defaultPrevented).toBe(true);
 
   const dialog = document.body.querySelector<HTMLElement>('[role="dialog"]')!;
   expect(links(dialog)).toEqual(['/org/org/events/ev1/matches/m1']);

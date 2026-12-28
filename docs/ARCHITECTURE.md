@@ -9076,7 +9076,7 @@ The tools take a Pool, a fighter or a referee by name, never by id (`pool`, `fig
 
 **Org AI settings** (`/org/[slug]/settings/ai`) — provider radio selector, password API key input, masked key-saved banner with date, Remove button, disabled-features amber banner when no key configured. Navigation tab added alongside "Compensation".
 
-**Event hub AI budget card** (`/org/[slug]/events/[eventId]`) — collapsible, shown only when org has AI key configured. Spend cap number input saved via `PATCH /events/:eventId`. Read-only spend meter with progress bar (cap set) or plain spend total (no cap).
+**Event settings** (`/org/[slug]/events/[eventId]#settings`, `_settings/`, ruling 1882) — every setting of the Event in one form with one Save, the AI spend cap among them when the org has an AI key, with the spend beside it. A Save sends the edited fields alone (`changesOf`), and the ticked venues as a difference over the Event's venues read at that moment. "Edit" in the Events list leads here.
 
 **Organizer AI assistant** (`/org/[slug]/events/[eventId]/ai-assistant`) - event setup assistant with persisted draft history, one draft opened by `?draft=` and shown in words, and Apply / Reject (§26.4). Existing tournament, pools, bracket, schedule, and referee pages link into it with prefilled draft type context.
 

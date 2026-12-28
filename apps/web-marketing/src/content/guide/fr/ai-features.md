@@ -59,8 +59,8 @@ lire.
 ## Les limites
 
 - **Budget mensuel** (dans **Paramètres IA**) : ce que votre organisation dépense en un mois.
-- **Plafond de dépense (EUR)** (sous **Budget IA** dans la vue d'ensemble de l'événement) : ce que
-  dépense un événement.
+- **Plafond de dépense (EUR)** (dans les **Réglages de l'événement**, sur la page de
+  l'événement) : ce que dépense un événement.
 - L'équipe MyClash peut couper l'IA pour tout le monde, et a sa propre limite mensuelle.
 
 Les limites sont vérifiées avant chaque appel : un appel peut donc les dépasser un peu.

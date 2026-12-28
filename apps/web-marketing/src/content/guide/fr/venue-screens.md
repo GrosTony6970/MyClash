@@ -37,8 +37,8 @@ côté de la télé et choisissez la lice là. Son adresse est sur **Staff évé
 
 ## Un combat sur un second écran, depuis la tablette
 
-Quand vous ouvrez la tablette de score depuis votre espace (cliquez sur un combat dans
-**Poules**, **Tableau** ou **Planning**), elle affiche **↗ Affichage externe**. Ce bouton ouvre
+Quand vous ouvrez la tablette de score depuis votre espace (cliquez sur **Marquer** sur
+un combat dans **Poules** ou **Tableau**, ou sur un combat dans **Planning**), elle affiche **↗ Affichage externe**. Ce bouton ouvre
 le tableau de score du combat dans une nouvelle fenêtre : faites-la glisser sur le second écran et
 cliquez sur **Plein écran**. Ici, **⇄ Inverser les côtés** est actif par défaut, pour un écran
 tourné vers le public. La fenêtre suit la tablette au combat suivant.

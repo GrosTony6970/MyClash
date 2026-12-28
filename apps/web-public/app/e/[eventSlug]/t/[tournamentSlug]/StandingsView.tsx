@@ -274,8 +274,9 @@ function derivationSentence(
   return t('publicApp.tournament.standings.derivationBelow', {
     name: aboveName,
     criterion,
-    mine: String(dt.mine),
-    theirs: String(dt.theirs),
+    // As the table prints them: "1.125" beside a "1.1250" read as two scores.
+    mine: column ? formatStat(column, dt.mine) : String(dt.mine),
+    theirs: column ? formatStat(column, dt.theirs) : String(dt.theirs),
   });
 }
 

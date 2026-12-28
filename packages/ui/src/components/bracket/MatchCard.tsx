@@ -200,7 +200,10 @@ export function MatchCard({
         onKeyDown={
           handleClick
             ? (e) => {
-                if (e.key === 'Enter' || e.key === ' ') handleClick();
+                if (e.key !== 'Enter' && e.key !== ' ') return;
+                // The window this opens takes the focus: the same press would go on into its first link.
+                e.preventDefault();
+                handleClick();
               }
             : undefined
         }
@@ -247,23 +250,24 @@ export function MatchCard({
           assigned-lice pill group on the left; the status pill stays right
           via justify-between. The left group (even when empty) keeps the
           status pill right-aligned when both code and lice are absent. */}
-      <div className="flex items-center justify-between px-1">
-        <div className="flex items-center gap-1">
+      <div className="flex items-center justify-between gap-1 px-1">
+        {/* One line at the narrowest card (256px): the piste's name is what gives way. */}
+        <div className="flex min-w-0 items-center gap-1">
           {roundCode && (
-            <span className="inline-flex items-center rounded-full bg-slate-900 px-2 py-0.5 font-mono text-[10px] font-medium tracking-wide text-slate-50">
+            <span className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full bg-slate-900 px-2 py-0.5 font-mono text-[10px] font-medium tracking-wide text-slate-50">
               {roundCode}
             </span>
           )}
           {slot.liceName && (
             <span
               title={t('common.bracket.lice', { name: slot.liceName })}
-              className="inline-flex items-center rounded-full border border-slate-300 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-600"
+              className="min-w-0 truncate rounded-full border border-slate-300 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-600"
             >
               {slot.liceName}
             </span>
           )}
         </div>
-        <div className="flex items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
           <span
             className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide ${pill.cls}`}
           >

@@ -35,8 +35,8 @@ piste there. Its address is on **Event Staff**, in the **Staff sign-in** panel: 
 
 ## A bout on a second screen, from the pad
 
-When you open the scoring pad from your workspace (click a bout in **Pools**, **Bracket** or
-**Schedule**), the pad shows **↗ External display**. It opens the bout's scoreboard in a new
+When you open the scoring pad from your workspace (click **Score** on a bout in **Pools** or
+**Bracket**, or a bout in **Schedule**), the pad shows **↗ External display**. It opens the bout's scoreboard in a new
 window: drag it to the second screen and click **Fullscreen**. Here **⇄ Swap sides** is on by
 default, for a screen that faces the audience. The window follows the pad to the next bout.
 

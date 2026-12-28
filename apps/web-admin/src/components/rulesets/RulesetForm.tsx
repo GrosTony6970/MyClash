@@ -13,6 +13,7 @@ import {
   type Tiebreaker,
 } from '@myclash/rulesets';
 import { HelpTooltip } from '@myclash/ui';
+import { scoreText } from '@myclash/types/score-decimals';
 import { useI18n } from '@myclash/next-i18n/client';
 import { rulesetHelp } from './rulesetHelp';
 import { rankingKeyLabel } from './ranking-key-label';
@@ -566,7 +567,7 @@ function ScorePreviewChip({ constants }: { constants: FormulaConstants }) {
       </span>
       <span>
         {t('admin.srcComponents.previewFormula', { wins, ties, losses, doubles })}{' '}
-        <span className="font-mono font-semibold text-foreground">{score.toFixed(2)}</span>{' '}
+        <span className="font-mono font-semibold text-foreground">{scoreText(score)}</span>{' '}
         {t('admin.srcComponents.previewPts')}
       </span>
     </div>

@@ -54,5 +54,8 @@ describe('the hall on the overview', () => {
       '/api/v1/events/ev1': reads['/api/v1/events/ev1'],
     });
     expect(links().map(([label]) => label)).toEqual(['Start of day', 'Open Live']);
+    expect(document.querySelector('section [role="alert"]')?.textContent).toContain(
+      'Could not load the board.',
+    );
   });
 });
