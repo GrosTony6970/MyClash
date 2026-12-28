@@ -1,7 +1,7 @@
 'use client';
 
 import type { BoardWorkshop } from '@myclash/schedule-core';
-import { formatInZone, localeToBcp47 } from '@myclash/time';
+import { formatInZone, localeToBcp47, type AppLocale } from '@myclash/time';
 import { statusLabel } from '@myclash/ui';
 import { useI18n } from '@myclash/next-i18n/client';
 import { drawerDragPayload, writeDrag, type DrawerEntry } from './workshop-drawer';
@@ -76,6 +76,15 @@ export function WorkshopDrawerList<W extends BoardWorkshop>({
   );
 }
 
+/** A session's start with its date: it may be on no day of the Event. */
+const dateAndTime = (iso: string, timezone: string, locale: AppLocale) =>
+  formatInZone(
+    iso,
+    timezone,
+    { weekday: 'short', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' },
+    localeToBcp47(locale),
+  );
+
 /** A session the board cannot draw: a drag places it, a press opens its roster. */
 function UnplacedSessionItem({
   drag,
@@ -93,14 +102,6 @@ function UnplacedSessionItem({
   cancelled: boolean;
 }) {
   const { t, locale } = useI18n();
-  const when = (iso: string) =>
-    formatInZone(
-      iso,
-      timezone,
-      // With its date: it may be on no day of the Event.
-      { weekday: 'short', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' },
-      localeToBcp47(locale),
-    );
   return (
     <div
       {...drag}
@@ -117,7 +118,9 @@ function UnplacedSessionItem({
     >
       <span className={cancelled ? 'line-through' : undefined}>
         {startsAt
-          ? t('organizer.workshopsPage.board.unplacedSession', { when: when(startsAt) })
+          ? t('organizer.workshopsPage.board.unplacedSession', {
+              when: dateAndTime(startsAt, timezone, locale),
+            })
           : t('organizer.workshopsPage.board.unplacedSessionNoTime')}
       </span>
       {cancelled && (

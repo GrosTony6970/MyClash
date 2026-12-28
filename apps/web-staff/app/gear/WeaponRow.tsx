@@ -37,15 +37,8 @@ const RESULT_OUTLINE: Record<GearResult, string> = {
   fail: 'border-danger text-danger',
 };
 
-/**
- * One weapon's state and its actions.
- *
- * An already-passed weapon collapses to its result plus a Re-check button,
- * because the common case is that there is nothing left to do — expanding three
- * buttons for every already-cleared weapon would bury the ones that still need
- * attention.
- */
-export function WeaponRow({ weapon, onRecord }: Props) {
+/** The taps of one row: what is open on it, and what came of the last one. */
+function useTaps(onRecord: Props['onRecord']) {
   const [asking, setAsking] = useState(false);
   const [recheck, setRecheck] = useState(false);
   const [answer, setAnswer] = useState<TapAnswer>({ saving: false, failure: null });
@@ -68,6 +61,20 @@ export function WeaponRow({ weapon, onRecord }: Props) {
     setAnswer({ saving: false, failure: null });
     set(open);
   };
+
+  return { asking, setAsking, recheck, setRecheck, answer, record, show };
+}
+
+/**
+ * One weapon's state and its actions.
+ *
+ * An already-passed weapon collapses to its result plus a Re-check button,
+ * because the common case is that there is nothing left to do — expanding three
+ * buttons for every already-cleared weapon would bury the ones that still need
+ * attention.
+ */
+export function WeaponRow({ weapon, onRecord }: Props) {
+  const { asking, setAsking, recheck, setRecheck, answer, record, show } = useTaps(onRecord);
 
   if (asking) {
     return (
