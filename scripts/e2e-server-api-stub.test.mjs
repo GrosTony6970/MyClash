@@ -247,6 +247,7 @@ test('a finished bout of several rounds: the hits of each round add up to its sn
   for (const [id, rounds] of [
     ['bout-best-of-3', 3],
     ['bout-of-duels', 3],
+    ['bout-of-ten-duels', 11],
   ]) {
     const bout = read(id);
     assert.equal(bout.status, 'completed');
@@ -260,9 +261,31 @@ test('a finished bout of several rounds: the hits of each round add up to its sn
     const { red_score: red, blue_score: blue } = bout;
     const last = bout.rounds_json.at(-1);
     assert.deepEqual([red, blue], [last.redScore, last.blueScore]);
+    const won = (side) => bout.rounds_json.filter((one) => one.winnerColor === side).length;
+    assert.deepEqual([won('red'), won('blue')], [bout.red_round_wins, bout.blue_round_wins]);
   }
   assert.equal(read('bout-of-duels/team-scorers').duels.length, 3);
   assert.equal(answerFor('GET', '/api/v1/matches/bout-1/team-scorers', undefined), null);
+});
+
+test('the bout that plays again goes from 1–5 to 7–6', () => {
+  const read = (path) => answerFor('GET', `/api/v1/matches/${path}`, undefined).json;
+  const { red_score: red, blue_score: blue } = read('bout-comeback');
+  const after = (count) =>
+    ['red', 'blue'].map((side) =>
+      read('bout-comeback/exchanges')
+        .slice(0, count)
+        .filter((hit) => hit.scoringSide === side)
+        .reduce((sum, hit) => sum + hit.scoreDelta, 0),
+    );
+  assert.deepEqual(
+    [after(4), after(10), [red, blue]],
+    [
+      [1, 5],
+      [7, 6],
+      [7, 6],
+    ],
+  );
 });
 
 test('a path the stub does not know has no answer', () => {

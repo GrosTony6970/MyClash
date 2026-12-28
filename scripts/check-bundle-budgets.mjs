@@ -88,8 +88,14 @@ export const budgets = [
     root: join('apps', 'web-public'),
     app: 'web-public',
     budgetBytes: 391 * 1024,
-    // The words of the recap's cards are on its own page alone (`packages/i18n/src/messages/{en,fr}/recap.ts`).
-    absent: ['so that others could fight', 'pour que les autres combattent'],
+    // The words of the recap's cards are on its own page alone, and those of a replay in the late part of a
+    // finished bout's page (`packages/i18n/src/messages/{en,fr}/{recap,replay}.ts`).
+    absent: [
+      'so that others could fight',
+      'pour que les autres combattent',
+      'This round has no exchanges.',
+      'Cette manche ne compte aucun échange.',
+    ],
   },
   // The pad's raised on 2026-10-17 (operator, "Pad budget"): 327,694 measured
   // against 320 KiB when the end decision gained its editions, the headroom

@@ -8,8 +8,8 @@
 import { runsRounds } from '@myclash/types';
 import { wasFought } from '@myclash/types/was-fought';
 import type { BoutFlowSeries } from '@myclash/ui';
-import type { FoughtRound } from './bout-rounds';
-import { canPlay, isPublicResult, winnerOf, type FinishedBout, type Pair } from './steps';
+import { isPublicResult, type FoughtRound } from './bout-rounds';
+import { canPlay, winnerOf, type FinishedBout, type Pair } from './steps';
 
 export type Story =
   | { kind: 'comeback'; from: Pair; to: Pair; unit: 'points' | 'rounds' | 'duels' }

@@ -21,7 +21,15 @@ import { adminWordRoutes, groupsIn, leafKeys, staleMapProblems } from './admin-w
 const KEYS = leafKeys(messages.en);
 
 /** Namespaces no page of web-admin reads: the other apps' words, and the API's. */
-const OTHER_NAMESPACES = ['chatNotes', 'notices', 'pad', 'publicApp', 'queryAnswers', 'recap'];
+const OTHER_NAMESPACES = [
+  'chatNotes',
+  'notices',
+  'pad',
+  'publicApp',
+  'queryAnswers',
+  'recap',
+  'replay',
+];
 
 /** Groups of shared namespaces that no page of web-admin reads: the pad's and the public site's. */
 const OTHER_GROUPS = [

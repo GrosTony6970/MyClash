@@ -51,6 +51,13 @@ export interface FoughtRound {
   winsAfter: { red: number; blue: number };
 }
 
+/**
+ * Over, and open to the public: a live bout's score never goes back, for anybody (1956). Here, and not
+ * beside the steps: the page itself asks, before it loads the part that plays.
+ */
+export const isPublicResult = (bout: { status: string; hiddenFromPublic: boolean }): boolean =>
+  bout.status === 'completed' && !bout.hiddenFromPublic;
+
 /** The line of one round. The bout's own end speaks of the round it stands on, and of no other. */
 function lineOf(rows: BoutRows, round: number): BoutFlowSeries {
   const boutEnd = round === rows.currentRound ? rows.endReason : null;

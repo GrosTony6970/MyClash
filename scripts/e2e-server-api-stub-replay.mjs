@@ -1,11 +1,15 @@
 /**
- * The finished bouts of several rounds of `e2e-server-api-stub.mjs`, with their hits: a page of a bout
- * is drawn on the server, so a story of its line and its list finds its rows here.
+ * The finished bouts of `e2e-server-api-stub.mjs` that have hits: a page of a bout is drawn on the
+ * server, so a story of its line, its list and its replay finds its rows here.
  *
+ * `bout-comeback`: Léa Fontaine is 1–5 down after four hits, and beats Marc Petit 7–6. One round, with
+ * the time of each hit; hit 7 is a double.
  * `bout-best-of-3`: Léa Fontaine beats Marc Petit 2–1 in rounds, in the Pools. Their hits are numbered
  * 1 to 9, round 2 is the hits 4 and 5, and hit 7 is a double.
  * `bout-of-duels`: Les Cèdres and Les Cygnes noirs win a duel each of two, and Les Cèdres the extra one.
  * Their second duel was lost and never fought: it has no hit.
+ * `bout-of-ten-duels`: the same two teams, five duels each of ten, and the extra one. It has 25 hits, and
+ * plays in 15 seconds. The fourth duel was never fought.
  */
 const at = (n) => new Date(Date.UTC(2026, 11, 26, 9, 0, n * 20)).toISOString();
 
@@ -26,6 +30,17 @@ const hitsOf = (...rounds) =>
       round_number: round,
     }));
 
+/** One hit for each: who, for how many points, at which second of the bout's clock. */
+const timedHits = (...hits) =>
+  hits.map(([who, points, second], index) => ({
+    ...hitsOf(who)[0],
+    id: `hit-${index + 1}`,
+    sequence: index + 1,
+    occurredAt: at(index + 1),
+    clockTimeMs: second * 1_000,
+    scoreDelta: who === 'D' ? null : points,
+  }));
+
 const closed = (round, redScore, blueScore, winnerColor, endReason = 'first_to_points') => ({
   round,
   redScore,
@@ -34,6 +49,7 @@ const closed = (round, redScore, blueScore, winnerColor, endReason = 'first_to_p
   endReason,
 });
 
+const ONE = { pool: 1, bracket: 1, finals: 1 };
 const matchFormat = {
   scoringDirection: 'normal',
   scoringUnit: 'points',
@@ -42,7 +58,10 @@ const matchFormat = {
   maxDoubleHitOutcome: 'double_loss_zero_scores',
   bestOf: { pool: 3, bracket: 3, finals: 3 },
 };
-const twoDuels = { count: 2, fightAll: false };
+const duels = (count) => {
+  const phase = { count, fightAll: false };
+  return { ...matchFormat, bestOf: ONE, teamDuels: { pool: phase, bracket: phase, finals: phase } };
+};
 const duel = (number, red, blue, redScore, blueScore, winner, more = {}) => ({
   duel: number,
   red: { name: red, position: number, removed: false },
@@ -55,7 +74,47 @@ const duel = (number, red, blue, redScore, blueScore, winner, more = {}) => ({
   ...more,
 });
 
+/** Two teams, and no Fighter's Registration. */
+const TEAMS = {
+  red_registration_id: null,
+  blue_registration_id: null,
+  winner_registration_id: null,
+  red_team_id: 'team-cedres',
+  blue_team_id: 'team-cygnes',
+  winner_team_id: 'team-cedres',
+};
+
+const TEN_AND_ONE = ['RR', 'BB', 'RBR', '', 'RR', 'BBB', 'RDR', 'BRB', 'BB', 'RR', 'RBR'];
+/** The ten duels and the extra one, each closed on its hits; blue is given the one nobody fought. */
+const tenAndOne = TEN_AND_ONE.map((hits, index) => {
+  const [red, blue] = ['R', 'B'].map((who) => hits.split(who).length - 1);
+  const end = hits === '' ? 'duel_lost' : 'time_limit';
+  return closed(index + 1, red, blue, red > blue ? 'red' : 'blue', end);
+});
+
 export const REPLAY_BOUTS = {
+  'bout-comeback': {
+    names: ['Léa Fontaine', 'Marc Petit'],
+    row: { red_score: 7, blue_score: 6, current_round: 1 },
+    summary: {
+      roundCode: 'LSW-SF1',
+      phaseType: 'single_elim',
+      matchLabel: 'SF1',
+      matchFormat: { ...matchFormat, pointCap: 7, bestOf: ONE },
+    },
+    exchanges: timedHits(
+      ['B', 2, 9],
+      ['R', 1, 21],
+      ['B', 1, 34],
+      ['B', 2, 52],
+      ['R', 1, 70],
+      ['R', 2, 83],
+      ['D', 0, 95],
+      ['R', 1, 112],
+      ['B', 1, 131],
+      ['R', 2, 161],
+    ),
+  },
   'bout-best-of-3': {
     names: ['Léa Fontaine', 'Marc Petit'],
     row: {
@@ -76,12 +135,7 @@ export const REPLAY_BOUTS = {
   'bout-of-duels': {
     names: ['Les Cèdres', 'Les Cygnes noirs'],
     row: {
-      red_registration_id: null,
-      blue_registration_id: null,
-      winner_registration_id: null,
-      red_team_id: 'team-cedres',
-      blue_team_id: 'team-cygnes',
-      winner_team_id: 'team-cedres',
+      ...TEAMS,
       red_score: 2,
       blue_score: 1,
       current_round: 3,
@@ -99,11 +153,7 @@ export const REPLAY_BOUTS = {
       matchLabel: 'SF1',
       redColour: 'teal',
       blueColour: 'violet',
-      matchFormat: {
-        ...matchFormat,
-        bestOf: { pool: 1, bracket: 1, finals: 1 },
-        teamDuels: { pool: twoDuels, bracket: twoDuels, finals: twoDuels },
-      },
+      matchFormat: duels(2),
     },
     exchanges: hitsOf('RRBR', '', 'BRR'),
     scorers: {
@@ -117,5 +167,27 @@ export const REPLAY_BOUTS = {
         duel(3, 'Léa Fontaine', 'Marc Petit', 2, 1, 'red', { extra: true }),
       ],
     },
+  },
+  'bout-of-ten-duels': {
+    names: ['Les Cèdres', 'Les Cygnes noirs'],
+    row: {
+      ...TEAMS,
+      red_score: 2,
+      blue_score: 1,
+      current_round: 11,
+      red_round_wins: 6,
+      blue_round_wins: 5,
+      rounds_json: tenAndOne,
+    },
+    summary: {
+      bestOf: 10,
+      phaseType: 'single_elim',
+      matchLabel: 'SF1',
+      redColour: 'teal',
+      blueColour: 'violet',
+      matchFormat: duels(10),
+    },
+    exchanges: hitsOf(...TEN_AND_ONE),
+    scorers: { rounds: [], roundsWon: { red: 6, blue: 5 }, red: null, blue: null, duels: [] },
   },
 };

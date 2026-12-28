@@ -13,7 +13,7 @@
  */
 
 import type * as React from 'react';
-import { useCallback, useRef } from 'react';
+import { useRef } from 'react';
 import type { BoutFlowPoint } from '../utils/bout-flow';
 import { CHART_W, type BoutFlowGeometry } from './bout-flow-geometry';
 
@@ -28,51 +28,52 @@ export function useBoutFlowScrub(
   geo: BoutFlowGeometry,
   activeIndex: number,
   onHighlightChange: ((n: number | null) => void) | undefined,
+  /** A finger that comes down, or a key: never a mouse that passes over the line. */
+  onPick?: (n: number) => void,
 ): BoutFlowScrub {
   const svgRef = useRef<SVGSVGElement | null>(null);
 
-  const pick = useCallback(
-    (clientX: number) => {
-      const box = svgRef.current?.getBoundingClientRect();
-      if (!box || box.width === 0) return;
-      // Client pixels → viewBox units, then snap to the nearest event.
-      const vx = ((clientX - box.left) / box.width) * CHART_W;
-      let bestIndex = 0;
-      let bestGap = Infinity;
-      points.forEach((p, i) => {
-        const gap = Math.abs(geo.xOf(p, i) - vx);
-        if (gap < bestGap) {
-          bestGap = gap;
-          bestIndex = i;
-        }
-      });
-      onHighlightChange?.(points[bestIndex]?.number ?? null);
-    },
-    [points, geo, onHighlightChange],
-  );
+  const goTo = (index: number, picked: boolean) => {
+    const { number } = points[index]!;
+    onHighlightChange?.(number);
+    if (picked) onPick?.(number);
+  };
 
-  const onKeyDown = useCallback(
-    (e: React.KeyboardEvent) => {
-      const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
-      if (step === 0 && !['Home', 'End', 'Escape'].includes(e.key)) return;
-      e.preventDefault();
-      if (e.key === 'Escape') return onHighlightChange?.(null);
-      if (e.key === 'Home') return onHighlightChange?.(points[0]?.number ?? null);
-      if (e.key === 'End') return onHighlightChange?.(points[points.length - 1]?.number ?? null);
-      // Entering from outside, step in from whichever end you are heading away from.
-      const from = activeIndex >= 0 ? activeIndex : step > 0 ? -1 : points.length;
-      const next = Math.min(points.length - 1, Math.max(0, from + step));
-      onHighlightChange?.(points[next]?.number ?? null);
-    },
-    [activeIndex, points, onHighlightChange],
-  );
+  const pick = (clientX: number, picked: boolean) => {
+    const box = svgRef.current?.getBoundingClientRect();
+    if (!box || box.width === 0) return;
+    // Client pixels → viewBox units, then snap to the nearest event.
+    const vx = ((clientX - box.left) / box.width) * CHART_W;
+    let bestIndex = 0;
+    let bestGap = Infinity;
+    points.forEach((p, i) => {
+      const gap = Math.abs(geo.xOf(p, i) - vx);
+      if (gap < bestGap) {
+        bestGap = gap;
+        bestIndex = i;
+      }
+    });
+    goTo(bestIndex, picked);
+  };
+
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+    if (step === 0 && !['Home', 'End', 'Escape'].includes(e.key)) return;
+    e.preventDefault();
+    if (e.key === 'Escape') return onHighlightChange?.(null);
+    if (e.key === 'Home') return goTo(0, true);
+    if (e.key === 'End') return goTo(points.length - 1, true);
+    // Entering from outside, step in from whichever end you are heading away from.
+    const from = activeIndex >= 0 ? activeIndex : step > 0 ? -1 : points.length;
+    goTo(Math.min(points.length - 1, Math.max(0, from + step)), true);
+  };
 
   const handlers: React.SVGProps<SVGSVGElement> = onHighlightChange
     ? {
         tabIndex: 0,
         onKeyDown,
-        onPointerMove: (e) => pick(e.clientX),
-        onPointerDown: (e) => pick(e.clientX),
+        onPointerMove: (e) => pick(e.clientX, false),
+        onPointerDown: (e) => pick(e.clientX, true),
         onPointerLeave: () => onHighlightChange(null),
       }
     : {};

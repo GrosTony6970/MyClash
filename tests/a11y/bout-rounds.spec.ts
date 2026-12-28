@@ -112,6 +112,6 @@ test('a series of duels: the extra duel is named, and a duel nobody fought says 
 
   await round(page, '2').click();
   await expect(line(page)).toHaveCount(0);
-  await expect(page.getByText('No exchanges yet.')).toBeVisible();
+  await expect(page.getByText('This duel has no exchanges.')).toBeVisible();
   await expectNoCriticalAxeViolations(page);
 });

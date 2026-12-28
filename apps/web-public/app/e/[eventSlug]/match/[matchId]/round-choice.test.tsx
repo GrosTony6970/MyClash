@@ -105,6 +105,7 @@ const show = (row: object = {}, summary = SUMMARY, exchanges = HITS) =>
           redName="Léa Fontaine"
           blueName="Marc Petit"
           armed
+          replay={{ shown: null, contentKey: null, onShow: () => undefined }}
         />
       </I18nProvider>,
     ),
@@ -179,8 +180,10 @@ describe('the line of a finished best of 3', () => {
       HITS.filter((one) => one.round_number !== 2),
     );
     await click(buttons()[1]!);
+    // Its words are in the late part of the page.
+    await act(async () => void (await import('./finished-bout')));
     expect(line()).toBeNull();
-    expect(host.textContent).toContain('No exchanges yet.');
+    expect(host.textContent).toContain('This round has no exchanges.');
     expect(buttons()).toHaveLength(3);
   });
 });

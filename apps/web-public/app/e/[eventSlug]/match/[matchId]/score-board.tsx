@@ -7,9 +7,24 @@ import { resolveMatchWinner } from '@myclash/types';
 import { liveBoardOf, scoreIdentityOf } from '@myclash/types/screen-board';
 import { onPisteOf, type LineupRow } from '@myclash/types/lineups';
 import { onPisteLabel } from '@myclash/ui/on-piste';
+import type { Shown } from '@/lib/replay/use-replay';
 import { summaryPlanOf, type MatchRow, type MatchSummary } from './match-row';
 import { SeriesBreak, SeriesCounter } from './series-lines';
 import { SideLabel, teamHref } from './side-label';
+
+/**
+ * The bout as its live page showed it at this step of its replay. In the last rest of a series it is the
+ * result itself, the duels won.
+ */
+const boutAt = (match: MatchRow, shown: Shown): MatchRow => ({
+  ...match,
+  status: shown.result ? match.status : 'running',
+  currentRound: shown.round,
+  redScore: shown.red,
+  blueScore: shown.blue,
+  redRoundWins: shown.wins[0],
+  blueRoundWins: shown.wins[1],
+});
 
 /** The board of the bout's public page: the two scores, the two sides, the winner and the times. */
 export function ScoreBoard({
@@ -18,6 +33,7 @@ export function ScoreBoard({
   lineups,
   eventSlug,
   armed,
+  shown,
 }: {
   match: MatchRow;
   summary: MatchSummary;
@@ -25,6 +41,8 @@ export function ScoreBoard({
   eventSlug: string;
   /** The page's first read has landed: a score that changes ticks. */
   armed: boolean;
+  /** The step of its replay (ruling 1951), or null: the bout's own score. */
+  shown: Shown | null;
 }) {
   const { t, locale } = useI18n();
   // Who is on for a team side (slice 2b, call 10). Nothing on a Fighter's side, nor before the
@@ -58,15 +76,20 @@ export function ScoreBoard({
   // The main board is a live surface (call 44): a running duel bout shows its open duel's points
   // (the pill above says which duel), a completed one its duels won. Any other bout: its score.
   const plan = summaryPlanOf(summary);
-  const board = liveBoardOf({ ...match, duels: plan.duels, duelCount: plan.rounds });
-  const scoreIdentity = scoreIdentityOf(match.id, board);
+  const drawn = shown ? boutAt(match, shown) : match;
+  const board = liveBoardOf({ ...drawn, duels: plan.duels, duelCount: plan.rounds });
+  // A replay counts anew at each round, each start and each jump, and at the duels won.
+  const scoreIdentity = shown
+    ? `replay:${match.id}:${shown.result ? 'result' : shown.round}:${shown.run}`
+    : scoreIdentityOf(match.id, board);
+  const slides = shown ? shown.slides : armed;
 
   // Score emphasis: when there's a winner, the loser's score drops to the muted ink and the
   // winner keeps the side colour; otherwise both keep it. The loser was the side colour at 40%,
-  // 1.8:1 to 2.6:1 (known-deviations D29).
-  const isLoser = (side: 'red' | 'blue') => !!winner && winner !== side;
+  // 1.8:1 to 2.6:1 (known-deviations D29). Nobody has lost yet while the bout plays again (1964).
+  const isLoser = (side: 'red' | 'blue') => !shown && !!winner && winner !== side;
   const scoreClass = (side: 'red' | 'blue') => {
-    if (!winner) return '';
+    if (!winner || shown) return '';
     return winner === side ? 'font-black' : 'text-muted';
   };
   const scoreStyle = (side: 'red' | 'blue') => ({
@@ -84,13 +107,14 @@ export function ScoreBoard({
 
   return (
     <div className="rounded-xl border border-border bg-surface p-6 shadow-sm">
-      {label && (
+      {/* While a series plays again its pill stands here, or the board would move down for it. */}
+      {label && !(shown && board.pill) && (
         <p className="mb-3 text-center text-xs font-medium tracking-widest text-muted uppercase">
           {label}
         </p>
       )}
 
-      <SeriesCounter match={match} summary={summary} colors={colors} />
+      <SeriesCounter match={drawn} summary={summary} colors={colors} />
 
       <div className="flex items-start justify-between gap-4">
         {/* Red side */}
@@ -98,7 +122,7 @@ export function ScoreBoard({
           <ScoreNumeral
             value={board.red}
             identity={scoreIdentity}
-            armed={armed}
+            armed={slides}
             className={`text-6xl font-bold tabular-nums ${scoreClass('red')}`}
             style={bigScoreStyle('red')}
           />
@@ -120,7 +144,7 @@ export function ScoreBoard({
           <ScoreNumeral
             value={board.blue}
             identity={scoreIdentity}
-            armed={armed}
+            armed={slides}
             className={`text-6xl font-bold tabular-nums ${scoreClass('blue')}`}
             style={bigScoreStyle('blue')}
           />

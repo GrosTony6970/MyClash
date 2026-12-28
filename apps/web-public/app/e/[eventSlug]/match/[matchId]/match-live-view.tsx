@@ -19,6 +19,7 @@ import { MatchWeaponsLines } from './match-weapons';
 import { MatchEventFeed } from './match-event-feed';
 import { BoutHeadToHead } from './match-head-to-head';
 import { ScoreBoard } from './score-board';
+import { useShownStep } from './use-shown-step';
 import { WhoScored } from './who-scored';
 import { liveSheet } from './who-scored-read';
 import {
@@ -79,6 +80,7 @@ export function MatchLiveView({
   const [penalties, setPenalties] = useState<MatchPenaltyRow[]>(initialPenalties);
   const [protests, setProtests] = useState<MatchProtest[]>(initialProtests);
   const [lineups, setLineups] = useState<LineupRow[]>(initialLineups);
+  const replay = useShownStep(match, exchanges, penalties, summary);
   const teamBout = !!(match.redTeamId || match.blueTeamId);
   const live = match.status !== 'completed' && match.status !== 'voided';
   const orders = useMatchOrders(matchId, initialSummary.orders, teamBout && live, match);
@@ -190,6 +192,7 @@ export function MatchLiveView({
           lineups={lineups}
           eventSlug={eventSlug}
           armed={landed}
+          shown={replay.shown}
         />
       </OpensInto>
       <OrdersReveal orders={orders} match={match} summary={summary} />
@@ -211,6 +214,7 @@ export function MatchLiveView({
         redName={summary.redName || t('scoring.liveMatch.red')}
         blueName={summary.blueName || t('scoring.liveMatch.blue')}
         armed={landed}
+        replay={replay}
       />
       <BoutHeadToHead
         matchId={matchId}

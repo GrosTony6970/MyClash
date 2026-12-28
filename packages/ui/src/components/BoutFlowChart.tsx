@@ -29,7 +29,7 @@
 import type * as React from 'react';
 import { useMemo } from 'react';
 import type { TournamentScoringConfig } from '@myclash/types';
-import type { BoutFlowSeries } from '../utils/bout-flow';
+import type { BoutFlowPoint, BoutFlowSeries } from '../utils/bout-flow';
 import { formatMatchClock } from '../utils/format-match-clock';
 import { sideColorsFor } from '../utils/side-color';
 import { BOUT_FLOW_STYLES, CHART_W, boutFlowGeometry } from './bout-flow-geometry';
@@ -71,6 +71,12 @@ export interface BoutFlowChartProps {
   highlightNumber?: number | null;
   /** Provide to enable scrub + keyboard. Omit for a static render. */
   onHighlightChange?: (n: number | null) => void;
+  /** Beside `onHighlightChange`: a finger that comes down on the line, or a key, never a mouse that passes. */
+  onPick?: (n: number) => void;
+  /** A replay: what comes after this hit is drawn faint, on the axes of the whole round. */
+  drawnUpTo?: number | null;
+  /** A replay: the sentence under the line is not said aloud at each hit. */
+  quiet?: boolean;
   /** App-local translator — packages/ui has no i18n context of its own. */
   t: (key: string, params?: Record<string, string>) => string;
   className?: string;
@@ -87,6 +93,9 @@ export function BoutFlowChart({
   scale = 'compact',
   highlightNumber = null,
   onHighlightChange,
+  onPick,
+  drawnUpTo = null,
+  quiet,
   t,
   className,
 }: BoutFlowChartProps): React.ReactElement | null {
@@ -98,12 +107,35 @@ export function BoutFlowChart({
   const activeIndex = points.findIndex((p) => p.number === highlightNumber);
   const active = activeIndex >= 0 ? points[activeIndex] : undefined;
   const last = points[points.length - 1];
-  const { svgRef, handlers } = useBoutFlowScrub(points, geo, activeIndex, onHighlightChange);
+  const { svgRef, handlers } = useBoutFlowScrub(
+    points,
+    geo,
+    activeIndex,
+    onHighlightChange,
+    onPick,
+  );
 
   // Only the origin: nothing has happened yet, so there is no story to tell.
   if (points.length < 2 || !last) return null;
   const chipName = (name: string) => (scale === 'tv' ? undefined : name);
   const shown = active ?? last;
+  const drawn =
+    drawnUpTo === null
+      ? points
+      : points.slice(0, points.findIndex((p) => p.number === drawnUpTo) + 1);
+  const marks = (part: BoutFlowPoint[]) => (
+    <>
+      <LeadBands points={part} geo={geo} colors={colors} />
+      <EventMarkers
+        series={{ ...series, points: part }}
+        geo={geo}
+        surface={surface}
+        styles={styles}
+      />
+      <StepLine points={part} geo={geo} colors={colors} width={styles.stroke} side="red" />
+      <StepLine points={part} geo={geo} colors={colors} width={styles.stroke} side="blue" />
+    </>
+  );
 
   return (
     <div className={`w-full ${styles.panel} ${className ?? ''}`}>
@@ -134,16 +166,14 @@ export function BoutFlowChart({
         {...handlers}
       >
         <Axes series={series} geo={geo} styles={styles} t={t} />
-        <LeadBands points={points} geo={geo} colors={colors} />
-        <EventMarkers series={series} geo={geo} surface={surface} styles={styles} />
-        <StepLine points={points} geo={geo} colors={colors} width={styles.stroke} side="red" />
-        <StepLine points={points} geo={geo} colors={colors} width={styles.stroke} side="blue" />
+        {drawn.length < points.length && <g opacity={0.25}>{marks(points)}</g>}
+        {marks(drawn)}
         {active && (
           <Crosshair point={active} index={activeIndex} geo={geo} colors={colors} styles={styles} />
         )}
       </svg>
 
-      <p className={`mt-1 ${styles.summary}`} aria-live="polite">
+      <p className={`mt-1 ${styles.summary}`} aria-live={quiet ? 'off' : 'polite'}>
         {active
           ? describeBoutFlowPoint(active, redName, blueName, t)
           : describeBoutFlow(series, redName, blueName, t)}

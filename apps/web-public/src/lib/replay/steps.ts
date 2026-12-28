@@ -5,7 +5,7 @@
  */
 import { resolveMatchWinner, type SeriesPlan } from '@myclash/types';
 import { givenUp } from '@myclash/types/was-fought';
-import type { FoughtRound } from './bout-rounds';
+import { isPublicResult, type FoughtRound } from './bout-rounds';
 
 /** Two numbers of a bout. Each reader says whose comes first. */
 export type Pair = readonly [number, number];
@@ -31,10 +31,6 @@ export type ReplayStep =
   | { kind: 'rest'; round: number; wins: Pair };
 
 export const winnerOf = (bout: FinishedBout): 'red' | 'blue' | null => resolveMatchWinner(bout);
-
-/** Over, and open to the public: a live bout's score never goes back, for anybody (1956). */
-export const isPublicResult = (bout: FinishedBout): boolean =>
-  bout.status === 'completed' && !bout.hiddenFromPublic;
 
 /**
  * Do the lines tell this bout's result (1956, 1957)? The one answer for the button, the story and the
