@@ -79,6 +79,10 @@ function serve(answers: unknown[], members: Array<ReturnType<typeof seat>> = [])
   const pools = members.length > 0 ? [{ id: 'p1', name: 'Pool 1', members }] : [];
   vi.mocked(apiRequest).mockImplementation(async (_base: string, path: string) => {
     asked.push(path);
+    // The instructors nobody can check (rule 8), on the bouts tab.
+    if (path.endsWith('/referee-crew-conflicts')) {
+      return { ok: true, data: { uncheckedInstructors: [] } } as never;
+    }
     if (path === '/api/v1/events/ev1/tournaments') {
       return { ok: true, data: [{ id: 't1', name: 'Longsword' }] };
     }

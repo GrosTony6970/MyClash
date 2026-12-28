@@ -117,6 +117,10 @@ function serve(
       ? [seat('team', 'team-lyon', 'Lyon Blades'), seat('team', 'team-paris', 'Paris Rapiers')]
       : [seat('individual', 'reg-anna', 'Anna Roux'), seat('individual', 'reg-ben', 'Ben Morel')];
   vi.mocked(apiRequest).mockImplementation(async (_base: string, path: string) => {
+    // The instructors nobody can check (rule 8), on the bouts tab.
+    if (path.endsWith('/referee-crew-conflicts')) {
+      return { ok: true, data: { uncheckedInstructors: [] } } as never;
+    }
     if (path === '/api/v1/events/ev1/tournaments') {
       return {
         ok: true,

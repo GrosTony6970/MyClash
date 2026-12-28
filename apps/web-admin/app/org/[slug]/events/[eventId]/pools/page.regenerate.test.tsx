@@ -79,6 +79,10 @@ function serve(answers: unknown[], poolsAfter: unknown = poolsRead('phase-1')) {
   poolReads = 0;
   vi.mocked(apiRequest).mockImplementation(
     async (_base: string, path: string, init?: { body?: unknown }) => {
+      // The instructors nobody can check (rule 8), on the bouts tab.
+      if (path.endsWith('/referee-crew-conflicts')) {
+        return { ok: true, data: { uncheckedInstructors: [] } } as never;
+      }
       if (path === '/api/v1/events/ev1/tournaments') {
         return { ok: true, data: [{ id: 't1', name: 'Longsword' }] };
       }

@@ -64,6 +64,7 @@ const MATCHES = {
   [T1]: LONGSWORD,
   [`${EV}/lices`]: [],
   [`${EV}/referees`]: [],
+  [`${EV}/referee-crew-conflicts`]: { uncheckedInstructors: [] },
   [`${T1}/pool-match-role-config`]: { roles: [] },
 };
 
