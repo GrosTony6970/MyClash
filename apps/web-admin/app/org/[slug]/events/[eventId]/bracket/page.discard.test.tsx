@@ -33,6 +33,10 @@ vi.mock('next/link', () => ({
   ),
 }));
 vi.mock('@/lib/api-url', () => ({ getPublicApiUrl: () => 'http://api.test' }));
+vi.mock('@/components/WhatGoes', () => ({
+  WhatGoes: (of: { tournamentId: string; phaseId?: string | null }) =>
+    `numbers of ${of.tournamentId} ${of.phaseId}`,
+}));
 vi.mock('@/components/organizer-event-context', () => ({
   useOrganizerSelectedEvent: () => ({ events: [{ id: 'ev1', status: 'running' }] }),
 }));
@@ -177,6 +181,7 @@ describe('Bracket page: regenerate over fought bouts (ruling 285)', () => {
 
     await tap('Regenerate bracket');
     expect(page()).not.toContain(ONE_FOUGHT);
+    expect(page()).toContain('numbers of t1 ph1');
     await tap('Yes, regenerate');
 
     expect(page()).toContain(ASKS);

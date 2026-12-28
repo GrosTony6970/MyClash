@@ -17,6 +17,7 @@ export function RegenerateConfirms({
   onCancel,
   onOverwrite,
   onDiscard,
+  numbers,
 }: {
   askOverwrite: boolean;
   /** How many fought bouts would go; null = not asked. */
@@ -24,6 +25,8 @@ export function RegenerateConfirms({
   onCancel: () => void;
   onOverwrite: () => void;
   onDiscard: () => void;
+  /** What goes, in numbers (`WhatGoes`), under the first question. */
+  numbers?: ReactNode;
 }) {
   const { t } = useI18n();
   return (
@@ -35,6 +38,7 @@ export function RegenerateConfirms({
         onYes={onOverwrite}
       >
         <p className="text-muted text-sm">{t('organizer.pools.page.regenerateConfirmBody')}</p>
+        {numbers}
       </Confirm>
       <Confirm
         open={foughtAtStake !== null}

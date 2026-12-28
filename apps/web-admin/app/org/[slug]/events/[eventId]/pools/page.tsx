@@ -30,6 +30,7 @@ import { RefereesTab } from './_tabs/RefereesTab';
 import { EmptyPools } from './EmptyPools';
 import { MoveTo } from './MoveTo';
 import { TABS, usePoolsTab } from './usePoolsTab';
+import { WhatGoes } from '@/components/WhatGoes';
 import { RegenerateConfirms } from './RegenerateConfirms';
 import { codeOf, namedRefusal, refusalSentence } from './_rounds/round-actions';
 import { namesOf } from './_rounds/round-names';
@@ -923,6 +924,7 @@ export default function PoolsPage() {
               }}
               onOverwrite={() => void generate(true)}
               onDiscard={() => void generate(true, foughtAtStake ?? 0)}
+              numbers={<WhatGoes tournamentId={selectedTournament} phaseId={poolPhaseId} />}
             />
 
             {/* Pool cards with drag-drop — one pool per row, full width of
@@ -1432,7 +1434,12 @@ export default function PoolsPage() {
         cancelLabel={t('actions.cancel')}
         open={pendingDeleteAll}
         title={t('organizer.pools.page.deleteAllButton')}
-        description={t('organizer.pools.page.deleteAllDesc')}
+        description={
+          <>
+            {t('organizer.pools.page.deleteAllDesc')}
+            <WhatGoes tournamentId={selectedTournament} phaseId={poolPhaseId} />
+          </>
+        }
         confirmLabel={t('organizer.pools.page.deleteAllConfirm')}
         danger
         busy={lifecycleBusy}

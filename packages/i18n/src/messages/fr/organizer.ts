@@ -1148,6 +1148,8 @@ export const organizer = {
     deleteError: 'Impossible de supprimer le tournoi.',
     deleteTitle: 'Supprimer le tournoi',
     deleteWarning: 'Cette action supprime définitivement "{name}". Elle est irréversible.',
+    archiveInstead: "L'archiver plutôt",
+    archiveHint: "Un tournoi archivé quitte les pages publiques, et rien n'en est perdu.",
     confirmHardDelete: 'Supprimer définitivement',
     statusConfirm: {
       completedTitle: 'Marquer « {name} » comme terminé ?',
@@ -2994,6 +2996,13 @@ export const organizer = {
     autoPopulateNoPoolsConfirmTeam: 'Classer par têtes de série des équipes',
     autoPopulateNoPoolsCancel: 'Annuler',
   },
+  whatGoes: {
+    entries: 'Inscriptions : {count}',
+    pools: 'Poules : {count}',
+    bouts: 'Combats : {count}, avec un horaire : {timed}',
+    duties: "Affectations d'arbitres : {count}",
+    unread: "Nous n'avons pas pu compter ce qui partirait avec.",
+  },
   phaseVisibility: {
     breadcrumbEvent: 'Événement',
     breadcrumbPools: 'Poules',
@@ -4435,11 +4444,8 @@ export const organizer = {
     deleteConfirmTitle: 'Supprimer ce tableau ?',
     deleteConfirmBody: 'Cela supprimera définitivement :',
     deleteRowSlots: 'Emplacements du tableau',
-    deleteRowMatches: 'Fiches de match',
     deleteRowPlayed: 'Assauts déjà disputés',
     deleteRowResults: 'Échanges, cartons et forfaits',
-    deleteRowSchedule: 'Pistes et horaires',
-    deleteRowReferees: 'Affectations des arbitres',
     deleteRowCascaded: 'en cascade',
     deleteConfirmHint:
       'Vous pourrez recréer le tableau plus tard à partir des combattants inscrits.',

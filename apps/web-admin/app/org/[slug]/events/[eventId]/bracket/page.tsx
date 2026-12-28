@@ -77,6 +77,7 @@ import { OverBlockNotice, type OverBlock } from '@/components/OverBlockNotice';
 import { fillGateRefusal } from '@/lib/fill-gate-refusal';
 import { FoughtBoutsConfirm, RegenerateConfirm, type FoughtAsk } from './DiscardConfirms';
 import { RefereeRefusalNotice } from '@/components/RefereeRefusalNotice';
+import { WhatGoes } from '@/components/WhatGoes';
 import { assignFailureText, type RefereeRefusal } from '@/lib/referee-reasons';
 import { saveRoleChanges } from './save-role-changes';
 import { UncheckedFightersNotice } from '@/components/UncheckedFightersNotice';
@@ -1681,6 +1682,7 @@ export default function BracketPage() {
         <RegenerateConfirm
           open={showForceConfirm}
           playedMatchCount={playedMatchCount}
+          numbers={<WhatGoes tournamentId={selectedTournament} phaseId={bracketPhaseId} />}
           onCancel={() => setShowForceConfirm(false)}
           onYes={() => void generate(true)}
         />
@@ -1740,14 +1742,9 @@ export default function BracketPage() {
                 <span>{t('organizer.bracketPage.deleteRowSlots')}</span>
                 <span className="font-mono text-foreground">{bracket.slots?.length ?? 0}</span>
               </li>
-              <li className="flex justify-between">
-                <span>{t('organizer.bracketPage.deleteRowMatches')}</span>
-                <span className="font-mono text-foreground">{bracket.slots?.length ?? 0}</span>
-              </li>
-              {/* The three rows below were missing entirely: the bare
-                  `DELETE FROM phases` behind this cascades through `matches`
-                  to every exchange, card and forfeit record, and each match's
-                  piste and time die with its row. */}
+              {/* The bare `DELETE FROM phases` behind this cascades through
+                  `matches` to every exchange, card and forfeit record, and each
+                  match's piste, time and referees go with its row. */}
               {playedMatchCount > 0 && (
                 <li className="flex justify-between text-danger">
                   <span>{t('organizer.bracketPage.deleteRowPlayed')}</span>
@@ -1758,16 +1755,9 @@ export default function BracketPage() {
                 <span>{t('organizer.bracketPage.deleteRowResults')}</span>
                 <span className="font-mono">{t('organizer.bracketPage.deleteRowCascaded')}</span>
               </li>
-              <li className="flex justify-between text-muted">
-                <span>{t('organizer.bracketPage.deleteRowSchedule')}</span>
-                <span className="font-mono">{t('organizer.bracketPage.deleteRowCascaded')}</span>
-              </li>
-              <li className="flex justify-between text-muted">
-                <span>{t('organizer.bracketPage.deleteRowReferees')}</span>
-                <span className="font-mono">{t('organizer.bracketPage.deleteRowCascaded')}</span>
-              </li>
             </ul>
-            <p className="text-xs text-muted mb-5 text-center">{t(words.deleteConfirmHint)}</p>
+            <WhatGoes tournamentId={selectedTournament} phaseId={bracketPhaseId} />
+            <p className="mt-3 text-xs text-muted mb-5 text-center">{t(words.deleteConfirmHint)}</p>
           </Modal>
         )}
 

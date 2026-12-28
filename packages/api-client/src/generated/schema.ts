@@ -3808,6 +3808,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/tournaments/{tournamentId}/removal-counts': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** What goes with a phase, or with the whole tournament, when it is deleted (org member) */
+    get: operations['PhaseReadsController_removalCounts'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/pools/{poolId}/members/{entrantId}/reserve': {
     parameters: {
       query?: never;
@@ -20537,6 +20554,27 @@ export interface operations {
   PhaseReadsController_listPoolRounds: {
     parameters: {
       query?: never;
+      header?: never;
+      path: {
+        tournamentId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  PhaseReadsController_removalCounts: {
+    parameters: {
+      query?: {
+        phaseId?: string;
+      };
       header?: never;
       path: {
         tournamentId: string;

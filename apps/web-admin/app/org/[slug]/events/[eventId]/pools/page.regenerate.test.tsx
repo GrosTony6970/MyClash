@@ -34,6 +34,10 @@ vi.mock('next/link', () => ({
   ),
 }));
 vi.mock('@/lib/api-url', () => ({ getPublicApiUrl: () => 'http://api.test' }));
+vi.mock('@/components/WhatGoes', () => ({
+  WhatGoes: (of: { tournamentId: string; phaseId?: string | null }) =>
+    `numbers of ${of.tournamentId} ${of.phaseId}`,
+}));
 vi.mock('@/components/organizer-event-context', () => ({
   useOrganizerSelectedEvent: () => ({ events: [{ id: 'ev1', status: 'running' }] }),
 }));
@@ -156,6 +160,7 @@ describe('Pools page: regenerate over fought bouts (ruling 280)', () => {
     await openPage();
 
     await tap('Generate empty pools');
+    expect(page()).toContain('numbers of t1 phase-1');
     await tap('Yes, regenerate');
     expect(page()).toContain(FOUGHT_SENTENCE);
 

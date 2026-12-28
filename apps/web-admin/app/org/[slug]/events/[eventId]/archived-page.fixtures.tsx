@@ -244,6 +244,8 @@ function pathOf(url: string): string {
 }
 
 /** The API, for `apiRequest` and for a raw `fetch`: a read by its path, a save written down. */
+const NOTHING_GOES = { entries: 0, pools: 0, bouts: 0, timedBouts: 0, duties: 0 };
+
 function standInServer(
   answers: Record<string, unknown>,
   taken: Record<string, unknown>,
@@ -258,6 +260,9 @@ function standInServer(
       const answer = await answerOf(taken[save]);
       return refusalOf(answer) ?? { ok: true, data: answer };
     }
+    // What a delete takes with it: a page that asks it says nothing of it here, unless a test gives it.
+    if (path.includes('/removal-counts') && !(path in answers))
+      return { ok: true, data: NOTHING_GOES };
     if (path in answers) {
       const answer = await answerOf(answers[path]);
       // A read the page gave up on while it waited answers what `apiRequest` answers it.

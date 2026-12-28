@@ -35,6 +35,10 @@ vi.mock('next/link', () => ({
   ),
 }));
 vi.mock('@/lib/api-url', () => ({ getPublicApiUrl: () => 'http://api.test' }));
+vi.mock('@/components/WhatGoes', () => ({
+  WhatGoes: (of: { tournamentId: string; phaseId?: string | null }) =>
+    `numbers of ${of.tournamentId} ${of.phaseId}`,
+}));
 vi.mock('@/components/organizer-event-context', () => ({
   useOrganizerSelectedEvent: () => ({ events: [{ id: 'ev1', status: 'draft' }] }),
 }));

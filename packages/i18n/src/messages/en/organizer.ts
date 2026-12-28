@@ -1150,6 +1150,8 @@ export const organizer = {
     deleteError: 'Could not delete tournament.',
     deleteTitle: 'Delete tournament',
     deleteWarning: 'This permanently deletes "{name}". This cannot be undone.',
+    archiveInstead: 'Archive it instead',
+    archiveHint: 'An archived tournament leaves the public pages, and nothing of it is lost.',
     confirmHardDelete: 'Delete permanently',
     statusConfirm: {
       completedTitle: 'Mark "{name}" as completed?',
@@ -2992,6 +2994,14 @@ export const organizer = {
     autoPopulateNoPoolsConfirmTeam: 'Seed in team seed order',
     autoPopulateNoPoolsCancel: 'Cancel',
   },
+  // Under a question that deletes: what goes, in numbers (UX U20).
+  whatGoes: {
+    entries: 'Registrations: {count}',
+    pools: 'Pools: {count}',
+    bouts: 'Bouts: {count}, with a time: {timed}',
+    duties: 'Referee assignments: {count}',
+    unread: 'We could not count what goes with it.',
+  },
   phaseVisibility: {
     breadcrumbEvent: 'Event',
     breadcrumbPools: 'Pools',
@@ -4484,11 +4494,8 @@ export const organizer = {
     deleteConfirmTitle: 'Delete this bracket?',
     deleteConfirmBody: 'This will permanently remove:',
     deleteRowSlots: 'Bracket slots',
-    deleteRowMatches: 'Match records',
     deleteRowPlayed: 'Bouts already fought',
     deleteRowResults: 'Exchanges, cards & forfeits',
-    deleteRowSchedule: 'Piste & time placements',
-    deleteRowReferees: 'Referee assignments',
     deleteRowCascaded: 'cascaded',
     deleteConfirmHint: 'You can re-create the bracket later from the registered fighters.',
     deleteConfirmHintTeam: "You can re-create the bracket later from the tournament's teams.",

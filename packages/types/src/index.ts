@@ -97,6 +97,7 @@ export type {
 } from './readable-teams';
 export * from './persons';
 export * from './platform-role';
+export * from './removal-counts';
 export * from './referee-availability';
 export * from './referee-capacity';
 export * from './workshop-instructor-busy';

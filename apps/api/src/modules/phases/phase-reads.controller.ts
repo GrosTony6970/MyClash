@@ -1,6 +1,7 @@
 import { Controller, Get, Param, ParseUUIDPipe, Query, Req } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiParam, ApiQuery, ApiTags } from '@nestjs/swagger';
 import type { FastifyRequest } from 'fastify';
+import type { RemovalCounts } from '@myclash/types';
 import { assertCanManagePool, assertTournamentMember } from '../../common/auth/event-authz';
 import { requireRequestUserId } from '../../common/auth/request-user';
 import { QueryValue, queryText } from '../../common/query-value';
@@ -9,6 +10,7 @@ import { bracketEntrantsOf } from './entrant-reads';
 import { poolRoundStates, type RankingAfterRead } from './pool-rounds/round-states';
 import { ReserveService } from './pool-rounds/reserve.service';
 import { poolRoundOfQuery } from './pool-phases';
+import { removalCounts } from './removal-counts';
 // Value import ON PURPOSE: `import type` erases the DI metadata Nest needs.
 import { PoolRoundsService } from '../pool-standings/pool-rounds.service';
 import { SupabaseService } from '../supabase/supabase.service';
@@ -70,6 +72,23 @@ export class PhaseReadsController {
     await this.assertMember(req, tournamentId);
     const rankingAfter: RankingAfterRead = (id, round) => this.rounds.rankingAfter(id, round);
     return poolRoundStates(this.supabase.service, rankingAfter, tournamentId);
+  }
+
+  /** GET /api/v1/tournaments/:tournamentId/removal-counts: what a delete would take with it. */
+  @Get('tournaments/:tournamentId/removal-counts')
+  @ApiOperation({
+    summary:
+      'What goes with a phase, or with the whole tournament, when it is deleted (org member)',
+  })
+  @ApiParam({ name: 'tournamentId', type: 'string', format: 'uuid' })
+  @ApiQuery({ name: 'phaseId', required: false, type: 'string', format: 'uuid' })
+  async removalCounts(
+    @Param('tournamentId', ParseUUIDPipe) tournamentId: string,
+    @Req() req: FastifyRequest,
+    @Query('phaseId', new ParseUUIDPipe({ optional: true })) phaseId?: string,
+  ): Promise<RemovalCounts> {
+    await this.assertMember(req, tournamentId);
+    return removalCounts(this.supabase.service, tournamentId, phaseId);
   }
 
   /**
