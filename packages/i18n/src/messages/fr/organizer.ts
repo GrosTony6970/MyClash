@@ -2950,6 +2950,8 @@ export const organizer = {
     autoPopulateModeOverall: 'Rang général',
     autoPopulateModeByPoolPlace: 'Par place en poule',
     autoPopulatePoolsNotFinished: 'Les poules ne sont pas encore terminées',
+    poolBoutsLeft: 'Combats restants : {count}.',
+    poolBoutsMore: '+{count} autres dans Poules',
     autoPopulatePoolsUnknown:
       "Nous n'avons pas pu vérifier si les poules sont terminées. Rechargez la page avant de remplir le tableau.",
     autoPopulateNoPoolData:

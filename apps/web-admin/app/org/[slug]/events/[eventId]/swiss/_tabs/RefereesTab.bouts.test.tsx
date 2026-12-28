@@ -13,6 +13,7 @@ import { I18nProvider } from '@/i18n/I18nProvider';
 import type { SwissAdminRound, SwissAdminView } from '../useSwissAdmin';
 import { RefereesTab } from './RefereesTab';
 
+vi.mock('next/navigation', () => ({ useParams: () => ({ slug: 'club', eventId: 'ev1' }) }));
 vi.mock('@/lib/api-url', () => ({ getPublicApiUrl: () => 'http://api.test' }));
 vi.mock('@myclash/api-client', async (importOriginal) => ({
   ...(await importOriginal<typeof ApiClient>()),
@@ -348,6 +349,12 @@ describe('one bout corrected', () => {
     expect(button('Assign anyway')).toBeUndefined();
     expect(shown(D1)).toBe('Paul');
   });
+});
+
+it('the code of each bout opens its page (UX U2)', async () => {
+  await draw();
+  const link = [...container.querySelectorAll('a')].find((a) => a.textContent === 'LSW-S2-M1')!;
+  expect(link.getAttribute('href')).toBe('/org/club/events/ev1/matches/m-1');
 });
 
 describe('when nothing may be changed', () => {

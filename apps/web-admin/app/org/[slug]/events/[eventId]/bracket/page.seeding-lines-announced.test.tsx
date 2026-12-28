@@ -122,6 +122,33 @@ describe("the bracket page's seeding lines are statuses (S10 review Minor 1)", (
     expect(lineSaying('⚠ Pools have not finished yet').getAttribute('role')).toBe('status');
   });
 
+  it('names the Pool bouts left, each a link to its page (UX U8)', async () => {
+    const bout = (n: number, status: string) => ({
+      ...{ id: `m${n}`, roundCode: `LSW-P1-M${n}`, status, lice_id: null },
+    });
+    const statuses = ['completed', 'voided', 'running', ...Array<string>(7).fill('scheduled')];
+    server.saved = { t1: { ...bracket('overall'), poolsCompleted: false } };
+    server.pools = [{ matches: statuses.map((status, n) => bout(n, status)) }];
+    await openPage();
+    expect(container.textContent).toContain('Bouts left: 8.');
+    const links = [...container.querySelectorAll('a[href*="/matches/"]')];
+    expect(links.map((a) => a.textContent)).toEqual([2, 3, 4, 5, 6, 7].map((n) => `LSW-P1-M${n}`));
+    expect(links[0]!.getAttribute('href')).toBe('/org/org/events/ev1/matches/m2');
+    const more = [...container.querySelectorAll('a')].find(
+      (a) => a.textContent === '+2 more on Pools',
+    );
+    expect(more!.getAttribute('href')).toBe('/org/org/events/ev1/pools?tournamentId=t1');
+  });
+
+  it('asks for no Pool bout once the Pools are over, and says the type in words', async () => {
+    server.saved = { t1: bracket('overall') };
+    server.pools = [{ matches: [{ id: 'm', roundCode: 'M', status: 'scheduled', lice_id: null }] }];
+    await openPage();
+    expect(container.textContent).not.toContain('Bouts left');
+    expect(container.textContent).toContain('Single elimination');
+    expect(container.textContent).not.toContain('single_elim');
+  });
+
   // The API could not read the standings (0313): not known, never "finished".
   it('the notice that the Pools could not be checked', async () => {
     server.saved = {

@@ -12,6 +12,7 @@
 import { useI18n } from '@myclash/next-i18n/client';
 import { StatusBadge, matchStatusSemantic, statusLabel } from '@myclash/ui';
 import type { SwissAdminMatch, SwissAdminRound } from '../useSwissAdmin';
+import { BoutLink } from './BoutLink';
 
 export function RoundCard({
   round,
@@ -149,7 +150,9 @@ function MatchRow({
 
   return (
     <li className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-sm">
-      <span className="w-24 shrink-0 font-mono text-xs text-muted">{match.roundCode}</span>
+      <span className="w-24 shrink-0">
+        <BoutLink matchId={match.id} code={match.roundCode} />
+      </span>
       <FighterButton
         registrationId={match.redRegistrationId}
         label={nameOf(match.redRegistrationId)}

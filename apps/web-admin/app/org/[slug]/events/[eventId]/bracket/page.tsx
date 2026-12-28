@@ -53,6 +53,7 @@ import { seedingDriftBanner, type SeedingDrift } from './seeding-drift-banner';
 import { countPlayedMatches } from './regenerate-impact';
 import { deriveDoubleElimPodium } from './derive-de-podium';
 import { LevelSeatsDialog, levelTiesOf, type LevelTie } from './LevelSeatsDialog';
+import { PoolBoutsLeft } from './PoolBoutsLeft';
 import { slotFromMatchRow, type IncomingMatchRow } from './slot-from-match-row';
 import {
   DoubleElimPodiumOptions,
@@ -1496,7 +1497,11 @@ export default function BracketPage() {
                 <p className="text-xs text-muted">
                   {t('organizer.phaseVisibility.configPhaseType')}
                 </p>
-                <p className="font-mono text-foreground">{bracket.phaseType}</p>
+                <p className="text-foreground">
+                  {bracket.phaseType === 'double_elim'
+                    ? t('organizer.bracketPage.formatDouble')
+                    : t('organizer.bracketPage.formatSingle')}
+                </p>
               </div>
               {bracket.phaseType === 'double_elim' && (
                 <button
@@ -1534,9 +1539,17 @@ export default function BracketPage() {
                 before the click. */}
             <div className="mt-4 flex flex-col gap-2 border-t border-border pt-4 text-sm">
               {bracket.poolsCompleted === false && (
-                <p role="status" className="text-xs font-medium text-warning">
-                  ⚠ {t('organizer.bracket.autoPopulatePoolsNotFinished')}
-                </p>
+                <>
+                  <p role="status" className="text-xs font-medium text-warning">
+                    ⚠ {t('organizer.bracket.autoPopulatePoolsNotFinished')}
+                  </p>
+                  <PoolBoutsLeft
+                    tournamentId={selectedTournament}
+                    base={`/org/${slug}/events/${eventId}`}
+                    lices={lices}
+                    readAgain={bracket}
+                  />
+                </>
               )}
               {/* The standings could not be read: not known, never "finished" (0313). The fill
                   stays open; the API checks the Pools again when it is pressed. */}

@@ -2948,6 +2948,8 @@ export const organizer = {
     autoPopulateModeOverall: 'Overall rank',
     autoPopulateModeByPoolPlace: 'By Pool place',
     autoPopulatePoolsNotFinished: 'Pools have not finished yet',
+    poolBoutsLeft: 'Bouts left: {count}.',
+    poolBoutsMore: '+{count} more on Pools',
     autoPopulatePoolsUnknown:
       'We could not check whether the Pools are finished. Reload the page before you fill the bracket.',
     autoPopulateNoPoolData: 'No pool has a result yet: generate the pools and fight them first.',

@@ -23,6 +23,7 @@ import type {
   AssignmentBoardPool,
 } from '../../referees/_components/useAssignmentBoard';
 import type { SwissAdminMatch, SwissAdminRound } from '../useSwissAdmin';
+import { BoutLink } from './BoutLink';
 
 type Crew = NonNullable<AssignmentBoardPool['boutCrews']>[number];
 
@@ -173,7 +174,7 @@ function BoutRow({ match, crew, fighters, roles, disabled, reload }: BoutRowProp
   return (
     <li className="space-y-2 px-4 py-3 text-sm">
       <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span className="font-mono text-xs text-muted">{match.roundCode}</span>
+        <BoutLink matchId={match.id} code={match.roundCode} />
         <span className="font-medium text-foreground">{fighters}</span>
         {match.liceName && <span className="text-xs text-muted">{match.liceName}</span>}
         <StatusBadge semantic={matchStatusSemantic(crew.status)}>
