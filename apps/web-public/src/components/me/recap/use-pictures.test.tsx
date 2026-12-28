@@ -20,6 +20,8 @@ const drawing = vi.hoisted(() => ({
     >(),
 }));
 vi.mock('@/lib/recap/card-picture', () => drawing);
+const reported = vi.hoisted(() => vi.fn());
+vi.mock('@sentry/nextjs', () => ({ captureException: reported }));
 
 const FACES: CardFace[] = [];
 const LEA = { givenName: 'Léa', familyName: 'Fontaine', club: null, photoUrl: '/lea.jpg' };
@@ -31,15 +33,19 @@ let answer: (made: PictureOutcome) => void;
 const made = vi.fn((file: File) => `blob:${file.name}`);
 const givenBack = vi.fn();
 
-function Probe() {
-  seen = usePictures(FACES, LEA);
+function Probe({ faces }: { faces: CardFace[] }) {
+  seen = usePictures(faces, LEA);
+  drawn.push(seen.pictures);
   return null;
 }
-const draw = () => act(() => root.render(<Probe />));
+/** What the page held at each render. */
+const drawn: ReturnType<typeof usePictures>['pictures'][] = [];
+const draw = (faces = FACES) => act(() => root.render(<Probe faces={faces} />));
 
 beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   made.mockClear();
+  reported.mockClear();
   givenBack.mockClear();
   Object.assign(URL, { createObjectURL: made, revokeObjectURL: givenBack });
   drawing.makePictures.mockReset().mockImplementation(
@@ -74,6 +80,37 @@ it('get no address when the page is left just before they come', async () => {
   act(() => root.render(null));
   await act(async () => answer({ files: FILES }));
   expect(made).not.toHaveBeenCalled();
+});
+
+it('are gone at once when the faces change: the addresses of the old ones show nothing any more', async () => {
+  draw();
+  await act(async () => answer({ files: FILES }));
+  drawn.length = 0;
+  // The other language, in the page's header.
+  draw([]);
+  expect(givenBack).toHaveBeenCalledTimes(2);
+  expect(drawn).toEqual(drawn.map(() => null));
+  await act(async () => answer({ files: [FILES[1]!] }));
+  expect(seen.pictures).toEqual({ files: [FILES[1]], urls: ['blob:2.png'] });
+});
+
+it('are a failure, and reported, when the drawing breaks', async () => {
+  const fault = new Error('no token');
+  drawing.makePictures.mockRejectedValue(fault);
+  draw();
+  await act(async () => undefined);
+  expect(seen.pictures).toEqual({ failed: 'canvas' });
+  expect(reported.mock.calls).toEqual([[fault]]);
+});
+
+it('are no failure when the page is left', async () => {
+  drawing.makePictures.mockImplementation(
+    (...[, , , signal]) =>
+      new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason))),
+  );
+  draw();
+  await act(async () => root.render(null));
+  expect(reported).not.toHaveBeenCalled();
 });
 
 it('are drawn again when she asks after a failure', async () => {

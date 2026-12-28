@@ -51,14 +51,14 @@ function CardRow({
   urls: string[] | null;
   say: Translator;
 }) {
-  const { row, at, inView, go, onScroll, onKeyDown } = useCardRow();
+  const { row, at, inView, go, rowEvents, onKeyDown } = useCardRow();
   return (
     <div aria-busy={urls === null} onKeyDown={onKeyDown}>
       <ul
         ref={row}
         tabIndex={0}
         aria-label={say('recap.page.row')}
-        onScroll={onScroll}
+        {...rowEvents}
         // The first and the last card can stand in the middle too, where the row is wider than a card.
         className="relative flex snap-x snap-mandatory gap-4 overflow-x-auto px-[max(0px,calc(50%-14rem))] [scrollbar-width:none] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-text motion-safe:scroll-smooth"
       >

@@ -19,7 +19,8 @@ const STEPS: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1 };
  * page last drew.
  *
  * The race: a second press of "next" while the row still glides to the card of the first one. The step then counts
- * from the card that the row goes to, not from the one it leaves.
+ * from the card that the row goes to, not from the one it leaves. A glide that she stops, with a wheel or a finger,
+ * goes nowhere any more. `scrollend` says that a glide is over, and only recent versions of Safari have it.
  */
 export function useCardRow() {
   const row = useRef<HTMLUListElement>(null);
@@ -28,9 +29,13 @@ export function useCardRow() {
 
   const inView = () => (row.current ? cardInView(row.current) : 0);
 
+  const stopped = () => {
+    goingTo.current = null;
+  };
+
   const onScroll = () => {
     const now = inView();
-    if (now === goingTo.current) goingTo.current = null;
+    if (now === goingTo.current) stopped();
     setAt(now);
   };
 
@@ -52,5 +57,11 @@ export function useCardRow() {
     go(step);
   };
 
-  return { row, at, inView, go, onScroll, onKeyDown };
+  const rowEvents = {
+    onScroll,
+    onScrollEnd: stopped,
+    onWheel: stopped,
+    onPointerDown: stopped,
+  };
+  return { row, at, inView, go, rowEvents, onKeyDown };
 }

@@ -125,6 +125,20 @@ test.describe('the cards', () => {
     await expectNoKeyOnScreen(page);
   });
 
+  test('change with the language, and none stands broken meanwhile', async ({ page }) => {
+    const issues = collectPageIssues(page);
+    await openRecap(page);
+    await drawn(page);
+    await page.getByRole('button', { name: 'fr', exact: true }).first().click();
+    await expect(pictures(page).nth(1)).toHaveAttribute('alt', /12e sur 42 combattants/);
+    expect(
+      await pictures(page).evaluateAll((all) =>
+        Promise.all(all.map((one) => (one as HTMLImageElement).decode().then(() => 'whole'))),
+      ),
+    ).toEqual(Array(5).fill('whole'));
+    await expectNoPageIssues(issues);
+  });
+
   test('give their memory back when the page is left', async ({ page }) => {
     await openRecap(page);
     await drawn(page);
@@ -192,6 +206,27 @@ test.describe('Share', () => {
     expect((await sharedCards(page))[0]!.names).toEqual(['myclash-recap-2.png image/png']);
   });
 
+  test.describe('with a finger', () => {
+    test.use({ hasTouch: true });
+
+    test('sends that card too: a finger leaves the button before its click', async ({ page }) => {
+      await openRecap(page);
+      await drawn(page);
+      await showCard(page, 1);
+      const button = (await shareCard(page).boundingBox())!;
+      const finger = await page.context().newCDPSession(page);
+      const [x, y] = [button.x + button.width / 2, button.y + button.height / 2];
+      await finger.send('Input.dispatchTouchEvent', {
+        type: 'touchStart',
+        touchPoints: [{ x, y }],
+      });
+      await showCard(page, 3);
+      await finger.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await expect.poll(async () => (await sharedCards(page)).length).toBe(1);
+      expect((await sharedCards(page))[0]!.names).toEqual(['myclash-recap-2.png image/png']);
+    });
+  });
+
   test('says nothing when she closes the window', async ({ page }) => {
     await openRecap(page, { window: 'closed' });
     await drawn(page);
@@ -233,16 +268,15 @@ test.describe('with a keyboard', () => {
     await openRecap(page);
     await drawn(page);
     await focusUntil(page, row(page), 60);
-    // Two presses in a row, faster than the row glides.
-    await page.keyboard.press('ArrowRight');
-    await page.keyboard.press('ArrowRight');
-    await expect(position(page)).toHaveText('Card 3 of 5');
+    // Three presses in a row, faster than the row glides.
+    for (let press = 0; press < 3; press++) await page.keyboard.press('ArrowRight');
+    await expect(position(page)).toHaveText('Card 4 of 5');
     await page.keyboard.press('ArrowLeft');
-    await expect(position(page)).toHaveText('Card 2 of 5');
+    await expect(position(page)).toHaveText('Card 3 of 5');
     await focusUntil(page, shareCard(page), 5);
     await page.keyboard.press('Enter');
     await expect.poll(async () => (await sharedCards(page)).length).toBe(1);
-    expect((await sharedCards(page))[0]!.names).toEqual(['myclash-recap-2.png image/png']);
+    expect((await sharedCards(page))[0]!.names).toEqual(['myclash-recap-3.png image/png']);
   });
 
   test('two buttons do the same, and stop at each end', async ({ page }) => {

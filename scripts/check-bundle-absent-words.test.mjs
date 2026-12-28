@@ -55,10 +55,12 @@ test('the same sentence in what every page loads breaks the budget, under its we
   assert.match(failures[0], /layout\.js holds "so that others could fight"/);
 });
 
-test('the public app names a sentence of the recap that exists', () => {
+test('the public app names a sentence of the recap in each language, and each one exists', () => {
   const { absent } = budgets.find(({ app }) => app === 'web-public');
-  assert.deepEqual(absent, [CARD_WORDS]);
+  assert.deepEqual(absent, [CARD_WORDS, 'pour que les autres combattent']);
   // Reworded in the dictionary alone, the check would look for nothing.
-  const words = readFileSync(join(process.cwd(), 'packages/i18n/src/messages/en/recap.ts'), 'utf8');
-  assert.ok(words.includes(CARD_WORDS));
+  for (const [at, locale] of ['en', 'fr'].entries()) {
+    const path = join(process.cwd(), 'packages/i18n/src/messages', locale, 'recap.ts');
+    assert.ok(readFileSync(path, 'utf8').includes(`'${absent[at]}'`), locale);
+  }
 });

@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, type MouseEvent } from 'react';
+import { useRef, type MouseEvent, type PointerEvent } from 'react';
 import { useI18n } from '@myclash/next-i18n/client';
 import { Button, type Translator } from '@myclash/ui';
 import {
@@ -18,11 +18,38 @@ const SHOWS_MS = { saved: 2000, failed: 6000 };
 const anyCard = () => new File([''], 'card.png', { type: 'image/png' });
 
 /**
- * The one button under the row: it sends the card in view, or saves it where the browser cannot share a file.
- * `files` is null while they are drawn.
+ * The card that a press is about.
  *
  * The race: a press while the row still moves. The card is the one in view when the finger comes down, not when it
- * leaves. A press of a key has no such moment (`detail` is 0), and takes the card in view.
+ * leaves. A press of a key has no such moment (`detail` is 0), and takes the card in view. So does a press that comes
+ * after one that ended elsewhere: that one's card is forgotten.
+ */
+function useHeldCard(inView: () => number) {
+  const held = useRef<number | null>(null);
+  const forget = () => {
+    held.current = null;
+  };
+  const take = (click: MouseEvent) => {
+    const card = click.detail === 0 ? inView() : (held.current ?? inView());
+    forget();
+    return card;
+  };
+  const pressEvents = {
+    onPointerDown: () => {
+      held.current = inView();
+    },
+    onPointerCancel: forget,
+    // A finger that lifts leaves the button too, just before its click: no button is down then.
+    onPointerLeave: (event: PointerEvent) => {
+      if (event.buttons !== 0) forget();
+    },
+  };
+  return { take, pressEvents };
+}
+
+/**
+ * The one button under the row: it sends the card in view, or saves it where the browser cannot share a file.
+ * `files` is null while they are drawn.
  */
 export function ShareCard({
   files,
@@ -35,11 +62,10 @@ export function ShareCard({
 }) {
   const { t } = useI18n();
   const { outcome, press } = useSharePress<SharePictureOutcome>(SHOWS_MS);
-  const held = useRef<number | null>(null);
+  const { take, pressEvents } = useHeldCard(inView);
 
   const share = (event: MouseEvent) => {
-    const at = event.detail === 0 ? inView() : (held.current ?? inView());
-    const file = files?.[at];
+    const file = files?.[take(event)];
     if (file) void press(() => sharePicture(file, browserDoors()));
   };
 
@@ -60,7 +86,7 @@ export function ShareCard({
         size="lg"
         data-testid="share-card"
         disabled={files === null}
-        onPointerDown={() => (held.current = inView())}
+        {...pressEvents}
         onClick={share}
         className="mt-2 w-full sm:mt-0"
       >
