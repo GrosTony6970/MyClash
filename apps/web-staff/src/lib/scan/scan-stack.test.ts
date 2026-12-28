@@ -84,7 +84,7 @@ describe('the screens', () => {
     expect(row).toContain('onCancel={recheck ? () => setRecheck(false) : undefined}');
     // Recorded, but the list could not be read again: the result shows, so nobody taps twice.
     expect(read('src/lib/useGear.ts')).toMatch(
-      /catch \(err\) \{\s*if \(recorded\) show\(personId, weaponId, \{ result, reason: reason \?\? null \}\);/,
+      /await reload\(\);\s*\} catch \(err\) \{\s*show\(personId, weaponId, \{ result, reason: reason \?\? null \}\);/,
     );
   });
 });

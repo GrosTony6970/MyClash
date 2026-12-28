@@ -41,11 +41,15 @@ export async function readBoutOntoScreen(
   // The race: the screen left while the bout was read (a session that ended goes to the sign-in
   // screen, ruling 1051). Its answer is nobody's: it shows nothing, keeps nothing, forgets nothing.
   if (screen.left()) return;
-  if (answer.kind === 'unreachable') showTabletCopy(screen, held);
+  if (answer.kind === 'unreachable' || answer.kind === 'failed') showTabletCopy(screen, held);
   else showAnswer(screen, matchId, answer, { held, startedUnder, askedAt });
 }
 
 /**
+ * No answer about the bout: no network, or a server that failed (a 500 while the API restarts, a
+ * refused caller). Nothing is known, so the bout on screen stays, and it is asked for again. A fault read
+ * as "gone" took the score, the clock and the buttons away in the middle of a bout.
+ *
  * UNREACHABLE is marked, not only skipped, and it does not ask `isNewestAnswer`: that would drop
  * an earlier good answer still on its way. With no bout on screen the tablet's copy opens, if it
  * holds one. The race: the copy is read from the tablet's store, which answers late, and the
@@ -63,7 +67,7 @@ function showTabletCopy(screen: BoutScreen, held: KeptBout | null): void {
 function showAnswer(
   screen: BoutScreen,
   matchId: string,
-  answer: Exclude<BoutRead, { kind: 'unreachable' }>,
+  answer: Exclude<BoutRead, { kind: 'unreachable' | 'failed' }>,
   read: { held: KeptBout | null; startedUnder: string | undefined; askedAt: number },
 ): void {
   // A screen that holds no bout yet holds back with the tablet's copy: its members for a side
@@ -75,11 +79,10 @@ function showAnswer(
   screen.setUnreachable(false);
   screen.setLoading(false);
   if (!screen.isNewestAnswer()) return;
-  if (answer.kind !== 'bout') {
+  // Only a bout the server says is GONE leaves the screen, and loses its copy.
+  if (answer.kind === 'gone') {
     screen.setShown(null);
-    // Only a bout the server says is GONE loses its copy. A server fault
-    // says nothing about the bout: the hall's wifi may drop next.
-    if (answer.kind === 'gone') void forgetBout(matchId).catch(() => undefined);
+    void forgetBout(matchId).catch(() => undefined);
     return;
   }
   // An answer without the bout's rules keeps the rules on screen, and so does a `scheduled`

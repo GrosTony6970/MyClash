@@ -457,8 +457,8 @@ export const scoring = {
     unavailableTitle: 'Match unavailable',
     unavailableBody: 'This match could not be loaded — it may have been deleted or rescheduled.',
     // No read reached the server: nothing is known of the match, so nothing is guessed.
-    notLoadedTitle: 'No connection',
-    notLoadedBody: 'This match is not loaded yet. It opens when the network is back.',
+    notLoadedTitle: 'Match not loaded yet',
+    notLoadedBody: 'The server does not answer. The match opens by itself as soon as it does.',
     // The server cannot be reached and the tablet holds a copy of the match.
     fromTablet:
       'No connection. This is the match as this tablet read it on {when}. The score, the hits and the cards are from that read, and may be behind. What you press now, the clock included, is kept and sent later.',

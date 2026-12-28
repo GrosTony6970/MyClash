@@ -68,7 +68,7 @@ const undoScan = (personId: string): Promise<void> =>
  */
 export function useDesk() {
   const reads = useDeskReads();
-  const writes = useDeskWrites(reads.reload);
+  const writes = useDeskWrites(reads);
   return { ...reads, ...writes, readError: reads.error, error: writes.error };
 }
 
@@ -120,7 +120,10 @@ function useDeskReads() {
     reload().catch((err: unknown) => setError(failureFromError(err)));
   }, [reload]);
 
-  return { query, setQuery, roster, truncated, error, reload, readAgain };
+  /** A list that could not be read again after a write: said as a read, for the write is recorded. */
+  const unread = useCallback((err: unknown): void => setError(failureFromError(err)), []);
+
+  return { query, setQuery, roster, truncated, error, reload, readAgain, unread };
 }
 
 /**
@@ -132,7 +135,10 @@ function useDeskReads() {
  * someone else" has to be visible, and an optimistic UI would hide exactly
  * that.
  */
-function useDeskWrites(reload: () => Promise<void>) {
+function useDeskWrites({
+  reload,
+  unread,
+}: Pick<ReturnType<typeof useDeskReads>, 'reload' | 'unread'>) {
   const [error, setError] = useState<ApiFailure | null>(null);
 
   // Void-returning on purpose: these are wired straight to onClick, and a
@@ -144,20 +150,20 @@ function useDeskWrites(reload: () => Promise<void>) {
       setError(null);
       void api
         .post(`/api/v1/staff/checkin/${personId}/arrive`, { via })
-        .then(() => reload())
+        .then(() => reload().catch(unread))
         .catch((err: unknown) => setError(failureFromError(err)));
     },
-    [reload],
+    [reload, unread],
   );
 
   const undoArrival = useCallback(
     (personId: string): void => {
       setError(null);
       void undoScan(personId)
-        .then(() => reload())
+        .then(() => reload().catch(unread))
         .catch((err: unknown) => setError(failureFromError(err)));
     },
-    [reload],
+    [reload, unread],
   );
 
   return { error, markArrived, undoArrival, redeemPass, undoScan };

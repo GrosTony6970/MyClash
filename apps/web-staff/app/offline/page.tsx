@@ -1,10 +1,13 @@
 'use client';
 
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { useI18n } from '@myclash/next-i18n/client';
+import { staffRoutePrefix } from '@/lib/nav';
 
 export default function OfflinePage() {
   const { t } = useI18n();
+  const pathname = usePathname();
 
   return (
     <main className="flex min-h-screen flex-col items-center justify-center p-8 text-center">
@@ -20,7 +23,7 @@ export default function OfflinePage() {
         </button>
         {/* The pistes open from what the tablet keeps. */}
         <Link
-          href="/lices"
+          href={`${staffRoutePrefix(pathname)}/lices`}
           className="inline-flex min-h-[44px] items-center rounded-lg border border-border px-6 text-sm font-semibold"
         >
           {t('scoring.lice.yourLices')}

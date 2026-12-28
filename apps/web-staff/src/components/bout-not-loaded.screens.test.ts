@@ -27,7 +27,9 @@ const view = read('components', 'MatchView.tsx');
 
 describe('the page’s read of the bout', () => {
   it('marks a read that met no network, and clears no bout for it', () => {
-    expect(flow).toContain("if (answer.kind === 'unreachable') showTabletCopy(screen, held);");
+    expect(flow).toContain(
+      "if (answer.kind === 'unreachable' || answer.kind === 'failed') showTabletCopy(screen, held);",
+    );
     expect(flow).toMatch(
       /screen\.setUnreachable\(true\);\s+if \(held && screen\.noLaterShown\(\)\) \{\s+screen\.setShown\(\(now\) => now \?\? \{ \.\.\.held, rulesChanged: false \}\);\s+\}\s+screen\.setLoading\(false\);\s+\}/,
     );
@@ -79,7 +81,7 @@ describe('the page’s read of the bout', () => {
 
   it('keeps the bout the server gave, and forgets the one it said is gone', () => {
     expect(flow).toMatch(
-      /if \(answer\.kind !== 'bout'\) \{\s+screen\.setShown\(null\);[^}]*if \(answer\.kind === 'gone'\) void forgetBout\(matchId\)\.catch\(\(\) => undefined\);\s+return;\s+\}\s+(\/\/[^\n]*\s+)+screen\.setShown\(\(now\) => nextShown\(now, answer\.match, read\.startedUnder, kept, copy\)\);/,
+      /if \(answer\.kind === 'gone'\) \{\s+screen\.setShown\(null\);\s+void forgetBout\(matchId\)\.catch\(\(\) => undefined\);\s+return;\s+\}\s+(\/\/[^\n]*\s+)+screen\.setShown\(\(now\) => nextShown\(now, answer\.match, read\.startedUnder, kept, copy\)\);/,
     );
     // A bout with no names is shown, and not kept over a copy that has them.
     expect(flow).toMatch(
@@ -110,8 +112,8 @@ describe('the network coming back', () => {
 });
 
 describe('a bout not loaded', () => {
-  it('is asked for again by itself, while the server has not given it: no bout, or the copy', () => {
-    expect(page).toContain('const awaitsServer = unreachable && (shown === null || fromTablet);');
+  it('is asked for again by itself while the last read got no answer, a bout on screen or not', () => {
+    expect(page).toContain('const awaitsServer = unreachable;');
     expect(page).toMatch(
       /if \(!awaitsServer\) return;\s+const timer = window\.setInterval\(readBoutAgain, BOUT_NOT_LOADED_RETRY_MS\);\s+return \(\) => window\.clearInterval\(timer\);\s+\}, \[awaitsServer, readBoutAgain\]\);/,
     );

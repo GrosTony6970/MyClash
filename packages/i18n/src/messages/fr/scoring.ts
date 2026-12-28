@@ -434,8 +434,8 @@ export const scoring = {
     unavailableTitle: 'Assaut indisponible',
     unavailableBody:
       "Cet assaut n'a pas pu être chargé — il a peut-être été supprimé ou reprogrammé.",
-    notLoadedTitle: 'Pas de connexion',
-    notLoadedBody: "Cet assaut n'est pas encore chargé. Il s'ouvrira au retour du réseau.",
+    notLoadedTitle: 'Assaut pas encore chargé',
+    notLoadedBody: "Le serveur ne répond pas. L'assaut s'ouvrira de lui-même dès qu'il répondra.",
     fromTablet:
       'Pas de connexion. Voici l’assaut tel que cette tablette l’a lu {when}. Le score, les touches et les cartons datent de cette lecture, et peuvent ne plus être à jour. Ce que vous saisissez maintenant, chrono compris, est gardé et envoyé plus tard.',
     scoreUnconfirmed: 'non confirmé',

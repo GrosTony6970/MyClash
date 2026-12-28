@@ -41,7 +41,7 @@ function fetchGearRoster(): Promise<GearList> {
  */
 export function useGear() {
   const reads = useGearReads();
-  const writes = useGearWrites(reads.reload, reads.show);
+  const writes = useGearWrites(reads);
   return { ...reads, ...writes, readError: reads.error, error: writes.error };
 }
 
@@ -102,16 +102,23 @@ function useGearReads() {
     reload().catch((err: unknown) => setError(failureFromError(err)));
   }, [reload]);
 
+  /** A list that could not be read again after a write: said as a read, for the write is recorded. */
+  const unread = useCallback((err: unknown): void => setError(failureFromError(err)), []);
+
   const show = useCallback(
     (...seen: Seen) => setEntries((all) => all && withResult(all, ...seen)),
     [],
   );
 
-  return { query, setQuery, entries, truncated, error, reload, readAgain, show };
+  return { query, setQuery, entries, truncated, error, reload, readAgain, unread, show };
 }
 
 /** Recording a result. Refetches rather than editing local state optimistically. */
-function useGearWrites(reload: () => Promise<void>, show: ReturnType<typeof useGearReads>['show']) {
+function useGearWrites({
+  reload,
+  unread,
+  show,
+}: Pick<ReturnType<typeof useGearReads>, 'reload' | 'unread' | 'show'>) {
   const [error, setError] = useState<ApiFailure | null>(null);
 
   /**
@@ -127,21 +134,24 @@ function useGearWrites(reload: () => Promise<void>, show: ReturnType<typeof useG
       reason?: string,
     ): Promise<boolean> => {
       setError(null);
-      let recorded = false;
       try {
         await api.post(`/api/v1/staff/gear/${personId}/${weaponId}`, {
           result,
           ...(reason ? { reason } : {}),
         });
-        recorded = true;
+      } catch (err) {
+        setError(failureFromError(err));
+        return false;
+      }
+      try {
         await reload();
       } catch (err) {
-        if (recorded) show(personId, weaponId, { result, reason: reason ?? null });
-        setError(failureFromError(err));
+        show(personId, weaponId, { result, reason: reason ?? null });
+        unread(err);
       }
-      return recorded;
+      return true;
     },
-    [reload, show],
+    [reload, show, unread],
   );
 
   return { error, recordCheck };

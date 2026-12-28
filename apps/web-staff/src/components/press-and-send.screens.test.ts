@@ -108,7 +108,7 @@ describe('the page’s reads of the bout', () => {
     const flow = read('lib', 'bout-screen-read.ts');
     // One gate for both answers of the server: the bout, and a bout that is gone.
     expect(flow).toMatch(
-      /if \(!screen\.isNewestAnswer\(\)\) return;\s+if \(answer\.kind !== 'bout'\) \{\s+screen\.setShown\(null\);/,
+      /if \(!screen\.isNewestAnswer\(\)\) return;\s+\/\/[^\n]+\s+if \(answer\.kind === 'gone'\) \{\s+screen\.setShown\(null\);/,
     );
     expect(flow.match(/isNewestAnswer\(\)/g)).toHaveLength(1);
     // A read that was replaced still ends the first load: no cleanup marks it.
