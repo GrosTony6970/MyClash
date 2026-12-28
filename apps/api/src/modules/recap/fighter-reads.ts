@@ -96,7 +96,7 @@ export type HerBoutRow = EntryBoutRow & {
   red_round_wins: number | null;
   blue_round_wins: number | null;
   current_round: number | null;
-  /** Its copy of its rules, which `boutRulesOf` and `listBoardOf` read. */
+  /** Its copy of its rules, which `boutRulesOf` and `boutEngineOf` read. */
   match_rules: unknown;
 };
 

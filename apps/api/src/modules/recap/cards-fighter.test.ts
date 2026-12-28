@@ -4,7 +4,16 @@
  */
 import { describe, expect, it } from 'vitest';
 import { herBoutsOf, peopleMetOf, placeCandidateOf, winsOf } from './cards-fighter';
-import { asBlue, entryIn, fought, inBracket, LONGSWORD, met, SABRE } from './fighter.fixtures';
+import {
+  asBlue,
+  entryIn,
+  fought,
+  inBracket,
+  inRounds,
+  LONGSWORD,
+  met,
+  SABRE,
+} from './fighter.fixtures';
 import type { HerBoutRow, HerEntryRow } from './fighter-reads';
 import { bestWinOf, placesCard } from './pick-cards';
 
@@ -167,6 +176,38 @@ describe('the best win', () => {
       });
     expect(bestOf(byHand(5, 3))).toMatchObject({ hers: 5, other: 3 });
     expect(bestOf(byHand(3, 5), byHand(4, 4))).toBeUndefined();
+  });
+
+  describe('a bout of several rounds shows the rounds won, never the points of its last round', () => {
+    const [twoOne, twoNil] = [
+      fought('m-21', [3, 5], inRounds(2, 1)),
+      fought('m-20', [5, 4], inRounds(2, 0)),
+    ];
+
+    it('won 2–1, the last round read 3–5; from the blue side too', () => {
+      expect(bestOf(twoOne)).toMatchObject({ hers: 2, other: 1 });
+      expect(bestOf(asBlue(twoOne))).toMatchObject({ hers: 2, other: 1 });
+    });
+
+    it('won 2–0, the only one of its bracket round', () => {
+      const card = bestOf(fought('m-pool', [7, 0]), { ...twoNil, ...inBracket(2) });
+      expect(card).toMatchObject({ hers: 2, other: 0, stage: { token: 'SF' } });
+    });
+
+    it('the margin is the one of the rounds: 5–2 in points is larger than 2–0 in rounds', () => {
+      expect(bestOf(twoNil, fought('m-52', [5, 2]), twoOne)).toMatchObject({ hers: 5, other: 2 });
+      expect(bestOf(twoOne, twoNil)).toMatchObject({ hers: 2, other: 0 });
+    });
+
+    it('a result put by hand on level rounds is no card, whatever the last round reads', () => {
+      const byHand = fought('m-1', [5, 0], { ...inRounds(1, 1), end_reason: 'override' });
+      expect(bestOf(byHand)).toBeUndefined();
+    });
+
+    it('a bout of one round keeps its score, whatever its round columns hold', () => {
+      const one = fought('m-1', [5, 3], { red_round_wins: 1, blue_round_wins: 0 });
+      expect(bestOf(one)).toMatchObject({ hers: 5, other: 3 });
+    });
   });
 
   it('a defeat is no card', () => expect(bestOf(fought('m-1', [3, 5]))).toBeUndefined());

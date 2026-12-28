@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { afterblowModeOf, boutRulesOf } from '../matches/bout-rules';
 import { scoredMatchFormat } from '../matches/scored-match-format';
 import { bestNumberOf, herBoutsOf, scoreLineOf, sheetOf, winsOf } from './cards-fighter';
-import { asBlue, fought, hit, LONGSWORD, rules, SABRE } from './fighter.fixtures';
+import { asBlue, fought, hit, inRounds, LONGSWORD, rules, SABRE } from './fighter.fixtures';
 import type { HerBoutRow, HitRow, PenaltyRow } from './fighter-reads';
 import { bestWinOf } from './pick-cards';
 
@@ -128,11 +128,8 @@ describe('the line of the score', () => {
     expect(lineOf(row, [hit(1)])).toBeNull();
   });
 
-  it('is left out of a bout of several rounds', () => {
-    const bestOf = { pool: 3, bracket: 3, finals: 3 };
-    expect(
-      lineOf(fought('m-pool', [5, 1], { match_rules: rules({ bestOf }) }), [hit(1)]),
-    ).toBeNull();
+  it('is left out of a bout of several rounds, whose card shows the rounds won', () => {
+    expect(lineOf(fought('m-pool', [3, 5], inRounds(2, 1)), [hit(1)])).toBeNull();
   });
 });
 

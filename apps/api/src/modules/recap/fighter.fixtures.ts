@@ -71,6 +71,14 @@ export const inBracket = (
   bracket_slots: { round, position: 1 },
 });
 
+/** What makes it a best of 3 that she won, by the rounds won, hers first: the score is then the last round's. */
+export const inRounds = (hers: number, other: number): Partial<HerBoutRow> => ({
+  winner_registration_id: LONGSWORD.id,
+  red_round_wins: hers,
+  blue_round_wins: other,
+  match_rules: rules({ bestOf: { pool: 3, bracket: 3, finals: 3 } }),
+});
+
 /** What makes her the blue side, on the same score. */
 export const asBlue = (row: HerBoutRow): HerBoutRow => ({
   ...row,

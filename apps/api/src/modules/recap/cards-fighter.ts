@@ -24,7 +24,7 @@ import type { RecapCard, RecapScoreLine, RecapStage } from '@myclash/types/recap
 import { boardOf } from '@myclash/types/screen-board';
 import { sideKey } from '@myclash/types/side-key';
 import { GIVEN_UP_REASONS, wasFought } from '../matches/forfeit-end-reason';
-import { listBoardOf } from '../matches/list-board';
+import { matchFormatContext } from '../matches/time-limit-result';
 import type { KeptPlacements } from '../tournament-placement/kept-placements.service';
 import type { HerBoutRow, HerEntryRow, HitRow, MetRow, PenaltyRow } from './fighter-reads';
 import type { PlaceCandidate, WinCandidate } from './pick-cards';
@@ -39,7 +39,9 @@ export interface HerBout {
   outcome: BoutOutcome;
   /** Somebody gave up or was put out, before the Start or after: it is no win to be proud of (ruling 1915). */
   givenUp: boolean;
-  /** The two numbers a list prints for the bout. */
+  /** It ran several rounds, or duels: `hers` and `other` are those won, and it has no line. */
+  roundsRun: boolean;
+  /** The two numbers of its card. */
   hers: number;
   other: number;
   stage: RecapStage | null;
@@ -58,6 +60,12 @@ function stageOf(row: HerBoutRow, place: BoutPlace): RecapStage | null {
   return token === null && pool === null ? null : { token, pool, bronze: isBronzeBout(place) };
 }
 
+/** By the bout's own copy of its rules, as a team's page asks it (`teamBoutOf`). */
+function runsRoundsIn(row: HerBoutRow): boolean {
+  const { matchFormat, phaseType, matchNumberLabel } = matchFormatContext(row);
+  return runsRounds(seriesPlan({ phaseType, matchNumberLabel }, matchFormat));
+}
+
 function herBoutOf(entry: HerEntryRow, row: HerBoutRow): HerBout {
   const side = row.red_registration_id === entry.id ? 'red' : 'blue';
   const otherSide = side === 'red' ? 'blue' : 'red';
@@ -67,10 +75,15 @@ function herBoutOf(entry: HerEntryRow, row: HerBoutRow): HerBout {
     blueSideId: sideKey(row.blue_registration_id, null),
     endReason: row.end_reason,
   });
+  const roundsRun = runsRoundsIn(row);
   const board = boardOf({
     redScore: row.red_score ?? 0,
     blueScore: row.blue_score ?? 0,
-    ...listBoardOf(row),
+    redRoundWins: row.red_round_wins,
+    blueRoundWins: row.blue_round_wins,
+    // A list says `duels` for a series of duels alone, and prints a best-of's last round. On a card those points
+    // would read as the bout's, so a best-of says its rounds won too.
+    duels: roundsRun,
   });
   const place: BoutPlace = {
     phaseType: row.phases.type,
@@ -85,6 +98,7 @@ function herBoutOf(entry: HerEntryRow, row: HerBoutRow): HerBout {
     opponentEntryId: row[`${otherSide}_registration_id`],
     outcome: outcomes[side],
     givenUp: GIVEN_UP_REASONS.includes(row.end_reason ?? ''),
+    roundsRun,
     hers: board[side],
     other: board[otherSide],
     stage: stageOf(row, place),
@@ -261,13 +275,11 @@ export function bestNumberOf(
  * says those that were won. Its Exchanges are priced already, the afterblow included.
  */
 export function scoreLineOf(
-  { entry, row }: HerBout,
+  { entry, roundsRun, row }: HerBout,
   { matchFormat, hits }: HerSheet,
   penalties: readonly PenaltyRow[],
 ): RecapScoreLine | null {
-  const phaseType = row.phases.type;
-  const plan = seriesPlan({ phaseType, matchNumberLabel: row.match_number_label }, matchFormat);
-  if (runsRounds(plan)) return null;
+  if (roundsRun) return null;
   const colourOf = { hers: 'red', other: 'blue' } as const;
   return {
     exchanges: hits.map(({ row: hit, striker, hers, other }) => {
@@ -289,7 +301,7 @@ export function scoreLineOf(
       scoreDelta: card.score_delta ?? 0,
     })),
     matchFormat,
-    phaseType,
+    phaseType: row.phases.type,
     endReason: row.end_reason,
   };
 }
