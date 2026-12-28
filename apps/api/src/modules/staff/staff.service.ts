@@ -69,7 +69,6 @@ import { StaffJwtService } from './staff-jwt.service';
 import {
   assembleBoardRows,
   boardLengthInput,
-  buildBoardAccounts,
   countTabletsByLice,
   resolveBoardReferees,
   TABLET_PRESENCE_MS,
@@ -79,6 +78,7 @@ import {
   type RawBoardMatch,
   type RawCompletedMatch,
 } from './live-board';
+import { buildBoardAccounts, canScore } from './board-accounts';
 import type { LiveBoardPayload, LiveBoardProgress } from './live-board-payload';
 import { resolveMatchLengths } from '../schedule/match-lengths';
 import { normalizeTournamentLockConfig } from '../events/tournament-config';
@@ -482,8 +482,8 @@ export class StaffService {
     const accountId = dto.staffAccountId;
     if (accountId) {
       const account = await this.getAccountForEvent(eventId, accountId);
-      if (account.status !== 'active') {
-        throw new BadRequestException('Staff account is disabled');
+      if (!canScore(account)) {
+        throw new BadRequestException('This staff account cannot score: disabled, or another job');
       }
     }
 
@@ -869,7 +869,7 @@ export class StaffService {
     return this.supabase.service
       .from('event_staff_accounts')
       .select(
-        'id,display_name,username,status,last_seen_at,outbox_depth,oldest_pending_age_seconds,rejected_count,clock_skew_ms,needs_attention,needs_attention_reason',
+        'id,display_name,username,status,role,last_seen_at,outbox_depth,oldest_pending_age_seconds,rejected_count,clock_skew_ms,needs_attention,needs_attention_reason',
       )
       .eq('event_id', eventId);
   }

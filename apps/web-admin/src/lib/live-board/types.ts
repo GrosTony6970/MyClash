@@ -126,6 +126,8 @@ export interface LiveBoardAccount {
   name: string;
   username: string | null;
   status: string | null;
+  /** Active, and its job is scoring: the only accounts the picker offers. */
+  canScore: boolean;
   lastSeenAt: string | null;
   liceIds: string[];
 }

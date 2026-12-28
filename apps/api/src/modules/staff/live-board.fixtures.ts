@@ -50,6 +50,7 @@ export function account(over: Partial<BoardAccountInput> = {}): BoardAccountInpu
     display_name: 'Léa',
     username: 'lea',
     status: 'active',
+    role: 'scoring',
     last_seen_at: null,
     outbox_depth: 0,
     oldest_pending_age_seconds: 0,

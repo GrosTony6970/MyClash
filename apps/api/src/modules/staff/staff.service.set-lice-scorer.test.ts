@@ -183,14 +183,17 @@ describe('StaffService.setLiceScorer', () => {
     expect(supabase.writes).toEqual([]);
   });
 
-  it('refuses a disabled account before touching anything', async () => {
-    const { svc, supabase } = build({ accounts: [accountRow('a1', { status: 'disabled' })] });
+  it.each([{ status: 'disabled' }, { role: 'checkin' }, { role: 'gear' }, { role: 'photos' }])(
+    'refuses an account that cannot score, before touching anything: %o',
+    async (over) => {
+      const { svc, supabase } = build({ accounts: [accountRow('a1', over)] });
 
-    await expect(
-      svc.setLiceScorer(req, EVENT, LICE, { staffAccountId: 'a1' } as never),
-    ).rejects.toBeInstanceOf(BadRequestException);
-    expect(deletesOf(supabase)).toHaveLength(0);
-  });
+      await expect(
+        svc.setLiceScorer(req, EVENT, LICE, { staffAccountId: 'a1' } as never),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(deletesOf(supabase)).toHaveLength(0);
+    },
+  );
 
   it('refuses an account that belongs to another event', async () => {
     // getAccountForEvent resolves by event AND id. The account exists; it is

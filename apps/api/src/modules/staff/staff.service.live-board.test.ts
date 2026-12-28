@@ -101,11 +101,13 @@ describe('StaffService.getLiveBoard', () => {
     // The board ships the account list because a Scorekeeper reassigning a piste
     // cannot call the editor-only endpoint. Nothing downstream re-checks the
     // event, so an unscoped read would offer another event's staff by name.
-    const { svc } = build(boardTables());
+    const { svc, supabase } = build(boardTables());
 
     const out = await svc.getLiveBoard(req, EVENT);
 
     expect(out.accounts.map((a) => a.accountId)).toEqual([ACCOUNT]);
+    // Without the job, every volunteer reads as a scorekeeper (`parseStaffRole`).
+    expect(selectsFor(supabase.from, 'event_staff_accounts').join()).toContain('status,role,');
   });
 
   // Ruling 953: two tablets scoring one piste warn the organiser.

@@ -139,6 +139,30 @@ describe('assembleBoardRows', () => {
     });
   });
 
+  it.each([{ status: 'disabled' }, { role: 'checkin' }])(
+    'names no scorer when the only account on the piste cannot score: %o',
+    (over) => {
+      const input = base();
+      input.accounts = [account({ id: 'a1', outbox_depth: 3, ...over })];
+      input.assignments = [{ staff_account_id: 'a1', lice_id: 'L1' }];
+      const [row] = assembleBoardRows(input);
+      expect(row!.scorer).toBeNull();
+      expect(row!.health).toBeNull();
+    },
+  );
+
+  it('names the scorer who can score, not a disabled one seen later', () => {
+    const input = base();
+    input.accounts = [
+      account({ id: 'gone', status: 'disabled', last_seen_at: '2026-07-21T10:00:02Z' }),
+      account({ id: 'here', last_seen_at: '2026-07-21T09:00:00Z' }),
+    ];
+    input.assignments = ['gone', 'here'].map((id) => ({ staff_account_id: id, lice_id: 'L1' }));
+    const [row] = assembleBoardRows(input);
+    expect(row!.scorer?.accountId).toBe('here');
+    expect(row!.scorer?.others).toEqual([]);
+  });
+
   it('keeps otherCount equal to others.length', () => {
     const input = base();
     input.accounts = [account({ id: 'a1' }), account({ id: 'a2' }), account({ id: 'a3' })];

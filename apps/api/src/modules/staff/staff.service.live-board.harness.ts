@@ -110,6 +110,7 @@ export const account = (id: string, eventId: string, name: string) => ({
   display_name: name,
   username: name.toLowerCase(),
   status: 'active',
+  role: 'scoring',
 });
 
 /** The board's tables, each holding a decoy on the axis its query filters by. */

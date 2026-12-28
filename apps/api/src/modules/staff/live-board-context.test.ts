@@ -4,7 +4,8 @@
 // lice placement. Split from live-board.test.ts, which covers the original
 // current-bout / scorer / health assembly.
 import { describe, expect, it } from 'vitest';
-import { assembleBoardRows, buildBoardAccounts } from './live-board';
+import { assembleBoardRows } from './live-board';
+import { buildBoardAccounts } from './board-accounts';
 import { account, base, lice, match } from './live-board.fixtures';
 import type { ResolvedReferee } from '../matches/resolve-match-referees';
 
@@ -210,6 +211,7 @@ describe('buildBoardAccounts', () => {
         name: 'Léa',
         username: 'lea',
         status: 'active',
+        canScore: true,
         lastSeenAt: null,
         liceIds: ['L1', 'L2'],
       },
@@ -218,9 +220,25 @@ describe('buildBoardAccounts', () => {
         name: 'Tom',
         username: 'tom',
         status: 'active',
+        canScore: true,
         lastSeenAt: null,
         liceIds: [],
       },
     ]);
+  });
+
+  it('says who can score: an active account whose job is scoring', () => {
+    const accounts = [
+      account({ id: 'scorer' }),
+      account({ id: 'disabled', status: 'disabled' }),
+      account({ id: 'desk', role: 'checkin' }),
+      account({ id: 'gear', role: 'gear' }),
+      account({ id: 'photos', role: 'photos' }),
+    ];
+    expect(
+      buildBoardAccounts(accounts, [])
+        .filter((a) => a.canScore)
+        .map((a) => a.accountId),
+    ).toEqual(['scorer']);
   });
 });

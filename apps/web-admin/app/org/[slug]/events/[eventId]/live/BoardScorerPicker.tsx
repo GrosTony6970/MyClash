@@ -57,8 +57,8 @@ export function BoardScorerPicker({
   const toast = useToast();
   const [busy, setBusy] = useState(false);
 
-  // Disabled accounts cannot score, so offering them is offering a dead end.
-  const options = accounts.filter((a) => a.status === 'active');
+  // A disabled account, or a check-in, gear or photo volunteer, cannot score: the pad refuses it.
+  const options = accounts.filter((a) => a.canScore);
 
   async function assign(value: string) {
     setBusy(true);
