@@ -95,9 +95,9 @@ their first bout.
   fills in the event and the username: only the PIN is left to type. _Editor_ or above.
 - To swap tablets, sign in on the new one with the same username and PIN. One account can be
   signed in on several tablets.
-- _A new PIN does not sign out a tablet that is already signed in._ For a lost tablet,
-  **Disable** the account (it stops working at once) and create a new one. Do not enable it again:
-  the lost tablet would work again too.
+- For a lost tablet, reset the PIN: it signs out every tablet of the account at once. The account
+  keeps its pistes. A tablet that comes back keeps the hits it had not sent, and asks for the new
+  PIN before it sends them.
 - In **Live**, **Assign scorer** gives a piste to another scorer. _Scorekeeper_ or above.
 
 ## Hits were refused after scoring offline
@@ -111,6 +111,7 @@ After the event, **Debrief** lists them under **Exchanges the server refused**.
 
 ## The day runs late
 
+In **Live**, open the row of the late piste and press **Move the rest of the day in the schedule**.
 On **Schedule**:
 
 - A piste that is behind shows **▲ 12m late** above its column, with a **+12** button that pushes
@@ -119,6 +120,8 @@ On **Schedule**:
   every bar and every bout not yet started move together. "Fights already fought, or on a piste
   now, stay where they are." Confirm with **Push the day back**. It is refused if anything would
   move past midnight. _Editor_ or above.
+- After either one, **Tell the fighters and the referees** opens a message already written. You read
+  it and send it.
 
 ## The wrong fighters, or the wrong piste
 

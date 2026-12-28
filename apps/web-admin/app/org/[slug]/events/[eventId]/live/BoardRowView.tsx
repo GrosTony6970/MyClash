@@ -8,6 +8,7 @@ import { timingReadout } from '@/lib/live-board/board-timing-labels';
 import { healthCellText } from '@/lib/live-board/health-cell';
 import { BoardBoutLine } from '@/lib/live-board/board-bout-line';
 import { BoardRowDetail } from './BoardRowDetail';
+import { pisteInSchedule } from '../schedule/asked-piste';
 import { TabletsWarning } from './TabletsWarning';
 import { statusLabel } from '@myclash/ui';
 import type { BoardRow, LiveBoardAccount } from '@/lib/live-board/types';
@@ -146,7 +147,7 @@ export function BoardRowView({
         <RowState row={row} state={state} onAck={onAck} readOnly={readOnly} t={t} />
         <span className={`flex items-center gap-1 ${COL.piste}`}>
           <Link
-            href={`/org/${slug}/events/${eventId}/schedule`}
+            href={pisteInSchedule(slug, eventId, row.lice.id)}
             className="relative z-10 min-w-0 truncate font-semibold text-foreground hover:underline"
             title={row.lice.name}
           >

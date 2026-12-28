@@ -18,6 +18,7 @@ vi.mock('next/navigation', () => ({
 }));
 vi.mock('@/lib/api-url', () => ({ getPublicApiUrl: () => 'http://api.test' }));
 vi.mock('@/lib/supabase-browser', () => ({ useRealtimeWithFallback: () => undefined }));
+vi.mock('./BoardRowTimeline', () => ({ BoardRowTimeline: () => null }));
 vi.mock('@myclash/ui', async (importOriginal) => ({
   ...(await importOriginal<typeof Ui>()),
   useSecondsClock: () => ({
@@ -69,6 +70,31 @@ describe('the Live board says how late each piste is', () => {
     expect(text()).toContain('1 behind');
     for (const heading of ['State', 'Piste', 'Scorer', 'Tablet']) expect(text()).toContain(heading);
     expect(document.querySelector('h1')?.textContent).toBe('Live');
+  });
+});
+
+describe('a late piste on the Live board', () => {
+  it('leads to its place in the schedule, where the rest of its day is moved', async () => {
+    page = await openEventPage(<LiveBoard slug="club" eventId="ev1" />, {
+      ...EVENT,
+      [BOARD_READ]: {
+        rows: [
+          mkRow({ lice: lice('a', 'Piste 1'), currentMatch: waiting(3) }),
+          mkRow({ lice: lice('b', 'Piste 2'), currentMatch: waiting(12) }),
+        ],
+        ...{ progress: null, accounts: [], eventSlug: 'open' },
+      },
+    });
+    const move = () =>
+      [...document.querySelectorAll('a')].filter((a) => a.textContent!.startsWith('Move the rest'));
+    await act(async () => row('Piste 1').querySelector('button')!.click());
+    await page.settle();
+    expect(move()).toHaveLength(0);
+    await act(async () => row('Piste 2').querySelector('button')!.click());
+    await page.settle();
+    expect(move().map((a) => a.getAttribute('href'))).toEqual([
+      '/org/club/events/ev1/schedule?piste=b',
+    ]);
   });
 });
 

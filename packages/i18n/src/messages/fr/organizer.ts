@@ -1991,6 +1991,7 @@ export const organizer = {
       timeline: 'Échanges',
       timelineEmpty: 'Aucun échange marqué pour l’instant',
       timelineError: 'Impossible de charger les échanges',
+      moveTheRest: 'Décaler la suite dans le planning',
       reconnecting: 'Reconnexion — ce flux peut être en retard',
     },
     reassign: {
@@ -3400,6 +3401,13 @@ export const organizer = {
     generateScheduleAction: '1. Planifier la journée',
     generateGridAction: '2. Placer les combats',
     configureAction: 'Configurer le programme',
+    delayMessage: {
+      wholeDay: 'La suite de la journée',
+      later: '{where} : {min} min plus tard',
+      earlier: '{where} : {min} min plus tôt',
+      body: 'Les horaires ont changé. Vérifiez les vôtres dans Mon planning.',
+      write: 'Prévenir les combattants et les arbitres',
+    },
     generateToastSummary: 'Généré : {matches} matchs',
     generateToastBlockLine: '{scheduled}/{fetched} programmés sur {lices} lices',
     generateToastShowDetails: 'Voir le détail par bloc',

@@ -8,6 +8,7 @@ import {
   venueColor,
 } from '@myclash/schedule-core';
 import { NameButton } from '@myclash/ui';
+import { pisteHeadId } from './asked-piste';
 import type { Lice } from './schedule-types';
 
 /**
@@ -82,6 +83,7 @@ export function DetailedHeaderBands({ visibleLices, slug, onEditLice }: Props) {
       {visibleLices.map((lice, liceIndex) => (
         <div
           key={lice.id}
+          id={pisteHeadId(lice.id)}
           className="sticky bg-surface border-b border-border border-l border-l-border px-2 flex items-center justify-center gap-1"
           style={{
             gridColumn: liceIndex + 2,

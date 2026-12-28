@@ -106,9 +106,9 @@ son premier combat.
   saisir. _Éditeur_ ou plus.
 - Pour changer de tablette, connectez la nouvelle avec le même identifiant et le même PIN. Un
   compte peut être connecté sur plusieurs tablettes.
-- _Un nouveau PIN ne déconnecte pas une tablette déjà connectée._ Pour une tablette perdue,
-  **Désactiver** le compte (il cesse de marcher tout de suite) et créez-en un nouveau. Ne le
-  réactivez pas : la tablette perdue remarcherait aussi.
+- Pour une tablette perdue, réinitialisez le PIN : toutes les tablettes du compte sont déconnectées
+  tout de suite. Le compte garde ses lices. Une tablette retrouvée garde les touches qu'elle n'avait
+  pas envoyées, et demande le nouveau PIN avant de les envoyer.
 - Dans **En direct**, **Affecter un marqueur** confie une lice à un autre marqueur. _Teneur de
   score_ ou plus.
 
@@ -124,7 +124,8 @@ par le serveur**.
 
 ## La journée prend du retard
 
-Sur **Planning** :
+Dans **En direct**, dépliez la ligne de la lice en retard et cliquez sur **Décaler la suite dans le
+planning**. Sur **Planning** :
 
 - Une lice en retard affiche **▲ 12 min de retard** au-dessus de sa colonne, avec un bouton
   **+12** qui décale les prochains combats de cette lice du retard. Les barres du programme ne
@@ -133,6 +134,8 @@ Sur **Planning** :
   toutes les barres et tous les combats pas encore commencés bougent ensemble. « Les combats déjà
   disputés, ou en cours sur une lice, ne bougent pas. » Confirmez avec **Décaler la journée**.
   C'est refusé si quelque chose passait minuit. _Éditeur_ ou plus.
+- Après l'un ou l'autre, **Prévenir les combattants et les arbitres** ouvre un message déjà rédigé.
+  Vous le lisez et vous l'envoyez.
 
 ## Les mauvais combattants, ou la mauvaise lice
 

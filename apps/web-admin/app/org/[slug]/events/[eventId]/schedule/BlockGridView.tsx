@@ -26,6 +26,7 @@ import {
 import { useI18n } from '@myclash/next-i18n/client';
 import type { LiceDrift } from './lice-drift';
 import { PinButton } from './PinButton';
+import { pisteHeadId } from './asked-piste';
 import { DRIFT_NOTICE_MIN } from './day-delay';
 import { liceSpanFromDelta } from './lice-span';
 import { landingPistes } from './plan-group-drop';
@@ -458,6 +459,7 @@ export function BlockGridView({
           return (
             <div
               key={`head-${lice.id}`}
+              id={pisteHeadId(lice.id)}
               className="sticky z-20 flex flex-col items-center justify-center border-b border-border bg-surface px-1 relative"
               style={{
                 gridColumn: idx + 2,

@@ -57,6 +57,8 @@ import {
 import { newBreakDraftFromCell } from './new-break-draft';
 import { minutesToHHMM, programmeBlocksForDay } from './programme-block-slots';
 import { previewDayDelay, suggestDayDelay } from './day-delay';
+import { useAskedPiste } from './asked-piste';
+import { DelayMessage, type DelayDone } from './DelayMessage';
 import { RunningLateDialog } from './RunningLateDialog';
 import { clampPanelWidth } from './panel-width';
 import { useSchedulePrefs } from './useSchedulePrefs';
@@ -169,6 +171,7 @@ export function ScheduleGrid({
   configurePanel,
   sheetVersion,
   keptDay,
+  askedPiste,
   onDayChange,
   readOnly,
   planSheet,
@@ -203,6 +206,8 @@ export function ScheduleGrid({
   sheetVersion?: number;
   /** The day shown before the page drew the board again (after a Generate or a Save). */
   keptDay?: string | null;
+  /** The piste of the link that opened the page (`?piste=`, from Live): it is brought into view. */
+  askedPiste: string | null;
   /** Told each day the board shows, so the page can hand it back as `keptDay`. */
   onDayChange?: (day: string) => void;
   /** The Event is archived: no drag or resize starts, and the board offers no save. */
@@ -555,6 +560,7 @@ export function ScheduleGrid({
   // The lices the block board renders after the per-hall filter. Blocks whose
   // lices are all hidden are skipped by BlockGridView. A stale/empty filter
   // (e.g. a venue removed from the event) falls back to showing all lices.
+  useAskedPiste(askedPiste, lices);
   const visibleLices = useMemo(() => {
     if (venueFilter === 'all') return lices;
     if (venueFilter === 'none') {
@@ -1133,6 +1139,8 @@ export function ScheduleGrid({
 
   // Push a lice's not-yet-started future matches by the drift, to re-align the
   // rest of the day after a delay. Optimistic, then one save.
+  /** The last delay saved here: a ready message tells the people it moves (UX U12). */
+  const [delayDone, setDelayDone] = useState<DelayDone | null>(null);
   function shiftLiceRemaining(liceId: string, driftMin: number) {
     if (!driftMin || !activeDay) return;
     const future = matches.filter(
@@ -1154,7 +1162,10 @@ export function ScheduleGrid({
       savePlacements(
         future.map((f) => ({ matchId: f.id, liceId, scheduledAt: shifted(f.scheduledAt!) })),
       ),
-    );
+    ).then((saved) => {
+      const piste = lices.find((l) => l.id === liceId)?.name ?? null;
+      if (saved) setDelayDone({ minutes: driftMin, piste });
+    });
   }
 
   // ── Block grid: edit popover + resize/edit commit handlers ────────────────
@@ -2047,6 +2058,15 @@ export function ScheduleGrid({
         />
       )}
 
+      {delayDone && (
+        <DelayMessage
+          done={delayDone}
+          slug={slug}
+          eventId={eventId}
+          onDismiss={() => setDelayDone(null)}
+        />
+      )}
+
       <PersonConflictBanner conflicts={conflicts} unavailable={personCheckUnavailable} />
 
       {/* Referees, below the fighter banner: the same question about a
@@ -2446,7 +2466,9 @@ export function ScheduleGrid({
           onCancel={() => setPendingDelay(false)}
           onConfirm={(deltaMinutes) => {
             setPendingDelay(false);
-            void delayRestOfDay(delayFromTime, deltaMinutes);
+            void delayRestOfDay(delayFromTime, deltaMinutes).then((saved) => {
+              if (saved) setDelayDone({ minutes: deltaMinutes, piste: null });
+            });
           }}
         />
       ) : null}

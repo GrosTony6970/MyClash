@@ -2001,6 +2001,7 @@ export const organizer = {
       timeline: 'Exchanges',
       timelineEmpty: 'No exchanges scored yet',
       timelineError: 'Could not load the exchange feed',
+      moveTheRest: 'Move the rest of the day in the schedule',
       reconnecting: 'Reconnecting — this feed may lag',
     },
     reassign: {
@@ -3427,6 +3428,14 @@ export const organizer = {
     generateScheduleAction: '1. Plan the day',
     generateGridAction: '2. Place the bouts',
     configureAction: 'Configure schedule',
+    // After a delay is saved: a message ready to send (UX U12). {where}: a piste, or the whole day.
+    delayMessage: {
+      wholeDay: 'The rest of the day',
+      later: '{where}: {min} min later',
+      earlier: '{where}: {min} min earlier',
+      body: 'The times changed. Check yours on My schedule.',
+      write: 'Tell the fighters and the referees',
+    },
     generateToastSummary: 'Generated {matches} matches',
     generateToastBlockLine: '{scheduled}/{fetched} scheduled on {lices} lice',
     generateToastShowDetails: 'Show per-block details',

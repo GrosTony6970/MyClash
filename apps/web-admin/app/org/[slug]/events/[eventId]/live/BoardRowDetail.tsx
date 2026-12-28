@@ -1,7 +1,9 @@
 'use client';
+import Link from 'next/link';
 import { asColorToken, statusLabel, tintBgClassFor, tintTextClassFor } from '@myclash/ui';
 import { useI18n } from '@myclash/next-i18n/client';
 import { FighterNotHere } from '@/components/FighterNotHere';
+import { pisteInSchedule } from '../schedule/asked-piste';
 import { BoardRowActions } from './BoardRowActions';
 import { BoardRowScorer } from './BoardRowScorer';
 import { BoardRowTimeline } from './BoardRowTimeline';
@@ -36,11 +38,11 @@ interface DetailProps {
 }
 
 export function BoardRowDetail(props: DetailProps) {
-  const { row, nowMs, t } = props;
+  const { row, t } = props;
   const cm = row.currentMatch;
   return (
     <div className="mt-2 grid gap-4 rounded-md border border-border bg-surface p-3 text-sm md:grid-cols-3">
-      <BoutSection row={row} nowMs={nowMs} t={t} />
+      <BoutSection {...props} />
       <RefereeSection {...props} />
       <ScorerSection {...props} />
       {cm && (
@@ -110,7 +112,7 @@ function ScorerSection(props: DetailProps) {
 }
 
 /** What is being fought, how far in, and what came before. */
-function BoutSection({ row, nowMs, t }: { row: BoardRow; nowMs: number; t: T }) {
+function BoutSection({ row, nowMs, slug, eventId, readOnly, t }: DetailProps) {
   const { locale } = useI18n();
   const cm = row.currentMatch;
   const timing = timingReadout(row, nowMs, locale, t);
@@ -137,6 +139,14 @@ function BoutSection({ row, nowMs, t }: { row: BoardRow; nowMs: number; t: T }) 
         </>
       ) : (
         <p className="text-muted">{t('organizer.live.state.idle')}</p>
+      )}
+      {timing.warn && !readOnly && (
+        <Link
+          href={pisteInSchedule(slug, eventId, row.lice.id)}
+          className="self-start text-xs font-semibold text-accent hover:underline"
+        >
+          {t('organizer.live.detail.moveTheRest')}
+        </Link>
       )}
       {row.lastCompleted && (
         <p className="text-muted">

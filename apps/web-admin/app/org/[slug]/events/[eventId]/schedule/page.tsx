@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useRef, useState } from 'react';
-import { useParams } from 'next/navigation';
+import { useParams, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { EventCrumb, OrgCrumb } from '@/components/Crumbs';
 import type { GenerateResult } from '@myclash/types';
@@ -19,6 +19,7 @@ export default function SchedulePage() {
   const params = useParams<{ slug: string; eventId: string }>();
   const { slug, eventId } = params;
   const { t } = useI18n();
+  const askedPiste = useSearchParams().get('piste');
   // On an archived Event the server refuses every save of this page (ruling 377).
   const { isReadOnly } = useEventStatus(eventId);
 
@@ -112,6 +113,7 @@ export default function SchedulePage() {
           planSheet={sheet.valid}
           hoursSheet={sheet.stored}
           onExtendDay={sheet.extendDay}
+          askedPiste={askedPiste}
           keptDay={boardDay}
           onDayChange={setBoardDay}
           readOnly={isReadOnly}

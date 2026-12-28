@@ -6,6 +6,7 @@ import type { HealthState } from '@/lib/live-board/live-board-state';
 import { timingReadout } from '@/lib/live-board/board-timing-labels';
 import { healthCellText } from '@/lib/live-board/health-cell';
 import { BoardBoutLine } from '@/lib/live-board/board-bout-line';
+import { pisteInSchedule } from '../schedule/asked-piste';
 import { TabletsWarning } from './TabletsWarning';
 import { statusLabel } from '@myclash/ui';
 import type { BoardRow } from '@/lib/live-board/types';
@@ -54,7 +55,7 @@ export function BoardCard({
           aria-label={t(`organizer.live.state.${state}`)}
         />
         <Link
-          href={`/org/${slug}/events/${eventId}/schedule`}
+          href={pisteInSchedule(slug, eventId, row.lice.id)}
           className="min-w-0 flex-1 truncate font-semibold text-foreground hover:underline"
           title={row.lice.name}
         >
