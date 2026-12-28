@@ -7,6 +7,7 @@ import {
   DataTableHead,
   DataTableRow,
   TournamentColorDot,
+  NameButton,
 } from '@myclash/ui';
 import { teamOutStatusOf } from '@myclash/types/team-out';
 import type { ShownFinding } from '@myclash/types/team-rules';
@@ -83,11 +84,7 @@ function TeamRow(props: TeamsTableProps & { team: Team; judged: boolean }) {
         />
       </DataTableCell>
       <DataTableCell className="font-semibold text-foreground">
-        <span className="flex flex-wrap items-center gap-2">
-          {team.name}
-          {team.outStatus !== null && ' '}
-          <TeamOutBadge outStatus={team.outStatus} />
-        </span>
+        <TeamName team={team} onEdit={readOnly ? null : () => onEdit(team)} />
       </DataTableCell>
       <DataTableCell className="tabular-nums">{team.size}</DataTableCell>
       <DataTableCell className="tabular-nums">{team.seed ?? '—'}</DataTableCell>
@@ -114,6 +111,19 @@ function TeamRow(props: TeamsTableProps & { team: Team; judged: boolean }) {
         </DataTableCell>
       )}
     </DataTableRow>
+  );
+}
+
+/** The team's name, which opens what its Edit button opens, and whether it is out. */
+function TeamName({ team, onEdit }: { team: Team; onEdit: (() => void) | null }) {
+  return (
+    <span className="flex flex-wrap items-center gap-2">
+      <NameButton onClick={() => onEdit?.()} disabled={onEdit === null}>
+        {team.name}
+      </NameButton>
+      {team.outStatus !== null && ' '}
+      <TeamOutBadge outStatus={team.outStatus} />
+    </span>
   );
 }
 

@@ -46,6 +46,7 @@ interface Props {
   slug: string;
 
   runGroups: HeaderRunGroup[];
+  onEditRun: ((group: HeaderRunGroup) => void) | null;
   onClearRun: (group: HeaderRunGroup) => void;
 
   bars: DetailedBar[];
@@ -81,6 +82,7 @@ export function DetailedGridView({
   savingMatchId,
   slug,
   runGroups,
+  onEditRun,
   onClearRun,
   bars,
   resizingBlock,
@@ -132,6 +134,7 @@ export function DetailedGridView({
         <DetailedRunHeaders
           groups={runGroups}
           rowFor={rowFor}
+          onEditRun={onEditRun}
           onClearRun={onClearRun}
           onDragStart={onDragStart}
           onDragEnd={onDragEnd}

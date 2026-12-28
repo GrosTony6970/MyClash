@@ -9,6 +9,7 @@ import {
   DataTableRow,
   Modal,
   useConfirm,
+  NameButton,
 } from '@myclash/ui';
 import { localeToBcp47, type AppLocale } from '@myclash/time';
 import { useI18n } from '@myclash/next-i18n/client';
@@ -91,6 +92,11 @@ export default function OrgVenuesPage() {
   const [message, setMessage] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [editing, setEditing] = useState<VenueRow | null>(null);
+  /** What the name of a venue and its Edit button open. */
+  const openVenue = (venue: VenueRow) => {
+    setNotice(null);
+    setEditing(venue);
+  };
   const [creating, setCreating] = useState(false);
 
   // `apiRequest` never throws, so nothing here has a catch, and `failureMessage`
@@ -244,7 +250,9 @@ export default function OrgVenuesPage() {
           <tbody>
             {venues.map((v) => (
               <DataTableRow key={v.id}>
-                <DataTableCell className="font-medium text-foreground">{v.name}</DataTableCell>
+                <DataTableCell className="font-medium text-foreground">
+                  <NameButton onClick={() => openVenue(v)}>{v.name}</NameButton>
+                </DataTableCell>
                 <DataTableCell className="text-foreground-secondary">
                   {v.address ?? '—'}
                 </DataTableCell>
@@ -284,10 +292,7 @@ export default function OrgVenuesPage() {
                 <DataTableCell className="text-right">
                   <button
                     type="button"
-                    onClick={() => {
-                      setNotice(null);
-                      setEditing(v);
-                    }}
+                    onClick={() => openVenue(v)}
                     className="text-xs rounded-md border border-border px-2.5 py-1 hover:bg-background mr-2"
                   >
                     {t('organizer.venues.edit')}

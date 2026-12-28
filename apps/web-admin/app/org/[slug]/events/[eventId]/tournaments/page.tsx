@@ -297,15 +297,16 @@ export default function EventTournamentsPage() {
               {tournaments.map((tournament) => (
                 <DataTableRow key={tournament.id}>
                   <DataTableCell>
-                    <span
+                    <Link
+                      href={`/org/${slug}/events/${eventId}/tournaments/${tournament.id}/settings#tournament`}
                       className={[
-                        'inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-semibold',
+                        'inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-semibold hover:underline',
                         pillClassFor(tournament.color),
                       ].join(' ')}
                     >
                       <TournamentColorDot color={tournament.color} />
                       {tournament.name}
-                    </span>
+                    </Link>
                     {tournament.isTeam && (
                       <span
                         data-testid="team-badge"

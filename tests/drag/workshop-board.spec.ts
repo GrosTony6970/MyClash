@@ -155,12 +155,17 @@ test('an edge pulled over a break leaves the session where it starts', async ({ 
   await expect.poll(saves).toEqual([['dagger-session', at('09:00'), at('10:30')]]);
 });
 
-test('a click on a break saves nothing, and a pull moves it', async ({ page }) => {
+test('a click on the name of a break opens it, and a pull from the name moves it', async ({
+  page,
+}) => {
   const { writes } = await openBoard(page, [PAUSE]);
   const bar = (await page.getByText('Pause', { exact: false }).last().boundingBox())!;
   const at_ = { x: bar.x + 20, y: bar.y + bar.height / 2 };
   await page.mouse.click(at_.x, at_.y);
-  await page.waitForTimeout(200);
+  // Its Edit button opens the same window (ruling 1879). Nothing is saved by it.
+  await expect(page.getByRole('dialog')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   expect(writes()).toEqual([]);
 
   await page.mouse.move(at_.x, at_.y);
@@ -168,6 +173,7 @@ test('a click on a break saves nothing, and a pull moves it', async ({ page }) =
   await page.mouse.move(at_.x, at_.y + 120, { steps: 10 });
   await page.mouse.up();
   await expect.poll(writes).toEqual(['PATCH pause']);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
 test('Enter on the ✕ of a card takes the session off, and opens no roster', async ({ page }) => {

@@ -44,6 +44,8 @@ import {
   statusPillClass,
   workshopStatusSemantic,
   statusLabel,
+  NameButton,
+  RowActionButton,
 } from '@myclash/ui';
 import { TOURNAMENT_COLORS } from '@myclash/types/word-keys';
 import { WorkshopScheduleBoard, type WorkshopBreak } from './WorkshopScheduleBoard';
@@ -1227,7 +1229,13 @@ export default function WorkshopsAdminPage() {
                           className={`absolute inset-y-0 left-0 w-1 ${accentClassFor(w.color)}`}
                         />
                       ) : null}
-                      <p className="font-medium text-foreground">{w.title}</p>
+                      <NameButton
+                        onClick={() => openEdit(w)}
+                        disabled={isReadOnly}
+                        className="block font-medium text-foreground"
+                      >
+                        {w.title}
+                      </NameButton>
                       {w.instructors.length > 0 && (
                         <p className="text-xs text-muted">
                           {w.instructors.map((i) => i.displayName).join(', ')}
@@ -1698,6 +1706,19 @@ export default function WorkshopsAdminPage() {
               tz={eventTz}
               rereading={rosterLoading}
             />
+          )}
+          {/* A click on the session's card opens this roster: its settings are one press further. */}
+          {rosterWorkshop && !isReadOnly && (
+            <RowActionButton
+              variant="edit"
+              className="mb-3"
+              onClick={() => {
+                closeRoster();
+                openEdit(rosterWorkshop);
+              }}
+            >
+              {t('organizer.workshopsPage.editFromRoster')}
+            </RowActionButton>
           )}
           {rosterLoading ? (
             <p className="text-muted text-sm">{t('organizer.workshopsPage.loading')}</p>

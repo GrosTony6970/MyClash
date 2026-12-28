@@ -10,6 +10,7 @@ import {
   DataTableRow,
   Modal,
   RowActionButton,
+  NameButton,
 } from '@myclash/ui';
 import { useI18n } from '@myclash/next-i18n/client';
 import { apiRequest, failureMessage } from '@myclash/api-client';
@@ -103,7 +104,12 @@ export default function OrgLeagueScoringSystemsPage() {
               return (
                 <DataTableRow key={row.id}>
                   <DataTableCell>
-                    <div className="font-semibold text-foreground">{row.name}</div>
+                    <NameButton
+                      onClick={() => setViewRow(row)}
+                      className="font-semibold text-foreground"
+                    >
+                      {row.name}
+                    </NameButton>
                     {row.description && (
                       <div className="mt-0.5 line-clamp-2 text-xs text-muted">
                         {row.description}

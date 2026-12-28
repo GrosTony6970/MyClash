@@ -11,6 +11,7 @@ import {
   DataTableRow,
   SegmentedTabs,
   useToast,
+  nameActionClass,
 } from '@myclash/ui';
 import type { BucketStatus } from '@myclash/rulesets';
 import { useI18n } from '@myclash/next-i18n/client';
@@ -297,7 +298,12 @@ export default function OrgPenaltyRulesetsPage() {
                   return (
                     <DataTableRow key={row.id}>
                       <DataTableCell>
-                        <div className="font-semibold text-foreground">{row.name}</div>
+                        <Link
+                          href={`/org/${slugForLink}/rulesets/penalty/${row.id}/edit`}
+                          className={`font-semibold text-foreground ${nameActionClass}`}
+                        >
+                          {row.name}
+                        </Link>
                         {row.description && (
                           <div className="mt-0.5 line-clamp-2 text-xs text-muted">
                             {row.description}

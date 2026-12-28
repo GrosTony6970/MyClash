@@ -12,7 +12,7 @@ import type {
   ProgrammeSuggestion,
 } from '@myclash/types';
 import { blockTint, resolveBlockAccent } from '@myclash/types';
-import { useConfirm } from '@myclash/ui';
+import { useConfirm, NameButton } from '@myclash/ui';
 import { useI18n } from '@myclash/next-i18n/client';
 import { apiRequest } from '@myclash/api-client';
 import { eachDay, initialDay } from '@myclash/schedule-core';
@@ -828,8 +828,15 @@ export function BlockRow({
         </div>
 
         {/* Label */}
-        <span className="flex-1 text-sm font-medium text-foreground truncate">
-          {displayName(block, t)}
+        <span className="min-w-0 flex-1 truncate">
+          <NameButton
+            inDragged
+            expanded={expanded}
+            onClick={() => setExpanded((v) => !v)}
+            className="text-sm font-medium text-foreground"
+          >
+            {displayName(block, t)}
+          </NameButton>
         </span>
 
         {/* Its part is not drawn yet: its time is an estimate (S4, ruling 75). */}

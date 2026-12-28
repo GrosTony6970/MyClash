@@ -1,6 +1,6 @@
 'use client';
 
-import { HelpTooltip, useConfirm, useToast } from '@myclash/ui';
+import { HelpTooltip, NameButton, useConfirm, useToast } from '@myclash/ui';
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import type { CompensationPlan, CompensationPhase } from '@myclash/types';
@@ -168,6 +168,12 @@ export default function OrgCompensationPlansPage() {
   for (const s of skills) {
     skillNameById[s.id] = s.name;
     skillOrderById[s.id] = s.sortOrder;
+  }
+
+  /** The name of a plan and its button do the same: open its numbers, or close them. */
+  function togglePlan(plan: CompensationPlan) {
+    if (expandedId === plan.id) setExpandedId(null);
+    else expandPlan(plan);
   }
 
   function expandPlan(plan: CompensationPlan) {
@@ -340,7 +346,13 @@ export default function OrgCompensationPlansPage() {
               <div key={plan.id} className="border border-border rounded-xl">
                 <div className="flex items-center justify-between px-4 py-3">
                   <div>
-                    <span className="font-medium text-foreground">{plan.name}</span>
+                    <NameButton
+                      onClick={() => togglePlan(plan)}
+                      expanded={expandedId === plan.id}
+                      className="font-medium text-foreground"
+                    >
+                      {plan.name}
+                    </NameButton>
                     {builtInDescription(plan, t) && (
                       <span className="ml-2 text-xs text-muted">{builtInDescription(plan, t)}</span>
                     )}
@@ -349,9 +361,7 @@ export default function OrgCompensationPlansPage() {
                     </span>
                   </div>
                   <button
-                    onClick={() =>
-                      expandedId === plan.id ? setExpandedId(null) : expandPlan(plan)
-                    }
+                    onClick={() => togglePlan(plan)}
                     className="text-sm text-muted hover:text-foreground-secondary"
                   >
                     {expandedId === plan.id ? t('actions.close') : t('actions.view')}
@@ -450,7 +460,13 @@ export default function OrgCompensationPlansPage() {
             <div key={plan.id} className="border border-border rounded-xl">
               <div className="flex items-center justify-between px-4 py-3">
                 <div>
-                  <span className="font-medium text-foreground">{plan.name}</span>
+                  <NameButton
+                    onClick={() => togglePlan(plan)}
+                    expanded={expandedId === plan.id}
+                    className="font-medium text-foreground"
+                  >
+                    {plan.name}
+                  </NameButton>
                   {plan.publicVisibility && (
                     <span className="ml-2 text-xs bg-success/10 text-success px-1.5 py-0.5 rounded">
                       {t('organizer.compensationSettings.public')}
@@ -459,9 +475,7 @@ export default function OrgCompensationPlansPage() {
                 </div>
                 <div className="flex gap-3 items-center">
                   <button
-                    onClick={() =>
-                      expandedId === plan.id ? setExpandedId(null) : expandPlan(plan)
-                    }
+                    onClick={() => togglePlan(plan)}
                     className="text-sm text-accent hover:underline"
                   >
                     {expandedId === plan.id ? t('actions.close') : t('actions.edit')}

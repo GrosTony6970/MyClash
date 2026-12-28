@@ -3382,6 +3382,8 @@ export const organizer = {
       save: 'Save',
     },
     blockGrid: {
+      // The window of a run: all of its bouts move with it.
+      blockAndCount: '{label} — bouts: {count}',
       noLices: 'No lices configured for this event.',
       noVenue: 'No venue',
       timeAxis: 'Time',
@@ -3697,8 +3699,8 @@ export const organizer = {
       zoomOut: 'Zoom out',
       zoomIn: 'Zoom in',
       ctrlClickHint: 'Ctrl/⌘-click to open scoring',
-      runHeaderHintSingular: '({count} match) — drag to move · click to clear',
-      runHeaderHintPlural: '({count} matches) — drag to move · click to clear',
+      runHeaderHintSingular: '({count} match) — drag to move · click its name to edit',
+      runHeaderHintPlural: '({count} matches) — drag to move · click its name to edit',
       poolRest: 'Rest · {minutes} min',
       blockBarTitle: '{start} – {end} · {label} · drag to move (cascade-shifts later matches)',
       addBreakTitle: 'Add break',
@@ -3904,6 +3906,7 @@ export const organizer = {
     prerequisitesLabel: 'Prerequisites',
     prerequisitesHint: 'What people should know or bring. Leave empty if anyone can come.',
     create: 'Create',
+    editFromRoster: 'Edit the Workshop',
     rosterTitle: 'Session roster',
     noEnrollments: 'No enrollments yet.',
     unknownPerson: 'Unknown',
@@ -4052,7 +4055,7 @@ export const organizer = {
     breadcrumbEvent: 'Event',
     title: 'Final ranking',
     subtitle:
-      'Bracket placement — fighters eliminated in the same round are separated by the Pool standings.',
+      'Bracket placement — fighters eliminated in the same round are separated by the standings of the phase before it (Pools or Swiss).',
     subtitleTeam:
       'Bracket placement — teams eliminated in the same round are separated by the Pool standings.',
     // The places of a Tournament with no bracket (S4): where they come from.

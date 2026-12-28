@@ -478,7 +478,7 @@ Build from `@myclash/ui`. What each component is _for_ — the class lists live 
 The list above is the signature, not the inventory. The barrel (`packages/ui/src/index.ts`) also exports, and a new screen should reach for these before writing its own:
 
 - **Controls and feedback** — `SegmentedTabs` (a tabbed list, with the count in the label), `Switch`, `ToastProvider` / `useToast`, `Skeleton`, `Spinner`, `Pill`, `Avatar`, `CollapsibleSection`, `HelpTooltip`, `StatusHelp`, `PasswordChecklist`, `CountryCombobox`, `ClubCombobox`.
-- **Tables and ledgers** — `MetricCard`, `StatsGrid`, `BulkActionBar`, `RowActionButton`, `SortableHeader`, `CsvExportMenu`.
+- **Tables and ledgers** — `MetricCard`, `StatsGrid`, `BulkActionBar`, `RowActionButton`, `NameButton` (the name of a row that can be edited: it opens what its Edit button opens, ruling 1879), `SortableHeader`, `CsvExportMenu`.
 - **Chrome** — `AuthPanel` (every sign-in page), `NavIcon`, `LegalFooter`, `MaintenanceBanner`, `SimulatedTimeBadge` (shown only while a super admin runs the clock off real time), `FreshnessChip` (says when a live screen has stopped hearing from the server).
 - **Domain** — `BracketView`, `MedalPodium`, `MatchTimeline`, `BoutFlowChart`, `RatingHistoryChart`, `PointValueBar` (the target-zone bar, one segment per point value, in the chart series colours), `LiceWaitingDisplay`, `TournamentColorDot`, `SkillBadge`, `EventKindBadge`, `AiKeysManager`.
 - **`HandMark`** — a raised hand, the mark of a protest, on the pad's protest button, the TV chip and the Match history. It is an icon with a meaning, drawn in `currentColor`; the FoilMark is still the only ornament.

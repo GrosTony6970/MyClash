@@ -4,6 +4,7 @@ import { Fragment, useCallback, useEffect, useState } from 'react';
 import { useConfirm } from './useConfirm';
 import { Button } from './Button';
 import { DataTable, DataTableCell, DataTableHead, DataTableRow } from './DataTable';
+import { NameButton } from './NameButton';
 import { RowActionButton } from './RowActionButton';
 import {
   AiKeyFormDialog,
@@ -303,7 +304,12 @@ export function AiKeysManager({
                 <Fragment key={item.id}>
                   <DataTableRow>
                     <DataTableCell className="font-medium text-foreground">
-                      {item.label}
+                      <NameButton
+                        disabled={busy}
+                        onClick={() => setDialog({ open: true, editing: item })}
+                      >
+                        {item.label}
+                      </NameButton>
                     </DataTableCell>
                     <DataTableCell>{PROVIDER_LABELS[item.provider]}</DataTableCell>
                     <DataTableCell>{modelLabel(item)}</DataTableCell>

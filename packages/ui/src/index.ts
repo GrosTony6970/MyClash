@@ -196,6 +196,7 @@ export type { UseSelectionResult } from './hooks/useSelection';
 export { BulkActionBar } from './components/BulkActionBar';
 export type { BulkActionBarProps } from './components/BulkActionBar';
 
+export { NameButton, nameActionClass, type NameButtonProps } from './components/NameButton';
 export { RowActionButton, rowActionClasses } from './components/RowActionButton';
 export type { RowActionButtonProps, RowActionVariant } from './components/RowActionButton';
 

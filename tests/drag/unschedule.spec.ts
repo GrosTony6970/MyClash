@@ -86,8 +86,12 @@ test.describe('schedule grid unschedule', () => {
   test('clearing a run from its Detailed header sends the same body', async ({ page }) => {
     const api = await openRunBoard(page);
     await page.getByRole('button', { name: 'Detailed grid' }).click();
+    // The strip's name opens the run (ruling 1879); its ✕ clears it.
     const strip = page.getByRole('button', { name: /^Pool A - Longsword Open/ });
     await strip.click();
+    const edit = page.getByRole('dialog', { name: 'Edit Pool A' });
+    await edit.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await page.getByRole('button', { name: 'Unschedule Pool A', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Clear Pool A?' });
     await dialog.getByRole('button', { name: 'Clear', exact: true }).click();
 

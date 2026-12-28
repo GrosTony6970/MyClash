@@ -1345,6 +1345,12 @@ export function ScheduleGrid({
     setEditingBlock(block);
   }
 
+  /** The run window from the Detailed view: that of the block the strip's bouts are in. */
+  function openRunOf(group: HeaderRunGroup): void {
+    const block = dayBlocks.find((b) => b.matches.some((m) => group.matchIds.includes(m.id)));
+    if (block) openRunWindow(block);
+  }
+
   /**
    * The run window's save (ADR-018).
    *
@@ -1672,7 +1678,7 @@ export function ScheduleGrid({
     else setPendingRunClear(group);
   }
 
-  /** Unschedule one run's matches (the header's click action). The board's
+  /** Unschedule one run's matches (the ✕ of its header). The board's
    *  batch save rather than the pool-day DELETE endpoint so it works for any
    *  run subset — a separated pool cluster or a bracket round alike. */
   async function clearRun(group: HeaderRunGroup) {
@@ -2319,8 +2325,8 @@ export function ScheduleGrid({
                   savingMatchId={saving}
                   slug={slug}
                   runGroups={headerRunsOnActiveDay}
-                  // The run's header strip is no form control: its click is closed here.
-                  onClearRun={readOnly ? () => undefined : askToClearRun}
+                  onEditRun={readOnly ? null : openRunOf}
+                  onClearRun={askToClearRun}
                   bars={blocksOnActiveDay}
                   resizingBlock={resizingBlock}
                   movingBlockId={movingBlockId}
@@ -2361,7 +2367,11 @@ export function ScheduleGrid({
                   boutLengthMinutes: null,
                 }
               : {
-                  label: editingBlock?.label ?? '',
+                  // From a strip of the Detailed view it is more than the strip: the block's bouts.
+                  label: t('organizer.schedulePage.blockGrid.blockAndCount', {
+                    label: editingBlock?.label ?? '',
+                    count: editingBlock?.matchCount ?? 0,
+                  }),
                   startHHMM: openedStartHHMM,
                   endHHMM: editingBlock
                     ? slotToHHMM(isoToSlotTz(editingBlock.endIso, activeDay), gridStartHour)

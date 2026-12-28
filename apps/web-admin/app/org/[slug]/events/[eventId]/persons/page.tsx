@@ -19,6 +19,7 @@ import {
   useToast,
   type RegistrationStatus,
   CsvExportMenu,
+  NameButton,
 } from '@myclash/ui';
 import { HemaRatingsSuggest } from '@/components/HemaRatingsSuggest';
 import { mapGlobalPersonSuggestion, type GlobalPersonSuggestion } from './global-person-mapper';
@@ -1589,12 +1590,15 @@ export default function ParticipantsPage() {
                             />
                           </td>
                           <td className="py-2 pr-4">
-                            <p className="font-medium text-foreground">
+                            <NameButton
+                              onClick={() => openEdit(p)}
+                              className="block font-medium text-foreground"
+                            >
                               {formatRosterName({
                                 familyName: p.familyName,
                                 givenName: p.givenName,
                               })}
-                            </p>
+                            </NameButton>
                             {p.email && <p className="text-xs text-muted font-mono">{p.email}</p>}
                           </td>
                           <td className="py-2 pr-4 text-foreground-secondary">

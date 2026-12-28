@@ -51,10 +51,18 @@ const rowLabels = () =>
   );
 const rowText = () => body().querySelector('[data-testid="team-row"]')!.textContent;
 
+// Ruling 1879: the name of a team and its Edit button open the same window.
+it.each(['Lyon Blades', 'Edit'])('a press on "%s" opens the whole team', async (word) => {
+  await open();
+  await press(word);
+  const fields = [...dialog()!.querySelectorAll<HTMLInputElement>('input')];
+  expect(fields.map((field) => field.value)).toContain('Lyon Blades');
+});
+
 describe('Take out', () => {
   it('Lyon in: the dialog, Disqualified picked, the body the list read, the outcome', async () => {
     await open(READS, answered({ outStatus: 'disqualified', forfeited: 1, broughtBack: 0 }));
-    expect(rowLabels()).toEqual(['Edit', 'Take out', 'Delete']);
+    expect(rowLabels()).toEqual(['Lyon Blades', 'Edit', 'Take out', 'Delete']);
     await press('Take out');
     expect(dialog()?.textContent).toContain('Take Lyon Blades out of the tournament?');
     const reads = listReads();
@@ -86,7 +94,7 @@ describe('Take out', () => {
     await press('Take out', dialog()!);
     expect(body().textContent).toContain('Could not save the team.');
     expect(rowText()).toContain('Withdrawn');
-    expect(rowLabels()).toEqual(['Edit', 'Bring back', 'Delete']);
+    expect(rowLabels()).toEqual(['Lyon Blades', 'Edit', 'Bring back', 'Delete']);
   });
 
   it('Cancel sends nothing', async () => {
@@ -105,7 +113,7 @@ describe('Bring back', () => {
       answered({ outStatus: null, forfeited: 0, broughtBack: 2 }),
     );
     expect(rowText()).toContain('Withdrawn');
-    expect(rowLabels()).toEqual(['Edit', 'Bring back', 'Delete']);
+    expect(rowLabels()).toEqual(['Lyon Blades', 'Edit', 'Bring back', 'Delete']);
     await press('Bring back');
     expect(sent).toEqual([
       { method: 'PATCH', path: OUT, body: { outStatus: null, expected: 'withdrawn' } },
@@ -308,7 +316,7 @@ describe('the badge and an archived Event', () => {
     expect(rowText()).toContain('Lyon Blades');
     expect(body().querySelectorAll('[data-testid="team-row"]')).toHaveLength(1);
     expect(rowText()).not.toContain('organizer.teams.out');
-    expect(rowLabels()).toEqual(['Edit', 'Take out', 'Delete']);
+    expect(rowLabels()).toEqual(['Lyon Blades', 'Edit', 'Take out', 'Delete']);
     await press('Take out');
     await press('Take out', dialog()!);
     expect(sent).toEqual([
@@ -321,7 +329,7 @@ describe('the badge and an archived Event', () => {
     expect(rowText()).toContain('Lyon Blades');
     expect(rowText()).not.toContain('organizer.teams.out');
     expect(rowText()).not.toContain('excluded');
-    expect(rowLabels()).toEqual(['Edit', 'Take out', 'Delete']);
+    expect(rowLabels()).toEqual(['Lyon Blades', 'Edit', 'Take out', 'Delete']);
   });
 
   // Closing review 8-5 M1: the name and the word stay two words for a screen reader.

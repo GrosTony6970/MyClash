@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams } from 'next/navigation';
-import { SegmentedTabs, useToast } from '@myclash/ui';
+import { nameActionClass, SegmentedTabs, useToast } from '@myclash/ui';
 import { localeToBcp47 } from '@myclash/time';
 import { useI18n } from '@myclash/next-i18n/client';
 import { apiRequest, failureMessage } from '@myclash/api-client';
@@ -289,7 +289,16 @@ export default function OrgLeaguesPage() {
                   <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                     <div className="min-w-0">
                       <p className="font-medium text-foreground">
-                        {league.name}
+                        {canManage ? (
+                          <Link
+                            href={`/org/${orgSlug}/leagues/${league.id}`}
+                            className={nameActionClass}
+                          >
+                            {league.name}
+                          </Link>
+                        ) : (
+                          league.name
+                        )}
                         <span className="ml-2 font-mono text-xs text-muted">
                           {league.season_year}
                         </span>

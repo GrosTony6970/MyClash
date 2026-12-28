@@ -144,7 +144,7 @@ test.describe('a bout that has started keeps its place', () => {
   }) => {
     const { api } = await openRunGrid(page, begun());
 
-    await page.getByRole('button', { name: new RegExp(`^${STRIP}`) }).click();
+    await page.getByRole('button', { name: 'Unschedule Pool A', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Clear Pool A?' });
     await expect(dialog).toContainText('unschedule 4 matches');
     await dialog.getByRole('button', { name: 'Clear', exact: true }).click();

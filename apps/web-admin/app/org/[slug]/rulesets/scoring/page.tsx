@@ -11,6 +11,7 @@ import {
   DataTableRow,
   SegmentedTabs,
   useToast,
+  nameActionClass,
 } from '@myclash/ui';
 import type { BucketDiff } from '@myclash/rulesets';
 import { useI18n } from '@myclash/next-i18n/client';
@@ -282,7 +283,12 @@ export default function OrgScoringRulesetsPage() {
                   return (
                     <DataTableRow key={row.id}>
                       <DataTableCell>
-                        <div className="font-semibold text-foreground">{row.name}</div>
+                        <Link
+                          href={`/org/${slugForLink}/rulesets/scoring/${row.id}/edit`}
+                          className={`font-semibold text-foreground ${nameActionClass}`}
+                        >
+                          {row.name}
+                        </Link>
                         {row.base_code && (
                           <div className="mt-0.5 text-xs text-info">
                             {t('admin.rulesets.forkedFrom', {

@@ -45,6 +45,7 @@ import {
   tintBorderClassFor,
   tintTextClassFor,
   useToast,
+  NameButton,
 } from '@myclash/ui';
 import { openPrintWindow } from '@/lib/print-window';
 import { useI18n } from '@myclash/next-i18n/client';
@@ -367,6 +368,8 @@ export function WorkshopScheduleBoard({
   const resizingRef = useRef(resizing);
   // The release of an edge is also a click on the card, which would open the roster.
   const releasedEdge = useRef(false);
+  /** Where the name of a break was pressed. */
+  const namePressY = useRef(0);
   useEffect(() => {
     resizingRef.current = resizing;
   }, [resizing]);
@@ -1029,8 +1032,22 @@ export function WorkshopScheduleBoard({
                             className="absolute left-0 right-0 top-0 h-1.5 touch-none cursor-ns-resize bg-muted/50"
                           />
                         )}
-                        <span className="text-sm font-semibold">
-                          {b.label ?? t('organizer.schedulePage.grid.breakDefaultLabel')}
+                        <span
+                          onPointerDown={(e) => (namePressY.current = e.clientY)}
+                          // The bar is pulled from its name too: a click that ends a pull opens nothing.
+                          // A key's click has no place (`detail` 0).
+                          onClickCapture={(e) => {
+                            const pulled = Math.abs(e.clientY - namePressY.current) > 3;
+                            if (e.detail > 0 && pulled) e.stopPropagation();
+                          }}
+                        >
+                          <NameButton
+                            disabled={!onEditBreak}
+                            onClick={() => onEditBreak?.(b)}
+                            className="text-sm font-semibold"
+                          >
+                            {b.label ?? t('organizer.schedulePage.grid.breakDefaultLabel')}
+                          </NameButton>
                         </span>
                         <span className="ml-2 font-mono text-xs">
                           {slotToHHMM(startSlot, startHour)}–{slotToHHMM(endSlot, startHour)}

@@ -16,7 +16,13 @@
 
 import { useRef, useState } from 'react';
 import { blockTint, hasStartedStatus, isLiveStatus, resolveBlockAccent } from '@myclash/types';
-import { accentClassFor, tintBgClassFor, tintBorderClassFor, tintTextClassFor } from '@myclash/ui';
+import {
+  accentClassFor,
+  tintBgClassFor,
+  tintBorderClassFor,
+  tintTextClassFor,
+  NameButton,
+} from '@myclash/ui';
 import { useI18n } from '@myclash/next-i18n/client';
 import type { LiceDrift } from './lice-drift';
 import { PinButton } from './PinButton';
@@ -627,9 +633,14 @@ export function BlockGridView({
                 ...tint,
               }}
             >
-              <span className="truncate">
+              <NameButton
+                inDragged
+                disabled={readOnly}
+                onClick={() => onEditBreak(brk)}
+                className="truncate"
+              >
                 {brk.label} ({brk.startTime}–{brk.endTime})
-              </span>
+              </NameButton>
               <div className="absolute right-1 top-0.5 flex gap-0.5 opacity-0 group-hover:opacity-100">
                 <button
                   type="button"
@@ -774,7 +785,14 @@ export function BlockGridView({
                 </span>
               ) : null}
               <span className="flex items-center gap-1 text-sm font-bold leading-tight">
-                <span className="truncate">{block.label}</span>
+                <NameButton
+                  inDragged
+                  disabled={readOnly}
+                  onClick={() => onEditBlock(block)}
+                  className="truncate"
+                >
+                  {block.label}
+                </NameButton>
                 {pinnedHere.length > 0 && (
                   <PinButton
                     label={block.label}
