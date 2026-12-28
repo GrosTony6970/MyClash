@@ -348,6 +348,33 @@ describe('unplacedSessions', () => {
       ['mixed', 's-gone-venue'],
     ]);
   });
+
+  it('lists a session on a day the board does not show, by its day in the Event zone', () => {
+    const at = (id: string, startsAt: string) => ({
+      id,
+      startsAt,
+      endsAt: null,
+      venueId: 'v1',
+      areaId: 'a1',
+    });
+    const ws = [
+      workshop({
+        id: 'w',
+        sessions: [
+          // 00:30 on 1 June in Paris.
+          at('s-first-day', '2027-05-31T22:30:00Z'),
+          at('s-day-before', '2027-05-31T21:30:00Z'),
+          at('s-day-after', '2027-06-03T09:00:00Z'),
+        ],
+      }),
+    ];
+    const shown = { days: ['2027-06-01', '2027-06-02'], tz: TZ };
+    expect(unplacedSessions(ws, columns, shown).map((u) => u.session.id)).toEqual([
+      's-day-before',
+      's-day-after',
+    ]);
+    expect(unplacedSessions(ws, columns)).toEqual([]);
+  });
 });
 
 describe('sessionWindowMs', () => {

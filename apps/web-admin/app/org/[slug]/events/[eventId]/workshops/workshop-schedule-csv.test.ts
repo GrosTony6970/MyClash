@@ -1,11 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CSV_EXCEL_FR, CSV_STANDARD } from '@myclash/types';
-import { workshopScheduleToCsv, type CsvVenue, type CsvWorkshop } from './workshop-schedule-csv';
+import { workshopScheduleToCsv, type CsvWorkshop } from './workshop-schedule-csv';
 
-const venues: CsvVenue[] = [
-  { id: 'v1', name: 'Main Hall', venue_areas: [{ id: 'a2', name: 'Mat B' }] },
-  { id: 'v2', name: 'Annex', venue_areas: [] },
-];
 const TZ = 'Europe/Paris'; // June = UTC+2
 
 const workshops: CsvWorkshop[] = [
@@ -21,6 +17,8 @@ const workshops: CsvWorkshop[] = [
         endsAt: '2027-06-01T08:30:00.000Z', // 10:30 Paris
         venueId: 'v1',
         areaId: 'a2',
+        venue: { name: 'Main Hall' },
+        area: { name: 'Mat B' },
         confirmedCount: 8,
       },
     ],
@@ -37,6 +35,8 @@ const workshops: CsvWorkshop[] = [
         endsAt: null,
         venueId: 'v2',
         areaId: null,
+        venue: { name: 'Annex' },
+        area: null,
         confirmedCount: 3,
       },
     ],
@@ -66,7 +66,7 @@ describe('workshopScheduleToCsv', () => {
     'Capacité',
   ] as const;
   const REMOVED = { venue: 'Lieu supprimé', area: 'Espace supprimé', cancelled: 'Annulée' };
-  const csv = workshopScheduleToCsv(workshops, venues, TZ, HEADERS, REMOVED, CSV_STANDARD);
+  const csv = workshopScheduleToCsv(workshops, TZ, HEADERS, REMOVED, CSV_STANDARD);
   const lines = csv.slice(1).replace(/\r\n$/, '').split('\r\n');
 
   it('starts with the byte-order mark and the given header, and excludes unscheduled workshops', () => {
@@ -90,7 +90,7 @@ describe('workshopScheduleToCsv', () => {
 
   it('for French Excel, splits on ; and quotes the instructors cell, whose names it joins with ;', () => {
     const two = [{ ...workshops[0]!, instructorNames: ['Rémi Arquefer', 'Ana Roux'] }];
-    const french = workshopScheduleToCsv(two, venues, TZ, HEADERS, REMOVED, CSV_EXCEL_FR);
+    const french = workshopScheduleToCsv(two, TZ, HEADERS, REMOVED, CSV_EXCEL_FR);
     expect(french.slice(1).split('\r\n')[1]).toBe(
       '2027-06-01;Main Hall;Mat B;09:00;10:30;Longsword Basics;"Rémi Arquefer; Ana Roux";Longsword;beginner;8;20',
     );
@@ -105,7 +105,7 @@ describe('workshopScheduleToCsv', () => {
       confirmedCount: 5,
     };
     const twice = [{ ...workshops[0]!, sessions: [...workshops[0]!.sessions, sunday] }];
-    const rows = workshopScheduleToCsv(twice, venues, TZ, HEADERS, REMOVED, CSV_STANDARD)
+    const rows = workshopScheduleToCsv(twice, TZ, HEADERS, REMOVED, CSV_STANDARD)
       .slice(1)
       .replace(/\r\n$/, '')
       .split('\r\n')
@@ -116,11 +116,33 @@ describe('workshopScheduleToCsv', () => {
     ]);
   });
 
+  // A session on the 1st at 07:00 with no venue yet had no row at all.
+  it('writes a session with no venue, its venue cell empty, first of its day', () => {
+    const homeless = {
+      ...workshops[0]!,
+      sessions: [
+        { ...workshops[0]!.sessions[0]!, venueId: null, areaId: null, venue: null, area: null },
+      ],
+    };
+    const rows = workshopScheduleToCsv([...workshops, homeless], TZ, HEADERS, REMOVED, CSV_STANDARD)
+      .slice(1)
+      .replace(/\r\n$/, '')
+      .split('\r\n')
+      .slice(1);
+    expect(rows).toEqual([
+      '2027-06-01,,,09:00,10:30,Longsword Basics,Rémi Arquefer,Longsword,beginner,8,20',
+      ...lines.slice(1),
+    ]);
+  });
+
   // A deleted venue was written as its database id (ruled 2026-10-15: "Venue removed").
   it('writes a venue or an area deleted since in words, never its id', () => {
-    const session = { ...workshops[0]!.sessions[0]!, venueId: 'v-gone', areaId: 'a-gone' };
+    const session = {
+      ...workshops[0]!.sessions[0]!,
+      ...{ venueId: 'v-gone', areaId: 'a-gone', venue: null, area: null },
+    };
     const gone = [{ ...workshops[0]!, sessions: [session] }];
-    const line = workshopScheduleToCsv(gone, venues, TZ, HEADERS, REMOVED, CSV_STANDARD)
+    const line = workshopScheduleToCsv(gone, TZ, HEADERS, REMOVED, CSV_STANDARD)
       .slice(1)
       .split('\r\n')[1];
     expect(line).toBe(
@@ -131,7 +153,7 @@ describe('workshopScheduleToCsv', () => {
   it('marks a cancelled session in the reader’s word, its row kept (ruling 526)', () => {
     const session = { ...workshops[0]!.sessions[0]!, cancelled: true };
     const cancelled = [{ ...workshops[0]!, sessions: [session] }];
-    const line = workshopScheduleToCsv(cancelled, venues, TZ, HEADERS, REMOVED, CSV_STANDARD)
+    const line = workshopScheduleToCsv(cancelled, TZ, HEADERS, REMOVED, CSV_STANDARD)
       .slice(1)
       .split('\r\n')[1];
     expect(line).toBe(

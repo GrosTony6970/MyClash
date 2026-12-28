@@ -3828,6 +3828,7 @@ export const organizer = {
     rosterUnread: 'Impossible de charger les inscrits de cette session.',
     instructorsUnread: 'Impossible de charger les instructeurs de cet événement.',
     venuesUnread: 'Impossible de charger les lieux de votre organisation.',
+    breaksUnread: 'Impossible de charger les pauses du programme des ateliers.',
     descriptionUnread:
       "La description n'a pas pu être chargée : le champ est vide. Laissez-le vide pour garder celle qui est enregistrée ; un texte saisi ici la remplace.",
     breadcrumbEvent: 'Événement',
@@ -3984,6 +3985,16 @@ export const organizer = {
     addSession: 'Ajouter une séance',
     sessionEndsTooEarly:
       'Une séance commence à {start} et finit à {end} : la fin doit venir après le début.',
+    sessionNoLongerExists:
+      "La séance {number} n'existe plus. Retirez-la avec ✕, puis ajoutez une nouvelle séance si besoin.",
+    sessionIncomplete: {
+      day: "La séance {number} n'a pas de jour. Choisissez un jour, ou retirez la séance avec ✕.",
+      start:
+        "La séance {number} n'a pas d'heure de début. Saisissez-la, ou retirez la séance avec ✕.",
+      dayAndStart:
+        "La séance {number} n'a ni jour ni heure de début. Remplissez les deux, ou retirez la séance avec ✕.",
+      end: 'La séance {number} finirait après minuit. Saisissez son heure de fin.',
+    },
     removeSessionAria: 'Retirer cette séance',
     startTimeAria: 'Heure de début',
     endTimeAria: 'Heure de fin',

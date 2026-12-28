@@ -2,7 +2,7 @@
  * The Workshops page, a read of its own refused (review of 2026-12-25). A toast went by, then the
  * page said "No workshops yet", "No enrollments yet", or sent the organiser to add a venue the club has.
  */
-import type { ReactNode } from 'react';
+import { act, type ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as ApiClient from '@myclash/api-client';
 import {
@@ -161,6 +161,66 @@ describe('the Workshops, read once and refused after', () => {
     expect(text()).toContain('Dagger intro');
     expect(text()).toContain('Could not load the workshops.');
     expect(buttons('Retry')).toHaveLength(1);
+  });
+});
+
+describe('the breaks of the Workshop schedule, not read', () => {
+  const BREAKS = `${EVENT}/workshop-breaks`;
+  const LUNCH = {
+    ...{ id: 'b-1', dayIndex: 0, startTime: '12:00', endTime: '13:00' },
+    ...{ label: 'Lunch', color: null },
+  };
+
+  // The board drew no break and said nothing: a session was then dropped on the lunch.
+  it('says so, and shows them once Retry reads them', async () => {
+    let down = true;
+    await openScreen(
+      { page, others: READS, open: ['Workshop schedule'] },
+      { [BREAKS]: () => (down ? FAILED_READ : [LUNCH]) },
+    );
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain(
+      'Could not load the breaks of the workshop schedule.',
+    );
+    down = false;
+    await press('Retry');
+    expect(text()).toContain('Lunch');
+    expect(buttons('Retry')).toEqual([]);
+  });
+
+  it('keeps those read before, and says that they are old', async () => {
+    let down = false;
+    await openScreen(
+      { page, others: READS, open: ['Workshop schedule'] },
+      {
+        [BREAKS]: () => (down ? FAILED_READ : [LUNCH]),
+        [VENUES]: () => (down ? [HALL] : FAILED_READ),
+      },
+    );
+    down = true;
+    await press('Retry');
+    expect(text()).toContain('Lunch');
+    expect(text()).toContain('Could not load the breaks of the workshop schedule.');
+  });
+});
+
+describe('the CSV of the Workshop schedule', () => {
+  // "Venue removed" stood in every row, for venues nobody had removed.
+  it('names the venue of a session though the venues were not read', async () => {
+    let file: Blob | null = null;
+    URL.createObjectURL = (blob) => ((file = blob as Blob), 'blob:csv');
+    URL.revokeObjectURL = () => undefined;
+    await openScreen(
+      { page, others: READS, open: ['Workshop schedule'] },
+      { [VENUES]: FAILED_READ },
+    );
+    await press('Export CSV');
+    await act(async () => document.querySelector<HTMLElement>('[role="menuitem"]')!.click());
+    const csv = await new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.readAsText(file!);
+    });
+    expect(csv).toContain('2027-05-22,Grande halle,,10:00,11:00,Dagger intro');
   });
 });
 

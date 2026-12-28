@@ -51,7 +51,7 @@ import {
 } from '@myclash/ui';
 import { openPrintWindow } from '@/lib/print-window';
 import { useI18n } from '@myclash/next-i18n/client';
-import { workshopScheduleToCsv } from './workshop-schedule-csv';
+import { workshopScheduleToCsv, type CsvWorkshop } from './workshop-schedule-csv';
 import { downloadCsv } from '@/lib/csv-file';
 import type { CsvFormat } from '@myclash/types';
 import {
@@ -87,8 +87,15 @@ export interface BoardPlacement {
  */
 const noCardDrag = (e: MouseEvent) => e.preventDefault();
 
+/** A Workshop of the board, its sessions with the names the CSV writes. */
+interface ShownWorkshop extends BoardWorkshop {
+  sessions: Array<
+    BoardWorkshop['sessions'][number] & Pick<CsvWorkshop['sessions'][number], 'venue' | 'area'>
+  >;
+}
+
 interface Props {
-  workshops: BoardWorkshop[];
+  workshops: ShownWorkshop[];
   venues: BoardVenue[];
   /** The venues are not read: the board says nothing of them, for the page does. */
   venuesUnread?: boolean;
@@ -234,7 +241,9 @@ export function WorkshopScheduleBoard({
       ? Math.max(COL_MIN_WIDTH_PX, Math.floor((gridViewportWidth - GUTTER_PX) / columns.length))
       : COL_WIDTH_PX;
   const blocks = buildWorkshopSessionBlocks(workshops, columns, activeDay, timezone, startHour);
-  const drawer = drawerEntries(workshops, columns);
+  // Until the Event is read it has no days, and no session is off them.
+  const shown = days.length > 0 ? { days, tz: timezone } : undefined;
+  const drawer = drawerEntries(workshops, columns, shown);
   const conflictIds = findWorkshopOverlaps(
     blocks.map((b) => ({
       sessionId: b.sessionId,
@@ -495,7 +504,6 @@ export function WorkshopScheduleBoard({
         instructorNames: w.instructorNames ?? [],
         sessions: w.sessions,
       })),
-      venues,
       timezone,
       [
         t('organizer.csvColumns.day'),
@@ -663,6 +671,7 @@ export function WorkshopScheduleBoard({
             entries={drawer}
             timezone={timezone}
             readOnly={readOnly}
+            onOpen={(workshopId, sessionId) => onBlockClick?.(workshopId, sessionId)}
             onDragStart={(span) => {
               dragGrabRef.current = 0;
               dragSpanRef.current = span;

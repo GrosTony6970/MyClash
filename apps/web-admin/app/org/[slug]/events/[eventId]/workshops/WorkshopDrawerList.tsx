@@ -10,6 +10,8 @@ interface Props<W extends BoardWorkshop & { category?: string | null; level?: st
   entries: Array<DrawerEntry<W>>;
   timezone: string;
   readOnly: boolean;
+  /** A session was pressed: its roster opens, as from its card on the grid. */
+  onOpen: (workshopId: string, sessionId: string) => void;
   /** A drag began, carrying `span` slots: the grid's drop shadow takes that height. */
   onDragStart: (span: number) => void;
   onDragEnd: () => void;
@@ -30,6 +32,7 @@ export function WorkshopDrawerList<W extends BoardWorkshop>({
   entries,
   timezone,
   readOnly,
+  onOpen,
   onDragStart,
   onDragEnd,
 }: Props<W>) {
@@ -54,6 +57,7 @@ export function WorkshopDrawerList<W extends BoardWorkshop>({
             key={entry.session.id}
             // A cancelled session is not placed: it stays put, struck through (ruling 526).
             drag={entry.session.cancelled ? { ...drag, draggable: false } : drag}
+            onOpen={() => onOpen(entry.workshop.id, entry.session.id)}
             title={entry.workshop.title}
             startsAt={entry.session.startsAt}
             timezone={timezone}
@@ -72,15 +76,17 @@ export function WorkshopDrawerList<W extends BoardWorkshop>({
   );
 }
 
-/** A session the board cannot draw: a drag places it. */
+/** A session the board cannot draw: a drag places it, a press opens its roster. */
 function UnplacedSessionItem({
   drag,
+  onOpen,
   title,
   startsAt,
   timezone,
   cancelled,
 }: {
   drag: Drag;
+  onOpen: () => void;
   title: string;
   startsAt: string | null;
   timezone: string;
@@ -91,12 +97,21 @@ function UnplacedSessionItem({
     formatInZone(
       iso,
       timezone,
-      { weekday: 'short', hour: '2-digit', minute: '2-digit' },
+      // With its date: it may be on no day of the Event.
+      { weekday: 'short', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' },
       localeToBcp47(locale),
     );
   return (
     <div
       {...drag}
+      role="button"
+      tabIndex={0}
+      onClick={onOpen}
+      onKeyDown={(e) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        e.preventDefault();
+        onOpen();
+      }}
       className={`ml-3 rounded-lg border border-dashed border-warning bg-surface px-3 py-1.5 text-xs text-foreground-secondary shadow-sm ${cancelled ? 'opacity-60' : 'cursor-grab hover:border-accent'}`}
       title={title}
     >

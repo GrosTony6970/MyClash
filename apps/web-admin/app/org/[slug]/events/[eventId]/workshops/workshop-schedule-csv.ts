@@ -6,12 +6,6 @@
 import { minutesIntoDayInZone, zonedDay } from '@myclash/time';
 import { csvFile, type CsvFormat } from '@myclash/types';
 
-export interface CsvVenue {
-  id: string;
-  name: string;
-  venue_areas?: Array<{ id: string; name: string }> | null;
-}
-
 export interface CsvWorkshop {
   title: string;
   category: string | null;
@@ -23,6 +17,9 @@ export interface CsvWorkshop {
     endsAt: string | null;
     venueId: string | null;
     areaId: string | null;
+    /** The names the session itself carries: no list of venues is needed, nor waited for. */
+    venue: { name: string } | null;
+    area: { name: string } | null;
     confirmedCount?: number;
     /** Its title is marked with the word handed in (ruling 526). */
     cancelled?: boolean;
@@ -93,25 +90,21 @@ function rowOf(
 
 export function workshopScheduleToCsv(
   workshops: ReadonlyArray<CsvWorkshop>,
-  venues: ReadonlyArray<CsvVenue>,
   tz: string,
   headers: WorkshopCsvHeaders,
   removed: WorkshopCsvRemoved,
   format: CsvFormat,
 ): string {
-  const venueName = new Map(venues.map((v) => [v.id, v.name]));
-  const areaName = new Map<string, string>();
-  for (const v of venues) for (const a of v.venue_areas ?? []) areaName.set(a.id, a.name);
-
-  // One row per placed session: a Workshop may run several (ruling 515).
+  // One row per session with a time: a Workshop may run several (ruling 515).
   const rows = workshops
     .flatMap((w) => w.sessions.map((s) => ({ w, s })))
-    .filter((r) => r.s.startsAt && r.s.venueId)
+    .filter((r) => r.s.startsAt)
     .map(({ w, s }) => {
       // A venue or an area deleted since is said in words, never by its id (ruled 2026-10-15).
-      const venue = venueName.get(s!.venueId!) ?? removed.venue;
-      const area = s!.areaId ? (areaName.get(s!.areaId) ?? removed.area) : '';
-      return rowOf(w, s!, tz, venue, area, removed.cancelled);
+      // A session with no venue keeps its row, its cell empty: first of its day.
+      const venue = s.venueId ? (s.venue?.name ?? removed.venue) : '';
+      const area = s.areaId ? (s.area?.name ?? removed.area) : '';
+      return rowOf(w, s, tz, venue, area, removed.cancelled);
     })
     .sort(
       (a, b) =>

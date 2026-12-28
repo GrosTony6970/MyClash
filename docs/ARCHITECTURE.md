@@ -5066,7 +5066,8 @@ A Match's time for conflict detection is its planned window, `[scheduled_at, sch
 - Drag-drop session scheduler showing Lices + venue rooms in a single timeline. A Workshop may
   run several sessions (operator rulings 515, 524): the drawer lists every Workshop, and a drag
   of one adds a session; a card on the grid is one session, moved by its id; a session the board
-  cannot draw (its venue is not on the board) is listed under its Workshop and placed by a drag
+  cannot draw (its venue is not on the board, or its day is no longer one of the Event's) is listed
+  under its Workshop with its date; a drag places it, and a press opens its roster
   (`workshop-drawer.ts`).
 - The board turns a card red, as a warning that refuses nothing, when two Workshops share a room
   at the same time, or when an instructor of the session is somewhere else then (rulings

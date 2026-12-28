@@ -19,13 +19,15 @@ import { nextSlugFromName } from './slug-from-name';
 import {
   applySessionEdits,
   blankLine,
-  lineEndingTooEarly,
   linesOf,
   removedSessions,
   sessionEdits,
+  takeList,
   type ExistingSession,
   type SessionLine,
 } from './session-edits';
+import { sessionLinesRefusal } from './session-lines-refusal';
+import { profilesOf, takeTicks } from './instructor-ticks';
 import { WorkshopSessionsField } from './WorkshopSessionsField';
 import { sessionPlaceLabel, sessionTimeRange } from './workshop-row-sessions';
 import { calendarHours, eachDay, formatDayLabel, isCancelledSession } from '@myclash/schedule-core';
@@ -211,6 +213,10 @@ const EMPTY_FORM = {
   stored: workshopFields(EMPTY_BOXES),
   /** One line per session (rulings 515, 524). */
   sessions: [blankLine('')] as SessionLine[],
+  /** The line of each session as last taken from the list: one with no line now was removed by its ✕. */
+  shown: [] as SessionLine[],
+  /** The Workshop as the list last gave it to this form. */
+  taken: null as Workshop | null,
   instructorIds: [] as string[],
 };
 
@@ -385,9 +391,9 @@ export default function WorkshopsAdminPage() {
       slug: w.slug,
       stored: workshopFields(boxes),
       sessions: linesOf(w.sessions, eventTz, w.venueId ?? ''),
-      instructorIds: w.instructors
-        .map((i) => i.globalPersonId)
-        .filter((x): x is string => Boolean(x)),
+      shown: linesOf(w.sessions, eventTz, ''),
+      taken: w,
+      instructorIds: profilesOf(w),
     });
     setFormError(null);
     setShowCreate(true);
@@ -416,6 +422,21 @@ export default function WorkshopsAdminPage() {
 
   // The Workshop in the form, as last read: its saved instructors have a details button (564).
   const editingWorkshop = editingId ? workshops.find((w) => w.id === editingId) : undefined;
+  // A refused save reads the list again under the open form: what a colleague did since is shown at
+  // once (the "adjust state during render" pattern).
+  if (editingWorkshop && editingWorkshop !== form.taken) {
+    const wasListed = (form.taken?.sessions ?? []).map((s) => s.id);
+    setForm((f) => ({
+      ...f,
+      ...takeList(f, wasListed, linesOf(editingWorkshop.sessions, eventTz, '')),
+      instructorIds: takeTicks(
+        f.instructorIds,
+        profilesOf(form.taken),
+        profilesOf(editingWorkshop),
+      ),
+      taken: editingWorkshop,
+    }));
+  }
   // The instructor whose details for this Workshop are open (564), over the Workshop's form.
   const [detailsFor, setDetailsFor] = useState<{
     globalPersonId: string;
@@ -461,6 +482,13 @@ export default function WorkshopsAdminPage() {
   const [linkingEnrollmentId, setLinkingEnrollmentId] = useState<string | null>(null);
   const [gpSearch, setGpSearch] = useState('');
   const [gpResults, setGpResults] = useState<GlobalPersonResult[]>([]);
+  /** The row whose profile is searched, or none. Each search starts empty: left with the person of
+   *  another row in it, one press linked that person to this row's booking. */
+  function searchProfileOf(enrollmentId: string | null) {
+    setLinkingEnrollmentId(enrollmentId);
+    setGpSearch('');
+    setGpResults([]);
+  }
 
   // Session create modal
   // Org venues for the workshop + session venue pickers. Source is
@@ -541,7 +569,11 @@ export default function WorkshopsAdminPage() {
       return r.ok ? { ok: true, id: r.data?.id } : { ok: false, failure: r };
     });
     // The ids of the sessions just made: a later refusal (the logo) keeps the form open on them.
-    setForm((f) => ({ ...f, sessions: done.lines }));
+    // All from the form as it was sent: what the list brought meanwhile is not in these lines, so it
+    // is not marked as shown nor taken either, and is taken again.
+    const made = done.lines.filter((l) => l.id && !form.shown.some((s) => s.id === l.id));
+    const shown = [...form.shown, ...made];
+    setForm((f) => ({ ...f, sessions: done.lines, shown, taken: form.taken }));
     if (!done.failure) return true;
     const message = failureMessage(done.failure, t, t('admin.common.saveFailed'));
     if (message) setFormError(message);
@@ -634,26 +666,21 @@ export default function WorkshopsAdminPage() {
       setFormError(t('admin.common.titleAndSlugRequired'));
       return;
     }
-    const tooEarly = lineEndingTooEarly(form.sessions, eventTz, formDuration);
-    if (tooEarly) {
-      const { start, end } = tooEarly;
-      setFormError(t('organizer.workshopsPage.sessionEndsTooEarly', { start, end }));
+    const current = editingId ? workshops.find((w) => w.id === editingId) : undefined;
+    const storedSessions = current?.sessions ?? [];
+    const incomplete = sessionLinesRefusal(form.sessions, storedSessions, eventTz, formDuration, t);
+    if (incomplete) {
+      setFormError(incomplete);
       return;
     }
     setFormSaving(true);
     setFormError(null);
 
     try {
-      // A session whose line was removed, or whose day was cleared, is deleted with its
-      // bookings: each is asked about before anything is sent, and inside the saving state, so
-      // the Escape that answers the question does not close the form behind it too.
-      const current = editingId ? workshops.find((w) => w.id === editingId) : undefined;
-      for (const dropped of removedSessions(
-        form.sessions,
-        current?.sessions ?? [],
-        eventTz,
-        formDuration,
-      )) {
+      // A session whose line was removed is deleted with its bookings: each is asked about before
+      // anything is sent, and inside the saving state, so the Escape that answers the question does
+      // not close the form behind it too.
+      for (const dropped of removedSessions(form.sessions, storedSessions)) {
         if (!(await mayDeleteSession(dropped.id))) return;
       }
       if (current && !(await mayUntickInstructors(current, form.instructorIds))) return;
@@ -706,7 +733,7 @@ export default function WorkshopsAdminPage() {
         }
 
         // Sessions: a refusal keeps the form open, the Workshop itself is saved.
-        if (!(await saveSessions(editingId, current?.sessions ?? []))) return;
+        if (!(await saveSessions(editingId, storedSessions))) return;
 
         await uploadStagedLogo(editingId);
 
@@ -892,9 +919,7 @@ export default function WorkshopsAdminPage() {
       if (message) toast.error(message);
       return;
     }
-    setLinkingEnrollmentId(null);
-    setGpSearch('');
-    setGpResults([]);
+    searchProfileOf(null);
     if (rosterSession) await rereadRoster(rosterSession);
   }
 
@@ -952,20 +977,22 @@ export default function WorkshopsAdminPage() {
 
   // Workshop-only break blocks for the schedule board.
   const [breaks, setBreaks] = useState<WorkshopBreak[]>([]);
+  const [breaksError, setBreaksError] = useState<string | null>(null);
   useEffect(() => {
     let cancelled = false;
     void (async () => {
-      // Silent: the board just renders no breaks.
       const r = await apiRequest<WorkshopBreak[]>(
         apiUrl,
         `/api/v1/events/${eventId}/workshop-breaks`,
       );
-      if (r.ok && !cancelled) setBreaks(r.data);
+      if (cancelled) return;
+      if (r.ok) setBreaks(r.data);
+      setBreaksError(r.ok ? null : failureMessage(r, t, t('organizer.workshopsPage.breaksUnread')));
     })();
     return () => {
       cancelled = true;
     };
-  }, [apiUrl, eventId, refreshKey]);
+  }, [apiUrl, eventId, refreshKey, t]);
 
   // The hours of the days, and a change the board was refused for them (rulings 1877, 1878).
   const dayHours = useDayHours(apiUrl, eventId, refreshKey);
@@ -999,6 +1026,8 @@ export default function WorkshopsAdminPage() {
     label: '',
     color: '',
   });
+  // Its Save or its Delete is sent: the dialog is closed to a second press until the answer.
+  const [breakSaving, setBreakSaving] = useState(false);
 
   function openBreakCreate(dayIndex: number) {
     const times = newBreakTimes(calendarHours(dayHours.sheet, dayIndex));
@@ -1027,7 +1056,9 @@ export default function WorkshopsAdminPage() {
     const path = editing
       ? `/api/v1/workshop-breaks/${editing.id}`
       : `/api/v1/events/${eventId}/workshop-breaks`;
+    setBreakSaving(true);
     const r = await apiRequest(apiUrl, path, { method: editing ? 'PATCH' : 'POST', body });
+    setBreakSaving(false);
     if (!r.ok) {
       // A break overlapping a placed session is refused by name; the write had
       // no success check, so the modal closed as if it had worked.
@@ -1041,9 +1072,11 @@ export default function WorkshopsAdminPage() {
   async function deleteBreak() {
     const editing = breakModal && 'id' in breakModal ? breakModal : null;
     if (!editing) return;
+    setBreakSaving(true);
     const r = await apiRequest(apiUrl, `/api/v1/workshop-breaks/${editing.id}`, {
       method: 'DELETE',
     });
+    setBreakSaving(false);
     if (!r.ok) {
       const message = failureMessage(r, t, t('admin.common.deleteFailed'));
       if (message) toast.error(message);
@@ -1193,6 +1226,11 @@ export default function WorkshopsAdminPage() {
           {venuesError && (
             <div className="mb-4">
               <ReadFailed message={venuesError} onRetry={readAgain} />
+            </div>
+          )}
+          {breaksError && (
+            <div className="mb-4">
+              <ReadFailed message={breaksError} onRetry={readAgain} />
             </div>
           )}
           {refusal && (
@@ -1859,11 +1897,7 @@ export default function WorkshopsAdminPage() {
                             </div>
                           )}
                           <button
-                            onClick={() => {
-                              setLinkingEnrollmentId(null);
-                              setGpSearch('');
-                              setGpResults([]);
-                            }}
+                            onClick={() => searchProfileOf(null)}
                             className="ml-1 text-xs text-muted"
                           >
                             ×
@@ -1871,7 +1905,7 @@ export default function WorkshopsAdminPage() {
                         </div>
                       ) : (
                         <button
-                          onClick={() => setLinkingEnrollmentId(entry.id)}
+                          onClick={() => searchProfileOf(entry.id)}
                           className="text-xs text-warning hover:text-warning-hover"
                         >
                           {t('organizer.workshopsPage.link')}
@@ -1958,6 +1992,7 @@ export default function WorkshopsAdminPage() {
         <Modal
           open
           onClose={() => setBreakModal(null)}
+          busy={breakSaving}
           size="sm"
           title={
             'id' in breakModal
@@ -1969,7 +2004,8 @@ export default function WorkshopsAdminPage() {
               {'id' in breakModal ? (
                 <button
                   onClick={() => void deleteBreak()}
-                  className="text-sm text-danger hover:underline"
+                  disabled={breakSaving}
+                  className="text-sm text-danger hover:underline disabled:opacity-50"
                 >
                   {t('organizer.workshopsPage.delete')}
                 </button>
@@ -1979,15 +2015,19 @@ export default function WorkshopsAdminPage() {
               <div className="flex gap-2">
                 <button
                   onClick={() => setBreakModal(null)}
-                  className="text-sm text-muted px-4 py-2"
+                  disabled={breakSaving}
+                  className="text-sm text-muted px-4 py-2 disabled:opacity-50"
                 >
                   {t('organizer.schedulePage.editPopover.cancel')}
                 </button>
                 <button
                   onClick={() => void saveBreak()}
-                  className="bg-accent hover:bg-accent-hover text-accent-foreground font-semibold py-2 px-5 rounded-lg text-sm"
+                  disabled={breakSaving}
+                  className="bg-accent hover:bg-accent-hover disabled:opacity-50 text-accent-foreground font-semibold py-2 px-5 rounded-lg text-sm"
                 >
-                  {t('organizer.schedulePage.editPopover.save')}
+                  {breakSaving
+                    ? t('organizer.schedulePage.planner.saving')
+                    : t('organizer.schedulePage.editPopover.save')}
                 </button>
               </div>
             </div>

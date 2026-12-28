@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   applySessionEdits,
   blankLine,
+  incompleteLine,
   lineEndingTooEarly,
   linesOf,
   removedSessions,
@@ -56,6 +57,54 @@ describe('lineEndingTooEarly', () => {
     expect(found(line('14:00', ''))).toBeNull();
     expect(found({ ...line('14:00', '13:00'), day: '' })).toBeNull();
     expect(found({ ...line('14:00', '13:00'), cancelled: true })).toBeNull();
+  });
+});
+
+// A line with a time and no day was dropped without a word, and a cleared start deleted the session.
+describe('incompleteLine', () => {
+  const found = (lines: SessionLine[], existing: ExistingSession[] = [SATURDAY], length = 60) =>
+    incompleteLine(lines, existing, TZ, length);
+  const sunday = { ...blankLine('v-hall'), day: '2027-06-06', start: '14:00' };
+
+  it('says which line, and what it lacks', () => {
+    expect(found([saturdayLine, { ...sunday, day: '' }])).toEqual({ number: 2, missing: 'day' });
+    expect(found([saturdayLine, { ...sunday, start: '' }])).toEqual({
+      number: 2,
+      missing: 'start',
+    });
+    expect(found([{ ...blankLine('v-hall'), end: '15:00' }])).toEqual({
+      number: 1,
+      missing: 'dayAndStart',
+    });
+  });
+
+  it('finds an existing session whose day, start or both were cleared', () => {
+    expect(found([{ ...saturdayLine, day: '' }])?.missing).toBe('day');
+    expect(found([{ ...saturdayLine, start: '' }])?.missing).toBe('start');
+    const cleared = { ...saturdayLine, day: '', start: '', end: '' };
+    expect(found([cleared])).toEqual({ number: 1, missing: 'dayAndStart' });
+    // Created by a save whose reload has not landed.
+    expect(found([cleared], [])).toEqual({ number: 1, missing: 'dayAndStart' });
+  });
+
+  it('asks the end of a session whose length would take it past midnight', () => {
+    const late = { ...sunday, start: '23:30' };
+    expect(found([late])).toEqual({ number: 1, missing: 'end' });
+    expect(found([{ ...late, end: '00:30' }])).toBeNull();
+  });
+
+  it('takes a whole line, an empty new one, and a cancelled one', () => {
+    const cancelled = { ...saturdayLine, day: '', start: '', cancelled: true };
+    expect(found([saturdayLine, sunday, blankLine('v-hall'), cancelled])).toBeNull();
+  });
+
+  it('takes an old session that never had a time, as it stands', () => {
+    const untimed = { ...SATURDAY, startsAt: null, endsAt: null };
+    const [line] = linesOf([untimed], TZ, 'v-default');
+    expect(found([line!], [untimed])).toBeNull();
+    expect(found([{ ...line!, start: '10:00' }], [untimed])?.missing).toBe('day');
+    // Another venue picked is a change, and it cannot be sent without a time.
+    expect(found([{ ...line!, venueId: 'v-annex' }], [untimed])?.missing).toBe('dayAndStart');
   });
 });
 
@@ -136,14 +185,14 @@ describe('sessionEdits', () => {
     expect(call).toMatchObject({ method: 'PATCH', body: { venueId: 'v-annex', areaId: null } });
   });
 
-  it('removes a session whose line was removed or whose day was cleared', () => {
+  it('removes a session whose line was removed, and none whose boxes were cleared', () => {
     expect(sessionEdits([], [SATURDAY], TZ, 90, 'v-default')).toEqual([
       { method: 'DELETE', sessionId: 's-saturday' },
     ]);
-    expect(sessionEdits([{ ...saturdayLine, day: '' }], [SATURDAY], TZ, 90, 'v-default')).toEqual([
-      { method: 'DELETE', sessionId: 's-saturday' },
-    ]);
-    expect(removedSessions([], [SATURDAY], TZ, 90)).toEqual([SATURDAY]);
+    const cleared = { ...saturdayLine, day: '' };
+    expect(sessionEdits([cleared], [SATURDAY], TZ, 90, 'v-default')).toEqual([]);
+    expect(removedSessions([], [SATURDAY])).toEqual([SATURDAY]);
+    expect(removedSessions([cleared], [SATURDAY])).toEqual([]);
   });
 
   it('skips a new line with no day or start', () => {

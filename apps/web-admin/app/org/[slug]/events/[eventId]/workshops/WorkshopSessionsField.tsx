@@ -172,7 +172,10 @@ function SessionVenueField({
   );
 }
 
-/** A session's day: one of the Event's days, or a free date when the Event has none. */
+/**
+ * A session's day: one of the Event's days, or a free date when the Event has none. A session on a
+ * day that is no longer the Event's keeps it in the list: it read "—", as if it had no day.
+ */
 function SessionDayField({
   value,
   days,
@@ -202,6 +205,7 @@ function SessionDayField({
       month: 'short',
       timeZone: 'UTC',
     });
+  const choices = value && !days.includes(value) ? [...days, value].sort() : days;
   return (
     <select
       aria-label={label}
@@ -210,7 +214,7 @@ function SessionDayField({
       className={FIELD}
     >
       <option value="">—</option>
-      {days.map((d) => (
+      {choices.map((d) => (
         <option key={d} value={d}>
           {dayLabel(d)}
         </option>

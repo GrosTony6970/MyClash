@@ -3883,6 +3883,7 @@ export const organizer = {
     rosterUnread: 'Could not load the people booked on this session.',
     instructorsUnread: 'Could not load the instructors of this event.',
     venuesUnread: 'Could not load the venues of your organization.',
+    breaksUnread: 'Could not load the breaks of the workshop schedule.',
     descriptionUnread:
       'The description could not be loaded, so the box is empty. Leave it empty to keep the saved one; words typed here replace it.',
     breadcrumbEvent: 'Event',
@@ -4037,6 +4038,15 @@ export const organizer = {
     addSession: 'Add a session',
     sessionEndsTooEarly:
       'A session starts at {start} and ends at {end}: the end must come after the start.',
+    sessionNoLongerExists:
+      'Session {number} no longer exists. Remove it with ✕, then add a new session if you still need one.',
+    sessionIncomplete: {
+      day: 'Session {number} has no day. Choose a day, or remove the session with ✕.',
+      start: 'Session {number} has no start time. Type a start time, or remove the session with ✕.',
+      dayAndStart:
+        'Session {number} has no day and no start time. Fill in both, or remove the session with ✕.',
+      end: 'Session {number} would end after midnight. Type its end time.',
+    },
     removeSessionAria: 'Remove this session',
     startTimeAria: 'Start time',
     endTimeAria: 'End time',
