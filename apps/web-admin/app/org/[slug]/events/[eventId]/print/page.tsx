@@ -24,6 +24,7 @@ import { getPublicApiUrl } from '@/lib/api-url';
 import { openPrintWindow } from '@/lib/print-window';
 import { ALL_TOURNAMENTS } from '@/lib/tournament-choice';
 import { useTournamentChoice } from '@/hooks/useTournamentChoice';
+import { pisteNames, type PisteRow } from './piste-sheet';
 import { useI18n } from '@myclash/next-i18n/client';
 import type { PoolTitle, RoundNamer } from './build-print-data';
 import { packInput } from './pack-input';
@@ -147,11 +148,7 @@ export default function PrintPackPage() {
         options,
       ),
       apiRequest<Tournament[]>(apiUrl, `/api/v1/events/${eventId}/tournaments`, options),
-      apiRequest<Array<{ id: string; name: string }>>(
-        apiUrl,
-        `/api/v1/events/${eventId}/lices`,
-        options,
-      ),
+      apiRequest<PisteRow[]>(apiUrl, `/api/v1/events/${eventId}/lices`, options),
     ])
       .then(([event, tournamentRows, liceRows]) => {
         // All three used to be read with a bare `.json()`, so a refusal came
@@ -167,7 +164,7 @@ export default function PrintPackPage() {
         setEventName(event.data.name ?? '');
         setEventTz(event.data.timezone || DEFAULT_EVENT_TIMEZONE);
         setTournaments(tournamentRows.data ?? []);
-        setLices(new Map(liceRows.data.map((l) => [l.id, l.name])));
+        setLices(pisteNames(liceRows.data));
       })
       .finally(() => setEventLoaded(true));
     return () => controller.abort();
@@ -195,6 +192,7 @@ export default function PrintPackPage() {
           packInput(pack, {
             eventName,
             timeZone: eventTz,
+            bcp47: localeToBcp47(locale),
             generatedAt: '',
             lices,
             roundName,
@@ -205,7 +203,18 @@ export default function PrintPackPage() {
           }),
         )
         .filter((input) => input.allMatches.length > 0),
-    [packs.packs, eventName, eventTz, lices, roundName, labels, sections, printRound, poolTitle],
+    [
+      locale,
+      packs.packs,
+      eventName,
+      eventTz,
+      lices,
+      roundName,
+      labels,
+      sections,
+      printRound,
+      poolTitle,
+    ],
   );
 
   // Derived, never stored: the event list has to have landed, and the packs on

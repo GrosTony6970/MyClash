@@ -55,6 +55,7 @@ export interface UncompleteConfirmCopy {
 // Literal keys, never composed — the i18n reverse sweep resolves a dotted string
 // literal but needs a MANUAL_PREFIXES entry for anything templated.
 const EMPTIES_NONE = 'organizer.matchDetail.uncompleteBodyEmptiesNone';
+const NOT_CHECKED = 'organizer.matchDetail.uncompleteBodyNotChecked';
 const EMPTIES_ONE = 'organizer.matchDetail.uncompleteBodyEmptiesOne';
 const EMPTIES_MANY = 'organizer.matchDetail.uncompleteBodyEmptiesMany';
 const DISCARDS_ONE = 'organizer.matchDetail.uncompleteBodyDiscardsOne';
@@ -119,10 +120,9 @@ function swissCopy(preflight: UncompletePreflight): UncompleteConfirmCopy | null
 export function uncompleteConfirmCopy(
   preflight: UncompletePreflight | null | undefined,
 ): UncompleteConfirmCopy {
-  // No pre-flight — it failed to load, or this is a deploy without the endpoint.
-  // Say only what is true of every un-completion. Guessing "nothing downstream"
-  // here would be the same class of lie the void copy exists to remove.
-  if (!preflight) return { body: [{ key: EMPTIES_NONE }], hint: null, action: 'proceed' };
+  // No pre-flight: not answered yet, or it failed. "Nothing downstream" would be a guess, the same
+  // class of lie the void copy exists to remove. The server checks again and refuses on its own.
+  if (!preflight) return { body: [{ key: NOT_CHECKED }], hint: null, action: 'proceed' };
 
   // The freeze outranks everything: a completed event refuses the write whatever
   // the organiser ticks, so offering the action at all would be a dead end.

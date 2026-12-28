@@ -71,6 +71,8 @@ export interface PrintTournamentMeta {
    * country, is the ordinary case rather than the odd one.
    */
   timeZone: string;
+  /** The reader's language, for the name of a day. */
+  bcp47: string;
 }
 
 /**

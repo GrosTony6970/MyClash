@@ -222,7 +222,7 @@ export const SCREENS: Screen[] = [
   },
   {
     name: 'the accounts',
-    page: <AccountsPanel tab="platform" />,
+    page: <AccountsPanel tab="platform" refreshKey={0} />,
     read: '/api/v1/admin/users?scope=platform&page=1&perPage=50',
     full: { users: [{ id: 'u1', email: 'ana@example.test' }], total: 1, page: 1, perPage: 50 },
     none: { users: [], total: 0, page: 1, perPage: 50 },

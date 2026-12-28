@@ -14,6 +14,24 @@ import { formatInZone } from '@myclash/time';
 import { cornerSwatch, sheetHead } from './print-shell';
 import type { PrintLabels, PrintMatch, PrintPiste, PrintTournamentMeta } from './print-types';
 
+/** A piste as the list of the Event's pistes gives it. */
+export interface PisteRow {
+  id: string;
+  name: string;
+  venues?: { name?: string | null } | null;
+}
+
+/** The name of each piste, with its venue where two pistes share a name: each is a sheet of its own. */
+export function pisteNames(rows: readonly PisteRow[]): Map<string, string> {
+  const shared = (name: string) => rows.filter((row) => row.name === name).length > 1;
+  return new Map(
+    rows.map((row) => {
+      const venue = row.venues?.name;
+      return [row.id, venue && shared(row.name) ? `${row.name} (${venue})` : row.name];
+    }),
+  );
+}
+
 /**
  * Regroup bouts by piste, IN CLOCK ORDER.
  *
@@ -70,6 +88,22 @@ function clockCell(scheduledAt: string | null, timeZone: string): string {
   return formatInZone(scheduledAt, timeZone, { hour: '2-digit', minute: '2-digit' });
 }
 
+/** The day of a bout on the EVENT's clock, in words; null for a bout with no time. */
+function dayOf(match: PrintMatch, meta: PrintTournamentMeta): string | null {
+  if (!match.scheduledAt) return null;
+  const words = { weekday: 'long', day: 'numeric', month: 'long' } as const;
+  return formatInZone(match.scheduledAt, meta.timeZone, words, meta.bcp47);
+}
+
+/** A line with the day above its first bout, on a piste used on several days: "09:00" twice is not an order. */
+function dayLine(matches: readonly PrintMatch[], index: number, meta: PrintTournamentMeta): string {
+  const day = dayOf(matches[index]!, meta);
+  const several = new Set(matches.map((m) => dayOf(m, meta)).filter(Boolean)).size > 1;
+  if (!several || !day) return '';
+  const before = index > 0 ? dayOf(matches[index - 1]!, meta) : null;
+  return day === before ? '' : `<tr><th colspan="6">${escapeHtml(day)}</th></tr>`;
+}
+
 export function pisteSheetHtml(
   piste: PrintPiste,
   meta: PrintTournamentMeta,
@@ -77,7 +111,8 @@ export function pisteSheetHtml(
 ): string {
   const rows = piste.matches
     .map(
-      (match) =>
+      (match, index) =>
+        dayLine(piste.matches, index, meta) +
         `<tr><td>${escapeHtml(clockCell(match.scheduledAt, meta.timeZone))}</td>` +
         `<td>${escapeHtml(match.roundCode)}</td>` +
         `<td>${cornerSwatch(meta.sideColors.red)}${escapeHtml(match.redName)}</td>` +

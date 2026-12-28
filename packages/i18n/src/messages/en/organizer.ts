@@ -4058,6 +4058,8 @@ export const organizer = {
     uncompleteAcknowledge: 'Yes, discard those bouts and put them back on the schedule',
     uncompleteConfirm: 'Undo the result',
     uncompleteBodyEmptiesNone: 'No later bout depends on this result.',
+    uncompleteBodyNotChecked:
+      'It is not known yet whether a later bout depends on this result. If one was fought, the server refuses.',
     uncompleteBodyEmptiesOne: 'The next bout is emptied and waits for this one again.',
     uncompleteBodyEmptiesMany: 'The {count} later bouts are emptied and wait for this one again.',
     uncompleteBodyDiscardsOne:
@@ -4079,6 +4081,7 @@ export const organizer = {
     uncompleteBodySwissRoundFought:
       'Round {round} has already been drawn from these standings and some of its bouts have been fought. It cannot be redrawn.',
     uncompleteBlockedTitle: 'Undoing this result would invalidate a later bout',
+    uncompleteHintTitle: 'Before you undo this result',
     uncompleteAffectedTitle: 'Bouts affected',
     correctionSubmitted: 'Correction request submitted for review.',
     red: 'Fighter 1',

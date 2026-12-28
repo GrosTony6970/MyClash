@@ -7,6 +7,6 @@ export const leagueWorkspace = {
     empty: 'No league has been assigned to you yet.',
     viaDirect: 'Direct grant',
     viaOrg: 'Via {organization}',
-    viaSuperAdmin: 'Super admin',
+    viaSuperAdmin: 'Platform team',
   },
 } as const satisfies MessageTree;

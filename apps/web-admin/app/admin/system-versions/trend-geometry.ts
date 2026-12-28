@@ -86,9 +86,9 @@ export function valueSpan(values: Array<number | null>): { min: number; span: nu
   if (points.length < 2) return null;
   const min = Math.min(...points);
   const max = Math.max(...points);
-  // A flat series has zero range; a 1-unit span keeps it drawn mid-height
-  // instead of dividing by zero.
-  return { min, span: max - min || 1 };
+  // A flat series has zero range; a 1-unit span around it keeps it drawn mid-height
+  // instead of dividing by zero, or lying on the bottom edge as a metric at zero.
+  return max === min ? { min: min - 0.5, span: 1 } : { min, span: max - min };
 }
 
 /**

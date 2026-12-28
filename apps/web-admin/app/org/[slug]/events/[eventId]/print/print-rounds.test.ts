@@ -33,6 +33,7 @@ const PACK = { detail: { name: 'Longsword' }, pools: POOLS, bracket: null } as T
 const context = (round: number | null): PackContext => ({
   eventName: 'Winter Games',
   timeZone: 'Europe/Paris',
+  bcp47: 'en-GB',
   generatedAt: '',
   lices: new Map(),
   roundName: () => '',

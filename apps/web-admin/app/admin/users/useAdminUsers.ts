@@ -24,7 +24,14 @@ const EMPTY: State = { users: [], total: 0, truncated: false, loading: true, err
  * "search the first hundred accounts" — fine while every account was staff,
  * useless on the user tab.
  */
-export function useAdminUsers(scope: UsersTab, page: number, perPage: number, search: string) {
+export function useAdminUsers(
+  scope: UsersTab,
+  page: number,
+  perPage: number,
+  search: string,
+  /** The page's own Refresh, and an account created beside the list. */
+  outerKey: number,
+) {
   const apiUrl = getPublicApiUrl();
   const { t } = useI18n();
   const [state, setState] = useState<State>(EMPTY);
@@ -80,7 +87,7 @@ export function useAdminUsers(scope: UsersTab, page: number, perPage: number, se
       cancelled = true;
       controller.abort();
     };
-  }, [apiUrl, scope, page, perPage, debouncedSearch, refreshKey, t]);
+  }, [apiUrl, scope, page, perPage, debouncedSearch, refreshKey, outerKey, t]);
 
   return { ...state, refresh };
 }

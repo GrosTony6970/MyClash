@@ -80,7 +80,10 @@ export function UncompleteHint({
   return (
     <div className="mt-3 rounded-lg border border-danger/30 bg-danger/10 p-3">
       <p className="text-sm font-semibold text-danger">
-        {t('organizer.matchDetail.uncompleteBlockedTitle')}
+        {/* A frozen Event or a forfeit record touches no later bout. */}
+        {preflight.blocked || copy.action === 'acknowledge'
+          ? t('organizer.matchDetail.uncompleteBlockedTitle')
+          : t('organizer.matchDetail.uncompleteHintTitle')}
       </p>
       <p className="mt-1 text-xs text-muted">{t(copy.hint.key, copy.hint.values)}</p>
       {preflight.affected.some((bout) => bout.hasBeenFought) && (

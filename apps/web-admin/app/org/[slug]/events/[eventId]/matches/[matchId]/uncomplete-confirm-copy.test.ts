@@ -118,7 +118,7 @@ describe('uncompleteConfirmCopy', () => {
     // that is the same shape of lie the void copy exists to remove.
     for (const missing of [undefined, null]) {
       const copy = uncompleteConfirmCopy(missing);
-      expect(keys(copy)).toEqual(['organizer.matchDetail.uncompleteBodyEmptiesNone']);
+      expect(keys(copy)).toEqual(['organizer.matchDetail.uncompleteBodyNotChecked']);
       expect(copy.hint).toBeNull();
     }
   });

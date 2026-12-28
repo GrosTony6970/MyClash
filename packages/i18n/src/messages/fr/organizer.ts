@@ -4008,6 +4008,8 @@ export const organizer = {
     uncompleteAcknowledge: 'Oui, supprimer ces assauts et les remettre au programme',
     uncompleteConfirm: 'Annuler le résultat',
     uncompleteBodyEmptiesNone: 'Aucun assaut suivant ne dépend de ce résultat.',
+    uncompleteBodyNotChecked:
+      "On ne sait pas encore si un assaut suivant dépend de ce résultat. S'il y en a un déjà tiré, le serveur refusera.",
     uncompleteBodyEmptiesOne: "L'assaut suivant est vidé et attend de nouveau celui-ci.",
     uncompleteBodyEmptiesMany:
       'Les {count} assauts suivants sont vidés et attendent de nouveau celui-ci.',
@@ -4030,6 +4032,7 @@ export const organizer = {
     uncompleteBodySwissRoundFought:
       'La ronde {round} a déjà été tirée à partir de ce classement et certains de ses assauts ont été combattus. Elle ne peut pas être retirée.',
     uncompleteBlockedTitle: 'Annuler ce résultat invaliderait un assaut suivant',
+    uncompleteHintTitle: "Avant d'annuler ce résultat",
     uncompleteAffectedTitle: 'Assauts concernés',
     correctionSubmitted: 'Demande de correction soumise pour validation.',
     red: 'Combattant 1',

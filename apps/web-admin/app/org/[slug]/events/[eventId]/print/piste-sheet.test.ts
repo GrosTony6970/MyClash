@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { groupByPiste, pisteSheetHtml } from './piste-sheet';
+import { groupByPiste, pisteNames, pisteSheetHtml } from './piste-sheet';
 import type { PrintLabels, PrintMatch, PrintTournamentMeta } from './print-types';
 
 /**
@@ -47,7 +47,41 @@ const META: PrintTournamentMeta = {
   // fixture are all Europe/Paris, so a Paris event asserted from a Paris box
   // cannot tell a correct conversion from no conversion at all.
   timeZone: 'America/New_York',
+  bcp47: 'en-GB',
 };
+
+describe('the name of a piste on its sheet', () => {
+  it('has its venue when two halls have a piste of that name', () => {
+    const names = pisteNames([
+      { id: 'a', name: 'Piste 1', venues: { name: 'Grande halle' } },
+      { id: 'b', name: 'Piste 1', venues: { name: 'Gymnase' } },
+      { id: 'c', name: 'Piste 2', venues: { name: 'Gymnase' } },
+    ]);
+    expect([...names.values()]).toEqual(['Piste 1 (Grande halle)', 'Piste 1 (Gymnase)', 'Piste 2']);
+  });
+});
+
+describe('the days on a piste sheet', () => {
+  const bout = (scheduledAt: string | null) => ({
+    ...{ roundCode: 'LSW-P1-M1', redName: 'a', blueName: 'b', redClub: null, blueClub: null },
+    ...{ liceName: 'Piste 1', scheduledAt, referees: [] },
+  });
+  const days = (...times: (string | null)[]) => {
+    const html = pisteSheetHtml({ liceName: 'Piste 1', matches: times.map(bout) }, META, LABELS);
+    return [...html.matchAll(/colspan="6">([^<]*)</g)].map(([, day]) => day);
+  };
+
+  it('head their bouts when there are several, on the clock of the Event', () => {
+    // 02:00Z on the 7th is still the evening of the 6th in New York.
+    expect(
+      days('2026-06-06T13:00:00Z', '2026-06-07T02:00:00Z', '2026-06-07T13:00:00Z', null),
+    ).toEqual(['Saturday 6 June', 'Sunday 7 June']);
+  });
+
+  it('are not written for one day', () => {
+    expect(days('2026-06-06T13:00:00Z', '2026-06-06T14:00:00Z', null)).toEqual([]);
+  });
+});
 
 describe('groupByPiste', () => {
   it('keeps generation order when nothing on the piste has a time yet', () => {

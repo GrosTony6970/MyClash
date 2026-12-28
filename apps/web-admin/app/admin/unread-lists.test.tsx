@@ -82,7 +82,7 @@ describe('a list on screen whose next read fails', () => {
     const USERS = '/api/v1/admin/users?scope=platform&page=1&perPage=50';
     const answer = { users: [{ id: 'u1', email: 'ana@example.test' }], total: 1 };
     opened = await openEventPage(
-      <AccountsPanel tab="platform" />,
+      <AccountsPanel tab="platform" refreshKey={0} />,
       { [USERS]: () => (down ? FAILED_READ : answer) },
       { 'PATCH /api/v1/admin/users/u1/disable': {} },
     );

@@ -64,9 +64,10 @@ export function RulesetPreviewPanel({
     const handle = setTimeout(() => {
       setLoading(true);
       // `validateUrl` arrives already absolute (the four authoring pages build it
-      // from their own org id), so the seam's base URL is the empty string here
-      // rather than a second resolver disagreeing with theirs.
-      void apiRequest<ValidateResponse>('', validateUrl, {
+      // from their own org id). Split again: an expired login is renewed at the API's
+      // own address, and with an empty base it was asked of this site.
+      const { origin, pathname } = new URL(validateUrl);
+      void apiRequest<ValidateResponse>(origin, pathname, {
         method: 'POST',
         // The one place in this app that sets the content type by hand, and it
         // has to: `body` is ALREADY a JSON string, because it doubles as this
