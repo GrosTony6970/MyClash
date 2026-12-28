@@ -1,9 +1,10 @@
 // Léa Fontaine's bouts at the "Open des Deux Rives" as the cards of a Fighter read them, for the tests of
 // `modules/recap`. It imports the other fixtures (vitest), so it is named in tsconfig.build.json's exclude list.
 import { TF_v1_1_0_0 } from '@myclash/rulesets';
-import type { RecapAnswer } from '@myclash/types/recap';
+import type { RecapAnswer, RecapCard } from '@myclash/types/recap';
 import { vi } from 'vitest';
 import { mockSupabase, type SupabaseRow } from '../../common/testing/supabase-chain';
+import { PrivacyService } from '../persons/privacy.service';
 import type { HerBoutRow, HerEntryRow, HitRow, MetRow } from './fighter-reads';
 import { eventRow, onlySelected, OPEN, openTables, tournament } from './recap.fixtures';
 import { RecapPartsService } from './recap-parts.service';
@@ -56,6 +57,9 @@ export const fought = (
   pools: { name: 'Pool 3' },
   bracket_slots: null,
   swiss_rounds: null,
+  red_team_id: null,
+  blue_team_id: null,
+  winner_team_id: null,
   match_rules: rules(),
   ...over,
 });
@@ -152,12 +156,11 @@ export const longswordAt = (event = eventRow(), id = 't-longsword', status = 'co
 /** Marc Petit, whom no answer may name: each of his ids starts with `0pp0`. */
 const MARC = { given_name: 'Marc', family_name: 'Petit', email: 'marc.petit@mail.test' };
 
-const played = (row: HerBoutRow): SupabaseRow => ({
+/** The bout as the table holds it. */
+export const played = (row: HerBoutRow): SupabaseRow => ({
   ...row,
   status: 'completed',
   ended_at: '2026-12-26T09:20:00Z',
-  red_team_id: null,
-  blue_team_id: null,
 });
 const BOUTS = [
   played(fought('m-pool', [3, 1])),
@@ -206,6 +209,14 @@ export function fighterTables() {
 }
 
 type Tables = ReturnType<typeof fighterTables>;
+
+/** She is on the roster, and that is all. */
+export function foughtNothing(tables: Tables): void {
+  tables.registrations.rows = [];
+  tables.matches.rows = [];
+  tables.exchanges.rows = [];
+}
+
 const EVENING = new Date('2026-12-26T19:00:00Z');
 
 /**
@@ -223,7 +234,10 @@ export function recapWorld(
   const placements = {
     of: vi.fn(async (_id: string, _over: boolean) => ({
       decided: true,
-      byEntrantId: new Map([['r-longsword', { place: 12, totalRanked: 42, resultKind: 'pool' }]]),
+      byEntrantId: new Map([
+        ['r-longsword', { place: 12, totalRanked: 42, resultKind: 'pool' }],
+        ['team-rives', { place: 12, totalRanked: 12, resultKind: 'pool' }],
+      ]),
     })),
   };
   const rulesets = { resolve: vi.fn(async (): Promise<unknown> => TF_v1_1_0_0) };
@@ -232,6 +246,7 @@ export function recapWorld(
     new RecapPartsService(db as never),
     placements as never,
     rulesets as never,
+    new PrivacyService(db as never),
   );
   const recapOf = (userId = 'u-lea', eventId = OPEN) => service.recapOf(userId, eventId, EVENING);
   return { db, placements, rulesets, service, recapOf };
@@ -241,3 +256,8 @@ export const readyOf = (answer: RecapAnswer) => {
   if (!answer.ready) throw new Error('no recap');
   return answer;
 };
+export const cardOf = <Kind extends RecapCard['kind']>(answer: RecapAnswer, kind: Kind) =>
+  readyOf(answer).cards.find(
+    (card): card is Extract<RecapCard, { kind: Kind }> => card.kind === kind,
+  );
+export const kindsOf = (answer: RecapAnswer) => readyOf(answer).cards.map(({ kind }) => kind);

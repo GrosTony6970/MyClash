@@ -11,7 +11,7 @@ import { BOUT_RULES } from '../matches/bout-rules';
 import { wasFought } from '../matches/forfeit-end-reason';
 import { LIST_BOARD_ROUNDS } from '../matches/list-board';
 import type { NamedPerson } from '../presentation/presentation-members';
-import type { RecapPerson, TournamentRow } from './recap-parts';
+import type { NamedTournamentRow, RecapPerson, TournamentRow } from './recap-parts';
 import { ENTRY_BOUT_SELECT, type EntryBoutRow, idsOf, readFinishedBouts } from './recap-reads';
 
 /** The Event as the cover names it. */
@@ -63,11 +63,7 @@ export async function readNamed(
   return profile ? { ...profile, global_persons: profile } : undefined;
 }
 
-export type HerEntryRow = {
-  id: string;
-  status: string;
-  tournaments: TournamentRow & { name: string; weapon: string | null };
-};
+export type HerEntryRow = { id: string; status: string; tournaments: NamedTournamentRow };
 
 /** Her entries in the Tournaments that the public can see. */
 export async function readHerEntries(db: SupabaseClient, personId: string): Promise<HerEntryRow[]> {
@@ -84,7 +80,10 @@ export async function readHerEntries(db: SupabaseClient, personId: string): Prom
 }
 
 export type HerBoutRow = EntryBoutRow & {
+  red_team_id: string | null;
+  blue_team_id: string | null;
   winner_registration_id: string | null;
+  winner_team_id: string | null;
   scheduled_at: string | null;
   red_score: number | null;
   blue_score: number | null;
@@ -100,9 +99,10 @@ export type HerBoutRow = EntryBoutRow & {
   match_rules: unknown;
 };
 
-/** Everything a card says of a bout, but its Exchanges. */
+/** Everything a card says of a bout, but its Exchanges. Its two sides are Fighters, or teams. */
 export const HER_BOUT_SELECT =
-  'id, red_registration_id, blue_registration_id, winner_registration_id, started_at, scheduled_at, end_reason, ' +
+  'id, red_registration_id, blue_registration_id, red_team_id, blue_team_id, winner_registration_id, ' +
+  'winner_team_id, started_at, scheduled_at, end_reason, ' +
   `red_score, blue_score, match_number_label, ${LIST_BOARD_ROUNDS}, phases(type, config_json), pools(name), ` +
   `bracket_slots(round, position), swiss_rounds(round_number), ${BOUT_RULES}`;
 
@@ -143,6 +143,7 @@ export const readHits = (db: SupabaseClient, matchIds: readonly string[]): Promi
 export type PenaltyRow = {
   id: string;
   registration_id: string | null;
+  team_id: string | null;
   sequence: number;
   occurred_at: string;
   score_delta: number | null;
@@ -153,7 +154,7 @@ export const readPenalties = (db: SupabaseClient, matchId: string): Promise<Pena
   readEveryRowOfListOrFault<PenaltyRow>('the read of match_penalties', [matchId], (piece) =>
     db
       .from('match_penalties')
-      .select('id, registration_id, sequence, occurred_at, score_delta')
+      .select('id, registration_id, team_id, sequence, occurred_at, score_delta')
       .in('match_id', piece)
       .eq('voided', false),
   );

@@ -2,7 +2,7 @@
 import { HttpException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
-import { longswordAt, readyOf, recapWorld as world } from './fighter.fixtures';
+import { cardOf, longswordAt, readyOf, recapWorld as world } from './fighter.fixtures';
 import { boutRow, dutyRow, eventRow, OPEN, tournament } from './recap.fixtures';
 import { RecapController } from './recap.controller';
 
@@ -46,7 +46,9 @@ describe('who has one', () => {
       tables.referee_assignments.rows = [dutyRow('d-anna', 'gp-anna')];
       tables.matches.rows.push(boutRow('m-crew', tournament('t-sabre', 'completed')));
     });
-    expect(readyOf(await recapOf('u-anna')).person).toEqual({
+    const answer = await recapOf('u-anna');
+    expect(cardOf(answer, 'crew')).toMatchObject({ piste: 1, bouts: 1 });
+    expect(readyOf(answer).person).toEqual({
       givenName: 'Anna',
       familyName: 'Roussel',
       club: 'Dijon AMHE',

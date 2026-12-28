@@ -7,8 +7,9 @@ import {
 } from '../../common/testing/supabase-select-parse';
 import { PRESENTABLE_SELECT } from '../presentation/presentable-bout';
 import { PRESENTATION_SELECT } from '../presentation/presentation-content.service';
+import { HER_CREW_BOUT_SELECT } from '../recap/cards-crew';
 import { HER_BOUT_SELECT } from '../recap/fighter-reads';
-import { ENTRY_BOUT_SELECT } from '../recap/recap-reads';
+import { CREW_BOUT_SELECT, ENTRY_BOUT_SELECT, TEAM_BOUT_SELECT } from '../recap/recap-reads';
 import { LICE_MATCH_SELECT } from '../staff/lice-matches';
 import { PRESENTED_MATCH_SELECT } from '../staff/presented-bout';
 import { BOUT_RULES } from './bout-rules';
@@ -43,6 +44,9 @@ const BOUT_SELECTS = {
   BOUT_COLUMNS,
   HER_BOUT_SELECT,
   ENTRY_BOUT_SELECT,
+  TEAM_BOUT_SELECT,
+  CREW_BOUT_SELECT,
+  HER_CREW_BOUT_SELECT,
 };
 
 /** Every embed of a select that names a column of its own, whatever its depth. */

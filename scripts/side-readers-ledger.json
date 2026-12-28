@@ -446,15 +446,20 @@
       "hits": 2,
       "why": "the protest door judges its side with `named-side.ts` against the bout's side keys and teams from `sideKindsOf` (`:173`), so a side still null on the bout is refused (`:146`-`:156`), and writes it in the column of its kind (`:95`); the two hits are the Registration columns of the bout's read (`:24`)"
     },
+    "apps/api/src/modules/recap/cards-crew.ts": {
+      "verdict": "side-key",
+      "hits": 6,
+      "why": "who fought the bouts of a crew: the Person of each Registration, and the named Slots of each team, read apart by the kind of the side"
+    },
     "apps/api/src/modules/recap/cards-fighter.ts": {
-      "verdict": "individual-only",
-      "hits": 7,
-      "why": "the cards of a Fighter's own entries: the bouts come from `readHerBouts`, by her Registrations, so no side is a team's; the result is asked with side keys (`sideKey`)"
+      "verdict": "side-key",
+      "hits": 2,
+      "why": "a bout from her side, or from her team's: its sides are `sidesOf`'s, its winner and a card's side `sideKey`'s; whom she met is asked of the Registrations alone, for a team Match does not say who met whom"
     },
     "apps/api/src/modules/recap/fighter-reads.ts": {
-      "verdict": "individual-only",
+      "verdict": "side-key",
       "hits": 8,
-      "why": "the reads of those cards: her bouts by her own Registrations, the cards given in one of them, and whom she met before; a team bout has no Registration"
+      "why": "names both kinds of side in the row of her bout and of a card given, for `cards-fighter.ts`; `readHerBouts` and whom she met before are of her own Registrations, a team's bouts come from `readTeams`"
     },
     "apps/api/src/modules/recap/recap-reads.ts": {
       "verdict": "individual-only",

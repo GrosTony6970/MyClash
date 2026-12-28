@@ -36,6 +36,7 @@ describe('the line of the score', () => {
   const card = (entryId: string, score_delta: number): PenaltyRow => ({
     id: 'c-1',
     registration_id: entryId,
+    team_id: null,
     sequence: 9,
     occurred_at: '2026-12-26T09:09:00Z',
     score_delta,

@@ -61,10 +61,14 @@ export type EntryRow = {
   tournaments: TournamentRow | null;
 };
 
+/** A Tournament as a card names it. */
+export type NamedTournamentRow = TournamentRow & { name: string; weapon: string | null };
+
 export type TeamRow = {
   id: string;
+  name: string;
   out_status: string | null;
-  tournaments: TournamentRow | null;
+  tournaments: NamedTournamentRow | null;
 };
 
 /** A bout a duty reaches, whatever its status. */
@@ -112,10 +116,10 @@ export interface EntryWithBouts {
 }
 
 /** A team somebody sits in now (`seated`), or fought for and left, with the finished bouts they fought for it. */
-export interface TeamWithBouts {
+export interface TeamWithBouts<Row extends FoughtRow = FoughtRow> {
   team: TeamRow;
   seated: boolean;
-  bouts: readonly FoughtRow[];
+  bouts: readonly Row[];
 }
 
 /** The rows of one person at one Event. */
@@ -153,15 +157,21 @@ export const wasFollowed = (seat: SeatRow, tickedByHand: ReadonlySet<string>): b
 export const heldSessions = ({ workshops }: TaughtRow): SessionRow[] =>
   (workshops?.workshop_sessions ?? []).filter(isHeld);
 
-/** When a session ends: its own end, else after the length of its Workshop, else with the Event. */
+/** How long a session was planned for, in ms: to its own end, else the length of its Workshop, else not known. */
+export function plannedLengthOf(session: SessionRow, workshop: WorkshopRow | null): number | null {
+  if (session.ends_at !== null) return Date.parse(session.ends_at) - Date.parse(session.starts_at);
+  const minutes = workshop?.duration_minutes ?? null;
+  return minutes === null ? null : minutes * 60_000;
+}
+
+/** When a session ends: after its planned length, else with the Event. */
 function endOfSession(
   session: SessionRow,
   workshop: WorkshopRow | null,
   event: EventRow,
 ): number | undefined {
-  if (session.ends_at !== null) return Date.parse(session.ends_at);
-  const minutes = workshop?.duration_minutes ?? null;
-  if (minutes !== null) return Date.parse(session.starts_at) + minutes * 60_000;
+  const length = plannedLengthOf(session, workshop);
+  if (length !== null) return Date.parse(session.starts_at) + length;
   return eventOpenWindow(event)?.closesAt.getTime();
 }
 

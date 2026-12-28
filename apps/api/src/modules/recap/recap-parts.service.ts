@@ -13,6 +13,7 @@ import {
 } from './recap-parts';
 import { readPeopleOfEvent, readPeopleOfUser } from './recap-people';
 import {
+  CREW_BOUT_SELECT,
   groupedBy,
   idsOf,
   readCrewBouts,
@@ -21,6 +22,7 @@ import {
   readSeats,
   readTaught,
   readTeams,
+  TEAM_BOUT_SELECT,
 } from './recap-reads';
 
 /** One Event of an account's list: `ended` when it is completed or archived, so that its parts stand still. */
@@ -46,7 +48,7 @@ async function readFights(
   const personIds = idsOf(people.map(({ personId }) => personId));
   const [entries, teams] = await Promise.all([
     readEntries(db, personIds),
-    readTeams(db, personIds),
+    readTeams(db, personIds, TEAM_BOUT_SELECT),
   ]);
   const entriesOf = groupedBy(entries, ({ entry }) => entry.person_id);
   const teamsOf = groupedBy(teams, ({ personId }) => personId);
@@ -62,7 +64,7 @@ async function readOthers(
   people: readonly RecapPerson[],
 ): Promise<(person: RecapPerson) => Others> {
   const [crew, { seats, tickedByHand }, taught] = await Promise.all([
-    readCrewBouts(db, people),
+    readCrewBouts(db, people, CREW_BOUT_SELECT),
     readSeats(db, idsOf(people.map(({ personId }) => personId))),
     readTaught(db, idsOf(people.map(({ globalPersonId }) => globalPersonId))),
   ]);

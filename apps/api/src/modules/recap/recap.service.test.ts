@@ -3,15 +3,16 @@
  * in the answer. Who gets one: `recap.controller.test.ts`. The rules of the cards: `cards-fighter.test.ts`.
  */
 import { HttpException } from '@nestjs/common';
-import type { RecapAnswer, RecapCard } from '@myclash/types/recap';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { failCall, lostOf } from '../../common/testing/failing-call';
 import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { selectsFor } from '../../common/testing/supabase-chain';
 import { databaseFailed } from '../../common/database-failed';
 import {
+  cardOf,
   type fighterTables,
   fought,
+  kindsOf,
   longswordAt,
   readyOf,
   recapWorld as world,
@@ -29,12 +30,6 @@ beforeEach(() => {
 });
 
 type Tables = ReturnType<typeof fighterTables>;
-
-const cardOf = <Kind extends RecapCard['kind']>(answer: RecapAnswer, kind: Kind) =>
-  readyOf(answer).cards.find(
-    (card): card is Extract<RecapCard, { kind: Kind }> => card.kind === kind,
-  );
-const kindsOf = (answer: RecapAnswer) => readyOf(answer).cards.map(({ kind }) => kind);
 
 describe('the recap of a Fighter', () => {
   it('says the Event, the person, what she did, and her cards', async () => {
@@ -87,7 +82,8 @@ describe('the recap of a Fighter', () => {
     );
     expect(asked('matches')).toContain(HER_BOUT_SELECT);
     expect(HER_BOUT_SELECT).toBe(
-      'id, red_registration_id, blue_registration_id, winner_registration_id, started_at, scheduled_at, end_reason, ' +
+      'id, red_registration_id, blue_registration_id, red_team_id, blue_team_id, winner_registration_id, ' +
+        'winner_team_id, started_at, scheduled_at, end_reason, ' +
         'red_score, blue_score, match_number_label, red_round_wins, blue_round_wins, current_round, ' +
         'phases(type, config_json), pools(name), bracket_slots(round, position), swiss_rounds(round_number), ' +
         'match_rules(ruleset_code, ruleset_version, ruleset_config, scoring_config_json)',
@@ -96,7 +92,7 @@ describe('the recap of a Fighter', () => {
       'id, match_id, sequence, type, occurred_at, clock_time_ms, first_striker_color, first_strike_value, afterblow_value',
     );
     expect(asked('match_penalties')).toContain(
-      'id, registration_id, sequence, occurred_at, score_delta',
+      'id, registration_id, team_id, sequence, occurred_at, score_delta',
     );
   });
 
@@ -246,7 +242,7 @@ describe('a read that fails', () => {
     [
       'the cards given: no line',
       'match_penalties',
-      'id, registration_id, sequence, occurred_at, score_delta',
+      'id, registration_id, team_id, sequence, occurred_at, score_delta',
       ['places', 'bestWin', 'points', 'peopleMet'],
     ],
     [

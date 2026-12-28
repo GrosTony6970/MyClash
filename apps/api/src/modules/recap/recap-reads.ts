@@ -28,7 +28,6 @@ export type EntryBoutRow = FoughtRow & {
   red_registration_id: string | null;
   blue_registration_id: string | null;
 };
-type TeamBoutRow = FoughtRow & { red_team_id: string | null; blue_team_id: string | null };
 
 /** Each of these ids once, without the missing ones. */
 export const idsOf = (ids: Iterable<string | null>): string[] => [
@@ -107,14 +106,18 @@ export async function readEntries(
   }));
 }
 
+/** Whether a team's bout was fought. */
+export const TEAM_BOUT_SELECT = 'id, started_at, end_reason';
+
 /**
  * The teams of these people: those they sit in now, and those they left and fought for. Which bouts are theirs
  * is `boutsFoughtBy`'s; it counts a forfeit too and says no Start, so those bouts are read again.
  */
-export async function readTeams(
+export async function readTeams<Row extends FoughtRow>(
   db: SupabaseClient,
   personIds: readonly string[],
-): Promise<(TeamWithBouts & { personId: string })[]> {
+  boutColumns: string,
+): Promise<(TeamWithBouts<Row> & { personId: string })[]> {
   const { liveSeats, fought } = await pagedReadOrFault(
     'the read of team_slots, matches, match_lineups and exchanges',
     () => boutsFoughtBy(db, personIds),
@@ -129,17 +132,15 @@ export async function readTeams(
       (piece) =>
         db
           .from('teams')
-          .select('id, out_status, tournaments(id, status, events(id, status, event_kind))')
+          .select(
+            'id, name, out_status, tournaments(id, name, weapon, status, events(id, status, event_kind))',
+          )
           .in('id', piece),
     ),
-    readEveryRowOfListOrFault<TeamBoutRow>(
+    readEveryRowOfListOrFault<Row>(
       'the read of matches',
       idsOf(theirs.map(({ matchId }) => matchId)),
-      (piece) =>
-        db
-          .from('matches')
-          .select('id, started_at, end_reason, red_team_id, blue_team_id')
-          .in('id', piece),
+      (piece) => db.from('matches').select(boutColumns).in('id', piece),
     ),
   ]);
   const teamById = new Map(teams.map((team) => [team.id, team]));
@@ -159,31 +160,31 @@ export async function readTeams(
   });
 }
 
+/** Whether the crew's bout is over, whether it was fought, and what the public can see of it. */
+export const CREW_BOUT_SELECT =
+  'id, pool_id, lice_id, status, started_at, end_reason, ' +
+  'phases(tournaments(id, status, events(id, status, event_kind)))';
+
 /**
  * Who refereed which bouts, in which role, whatever the bouts' status: a bout still to come holds its crew back.
  * `personId` is a profile's. One person is asked by profile, at these Events only; the people of one Event are
  * asked by the Event, whose duties and bouts are then read once for all. Everybody else on those bouts is
  * answered too, as by `refereesOfBouts`: the caller takes the rows of the person.
  */
-export function readCrewBouts(
+export function readCrewBouts<Row extends CrewBoutRow>(
   db: SupabaseClient,
   people: readonly RecapPerson[],
-): Promise<RefereedBout<CrewBoutRow>[]> {
+  columns: string,
+): Promise<RefereedBout<Row>[]> {
   const profileIds = idsOf(people.map(({ globalPersonId }) => globalPersonId));
   const eventIds = idsOf(people.map(({ eventId }) => eventId));
   if (profileIds.length === 0) return Promise.resolve([]);
-  return refereesOfBouts<CrewBoutRow>(
+  return refereesOfBouts<Row>(
     db,
     eventIds.length === 1 && profileIds.length > 1
       ? { column: 'event_id', ids: eventIds }
       : { column: 'person_id', ids: profileIds, eventIds },
-    (column, piece) =>
-      db
-        .from('matches')
-        .select(
-          'id, pool_id, lice_id, status, started_at, end_reason, phases(tournaments(id, status, events(id, status, event_kind)))',
-        )
-        .in(column, piece),
+    (column, piece) => db.from('matches').select(columns).in(column, piece),
   );
 }
 

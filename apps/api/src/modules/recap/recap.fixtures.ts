@@ -65,7 +65,12 @@ export const inTeam = (
   bouts: FoughtRow[] = [],
   { outStatus = null, seated = true }: { outStatus?: string | null; seated?: boolean } = {},
 ) => ({
-  team: { id: `team-${of.id}`, out_status: outStatus, tournaments: of } satisfies TeamRow,
+  team: {
+    id: `team-${of.id}`,
+    name: 'Les Deux Rives',
+    out_status: outStatus,
+    tournaments: { ...of, name: 'Team Open', weapon: 'Sabre' },
+  } satisfies TeamRow,
   seated,
   bouts,
 });

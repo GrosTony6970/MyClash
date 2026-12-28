@@ -2,6 +2,7 @@
  * The cards of a Fighter in the individual Tournaments of an Event, as plain functions over rows already read
  * (rulings 1904, 1915 to 1918): places, best win, best number, people met. Every owner of a rule is asked: the
  * result (`boutOutcomes`), the price of an Exchange (`exchangeDeltas`), the board (`boardOf`), the round.
+ * The bouts, the places, the wins and the line are a team's too (`cards-team.ts`), by the same rules.
  *
  * No id and no name of an opponent goes into a card.
  */
@@ -23,6 +24,7 @@ import {
 import type { RecapCard, RecapScoreLine, RecapStage } from '@myclash/types/recap';
 import { boardOf } from '@myclash/types/screen-board';
 import { sideKey } from '@myclash/types/side-key';
+import { sidesOf } from '../matches/bout-sides';
 import { GIVEN_UP_REASONS, wasFought } from '../matches/forfeit-end-reason';
 import { matchFormatContext } from '../matches/time-limit-result';
 import type { KeptPlacements } from '../tournament-placement/kept-placements.service';
@@ -30,11 +32,21 @@ import type { HerBoutRow, HerEntryRow, HitRow, MetRow, PenaltyRow } from './figh
 import type { PlaceCandidate, WinCandidate } from './pick-cards';
 import { groupedBy } from './recap-reads';
 
+/** One side of a bout: a Fighter's own entry, or the team she fought for (`team`, its name). */
+export interface Entrant {
+  id: string;
+  /** Of a team, its `out_status`: null while it is in. */
+  status: string | null;
+  tournaments: HerEntryRow['tournaments'];
+  team?: string;
+}
+
 /** A bout she fought, from her side. */
 export interface HerBout {
   id: string;
-  entry: HerEntryRow;
+  entry: Entrant;
   side: 'red' | 'blue';
+  /** Null in a bout of teams: it does not say who met whom (ruling 1917). */
   opponentEntryId: string | null;
   outcome: BoutOutcome;
   /** Somebody gave up or was put out, before the Start or after: it is no win to be proud of (ruling 1915). */
@@ -69,13 +81,14 @@ function runsRoundsIn(row: HerBoutRow): boolean {
   return runsRounds(seriesPlan({ phaseType, matchNumberLabel }, matchFormat));
 }
 
-function herBoutOf(entry: HerEntryRow, row: HerBoutRow): HerBout {
-  const side = row.red_registration_id === entry.id ? 'red' : 'blue';
+function herBoutOf(entry: Entrant, row: HerBoutRow): HerBout {
+  const { red: redSideId, blue: blueSideId } = sidesOf(row);
+  const side = redSideId === entry.id ? 'red' : 'blue';
   const otherSide = side === 'red' ? 'blue' : 'red';
   const outcomes = boutOutcomes({
-    winnerSideId: sideKey(row.winner_registration_id, null),
-    redSideId: sideKey(row.red_registration_id, null),
-    blueSideId: sideKey(row.blue_registration_id, null),
+    winnerSideId: sideKey(row.winner_registration_id, row.winner_team_id),
+    redSideId,
+    blueSideId,
     endReason: row.end_reason,
   });
   const roundsRun = runsRoundsIn(row);
@@ -112,33 +125,27 @@ function herBoutOf(entry: HerEntryRow, row: HerBoutRow): HerBout {
 }
 
 /** The bouts she fought, by the clock: their start, else their plan (a result typed from paper has no start). */
-export function herBoutsOf(
-  entries: readonly HerEntryRow[],
-  rows: readonly HerBoutRow[],
-): HerBout[] {
+export function herBoutsOf(entries: readonly Entrant[], rows: readonly HerBoutRow[]): HerBout[] {
   const entryOf = new Map(entries.map((entry) => [entry.id, entry]));
   return rows
     .filter(wasFought)
     .flatMap((row) => {
-      const entry =
-        entryOf.get(row.red_registration_id ?? '') ?? entryOf.get(row.blue_registration_id ?? '');
+      const { red, blue } = sidesOf(row);
+      const entry = entryOf.get(red ?? '') ?? entryOf.get(blue ?? '');
       return entry ? [herBoutOf(entry, row)] : [];
     })
     .sort((one, other) => instantOf(one) - instantOf(other) || one.id.localeCompare(other.id));
 }
 
 /** The entries that can have a place on the card: she fought there, and was not disqualified (ruling 1925). */
-export const placeableOf = (
-  entries: readonly HerEntryRow[],
-  bouts: readonly HerBout[],
-): HerEntryRow[] =>
+export const placeableOf = (entries: readonly Entrant[], bouts: readonly HerBout[]): Entrant[] =>
   entries.filter(
     ({ id, status }) => status !== 'disqualified' && bouts.some(({ entry }) => entry.id === id),
   );
 
 /** Her place in the Tournament of an entry (`placeableOf`), and how far she went; none when there is neither. */
 export function placeCandidateOf(
-  entry: HerEntryRow,
+  entry: Entrant,
   bouts: readonly HerBout[],
   { byEntrantId }: Pick<KeptPlacements, 'byEntrantId'>,
 ): PlaceCandidate | undefined {
@@ -158,7 +165,7 @@ export function placeCandidateOf(
     place: {
       tournament: entry.tournaments.name,
       weapon: entry.tournaments.weapon,
-      team: null,
+      team: entry.team ?? null,
       place: placement?.place ?? null,
       of: placement?.totalRanked ?? null,
       reached: furthest.stage,
@@ -179,7 +186,7 @@ export const winsOf = (bouts: readonly HerBout[]): (WinCandidate & { bout: HerBo
       card: {
         kind: 'bestWin',
         weapon: bout.entry.tournaments.weapon,
-        team: null,
+        team: bout.entry.team ?? null,
         hers: bout.hers,
         other: bout.other,
         stage: bout.stage,
@@ -306,7 +313,7 @@ export function scoreLineOf(
     penalties: penalties.map((card) => ({
       sequence: card.sequence,
       occurredAt: card.occurred_at,
-      side: card.registration_id === entry.id ? 'red' : 'blue',
+      side: sideKey(card.registration_id, card.team_id) === entry.id ? 'red' : 'blue',
       scoreDelta: card.score_delta ?? 0,
     })),
     matchFormat,

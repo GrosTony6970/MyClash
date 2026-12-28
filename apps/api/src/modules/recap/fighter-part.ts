@@ -4,15 +4,14 @@
  * cards for the rest.
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { reportDatabaseFault } from '../../common/database-failed';
 import { isOver } from '../../common/live-status';
-import { logReason } from '../../common/log-reason';
 import { afterblowModeOf, boutEngineOf, boutRulesOf } from '../matches/bout-rules';
 import type { RulesetResolver } from '../matches/ruleset-resolver.service';
 import { scoredMatchFormat, scoredRuleset } from '../matches/scored-match-format';
 import type { KeptPlacementsService } from '../tournament-placement/kept-placements.service';
 import {
   bestNumberOf,
+  type Entrant,
   everyoneHasAProfile,
   type HerBout,
   herBoutsOf,
@@ -27,7 +26,6 @@ import {
 } from './cards-fighter';
 import {
   type HerBoutRow,
-  type HerEntryRow,
   readHerBouts,
   readHerEntries,
   readHits,
@@ -35,6 +33,7 @@ import {
   readMetBefore,
   readPenalties,
 } from './fighter-reads';
+import { orLeftOut } from './left-out';
 import { bestWinOf, type PlaceCandidate, type RecapCards, type WinCandidate } from './pick-cards';
 import type { RecapPerson } from './recap-parts';
 import { groupedBy, idsOf } from './recap-reads';
@@ -53,19 +52,6 @@ export interface FighterPart {
   cards: RecapCards;
 }
 
-/**
- * A part of a card that could not be read is left out, and reported (ruling 1922): never guessed, and never a
- * reason to answer no recap. Only the places are not read through this: a recap without them would look wrong.
- */
-export async function orLeftOut<T>(what: string, read: () => Promise<T>): Promise<T | undefined> {
-  try {
-    return await read();
-  } catch (error) {
-    reportDatabaseFault(`${what} (${logReason(error)})`, {}, 'me/events/recap');
-    return undefined;
-  }
-}
-
 /** `firstDay` is the Event's: whom she met before is asked of the public Events that began earlier. */
 export async function readFighterPart(
   deps: FighterDeps,
@@ -80,7 +66,7 @@ export async function readFighterPart(
   const [places, sheets, penalties, peopleMet] = await Promise.all([
     placesOf(deps.placements, entries, bouts),
     orLeftOut('the Exchanges of a recap', () => readSheets(deps, bouts)),
-    win && orLeftOut('the cards of a best win', () => readPenalties(db, win.bout.id)),
+    win && readCardsGiven(db, win.bout),
     orLeftOut('the people of a recap', () => readPeopleMet(db, bouts, globalPersonId, firstDay)),
   ]);
   const bestNumber = bestNumberOf(bouts, sheets);
@@ -94,9 +80,9 @@ export async function readFighterPart(
 }
 
 /** The places are asked of the kept rankings: on Monday morning everybody opens the recap at once (ruling 1921). */
-async function placesOf(
+export async function placesOf(
   placements: KeptPlacementsService,
-  entries: readonly HerEntryRow[],
+  entries: readonly Entrant[],
   bouts: readonly HerBout[],
 ): Promise<PlaceCandidate[]> {
   const candidates = await Promise.all(
@@ -107,6 +93,22 @@ async function placesOf(
     }),
   );
   return candidates.filter((candidate) => candidate !== undefined);
+}
+
+const readCardsGiven = (db: SupabaseClient, { id }: HerBout) =>
+  orLeftOut('the cards of a best win', () => readPenalties(db, id));
+
+/** A win with the line of its score, for a caller that read no Exchange. One of rounds or duels has none. */
+export async function readWithLine(
+  deps: FighterDeps,
+  win: WinCandidate & { bout: HerBout },
+): Promise<WinCandidate> {
+  if (win.bout.roundsRun) return win;
+  const [sheets, penalties] = await Promise.all([
+    orLeftOut('the Exchanges of a recap', () => readSheets(deps, [win.bout])),
+    readCardsGiven(deps.db, win.bout),
+  ]);
+  return withLine(win, sheets, penalties);
 }
 
 /** Her bouts' Exchanges, priced under the rules each bout was fought under, by bout. */

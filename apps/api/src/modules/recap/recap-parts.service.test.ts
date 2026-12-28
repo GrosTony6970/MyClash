@@ -73,13 +73,15 @@ describe('the parts', () => {
     const OF_TOURNAMENT = 'tournaments(id, status, events(id, status, event_kind))';
     expect(asked('events')).toEqual(['id, status, start_date, end_date, timezone, event_kind']);
     expect(asked('registrations')).toEqual([`id, person_id, status, ${OF_TOURNAMENT}`]);
-    expect(asked('teams')).toEqual([`id, out_status, ${OF_TOURNAMENT}`]);
+    expect(asked('teams')).toEqual([
+      'id, name, out_status, tournaments(id, name, weapon, status, events(id, status, event_kind))',
+    ]);
     expect(asked('matches').sort()).toEqual([
       `id, pool_id, lice_id, status, started_at, end_reason, phases(${OF_TOURNAMENT})`,
       'id, red_registration_id, blue_registration_id, started_at, end_reason',
       // `boutsFoughtBy`'s own.
       'id, red_team_id, blue_team_id, started_at, scheduled_at, ended_at',
-      'id, started_at, end_reason, red_team_id, blue_team_id',
+      'id, started_at, end_reason',
     ]);
     expect(asked('workshop_enrollments')).toEqual([
       'id, user_id, workshop_session_id, checked_in_at, check_in_source, workshop_sessions(id, starts_at, ends_at, status, workshops(id, status, duration_minutes, events(id, status, event_kind)))',
@@ -109,7 +111,7 @@ describe('the parts', () => {
 
   it.each([
     'id, red_registration_id, blue_registration_id, started_at, end_reason',
-    'id, started_at, end_reason, red_team_id, blue_team_id',
+    'id, started_at, end_reason',
   ])('a failed read of the bouts (%s) is a fault', async (columns) => {
     const { db, partOf } = world();
     const made = failCall(db.from, { table: 'matches', verb: 'select', columns });
