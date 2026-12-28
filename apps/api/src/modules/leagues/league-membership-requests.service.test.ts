@@ -249,18 +249,17 @@ describe('LeagueMembershipRequestsService.review', () => {
     );
   });
 
+  const REQUESTED = {
+    data: {
+      ...{ id: 'req-1', league_id: 'league-1', organization_id: 'org-1' },
+      ...{ status: 'requested', requested_role: 'admin' },
+    },
+    error: null,
+  };
+
   it('approval upserts league_organization_roles and flips status to approved', async () => {
     const { service, roleUpserts, updates } = buildSupabase({
-      systemById: {
-        data: {
-          id: 'req-1',
-          league_id: 'league-1',
-          organization_id: 'org-1',
-          status: 'requested',
-          requested_role: 'admin',
-        },
-        error: null,
-      },
+      systemById: REQUESTED,
       platformRole: { data: { role: 'super_admin' }, error: null },
     });
     const svc = new LeagueMembershipRequestsService(
@@ -331,13 +330,6 @@ describe('LeagueMembershipRequestsService.review', () => {
     );
   });
 
-  const REQUESTED = {
-    data: {
-      ...{ id: 'req-1', league_id: 'league-1', organization_id: 'org-1' },
-      ...{ status: 'requested', requested_role: 'admin' },
-    },
-    error: null,
-  };
   const reviewing = (over: object) => {
     const db = buildSupabase({
       systemById: REQUESTED,
@@ -383,16 +375,7 @@ describe('LeagueMembershipRequestsService.review', () => {
 
   it('rejection does NOT upsert into league_organization_roles', async () => {
     const { service, roleUpserts, updates } = buildSupabase({
-      systemById: {
-        data: {
-          id: 'req-1',
-          league_id: 'league-1',
-          organization_id: 'org-1',
-          status: 'requested',
-          requested_role: 'member',
-        },
-        error: null,
-      },
+      systemById: REQUESTED,
       platformRole: { data: { role: 'super_admin' }, error: null },
     });
     const svc = new LeagueMembershipRequestsService(

@@ -176,7 +176,8 @@ describe('the Event picker of a club', () => {
     let down = false;
     const Probe = () => {
       const { eventsError, refetchOrg } = useOrganizerSelectedEvent();
-      return <button onClick={() => void refetchOrg()}>{`picker ${String(eventsError)}`}</button>;
+      const shown = ['picker', String(eventsError)].join(' ');
+      return <button onClick={() => void refetchOrg()}>{shown}</button>;
     };
     await openScreen({ page: <Probe />, others: EVENT_READ }, {});
     expect(text()).toContain('picker null');

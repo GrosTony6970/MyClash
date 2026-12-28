@@ -39,7 +39,6 @@
     "apps/api/src/modules/follows/follows.service.ts",
     "apps/api/src/modules/hema-ratings/hema-ratings.service.test.ts",
     "apps/api/src/modules/hema-ratings/hema-ratings.service.ts",
-    "apps/api/src/modules/leagues/league-membership-requests.service.test.ts",
     "apps/api/src/modules/leagues/leagues.controller.ts",
     "apps/api/src/modules/leagues/leagues.service.test.ts",
     "apps/api/src/modules/leagues/leagues.service.ts",
