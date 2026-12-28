@@ -55,9 +55,18 @@ function parse(raw: string | null): RememberedEvent | null {
   }
 }
 
+/** Storage can be refused outright (a private window, a policy): then nothing is remembered. */
+function readRaw(): string | null {
+  try {
+    return window.localStorage.getItem(STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
 function getSnapshot(): RememberedEvent | null {
   if (typeof window === 'undefined') return null;
-  const raw = window.localStorage.getItem(STORAGE_KEY);
+  const raw = readRaw();
   // Only swap the cached reference when the underlying blob changes, so the
   // snapshot stays referentially stable between renders — returning a fresh
   // object every call makes useSyncExternalStore loop forever.

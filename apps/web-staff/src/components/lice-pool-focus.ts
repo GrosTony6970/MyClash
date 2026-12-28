@@ -127,13 +127,15 @@ export interface FocusSlot {
   round: number;
   position: number;
   liceId?: string | null;
+  /** The bout's status; `scheduled` for a slot with no bout yet. */
+  status: string;
 }
 
 export interface LiceBracketFocus {
   highlightedSlotIds: string[];
   /**
-   * Slot to scroll into view: this lice's EARLIEST bout (lowest round, then
-   * lowest position) — the operator's next duty. A fighter's bracket scrolls to
+   * Slot to scroll into view: this lice's EARLIEST bout that is not over (lowest round, then
+   * lowest position) — the operator's next duty; its last one when all are over. A fighter's bracket scrolls to
    * their furthest round; a piste is not a fighter, it works forwards.
    */
   scrollTargetSlotId: string | null;
@@ -145,14 +147,13 @@ export function buildLiceBracketFocus(
   liceId: string,
 ): LiceBracketFocus {
   const mine = slots.filter((slot) => slot.liceId === liceId);
-  const earliest = mine.reduce<FocusSlot | null>((best, slot) => {
-    if (!best) return slot;
-    if (slot.round !== best.round) return slot.round < best.round ? slot : best;
-    return slot.position < best.position ? slot : best;
-  }, null);
+  const inOrder = [...mine].sort((a, b) => a.round - b.round || a.position - b.position);
+  const target =
+    inOrder.find((slot) => slot.status !== 'completed' && slot.status !== 'voided') ??
+    inOrder.at(-1);
   return {
     highlightedSlotIds: mine.map((slot) => slot.id),
-    scrollTargetSlotId: earliest?.id ?? null,
+    scrollTargetSlotId: target?.id ?? null,
     count: mine.length,
   };
 }
