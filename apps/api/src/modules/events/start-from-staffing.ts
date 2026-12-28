@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { databaseFailed } from '../../common/database-failed';
+import { databaseFailed, reportDatabaseFault } from '../../common/database-failed';
 import { HARD_CODED_DEFAULT_SLOTS, PHASE_TYPES } from '../referees/staffing.service';
 
 /**
@@ -80,50 +80,84 @@ export async function readPlaces(
 const sameName = (a: string, b: string) =>
   a.trim().toLocaleLowerCase() === b.trim().toLocaleLowerCase();
 
-/** The role of `eventId` that stands for each custom role of the source's Event, by its old id. */
+/**
+ * The role of `eventId` that stands for each custom role of the source's Event, by its old id, and the
+ * ids of those made here. One this Event had hidden is shown again: nobody could be given it.
+ */
 async function rolesHere(
   db: SupabaseClient,
   eventId: string,
   places: Place[],
-): Promise<Map<string, string>> {
+): Promise<{ here: Map<string, string>; madeIds: string[] }> {
   const custom = new Map(
     places.flatMap((place) => place.roles.filter((r) => !r.is_system).map((r) => [r.id, r])),
   );
   const here = new Map<string, string>();
-  if (custom.size === 0) return here;
+  if (custom.size === 0) return { here, madeIds: [] };
   const { data, error } = await db
     .from('referee_skills')
     .select('id, name')
     .eq('event_id', eventId);
   if (error) throw databaseFailed('the read of referee_skills', error);
-  const made: object[] = [];
+  const made: Array<{ id: string; [column: string]: unknown }> = [];
+  const found: string[] = [];
   for (const { id, name, color, description, sort_order } of custom.values()) {
     const known = data.find((role) => role.id === id || sameName(role.name, name));
     // As `createCustomSkill` names one.
     const hex = (uuid: string, length: number) => uuid.replace(/-/g, '').slice(0, length);
     const roleId: string = known?.id ?? `custom-${hex(eventId, 8)}-${hex(randomUUID(), 6)}`;
     here.set(id, roleId);
-    if (known) continue;
+    if (known) {
+      if (known.id !== id) found.push(known.id);
+      continue;
+    }
     made.push({
       ...{ id: roleId, event_id: eventId, name, color, is_system: false, sort_order },
       description: description ?? '',
     });
   }
-  if (made.length === 0) return here;
+  if (found.length > 0) {
+    const shown = await db
+      .from('event_hidden_skills')
+      .delete()
+      .eq('event_id', eventId)
+      .in('skill_id', found);
+    if (shown.error) throw databaseFailed('the write of event_hidden_skills', shown.error);
+  }
+  if (made.length === 0) return { here, madeIds: [] };
   const written = await db.from('referee_skills').insert(made);
   if (written.error) throw databaseFailed('the write of referee_skills', written.error);
-  return here;
+  return { here, madeIds: made.map(({ id }) => id) };
 }
 
+/** Writes the places, or fails and takes back the roles it made; the caller takes the Tournament back. */
 export async function writePlaces(
   db: SupabaseClient,
   to: { tournamentId: string; eventId: string },
   places: Place[],
 ): Promise<void> {
   if (places.length === 0) return;
-  const here = await rolesHere(db, to.eventId, places);
+  const { here, madeIds } = await rolesHere(db, to.eventId, places);
+  try {
+    await writeRows(db, to.tournamentId, places, here);
+  } catch (failure) {
+    if (madeIds.length > 0) {
+      // Refused by the database for a role another copy took meanwhile: it stays, and is in use.
+      const { error } = await db.from('referee_skills').delete().in('id', madeIds);
+      if (error) reportDatabaseFault('the write of referee_skills', error, 'events/tournaments');
+    }
+    throw failure;
+  }
+}
+
+async function writeRows(
+  db: SupabaseClient,
+  tournamentId: string,
+  places: Place[],
+  here: ReadonlyMap<string, string>,
+): Promise<void> {
   const rows = places.map(({ phase_type, slot_index, display_name }) => ({
-    ...{ tournament_id: to.tournamentId, phase_type, slot_index, display_name },
+    ...{ tournament_id: tournamentId, phase_type, slot_index, display_name },
   }));
   const { data, error } = await db
     .from('tournament_slot_config')

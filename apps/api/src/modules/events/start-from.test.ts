@@ -225,6 +225,34 @@ describe('a Tournament that starts from another', () => {
     expect(rolesWritten(calls)).toEqual(['custom-e1-1']);
   });
 
+  it("shows again this Event's hidden role that a place now needs", async () => {
+    const slots = [{ ...SLOTS[1]!, tournament_slot_allowed_skills: [role('referee'), VIDEO] }];
+    const { calls, ...db } = database(LONGSWORD, [], {
+      ...{ tournament_slot_config: slots },
+      ...{ referee_skills: [{ id: 'custom-e1-1', name: 'Video judge' }] },
+    });
+    await create(db);
+    const shown = calls.find((c) => c.table === 'event_hidden_skills')!;
+    expect([shown.verb, shown.filters]).toEqual([
+      'delete',
+      [
+        ['eq', 'event_id', 'e1'],
+        ['in', 'skill_id', ['custom-e1-1']],
+      ],
+    ]);
+  });
+
+  it('takes back the roles it made when the places cannot be written', async () => {
+    const slots = [{ ...SLOTS[1]!, tournament_slot_allowed_skills: [VIDEO] }];
+    const { calls, ...db } = database(LONGSWORD, ['insert tournament_slot_allowed_skills'], {
+      ...{ tournament_slot_config: slots, referee_skills: [] },
+    });
+    await expect(create(db)).rejects.toThrow();
+    const [made] = inserted(calls, 'referee_skills') as Array<{ id: string }>;
+    const removed = calls.find((c) => c.table === 'referee_skills' && c.verb === 'delete');
+    expect(removed?.filters).toEqual([['in', 'id', [made!.id]]]);
+  });
+
   it("writes the places of the source's Event when the source has none and is of another Event", async () => {
     const shared = [
       {

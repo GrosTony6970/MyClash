@@ -889,9 +889,15 @@ export class EventsService {
     // back from completed runs again each Tournament that has a bout left.
     const wasStatus = (event as { status?: string }).status;
     if (dto.status === 'completed') {
-      await this.tournamentCompletion?.completeOpenTournaments(eventId, {
-        announce: wasStatus !== 'draft',
-      });
+      try {
+        await this.tournamentCompletion?.completeOpenTournaments(eventId, {
+          announce: wasStatus !== 'draft',
+        });
+      } catch (failure) {
+        // Left completed, the next save would not know that nobody was ever told of this Event.
+        if (wasStatus === 'draft') await this.closeUndone(eventId, firstPublish);
+        throw failure;
+      }
     } else if (
       wasStatus === 'completed' &&
       (dto.status === 'published' || dto.status === 'running')
@@ -918,6 +924,16 @@ export class EventsService {
     );
     await this.afterEventStatus(eventId, event, 'published', firstPublish);
     return row;
+  }
+
+  /** A draft Event whose close stopped half way is a draft again, never published if it was not. */
+  private async closeUndone(eventId: string, firstPublish: string | null): Promise<void> {
+    const { error } = await this.supabase.service
+      .from('events')
+      .update({ status: 'draft', ...(firstPublish ? { first_published_at: null } : {}) })
+      .eq('id', eventId)
+      .eq('status', 'completed');
+    if (error) reportDatabaseFault('the write of events', error, 'EventsService');
   }
 
   /**
