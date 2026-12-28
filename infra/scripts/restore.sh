@@ -206,7 +206,7 @@ elif [[ -n "$TIMESTAMP_ARG" ]]; then
     exit 1
   fi
   if ! command -v aws &>/dev/null; then
-    err "aws-cli not installed. Install with: apt-get install -y awscli"
+    err "aws-cli not installed. Install with: snap install aws-cli --classic"
     exit 1
   fi
 

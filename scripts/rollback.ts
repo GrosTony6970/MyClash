@@ -52,6 +52,23 @@ function requireTty(): void {
   process.exit(1);
 }
 
+/**
+ * What `rollback.sh` answers when the operator says No at its prompt: nothing was touched. No command
+ * the script runs may end with it: psql's own 3 on a failed restore would then read as "you said No".
+ */
+export const ROLLBACK_ABORTED = 75;
+
+/** Ends the command unless the server rolled back: only then is there something to verify. */
+export function stopUnlessRolledBack(code: number): void {
+  if (code === 0) return;
+  if (code === ROLLBACK_ABORTED) {
+    warn('No rollback: you answered No. Production still runs the version it ran before.');
+  } else {
+    err(`Remote rollback exited with code ${code}`);
+  }
+  process.exit(code);
+}
+
 function runSSH(env: DeployEnv, remoteCmd: string): Promise<number> {
   return new Promise((resolvePromise) => {
     const args = [
@@ -94,12 +111,7 @@ async function main() {
   requireTty();
 
   hdr('Running rollback on VPS (output streaming)');
-  const code = await runSSH(env, remoteCmd);
-
-  if (code !== 0) {
-    err(`Remote rollback exited with code ${code}`);
-    process.exit(code);
-  }
+  stopUnlessRolledBack(await runSSH(env, remoteCmd));
 
   // A rollback changes what is being served just as much as a deploy does, so it
   // gets the same verification rather than trusting the remote smoke test alone.
