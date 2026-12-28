@@ -90,7 +90,7 @@ describe('the recap of a Fighter', () => {
         'match_rules(ruleset_code, ruleset_version, ruleset_config, scoring_config_json)',
     );
     expect(asked('exchanges')).toContain(
-      'id, match_id, sequence, type, occurred_at, clock_time_ms, first_striker_color, first_strike_value, afterblow_value',
+      'id, match_id, sequence, type, occurred_at, clock_time_ms, first_striker_color, first_strike_value, afterblow_value, voided, corrected_exchange_id',
     );
     expect(asked('match_penalties')).toContain(
       'id, registration_id, team_id, sequence, occurred_at, score_delta',
@@ -237,7 +237,7 @@ describe('a read that fails', () => {
     [
       'the Exchanges: no points, and no line',
       'exchanges',
-      'id, match_id, sequence, type, occurred_at, clock_time_ms, first_striker_color, first_strike_value, afterblow_value',
+      'id, match_id, sequence, type, occurred_at, clock_time_ms, first_striker_color, first_strike_value, afterblow_value, voided, corrected_exchange_id',
       ['places', 'bestWin', 'peopleMet'],
     ],
     [

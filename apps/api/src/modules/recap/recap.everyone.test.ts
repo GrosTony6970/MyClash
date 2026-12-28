@@ -182,7 +182,7 @@ describe('a read that fails', () => {
       'the Exchanges of her team’s win: no line',
       inATeam,
       'exchanges',
-      'id, match_id, sequence, type, occurred_at, clock_time_ms, first_striker_color, first_strike_value, afterblow_value',
+      'id, match_id, sequence, type, occurred_at, clock_time_ms, first_striker_color, first_strike_value, afterblow_value, voided, corrected_exchange_id',
       ['places', 'bestWin', 'teammates'],
     ],
     ['the Fighters she refereed: no thanks', onDuty, 'registrations', 'id, person_id', ['crew']],

@@ -14,6 +14,7 @@
  * after it is then of the next segment, and a large backward correction can read a row of the run
  * before it as after.
  */
+import { versionsOf } from '@myclash/types/corrected-hits';
 import { foldClockEvent, type Fold } from '../utils/bout-flow-clock';
 import type { ClockEvent, ExchangeRow, Penalty } from '../types/match-events';
 
@@ -120,18 +121,9 @@ export function placeExchanges(
   all: readonly ExchangeRow[],
 ): Map<ExchangeRow, PlacedExchange> {
   const byId = new Map(all.map((row) => [row.id, row]));
-  const versionsOf = (row: ExchangeRow): ExchangeRow[] => {
-    const versions = [row];
-    for (let hops = 0; versions[0]!.corrected_exchange_id && hops < all.length; hops += 1) {
-      const before = byId.get(versions[0]!.corrected_exchange_id!);
-      if (!before) break;
-      versions.unshift(before);
-    }
-    return versions;
-  };
   return new Map(
     all.map((row) => {
-      const versions = versionsOf(row);
+      const versions = versionsOf(row, byId);
       const root = versions[0]!;
       const at = placed(events, root.recorded_at ?? null, root.clockTimeMs ?? null);
       return [row, { ...at, versions }];

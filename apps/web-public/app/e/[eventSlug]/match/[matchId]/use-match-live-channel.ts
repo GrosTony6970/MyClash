@@ -35,6 +35,7 @@ interface ExchangeChangeRaw {
   round_number: number | null;
   occurred_at: string;
   voided: boolean;
+  corrected_exchange_id: string | null;
 }
 
 interface MatchPenaltyChangeRaw extends MatchPenaltyRow {
@@ -81,6 +82,7 @@ function toExchangeRow(raw: ExchangeChangeRaw): ExchangeRow {
     // Carried so a live-inserted row can be filtered to the open round like a
     // fetched one; without it a best-of bout's flow would fold every round in.
     round_number: raw.round_number,
+    corrected_exchange_id: raw.corrected_exchange_id,
   };
 }
 

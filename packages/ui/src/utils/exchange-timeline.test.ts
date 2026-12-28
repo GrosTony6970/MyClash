@@ -191,6 +191,16 @@ describe('buildUnifiedTimeline', () => {
     expect([...out].map((e) => e.number).sort()).toEqual([1, 2, 3]);
   });
 
+  it('keeps a corrected hit last, as the undo of the pad reads the list (ruling 1970)', () => {
+    const edit = ex({ id: 'e3', sequence: 3, corrected_exchange_id: 'e1' });
+    const exchanges = [ex({ id: 'e1', sequence: 1, voided: true }), ex({ id: 'e2', sequence: 2 })];
+    const out = buildUnifiedTimeline({ ...base, exchanges: [...exchanges, edit], penalties: [] });
+    expect(out.map((e) => [e.number, e.rawId])).toEqual([
+      [2, 'e3'],
+      [1, 'e2'],
+    ]);
+  });
+
   it('names a direct card instead of rendering a blank label', () => {
     const [event] = buildUnifiedTimeline({
       ...base,

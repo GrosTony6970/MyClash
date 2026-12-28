@@ -30,6 +30,10 @@
       "types": "./dist/clock-status-refused.d.ts",
       "default": "./dist/clock-status-refused.js"
     },
+    "./corrected-hits": {
+      "types": "./dist/corrected-hits.d.ts",
+      "default": "./dist/corrected-hits.js"
+    },
     "./database-refused": {
       "types": "./dist/database-refused.d.ts",
       "default": "./dist/database-refused.js"

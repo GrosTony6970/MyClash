@@ -3,6 +3,7 @@
  * A failed read is a fault, as in `recap-reads.ts`.
  */
 import type { PhaseType } from '@myclash/rules';
+import { inTheirPlace } from '@myclash/types/corrected-hits';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { isPublicTournamentEmbed } from '../../common/auth/competition-visibility';
 import { databaseFailed } from '../../common/database-failed';
@@ -147,17 +148,31 @@ export type HitRow = {
   afterblow_value: number | null;
 };
 
-/** The Exchanges of these bouts that count: a voided one never does. */
-export const readHits = (db: SupabaseClient, matchIds: readonly string[]): Promise<HitRow[]> =>
-  readEveryRowOfListOrFault<HitRow>('the read of exchanges', matchIds, (piece) =>
-    db
-      .from('exchanges')
-      .select(
-        'id, match_id, sequence, type, occurred_at, clock_time_ms, first_striker_color, first_strike_value, afterblow_value',
-      )
-      .in('match_id', piece)
-      .eq('voided', false),
+/** A hit as the table holds it. A corrected one is voided, and the row that corrects it names it. */
+type StoredHitRow = HitRow & { voided: boolean; corrected_exchange_id: string | null };
+
+/**
+ * The Exchanges of these bouts that count, a corrected one in the place of the first (ruling 1970). A voided one
+ * never counts: it is read for its place alone, and is gone before anybody counts.
+ */
+export async function readHits(db: SupabaseClient, matchIds: readonly string[]): Promise<HitRow[]> {
+  const rows = await readEveryRowOfListOrFault<StoredHitRow>(
+    'the read of exchanges',
+    matchIds,
+    (piece) =>
+      db
+        .from('exchanges')
+        .select(
+          'id, match_id, sequence, type, occurred_at, clock_time_ms, first_striker_color, first_strike_value, afterblow_value, voided, corrected_exchange_id',
+        )
+        .in('match_id', piece),
   );
+  return inTheirPlace(rows, ({ sequence, occurred_at, clock_time_ms }) => ({
+    sequence,
+    occurred_at,
+    clock_time_ms,
+  })).filter(({ voided }) => !voided);
+}
 
 export type PenaltyRow = {
   id: string;

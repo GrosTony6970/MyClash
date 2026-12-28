@@ -1,7 +1,10 @@
 /**
  * The unified scoring timeline — ONE numbered list shared by the referee pad's
  * centre Exchange History, the Corrections drawer, the TV / external display
- * and the public match page, so their `#` numbers always agree. Exchanges
+ * and the public match page, so their `#` numbers agree. One exception: the
+ * public page first puts a corrected hit back in its place (ruling 1970), and
+ * the pad and the TV keep it last, so on a corrected bout the public `#N` can
+ * differ from theirs. Exchanges
  * (clean / afterblow incl. net-zero 1-1 / double / no-exchange) and penalties
  * (cards) are merged, ordered chronologically, and numbered contiguously 1..N.
  * Cards therefore count as exchanges; a net-zero afterblow stays visible +

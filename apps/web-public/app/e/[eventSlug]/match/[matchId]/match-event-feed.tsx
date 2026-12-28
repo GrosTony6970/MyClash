@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { BoutFlowChart, MatchTimeline, buildBoutFlow, buildUnifiedTimeline } from '@myclash/ui';
 import { DEFAULT_MATCH_FORMAT_CONFIG, DEFAULT_SCORING_CONFIG, runsRounds } from '@myclash/types';
+import { inTheirPlace } from '@myclash/types/corrected-hits';
 import { useI18n } from '@myclash/next-i18n/client';
 import {
   summaryPlanOf,
@@ -40,14 +41,26 @@ export function MatchEventFeed({
   // timeline paints the operator's side colours like every other surface.
   const config = summary.scoringConfig ?? DEFAULT_SCORING_CONFIG;
 
+  // A corrected hit stands where the first one stood (ruling 1970), for the list and the line alike.
+  const placed = useMemo(
+    () =>
+      inTheirPlace(exchanges, ({ occurredAt, sequence, clockTimeMs }) => ({
+        occurredAt,
+        sequence,
+        clockTimeMs,
+      })),
+    [exchanges],
+  );
+
   // The same builder the referee pad and the TV display use, so a spectator's
-  // "#6" is the operator's "#6": exchanges and cards in ONE contiguous 1..N
-  // sequence, newest first. Voided rows are dropped by the builder; they are
-  // still counted below so the page keeps disclosing that they existed.
+  // "#6" is the operator's "#6", except on a bout with a corrected hit: exchanges
+  // and cards in ONE contiguous 1..N sequence, newest first. Voided rows are
+  // dropped by the builder; they are still counted below so the page keeps
+  // disclosing that they existed.
   const events = useMemo(
     () =>
       buildUnifiedTimeline({
-        exchanges,
+        exchanges: placed,
         penalties,
         // History rows only: this page keeps no protest counter.
         protests,
@@ -59,17 +72,7 @@ export function MatchEventFeed({
         t,
         config,
       }),
-    [
-      exchanges,
-      penalties,
-      protests,
-      redName,
-      blueName,
-      match.redSideId,
-      match.blueSideId,
-      config,
-      t,
-    ],
+    [placed, penalties, protests, redName, blueName, match.redSideId, match.blueSideId, config, t],
   );
 
   // The same rows read as momentum. No pause markers: they need the clock
@@ -77,7 +80,7 @@ export function MatchEventFeed({
   const flow = useMemo(
     () =>
       buildBoutFlow({
-        exchanges,
+        exchanges: placed,
         penalties,
         redSideId: match.redSideId,
         blueSideId: match.blueSideId,
@@ -88,7 +91,7 @@ export function MatchEventFeed({
         roundsRun: runsRounds(summaryPlanOf(summary)),
         currentRound: match.currentRound,
       }),
-    [exchanges, penalties, match, summary],
+    [placed, penalties, match, summary],
   );
 
   // Exchange-scoped ON PURPOSE: the string says "voided exchanges", so folding

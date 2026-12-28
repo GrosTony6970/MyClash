@@ -9,10 +9,10 @@
  *   - the TV / external display's centre column (scale 'tv',      config colours)
  *   - the public match page                     (scale 'page',    token colours)
  *
- * The `#N` numbering comes from the builder and is identical on all three, so
- * an operator on the pad and a spectator on the projector are looking at the
- * same event when they say "number 6". A protest row has no number and shows
- * none.
+ * The `#N` numbering comes from the builder and is identical on the pad and the
+ * projector, so an operator and a spectator are looking at the same event when
+ * they say "number 6". The public page can differ on a corrected bout
+ * (`exchange-timeline.ts` says why). A protest row has no number and shows none.
  *
  * OVERFLOW: the TV centre grid track is `minmax(380px, 28%)`, which resolves to
  * a hard 380px on any projector under ~1405px wide, inside a `w-screen
