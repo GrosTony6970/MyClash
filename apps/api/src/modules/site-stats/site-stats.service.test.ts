@@ -18,6 +18,7 @@ interface Recorded {
   eq: [string, unknown][];
   neq: [string, unknown][];
   in: [string, readonly unknown[]][];
+  is: [string, unknown][];
   head: boolean;
 }
 
@@ -26,7 +27,7 @@ function makeSupabase(results: Record<string, CountResult | (() => never)>) {
 
   const from = vi.fn((table: string) => {
     const outcome = results[table];
-    const recorded: Recorded = { table, eq: [], neq: [], in: [], head: false };
+    const recorded: Recorded = { table, eq: [], neq: [], in: [], is: [], head: false };
     calls.push(recorded);
 
     if (typeof outcome === 'function') {
@@ -53,6 +54,10 @@ function makeSupabase(results: Record<string, CountResult | (() => never)>) {
       }),
       in: vi.fn((column: string, values: readonly unknown[]) => {
         recorded.in.push([column, values]);
+        return chain;
+      }),
+      is: vi.fn((column: string, value: unknown) => {
+        recorded.is.push([column, value]);
         return chain;
       }),
     });
@@ -108,6 +113,13 @@ describe('SiteStatsService', () => {
 
     const people = calls.find((call) => call.table === 'global_persons');
     expect(people?.eq).toEqual([['is_fighter', true]]);
+    // Nor a duplicate that was merged, nor somebody who left.
+    expect(people?.is.map(([column]) => column).sort()).toEqual([
+      'account_deleted_at',
+      'deleted_at',
+      'merged_into_id',
+    ]);
+    expect(calls.find((call) => call.table === 'clubs')?.is).toEqual([['archived_at', null]]);
   });
 
   it('asks for a count without fetching rows', async () => {

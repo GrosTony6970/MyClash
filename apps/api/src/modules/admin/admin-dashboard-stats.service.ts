@@ -80,6 +80,8 @@ export class AdminDashboardStatsService {
     // matches/exchanges/tournaments reach events.event_kind via inner-join embeds
     // (a filter on the embedded column restricts the count).
     const platformTournament = 'id, events!inner(event_kind)';
+    const platformPerson = platformTournament;
+    const platformRegistration = 'id, tournaments!inner(events!inner(event_kind))';
     const platformMatch = 'id, phases!inner(tournaments!inner(events!inner(event_kind)))';
     const platformExchange =
       'id, matches!inner(phases!inner(tournaments!inner(events!inner(event_kind))))';
@@ -140,9 +142,17 @@ export class AdminDashboardStatsService {
       ),
       this.countRows('global_persons'),
       this.countRows('global_persons', (query) => query.eq('is_fighter', true)),
-      this.countRows('persons'),
-      this.countRows('persons', (query) => query.eq('claim_status', 'claimed')),
-      this.countRows('registrations'),
+      this.countRows('persons', (query) => query.neq('events.event_kind', 'test'), platformPerson),
+      this.countRows(
+        'persons',
+        (query) => query.eq('claim_status', 'claimed').neq('events.event_kind', 'test'),
+        platformPerson,
+      ),
+      this.countRows(
+        'registrations',
+        (query) => query.neq('tournaments.events.event_kind', 'test'),
+        platformRegistration,
+      ),
       this.countRows(
         'matches',
         (query) => query.neq('phases.tournaments.events.event_kind', 'test'),

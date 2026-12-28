@@ -21,9 +21,10 @@
  */
 
 import { Injectable, Logger, OnModuleInit, Optional } from '@nestjs/common';
-import { InjectQueue, Processor, WorkerHost } from '@nestjs/bullmq';
+import { InjectQueue, Processor } from '@nestjs/bullmq';
 import { Job, Queue } from 'bullmq';
 import { utcCron } from './cron-zone';
+import { SentryReportingWorkerHost } from './sentry-reporting-worker-host';
 import type { Redis } from 'ioredis';
 import { AdminRuntimeHealthService } from '../modules/admin/runtime-health.service';
 import { RuntimeHealthAlertSettingsService } from '../modules/admin/runtime-health-alert-settings.service';
@@ -65,7 +66,7 @@ const notRun = () => ({ ran: false, emailed: false, criticalKeys: [] as string[]
 
 @Processor(RUNTIME_HEALTH_MONITOR_QUEUE)
 @Injectable()
-export class RuntimeHealthMonitorWorker extends WorkerHost implements OnModuleInit {
+export class RuntimeHealthMonitorWorker extends SentryReportingWorkerHost implements OnModuleInit {
   private readonly logger = new Logger(RuntimeHealthMonitorWorker.name);
 
   constructor(

@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { applyReachable } from '../fighters/directory-predicate';
 import { SupabaseService } from '../supabase/supabase.service';
 import type { SiteStatsDto } from './dto/site-stats.dto';
 
@@ -17,6 +18,7 @@ interface CountQuery {
   eq(column: string, value: unknown): CountQuery;
   neq(column: string, value: unknown): CountQuery;
   in(column: string, values: readonly unknown[]): CountQuery;
+  is(column: string, value: null): CountQuery;
   then: Promise<{ count: number | null; error: unknown }>['then'];
 }
 
@@ -39,8 +41,8 @@ export class SiteStatsService {
       this.count('events', (query) =>
         query.in('status', PUBLIC_EVENT_STATUSES).neq('event_kind', 'test'),
       ),
-      this.count('clubs'),
-      this.count('global_persons', (query) => query.eq('is_fighter', true)),
+      this.count('clubs', (query) => query.is('archived_at', null)),
+      this.count('global_persons', (query) => applyReachable(query.eq('is_fighter', true))),
     ]);
 
     return { events, clubs, fighters };

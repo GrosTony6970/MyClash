@@ -44,9 +44,11 @@ export class VersionService {
    * file on the host does not update the container's pinned inode) and `VERSION`
    * is baked into the image, so a new value only ever arrives with a new
    * container. Cached on the promise, not the result, so concurrent first
-   * requests share one read instead of racing.
+   * requests share one read instead of racing. A manifest that could not be read
+   * (the deploy was writing it) is not kept: the next request reads it again.
    */
   private cached: Promise<VersionResponseDto> | null = null;
+  private manifestUnread = false;
 
   constructor(options: VersionServiceOptions = {}) {
     this.rootDir = options.rootDir ?? resolveSystemVersionsRootDir();
@@ -56,6 +58,7 @@ export class VersionService {
   async getVersion(): Promise<VersionResponseDto> {
     this.cached ??= this.resolveVersion();
     const resolved = await this.cached;
+    if (this.manifestUnread) this.cached = null;
     // uptime is the one field that must not be cached.
     return { ...resolved, uptime: (Date.now() - START_TIME) / 1000 };
   }
@@ -85,8 +88,11 @@ export class VersionService {
   private async readManifest(): Promise<VersionManifestSlice | null> {
     try {
       const text = await readTextIfExists(this.manifestPath);
-      return text ? (JSON.parse(text) as VersionManifestSlice) : null;
+      const manifest = text ? (JSON.parse(text) as VersionManifestSlice) : null;
+      this.manifestUnread = false;
+      return manifest;
     } catch {
+      this.manifestUnread = true;
       return null;
     }
   }

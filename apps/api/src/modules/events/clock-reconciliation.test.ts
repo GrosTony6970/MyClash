@@ -224,6 +224,20 @@ describe('buildClockReconciliation', () => {
     expect(report.hasUnmeasured).toBe(true);
   });
 
+  it('lists an account nobody used, and asks no attention for it', () => {
+    const report = buildClockReconciliation(
+      [
+        staff({ id: 'sa-1', clock_skew_ms: 0 }),
+        staff({ id: 'spare', clock_skew_ms: null, last_seen_at: null }),
+      ],
+      [],
+      ENVELOPE,
+    );
+    expect(report.rows).toHaveLength(2);
+    expect(report.needsAttention).toBe(0);
+    expect(report.hasUnmeasured).toBe(false);
+  });
+
   it('survives an unparseable timestamp instead of reporting NaN', () => {
     const report = buildClockReconciliation(
       [staff()],

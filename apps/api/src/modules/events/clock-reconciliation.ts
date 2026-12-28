@@ -108,9 +108,9 @@ export interface ClockReconciliationRow {
 
 export interface ClockReconciliationReport {
   rows: ClockReconciliationRow[];
-  /** Accounts whose confidence is anything but `ok`. Drives the headline. */
+  /** Accounts that were used and whose confidence is anything but `ok`. Drives the headline. */
   needsAttention: number;
-  /** True when at least one tablet has never reported a clock at all. */
+  /** True when at least one tablet that was used has never reported a clock. */
   hasUnmeasured: boolean;
 }
 
@@ -192,10 +192,12 @@ export function buildClockReconciliation(
     };
   });
 
+  // An account nobody signed in to has no clock to look at: listed, never counted.
+  const used = rows.filter((row) => row.lastSeenAt !== null || row.exchangeCount > 0);
   return {
     rows,
-    needsAttention: rows.filter((row) => row.confidence !== 'ok').length,
-    hasUnmeasured: rows.some((row) => row.confidence === 'unmeasured'),
+    needsAttention: used.filter((row) => row.confidence !== 'ok').length,
+    hasUnmeasured: used.some((row) => row.confidence === 'unmeasured'),
   };
 }
 

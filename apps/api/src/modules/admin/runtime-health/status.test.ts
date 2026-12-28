@@ -12,7 +12,9 @@ describe('deriveStatus', () => {
 describe('worstStatus', () => {
   it('critical dominates', () =>
     expect(worstStatus('healthy', 'warning', 'critical')).toBe('critical'));
-  it('unavailable beats healthy but not warning', () =>
-    expect(worstStatus('healthy', 'unavailable')).toBe('unavailable'));
+  it('unavailable beats a warning, and not a critical', () => {
+    expect(worstStatus('warning', 'unavailable', 'healthy')).toBe('unavailable');
+    expect(worstStatus('unavailable', 'critical')).toBe('critical');
+  });
   it('all healthy', () => expect(worstStatus('healthy', 'healthy')).toBe('healthy'));
 });

@@ -56,6 +56,17 @@ describe('VersionController', () => {
     process.env = { ...savedEnv };
   });
 
+  it('reads the manifest again when the deploy was still writing it', async () => {
+    const dir = await tempRoot();
+    const manifestPath = await writeManifest(dir, MANIFEST);
+    await writeFile(manifestPath, '{ "app": { "ver');
+    const controller = controllerFor({ rootDir: dir, manifestPath });
+    expect((await controller.getVersion()).deployedAt).toBeNull();
+
+    await writeManifest(dir, MANIFEST);
+    expect((await controller.getVersion()).version).toBe('v1.2.3');
+  });
+
   it('surfaces version, commit and deploy time from the manifest', async () => {
     const dir = await tempRoot();
     const manifestPath = await writeManifest(dir, MANIFEST);

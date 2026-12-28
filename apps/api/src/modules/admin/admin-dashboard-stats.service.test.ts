@@ -178,6 +178,7 @@ describe('AdminDashboardStatsService', () => {
         expect.arrayContaining([
           ['event_kind', 'test'],
           ['events.event_kind', 'test'],
+          ['tournaments.events.event_kind', 'test'],
           ['phases.tournaments.events.event_kind', 'test'],
           ['matches.phases.tournaments.events.event_kind', 'test'],
         ]),
@@ -185,6 +186,23 @@ describe('AdminDashboardStatsService', () => {
       // Every kind filter is the same exclusion — no counter drifted to a
       // different value.
       expect(calls.every((call) => call[1] === 'test')).toBe(true);
+    });
+
+    it('leaves no table that hangs on an Event out of it, and asks for the embed it filters on', async () => {
+      fromMock.mockImplementation(() => makeCountChain({ count: 0, error: null }));
+      await service.getStats();
+      const reads = fromMock.mock.calls.map(([table], i) => {
+        const chain = fromMock.mock.results[i]!.value as Record<string, ReturnType<typeof vi.fn>>;
+        const kind = chain['neq']!.mock.calls.find(([c]) => String(c).endsWith('event_kind'));
+        return { table: String(table), select: String(chain['select']!.mock.calls[0]?.[0]), kind };
+      });
+      for (const { table, select, kind } of reads) {
+        if (['organizations', 'global_persons', 'clubs', 'leagues'].includes(table)) continue;
+        expect(kind, table).toBeDefined();
+        // Each step of the filter's path is an embed of the select: a filter alone is a 400.
+        for (const step of String(kind![0]).split('.').slice(0, -1))
+          expect(select, table).toContain(`${step}!inner(`);
+      }
     });
 
     it('never excludes club events, and never narrows to standard only', async () => {

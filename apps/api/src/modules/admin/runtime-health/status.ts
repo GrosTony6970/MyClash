@@ -11,10 +11,11 @@ export function deriveStatus(
   return 'healthy';
 }
 
+/** "Cannot be read" outranks a warning: a database that does not answer is no yellow light. */
 const RANK: Record<MetricStatus, number> = {
   healthy: 0,
-  unavailable: 1,
-  warning: 2,
+  warning: 1,
+  unavailable: 2,
   critical: 3,
 };
 
