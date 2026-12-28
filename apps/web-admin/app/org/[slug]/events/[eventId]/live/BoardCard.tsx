@@ -79,9 +79,10 @@ export function BoardCard({
           <BoardBoutLine match={cm} t={t} />
         </Link>
       ) : (
-        <span className="text-muted">{t('organizer.live.state.idle')}</span>
+        <span className="text-muted">{t('organizer.live.noBout')}</span>
       )}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
+        <span className="text-foreground-secondary">{t(`organizer.live.state.${state}`)}</span>
         {cm && (
           <span>{`${cm.round ? `R${cm.round} · ` : ''}${statusLabel('match', cm.status, t)}`}</span>
         )}

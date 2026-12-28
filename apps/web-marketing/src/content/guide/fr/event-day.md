@@ -48,9 +48,10 @@ revient. Seules les corrections (dans **Actions du match**) ont besoin du résea
 
 ## Suivre toutes les lices
 
-Ouvrez **En direct**. Une ligne par lice : qui combat, l'état du combat, si la tablette est
-synchronisée. **Problèmes en premier** met en haut les lices qui ont besoin de vous. Cliquez sur
-une lice pour lui affecter un autre marqueur.
+Ouvrez **En direct**. Une ligne par lice : qui combat, l'état du combat, son retard, si la tablette
+est synchronisée. Un retard est écrit dès la première minute et passe en orange après cinq.
+**Problèmes en premier** met en haut les lices qui ont besoin de vous. Cliquez sur une lice pour lui
+affecter un autre marqueur. **Mis à jour** donne l'heure de la dernière réponse du serveur.
 
 ![La salle de contrôle en direct : deux lices, un combat en pause et un prévu](../../../assets/guide/07-live.png)
 

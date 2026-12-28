@@ -1914,7 +1914,19 @@ export const organizer = {
     sortPiste: 'By piste',
     sortWorst: 'Worst first',
     healthyFold: '{count} pistes synced',
-    staleRefresh: "Couldn't refresh — retrying",
+    staleRefresh:
+      'This board has not changed since {time}: the server does not answer. It tries again.',
+    updatedAt: 'Updated {time}',
+    noBout: 'No bout on this piste',
+    columns: {
+      state: 'State',
+      piste: 'Piste',
+      bout: 'Bout',
+      status: 'Status',
+      time: 'Time',
+      scorer: 'Scorer',
+      tablet: 'Tablet',
+    },
     // Compact health-cell text. Deliberately distinct from state.unknown
     // ('Health unknown'), which is the dot's fuller aria label. idle/
     // no_scorer/synced were byte-identical duplicates of state.* and were

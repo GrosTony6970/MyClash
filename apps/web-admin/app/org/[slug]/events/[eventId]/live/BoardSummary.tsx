@@ -1,7 +1,7 @@
 'use client';
 import { formatTime } from '@myclash/time';
 import { useI18n } from '@myclash/next-i18n/client';
-import type { HealthState } from '@/lib/live-board/live-board-state';
+import { isLate, type HealthState } from '@/lib/live-board/live-board-state';
 import { projectedFinishMs } from '@/lib/live-board/live-board-timing';
 import type { BoardRow, LiveBoardProgress } from '@/lib/live-board/types';
 
@@ -27,16 +27,33 @@ interface StatsProps {
 interface SummaryProps extends StatsProps {
   mode: 'piste' | 'worst';
   onModeChange: (mode: 'piste' | 'worst') => void;
-  stale: boolean;
+  freshness: { readAt: number | null; failed: number };
 }
 
-export function BoardSummary({ mode, onModeChange, stale, ...stats }: SummaryProps) {
+/** One lost read is a blip on a hall's wifi; two in a row (14 seconds) are said out loud. */
+const FAILED_READS_SAID = 2;
+
+export function BoardSummary({ mode, onModeChange, freshness, ...stats }: SummaryProps) {
   const { t } = stats;
+  const { locale } = useI18n();
+  const readAt =
+    freshness.readAt === null ? null : formatTime(new Date(freshness.readAt).toISOString(), locale);
   return (
     <>
+      {freshness.failed >= FAILED_READS_SAID && readAt && (
+        <p
+          role="status"
+          className="mb-3 rounded-md border border-warning/30 bg-warning/10 px-4 py-3 text-sm font-medium text-foreground"
+        >
+          {t('organizer.live.staleRefresh', { time: readAt })}
+        </p>
+      )}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <SummaryStats {...stats} />
         <div className="flex shrink-0 gap-2 text-sm">
+          {readAt && (
+            <span className="text-muted">{t('organizer.live.updatedAt', { time: readAt })}</span>
+          )}
           <button
             type="button"
             onClick={() => onModeChange('piste')}
@@ -53,7 +70,6 @@ export function BoardSummary({ mode, onModeChange, stale, ...stats }: SummaryPro
           </button>
         </div>
       </div>
-      {stale && <p className="mb-2 text-xs text-warning">{t('organizer.live.staleRefresh')}</p>}
     </>
   );
 }
@@ -64,8 +80,10 @@ function SummaryStats({ rows, stateOf, attention, progress, nowMs, t }: StatsPro
   const states = rows.map(stateOf);
   const runningBouts = rows.flatMap((r) => (r.currentMatch?.startedAt ? [r.currentMatch] : []));
   const running = runningBouts.length;
-  const idle = states.filter((s) => s === 'idle' || s === 'idle_stalled').length;
-  const behind = states.filter((s) => s === 'late' || s === 'idle_stalled').length;
+  // Off the rows, not off the dots: a piste with no scorekeeper has its own dot, and was counted
+  // neither idle nor late.
+  const idle = rows.filter((r) => !r.currentMatch).length;
+  const behind = rows.filter((r, i) => isLate(r, nowMs) || states[i] === 'idle_stalled').length;
 
   const remaining = progress ? Math.max(0, progress.total - progress.completed) : 0;
   // Projected off bouts actually RUNNING, not off pistes that exist: an event

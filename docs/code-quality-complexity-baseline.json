@@ -478,7 +478,7 @@
     "apps/web-admin/app/org/[slug]/events/[eventId]/finalranking/LevelRuns.tsx:111",
     "apps/web-admin/app/org/[slug]/events/[eventId]/finalranking/page.tsx:56",
     "apps/web-admin/app/org/[slug]/events/[eventId]/live/BoardCard.tsx:19",
-    "apps/web-admin/app/org/[slug]/events/[eventId]/live/BoardRowView.tsx:20",
+    "apps/web-admin/app/org/[slug]/events/[eventId]/live/BoardRowView.tsx:89",
     "apps/web-admin/app/org/[slug]/events/[eventId]/live/LiveBoard.tsx:56",
     "apps/web-admin/app/org/[slug]/events/[eventId]/matches/[matchId]/page.tsx:219",
     "apps/web-admin/app/org/[slug]/events/[eventId]/notifications/page.tsx:46",
