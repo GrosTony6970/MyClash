@@ -82,6 +82,19 @@ describe('DirectoryGroupsService', () => {
     service = new DirectoryGroupsService(supabase as never, memberStats as never, follows as never);
   });
 
+  it('renames nothing when the members cannot be counted: a saved name is never an error', async () => {
+    quietFailedCalls();
+    const groups = makeChain({ data: { id: 'g-1', owner_user_id: 'user-1' }, error: null });
+    const members = Object.assign(Promise.resolve({ count: null, error: { code: '57014' } }), {});
+    from.mockImplementation((table: string) =>
+      table === 'directory_groups' ? groups : { select: () => ({ eq: () => members }) },
+    );
+    await expect(service.renameGroup('user-1', 'g-1', { name: 'Rivals' })).rejects.toThrow(
+      OwnWordsError,
+    );
+    expect(groups['update']).not.toHaveBeenCalled();
+  });
+
   it('maps a duplicate-name unique violation to ConflictException', async () => {
     from.mockReturnValue(
       makeChain({ data: null, error: { code: '23505', message: 'duplicate key' } }),

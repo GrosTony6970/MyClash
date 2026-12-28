@@ -852,12 +852,13 @@ export class ArchiveService {
       .replace(/[^a-z0-9-]+/g, '-')
       .replace(/-+/g, '-');
     for (let attempt = 0; attempt < 20; attempt += 1) {
-      const { data } = await this.db()
+      const { data, error } = await this.db()
         .from(table)
         .select('id')
         .eq(scopeColumn, scopeId)
         .eq('slug', candidate)
         .maybeSingle();
+      if (error) throw databaseFailed(`the read of ${table}`, error);
       if (!data) return candidate;
       candidate = `${desired}-${attempt + 1}`;
     }

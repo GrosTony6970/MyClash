@@ -145,3 +145,55 @@ describe("the link of a Workshop enrolment, its instructors' read", () => {
     expect(selectsFor(db.from, 'workshop_instructors')).toEqual(['id']);
   });
 });
+
+describe('the recent results on the public page of a Fighter', () => {
+  const event = {
+    id: 'ev',
+    name: 'Open',
+    slug: 'open',
+    status: 'published',
+    event_kind: 'standard',
+  };
+  const reading = () => {
+    const db = mockSupabase({
+      registrations: {
+        rows: [
+          {
+            id: 'r-lea',
+            'persons.global_person_id': 'gp-lea',
+            tournaments: { status: 'published', events: event },
+          },
+        ],
+      },
+      matches: { rows: [] },
+    });
+    const service = new FightersService(db as never, {} as never) as unknown as {
+      getRecentMatchesForProfile(id: string): Promise<unknown[]>;
+      withPublicProfileRelations(row: object): Promise<{ recentMatches: unknown[] }>;
+      getFighterClubLinks(): Promise<unknown[]>;
+      getFighterWeaponLinks(): Promise<unknown[]>;
+      getFighterMedalLinks(): Promise<unknown[]>;
+    };
+    return { db, service };
+  };
+
+  it.each([1, 2])('are a fault when read %i of the Matches failed, never "none"', async (nth) => {
+    quietFailedCalls();
+    const { db, service } = reading();
+    const asked = failCall(db.from, { table: 'matches', verb: 'select', nth });
+    await expect(service.getRecentMatchesForProfile('gp-lea')).rejects.toThrow(
+      lostOf('the read of matches'),
+    );
+    expect(asked()).toBe(true);
+  });
+
+  it('are left out, and the page stays up', async () => {
+    quietFailedCalls();
+    const { db, service } = reading();
+    service.getFighterClubLinks = async () => [];
+    service.getFighterWeaponLinks = async () => [];
+    service.getFighterMedalLinks = async () => [];
+    failCall(db.from, { table: 'registrations', verb: 'select' });
+    expect((await service.withPublicProfileRelations({ id: 'gp-lea' })).recentMatches).toEqual([]);
+  });
+});

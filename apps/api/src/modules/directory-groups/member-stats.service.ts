@@ -8,6 +8,7 @@
  */
 import { Injectable } from '@nestjs/common';
 import { SupabaseService } from '../supabase/supabase.service';
+import { databaseFailed, reportDatabaseFault } from '../../common/database-failed';
 
 export interface CompactStats {
   matches: number;
@@ -33,7 +34,10 @@ export class MemberStatsService {
     const { data, error } = await this.supabase.service.rpc('compact_fighter_stats', {
       p_ids: ids,
     });
-    if (error || !data) return map; // cards degrade to zero rather than failing the page
+    // Cards degrade to zero rather than failing the page.
+    if (error)
+      reportDatabaseFault('the read of compact_fighter_stats', error, 'directory-groups/stats');
+    if (error || !data) return map;
 
     for (const raw of data as Array<Record<string, unknown>>) {
       const matches = Number(raw['matches'] ?? 0);
@@ -57,12 +61,13 @@ export class MemberStatsService {
     const map = new Map<string, string | null>();
     if (ids.length === 0) return map;
 
-    const { data } = await this.supabase.service
+    const { data, error } = await this.supabase.service
       .from('fighter_weapons')
       .select('global_person_id, favorite, sort_order, weapon_catalog(name)')
       .in('global_person_id', ids)
       .order('favorite', { ascending: false })
       .order('sort_order', { ascending: true });
+    if (error) throw databaseFailed('the read of fighter_weapons', error);
 
     for (const raw of (data ?? []) as Array<Record<string, unknown>>) {
       const gp = raw['global_person_id'] as string;

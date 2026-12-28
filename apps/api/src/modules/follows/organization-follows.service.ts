@@ -79,11 +79,12 @@ export class OrganizationFollowsService {
    * twice on a double tap and neither press should error.
    */
   async follow(userId: string, organizationId: string): Promise<{ following: true }> {
-    const { data: org } = await this.supabase.service
+    const { data: org, error: orgError } = await this.supabase.service
       .from('organizations')
       .select('id, status')
       .eq('id', organizationId)
       .maybeSingle();
+    if (orgError) throw databaseFailed('the read of organizations', orgError);
     const row = org as { id: string; status: string | null } | null;
     // Mirrors the public page's rule: you can only follow an organisation that
     // is publicly visible in the first place.
@@ -113,12 +114,13 @@ export class OrganizationFollowsService {
   }
 
   async isFollowing(userId: string, organizationId: string): Promise<boolean> {
-    const { data } = await this.supabase.service
+    const { data, error } = await this.supabase.service
       .from('organization_follows')
       .select('id')
       .eq('follower_user_id', userId)
       .eq('followed_organization_id', organizationId)
       .limit(1);
+    if (error) throw databaseFailed('the read of organization_follows', error);
     return ((data ?? []) as unknown[]).length > 0;
   }
 

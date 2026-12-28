@@ -2,6 +2,7 @@ import { Logger } from '@nestjs/common';
 import { isPublicTournamentEmbed } from '../../../common/auth/competition-visibility';
 import type { SupabaseService } from '../../supabase/supabase.service';
 import { swissBye, swissFace, swissPairings } from '../notice-texts/notice-texts';
+import { databaseFailed, reportDatabaseFault } from '../../../common/database-failed';
 
 /**
  * Everything the `swiss_round_published` message needs, loaded once.
@@ -37,7 +38,7 @@ export async function loadSwissRoundContext(
   supabase: SupabaseService,
   roundId: string,
 ): Promise<SwissRoundContext | null> {
-  const { data } = await supabase.service
+  const { data, error } = await supabase.service
     .from('swiss_rounds')
     .select(
       'id, round_number, phase_id, bye_registration_id, ' +
@@ -45,6 +46,7 @@ export async function loadSwissRoundContext(
     )
     .eq('id', roundId)
     .maybeSingle();
+  if (error) throw databaseFailed('the read of swiss_rounds', error);
 
   const round = data as SwissRoundRow | null;
   const tournament = round?.phases?.tournaments;
@@ -107,10 +109,12 @@ async function loadOpponents(
   supabase: SupabaseService,
   roundId: string,
 ): Promise<Map<string, Pairing>> {
-  const { data } = await supabase.service
+  const { data, error } = await supabase.service
     .from('matches')
     .select('red_registration_id, blue_registration_id, lices ( name )')
     .eq('swiss_round_id', roundId);
+  // The notice then says that the round is out, and names no opponent.
+  if (error) reportDatabaseFault('the read of matches', error, 'notices/swiss-round');
 
   const opponents = new Map<string, Pairing>();
   for (const match of (data ?? []) as Array<{
@@ -135,10 +139,11 @@ async function resolveRegistrationNames(
 ): Promise<Map<string, string>> {
   const names = new Map<string, string>();
   if (registrationIds.length === 0) return names;
-  const { data } = await supabase.service
+  const { data, error } = await supabase.service
     .from('registrations')
     .select('id, persons ( given_name, family_name )')
     .in('id', registrationIds);
+  if (error) reportDatabaseFault('the read of registrations', error, 'notices/swiss-round');
   for (const row of (data ?? []) as Array<{
     id: string;
     persons?: { given_name?: string | null; family_name?: string | null } | null;

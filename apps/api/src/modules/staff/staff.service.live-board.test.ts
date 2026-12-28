@@ -2,6 +2,7 @@ import { ForbiddenException } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
 import { scopedTo, selectsFor, writesTo } from '../../common/testing/supabase-chain';
 import { OwnWordsError } from '../../common/log-reason';
+import { failCall, lostOf } from '../../common/testing/failing-call';
 import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import {
   ORG,
@@ -87,6 +88,18 @@ describe('StaffService.getLiveBoard', () => {
     const out = await svc.getLiveBoard(req, EVENT);
 
     expect(out.progress).toEqual({ completed: 1, total: 2 });
+  });
+
+  it('fails when the bouts could not be counted, never "0 of 0"', async () => {
+    quietFailedCalls();
+    const { svc, supabase } = build(boardTables());
+    const asked = failCall(supabase.from, {
+      ...{ table: 'matches', verb: 'select' },
+      columns: 'id, phases!inner(tournaments!inner(event_id))',
+    });
+
+    await expect(svc.getLiveBoard(req, EVENT)).rejects.toThrow(lostOf('the count of matches'));
+    expect(asked()).toBe(true);
   });
 
   it('shows the scorer assigned to the piste, not one from another event', async () => {

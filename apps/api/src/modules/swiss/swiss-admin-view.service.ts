@@ -149,12 +149,13 @@ export class SwissAdminViewService {
   }
 
   private async findPhase(tournamentId: string): Promise<string | null> {
-    const { data } = await this.supabase.service
+    const { data, error } = await this.supabase.service
       .from('phases')
       .select('id')
       .eq('tournament_id', tournamentId)
       .eq('type', 'swiss')
       .maybeSingle();
+    if (error) throw databaseFailed('the read of phases', error);
     return (data as { id?: string } | null)?.id ?? null;
   }
 

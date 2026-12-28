@@ -163,6 +163,8 @@ export class TournamentQueryToolsService {
         .eq('tournament_id', tournament.tournamentId),
       this.supabase.service.from('lices').select('sort_order').eq('event_id', tournament.eventId),
     ]);
+    const unread = tournaments.error ?? pools.error ?? lices.error;
+    if (unread) throw databaseFailed('the read of what the Tournament holds', unread);
 
     const weapons = unique(
       ((tournaments.data ?? []) as Array<{ weapon?: string | null }>)

@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bullmq';
 import type { Queue } from 'bullmq';
-import { databaseFailed, isFailedRead } from '../../common/database-failed';
+import { databaseFailed, isFailedRead, reportDatabaseFault } from '../../common/database-failed';
 import { isFlagEnabledDirect } from '../../common/feature-flag-direct';
 import { OwnWordsError } from '../../common/log-reason';
 import { applyReachable } from '../fighters/directory-predicate';
@@ -505,12 +505,19 @@ export class HemaRatingsService {
    * next full sync will write a fresh row.
    */
   private async patchSnapshotEntry(profile: HemaRatingsProfile): Promise<void> {
-    const { data: latest } = await this.supabase.service
+    const { data: latest, error: latestError } = await this.supabase.service
       .from('hema_ratings_snapshots')
       .select('id, fighters')
       .order('synced_at', { ascending: false })
       .limit(1)
       .maybeSingle();
+    // The profile was read, and is answered: the stored copy waits for the next one.
+    if (latestError)
+      reportDatabaseFault(
+        'the read of hema_ratings_snapshots',
+        latestError,
+        'hema-ratings/profile',
+      );
     if (!latest) return;
 
     const row = latest as { id: string; fighters?: unknown };
@@ -529,10 +536,12 @@ export class HemaRatingsService {
       idx >= 0
         ? [...fighters.slice(0, idx), enriched, ...fighters.slice(idx + 1)]
         : [...fighters, enriched];
-    await this.supabase.service
+    const { error } = await this.supabase.service
       .from('hema_ratings_snapshots')
       .update({ fighters: nextFighters as unknown as Record<string, unknown>[] })
       .eq('id', row.id);
+    if (error)
+      reportDatabaseFault('the write of hema_ratings_snapshots', error, 'hema-ratings/profile');
   }
 
   async getProfile(id: string): Promise<HemaRatingsProfileResponse> {
@@ -566,7 +575,7 @@ export class HemaRatingsService {
       .select('weapon, category, weighted_rating, rank, captured_at')
       .eq('hema_ratings_id', hemaRatingsId)
       .order('captured_at', { ascending: true });
-    if (error || !data) return [];
+    if (error) throw databaseFailed('the read of hema_rating_history', error);
 
     const byKey = new Map<string, RatingHistorySeries>();
     for (const row of data as Array<{

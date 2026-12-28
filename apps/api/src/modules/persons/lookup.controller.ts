@@ -14,6 +14,7 @@ import { hiddenEntrantIds } from '../../common/auth/hidden-entrants';
 import { Public } from '../../common/auth/public.decorator';
 import { CsvImportService } from './csv-import.service';
 import { publicRolesOf, type PublicPersonRole } from './public-person-roles';
+import { databaseFailed } from '../../common/database-failed';
 
 // Query DTO: values arrive as strings. `limit` is kept as a string because the
 // handler parses it via parseInt(query.limit, 10); coercing to a number here
@@ -209,10 +210,11 @@ export class LookupController {
   ): Promise<Map<string, { claimed_by_user_id: string | null; global_person_id: string | null }>> {
     if (ids.length === 0) return new Map();
 
-    const { data } = await this.supabase.service
+    const { data, error } = await this.supabase.service
       .from('persons')
       .select('id, claimed_by_user_id, global_person_id')
       .in('id', ids);
+    if (error) throw databaseFailed('the read of persons', error);
 
     const map = new Map<
       string,

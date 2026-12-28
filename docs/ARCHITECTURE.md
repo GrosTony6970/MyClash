@@ -7756,6 +7756,13 @@ What belongs here, because none of it is derivable from a route list:
   data-quality scan, a broadcast's recipient) is a refusal's words or ours (`storedReason`). The places
   that throw a plain `Error` with the database's sentence inside answer a scrubbed 500 and are left
   (ruling 1151).
+- **Every database call's `error` is read.** The client never throws, so a call that takes `data` alone
+  reads a failure as "there is none". The lint rule `eslint-rules/no-dropped-db-error.mjs` refuses the
+  shape in the API, with no baseline; `// db-error-exempt: <reason>` is the one way out. The caller
+  throws `databaseFailed`, or calls `reportDatabaseFault` for work beside a save that landed and for a
+  decoration that a page or a list goes on without. A number the platform dashboard could not read is
+  `null`, shown as a dash, never 0. The rule does not follow a query held in a variable, nor a
+  `Promise.all` over a `map`.
 - **In the platform consoles, a failed call of the account server (GoTrue's admin API) is a refusal
   only when it judges the account**: no such account, an address or a password it refuses (`judgesTheAccount`,
   `modules/supabase/gotrue-failure.ts`). Down, throttled, or refusing our own service key, it is a
@@ -7892,7 +7899,7 @@ Custom `@myclash/i18n` package (`packages/i18n/`) — not `next-intl` or `i18nex
 
 Custom `no-literal-string` rule in `eslint-rules/no-literal-string.mjs` — fails the build on any hardcoded user-facing string not routed through `t()`. A `// i18n-exempt` escape hatch exists for technical strings (error codes, test IDs).
 
-`eslint-rules/` holds five more rules registered per app, including `no-raw-api-fetch.mjs` — the ratchet that keeps new `fetch` calls inside the `@myclash/api-client` seam. The ~867 that predate it are listed in `eslint-rules/no-raw-api-fetch-baseline.json`, which only ever shrinks; `eslint-rules/no-raw-api-fetch.test.mjs` asserts the rule fires, is switched on in all three apps, and that the list did not grow.
+`eslint-rules/` holds six more rules registered per app, including `no-raw-api-fetch.mjs` — the ratchet that keeps new `fetch` calls inside the `@myclash/api-client` seam. The ~867 that predate it are listed in `eslint-rules/no-raw-api-fetch-baseline.json`, which only ever shrinks; `eslint-rules/no-raw-api-fetch.test.mjs` asserts the rule fires, is switched on in all three apps, and that the list did not grow.
 
 ### Locale routing
 

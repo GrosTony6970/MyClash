@@ -47,7 +47,11 @@ import {
 } from '../../../common/ruleset-export';
 import type { CreateCustomRulesetDto, UpdateCustomRulesetDto } from './dto/custom-rulesets.dto';
 import { validateMatchFormatDefaults, validatePointsCapTfConfig } from './match-format-defaults';
-import { databaseFailed, isUniqueViolation } from '../../../common/database-failed';
+import {
+  databaseFailed,
+  isUniqueViolation,
+  reportDatabaseFault,
+} from '../../../common/database-failed';
 
 export interface CustomRulesetRow {
   id: string;
@@ -885,18 +889,22 @@ export class CustomRulesetsService {
    * No-op for unknown (code, version) — system rulesets are never snapshotted.
    */
   async freezeVersion(code: string, version: string): Promise<void> {
-    const { data: ruleset } = await this.supabase.service
+    const { data: ruleset, error: rulesetError } = await this.supabase.service
       .from('custom_rulesets')
       .select('id')
       .eq('code', code)
       .maybeSingle();
+    if (rulesetError) throw databaseFailed('the read of custom_rulesets', rulesetError);
     if (!ruleset) return;
     const rulesetId = (ruleset as { id: string }).id;
-    await this.supabase.service
+    const { error } = await this.supabase.service
       .from('custom_ruleset_versions')
       .update({ is_frozen: true })
       .eq('custom_ruleset_id', rulesetId)
       .eq('version', version);
+    // The Tournament that uses it is saved by now.
+    if (error)
+      reportDatabaseFault('the write of custom_ruleset_versions', error, 'rulesets/freeze-version');
   }
 
   /** History of published snapshots, most recent first. */

@@ -9,6 +9,7 @@
 
 import { bracketToken, roundCodeShapeFromConfig } from '@myclash/types';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { databaseFailed } from '../../common/database-failed';
 
 export interface MatchKind {
   kind: 'pool' | 'swiss' | 'bracket' | null;
@@ -59,10 +60,11 @@ export async function fetchSwissRounds(
 ): Promise<Map<string, number | null>> {
   const map = new Map<string, number | null>();
   if (matchIds.length === 0) return map;
-  const { data } = await client
+  const { data, error } = await client
     .from('matches')
     .select('id, swiss_rounds(round_number)')
     .in('id', matchIds);
+  if (error) throw databaseFailed('the read of matches', error);
   for (const row of Array.isArray(data) ? (data as Array<Record<string, unknown>>) : []) {
     // Many-to-one embeds are objects, but normalise defensively — a schema
     // change that made the FK non-unique would silently flip this to an array.
@@ -83,7 +85,8 @@ export async function fetchBracketRounds(
 ): Promise<Map<string, number | null>> {
   const map = new Map<string, number | null>();
   if (slotIds.length === 0) return map;
-  const { data } = await client.from('bracket_slots').select('id, round').in('id', slotIds);
+  const { data, error } = await client.from('bracket_slots').select('id, round').in('id', slotIds);
+  if (error) throw databaseFailed('the read of bracket_slots', error);
   for (const s of Array.isArray(data) ? (data as Array<Record<string, unknown>>) : []) {
     map.set(String(s['id']), (s['round'] as number | null) ?? null);
   }

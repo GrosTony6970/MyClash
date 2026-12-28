@@ -155,10 +155,12 @@ export class OrganizationsService {
     // Aggregate only. Read through the service key precisely so the count can
     // be public while the follower LIST stays owner-only under RLS — who
     // follows an organiser is nobody else's business.
-    const { count } = await this.supabase.service
+    const { count, error: organizationFollowsError } = await this.supabase.service
       .from('organization_follows')
       .select('id', { count: 'exact', head: true })
       .eq('followed_organization_id', org.id);
+    if (organizationFollowsError)
+      throw databaseFailed('the read of organization_follows', organizationFollowsError);
 
     return {
       id: org.id,

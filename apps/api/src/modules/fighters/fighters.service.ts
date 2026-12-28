@@ -94,6 +94,7 @@ import {
   isFailedRead,
   isPastTheEnd,
   isUniqueViolation,
+  reportDatabaseFault,
 } from '../../common/database-failed';
 import { GLOBAL_PERSON_EMAIL_KEY } from '../identity/global-person-resolver.service';
 import {
@@ -495,12 +496,9 @@ export class FightersService {
       p_indexable_only: query.indexable ?? false,
     });
 
-    // Degrade rather than throw: on a database that has not taken 0188 yet the
-    // function does not exist, and an empty directory is a better public page
-    // than a 500. Same posture as the other RPC callers in this service.
-    if (error || !data) return { items: [], total: 0 };
+    if (error) throw databaseFailed('the read of search_public_fighters', error);
 
-    const ranked = data as Array<{ id: string; total: number | string }>;
+    const ranked = (data ?? []) as Array<{ id: string; total: number | string }>;
     if (ranked.length === 0) return { items: [], total: 0 };
 
     const ids = ranked.map((r) => r.id);
@@ -516,12 +514,13 @@ export class FightersService {
    * order is not sorted at all.
    */
   private async hydrateDirectoryRows(ids: string[]): Promise<PublicDirectoryFighter[]> {
-    const { data: rows } = await this.supabase.service
+    const { data: rows, error: rowsError } = await this.supabase.service
       .from('global_persons')
       .select(
         'id, slug, display_name, given_name, family_name, photo_url, country_code, public_visibility, clubs(name, slug)',
       )
       .in('id', ids);
+    if (rowsError) throw databaseFailed('the read of global_persons', rowsError);
 
     const byId = new Map(
       ((rows ?? []) as unknown as Row[]).map((row) => [row['id'] as string, row]),
@@ -564,7 +563,8 @@ export class FightersService {
       p_limit: limit,
       p_threshold: 0.2,
     });
-    if (error || !data) return null; // pre-migration / RPC error → ilike fallback
+    if (error) reportDatabaseFault('the read of lookup_global_persons', error, 'fighters/search');
+    if (error || !data) return null; // the ilike search answers
 
     const ranked = data as Array<{ id: string }>;
     if (ranked.length === 0) return []; // ran cleanly, genuinely no matches
@@ -809,7 +809,7 @@ export class FightersService {
     try {
       let clubId = (row['club_id'] as string | null) ?? null;
       if (!clubId) {
-        const { data } = await this.supabase.service
+        const { data, error } = await this.supabase.service
           .from('persons')
           .select('club_id, created_at')
           .eq('claimed_by_user_id', userId)
@@ -817,15 +817,17 @@ export class FightersService {
           .order('created_at', { ascending: false })
           .limit(1)
           .maybeSingle();
+        if (error) throw databaseFailed('the read of persons', error);
         clubId = (data as { club_id: string | null } | null)?.club_id ?? null;
       }
       if (!clubId) return clubs;
 
-      const { data: club } = await this.supabase.service
+      const { data: club, error: clubError } = await this.supabase.service
         .from('clubs')
         .select('id, slug, name, city, country_code')
         .eq('id', clubId)
         .maybeSingle();
+      if (clubError) throw databaseFailed('the read of clubs', clubError);
       if (!club) return clubs;
 
       return [{ role: 'main', sort_order: 0, clubs: club }, ...clubs];
@@ -1365,7 +1367,7 @@ export class FightersService {
       // them by slug so the shared stats panel shows the same medals as /me.
       medals: await this.noneIfUnread(this.getFighterMedalLinks(id)),
       // Live + recent completed matches for the profile's "recent results" strip.
-      recentMatches: await this.getRecentMatchesForProfile(id),
+      recentMatches: await this.noneIfUnread(this.getRecentMatchesForProfile(id)),
     };
   }
 
@@ -1383,9 +1385,9 @@ export class FightersService {
         'id, persons!inner(global_person_id), tournaments(status, events(id, name, slug, status, event_kind))',
       )
       .eq('persons.global_person_id', fighterId);
-    if (regError || !regData) return [];
+    if (regError) throw databaseFailed('the read of registrations', regError);
 
-    const registrations = (regData as Row[]).filter((reg) => {
+    const registrations = ((regData ?? []) as Row[]).filter((reg) => {
       const tournament = reg['tournaments'] as Row | null;
       const event = tournament?.['events'] as Row | null;
       return isPublicEntry(reg) && countsTowardStats(asEventKind(event?.['event_kind']));
@@ -1422,6 +1424,8 @@ export class FightersService {
         .order('created_at', { ascending: false })
         .limit(RECENT_COMPLETED_LIMIT),
     ]);
+    const unread = liveRes.error ?? completedRes.error;
+    if (unread) throw databaseFailed('the read of matches', unread);
 
     // `columns` is built, not a literal, so supabase-js cannot type the rows: read them as Row.
     const matchRows = [
@@ -1440,10 +1444,11 @@ export class FightersService {
     }
     const opponentNames = new Map<string, string>();
     if (opponentRegIds.size > 0) {
-      const { data: oppData } = await this.supabase.service
+      const { data: oppData, error: oppDataError } = await this.supabase.service
         .from('registrations')
         .select('id, persons(global_persons(display_name))')
         .in('id', [...opponentRegIds]);
+      if (oppDataError) throw databaseFailed('the read of registrations', oppDataError);
       for (const row of (oppData ?? []) as Row[]) {
         const person = row['persons'] as Row | null;
         const gp = person?.['global_persons'] as Row | null;
@@ -1495,7 +1500,7 @@ export class FightersService {
    * The public page goes on without a list that cannot be read (`databaseFailed` has logged it). The
    * Fighter's own page may not: it sends its lists back on Save, and an empty one deletes the rows.
    */
-  private async noneIfUnread(read: Promise<Row[]>): Promise<Row[]> {
+  private async noneIfUnread<T>(read: Promise<T[]>): Promise<T[]> {
     try {
       return await read;
     } catch (error) {
@@ -1547,12 +1552,8 @@ export class FightersService {
     const name = input.clubName?.trim();
     if (!name) return null;
 
-    const { data: existing } = await this.supabase.service
-      .from('clubs')
-      .select('id')
-      .ilike('name', name)
-      .maybeSingle();
-    if (existing) return String((existing as Row)['id']);
+    const known = await this.clubBy('name', name);
+    if (known) return known;
 
     const slug = `${slugify(name)}-${Date.now().toString(36)}`;
     const { data, error } = await this.supabase.service
@@ -1767,7 +1768,7 @@ export class FightersService {
         'rank, total_points, medal_count, ranking_group_key, leagues(name, slug, public_visibility, status)',
       )
       .eq('global_person_id', fighterId);
-    if (error) return [];
+    if (error) throw databaseFailed('the read of league_rankings', error);
 
     // Only published+public leagues — these are the ones with a live classement
     // the profile tile can deep-link into (matches /api/v1/me/leagues).
@@ -2085,15 +2086,15 @@ export class FightersService {
   /** Cards a fighter RECEIVED, keyed to their career registrations (private
    *  `/me` dashboard only). `category` coalesces the ruleset entry's snapshotted
    *  `short_name` with a manual card's free-text `reason`. Voided cards are
-   *  excluded at the query level. Best-effort: any error yields no penalties
-   *  rather than breaking dashboard load. */
+   *  excluded at the query level. Best-effort, as the protests above: a failed read answers none
+   *  so the dashboard still loads, and is reported. */
   private async fetchFighterPenalties(registrationIds: string[]): Promise<CareerPenaltyInput[]> {
     const { data, error } = await this.supabase.service
       .from('match_penalties')
       .select('registration_id, card, short_name, reason, voided')
       .in('registration_id', registrationIds)
       .eq('voided', false);
-    if (error) return [];
+    if (error) reportDatabaseFault('the read of match_penalties', error, 'fighters/career');
     return ((data ?? []) as Row[]).map((row) => {
       const shortName = (row['short_name'] as string | null) ?? null;
       const reason = (row['reason'] as string | null) ?? null;
@@ -2511,14 +2512,20 @@ export class FightersService {
 
       let clubId: string | null = null;
       if (decision.clubLabel || decision.clubAbbreviation) {
-        clubId = await this.resolveOrCreateClubForImport(
-          {
-            name: decision.clubLabel,
-            abv: decision.clubAbbreviation,
-            city: decision.clubCity,
-          },
-          newClubs,
-        );
+        try {
+          clubId = await this.resolveOrCreateClubForImport(
+            {
+              name: decision.clubLabel,
+              abv: decision.clubAbbreviation,
+              city: decision.clubCity,
+            },
+            newClubs,
+          );
+        } catch (err) {
+          // This row alone: the others are saved, never this one without the club the file gave.
+          notSaved(decision.index, err);
+          continue;
+        }
       }
 
       const displayName = decision.displayName?.trim() || `${givenName} ${familyName}`;
@@ -2607,29 +2614,31 @@ export class FightersService {
     return { created, updated, skipped, failed, newClubs: [...new Set(newClubs)] };
   }
 
+  /**
+   * The Club of this exact name or abbreviation, whatever its capitals. Nothing keeps two Clubs from
+   * one name: the one made first, never a refusal nor a third.
+   */
+  private async clubBy(column: 'abbreviation' | 'name', value: string): Promise<string | null> {
+    const { data, error } = await this.supabase.service
+      .from('clubs')
+      .select('id')
+      .ilike(column, value)
+      .order('created_at', { ascending: true })
+      .limit(1)
+      .maybeSingle();
+    if (error) throw databaseFailed('the read of clubs', error);
+    return data ? String((data as Row)['id']) : null;
+  }
+
   private async resolveOrCreateClubForImport(
     club: { name?: string; abv?: string; city?: string },
     newClubs: string[],
   ): Promise<string | null> {
-    // Try exact abbreviation match first
-    if (club.abv) {
-      const { data: byAbv } = await this.supabase.service
-        .from('clubs')
-        .select('id')
-        .ilike('abbreviation', club.abv.trim())
-        .maybeSingle();
-      if (byAbv) return String((byAbv as Row)['id']);
-    }
-
-    // Try exact name match
-    if (club.name) {
-      const { data: byName } = await this.supabase.service
-        .from('clubs')
-        .select('id')
-        .ilike('name', club.name.trim())
-        .maybeSingle();
-      if (byName) return String((byName as Row)['id']);
-    }
+    // The exact abbreviation first, then the exact name.
+    const known =
+      (club.abv && (await this.clubBy('abbreviation', club.abv.trim()))) ||
+      (club.name && (await this.clubBy('name', club.name.trim())));
+    if (known) return known;
 
     // Create unverified club
     const name = club.name || club.abv || '';
@@ -2648,7 +2657,7 @@ export class FightersService {
       .select('id')
       .single();
 
-    if (error) return null;
+    if (error) throw databaseFailed('the insert of clubs', error);
     newClubs.push(name);
     return String((data as Row)['id']);
   }
@@ -2717,12 +2726,15 @@ export class FightersService {
   }
 
   private async ensureRefereeProfile(globalPersonId: string): Promise<void> {
-    await this.supabase.service
+    const { error } = await this.supabase.service
       .from('referee_profiles')
       .upsert(
         { global_person_id: globalPersonId },
         { onConflict: 'global_person_id', ignoreDuplicates: true },
       );
+    // The person is saved by now: failed, the answer would have them made a second time.
+    if (error)
+      reportDatabaseFault('the write of referee_profiles', error, 'fighters/referee-profile');
   }
 
   async linkWorkshopEnrollment(enrollmentId: string, globalPersonId: string) {

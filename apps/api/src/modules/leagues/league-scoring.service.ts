@@ -1,3 +1,4 @@
+import { databaseFailed } from '../../common/database-failed';
 import { unknownFighterInEnglish } from '../../common/unknown-name';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { SupabaseService } from '../supabase/supabase.service';
@@ -39,6 +40,9 @@ export class LeagueScoringService {
    *                                 falls back to the current row if the
    *                                 version row doesn't exist (defensive)
    *
+   * A row that could not be READ is a fault: the ranking is saved from this
+   * table, so a fallback would give points of another system.
+   *
    * Per-league `'custom'` configs are returned unchanged. Unknown /
    * archived codes also pass through (caller falls back to the
    * hard-coded table via `pointsForRank`).
@@ -58,7 +62,8 @@ export class LeagueScoringService {
         .eq('code', code)
         .eq('is_archived', false)
         .maybeSingle();
-      if (systemError || !systemData) return config;
+      if (systemError) throw databaseFailed('the read of league_scoring_systems', systemError);
+      if (!systemData) return config;
 
       // Look up the pinned version's snapshot.
       const { data: versionData, error: versionError } = await this.supabase.service
@@ -67,7 +72,9 @@ export class LeagueScoringService {
         .eq('league_scoring_system_id', (systemData as { id: string }).id)
         .eq('version', version)
         .maybeSingle();
-      if (!versionError && versionData) {
+      if (versionError)
+        throw databaseFailed('the read of league_scoring_system_versions', versionError);
+      if (versionData) {
         return applyResolved(config, versionData as ResolvedRow);
       }
       // Defensive fallback: pinned version row is missing — fall back to the
@@ -82,7 +89,8 @@ export class LeagueScoringService {
       .eq('code', code)
       .eq('is_archived', false)
       .maybeSingle();
-    if (error || !data) return config;
+    if (error) throw databaseFailed('the read of league_scoring_systems', error);
+    if (!data) return config;
     return applyResolved(config, data as ResolvedRow);
   }
 

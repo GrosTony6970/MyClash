@@ -122,11 +122,12 @@ export class PersonsService {
    * (migration 0063), so the lookup is deterministic.
    */
   async resolvePersonIdFromUserId(userId: string): Promise<string | null> {
-    const { data } = await this.supabase.service
+    const { data, error } = await this.supabase.service
       .from('global_persons')
       .select('id')
       .eq('claimed_by_user_id', userId)
       .maybeSingle();
+    if (error) throw databaseFailed('the read of global_persons', error);
     return (data as { id: string } | null)?.id ?? null;
   }
 
@@ -688,9 +689,10 @@ export class PersonsService {
     _clubCity?: string,
   ): Promise<ClubResolution> {
     const searchTerm = clubAbv ?? clubName ?? '';
-    const { data: matches } = await this.supabase.service
+    const { data: matches, error: matchesError } = await this.supabase.service
       .rpc('find_club_by_name', { search_name: searchTerm, threshold: 0.4 })
       .limit(1);
+    if (matchesError) throw databaseFailed('the call of find_club_by_name', matchesError);
 
     const first = (
       matches as Array<{
@@ -713,9 +715,10 @@ export class PersonsService {
 
     // If only abbreviation was provided and no match, fall back to full name search
     if (clubAbv && clubName) {
-      const { data: nameMatches } = await this.supabase.service
+      const { data: nameMatches, error: nameMatchesError } = await this.supabase.service
         .rpc('find_club_by_name', { search_name: clubName, threshold: 0.4 })
         .limit(1);
+      if (nameMatchesError) throw databaseFailed('the call of find_club_by_name', nameMatchesError);
       const nameFirst = (
         nameMatches as Array<{
           id: string;
@@ -930,13 +933,14 @@ export class PersonsService {
     display_name: string;
     clubs: { name: string; abbreviation: string | null } | null;
   }): Promise<GlobalPersonCandidate> {
-    const { data: linkedPerson } = await this.supabase.service
+    const { data: linkedPerson, error: linkedPersonError } = await this.supabase.service
       .from('persons')
       .select('email')
       .eq('global_person_id', best.id)
       .not('email', 'is', null)
       .limit(1)
       .maybeSingle();
+    if (linkedPersonError) throw databaseFailed('the read of persons', linkedPersonError);
 
     return {
       id: best.id,

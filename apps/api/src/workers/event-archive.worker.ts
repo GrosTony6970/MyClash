@@ -28,6 +28,7 @@ import { SupabaseService } from '../modules/supabase/supabase.service';
 import { insertAuditLog } from '../common/audit-log';
 import { photoArchiveHold } from '../modules/photos/photo-window';
 import { SentryReportingWorkerHost } from './sentry-reporting-worker-host';
+import { reportDatabaseFault } from '../common/database-failed';
 
 export const EVENT_ARCHIVE_QUEUE = 'event-archive';
 export const EVENT_ARCHIVE_JOB = 'archive';
@@ -114,10 +115,13 @@ export class EventArchiveWorker extends SentryReportingWorkerHost implements OnM
    * Event's photos are not Off, its photo upload window closed (ruling 441).
    */
   private async dueForArchive(event: ArchiveCandidate, now: Date): Promise<boolean> {
-    const { data: tournaments } = await this.supabase.service
+    const { data: tournaments, error: tournamentsError } = await this.supabase.service
       .from('tournaments')
       .select('id, status, updated_at')
       .eq('event_id', event.id);
+    // This Event waits for the next run; the others of this one are archived.
+    if (tournamentsError)
+      reportDatabaseFault('the read of tournaments', tournamentsError, 'worker:event-archive');
 
     if (!tournaments?.length) return false;
 

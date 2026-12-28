@@ -47,43 +47,47 @@ export class EventFeedbackService {
    * experience the organiser has the least other visibility into.
    */
   private async deriveRole(eventId: string, personId: string): Promise<RespondentRole> {
-    const { data: person } = await this.supabase.service
+    const { data: person, error: personError } = await this.supabase.service
       .from('persons')
       .select('id, global_person_id')
       .eq('id', personId)
       .eq('event_id', eventId)
       .maybeSingle();
+    if (personError) throw databaseFailed('the read of persons', personError);
     if (!person) throw new NotFoundException('You are not on this event roster');
     const globalId = (person as Row)['global_person_id'] as string | null;
 
     if (globalId) {
-      const { data: referee } = await this.supabase.service
+      const { data: referee, error: refereeError } = await this.supabase.service
         .from('event_referees')
         .select('person_id')
         .eq('event_id', eventId)
         .eq('person_id', globalId)
         .maybeSingle();
+      if (refereeError) throw databaseFailed('the read of event_referees', refereeError);
       if (referee) return 'referee';
 
-      const { data: instructor } = await this.supabase.service
+      const { data: instructor, error: instructorError } = await this.supabase.service
         .from('event_instructors')
         .select('person_id')
         .eq('event_id', eventId)
         .eq('person_id', globalId)
         .maybeSingle();
+      if (instructorError) throw databaseFailed('the read of event_instructors', instructorError);
       if (instructor) return 'instructor';
     }
 
     // A registration in ANY of the event's tournaments. `registrations` has no
     // event_id — the reach is through tournaments, and a direct filter would
     // 400 into "not a fighter", quietly demoting every competitor to attendee.
-    const { data: registration } = await this.supabase.service
+    const { data: registration, error: registrationError } = await this.supabase.service
       .from('registrations')
       .select('id, tournaments!inner(event_id)')
       .eq('person_id', personId)
       .eq('tournaments.event_id', eventId)
       .limit(1)
       .maybeSingle();
+    if (registrationError) throw databaseFailed('the read of registrations', registrationError);
     if (registration) return 'fighter';
 
     return 'attendee';
@@ -121,11 +125,12 @@ export class EventFeedbackService {
    * anywhere in the value that leaves this method.
    */
   async summary(eventId: string, userId: string): Promise<FeedbackSummary> {
-    const { data: event } = await this.supabase.service
+    const { data: event, error: eventError } = await this.supabase.service
       .from('events')
       .select('id, organization_id')
       .eq('id', eventId)
       .maybeSingle();
+    if (eventError) throw databaseFailed('the read of events', eventError);
     if (!event) throw new NotFoundException(`Event ${eventId} not found`);
     await this.orgs.assertOrgRole(String((event as Row)['organization_id']), userId, 'scorekeeper');
 

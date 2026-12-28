@@ -88,6 +88,13 @@ describe('OnboardingService', () => {
       expect(result.available).toBe(true);
     });
 
+    it('never calls an address free when the look failed', async () => {
+      fromMock.mockReturnValue(makeQueryChain({ data: null, error: { code: '57014' } }));
+      await expect(service.checkSlugAvailability('lyon-amhe')).rejects.toThrow(
+        'the read of organizations',
+      );
+    });
+
     it('returns unavailable for a taken slug', async () => {
       fromMock.mockReturnValue(makeQueryChain({ data: { id: 'org-1' }, error: null }));
       const result = await service.checkSlugAvailability('taken-slug');

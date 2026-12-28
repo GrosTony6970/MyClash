@@ -1,7 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { databaseFailed } from '../../common/database-failed';
 import { SupabaseService } from '../supabase/supabase.service';
 
-type CountQuery = PromiseLike<{ count: number | null; error: { message?: string } | null }> & {
+type CountQuery = PromiseLike<{ count: number | null; error: { code?: string } | null }> & {
   eq(column: string, value: unknown): CountQuery;
   neq(column: string, value: unknown): CountQuery;
   gte(column: string, value: string): CountQuery;
@@ -9,54 +10,56 @@ type CountQuery = PromiseLike<{ count: number | null; error: { message?: string 
   is(column: string, value: unknown): CountQuery;
 };
 
+/** Null: the number was not read. The dashboard shows a dash, never "0". */
+type Total = number | null;
+
 export interface AdminDashboardStats {
   generatedAt: string;
   organizations: {
-    total: number;
-    active: number;
-    suspended: number;
+    total: Total;
+    active: Total;
+    suspended: Total;
   };
   events: {
-    total: number;
-    draft: number;
-    publishedOrRunning: number;
-    completed: number;
+    total: Total;
+    draft: Total;
+    publishedOrRunning: Total;
+    completed: Total;
   };
   tournaments: {
-    total: number;
-    draft: number;
-    active: number;
-    completed: number;
+    total: Total;
+    draft: Total;
+    active: Total;
+    completed: Total;
   };
   people: {
-    globalPersons: number;
-    fighters: number;
-    eventPersons: number;
-    claimedProfiles: number;
+    globalPersons: Total;
+    fighters: Total;
+    eventPersons: Total;
+    claimedProfiles: Total;
   };
   activity: {
-    registrations: number;
-    matches: number;
-    completedMatches: number;
-    exchanges: number;
+    registrations: Total;
+    matches: Total;
+    completedMatches: Total;
+    exchanges: Total;
   };
   recent: {
     days: number;
-    newOrganizations: number;
-    newEvents: number;
-    newTournaments: number;
-    newGlobalPersons: number;
-    completedMatches: number;
+    newOrganizations: Total;
+    newEvents: Total;
+    newTournaments: Total;
+    newGlobalPersons: Total;
+    completedMatches: Total;
   };
   clubs: {
-    total: number;
+    total: Total;
   };
   leagues: {
-    total: number;
+    total: Total;
   };
-  /** Null: the sign-in service gave no number. */
   platformUsers: {
-    total: number | null;
+    total: Total;
   };
 }
 
@@ -194,7 +197,10 @@ export class AdminDashboardStatsService {
       tournaments: {
         total: tournamentsTotal,
         draft: tournamentsDraft,
-        active: Math.max(tournamentsTotal - tournamentsDraft - tournamentsCompleted, 0),
+        active:
+          tournamentsTotal === null || tournamentsDraft === null || tournamentsCompleted === null
+            ? null
+            : Math.max(tournamentsTotal - tournamentsDraft - tournamentsCompleted, 0),
         completed: tournamentsCompleted,
       },
       people: {
@@ -224,7 +230,7 @@ export class AdminDashboardStatsService {
   }
 
   /** Null when the sign-in service gave no number: the card shows a dash, never "0 accounts". */
-  private async countAccounts(): Promise<number | null> {
+  private async countAccounts(): Promise<Total> {
     const total = await this.supabase.countAuthAdminUsers();
     if (total === null)
       this.logger.warn('The number of accounts was not read from the sign-in service');
@@ -235,7 +241,7 @@ export class AdminDashboardStatsService {
     table: string,
     apply?: (query: CountQuery) => CountQuery,
     selectExpr = '*',
-  ): Promise<number> {
+  ): Promise<Total> {
     try {
       let query = this.supabase.service
         .from(table)
@@ -243,10 +249,10 @@ export class AdminDashboardStatsService {
       if (apply) query = apply(query);
 
       const { count, error } = await query;
-      if (error) return 0;
-      return count ?? 0;
+      if (error) throw databaseFailed(`the count of ${table}`, error);
+      return count;
     } catch {
-      return 0;
+      return null;
     }
   }
 }

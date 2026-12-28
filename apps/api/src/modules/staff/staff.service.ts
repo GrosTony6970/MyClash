@@ -103,7 +103,11 @@ import {
   staffAccountDisabled,
   staffRoleNotAllowed,
 } from './scoring-refusals';
-import { databaseFailed, isUniqueViolation } from '../../common/database-failed';
+import {
+  databaseFailed,
+  isUniqueViolation,
+  reportDatabaseFault,
+} from '../../common/database-failed';
 
 const scrypt = promisify(scryptCallback);
 export const STAFF_COOKIE_NAME = 'mc_staff';
@@ -334,12 +338,14 @@ export class StaffService {
     // A lookup that fails or finds nothing must not mask the refusal: the
     // conflict is already proven by the constraint, and only the extra detail
     // is missing.
-    const { data } = await this.supabase.service
+    const { data, error: readError } = await this.supabase.service
       .from('event_staff_accounts')
       .select('status')
       .eq('event_id', eventId)
       .eq('username', normalizeStaffUsername(username))
       .maybeSingle();
+    if (readError)
+      reportDatabaseFault('the read of event_staff_accounts', readError, 'staff/username-taken');
 
     return new ConflictException({
       code: 'staff_username_taken',
@@ -546,10 +552,13 @@ export class StaffService {
     const valid = await this.verifyPin(dto.pin, staff.pin_hash);
     if (!valid) throw new UnauthorizedException('Invalid staff credentials');
 
-    await this.supabase.service
+    const { error: loginError } = await this.supabase.service
       .from('event_staff_accounts')
       .update({ last_login_at: new Date().toISOString() })
       .eq('id', staff.id);
+    // A date on the staff list never keeps a scorekeeper out.
+    if (loginError)
+      reportDatabaseFault('the write of event_staff_accounts', loginError, 'staff/login');
 
     const expiresAt = this.getStaffSessionExpiry(event);
     const token = this.jwt.sign(
@@ -957,6 +966,8 @@ export class StaffService {
         .eq('phases.tournaments.event_id', eventId)
         .neq('status', 'voided'),
     ]);
+    const uncounted = done.error ?? total.error;
+    if (uncounted) throw databaseFailed('the count of matches', uncounted);
     return { completed: done.count ?? 0, total: total.count ?? 0 };
   }
 

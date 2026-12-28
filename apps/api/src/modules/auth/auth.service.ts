@@ -21,7 +21,11 @@ import {
   type ClaimLinkRefusal,
 } from '@myclash/types';
 import { maskEmail } from '../../common/audit-log';
-import { isUniqueViolation } from '../../common/database-failed';
+import {
+  isUniqueViolation,
+  databaseFailed,
+  reportDatabaseFault,
+} from '../../common/database-failed';
 import { authServerReason } from '../../common/log-reason';
 import { adminLockdownRefusal } from '../../common/admin-lockdown';
 import { OperationalUnavailableException } from '../../common/operational-exception';
@@ -437,13 +441,17 @@ export class AuthService {
   /** Public for the mailed sign-up link's door, which asks before it spends the link. */
   async isAdminLockdownEnabled(): Promise<boolean> {
     try {
-      const { data } = await this.supabase.service
+      const { data, error } = await this.supabase.service
         .from('feature_flags')
         .select('enabled')
         .eq('key', 'admin_lockdown')
         .maybeSingle();
+      if (error) throw databaseFailed('the read of feature_flags', error);
       return Boolean((data as { enabled?: boolean } | null)?.enabled);
-    } catch {
+    } catch (err) {
+      // Open, as before: a switch that cannot be read closes no door. It is said.
+      const message = err instanceof Error ? err.message : String(err);
+      this.logger.warn(`the lockdown switch was not read, taken as off: ${message}`);
       return false;
     }
   }
@@ -854,13 +862,13 @@ export class AuthService {
       const { data, error } = await this.supabase.service
         .from('persons')
         // NO `roles` COLUMN EXISTS — on `persons` or on any other table. It
-        // 400'd the query, the `if (error) return []` below swallowed it, and
+        // 400'd the query, an `if (error) return []` here swallowed it, and
         // the claim-your-profile suggestions were empty for every user who ever
         // had one. Same phantom column killed fetchClaimedPersons.
         .select('id, given_name, family_name, email, claimed_by_user_id, event_id, events(name)')
         .ilike('email', normalized)
         .is('claimed_by_user_id', null);
-      if (error) return [];
+      if (error) throw databaseFailed('the read of persons', error);
       // The database refuses a second row of one account at an Event (0220): a row
       // at an Event where she holds one is not offered (ruling 300). A failed read
       // hides nothing: the row is offered, and the claim says the refusal.
@@ -868,6 +876,8 @@ export class AuthService {
         .from('persons')
         .select('event_id')
         .eq('claimed_by_user_id', user.id);
+      if (held.error)
+        reportDatabaseFault('the read of persons', held.error, 'auth/claim-suggestions');
       const heldEvents = new Set(
         (held.data ?? []).map((r) => (r as { event_id: string }).event_id),
       );
@@ -925,7 +935,7 @@ export class AuthService {
         )
         .eq('claimed_by_user_id', userId);
 
-      if (error) return [];
+      if (error) throw databaseFailed('the read of persons', error);
       return Array.isArray(data) ? (data as Record<string, unknown>[]) : [];
     } catch {
       return [];
@@ -944,8 +954,8 @@ export class AuthService {
         .eq('claimed_by_user_id', userId)
         .maybeSingle();
 
-      if (error || !data) return null;
-      return data as Record<string, unknown>;
+      if (error) throw databaseFailed('the read of global_persons', error);
+      return (data ?? null) as Record<string, unknown> | null;
     } catch {
       return null;
     }
@@ -955,11 +965,12 @@ export class AuthService {
     try {
       // Post-0063: referee_assignments keys on person_id. Resolve the
       // caller's JWT user_id → global_persons.id once, then query.
-      const { data: gp } = await this.supabase.service
+      const { data: gp, error: gpError } = await this.supabase.service
         .from('global_persons')
         .select('id')
         .eq('claimed_by_user_id', userId)
         .maybeSingle();
+      if (gpError) throw databaseFailed('the read of global_persons', gpError);
       const personId = (gp as { id: string } | null)?.id;
       if (!personId) return [];
 
@@ -971,7 +982,7 @@ export class AuthService {
         .eq('person_id', personId)
         .order('created_at', { ascending: false });
 
-      if (error) return [];
+      if (error) throw databaseFailed('the read of referee_assignments', error);
       return Array.isArray(data) ? (data as Record<string, unknown>[]) : [];
     } catch {
       return [];
@@ -988,7 +999,7 @@ export class AuthService {
         .eq('user_id', userId)
         .order('enrolled_at', { ascending: false });
 
-      if (error) return [];
+      if (error) throw databaseFailed('the read of workshop_enrollments', error);
       return Array.isArray(data) ? (data as Record<string, unknown>[]) : [];
     } catch {
       return [];
@@ -1246,13 +1257,14 @@ export class AuthService {
 
   /** Whether the account already holds a live profile: the sign-in gives one, once. */
   private async holdsLiveProfile(userId: string): Promise<boolean> {
-    const { data } = await this.supabase.service
+    const { data, error } = await this.supabase.service
       .from('global_persons')
       .select('id')
       .eq('claimed_by_user_id', userId)
       .is('merged_into_id', null)
       .limit(1)
       .maybeSingle();
+    if (error) throw databaseFailed('the read of global_persons', error);
     return Boolean(data);
   }
 
@@ -1266,6 +1278,8 @@ export class AuthService {
       .select('global_person_id')
       .eq('id', personId)
       .maybeSingle();
+    // The claim stands: only the profile stays unlinked.
+    if (error) reportDatabaseFault('the read of persons', error, 'auth/claim');
     if (error || !data) return;
 
     const globalPersonId = (data as { global_person_id: string | null }).global_person_id;
@@ -1321,6 +1335,7 @@ export class AuthService {
       )
       .eq('id', globalPersonId)
       .maybeSingle();
+    if (targetError) reportDatabaseFault('the read of global_persons', targetError, 'auth/claim');
     if (targetError || !target) return;
 
     const row = target as ReachableRow &
@@ -1360,14 +1375,15 @@ export class AuthService {
    */
   private async seedClubFromPersons(userId: string, globalPersonId: string): Promise<void> {
     try {
-      const { data: gp } = await this.supabase.service
+      const { data: gp, error: gpError } = await this.supabase.service
         .from('global_persons')
         .select('club_id')
         .eq('id', globalPersonId)
         .maybeSingle();
+      if (gpError) throw databaseFailed('the read of global_persons', gpError);
       if ((gp as { club_id: string | null } | null)?.club_id) return;
 
-      const { data: person } = await this.supabase.service
+      const { data: person, error: personError } = await this.supabase.service
         .from('persons')
         .select('club_id')
         .eq('claimed_by_user_id', userId)
@@ -1375,32 +1391,42 @@ export class AuthService {
         .order('created_at', { ascending: false })
         .limit(1)
         .maybeSingle();
+      if (personError) throw databaseFailed('the read of persons', personError);
       const clubId = (person as { club_id: string | null } | null)?.club_id ?? null;
       if (!clubId) return;
 
-      await this.supabase.service
+      const { error: clubError } = await this.supabase.service
         .from('global_persons')
         .update({ club_id: clubId, updated_at: new Date().toISOString() })
         .eq('id', globalPersonId)
         .is('club_id', null);
+      if (clubError) throw databaseFailed('the write of global_persons', clubError);
 
-      const { data: existingMain } = await this.supabase.service
-        .from('fighter_clubs')
-        .select('id')
-        .eq('global_person_id', globalPersonId)
-        .eq('role', 'main')
-        .maybeSingle();
-      if (!existingMain) {
-        await this.supabase.service.from('fighter_clubs').insert({
-          global_person_id: globalPersonId,
-          club_id: clubId,
-          role: 'main',
-          sort_order: 0,
-        });
-      }
+      await this.seedMainClub(globalPersonId, clubId);
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
-      this.logger.debug(`club seed skipped for global_persons ${globalPersonId}: ${message}`);
+      this.logger.warn(`club seed skipped for global_persons ${globalPersonId}: ${message}`);
+    }
+  }
+
+  /** The "main" club row of a profile that has none. */
+  private async seedMainClub(globalPersonId: string, clubId: string): Promise<void> {
+    const { data: existingMain, error: existingMainError } = await this.supabase.service
+      .from('fighter_clubs')
+      .select('id')
+      .eq('global_person_id', globalPersonId)
+      .eq('role', 'main')
+      .limit(1)
+      .maybeSingle();
+    if (existingMainError) throw databaseFailed('the read of fighter_clubs', existingMainError);
+    if (!existingMain) {
+      const { error } = await this.supabase.service.from('fighter_clubs').insert({
+        global_person_id: globalPersonId,
+        club_id: clubId,
+        role: 'main',
+        sort_order: 0,
+      });
+      if (error) throw databaseFailed('the write of fighter_clubs', error);
     }
   }
 
@@ -2074,6 +2100,16 @@ export class AuthService {
     };
   }
 
+  /** The link has served: its row goes. The nightly sweep takes one that could not be deleted here. */
+  private async spendClaimToken(tokenId: string): Promise<void> {
+    const { error } = await this.supabase.service
+      .from('global_person_claim_tokens')
+      .delete()
+      .eq('id', tokenId);
+    if (error)
+      reportDatabaseFault('the write of global_person_claim_tokens', error, 'auth/claim-confirm');
+  }
+
   /**
    * Finalize a claim from the confirmation link. The web-public
    * `/me/claim-confirm` page posts the token back here after the
@@ -2090,8 +2126,7 @@ export class AuthService {
 
     const t = await this.loadLiveClaimToken(token);
     if (new Date(t.expires_at).getTime() < Date.now()) {
-      // Best-effort cleanup; ignore errors.
-      await this.supabase.service.from('global_person_claim_tokens').delete().eq('id', t.id);
+      await this.spendClaimToken(t.id);
       throw new BadRequestException({
         code: 'expired_or_used',
         message: 'This confirmation link has expired or has already been used',
@@ -2120,14 +2155,14 @@ export class AuthService {
     if (!updated) {
       // Someone else claimed it in the racing window, or it was erased or
       // merged there; the second is read as the first (ruling 106).
-      await this.supabase.service.from('global_person_claim_tokens').delete().eq('id', t.id);
+      await this.spendClaimToken(t.id);
       throw new BadRequestException({
         code: 'already_claimed',
         message: 'Profile is already claimed',
       });
     }
 
-    await this.supabase.service.from('global_person_claim_tokens').delete().eq('id', t.id);
+    await this.spendClaimToken(t.id);
 
     await this.syncPersonsForClaimedGlobalPerson(user.id, t.global_person_id, user.email);
 

@@ -16,6 +16,7 @@
  *     drops emails entirely.
  */
 import { Injectable } from '@nestjs/common';
+import { databaseFailed } from '../../common/database-failed';
 import { type PayloadRef, collectPayloadRefs } from '../entity-label/audit-payload-refs';
 import { type EntityKind, labelKey } from '../entity-label/entity-label-specs';
 import {
@@ -113,6 +114,8 @@ export class MatchAuditService {
         .select('id, event_id, requested_by_user_id, reviewed_by_user_id')
         .eq('match_id', matchId),
     ]);
+    const unread = exchangeResult.error ?? requestResult.error;
+    if (unread) throw databaseFailed('the read of what the Match holds', unread);
 
     // The caller already went through authorizeMatchRecordRead, which loads the
     // match and throws when it is missing — no need to prove it exists again.
@@ -168,8 +171,8 @@ export class MatchAuditService {
       .or(filters.join(','))
       .order('created_at', { ascending: false })
       .limit(limit);
-    // An audit read is decoration on the match page — degrade, never 500 the page.
-    if (error) return [];
+    // Its own endpoint: the match page says the log was not read, and shows the rest.
+    if (error) throw databaseFailed('the read of audit_log', error);
     return (data ?? []) as unknown as RawRow[];
   }
 

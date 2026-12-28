@@ -493,11 +493,12 @@ export class EventsService {
    * result rather than a 400.
    */
   private async resolveWeaponSlug(slug: string): Promise<string | null> {
-    const { data } = await this.supabase.service
+    const { data, error } = await this.supabase.service
       .from('weapon_catalog')
       .select('name')
       .eq('slug', slug)
       .maybeSingle();
+    if (error) throw databaseFailed('the read of weapon_catalog', error);
     return (data as { name?: string } | null)?.name ?? null;
   }
 
@@ -524,11 +525,12 @@ export class EventsService {
 
     const clauses = [`name.ilike.%${term}%`, `city.ilike.%${term}%`, `country.ilike.%${term}%`];
 
-    const { data: orgRows } = await this.supabase.service
+    const { data: orgRows, error: orgRowsError } = await this.supabase.service
       .from('organizations')
       .select('id')
       .ilike('name', `%${term}%`)
       .limit(50);
+    if (orgRowsError) throw databaseFailed('the read of organizations', orgRowsError);
     const orgIds = ((orgRows ?? []) as Array<{ id: string }>).map((o) => o.id);
     // UUIDs contain no PostgREST metacharacter, so they can't break the list.
     if (orgIds.length > 0) clauses.push(`organization_id.in.(${orgIds.join(',')})`);
@@ -1680,6 +1682,8 @@ export class EventsService {
       .select('id', { count: 'exact', head: true })
       .eq('tournament_id', tournamentId)
       .in('status', ['registered', 'checked_in']);
+    if (participantsAgg.error)
+      throw databaseFailed('the count of registrations', participantsAgg.error);
     tournamentHeader['participantCount'] = participantsAgg.count ?? 0;
 
     const waitlistAgg = await this.supabase.service
@@ -1687,6 +1691,7 @@ export class EventsService {
       .select('id', { count: 'exact', head: true })
       .eq('tournament_id', tournamentId)
       .eq('status', 'waitlist');
+    if (waitlistAgg.error) throw databaseFailed('the count of registrations', waitlistAgg.error);
     tournamentHeader['waitlistCount'] = waitlistAgg.count ?? 0;
 
     if (phaseIds.length > 0) {
@@ -1695,6 +1700,7 @@ export class EventsService {
         .select('id', { count: 'exact', head: true })
         .in('phase_id', phaseIds)
         .eq('status', 'completed');
+      if (completedAgg.error) throw databaseFailed('the count of matches', completedAgg.error);
       tournamentHeader['completedMatchCount'] = completedAgg.count ?? 0;
     }
 
@@ -1758,10 +1764,11 @@ export class EventsService {
     if (!phaseId) return noSwissPhase();
 
     const config = parseSwissConfig(swissPhase?.['config_json']);
-    const { data: rounds } = await this.supabase.service
+    const { data: rounds, error: roundsError } = await this.supabase.service
       .from('swiss_rounds')
       .select('id, status')
       .eq('phase_id', phaseId);
+    if (roundsError) throw databaseFailed('the read of swiss_rounds', roundsError);
     const roundRows = (rounds ?? []) as Array<{ status: string }>;
 
     return {
@@ -1822,11 +1829,12 @@ export class EventsService {
 
     // 2. Pools (id + name + sort_order so we can compute the canonical
     //    pool number `P{sort_order + 1}` for the round code).
-    const { data: poolsData } = await this.supabase.service
+    const { data: poolsData, error: poolsDataError } = await this.supabase.service
       .from('pools')
       .select('id, name, tier, sort_order, phase_id')
       .in('phase_id', [...roundOfPhase.keys()])
       .order('sort_order', { ascending: true });
+    if (poolsDataError) throw databaseFailed('the read of pools', poolsDataError);
     const pools = (poolsData ?? []) as Array<{
       id: string;
       name: string;
@@ -1991,11 +1999,12 @@ export class EventsService {
       .filter((id): id is string => Boolean(id));
 
     // Registered + checked_in (mirrors registrations.service.assertCapacity).
-    const { data: regRows } = await this.supabase.service
+    const { data: regRows, error: regRowsError } = await this.supabase.service
       .from('registrations')
       .select('tournament_id, status')
       .in('tournament_id', tournamentIds)
       .in('status', ['registered', 'checked_in']);
+    if (regRowsError) throw databaseFailed('the read of registrations', regRowsError);
 
     const registered = new Map<string, number>();
     for (const row of (regRows ?? []) as Array<{ tournament_id: string }>) {
@@ -2004,11 +2013,12 @@ export class EventsService {
 
     // Waitlist (status='waitlist'; see migration 0078 + the registrations
     // schema gate).
-    const { data: waitlistRows } = await this.supabase.service
+    const { data: waitlistRows, error: waitlistRowsError } = await this.supabase.service
       .from('registrations')
       .select('tournament_id')
       .in('tournament_id', tournamentIds)
       .eq('status', 'waitlist');
+    if (waitlistRowsError) throw databaseFailed('the read of registrations', waitlistRowsError);
 
     const waitlistCounts = new Map<string, number>();
     for (const row of (waitlistRows ?? []) as Array<{ tournament_id: string }>) {
@@ -2027,10 +2037,11 @@ export class EventsService {
     }
 
     // Phases (drives poolCount + bracketSize via config_json.bracketSize).
-    const { data: phaseRows } = await this.supabase.service
+    const { data: phaseRows, error: phaseRowsError } = await this.supabase.service
       .from('phases')
       .select('id, tournament_id, type, config_json')
       .in('tournament_id', tournamentIds);
+    if (phaseRowsError) throw databaseFailed('the read of phases', phaseRowsError);
 
     const phasesByTournament = new Map<string, Array<Record<string, unknown>>>();
     const phaseIdToTournament = new Map<string, string>();
@@ -2055,10 +2066,11 @@ export class EventsService {
     const poolCounts = new Map<string, number>();
     const poolIdToTournament = new Map<string, string>();
     if (allPhaseIds.length > 0) {
-      const { data: poolRows } = await this.supabase.service
+      const { data: poolRows, error: poolRowsError } = await this.supabase.service
         .from('pools')
         .select('id, phase_id')
         .in('phase_id', allPhaseIds);
+      if (poolRowsError) throw databaseFailed('the read of pools', poolRowsError);
       for (const row of (poolRows ?? []) as Array<{ id: string; phase_id: string }>) {
         const tournamentId = phaseIdToTournament.get(row.phase_id);
         if (!tournamentId) continue;
@@ -2084,10 +2096,11 @@ export class EventsService {
       Array<{ scheduledAt: string; durationMinutes: number }>
     >();
     if (allPhaseIds.length > 0) {
-      const { data: matchRows } = await this.supabase.service
+      const { data: matchRows, error: matchRowsError } = await this.supabase.service
         .from('matches')
         .select('id, phase_id, planned_duration_override_minutes, status, scheduled_at')
         .in('phase_id', allPhaseIds);
+      if (matchRowsError) throw databaseFailed('the read of matches', matchRowsError);
       const rows = (matchRows ?? []) as Array<{
         id: string;
         phase_id: string;
@@ -2326,10 +2339,11 @@ export class EventsService {
     // global_person_id is in this set is also a referee for the event.
     const refereeGlobalIds = new Set<string>();
     {
-      const { data: refRows } = await this.supabase.service
+      const { data: refRows, error: refRowsError } = await this.supabase.service
         .from('event_referees')
         .select('person_id')
         .eq('event_id', eventId);
+      if (refRowsError) throw databaseFailed('the read of event_referees', refRowsError);
       for (const r of (refRows ?? []) as Array<{ person_id: string | null }>) {
         if (r.person_id) refereeGlobalIds.add(r.person_id);
       }
@@ -2338,10 +2352,11 @@ export class EventsService {
     // Instructor roster for the event (global-person-keyed), mirrors event_referees.
     const instructorGlobalIds = new Set<string>();
     {
-      const { data: instRows } = await this.supabase.service
+      const { data: instRows, error: instRowsError } = await this.supabase.service
         .from('event_instructors')
         .select('person_id')
         .eq('event_id', eventId);
+      if (instRowsError) throw databaseFailed('the read of event_instructors', instRowsError);
       for (const i of (instRows ?? []) as Array<{ person_id: string | null }>) {
         if (i.person_id) instructorGlobalIds.add(i.person_id);
       }
@@ -2441,11 +2456,12 @@ export class EventsService {
         const resolvedGlobalIds = new Set<string>();
 
         // Pass 1 — event-scoped persons rows linked by global_person_id.
-        const { data: staffPersonRows } = await this.supabase.service
+        const { data: staffPersonRows, error: staffPersonRowsError } = await this.supabase.service
           .from('persons')
           .select('id, given_name, family_name, club_id, global_person_id')
           .eq('event_id', eventId)
           .in('global_person_id', missing);
+        if (staffPersonRowsError) throw databaseFailed('the read of persons', staffPersonRowsError);
         for (const sp of (staffPersonRows ?? []) as Array<{
           id: string;
           given_name: string;
@@ -2467,10 +2483,11 @@ export class EventsService {
         // Pass 2 — global_persons fallback for staff with no event persons row.
         const stillMissing = missing.filter((id) => !resolvedGlobalIds.has(id));
         if (stillMissing.length > 0) {
-          const { data: gpRows } = await this.supabase.service
+          const { data: gpRows, error: gpRowsError } = await this.supabase.service
             .from('global_persons')
             .select('id, given_name, family_name, display_name, club_id')
             .in('id', stillMissing);
+          if (gpRowsError) throw databaseFailed('the read of global_persons', gpRowsError);
           for (const gp of (gpRows ?? []) as Array<{
             id: string;
             given_name: string | null;
@@ -2494,10 +2511,11 @@ export class EventsService {
         // Resolve any club labels not already cached.
         const newClubIds = Array.from(extraClubIds).filter((id) => !clubById.has(id));
         if (newClubIds.length > 0) {
-          const { data: clubRows } = await this.supabase.service
+          const { data: clubRows, error: clubRowsError } = await this.supabase.service
             .from('clubs')
             .select('id, name, abbreviation')
             .in('id', newClubIds);
+          if (clubRowsError) throw databaseFailed('the read of clubs', clubRowsError);
           for (const c of (clubRows ?? []) as Array<{
             id: string;
             name: string;
@@ -2788,10 +2806,11 @@ export class EventsService {
     //     the public Pool List's start-time sections + per-card piste badge.
     const scheduleByPool = new Map<string, ReturnType<typeof derivePoolSchedule>>();
     if (poolIds.length > 0) {
-      const { data: matchTimeData } = await this.supabase.service
+      const { data: matchTimeData, error: matchTimeDataError } = await this.supabase.service
         .from('matches')
         .select('pool_id, scheduled_at, lices(name, color_hex)')
         .in('pool_id', poolIds);
+      if (matchTimeDataError) throw databaseFailed('the read of matches', matchTimeDataError);
       const byPool = new Map<string, PoolMatchTimeRow[]>();
       for (const row of (matchTimeData ?? []) as unknown as Array<
         PoolMatchTimeRow & { pool_id: string | null }
@@ -2875,10 +2894,11 @@ export class EventsService {
       new Set(rows.map((r) => r.person_id).filter((id): id is string => !!id)),
     );
     if (personIds.length > 0) {
-      const { data: personRows } = await this.supabase.service
+      const { data: personRows, error: personRowsError } = await this.supabase.service
         .from('global_persons')
         .select('id, given_name, family_name')
         .in('id', personIds);
+      if (personRowsError) throw databaseFailed('the read of global_persons', personRowsError);
       for (const p of (personRows ?? []) as Array<{
         id: string;
         given_name: string | null;
@@ -3105,12 +3125,13 @@ export class EventsService {
     const entrantKind = dto.entrantKind ?? 'individual';
     assertFitsKind(entrantKind, dto);
 
-    const { data: existing } = await this.supabase.service
+    const { data: existing, error: existingError } = await this.supabase.service
       .from('tournaments')
       .select('id')
       .eq('event_id', eventId)
       .eq('slug', dto.slug)
       .maybeSingle();
+    if (existingError) throw databaseFailed('the read of tournaments', existingError);
 
     if (existing)
       throw new ConflictException(`Tournament slug "${dto.slug}" already exists in this event`);
@@ -3267,15 +3288,7 @@ export class EventsService {
     // algorithm a fork reuses, so the admin UI knows a fork of TF_v1 still owns
     // winBonus/targets even though its code is no longer 'TF_v1'.
     const isSystem = isSystemRuleset(this.registry, code, version);
-    let baseCode: string | null = null;
-    if (!isSystem) {
-      const { data: rs } = await this.supabase.service
-        .from('custom_rulesets')
-        .select('base_code')
-        .eq('code', code)
-        .maybeSingle();
-      baseCode = (rs as { base_code: string | null } | null)?.base_code ?? null;
-    }
+    const baseCode = isSystem ? null : await this.baseCodeOf(code);
     return {
       ...(data as Record<string, unknown>),
       ruleset_grammar: grammar,
@@ -3287,6 +3300,17 @@ export class EventsService {
       // S3: which phases exist, and whether the bracket started (the Format tab closes by them).
       ...(await phasesOfRead(this.supabase.service, tournamentId)),
     };
+  }
+
+  /** The coded ruleset a club's copy reuses, or null. */
+  private async baseCodeOf(code: string): Promise<string | null> {
+    const { data, error } = await this.supabase.service
+      .from('custom_rulesets')
+      .select('base_code')
+      .eq('code', code)
+      .maybeSingle();
+    if (error) throw databaseFailed('the read of custom_rulesets', error);
+    return (data as { base_code: string | null } | null)?.base_code ?? null;
   }
 
   /**
@@ -3884,12 +3908,13 @@ export class EventsService {
 
   /** Display name of a built-in ruleset's mirror row, for naming its fork. */
   private async systemRulesetName(code: string): Promise<string> {
-    const { data } = await this.supabase.service
+    const { data, error } = await this.supabase.service
       .from('custom_rulesets')
       .select('name')
       .eq('code', code)
       .eq('is_system', true)
       .maybeSingle();
+    if (error) throw databaseFailed('the read of custom_rulesets', error);
     return (data as { name: string } | null)?.name ?? code;
   }
 

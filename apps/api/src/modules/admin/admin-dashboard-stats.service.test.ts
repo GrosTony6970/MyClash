@@ -96,17 +96,32 @@ describe('AdminDashboardStatsService', () => {
     expect((await service.getStats()).platformUsers).toEqual({ total: null });
   });
 
-  it('returns zero for count failures without failing the whole dashboard', async () => {
+  it('gives no number for a count that failed, never zero, and the others stand', async () => {
     fromMock.mockImplementation((table: string) => {
-      if (table === 'events') return makeCountChain({ count: null, error: { message: 'missing' } });
+      if (table === 'events')
+        return makeCountChain({ count: null, error: { code: '57014', message: 'timeout' } });
       return makeCountChain({ count: 2, error: null });
     });
 
     const stats = await service.getStats();
 
-    expect(stats.events.total).toBe(0);
-    expect(stats.events.draft).toBe(0);
+    expect(stats.events.total).toBeNull();
+    expect(stats.events.draft).toBeNull();
     expect(stats.organizations.total).toBe(2);
+  });
+
+  it('works out no "active" number of Tournaments from a part it could not read', async () => {
+    fromMock.mockImplementation((table: string) =>
+      table === 'tournaments'
+        ? makeCountChain({ count: null, error: { code: '57014' } })
+        : makeCountChain({ count: 2, error: null }),
+    );
+    expect((await service.getStats()).tournaments).toEqual({
+      total: null,
+      draft: null,
+      active: null,
+      completed: null,
+    });
   });
 
   it('filters recent counts from the last 30 days', async () => {

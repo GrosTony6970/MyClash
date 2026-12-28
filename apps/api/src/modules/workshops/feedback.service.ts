@@ -62,12 +62,13 @@ export class FeedbackService {
   }
 
   async getMyFeedback(workshopId: string, personId: string): Promise<WorkshopFeedbackEntry | null> {
-    const { data } = await this.supabase.service
+    const { data, error } = await this.supabase.service
       .from('workshop_feedback')
       .select('rating, comment')
       .eq('workshop_id', workshopId)
       .eq('rater_person_id', personId)
       .maybeSingle();
+    if (error) throw databaseFailed('the read of workshop_feedback', error);
     if (!data) return null;
     const row = data as { rating: number; comment: string | null };
     return { rating: row.rating, comment: row.comment };
@@ -75,11 +76,12 @@ export class FeedbackService {
 
   /** Anonymous aggregate for the instructor — rater identity is never projected. */
   async getWorkshopFeedback(workshopId: string): Promise<WorkshopFeedbackSummary> {
-    const { data } = await this.supabase.service
+    const { data, error } = await this.supabase.service
       .from('workshop_feedback')
       .select('rating, comment, created_at')
       .eq('workshop_id', workshopId)
       .order('created_at', { ascending: false });
+    if (error) throw databaseFailed('the read of workshop_feedback', error);
 
     const rows = (data ?? []) as Array<{
       rating: number;
@@ -104,10 +106,11 @@ export class FeedbackService {
 
   private async assertEligible(workshopId: string, personId: string): Promise<void> {
     const now = Date.now();
-    const { data: sessions } = await this.supabase.service
+    const { data: sessions, error: sessionsError } = await this.supabase.service
       .from('workshop_sessions')
       .select('id, starts_at, status')
       .eq('workshop_id', workshopId);
+    if (sessionsError) throw databaseFailed('the read of workshop_sessions', sessionsError);
 
     const startedSessionIds = (
       (sessions ?? []) as Array<{ id: string; starts_at: string | null; status: string | null }>
@@ -126,11 +129,12 @@ export class FeedbackService {
       throw new ForbiddenException('Feedback opens after the workshop has started.');
     }
 
-    const { data: enr } = await this.supabase.service
+    const { data: enr, error: enrError } = await this.supabase.service
       .from('workshop_enrollments')
       .select('status')
       .eq('user_id', personId)
       .in('workshop_session_id', startedSessionIds);
+    if (enrError) throw databaseFailed('the read of workshop_enrollments', enrError);
 
     // A confirmed seat only, as the rating form's own bar (me/events/…/workshops): a person still on
     // the waitlist did not take part.

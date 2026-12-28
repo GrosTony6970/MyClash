@@ -48,6 +48,7 @@ import { resolveMatchLengths, type MatchLengthInput } from '../schedule/match-le
 import { resolveNextBoutEnds, type BoutRef } from '../schedule/next-bout-end';
 import { plannedLengthOf } from '../schedule/planned-length';
 import type { PoolTier } from '@myclash/types/tournament-format';
+import { databaseFailed, reportDatabaseFault } from '../../common/database-failed';
 
 export interface ScheduleMatch {
   id: string;
@@ -328,11 +329,12 @@ export class PublicScheduleService {
    * day heading is a better failure than an empty schedule.
    */
   private async fetchTimezone(eventId: string): Promise<string> {
-    const { data } = await this.supabase.service
+    const { data, error } = await this.supabase.service
       .from('events')
       .select('timezone')
       .eq('id', eventId)
       .maybeSingle();
+    if (error) reportDatabaseFault('the read of events', error, 'persons/schedule');
     return (data as { timezone?: string | null } | null)?.timezone ?? DEFAULT_EVENT_TIMEZONE;
   }
 
@@ -703,10 +705,11 @@ export class PublicScheduleService {
       ...new Set(raw.filter((s) => !s.matchId && s.poolId).map((s) => s.poolId as string)),
     ];
     if (scopePools.length > 0) {
-      const { data: pm } = await this.supabase.service
+      const { data: pm, error: pmError } = await this.supabase.service
         .from('matches')
         .select('pool_id, lices ( name )')
         .in('pool_id', scopePools);
+      if (pmError) throw databaseFailed('the read of matches', pmError);
       const byPool = new Map<string, { liceName: string | null; count: number }>();
       for (const m of Array.isArray(pm) ? (pm as Array<Record<string, unknown>>) : []) {
         const pid = String(m['pool_id']);
@@ -730,10 +733,11 @@ export class PublicScheduleService {
     // Enrich with the referee skill name + colour (role holds referee_skills.id).
     const roleIds = [...new Set(raw.map((s) => s.role).filter((x): x is string => !!x))];
     if (roleIds.length > 0) {
-      const { data: skills } = await this.supabase.service
+      const { data: skills, error: skillsError } = await this.supabase.service
         .from('referee_skills')
         .select('id, name, color')
         .in('id', roleIds);
+      if (skillsError) throw databaseFailed('the read of referee_skills', skillsError);
       const byId = new Map<string, { name: string; color: string }>();
       for (const s of Array.isArray(skills) ? (skills as Array<Record<string, unknown>>) : []) {
         byId.set(String(s['id']), {

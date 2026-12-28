@@ -300,6 +300,23 @@ describe('describeForkLineage', () => {
     expect(lineage.get('fork-1')).toBeNull();
   });
 
+  it('drops the lamps, and keeps the list, when the name of the base cannot be read', async () => {
+    const failingNames = fakeSupabase([TF_V1_DB_ROW]);
+    const from = failingNames.service.from as ReturnType<typeof vi.fn>;
+    const chain: Record<string, unknown> = {};
+    Object.assign(chain, {
+      select: () => chain,
+      eq: () => chain,
+      in: () => Promise.resolve({ data: null, error: { code: '57014' } }),
+      maybeSingle: () => Promise.resolve({ data: TF_V1_DB_ROW, error: null }),
+    });
+    from.mockImplementation(() => chain);
+
+    const lineage = await describeForkLineage(failingNames, createRulesetRegistry(), [forkRow()]);
+
+    expect(lineage.get('fork-1')).toBeNull();
+  });
+
   it('degrades to no lamps rather than throwing when the base is gone', async () => {
     const lineage = await describeForkLineage(fakeSupabase([]), createRulesetRegistry(), [
       forkRow({ base_code: 'Deleted_Base' }),

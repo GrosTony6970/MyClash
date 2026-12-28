@@ -29,6 +29,7 @@ function tables(seeds: Record<string, TableSeed>) {
     ...REFERENCE_CHECKS.map((check) => check.table),
     ...CLEANUP_DELETIONS.map((deletion) => deletion.table),
     ...['persons', 'global_persons', 'organization_members', 'platform_roles', 'audit_log'],
+    'organizations',
   ];
   return { ...Object.fromEntries(names.map((name) => [name, EMPTY])), ...seeds };
 }
@@ -189,6 +190,19 @@ describe('an account whose platform role cannot be read', () => {
     expect(users.asked()).toBe(true);
     expect(failure).toBeInstanceOf(OwnWordsError);
     expect((failure as Error).message).toBe(lostOf('the read of platform_roles'));
+  });
+});
+
+// The member is saved: an error here made the admin add them again, and get "already belongs".
+describe('a member added to a club whose name cannot be read', () => {
+  it('is answered as added', async () => {
+    quietFailedCalls();
+    const nobody = { organization_members: { data: null, error: null } };
+    const users = usersOver({}, nobody, undefined, { table: 'organizations', verb: 'select' });
+    expect(await users.addOrgMembership('u', 'org-1', 'editor', 'actor')).toEqual({
+      ...{ id: 'org-1', name: '', slug: '', role: 'editor' },
+    });
+    expect(users.asked()).toBe(true);
   });
 });
 

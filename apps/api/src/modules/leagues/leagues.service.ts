@@ -209,6 +209,7 @@ export class LeaguesService {
         .in('league_id', leagueIds)
         .eq('status', 'approved'),
     ]);
+    if (groupsRes.error) throw databaseFailed('the read of league_groups', groupsRes.error);
 
     type GroupRow = { id: string; league_id: string; name: string };
     type LinkRow = {
@@ -349,10 +350,11 @@ export class LeaguesService {
       const nameById = new Map<string, string>();
       const referencedOrgIds = [...new Set(rows.map((row) => String(row['organization_id'])))];
       if (referencedOrgIds.length > 0) {
-        const { data: orgs } = await this.supabase.service
+        const { data: orgs, error: orgsError } = await this.supabase.service
           .from('organizations')
           .select('id, name')
           .in('id', referencedOrgIds);
+        if (orgsError) throw databaseFailed('the read of organizations', orgsError);
         for (const org of (orgs ?? []) as Row[]) {
           nameById.set(String(org['id']), String(org['name'] ?? ''));
         }
@@ -505,6 +507,8 @@ export class LeaguesService {
         .select('league_id, global_person_id')
         .in('league_id', leagueIds),
     ]);
+    const unread = groupsRes.error ?? linksRes.error ?? rankingsRes.error;
+    if (unread) throw databaseFailed('the read of what the Leagues hold', unread);
 
     type LinkRow = {
       league_id: string;
@@ -810,10 +814,12 @@ export class LeaguesService {
           : null;
       const email = authUser?.email ?? null;
 
-      const { data: memberships } = await this.supabase.service
+      const { data: memberships, error: membershipsError } = await this.supabase.service
         .from('organization_members')
         .select('role, organizations(id, name, slug)')
         .eq('user_id', memberUserId);
+      if (membershipsError)
+        throw databaseFailed('the read of organization_members', membershipsError);
       const orgs = ((memberships ?? []) as Array<Record<string, unknown>>)
         .map((m) => {
           const org = m['organizations'] as { id?: string; name?: string; slug?: string } | null;
@@ -1701,13 +1707,14 @@ export class LeaguesService {
     await this.assertCanManageLeague(leagueId, userId);
     const league = await this.getLeagueById(leagueId);
 
-    const { data: latestRanking } = await this.supabase.service
+    const { data: latestRanking, error: latestRankingError } = await this.supabase.service
       .from('league_rankings')
       .select('computed_at')
       .eq('league_id', leagueId)
       .order('computed_at', { ascending: false })
       .limit(1)
       .maybeSingle();
+    if (latestRankingError) throw databaseFailed('the read of league_rankings', latestRankingError);
 
     const { data: links, error: linksError } = await this.supabase.service
       .from('league_tournament_links')
@@ -1722,13 +1729,14 @@ export class LeaguesService {
       // `matches` has NO tournament_id — the reach is via phases. A direct
       // .eq('tournament_id') 400s, and a swallowed error would read as "no
       // matches", i.e. permanently fresh.
-      const { data: latestMatch } = await this.supabase.service
+      const { data: latestMatch, error: latestMatchError } = await this.supabase.service
         .from('matches')
         .select('updated_at, phases!inner(tournament_id)')
         .eq('phases.tournament_id', tournamentId)
         .order('updated_at', { ascending: false })
         .limit(1)
         .maybeSingle();
+      if (latestMatchError) throw databaseFailed('the read of matches', latestMatchError);
       linkedTournaments.push({
         tournamentId,
         name: String((link['tournaments'] as { name?: string } | null)?.name ?? ''),

@@ -52,6 +52,7 @@ import {
   WORKSHOP_MOVE_SETTLE_MS,
   type SessionPlace,
 } from './workshop-move-notice';
+import { reportDatabaseFault } from '../common/database-failed';
 
 export const NOTIFICATION_QUEUE = 'notification-scheduler';
 export const NOTIFICATION_SEND_JOB = 'send';
@@ -471,7 +472,11 @@ export class NotificationSchedulerService {
         `id, match_number_label, scheduled_at, red_registration_id, blue_registration_id, ${ROUND_CODE_INPUTS}`,
       )
       .in('id', ids);
-    if (error) return;
+    if (error) {
+      // Its callers placed the Matches already: the placement stands, and the alerts are as they were.
+      reportDatabaseFault('the read of matches', error, 'worker:notification-scheduler');
+      return;
+    }
     const rows = (matchRows ?? []) as MatchStartRow[];
     if (rows.length === 0) return;
 
@@ -1014,12 +1019,19 @@ export class NotificationSchedulerService {
     userIds: string[],
   ): Promise<Map<string, Partial<NotificationPreferenceRow>>> {
     if (userIds.length === 0) return new Map();
-    const { data } = await this.supabase.service
+    const { data, error } = await this.supabase.service
       .from('notification_preferences')
       .select(
         'user_id, enabled, match_starting_minutes_before, workshop_starting_minutes_before, referee_starting_minutes_before',
       )
       .in('user_id', userIds);
+    // Unreadable ones count as never saved: the reminder is set, and the send asks again.
+    if (error)
+      reportDatabaseFault(
+        'the read of notification_preferences',
+        error,
+        'worker:notification-scheduler',
+      );
 
     return new Map(
       ((data ?? []) as NotificationPreferenceRow[]).map((preference) => [
@@ -1298,7 +1310,7 @@ export class NotificationSchedulerWorker extends SentryReportingWorkerHost {
     error?: string,
   ): Promise<void> {
     if (!job.recipientId) return;
-    await this.supabase.service
+    const { error: writeError } = await this.supabase.service
       .from('event_broadcast_recipients')
       .update({
         delivery_status: status,
@@ -1306,5 +1318,12 @@ export class NotificationSchedulerWorker extends SentryReportingWorkerHost {
         error: error ?? null,
       })
       .eq('id', job.recipientId);
+    // The phone rang by now: a job that fails here is run again, and rings it twice.
+    if (writeError)
+      reportDatabaseFault(
+        'the write of event_broadcast_recipients',
+        writeError,
+        'job/broadcast-recipient',
+      );
   }
 }

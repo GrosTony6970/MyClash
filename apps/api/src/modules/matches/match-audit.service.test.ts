@@ -150,10 +150,18 @@ describe('MatchAuditService', () => {
     expect(Object.keys(entry?.payloadLabels ?? {})).toContain('/exchange/id');
   });
 
-  it('degrades to an empty list rather than throwing when the audit read fails', async () => {
+  it('fails when the log was not read: an empty log would say that nobody changed anything', async () => {
     wire([], { audit_log: chainOf({ data: null, error: { message: 'boom' } }) });
-    await expect(service.listForMatch(MATCH)).resolves.toEqual([]);
+    await expect(service.listForMatch(MATCH)).rejects.toThrow('the read of audit_log');
   });
+
+  it.each(['exchanges', 'exchange_edit_requests'])(
+    'fails when the %s of the Match were not read, never "no activity yet"',
+    async (table) => {
+      wire([], { [table]: chainOf({ data: null, error: { message: 'boom' } }) });
+      await expect(service.listForMatch(MATCH)).rejects.toThrow('the read of what the Match holds');
+    },
+  );
 
   it('clamps the limit', async () => {
     const tables = wire([]);

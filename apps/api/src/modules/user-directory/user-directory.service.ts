@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { reportDatabaseFault } from '../../common/database-failed';
 import { SupabaseService } from '../supabase/supabase.service';
 
 export interface ResolvedUser {
@@ -39,6 +40,9 @@ export class UserDirectoryService {
         .select('claimed_by_user_id, email')
         .in('claimed_by_user_id', ids),
     ]);
+    // The account's own name and address stand in below: a list is not failed over a name.
+    const unread = gpResult.error ?? personsResult.error;
+    if (unread) reportDatabaseFault('the read of the names of accounts', unread, 'user-directory');
 
     const nameByUser = new Map<string, string>();
     for (const row of (gpResult.data ?? []) as Array<Record<string, unknown>>) {

@@ -57,6 +57,7 @@ import { readEachEventApart } from './upcoming-apart';
 import { type MySeat, readMySeats } from './my-team-seats';
 import { lateDuties } from './late-duties';
 import { upcomingItems } from './upcoming-items';
+import { databaseFailed } from '../../common/database-failed';
 
 type Row = Record<string, unknown>;
 
@@ -392,12 +393,13 @@ export class MeEventsService {
     const fighterId = await this.resolveGlobalPersonId(userId);
     if (!fighterId) return { fighterId: null, leagues: [] };
 
-    const { data } = await this.supabase.service
+    const { data, error } = await this.supabase.service
       .from('league_rankings')
       .select(
         'ranking_group_key, rank, total_points, participation_count, medal_count, leagues(id, name, slug, season_year, logo_url, public_visibility, status)',
       )
       .eq('global_person_id', fighterId);
+    if (error) throw databaseFailed('the read of league_rankings', error);
 
     const rows = Array.isArray(data) ? (data as Row[]) : [];
     const byLeague = new Map<string, MyLeague>();
@@ -854,11 +856,12 @@ export class MeEventsService {
       ...new Set(assignments.filter((a) => !a.liceName && a.poolId).map((a) => a.poolId as string)),
     ];
     if (poolsNeedingLice.length > 0) {
-      const { data: pm } = await this.supabase.service
+      const { data: pm, error: pmError } = await this.supabase.service
         .from('matches')
         .select('pool_id, lices ( name, venues ( name ) )')
         .in('pool_id', poolsNeedingLice)
         .not('lice_id', 'is', null);
+      if (pmError) throw databaseFailed('the read of matches', pmError);
       const byPool = new Map<string, { liceName: string | null; venueName: string | null }>();
       for (const m of Array.isArray(pm) ? (pm as Row[]) : []) {
         const pid = String(m['pool_id']);
@@ -882,10 +885,11 @@ export class MeEventsService {
     // Skill name + colour from the role id (referee_skills).
     const roleIds = [...new Set(assignments.map((a) => a.role).filter((x): x is string => !!x))];
     if (roleIds.length > 0) {
-      const { data: skills } = await this.supabase.service
+      const { data: skills, error: skillsError } = await this.supabase.service
         .from('referee_skills')
         .select('id, name, color')
         .in('id', roleIds);
+      if (skillsError) throw databaseFailed('the read of referee_skills', skillsError);
       const byId = new Map<string, { name: string; color: string }>();
       for (const s of Array.isArray(skills) ? (skills as Row[]) : []) {
         byId.set(String(s['id']), {
@@ -1043,11 +1047,12 @@ export class MeEventsService {
     const out = new Map<string, { completed: number; total: number }>();
     if (tournamentIds.length === 0) return out;
 
-    const { data: phases } = await this.supabase.service
+    const { data: phases, error: phasesError } = await this.supabase.service
       .from('phases')
       .select('id, tournament_id, config_json')
       .eq('type', 'swiss')
       .in('tournament_id', tournamentIds);
+    if (phasesError) throw databaseFailed('the read of phases', phasesError);
     const phaseRows = Array.isArray(phases) ? (phases as Row[]) : [];
     if (phaseRows.length === 0) return out;
 
@@ -1061,10 +1066,11 @@ export class MeEventsService {
       });
     }
 
-    const { data: rounds } = await this.supabase.service
+    const { data: rounds, error: roundsError } = await this.supabase.service
       .from('swiss_rounds')
       .select('phase_id, status')
       .in('phase_id', [...tournamentByPhase.keys()]);
+    if (roundsError) throw databaseFailed('the read of swiss_rounds', roundsError);
     for (const round of Array.isArray(rounds) ? (rounds as Row[]) : []) {
       if (round['status'] !== 'completed') continue;
       const tournamentId = tournamentByPhase.get(String(round['phase_id']));
@@ -1216,7 +1222,7 @@ export class MeEventsService {
     const personIds = claimedPersons.map((p) => p.id);
     if (personIds.length === 0) return [];
 
-    const { data } = await this.supabase.service
+    const { data, error } = await this.supabase.service
       .from('workshop_enrollments')
       .select(
         `workshop_sessions (
@@ -1233,6 +1239,7 @@ export class MeEventsService {
       )
       .in('user_id', personIds)
       .in('status', ['confirmed', 'intent']);
+    if (error) throw databaseFailed('the read of workshop_enrollments', error);
 
     const rows = Array.isArray(data) ? (data as Row[]) : [];
 
@@ -1350,7 +1357,7 @@ export class MeEventsService {
     const globalPersonId = await this.resolveGlobalPersonId(userId);
     if (!globalPersonId) return [];
 
-    const { data } = await this.supabase.service
+    const { data, error } = await this.supabase.service
       .from('workshop_instructors')
       .select(
         `workshops (
@@ -1365,6 +1372,7 @@ export class MeEventsService {
         )`,
       )
       .eq('global_person_id', globalPersonId);
+    if (error) throw databaseFailed('the read of workshop_instructors', error);
 
     const rows = Array.isArray(data) ? (data as Row[]) : [];
 
@@ -1431,10 +1439,11 @@ export class MeEventsService {
 
     // Live counts for every session in one query.
     if (sessionIds.length > 0) {
-      const { data: enr } = await this.supabase.service
+      const { data: enr, error: enrError } = await this.supabase.service
         .from('workshop_enrollments')
         .select('workshop_session_id, status')
         .in('workshop_session_id', sessionIds);
+      if (enrError) throw databaseFailed('the read of workshop_enrollments', enrError);
       const counts = new Map<string, { confirmed: number; waitlisted: number }>();
       for (const e of Array.isArray(enr) ? (enr as Row[]) : []) {
         const sid = String(e['workshop_session_id']);
@@ -1462,10 +1471,11 @@ export class MeEventsService {
     // workshops → workshop_instructors self-embed — to avoid PostgREST ambiguity.
     const workshopIds = [...new Set([...groups.values()].flatMap((g) => [...g.workshops.keys()]))];
     if (workshopIds.length > 0) {
-      const { data: instr } = await this.supabase.service
+      const { data: instr, error: instrError } = await this.supabase.service
         .from('workshop_instructors')
         .select('workshop_id, global_person_id, display_name')
         .in('workshop_id', workshopIds);
+      if (instrError) throw databaseFailed('the read of workshop_instructors', instrError);
       const byWorkshop = new Map<string, InstructorWorkshop['instructors']>();
       for (const i of Array.isArray(instr) ? (instr as Row[]) : []) {
         const wid = String(i['workshop_id']);

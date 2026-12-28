@@ -1148,11 +1148,11 @@ describe('listPublicDirectory', () => {
     expect(rpc.mock.calls[0]?.[1]).toMatchObject({ p_limit: 50 });
   });
 
-  it('degrades to an empty directory when the RPC is missing', async () => {
-    // On a database that has not taken 0188 yet the function does not exist. An
-    // empty directory is a better public page than a 500.
-    const { service } = setup({ rpc: { data: null, error: { message: 'no such function' } } });
-    expect(await service.listPublicDirectory({} as never)).toEqual({ items: [], total: 0 });
+  it('fails when the search failed, so the page never says that nobody is listed', async () => {
+    const { service } = setup({ rpc: { data: null, error: { message: 'timeout' } } });
+    await expect(service.listPublicDirectory({} as never)).rejects.toThrow(
+      'the read of search_public_fighters',
+    );
   });
 
   it('still honours a fighter who hid their nationality', async () => {

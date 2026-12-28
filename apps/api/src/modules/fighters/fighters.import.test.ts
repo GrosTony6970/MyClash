@@ -122,6 +122,43 @@ describe('the bulk import says why a row failed, by a code', () => {
   });
 });
 
+// Nothing keeps two Clubs from one name. The look-up asked for one row, was refused two, and the
+// refusal was dropped: each import made a third Club, a fourth…
+describe('the Club a row names', () => {
+  const withClub = (index: number) =>
+    decision({ index, action: 'create', clubLabel: 'Lyon AMHE', clubAbbreviation: 'LYO' });
+  const over = (clubs: unknown) => {
+    const db = mockSupabase({
+      clubs: clubs as never,
+      global_persons: { rows: [], returning: { id: 'gp-new' } },
+    });
+    return { db, service: new FightersService(db as never, {} as never) };
+  };
+
+  it('is the one made first when two carry the name, and no Club is made', async () => {
+    const { db, service } = over({
+      rows: [
+        { id: 'second', name: 'Lyon AMHE', abbreviation: 'LYO', created_at: '2026-05-02' },
+        { id: 'first', name: 'Lyon AMHE', abbreviation: 'LYO', created_at: '2026-01-02' },
+      ],
+    });
+    const report = await service.commitGlobalPersonsImport([withClub(2)] as never);
+    expect(report).toMatchObject({ created: 1, newClubs: [] });
+    expect(writesTo(db, 'clubs')).toEqual([]);
+    expect(writesTo(db, 'global_persons')[0]?.row).toMatchObject({ club_id: 'first' });
+  });
+
+  it('that could not be read refuses this row alone, never saves it with no Club', async () => {
+    const { db, service } = over({ data: null, error: { code: '57014' } });
+    const report = await service.commitGlobalPersonsImport([
+      withClub(2),
+      decision({ index: 3, action: 'create' }),
+    ] as never);
+    expect(report).toMatchObject({ created: 1, failed: [{ index: 2, reason: 'not_saved' }] });
+    expect(writesTo(db, 'clubs')).toEqual([]);
+  });
+});
+
 describe('the preview of a Global Profiles file', () => {
   it("gives each row its line in the file, and a refused row's code", async () => {
     const db = mockSupabase({ global_persons: { rows: [] } });

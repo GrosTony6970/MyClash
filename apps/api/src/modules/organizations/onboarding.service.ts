@@ -16,6 +16,7 @@ import {
 import { SupabaseService } from '../supabase/supabase.service';
 import { RESERVED_SLUGS, type SignupDto } from './dto/signup.dto';
 import { ownedClubSlug, type SignupClub } from './signup-club';
+import { databaseFailed } from '../../common/database-failed';
 
 /** The sign-up form's answer: the mail is sent; the club is made once the link is used. */
 export interface SignupResult {
@@ -46,22 +47,13 @@ export class OnboardingService {
       return { available: false, reason: 'reserved' };
     }
 
-    // Check DB — gracefully handle missing table (pre-T-101)
-    try {
-      const { data } = await this.supabase.service
-        .from('organizations')
-        .select('id')
-        .eq('slug', normalized)
-        .maybeSingle();
-
-      if (data) {
-        return { available: false, reason: 'taken' };
-      }
-    } catch {
-      // Table not yet created — treat as available
-    }
-
-    return { available: true };
+    const { data, error } = await this.supabase.service
+      .from('organizations')
+      .select('id')
+      .eq('slug', normalized)
+      .maybeSingle();
+    if (error) throw databaseFailed('the read of organizations', error);
+    return data ? { available: false, reason: 'taken' } : { available: true };
   }
 
   // ── The "sign-ups off" switch ────────────────────────────────────────────

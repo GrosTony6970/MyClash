@@ -15,6 +15,7 @@ import { hasBeenFought } from '../matches/fought-match';
 import { SwissPairingService } from './swiss-pairing.service';
 import { SwissRoundStateService } from './swiss-round-state.service';
 import { parseSwissConfig } from './dto/swiss-config.dto';
+import { databaseFailed } from '../../common/database-failed';
 
 /**
  * Automatic round advancement (decision 3).
@@ -155,12 +156,13 @@ export class SwissAdvanceService {
   async roundsAhead(matchId: string): Promise<SwissRoundAhead[]> {
     const round = await this.roundOf(matchId);
     if (!round) return [];
-    const { data } = await this.supabase.service
+    const { data, error } = await this.supabase.service
       .from('swiss_rounds')
       .select('round_number, status, matches(status, started_at)')
       .eq('phase_id', round.phaseId)
       .gt('round_number', round.roundNumber)
       .order('round_number', { ascending: true });
+    if (error) throw databaseFailed('the read of swiss_rounds', error);
 
     return ((data ?? []) as Array<Record<string, unknown>>).map((row) => ({
       roundNumber: row['round_number'] as number,
@@ -222,11 +224,12 @@ export class SwissAdvanceService {
   }
 
   private async roundOf(matchId: string): Promise<SwissRoundRef | null> {
-    const { data } = await this.supabase.service
+    const { data, error } = await this.supabase.service
       .from('matches')
       .select('swiss_round_id, swiss_rounds(phase_id, round_number)')
       .eq('id', matchId)
       .maybeSingle();
+    if (error) throw databaseFailed('the read of matches', error);
     const row = data as { swiss_round_id?: string | null; swiss_rounds?: unknown } | null;
     if (!row?.swiss_round_id) return null;
 
@@ -249,11 +252,12 @@ export class SwissAdvanceService {
    * agreeing the moment a round is deleted.
    */
   private async hasLaterRound(phaseId: string, roundNumber: number): Promise<boolean> {
-    const { count } = await this.supabase.service
+    const { count, error } = await this.supabase.service
       .from('swiss_rounds')
       .select('id', { count: 'exact', head: true })
       .eq('phase_id', phaseId)
       .gt('round_number', roundNumber);
+    if (error) throw databaseFailed('the read of swiss_rounds', error);
     return (count ?? 0) > 0;
   }
 
@@ -263,11 +267,12 @@ export class SwissAdvanceService {
    * it, so advancement stops until they explicitly resume.
    */
   private async isFinalised(phaseId: string): Promise<boolean> {
-    const { data } = await this.supabase.service
+    const { data, error } = await this.supabase.service
       .from('phases')
       .select('config_json')
       .eq('id', phaseId)
       .maybeSingle();
+    if (error) throw databaseFailed('the read of phases', error);
     const config = parseSwissConfig((data as { config_json?: unknown } | null)?.config_json);
     return Boolean(config?.finalized);
   }

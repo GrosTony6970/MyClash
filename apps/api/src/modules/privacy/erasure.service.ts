@@ -21,6 +21,7 @@
 
 import { Injectable, Logger } from '@nestjs/common';
 import { createHash } from 'node:crypto';
+import { reportDatabaseFault } from '../../common/database-failed';
 import { databaseReason } from '../../common/log-reason';
 import { SupabaseService } from '../supabase/supabase.service';
 import { closeDraftsHolding, closeDraftsOfAccount, closeDraftsOfProfiles } from './draft-addresses';
@@ -358,7 +359,8 @@ export class ErasureService {
       .select('id')
       .eq('previous_slug_hash', hashSlug(slug))
       .limit(1);
-    if (error) return false;
+    // The page is gone either way: the caller answers 404 in place of 410.
+    if (error) reportDatabaseFault('the read of erasure_log', error, 'fighters/slug');
     return (data ?? []).length > 0;
   }
 

@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { SupabaseService } from '../supabase/supabase.service';
 import { hashPassToken, looksLikePassToken, mintPassToken, passExpiryFor } from './pass-token';
-import { databaseFailed } from '../../common/database-failed';
+import { databaseFailed, reportDatabaseFault } from '../../common/database-failed';
 
 /** What the participant's device is handed. The raw token exists only here and there. */
 export interface IssuedPass {
@@ -167,13 +167,11 @@ export class PassService {
    * A scan is telemetry, never a gate.
    *
    * Failing to record one must not fail the scan the volunteer is standing
-   * there waiting for, so the error is swallowed — the same posture the staff
-   * heartbeat takes for the same reason.
+   * there waiting for, so the error is reported and never thrown — the same posture
+   * the staff heartbeat takes for the same reason.
    */
   private async recordScan(passId: string, scanCount: number): Promise<void> {
-    // The result is read and dropped rather than thrown: a failed telemetry
-    // write must not fail the scan the volunteer is waiting on.
-    await this.supabase.service
+    const { error } = await this.supabase.service
       .from('event_passes')
       .update({
         last_scanned_at: new Date().toISOString(),
@@ -181,6 +179,7 @@ export class PassService {
         updated_at: new Date().toISOString(),
       })
       .eq('id', passId);
+    if (error) reportDatabaseFault('the write of event_passes', error, 'checkin/scan');
   }
 
   private async eventEndDate(eventId: string): Promise<string | null> {

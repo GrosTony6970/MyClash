@@ -1,5 +1,6 @@
 import { NotFoundException } from '@nestjs/common';
 import type { SupabaseService } from '../modules/supabase/supabase.service';
+import { databaseFailed } from './database-failed';
 
 /**
  * "Events are addressed by slug OR id" — the one implementation.
@@ -37,7 +38,12 @@ export function isEventUuid(ref: string): boolean {
 export async function resolveEventId(supabase: SupabaseService, ref: string): Promise<string> {
   if (isEventUuid(ref)) return ref;
 
-  const { data } = await supabase.service.from('events').select('id').eq('slug', ref).maybeSingle();
+  const { data, error } = await supabase.service
+    .from('events')
+    .select('id')
+    .eq('slug', ref)
+    .maybeSingle();
+  if (error) throw databaseFailed('the read of events', error);
   const id = (data as { id: string } | null)?.id;
   if (!id) throw new NotFoundException(`Event "${ref}" not found`);
   return id;
