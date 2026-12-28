@@ -57,7 +57,13 @@ let pools: AssignmentBoardPool[] = [];
 
 vi.mock('../../referees/_components/useAssignmentBoard', () => ({
   useAssignmentBoard: () => ({
-    board: { pools, unscheduledPools: [], candidates: [], locked: false },
+    board: {
+      pools,
+      unscheduledPools: [],
+      timeZone: 'America/New_York',
+      candidates: [],
+      locked: false,
+    },
     allBoardPools: pools,
     loading: false,
     busy: false,
@@ -104,8 +110,9 @@ describe('a bracket bout card', () => {
     await render([bout('LSW-B-R16-M7', 'L2'), bout('LSW-B-R16-M5', null)]);
   });
 
-  it('names its piste beside its time', () => {
-    expect(card('LSW-B-R16-M7')?.textContent).toMatch(/Piste 2 · \d{2}:\d{2}/);
+  // 07:00 UTC is 03:00 in New York, the Event's zone in this board.
+  it("names its piste beside its time, on the Event's clock", () => {
+    expect(card('LSW-B-R16-M7')?.textContent).toContain('Piste 2 · 03:00');
   });
 
   it('shows only the time while the bout has no piste', () => {

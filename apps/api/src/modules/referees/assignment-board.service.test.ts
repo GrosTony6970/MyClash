@@ -343,6 +343,7 @@ describe('AssignmentBoardService', () => {
 
     expect(board.pools).toHaveLength(1);
     expect(board.unscheduledPools).toEqual([]);
+    expect(board.timeZone).toBe('Europe/Paris');
     expect(board.pools[0]!.scheduledStart).toBe('2026-05-21T10:00:00.000Z');
     // Refereeing one's own Pool is Discouraged (ADR-016): amber, assignable after confirming.
     const slot = board.pools[0]!.roleSlots[0]!;

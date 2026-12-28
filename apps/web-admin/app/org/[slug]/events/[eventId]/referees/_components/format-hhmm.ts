@@ -1,15 +1,9 @@
-import { localeToBcp47, type AppLocale } from '@myclash/time';
+import { formatTime, type AppLocale } from '@myclash/time';
 
 /**
- * A wall-clock time for a referee-board list row, or an em-dash.
- *
- * Deliberately not `formatInZone`: these rows sit beside cards that already
- * carry the event's timezone in their header, and the two tabs that used to own
- * a private copy of this both rendered in the viewer's locale.
+ * A wall-clock time of the referee board, or an em-dash. On the Event's clock (`timeZone`), as the
+ * timeline beside it: a card read on the viewer's clock gave another hour for the same Pool.
  */
-export function formatHHMM(iso: string | null, locale: AppLocale): string {
-  if (!iso) return '—';
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return '—';
-  return date.toLocaleTimeString(localeToBcp47(locale), { hour: '2-digit', minute: '2-digit' });
+export function formatHHMM(iso: string | null, locale: AppLocale, timeZone: string): string {
+  return formatTime(iso, locale, undefined, timeZone) || '—';
 }

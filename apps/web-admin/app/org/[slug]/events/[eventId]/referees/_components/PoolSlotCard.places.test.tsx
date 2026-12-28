@@ -60,6 +60,7 @@ async function draw(
     root.render(
       <I18nProvider locale={locale}>
         <PoolSlotCard
+          timeZone="America/New_York"
           pool={{
             id: 'pool-3',
             name: 'Pool 3',
@@ -91,6 +92,14 @@ const button = (name: string) =>
   [...container.querySelectorAll('button')].find((b) => b.textContent === name);
 
 describe('a place of the referee board', () => {
+  it("prints the Pool's hours on the Event's clock", async () => {
+    await draw([], 'en', undefined, {
+      scheduledStart: '2026-12-12T09:00:00.000Z',
+      scheduledEnd: '2026-12-12T10:30:00.000Z',
+    });
+    expect(container.textContent).toContain('04:00–05:30');
+  });
+
   it('names one person alone when they are on every bout', async () => {
     await draw([place({ slotIndex: 1, holders: [holder('Paul', 10)] })]);
     expect(people()).toEqual(['Paul']);

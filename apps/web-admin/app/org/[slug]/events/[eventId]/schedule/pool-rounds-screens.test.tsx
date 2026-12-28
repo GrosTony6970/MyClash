@@ -55,6 +55,7 @@ describe('the admin screens of two pool rounds', () => {
   it("the referee board's card names Pool 5 with its round", async () => {
     await draw(
       <PoolSlotCard
+        timeZone="Europe/Paris"
         pool={CARD}
         liceName={null}
         isReadOnly={false}
@@ -99,6 +100,7 @@ describe('the admin screens of two pool rounds', () => {
   it("the referee board's card and the timeline name its level too", async () => {
     await draw(
       <PoolSlotCard
+        timeZone="Europe/Paris"
         pool={{ ...CARD, poolTier: 'lower' }}
         liceName={null}
         isReadOnly={false}

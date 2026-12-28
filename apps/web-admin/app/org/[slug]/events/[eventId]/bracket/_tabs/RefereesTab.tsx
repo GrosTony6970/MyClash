@@ -181,6 +181,7 @@ export function RefereesTab({ eventId, tournamentId, isReadOnly }: Props) {
           skillNameById={skillNameById}
           skillColorById={skillColorById}
           liceNameById={liceNameById}
+          timeZone={board.timeZone}
           onAssignClick={(pool, slot) => setPicker({ pool, slot })}
           onUnassign={(id) => void unassign(id)}
         />
@@ -209,6 +210,7 @@ function BracketMatchSection({
   skillNameById,
   skillColorById,
   liceNameById,
+  timeZone,
   onAssignClick,
   onUnassign,
 }: {
@@ -219,6 +221,7 @@ function BracketMatchSection({
   skillNameById: Map<string, string>;
   skillColorById: Map<string, string>;
   liceNameById: Map<string, string>;
+  timeZone: string;
   onAssignClick: (pool: AssignmentBoardPool, slot: AssignmentBoardRoleSlot) => void;
   onUnassign: (assignmentId: string) => void;
 }) {
@@ -234,6 +237,7 @@ function BracketMatchSection({
           skillNameById={skillNameById}
           skillColorById={skillColorById}
           liceName={pool.liceId ? (liceNameById.get(pool.liceId) ?? null) : null}
+          timeZone={timeZone}
           onAssignClick={(slot) => onAssignClick(pool, slot)}
           onUnassign={onUnassign}
         />
@@ -249,6 +253,7 @@ function BracketMatchCard({
   skillNameById,
   skillColorById,
   liceName,
+  timeZone,
   onAssignClick,
   onUnassign,
 }: {
@@ -259,6 +264,7 @@ function BracketMatchCard({
   skillColorById: Map<string, string>;
   /** The bout's piste, or null before it is placed on one. */
   liceName: string | null;
+  timeZone: string;
   onAssignClick: (slot: AssignmentBoardRoleSlot) => void;
   onUnassign: (assignmentId: string) => void;
 }) {
@@ -272,7 +278,7 @@ function BracketMatchCard({
   // Where and when: "Piste 2 · 09:00", or whichever half is known.
   const whereWhen = [
     liceName && t('organizer.poolsPage.refereesLiceLabel').replace('{lice}', liceName),
-    pool.scheduledStart && formatHHMM(pool.scheduledStart, locale),
+    pool.scheduledStart && formatHHMM(pool.scheduledStart, locale, timeZone),
   ]
     .filter(Boolean)
     .join(' · ');

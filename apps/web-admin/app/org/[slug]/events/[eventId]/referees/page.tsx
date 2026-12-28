@@ -188,6 +188,7 @@ interface AssignmentBoard {
   roles: AssignmentRole[];
   pools: AssignmentBoardPool[];
   unscheduledPools: AssignmentBoardPool[];
+  timeZone: string;
   candidates: AssignmentBoardCandidate[];
   missingSlots: Array<{
     poolId: string;
@@ -1079,6 +1080,7 @@ function AssignmentsTab({
         pool={pool}
         liceName={pool.liceId ? (liceNameById.get(pool.liceId) ?? null) : null}
         showLice={showLice}
+        timeZone={eventTz}
         isReadOnly={isReadOnly || !!board?.locked}
         busy={running}
         skillNameById={skillNameById}

@@ -381,6 +381,8 @@ export interface AssignmentBoard {
   roles: string[];
   pools: AssignmentBoardPool[];
   unscheduledPools: AssignmentBoardPool[];
+  /** The Event's zone: every time of the board is read on it, never on the viewer's clock. */
+  timeZone: string;
   candidates: AssignmentBoardCandidate[];
   missingSlots: Array<{ poolId: string; poolName: string; role: string; reasons: string[] }>;
   locked: boolean;
@@ -2522,6 +2524,7 @@ export class AssignmentBoardService {
       roles: Array.from(allRolesSet),
       pools: pools.filter((pool) => pool.scheduledStart !== null),
       unscheduledPools: pools.filter((pool) => pool.scheduledStart === null),
+      timeZone: context.eventTimezone,
       candidates: context.candidates,
       missingSlots: (preview?.missing ?? []).map((missing) => ({
         poolId: missing.poolId,

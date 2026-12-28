@@ -154,6 +154,7 @@ export function RefereesTab({
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {group.units.map((unit) => (
               <PoolSlotCard
+                timeZone={board.timeZone}
                 key={unit.id}
                 pool={unit}
                 liceName={unit.liceId ? (liceNameById.get(unit.liceId) ?? null) : null}

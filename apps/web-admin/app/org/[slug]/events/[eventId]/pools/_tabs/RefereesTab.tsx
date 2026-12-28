@@ -179,7 +179,7 @@ export function RefereesTab({
       />
 
       {concurrentPools.length > 0 && (
-        <ConcurrentPoolsPanel pools={concurrentPools} locale={locale} />
+        <ConcurrentPoolsPanel pools={concurrentPools} locale={locale} timeZone={board.timeZone} />
       )}
 
       <section className="space-y-3">
@@ -192,6 +192,7 @@ export function RefereesTab({
               key={pool.id}
               pool={pool}
               liceName={pool.liceId ? (liceNameById.get(pool.liceId) ?? null) : null}
+              timeZone={board.timeZone}
               isReadOnly={isReadOnly || board.locked}
               showUncheckedNotice={!uncheckedSaidAbove}
               busy={busy}
@@ -224,9 +225,11 @@ export function RefereesTab({
 function ConcurrentPoolsPanel({
   pools,
   locale,
+  timeZone,
 }: {
   pools: AssignmentBoardPool[];
   locale: AppLocale;
+  timeZone: string;
 }) {
   const { t } = useI18n();
 
@@ -249,7 +252,7 @@ function ConcurrentPoolsPanel({
                 {pool.tournamentName} · {poolWithRound(pool.name, pool.poolRound, t, pool.poolTier)}
                 {pool.scheduledStart && (
                   <span className="ml-1 text-muted">
-                    ({formatHHMM(pool.scheduledStart, locale)})
+                    ({formatHHMM(pool.scheduledStart, locale, timeZone)})
                   </span>
                 )}
               </span>
