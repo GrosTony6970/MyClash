@@ -32,6 +32,7 @@ export const organizer = {
     sectionBracketHint: 'Every bracket bout, grouped by round.',
     print: 'Print',
     nothingSelected: 'Select at least one kind of sheet.',
+    emptySheets: 'The kinds of sheet you ticked have nothing to print here. Tick another kind.',
     noData: 'This tournament has no bout yet — there is nothing to print.',
     loadError: 'Could not load the tournament data.',
     sheet: {

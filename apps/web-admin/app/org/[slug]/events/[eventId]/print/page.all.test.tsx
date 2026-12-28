@@ -174,9 +174,12 @@ describe('the print pack of every Tournament', () => {
     });
     const print = () =>
       [...document.body.querySelectorAll('button')].find((b) => b.textContent === 'Print')!;
+    const why = 'The kinds of sheet you ticked have nothing to print here. Tick another kind.';
     expect(print().disabled).toBe(false);
+    expect(document.body.textContent).not.toContain(why);
     await act(async () => document.querySelector<HTMLInputElement>('#print-pistes')!.click());
     expect(print().disabled).toBe(true);
+    expect(document.body.textContent).toContain(why);
   });
 
   it('prints nothing, and says why, when one Tournament could not be read', async () => {

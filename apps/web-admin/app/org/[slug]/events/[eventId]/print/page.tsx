@@ -349,6 +349,9 @@ export default function PrintPackPage() {
       {sections.length === 0 && (
         <p className="mt-4 text-sm text-muted">{t('organizer.printPack.nothingSelected')}</p>
       )}
+      {!loading && sections.length > 0 && printable.length > 0 && !canPrint && (
+        <p className="mt-4 text-sm text-muted">{t('organizer.printPack.emptySheets')}</p>
+      )}
 
       <button
         type="button"

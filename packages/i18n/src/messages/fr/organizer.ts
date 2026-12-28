@@ -29,6 +29,7 @@ export const organizer = {
     sectionBracketHint: 'Tous les combats du tableau, groupés par tour.',
     print: 'Imprimer',
     nothingSelected: 'Sélectionnez au moins un type de feuille.',
+    emptySheets: "Les types de feuille cochés n'ont rien à imprimer ici. Cochez un autre type.",
     noData: "Ce tournoi n'a pas encore de combat — il n'y a rien à imprimer.",
     loadError: 'Impossible de charger les données du tournoi.',
     sheet: {
