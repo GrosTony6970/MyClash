@@ -154,12 +154,13 @@ afterEach(async () => {
 });
 
 const said = () => host.textContent ?? '';
-/** The reads go through the tablet's store: waits until the pad says `words`. */
-const until = (words: string) =>
+/** The reads go through the tablet's store, each at its own pace: waits until `holds` does. */
+const settled = (holds: () => void) =>
   vi.waitFor(async () => {
     await act(() => new Promise<void>((done) => setTimeout(done, 5)));
-    expect(said()).toContain(words);
+    holds();
   });
+const until = (words: string) => settled(() => expect(said()).toContain(words));
 async function open() {
   await act(async () =>
     root.render(createElement(I18nProvider, { locale: 'en', children: createElement(Pad) })),
@@ -182,7 +183,8 @@ describe('the pad whose lists were refused', () => {
     await open();
     await until(HISTORY);
     expect(said()).not.toContain('Exchanges: 0');
-    expect(chip('yellow')).toBe('–');
+    // The cards are a read of their own: its refusal can land after the hits'.
+    await settled(() => expect(chip('yellow')).toBe('–'));
     expect(host.querySelector('[data-testid="scoring-column"] p')!.textContent).toBe('5');
     expect(buttons().length).toBeGreaterThan(0);
 
