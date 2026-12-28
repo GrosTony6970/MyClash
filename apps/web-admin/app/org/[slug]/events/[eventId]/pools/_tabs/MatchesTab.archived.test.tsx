@@ -1,7 +1,7 @@
-import type { ReactNode } from 'react';
+import { act, type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type * as ApiClient from '@myclash/api-client';
-import { openArchivedPage, type OpenedPage } from '../../archived-page.fixtures';
+import { openArchivedPage, type, type OpenedPage } from '../../archived-page.fixtures';
 import { MatchesTab } from './MatchesTab';
 
 /**
@@ -112,6 +112,8 @@ describe('the bouts tab of the Pools page', () => {
     page = await openArchivedPage(tab(false), READS);
 
     await page.pressEverything(1);
+    // One piste is saved at a time: the bout's waited for the Pool's, so it is pressed again.
+    await act(async () => type(document.body.querySelector('tbody select')!, ''));
 
     expect([...new Set(page.writes())].sort()).toEqual(SAVES);
   });

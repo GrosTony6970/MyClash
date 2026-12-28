@@ -156,6 +156,8 @@ export function MatchesTab({
   const [pools, setPools] = useState<PoolWithMatches[]>([]);
   const [poolsError, setPoolsError] = useState<string | null>(null);
   const [pisteError, setPisteError] = useState<string | null>(null);
+  // One piste at a time: of two picks on their way, the first could land last.
+  const [pisteSaving, setPisteSaving] = useState(false);
   const [sideColors, setSideColors] = useState<SideColors>({ red: 'red', blue: 'blue' });
   const [lices, setLices] = useState<Lice[]>([]);
   const [referees, setReferees] = useState<Referee[]>([]);
@@ -271,7 +273,9 @@ export function MatchesTab({
   ) {
     setPisteError(null);
     showPistes(new Map(bouts.map((m) => [m.id, liceId])));
+    setPisteSaving(true);
     const failure = await save();
+    setPisteSaving(false);
     if (!failure) return;
     setPisteError(failureMessage(failure, t, t('admin.common.liceUpdateFailed')));
     showPistes(new Map(bouts.map((m) => [m.id, m.lice_id])));
@@ -499,7 +503,7 @@ export function MatchesTab({
                                 savePoolPiste(pool.poolId, raw || null),
                               );
                             }}
-                            disabled={isReadOnly}
+                            disabled={isReadOnly || pisteSaving}
                             className="w-full rounded-md border border-border bg-surface px-2 py-1 text-xs"
                           >
                             {poolLiceCommonValue(pool) === 'mixed' && (
@@ -732,7 +736,7 @@ export function MatchesTab({
                                     saveBoutPiste(eventId, m.id, piste),
                                   );
                                 }}
-                                disabled={isReadOnly}
+                                disabled={isReadOnly || pisteSaving}
                                 className="w-full rounded-md border border-border bg-surface px-2 py-1 text-xs"
                               >
                                 <option value="">{t('common.none')}</option>

@@ -124,6 +124,19 @@ describe('the piste of a Pool bout, from the list of bouts', () => {
     expect(container.textContent).not.toContain('That piste is busy at that time');
   });
 
+  it('takes one pick at a time: two on their way could land in the other order', async () => {
+    let land = () => {};
+    const answers = vi.mocked(apiRequest).getMockImplementation()!;
+    vi.mocked(apiRequest).mockImplementation(async (base, path, init) => {
+      if (init?.method) await new Promise<void>((resolve) => (land = resolve));
+      return answers(base, path, init);
+    });
+    await pick('tbody', 'L2');
+    expect([pisteOf('tbody').disabled, pisteOf('thead').disabled]).toEqual([true, true]);
+    await act(async () => land());
+    expect([pisteOf('tbody').disabled, pisteOf('thead').disabled]).toEqual([false, false]);
+  });
+
   it('the piste of the whole Pool, refused, says it too', async () => {
     refusal = { ...BUSY, status: 500, code: null, detail: null };
     await pick('thead', 'L2');
