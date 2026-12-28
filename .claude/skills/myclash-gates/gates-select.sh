@@ -171,9 +171,10 @@ else
   skip openapi-drift "no DTO, controller or embedded schema changed"
 fi
 # The repo's own script tests, with CI's runner and loader (`node --import tsx --test`).
+# A worker of the API counts too: check-api-boot.test.mjs names and counts the queues that they consume.
 # Otherwise, a changed test or this script runs this script's own tests alone (the readers list,
-# the shared-types pattern).
-if has '^(scripts|infra/ops-runner|eslint-rules)/|(^|/)package\.json$'; then
+# the shared-types pattern, this step's own pattern).
+if has '^(scripts|infra/ops-runner|eslint-rules|apps/api/src/workers)/|(^|/)package\.json$'; then
   SCRIPT_TESTS=1
   gate script-tests pnpm test:scripts
 elif has '^(apps|packages)/.*\.test\.(ts|tsx|mjs)$|^\.claude/skills/myclash-gates/gates-select\.sh$'; then

@@ -241,14 +241,15 @@ test("a processor's queue is read from a string or an exported constant, and a m
   });
 });
 
-// The real source: every processor resolves, and the ten queues of today are all there.
-test("the API's source names ten processor queues, every one resolved", () => {
+// The real source: every processor resolves, and the eleven queues of today are all there.
+test("the API's source names eleven processor queues, every one resolved", () => {
   const { queues, unresolved } = processorQueues(
     readSources(join(process.cwd(), 'apps', 'api', 'src')),
   );
   assert.deepEqual(unresolved, []);
-  assert.equal(queues.length, 10);
+  assert.equal(queues.length, 11);
   assert.ok(queues.includes('notification-scheduler'));
+  assert.ok(queues.includes('recap-ready'));
   assert.ok(queues.includes('runtime-health-monitor'));
 });
 

@@ -136,7 +136,8 @@ that depends on them (`--filter="...[BASE]"`).
   header names its limits. It does not check a read of a file outside every workspace (`tests/`,
   `scripts/`, `infra/`, `.github/`).
 - It runs the repo's script tests (`pnpm test:scripts`) when `scripts/`, `infra/ops-runner/`,
-  `eslint-rules/` or any `package.json` changed. Otherwise, when a test in `apps/*` or
+  `eslint-rules/`, `apps/api/src/workers/` (one of them counts the API's queues) or any
+  `package.json` changed. Otherwise, when a test in `apps/*` or
   `packages/*`, or the script itself, changed, it runs the script's own tests alone
   (`scripts/gates-select-*.test.mjs`).
 - It runs the test of web-admin's word map when `apps/web-admin/` or `packages/` changed (ruling
