@@ -5,6 +5,11 @@ import { readOrNone } from '@/lib/public-read';
 
 export const generateMetadata = titled('publicApp.titles.leagues');
 
+// No address of its own to make it dynamic, so the build drew it once, with no API to answer: an empty
+// list for everybody, then, since a failed read throws, a build that stops.
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+
 interface League {
   id: string;
   slug: string;
