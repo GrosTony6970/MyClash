@@ -125,6 +125,8 @@ export interface ReadinessSnapshot {
   liceCount: number;
   /** …of those, how many no active scorekeeper account may score on. */
   licesWithoutScorer: number;
+  /** Disqualifications nobody decided yet. */
+  pendingReviewCount: number;
   tournaments: ReadinessTournamentSnapshot[];
   roster: ReadinessRosterSnapshot;
 }
@@ -174,7 +176,19 @@ function eventLevelChecks(snapshot: ReadinessSnapshot): ReadinessCheck[] {
       tournamentId: null,
     },
     ...pisteScorersCheck(snapshot),
+    ...pendingReviewsCheck(snapshot),
   ];
+}
+
+/**
+ * A second black card opens a review the organiser decides, and only its own page read it: the
+ * Fighter could fight the next bout meanwhile (UX U9). No row when none waits: most Events never see
+ * one.
+ */
+function pendingReviewsCheck(snapshot: ReadinessSnapshot): ReadinessCheck[] {
+  if (snapshot.pendingReviewCount === 0) return [];
+  const values = { count: snapshot.pendingReviewCount };
+  return [{ key: 'penaltyReviews', level: 'warn', values, tournamentId: null }];
 }
 
 /** A piste no scorekeeper account may score on; asked once there are bouts to come (UX U18). */

@@ -47,6 +47,7 @@ export function buildReadinessSnapshot(rows: ReadinessRows): ReadinessSnapshot {
 
   return {
     liceCount: rows.liceIds.length,
+    pendingReviewCount: rows.pendingReviews.length,
     licesWithoutScorer: rows.liceIds.filter((id) => !scored.has(id)).length,
     roster: summariseRosterQuality(rows),
     tournaments: rows.tournaments.map((tournament) => {

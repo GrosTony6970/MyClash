@@ -97,6 +97,7 @@ describe('buildReadinessSnapshot — several tournaments', () => {
     const snapshot = buildReadinessSnapshot({
       liceIds: ['l1', 'l2'],
       scoredLiceIds: [],
+      pendingReviews: [],
       poolPlaces: new Map([
         ['t1', 1],
         ['t2', 1],

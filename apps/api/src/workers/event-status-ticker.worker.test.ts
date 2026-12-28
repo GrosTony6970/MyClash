@@ -84,19 +84,29 @@ describe('EventStatusTickerWorker', () => {
     expect(recomputed(leagues)).toEqual([]);
   });
 
-  it('completes each Event at 06:00 after its last day, on its own clock', async () => {
+  it('leaves the organiser the day after the last one (UX U10)', async () => {
+    vi.setSystemTime(new Date('2026-11-08T23:59:00Z'));
+    const { worker, supabase } = build({
+      rows: [event('paris', 'running', '2026-11-06', '2026-11-07')],
+    });
+
+    await expect(worker.tick()).resolves.toEqual({ toRunning: 0, toCompleted: 0 });
+    expect(moves(supabase)).toEqual([]);
+  });
+
+  it('completes each Event at 06:00 two days after its last day, on its own clock', async () => {
     const rows = [
       event('ny', 'running', '2026-11-06', '2026-11-07', NY),
       event('paris', 'running', '2026-11-06', '2026-11-07'),
     ];
     // 06:00 Paris (CET) is 05:00Z; 06:00 New York (EST) is 11:00Z.
-    vi.setSystemTime(new Date('2026-11-08T10:59:59Z'));
+    vi.setSystemTime(new Date('2026-11-09T10:59:59Z'));
     const before = build({ rows });
     await expect(before.worker.tick()).resolves.toEqual({ toRunning: 0, toCompleted: 1 });
     expect(moves(before.supabase)).toEqual([{ id: 'paris', status: 'completed' }]);
     expect(recomputed(before.leagues)).toEqual(['paris']);
 
-    vi.setSystemTime(new Date('2026-11-08T11:00:00Z'));
+    vi.setSystemTime(new Date('2026-11-09T11:00:00Z'));
     const at = build({ rows });
     await expect(at.worker.tick()).resolves.toEqual({ toRunning: 0, toCompleted: 2 });
     expect(recomputed(at.leagues)).toEqual(['ny', 'paris']);
@@ -136,7 +146,7 @@ describe('EventStatusTickerWorker', () => {
   });
 
   it('completes a published Event whose last day ended long ago, in one tick', async () => {
-    vi.setSystemTime(new Date('2026-11-08T12:00:00Z'));
+    vi.setSystemTime(new Date('2026-11-09T12:00:00Z'));
     const { worker, supabase, leagues } = build({
       rows: [event('old', 'published', '2026-01-10', '2026-01-11')],
     });
@@ -147,7 +157,7 @@ describe('EventStatusTickerWorker', () => {
   });
 
   it('reads only published and running Events that can open by tomorrow', async () => {
-    vi.setSystemTime(new Date('2026-11-08T12:00:00Z'));
+    vi.setSystemTime(new Date('2026-11-09T12:00:00Z'));
     const { worker, supabase, leagues, warn } = build({
       rows: [
         event('draft', 'draft', '2026-01-10', '2026-01-11'),
@@ -168,11 +178,11 @@ describe('EventStatusTickerWorker', () => {
     expect(filtersFor(supabase.from, 'events', 'in')).toEqual([
       ['status', ['published', 'running']],
     ]);
-    expect(filtersFor(supabase.from, 'events', 'lte')).toEqual([['start_date', '2026-11-09']]);
+    expect(filtersFor(supabase.from, 'events', 'lte')).toEqual([['start_date', '2026-11-10']]);
   });
 
   it('writes only if the status, dates and zone it decided on are unchanged', async () => {
-    vi.setSystemTime(new Date('2026-11-08T12:00:00Z'));
+    vi.setSystemTime(new Date('2026-11-09T12:00:00Z'));
     const { worker, supabase } = build({
       rows: [event('ny', 'running', '2026-11-06', '2026-11-07', NY)],
     });
@@ -191,7 +201,7 @@ describe('EventStatusTickerWorker', () => {
   });
 
   it('counts and recomputes nothing when the write finds the Event already changed', async () => {
-    vi.setSystemTime(new Date('2026-11-08T12:00:00Z'));
+    vi.setSystemTime(new Date('2026-11-09T12:00:00Z'));
     const { worker, supabase, leagues, warn } = build({
       rows: [event('ny', 'running', '2026-11-06', '2026-11-07', NY)],
     });
@@ -207,7 +217,7 @@ describe('EventStatusTickerWorker', () => {
   });
 
   it('carries on to the next Event when a write fails', async () => {
-    vi.setSystemTime(new Date('2026-11-08T12:00:00Z'));
+    vi.setSystemTime(new Date('2026-11-09T12:00:00Z'));
     const { worker, supabase, leagues, warn } = build({
       rows: [
         event('ev-a', 'running', '2026-11-06', '2026-11-07'),
@@ -225,8 +235,8 @@ describe('EventStatusTickerWorker', () => {
   });
 
   it('reads an unknown zone as Europe/Paris and says so', async () => {
-    // 06:00 Paris (CEST) after a last day on 12 July.
-    vi.setSystemTime(new Date('2026-07-13T04:00:00Z'));
+    // 06:00 Paris (CEST), two days after a last day on 12 July.
+    vi.setSystemTime(new Date('2026-07-14T04:00:00Z'));
     const { worker, supabase, warn } = build({
       rows: [
         event('mars', 'running', '2026-07-11', '2026-07-12', 'Mars/Olympus'),
@@ -244,7 +254,7 @@ describe('EventStatusTickerWorker', () => {
   });
 
   it('skips an Event whose last day cannot be read, and says so', async () => {
-    vi.setSystemTime(new Date('2026-07-13T05:00:00Z'));
+    vi.setSystemTime(new Date('2026-07-14T05:00:00Z'));
     const { worker, supabase, warn } = build({
       rows: [
         event('bad', 'running', '2026-07-11', '2026-13-40'),
@@ -265,7 +275,7 @@ describe('EventStatusTickerWorker', () => {
   });
 
   it('continues the batch when one league recompute throws', async () => {
-    vi.setSystemTime(new Date('2026-11-08T12:00:00Z'));
+    vi.setSystemTime(new Date('2026-11-09T12:00:00Z'));
     const { worker, leagues } = build({
       rows: [
         event('ev-9', 'running', '2026-11-06', '2026-11-07'),
@@ -283,7 +293,7 @@ describe('EventStatusTickerWorker', () => {
   });
 
   it('runs cleanly when no LeaguesService is wired (the recompute is best-effort)', async () => {
-    vi.setSystemTime(new Date('2026-11-08T12:00:00Z'));
+    vi.setSystemTime(new Date('2026-11-09T12:00:00Z'));
     const { worker } = build(
       { rows: [event('ev-11', 'running', '2026-11-06', '2026-11-07')] },
       { withLeagues: false },
@@ -295,7 +305,7 @@ describe('EventStatusTickerWorker', () => {
   // Ruling 892: an Event that completes completes its open Tournaments, and an Event completed
   // before whose Tournaments are still open is swept again, or nothing would ever retry it.
   it('completes the open Tournaments of the Events it completes, and of earlier ones left open', async () => {
-    vi.setSystemTime(new Date('2026-11-08T12:00:00Z'));
+    vi.setSystemTime(new Date('2026-11-09T12:00:00Z'));
     const { worker, supabase, completion } = build(
       { rows: [event('ev-12', 'running', '2026-11-06', '2026-11-07')] },
       { withLeagues: true, tournaments: { data: [{ event_id: 'ev-old' }, { event_id: 'ev-12' }] } },
@@ -316,7 +326,7 @@ describe('EventStatusTickerWorker', () => {
   });
 
   it('carries on to the next Event when completing its Tournaments fails', async () => {
-    vi.setSystemTime(new Date('2026-11-08T12:00:00Z'));
+    vi.setSystemTime(new Date('2026-11-09T12:00:00Z'));
     const { worker, completion, warn } = build({
       rows: [
         event('ev-13', 'running', '2026-11-06', '2026-11-07'),

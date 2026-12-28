@@ -29,6 +29,7 @@ import {
   formatCountryName,
   statusPillTone,
   tournamentStatusSemantic,
+  useConfirm,
   useSortableList,
   type SortableHeaderProps,
   statusLabel,
@@ -47,6 +48,7 @@ import { getPublicApiUrl } from '@/lib/api-url';
 import { errorOutcome, PageAlert } from '@/components/PageAlert';
 import { ReadFailed } from '@/components/ReadFailed';
 import { visibilityFailureMessage } from '@/lib/event-status-refusal';
+import { closeEventQuestion } from '@/lib/close-event';
 import { useOrganizerSelectedEvent } from '@/components/organizer-event-context';
 
 interface OrgEvent {
@@ -383,6 +385,7 @@ export default function OrgEventsListPage() {
     return () => controller.abort();
   }, [editing, apiUrl, venuesAttempt]);
 
+  const { confirm, confirmDialog } = useConfirm();
   const toggleVenue = (id: string) =>
     setEventVenueIds(
       (prev) => prev && (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]),
@@ -413,6 +416,9 @@ export default function OrgEventsListPage() {
   async function saveEdit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!editing || !form) return;
+    if (form.status === 'completed' && editing.status !== 'completed') {
+      if (!(await confirm(await closeEventQuestion(editing.id, form.name, t)))) return;
+    }
     setBusyId(editing.id);
     setError(null);
     setNotice(null);
@@ -1187,6 +1193,7 @@ export default function OrgEventsListPage() {
           onClose={() => setDeletionTarget(null)}
         />
       )}
+      {confirmDialog}
     </main>
   );
 }

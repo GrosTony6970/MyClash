@@ -55,6 +55,7 @@ describe('the row of no phase generated carries it', () => {
     computeEventReadiness({
       liceCount: 2,
       licesWithoutScorer: 0,
+      pendingReviewCount: 0,
       tournaments: [nothingGenerated(formatJson)],
       roster: {
         activeFighterCount: 16,

@@ -145,6 +145,46 @@ describe('the status menu of a Tournament on the Event dashboard', () => {
   });
 });
 
+describe('closing the Event from its dashboard (UX U10)', () => {
+  const CLOSE = `PATCH /api/v1/events/${EVENT_ID}`;
+  const closeButton = () =>
+    [...document.body.querySelectorAll('button')].find((b) => b.textContent === 'Close the event');
+  const openWith = async (status: string) => {
+    const stats = READS[`/api/v1/events/${EVENT_ID}/dashboard-stats`] as { event: object };
+    page = await openEventPage(
+      <EventDetailPage />,
+      {
+        ...READS,
+        [`/api/v1/events/${EVENT_ID}/dashboard-stats`]: {
+          ...stats,
+          event: { ...stats.event, status },
+        },
+      },
+      { [CLOSE]: {} },
+    );
+  };
+
+  it('asks first, and closes on yes alone', async () => {
+    await openWith('running');
+    await act(async () => closeButton()!.click());
+    await page.settle();
+    expect(dialog()?.textContent).toContain('Close "Open 2026"?');
+    expect(dialog()?.textContent).toContain('corrections stop here');
+    await press('Cancel');
+    expect(page.writes()).toEqual([]);
+    await act(async () => closeButton()!.click());
+    await page.settle();
+    await press('Close the event');
+    expect(page.writes()).toEqual([CLOSE]);
+    expect(saved()).toEqual({ status: 'completed' });
+  });
+
+  it.each(['draft', 'published', 'completed'])('is not offered on a %s Event', async (status) => {
+    await openWith(status);
+    expect(closeButton()).toBeUndefined();
+  });
+});
+
 describe("the Event's zone on the Event dashboard", () => {
   it('shows the zone the Event is on, and saves the one picked', async () => {
     const onTokyo = {

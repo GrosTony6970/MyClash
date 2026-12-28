@@ -272,6 +272,7 @@ describe('computeEventReadiness — an empty event', () => {
     const report = computeEventReadiness({
       liceCount: 0,
       licesWithoutScorer: 0,
+      pendingReviewCount: 0,
       tournaments: [],
       roster: readyRoster({ activeFighterCount: 0 }),
     });

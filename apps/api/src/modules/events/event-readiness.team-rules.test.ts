@@ -347,6 +347,7 @@ describe('teamRulesCheck', () => {
     const report = computeEventReadiness({
       liceCount: 1,
       licesWithoutScorer: 0,
+      pendingReviewCount: 0,
       tournaments: [snapshot({ teamRules: { broken: 1, missing: 0 } })],
       roster: {
         activeFighterCount: 0,
@@ -367,6 +368,7 @@ describe('the fold of the counts into the snapshot', () => {
   const rows = (teamRules: ReadinessRows['teamRules']): ReadinessRows => ({
     liceIds: ['l1'],
     scoredLiceIds: [],
+    pendingReviews: [],
     pooledRegistrationIds: [],
     poolPlaces: new Map(),
     tournaments: [

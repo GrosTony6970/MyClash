@@ -1007,6 +1007,17 @@ export const organizer = {
       run: 'Tout est prêt pour lancer',
     },
   },
+  closeEvent: {
+    button: "Clôturer l'événement",
+    title: 'Clôturer « {name} » ?',
+    openBouts: "{count} combat(s) n'ont pas encore de résultat.",
+    openReviews: '{count} disqualification(s) attendent votre décision.',
+    nothingOpen: 'Chaque combat a un résultat.',
+    uncounted: 'Impossible de compter les combats encore ouverts.',
+    body: "Les tablettes ne marquent plus, chaque tournoi encore ouvert est terminé, ses combattants sont prévenus que les résultats sont publiés, et les corrections s'arrêtent là.",
+    yes: "Clôturer l'événement",
+    failed: "Impossible de clôturer l'événement.",
+  },
   readiness: {
     title: 'État de préparation',
     loadError: 'Impossible de charger la liste de contrôle.',
@@ -1081,6 +1092,10 @@ export const organizer = {
         label: 'Marqueurs',
         ok: 'Chaque piste a un compte de marqueur.',
         warn: '{missing} piste(s) sur {total} sans compte de marqueur.',
+      },
+      penaltyReviews: {
+        label: 'Disqualifications',
+        warn: "{count} disqualification(s) attendent votre décision. D'ici là, le combattant peut combattre.",
       },
       pooledFighters: {
         label: 'Combattants en poule',

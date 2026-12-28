@@ -22,6 +22,7 @@ describe('eventOpenWindow', () => {
     expect(window).toEqual({
       opensAt: at('2026-11-06T05:00:00.000Z'),
       closesAt: at('2026-11-08T11:00:00.000Z'),
+      completesAt: at('2026-11-09T11:00:00.000Z'),
       unknownZone: false,
     });
     const paris = eventOpenWindow({
@@ -77,6 +78,7 @@ describe('eventOpenWindow', () => {
       expect(window).toEqual({
         opensAt: at('2026-07-10T22:00:00.000Z'),
         closesAt: at('2026-07-13T04:00:00.000Z'),
+        completesAt: at('2026-07-14T04:00:00.000Z'),
         unknownZone: true,
       });
     },

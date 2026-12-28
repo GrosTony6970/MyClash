@@ -45,6 +45,7 @@ import { TournamentRowActions } from './tournaments/_components/TournamentRowAct
 import { apiRequest, failureMessage } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { visibilityFailureMessage } from '@/lib/event-status-refusal';
+import { closeEventQuestion } from '@/lib/close-event';
 import { withTournament } from '@/lib/tournament-choice';
 import { EventZoneSelect } from '@/components/EventZoneSelect';
 import { ReadFailed } from '@/components/ReadFailed';
@@ -306,6 +307,28 @@ export default function EventDetailPage() {
     }
   }
 
+  async function closeEvent(name: string) {
+    if (!(await confirm(await closeEventQuestion(eventId, name, t)))) return;
+    setVisibilityBusy(true);
+    setStatsError(null);
+    try {
+      const r = await apiRequest(apiUrl, `/api/v1/events/${eventId}`, {
+        method: 'PATCH',
+        body: { status: 'completed' },
+      });
+      if (!r.ok) {
+        const message = failureMessage(r, t, t('organizer.closeEvent.failed'));
+        if (message) setStatsError(message);
+        return;
+      }
+      // Every page of the Event reads its status from the club's list.
+      void selected.refetchEvents();
+      await Promise.all([reloadStats(), reloadReadiness()]);
+    } finally {
+      setVisibilityBusy(false);
+    }
+  }
+
   useEffect(() => {
     const controller = new AbortController();
     // AI status is optional on this dashboard: every read here stays silent on
@@ -485,6 +508,17 @@ export default function EventDetailPage() {
               </span>
               <StatusHelp domain="event" status={event.status} t={t} />
             </span>
+          )}
+          {event?.status === 'running' && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={visibilityBusy}
+              onClick={() => void closeEvent(eventName)}
+            >
+              {t('organizer.closeEvent.button')}
+            </Button>
           )}
         </div>
       </div>

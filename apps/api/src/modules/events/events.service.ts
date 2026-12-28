@@ -58,7 +58,12 @@ import { eventSlugTaken, eventSlugTakenRefusal, eventWriteRefusal } from './even
 import { statusSwitch, writeStatusSwitch, type StatusSwitch } from './event-status-switch';
 import { computeEventReadiness, type ReadinessRows } from './event-readiness';
 import { buildReadinessSnapshot } from './event-readiness-snapshot';
-import { readPooledRegistrations, readPoolPlaces, readScoredLices } from './event-readiness-reads';
+import {
+  readPendingReviews,
+  readPooledRegistrations,
+  readPoolPlaces,
+  readScoredLices,
+} from './event-readiness-reads';
 import { isLive } from '../../common/live-status';
 import { sanitizePostgrestFilterValue } from '../../common/postgrest-filter';
 import type {
@@ -1238,6 +1243,9 @@ export class EventsService {
       eventStatus: event.status,
       tournaments: rows.tournaments.map(({ id, name }) => ({ id, name })),
       ...computeEventReadiness(buildReadinessSnapshot(rows)),
+      // What closing the Event would leave without a result (UX U10).
+      openBouts: rows.matches.filter((m) => !['completed', 'voided'].includes(m.status ?? ''))
+        .length,
     };
   }
 
@@ -1288,21 +1296,31 @@ export class EventsService {
    * a pool or a match, so the whole batch is skipped rather than fired for answers that cannot matter.
    */
   private async loadPhaseRows(eventId: string, tournamentIds: string[], phaseIds: string[]) {
-    const none = { pools: [], swissRounds: [], matches: [], refereeAssignments: [] };
+    const none = {
+      pools: [],
+      swissRounds: [],
+      matches: [],
+      refereeAssignments: [],
+      pendingReviews: [],
+    };
     if (phaseIds.length === 0) {
       return { ...none, poolPlaces: new Map<string, number>(), pooledRegistrationIds: [] };
     }
     const db = this.supabase.service;
-    const [pools, swissRounds, matches, refereeAssignments, poolPlaces] = await Promise.all([
+    const [pools, swissRounds, matches, duties, poolPlaces, pendingReviews] = await Promise.all([
       this.getPoolsForPhases(phaseIds),
       this.getSwissRoundsForPhases(phaseIds),
       this.getMatchScheduleRowsForPhases(phaseIds),
       this.getLiveRefereeAssignmentScopes(eventId),
       readPoolPlaces(db, eventId, tournamentIds),
+      readPendingReviews(db, tournamentIds),
     ]);
     const poolIds = pools.map((pool) => pool.id);
     const pooledRegistrationIds = await readPooledRegistrations(db, poolIds);
-    return { pools, swissRounds, matches, refereeAssignments, poolPlaces, pooledRegistrationIds };
+    return {
+      ...{ pools, swissRounds, matches, poolPlaces, pendingReviews, pooledRegistrationIds },
+      refereeAssignments: duties,
+    };
   }
 
   /**

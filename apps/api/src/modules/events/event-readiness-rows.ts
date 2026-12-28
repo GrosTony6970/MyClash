@@ -27,6 +27,8 @@ export interface ReadinessRows {
     person_id: string;
     status: string | null;
   }>;
+  /** Disqualifications to decide (a second black card), Tournament by Tournament. */
+  pendingReviews: Array<{ tournament_id: string }>;
   /** The Registrations the event's Pools hold. */
   pooledRegistrationIds: string[];
   /** By Tournament id, the referee places a Pool's crew has under Staffing (`poolPlacesOf`). */

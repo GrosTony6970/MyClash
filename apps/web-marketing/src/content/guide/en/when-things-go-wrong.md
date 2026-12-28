@@ -40,8 +40,9 @@ By default a bout locks 15 minutes after its pool or its bracket is complete. **
 <aside class="guide-warn">
   <p><strong>Hard to undo.</strong> Once the event is completed, its results are frozen. Re-open,
   forfeits and overrides are refused. A void becomes a request (<strong>Correction request
-  submitted for review.</strong>) that the MyClash team approves, not your organisation. Check the
-  results before you complete the event.</p>
+  submitted for review.</strong>) that the MyClash team approves, not your organisation. The event
+  completes by itself two mornings after its last day: check the results before. To end it sooner, press
+  <strong>Close the event</strong> on its page: it says first how many bouts have no result.</p>
 </aside>
 
 ## A fighter withdraws or is injured

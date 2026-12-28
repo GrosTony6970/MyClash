@@ -28,6 +28,15 @@ describe('computeEventReadiness — the scorekeepers and the late Fighters', () 
     expect(levelOf(readySnapshot({ tournaments: [] }), 'pisteScorers')).toBeUndefined();
   });
 
+  it('says the disqualifications to decide, and nothing when there is none', () => {
+    const waiting = readySnapshot({ pendingReviewCount: 2 });
+    expect(find(computeEventReadiness(waiting).checks, 'penaltyReviews')).toMatchObject({
+      level: 'warn',
+      values: { count: 2 },
+    });
+    expect(levelOf(readySnapshot(), 'penaltyReviews')).toBeUndefined();
+  });
+
   it('warns of the Fighters no Pool holds, once there are Pools', () => {
     const late = readySnapshot({ tournaments: [readyTournament({ fightersInNoPool: 3 })] });
     expect(find(computeEventReadiness(late).checks, 'pooledFighters')).toMatchObject({

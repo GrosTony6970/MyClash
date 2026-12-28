@@ -46,7 +46,10 @@ Par défaut, un combat se verrouille 15 minutes après la fin de sa poule ou de 
   <p><strong>Difficile à défaire.</strong> Une fois l'événement terminé, ses résultats sont figés.
   Rouvrir, les forfaits et les corrections sont refusés. Une invalidation devient une demande
   (<strong>Demande de correction soumise pour validation.</strong>) que l'équipe MyClash valide,
-  pas votre organisation. Vérifiez les résultats avant de terminer l'événement.</p>
+  pas votre organisation. L'événement se
+  termine tout seul le surlendemain matin de son dernier jour : vérifiez les résultats avant. Pour le
+  terminer plus tôt, cliquez sur <strong>Clôturer l'événement</strong> sur sa page : elle dit d'abord
+  combien de combats n'ont pas de résultat.</p>
 </aside>
 
 ## Un combattant abandonne ou se blesse

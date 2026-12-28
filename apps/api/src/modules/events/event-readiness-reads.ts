@@ -16,6 +16,20 @@ export async function readScoredLices(db: SupabaseClient, eventId: string): Prom
   return ((data ?? []) as unknown as Array<{ lice_id: string }>).map((row) => row.lice_id);
 }
 
+/** The disqualifications nobody decided yet. */
+export async function readPendingReviews(
+  db: SupabaseClient,
+  tournamentIds: readonly string[],
+): Promise<Array<{ tournament_id: string }>> {
+  const { data, error } = await db
+    .from('tournament_penalty_reviews')
+    .select('tournament_id')
+    .in('tournament_id', [...tournamentIds])
+    .eq('status', 'pending');
+  if (error) throw databaseFailed('the read of tournament_penalty_reviews', error);
+  return (data ?? []) as Array<{ tournament_id: string }>;
+}
+
 /** The Registrations these Pools hold; a team's place names none. */
 export async function readPooledRegistrations(
   db: SupabaseClient,

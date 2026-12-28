@@ -3499,6 +3499,7 @@ describe('EventsService', () => {
         // One place per Pool in this Event's Staffing; the Tournament has none of its own.
         tournament_slot_config: [],
         event_slot_config_default: [{ phase_type: 'pool' }, { phase_type: 'bracket' }],
+        tournament_penalty_reviews: [],
         // Roster quality: both registered fighters fully resolved, so the three
         // roster rows report green and no test below has to account for them.
         persons: ['1', '2'].map((n) => ({
@@ -3590,14 +3591,45 @@ describe('EventsService', () => {
       expect(checks.find((c) => c.key === 'pooledFighters')?.values).toEqual({ missing: 2 });
     });
 
-    it('asks for the active accounts alone', async () => {
-      const chain = makeFullChain({ data: [], error: null });
-      fromMock.mockImplementation((table: string) =>
-        table === 'event_staff_lice_assignments' ? chain : dispatchByTable(readyTables())(table),
+    it('counts what closing the Event would leave open', async () => {
+      const bout = {
+        phase_id: 'ph1',
+        pool_id: 'pool1',
+        lice_id: 'l1',
+        scheduled_at: BOUT.scheduled_at,
+      };
+      const matches = ['scheduled', 'paused', 'completed', 'voided'].map((status, n) => ({
+        ...bout,
+        id: `m${n}`,
+        status,
+      }));
+      const reviews = [{ tournament_id: 't1' }];
+      fromMock.mockImplementation(
+        dispatchByTable(readyTables({ matches, tournament_penalty_reviews: reviews })),
       );
-      await service.getEventReadiness('event-1', 'user-1');
-      expect(chain['select']).toHaveBeenCalledWith('lice_id, event_staff_accounts!inner(status)');
-      expect(chain['eq']).toHaveBeenCalledWith('event_staff_accounts.status', 'active');
+      const result = await service.getEventReadiness('event-1', 'user-1');
+      expect(result.openBouts).toBe(2);
+      expect(result.checks.find((c) => c.key === 'penaltyReviews')?.values).toEqual({ count: 1 });
+    });
+
+    it('asks for the active accounts and the waiting reviews alone', async () => {
+      const chainOf = async (asked: string) => {
+        const chain = makeFullChain({ data: [], error: null });
+        fromMock.mockImplementation((table: string) =>
+          table === asked ? chain : dispatchByTable(readyTables())(table),
+        );
+        await service.getEventReadiness('event-1', 'user-1');
+        // In an object: the chain is a thenable, and a promise of it would run it.
+        return { chain };
+      };
+      const { chain: accounts } = await chainOf('event_staff_lice_assignments');
+      expect(accounts['select']).toHaveBeenCalledWith(
+        'lice_id, event_staff_accounts!inner(status)',
+      );
+      expect(accounts['eq']).toHaveBeenCalledWith('event_staff_accounts.status', 'active');
+      const { chain: reviews } = await chainOf('tournament_penalty_reviews');
+      expect(reviews['in']).toHaveBeenCalledWith('tournament_id', ['t1']);
+      expect(reviews['eq']).toHaveBeenCalledWith('status', 'pending');
     });
 
     it('turns a thin field into a critical', async () => {

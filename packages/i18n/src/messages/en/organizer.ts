@@ -1006,6 +1006,17 @@ export const organizer = {
       run: 'It can be run',
     },
   },
+  closeEvent: {
+    button: 'Close the event',
+    title: 'Close "{name}"?',
+    openBouts: '{count} bout(s) have no result yet.',
+    openReviews: '{count} disqualification(s) wait for your decision.',
+    nothingOpen: 'Every bout has a result.',
+    uncounted: 'We could not count the bouts that are still open.',
+    body: 'The tablets stop scoring, every open tournament is completed, its fighters are told that the results are out, and corrections stop here.',
+    yes: 'Close the event',
+    failed: 'Could not close the event.',
+  },
   readiness: {
     title: 'Readiness',
     loadError: 'Could not load the readiness checklist.',
@@ -1080,6 +1091,10 @@ export const organizer = {
         label: 'Scorekeepers',
         ok: 'Every piste has a scorekeeper account.',
         warn: '{missing} of {total} piste(s) have no scorekeeper account.',
+      },
+      penaltyReviews: {
+        label: 'Disqualifications',
+        warn: '{count} disqualification(s) wait for your decision. The fighter can fight on until then.',
       },
       pooledFighters: {
         label: 'Fighters in a pool',

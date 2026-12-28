@@ -47,6 +47,7 @@ function entrantChecks(overrides: Partial<ReadinessTournamentSnapshot>): Readine
   const { checks } = computeEventReadiness({
     liceCount: 1,
     licesWithoutScorer: 0,
+    pendingReviewCount: 0,
     tournaments: [tournament(overrides)],
     roster,
   });

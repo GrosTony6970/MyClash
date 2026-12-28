@@ -1937,8 +1937,8 @@ stateDiagram-v2
   draft --> published: publish (becomes publicly visible)
   published --> draft: unpublish
   published --> running: 00:00 on its first day, in the Event's zone
-  running --> completed: 06:00 after its last day, in the Event's zone
-  published --> completed: its last day ended before it opened
+  running --> completed: by hand, or 06:00 two days after its last day, in the Event's zone
+  published --> completed: the same hour, for one that never opened
   completed --> archived: archive (by hand, or automatically once every Tournament is completed, 24 h after the later of its last day's start in UTC and the last Tournament change)
   draft --> archived: abandon
   published --> archived: cancel

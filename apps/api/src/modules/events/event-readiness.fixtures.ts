@@ -51,6 +51,7 @@ export function readySnapshot(overrides: Partial<ReadinessSnapshot> = {}): Readi
   return {
     liceCount: 2,
     licesWithoutScorer: 0,
+    pendingReviewCount: 0,
     tournaments: [readyTournament()],
     roster: readyRoster(),
     ...overrides,
@@ -85,6 +86,7 @@ export function baseRows(overrides: Partial<ReadinessRows> = {}): ReadinessRows 
   return {
     liceIds: ['l1'],
     scoredLiceIds: ['l1'],
+    pendingReviews: [],
     // One place per Pool, so one referee holds them all.
     poolPlaces: new Map([['t1', 1]]),
     pooledRegistrationIds: ['r-per1', 'r-per2'],
