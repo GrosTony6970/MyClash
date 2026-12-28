@@ -12,7 +12,7 @@
  * API, the TV and the pad, `medal-count` for the API and a Fighter's profile, and `recap` for the API and the
  * recap's own page: no other page of an
  * app needs them. `corrected-hits` is for the API, the bout's page and `packages/ui`, each by its
- * subpath. The walk follows every
+ * subpath. `was-fought` is for the API and the bout's page. The walk follows every
  * relative `require` from `dist/index.js`, so a value import from any root module is seen, not only
  * one in the barrel. No file reached may require any of these modules, by path or by its subpath
  * name, and every relative `require` must resolve to a file: one that does not would hide what
@@ -31,6 +31,7 @@ export const OFF_ROOT = [
   'medal-count',
   'recap',
   'corrected-hits',
+  'was-fought',
 ];
 
 const REQUIRE = /\brequire\(\s*["']([^"']+)["']\s*\)/gu;

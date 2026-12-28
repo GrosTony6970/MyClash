@@ -254,6 +254,10 @@
       "types": "./dist/team-view.d.ts",
       "default": "./dist/team-view.js"
     },
+    "./was-fought": {
+      "types": "./dist/was-fought.d.ts",
+      "default": "./dist/was-fought.js"
+    },
     "./word-keys": {
       "types": "./dist/word-keys.d.ts",
       "default": "./dist/word-keys.js"

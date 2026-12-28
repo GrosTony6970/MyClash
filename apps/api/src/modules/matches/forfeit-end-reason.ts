@@ -1,6 +1,9 @@
 import { BadRequestException } from '@nestjs/common';
 import { isBlackCardReason, isOverrideReason } from '@myclash/rulesets';
 import { MATCH_HELD_BY_FORFEIT_CODE } from '@myclash/types/match-held-by-forfeit';
+import { GIVEN_UP_REASONS as GIVEN_UP } from '@myclash/types/was-fought';
+
+export { wasFought, type EndedBout } from '@myclash/types/was-fought';
 
 /**
  * Map a forfeit reason to the persisted `matches.end_reason` value so the
@@ -34,20 +37,12 @@ export const RECORD_END_REASONS: Record<ReturnType<typeof forfeitEndReason>, tru
 };
 
 /**
- * The end reasons of a bout that somebody gave up, or was put out of. An `override` is a forfeit
- * record too, but it holds the result of a bout that was fought, put by hand. The one list for "a
- * forfeit with no Start was not fought" (team size lock, attended bouts, head-to-head).
+ * The end reasons of a bout that somebody gave up, or was put out of: `@myclash/types/was-fought` owns
+ * the list, since a screen asks it too. Each is a reason `forfeitEndReason` gives, or this fails the typecheck.
  */
-export const GIVEN_UP_REASONS: readonly string[] = ['forfeit', 'black_card'] satisfies Array<
+export const GIVEN_UP_REASONS: readonly string[] = GIVEN_UP satisfies ReadonlyArray<
   ReturnType<typeof forfeitEndReason>
 >;
-
-/** The two columns of a finished bout that say whether it was fought. */
-export type EndedBout = { started_at: string | null; end_reason: string | null };
-
-/** A finished bout was fought, unless it was given up before its Start (ruling 1740). */
-export const wasFought = (bout: EndedBout): boolean =>
-  bout.started_at !== null || !GIVEN_UP_REASONS.includes(bout.end_reason ?? '');
 
 /**
  * Does this bout's ROW say a `match_forfeits` record ended it?
