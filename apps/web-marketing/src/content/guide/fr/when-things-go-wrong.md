@@ -85,12 +85,15 @@ son premier combat.
 
 ## Un arbitre manque
 
-- Changez l'arbitre d'une poule sur **Arbitres**, ou d'un combat dans **Poules**, onglet
+- Le plus rapide : dépliez la ligne de la lice dans **En direct** et cliquez sur **Changer un
+  arbitre**. La liste dit qui est libre. Si les arbitres sont verrouillés, ce bouton les déverrouille,
+  enregistre, les verrouille à nouveau, et ne prévient que les personnes dont le poste a changé.
+- Ou changez l'arbitre d'une poule sur **Arbitres**, ou d'un combat dans **Poules**, onglet
   **Matchs**. _Éditeur_ ou plus.
 - Les règles d'arbitrage s'appliquent toujours. MyClash refuse un arbitre qui arbitrerait son
   propre combat, qui combat ou enseigne à ce moment-là, ou qui est hors de ses disponibilités
   déclarées. Un choix déconseillé demande confirmation.
-- Si les affectations sont verrouillées (« Les affectations d’arbitres sont verrouillées.
+- Sur ces deux pages, si les affectations sont verrouillées (« Les affectations d’arbitres sont verrouillées.
   Déverrouillez-les d’abord sur la page Arbitres. »), cliquez sur **Déverrouiller les
   affectations**, faites le changement, puis **Verrouiller les affectations** : le verrouillage
   prévient les arbitres.

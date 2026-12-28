@@ -6,6 +6,7 @@ import { BoardRowActions } from './BoardRowActions';
 import { BoardRowScorer } from './BoardRowScorer';
 import { BoardRowTimeline } from './BoardRowTimeline';
 import { BoardScorerPicker } from './BoardScorerPicker';
+import { ChangeReferee } from './ChangeReferee';
 import { timingReadout } from '@/lib/live-board/board-timing-labels';
 import type { BoardReferee, BoardRow, LiveBoardAccount } from '@/lib/live-board/types';
 
@@ -40,7 +41,7 @@ export function BoardRowDetail(props: DetailProps) {
   return (
     <div className="mt-2 grid gap-4 rounded-md border border-border bg-surface p-3 text-sm md:grid-cols-3">
       <BoutSection row={row} nowMs={nowMs} t={t} />
-      <RefereeSection row={row} t={t} />
+      <RefereeSection {...props} />
       <ScorerSection {...props} />
       {cm && (
         <section className="flex flex-col gap-1 md:col-span-3">
@@ -133,8 +134,9 @@ function BoutSection({ row, nowMs, t }: { row: BoardRow; nowMs: number; t: T }) 
 }
 
 /** Who is officiating, and what this piste runs next. */
-function RefereeSection({ row, t }: { row: BoardRow; t: T }) {
-  const referees = row.currentMatch?.referees ?? [];
+function RefereeSection({ row, slug, eventId, readOnly, onBoutChanged, t }: DetailProps) {
+  const cm = row.currentMatch;
+  const referees = cm?.referees ?? [];
   return (
     <section className="flex flex-col gap-1">
       <h3 className="text-xs uppercase text-muted">{t('organizer.live.detail.referees')}</h3>
@@ -146,6 +148,16 @@ function RefereeSection({ row, t }: { row: BoardRow; t: T }) {
         </ul>
       ) : (
         <p className="text-muted">{t('organizer.live.detail.noReferees')}</p>
+      )}
+      {cm && (
+        <ChangeReferee
+          key={cm.id}
+          matchId={cm.id}
+          slug={slug}
+          eventId={eventId}
+          readOnly={readOnly}
+          onChanged={onBoutChanged}
+        />
       )}
       {row.queue.length > 0 && (
         <>

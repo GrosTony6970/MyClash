@@ -4036,6 +4036,21 @@ export const organizer = {
       printColSlots: 'Places',
     },
   },
+  changeReferee: {
+    button: 'Changer un arbitre',
+    title: 'Arbitres · {unit}',
+    noCrew: 'Le tableau des arbitres ne contient pas encore ce combat.',
+    locked:
+      'Les arbitres sont verrouillés. Votre changement les déverrouille, est enregistré, puis les verrouille à nouveau. Seules les personnes dont le poste change sont prévenues.',
+    empty: 'Personne',
+    replace: 'Remplacer',
+    choose: 'Choisir',
+    allStarted: 'Tous les combats ont commencé : leurs arbitres restent.',
+    stillUnlocked:
+      "Les arbitres sont maintenant déverrouillés, et personne n'a été prévenu : un poste enfreint une règle, ou le verrouillage n'a pas répondu. Verrouillez-les à nouveau depuis la page Arbitres.",
+    notTold: "{count} arbitre(s) n'ont pas pu être prévenus.",
+    openReferees: 'Ouvrir Arbitres',
+  },
   notHere: {
     button: 'Combattant absent',
     title: 'Combattant absent · {bout}',

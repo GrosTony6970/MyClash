@@ -4085,6 +4085,21 @@ export const organizer = {
       printColSlots: 'Slots',
     },
   },
+  changeReferee: {
+    button: 'Change a referee',
+    title: 'Referees · {unit}',
+    noCrew: 'The referee board does not hold this bout yet.',
+    locked:
+      'The referees are locked. Your change unlocks them, is saved, and locks them again. Only the people whose duty changes are told.',
+    empty: 'Nobody',
+    replace: 'Replace',
+    choose: 'Choose',
+    allStarted: 'Every bout has started: its referees stay.',
+    stillUnlocked:
+      'The referees are now unlocked, and nobody was told: a duty breaks a rule, or the lock did not answer. Lock them again from the Referees page.',
+    notTold: '{count} referee(s) could not be told.',
+    openReferees: 'Open Referees',
+  },
   notHere: {
     button: 'Fighter not here',
     title: 'Fighter not here · {bout}',

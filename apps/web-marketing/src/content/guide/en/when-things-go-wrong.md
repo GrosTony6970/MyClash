@@ -77,12 +77,15 @@ their first bout.
 
 ## A referee is missing
 
-- Change the referee of a pool on **Referees**, or of one bout in **Pools**, tab **Matches**.
+- Fastest: open the piste's row in **Live** and press **Change a referee**. The list says who is free
+  now. If the referees are locked, it unlocks them, saves, locks again, and tells only the people
+  whose duty changed.
+- Or change the referee of a pool on **Referees**, or of one bout in **Pools**, tab **Matches**.
   _Editor_ or above.
 - The referee rules still apply. MyClash refuses a referee who would referee their own bout, who
   fights or teaches at that time, or who is outside their declared availability. A discouraged
   choice asks you to confirm.
-- If the assignments are locked ("Referee assignments are locked. Unlock them on the Referees page
+- On those two pages, if the assignments are locked ("Referee assignments are locked. Unlock them on the Referees page
   first."), click **Unlock assignments**, make the change, then **Lock assignments**: locking
   notifies the referees.
 

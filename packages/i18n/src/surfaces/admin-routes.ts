@@ -137,7 +137,7 @@ export const ADMIN_ROUTE_WORDS: Readonly<Record<string, string>> = {
   '/org/[slug]/events/[eventId]/hema-ratings':
     'admin.common admin.shell admin.workspaceSwitcher organizer.archive organizer.clockReport organizer.debrief organizer.deletionRequest organizer.eventHub organizer.events organizer.fieldNames organizer.hemaRatings organizer.printPack organizer.shell organizer.startOfDay',
   '/org/[slug]/events/[eventId]/live':
-    'admin.common admin.shell admin.workspaceSwitcher organizer.archive organizer.clockReport organizer.debrief organizer.deletionRequest organizer.eventHub organizer.events organizer.fieldNames organizer.live organizer.matchDetail organizer.notHere organizer.printPack organizer.shell organizer.startOfDay',
+    'admin.common admin.shell admin.workspaceSwitcher organizer.archive organizer.changeReferee organizer.clockReport organizer.debrief organizer.deletionRequest organizer.eventCompensation organizer.eventHub organizer.events organizer.fieldNames organizer.live organizer.matchDetail organizer.notHere organizer.poolsPage organizer.printPack organizer.refereeBoard organizer.refereesPage organizer.shell organizer.startOfDay',
   '/org/[slug]/events/[eventId]/matches/[matchId]':
     'admin.auditLog admin.common admin.shell admin.workspaceSwitcher organizer.archive organizer.bracketPage organizer.clockReport organizer.debrief organizer.deletionRequest organizer.eventHub organizer.events organizer.fieldNames organizer.matchDetail organizer.notHere organizer.printPack organizer.refereeBoard organizer.refereesPage organizer.schedulePage organizer.shell organizer.startOfDay',
   '/org/[slug]/events/[eventId]/notifications':
