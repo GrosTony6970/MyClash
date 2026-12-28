@@ -40,7 +40,10 @@ const text = () => document.body.textContent ?? '';
 const row = (name: string) => document.querySelector(`[data-lice-name="${name}"]`)!;
 
 let page: OpenedPage;
-afterEach(() => page.unmount());
+afterEach(() => {
+  page.unmount();
+  vi.useRealTimers();
+});
 
 describe('the Live board says how late each piste is', () => {
   it('from the first minute, in amber past five, with or without a scorekeeper', async () => {
@@ -71,6 +74,8 @@ describe('the Live board says how late each piste is', () => {
 
 describe('the Live board that the server stopped feeding', () => {
   it('says when it was read, and says it out loud after two failed reads', async () => {
+    // The poll's clock alone is false: the page settles on real time.
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     let down = false;
     page = await openEventPage(<LiveBoard slug="club" eventId="ev1" />, {
       ...EVENT,
@@ -84,11 +89,14 @@ describe('the Live board that the server stopped feeding', () => {
         : others(url, init),
     );
     down = true;
-    const wait = () => act(async () => void (await new Promise((r) => setTimeout(r, 7_100))));
+    const wait = async () => {
+      act(() => void vi.advanceTimersByTime(7_000));
+      await page.settle();
+    };
     await wait();
     expect(text()).not.toContain('has not changed since');
     await wait();
     expect(text()).toContain('has not changed since');
     expect(document.querySelector('[data-testid="live-row"]')).not.toBeNull();
-  }, 20_000);
+  });
 });

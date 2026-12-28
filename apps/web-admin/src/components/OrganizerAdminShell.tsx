@@ -201,15 +201,8 @@ export function OrganizerAdminShell({ children }: { children: ReactNode }) {
     const shown = applyMemberRole(teamed, profiled.orgItems, memberRole);
     const overviewOpens =
       memberRole === null || roleAtLeast(memberRole, EVENT_NAV_OVERVIEW.minRole);
+    // The Event first (UX U45): under the club's entries, its menu began below the fold of a laptop.
     return [
-      {
-        key: 'org' as const,
-        title: t('organizer.shell.organizationSection'),
-        items: shown.orgItems.map((item) => ({
-          ...item,
-          href: joinPath(orgBase, item.href),
-        })),
-      },
       ...(selectedEventId
         ? [
             {
@@ -236,6 +229,14 @@ export function OrganizerAdminShell({ children }: { children: ReactNode }) {
             },
           ]
         : []),
+      {
+        key: 'org' as const,
+        title: t('organizer.shell.organizationSection'),
+        items: shown.orgItems.map((item) => ({
+          ...item,
+          href: joinPath(orgBase, item.href),
+        })),
+      },
     ];
   }, [eventBase, selectedEventId, orgBase, menuProfile, memberRole, hasTeams, phaseUses, t]);
 

@@ -9,7 +9,6 @@ import {
   EVENT_NAV_GROUPS,
   EVENT_NAV_OVERVIEW,
   shownIn,
-  WORKSHOPS_MOVES,
   isGroupOpen,
   nextGroupState,
   parseGroupState,
@@ -58,7 +57,7 @@ describe('event nav taxonomy', () => {
     ...EVENT_NAV_GROUPS.flatMap((g) => g.items.map((i) => i.href)),
   ];
 
-  it('covers exactly the 28 expected routes', () => {
+  it('covers exactly the 29 expected routes', () => {
     const expected = [
       '',
       'persons',
@@ -81,6 +80,7 @@ describe('event nav taxonomy', () => {
       'debrief',
       'workshops',
       'penalties',
+      'print',
       'compensation',
       'notifications',
       'photos',
@@ -90,6 +90,15 @@ describe('event nav taxonomy', () => {
       'chat',
     ];
     expect([...flatHrefs].sort()).toEqual([...expected].sort());
+  });
+
+  it('follows the work: prepare, the day, the results (UX U25)', () => {
+    expect(EVENT_NAV_GROUPS.map((g) => g.key)).toEqual(['prepare', 'day', 'results', 'admin']);
+    const [prepare, day, results] = EVENT_NAV_GROUPS.map((g) => g.items.map((i) => i.href));
+    expect(prepare![0]).toBe('tournaments');
+    expect(prepare!.at(-1)).toBe('print');
+    expect(day!.slice(0, 2)).toEqual(['day', 'live']);
+    expect(results![0]).toBe('finalranking');
   });
 
   it('has no duplicate hrefs', () => {
@@ -137,10 +146,9 @@ describe('the Workshops-only sidebar', () => {
     ]);
   });
 
-  it('keeps exactly these event entries, Schedule after Workshops, and no Competition group', () => {
+  it('keeps exactly these event entries, Schedule after Workshops, and no empty group', () => {
     expect(layout(workshops.groups)).toEqual([
-      ['people', ['persons', 'clubs', 'staff']],
-      ['programme', ['workshops', 'schedule']],
+      ['prepare', ['persons', 'clubs', 'workshops', 'schedule', 'staff']],
       ['admin', ['notifications', 'photos', 'theme', 'archive', 'ai-assistant', 'chat']],
     ]);
   });
@@ -148,15 +156,6 @@ describe('the Workshops-only sidebar', () => {
   it('shows Schedule once', () => {
     const hrefs = workshops.groups.flatMap((g) => g.items.map((i) => i.href));
     expect(hrefs.filter((h) => h === 'schedule')).toHaveLength(1);
-  });
-
-  it('moves only entries that exist, into groups that exist', () => {
-    const hrefs = EVENT_NAV_GROUPS.flatMap((g) => g.items.map((i) => i.href));
-    const keys = EVENT_NAV_GROUPS.map((g) => g.key);
-    for (const [href, groupKey] of WORKSHOPS_MOVES) {
-      expect(hrefs, href).toContain(href);
-      expect(keys, groupKey).toContain(groupKey);
-    }
   });
 
   it('hides an entry built inline only when Workshops only is picked and the entry says so', () => {
@@ -175,23 +174,21 @@ describe('the Workshops-only sidebar', () => {
 });
 
 /**
- * Team Tournaments, slice 1b-1: "Teams" sits in People beside Persons and Clubs, and shows only for
- * an Event with a team Tournament (`hasTeamTournament` on the club's Event list). The Armoury (its
- * calls, spec "An Armoury call") follows Teams, under the same rule.
+ * Team Tournaments, slice 1b-1: "Teams" sits beside Persons and Clubs, and shows only for an Event
+ * with a team Tournament (`hasTeamTournament` on the club's Event list). The Armoury (its calls, spec
+ * "An Armoury call") sits in Event day, under the same rule.
  */
 describe('applyTeamTournaments', () => {
-  const people = (groups: readonly { key: string; items: readonly { href: string }[] }[]) =>
-    groups.find((g) => g.key === 'people')?.items.map((i) => i.href);
-
-  it('shows Teams and the Armoury beside Persons and Clubs for an Event with a team Tournament', () => {
+  it('shows Teams beside Persons and Clubs, and the Armoury, for an Event with a team Tournament', () => {
     const shown = applyTeamTournaments(EVENT_NAV_GROUPS, true);
     expect(shown).toBe(EVENT_NAV_GROUPS);
-    expect(people(shown)).toEqual(['persons', 'clubs', 'teams', 'armoury', 'referees', 'staff']);
+    const hrefs = shown.map((g) => g.items.map((i) => i.href).join(' '));
+    expect(hrefs[0]).toContain('persons clubs teams');
+    expect(hrefs[1]).toContain('armoury');
   });
 
   it('hides Teams and the Armoury, and only them, for an Event without one', () => {
     const shown = applyTeamTournaments(EVENT_NAV_GROUPS, false);
-    expect(people(shown)).toEqual(['persons', 'clubs', 'referees', 'staff']);
     const all = EVENT_NAV_GROUPS.flatMap((g) => g.items.map((i) => i.href));
     const kept = shown.flatMap((g) => g.items.map((i) => i.href));
     expect(all.filter((href) => !kept.includes(href))).toEqual(['teams', 'armoury']);

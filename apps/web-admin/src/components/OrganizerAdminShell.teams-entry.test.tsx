@@ -92,6 +92,13 @@ describe('the Teams entry of the organiser sidebar', () => {
     expect(hrefs).toContain('/org/club/events/ev1/persons');
   });
 
+  it('comes with the Event’s menu, above the club’s (UX U45)', async () => {
+    const hrefs = await openShell(false);
+    const at = (href: string) => hrefs.indexOf(href);
+    expect(at('/org/club/events/ev1/live')).toBeGreaterThan(-1);
+    expect(at('/org/club/events/ev1/live')).toBeLessThan(at('/org/club/venues'));
+  });
+
   it('is not there for an Event without one', async () => {
     const hrefs = await openShell(false);
     expect(hrefs).not.toContain(TEAMS);
