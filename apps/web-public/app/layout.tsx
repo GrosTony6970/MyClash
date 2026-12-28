@@ -88,12 +88,12 @@ export default async function RootLayout({
           <FinishSignOut>
             <ToastProvider>
               <RuntimeBanner />
+              <SimulatedTimeBadge />
               <LegalUpdateBanner />
               <MaybeSiteHeader />
               <KeptPageBanner />
               {children}
               <AppLegalFooter placement="page" />
-              <SimulatedTimeBadge />
             </ToastProvider>
           </FinishSignOut>
         </I18nProvider>

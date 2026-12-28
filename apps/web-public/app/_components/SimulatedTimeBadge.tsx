@@ -12,5 +12,7 @@ import { getPublicApiUrl } from '@/lib/api-url';
  */
 export function SimulatedTimeBadge() {
   const { t, locale } = useI18n();
-  return <Badge apiUrl={getPublicApiUrl()} t={t} bcp47Locale={localeToBcp47(locale)} />;
+  return (
+    <Badge apiUrl={getPublicApiUrl()} t={t} bcp47Locale={localeToBcp47(locale)} placement="line" />
+  );
 }
