@@ -1,3 +1,4 @@
+import { boundedCall } from '../../common/bounded-call';
 import { reportDatabaseFault } from '../../common/database-failed';
 import { eventOpenWindow } from '../../common/event-open-window';
 import { isOver } from '../../common/live-status';
@@ -6,12 +7,16 @@ import { isReady, type RecapPart } from '../recap/recap-parts';
 import type { RecapPartsService } from '../recap/recap-parts.service';
 import type { MyEvent } from './me-events.service';
 
+/** The list waits this long for the recap's part of it, and no longer. */
+const RECAP_WAIT_MS = 3_000;
+
 /**
  * "Is her recap there?" for each listed Event (ruling 1907), for the Recap tab and the banner. Only an Event
  * whose first day has come is asked: before it, nobody did anything.
  *
  * The sidebar and each page of the personal space read this list, so a recap that cannot be read never fails
  * it: the fault is reported and no Event has a recap this time. A missing tab is better than an empty space.
+ * One that hangs is the same after three seconds; its late answer still fills the memory of `partsOfUser`.
  */
 export async function withRecapReady<E extends MyEvent>(
   parts: RecapPartsService,
@@ -33,7 +38,11 @@ export async function withRecapReady<E extends MyEvent>(
   }));
   let read = new Map<string, RecapPart>();
   try {
-    read = await parts.partsOfUser(userId, asked, now);
+    read = await boundedCall(
+      () => parts.partsOfUser(userId, asked, now),
+      RECAP_WAIT_MS,
+      (ms) => `no answer in ${ms} ms`,
+    );
   } catch (error) {
     reportDatabaseFault(`whether a recap is ready (${logReason(error)})`, {}, 'me/events');
   }

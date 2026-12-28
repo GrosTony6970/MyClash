@@ -101,6 +101,72 @@ describe('withRecapReady', () => {
     expect(await ask()).toEqual({ [OPEN]: true });
   });
 
+  describe('a read that hangs', () => {
+    /** The database answers the seeded rows when `answer` is called, and not before. */
+    function hanging() {
+      const { db, ask, costOf } = world();
+      const from = db.from.getMockImplementation()!;
+      let answer = (): void => undefined;
+      const held = new Promise<void>((resolve) => (answer = resolve));
+      db.from.mockImplementation((table) => {
+        const chain = from(table);
+        const { then } = chain;
+        chain.then = ((resolve, reject) =>
+          held.then(() => then.call(chain, resolve, reject))) as typeof chain.then;
+        return chain;
+      });
+      return { ask, costOf, answer: () => answer() };
+    }
+
+    it('is waited for three seconds: then the list answers false, and it is reported once', async () => {
+      const { ask } = hanging();
+      const settled = vi.fn();
+      const list = ask().then(settled);
+      await vi.advanceTimersByTimeAsync(2_999);
+      expect(settled).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      await list;
+      expect(settled).toHaveBeenCalledWith({ [OPEN]: false });
+      expect(reported).toHaveBeenCalledTimes(1);
+      const [error, context] = reported.mock.calls[0] as [Error, unknown];
+      expect(error.message).toContain('whether a recap is ready (BoundedCallTimeout)');
+      expect(context).toEqual({ door: 'me/events' });
+    });
+
+    it('its late answer is kept: the next page has the tab, and asks nothing', async () => {
+      const { ask, costOf, answer } = hanging();
+      const list = ask();
+      await vi.advanceTimersByTimeAsync(3_000);
+      expect(await list).toEqual({ [OPEN]: false });
+      answer();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(await costOf(async () => expect(await ask()).toEqual({ [OPEN]: true }))).toBe(0);
+    });
+
+    it('its late failure reaches nobody', async () => {
+      const unhandled = vi.fn();
+      process.on('unhandledRejection', unhandled);
+      let fail = (_: Error): void => undefined;
+      const parts = { partsOfUser: () => new Promise((_, reject) => (fail = reject)) };
+      const list = withRecapReady(parts as never, [listed(eventRow())], 'u-lea', EVENING);
+      await vi.advanceTimersByTimeAsync(3_000);
+      expect((await list)[0]?.recapReady).toBe(false);
+      fail(new Error('lost, long after'));
+      vi.useRealTimers();
+      // Node tells of an unhandled rejection after the turn it was made in.
+      await new Promise((done) => setTimeout(done, 5));
+      process.off('unhandledRejection', unhandled);
+      expect(unhandled).not.toHaveBeenCalled();
+      expect(reported).toHaveBeenCalledTimes(1);
+    });
+
+    it('an answer in time leaves no timer behind', async () => {
+      const { ask } = world();
+      expect(await ask()).toEqual({ [OPEN]: true });
+      expect(vi.getTimerCount()).toBe(0);
+    });
+  });
+
   it('an Event is asked from 00:00 of its first day, on its own clock', async () => {
     const { db, ask, askedEvents } = world([eventRow({ timezone: 'America/New_York' })]);
     expect(await ask(new Date('2026-12-26T04:59:00Z'))).toEqual({ [OPEN]: false });
