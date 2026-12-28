@@ -1,3 +1,4 @@
+import { bracketToken, roundCodeShapeFromConfig } from '@myclash/types';
 import { resolveDurationMs } from './referee-duration';
 import { DEFAULT_SIDE_COLORS, type SideColors } from '../events/side-colors';
 
@@ -19,13 +20,26 @@ export interface RefereeAssignmentInput {
   // Phase/round metadata used to break refereed matches down by type
   // (Pool vs bracket tier) in the referee profile tree. poolNumber is
   // 1-indexed; bracketRound is bracket_slots.round (0 = play-in);
-  // bracketSize is the phase's bracket size (for the round-tier label).
+  // roundToken is the round's name (`bracketToken`: SF, GF, LB2).
   phaseType?: string | null;
   poolNumber?: number | null;
   /** The pool round of a Pool bout (1 to 3); null for any other bout. */
   poolRound?: number | null;
   bracketRound?: number | null;
-  bracketSize?: number | null;
+  roundToken?: string | null;
+}
+
+/** The round of a bracket bout and its name, from its slot and its phase's `config_json`. */
+export function bracketRoundOf(
+  slot: Record<string, unknown> | null,
+  config: Record<string, unknown> | null,
+): Pick<RefereeAssignmentInput, 'bracketRound' | 'roundToken'> {
+  const round = slot?.['round'];
+  const size = config?.['bracketSize'] ?? config?.['mainBracketSize'];
+  const bracketRound = typeof round === 'number' ? round : null;
+  const bracketSize = typeof size === 'number' ? size : null;
+  const shape = roundCodeShapeFromConfig(config);
+  return { bracketRound, roundToken: bracketToken({ bracketRound, bracketSize, ...shape }) };
 }
 
 export interface RefereeMatchDurationInput {
@@ -126,7 +140,7 @@ export interface RefereeHistoryEntry extends DuelBoard<number | null> {
   /** The pool round of a Pool bout (1 to 3), so the history tree groups them by round. */
   poolRound: number | null;
   bracketRound: number | null;
-  bracketSize: number | null;
+  roundToken: string | null;
   /** Cards issued in this match, counted only when the ref was declarant
    *  (mirrors the top-level `cards` semantics) — lets the FE sum cards per
    *  event when the stat panel is scoped to a single event. */
@@ -257,7 +271,7 @@ export function buildRefereeStats(input: RefereeStatsInput): RefereeStats {
               poolNumber: assignment.poolNumber ?? null,
               poolRound: assignment.poolRound ?? null,
               bracketRound: assignment.bracketRound ?? null,
-              bracketSize: assignment.bracketSize ?? null,
+              roundToken: assignment.roundToken ?? null,
               cards: cardsByMatch.get(assignment.matchId) ?? { yellow: 0, red: 0, black: 0 },
               protests: protestsByMatch.get(assignment.matchId) ?? 0,
               coReferees: buildCoReferees(assignmentsByMatch.get(assignment.matchId) ?? [], input),

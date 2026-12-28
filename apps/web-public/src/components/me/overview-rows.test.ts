@@ -19,7 +19,7 @@ const ref = (over: Partial<MyEventRefereeOf> = {}): MyEventRefereeOf => ({
   liceName: over.liceName ?? null,
   venueName: over.venueName ?? null,
   matchKind: over.matchKind ?? null,
-  roundOfCount: over.roundOfCount ?? null,
+  roundToken: over.roundToken ?? null,
   swissRound: over.swissRound ?? null,
   bracketSlotId: over.bracketSlotId ?? null,
   startsAt: over.startsAt ?? null,

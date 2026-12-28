@@ -134,7 +134,7 @@ export function ScheduleView({
     m.poolName ? poolNameWithTier(m.poolName, m.poolTier, t) : null;
 
   const refereePhaseLabel = (r: RefereeAggregate): string | null => {
-    const kind = matchKindLabel(t, r.matchKind, r.roundOfCount, r.swissRound);
+    const kind = matchKindLabel(t, r);
     // Pool phase: `poolName` already reads "Pool N", so drop the redundant "Pool"
     // kind; bracket phases keep their distinct kind label ("Final", "Round of 16").
     return r.matchKind === 'pool' ? (r.poolName ?? kind) : (kind ?? r.poolName);

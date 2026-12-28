@@ -19,7 +19,7 @@ import type { PersonSchedule } from './types';
 
 type Duty = Pick<
   PersonSchedule['refereeSlots'][number],
-  'roundCode' | 'poolName' | 'tournamentName' | 'matchKind' | 'roundOfCount' | 'swissRound'
+  'roundCode' | 'poolName' | 'tournamentName' | 'matchKind' | 'roundToken' | 'swissRound'
 >;
 
 /**
@@ -31,7 +31,7 @@ type Duty = Pick<
  */
 function dutyLabel(t: Translator, c: Duty): string {
   const inPool = c.matchKind === 'pool' || (c.matchKind == null && c.poolName !== null);
-  const what = inPool ? c.poolName : matchKindLabel(t, c.matchKind, c.roundOfCount, c.swissRound);
+  const what = inPool ? c.poolName : matchKindLabel(t, c);
   return [what || c.roundCode, c.tournamentName].filter(Boolean).join(' · ');
 }
 

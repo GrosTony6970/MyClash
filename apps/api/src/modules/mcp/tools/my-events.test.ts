@@ -66,7 +66,7 @@ const entry = {
       liceName: 'Lice A',
       venueName: 'Hall',
       matchKind: 'pool',
-      roundOfCount: null,
+      roundToken: null,
       swissRound: null,
       bracketSlotId: U(5),
       startsAt: '2026-03-14T09:00:00Z',

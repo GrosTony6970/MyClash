@@ -71,7 +71,7 @@ const READER = { userId: 'user-1', staff: null };
 // The visibility read (ruling 164): both published, so nobody is asked for membership.
 const VISIBLE_EVENTS = ['e-1', 'e-2'].map((id) => ({ ...EVENT, id, organization_id: 'org-1' }));
 
-function buildService(assignments: unknown, matches: unknown[] = []) {
+function buildService(assignments: unknown, matches: unknown[] = [], slots: unknown[] = []) {
   const chains = new Map<string, Chain>();
   const supabase = {
     service: {
@@ -85,7 +85,7 @@ function buildService(assignments: unknown, matches: unknown[] = []) {
                 ? q({ data: matches, error: null })
                 : table === 'events'
                   ? q({ data: VISIBLE_EVENTS, error: null })
-                  : q({ data: [], error: null });
+                  : q({ data: table === 'bracket_slots' ? slots : [], error: null });
         if (!chains.has(table)) chains.set(table, chain);
         return chain;
       }),
@@ -230,6 +230,37 @@ describe('MeEventsService.listMyEvents — referee duty times and order', () => 
     const lookup = chains.get('matches');
     expect(lookup?.select).toHaveBeenCalledWith('id, swiss_rounds(round_number)');
     expect(lookup?.in).toHaveBeenCalledWith('id', ['m-sw']);
+  });
+
+  // The final of the winners bracket read "Final", and the grand final had no name.
+  it('names the round of a double elimination by its section', async () => {
+    windowsAre({});
+    const duty = (id: string, slot: string) => ({
+      ...ASSIGNMENT(id, { matchId: `m-${id}` }),
+      matches: {
+        bracket_slot_id: slot,
+        pools: null,
+        phases: {
+          type: 'double_elim',
+          config_json: { bracketSize: 8, wbRounds: 3, lbRounds: 4 },
+          tournaments: { name: 'Open' },
+        },
+        lices: null,
+      },
+    });
+    const { service } = buildService(
+      rows([duty('winners', 's-3'), duty('grand', 's-8')]),
+      [],
+      [
+        { id: 's-3', round: 3 },
+        { id: 's-8', round: 8 },
+      ],
+    );
+    const [event] = await service.listMyEvents(READER);
+    expect(event!.refereeOf.map((r) => [r.id, r.matchKind, r.roundToken])).toEqual([
+      ['winners', 'bracket', 'WBF'],
+      ['grand', 'bracket', 'GF'],
+    ]);
   });
 
   // Ruling 461: an unread duty list used to leave her Events out with a warning; a list one read

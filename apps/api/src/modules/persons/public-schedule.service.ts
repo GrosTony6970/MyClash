@@ -139,10 +139,10 @@ export interface RefereeSlot {
   tournamentName: string | null;
   tournamentSlug: string | null;
   liceName: string | null;
-  /** 'pool' | 'play_in' | 'final' | 'semi_final' | 'quarter_final' | 'round_of' | 'swiss' | null */
+  /** 'pool' | 'bracket' | 'swiss' | null */
   matchKind: string | null;
-  /** fighter count for matchKind === 'round_of' (e.g. 16) */
-  roundOfCount: number | null;
+  /** Which round, for matchKind === 'bracket': `SF`, `GF`, `LB2` (`roundTokenLabel`). */
+  roundToken: string | null;
   /** Which Swiss round, for matchKind === 'swiss'. Null otherwise. Without it
    *  every Swiss duty of a tournament collapses into one card. */
   swissRound: number | null;
@@ -603,17 +603,17 @@ export class PublicScheduleService {
 
     type PhaseEmbed = {
       type?: string | null;
-      config_json?: { bracketSize?: number } | null;
+      config_json?: Record<string, unknown> | null;
       tournaments: { name?: string; slug?: string; status?: string } | null;
     } | null;
 
-    // Carry phaseType/bracketSize alongside each slot for the match-kind derivation
+    // Carry phaseType/phaseConfig alongside each slot for the match-kind derivation
     // below; they're stripped from the returned RefereeSlot.
     // `duty` is the row's OWN scope, not the merged pool below: a Match-scoped
     // duty whose Match sits in a Pool covers that Match, not the Pool.
     type RawSlot = RefereeSlot & {
       phaseType: string | null;
-      bracketSize: number | null;
+      phaseConfig: Record<string, unknown> | null;
       duty: { matchId: string | null; poolId: string | null };
     };
     const raw: RawSlot[] = (data as Array<Record<string, unknown>>).flatMap((a) => {
@@ -651,14 +651,14 @@ export class PublicScheduleService {
         tournamentSlug: phase?.tournaments?.slug ?? null,
         liceName: lice?.name ?? null,
         matchKind: null,
-        roundOfCount: null,
+        roundToken: null,
         swissRound: null,
         bracketSlotId: (match?.['bracket_slot_id'] as string | null) ?? null,
         skillName: null,
         skillColor: null,
         poolMatchCount: null,
         phaseType: (phase?.type as string | null) ?? null,
-        bracketSize: phase?.config_json?.bracketSize ?? null,
+        phaseConfig: phase?.config_json ?? null,
         duty: {
           matchId: (a['match_id'] as string | null) ?? null,
           poolId: (a['pool_id'] as string | null) ?? null,
@@ -685,14 +685,14 @@ export class PublicScheduleService {
     ]);
     for (const s of raw) {
       const round = s.bracketSlotId ? (roundBySlot.get(s.bracketSlotId) ?? null) : null;
-      const { kind, roundOfCount, swissRound } = computeMatchKind(
+      const { kind, roundToken, swissRound } = computeMatchKind(
         s.phaseType,
         round,
-        s.bracketSize,
+        s.phaseConfig,
         s.matchId ? (swissRoundByMatch.get(s.matchId) ?? null) : null,
       );
       s.matchKind = kind;
-      s.roundOfCount = roundOfCount;
+      s.roundToken = roundToken;
       s.swissRound = swissRound;
     }
 
@@ -773,7 +773,7 @@ export class PublicScheduleService {
       tournamentSlug: s.tournamentSlug,
       liceName: s.liceName,
       matchKind: s.matchKind,
-      roundOfCount: s.roundOfCount,
+      roundToken: s.roundToken,
       swissRound: s.swissRound,
       bracketSlotId: s.bracketSlotId,
       skillName: s.skillName,

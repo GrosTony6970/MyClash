@@ -140,7 +140,7 @@ function slot(over: Partial<RefereeSlot>): RefereeSlot {
     tournamentSlug: 'lsw',
     liceName: null,
     matchKind: null,
-    roundOfCount: null,
+    roundToken: null,
     swissRound: null,
     bracketSlotId: null,
     skillName: 'Director',
@@ -172,17 +172,17 @@ describe('refereeAssignmentKey', () => {
   it('groups bracket matches by tier, separating rounds', () => {
     const r16 = slot({
       matchId: '1',
-      matchKind: 'round_of',
-      roundOfCount: 16,
+      matchKind: 'bracket',
+      roundToken: 'R16',
       bracketSlotId: 's1',
     });
     const r16b = slot({
       matchId: '2',
-      matchKind: 'round_of',
-      roundOfCount: 16,
+      matchKind: 'bracket',
+      roundToken: 'R16',
       bracketSlotId: 's2',
     });
-    const qf = slot({ matchId: '3', matchKind: 'quarter_final', bracketSlotId: 's3' });
+    const qf = slot({ matchId: '3', matchKind: 'bracket', roundToken: 'QF', bracketSlotId: 's3' });
     expect(refereeAssignmentKey(r16)).toBe(refereeAssignmentKey(r16b));
     expect(refereeAssignmentKey(r16)).not.toBe(refereeAssignmentKey(qf));
   });
@@ -286,7 +286,7 @@ describe('aggregateReferee', () => {
     const slots = [
       slot({ matchId: '1', matchKind: 'pool', poolId: 'p1' }),
       slot({ matchId: '2', matchKind: 'pool', poolId: 'p2' }),
-      slot({ matchId: '3', matchKind: 'final', bracketSlotId: 's1' }),
+      slot({ matchId: '3', matchKind: 'bracket', roundToken: 'F', bracketSlotId: 's1' }),
     ];
     expect(aggregateReferee(slots)).toHaveLength(3);
   });

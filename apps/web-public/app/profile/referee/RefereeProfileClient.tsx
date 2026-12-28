@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { fetchRenewingLogin } from '@myclash/api-client';
-import { Card, SkillBadge, sideColorsForTokens } from '@myclash/ui';
+import { Card, SkillBadge, roundLabel, sideColorsForTokens } from '@myclash/ui';
 import { useI18n } from '@myclash/next-i18n/client';
 import { knownBoardOf } from '@myclash/types/screen-board';
 import {
@@ -56,8 +56,7 @@ function formatHoursMinutes(ms: number, t: TFn) {
   return `${hours}h ${minutes}m`;
 }
 
-/** Localized label for a tier key. Named bracket tiers resolve to i18n; any
- *  uncommon raw bracket code (e.g. R128, B2) shows as-is. */
+/** Localized label for a tier key. A bracket round not named here is named as everywhere (`roundLabel`). */
 function tierLabel(key: string, t: TFn): string {
   const round = poolRoundOfTier(key);
   if (round !== null) return t('publicApp.fighterProfile.tierPoolRound', { round });
@@ -81,9 +80,12 @@ function tierLabel(key: string, t: TFn): string {
     case 'other':
       return t('common.unknown');
     default:
-      return key;
+      return roundLabel(key, t) ?? key;
   }
 }
+
+/** The rounds that decide a Tournament: the final, or the grand final and its reset. */
+const FINALS = new Set(['F', 'GF', 'GFR']);
 
 export function RefereeProfileClient({ apiUrl }: { apiUrl: string }) {
   const { t } = useI18n();
@@ -148,7 +150,7 @@ export function RefereeProfileClient({ apiUrl }: { apiUrl: string }) {
       const tier = roundTier(entry);
       if (isPoolTier(tier.key)) poolMatches.add(entry.matchId);
       else bracketMatches.add(entry.matchId);
-      if (tier.key === 'F') finalMatches.add(entry.matchId);
+      if (FINALS.has(tier.key)) finalMatches.add(entry.matchId);
 
       const year = entry.scheduledAt?.slice(0, 4);
       if (year && (earliestYear === null || year < earliestYear)) earliestYear = year;

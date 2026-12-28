@@ -127,10 +127,10 @@ export interface MyEventRefereeOf {
   skillColor: string | null;
   liceName: string | null;
   venueName: string | null;
-  /** 'pool' | 'play_in' | 'final' | 'semi_final' | 'quarter_final' | 'round_of' | 'swiss' | null */
+  /** 'pool' | 'bracket' | 'swiss' | null */
   matchKind: string | null;
-  /** fighter count for matchKind === 'round_of' (e.g. 16) */
-  roundOfCount: number | null;
+  /** Which round, for matchKind === 'bracket': `SF`, `GF`, `LB2` (`roundTokenLabel`). */
+  roundToken: string | null;
   /** Which Swiss round, for matchKind === 'swiss'. Null otherwise. */
   swissRound: number | null;
   /** Bracket slot id for match-scoped assignments (null for pool/lice/swiss).
@@ -515,7 +515,7 @@ export class MeEventsService {
         liceName: a.liceName,
         venueName: a.venueName,
         matchKind: a.matchKind,
-        roundOfCount: a.roundOfCount,
+        roundToken: a.roundToken,
         swissRound: a.swissRound,
         bracketSlotId: a.bracketSlotId,
         startsAt: a.startsAt,
@@ -771,7 +771,6 @@ export class MeEventsService {
       const venue = lice ? one(lice['venues']) : null;
       const phase = one(pool?.['phases']) ?? one(matchPool?.['phases']) ?? one(match?.['phases']);
       const phaseType = (phase?.['type'] as string | undefined) ?? null;
-      const config = (phase?.['config_json'] as { bracketSize?: number } | null) ?? null;
       const tournament = one(phase?.['tournaments']);
       return {
         id: String(r['id'] ?? ''),
@@ -789,13 +788,13 @@ export class MeEventsService {
         liceName: (lice?.['name'] as string | undefined) ?? null,
         venueName: (venue?.['name'] as string | undefined) ?? null,
         phaseType,
-        bracketSize: config?.bracketSize ?? null,
+        phaseConfig: (phase?.['config_json'] as Row | null) ?? null,
         bracketSlotId: (match?.['bracket_slot_id'] as string | null) ?? null,
         // The row's own `match_id`: the `matches` embed selects no `id`, so
         // reading it there gave the Swiss round lookup nothing to find.
         matchId: (r['match_id'] as string | null) ?? null,
         matchKind: null as string | null,
-        roundOfCount: null as number | null,
+        roundToken: null as string | null,
         swissRound: null as number | null,
         startsAt: null as string | null,
         endsAt: null as string | null,
@@ -838,14 +837,14 @@ export class MeEventsService {
     ]);
     for (const a of assignments) {
       const round = a.bracketSlotId ? (roundBySlot.get(a.bracketSlotId) ?? null) : null;
-      const { kind, roundOfCount, swissRound } = computeMatchKind(
+      const { kind, roundToken, swissRound } = computeMatchKind(
         a.phaseType,
         round,
-        a.bracketSize,
+        a.phaseConfig,
         a.matchId ? (swissRoundByMatch.get(a.matchId) ?? null) : null,
       );
       a.matchKind = kind;
-      a.roundOfCount = roundOfCount;
+      a.roundToken = roundToken;
       a.swissRound = swissRound;
     }
 
@@ -925,7 +924,7 @@ export class MeEventsService {
       liceName: a.liceName,
       venueName: a.venueName,
       matchKind: a.matchKind,
-      roundOfCount: a.roundOfCount,
+      roundToken: a.roundToken,
       swissRound: a.swissRound,
       bracketSlotId: a.bracketSlotId,
       startsAt: a.startsAt,

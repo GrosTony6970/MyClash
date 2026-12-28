@@ -131,6 +131,22 @@ describe('PublicScheduleService.getSchedule — referee slot times', () => {
     expect(schedule.refereeSlots.map((s) => s.roundCode)).toEqual(['LSW-P4-M01', '']);
   });
 
+  it('names the round of a double elimination by its section', async () => {
+    windowsAre({});
+    const phase = {
+      ...PHASE,
+      type: 'double_elim',
+      config_json: { bracketSize: 8, wbRounds: 3, lbRounds: 4 },
+    };
+    const bout = matchScoped('grand', '2027-05-23T09:00:00Z', phase);
+    const { service } = buildService(
+      rows([{ ...bout, matches: { ...bout.matches, bracket_slot_id: 's-8' } }]),
+      { slots: [{ id: 's-8', round: 8 }] },
+    );
+    const schedule = await service.getSchedule('e-1', 'p-1', null);
+    expect(schedule.refereeSlots[0]).toMatchObject({ matchKind: 'bracket', roundToken: 'GF' });
+  });
+
   it("names the fighter's own bout by its code, never by its stored label", async () => {
     windowsAre({});
     matchLengths.mockResolvedValue(new Map([['L1-PD-M01', 5]]));

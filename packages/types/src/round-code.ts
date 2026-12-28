@@ -220,8 +220,8 @@ export interface RoundLabelDescriptor {
  * locale-agnostic — every consumer (TV display, scoring pad, bracket headers)
  * runs it through its own translator, and French finally gets round names at
  * all. `bracketRoundLabel`/`formatRoundCode` keep emitting the short tokens:
- * the codes on match cards, `parseBracketRound`, `computeMatchKind` and
- * `groupBracketPoolsBySection` all parse those back, so the abbreviations are
+ * the codes on match cards, `parseBracketRound` and
+ * `groupBracketPoolsBySection` parse those back, so the abbreviations are
  * load-bearing and only the PRESENTATION widens here.
  *
  * Accepts the Swiss `S<n>` token too, which no bracket function emits — the TV

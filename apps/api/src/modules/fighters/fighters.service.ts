@@ -71,6 +71,7 @@ import {
   type TournamentPlacement,
 } from '@myclash/rules/results';
 import {
+  bracketRoundOf,
   buildRefereeStats,
   type MatchFighters,
   type RefereeAssignmentInput,
@@ -1970,9 +1971,7 @@ export class FightersService {
         // bracketSize lives on the phase config (same source matches.service
         // uses to format round codes); pool sort_order is 0-indexed.
         const cfg = (phase?.['config_json'] as Record<string, unknown> | null) ?? null;
-        const bracketSizeRaw = cfg ? (cfg['bracketSize'] ?? cfg['mainBracketSize']) : null;
         const poolSort = pool?.['sort_order'];
-        const bracketRound = bracketSlot?.['round'];
         const poolRound = poolRoundOfPhase(phase);
         const assignment: RefereeAssignmentInput = {
           matchId: match.id,
@@ -1991,8 +1990,7 @@ export class FightersService {
           phaseType: (phase?.['type'] as string | null) ?? null,
           poolNumber: typeof poolSort === 'number' ? poolSort + 1 : null,
           poolRound,
-          bracketRound: typeof bracketRound === 'number' ? bracketRound : null,
-          bracketSize: typeof bracketSizeRaw === 'number' ? bracketSizeRaw : null,
+          ...bracketRoundOf(bracketSlot, cfg),
         };
         return assignment;
       })
