@@ -147,7 +147,7 @@ export const ADMIN_ROUTE_WORDS: Readonly<Record<string, string>> = {
   '/org/[slug]/events/[eventId]/persons':
     'admin.common admin.orgPersons admin.shell admin.srcComponents admin.workspaceSwitcher organizer.archive organizer.clockReport organizer.debrief organizer.deletionRequest organizer.eventHub organizer.events organizer.fieldNames organizer.matchDetail organizer.persons organizer.printPack organizer.refereeBoard organizer.refereesPage organizer.shell organizer.startOfDay organizer.teams organizer.tournaments',
   '/org/[slug]/events/[eventId]/persons/import':
-    'admin.common admin.shell admin.workspaceSwitcher organizer.archive organizer.clockReport organizer.debrief organizer.deletionRequest organizer.eventHub organizer.events organizer.fieldNames organizer.personsImport organizer.printPack organizer.shell organizer.startOfDay',
+    'admin.common admin.shell admin.workspaceSwitcher organizer.archive organizer.clockReport organizer.debrief organizer.deletionRequest organizer.eventHub organizer.events organizer.fieldNames organizer.personsImport organizer.printPack organizer.shell organizer.startOfDay organizer.tournaments',
   '/org/[slug]/events/[eventId]/photos':
     'admin.common admin.shell admin.workspaceSwitcher organizer.archive organizer.clockReport organizer.debrief organizer.deletionRequest organizer.eventHub organizer.events organizer.fieldNames organizer.photos organizer.printPack organizer.printWindow organizer.shell organizer.startOfDay',
   '/org/[slug]/events/[eventId]/pools':

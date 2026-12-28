@@ -25170,6 +25170,11 @@ export interface operations {
           file?: string;
           /** @description JSON array of ImportDecision */
           decisions?: string;
+          /**
+           * Format: uuid
+           * @description Enter everybody of the file there; read only when it has no Tournament column
+           */
+          tournamentId?: string;
         };
       };
     };

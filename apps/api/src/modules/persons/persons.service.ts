@@ -11,6 +11,7 @@ import { PROFILE_NOT_LIVE_CODE } from '@myclash/types/profile-not-live';
 import type { GenderCategory } from '@myclash/types/gender';
 import type {
   ClubResolution,
+  CsvImportEntries,
   CsvImportReport,
   DraftReport,
   GlobalPersonCandidate,
@@ -48,7 +49,9 @@ import {
   type RowOutcome,
   type RowPick,
   type RowSource,
+  peopleOnRoster,
 } from './roster-rows';
+import type { ImportedPerson } from './import-entries.service';
 import type { CreatePersonDto, UpdatePersonDto } from './dto/persons.dto';
 import { databaseFailed } from '../../common/database-failed';
 import { readEveryRowOfListOrFault } from '../../common/read-every-row-in-chunks';
@@ -343,8 +346,13 @@ export class PersonsService {
 
   // ── Import preview (dry run) ─────────────────────────────────────────────────
 
-  async previewImport(eventId: string, buffer: Buffer): Promise<ImportPreviewResponse> {
-    const { rows, invalid, unknownColumns } = this.csv.parse(buffer, EVENT_IMPORT_COLUMNS);
+  async previewImport(
+    eventId: string,
+    buffer: Buffer,
+    /** The names of the file's Tournament column that the Event has not (UX U21). */
+    unknownNames: (cells: Array<string | undefined>) => Promise<string[]> = async () => [],
+  ): Promise<ImportPreviewResponse> {
+    const { rows, invalid, unknownColumns, columns } = this.csv.parse(buffer, EVENT_IMPORT_COLUMNS);
 
     const existingPersons = await readEventRoster(this.supabase.service, eventId);
     const existingByEmail = this.indexByEmail(existingPersons);
@@ -432,6 +440,8 @@ export class PersonsService {
         .filter((r) => r.clubResolution?.confidence === 'new')
         .map((r) => r.clubResolution!.resolvedName),
       unknownColumns,
+      namesTournaments: columns.includes('tournaments'),
+      unknownTournaments: await unknownNames(rows.map((row) => row.tournaments)),
       rows: previewRows,
     };
   }
@@ -443,8 +453,10 @@ export class PersonsService {
     buffer: Buffer,
     createdByUserId: string,
     decisions: ImportDecision[] = [],
+    /** Enters the people of the file in Tournaments, once the roster is written (UX U21). */
+    enter?: (people: ImportedPerson[], byColumn: boolean) => Promise<CsvImportEntries>,
   ): Promise<CsvImportReport> {
-    const { rows, invalid } = this.csv.parse(buffer, EVENT_IMPORT_COLUMNS);
+    const { rows, invalid, columns } = this.csv.parse(buffer, EVENT_IMPORT_COLUMNS);
     // Index decisions by row index for O(1) lookup
     const decisionByIndex = new Map(decisions.map((d) => [d.rowIndex, d]));
     const newClubs: string[] = [];
@@ -456,7 +468,14 @@ export class PersonsService {
           ? this.resolveOrCreateClub(row.club, row.club_abv, row.club_city, newClubs)
           : null,
     });
-    return importReportOf(invalid, done, newClubs, (email) => this.csv.maskEmail(email));
+    const entries = await enter?.(peopleOnRoster(done), columns.includes('tournaments'));
+    return importReportOf(
+      invalid,
+      done,
+      newClubs,
+      (email) => this.csv.maskEmail(email),
+      entries ?? { entered: [], notEntered: [] },
+    );
   }
 
   /**
@@ -517,7 +536,8 @@ export class PersonsService {
       if (reason) {
         const ep = emailKey ? existingByEmail.get(emailKey) : existingByName.get(nameKey);
         const existingEmail = ep?.email ?? null;
-        done.push({ row, outcome: { kind: 'duplicate', reason, existingEmail } });
+        const personId = reason === 'already_on_roster' ? (ep?.id ?? null) : null;
+        done.push({ row, outcome: { kind: 'duplicate', reason, existingEmail, personId } });
         continue;
       }
       const outcome = await this.saveRow(eventId, row, actorUserId, source).catch(
@@ -575,7 +595,8 @@ export class PersonsService {
     }
 
     const personId = (newPerson as { id: string }).id;
-    return { kind: 'saved', minted: await this.giveProfile(personId, row, pick, clubs, source) };
+    const minted = await this.giveProfile(personId, row, pick, clubs, source);
+    return { kind: 'saved', personId, minted };
   }
 
   // ── Private helpers ──────────────────────────────────────────────────────────

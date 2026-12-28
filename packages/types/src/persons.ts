@@ -104,6 +104,11 @@ export const IMPORT_ROW_REASONS = [
   'no_profile_to_overwrite',
   PROFILE_NOT_LIVE_CODE,
   HEMA_RATINGS_ID_TAKEN_CODE,
+  // On the roster, and not in the Tournament the file or the organiser named (UX U21).
+  'tournament_unknown',
+  'tournament_is_team',
+  'tournament_full',
+  'not_entered',
 ] as const;
 export type ImportRowReason = (typeof IMPORT_ROW_REASONS)[number];
 
@@ -134,7 +139,15 @@ export interface CsvImportWithoutProfile {
   reason: 'saved_without_profile';
 }
 
-export interface CsvImportReport {
+/** The people a roster import entered in Tournaments, and those it could not (UX U21). */
+export interface CsvImportEntries {
+  /** Per Tournament, by name; one nobody entered is left out. */
+  entered: Array<{ tournament: string; count: number }>;
+  /** `value` is the Tournament, as the file or the Event names it. */
+  notEntered: Array<ImportRowProblem & { line: number; name: string }>;
+}
+
+export interface CsvImportReport extends CsvImportEntries {
   /** The people saved, those of `withoutProfile` among them. */
   created: number;
   duplicates: CsvImportDuplicate[];
@@ -189,6 +202,10 @@ export interface ImportPreviewResponse {
   newClubs: string[];
   /** The file's headers, as written, that name no column this import reads. */
   unknownColumns: string[];
+  /** The file has a Tournament column: it says who is entered where, and the page asks nothing. */
+  namesTournaments: boolean;
+  /** The names in that column that are no individual Tournament of the Event. */
+  unknownTournaments: string[];
   rows: PreviewRow[];
 }
 

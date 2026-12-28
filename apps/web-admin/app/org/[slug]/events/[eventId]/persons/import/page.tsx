@@ -20,6 +20,7 @@ import type {
 import { apiRequest, failureMessage } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { useEventStatus } from '../../_hooks/useEventStatus';
+import { EnterChoice } from './_components/EnterChoice';
 import { ImportDone, ImportRowList, LineLabel, type ListedRow } from './_components/import-rows';
 
 type Step = 'upload' | 'preview' | 'done';
@@ -185,6 +186,7 @@ export default function CsvImportPage() {
   const [preview, setPreview] = useState<ImportPreviewResponse | null>(null);
   const [report, setReport] = useState<CsvImportReport | null>(null);
   const [decisions, setDecisions] = useState<Record<number, 'link' | 'create_new'>>({});
+  const [tournamentId, setTournamentId] = useState('');
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -254,6 +256,8 @@ export default function CsvImportPage() {
       if (decisionPayload.length > 0) {
         formData.append('decisions', JSON.stringify(decisionPayload));
       }
+
+      if (tournamentId && !preview.namesTournaments) formData.append('tournamentId', tournamentId);
 
       const r = await apiRequest<CsvImportReport>(
         apiUrl,
@@ -392,6 +396,7 @@ export default function CsvImportPage() {
             cleanRows.length +
             conflictRows.filter((r) => (decisions[r.index] ?? r.defaultAction) === 'create_new')
               .length;
+          const enters = preview.namesTournaments || tournamentId !== '';
           const notYetLinkedCount = conflictRows.filter(
             (r) => (decisions[r.index] ?? r.defaultAction) !== 'link',
           ).length;
@@ -483,7 +488,8 @@ export default function CsvImportPage() {
                     type="button"
                     onClick={() => void handleCommit()}
                     data-testid="import-commit"
-                    disabled={uploading || willCreate + willLink === 0}
+                    // Everybody on the roster already may still have a Tournament to enter.
+                    disabled={uploading || (willCreate + willLink === 0 && !enters)}
                     className="rounded-lg bg-accent px-5 py-2 text-sm font-semibold text-accent-foreground transition-colors hover:bg-accent-hover disabled:opacity-50"
                   >
                     {uploading
@@ -496,6 +502,12 @@ export default function CsvImportPage() {
               </div>
 
               <UnreadColumnsNote columns={preview.unknownColumns} />
+              <EnterChoice
+                eventId={eventId}
+                preview={preview}
+                value={tournamentId}
+                onChange={setTournamentId}
+              />
 
               {/* Side-effect callout: new clubs that will be created. */}
               {preview.newClubs.length > 0 && (
@@ -602,6 +614,7 @@ export default function CsvImportPage() {
       {step === 'done' && report && (
         <ImportDone
           report={report}
+          poolsHref={`/org/${slug}/events/${eventId}/pools`}
           onBack={() => router.push(`/org/${slug}/events/${eventId}/persons`)}
         />
       )}

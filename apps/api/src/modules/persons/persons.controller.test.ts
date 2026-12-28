@@ -33,6 +33,7 @@ const BRUNO = '44444444-4444-4444-8444-444444444444';
 let db: ReturnType<typeof mockSupabase>;
 let persons: Record<string, Mock>;
 let assignments: { forceDeletePersonInEvent: Mock };
+let entries: { assertMayEnter: Mock; enter: Mock };
 let controller: PersonsController;
 
 beforeEach(() => {
@@ -70,6 +71,10 @@ beforeEach(() => {
     importCsv: vi.fn(async () => ({})),
   };
   assignments = { forceDeletePersonInEvent: vi.fn(async () => undefined) };
+  entries = {
+    assertMayEnter: vi.fn(async () => undefined),
+    enter: vi.fn(async () => ({ entered: [], notEntered: [] })),
+  };
   // The token IS the user id here; no token at all is the anonymous caller.
   const supabase = {
     service: db.service,
@@ -80,6 +85,7 @@ beforeEach(() => {
     supabase as never,
     assignments as never,
     new OrganizationsService(db as never),
+    entries as never,
   );
 });
 
@@ -149,7 +155,7 @@ const ROUTES: Route[] = [
     byPerson: false,
     call: (r, _p, event = EVENT_A) => controller.previewImport(event, r as never),
     reached: () => persons.previewImport!,
-    handed: [EVENT_A, expect.any(Buffer)],
+    handed: [EVENT_A, expect.any(Buffer), expect.any(Function)],
   },
   {
     name: 'importCsv',
@@ -157,7 +163,7 @@ const ROUTES: Route[] = [
     byPerson: false,
     call: (r, _p, event = EVENT_A) => controller.importCsv(event, r as never),
     reached: () => persons.importCsv!,
-    handed: [EVENT_A, expect.any(Buffer), 'u-editor-a', []],
+    handed: [EVENT_A, expect.any(Buffer), 'u-editor-a', [], expect.any(Function)],
   },
   {
     name: 'update',
@@ -302,8 +308,40 @@ describe("an import's decisions (O7)", () => {
   it('hands the import the decisions it parsed', async () => {
     await controller.importCsv(EVENT_A, withDecisions(JSON.stringify([LINK])) as never);
 
-    expect(persons.importCsv).toHaveBeenCalledWith(EVENT_A, expect.any(Buffer), 'u-editor-a', [
-      LINK,
+    expect(persons.importCsv).toHaveBeenCalledWith(
+      EVENT_A,
+      expect.any(Buffer),
+      'u-editor-a',
+      [LINK],
+      expect.any(Function),
+    );
+  });
+
+  // UX U21: the file's own column decides; the one choice is for a file without it.
+  it('enters the people where the file says, else in the one Tournament chosen', async () => {
+    const chosen = {
+      ...req('u-editor-a'),
+      parts: vi.fn(() =>
+        (async function* () {
+          yield {
+            type: 'file',
+            fieldname: 'file',
+            file: { resume: () => undefined, truncated: false },
+            toBuffer: async () => Buffer.from('a,b\n'),
+          };
+          yield { type: 'field', fieldname: 'tournamentId', value: 't-ls' };
+        })(),
+      ),
+    };
+    await controller.importCsv(EVENT_A, chosen as never);
+    expect(entries.assertMayEnter).toHaveBeenCalledWith(EVENT_A, 't-ls');
+    const enter = persons.importCsv!.mock.calls[0]![4] as (p: unknown[], c: boolean) => unknown;
+    const people = [{ personId: 'ana' }];
+    await enter(people, false);
+    await enter(people, true);
+    expect(entries.enter.mock.calls).toEqual([
+      [EVENT_A, people, 't-ls'],
+      [EVENT_A, people, null],
     ]);
   });
 
@@ -328,6 +366,8 @@ describe('an import with no file', () => {
   it('answers a whole report, with no line, and reaches no import', async () => {
     expect(await controller.importCsv(EVENT_A, noFile() as never)).toEqual({
       created: 0,
+      entered: [],
+      notEntered: [],
       duplicates: [],
       invalid: [{ line: null, reason: 'no_file', raw: '' }],
       withoutProfile: [],

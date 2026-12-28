@@ -3,10 +3,17 @@
  * what happened to each, and the two reports made of that: the CSV import's (`importReportOf`) and
  * the people draft's (`peopleReportOf`, slice S6, ruling 1061.6). Pure: no read, no write.
  */
-import type { CsvImportReport, DraftReport, DraftSkip, IdentityMintReason } from '@myclash/types';
+import type {
+  CsvImportEntries,
+  CsvImportReport,
+  DraftReport,
+  DraftSkip,
+  IdentityMintReason,
+} from '@myclash/types';
 import type { PROFILE_NOT_LIVE_CODE } from '@myclash/types/profile-not-live';
 import { clubOrNone } from './club-by-name';
 import type { CsvRow, InvalidCsvRow, RowPlace } from './csv-import.service';
+import type { ImportedPerson } from './import-entries.service';
 
 /** A row to write, and its place: its line in the file, or its place in a list (from 1). */
 export type RosterLine = CsvRow & RowPlace;
@@ -31,10 +38,12 @@ export type RowOutcome =
       reason: 'already_on_roster' | 'repeated_in_file';
       /** The address of the person of the roster it repeats, whole: a report masks it. */
       existingEmail: string | null;
+      /** The person of the roster it repeats; null for a repeat of a row of this file. */
+      personId: string | null;
     }
   | { kind: 'refused'; reason: typeof PROFILE_NOT_LIVE_CODE | 'not_saved' }
   /** `'failed'`: saved without its profile (operator ruling 1273). */
-  | { kind: 'saved'; minted: IdentityMintReason | 'failed' | null };
+  | { kind: 'saved'; personId: string; minted: IdentityMintReason | 'failed' | null };
 
 export interface RowDone {
   row: RosterLine;
@@ -43,14 +52,24 @@ export interface RowDone {
 
 const nameOf = (row: CsvRow) => `${row.given_name} ${row.family_name}`;
 
+/** The people of these rows who are on the roster now, new or not, for the Tournaments (UX U21). */
+export const peopleOnRoster = (done: readonly RowDone[]): ImportedPerson[] =>
+  done.flatMap(({ row, outcome }) => {
+    const personId = outcome.kind === 'refused' ? null : outcome.personId;
+    if (!personId) return [];
+    return [{ line: row.line, name: nameOf(row), personId, tournaments: row.tournaments }];
+  });
+
 /** The import's report: the rows the parser refused, then what the loop did with the others. */
 export function importReportOf(
   invalid: readonly InvalidCsvRow[],
   done: readonly RowDone[],
   newClubsForReview: string[],
   maskEmail: (email: string) => string,
+  entries: CsvImportEntries,
 ): CsvImportReport {
   const report: CsvImportReport = {
+    ...entries,
     created: 0,
     duplicates: [],
     invalid: invalid.map(({ index: _index, ...problem }) => problem),

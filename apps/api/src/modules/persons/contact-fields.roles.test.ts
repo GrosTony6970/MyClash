@@ -60,6 +60,7 @@ function world(role?: OrgRole, platformRole?: string) {
     supabase as never,
     none,
     orgs,
+    none,
   );
   const registrations = new RegistrationsController(
     new RegistrationsService(db as never, none, none, none),

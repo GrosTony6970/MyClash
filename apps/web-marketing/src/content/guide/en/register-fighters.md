@@ -41,12 +41,16 @@ Give at least one of them.
 The columns the import reads (a comma or a semicolon between them both work):
 `given_name`, `family_name` (both required), `email`, `club`, `club_abv`, `club_city`,
 `hema_ratings_id`, `date_of_birth` (DD/MM/YYYY or YYYY-MM-DD), `gender_category` (woman, man or
-other; F, M, H, femme, homme, autre are read too), `notes` and `weapons`. French headers work too
+other; F, M, H, femme, homme, autre are read too), `notes`, `weapons` and `tournaments`. French headers work too
 (`prenom`, `nom`, `courriel`…). A club MyClash does not know yet is created.
 
 ## Enter them in a tournament
 
-The import puts people on the roster but in no tournament. On **Participants**, tick the
+The import can do it. A file with a `tournaments` column enters each person in the tournaments it
+names (`Longsword Open|Rapier Open`). With no such column, choose one tournament for the whole file
+under **Enter them all in**, before you import. People already on the roster are entered too.
+
+By hand: on **Participants**, tick the
 fighters, choose **Assign to tournament…**, pick the tournament and click **Assign**.
 
 ![The roster, after the import](../../../assets/guide/03-persons.png)

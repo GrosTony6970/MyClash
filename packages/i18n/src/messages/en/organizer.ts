@@ -4270,7 +4270,7 @@ export const organizer = {
     stepDone: 'Done',
     csvColumnsLabel: 'CSV columns (email optional):',
     csvColumns:
-      'given_name, family_name, email, date_of_birth, club, club_abv, club_city, hema_ratings_id, gender_category, weapons, notes',
+      'given_name, family_name, email, date_of_birth, club, club_abv, club_city, hema_ratings_id, gender_category, weapons, tournaments, notes',
     downloadTemplate: 'Download template',
     chooseFile: 'Choose CSV file',
     dropHint: 'or drop a .csv file on this box',
@@ -4331,7 +4331,19 @@ export const organizer = {
       profile_not_live:
         'The profile picked for this row is no longer available. Import the same file again and pick again.',
       hema_ratings_id_taken: 'This HEMA Ratings number is already on another profile: {value}',
+      tournament_unknown: 'On the roster, but this event has no tournament named "{value}".',
+      tournament_is_team: 'On the roster, but "{value}" is a team tournament: put them on a team.',
+      tournament_full:
+        'On the roster, but "{value}" is full. Add them to its waiting list from Participants.',
+      not_entered: 'On the roster, but could not be entered in "{value}".',
     },
+    enterLabel: 'Enter them all in',
+    enterNone: 'No tournament yet',
+    enterByColumn: 'The tournaments column of the file says who enters which tournament.',
+    enterUnknown: 'This event has no individual tournament named: {names}',
+    doneEntered: '{count} entered in {tournament}',
+    doneNotEnteredTitle: 'Not entered in a tournament',
+    drawPools: 'Draw the pools',
     unmatchableTitle: '{count} imported without a way to recognise them again',
     unmatchableBody:
       'These people have no club, no HEMA Ratings ID and no email, so each event they attend creates a separate identity and their results never add up. Give them a club or an email on the roster to fix it.',

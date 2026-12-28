@@ -4221,7 +4221,7 @@ export const organizer = {
     stepDone: 'Terminé',
     csvColumnsLabel: 'Colonnes CSV (e-mail optionnel) :',
     csvColumns:
-      'prenom, nom, courriel, date_de_naissance, club, sigle_club, ville_club, id_hema_ratings, genre, armes, remarques',
+      'prenom, nom, courriel, date_de_naissance, club, sigle_club, ville_club, id_hema_ratings, genre, armes, tournois, remarques',
     downloadTemplate: 'Télécharger le modèle',
     chooseFile: 'Choisir un fichier CSV',
     dropHint: 'ou déposez un fichier .csv sur ce cadre',
@@ -4284,7 +4284,20 @@ export const organizer = {
       profile_not_live:
         'Le profil choisi pour cette ligne n’est plus disponible. Réimportez le même fichier et choisissez à nouveau.',
       hema_ratings_id_taken: 'Ce numéro HEMA Ratings est déjà sur un autre profil : {value}',
+      tournament_unknown: 'Sur la liste, mais cet événement n’a pas de tournoi nommé « {value} ».',
+      tournament_is_team:
+        'Sur la liste, mais « {value} » est un tournoi par équipes : ajoutez cette personne à une équipe.',
+      tournament_full:
+        'Sur la liste, mais « {value} » est complet. Ajoutez cette personne à sa liste d’attente depuis Participants.',
+      not_entered: 'Sur la liste, mais n’a pas pu être inscrite dans « {value} ».',
     },
+    enterLabel: 'Les inscrire tous dans',
+    enterNone: 'Aucun tournoi pour l’instant',
+    enterByColumn: 'La colonne tournois du fichier dit qui s’inscrit dans quel tournoi.',
+    enterUnknown: 'Cet événement n’a pas de tournoi individuel nommé : {names}',
+    doneEntered: '{count} inscrits dans {tournament}',
+    doneNotEnteredTitle: 'Non inscrits dans un tournoi',
+    drawPools: 'Tirer les poules',
     unmatchableTitle: '{count} importés sans moyen de les reconnaître ensuite',
     unmatchableBody:
       "Ces personnes n'ont ni club, ni identifiant HEMA Ratings, ni e-mail : chaque événement auquel elles participent crée une identité distincte et leurs résultats ne se cumulent jamais. Ajoutez-leur un club ou un e-mail sur la liste pour corriger cela.",
