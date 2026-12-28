@@ -23,7 +23,7 @@ import { ShareButton } from '@/components/ShareButton';
 import { historyBoutHref } from '@/lib/fighter-history';
 import { readPart } from '@/lib/public-read';
 import type { FighterMedal, FighterPlacement, HemaRatings } from '@/lib/weapon-stats';
-import { isLiveStatus, type PublicSparLine } from '@myclash/types';
+import { isLiveStatus, leagueGroupName, type PublicSparLine } from '@myclash/types';
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -631,7 +631,8 @@ export default async function FighterPage({ params }: Props) {
               <li key={`${ranking.leagueName}-${ranking.group}`}>
                 <span className="font-medium text-foreground">{ranking.leagueName}</span>
                 <p className="text-xs text-muted">
-                  {ranking.group} · {t('publicApp.fighterProfile.rank', { rank: ranking.rank })} ·{' '}
+                  {leagueGroupName(ranking.group)} ·{' '}
+                  {t('publicApp.fighterProfile.rank', { rank: ranking.rank })} ·{' '}
                   {ranking.totalPoints}
                 </p>
               </li>

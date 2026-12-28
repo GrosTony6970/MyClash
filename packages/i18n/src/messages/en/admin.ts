@@ -2412,7 +2412,8 @@ export const admin = {
         deleteButton: 'Delete',
         deleteConfirm: 'Delete this group? Tournaments will become unassigned.',
         renameTitle: 'New name of the group',
-        renameHint: 'The League’s table of this group takes the name at the next Recompute.',
+        renameHint:
+          'The League’s table of this group takes the new name at once. A finalized season keeps the old one.',
         renameError: 'The group could not be renamed.',
         newNamePlaceholder: 'New group name',
         addButton: 'Add group',

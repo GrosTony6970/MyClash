@@ -34,7 +34,10 @@ export interface PoolAssignmentSettings {
   enableCapacityRule: boolean;
 }
 
-const DEFAULTS: Omit<PoolAssignmentSettings, 'id' | 'eventId' | 'tournamentId'> = {
+export const REFEREE_RULE_DEFAULTS: Omit<
+  PoolAssignmentSettings,
+  'id' | 'eventId' | 'tournamentId'
+> = {
   enforceSchoolSeparation: true,
   schoolSeparationStrictness: 'soft',
   enforceSkillBalance: true,
@@ -127,19 +130,19 @@ export class SettingsService {
       .insert({
         event_id: eventId,
         tournament_id: null,
-        enforce_school_separation: DEFAULTS.enforceSchoolSeparation,
-        school_separation_strictness: DEFAULTS.schoolSeparationStrictness,
-        enforce_skill_balance: DEFAULTS.enforceSkillBalance,
-        enforce_referee_no_back_to_back: DEFAULTS.enforceRefereeNoBackToBack,
-        referee_rest_min_slots: DEFAULTS.refereeRestMinSlots,
-        max_bouts_per_day: DEFAULTS.maxBoutsPerDay,
-        workshop_conflict_warning: DEFAULTS.workshopConflictWarning,
-        rating_based_ordering: DEFAULTS.ratingBasedOrdering,
-        workload_balance: DEFAULTS.workloadBalance,
-        enable_own_pool_rule: DEFAULTS.enableOwnPoolRule,
-        enable_own_pool_span_rule: DEFAULTS.enableOwnPoolSpanRule,
-        enable_two_roles_rule: DEFAULTS.enableTwoRolesRule,
-        enable_capacity_rule: DEFAULTS.enableCapacityRule,
+        enforce_school_separation: REFEREE_RULE_DEFAULTS.enforceSchoolSeparation,
+        school_separation_strictness: REFEREE_RULE_DEFAULTS.schoolSeparationStrictness,
+        enforce_skill_balance: REFEREE_RULE_DEFAULTS.enforceSkillBalance,
+        enforce_referee_no_back_to_back: REFEREE_RULE_DEFAULTS.enforceRefereeNoBackToBack,
+        referee_rest_min_slots: REFEREE_RULE_DEFAULTS.refereeRestMinSlots,
+        max_bouts_per_day: REFEREE_RULE_DEFAULTS.maxBoutsPerDay,
+        workshop_conflict_warning: REFEREE_RULE_DEFAULTS.workshopConflictWarning,
+        rating_based_ordering: REFEREE_RULE_DEFAULTS.ratingBasedOrdering,
+        workload_balance: REFEREE_RULE_DEFAULTS.workloadBalance,
+        enable_own_pool_rule: REFEREE_RULE_DEFAULTS.enableOwnPoolRule,
+        enable_own_pool_span_rule: REFEREE_RULE_DEFAULTS.enableOwnPoolSpanRule,
+        enable_two_roles_rule: REFEREE_RULE_DEFAULTS.enableTwoRolesRule,
+        enable_capacity_rule: REFEREE_RULE_DEFAULTS.enableCapacityRule,
       })
       .select('*')
       .single();

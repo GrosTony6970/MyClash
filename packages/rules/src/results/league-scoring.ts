@@ -58,7 +58,7 @@ export function pointsForRank(config: LeagueScoringConfig, finalRank: number): n
 
 export function groupKey(
   config: LeagueScoringConfig,
-  contribution: TournamentContributionInput,
+  contribution: Pick<TournamentContributionInput, 'weapon' | 'groupName'>,
 ): string {
   const weapon = normalizeDimension(contribution.weapon);
   const group = normalizeDimension(contribution.groupName);
@@ -219,14 +219,22 @@ function normalizeDimension(value: string | null | undefined): string {
     (value ?? 'unknown')
       .trim()
       .toLowerCase()
+      // An accent goes from a Latin letter only: "й" and the vowels of Hindi are letters, not accents.
       .normalize('NFKD')
-      .replace(/\p{M}/gu, '')
+      .replace(/(\p{Script=Latin})\p{M}+/gu, '$1')
+      .normalize('NFC')
+      // "80 kg+", "80+ kg", "> 80 kg" and "≥ 80 kg" say what "+80 kg" says; "80 kg-", "< 80 kg" the other.
+      .replace(/(\d+\s*(?:kg|lbs?)?)\s*\+(?!\s*\d)/g, ' plus $1')
+      .replace(/(\d+)\s*[-\u2212\u2013](?=\s*(?:kg|lbs?)?\s*$)/g, ' minus $1')
+      .replace(/(\d+\s*(?:kg|lbs?))\s*[-\u2212\u2013](?=\s*$)/g, ' minus $1')
+      .replace(/[>\u2265](?=\s*\d)/g, ' plus ')
+      .replace(/[<\u2264](?=\s*\d)/g, ' minus ')
       .replace(/\+(?=\s*\d)/g, ' plus ')
       .replace(
         /(^|[^\p{L}\p{N}\s])[-\u2212\u2013](?=\s*\d)|(\s)[-\u2212\u2013](?=\d)/gu,
         '$1$2 minus ',
       )
-      .replace(/[^\p{L}\p{N}]+/gu, '-')
+      .replace(/[^\p{L}\p{N}\p{M}]+/gu, '-')
       .replace(/^-|-$/g, '') || 'unknown'
   );
 }

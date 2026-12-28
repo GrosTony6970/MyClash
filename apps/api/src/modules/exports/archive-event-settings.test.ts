@@ -12,6 +12,8 @@ const rules = (id: string, max: number) => ({
   tournament_id: null,
   max_bouts_per_day: max,
 });
+/** What a read of the rules made when it met two rows: every default, and a later date. */
+const defaults = (id: string) => ({ ...rules(id, 0), created_at: '2027-01-02T00:00:00Z' });
 const world = () =>
   makeService({
     events: [{ id: 'event-1', organization_id: 'org-1', slug: 'lyon', name: 'Lyon Open' }],
@@ -42,13 +44,15 @@ describe('the referee rules of an archive', () => {
       include: 'structure',
     });
     // As an archive made before 0363 may hold them.
-    archive.data.poolAssignmentSettings!.push(rules('s-new', 4));
-    archive.data.themes!.push({ id: 'th-2', event_id: 'event-1' });
+    archive.data.poolAssignmentSettings!.push(defaults('s-z1'), defaults('s-z2'));
+    archive.data.themes!.unshift({ id: 'th-0', event_id: 'event-1', hero_image_url: 'hero.jpg' });
     await service.restoreArchiveCopy(file(archive), 'user-1', {
       targetOrganizationId: 'org-1',
       ...CONFIRM,
     });
-    expect(inserted.pool_assignment_settings).toHaveLength(1);
+    // The organiser's own cap of 2, not one of the rows of defaults; the theme with its image.
+    expect(inserted.pool_assignment_settings).toMatchObject([{ max_bouts_per_day: 2 }]);
     expect(inserted.themes).toHaveLength(1);
+    expect(inserted.themes![0]).toHaveProperty('hero_image_url');
   });
 });

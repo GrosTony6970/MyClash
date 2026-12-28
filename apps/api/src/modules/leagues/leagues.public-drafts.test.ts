@@ -109,7 +109,7 @@ describe('the public league standings (ruling 163)', () => {
     const { db, controller } = build(SHOWN);
     await controller.standings(LEAGUE, {});
     expect(selectsFor(db.from, 'league_tournament_links')).toEqual([
-      'tournament_id, tournaments(id, name, event_id, status, events(name, start_date, status, event_kind)), league_groups(name)',
+      'tournament_id, tournaments(id, name, weapon, event_id, status, events(name, start_date, status, event_kind)), league_groups(name)',
     ]);
   });
 

@@ -14,7 +14,13 @@ import {
 import type { UploadLimit } from '../../common/read-upload';
 import { storageFailed } from '../../common/storage-answer';
 import { ensurePublicBucket } from '../../common/storage-bucket';
-import { asEventKind, countsTowardStats, escapeHtml, slugFromName } from '@myclash/types';
+import {
+  asEventKind,
+  countsTowardStats,
+  escapeHtml,
+  leagueGroupName,
+  slugFromName,
+} from '@myclash/types';
 import { storedKind } from '../events/tournament-kind';
 import { OrganizationsService } from '../organizations/organizations.service';
 import { SupabaseService } from '../supabase/supabase.service';
@@ -34,6 +40,7 @@ import {
   aggregateClubStandings,
   attachDecidingTiebreaks,
   computeLeagueFreshness,
+  groupKey,
   type LeagueFreshnessReport,
   type LinkedTournamentChange,
 } from '@myclash/rules/results';
@@ -92,6 +99,13 @@ function flattenTournamentEvent(row: Row): Row {
 /** Published and visible: a league the public pages show (ruling 88). */
 export function isPublicLeague(league: Row): boolean {
   return league['public_visibility'] === true && league['status'] === 'published';
+}
+
+/** Two groups of a League cannot have one name (0048): said as such, not as a database refusal. */
+function groupWriteRefusal(error: { code?: string; message: string }, name: unknown): Error {
+  if (isUniqueViolation(error))
+    return new ConflictException(`This league already has a group named "${String(name)}"`);
+  return databaseFailed('the write of league_groups', error);
 }
 
 /** The pool group a link was filed under, from the `league_groups(name)` embed. */
@@ -1047,7 +1061,7 @@ export class LeaguesService {
       })
       .select('*')
       .single();
-    if (error) throw databaseFailed('the write of league_groups', error);
+    if (error) throw groupWriteRefusal(error, name);
     return data;
   }
 
@@ -1076,7 +1090,9 @@ export class LeaguesService {
       .eq('id', groupId)
       .select('*')
       .single();
-    if (error) throw databaseFailed('the write of league_groups', error);
+    if (error) throw groupWriteRefusal(error, updates['name']);
+    // The name of the group is the name of its table (`currentTables`).
+    if (updates['name']) await this.rerankUnlessFinalized(String((existing as Row)['league_id']));
     return data;
   }
 
@@ -1092,7 +1108,8 @@ export class LeaguesService {
     const { error } = await this.supabase.service.from('league_groups').delete().eq('id', groupId);
     if (error) throw databaseFailed('the write of league_groups', error);
     // Links referencing this group automatically have group_id set to NULL
-    // by the ON DELETE SET NULL FK.
+    // by the ON DELETE SET NULL FK: their results change table.
+    await this.rerankUnlessFinalized(String((existing as Row)['league_id']));
   }
 
   private async assertGroupBelongsToLeague(groupId: string, leagueId: string) {
@@ -1166,6 +1183,9 @@ export class LeaguesService {
 
     if (update.status !== undefined && update.status !== 'approved') {
       await this.dropLinkResults(leagueId, String((link as Row)['tournament_id'] ?? ''));
+    } else if (update.groupId !== undefined && (link as Row)['status'] === 'approved') {
+      // The Tournament's results move to the table of its new group.
+      await this.rerankUnlessFinalized(leagueId);
     }
 
     return data;
@@ -1878,7 +1898,7 @@ export class LeaguesService {
     const { data, error } = await this.supabase.service
       .from('league_tournament_links')
       .select(
-        'tournament_id, tournaments(id, name, event_id, status, events(name, start_date, status, event_kind)), league_groups(name)',
+        'tournament_id, tournaments(id, name, weapon, event_id, status, events(name, start_date, status, event_kind)), league_groups(name)',
       )
       .eq('league_id', leagueId)
       .eq('status', 'approved');
@@ -1945,6 +1965,7 @@ export class LeaguesService {
       .eq('league_id', leagueId);
     if (resultsError) throw databaseFailed('the read of league_tournament_results', resultsError);
     const rows = (resultRows ?? []) as Row[];
+    const tables = rows.length > 0 ? await this.currentTables(leagueId, config) : new Map();
     const contributions: LeagueTournamentContribution[] = rows.map((row) => ({
       leagueId,
       tournamentId: String(row['tournament_id']),
@@ -1955,7 +1976,7 @@ export class LeaguesService {
       ),
       clubName: null,
       clubCity: null,
-      rankingGroupKey: String(row['ranking_group_key']),
+      rankingGroupKey: tables.get(String(row['tournament_id'])) ?? String(row['ranking_group_key']),
       weapon: null,
       groupName: null,
       finalRank: Number(row['final_rank']),
@@ -1966,6 +1987,30 @@ export class LeaguesService {
     const rankings = this.scoring.computeRankingsFromContributions(config, contributions);
     await this.replaceRankings(leagueId, rankings);
     return rankings;
+  }
+
+  /**
+   * The table each linked Tournament's results belong to NOW, by Tournament id.
+   *
+   * A stored result keeps the table it was scored for. An Event that completes scores its own
+   * Tournaments alone, so after "Men" became "Men Open" the season was two tables, each Fighter with
+   * half of their points in each. Read off the link here, a new name, a deleted group, a Tournament
+   * moved to another group and a new way to write a table's name all move every result at once.
+   */
+  private async currentTables(
+    leagueId: string,
+    config: LeagueScoringConfig,
+  ): Promise<Map<string, string>> {
+    const links = await this.approvedLinks(leagueId);
+    return new Map(
+      links.map((link) => {
+        const weapon = ((link['tournaments'] as Row | null)?.['weapon'] as string | null) ?? null;
+        return [
+          String(link['tournament_id']),
+          groupKey(config, { weapon, groupName: linkGroupName(link) }),
+        ];
+      }),
+    );
   }
 
   async standings(leagueId: string, group?: string) {
@@ -2259,7 +2304,7 @@ export class LeaguesService {
     const rows = (standings.rows as Row[])
       .map((row) => {
         const fighter = row['global_persons'] as Row | null;
-        return `<tr><td>${html(row['ranking_group_key'])}</td><td>${html(row['rank'])}</td><td>${html(fighter?.['display_name'] ?? row['global_person_id'])}</td><td>${html(row['total_points'])}</td></tr>`;
+        return `<tr><td>${html(leagueGroupName(String(row['ranking_group_key'] ?? '')))}</td><td>${html(row['rank'])}</td><td>${html(fighter?.['display_name'] ?? row['global_person_id'])}</td><td>${html(row['total_points'])}</td></tr>`;
       })
       .join('');
     return `<!doctype html><html><head><meta charset="utf-8"><title>${html(league['name'])}</title><style>body{font-family:Arial,sans-serif}table{border-collapse:collapse;width:100%}td,th{border:1px solid #999;padding:6px}.medal{font-weight:700}</style></head><body><h1>${html(league['name'])}</h1><table><thead><tr><th>Group</th><th>Rank</th><th>Fighter</th><th>Points</th></tr></thead><tbody>${rows}</tbody></table></body></html>`;

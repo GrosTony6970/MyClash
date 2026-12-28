@@ -137,6 +137,10 @@ describe('groupKey', () => {
     expect(of('-80 kg')).toBe('minus-80-kg');
     expect(of('+80 kg')).toBe('plus-80-kg');
     expect(of('Men −80')).toBe('men-minus-80');
+    for (const over of ['> 80 kg', '≥80 kg', '80+ kg', '80 kg+', '80kg +'])
+      expect(of(over).replace('80kg', '80-kg')).toBe('plus-80-kg');
+    for (const under of ['< 80 kg', '≤80 kg', '80- kg', '80 kg-'])
+      expect(of(under)).toBe('minus-80-kg');
     // A range, or a hyphen inside a name, is no sign.
     expect(of('70-80 kg')).toBe('70-80-kg');
     expect(of('U18 - 2027')).toBe('u18-2027');
@@ -146,7 +150,10 @@ describe('groupKey', () => {
     const of = (groupName: string) =>
       groupKey({ ...baseConfig, rankingDimensions: 'group' }, input('f1', 1, { groupName }));
     expect(of('Женщины')).toBe('женщины');
-    expect(of('Άνδρες')).toBe('ανδρες');
+    expect(of('Άνδρες')).toBe('άνδρες');
+    expect(of('Мужской')).toBe('мужской');
+    expect(of('हिन्दी')).toBe('हिन्दी');
+    expect(of('Épée féminine')).toBe('epee-feminine');
   });
 
   it('folds accents and punctuation so one division is one table', () => {

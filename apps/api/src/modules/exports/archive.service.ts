@@ -21,6 +21,7 @@ import { dropRestoredPins } from './archive-pins';
 import { assertRestoredRulesetsUsable } from './archive-rulesets';
 import { assertOneBracketPerTournament } from './archive-brackets';
 import { readArchivedRows } from './archive-read';
+import { theEventsRules, theEventsTheme } from './one-row-per-event';
 import { danglingReferences, describeDangling } from './archive-references';
 import { ARCHIVE_DATA_MAX_BYTES, ARCHIVE_UPLOAD, readArchiveFile } from './archive-file';
 import { collectArchiveImages } from './archive-images';
@@ -350,10 +351,8 @@ export class ArchiveService {
     ];
 
     // One row of referee rules and one theme per Event (0363): an older archive may hold more.
-    data.poolAssignmentSettings = data.poolAssignmentSettings
-      .filter((row) => !row['tournament_id'])
-      .slice(-1);
-    data.themes = data.themes.slice(-1);
+    data.poolAssignmentSettings = theEventsRules(data.poolAssignmentSettings);
+    data.themes = theEventsTheme(data.themes);
 
     const crossOrg =
       (sourceEvent['organization_id'] as string | undefined) !== targetOrganizationId;

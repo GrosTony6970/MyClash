@@ -2415,7 +2415,8 @@ export const admin = {
         deleteButton: 'Supprimer',
         deleteConfirm: 'Supprimer ce groupe ? Les tournois deviendront non assignés.',
         renameTitle: 'Nouveau nom du groupe',
-        renameHint: 'Le classement de ce groupe prend ce nom au prochain recalcul de la ligue.',
+        renameHint:
+          'Le classement de ce groupe prend le nouveau nom tout de suite. Une saison clôturée garde l’ancien.',
         renameError: 'Le groupe n’a pas pu être renommé.',
         newNamePlaceholder: 'Nom du nouveau groupe',
         addButton: 'Ajouter groupe',
