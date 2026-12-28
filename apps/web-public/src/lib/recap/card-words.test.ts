@@ -308,9 +308,9 @@ describe('the bouts for the medals', () => {
   const final = { medal: 'final' as const, weapon: 'Longsword', at: '2026-12-13T15:40:00Z' };
   const third = { ...final, medal: 'third' as const, at: SATURDAY };
 
-  it('are under words that are true for the table too', () => {
-    expect(medalsOf([final]).kicker).toBe('For the medals');
-    expect(medalsOf([final], 'fr').kicker).toBe('Pour les médailles');
+  it('are under words that nobody can read as a bout she fought, true for the table too', () => {
+    expect(medalsOf([final]).kicker).toBe('In the crew');
+    expect(medalsOf([final], 'fr').kicker).toBe('Dans l’équipe d’arbitrage');
   });
 
   it('of one say the weapon and when, on the Event’s clock', () => {
@@ -342,7 +342,7 @@ describe('the bouts for the medals', () => {
 
   it('of both kinds say which is which', () => {
     expect(medalsOf([third, final])).toMatchObject({
-      sentence: 'bouts',
+      sentence: 'bouts for a medal',
       rows: [
         { left: 'Bronze Match · Longsword', right: 'Saturday 10:30' },
         { left: 'Final · Longsword', right: 'Sunday 16:40' },

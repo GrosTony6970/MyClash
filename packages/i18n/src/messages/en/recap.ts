@@ -97,12 +97,12 @@ export const recap = {
     sentence: 'so that others could fight',
   },
   medalBouts: {
-    title: 'For the medals',
+    title: 'In the crew',
     finalsOne: 'final',
     finals: 'finals',
     bronzesOne: 'bronze bout',
     bronzes: 'bronze bouts',
-    both: 'bouts',
+    both: 'bouts for a medal',
   },
   thankYou: {
     title: 'Thank you',
