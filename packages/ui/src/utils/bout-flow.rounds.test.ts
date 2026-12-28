@@ -149,6 +149,13 @@ describe('a round, or a whole bout, that its doubles ended', () => {
     }
   });
 
+  // The bout's row can reach the TV or the pad before its last double does.
+  it('with no double in its rows yet, is wiped at its last row alone', () => {
+    const args = { exchanges: [hit(1, 1), hit(2, 1)], endReason: 'max_doubles' };
+    const boards = build(args).points.map(({ red, blue }) => `${red}/${blue}`);
+    expect(boards).toEqual(['0/0', '1/0', '0/0']);
+  });
+
   it('a bout that counts down falls to 0–0 as well', () => {
     const matchFormat: MatchFormatConfig = {
       ...DEFAULT_MATCH_FORMAT_CONFIG,

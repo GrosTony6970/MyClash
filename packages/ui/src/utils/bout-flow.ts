@@ -191,7 +191,8 @@ function penaltyDrafts(penalties: Penalty[], redSideId: string | null, blueSideI
 /**
  * Run the drafts up into scores, applying the direction on the way. `wiped`: the double cap took the
  * hits off the board. The board is wiped from the last double on, which is not always the last row:
- * a finished bout still takes a card. The cards count, as the scorer adds them after the wipe.
+ * a finished bout still takes a card. With no double yet (the end of the bout can arrive first), its last
+ * row alone. The cards count, as the scorer adds them after the wipe.
  */
 function accumulate(
   ordered: (FlowDraft & { number: number })[],
@@ -218,6 +219,7 @@ function accumulate(
   let doubles = 0;
 
   const lastDouble = ordered.map(({ isDouble }) => isDouble).lastIndexOf(true);
+  const wipedFrom = lastDouble < 0 ? ordered.length - 1 : lastDouble;
   for (const [at, row] of ordered.entries()) {
     redEarned += row.redEarned;
     blueEarned += row.blueEarned;
@@ -226,7 +228,7 @@ function accumulate(
     if (row.isDouble) doubles += 1;
     // Direction first, penalties after — the order `recomputeMatchScore` uses.
     const directed =
-      wiped && at >= lastDouble
+      wiped && at >= wipedFrom
         ? { redScore: 0, blueScore: 0 }
         : applyScoringDirection(matchFormat, redEarned, blueEarned);
     points.push({
