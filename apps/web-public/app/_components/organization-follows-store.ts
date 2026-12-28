@@ -15,6 +15,7 @@
  * max-warnings 0, so the fetch-then-setState alternative would not lint.
  */
 
+import { fetchRenewingLogin } from '@myclash/api-client';
 import { getPublicApiUrl } from '../../src/lib/api-url';
 
 export type FollowsStatus = 'loading' | 'ready' | 'anonymous';
@@ -48,7 +49,7 @@ interface FollowedOrganizationRow {
 
 async function load(): Promise<void> {
   try {
-    const res = await fetch(`${getPublicApiUrl()}/api/v1/me/follows/organizations`, {
+    const res = await fetchRenewingLogin(getPublicApiUrl(), '/api/v1/me/follows/organizations', {
       credentials: 'include',
     });
     // 401 is the expected logged-out path, not an error worth surfacing: the
@@ -115,13 +116,13 @@ export async function setFollowing(organizationId: string, following: boolean): 
   const apiUrl = getPublicApiUrl();
   try {
     const res = following
-      ? await fetch(`${apiUrl}/api/v1/me/follows/organizations`, {
+      ? await fetchRenewingLogin(apiUrl, '/api/v1/me/follows/organizations', {
           method: 'POST',
           credentials: 'include',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ organizationId }),
         })
-      : await fetch(`${apiUrl}/api/v1/me/follows/organizations/${organizationId}`, {
+      : await fetchRenewingLogin(apiUrl, `/api/v1/me/follows/organizations/${organizationId}`, {
           method: 'DELETE',
           credentials: 'include',
         });

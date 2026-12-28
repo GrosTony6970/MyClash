@@ -1,5 +1,6 @@
 'use client';
 
+import { fetchRenewingLogin } from '@myclash/api-client';
 import { useEffect, useState } from 'react';
 import { Switch } from '@myclash/ui';
 import { useI18n } from '@myclash/next-i18n/client';
@@ -25,7 +26,7 @@ export function PrivacySettings({ apiUrl }: { apiUrl: string }) {
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch(`${apiUrl}/api/v1/persons/me/privacy`, {
+    fetchRenewingLogin(apiUrl, '/api/v1/persons/me/privacy', {
       credentials: 'include',
       signal: controller.signal,
     })
@@ -51,7 +52,7 @@ export function PrivacySettings({ apiUrl }: { apiUrl: string }) {
     setPrivacy({ ...privacy, ...partial });
     setSaveError(false);
     try {
-      const res = await fetch(`${apiUrl}/api/v1/persons/me/privacy`, {
+      const res = await fetchRenewingLogin(apiUrl, '/api/v1/persons/me/privacy', {
         method: 'PATCH',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },

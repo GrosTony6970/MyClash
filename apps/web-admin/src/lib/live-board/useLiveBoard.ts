@@ -8,7 +8,7 @@ import type {
   LiveBoardProgress,
   MatchChange,
 } from './types';
-import { apiRequest, type ApiFailure } from '@myclash/api-client';
+import { apiRequest, type ApiFailure, fetchRenewingLogin } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
 
 const API = getPublicApiUrl();
@@ -32,7 +32,7 @@ export function useLiveBoard(eventId: string, onRefused?: (refusal: ApiFailure) 
 
   const refetch = useCallback(async () => {
     try {
-      const res = await fetch(`${API}/api/v1/events/${eventId}/live-board`, {
+      const res = await fetchRenewingLogin(API, `/api/v1/events/${eventId}/live-board`, {
         credentials: 'include',
       });
       if (res.status === 403) {

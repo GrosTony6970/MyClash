@@ -8,7 +8,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useI18n } from '@myclash/next-i18n/client';
 import { createOAuthSupabaseClient } from '../../../../src/lib/oauth-supabase';
 import { forgetSchedules } from '../../../../src/components/me/schedule-copy';
-import { runOAuthCodeOnce } from '@myclash/api-client';
+import { runOAuthCodeOnce, fetchRenewingLogin } from '@myclash/api-client';
 
 type OAuthResponse = { next?: string };
 
@@ -126,7 +126,7 @@ function PublicOAuthCallback() {
 
             phase = 'posting';
             const apiUrl = getPublicApiUrl();
-            const response = await fetch(`${apiUrl}/api/v1/auth/oauth/session`, {
+            const response = await fetchRenewingLogin(apiUrl, '/api/v1/auth/oauth/session', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               credentials: 'include',

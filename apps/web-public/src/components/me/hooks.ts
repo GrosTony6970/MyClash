@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { apiRequest } from '@myclash/api-client';
+import { apiRequest, fetchRenewingLogin } from '@myclash/api-client';
 import type { ProgrammeBlock } from '@myclash/types';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { forgetMyEvents, keepMyEvents, keptMyEvents } from './my-events-copy';
@@ -94,7 +94,7 @@ export function useProgramme(eventId: string | null): {
   useEffect(() => {
     if (!eventId) return;
     const controller = new AbortController();
-    fetch(`${getPublicApiUrl()}/api/v1/events/${eventId}/programme`, {
+    fetchRenewingLogin(getPublicApiUrl(), `/api/v1/events/${eventId}/programme`, {
       credentials: 'include',
       signal: controller.signal,
     })

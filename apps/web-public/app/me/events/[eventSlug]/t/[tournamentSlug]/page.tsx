@@ -8,6 +8,7 @@
  * tournament: their Registration id, or their team id; null when they're referee-only).
  */
 
+import { fetchRenewingLogin } from '@myclash/api-client';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
@@ -61,8 +62,9 @@ export default function PersonalTournamentPage() {
 
   useEffect(() => {
     const controller = new AbortController();
-    void fetch(
-      `${getPublicApiUrl()}/api/v1/events/${eventSlug}/tournaments/${tournamentSlug}/standings`,
+    void fetchRenewingLogin(
+      getPublicApiUrl(),
+      `/api/v1/events/${eventSlug}/tournaments/${tournamentSlug}/standings`,
       { credentials: 'include', cache: 'no-store', signal: controller.signal },
     )
       .then(async (res) => {

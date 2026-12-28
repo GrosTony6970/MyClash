@@ -1,5 +1,6 @@
 'use client';
 
+import { fetchRenewingLogin } from '@myclash/api-client';
 import { useState } from 'react';
 import { blowCount, blowValueColumns, standingsColumnLabel, type AfterblowRule } from '@myclash/ui';
 import type { FighterStats, TournamentDetail, TournamentSummary } from './types';
@@ -290,8 +291,9 @@ export function TournamentStatSection({
       setLoading(true);
       setError(null);
       try {
-        const res = await fetch(
-          `${apiUrl}/api/v1/events/${eventId}/statistics/tournaments/${summary.id}`,
+        const res = await fetchRenewingLogin(
+          apiUrl,
+          `/api/v1/events/${eventId}/statistics/tournaments/${summary.id}`,
           { credentials: 'include' },
         );
         if (!res.ok) throw new Error(t('organizer.eventStats.tournament.detailError'));

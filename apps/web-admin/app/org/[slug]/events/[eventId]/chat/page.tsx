@@ -7,7 +7,12 @@ import { useConfirm } from '@myclash/ui';
 import { useI18n } from '@myclash/next-i18n/client';
 import { MessageMarkdown } from './MessageMarkdown';
 import { ProposalCard, type ChatProposal } from './ProposalCard';
-import { apiRequest, failureMessage, responseFailure } from '@myclash/api-client';
+import {
+  apiRequest,
+  failureMessage,
+  responseFailure,
+  fetchRenewingLogin,
+} from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { BackLink } from '@/components/BackLink';
 import { applyFailureMessage, rejectFailureMessage } from '@/lib/discard-refusal';
@@ -209,8 +214,9 @@ export default function EventChatPage() {
       // reads a whole body with `parseBody` and hands back a value, so routing
       // this through it would consume the stream before the first token could
       // be rendered. It keeps its own `credentials` and its own abort handling.
-      const res = await fetch(
-        `${apiUrl}/api/v1/events/${eventId}/chat/conversations/${conversationId}/messages/stream`,
+      const res = await fetchRenewingLogin(
+        apiUrl,
+        `/api/v1/events/${eventId}/chat/conversations/${conversationId}/messages/stream`,
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },

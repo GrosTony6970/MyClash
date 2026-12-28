@@ -12,6 +12,7 @@
  * section exists; the content waits until the Tournament is decided.
  */
 
+import { fetchRenewingLogin } from '@myclash/api-client';
 import { useI18n, type Translator } from '@myclash/next-i18n/client';
 import { useEffect, useState } from 'react';
 
@@ -62,7 +63,7 @@ export function FinalRankingTab({
   useEffect(() => {
     const controller = new AbortController();
     const apiUrl = getPublicApiUrl();
-    void fetch(`${apiUrl}/api/v1/tournaments/${tournamentId}/final-ranking`, {
+    void fetchRenewingLogin(apiUrl, `/api/v1/tournaments/${tournamentId}/final-ranking`, {
       cache: 'no-store',
       credentials: 'include',
       signal: controller.signal,

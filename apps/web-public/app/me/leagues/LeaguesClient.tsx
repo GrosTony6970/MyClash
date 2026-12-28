@@ -1,5 +1,6 @@
 'use client';
 
+import { fetchRenewingLogin } from '@myclash/api-client';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { EmptyState } from '@myclash/ui';
@@ -39,7 +40,7 @@ export default function LeaguesClient() {
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch(`${apiUrl}/api/v1/me/leagues`, {
+    fetchRenewingLogin(apiUrl, '/api/v1/me/leagues', {
       credentials: 'include',
       signal: controller.signal,
     })

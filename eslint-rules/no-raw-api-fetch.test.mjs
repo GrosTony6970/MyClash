@@ -21,7 +21,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 
-import { RuleTester } from 'eslint';
+import { Linter, RuleTester } from 'eslint';
 import tseslint from 'typescript-eslint';
 
 import rule, { BASELINE, baselineTotal, PERMANENTLY_EXEMPT } from './no-raw-api-fetch.mjs';
@@ -34,12 +34,25 @@ const repoRoot = path.resolve(import.meta.dirname, '..');
  * file count alone would not move when a converted file keeps one last fetch —
  * and would not move either when a listed file grows one.
  */
-const BASELINE_FILES = 64;
-const BASELINE_CALLS = 109;
+const BASELINE_FILES = 22;
+const BASELINE_CALLS = 34;
 
 /** A real baseline entry still carrying exactly two calls, for the tests below. */
 const TWO_CALL_FILE = [...BASELINE.entries()].find(([, allowed]) => allowed === 2)?.[0];
 if (!TWO_CALL_FILE) throw new Error('no baselined file carries exactly two calls');
+
+/** The same rule, over a file no baseline names: it reports each call. */
+const countingRule = {
+  ...rule,
+  create: (context) =>
+    rule.create(
+      Object.create(context, {
+        filename: { value: 'nowhere.tsx' },
+        sourceCode: { value: context.sourceCode },
+        report: { value: (found) => context.report(found) },
+      }),
+    ),
+};
 
 const ruleTester = new RuleTester({
   languageOptions: {
@@ -72,12 +85,18 @@ test('it flags a hand-rolled fetch, whatever shape the URL arrives in', () => {
     ],
     invalid: [
       {
-        code: "await fetch(`${apiUrl}/api/v1/venues`, { credentials: 'include' });",
+        code: "await fetch(`${apiUrl}/api/v1/venues`, { cache: 'no-store' });",
         errors: [{ messageId: 'rawFetch' }],
+      },
+      // One that sends the login is refused even where the baseline still allows calls.
+      {
+        code: "await fetch('/api/v1/me/groups', { credentials: 'include' });",
+        filename: TWO_CALL_FILE,
+        errors: [{ messageId: 'loginFetch' }],
       },
       // The bypass a URL-text rule would miss: the path is in a variable.
       {
-        code: "const endpoint = `${apiUrl}/api/v1/venues`;\nconst res = await fetch(endpoint, { credentials: 'include' });",
+        code: 'const endpoint = `${apiUrl}/api/v1/venues`;\nconst res = await fetch(endpoint, init);',
         errors: [{ messageId: 'rawFetch' }],
       },
       // ...and the same thing spelled through the global.
@@ -142,6 +161,27 @@ test('the exemption list only ever shrinks', () => {
     BASELINE_CALLS,
     'the baseline permits a different number of hand-rolled calls — lower the constant when you convert one, and justify it out loud if you are raising it',
   );
+});
+
+test('no file is allowed more calls than it has', () => {
+  // Forty-five calls of slack had gathered: a converted file could take a raw call again, unseen.
+  const linter = new Linter();
+  const loose = [...BASELINE].flatMap(([file, allowed]) => {
+    const found = linter.verify(
+      readFileSync(path.join(repoRoot, file), 'utf8'),
+      {
+        files: ['**/*.ts', '**/*.tsx'],
+        languageOptions: { parser: tseslint.parser },
+        linterOptions: { noInlineConfig: true, reportUnusedDisableDirectives: 'off' },
+        plugins: { count: { rules: { calls: countingRule } } },
+        rules: { 'count/calls': 'error' },
+      },
+      path.basename(file),
+    );
+    const calls = found.filter((m) => m.ruleId === 'count/calls').length;
+    return calls === allowed ? [] : [`${file}: allowed ${allowed}, has ${calls}`];
+  });
+  assert.deepEqual(loose, [], 'lower the allowance of these files to the calls they have');
 });
 
 test('every exempted file is still there', () => {

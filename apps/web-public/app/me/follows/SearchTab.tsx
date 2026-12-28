@@ -1,5 +1,6 @@
 'use client';
 
+import { fetchRenewingLogin } from '@myclash/api-client';
 import { useEffect, useState } from 'react';
 import { Avatar, EmptyState, formatCountryName, useNow } from '@myclash/ui';
 import { flagEmoji } from '@/lib/flag';
@@ -55,7 +56,7 @@ export function SearchTab({ apiUrl, groupsApi }: { apiUrl: string; groupsApi: Gr
           return;
         }
         setStatus('loading');
-        fetch(`${apiUrl}/api/v1/fighters?q=${encodeURIComponent(term)}`, {
+        fetchRenewingLogin(apiUrl, `/api/v1/fighters?q=${encodeURIComponent(term)}`, {
           credentials: 'include',
           signal: controller.signal,
         })

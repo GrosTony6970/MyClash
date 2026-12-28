@@ -1,5 +1,6 @@
 'use client';
 
+import { fetchRenewingLogin } from '@myclash/api-client';
 import { useCallback, useEffect, useState } from 'react';
 
 export interface LazyFetchState<T> {
@@ -20,7 +21,11 @@ export interface LazyFetchState<T> {
  * Shares `useLiceMatches`' two refusals: a failed fetch keeps the last-good
  * payload, and only 401/403 count as signed out.
  */
-export function useLazyFetch<T>(url: string | null, enabled: boolean): LazyFetchState<T> {
+export function useLazyFetch<T>(
+  apiUrl: string,
+  path: string | null,
+  enabled: boolean,
+): LazyFetchState<T> {
   const [data, setData] = useState<T | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(false);
@@ -29,7 +34,7 @@ export function useLazyFetch<T>(url: string | null, enabled: boolean): LazyFetch
   const reload = useCallback(() => setAttempt((n) => n + 1), []);
 
   useEffect(() => {
-    if (!enabled || !url) return;
+    if (!enabled || !path) return;
     let cancelled = false;
     /* eslint-disable react-hooks/set-state-in-effect -- entering the in-flight state for a fetch this effect owns; the payload lands after the await */
     setLoading(true);
@@ -37,7 +42,10 @@ export function useLazyFetch<T>(url: string | null, enabled: boolean): LazyFetch
     /* eslint-enable react-hooks/set-state-in-effect */
     void (async () => {
       try {
-        const res = await fetch(url, { credentials: 'include', cache: 'no-store' });
+        const res = await fetchRenewingLogin(apiUrl, path, {
+          credentials: 'include',
+          cache: 'no-store',
+        });
         if (cancelled) return;
         if (!res.ok) {
           setError(true);
@@ -53,7 +61,7 @@ export function useLazyFetch<T>(url: string | null, enabled: boolean): LazyFetch
     return () => {
       cancelled = true;
     };
-  }, [url, enabled, attempt]);
+  }, [apiUrl, path, enabled, attempt]);
 
   return { data, loading, error, reload };
 }

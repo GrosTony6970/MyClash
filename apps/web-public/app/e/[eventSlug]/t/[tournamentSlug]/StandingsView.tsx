@@ -16,6 +16,7 @@
  * triggers a refetch.
  */
 
+import { fetchRenewingLogin } from '@myclash/api-client';
 import { useI18n, type Translator } from '@myclash/next-i18n/client';
 import { Fragment, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
@@ -146,11 +147,15 @@ export function StandingsView({
     // public URL. A server-passed prop would be the docker-internal
     // host, unreachable from the browser.
     const apiUrl = getPublicApiUrl();
-    void fetch(`${apiUrl}/api/v1/tournaments/${tournamentId}/pool-standings?mode=overall`, {
-      cache: 'no-store',
-      credentials: 'include',
-      signal: controller.signal,
-    })
+    void fetchRenewingLogin(
+      apiUrl,
+      `/api/v1/tournaments/${tournamentId}/pool-standings?mode=overall`,
+      {
+        cache: 'no-store',
+        credentials: 'include',
+        signal: controller.signal,
+      },
+    )
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         setFailed(!data);

@@ -1,5 +1,6 @@
 'use client';
 
+import { fetchRenewingLogin } from '@myclash/api-client';
 import { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { getPublicApiUrl } from '@/lib/api-url';
@@ -26,8 +27,9 @@ function useEventId(eventSlug: string): string | null {
   const loadEvent = useCallback(
     async (signal: AbortSignal) => {
       try {
-        const res = await fetch(
-          `${getPublicApiUrl()}/api/v1/events/${encodeURIComponent(eventSlug)}`,
+        const res = await fetchRenewingLogin(
+          getPublicApiUrl(),
+          `/api/v1/events/${encodeURIComponent(eventSlug)}`,
           { credentials: 'include', signal },
         );
         if (!res.ok) return;
@@ -159,16 +161,20 @@ function useSubmitFeedback(eventId: string | null, failedLabel: string) {
       setSaving(true);
       setError(null);
       try {
-        const res = await fetch(`${getPublicApiUrl()}/api/v1/events/${eventId}/feedback`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          credentials: 'include',
-          body: JSON.stringify({
-            rating: answer.rating,
-            comment: answer.comment.trim() || null,
-            isAttributed: answer.isAttributed,
-          }),
-        });
+        const res = await fetchRenewingLogin(
+          getPublicApiUrl(),
+          `/api/v1/events/${eventId}/feedback`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'include',
+            body: JSON.stringify({
+              rating: answer.rating,
+              comment: answer.comment.trim() || null,
+              isAttributed: answer.isAttributed,
+            }),
+          },
+        );
         if (!res.ok) throw new Error(failedLabel);
         setDone(true);
       } catch (err) {

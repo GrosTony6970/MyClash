@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { LEGAL_DOCUMENT_KINDS, type LegalDocumentKind } from '@myclash/types';
-import { acceptLegal, onLegalAccepted } from '@myclash/api-client';
+import { acceptLegal, onLegalAccepted, fetchRenewingLogin } from '@myclash/api-client';
 import { localeToBcp47 } from '@myclash/time';
 import { useI18n } from '@myclash/next-i18n/client';
 import { currentLegalVersionFields, getLegalUrl } from '@/lib/legal-url';
@@ -42,7 +42,10 @@ export function LegalSection({ apiUrl }: { apiUrl: string }) {
   // shape below is the one the sibling sections already use.
   useEffect(() => {
     const controller = new AbortController();
-    fetch(`${apiUrl}/api/v1/me/legal`, { credentials: 'include', signal: controller.signal })
+    fetchRenewingLogin(apiUrl, '/api/v1/me/legal', {
+      credentials: 'include',
+      signal: controller.signal,
+    })
       .then(async (res) => {
         if (!res.ok) throw new Error('load');
         setData((await res.json()) as LegalStatus);
@@ -58,7 +61,7 @@ export function LegalSection({ apiUrl }: { apiUrl: string }) {
   /** Re-read after an accept, so the rows and the button agree immediately. */
   const reload = useCallback(async () => {
     try {
-      const res = await fetch(`${apiUrl}/api/v1/me/legal`, { credentials: 'include' });
+      const res = await fetchRenewingLogin(apiUrl, '/api/v1/me/legal', { credentials: 'include' });
       if (!res.ok) throw new Error('load');
       setData((await res.json()) as LegalStatus);
       setStatus('ready');

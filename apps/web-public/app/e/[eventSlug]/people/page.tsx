@@ -12,7 +12,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { fetchMe } from '@myclash/api-client';
+import { fetchMe, fetchRenewingLogin } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
@@ -96,8 +96,9 @@ export default function PeoplePage() {
       setLoading(true);
       try {
         // With the login: a club member searches her own draft Event.
-        const res = await fetch(
-          `${apiUrl}/api/v1/events/${eventId}/persons/lookup?q=${encodeURIComponent(q)}`,
+        const res = await fetchRenewingLogin(
+          apiUrl,
+          `/api/v1/events/${eventId}/persons/lookup?q=${encodeURIComponent(q)}`,
           { signal: controller.signal, credentials: 'include' },
         );
         if (!res.ok) throw new Error(`lookup ${res.status}`);

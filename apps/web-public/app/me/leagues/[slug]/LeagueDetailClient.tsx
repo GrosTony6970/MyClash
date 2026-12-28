@@ -1,5 +1,6 @@
 'use client';
 
+import { fetchRenewingLogin } from '@myclash/api-client';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
@@ -55,7 +56,7 @@ export default function LeagueDetailClient() {
   // Step 1 — the user's membership in this league (gives leagueId + fighterId).
   useEffect(() => {
     const controller = new AbortController();
-    fetch(`${apiUrl}/api/v1/me/leagues`, {
+    fetchRenewingLogin(apiUrl, '/api/v1/me/leagues', {
       credentials: 'include',
       signal: controller.signal,
     })
@@ -83,8 +84,9 @@ export default function LeagueDetailClient() {
   useEffect(() => {
     if (!league || !group) return;
     const controller = new AbortController();
-    fetch(
-      `${apiUrl}/api/v1/leagues/${league.leagueId}/standings?group=${encodeURIComponent(group)}`,
+    fetchRenewingLogin(
+      apiUrl,
+      `/api/v1/leagues/${league.leagueId}/standings?group=${encodeURIComponent(group)}`,
       { credentials: 'include', signal: controller.signal },
     )
       .then(async (res) => {

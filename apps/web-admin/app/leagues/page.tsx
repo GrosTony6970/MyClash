@@ -1,5 +1,6 @@
 'use client';
 
+import { fetchRenewingLogin } from '@myclash/api-client';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { useI18n } from '@myclash/next-i18n/client';
@@ -38,7 +39,9 @@ export default function PersonalLeaguesPage() {
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch(`${apiUrl}/api/v1/admin/leagues`, { credentials: 'include' });
+      const res = await fetchRenewingLogin(apiUrl, '/api/v1/admin/leagues', {
+        credentials: 'include',
+      });
       if (!res.ok) throw new Error(t('admin.common.loadLeaguesFailed'));
       setLeagues((await res.json()) as ManageableLeague[]);
       setError(null);

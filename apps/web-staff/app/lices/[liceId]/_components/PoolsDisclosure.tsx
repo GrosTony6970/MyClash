@@ -124,14 +124,16 @@ export function PoolsDisclosure({
   const [open, setOpen] = useState(false);
 
   const pools = useLazyFetch<PoolWithMatches[]>(
-    `${apiUrl}/api/v1/staff/lices/${liceId}/tournaments/${tournamentId}/pools`,
+    apiUrl,
+    `/api/v1/staff/lices/${liceId}/tournaments/${tournamentId}/pools`,
     open,
   );
   // Standings stay on the public route. For a Tournament hidden from the public
   // it answers this Event's staff session, which `useLazyFetch` sends with its
   // credentials, so a staff-scoped sibling would buy nothing.
   const standings = useLazyFetch<PoolStandingsPayload>(
-    `${apiUrl}/api/v1/tournaments/${tournamentId}/pool-standings?mode=by-pool`,
+    apiUrl,
+    `/api/v1/tournaments/${tournamentId}/pool-standings?mode=by-pool`,
     open,
   );
 

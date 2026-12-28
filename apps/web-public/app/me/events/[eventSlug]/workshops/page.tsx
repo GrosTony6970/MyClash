@@ -1,5 +1,6 @@
 'use client';
 
+import { fetchRenewingLogin } from '@myclash/api-client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { formatInZone } from '@myclash/time';
@@ -81,7 +82,7 @@ function WorkshopsContent({
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch(`${api}/api/v1/events/${event.slug}/public-workshops`, {
+    fetchRenewingLogin(api, `/api/v1/events/${event.slug}/public-workshops`, {
       credentials: 'include',
       signal: controller.signal,
     })
@@ -303,7 +304,7 @@ function WorkshopRatingControl({ workshopId, api }: { workshopId: string; api: s
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch(`${api}/api/v1/workshops/${workshopId}/my-feedback`, {
+    fetchRenewingLogin(api, `/api/v1/workshops/${workshopId}/my-feedback`, {
       credentials: 'include',
       signal: controller.signal,
     })
@@ -327,7 +328,7 @@ function WorkshopRatingControl({ workshopId, api }: { workshopId: string; api: s
     setError(false);
     setSaved(false);
     try {
-      const res = await fetch(`${api}/api/v1/workshops/${workshopId}/feedback`, {
+      const res = await fetchRenewingLogin(api, `/api/v1/workshops/${workshopId}/feedback`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',

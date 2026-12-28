@@ -9,6 +9,7 @@
  * AC: Pool standings update live (within 1s of exchange entry).
  */
 
+import { fetchRenewingLogin } from '@myclash/api-client';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { useRealtimeWithFallback } from '@/lib/supabase-browser';
 import { getPublicApiUrl } from '@/lib/api-url';
@@ -129,8 +130,9 @@ export function StandingsTable({
     try {
       // Resolve client-side — the public (browser-reachable) URL.
       const apiUrl = getPublicApiUrl();
-      const res = await fetch(
-        `${apiUrl}/api/v1/tournaments/${tournamentId}/pool-standings?mode=by-pool`,
+      const res = await fetchRenewingLogin(
+        apiUrl,
+        `/api/v1/tournaments/${tournamentId}/pool-standings?mode=by-pool`,
         { cache: 'no-store', credentials: 'include' },
       );
       if (!res.ok) return null;

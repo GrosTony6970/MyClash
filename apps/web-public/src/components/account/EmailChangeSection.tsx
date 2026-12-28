@@ -1,5 +1,6 @@
 'use client';
 
+import { fetchRenewingLogin } from '@myclash/api-client';
 import { useEffect, useState } from 'react';
 import { Button } from '@myclash/ui';
 import { useI18n } from '@myclash/next-i18n/client';
@@ -39,7 +40,7 @@ export function EmailChangeSection({
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch(`${apiUrl}/api/v1/persons/me/email-change`, {
+    fetchRenewingLogin(apiUrl, '/api/v1/persons/me/email-change', {
       credentials: 'include',
       signal: controller.signal,
     })
@@ -64,7 +65,7 @@ export function EmailChangeSection({
     }
     setSaving(true);
     try {
-      const res = await fetch(`${apiUrl}/api/v1/persons/me/email-change`, {
+      const res = await fetchRenewingLogin(apiUrl, '/api/v1/persons/me/email-change', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -87,7 +88,7 @@ export function EmailChangeSection({
     setError(null);
     setCancelling(true);
     try {
-      const res = await fetch(`${apiUrl}/api/v1/persons/me/email-change`, {
+      const res = await fetchRenewingLogin(apiUrl, '/api/v1/persons/me/email-change', {
         method: 'DELETE',
         credentials: 'include',
       });

@@ -33,8 +33,8 @@
  * has one API origin in the browser. It ignores a caller's abort signal; a caller that aborted
  * meanwhile gets `aborted` from its retry.
  *
- * Not covered: raw `fetch` sites (most of web-public's pages, the pad's Pool poll, the live
- * board's poll). The organiser routes answer an expired login 401 too: many controllers turn a
+ * Not covered: a raw `fetch`. The ones left ask an identity door, or a public address without the login
+ * (`no-raw-api-fetch` counts them, and refuses one that sends the login). The organiser routes answer an expired login 401 too: many controllers turn a
  * missing identity into `'anonymous'`, and `assertOrgRole` asks it to sign in (ruling 154).
  */
 

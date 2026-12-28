@@ -1,5 +1,6 @@
 'use client';
 
+import { fetchRenewingLogin } from '@myclash/api-client';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { QRCodeSVG } from 'qrcode.react';
@@ -123,7 +124,7 @@ function resolveOwnPass(
   if (stored) return Promise.resolve({ state: 'ready', pass: stored });
 
   const since = departureMark();
-  return fetch(`${getPublicApiUrl()}/api/v1/events/${eventSlug}/pass`, {
+  return fetchRenewingLogin(getPublicApiUrl(), `/api/v1/events/${eventSlug}/pass`, {
     method: 'POST',
     credentials: 'include',
   })

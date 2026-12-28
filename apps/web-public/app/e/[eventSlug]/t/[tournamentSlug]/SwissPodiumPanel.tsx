@@ -12,6 +12,7 @@
  * because a podium shown mid-phase is a leaderboard pretending to be a result.
  */
 
+import { fetchRenewingLogin } from '@myclash/api-client';
 import { useEffect, useState } from 'react';
 import { MedalPodium, type PodiumData } from '@myclash/ui';
 import type { FinalRankingAnswer } from '@myclash/types';
@@ -36,11 +37,15 @@ function useFinalRanking(tournamentId: string) {
 
   useEffect(() => {
     const controller = new AbortController();
-    void fetch(`${getPublicApiUrl()}/api/v1/tournaments/${tournamentId}/final-ranking`, {
-      cache: 'no-store',
-      credentials: 'include',
-      signal: controller.signal,
-    })
+    void fetchRenewingLogin(
+      getPublicApiUrl(),
+      `/api/v1/tournaments/${tournamentId}/final-ranking`,
+      {
+        cache: 'no-store',
+        credentials: 'include',
+        signal: controller.signal,
+      },
+    )
       .then((res) => (res.ok ? (res.json() as Promise<FinalRankingAnswer>) : null))
       .then((data) => {
         setFailed(!data);

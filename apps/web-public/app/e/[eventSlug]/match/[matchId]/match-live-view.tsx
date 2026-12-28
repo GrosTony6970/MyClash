@@ -2,7 +2,7 @@
 
 import { useCallback, useState } from 'react';
 import { FreshnessChip, ScoreNumeral, TeamChip, sideColorsFor, statusLabelKey } from '@myclash/ui';
-import { apiRequest } from '@myclash/api-client';
+import { apiRequest, fetchRenewingLogin } from '@myclash/api-client';
 import { formatInZone, localeToBcp47 } from '@myclash/time';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { useRealtimeDisabled } from '@/lib/supabase-browser';
@@ -274,9 +274,13 @@ export function MatchLiveView({
   const refreshLive = useCallback(async () => {
     try {
       const [matchRes, exRes, penaltyRes, protestRes] = await Promise.all([
-        fetch(`${apiUrl}/api/v1/matches/${matchId}`, { credentials: 'include' }),
-        fetch(`${apiUrl}/api/v1/matches/${matchId}/exchanges`, { credentials: 'include' }),
-        fetch(`${apiUrl}/api/v1/matches/${matchId}/penalties`, { credentials: 'include' }),
+        fetchRenewingLogin(apiUrl, `/api/v1/matches/${matchId}`, { credentials: 'include' }),
+        fetchRenewingLogin(apiUrl, `/api/v1/matches/${matchId}/exchanges`, {
+          credentials: 'include',
+        }),
+        fetchRenewingLogin(apiUrl, `/api/v1/matches/${matchId}/penalties`, {
+          credentials: 'include',
+        }),
         apiRequest<MatchProtest[]>(apiUrl, `/api/v1/matches/${matchId}/protests`),
         teamBout && refreshLineups(),
       ]);
@@ -297,7 +301,7 @@ export function MatchLiveView({
       refreshLive(),
       (async () => {
         try {
-          const res = await fetch(`${apiUrl}/api/v1/matches/${matchId}/summary`, {
+          const res = await fetchRenewingLogin(apiUrl, `/api/v1/matches/${matchId}/summary`, {
             credentials: 'include',
           });
           if (res.ok) setSummary((await res.json()) as MatchSummary);

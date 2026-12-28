@@ -1,5 +1,6 @@
 'use client';
 
+import { fetchRenewingLogin } from '@myclash/api-client';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useI18n } from '@myclash/next-i18n/client';
@@ -59,7 +60,7 @@ export function DisplayControls({ eventSlug, currentLiceName, settings }: Props)
     // cost nothing beyond the match feed it exists to show.
     if (requested.current) return;
     requested.current = true;
-    fetch(`${getPublicApiUrl()}/api/v1/events/${encodeURIComponent(eventSlug)}`, {
+    fetchRenewingLogin(getPublicApiUrl(), `/api/v1/events/${encodeURIComponent(eventSlug)}`, {
       cache: 'no-store',
       // Same login as the board beside it, so a draft Event's switcher lists its pistes.
       credentials: 'include',

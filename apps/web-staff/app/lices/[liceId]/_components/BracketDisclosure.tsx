@@ -109,7 +109,8 @@ export function BracketDisclosure({
   const scrollerRef = useRef<HTMLDivElement | null>(null);
 
   const bracket = useLazyFetch<TournamentBracketPayload | null>(
-    `${apiUrl}/api/v1/staff/lices/${liceId}/tournaments/${tournamentId}/bracket`,
+    apiUrl,
+    `/api/v1/staff/lices/${liceId}/tournaments/${tournamentId}/bracket`,
     open,
   );
   const slots = bracket.data?.slots ?? [];

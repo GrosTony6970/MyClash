@@ -53,14 +53,15 @@ export async function fetchSelectableRulesets(
   eventId: string | undefined,
 ): Promise<SelectableRuleset[]> {
   if (eventId) {
-    const scoped = await fetch(`${apiUrl}/api/v1/rulesets/for-event/${eventId}`, {
+    const scoped = await fetchRenewingLogin(apiUrl, `/api/v1/rulesets/for-event/${eventId}`, {
       credentials: 'include',
     }).catch(() => null);
     if (scoped?.ok) return (await scoped.json()) as SelectableRuleset[];
   }
 
-  const coded = await fetch(`${apiUrl}/api/v1/rulesets`, { credentials: 'include' }).catch(
-    () => null,
-  );
+  const coded = await fetchRenewingLogin(apiUrl, '/api/v1/rulesets', {
+    credentials: 'include',
+  }).catch(() => null);
   return coded?.ok ? ((await coded.json()) as SelectableRuleset[]) : [];
 }
+import { fetchRenewingLogin } from '@myclash/api-client';

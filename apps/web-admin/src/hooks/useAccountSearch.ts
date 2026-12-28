@@ -1,5 +1,6 @@
 'use client';
 
+import { fetchRenewingLogin } from '@myclash/api-client';
 import { useEffect, useState } from 'react';
 import { getPublicApiUrl } from '../lib/api-url';
 
@@ -67,7 +68,7 @@ export function useAccountSearch(query: string): AccountSearchState {
       });
       let users: AccountSearchResult[] = [];
       try {
-        const res = await fetch(`${apiUrl}/api/v1/admin/users?${params}`, {
+        const res = await fetchRenewingLogin(apiUrl, `/api/v1/admin/users?${params}`, {
           credentials: 'include',
         });
         if (res.ok) {

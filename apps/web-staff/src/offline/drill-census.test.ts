@@ -72,9 +72,9 @@ const EXPECTED: Record<string, string> = {
   // open: who is signed in.
   'src/components/StaffScreen.tsx': 'apiRequest 1',
   // open: the heartbeat goes during a drill, and reports the waiting entries.
-  'src/hooks/useHeartbeat.ts': 'fetch 1',
+  'src/hooks/useHeartbeat.ts': 'fetchRenewingLogin 1',
   // open: the Pool's and the bracket's tables, read on demand.
-  'src/hooks/useLazyFetch.ts': 'fetch 1',
+  'src/hooks/useLazyFetch.ts': 'fetchRenewingLogin 1',
   // open: the piste's list of bouts, a read.
   'src/hooks/useLiceMatches.ts': 'fetchFn 1',
   // open: the read of the server's clock.
