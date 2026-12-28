@@ -213,7 +213,7 @@ describe('the public bout page of a team bout', () => {
 describe("the public bout page's chip", () => {
   it('is the shared TeamChip, not a copy of its own', () => {
     // The side's label moved to its own file (slice 4 plan, A8): one chip there, the verdict's here.
-    const source = ['match-live-view.tsx', 'side-label.tsx']
+    const source = ['score-board.tsx', 'side-label.tsx']
       .map((file) => readFileSync(join(__dirname, file), 'utf8'))
       .join('\n');
     expect(source.match(/<TeamChip colour=/g)).toHaveLength(2);

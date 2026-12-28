@@ -23,7 +23,7 @@ describe('the Tournament schedule grid', () => {
 });
 
 describe("the bout page's score", () => {
-  const source = read('match', '[matchId]', 'match-live-view.tsx');
+  const source = read('match', '[matchId]', 'score-board.tsx');
 
   it("writes the loser's score in the muted ink, not the side colour faded", () => {
     expect(source).toContain("'text-muted'");

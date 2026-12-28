@@ -783,7 +783,7 @@ Chromium, each opacity composited over what is behind it):
 The sites: `schedule/BlockGridView.tsx` and `workshops/WorkshopScheduleBoard.tsx` in web-admin;
 `schedule/workshops/_components/WorkshopGridBlock.tsx`,
 `schedule/tournaments/_components/TournamentScheduleGrid.tsx` (its sub-lines, 70% and 80%),
-`participants/_components/tournament-pill-classes.ts` and `match/[matchId]/match-live-view.tsx` in
+`participants/_components/tournament-pill-classes.ts` and `match/[matchId]/score-board.tsx` in
 web-public; and the role label in `PoolSlotCard.tsx`, `bracket/_tabs/RefereesTab.tsx` and
 `live/BoardRowDetail.tsx`. Every sub-line at 70%, 80% or 90% of a card's ink on those cards went to
 full ink; its size and weight already set it back.
