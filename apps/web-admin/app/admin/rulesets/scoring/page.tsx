@@ -13,6 +13,7 @@ import {
   RowActionButton,
   rowActionClasses,
   useToast,
+  nameActionClass,
 } from '@myclash/ui';
 import { useI18n } from '@myclash/next-i18n/client';
 import { apiRequest, failureMessage } from '@myclash/api-client';
@@ -226,7 +227,14 @@ export default function AdminRulesetsPage() {
               {curated.map((row) => (
                 <DataTableRow key={row.id}>
                   <DataTableCell>
-                    <p className="font-medium text-foreground">{row.name}</p>
+                    <p className="font-medium text-foreground">
+                      <Link
+                        href={`/admin/rulesets/scoring/${row.id}/edit`}
+                        className={nameActionClass}
+                      >
+                        {row.name}
+                      </Link>
+                    </p>
                     {row.description ? (
                       <p className="mt-0.5 max-w-md text-xs text-muted">{row.description}</p>
                     ) : null}

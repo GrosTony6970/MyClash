@@ -22,6 +22,7 @@ import type {
   CreateVenueAreaDto,
   CreateVenueDto,
   CreateVenueLiceDto,
+  UpdateVenueLiceDto,
   UpdateVenueAreaDto,
   UpdateVenueDto,
 } from './dto/venues.dto';
@@ -290,6 +291,22 @@ export class VenuesService {
         name: dto.name.trim(),
         sort_order: dto.sortOrder ?? 0,
       })
+      .select('*')
+      .single();
+    if (error) {
+      if (isUniqueViolation(error))
+        throw new ConflictException(`Lice name "${dto.name}" already exists in this venue`);
+      throw databaseFailed('the write of venue_lices', error);
+    }
+    return data;
+  }
+
+  async updateLice(liceId: string, dto: UpdateVenueLiceDto, userId: string) {
+    await this.assertCanManageLice(liceId, userId);
+    const { data, error } = await this.supabase.service
+      .from('venue_lices')
+      .update({ name: dto.name })
+      .eq('id', liceId)
       .select('*')
       .single();
     if (error) {

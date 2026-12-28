@@ -83,6 +83,8 @@ export const organizer = {
     newAreaPlaceholder: 'Mat 1',
     removeArea: 'Remove',
     // O25: removing an area asks first, naming what it holds.
+    renameLice: 'New name of the piste',
+    renameArea: 'New name of the area',
     removeAreaPrompt: 'Remove the area "{name}"?',
     areaLeavesIntro: 'These will no longer have an area:',
     areaLeavesNothing: 'No piste or workshop session uses it.',
@@ -4309,6 +4311,11 @@ export const organizer = {
       needsTwo: 'A bracket needs at least 2 entrants. Still in: {count}.',
       belowEntrants:
         'A bracket of {size} cannot hold {count} entrants. Pick a bigger bracket size, or a qualify count of {size} or less.',
+      doubleNotFull:
+        'Double elimination has no byes: a bracket of {size} needs {size} entrants or more, and {count} are in. Pick a smaller bracket size.',
+      secondChanceSmall:
+        'A second chance for bronze needs {least} entrants or more in it, and it has {field}. Let more entrants into it, or have it lead to gold.',
+      tooBig: 'A bracket of {size} is too big: {largest} is the largest.',
     },
     sizeOverrideLabel: 'Bracket size override (power of 2, max {max})',
     autoOption: 'Auto',
@@ -5327,6 +5334,7 @@ export const organizer = {
     catalogColCount: 'Qualified referees',
     catalogColActions: 'Actions',
     catalogSystemPill: 'System',
+    catalogRateAction: 'Rate referees',
     catalogEditAction: 'Edit',
     catalogDeleteAction: 'Delete',
     catalogDrillEyebrow: 'Qualified referees for',

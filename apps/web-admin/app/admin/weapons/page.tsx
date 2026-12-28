@@ -11,6 +11,7 @@ import {
   PromptDialog,
   RowActionButton,
   useToast,
+  NameButton,
 } from '@myclash/ui';
 import { useI18n } from '@myclash/next-i18n/client';
 import { apiRequest, failureMessage } from '@myclash/api-client';
@@ -209,7 +210,11 @@ export default function AdminWeaponsPage() {
           <tbody>
             {weapons.map((w) => (
               <DataTableRow key={w.id}>
-                <DataTableCell className="font-medium text-foreground">{w.name}</DataTableCell>
+                <DataTableCell className="font-medium text-foreground">
+                  <NameButton disabled={actionBusy} onClick={() => setRenameTarget(w)}>
+                    {w.name}
+                  </NameButton>
+                </DataTableCell>
                 <DataTableCell mono>{w.slug}</DataTableCell>
                 <DataTableCell>{(w.hema_ratings_names ?? []).join(', ') || '—'}</DataTableCell>
                 <DataTableCell>

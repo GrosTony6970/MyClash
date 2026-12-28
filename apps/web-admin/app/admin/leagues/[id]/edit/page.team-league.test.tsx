@@ -43,7 +43,7 @@ const LEAGUE = {
   scoring_config: null,
 };
 const READS: Record<string, unknown> = {
-  '/api/v1/admin/leagues': [LEAGUE],
+  '/api/v1/admin/leagues?scope=platform': [LEAGUE],
   '/api/v1/events?status=all': [{ id: 'ev1', name: 'Spring Cup', slug: 'spring-cup' }],
   '/api/v1/events/ev1/tournaments': [
     { id: 't-team', name: 'Team Longsword', weapon: null, status: 'draft', entrant_kind: 'team' },

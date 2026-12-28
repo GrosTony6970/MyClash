@@ -1,9 +1,8 @@
 import { redirect } from 'next/navigation';
 
 /**
- * /org/[slug]/rulesets is the umbrella for both scoring and penalty
- * rulesets on the organizer side, mirroring the super-admin layout.
- * Default landing is /scoring — the read-only catalog tab.
+ * /org/[slug]/rulesets is the umbrella of a club's scoring, penalty and League
+ * rulesets, mirroring the super-admin layout. Default landing: /scoring.
  *
  * Next 15/16 made `params` a Promise on server components — reading
  * `.slug` synchronously yields undefined and the redirect target

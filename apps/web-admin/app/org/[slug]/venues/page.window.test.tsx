@@ -71,7 +71,9 @@ async function openWindow(taken: Record<string, unknown> = {}) {
 const removeOf = (item: string) =>
   [...dialogs()[0]!.querySelectorAll('li')]
     .find((li) => li.textContent?.includes(item))!
-    .querySelector('button')!;
+    .querySelector<HTMLButtonElement>('button:last-of-type')!;
+/** The name on that row: a press on it gives the item a new one (ruling 1879). */
+const nameOf = (item: string) => buttonIn(dialogs()[0]!, item);
 
 describe('the venue window', () => {
   it('asks before an area goes, naming the piste and the session it holds', async () => {
@@ -86,6 +88,23 @@ describe('the venue window', () => {
     await tap(buttonIn(question, 'Remove'));
     expect(page.writes()).toEqual([DROP_AREA]);
     expect(dialogs()[0]!.textContent).not.toContain('Hall A');
+  });
+
+  it.each([
+    ['Piste 1', 'PATCH /api/v1/venue-lices/vl-1'],
+    ['Hall A', 'PATCH /api/v1/venue-areas/a-1'],
+  ])('gives %s a new name from its name', async (item, write) => {
+    await openWindow({ [write]: {} });
+    await tap(nameOf(item));
+    const prompt = dialogs()[1]!;
+    const input = prompt.querySelector('input')!;
+    expect(input.value).toBe(item);
+    await act(async () => type(input, 'North'));
+    await tap(buttonIn(prompt, 'Save'));
+    expect(page.writes()).toEqual([write]);
+    expect(dialogs()).toHaveLength(1);
+    expect(dialogs()[0]!.textContent).toContain('North');
+    expect(dialogs()[0]!.textContent).not.toContain(item);
   });
 
   it('keeps the area when the question is answered no', async () => {

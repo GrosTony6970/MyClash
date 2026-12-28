@@ -7856,7 +7856,8 @@ export interface paths {
     delete: operations['VenuesController_deleteLice'];
     options?: never;
     head?: never;
-    patch?: never;
+    /** Rename a venue lice (org admin+) */
+    patch: operations['VenuesController_updateLice'];
     trace?: never;
   };
   '/api/v1/events/{eventId}/venues': {
@@ -14010,6 +14011,9 @@ export interface components {
       name: string;
       sortOrder?: number;
     };
+    UpdateVenueLiceDto: {
+      name: string;
+    };
     SetEventVenuesDto: {
       venueIds: string[];
     };
@@ -19215,7 +19219,9 @@ export interface operations {
   };
   LeaguesController_listManageable: {
     parameters: {
-      query?: never;
+      query: {
+        scope: string;
+      };
       header?: never;
       path?: never;
       cookie?: never;
@@ -26563,6 +26569,29 @@ export interface operations {
     requestBody?: never;
     responses: {
       204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  VenuesController_updateLice: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        liceId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UpdateVenueLiceDto'];
+      };
+    };
+    responses: {
+      200: {
         headers: {
           [name: string]: unknown;
         };

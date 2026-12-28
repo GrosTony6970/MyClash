@@ -13,6 +13,7 @@ import {
   RowActionButton,
   rowActionClasses,
   useToast,
+  nameActionClass,
 } from '@myclash/ui';
 import { useI18n } from '@myclash/next-i18n/client';
 import { apiRequest, failureMessage } from '@myclash/api-client';
@@ -349,7 +350,14 @@ export default function AdminPenaltyRulesetsPage() {
               return (
                 <DataTableRow key={row.id}>
                   <DataTableCell>
-                    <div className="font-semibold text-foreground">{row.name}</div>
+                    <div className="font-semibold text-foreground">
+                      <Link
+                        href={`/admin/rulesets/penalty/${row.id}/edit`}
+                        className={nameActionClass}
+                      >
+                        {row.name}
+                      </Link>
+                    </div>
                     {row.description && (
                       <div className="mt-0.5 line-clamp-2 text-xs text-muted">
                         {row.description}

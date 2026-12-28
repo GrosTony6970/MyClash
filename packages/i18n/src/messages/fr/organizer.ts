@@ -78,6 +78,8 @@ export const organizer = {
     addArea: 'Ajouter',
     newAreaPlaceholder: 'Tapis 1',
     removeArea: 'Retirer',
+    renameLice: 'Nouveau nom de la piste',
+    renameArea: 'Nouveau nom de la zone',
     removeAreaPrompt: 'Retirer la zone « {name} » ?',
     areaLeavesIntro: "Ceux-ci n'auront plus de zone :",
     areaLeavesNothing: "Aucune piste ni séance d'atelier ne l'utilise.",
@@ -4261,6 +4263,11 @@ export const organizer = {
       needsTwo: 'Un tableau demande au moins 2 participants. Encore en lice : {count}.',
       belowEntrants:
         'Un tableau de {size} ne peut pas accueillir {count} participants. Choisissez un tableau plus grand, ou {size} qualifiés au plus.',
+      doubleNotFull:
+        'La double élimination n’a pas d’exempts : un tableau de {size} demande au moins {size} participants, et il y en a {count}. Choisissez un tableau plus petit.',
+      secondChanceSmall:
+        'Une seconde chance pour le bronze demande au moins {least} participants, et elle en a {field}. Ouvrez-la à plus de participants, ou faites-la mener à l’or.',
+      tooBig: 'Un tableau de {size} est trop grand : le maximum est de {largest}.',
     },
     sizeOverrideLabel: 'Taille du tableau forcée (puissance de 2, max {max})',
     autoOption: 'Auto',
@@ -5297,6 +5304,7 @@ export const organizer = {
     catalogColCount: 'Arbitres qualifiés',
     catalogColActions: 'Actions',
     catalogSystemPill: 'Système',
+    catalogRateAction: 'Noter les arbitres',
     catalogEditAction: 'Modifier',
     catalogDeleteAction: 'Supprimer',
     catalogDrillEyebrow: 'Arbitres qualifiés pour',

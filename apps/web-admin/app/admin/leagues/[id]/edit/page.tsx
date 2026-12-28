@@ -6,7 +6,7 @@ import { useParams, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { LeagueRankingDimensions as RankingDimensions } from '@myclash/types';
 import { FALLBACK_FFAMHE_2026 } from '@myclash/rules/results';
-import { fuzzyMatch } from '@myclash/ui';
+import { fuzzyMatch, NameButton, PromptDialog } from '@myclash/ui';
 import { LeagueRequestsPanel } from '../../../../../src/components/league/LeagueRequestsPanel';
 import { LeagueFreshnessBadge } from './LeagueFreshnessBadge';
 import { RecomputePreflight } from './RecomputePreflight';
@@ -187,6 +187,7 @@ export default function EditLeaguePage() {
   const [orgRoles, setOrgRoles] = useState<OrgRoleRow[] | null>(null);
   const [tournamentLinks, setTournamentLinks] = useState<TournamentLink[] | null>(null);
   const [groups, setGroups] = useState<LeagueGroup[] | null>(null);
+  const [renamedGroup, setRenamedGroup] = useState<LeagueGroup | null>(null);
   const [newGroupName, setNewGroupName] = useState('');
   const [allOrgs, setAllOrgs] = useState<OrgOption[]>([]);
   const [allEvents, setAllEvents] = useState<EventOption[]>([]);
@@ -240,7 +241,7 @@ export default function EditLeaguePage() {
   // it after a successful write, inside their own `try` — while it threw, a
   // failed REFRESH was reported as a failed SAVE.
   const loadLeague = useCallback(async () => {
-    const r = await apiRequest<League[]>(apiUrl, '/api/v1/admin/leagues');
+    const r = await apiRequest<League[]>(apiUrl, '/api/v1/admin/leagues?scope=platform');
     if (!r.ok) {
       const message = failureMessage(r, t, t('admin.leagues.editPage.loadError'));
       if (message) setError(message);
@@ -339,6 +340,22 @@ export default function EditLeaguePage() {
       await loadAssignments();
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function renameGroup(groupId: string, name: string) {
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await apiRequest(apiUrl, `/api/v1/admin/league-groups/${groupId}`, {
+        method: 'PATCH',
+        body: { name },
+      });
+      if (r.ok) await loadAssignments();
+      else setError(failureMessage(r, t, t('admin.leagues.editPage.groups.renameError')) || null);
+    } finally {
+      setBusy(false);
+      setRenamedGroup(null);
     }
   }
 
@@ -1270,6 +1287,17 @@ export default function EditLeaguePage() {
       <section className="mb-6 rounded-lg border border-border bg-surface p-5">
         <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">
           {t('admin.leagues.editPage.groups.heading')}
+          <PromptDialog
+            open={renamedGroup !== null}
+            title={t('admin.leagues.editPage.groups.renameTitle')}
+            description={t('admin.leagues.editPage.groups.renameHint')}
+            initialValue={renamedGroup?.name ?? ''}
+            confirmLabel={t('actions.save')}
+            cancelLabel={t('actions.cancel')}
+            busy={busy}
+            onConfirm={(name) => renamedGroup && void renameGroup(renamedGroup.id, name.trim())}
+            onCancel={() => setRenamedGroup(null)}
+          />
         </h2>
         <p className="mb-3 text-xs text-muted">{t('admin.leagues.editPage.groups.description')}</p>
         {notRead('groups', groups)}
@@ -1284,7 +1312,13 @@ export default function EditLeaguePage() {
           <ul className="mb-3 divide-y divide-border">
             {groups.map((g) => (
               <li key={g.id} className="flex items-center justify-between gap-3 py-2 text-sm">
-                <span className="font-medium text-foreground">{g.name}</span>
+                <NameButton
+                  className="font-medium text-foreground"
+                  disabled={busy}
+                  onClick={() => setRenamedGroup(g)}
+                >
+                  {g.name}
+                </NameButton>
                 <button
                   type="button"
                   onClick={() => void deleteGroup(g.id)}

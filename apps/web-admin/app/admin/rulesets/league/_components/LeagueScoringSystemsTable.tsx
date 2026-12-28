@@ -20,6 +20,7 @@ import { CreateRulesetCta } from '../../../../../src/components/rulesets/CreateR
 import { RulesetBadge } from '../../../../../src/components/rulesets/RulesetBadge';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { ReadFailed } from '@/components/ReadFailed';
+import { LeagueScoringSystemName } from './LeagueScoringSystemName';
 
 const apiUrl = getPublicApiUrl();
 
@@ -245,6 +246,7 @@ export function LeagueScoringSystemsTable({ readOnly = false }: Props) {
           )}
           {rows.map((row) => {
             const editable = !row.is_archived;
+            const editHref = `/admin/rulesets/league/${row.id}/edit`;
             return (
               <DataTableRow key={row.id}>
                 {showCheckboxCol && (
@@ -259,10 +261,10 @@ export function LeagueScoringSystemsTable({ readOnly = false }: Props) {
                   </DataTableCell>
                 )}
                 <DataTableCell>
-                  <p className="font-medium text-foreground">{row.name}</p>
-                  {row.description && (
-                    <p className="mt-0.5 text-xs text-muted">{row.description}</p>
-                  )}
+                  <LeagueScoringSystemName
+                    row={row}
+                    editHref={editable && showActionsCol ? editHref : null}
+                  />
                 </DataTableCell>
                 <DataTableCell mono>{row.code}</DataTableCell>
                 <DataTableCell>
@@ -303,10 +305,7 @@ export function LeagueScoringSystemsTable({ readOnly = false }: Props) {
                   <DataTableCell>
                     <div className="flex flex-wrap items-center gap-2">
                       {editable && (
-                        <Link
-                          href={`/admin/rulesets/league/${row.id}/edit`}
-                          className={rowActionClasses('edit')}
-                        >
+                        <Link href={editHref} className={rowActionClasses('edit')}>
                           {t('admin.rulesets.shared.actions.edit')}
                         </Link>
                       )}

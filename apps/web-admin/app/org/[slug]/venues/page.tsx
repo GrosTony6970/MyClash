@@ -10,6 +10,7 @@ import {
   Modal,
   useConfirm,
   NameButton,
+  PromptDialog,
 } from '@myclash/ui';
 import { localeToBcp47, type AppLocale } from '@myclash/time';
 import { useI18n } from '@myclash/next-i18n/client';
@@ -593,6 +594,36 @@ function VenueFormModal({
     setNewLice(nextLiceName(lices.length + 1));
   };
 
+  /** The piste or the area being given a new name. */
+  const [renamed, setRenamed] = useState<{
+    kind: 'lice' | 'area';
+    id: string;
+    name: string;
+  } | null>(null);
+  const rename = async (name: string) => {
+    if (!renamed) return;
+    const { kind, id } = renamed;
+    // One the window has only buffered is sent with its venue.
+    const ok =
+      !isEdit ||
+      landed(
+        await apiRequest(
+          apiUrl,
+          kind === 'lice' ? `/api/v1/venue-lices/${id}` : `/api/v1/venue-areas/${id}`,
+          {
+            method: 'PATCH',
+            body: { name },
+          },
+        ),
+      );
+    setRenamed(null);
+    if (!ok) return;
+    const named = <T extends { id: string }>(items: T[]) =>
+      items.map((item) => (item.id === id ? { ...item, name } : item));
+    if (kind === 'lice') setLices(named(lices));
+    else setAreas(named(areas));
+  };
+
   const removeLice = async (liceId: string) => {
     if (!isEdit) {
       setLices(lices.filter((l) => l.id !== liceId));
@@ -699,7 +730,9 @@ function VenueFormModal({
                   key={lice.id}
                   className="flex items-center justify-between rounded border border-border px-3 py-1 text-sm font-normal"
                 >
-                  <span>{lice.name}</span>
+                  <NameButton onClick={() => setRenamed({ kind: 'lice', ...lice })}>
+                    {lice.name}
+                  </NameButton>
                   <button
                     type="button"
                     onClick={() => void removeLice(lice.id)}
@@ -741,7 +774,9 @@ function VenueFormModal({
                   key={area.id}
                   className="flex items-center justify-between rounded border border-border px-3 py-1 text-sm font-normal"
                 >
-                  <span>{area.name}</span>
+                  <NameButton onClick={() => setRenamed({ kind: 'area', ...area })}>
+                    {area.name}
+                  </NameButton>
                   <button
                     type="button"
                     onClick={() => void removeArea(area)}
@@ -772,6 +807,20 @@ function VenueFormModal({
             </div>
           </div>
         )}
+
+        <PromptDialog
+          open={renamed !== null}
+          title={t(
+            renamed?.kind === 'area'
+              ? 'organizer.venues.renameArea'
+              : 'organizer.venues.renameLice',
+          )}
+          initialValue={renamed?.name ?? ''}
+          confirmLabel={t('actions.save')}
+          cancelLabel={t('common.cancel')}
+          onConfirm={(name) => void rename(name.trim())}
+          onCancel={() => setRenamed(null)}
+        />
 
         <div className="grid gap-2 text-sm font-medium">
           <span>{t('organizer.venues.eventsSection')}</span>

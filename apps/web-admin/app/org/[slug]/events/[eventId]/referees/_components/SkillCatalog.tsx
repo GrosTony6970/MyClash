@@ -6,9 +6,10 @@
  * Replaces the legacy person×skill rating matrix on the Qualifications
  * tab with a skill-first table:
  *   row = skill (system + custom)
- *   cols = color swatch · name · qualified-referee count · edit · delete
+ *   cols = color swatch · name · qualified-referee count · rate · edit · delete
  *
- * Clicking a row opens a drill-down drawer that lists every event
+ * The name of a custom skill opens the same window as its Edit button
+ * (ruling 1879). "Rate referees" opens a drawer that lists every event
  * referee with a 1–5 rating selector for that one skill. The drawer
  * re-uses the parent page's `upsertQualification` / `removeQualification`
  * handlers — same backend endpoints as the legacy matrix, so existing
@@ -26,6 +27,7 @@ import {
   DataTableCell,
   DataTableHead,
   DataTableRow,
+  NameButton,
   SkillBadge,
   accentClassFor,
   nameOrUnknown,
@@ -157,11 +159,9 @@ export function SkillCatalog({
             <DataTableRow
               key={skill.id}
               className={[
-                'cursor-pointer',
                 dragId === skill.id ? 'opacity-50' : '',
                 skill.isHidden ? 'bg-background text-muted' : '',
               ].join(' ')}
-              onClick={() => setDrillSkillId(skill.id)}
               onDragOver={(e) => handleDragOver(e, skill)}
               onDrop={(e) => {
                 e.preventDefault();
@@ -178,7 +178,6 @@ export function SkillCatalog({
                     draggable={!isReadOnly}
                     onDragStart={() => handleDragStart(skill.id)}
                     onDragEnd={() => setDragId(null)}
-                    onClick={(e) => e.stopPropagation()}
                     title={t('organizer.refereesPage.catalogDragHandle')}
                   >
                     ⋮⋮
@@ -198,7 +197,13 @@ export function SkillCatalog({
                   {/* R4: description doubles as a tooltip on hover via
                       the wrapping span. */}
                   <span title={skill.description || undefined}>
-                    <SkillBadge color={skill.color} label={skill.name} />
+                    {skill.isSystem ? (
+                      <SkillBadge color={skill.color} label={skill.name} />
+                    ) : (
+                      <NameButton disabled={isReadOnly} onClick={() => onEditSkill(skill)}>
+                        <SkillBadge color={skill.color} label={skill.name} />
+                      </NameButton>
+                    )}
                   </span>
                   {skill.isSystem && (
                     <span className="rounded bg-border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-foreground-secondary">
@@ -219,12 +224,14 @@ export function SkillCatalog({
                 {countsBySkill.get(skill.id) ?? 0}
               </DataTableCell>
               <DataTableCell className="text-right">
-                {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events -- stopPropagation wrapper, not an interactive control (buttons inside are focusable) */}
-                <div
-                  className="inline-flex gap-2"
-                  onClick={(e) => e.stopPropagation()}
-                  role="group"
-                >
+                <div className="inline-flex gap-2" role="group">
+                  <button
+                    type="button"
+                    onClick={() => setDrillSkillId(skill.id)}
+                    className="text-xs text-foreground-secondary hover:text-foreground"
+                  >
+                    {t('organizer.refereesPage.catalogRateAction')}
+                  </button>
                   {!skill.isSystem && (
                     <button
                       type="button"

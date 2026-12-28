@@ -11,6 +11,7 @@ import {
   useConfirm,
   useSortableList,
   type SortableHeaderProps,
+  NameButton,
 } from '@myclash/ui';
 import { localeToBcp47 } from '@myclash/time';
 import Link from 'next/link';
@@ -709,7 +710,9 @@ export default function AdminFightersPage() {
               {sortedPersons.map((p) => (
                 <DataTableRow key={p.id}>
                   <DataTableCell>
-                    <p className="font-medium text-foreground">{p.display_name}</p>
+                    <p className="font-medium text-foreground">
+                      <NameButton onClick={() => startEditProfile(p)}>{p.display_name}</NameButton>
+                    </p>
                     <p className="text-xs text-muted">
                       {p.given_name} {p.family_name}
                     </p>

@@ -18,6 +18,7 @@ import {
   useSortableList,
   useToast,
   type SortableHeaderProps,
+  NameButton,
 } from '@myclash/ui';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '@myclash/next-i18n/client';
@@ -1187,7 +1188,9 @@ export default function AdminClubsPage() {
                 <DataTableCell>
                   <LogoButton club={club} onOpen={setLightboxClub} />
                 </DataTableCell>
-                <DataTableCell className="font-medium text-foreground">{club.name}</DataTableCell>
+                <DataTableCell className="font-medium text-foreground">
+                  <NameButton onClick={() => startEdit(club)}>{club.name}</NameButton>
+                </DataTableCell>
                 <DataTableCell>
                   {club.abbreviation ? (
                     <span className="font-mono text-foreground-secondary bg-background px-1.5 py-0.5 rounded text-xs">

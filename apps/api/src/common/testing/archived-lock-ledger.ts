@@ -85,6 +85,7 @@ export const NOT_EVENT_OWNED: Readonly<Record<string, readonly string[]>> = {
       'PATCH organizations/:orgId/custom-rulesets/:id',
       'PATCH penalty-rulesets/:id',
       'PATCH venue-areas/:areaId',
+      'PATCH venue-lices/:liceId',
       'PATCH venues/:venueId',
       'POST admin/custom-rulesets',
       'POST admin/custom-rulesets/:id/approve-public',

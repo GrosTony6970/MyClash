@@ -9,6 +9,7 @@ import {
   rowActionClasses,
   type RowActionVariant,
   statusLabel,
+  nameActionClass,
 } from '@myclash/ui';
 import { localeToBcp47, type AppLocale } from '@myclash/time';
 import { useI18n } from '@myclash/next-i18n/client';
@@ -132,7 +133,9 @@ export function AccountsTable({ tab, users, onToggle, onDelete }: AccountsTableP
           return (
             <DataTableRow key={user.id}>
               <DataTableCell className="font-medium text-foreground">
-                {user.display_name?.trim() || t('admin.users.noDisplayName')}
+                <Link href={`/admin/users/${user.id}`} className={nameActionClass}>
+                  {user.display_name?.trim() || t('admin.users.noDisplayName')}
+                </Link>
               </DataTableCell>
               <DataTableCell className="font-medium text-foreground">
                 {user.email ?? t('admin.users.noEmail')}
