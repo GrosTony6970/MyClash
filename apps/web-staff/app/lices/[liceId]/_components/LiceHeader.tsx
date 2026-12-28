@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useI18n } from '@myclash/next-i18n/client';
+import { padPath } from '../../../../src/lib/nav';
 import { ThemeSwitcher } from '../../../../src/theme/ThemeSwitcher';
 
 /**
@@ -17,7 +18,7 @@ export function LiceHeader({ liceName }: { liceName: string | null }) {
     <header className="border-b border-border bg-surface px-4 py-3">
       <div className="flex items-center justify-between gap-4">
         <Link
-          href="/lices"
+          href={padPath('/lices')}
           className="inline-flex min-h-[44px] items-center gap-1 rounded-lg border border-border px-3 py-1.5 text-sm font-semibold text-foreground-secondary hover:border-muted hover:bg-background"
         >
           ← {t('scoring.lice.yourLices')}

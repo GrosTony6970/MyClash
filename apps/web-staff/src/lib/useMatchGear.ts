@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import type { MatchGear } from '@myclash/types/match-gear';
 import { api } from './api';
+import { inTime } from './desk-call';
 
 /**
  * The two sides' gear standing, for the pad header: each Fighter, or each
@@ -30,8 +31,7 @@ export function useMatchGear(matchId: string): MatchGear | null {
 
   useEffect(() => {
     let cancelled = false;
-    void api
-      .get<MatchGear>(`/api/v1/staff/gear/match/${matchId}`)
+    void inTime((init) => api.get<MatchGear>(`/api/v1/staff/gear/match/${matchId}`, init))
       .then((next) => {
         if (!cancelled) setState({ matchId, gear: next });
       })

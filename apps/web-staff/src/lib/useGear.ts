@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { failureFromError, type ApiFailure } from '@myclash/api-client';
 import { api } from './api';
+import { inTime, LIST_LIMIT_MS } from './desk-call';
 import type { GearResult } from '@myclash/types/match-gear';
 import type { RosterEntry } from './useDesk';
 
@@ -29,7 +30,7 @@ export interface GearList {
 
 /** Pure I/O — see the same note in useDesk.ts for why this is not inside the hook. */
 function fetchGearRoster(): Promise<GearList> {
-  return api.get<GearList>('/api/v1/staff/gear/roster');
+  return inTime((init) => api.get<GearList>('/api/v1/staff/gear/roster', init), LIST_LIMIT_MS);
 }
 
 /**
@@ -42,7 +43,7 @@ function fetchGearRoster(): Promise<GearList> {
 export function useGear() {
   const reads = useGearReads();
   const writes = useGearWrites(reads);
-  return { ...reads, ...writes, readError: reads.error, error: writes.error };
+  return { ...reads, ...writes, readError: reads.error };
 }
 
 type Seen = [personId: string, weaponId: string, seen: Pick<WeaponStatus, 'result' | 'reason'>];
@@ -119,12 +120,10 @@ function useGearWrites({
   unread,
   show,
 }: Pick<ReturnType<typeof useGearReads>, 'reload' | 'unread' | 'show'>) {
-  const [error, setError] = useState<ApiFailure | null>(null);
-
   /**
-   * Resolves once the result is on the screen: true when it is recorded. Never rejects. A write that
-   * is recorded and a list that could not be read again after it is still true, and shows its result:
-   * a second tap would record a second check.
+   * Resolves once the result is on the screen: null when it is recorded, else why it is not, for the
+   * row to say. Never rejects. A write that is recorded and a list that could not be read again after
+   * it is still null, and shows its result: a second tap would record a second check.
    */
   const recordCheck = useCallback(
     async (
@@ -132,16 +131,12 @@ function useGearWrites({
       weaponId: string,
       result: GearResult,
       reason?: string,
-    ): Promise<boolean> => {
-      setError(null);
+    ): Promise<ApiFailure | null> => {
+      const body = { result, ...(reason ? { reason } : {}) };
       try {
-        await api.post(`/api/v1/staff/gear/${personId}/${weaponId}`, {
-          result,
-          ...(reason ? { reason } : {}),
-        });
+        await inTime((init) => api.post(`/api/v1/staff/gear/${personId}/${weaponId}`, body, init));
       } catch (err) {
-        setError(failureFromError(err));
-        return false;
+        return failureFromError(err);
       }
       try {
         await reload();
@@ -149,10 +144,10 @@ function useGearWrites({
         show(personId, weaponId, { result, reason: reason ?? null });
         unread(err);
       }
-      return true;
+      return null;
     },
     [reload, show, unread],
   );
 
-  return { error, recordCheck };
+  return { recordCheck };
 }

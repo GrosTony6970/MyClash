@@ -18,10 +18,12 @@
  * it were unknown. Read as gone, it deleted the tablet's copy and the blind
  * Order draft, which is in no queue. A tablet that sent nothing since its PIN
  * was reset was never refused, so a 404 is "gone" only once the staff session
- * is confirmed live (`staffSessionLive`).
+ * is confirmed live (`staffSessionLive`). And an organiser's login that ran out is a stranger's
+ * too, with no 401 to renew it: a 404 renews it once and asks once more.
  *
  * Pure but for the fetches and the caller's state it is given.
  */
+import { renewLogin } from '@myclash/api-client';
 import type { MatchFormatConfig, TournamentScoringConfig } from '@myclash/types';
 import type { BoutTeamAnswer, BoutTeamMember, DeclaredOrdersAnswer } from '@myclash/types/lineups';
 import { matchWeaponsOf, seatWeaponsOf } from '@myclash/types/seat-weapons';
@@ -132,11 +134,14 @@ export async function readBout(
   fetchFn: typeof fetch = fetch,
   callerRefused: () => boolean = isCallerRefused,
 ): Promise<BoutRead> {
-  try {
-    const [rawRes, summaryRes] = await Promise.all([
+  const ask = () =>
+    Promise.all([
       fetchFn(`${apiUrl}/api/v1/matches/${matchId}`, { credentials: 'include' }),
       fetchFn(`${apiUrl}/api/v1/matches/${matchId}/summary`, { credentials: 'include' }),
     ]);
+  try {
+    let [rawRes, summaryRes] = await ask();
+    if (rawRes.status === 404 && (await renewLogin(apiUrl))) [rawRes, summaryRes] = await ask();
     if (!rawRes.ok) {
       const body = (await rawRes.json().catch(() => null)) as FailureBody | null;
       if (classifySyncFailure(rawRes.status, body) === 'offline') return { kind: 'unreachable' };

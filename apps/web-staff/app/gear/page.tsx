@@ -55,10 +55,6 @@ export default function GearPage() {
   const { chromeScope } = useScoringTheme();
   const gear = useGear();
   const [tab, setTab] = useState<GearTab>('all');
-  // The server's own reason, with our sentence only as the fallback. Every
-  // refusal used to read "That did not save. Try again." — including a 403 from
-  // the edge, which no amount of trying again would have cleared.
-  const error = gear.error && failureMessage(gear.error, t, t('scoring.desk.actionError'));
   // Said in the place of the list, as the desk does.
   const unread = gear.readError && failureMessage(gear.readError, t, t('scoring.desk.loadError'));
 
@@ -88,7 +84,6 @@ export default function GearPage() {
           onChange={setTab}
         />
 
-        {error && <p className="mt-3 text-sm text-danger">{error}</p>}
         {unread && (
           <div className="mt-3">
             <ReadFailed message={unread} onRetry={gear.readAgain} />

@@ -79,9 +79,13 @@ describe('the screens', () => {
 
   it('the gear table holds its buttons while a result is sent, and keeps the reason on a failure', () => {
     const row = read('app/gear/WeaponRow.tsx');
-    expect(row).toMatch(/setSaving\(true\);\s*const saved = await onRecord\(result, reason\);/);
-    expect(row).toMatch(/if \(!saved\) return;\s*setAsking\(false\);/);
-    expect(row).toContain('onCancel={recheck ? () => setRecheck(false) : undefined}');
+    expect(row).toMatch(
+      /setAnswer\(\{ saving: true, failure: null \}\);\s*const failure = await onRecord\(result, reason\);/,
+    );
+    expect(row).toMatch(
+      /setAnswer\(\{ saving: false, failure \}\);\s*if \(failure\) return;\s*setAsking\(false\);/,
+    );
+    expect(row).toContain('onCancel={recheck ? () => show(setRecheck, false) : undefined}');
     // Recorded, but the list could not be read again: the result shows, so nobody taps twice.
     expect(read('src/lib/useGear.ts')).toMatch(
       /await reload\(\);\s*\} catch \(err\) \{\s*show\(personId, weaponId, \{ result, reason: reason \?\? null \}\);/,

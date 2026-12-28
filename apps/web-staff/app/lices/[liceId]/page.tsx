@@ -6,7 +6,7 @@ import { useI18n } from '@myclash/next-i18n/client';
 import { useScoringTheme } from '../../../src/theme/ThemeProvider';
 import { getApiUrl } from '../../../src/lib/api-url';
 import { rememberPiste } from '../../../src/lib/last-piste';
-import { idFromPath } from '../../../src/lib/nav';
+import { idFromPath, padPath } from '../../../src/lib/nav';
 import { useKeepPiste } from '../../../src/hooks/useKeepPiste';
 import { useLiceMatches } from '../../../src/hooks/useLiceMatches';
 import { usePisteQueue } from '../../../src/hooks/usePisteQueue';
@@ -135,7 +135,7 @@ export default function LiceMatchListPage() {
   const [inboxOpen, setInboxOpen] = useState(false);
 
   useEffect(() => {
-    if (sessionExpired) router.replace('/login');
+    if (sessionExpired) router.replace(padPath('/login'));
   }, [sessionExpired, router]);
 
   // Defensive: a 200 carrying an unexpected body must render an empty piste,

@@ -6,6 +6,7 @@ import { useI18n } from '@myclash/next-i18n/client';
 import { apiRequest } from '@myclash/api-client';
 import type { StaffRole } from '@myclash/types';
 import { getApiUrl } from '../lib/api-url';
+import { padPath } from '../lib/nav';
 import { resolveScreenAccess, type ScreenAccess } from '../lib/screen-access';
 import { useScoringTheme } from '../theme/ThemeProvider';
 import type { BannerEvent } from './EventBanner';
@@ -148,7 +149,7 @@ function WrongAccount({ landingPath }: { landingPath: string }) {
           <h1 className="font-display text-xl font-bold">{t('scoring.access.wrongRoleTitle')}</h1>
           <p className="mt-2 text-sm text-muted">{t('scoring.access.wrongRoleBody')}</p>
           <Link
-            href={landingPath}
+            href={padPath(landingPath)}
             className="mt-4 inline-flex min-h-[44px] items-center rounded-lg border border-success px-5 text-sm font-bold text-success"
           >
             {t('scoring.access.wrongRoleAction')}

@@ -10,6 +10,7 @@ import { rememberEvent, useRememberedEvent } from '../../src/lib/last-event';
 import { whileSigningIn } from '../../src/lib/finish-sign-out';
 import { arrivalPathForRole } from '../../src/lib/landing';
 import { pisteHolder, signedInAs } from '../../src/lib/last-piste';
+import { padPath } from '../../src/lib/nav';
 import { missingBeforeSignIn, pinLoginFailureKey } from '../../src/lib/sign-in-failure';
 
 /**
@@ -61,7 +62,7 @@ export function useStaffPinLogin(linkedEvent: string, linkedUsername: string) {
       signedInAs(pisteHolder(me, null));
       // The role decides the destination, and it comes off the login response
       // because the mc_staff token carries none.
-      window.location.href = arrivalPathForRole(me?.account?.role);
+      window.location.href = padPath(arrivalPathForRole(me?.account?.role));
     } catch (err) {
       setError(t(pinLoginFailureKey(failureFromError(err))));
     } finally {

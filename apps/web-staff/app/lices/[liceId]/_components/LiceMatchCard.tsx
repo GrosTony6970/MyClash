@@ -7,6 +7,7 @@ import { useI18n } from '@myclash/next-i18n/client';
 import type { LiceMatch } from '../../../../src/components/lice-match-types';
 import { isLiveStatus } from '../../../../src/components/partition-lice-matches';
 import { CornerDot } from '../../../../src/components/CornerDot';
+import { padPath } from '../../../../src/lib/nav';
 import { MatchStatusPill } from './MatchStatusPill';
 import { RefereeChipLine } from './RefereeChipLine';
 
@@ -118,7 +119,7 @@ export function LiceMatchCard({ match, compact = false }: { match: LiceMatch; co
 
   return (
     <Link
-      href={`/matches/${match.id}`}
+      href={padPath(`/matches/${match.id}`)}
       className={`block min-h-[44px] rounded-xl border px-4 ${
         compact ? 'py-2' : 'py-3'
       } transition-colors hover:border-muted hover:bg-background ${

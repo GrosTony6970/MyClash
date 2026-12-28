@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { failureFromError, type ApiFailure } from '@myclash/api-client';
 import type { NextMatch } from '@myclash/types/checkin-roster';
 import { api } from './api';
+import { inTime, LIST_LIMIT_MS } from './desk-call';
 
 export interface RosterEntry {
   personId: string;
@@ -37,7 +38,7 @@ export interface RosterList {
  * written around the rule.
  */
 function fetchRoster(): Promise<RosterList> {
-  return api.get<RosterList>('/api/v1/staff/checkin/roster');
+  return inTime((init) => api.get<RosterList>('/api/v1/staff/checkin/roster', init), LIST_LIMIT_MS);
 }
 
 /**
@@ -51,11 +52,11 @@ function fetchRoster(): Promise<RosterList> {
  * the desk reloads once when the overlay closes.
  */
 const redeemPass = (token: string): Promise<RosterEntry> =>
-  api.post<RosterEntry>('/api/v1/staff/checkin/scan', { token });
+  inTime((init) => api.post<RosterEntry>('/api/v1/staff/checkin/scan', { token }, init));
 
 /** Takes an arrival back. The lane calls it as it is, for the same reason: the row says what happened. */
 const undoScan = (personId: string): Promise<void> =>
-  api.post<void>(`/api/v1/staff/checkin/${personId}/undo`, {});
+  inTime((init) => api.post<void>(`/api/v1/staff/checkin/${personId}/undo`, {}, init));
 
 /**
  * The check-in desk's data.
@@ -148,8 +149,7 @@ function useDeskWrites({
   const markArrived = useCallback(
     (personId: string, via: 'search' | 'qr' = 'search'): void => {
       setError(null);
-      void api
-        .post(`/api/v1/staff/checkin/${personId}/arrive`, { via })
+      void inTime((init) => api.post(`/api/v1/staff/checkin/${personId}/arrive`, { via }, init))
         .then(() => reload().catch(unread))
         .catch((err: unknown) => setError(failureFromError(err)));
     },

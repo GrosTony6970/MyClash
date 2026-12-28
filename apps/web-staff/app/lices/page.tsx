@@ -16,6 +16,7 @@ import {
   rememberedPiste,
   signedInAs,
 } from '../../src/lib/last-piste';
+import { padPath } from '../../src/lib/nav';
 import {
   answeredFault,
   neverLanded,
@@ -88,11 +89,11 @@ export default function LicePickerPage() {
         // No network: as the start page does, the last piste from the tablet's copy.
         if (decision.kind === 'no_network') {
           leaving = true;
-          router.replace(pisteWithNoNetwork(rememberedPiste()));
+          router.replace(padPath(pisteWithNoNetwork(rememberedPiste())));
           return;
         }
         if (decision.kind === 'sign_in') {
-          router.replace('/login');
+          router.replace(padPath('/login'));
           return;
         }
         // The server said who is signed in: another person than the one this
@@ -113,7 +114,7 @@ export default function LicePickerPage() {
           // to the sign-in screen. Thrown on, it reaches the Retry below.
           if (failureFromError(err).kind !== 'unauthenticated') throw err;
           if (page.signal.aborted) return;
-          router.replace('/login');
+          router.replace(padPath('/login'));
           return;
         }
         if (page.signal.aborted) return;
@@ -127,12 +128,12 @@ export default function LicePickerPage() {
         );
         if (open) {
           leaving = true;
-          router.replace(`/lices/${open}`);
+          router.replace(padPath(`/lices/${open}`));
           return;
         }
         // The list is shown, and its address is no longer an arrival: the
         // browser's Back from a piste shows the list, as the link does.
-        if (arriving) router.replace('/lices');
+        if (arriving) router.replace(padPath('/lices'));
         setAssignments(
           lices.map((lice) => ({
             liceId: lice.id,
@@ -218,7 +219,7 @@ export default function LicePickerPage() {
             <button
               key={assignment.liceId}
               data-testid="piste-card"
-              onClick={() => router.push(`/lices/${assignment.liceId}`)}
+              onClick={() => router.push(padPath(`/lices/${assignment.liceId}`))}
               className="bg-surface hover:bg-border border border-border rounded-xl p-5 text-left transition-colors"
             >
               <div className="flex items-center justify-between">

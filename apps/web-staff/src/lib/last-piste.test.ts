@@ -263,10 +263,10 @@ describe('the screens of the pad', () => {
 
   it('the app and the PIN sign-in land as an arrival; the link leads to the organisers` app', () => {
     expect(read('app', 'page.tsx')).toContain(
-      "router.replace(decision.kind === 'allow' ? arrivalPathForRole(job) : '/login');",
+      "router.replace(padPath(decision.kind === 'allow' ? arrivalPathForRole(job) : '/login'));",
     );
     expect(read('app', 'login', 'useStaffPinLogin.ts')).toContain(
-      'window.location.href = arrivalPathForRole(me?.account?.role);',
+      'window.location.href = padPath(arrivalPathForRole(me?.account?.role));',
     );
     expect(read('app', 'login', 'MagicLinkForm.tsx')).not.toContain('PISTES_ON_ARRIVAL');
   });
@@ -281,9 +281,9 @@ describe('the screens of the pad', () => {
   // `replace`, both times: the browser's Back never comes back to an address that leaves.
   it('the list leaves for the piste, or drops the mark of the arrival', () => {
     expect(list).toMatch(
-      /if \(open\) \{\s+leaving = true;\s+router\.replace\(`\/lices\/\$\{open\}`\);\s+return;\s+\}/,
+      /if \(open\) \{\s+leaving = true;\s+router\.replace\(padPath\(`\/lices\/\$\{open\}`\)\);\s+return;\s+\}/,
     );
-    expect(list).toContain("if (arriving) router.replace('/lices');");
+    expect(list).toContain("if (arriving) router.replace(padPath('/lices'));");
     expect(list).toContain('if (!leaving && !page.signal.aborted) setLoading(false);');
   });
 
@@ -302,9 +302,10 @@ describe('the screens of the pad', () => {
     expect(list).not.toContain('rememberPiste');
   });
 
+  // No `?arrive=1`: the list stays on screen, and no piste is opened (`pad-mount.test.ts` has the mount).
   it('the link of a piste goes to the plain list', () => {
     expect(read('app', 'lices', '[liceId]', '_components', 'LiceHeader.tsx')).toContain(
-      'href="/lices"',
+      "href={padPath('/lices')}",
     );
   });
 
