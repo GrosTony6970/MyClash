@@ -3368,12 +3368,20 @@ nothing has been fought since the last recompute — the inverse of what a reade
 assumes when they open a standings page, which is why freshness is a computed
 report rather than a stored flag.
 
-| State            | Meaning                                                          |
-| ---------------- | ---------------------------------------------------------------- |
-| `frozen`         | `finalized_at` is set. The table is frozen on purpose.           |
-| `never_computed` | Linked Tournaments exist but recompute has never run.            |
-| `fresh`          | Nothing has changed in any linked Tournament since the last run. |
-| `stale`          | At least one linked Tournament changed after the last run.       |
+| State            | Meaning                                                         |
+| ---------------- | --------------------------------------------------------------- |
+| `frozen`         | `finalized_at` is set. The table is frozen on purpose.          |
+| `never_computed` | No linked Tournament has ever been counted.                     |
+| `fresh`          | Each linked Tournament was counted, and has not changed since.  |
+| `stale`          | A linked Tournament changed since it was counted, or never was. |
+
+`league_tournament_links.computed_at` (0367) is the moment the last recompute that counted that
+Tournament began: one date per link, since an Event that completes counts its own Tournaments
+alone. The League's Recompute dates every approved link, whatever each one gave: a Tournament not
+decided yet writes no result, and was counted all the same. A ranking made again without scoring (a
+group renamed, another link removed) leaves the dates alone, and a link that leaves loses its own
+with its points. The badge names the Tournaments that are behind. The date beside it is the newest
+of the links' dates, the last recompute of any kind.
 
 Finalizing a season freezes it; reopening it resumes recompute.
 

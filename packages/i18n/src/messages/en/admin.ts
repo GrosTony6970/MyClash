@@ -155,7 +155,7 @@ export const admin = {
       never_computed: 'Never computed',
       frozen: 'Season finalized',
       computedAt: 'Computed {date}',
-      changedSince: 'Changed since: {list}',
+      toRecompute: 'To recompute: {list}',
     },
     pageTitle: 'Leagues',
     createButton: '+ Create league',

@@ -13,7 +13,7 @@ type FreshnessState = 'frozen' | 'never_computed' | 'fresh' | 'stale';
 interface FreshnessReport {
   state: FreshnessState;
   computedAt: string | null;
-  changedTournamentNames: string[];
+  staleTournamentNames: string[];
 }
 
 /**
@@ -84,7 +84,7 @@ export function LeagueFreshnessBadge({
   const report = useLeagueFreshness(leagueId, refreshToken);
 
   if (!report) return null;
-  const changed = report.changedTournamentNames;
+  const stale = report.staleTournamentNames;
 
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -98,12 +98,12 @@ export function LeagueFreshnessBadge({
           })}
         </span>
       )}
-      {changed.length > 0 && (
-        /* Named, not counted: "2 tournaments changed" tells the organiser to
+      {stale.length > 0 && (
+        /* Named, not counted: "2 tournaments to recompute" tells the organiser to
            recompute, which they would do anyway — the names tell them WHICH
-           results moved, which is what they actually want to check. */
+           results moved or never came in, which is what they want to check. */
         <span className="text-xs text-foreground-secondary">
-          {t('admin.adminLeagues.freshness.changedSince', { list: changed.join(', ') })}
+          {t('admin.adminLeagues.freshness.toRecompute', { list: stale.join(', ') })}
         </span>
       )}
     </div>

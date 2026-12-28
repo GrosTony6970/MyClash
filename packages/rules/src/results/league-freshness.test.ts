@@ -6,94 +6,106 @@ const BEFORE = '2026-07-30T09:00:00.000Z';
 const AFTER = '2026-08-02T18:30:00.000Z';
 
 function linked(overrides: Partial<LinkedTournamentChange> = {}): LinkedTournamentChange {
-  return { tournamentId: 't-1', name: 'Longsword', lastChangedAt: BEFORE, ...overrides };
+  return {
+    ...{ tournamentId: 't-1', name: 'Longsword', computedAt: COMPUTED, lastChangedAt: BEFORE },
+    ...overrides,
+  };
 }
 
+const freshness = (
+  linkedTournaments: LinkedTournamentChange[],
+  finalizedAt: string | null = null,
+) => computeLeagueFreshness({ finalizedAt, linkedTournaments });
+
 describe('computeLeagueFreshness', () => {
-  it('is fresh when every linked tournament last changed before the recompute', () => {
-    const report = computeLeagueFreshness({
-      finalizedAt: null,
-      computedAt: COMPUTED,
-      linkedTournaments: [linked(), linked({ tournamentId: 't-2', name: 'Rapier' })],
-    });
+  it('is fresh when every linked tournament last changed before its recompute', () => {
+    const report = freshness([linked(), linked({ tournamentId: 't-2', name: 'Rapier' })]);
     expect(report.state).toBe('fresh');
-    expect(report.changedTournamentNames).toEqual([]);
+    expect(report.staleTournamentNames).toEqual([]);
   });
 
   it('is stale, and names only the tournaments that moved', () => {
-    const report = computeLeagueFreshness({
-      finalizedAt: null,
-      computedAt: COMPUTED,
-      linkedTournaments: [
-        linked(),
-        linked({ tournamentId: 't-2', name: 'Rapier', lastChangedAt: AFTER }),
-        linked({ tournamentId: 't-3', name: 'Sabre', lastChangedAt: AFTER }),
-      ],
-    });
+    const report = freshness([
+      linked(),
+      linked({ tournamentId: 't-2', name: 'Rapier', lastChangedAt: AFTER }),
+      linked({ tournamentId: 't-3', name: 'Sabre', lastChangedAt: AFTER }),
+    ]);
     expect(report.state).toBe('stale');
-    expect(report.changedTournamentNames).toEqual(['Rapier', 'Sabre']);
+    expect(report.staleTournamentNames).toEqual(['Rapier', 'Sabre']);
+  });
+
+  it('is stale while one linked tournament was never counted, and names it', () => {
+    // Longsword was scored when its Event completed. Rapier, of another Event, was linked, and
+    // finished, before that: its last bout is older than the date the League was ranked at.
+    const report = freshness([
+      linked(),
+      linked({ tournamentId: 't-2', name: 'Rapier', computedAt: null }),
+    ]);
+    expect(report).toEqual({
+      ...{ state: 'stale', computedAt: COMPUTED, staleTournamentNames: ['Rapier'] },
+    });
+  });
+
+  it('measures each tournament against its own date, never against the newest one', () => {
+    const report = freshness([
+      linked({ computedAt: '2026-08-05T00:00:00Z' }),
+      // It moved on 2 August, and was last read on the 1st.
+      linked({ tournamentId: 't-2', name: 'Rapier', lastChangedAt: AFTER }),
+    ]);
+    expect(report.state).toBe('stale');
+    expect(report.staleTournamentNames).toEqual(['Rapier']);
+  });
+
+  it('gives the date of the last recompute, whatever the order and the format of the dates', () => {
+    const early = linked({ computedAt: '2026-08-01T12:00:00Z' });
+    // Later than 12:00Z as an instant, and earlier as a string.
+    const late = linked({ tournamentId: 't-2', computedAt: '2026-08-01T11:30:00-02:00' });
+    const never = linked({ tournamentId: 't-3', computedAt: null });
+    expect(freshness([early, late, never]).computedAt).toBe(late.computedAt);
+    expect(freshness([never, late, early]).computedAt).toBe(late.computedAt);
   });
 
   it('reads a finalized season as frozen even when a linked tournament moved after it', () => {
     // recomputeForEvent skips a finalized league and recomputeLeagueRankings
     // refuses it, so there is no action behind a "stale" badge here.
-    const report = computeLeagueFreshness({
-      finalizedAt: '2026-08-03T00:00:00.000Z',
-      computedAt: COMPUTED,
-      linkedTournaments: [linked({ lastChangedAt: AFTER })],
+    const report = freshness([linked({ lastChangedAt: AFTER })], '2026-08-03T00:00:00.000Z');
+    expect(report).toEqual({
+      ...{ state: 'frozen', computedAt: COMPUTED, staleTournamentNames: [] },
     });
-    expect(report.state).toBe('frozen');
-    expect(report.changedTournamentNames).toEqual([]);
   });
 
-  it('is never_computed when tournaments are linked but nothing has been computed', () => {
-    const report = computeLeagueFreshness({
-      finalizedAt: null,
-      computedAt: null,
-      linkedTournaments: [linked()],
+  it('is never_computed when no linked tournament has ever been counted', () => {
+    const report = freshness([
+      linked({ computedAt: null }),
+      linked({ tournamentId: 't-2', computedAt: null }),
+    ]);
+    expect(report).toEqual({
+      ...{ state: 'never_computed', computedAt: null, staleTournamentNames: [] },
     });
-    expect(report.state).toBe('never_computed');
   });
 
   it('is fresh rather than never_computed with no linked tournaments', () => {
     // Nothing can contribute, so a recompute would do nothing — nagging for one
     // would be noise on every empty league.
-    const report = computeLeagueFreshness({
-      finalizedAt: null,
-      computedAt: null,
-      linkedTournaments: [],
-    });
-    expect(report.state).toBe('fresh');
+    expect(freshness([]).state).toBe('fresh');
   });
 
   it('treats a tournament with no matches as unchanged', () => {
-    const report = computeLeagueFreshness({
-      finalizedAt: null,
-      computedAt: COMPUTED,
-      linkedTournaments: [linked({ lastChangedAt: null })],
-    });
-    expect(report.state).toBe('fresh');
+    expect(freshness([linked({ lastChangedAt: null })]).state).toBe('fresh');
   });
 
   it('treats an exactly-equal timestamp as unchanged', () => {
     // A recompute reads the very results it computes from, so a tie is the same
     // state. Calling it stale would leave a badge no recompute could clear.
-    const report = computeLeagueFreshness({
-      finalizedAt: null,
-      computedAt: COMPUTED,
-      linkedTournaments: [linked({ lastChangedAt: COMPUTED })],
-    });
-    expect(report.state).toBe('fresh');
+    expect(freshness([linked({ lastChangedAt: COMPUTED })]).state).toBe('fresh');
   });
 
   it('compares instants, not strings, across differing timestamp formats', () => {
     // Postgres hands back '+00' offsets while computed_at may arrive as 'Z'.
     // A lexicographic comparison would call this stale forever.
-    const report = computeLeagueFreshness({
-      finalizedAt: null,
-      computedAt: '2026-08-01T12:00:00Z',
-      linkedTournaments: [linked({ lastChangedAt: '2026-08-01 11:00:00+00' })],
-    });
+    const report = freshness([
+      linked({ computedAt: '2026-08-01T12:00:00Z', lastChangedAt: '2026-08-01 11:00:00+00' }),
+    ]);
     expect(report.state).toBe('fresh');
   });
 });

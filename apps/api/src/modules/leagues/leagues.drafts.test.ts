@@ -158,9 +158,14 @@ describe('a draft Tournament feeds no league until it is published (ruling 178)'
     it("walks the league's approved links only", async () => {
       const { run, db } = recompute();
       await run;
-      expect(filtersFor(db.from, 'league_tournament_links', 'eq')).toEqual([
+      // The read, then the write of the date of each link it counted.
+      const approved = [
         ['league_id', 'L1'],
         ['status', 'approved'],
+      ];
+      expect(filtersFor(db.from, 'league_tournament_links', 'eq')).toEqual([
+        ...approved,
+        ...approved,
       ]);
     });
   });

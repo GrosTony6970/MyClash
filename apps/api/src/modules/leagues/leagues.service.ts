@@ -1151,6 +1151,8 @@ export class LeaguesService {
       updates['status'] = update.status;
       updates['reviewed_by_user_id'] = userId;
       updates['reviewed_at'] = new Date().toISOString();
+      // Its points go with it (`dropLinkResults`): approved again, it was not counted yet.
+      if (update.status !== 'approved') updates['computed_at'] = null;
     }
     if (update.groupId !== undefined) {
       if (update.groupId !== null) {
@@ -1339,6 +1341,8 @@ export class LeaguesService {
       .from('league_tournament_links')
       .update({
         status: 'removed',
+        // Its points go with it: approved again, it was not counted yet.
+        computed_at: null,
         reviewed_by_user_id: userId,
         reviewed_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
@@ -1601,6 +1605,7 @@ export class LeaguesService {
       await this.orgs.assertOrgRole(String((event as Row)['organization_id']), userId, 'admin');
     }
 
+    const began = new Date().toISOString();
     const tournamentsById = await this.listEventTournaments(eventId);
     if (tournamentsById.size === 0) return { eventId, recomputedLeagues: [] };
     const work = await this.planLinkWork(eventId, tournamentsById);
@@ -1621,6 +1626,9 @@ export class LeaguesService {
 
     for (const [leagueId, config] of affected) {
       await this.rankLeagueFromResults(leagueId, config);
+      const counted = work.filter((item) => item.leagueId === leagueId);
+      const ids = counted.map((item) => String(item.tournament['id']));
+      await this.markComputed(leagueId, ids, began);
     }
 
     return { eventId, recomputedLeagues: [...affected.keys()] };
@@ -1723,8 +1731,8 @@ export class LeaguesService {
   /**
    * Gathering only — every rule lives in `league-freshness.ts`.
    *
-   * Three reads, none of them an aggregate: PostgREST rejects those, so
-   * "latest" is expressed as order + limit 1 throughout. The per-tournament
+   * No read is an aggregate: PostgREST rejects those, so
+   * "latest" is expressed as order + limit 1. The per-tournament
    * loop is deliberate rather than one big fetch — it costs one single-row
    * query per linked tournament (a season links a handful, not thousands) and
    * avoids pulling every match row in the league just to take a maximum.
@@ -1733,18 +1741,9 @@ export class LeaguesService {
     await this.assertCanManageLeague(leagueId, userId);
     const league = await this.getLeagueById(leagueId);
 
-    const { data: latestRanking, error: latestRankingError } = await this.supabase.service
-      .from('league_rankings')
-      .select('computed_at')
-      .eq('league_id', leagueId)
-      .order('computed_at', { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    if (latestRankingError) throw databaseFailed('the read of league_rankings', latestRankingError);
-
     const { data: links, error: linksError } = await this.supabase.service
       .from('league_tournament_links')
-      .select('tournament_id, tournaments(name)')
+      .select('tournament_id, computed_at, tournaments(name)')
       .eq('league_id', leagueId)
       .eq('status', 'approved');
     if (linksError) throw databaseFailed('the read of league_tournament_links', linksError);
@@ -1766,13 +1765,13 @@ export class LeaguesService {
       linkedTournaments.push({
         tournamentId,
         name: String((link['tournaments'] as { name?: string } | null)?.name ?? ''),
+        computedAt: (link['computed_at'] as string | null) ?? null,
         lastChangedAt: (latestMatch as { updated_at?: string } | null)?.updated_at ?? null,
       });
     }
 
     return computeLeagueFreshness({
       finalizedAt: (league['finalized_at'] as string | null) ?? null,
-      computedAt: (latestRanking as { computed_at?: string } | null)?.computed_at ?? null,
       linkedTournaments,
     });
   }
@@ -1922,14 +1921,42 @@ export class LeaguesService {
         'This league season is finalized. Reopen it before recomputing rankings.',
       );
     }
+    const began = new Date().toISOString();
     const config = await this.scoring.resolveConfig(
       normalizeScoringConfig(league['scoring_config']),
     );
-    for (const link of await this.approvedLinks(leagueId)) {
+    const links = await this.approvedLinks(leagueId);
+    for (const link of links) {
       const tournament = await this.getTournamentWithEvent(String(link['tournament_id']));
       await this.recomputeLink(leagueId, tournament, linkGroupName(link), config);
     }
-    return this.rankLeagueFromResults(leagueId, config);
+    const rankings = await this.rankLeagueFromResults(leagueId, config);
+    const ids = links.map((link) => String(link['tournament_id']));
+    await this.markComputed(leagueId, ids, began);
+    return rankings;
+  }
+
+  /**
+   * Dates the links a recompute counted, for the freshness badge (0367), once the table is ranked
+   * with them: whatever they gave, since a Tournament not decided yet leaves no row to tell by.
+   *
+   * The races. `began`, not the end: a bout corrected while the recompute ran may have been read
+   * before the correction, so it counts as changed since. And a link that left meanwhile took its
+   * points and its date with it: it is no longer approved, so it gets none here.
+   */
+  private async markComputed(
+    leagueId: string,
+    tournamentIds: string[],
+    began: string,
+  ): Promise<void> {
+    if (tournamentIds.length === 0) return;
+    const { error } = await this.supabase.service
+      .from('league_tournament_links')
+      .update({ computed_at: began })
+      .eq('league_id', leagueId)
+      .in('tournament_id', tournamentIds)
+      .eq('status', 'approved');
+    if (error) throw databaseFailed('the write of league_tournament_links', error);
   }
 
   /**
