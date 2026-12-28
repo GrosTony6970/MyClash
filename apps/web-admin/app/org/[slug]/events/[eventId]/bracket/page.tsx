@@ -79,6 +79,7 @@ import { FoughtBoutsConfirm, RegenerateConfirm, type FoughtAsk } from './Discard
 import { RefereeRefusalNotice } from '@/components/RefereeRefusalNotice';
 import { WhatGoes } from '@/components/WhatGoes';
 import { assignFailureText, type RefereeRefusal } from '@/lib/referee-reasons';
+import { saveBoutPiste } from '@/lib/save-bout-piste';
 import { saveRoleChanges } from './save-role-changes';
 import { UncheckedFightersNotice } from '@/components/UncheckedFightersNotice';
 import { boutTeamsUnchecked, useTeamList } from '../teams/useTeams';
@@ -950,6 +951,14 @@ export default function BracketPage() {
     setOverriding(true);
     setOverrideError(null);
     setOverrideRefusal(null);
+    const saved: string[] = [];
+    // Stopped half-way: what went before is on the server, so the window says it.
+    const stop = (why: string | null = null) => {
+      const parts = saved.join(', ');
+      const before = parts && t('organizer.bracket.overrideModal.alreadySaved', { parts });
+      setOverrideError([why, before].filter(Boolean).join(' ') || null);
+      if (parts) refreshBracket();
+    };
     try {
       // 1. Fighters or teams (bracket slot) — only when the operator touched a side.
       if (overrideModal.sideAId !== undefined || overrideModal.sideBId !== undefined) {
@@ -958,27 +967,24 @@ export default function BracketPage() {
           body: slotOverrideBody(entrantKind, overrideModal.sideAId, overrideModal.sideBId),
         });
         if (!r.ok) {
-          setOverrideError(
-            kindRefusal(r, t) ?? failureMessage(r, t, t('admin.common.overrideFailed')),
-          );
+          stop(kindRefusal(r, t) ?? failureMessage(r, t, t('admin.common.overrideFailed')));
           return;
         }
+        saved.push(t('organizer.bracket.overrideModal.savedSides'));
       }
 
       const matchId = overrideModal.matchId;
       if (matchId) {
-        // 2. Lice — PATCH /matches/:id (preserves scheduled_at) when changed.
+        // 2. Lice, when changed.
         const slot = bracket?.slots.find((s) => s.id === overrideModal.slotId);
         const currentLiceId = slot?.liceId ?? null;
         if (overrideModal.liceId !== currentLiceId) {
-          const r = await apiRequest(apiUrl, `/api/v1/matches/${matchId}`, {
-            method: 'PATCH',
-            body: { liceId: overrideModal.liceId },
-          });
-          if (!r.ok) {
-            setOverrideError(failureMessage(r, t, t('admin.common.liceUpdateFailed')));
+          const failure = await saveBoutPiste(eventId, matchId, overrideModal.liceId);
+          if (failure) {
+            stop(failureMessage(failure, t, t('admin.common.liceUpdateFailed')));
             return;
           }
+          saved.push(t('organizer.bracket.overrideModal.savedPiste'));
         }
 
         // 3. Referees — diff the board's current assignments vs the draft and
@@ -995,22 +1001,22 @@ export default function BracketPage() {
             ? (overrideModal.roleChanges[c.role] ?? null)
             : c.refereeId,
         }));
-        const saved = await saveRoleChanges(
+        const roles = await saveRoleChanges(
           matchId,
           diffRoleAssignments(current, draft),
           confirmed,
         );
-        if (!saved.ok) {
-          if ('refusal' in saved) {
+        if (!roles.ok) {
+          if (roles.saved > 0) saved.push(t('organizer.bracket.overrideModal.savedReferees'));
+          if ('refusal' in roles) {
+            stop();
             setOverrideRefusal({
-              role: saved.role,
-              refusal: saved.refusal,
+              role: roles.role,
+              refusal: roles.refusal,
               confirmed: [...confirmed],
             });
           } else {
-            setOverrideError(
-              assignFailureText(t, saved.failure, t('admin.common.refereeUpdateFailed')),
-            );
+            stop(assignFailureText(t, roles.failure, t('admin.common.refereeUpdateFailed')));
           }
           return;
         }

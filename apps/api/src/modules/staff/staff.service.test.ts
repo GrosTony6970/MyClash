@@ -267,9 +267,9 @@ describe('StaffService.getPublicMatchDisplay', () => {
    * navigates to `nextMatchId`. Picking the wrong bout sends every spectator
    * screen in the hall to a bout that is not being fought.
    *
-   * The query ranks by `status` BEFORE time, so the decoys below differ from
-   * the wanted bout on exactly one axis each — one is on another piste, one is
-   * already fought — and both are timed to sort ahead of it.
+   * The decoys below differ from the wanted bout on exactly one axis each — one
+   * is on another piste, one is already fought — and both are timed to sort
+   * ahead of it. The day is in `staff.service.piste-day.test.ts`.
    */
   describe('the next bout on the same piste', () => {
     const NEXT_ROWS: SupabaseRow[] = [

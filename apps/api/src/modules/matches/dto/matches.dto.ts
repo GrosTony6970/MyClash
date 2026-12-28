@@ -288,13 +288,6 @@ export const levelPressSchema = z
   .strict();
 export class LevelPressDto extends createZodDto(levelPressSchema) {}
 
-const updateMatchSchema = z
-  .object({
-    liceId: z.uuid().nullish(),
-  })
-  .strict();
-export class UpdateMatchDto extends createZodDto(updateMatchSchema) {}
-
 /**
  * `PATCH /matches/:id/schedule` took a bare inline TS type before, which
  * `nestjs-zod` cannot validate: the metatype is plain `Object`, and

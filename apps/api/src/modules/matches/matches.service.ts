@@ -60,11 +60,9 @@ import type {
   CreateMatchDto,
   EditExchangeDto,
   ResetMatchDto,
-  UpdateMatchDto,
   UpdateMatchStatusDto,
   VoidExchangeDto,
 } from './dto/matches.dto';
-import { assertLicesBelongToEvent } from '../lices/lices-in-event';
 import { MatchPlacementService } from './match-placement.service';
 import { MOVABLE_STATUSES } from './fought-match';
 import { voidResetEntries } from './void-reset-entries';
@@ -437,7 +435,7 @@ export class MatchesService {
    *
    * `MatchPlacementService` owns the refusal, the write and the alert refresh;
    * this route only reads the row back for the grid. The piste-only writers
-   * (`update`, `setPoolLice`, venues) are deliberately not guarded against
+   * (`setPoolLice`, venues) are deliberately not guarded against
    * double-booking, because "assign pistes now, fix the clock after" is a real
    * two-step workflow and refusing step one would break it.
    *
@@ -494,35 +492,6 @@ export class MatchesService {
 
     await this.refereeBoard.setBoutRole(eventId, { matchId, role, personId: refereeId, confirm });
     return { matchId, role, refereeId };
-  }
-
-  async update(matchId: string, dto: UpdateMatchDto) {
-    if (dto.liceId) {
-      await assertLicesBelongToEvent(this.supabase.service, await this.eventIdOfMatch(matchId), [
-        dto.liceId,
-      ]);
-    }
-    const updates: Record<string, unknown> = {};
-    if (dto.liceId !== undefined) updates['lice_id'] = dto.liceId;
-    if (Object.keys(updates).length === 0) {
-      throw new BadRequestException('No fields to update');
-    }
-    updates['updated_at'] = new Date().toISOString();
-
-    const { data, error } = await this.supabase.service
-      .from('matches')
-      .update(updates)
-      .eq('id', matchId)
-      .select('*')
-      .single();
-    if (error) throw databaseFailed('the write of matches', error);
-    if (!data) throw new NotFoundException(`Match ${matchId} not found`);
-    // A piste change is an alert change. The queued body names the piste as
-    // well as the time — frozen at enqueue — so moving a fight between pistes
-    // without moving it in the clock leaves the alert naming the wrong one,
-    // with a time that is still correct. Nothing about that looks broken.
-    await this.matchAlerts.refresh([matchId]);
-    return data;
   }
 
   // ── Exchanges ─────────────────────────────────────────────────────────────────

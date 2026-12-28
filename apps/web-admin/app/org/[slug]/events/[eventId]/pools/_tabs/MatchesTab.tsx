@@ -21,8 +21,9 @@ import { mergeScores, type MatchScoreUpdate } from './match-scores-merge';
 import { countPoolFighters, isTeamPool } from './count-pool-fighters';
 import { poolBoutWinner } from './pool-bout-winner';
 import { buildMatchScoringHref, STAFF_APP_PREFIX } from './build-scoring-href';
-import { apiRequest, failureDetail, failureMessage } from '@myclash/api-client';
+import { apiRequest, failureMessage, type ApiFailure } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
+import { saveBoutPiste } from '@/lib/save-bout-piste';
 import { ReadFailed } from '@/components/ReadFailed';
 import { refereeRoleName } from '@/lib/referee-role-name';
 import { putBoutRole, useRefereeWrite } from '@/hooks/useRefereeWrite';
@@ -154,6 +155,7 @@ export function MatchesTab({
 
   const [pools, setPools] = useState<PoolWithMatches[]>([]);
   const [poolsError, setPoolsError] = useState<string | null>(null);
+  const [pisteError, setPisteError] = useState<string | null>(null);
   const [sideColors, setSideColors] = useState<SideColors>({ red: 'red', blue: 'blue' });
   const [lices, setLices] = useState<Lice[]>([]);
   const [referees, setReferees] = useState<Referee[]>([]);
@@ -248,23 +250,32 @@ export function MatchesTab({
     fallbackPollMs: 30_000,
   });
 
-  async function updateMatchLice(matchId: string, liceId: string | null) {
+  /** Shows these bouts on the piste each is given; a bout not named keeps its own. */
+  function showPistes(pisteOf: ReadonlyMap<string, string | null>) {
     setPools((prev) =>
       prev.map((pool) => ({
         ...pool,
-        matches: pool.matches.map((m) => (m.id === matchId ? { ...m, lice_id: liceId } : m)),
+        matches: pool.matches.map((m) =>
+          pisteOf.has(m.id) ? { ...m, lice_id: pisteOf.get(m.id)! } : m,
+        ),
       })),
     );
-    const r = await apiRequest(apiUrl, `/api/v1/matches/${matchId}`, {
-      method: 'PATCH',
-      body: { liceId },
-    });
-    // Rollback IS a refetch here, as on the schedule board. The log carries the
-    // API's own reason rather than the fixed English this used to throw.
-    if (!r.ok) {
-      console.error('Match Lice update failed:', failureDetail(r) ?? r.kind);
-      refresh();
-    }
+  }
+
+  /** The new piste is shown at once. Refused: the words say why, and the bouts show the piste they had,
+   *  then the server's own answer: the list read again can fail too. */
+  async function savePiste(
+    bouts: readonly MatchRow[],
+    liceId: string | null,
+    save: () => Promise<ApiFailure | null>,
+  ) {
+    setPisteError(null);
+    showPistes(new Map(bouts.map((m) => [m.id, liceId])));
+    const failure = await save();
+    if (!failure) return;
+    setPisteError(failureMessage(failure, t, t('admin.common.liceUpdateFailed')));
+    showPistes(new Map(bouts.map((m) => [m.id, m.lice_id])));
+    refresh();
   }
 
   async function updateMatchRoleAssignment(
@@ -301,22 +312,12 @@ export function MatchesTab({
   // referee-per-role to every match in the pool in a single click. We
   // optimistically rewrite the row state, then PUT; on failure we refetch.
 
-  async function applyPoolLice(poolId: string, liceId: string | null) {
-    setPools((prev) =>
-      prev.map((pool) =>
-        pool.poolId === poolId
-          ? { ...pool, matches: pool.matches.map((m) => ({ ...m, lice_id: liceId })) }
-          : pool,
-      ),
-    );
+  async function savePoolPiste(poolId: string, liceId: string | null): Promise<ApiFailure | null> {
     const r = await apiRequest(apiUrl, `/api/v1/pools/${poolId}/lice`, {
       method: 'PUT',
       body: { liceId },
     });
-    if (!r.ok) {
-      console.error('Pool lice update failed:', failureDetail(r) ?? r.kind);
-      refresh();
-    }
+    return r.ok ? null : r;
   }
 
   async function applyPoolReferee(poolId: string, role: string, refereeId: string | null) {
@@ -378,6 +379,11 @@ export function MatchesTab({
   return (
     <div className="space-y-6">
       <RefereeWriteNotice write={refereeWrite} />
+      {pisteError && (
+        <p role="alert" className="text-sm text-danger">
+          {pisteError}
+        </p>
+      )}
       {rolesUnread && (
         <p role="status" className="text-sm text-warning">
           {t('organizer.pools.matches.refereeRolesUnread')}
@@ -489,7 +495,9 @@ export function MatchesTab({
                             onChange={(e) => {
                               const raw = e.target.value;
                               if (raw === '__mixed__') return;
-                              void applyPoolLice(pool.poolId, raw || null);
+                              void savePiste(pool.matches, raw || null, () =>
+                                savePoolPiste(pool.poolId, raw || null),
+                              );
                             }}
                             disabled={isReadOnly}
                             className="w-full rounded-md border border-border bg-surface px-2 py-1 text-xs"
@@ -718,7 +726,12 @@ export function MatchesTab({
                             <td className="px-4 py-2" onClick={(e) => e.stopPropagation()}>
                               <select
                                 value={m.lice_id ?? ''}
-                                onChange={(e) => void updateMatchLice(m.id, e.target.value || null)}
+                                onChange={(e) => {
+                                  const piste = e.target.value || null;
+                                  void savePiste([m], piste, () =>
+                                    saveBoutPiste(eventId, m.id, piste),
+                                  );
+                                }}
                                 disabled={isReadOnly}
                                 className="w-full rounded-md border border-border bg-surface px-2 py-1 text-xs"
                               >

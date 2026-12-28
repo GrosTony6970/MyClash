@@ -8678,8 +8678,9 @@ that wait by as much as the run's start, or lays them at a typed length from the
 piste, around the started ones either way (`schedule/lay-begun-run.ts`); the re-fan does the same; "clear this Pool's day" and "Move now" to a venue skip them. On the board they
 are fixed: a drop lands after them, a pushed bout goes past them, and "Clear day" counts the others. A
 gesture on bouts that have all started sends nothing and says why. A bout fought with no piste or no
-time has no place to keep: it can be given one, which it then keeps. Not covered: the piste picked in a
-bout's own window (`PATCH /matches/:id`).
+time has no place to keep: it can be given one, which it then keeps. The piste picked in a bout's own
+window on the bracket page, or in the list of bouts of the Pools page, goes through the board's batch
+save too, at the time the bout has then (`save-bout-piste.ts`).
 
 **The board's batch save** sits beside it: `POST /api/v1/events/:eventId/schedule/placements`, on
 `schedule-placements.controller.ts`, also its own class and not `@Public()`. Every board gesture that
@@ -8816,7 +8817,7 @@ Two surfaces:
 ### 25.2 API
 
 ```text
-GET /api/v1/events/:eventId/live-state   accepts UUID or human-readable slug; public; the next bout of a piste is its queue's (`piste-queue.ts`): the first that waits today, late or not, a skipped one apart
+GET /api/v1/events/:eventId/live-state   accepts UUID or human-readable slug; public; the next bout of a piste is its queue's (`piste-queue.ts`): the first that waits today, late or not, a skipped one apart. The piste TV (`/lices/:name/current`) and the next bout of a bout's TV (`/matches/:id/display`) read the same rule (`schedule/piste-next.ts`); the last one stays on the day of the bout it shows
 ```
 
 Response:

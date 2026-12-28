@@ -40,7 +40,7 @@ describe('LICE_MATCH_SELECT', () => {
   // is read.
   it('reads each side as a Registration or a team', () => {
     expect(LICE_MATCH_SELECT).toEqual(
-      'id,status,scheduled_at,match_number_label,pool_id,red_score,blue_score,' +
+      'id,status,scheduled_at,started_at,match_number_label,pool_id,red_score,blue_score,' +
         'red_registration_id,blue_registration_id,side_order,locked_at,' +
         'red_round_wins, blue_round_wins, current_round,match_rules(ruleset_config),' +
         'phases!inner(type,config_json,tournaments!inner(id,name,weapon,status,scoring_config_json)),' +

@@ -203,7 +203,8 @@ describe('the archived-Event lock, API-wide', () => {
     // refused on a completed Event, as "New team".
     // 221: the pin of the schedule board `POST events/:eventId/schedule/free` (0355), placed by its
     // Event as the board's save beside it.
-    expect(placed).toHaveLength(224);
+    // 223: `PATCH matches/:id` is gone: the bracket page places a bout through the board's save.
+    expect(placed).toHaveLength(223);
     expect(LISTS.NAMED_OPEN).toHaveLength(0);
   });
 });

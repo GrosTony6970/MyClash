@@ -2963,6 +2963,11 @@ export const organizer = {
       liceLabel: 'Piste',
       liceNone: 'Unassigned',
       refereeNone: 'Unassigned',
+      // A save stopped half-way: {parts} is one or more of the three below.
+      alreadySaved: 'Already saved: {parts}.',
+      savedSides: 'the two sides',
+      savedPiste: 'the piste',
+      savedReferees: 'some of the referees',
     },
     autoPopulateButton: 'Auto-populate bracket',
     autoPopulateModeOverall: 'Overall rank',

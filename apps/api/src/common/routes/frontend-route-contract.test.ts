@@ -25,7 +25,8 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import 'reflect-metadata';
-import { PATH_METADATA } from '@nestjs/common/constants';
+import { RequestMethod } from '@nestjs/common';
+import { METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 const API_SRC = join(__dirname, '..', '..');
@@ -46,7 +47,9 @@ const KNOWN_PHANTOM: string[] = [
   '/api/v1/events.',
 ];
 
-type Call = { path: string; sites: string[] };
+/** `verbs`: those written in the calls of the path. Empty when none is (a GET, or one built elsewhere). */
+type Call = { path: string; sites: string[]; verbs: Map<string, string[]> };
+type Route = { verb: string; segs: string[] };
 
 function walk(dir: string, skip: string[] = []): string[] {
   return readdirSync(dir).flatMap((entry) => {
@@ -66,9 +69,9 @@ function walk(dir: string, skip: string[] = []): string[] {
  * class the wrong prefix, which reports real routes as phantom. Ask the
  * metadata, the same way AuthGuard's Reflector does at runtime.
  */
-async function realRoutes(): Promise<string[][]> {
+async function realRoutes(): Promise<Route[]> {
   const files = walk(join(API_SRC, 'modules')).filter((f) => f.endsWith('.controller.ts'));
-  const routes: string[][] = [];
+  const routes: Route[] = [];
 
   for (const file of files) {
     // Plain absolute path — not pathToFileURL: this checkout path can contain a
@@ -90,16 +93,38 @@ async function realRoutes(): Promise<string[][]> {
         if (path === undefined) continue; // not a route
 
         const full = `/api/v1/${[prefix, path].filter((p) => p && p !== '/').join('/')}`;
-        routes.push(full.replace(/\/+/g, '/').split('/').filter(Boolean));
+        const verb = RequestMethod[Reflect.getMetadata(METHOD_METADATA, handler) as number]!;
+        routes.push({ verb, segs: full.replace(/\/+/g, '/').split('/').filter(Boolean) });
       }
     }
   }
   return routes;
 }
 
+/**
+ * The verbs written beside a path: from its literal to the end of the call, or of the object, that holds
+ * it (`apiRequest(base, path, { method: 'PATCH' })`, `{ url: path, init: { method: 'PUT' } }`,
+ * `request(path, 'POST', body)`), or just before it ("PATCH /api/v1/…", as the tests list what was sent).
+ * Not seen: a path kept in a variable and sent with its verb further down.
+ */
+function verbsBeside(text: string, from: number, to: number): string[] {
+  const before = /\b(GET|POST|PUT|PATCH|DELETE) (?:http:\/\/api\.test)?$/.exec(text.slice(0, from));
+  if (before) return [before[1]!];
+  let depth = 0;
+  let end = to;
+  for (; end < text.length; end++) {
+    const char = text[end]!;
+    if ('([{'.includes(char)) depth += 1;
+    else if (')]}'.includes(char)) depth -= 1;
+    if (depth < 0 || (depth === 0 && char === ';')) break;
+  }
+  const verbs = text.slice(to, end).matchAll(/['"](GET|POST|PUT|PATCH|DELETE)['"]/g);
+  return [...verbs].map((verb) => verb[1]!);
+}
+
 /** Every /api/v1/… literal in the frontends, with `${expr}` normalised to {p}. */
 function frontendCalls(): Call[] {
-  const found = new Map<string, Set<string>>();
+  const found = new Map<string, Call>();
 
   for (const app of FRONTENDS) {
     const dir = join(REPO_ROOT, app);
@@ -107,22 +132,23 @@ function frontendCalls(): Call[] {
     const files = walk(dir, ['node_modules', '.next', 'dist']).filter((f) => /\.tsx?$/.test(f));
 
     for (const file of files) {
-      readFileSync(file, 'utf8')
-        .split(/\r?\n/)
-        .forEach((line, i) => {
-          for (const m of line.matchAll(
-            /\/api\/v1\/(?:\$\{[^}]*\}|[A-Za-z0-9._:-])+(?:\/(?:\$\{[^}]*\}|[A-Za-z0-9._:-])+)*/g,
-          )) {
-            const path = m[0].replace(/\$\{[^}]*\}/g, '{p}');
-            if (!found.has(path)) found.set(path, new Set());
-            found
-              .get(path)
-              ?.add(`${relative(REPO_ROOT, file).split(sep).join('/')}:${String(i + 1)}`);
-          }
-        });
+      const text = readFileSync(file, 'utf8');
+      for (const m of text.matchAll(
+        /\/api\/v1\/(?:\$\{[^}]*\}|[A-Za-z0-9._:-])+(?:\/(?:\$\{[^}]*\}|[A-Za-z0-9._:-])+)*/g,
+      )) {
+        const path = m[0].replace(/\$\{[^}]*\}/g, '{p}');
+        const line = text.slice(0, m.index).split('\n').length;
+        const site = `${relative(REPO_ROOT, file).split(sep).join('/')}:${String(line)}`;
+        const call = found.get(path) ?? { path, sites: [], verbs: new Map<string, string[]>() };
+        found.set(path, call);
+        call.sites.push(site);
+        for (const verb of verbsBeside(text, m.index, m.index + m[0].length)) {
+          call.verbs.set(verb, [...(call.verbs.get(verb) ?? []), site]);
+        }
+      }
     }
   }
-  return [...found].map(([path, sites]) => ({ path, sites: [...sites] }));
+  return [...found.values()];
 }
 
 /**
@@ -149,7 +175,9 @@ function matches(segs: string[], route: string[]): boolean {
   );
 }
 
-function served(segs: string[], routes: string[][]): boolean {
+/** Is the path served, and by `verb` when one is named? */
+function served(segs: string[], all: Route[], verb?: string): boolean {
+  const routes = all.filter((r) => !verb || r.verb === verb || r.verb === 'ALL').map((r) => r.segs);
   if (routes.some((r) => matches(segs, r))) return true;
 
   // A trailing {p} glued to a segment is `?${qs}` (a query string), not a path
@@ -163,7 +191,7 @@ function served(segs: string[], routes: string[][]): boolean {
 }
 
 describe('frontend → API route contract', () => {
-  let routes: string[][] = [];
+  let routes: Route[] = [];
   let calls: Call[] = [];
 
   beforeAll(async () => {
@@ -176,7 +204,8 @@ describe('frontend → API route contract', () => {
     // vacuously on empty sets — the exact failure mode that let the phantoms ship.
     expect(routes.length).toBeGreaterThan(500);
     expect(calls.length).toBeGreaterThan(200);
-    expect(routes.some((r) => r.join('/') === 'api/v1/health')).toBe(true);
+    expect(routes.some((r) => r.segs.join('/') === 'api/v1/health')).toBe(true);
+    expect(calls.filter((c) => c.verbs.has('PATCH')).length).toBeGreaterThan(20);
   });
 
   it('never calls an API route that does not exist', () => {
@@ -185,6 +214,22 @@ describe('frontend → API route contract', () => {
       .filter((c) => !served(c.path.split('/').filter(Boolean), routes))
       .filter((c) => !KNOWN_PHANTOM.includes(c.path))
       .map((c) => `${c.path}\n      called from: ${c.sites.slice(0, 2).join(', ')}`);
+
+    expect(phantom).toEqual([]);
+  });
+
+  // `PATCH /matches/:id` was removed while the Pools page still called it: the path was served, by its
+  // GET, so the test above saw nothing.
+  it('never calls a route with a verb it does not serve', () => {
+    const phantom = calls.flatMap(({ path, verbs }) => {
+      const segs = path.split('/').filter(Boolean);
+      if (!served(segs, routes)) return [];
+      return [...verbs]
+        .filter(([verb]) => !served(segs, routes, verb))
+        .map(
+          ([verb, sites]) => `${verb} ${path}\n      called from: ${sites.slice(0, 2).join(', ')}`,
+        );
+    });
 
     expect(phantom).toEqual([]);
   });

@@ -1636,42 +1636,4 @@ describe('MatchesService', () => {
       expect(placement.placeMatches).not.toHaveBeenCalled();
     });
   });
-
-  // ── Slice D ──────────────────────────────────────────────────────────────
-  // Per-match referee assignment goes through `referee_assignments` with
-  // scope_type='match' (vs. the legacy single matches.referee_id field,
-  // which no API route writes any more). The setter
-  // always deletes the existing row for (match_id, role) and then either
-  // stops (refereeId=null) or inserts the new row.
-  /**
-   * PATCH /matches/:id moves one fight between pistes without touching its
-   * time. The queued alert names the piste as well as the minute, and freezes
-   * both at enqueue — so this write left the alert arriving exactly on time and
-   * naming a piste the fight had left. That is why it was never noticed.
-   */
-  describe('update — a piste change is an alert change', () => {
-    it("refuses another Event's Lice, and writes nothing", async () => {
-      const { service: updateService, supabase } = makeService({
-        matches: { rows: [{ id: 'match-1', ...IN_EVENT_1 }] },
-        lices: { rows: LICES },
-      });
-
-      await expect(
-        updateService.update('match-1', { liceId: 'lice-elsewhere' } as never),
-      ).rejects.toThrow('Every Lice must belong to this event');
-      expect(supabase.writes).toEqual([]);
-    });
-
-    it('re-queues the alert when the piste moves', async () => {
-      const { service: updateService, supabase } = makeService({
-        matches: { rows: [{ id: 'match-1', ...IN_EVENT_1 }] },
-        lices: { rows: LICES },
-      });
-
-      await updateService.update('match-1', { liceId: 'lice-9' } as never);
-
-      expect(writesTo(supabase, 'matches')[0]?.row).toMatchObject({ lice_id: 'lice-9' });
-      expect(mockMatchAlerts.refresh).toHaveBeenCalledWith(['match-1']);
-    });
-  });
 });

@@ -57,7 +57,6 @@ import {
   EditExchangeDto,
   ResetMatchDto,
   ScheduleMatchDto,
-  UpdateMatchDto,
   UpdateMatchStatusDto,
   VoidExchangeDto,
   VoidMatchDto,
@@ -193,19 +192,6 @@ export class MatchesController {
       await resolveRequestUserId(req, this.supabase),
     );
     await this.matches.clearPoolScheduleForDay(poolId, day);
-  }
-
-  @Patch('matches/:id')
-  @ApiBearerAuth()
-  @ApiOperation({ summary: 'Update the lice of a match' })
-  @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
-  async update(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: UpdateMatchDto,
-    @Req() req: FastifyRequest,
-  ) {
-    await this.staff.authorizeMatchOrganizer(req, id);
-    return this.matches.update(id, dto);
   }
 
   @Put('matches/:id/referee-role-assignments')

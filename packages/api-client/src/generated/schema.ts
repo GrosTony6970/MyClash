@@ -2407,8 +2407,7 @@ export interface paths {
     delete?: never;
     options?: never;
     head?: never;
-    /** Update the lice of a match */
-    patch: operations['MatchesController_update'];
+    patch?: never;
     trace?: never;
   };
   '/api/v1/matches/{id}/summary': {
@@ -12442,10 +12441,6 @@ export interface components {
       /** Format: date-time */
       scheduledAt?: string | null;
     };
-    UpdateMatchDto: {
-      /** Format: uuid */
-      liceId?: string | null;
-    };
     RefereeRoleAssignmentDto: {
       role: string;
       /** Format: uuid */
@@ -18554,29 +18549,6 @@ export interface operations {
       cookie?: never;
     };
     requestBody?: never;
-    responses: {
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-    };
-  };
-  MatchesController_update: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        id: string;
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['UpdateMatchDto'];
-      };
-    };
     responses: {
       200: {
         headers: {
