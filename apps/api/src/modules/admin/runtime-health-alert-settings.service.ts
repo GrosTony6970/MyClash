@@ -3,6 +3,7 @@ import { databaseFailed } from '../../common/database-failed';
 import { SupabaseService } from '../supabase/supabase.service';
 import { auditPlatformAction } from './platform-audit';
 import { DEFAULT_ALERT_SETTINGS, type RuntimeHealthAlertSettings } from './dto/runtime-health.dto';
+import { databaseInTime } from './runtime-health/database-in-time';
 
 const SETTING_KEY = 'default';
 
@@ -32,15 +33,17 @@ export class RuntimeHealthAlertSettingsService {
    * never the defaults: they have no recipient, and a save made over them would drop the stored ones.
    */
   async getSettings(): Promise<RuntimeHealthAlertSettings> {
-    const { data, error } = await this.supabase.service
-      .from('runtime_health_alert_settings')
-      .select(
-        'enabled, recipient_emails, email_level, check_interval_minutes, cooldown_minutes, ' +
-          'conn_warn_pct, conn_crit_pct, redis_warn_pct, redis_crit_pct, disk_warn_pct, ' +
-          'disk_crit_pct, queue_backlog_warn, queue_backlog_crit, updated_at',
-      )
-      .eq('setting_key', SETTING_KEY)
-      .maybeSingle();
+    const { data, error } = await databaseInTime('the read of runtime_health_alert_settings', () =>
+      this.supabase.service
+        .from('runtime_health_alert_settings')
+        .select(
+          'enabled, recipient_emails, email_level, check_interval_minutes, cooldown_minutes, ' +
+            'conn_warn_pct, conn_crit_pct, redis_warn_pct, redis_crit_pct, disk_warn_pct, ' +
+            'disk_crit_pct, queue_backlog_warn, queue_backlog_crit, updated_at',
+        )
+        .eq('setting_key', SETTING_KEY)
+        .maybeSingle(),
+    );
     if (error) throw databaseFailed('the read of runtime_health_alert_settings', error);
     return mergeRow(data as SettingsRow | null);
   }

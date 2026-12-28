@@ -35,6 +35,7 @@ import type {
   RuntimeHealthResponseDto,
 } from '../modules/admin/dto/runtime-health.dto';
 import { boundedCall } from '../common/bounded-call';
+import { databaseInTime } from '../modules/admin/runtime-health/database-in-time';
 import {
   REDIS_CHECK_TIMEOUT_MS,
   redisGaveUp,
@@ -196,12 +197,14 @@ export class RuntimeHealthMonitorWorker extends SentryReportingWorkerHost implem
   /**
    * Guarded here rather than trusting the service to stay non-throwing: history is worth strictly
    * less than the alert email this tick exists to send, and that must hold however the
-   * persistence layer fails later.
+   * persistence layer fails later, one that never answers included.
    */
   private async recordSample(snapshot: RuntimeHealthResponseDto, now: number): Promise<void> {
     try {
-      await this.samples.record(snapshot);
-      await this.samples.prune(new Date(now));
+      await databaseInTime('the write of the sample', async () => {
+        await this.samples.record(snapshot);
+        await this.samples.prune(new Date(now));
+      });
     } catch (err) {
       this.logger.warn(
         `Runtime health sample not retained: ${err instanceof Error ? err.message : String(err)}`,

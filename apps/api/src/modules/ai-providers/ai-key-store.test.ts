@@ -167,7 +167,8 @@ describe('AiKeyStore', () => {
   it('update encrypts a replacement key and refreshes last-4', async () => {
     setQueue({
       organization_ai_keys: [
-        { error: null },
+        { data: { provider: 'anthropic' }, error: null }, // the stored provider
+        { data: [{ id: 'k1' }], error: null }, // update
         { data: [{ id: 'k1', provider: 'anthropic', is_active: true }], error: null },
       ],
       ai_usage_log: [{ data: [], error: null }],
@@ -196,7 +197,7 @@ describe('AiKeyStore', () => {
     setQueue({
       organization_ai_keys: [
         { data: { provider: 'openai' }, error: null }, // the stored provider
-        { error: null }, // update
+        { data: [{ id: 'k1' }], error: null }, // update
         { data: [{ id: 'k1', provider: 'openai', is_active: true }], error: null }, // list
       ],
       ai_usage_log: [{ data: [], error: null }],
@@ -210,7 +211,8 @@ describe('AiKeyStore', () => {
   it('a new provider with its own key is written with it, in one write', async () => {
     setQueue({
       organization_ai_keys: [
-        { error: null },
+        { data: { provider: 'openai' }, error: null }, // the stored provider
+        { data: [{ id: 'k1' }], error: null }, // update
         { data: [{ id: 'k1', provider: 'anthropic', is_active: true }], error: null },
       ],
       ai_usage_log: [{ data: [], error: null }],
