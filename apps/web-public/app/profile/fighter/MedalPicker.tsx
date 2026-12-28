@@ -1,6 +1,7 @@
 'use client';
 
 import { useId, useState } from 'react';
+import { isSingular } from '@myclash/i18n/runtime';
 import { useI18n } from '@myclash/next-i18n/client';
 import type { MedalProposal } from '@myclash/types/medal-proposals';
 import { Button, Modal, StatusBadge } from '@myclash/ui';
@@ -134,11 +135,9 @@ function MedalYears({
 
 function AddButton({ count, onClick }: { count: number; onClick: () => void }) {
   const { t, locale } = useI18n();
-  // French says "0 médaille" where English says "0 medals".
-  const singular = new Intl.PluralRules(locale).select(count) === 'one';
   return (
     <Button size="sm" disabled={count === 0} onClick={onClick}>
-      {singular
+      {isSingular(locale, count)
         ? t('publicApp.fighterProfile.look.addSingular', { count })
         : t('publicApp.fighterProfile.look.addPlural', { count })}
     </Button>

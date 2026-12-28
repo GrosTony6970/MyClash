@@ -16,6 +16,7 @@
  */
 
 import { useEffect } from 'react';
+import { scrollTo } from '@/lib/scroll-to';
 
 export function SelfRowFocus({ panelId, active }: { panelId: string; active: boolean }) {
   useEffect(() => {
@@ -35,7 +36,7 @@ export function SelfRowFocus({ panelId, active }: { panelId: string; active: boo
       if (!el || el.offsetParent === null) return;
       done = true;
       observer?.disconnect();
-      raf = requestAnimationFrame(() => el.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+      raf = requestAnimationFrame(() => scrollTo(el, { block: 'center' }));
       // Brief gold pulse to help locate the row; cleared after 2s. Inline style
       // so no per-tab styling change is needed.
       el.style.boxShadow = 'inset 0 0 0 2px #f59e0b';

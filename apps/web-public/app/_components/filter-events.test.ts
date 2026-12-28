@@ -27,12 +27,16 @@ describe('partitionEvents', () => {
     expect(out.past.map((e) => e.id)).toEqual(['c']);
   });
 
-  it('preserves the order the server returned within each section', () => {
+  it('lists the next Event first in what is to come, and the last one first in what is over', () => {
+    // As the server answers: the latest start first.
     const out = partitionEvents([
-      ev({ id: 'p2', status: 'published' }),
-      ev({ id: 'p1', status: 'published' }),
+      ev({ id: 'far', status: 'published', start_date: '2027-09-04' }),
+      ev({ id: 'next', status: 'published', start_date: '2027-02-06' }),
+      ev({ id: 'recent', status: 'completed', start_date: '2026-11-07' }),
+      ev({ id: 'old', status: 'completed', start_date: '2025-11-08' }),
     ]);
-    expect(out.published.map((e) => e.id)).toEqual(['p2', 'p1']);
+    expect(out.published.map((e) => e.id)).toEqual(['next', 'far']);
+    expect(out.past.map((e) => e.id)).toEqual(['recent', 'old']);
   });
 
   it('drops statuses that belong to no section', () => {

@@ -1,19 +1,13 @@
 /**
  * Following a fighter from the People hub counts and follows only the Events the public may know
  * them in (ruling 163, the bar of 129): Tom is entered in the public Spring Open, and in the public
- * Winter Games only in the draft Winter Secret. "Follow everywhere" and the "My groups" cards
- * answer as if his Winter Games row did not exist, for everyone, a member of the club included:
- * the hub spans many Events, so it shows public things only and reads no membership.
+ * Winter Games only in the draft Winter Secret. "Follow everywhere" answers as if his Winter Games
+ * row did not exist, for everyone, a member of the club included: the hub spans many Events, so it
+ * shows public things only and reads no membership.
  */
 import { HttpException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  filtersFor,
-  mockSupabase,
-  queriedTables,
-  writesTo,
-  type TableSeed,
-} from '../../common/testing/supabase-chain';
+import { mockSupabase, writesTo, type TableSeed } from '../../common/testing/supabase-chain';
 import { OrganizationsService } from '../organizations/organizations.service';
 import { PrivacyService } from '../persons/privacy.service';
 import { FollowsService } from './follows.service';
@@ -94,8 +88,6 @@ function service() {
   );
 }
 const followAll = () => service().followAllEvents(TOM, {});
-const cards = async () =>
-  (await service().countFollowStateForGlobalPersons([TOM], { userId: PAUL })).get(TOM);
 
 beforeEach(() => {
   db = mockSupabase(baseTables());
@@ -108,18 +100,10 @@ describe('the hub counts and follows only the Events the public may know him in 
     expect(await followAll()).toMatchObject({ upcomingEventCount: 1 });
   });
 
-  it('counts one upcoming and one followed Event on his "My groups" card, for a club member too', async () => {
-    expect(await cards()).toEqual({ upcomingEventCount: 1, followingEventCount: 1 });
-    expect(filtersFor(db.from, 'follows', 'in')).toEqual([['followed_person_id', ['p-spring']]]);
-    expect(queriedTables(db.from)).not.toContain('organization_members');
-  });
-
   it('answers exactly as if his hidden row did not exist', async () => {
     const summary = await followAll();
-    const card = await cards();
     db = mockSupabase({ ...baseTables(), persons: { rows: ROSTER.slice(0, 1) } });
     expect(await followAll()).toEqual(summary);
-    expect(await cards()).toEqual(card);
   });
 
   it('unfollows him everywhere, his hidden row included', async () => {
@@ -160,12 +144,9 @@ describe('the hub counts and follows only the Events the public may know him in 
     );
   });
 
-  it.each([
-    ['"follow everywhere"', followAll],
-    ['the "My groups" card', cards],
-  ])('5xxs %s when the Events cannot be read', async (_, read) => {
+  it('5xxs "follow everywhere" when the Events cannot be read', async () => {
     db = mockSupabase({ ...baseTables(), events: { data: null, error: { message: 'boom' } } });
-    const failure = await read().then(
+    const failure = await followAll().then(
       () => null,
       (error: unknown) => error,
     );

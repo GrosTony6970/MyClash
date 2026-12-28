@@ -105,8 +105,6 @@ function TabRow({ tab, filters }: { tab: CatalogTab; filters: EventFilters }) {
           />
         ))}
       </div>
-      {/* The event cards below are anchors end to end, so the organiser name
-          inside a card cannot itself link. This is the way to the directory. */}
       <Link
         href="/organisers"
         className="text-sm font-semibold text-accent hover:text-accent-hover hover:underline"

@@ -59,7 +59,7 @@ function build(tables: Record<string, TableSeed>) {
       getCompactStats: vi.fn().mockResolvedValue(new Map()),
       getFavoriteWeapons: vi.fn().mockResolvedValue(new Map()),
     } as never,
-    { countFollowStateForGlobalPersons: vi.fn().mockResolvedValue(new Map()) } as never,
+    { filterFollowedGlobalPersons: vi.fn().mockResolvedValue(new Set(['open'])) } as never,
   );
 }
 
@@ -167,6 +167,11 @@ describe('POST /me/groups/:groupId/members (ruling 107)', () => {
     await expect(add({ slug: 'open-slug' })).resolves.toMatchObject({ countryCode: 'FR' });
   });
 
+  it('says on the card who I follow, a coming Event or not', async () => {
+    await expect(add({ slug: 'open-slug' })).resolves.toMatchObject({ isFollowing: true });
+    await expect(add({ slug: 'hidden-slug' })).resolves.toMatchObject({ isFollowing: false });
+  });
+
   it('reads the added card with its privacy map', async () => {
     await add({ slug: 'hidden-slug' });
     expect(selectsFor(db.from, 'global_persons')).toEqual([
@@ -201,7 +206,7 @@ describe('POST /me/groups/:groupId/members (ruling 107)', () => {
   it('keeps a saved member when its card details fail to read: the card comes back without them (ruling 122)', async () => {
     const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
     try {
-      // The follow counts are the one detail read that fails loudly (the stats degrade on their own).
+      // The follow is the one detail read that fails loudly (the stats degrade on their own).
       service = new DirectoryGroupsService(
         db as never,
         {
@@ -209,9 +214,9 @@ describe('POST /me/groups/:groupId/members (ruling 107)', () => {
           getFavoriteWeapons: vi.fn().mockResolvedValue(new Map()),
         } as never,
         {
-          countFollowStateForGlobalPersons: vi
+          filterFollowedGlobalPersons: vi
             .fn()
-            .mockRejectedValue(new Error('event people read failed: boom')),
+            .mockRejectedValue(new Error('directory follows read failed: boom')),
         } as never,
       );
       await expect(add({ slug: 'open-slug' })).resolves.toMatchObject({
@@ -219,11 +224,13 @@ describe('POST /me/groups/:groupId/members (ruling 107)', () => {
         displayName: 'open',
         matches: 0,
         favoriteWeapon: null,
-        upcomingEventCount: 0,
+        isFollowing: false,
       });
       expect(writesTo(db, 'directory_group_members')).toHaveLength(1);
       // Firing leaves a trace.
-      expect(warn).toHaveBeenCalledWith(expect.stringContaining('event people read failed: boom'));
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining('directory follows read failed: boom'),
+      );
     } finally {
       warn.mockRestore();
     }

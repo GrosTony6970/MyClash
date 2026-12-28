@@ -16,6 +16,7 @@
  */
 
 import { useEffect, useState } from 'react';
+import { tabArrows } from '@myclash/ui';
 import { ParticipantsList } from './ParticipantsList';
 import type { ParticipantLike } from './filter-participants';
 import { useI18n } from '@myclash/next-i18n/client';
@@ -113,10 +114,15 @@ export function ParticipantsTabbedView({ eventSlug, participants }: Props) {
 
   return (
     <div className="flex flex-col gap-4">
-      <div role="tablist" className="flex flex-wrap gap-1 border-b border-border">
+      <div
+        role="tablist"
+
+        className="flex flex-wrap gap-1 border-b border-border"
+      >
         <button
           type="button"
           role="tab"
+          onKeyDown={tabArrows}
           aria-selected={activeKey === 'main'}
           onClick={() => selectTab('main')}
           className={
@@ -137,6 +143,7 @@ export function ParticipantsTabbedView({ eventSlug, participants }: Props) {
               key={key}
               type="button"
               role="tab"
+              onKeyDown={tabArrows}
               aria-selected={selected}
               onClick={() => selectTab(key)}
               className={

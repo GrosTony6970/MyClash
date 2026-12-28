@@ -141,38 +141,6 @@ describe('a failed follow read or write fails loudly (ruling 117a)', () => {
     );
   });
 
-  it('the group cards: their Events, then their follows', async () => {
-    const people = followsWith({ persons: FAILED });
-    await expectFailure(
-      people.service.countFollowStateForGlobalPersons([GLOBAL], USER),
-      'event people read',
-    );
-
-    const follows = followsWith({
-      persons: {
-        data: [
-          {
-            id: PERSON,
-            global_person_id: GLOBAL,
-            event_id: EVENT,
-            events: { status: 'published', event_kind: 'standard' },
-          },
-        ],
-        error: null,
-      },
-      // A public Event with no hidden Tournament: the row passes the draft bar (ruling 163).
-      events: {
-        rows: [{ id: EVENT, status: 'published', organization_id: 'o1', event_kind: 'standard' }],
-      },
-      tournaments: { rows: [] },
-      follows: FAILED,
-    });
-    await expectFailure(
-      follows.service.countFollowStateForGlobalPersons([GLOBAL], USER),
-      'follows read',
-    );
-  });
-
   it("moving a guest session's follows to the claimed account", async () => {
     const guest = followsWith({ follows: FAILED });
     await expectFailure(

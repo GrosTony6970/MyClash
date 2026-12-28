@@ -74,7 +74,7 @@ describe('DirectoryGroupsService', () => {
     getCompactStats: vi.fn().mockResolvedValue(new Map()),
     getFavoriteWeapons: vi.fn().mockResolvedValue(new Map()),
   };
-  const follows = { countFollowStateForGlobalPersons: vi.fn().mockResolvedValue(new Map()) };
+  const follows = { filterFollowedGlobalPersons: vi.fn().mockResolvedValue(new Set()) };
   let service: DirectoryGroupsService;
 
   beforeEach(() => {

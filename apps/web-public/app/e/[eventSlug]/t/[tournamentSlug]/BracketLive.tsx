@@ -11,6 +11,7 @@
  */
 
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
+import { scrollTo } from '@/lib/scroll-to';
 import { useRouter } from 'next/navigation';
 import {
   BracketView,
@@ -213,9 +214,7 @@ export function BracketLive({
       const el = document.querySelector<HTMLElement>(`[data-bracket-slot-id="${targetSlotId}"]`);
       if (!el || el.offsetParent === null) return; // hidden tab → wait
       focusedRef.current = true;
-      raf = requestAnimationFrame(() =>
-        el.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' }),
-      );
+      raf = requestAnimationFrame(() => scrollTo(el, { block: 'nearest', inline: 'center' }));
       el.style.boxShadow = '0 0 0 2px #f59e0b, 0 0 0 6px rgba(245,158,11,0.25)';
       timer = window.setTimeout(() => {
         el.style.boxShadow = '';

@@ -107,11 +107,16 @@ function withId(ids: ReadonlySet<string>, id: string, present: boolean): Readonl
 
 /**
  * Optimistic toggle: the set moves first so every button flips at once, and
- * reverts if the request fails. Returns the state actually in effect.
+ * reverts if the request fails: this organiser alone, for another one may have
+ * been tapped meanwhile. Returns the status of a refusal, `null` when no answer
+ * came, and nothing once it is saved.
  */
-export async function setFollowing(organizationId: string, following: boolean): Promise<boolean> {
-  const before = snapshot;
-  publish({ status: 'ready', ids: withId(before.ids, organizationId, following) });
+export async function setFollowing(
+  organizationId: string,
+  following: boolean,
+): Promise<{ refused: number | null } | undefined> {
+  publish({ status: 'ready', ids: withId(snapshot.ids, organizationId, following) });
+  let refused: number | null = null;
 
   const apiUrl = getPublicApiUrl();
   try {
@@ -126,12 +131,13 @@ export async function setFollowing(organizationId: string, following: boolean): 
           method: 'DELETE',
           credentials: 'include',
         });
-    if (res.ok) return following;
+    if (res.ok) return undefined;
+    refused = res.status;
   } catch {
-    // fall through to the revert
+    // No answer: `refused` stays null, and the caller says it.
   }
-  publish(before);
-  return before.ids.has(organizationId);
+  publish({ status: 'ready', ids: withId(snapshot.ids, organizationId, !following) });
+  return { refused };
 }
 
 /** Test seam — module state outlives a single test otherwise. */

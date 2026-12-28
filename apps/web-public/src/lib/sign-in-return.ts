@@ -38,11 +38,13 @@ export function signupHref(from: string | null | undefined): string {
 
 /**
  * Leave a page whose login ended, for the sign-in page; signing in returns to
- * this page. For the browser only: every page of the personal space that meets
+ * this page, its query included: the mailed "claim your profile" link carries its
+ * token there. For the browser only: every page of the personal space that meets
  * a 401 calls it.
  */
 export function signInAgainHere(): void {
-  window.location.replace(loginHref(window.location.pathname));
+  const { pathname, search } = window.location;
+  window.location.replace(loginHref(pathname + search));
 }
 
 /**

@@ -387,4 +387,6 @@ export {
 
 // ── Motion: what moved since the last paint (DESIGN.md, "Layout and motion") ──
 export { useArrivals, useGlide, useLinger } from './motion/hooks';
+export { tabArrows } from './components/tab-arrows';
+export { wantsLessMotion } from './motion/less-motion';
 export { ScoreNumeral } from './motion/ScoreNumeral';

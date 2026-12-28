@@ -64,6 +64,7 @@ export function AvatarCropper({ imageSrc, busy, onCancel, onSave, t }: AvatarCro
   const [crop, setCrop] = useState<Point>({ x: 0, y: 0 });
   const [zoom, setZoom] = useState(1);
   const [croppedAreaPixels, setCroppedAreaPixels] = useState<Area | null>(null);
+  const [unusable, setUnusable] = useState(false);
 
   const onCropComplete = useCallback((_area: Area, areaPixels: Area) => {
     setCroppedAreaPixels(areaPixels);
@@ -71,8 +72,12 @@ export function AvatarCropper({ imageSrc, busy, onCancel, onSave, t }: AvatarCro
 
   const handleSave = async () => {
     if (!croppedAreaPixels) return;
-    const blob = await getCroppedBlob(imageSrc, croppedAreaPixels);
-    onSave(blob);
+    setUnusable(false);
+    try {
+      onSave(await getCroppedBlob(imageSrc, croppedAreaPixels));
+    } catch {
+      setUnusable(true);
+    }
   };
 
   return (
@@ -110,8 +115,14 @@ export function AvatarCropper({ imageSrc, busy, onCancel, onSave, t }: AvatarCro
           onCropChange={setCrop}
           onZoomChange={setZoom}
           onCropComplete={onCropComplete}
+          mediaProps={{ onError: () => setUnusable(true) }}
         />
       </div>
+      {unusable && (
+        <p role="alert" className="mt-3 text-sm text-danger">
+          {t('publicApp.fighterProfile.photoCropFailed')}
+        </p>
+      )}
 
       <label className="mt-4 block text-sm">
         <span className="text-foreground-secondary">{t('publicApp.fighterProfile.photoZoom')}</span>

@@ -18,7 +18,18 @@ describe('buildRobotsRules', () => {
   });
 
   it('keeps the TV display routes out', () => {
-    expect(disallowed()).toContain('/display');
+    // As a crawler reads a rule: a prefix, where `*` is any run of characters.
+    const blocked = (path: string) =>
+      disallowed().some((rule) =>
+        new RegExp('^' + rule.replaceAll('/', '\\/').replaceAll('*', '.*')).test(path),
+      );
+    for (const path of [
+      '/e/open-2027/display',
+      '/e/open-2027/lice/Piste%201/display',
+      '/e/open-2027/match/m-1/display',
+    ])
+      expect(blocked(path), path).toBe(true);
+    expect(blocked('/e/open-2027/home')).toBe(false);
   });
 
   it('does NOT disallow /fighters', () => {

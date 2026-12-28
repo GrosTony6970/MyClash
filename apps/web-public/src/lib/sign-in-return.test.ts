@@ -102,12 +102,15 @@ describe('signInAgainHere', () => {
 
   it('leaves for the sign-in page, which returns to the page it left', () => {
     const replace = vi.fn();
-    vi.stubGlobal('window', { location: { pathname: '/me/instructor', replace } });
+    vi.stubGlobal('window', {
+      location: { pathname: '/me/claim-confirm', search: '?token=t-1', replace },
+    });
 
     signInAgainHere();
 
     expect(replace).toHaveBeenCalledTimes(1);
-    expect(replace).toHaveBeenCalledWith('/login?next=%2Fme%2Finstructor');
+    // With its query: the mailed link carries its token there.
+    expect(replace).toHaveBeenCalledWith('/login?next=%2Fme%2Fclaim-confirm%3Ftoken%3Dt-1');
   });
 });
 

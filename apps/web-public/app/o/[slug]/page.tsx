@@ -19,7 +19,9 @@ import { cache } from 'react';
 import { PartsNotLoaded } from '@/components/PartsNotLoaded';
 import { readOrNone, readPart } from '@/lib/public-read';
 import { getServerT, resolveServerLocale } from '@myclash/next-i18n/server';
-import type { Locale } from '@myclash/i18n';
+import { isSingular, type Locale } from '@myclash/i18n/runtime';
+import { asEventKind } from '@myclash/types';
+import { EventKindBadge, formatCountryName } from '@myclash/ui';
 import { formatDateRange } from '../../_components/format-date-range';
 import { partitionEvents } from '../../_components/filter-events';
 import { FollowOrganizerButton } from '../../_components/FollowOrganizerButton';
@@ -46,6 +48,7 @@ interface OrganizerEvent {
   start_date?: string | null;
   end_date?: string | null;
   status?: string | null;
+  event_kind?: string | null;
   tournament_count?: number | null;
   leagues?: Array<{ id: string; name: string; slug: string }> | null;
 }
@@ -112,6 +115,10 @@ export default async function OrganizerPage({ params }: Props) {
   const events = read ?? [];
   const { live, published, past } = partitionEvents(events);
   const upcoming = [...live, ...published];
+  const club = {
+    label: t('publicApp.eventKind.clubBadge'),
+    title: t('publicApp.eventKind.clubBadgeHelp'),
+  };
 
   // Leagues have no organisation_id — they are platform-level. But GET /events
   // already projects the linked leagues per event, so "leagues this organiser
@@ -142,7 +149,12 @@ export default async function OrganizerPage({ params }: Props) {
           </h1>
           {read && (
             <p className="mt-1 text-sm text-muted">
-              {t('publicApp.organizer.eventCount', { count: events.length })}
+              {t(
+                isSingular(locale, events.length)
+                  ? 'publicApp.organizer.eventCountOne'
+                  : 'publicApp.organizer.eventCount',
+                { count: events.length },
+              )}
             </p>
           )}
           <div className="mt-2">
@@ -191,6 +203,7 @@ export default async function OrganizerPage({ params }: Props) {
           title={t('publicApp.organizer.sectionUpcoming')}
           events={upcoming}
           locale={locale}
+          club={club}
           emptyLabel={t('publicApp.organizer.noUpcoming')}
         />
       )}
@@ -200,6 +213,7 @@ export default async function OrganizerPage({ params }: Props) {
           title={t('publicApp.organizer.sectionPast')}
           events={past.slice(0, PAST_LIMIT)}
           locale={locale}
+          club={club}
           emptyLabel={null}
           footer={
             past.length > PAST_LIMIT
@@ -216,12 +230,15 @@ function EventSection({
   title,
   events,
   locale,
+  club,
   emptyLabel,
   footer = null,
 }: {
   title: string;
   events: OrganizerEvent[];
   locale: Locale;
+  /** The words of the club Event badge. */
+  club: { label: string; title: string };
   emptyLabel: string | null;
   footer?: string | null;
 }) {
@@ -238,11 +255,20 @@ function EventSection({
         <ul className="flex flex-col gap-2">
           {events.map((event) => {
             const href = event.slug ? `/e/${event.slug}/home` : null;
-            const place = [event.city, event.country].filter(Boolean).join(', ');
+            const place = [event.city, formatCountryName(event.country, locale)]
+              .filter(Boolean)
+              .join(', ');
             const dates = formatDateRange(event, locale);
             const body = (
               <>
-                <span className="block font-semibold text-foreground">{event.name}</span>
+                <span className="flex flex-wrap items-center gap-2 font-semibold text-foreground">
+                  {event.name}
+                  <EventKindBadge
+                    kind={asEventKind(event.event_kind)}
+                    label={club.label}
+                    title={club.title}
+                  />
+                </span>
                 <span className="mt-0.5 block text-sm text-muted">
                   {[dates, place].filter(Boolean).join(' · ')}
                 </span>

@@ -2,7 +2,10 @@
 
 import { useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
+import { isSingular } from '@myclash/i18n/runtime';
+import { useToast } from '@myclash/ui';
 import { useI18n } from '@myclash/next-i18n/client';
+import { refusalKey } from '../me/follows/action-error';
 import { loginHref } from '@/lib/sign-in-return';
 import {
   getServerSnapshot,
@@ -38,7 +41,8 @@ export function FollowOrganizerButton({
   slug: string;
   followerCount?: number;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const toast = useToast();
   const snapshot = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
   const [busy, setBusy] = useState(false);
   // Optimistic delta on top of the server-rendered count, so the number moves
@@ -51,8 +55,9 @@ export function FollowOrganizerButton({
     if (busy) return;
     setBusy(true);
     try {
-      const now = await setFollowing(organizationId, !following);
-      if (now !== following) setDelta((d) => d + (now ? 1 : -1));
+      const failure = await setFollowing(organizationId, !following);
+      if (failure) toast.error(t(refusalKey(failure.refused, 'publicApp.me.groups.followFailed')));
+      else setDelta((d) => d + (following ? -1 : 1));
     } finally {
       setBusy(false);
     }
@@ -61,7 +66,12 @@ export function FollowOrganizerButton({
   const count =
     followerCount === undefined ? null : (
       <span className="text-sm text-muted">
-        {t('publicApp.organizer.followerCount', { count: followerCount + delta })}
+        {t(
+          isSingular(locale, followerCount + delta)
+            ? 'publicApp.organizer.followerCountOne'
+            : 'publicApp.organizer.followerCount',
+          { count: followerCount + delta },
+        )}
       </span>
     );
 

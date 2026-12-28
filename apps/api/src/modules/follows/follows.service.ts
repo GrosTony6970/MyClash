@@ -123,12 +123,6 @@ function dataOrThrow<T>(result: { data: T; error: { message: string } | null }, 
   return result.data;
 }
 
-/** Per-global-person follow state for the "People" hub cards. */
-export interface FollowState {
-  upcomingEventCount: number;
-  followingEventCount: number;
-}
-
 const TERMINAL_EVENT_STATUSES = ['completed', 'archived'];
 
 /**
@@ -638,95 +632,6 @@ export class FollowsService {
       await this.followNotifications.applyFollow(personId, userId);
     }
     return cardSwitches(saved);
-  }
-
-  /**
-   * Batched follow-state for the "My Groups" member cards: for each global
-   * person, how many current/upcoming events they're in, and how many of those
-   * the session already follows. One persons query + one follows query total.
-   */
-  async countFollowStateForGlobalPersons(
-    globalPersonIds: string[],
-    identity: FollowIdentity,
-  ): Promise<Map<string, FollowState>> {
-    const ids = [...new Set(globalPersonIds.filter(Boolean))];
-    const result = new Map<string, FollowState>();
-    if (ids.length === 0) return result;
-
-    const personRows = await this.eventPeopleOf(ids);
-
-    // global_person_id → { upcoming distinct events, all person ids }
-    const upcomingEvents = new Map<string, Set<string>>();
-    const personIdToGlobal = new Map<string, string>();
-    for (const raw of personRows) {
-      const gp = raw['global_person_id'] as string | null;
-      if (!gp) continue;
-      const personId = raw['id'] as string;
-      const eventId = raw['event_id'] as string;
-      const ev = raw['events'] as { status: string; event_kind: string | null } | null;
-      personIdToGlobal.set(personId, gp);
-      if (isUpcomingPublicEvent(ev)) {
-        const set = upcomingEvents.get(gp) ?? new Set<string>();
-        set.add(eventId);
-        upcomingEvents.set(gp, set);
-      }
-    }
-
-    // Count the session's follows over those person ids.
-    const followingByGlobal = new Map<string, number>();
-    const personIds = [...personIdToGlobal.keys()];
-    if (personIds.length > 0 && hasFollower(identity)) {
-      const followRows = await this.followedAmong(personIds, identity);
-      for (const raw of followRows) {
-        const gp = personIdToGlobal.get(raw.followed_person_id);
-        if (gp) followingByGlobal.set(gp, (followingByGlobal.get(gp) ?? 0) + 1);
-      }
-    }
-
-    for (const gp of ids) {
-      result.set(gp, {
-        upcomingEventCount: upcomingEvents.get(gp)?.size ?? 0,
-        followingEventCount: followingByGlobal.get(gp) ?? 0,
-      });
-    }
-    return result;
-  }
-
-  /**
-   * The event-scoped people behind these global persons, with their Event's status and kind: only
-   * rows the public may know of (ruling 163, `knownRosterRows`), not one entered only in a draft.
-   */
-  private async eventPeopleOf(globalPersonIds: string[]): Promise<Array<Record<string, unknown>>> {
-    const data = dataOrThrow(
-      await this.supabase.service
-        .from('persons')
-        .select('id, global_person_id, event_id, events!inner(status, event_kind)')
-        .in('global_person_id', globalPersonIds),
-      'event people read',
-    );
-    const roster = ((data ?? []) as Array<Record<string, unknown>>).map((raw) => ({
-      id: raw['id'] as string,
-      eventId: raw['event_id'] as string,
-      raw,
-    }));
-    const deps = { supabase: this.supabase, orgs: this.orgs };
-    return (await knownRosterRows(deps, roster, THE_PUBLIC)).map(({ raw }) => raw);
-  }
-
-  /** The caller's follows among these event-scoped people. */
-  private async followedAmong(
-    personIds: string[],
-    identity: FollowIdentity,
-  ): Promise<Array<{ followed_person_id: string }>> {
-    const rows = dataOrThrow(
-      await this.supabase.service
-        .from('follows')
-        .select('followed_person_id')
-        .in('followed_person_id', personIds)
-        .eq(...followerFilter(identity)),
-      'follows read',
-    );
-    return (rows ?? []) as Array<{ followed_person_id: string }>;
   }
 
   /** Resolve a global person to their event-scoped persons rows. `upcomingOnly`

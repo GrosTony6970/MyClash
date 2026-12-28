@@ -13,7 +13,7 @@
 
 import { useI18n } from '@myclash/next-i18n/client';
 import { useMemo, useState } from 'react';
-import { SkillBadge } from '@myclash/ui';
+import { SkillBadge, tabArrows } from '@myclash/ui';
 import {
   filterParticipants,
   sortParticipants,
@@ -82,6 +82,7 @@ export function ParticipantsTab({ entries }: Props) {
         <button
           type="button"
           role="tab"
+          onKeyDown={tabArrows}
           aria-selected={sub === 'main'}
           onClick={() => setSub('main')}
           className={
@@ -98,6 +99,7 @@ export function ParticipantsTab({ entries }: Props) {
           <button
             type="button"
             role="tab"
+            onKeyDown={tabArrows}
             aria-selected={sub === 'waitlist'}
             onClick={() => setSub('waitlist')}
             className={

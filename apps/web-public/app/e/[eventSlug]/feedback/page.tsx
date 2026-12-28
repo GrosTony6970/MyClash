@@ -2,8 +2,10 @@
 
 import { fetchRenewingLogin } from '@myclash/api-client';
 import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { getPublicApiUrl } from '@/lib/api-url';
+import { loginHref } from '@/lib/sign-in-return';
 import { ReadFailed } from '@/components/me/ReadFailed';
 import { useI18n } from '@myclash/next-i18n/client';
 
@@ -156,10 +158,13 @@ interface Answer {
   isAttributed: boolean;
 }
 
-function useSubmitFeedback(eventId: string | null, failedLabel: string) {
+/** `unknown`: the API knows nobody of this Event behind the request (401). */
+type Refused = 'unknown' | 'failed';
+
+function useSubmitFeedback(eventId: string | null) {
   const [saving, setSaving] = useState(false);
   const [done, setDone] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Refused | null>(null);
 
   const submit = useCallback(
     async (answer: Answer): Promise<void> => {
@@ -181,18 +186,35 @@ function useSubmitFeedback(eventId: string | null, failedLabel: string) {
             }),
           },
         );
-        if (!res.ok) throw new Error(failedLabel);
-        setDone(true);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : failedLabel);
+        if (res.ok) setDone(true);
+        else setError(res.status === 401 ? 'unknown' : 'failed');
+      } catch {
+        setError('failed');
       } finally {
         setSaving(false);
       }
     },
-    [eventId, failedLabel],
+    [eventId],
   );
 
   return { submit, saving, done, error };
+}
+
+function NotSent({ why, eventSlug }: { why: Refused; eventSlug: string }) {
+  const { t } = useI18n();
+  return (
+    <p role="alert" className="mt-4 text-sm text-danger">
+      {t(why === 'unknown' ? 'publicApp.eventFeedback.notKnown' : 'publicApp.eventFeedback.failed')}
+      {why === 'unknown' && (
+        <Link
+          href={loginHref(`/e/${eventSlug}/feedback`)}
+          className="mt-2 flex min-h-11 items-center font-semibold text-accent hover:underline"
+        >
+          {t('publicApp.home.signIn')}
+        </Link>
+      )}
+    </p>
+  );
 }
 
 function Thanks({ title, body }: { title: string; body: string }) {
@@ -212,10 +234,7 @@ export default function EventFeedbackPage() {
   const [rating, setRating] = useState<number | null>(null);
   const [comment, setComment] = useState('');
   const [isAttributed, setIsAttributed] = useState(false);
-  const { submit, saving, done, error } = useSubmitFeedback(
-    eventId,
-    t('publicApp.eventFeedback.failed'),
-  );
+  const { submit, saving, done, error } = useSubmitFeedback(eventId);
 
   if (done) {
     return (
@@ -248,7 +267,7 @@ export default function EventFeedbackPage() {
         t={t}
       />
 
-      {error && <p className="mt-4 text-sm text-danger">{error}</p>}
+      {error && <NotSent why={error} eventSlug={params.eventSlug} />}
       {unread && (
         <div className="mt-4">
           <ReadFailed title={t('publicApp.eventFeedback.eventUnread')} onRetry={retry} />

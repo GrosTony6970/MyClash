@@ -7,6 +7,7 @@ import {
   negotiateLocale,
   type Locale,
 } from './index';
+import { isSingular } from './runtime';
 import { messages as publicSurface } from './surfaces/public';
 import { messages as staffSurface } from './surfaces/staff';
 import { rulesChange as enRulesChange } from './messages/en/rules-change';
@@ -100,3 +101,13 @@ assert.equal(negotiateLocale({ acceptLanguage: 'fr;q=0,en;q=0.5' }), 'en'); // q
 assert.equal(negotiateLocale({}), defaultLocale);
 assert.equal(negotiateLocale({ cookie: null, acceptLanguage: null }), defaultLocale);
 assert.equal(negotiateLocale({ acceptLanguage: 'de,es;q=0.9' }), defaultLocale);
+
+// --- isSingular: French writes "0 abonné", English "0 followers" ---
+assert.deepEqual(
+  [0, 1, 2].map((n) => isSingular('fr', n)),
+  [true, true, false],
+);
+assert.deepEqual(
+  [0, 1, 2].map((n) => isSingular('en', n)),
+  [false, true, false],
+);

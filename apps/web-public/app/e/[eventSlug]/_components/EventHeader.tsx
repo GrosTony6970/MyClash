@@ -12,9 +12,9 @@
 import Link from 'next/link';
 import { createTranslator, type Locale } from '@myclash/i18n/runtime';
 import { messages } from '@myclash/i18n/public';
-import { localeToBcp47 } from '@myclash/time';
 import { EventKindBadge, formatCountryName } from '@myclash/ui';
 import { asEventKind, asPhotoMode, type EventKind, type PhotoMode } from '@myclash/types';
+import { formatDateRange } from '../../../_components/format-date-range';
 import { FollowOrganizerButton } from '../../../_components/FollowOrganizerButton';
 import { eventReadFailure, type EventRead } from '../_lib/event-read';
 
@@ -50,20 +50,6 @@ function formatEventPlace(
   const countryName = formatCountryName(event.country, locale);
   const parts = [event.city, countryName].filter((v): v is string => Boolean(v));
   return parts.length === 0 ? null : parts.join(', ');
-}
-
-function formatDateRange(start: string, end: string, locale: Locale): string {
-  const s = new Date(start);
-  const e = new Date(end);
-  const tag = localeToBcp47(locale);
-  const opts: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long' };
-  if (s.getFullYear() !== e.getFullYear()) {
-    return `${s.toLocaleDateString(tag, { ...opts, year: 'numeric' })} – ${e.toLocaleDateString(tag, { ...opts, year: 'numeric' })}`;
-  }
-  if (s.getMonth() !== e.getMonth()) {
-    return `${s.toLocaleDateString(tag, opts)} – ${e.toLocaleDateString(tag, { ...opts, year: 'numeric' })}`;
-  }
-  return `${s.getDate()}–${e.toLocaleDateString(tag, { ...opts, year: 'numeric' })}`;
 }
 
 /**
@@ -203,7 +189,11 @@ export function EventHeader({
             )}
             {place ? <p className="text-sm text-muted">{place}</p> : null}
             <p className="mt-0.5 text-sm text-muted">
-              {formatDateRange(event.startDate, event.endDate, locale)}
+              {formatDateRange(
+                { start_date: event.startDate, end_date: event.endDate },
+                locale,
+                'long',
+              )}
             </p>
 
             {event.eventKind === 'club' && (

@@ -4,7 +4,7 @@ import { fetchRenewingLogin } from '@myclash/api-client';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
-import { EmptyState } from '@myclash/ui';
+import { EmptyState, tabArrows } from '@myclash/ui';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { useI18n } from '@myclash/next-i18n/client';
 import { ReadFailed } from '@/components/me/ReadFailed';
@@ -148,6 +148,7 @@ export default function LeagueDetailClient() {
                       key={g.groupKey}
                       type="button"
                       role="tab"
+                      onKeyDown={tabArrows}
                       aria-selected={active}
                       onClick={() => setGroup(g.groupKey)}
                       className={[

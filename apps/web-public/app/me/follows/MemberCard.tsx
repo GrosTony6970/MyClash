@@ -108,7 +108,7 @@ export function MemberCard({
 
           <div className="mt-3 flex items-center justify-between gap-2 border-t border-border pt-3">
             <FollowButton
-              following={member.followingEventCount > 0}
+              following={member.isFollowing}
               onFollow={onFollow}
               onUnfollow={onUnfollow}
             />

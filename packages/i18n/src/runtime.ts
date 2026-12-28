@@ -26,6 +26,11 @@ export const SUPPORTED_LOCALES: readonly Locale[] = ['en', 'fr'];
 /** Name of the cookie that persists an explicit locale choice. */
 export const LOCALE_COOKIE = 'mc_locale';
 
+/** Whether this many takes the singular words: 1 in English, 0 and 1 in French. */
+export function isSingular(locale: Locale, count: number): boolean {
+  return new Intl.PluralRules(locale).select(count) === 'one';
+}
+
 export type TranslationValues = Record<string, string | number | boolean | null | undefined>;
 
 export function isSupportedLocale(value: string | null | undefined): value is Locale {

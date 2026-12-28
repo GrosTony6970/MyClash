@@ -98,9 +98,21 @@ describe('organization-follows-store', () => {
     await ensureLoaded();
 
     fetchMock.mockResolvedValueOnce(jsonResponse(null, false, 500));
-    const following = await setFollowing('org-9', true);
-
-    expect(following).toBe(false);
+    expect(await setFollowing('org-9', true)).toEqual({ refused: 500 });
     expect(getSnapshot().ids.has('org-9')).toBe(false);
+  });
+
+  it('takes back the refused organiser alone, not one followed meanwhile', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse([]));
+    await ensureLoaded();
+
+    let refuse!: (error: Error) => void;
+    fetchMock.mockReturnValueOnce(new Promise((_, reject) => (refuse = reject)));
+    const first = setFollowing('org-1', true);
+    fetchMock.mockResolvedValueOnce(jsonResponse({ following: true }));
+    expect(await setFollowing('org-2', true)).toBeUndefined();
+    refuse(new Error('offline'));
+    expect(await first).toEqual({ refused: null });
+    expect(getSnapshot().ids).toEqual(new Set(['org-2']));
   });
 });

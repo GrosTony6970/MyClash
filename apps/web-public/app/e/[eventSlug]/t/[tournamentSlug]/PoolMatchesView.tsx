@@ -15,6 +15,7 @@
  */
 
 import { useCallback, useEffect, useState, Fragment } from 'react';
+import { scrollTo } from '@/lib/scroll-to';
 import { useRouter } from 'next/navigation';
 import {
   TournamentColorDot,
@@ -240,9 +241,7 @@ export function PoolMatchesView({
     if (!focusPoolId || pools.length === 0) return;
     const el = document.getElementById(`pool-${focusPoolId}`);
     if (!el) return;
-    const raf = requestAnimationFrame(() =>
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' }),
-    );
+    const raf = requestAnimationFrame(() => scrollTo(el, { block: 'start' }));
     el.style.boxShadow = '0 0 0 2px #f59e0b, 0 0 0 6px rgba(245,158,11,0.25)';
     const timer = setTimeout(() => {
       el.style.boxShadow = '';

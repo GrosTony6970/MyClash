@@ -25,8 +25,8 @@ export interface MemberCard {
   losses: number;
   winRate: number | null;
   eventsAttended: number;
-  upcomingEventCount: number;
-  followingEventCount: number;
+  /** The lasting follow of this person, the one the button gives and takes. */
+  isFollowing: boolean;
 }
 
 export interface DirectoryGroup {
@@ -72,8 +72,7 @@ function placeholderMember(person: SearchPerson): MemberCard {
     losses: 0,
     winRate: null,
     eventsAttended: 0,
-    upcomingEventCount: 0,
-    followingEventCount: 0,
+    isFollowing: false,
   };
 }
 
@@ -250,12 +249,7 @@ export function useDirectoryGroups(apiUrl: string) {
         throw new Error(followFailureOf(res.status, body?.code));
       }
       const summary = (await res.json()) as FollowAllSummary;
-      // The follow is now persistent, so reflect it on the group member card even
-      // when the person has no upcoming event (event count would be 0).
-      const followingEventCount = summary.following
-        ? Math.max(1, summary.followedCount + summary.alreadyFollowingCount)
-        : 0;
-      patchMemberFollowState(globalPersonId, summary.upcomingEventCount, followingEventCount);
+      markFollowing(globalPersonId, summary.following);
       return summary;
     } catch (err) {
       fail(caughtFailure(err, 'follow'));
@@ -274,7 +268,7 @@ export function useDirectoryGroups(apiUrl: string) {
         },
       );
       if (!res.ok) throw new Error(failureOf(res.status, 'follow'));
-      patchMemberFollowState(globalPersonId, undefined, 0);
+      markFollowing(globalPersonId, false);
       return true;
     } catch (err) {
       fail(caughtFailure(err, 'follow'));
@@ -282,22 +276,12 @@ export function useDirectoryGroups(apiUrl: string) {
     }
   }
 
-  function patchMemberFollowState(
-    globalPersonId: string,
-    upcomingEventCount: number | undefined,
-    followingEventCount: number,
-  ): void {
+  function markFollowing(globalPersonId: string, isFollowing: boolean): void {
     setGroups((prev) =>
       prev.map((g) => ({
         ...g,
         members: g.members.map((m) =>
-          m.globalPersonId === globalPersonId
-            ? {
-                ...m,
-                followingEventCount,
-                upcomingEventCount: upcomingEventCount ?? m.upcomingEventCount,
-              }
-            : m,
+          m.globalPersonId === globalPersonId ? { ...m, isFollowing } : m,
         ),
       })),
     );

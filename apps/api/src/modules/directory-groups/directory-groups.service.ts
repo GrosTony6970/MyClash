@@ -10,7 +10,7 @@ import { ConflictException, Injectable, Logger, NotFoundException } from '@nestj
 import { databaseFailed, isFailedRead } from '../../common/database-failed';
 import { applyReachable, isReachableEmbed } from '../fighters/directory-predicate';
 import { isFieldPublic } from '../fighters/public-visibility';
-import { type FollowState, FollowsService } from '../follows/follows.service';
+import { FollowsService } from '../follows/follows.service';
 import { SupabaseService } from '../supabase/supabase.service';
 import { type CompactStats, MemberStatsService } from './member-stats.service';
 
@@ -36,8 +36,8 @@ export interface DirectoryGroupMemberCard {
   losses: number;
   winRate: number | null;
   eventsAttended: number;
-  upcomingEventCount: number;
-  followingEventCount: number;
+  /** The lasting follow of the hub, the one the card's button gives and takes. */
+  isFollowing: boolean;
 }
 
 export interface DirectoryGroupWithMembers extends DirectoryGroup {
@@ -187,7 +187,7 @@ export class DirectoryGroupsService {
       return {
         stats: new Map<string, CompactStats>(),
         weapons: new Map<string, string | null>(),
-        followState: new Map<string, FollowState>(),
+        followed: new Set<string>(),
       };
     });
     return this.toCard(fighter, ctx);
@@ -230,16 +230,16 @@ export class DirectoryGroupsService {
   }
 
   private async loadCardContext(personIds: string[], userId: string) {
-    const [stats, weapons, followState] = await Promise.all([
+    const [stats, weapons, followed] = await Promise.all([
       this.memberStats.getCompactStats(personIds),
       // A card goes on without its weapon, as without its figures (`getCompactStats`).
       this.memberStats.getFavoriteWeapons(personIds).catch((err: unknown) => {
         if (isFailedRead(err)) return new Map<string, string | null>();
         throw err;
       }),
-      this.follows.countFollowStateForGlobalPersons(personIds, { userId }),
+      this.follows.filterFollowedGlobalPersons(userId, personIds),
     ]);
-    return { stats, weapons, followState };
+    return { stats, weapons, followed };
   }
 
   private toCard(
@@ -248,7 +248,6 @@ export class DirectoryGroupsService {
   ): DirectoryGroupMemberCard {
     const id = gp['id'] as string;
     const stats = ctx.stats.get(id) ?? MemberStatsService.zero();
-    const follow = ctx.followState.get(id) ?? { upcomingEventCount: 0, followingEventCount: 0 };
     const club = gp['clubs'] as { name?: string } | null;
     return {
       globalPersonId: id,
@@ -266,8 +265,7 @@ export class DirectoryGroupsService {
       losses: stats.losses,
       winRate: stats.winRate,
       eventsAttended: stats.eventsAttended,
-      upcomingEventCount: follow.upcomingEventCount,
-      followingEventCount: follow.followingEventCount,
+      isFollowing: ctx.followed.has(id),
     };
   }
 

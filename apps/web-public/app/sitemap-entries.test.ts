@@ -34,6 +34,7 @@ describe('buildSitemapEntries', () => {
     expect(urls(EMPTY_SITEMAP_SOURCES)).toEqual([
       `${ORIGIN}/`,
       `${ORIGIN}/organisers`,
+      `${ORIGIN}/leagues`,
       `${ORIGIN}/fighters`,
     ]);
   });
@@ -59,7 +60,12 @@ describe('buildSitemapEntries', () => {
       organizers: [{ slug: '' }],
       fighters: [{ slug: '' }],
     });
-    expect(built).toEqual([`${ORIGIN}/`, `${ORIGIN}/organisers`, `${ORIGIN}/fighters`]);
+    expect(built).toEqual([
+      `${ORIGIN}/`,
+      `${ORIGIN}/organisers`,
+      `${ORIGIN}/leagues`,
+      `${ORIGIN}/fighters`,
+    ]);
   });
 
   it('skips rows with no slug, from a malformed network answer', () => {
@@ -71,7 +77,12 @@ describe('buildSitemapEntries', () => {
       organizers: [{ slug: null }],
       fighters: [{ slug: null }, { slug: undefined }],
     });
-    expect(built).toEqual([`${ORIGIN}/`, `${ORIGIN}/organisers`, `${ORIGIN}/fighters`]);
+    expect(built).toEqual([
+      `${ORIGIN}/`,
+      `${ORIGIN}/organisers`,
+      `${ORIGIN}/leagues`,
+      `${ORIGIN}/fighters`,
+    ]);
   });
 
   it('dedupes a slug that arrives twice', () => {

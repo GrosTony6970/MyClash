@@ -83,6 +83,17 @@ describe('the page of an organiser', () => {
     expect(html).not.toContain('publicApp.organizer.noUpcoming');
   });
 
+  it('names the country, and marks a club Event', async () => {
+    answers.set('/api/v1/organizations/', ORGANISER);
+    const event = { slug: 'a', name: 'A', status: 'published', city: 'Lyon', country: 'FR' };
+    answers.set('/api/v1/events', [event]);
+    const plain = await draw(OrganizerPage({ params }));
+    expect(plain).toContain('Lyon, France');
+    expect(plain).not.toContain('publicApp.eventKind.clubBadge');
+    answers.set('/api/v1/events', [{ ...event, event_kind: 'club' }]);
+    expect(await draw(OrganizerPage({ params }))).toContain('publicApp.eventKind.clubBadge');
+  });
+
   it('says "none" when there is none', async () => {
     answers.set('/api/v1/organizations/', ORGANISER);
     answers.set('/api/v1/events', []);

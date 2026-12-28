@@ -19,6 +19,7 @@ export interface PublicEventLike {
   id?: string | null;
   name?: string | null;
   status?: string | null;
+  start_date?: string | null;
   city?: string | null;
   country?: string | null;
   organizations?: { name?: string | null; slug?: string | null; logo_url?: string | null } | null;
@@ -33,7 +34,10 @@ export interface PartitionedEvents<T extends PublicEventLike> {
 export function partitionEvents<T extends PublicEventLike>(events: T[]): PartitionedEvents<T> {
   return {
     live: events.filter((e) => e.status === 'running'),
-    published: events.filter((e) => e.status === 'published'),
+    // The server lists the furthest Event first. In what is to come, the next one comes first.
+    published: events
+      .filter((e) => e.status === 'published')
+      .sort((a, b) => (a.start_date ?? '').localeCompare(b.start_date ?? '')),
     past: events.filter((e) => e.status === 'completed'),
   };
 }

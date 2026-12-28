@@ -70,6 +70,7 @@ const STATIC_ROUTES: ReadonlyArray<{
 }> = [
   { path: '/', priority: 1, changeFrequency: 'hourly' },
   { path: '/organisers', priority: 0.6, changeFrequency: 'weekly' },
+  { path: '/leagues', priority: 0.6, changeFrequency: 'weekly' },
   { path: '/fighters', priority: 0.6, changeFrequency: 'daily' },
 ];
 
