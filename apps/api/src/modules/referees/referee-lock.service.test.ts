@@ -12,6 +12,7 @@ import { bout, POOL_A, refusal, unit, world } from './assignment-board.crew-writ
 import {
   conflict,
   duty,
+  inPool,
   LAST_BOUT,
   makeService,
   OVER,
@@ -225,7 +226,7 @@ describe('an assignment through the lock', () => {
     ];
     const made = makeService(rows, [conflict('impossible', 'zoe')], standing);
     made.writeManual.mockImplementation(async () => void rows.push(marcs(status)));
-    return made;
+    return { ...made, rows };
   }
   const told = ({ message }: ReturnType<typeof board>) => message.mock.calls.map(([id]) => id);
 
@@ -238,6 +239,29 @@ describe('an assignment through the lock', () => {
     // The service opens and locks nothing itself: a failure between two calls left the Event open.
     expect(writesTo(made.supabase, 'referee_assignments')).toEqual([]);
     expect(told(made)).toEqual(['new']);
+  });
+
+  it("leaves the new duty of another change at the same moment to that change's own message", async () => {
+    const made = board('confirmed');
+    made.writeManual.mockImplementation(async () => {
+      // Marie gives Pool 1 to Marc while Tom gives Pool 7 to Léa.
+      made.rows.push(marcs('confirmed'));
+      made.rows.push(duty('theirs', 'lea', { pool: 'pool-7' }, { status: 'confirmed' }));
+      made.rows.push(duty('same', 'lea', { pool: 'pool-1' }, { status: 'confirmed' }));
+    });
+    await made.service.assignThroughLock('event-1', PICK);
+    expect(told(made)).toEqual(['new']);
+  });
+
+  it('tells the one who leaves some bouts of the Pool: their duty is another one now', async () => {
+    const made = board('confirmed');
+    made.writeManual.mockImplementation(async () => {
+      made.rows.splice(0, 1);
+      made.rows.push(marcs('confirmed'));
+      made.rows.push(duty('left', 'paul', inPool('pool-1'), { status: 'confirmed' }));
+    });
+    await made.service.assignThroughLock('event-1', PICK);
+    expect(told(made).sort()).toEqual(['left', 'new']);
   });
 
   it('a refusal tells nobody, and says why', async () => {

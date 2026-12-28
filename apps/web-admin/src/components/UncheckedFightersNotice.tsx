@@ -1,5 +1,6 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import { useI18n } from '@myclash/next-i18n/client';
 
 /**
@@ -13,6 +14,24 @@ import { useI18n } from '@myclash/next-i18n/client';
  */
 export function UncheckedFightersNotice({ compact = false }: { compact?: boolean }) {
   const { t } = useI18n();
+  return <Note compact={compact}>{t('organizer.refereesPage.uncheckedFighters')}</Note>;
+}
+
+/**
+ * The same note for the Workshop instructors with no MyClash profile (the board's
+ * `uncheckedInstructors`): nothing stops one being booked to referee while they teach.
+ */
+export function UncheckedInstructorsNotice({ names }: { names: readonly string[] | undefined }) {
+  const { t } = useI18n();
+  if (!names?.length) return null;
+  return (
+    <Note compact>
+      {t('organizer.refereesPage.uncheckedInstructors', { names: names.join(', ') })}
+    </Note>
+  );
+}
+
+function Note({ compact, children }: { compact: boolean; children: ReactNode }) {
   return (
     <p
       role="note"
@@ -21,7 +40,7 @@ export function UncheckedFightersNotice({ compact = false }: { compact?: boolean
         compact ? 'rounded-md px-2 py-1 text-xs' : 'rounded-xl px-4 py-3 text-sm',
       ].join(' ')}
     >
-      {t('organizer.refereesPage.uncheckedFighters')}
+      {children}
     </p>
   );
 }

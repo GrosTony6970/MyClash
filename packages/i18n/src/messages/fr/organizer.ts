@@ -5575,6 +5575,8 @@ export const organizer = {
     teamsSection: 'Équipes',
     uncheckedFighters:
       'MyClash ne peut pas vérifier ces combattants : une place peut être sans nom, ou une personne sans profil MyClash',
+    uncheckedInstructors:
+      "MyClash ne peut pas savoir quand ces instructeurs d'atelier sont occupés, car ils n'ont pas de profil MyClash : {names}. Vérifiez leurs horaires avant d'en désigner un comme arbitre.",
     previewAutoAssign: 'Lancer le calcul',
     previewingState: 'Calcul…',
     previewFailed: "Impossible de calculer la proposition d'affectation.",

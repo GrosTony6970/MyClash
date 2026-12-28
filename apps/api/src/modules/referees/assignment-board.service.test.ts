@@ -1257,7 +1257,10 @@ describe('AssignmentBoardService', () => {
       expect(slim.conflicts).toEqual(board.conflicts);
       // The whole point of the endpoint. Spreading the board in here would
       // still satisfy the assertion above and undo the reason it exists.
-      expect(Object.keys(slim).sort()).toEqual(['asOf', 'conflicts', 'rules']);
+      expect(Object.keys(slim).sort()).toEqual([
+        ...['asOf', 'conflicts', 'rules', 'uncheckedInstructors'],
+      ]);
+      expect(slim.uncheckedInstructors).toEqual(board.uncheckedInstructors);
     });
 
     /**

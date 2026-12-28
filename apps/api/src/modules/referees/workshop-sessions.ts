@@ -26,6 +26,8 @@ export interface WorkshopSessionCommitments {
   endsAt: string | null;
   /** `global_persons.id` of each instructor. */
   instructorIds: string[];
+  /** The names of the instructors with no MyClash profile: the checker cannot see them (rule 8). */
+  uncheckedInstructors: string[];
   /** `global_persons.id` of each attendee. */
   attendeeIds: string[];
 }
@@ -47,12 +49,12 @@ export async function loadWorkshopSessions(
   const workshops = dataOrThrow<{
     id: string;
     title: string;
-    workshop_instructors: Array<{ global_person_id: string | null }> | null;
+    workshop_instructors: Array<{ global_person_id: string | null; display_name: string }> | null;
   }>(
     'the Workshops',
     await db
       .from('workshops')
-      .select('id, title, workshop_instructors(global_person_id)')
+      .select('id, title, workshop_instructors(global_person_id, display_name)')
       .eq('event_id', eventId),
   );
   if (workshops.length === 0) return [];
@@ -70,17 +72,27 @@ export async function loadWorkshopSessions(
   const workshopById = new Map(workshops.map((w) => [w.id, w]));
   return sessions.map((s) => {
     const workshop = workshopById.get(s.workshop_id);
+    const instructors = workshop?.workshop_instructors ?? [];
     return {
       sessionId: s.id,
       title: workshop?.title ?? '',
       startsAt: s.starts_at,
       endsAt: s.ends_at,
-      instructorIds: (workshop?.workshop_instructors ?? [])
+      instructorIds: instructors
         .map((i) => i.global_person_id)
         .filter((id): id is string => id !== null),
+      uncheckedInstructors: instructors
+        .filter((i) => i.global_person_id === null)
+        .map((i) => i.display_name),
       attendeeIds: attendees.get(s.id) ?? [],
     };
   });
+}
+
+/** Who teaches at a known time and cannot be checked, each name once: the board says so. */
+export function uncheckedInstructorsOf(sessions: readonly WorkshopSessionCommitments[]): string[] {
+  const names = sessions.flatMap((s) => (s.startsAt ? s.uncheckedInstructors : []));
+  return [...new Set(names)].sort((a, b) => a.localeCompare(b));
 }
 
 /**

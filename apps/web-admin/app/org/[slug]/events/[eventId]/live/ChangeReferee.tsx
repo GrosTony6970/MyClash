@@ -6,7 +6,10 @@ import { useI18n } from '@myclash/next-i18n/client';
 import { apiRequest, failureMessage } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { ReadFailed } from '@/components/ReadFailed';
-import { UncheckedFightersNotice } from '@/components/UncheckedFightersNotice';
+import {
+  UncheckedFightersNotice,
+  UncheckedInstructorsNotice,
+} from '@/components/UncheckedFightersNotice';
 import { slotRoleName } from '@/lib/referee-role-name';
 import { BoardCandidatePicker } from '../referees/_components/BoardCandidatePicker';
 import type { AssignPick } from '../referees/_components/assign-referee';
@@ -160,6 +163,7 @@ function Crew({
         <p className="text-sm text-foreground-secondary">{t('organizer.changeReferee.locked')}</p>
       )}
       {unit.uncheckedFighters && <UncheckedFightersNotice compact />}
+      <UncheckedInstructorsNotice names={crews.board?.uncheckedInstructors} />
       <ul className="divide-y divide-border rounded-md border border-border">
         {unit.roleSlots.map((slot) => (
           <li key={slot.slotIndex} className="flex items-center gap-3 px-3 py-2 text-sm">

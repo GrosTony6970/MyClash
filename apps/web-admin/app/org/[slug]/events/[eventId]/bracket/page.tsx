@@ -81,7 +81,10 @@ import { WhatGoes } from '@/components/WhatGoes';
 import { assignFailureText, type RefereeRefusal } from '@/lib/referee-reasons';
 import { saveBoutPiste } from '@/lib/save-bout-piste';
 import { saveRoleChanges } from './save-role-changes';
-import { UncheckedFightersNotice } from '@/components/UncheckedFightersNotice';
+import {
+  UncheckedFightersNotice,
+  UncheckedInstructorsNotice,
+} from '@/components/UncheckedFightersNotice';
 import { boutTeamsUnchecked, useTeamList } from '../teams/useTeams';
 import { TeamRulesNotice } from '../teams/_components/TeamRulesNotice';
 
@@ -206,10 +209,13 @@ interface RefBoardRoleSlot {
 interface RefBoardPool {
   /** One entry for a bracket/finals unit; a whole (round × piste) for Swiss. */
   matchIds?: string[];
+  /** Rule 8 cannot see somebody who fights there. */
+  uncheckedFighters?: true;
   roleSlots: RefBoardRoleSlot[];
 }
 interface RefBoard {
   pools: RefBoardPool[];
+  uncheckedInstructors?: string[];
 }
 
 /** Event referee skills — id → operator-given name, used to label role slots
@@ -721,10 +727,10 @@ export default function BracketPage() {
   // Role slots for the match being edited (from the board), for the modal.
   // Plain derived value — cheap, and the React Compiler handles memoization.
   const editMatchId = overrideModal?.matchId ?? null;
-  const editMatchRoleSlots: RefBoardRoleSlot[] =
-    editMatchId && refereeBoard
-      ? (refereeBoard.pools.find((p) => p.matchIds?.includes(editMatchId))?.roleSlots ?? [])
-      : [];
+  const editUnit = editMatchId
+    ? refereeBoard?.pools.find((p) => p.matchIds?.includes(editMatchId))
+    : undefined;
+  const editMatchRoleSlots: RefBoardRoleSlot[] = editUnit?.roleSlots ?? [];
 
   // The slot open in the edit modal + whether it can be forfeited (both sides
   // resolved, not yet completed) — gates the modal's Forfeit section, with `cutShort`.
@@ -1891,10 +1897,13 @@ export default function BracketPage() {
             </div>
             {overrideModal.matchId && (
               <div className="mb-4 space-y-2 border-t border-border pt-3">
-                {entrantKind === 'team' &&
-                  boutTeamsUnchecked(teamList, [editSlot?.red?.teamId, editSlot?.blue?.teamId]) && (
-                    <UncheckedFightersNotice compact />
-                  )}
+                {(editUnit?.uncheckedFighters ||
+                  (entrantKind === 'team' &&
+                    boutTeamsUnchecked(teamList, [
+                      editSlot?.red?.teamId,
+                      editSlot?.blue?.teamId,
+                    ]))) && <UncheckedFightersNotice compact />}
+                <UncheckedInstructorsNotice names={refereeBoard?.uncheckedInstructors} />
                 <label className="flex items-center justify-between gap-3 text-sm">
                   <span className="font-semibold text-foreground-secondary">
                     {t('organizer.bracket.overrideModal.liceLabel')}

@@ -77,7 +77,11 @@ import {
   readEveryRowInChunks,
   readEveryRowOfListOrFault,
 } from '../../common/read-every-row-in-chunks';
-import { loadInstructorIds, loadWorkshopSessions } from './workshop-sessions';
+import {
+  loadInstructorIds,
+  loadWorkshopSessions,
+  uncheckedInstructorsOf,
+} from './workshop-sessions';
 import { instructorBusy } from './instructor-busy';
 import {
   crewBouts,
@@ -374,6 +378,8 @@ export interface RefereeCrewConflicts {
   rules: RefereeSwitches;
   /** When the server computed these. The banner is the LAGGING half and says so. */
   asOf: string;
+  /** As the board's: for the screen that picks referees without it. */
+  uncheckedInstructors: string[];
 }
 
 export interface AssignmentBoard {
@@ -393,6 +399,8 @@ export interface AssignmentBoard {
   capacityWarnings: CapacityWarning[];
   /** Slots no qualified+available referee can fill (all blocked). */
   deadEndSlots: Array<{ poolId: string; poolName: string; role: string }>;
+  /** Workshop instructors with no MyClash profile: rule 8 cannot see them, and the screens say so. */
+  uncheckedInstructors: string[];
   /**
    * Preview only: the plan on the screen. `key` names it, so that Apply writes this one or nothing;
    * `changes` is false when it leaves every place as it is.
@@ -713,6 +721,7 @@ export class AssignmentBoardService {
       conflicts: this.judgeExisting(context),
       rules: switchesOf(context.ruleSettings),
       asOf: new Date().toISOString(),
+      uncheckedInstructors: uncheckedInstructorsOf(context.sessions),
     };
   }
 
@@ -2544,6 +2553,7 @@ export class AssignmentBoardService {
       conflicts,
       capacityWarnings,
       deadEndSlots,
+      uncheckedInstructors: uncheckedInstructorsOf(context.sessions),
       ...(preview
         ? { plan: { key: preview.changes.key, changes: writesSomething(preview.changes) } }
         : {}),

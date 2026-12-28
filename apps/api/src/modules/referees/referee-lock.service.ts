@@ -33,7 +33,13 @@ import {
   type ManualAssignmentDto,
   type RefereeConflictEntry,
 } from './assignment-board.service';
-import { type DutyGroup, dutyMessage, groupDuties, type DutyOfUnit } from './duty-units';
+import {
+  boardUnitOf,
+  type DutyGroup,
+  dutyMessage,
+  groupDuties,
+  type DutyOfUnit,
+} from './duty-units';
 import type { DutyStanding } from './unit-places';
 
 /**
@@ -215,8 +221,12 @@ export class RefereeLockService {
    * nothing of the other duties: a red one the organiser sent anyway (ruling 138) stays sent, and the door
    * of the new one refuses an Impossible duty itself.
    *
-   * Who is told: each duty with a row that was not there before. That is the new referee, and one whose
-   * Pool duty is now some of its bouts.
+   * Who is told: each duty of the unit with a row that was not there before. That is the new referee, and
+   * one whose Pool duty is now some of its bouts.
+   *
+   * THE RACE. Tom may change another crew between the read and the write: his new duty is not in `before`
+   * either, and his own call tells it. So only this unit's, and in it only the person picked and those who
+   * were there.
    */
   async assignThroughLock(
     eventId: string,
@@ -226,21 +236,27 @@ export class RefereeLockService {
       this.rowsIn(eventId, 'confirmed'),
       this.rowsIn(eventId, 'assigned'),
     ]);
-    const before = new Set(read.flat().map((row) => row.id));
+    const rows = read.flat();
+    const before = new Set(rows.map((row) => row.id));
+    const ofUnit = (row: DutyRow) => boardUnitOf(row) === pick.poolId;
+    const people = new Set([pick.personId, ...rows.filter(ofUnit).map((row) => row.person_id)]);
     await this.board.writeManual(eventId, pick, true);
-    const notTold = await this.tellNew(eventId, before);
+    const notTold = await this.tellNew(
+      eventId,
+      (row) => !before.has(row.id) && ofUnit(row) && people.has(row.person_id),
+    );
     return { ...(await this.board.getBoard(eventId)), notTold };
   }
 
   /**
-   * Tells the locked duties that hold a row `before` does not; how many could not be told. The duty is
+   * Tells the locked duties that hold a row this change made; how many could not be told. The duty is
    * saved and locked, so nothing is an error any more: what cannot be read is counted as not told, and a
    * standing that cannot be read tells them.
    */
-  private async tellNew(eventId: string, before: ReadonlySet<string>): Promise<number> {
+  private async tellNew(eventId: string, isNew: (row: DutyRow) => boolean): Promise<number> {
     try {
       const written = liveDuties(await this.rowsIn(eventId, 'confirmed')).filter(({ live }) =>
-        live.some((row) => !before.has(row.id)),
+        live.some(isNew),
       );
       if (written.length === 0) return 0;
       const checked = await this.checkEvent(eventId).catch((error: unknown) => {

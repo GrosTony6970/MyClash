@@ -34,15 +34,23 @@ const BOARD = {
   deadEndSlots: [],
 };
 
+const UNIT = {
+  ...{ id: 'p1', name: 'Pool 1', tournamentId: 't1', tournamentName: 'Longsword' },
+  ...{ liceId: null, scheduledStart: null, scheduledEnd: null, boutCount: 6 },
+  ...{ members: [], roleSlots: [] },
+};
+
 let container: HTMLDivElement;
 let root: Root;
 let locked: boolean;
 let notTold: number;
+let uncheckedInstructors: string[];
 
 beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   locked = false;
   notTold = 0;
+  uncheckedInstructors = [];
   apiRequest.mockImplementation(async (_base: string, path: string) => {
     if (path.endsWith('/unlock-referee-assignments')) {
       locked = false;
@@ -52,7 +60,14 @@ beforeEach(() => {
       locked = true;
       return { ok: true, data: { confirmed: 3, notificationsScheduled: 3 - notTold, notTold } };
     }
-    if (path.endsWith('/referee-assignment-board')) return { ok: true, data: { ...BOARD, locked } };
+    if (path.endsWith('/referee-assignment-board'))
+      return {
+        ok: true,
+        data: {
+          ...{ ...BOARD, locked, uncheckedInstructors },
+          unscheduledPools: uncheckedInstructors.length > 0 ? [UNIT] : [],
+        },
+      };
     if (path === '/api/v1/events/ev1')
       return { ok: true, data: { start_date: '2026-12-12', end_date: '2026-12-12' } };
     return { ok: true, data: path.endsWith('/pool-assignment-settings') ? {} : [] };
@@ -109,4 +124,16 @@ it('says nothing when everybody was told', async () => {
   await open('en', 'Assignments');
   await press('Lock assignments');
   expect(said()).toBeNull();
+});
+
+/** CLAUDE.md rule 8: the checker cannot see an instructor with no MyClash profile, so the screen says so. */
+it.each([
+  ['nobody', [], null],
+  ['two of them', ['Ines Vidal', 'Zed Lund'], 'Ines Vidal, Zed Lund'],
+])('names the Workshop instructors it cannot check: %s', async (_, names, said) => {
+  uncheckedInstructors = names;
+  await open('en', 'Assignments');
+  const note = container.querySelector('[role="note"]')?.textContent;
+  if (said === null) expect(note).toBeUndefined();
+  else expect(note).toContain(said);
 });

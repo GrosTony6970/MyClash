@@ -52,6 +52,7 @@ const BOARD = {
   timeZone: 'Europe/Paris',
   candidates: [],
   locked: true,
+  uncheckedInstructors: ['Ines Vidal'],
 };
 const ASSIGN = 'POST /api/v1/events/ev1/referee-assignments';
 
@@ -84,6 +85,8 @@ describe('"Change a referee" on the Live board', () => {
     await press(button('Change a referee'));
     expect(document.body.textContent).toContain('Referees · Pool 1');
     expect(document.body.textContent).toContain('Bob Roy');
+    // Rule 8: nobody can check an instructor with no profile, and this window picks a referee.
+    expect(document.body.textContent).toContain('Ines Vidal');
     expect(document.body.textContent).toContain('Your change goes through the lock');
     await press(button('Replace'));
     expect(document.body.textContent).toContain('Zoé Lund');

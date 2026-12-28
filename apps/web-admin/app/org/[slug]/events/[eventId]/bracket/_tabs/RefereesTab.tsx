@@ -19,7 +19,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useI18n } from '@myclash/next-i18n/client';
 import { ReadFailed } from '@/components/ReadFailed';
-import { UncheckedFightersNotice } from '@/components/UncheckedFightersNotice';
+import {
+  UncheckedFightersNotice,
+  UncheckedInstructorsNotice,
+} from '@/components/UncheckedFightersNotice';
 import { slotRoleName } from '@/lib/referee-role-name';
 import { fuzzyMatch, nameOrUnknown, roundGroupName } from '@myclash/ui';
 import { BoardCandidatePicker } from '../../referees/_components/BoardCandidatePicker';
@@ -131,6 +134,7 @@ export function RefereesTab({ eventId, tournamentId, isReadOnly }: Props) {
           {error}
         </div>
       )}
+      <UncheckedInstructorsNotice names={board.uncheckedInstructors} />
 
       {bracketTournaments.length > 1 && (
         <nav

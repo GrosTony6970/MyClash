@@ -50,6 +50,7 @@ import { countPlaces, type PlaceHolder } from './_components/place-holders';
 import { LockRefusal } from './_components/LockRefusal';
 import { requestLock } from './_components/lock-assignments';
 import { NoTimeYet } from './_components/NoTimeYet';
+import { UncheckedInstructorsNotice } from '@/components/UncheckedFightersNotice';
 import { groupPoolsByTimeslot } from './_components/group-pools-by-timeslot';
 import { NO_LICE, liceColumnsFor } from './_components/timeslot-lice-columns';
 import {
@@ -204,6 +205,7 @@ interface AssignmentBoard {
   conflicts: RefereeConflictEntry[];
   capacityWarnings: CapacityWarning[];
   deadEndSlots: Array<{ poolId: string; poolName: string; role: string }>;
+  uncheckedInstructors?: string[];
   /** A preview only: Apply writes the plan `key` names, or nothing. */
   plan?: { key: string; changes: boolean };
 }
@@ -1368,6 +1370,7 @@ function AssignmentsTab({
               this tab calls itself a read-only view. Splitting it here keeps
               the order on screen — health, filters, timeline — unchanged. */}
           <NoTimeYet count={board.unscheduledPools.length} />
+          <UncheckedInstructorsNotice names={board.uncheckedInstructors} />
           {board.locked && (
             <div className="flex items-center gap-2 rounded-lg border border-warning/30 bg-warning/10 px-4 py-2 text-sm text-warning">
               <span aria-hidden="true">🔒</span>

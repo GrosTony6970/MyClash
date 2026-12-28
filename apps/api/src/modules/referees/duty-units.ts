@@ -52,6 +52,15 @@ function unitKey(duty: DutyOfUnit, bout: BoutUnit | null): string {
   return duty.match_id ? `bout:${duty.match_id}` : `row:${duty.id}`;
 }
 
+/** The board's own name for the unit a duty sits on (`AssignmentBoardPool.id`). */
+export function boardUnitOf(duty: DutyWithBout): string | null {
+  const bout = boutOf(duty);
+  const pool = duty.pool_id ?? bout?.pool_id;
+  if (pool) return pool;
+  if (bout?.swiss_round_id) return `swiss-${bout.swiss_round_id}-${bout.lice_id ?? 'unscheduled'}`;
+  return duty.match_id ? `match-${duty.match_id}` : null;
+}
+
 const dutyKey = (duty: DutyOfUnit, bout: BoutUnit | null): string =>
   `${unitKey(duty, bout)}|${duty.role ?? ''}|${duty.person_id ?? ''}`;
 

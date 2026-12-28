@@ -130,6 +130,8 @@ export interface AssignmentBoard {
   timeZone: string;
   candidates: AssignmentBoardCandidate[];
   locked: boolean;
+  /** Workshop instructors with no MyClash profile (`UncheckedInstructorsNotice`). */
+  uncheckedInstructors?: string[];
   /** Only in the answer to an assignment through the lock. */
   notTold?: number;
 }

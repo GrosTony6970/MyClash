@@ -40,6 +40,7 @@ import {
   type AssignmentBoardPool,
   type AssignmentBoardRoleSlot,
 } from '../../referees/_components/useAssignmentBoard';
+import { UncheckedInstructorsNotice } from '@/components/UncheckedFightersNotice';
 import { countPlaces } from '../../referees/_components/place-holders';
 import { poolsOfRound } from './round-pools';
 import { poolWithRound } from '@/lib/pool-round-label';
@@ -165,6 +166,7 @@ export function RefereesTab({
           {error}
         </div>
       )}
+      <UncheckedInstructorsNotice names={board.uncheckedInstructors} />
       {note && (
         <p role="status" className="text-sm text-muted">
           {note}

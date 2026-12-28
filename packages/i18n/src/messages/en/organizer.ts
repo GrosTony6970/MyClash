@@ -5605,6 +5605,8 @@ export const organizer = {
     teamsSection: 'Teams',
     uncheckedFighters:
       'MyClash cannot check these Fighters: a seat may have no name, or a person no MyClash profile',
+    uncheckedInstructors:
+      'MyClash cannot tell when these Workshop instructors are busy, because they have no MyClash profile: {names}. Check their times before you make one of them referee.',
     previewAutoAssign: 'Preview auto assign',
     previewingState: 'Computing…',
     previewFailed: 'Could not compute auto-assign preview.',

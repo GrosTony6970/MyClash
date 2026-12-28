@@ -49,6 +49,7 @@ import { TeamSpreadChoice } from './TeamSpreadChoice';
 import { recordConflictCheck, type ConflictChecks } from './conflict-checks';
 import { RefereeVerdictBanner } from '@/components/RefereeVerdictBanner';
 import { UncheckedFightersNotice } from '@/components/UncheckedFightersNotice';
+import { UncheckedInstructorsOfEvent } from './UncheckedInstructorsOfEvent';
 import type { RefereeConflictEntry } from '@/lib/referee-reasons';
 import { useEventStatus } from '../_hooks/useEventStatus';
 import { apiRequest, failureMessage, type ApiFailure, type ApiResult } from '@myclash/api-client';
@@ -1378,6 +1379,9 @@ export default function PoolsPage() {
         </div>
       )}
 
+      {activeTab === 'matches' && poolPhaseId && !isReadOnly && (
+        <UncheckedInstructorsOfEvent eventId={eventId} />
+      )}
       {activeTab === 'matches' && poolPhaseId && (
         <MatchesTab
           // One view, one table: a failed read keeps the last rows of ITS Tournament only.

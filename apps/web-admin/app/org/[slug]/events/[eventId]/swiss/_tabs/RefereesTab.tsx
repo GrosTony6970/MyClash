@@ -27,6 +27,7 @@ import {
   type AssignmentBoardPool,
   type AssignmentBoardRoleSlot,
 } from '../../referees/_components/useAssignmentBoard';
+import { UncheckedInstructorsNotice } from '@/components/UncheckedFightersNotice';
 import { apiRequest } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { ReadFailed } from '@/components/ReadFailed';
@@ -130,6 +131,7 @@ export function RefereesTab({
           {error}
         </div>
       )}
+      <UncheckedInstructorsNotice names={board.uncheckedInstructors} />
       {note && (
         <p role="status" className="text-sm text-muted">
           {note}
