@@ -22,6 +22,15 @@ function WaysIn({ base }: { base: string }) {
   );
 }
 
+function Unread() {
+  const { t } = useI18n();
+  return (
+    <p role="alert" className="text-sm text-danger">
+      {t('organizer.live.unread')}
+    </p>
+  );
+}
+
 /**
  * The hall on the day, first on the overview of a running Event (UX U14): the numbers of the Live board,
  * the cards to decide, and the way in. The board's own read and its own words, so the two never disagree.
@@ -51,11 +60,7 @@ export function HallToday({
           {t('organizer.eventHub.hall.title')}
         </h2>
         <StaleNumbers freshness={freshness} />
-        {!rows && error && (
-          <p role="alert" className="text-sm text-danger">
-            {t('organizer.live.unread')}
-          </p>
-        )}
+        {!rows && error && <Unread />}
         {rows && (
           <SummaryStats
             rows={rows}

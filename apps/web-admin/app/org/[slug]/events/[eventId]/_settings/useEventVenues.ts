@@ -20,19 +20,11 @@ function withTicks(stored: string[], ticks: Ticks): string[] {
   return [...stored.filter((id) => ticks[id] !== false), ...added];
 }
 
-/**
- * The venues an Event is spread on, among the club's. `ticked` is null until both lists are read, and a
- * Save then leaves the venues as they are.
- *
- * THE RACE. The server takes the list whole, and a venue taken off loses its pistes. The page may have
- * been open for hours, and another organiser may have added a venue since. So the changed boxes alone
- * are kept, and a save puts them over the Event's venues as they are at that moment.
- */
-export function useEventVenues(eventId: string, orgId: string | null) {
+/** The club's venues, and those of the Event as stored. Null until both are read. */
+function useVenueLists(eventId: string, orgId: string | null) {
   const apiUrl = getPublicApiUrl();
   const [club, setClub] = useState<ClubVenue[] | null>(null);
   const [stored, setStored] = useState<string[] | null>(null);
-  const [ticks, setTicks] = useState<Ticks>({});
   const [unread, setUnread] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
@@ -53,6 +45,22 @@ export function useEventVenues(eventId: string, orgId: string | null) {
     });
     return () => controller.abort();
   }, [apiUrl, eventId, orgId, attempt]);
+
+  return { club, stored, setStored, unread, retry: () => setAttempt((n) => n + 1) };
+}
+
+/**
+ * The venues an Event is spread on, among the club's. `ticked` is null until both lists are read, and a
+ * Save then leaves the venues as they are.
+ *
+ * THE RACE. The server takes the list whole, and a venue taken off loses its pistes. The page may have
+ * been open for hours, and another organiser may have added a venue since. So the changed boxes alone
+ * are kept, and a save puts them over the Event's venues as they are at that moment.
+ */
+export function useEventVenues(eventId: string, orgId: string | null) {
+  const apiUrl = getPublicApiUrl();
+  const { club, stored, setStored, unread, retry } = useVenueLists(eventId, orgId);
+  const [ticks, setTicks] = useState<Ticks>({});
 
   const ticked = stored && withTicks(stored, ticks);
   const changed = Object.keys(ticks).length > 0;
@@ -83,7 +91,7 @@ export function useEventVenues(eventId: string, orgId: string | null) {
     return { kept: kept.map((id) => club?.find((venue) => venue.id === id)?.name ?? id) };
   }
 
-  return { club, ticked, changed, unread, toggle, save, retry: () => setAttempt((n) => n + 1) };
+  return { club, ticked, changed, unread, toggle, save, retry };
 }
 
 export type EventVenues = ReturnType<typeof useEventVenues>;

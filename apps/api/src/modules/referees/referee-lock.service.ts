@@ -303,7 +303,8 @@ export class RefereeLockService {
    *
    * THE RACE. "Change a referee" on the Live board (0365) may be writing: this waits for the rows it holds,
    * and does not see the one it makes, which alone would keep the board locked. So it asks until nothing is
-   * left, three times at most: each more takes another change in the same instant.
+   * left, three times at most: each more takes another change in the same instant. A Lock pressed by
+   * somebody else between two turns, milliseconds apart, is opened too: the last word is this one's.
    */
   async unlock(eventId: string): Promise<{ reopened: number }> {
     let reopened = 0;

@@ -117,23 +117,7 @@ export class SwissAdminViewService {
         ),
         matches: (byRound.get(round.id) ?? [])
           .sort((a, b) => boardNumber(a.match_number_label) - boardNumber(b.match_number_label))
-          .map((match) => ({
-            id: match.id,
-            roundCode: roundCodeFromMatchRow(match),
-            status: match.status,
-            scheduledAt: match.scheduled_at,
-            liceId: match.lice_id,
-            liceName: match.lices?.name ?? null,
-            referees: refereeNamesOnly(
-              resolveMatchReferees(duties, {
-                ...{ matchId: match.id, poolId: null, liceId: match.lice_id },
-              }),
-            ),
-            redRegistrationId: match.red_registration_id,
-            blueRegistrationId: match.blue_registration_id,
-            redScore: match.red_score,
-            blueScore: match.blue_score,
-          })),
+          .map((match) => adminMatchOf(match, duties)),
       };
     });
   }
@@ -224,6 +208,23 @@ export class SwissAdminViewService {
 
 /** A bout as this view reads it: with its Lice's id, which a duty on a piste is found by. */
 type AdminMatchRow = PublicMatchRow & { lice_id: string | null };
+
+function adminMatchOf(match: AdminMatchRow, duties: RefereeAssignmentRow[]): SwissAdminMatch {
+  const at = { matchId: match.id, poolId: null, liceId: match.lice_id };
+  return {
+    id: match.id,
+    roundCode: roundCodeFromMatchRow(match),
+    status: match.status,
+    scheduledAt: match.scheduled_at,
+    liceId: match.lice_id,
+    liceName: match.lices?.name ?? null,
+    referees: refereeNamesOnly(resolveMatchReferees(duties, at)),
+    redRegistrationId: match.red_registration_id,
+    blueRegistrationId: match.blue_registration_id,
+    redScore: match.red_score,
+    blueScore: match.blue_score,
+  };
+}
 
 export interface SwissAdminEntrant {
   registrationId: string;
