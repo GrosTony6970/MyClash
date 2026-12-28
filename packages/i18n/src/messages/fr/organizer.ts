@@ -2720,6 +2720,7 @@ export const organizer = {
   compensation: {
     tabPlan: 'Plan de compensation',
     tabReferees: 'Compensation des arbitres',
+    navLabel: 'Pages de la compensation',
   },
   compensationSettings: {
     loadSkillsError: "Impossible de charger les rôles d'arbitrage de cet événement.",
@@ -5206,6 +5207,7 @@ export const organizer = {
       staffing: 'Effectif',
       assignments: 'Affectations',
     },
+    navLabel: 'Parties de la page des arbitres',
     tabIntros: {
       referees:
         'Les personnes inscrites pour arbitrer cet événement. Chaque ligne montre leurs qualifications, leurs disponibilités et le nombre de matchs qu’elles arbitrent dans cet événement, ceux déjà disputés compris.',

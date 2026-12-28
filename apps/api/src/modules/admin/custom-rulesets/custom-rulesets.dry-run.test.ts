@@ -228,7 +228,7 @@ describe('CustomRulesetsService.validateAndPreview', () => {
   it('reports empty grammar (but still previews the formula)', () => {
     const res = service.validateAndPreview({ ...validInput, targets: [] });
     expect(res.ok).toBe(false);
-    expect(res.errors.some((e) => /targets/i.test(e))).toBe(true);
+    expect(res.errors).toEqual(['no_targets']);
     expect(res.preview).not.toBeNull();
   });
 
@@ -237,6 +237,7 @@ describe('CustomRulesetsService.validateAndPreview', () => {
       ...validInput,
       scoreFormula: { type: 'nonsense' },
     });
+    expect(res.errors).toEqual(['bad_formula']);
     expect(res.ok).toBe(false);
     expect(res.preview).toBeNull();
   });
@@ -247,14 +248,14 @@ describe('CustomRulesetsService.validateAndPreview', () => {
       constants: { ...validConstants, pointsPerVictory: 1e308 },
     });
     expect(res.ok).toBe(false);
-    expect(res.errors.some((e) => /non-finite/i.test(e))).toBe(true);
+    expect(res.errors).toEqual(['not_finite']);
     expect(res.preview?.hasNonFinite).toBe(true);
   });
 
   it('reports a blank-name target (the strict bound Save would 400 on)', () => {
     const res = service.validateAndPreview({ ...validInput, targets: [{ name: '', value: 1 }] });
     expect(res.ok).toBe(false);
-    expect(res.errors.some((e) => /target/i.test(e))).toBe(true);
+    expect(res.errors).toEqual(['bad_target']);
   });
 });
 

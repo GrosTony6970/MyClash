@@ -2719,6 +2719,7 @@ export const organizer = {
   compensation: {
     tabPlan: 'Compensation plan',
     tabReferees: 'Referee compensation',
+    navLabel: 'Compensation pages',
   },
   compensationSettings: {
     loadSkillsError: 'Could not load the referee roles of this event.',
@@ -5237,6 +5238,7 @@ export const organizer = {
       staffing: 'Staffing',
       assignments: 'Assignments',
     },
+    navLabel: 'Parts of the referees page',
     tabIntros: {
       referees:
         'The people registered to officiate at this event. Each row shows their qualifications, availability, and how many matches they referee at this event, the fought ones included.',

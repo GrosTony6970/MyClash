@@ -1939,13 +1939,14 @@ export default function RefereesPage() {
       </div>
 
       <div className="mb-6 border-b border-border">
-        <nav className="-mb-px flex gap-6">
+        <nav aria-label={t('organizer.refereesPage.navLabel')} className="-mb-px flex gap-6">
           {(['referees', 'assignments', 'qualifications', 'staffing'] as RefereeWorkspaceTab[]).map(
             (tab) => (
               <button
                 key={tab}
                 type="button"
                 onClick={() => selectTab(tab)}
+                aria-current={activeTab === tab ? 'page' : undefined}
                 className={[
                   'border-b-2 px-1 py-3 text-sm font-medium transition-colors',
                   activeTab === tab

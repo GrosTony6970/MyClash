@@ -588,6 +588,12 @@ export const admin = {
     previewFormula: '{wins}W + {ties}T + {losses}L − {doubles} double =',
     previewPts: 'pts',
     rulesetPreviewTitle: 'Sample scores',
+    rulesetProblem: {
+      no_targets: 'No scoring target yet: the scoring pad would be empty.',
+      bad_target: 'Each scoring target needs a name and a value from 1 to 10.',
+      not_finite: 'The formula can give a score too large to count. Lower its constants.',
+      bad_formula: 'The formula, a constant or a tie-breaker holds a value that is not allowed.',
+    },
     rulesetPreviewChecking: 'Checking…',
     rulesetPreviewRow: 'Fighter {n} · {wins}W {ties}T {losses}L',
   },
@@ -1474,6 +1480,7 @@ export const admin = {
     tfV1InternalsHelp:
       'These values are merged over the TF v1 defaults at tournament creation. The scoring algorithm and ranking chain remain code-defined.',
     tfV1WinBonus: 'Win bonus',
+    navLabel: 'Kinds of ruleset',
     tabScoring: 'Scoring rulesets',
     tabPenalty: 'Penalty rulesets',
     tabLeague: 'League rulesets',

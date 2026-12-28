@@ -27,6 +27,8 @@ export interface SortableHeaderProps {
    */
   ariaSortAsc: string;
   ariaSortDesc: string;
+  /** The id of the text that explains the column, read after the button's name. */
+  describedBy?: string;
   className?: string;
   /**
    * Horizontal alignment for the label + chevron pair. Defaults to
@@ -45,6 +47,7 @@ export const SortableHeader: React.FC<SortableHeaderProps> = ({
   onToggle,
   ariaSortAsc,
   ariaSortDesc,
+  describedBy,
   className = '',
   align = 'left',
 }) => {
@@ -64,6 +67,7 @@ export const SortableHeader: React.FC<SortableHeaderProps> = ({
       onClick={() => onToggle(columnKey)}
       aria-sort={ariaSort}
       aria-label={`${label} — ${nextLabel}`}
+      aria-describedby={describedBy}
       className={[
         'inline-flex w-full items-center gap-1 text-[11px] font-semibold uppercase tracking-[0.14em] transition-colors',
         alignClasses,

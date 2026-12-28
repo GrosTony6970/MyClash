@@ -109,6 +109,9 @@ export interface CustomRulesetRow {
 /** The stateless validate/preview payload the authoring form calls before it
  *  saves or submits — the same checks the publish gates enforce, but reported
  *  rather than thrown, plus the sample scores for a live preview. */
+/** What is wrong with a ruleset being written; the form names each in the reader's language. */
+export type RulesetProblem = 'no_targets' | 'bad_target' | 'not_finite' | 'bad_formula';
+
 export interface RulesetValidationResult {
   ok: boolean;
   errors: string[];
@@ -1515,15 +1518,15 @@ export class CustomRulesetsService {
     doublePenaltyFormula?: unknown;
     targets?: Array<{ name: string; value: number }> | null;
   }): RulesetValidationResult {
-    const errors: string[] = [];
+    const errors: RulesetProblem[] = [];
     const targets = input.targets ?? [];
     if (targets.length === 0) {
-      errors.push('This ruleset has no scoring targets, so it cannot produce a scoring pad.');
+      errors.push('no_targets');
     } else if (!AuthoredTargetsSchema.safeParse(targets).success) {
       // Mirror the strict bound the create/update DTOs enforce, so the preview
       // never green-lights a target (blank name, out-of-range value) that Save
       // would then 400 on.
-      errors.push('Each scoring target needs a name and a value between 1 and 10.');
+      errors.push('bad_target');
     }
     let preview: FormulaScoringPreview | null = null;
     try {
@@ -1537,14 +1540,10 @@ export class CustomRulesetsService {
       }
       preview = previewFormulaScoring(config);
       if (preview.hasNonFinite) {
-        errors.push(
-          'The scoring formula can produce a non-finite score (e.g. overflow from a very large constant).',
-        );
+        errors.push('not_finite');
       }
-    } catch (err) {
-      errors.push(
-        err instanceof BadRequestException ? err.message : 'The scoring formula is invalid.',
-      );
+    } catch {
+      errors.push('bad_formula');
     }
     return { ok: errors.length === 0, errors, preview };
   }

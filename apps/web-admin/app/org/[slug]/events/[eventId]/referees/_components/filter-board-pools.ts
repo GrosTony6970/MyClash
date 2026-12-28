@@ -1,3 +1,4 @@
+import { eachDay } from '@myclash/schedule-core';
 import { zonedDay } from '@myclash/time';
 
 /**
@@ -35,19 +36,6 @@ export interface UnitFilter {
   tournamentIds: readonly string[];
 }
 
-/** Inclusive list of YYYY-MM-DD between two ISO dates, as plain date strings. */
-function eachDayIso(startIso: string | null, endIso: string | null): string[] {
-  if (!startIso) return [];
-  const start = new Date(`${startIso}T00:00:00.000Z`);
-  const end = endIso ? new Date(`${endIso}T00:00:00.000Z`) : start;
-  if (Number.isNaN(start.getTime()) || end.getTime() < start.getTime()) return [startIso];
-  const days: string[] = [];
-  for (const d = new Date(start); d.getTime() <= end.getTime(); d.setUTCDate(d.getUTCDate() + 1)) {
-    days.push(d.toISOString().slice(0, 10));
-  }
-  return days;
-}
-
 /**
  * The days the filter offers: the event's own span UNION the days units are
  * really scheduled on.
@@ -63,7 +51,7 @@ export function eventDayIsosFor(
   units: readonly FilterableUnit[],
   tz: string,
 ): string[] {
-  const days = new Set(eachDayIso(startDate, endDate));
+  const days = new Set(eachDay(startDate ?? '', endDate));
   for (const unit of units) {
     const day = zonedDay(unit.scheduledStart, tz);
     if (day) days.add(day);

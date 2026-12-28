@@ -16,9 +16,11 @@ interface PreviewRow {
   score: number;
 }
 
+type RulesetProblem = 'no_targets' | 'bad_target' | 'not_finite' | 'bad_formula';
+
 interface ValidateResponse {
   ok: boolean;
-  errors: string[];
+  errors: RulesetProblem[];
   preview: { rows: PreviewRow[]; hasNonFinite: boolean } | null;
 }
 
@@ -110,9 +112,9 @@ export function RulesetPreviewPanel({
 
       {errors.length > 0 && (
         <ul className="mt-2 space-y-1">
-          {errors.map((error, i) => (
-            <li key={i} className="text-xs text-danger">
-              {error}
+          {errors.map((problem) => (
+            <li key={problem} className="text-xs text-danger">
+              {t(`admin.srcComponents.rulesetProblem.${problem}`)}
             </li>
           ))}
         </ul>

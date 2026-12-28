@@ -5,6 +5,7 @@ import { AdminPageHeader, Button, type AiKeyModelOption, type AiKeyProvider } fr
 import { useI18n } from '@myclash/next-i18n/client';
 import { apiRequest, failureMessage } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
+import { useHoldsPlatformRole } from '@/components/platform-role-context';
 import { ReadFailed } from '@/components/ReadFailed';
 
 type ModelsMap = Record<AiKeyProvider, AiKeyModelOption[]>;
@@ -34,6 +35,7 @@ export default function AdminAIModelsPage() {
   const [syncing, setSyncing] = useState(false);
   const [syncReport, setSyncReport] = useState<ModelSyncReport | null>(null);
   const [syncError, setSyncError] = useState<string | null>(null);
+  const mayCheck = useHoldsPlatformRole('super_admin');
 
   useEffect(() => {
     const controller = new AbortController();
@@ -128,56 +130,58 @@ export default function AdminAIModelsPage() {
         )}
 
         {/* Model-sync — diff the curated registry against the active key's live models. */}
-        <section className="rounded-xl border border-border bg-surface p-6">
-          <h2 className="font-display text-lg font-semibold text-foreground">
-            {t('admin.aiSettings.modelSync.title')}
-          </h2>
-          <p className="mb-4 mt-1 text-xs text-muted">{t('admin.aiSettings.modelSync.hint')}</p>
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            disabled={syncing}
-            onClick={() => void runModelSync()}
-          >
-            {syncing
-              ? t('admin.aiSettings.modelSync.checking')
-              : t('admin.aiSettings.modelSync.check')}
-          </Button>
-          {syncError && <p className="mt-3 text-sm text-danger">{syncError}</p>}
-          {syncReport && (
-            <div className="mt-4 space-y-3 text-sm">
-              {syncReport.missingAtProvider.length > 0 && (
-                <div>
-                  <p className="font-medium text-danger">
-                    {t('admin.aiSettings.modelSync.retiredHeading')}
-                  </p>
-                  <ul className="mt-1 list-disc pl-5 text-foreground-secondary">
-                    {syncReport.missingAtProvider.map((id) => (
-                      <li key={id}>{id}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-              {syncReport.newAtProvider.length > 0 && (
-                <div>
-                  <p className="font-medium text-foreground">
-                    {t('admin.aiSettings.modelSync.newHeading')}
-                  </p>
-                  <ul className="mt-1 list-disc pl-5 text-foreground-secondary">
-                    {syncReport.newAtProvider.map((id) => (
-                      <li key={id}>{id}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-              {syncReport.missingAtProvider.length === 0 &&
-                syncReport.newAtProvider.length === 0 && (
-                  <p className="text-success">{t('admin.aiSettings.modelSync.upToDate')}</p>
+        {mayCheck && (
+          <section className="rounded-xl border border-border bg-surface p-6">
+            <h2 className="font-display text-lg font-semibold text-foreground">
+              {t('admin.aiSettings.modelSync.title')}
+            </h2>
+            <p className="mb-4 mt-1 text-xs text-muted">{t('admin.aiSettings.modelSync.hint')}</p>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              disabled={syncing}
+              onClick={() => void runModelSync()}
+            >
+              {syncing
+                ? t('admin.aiSettings.modelSync.checking')
+                : t('admin.aiSettings.modelSync.check')}
+            </Button>
+            {syncError && <p className="mt-3 text-sm text-danger">{syncError}</p>}
+            {syncReport && (
+              <div className="mt-4 space-y-3 text-sm">
+                {syncReport.missingAtProvider.length > 0 && (
+                  <div>
+                    <p className="font-medium text-danger">
+                      {t('admin.aiSettings.modelSync.retiredHeading')}
+                    </p>
+                    <ul className="mt-1 list-disc pl-5 text-foreground-secondary">
+                      {syncReport.missingAtProvider.map((id) => (
+                        <li key={id}>{id}</li>
+                      ))}
+                    </ul>
+                  </div>
                 )}
-            </div>
-          )}
-        </section>
+                {syncReport.newAtProvider.length > 0 && (
+                  <div>
+                    <p className="font-medium text-foreground">
+                      {t('admin.aiSettings.modelSync.newHeading')}
+                    </p>
+                    <ul className="mt-1 list-disc pl-5 text-foreground-secondary">
+                      {syncReport.newAtProvider.map((id) => (
+                        <li key={id}>{id}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {syncReport.missingAtProvider.length === 0 &&
+                  syncReport.newAtProvider.length === 0 && (
+                    <p className="text-success">{t('admin.aiSettings.modelSync.upToDate')}</p>
+                  )}
+              </div>
+            )}
+          </section>
+        )}
       </div>
     </main>
   );

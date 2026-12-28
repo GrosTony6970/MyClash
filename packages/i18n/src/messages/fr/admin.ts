@@ -590,6 +590,14 @@ export const admin = {
     previewFormula: '{wins}V + {ties}N + {losses}D − {doubles} double =',
     previewPts: 'pts',
     rulesetPreviewTitle: 'Scores d’exemple',
+    rulesetProblem: {
+      no_targets: "Aucune cible pour l'instant : le pad de score serait vide.",
+      bad_target: "Chaque cible a besoin d'un nom et d'une valeur de 1 à 10.",
+      not_finite:
+        'La formule peut donner un score trop grand pour être compté. Baissez ses constantes.',
+      bad_formula:
+        "La formule, une constante ou un critère de départage contient une valeur qui n'est pas permise.",
+    },
     rulesetPreviewChecking: 'Vérification…',
     rulesetPreviewRow: 'Combattant {n} · {wins}V {ties}N {losses}D',
   },
@@ -1468,6 +1476,7 @@ export const admin = {
     tfV1InternalsHelp:
       "Ces valeurs sont fusionnées par-dessus les défauts TF v1 à la création d'un tournoi. L'algorithme de scoring et la chaîne de classement restent définis dans le code.",
     tfV1WinBonus: 'Bonus de victoire',
+    navLabel: 'Types de ruleset',
     tabScoring: 'Rulesets de score',
     tabPenalty: 'Rulesets de pénalités',
     tabLeague: 'Rulesets de ligue',
