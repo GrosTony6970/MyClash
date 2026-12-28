@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { SupabaseService } from '../supabase/supabase.service';
+import { auditPlatformAction } from './platform-audit';
 
 /**
  * Silencing a tripped query.
@@ -13,7 +14,10 @@ import { SupabaseService } from '../supabase/supabase.service';
 export class AdminQueryErrorsService {
   constructor(private readonly supabase: SupabaseService) {}
 
-  async resolve(id: string): Promise<{ id: string; resolvedAt: string }> {
+  async resolve(
+    id: string,
+    actorUserId: string | null,
+  ): Promise<{ id: string; resolvedAt: string }> {
     const resolvedAt = new Date().toISOString();
 
     const { data, error } = await this.supabase.service
@@ -29,6 +33,12 @@ export class AdminQueryErrorsService {
     // nothing here to silence", and neither is worth distinguishing to a caller.
     if (!data) throw new NotFoundException('Query error not found or already resolved');
 
+    await auditPlatformAction(this.supabase, {
+      actorUserId,
+      action: 'query_error.resolve',
+      entityType: 'query_error',
+      entityId: id,
+    });
     return { id, resolvedAt };
   }
 }

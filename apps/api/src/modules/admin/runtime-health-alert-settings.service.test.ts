@@ -16,6 +16,8 @@ function mockSupabase(
           eq: () => ({ maybeSingle: async () => ({ data: row, error: readError }) }),
         }),
         upsert,
+        // The audit row (`platform-audit.test.ts` reads it).
+        insert: async () => ({ error: null }),
       }),
     },
   } as never;

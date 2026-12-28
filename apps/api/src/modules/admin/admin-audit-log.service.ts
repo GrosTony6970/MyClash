@@ -9,6 +9,7 @@ import {
 import { type AuditOutcome, auditOutcome } from './audit-outcome';
 import type { ListAuditLogQueryDto } from './dto/admin-audit-log.dto';
 import { logWindow } from './log-days';
+import { auditPlatformAction } from './platform-audit';
 import { ENTITY_TYPE_TO_KIND, type EntityKind, labelKey } from '../entity-label/entity-label-specs';
 import {
   EntityLabelService,
@@ -260,7 +261,8 @@ export class AdminAuditLogService {
     return refs;
   }
 
-  async exportCsv(query: ListAuditLogQueryDto): Promise<string> {
+  /** The file holds personal data that leaves the platform, so who took it is in the log too. */
+  async exportCsv(query: ListAuditLogQueryDto, actorUserId: string | null): Promise<string> {
     const baseQuery = this.supabase.service
       .from('audit_log')
       .select(EXPORT_COLUMNS) as unknown as ExportQueryLike;
@@ -270,6 +272,14 @@ export class AdminAuditLogService {
       .limit(EXPORT_LIMIT);
 
     if (error) throw databaseFailed('the read of audit_log', error);
-    return toCsv((data as AuditLogExportRow[] | null) ?? []);
+    const rows = (data as AuditLogExportRow[] | null) ?? [];
+    await auditPlatformAction(this.supabase, {
+      actorUserId,
+      action: 'audit_log.export',
+      entityType: 'audit_log',
+      entityId: 'export.csv',
+      payload: { filters: { ...query }, rows: rows.length },
+    });
+    return toCsv(rows);
   }
 }

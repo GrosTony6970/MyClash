@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { databaseFailed } from '../../common/database-failed';
 import { SupabaseService } from '../supabase/supabase.service';
+import { auditPlatformAction } from './platform-audit';
 import { DEFAULT_ALERT_SETTINGS, type RuntimeHealthAlertSettings } from './dto/runtime-health.dto';
 
 const SETTING_KEY = 'default';
@@ -75,6 +76,21 @@ export class RuntimeHealthAlertSettingsService {
       { onConflict: 'setting_key' },
     );
     if (error) throw new Error(error.message);
+    // The recipients by their number: a switch turned off or a recipient removed is the question.
+    const { recipientEmails, ...numbers } = patch;
+    await auditPlatformAction(this.supabase, {
+      actorUserId,
+      action: 'runtime_health_alerts.update',
+      entityType: 'runtime_health_alert_settings',
+      entityId: SETTING_KEY,
+      payload: {
+        ...numbers,
+        wasEnabled: current.enabled,
+        ...(recipientEmails
+          ? { recipients: recipientEmails.length, recipientsBefore: current.recipientEmails.length }
+          : {}),
+      },
+    });
     // Not read back: a read that failed here would say that a save which landed did not.
     return { ...merged, updatedAt };
   }

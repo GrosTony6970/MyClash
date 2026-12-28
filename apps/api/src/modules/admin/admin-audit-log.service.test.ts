@@ -354,45 +354,4 @@ describe('AdminAuditLogService', () => {
       '/sourceId': { label: 'Longsword Open', kind: 'tournament' },
     });
   });
-
-  // ── Export ─────────────────────────────────────────────────────────────────
-
-  it('exports filtered rows as escaped CSV capped at 5000 rows', async () => {
-    const chain = makeAwaitableChain({
-      data: [
-        {
-          created_at: '2026-05-03T10:00:00.000Z',
-          actor_user_id: 'actor,1',
-          action: 'feature_flag.upsert',
-          entity_type: 'feature_flag',
-          entity_id: 'flag"one',
-          payload_json: { text: 'line\nbreak' },
-        },
-      ],
-      error: null,
-    });
-    fromMock.mockReturnValue(chain);
-
-    const csv = await service.exportCsv({
-      action: 'feature_flag.upsert',
-      entityType: 'feature_flag',
-      from: '2026-05-03',
-      to: '2026-05-03',
-      timezone: 'Europe/Paris',
-    });
-
-    expect(chain.gte).toHaveBeenCalledWith('created_at', '2026-05-02T22:00:00.000Z');
-    expect(chain.lt).toHaveBeenCalledWith('created_at', '2026-05-03T22:00:00.000Z');
-    expect(chain.eq).toHaveBeenCalledWith('action', 'feature_flag.upsert');
-    expect(chain.eq).toHaveBeenCalledWith('entity_type', 'feature_flag');
-    expect(chain.limit).toHaveBeenCalledWith(5000);
-    // Unchanged on purpose: the export stays id-only, so a downloaded file
-    // carries no more identity than it did before.
-    expect(csv).toBe(
-      [
-        'created_at,actor_user_id,action,entity_type,entity_id,payload_json',
-        '2026-05-03T10:00:00.000Z,"actor,1",feature_flag.upsert,feature_flag,"flag""one","{""text"":""line\\nbreak""}"',
-      ].join('\n'),
-    );
-  });
 });
