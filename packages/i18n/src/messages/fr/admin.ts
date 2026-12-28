@@ -614,7 +614,6 @@ export const admin = {
     searchPlaceholder: 'Rechercher...',
     colorCustom: 'Personnalisée',
     somethingWentWrong: 'Une erreur est survenue',
-    confirmRemoveEnrollment: 'Retirer cette inscription ?',
     poolDeletedToast: 'Poule supprimée.',
     allPoolsDeletedToast: 'Toutes les poules supprimées.',
     poolAddedToast: '{name} ajoutée.',

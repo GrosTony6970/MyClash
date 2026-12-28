@@ -4037,7 +4037,14 @@ export const organizer = {
       hint: "Image carrée, PNG/JPEG/WebP, jusqu'à 15 Mo. Affichée à côté du nom de l'atelier sur les pages publiques.",
       remove: 'Retirer',
     },
+    removeSeat: {
+      title: 'Retirer {name} ?',
+      next: "{name} est en tête de la liste d'attente, et prend la place dès qu'elle est libre.",
+    },
     board: {
+      changeStart: '{title}, {hours} : changer le début',
+      startTitle: 'Début de {title}',
+      startUnreadable: 'Utilisez HH:MM, par cinq minutes, à partir de {opening}.',
       drawerTitle: 'Ateliers',
       drawerHint: 'Glissez un atelier sur la grille pour ajouter une séance.',
       noWorkshops: "Aucun atelier pour l'instant.",

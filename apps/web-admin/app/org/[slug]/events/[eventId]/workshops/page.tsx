@@ -60,7 +60,12 @@ import { WorkshopTextFields } from './WorkshopTextFields';
 import { sessionDeleteQuestion } from './session-delete-question';
 import { instructorUntickQuestion } from './instructor-untick-question';
 import { InstructorDetailsPanel } from './InstructorDetailsPanel';
-import { overCapacityQuestion, tooFewSeatsQuestion } from './seat-questions';
+import {
+  nextOnWaitlist,
+  overCapacityQuestion,
+  removeQuestion,
+  tooFewSeatsQuestion,
+} from './seat-questions';
 import { workshopDeleteQuestion, workshopDeleteRefusal } from './workshop-delete';
 import { WorkshopLogoField } from './WorkshopLogoField';
 import { WorkshopsTableHeader } from './WorkshopsTableHeader';
@@ -832,15 +837,9 @@ export default function WorkshopsAdminPage() {
   }
 
   async function handleRemove(sessionId: string, entry: RosterEntry) {
-    if (
-      !(await confirm({
-        confirmLabel: t('actions.confirm'),
-        cancelLabel: t('actions.cancel'),
-        title: t('admin.common.confirmRemoveEnrollment'),
-        danger: true,
-      }))
-    )
-      return;
+    const next = nextOnWaitlist(entry, roster);
+    const question = removeQuestion(nameOf(entry.persons, t), next && nameOf(next.persons, t), t);
+    if (!(await confirm(question))) return;
     const { path, method } = rosterRequests(sessionId, entry).remove;
     const r = await apiRequest(apiUrl, path, { method });
     if (!r.ok) {
@@ -2009,7 +2008,10 @@ export default function WorkshopsAdminPage() {
                 >
                   {eventDays.map((d, i) => (
                     <option key={d} value={i}>
-                      {t('organizer.schedulePage.planner.dayTab', { n: i + 1 })}
+                      {t('organizer.schedulePage.grid.dayTab', {
+                        n: i + 1,
+                        date: formatDayLabel(d, localeToBcp47(locale)),
+                      })}
                     </option>
                   ))}
                 </select>

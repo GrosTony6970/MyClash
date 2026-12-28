@@ -62,6 +62,7 @@ import {
 } from './workshop-placement';
 import type { BusyCheck } from './use-instructor-clashes';
 import { drawerEntries, sessionRemovedByDrawerDrop, writeDrag } from './workshop-drawer';
+import { CardTime } from './CardTime';
 import { WorkshopDrawerList } from './WorkshopDrawerList';
 
 export interface WorkshopBreak {
@@ -861,7 +862,7 @@ export function WorkshopScheduleBoard({
                                     e.stopPropagation();
                                     onUnschedule(bl.sessionId);
                                   }}
-                                  className="absolute right-0.5 top-0.5 z-10 rounded px-1 text-sm leading-none opacity-0 hover:bg-black/10 group-hover:opacity-100"
+                                  className="absolute right-0.5 top-0.5 z-10 rounded px-1 text-sm leading-none hover:bg-black/10"
                                 >
                                   ×
                                 </button>
@@ -895,9 +896,23 @@ export function WorkshopScheduleBoard({
                               <span className={`block truncate pr-3 text-base font-bold ${struck}`}>
                                 {bl.title}
                               </span>
-                              <span className={`block font-mono text-sm ${struck}`}>
-                                {slotToHHMM(startSlot, startHour)}–{slotToHHMM(endSlot, startHour)}
-                              </span>
+                              <CardTime
+                                start={slotToHHMM(startSlot, startHour)}
+                                end={slotToHHMM(endSlot, startHour)}
+                                title={bl.title}
+                                firstHour={startHour}
+                                fixed={fixed}
+                                className={struck}
+                                onStart={(start) =>
+                                  commitWorkshop(
+                                    bl.workshopId,
+                                    bl.sessionId,
+                                    c,
+                                    hhmmToSlot(start, startHour),
+                                    bl.span,
+                                  )
+                                }
+                              />
                               {bl.instructorNames.length > 0 && (
                                 <span className="block truncate text-sm">
                                   {bl.instructorNames.join(', ')}

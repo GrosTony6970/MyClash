@@ -2,7 +2,7 @@ import { act, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiRequest } from '@myclash/api-client';
 import type * as ApiClient from '@myclash/api-client';
-import { openEventPage, type OpenedPage } from '../archived-page.fixtures';
+import { openEventPage, type, type OpenedPage } from '../archived-page.fixtures';
 import WorkshopsAdminPage from './page';
 
 /**
@@ -174,5 +174,33 @@ describe('a dragged card', () => {
     const saved = vi.mocked(apiRequest).mock.calls.find(([, , init]) => init?.method === 'PATCH');
     // It was at 10:00 in Paris, 08:00 UTC.
     expect(JSON.stringify(saved?.[2]?.body)).toContain('2025-05-03T08:15:00');
+  });
+});
+
+describe('the hours of a card', () => {
+  const field = () => document.querySelector<HTMLInputElement>('[role="dialog"] input')!;
+  const press = async (label: RegExp, within: ParentNode = document) => {
+    const button = [...within.querySelectorAll('button')].find((b) =>
+      label.test(b.getAttribute('aria-label') ?? b.textContent ?? ''),
+    )!;
+    await act(async () => button.click());
+    await page.settle();
+  };
+
+  it('take a start typed to five minutes, and nothing the board could not draw (UX U38)', async () => {
+    vi.setSystemTime(new Date('2025-05-03T09:00:00Z'));
+    page = await openEventPage(<WorkshopsAdminPage />, READS);
+    await boardShows();
+    await press(/change the start/);
+    for (const wrong of ['10:07', '25:00', '03:00']) {
+      await act(async () => type(field(), wrong));
+      expect(document.querySelector('[role="dialog"]')!.textContent).toContain('Use HH:MM');
+    }
+    await act(async () => type(field(), '10:20'));
+    await press(/^Save$/, document.querySelector('[role="dialog"]')!);
+    const saved = vi.mocked(apiRequest).mock.calls.find(([, , init]) => init?.method === 'PATCH');
+    // 10:20 in Paris: a drag lands on 10:15 or 10:30. The hour of the session is kept.
+    expect(JSON.stringify(saved?.[2]?.body)).toContain('2025-05-03T08:20:00');
+    expect(JSON.stringify(saved?.[2]?.body)).toContain('2025-05-03T09:20:00');
   });
 });

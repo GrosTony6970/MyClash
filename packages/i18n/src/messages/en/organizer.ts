@@ -4089,7 +4089,14 @@ export const organizer = {
       hint: 'Square image, PNG/JPEG/WebP, up to 15 MB. Shown next to the workshop name on the public pages.',
       remove: 'Remove',
     },
+    removeSeat: {
+      title: 'Remove {name}?',
+      next: '{name} is first on the waitlist, and gets the seat when one is free.',
+    },
     board: {
+      changeStart: '{title}, {hours}: change the start',
+      startTitle: 'Start of {title}',
+      startUnreadable: 'Use HH:MM, by five minutes, from {opening}.',
       drawerTitle: 'Workshops',
       drawerHint: 'Drag a workshop onto the grid to add a session.',
       noWorkshops: 'No workshops yet.',

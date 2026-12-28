@@ -609,7 +609,6 @@ export const admin = {
     searchPlaceholder: 'Search…',
     colorCustom: 'Custom',
     somethingWentWrong: 'Something went wrong',
-    confirmRemoveEnrollment: 'Remove this enrollment?',
     poolDeletedToast: 'Pool deleted.',
     allPoolsDeletedToast: 'All pools deleted.',
     poolAddedToast: '{name} added.',
