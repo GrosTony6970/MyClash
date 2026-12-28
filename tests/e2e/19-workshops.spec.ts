@@ -152,7 +152,13 @@ test.describe('workshops', () => {
       `promoting an already-seated person: ${(await promoteSeated.text()).slice(0, 200)}`,
     ).toBe(400);
 
-    await api.ok(await api.post(`workshop-sessions/${session.id}/promote/${four.id}`));
+    // Both seats are taken: a promotion over them is said, never a side effect (ruling 1864).
+    const full = await api.post(`workshop-sessions/${session.id}/promote/${four.id}`);
+    expect(full.status(), 'promoting into a full session is refused first').toBe(409);
+    expect(((await full.json()) as { code?: string }).code).toBe('workshop_session_full');
+    await api.ok(
+      await api.post(`workshop-sessions/${session.id}/promote/${four.id}?overCapacity=true`),
+    );
     expect(
       await roster(),
       'an explicit promotion seats that person and closes the queue behind them',

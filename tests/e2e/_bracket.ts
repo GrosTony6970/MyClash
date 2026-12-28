@@ -176,6 +176,8 @@ export const FORMAT = {
   poolsDouble: formatOf('pools', 'double_elim'),
   poolsOnly: formatOf('pools', 'none'),
   swissSingle: formatOf('swiss', 'single_elim'),
+  /** Swiss alone: its standings are the final ranking, and its podium. */
+  swissOnly: formatOf('swiss', 'none'),
   /** Custom: Pools, then Swiss, then single elimination (a three-stage Tournament). */
   poolsSwissSingle: formatOf('pools-swiss', 'single_elim'),
   bracketOnly: formatOf('none', 'single_elim'),
@@ -457,6 +459,7 @@ export async function scoreMatch(
   winnerColor: 'red' | 'blue',
   pointCap: number = POINT_CAP,
   startSequence = 1,
+  loserPoints: number = Math.max(0, pointCap - 2),
 ): Promise<void> {
   await openForScoring(api, matchId);
   const loserColor = winnerColor === 'red' ? 'blue' : 'red';
@@ -480,7 +483,7 @@ export async function scoreMatch(
     clockMs += 15_000;
   };
 
-  for (const value of hitValues(Math.max(0, pointCap - 2))) await hit(loserColor, value);
+  for (const value of hitValues(loserPoints)) await hit(loserColor, value);
   for (const value of hitValues(pointCap)) await hit(winnerColor, value);
 }
 

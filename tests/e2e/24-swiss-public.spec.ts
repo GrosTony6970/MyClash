@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { runContext } from './_context';
-import { apiFor, type Api } from './_bracket';
-import { buildSwissTournament, playSwiss, readSwissStandings } from './_swiss';
+import { apiFor, FORMAT, type Api } from './_bracket';
+import { buildSwissTournament, playSwiss, readSwissStandings, settleLevelRuns } from './_swiss';
 import { publicBase } from './_public-base';
 
 /**
@@ -114,6 +114,8 @@ test.describe(SWISS ? 'Swiss UI' : 'Swiss UI (set E2E_SWISS=1 to run)', () => {
       key: `ui-${token}`,
       count: FIELD,
       roundCount: ROUNDS,
+      // With a bracket after it, the Swiss phase places nobody and has no podium (ruling 78).
+      format: FORMAT.swissOnly,
     });
 
     // Played FIRST, while the tournament is still draft — see the header.
@@ -181,6 +183,7 @@ test.describe(SWISS ? 'Swiss UI' : 'Swiss UI (set E2E_SWISS=1 to run)', () => {
     // own podium from the standings; there are no bracket slots to read one from.
     const phaseId = (await readSwissStandings(api, fixture.tournamentId)).phaseId!;
     await api.ok(await api.post(`swiss-phases/${phaseId}/finalise`, { data: {} }));
+    await settleLevelRuns(api, fixture.tournamentId);
     await api.ok(await api.post(`events/${eventId}/publish`, { data: {} }));
     await api.ok(await api.post(`tournaments/${fixture.tournamentId}/publish`, { data: {} }));
 

@@ -134,10 +134,27 @@ export async function playPoolPhase(
     if (match.status === 'completed') continue;
     const winnerColor = lowerSeedColor(tournament, match);
     if (!winnerColor) continue;
-    await scoreMatch(api, match.id, winnerColor, POINT_CAP);
+    await fightPoolBout(api, tournament, match, winnerColor);
     played.push(match);
   }
   return { played };
+}
+
+/**
+ * One Pool bout, won by `winner` at the cap. The points of the one who loses follow from their seed: with
+ * the same score in every bout, the Fighters of one place in three Pools are exactly level, and the
+ * bracket's fill stops to ask who goes in (ruling 1868). Fought again, it ends as before.
+ */
+export async function fightPoolBout(
+  api: Api,
+  tournament: PoolTournament,
+  match: PoolMatch,
+  winner: 'red' | 'blue',
+  startSequence = 1,
+): Promise<void> {
+  const loser = winner === 'red' ? match.blue_registration_id : match.red_registration_id;
+  const seed = tournament.seedByRegistrationId.get(loser ?? '') ?? 0;
+  await scoreMatch(api, match.id, winner, POINT_CAP, startSequence, seed % POINT_CAP);
 }
 
 /**

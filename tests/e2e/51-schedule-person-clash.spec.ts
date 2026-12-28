@@ -18,7 +18,7 @@ import { createTeamPoolTournament, putTeamMembers, readTeamPoolBouts, TEAM_SIZE 
  *   - her team's bout sits on piste 3 at 14:10 to 14:25.
  *
  * The board's person check (`person-clashes.ts`) finds her in two places at 14:10 and says so in
- * the banner (`PersonConflictBanner.tsx`): one line, her name, then the two places, then "at 14:10".
+ * the banner (`PersonConflictBanner.tsx`): one line, her name, then the two places, then "at 14:10" and the day.
  * The line is asserted by its i18n words (`organizer.schedulePage.grid.conflictSeg*`), in either
  * locale of the admin account, and by its two Tournament names.
  *
@@ -174,7 +174,7 @@ test.describe('schedule person clash', () => {
     expect(places.some((place) => /^Pool .+ · Longsword Open$/.test(place))).toBe(true);
     expect(places.some((place) => place.endsWith(` · ${teamName}`))).toBe(true);
     await expect(line).toContainText(AND);
-    await expect(line).toContainText(/ (at|à) 14:10$/);
+    await expect(line).toContainText(/ (at|à) 14:10 · /);
   });
 
   /** The Event is hard-deleted with `E2E_CLEANUP`; else kept, a `test` Event nobody sees. */

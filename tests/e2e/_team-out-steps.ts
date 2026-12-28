@@ -208,7 +208,8 @@ export async function stepFive(page: Page, api: Api, eventId: string, cup: out.T
 /** The Event page's count of a team Tournament's teams (ruling 1347). */
 async function expectTeamCount(page: Page, eventId: string, cup: out.TeamCup, text: string) {
   await page.goto(`/org/${runContext().orgSlug}/events/${eventId}`);
-  await expect(page.locator(`a[href*="teams?tournamentId=${cup.id}"]`)).toHaveText(text, {
+  // The row has two links to the teams: the count, then "View".
+  await expect(page.locator(`a[href*="teams?tournamentId=${cup.id}"]`).first()).toHaveText(text, {
     timeout: 30_000,
   });
 }

@@ -23,6 +23,7 @@ import {
   type RoundsCup,
 } from './_pool-rounds';
 import { holderOf, people, putOnUnit, qualify, TABLE } from './_referees';
+import { settleLevelRuns } from './_swiss';
 
 /**
  * Two pool rounds, from the settings to the final ranking (S2 part 2, Task 22; spec "Done when"
@@ -239,7 +240,7 @@ async function replace(
   const name = cup.nameOf.get(leaving)!;
   await poolsPage(page, cup, 2);
   await page
-    .locator('div.group')
+    .locator('div[draggable]')
     .filter({ hasText: name })
     .getByRole('button', { name: 'Replace' })
     .click();
@@ -264,9 +265,16 @@ async function replace(
 
 /** 8. The API's places, the admin page's and the public page's: one list. */
 async function sameFinalPlaces(page: Page, api: Api, cup: RoundsCup): Promise<void> {
-  const answer = await api.json<{ decided: boolean; entries: Array<{ fighterName: string }> }>(
-    await api.get(`tournaments/${cup.id}/final-ranking`),
-  );
+  type Answer = {
+    decided: boolean;
+    waitsForOrganiser?: boolean;
+    entries: Array<{ fighterName: string }>;
+  };
+  const read = async () => api.json<Answer>(await api.get(`tournaments/${cup.id}/final-ranking`));
+  // Bouts that all end alike leave exact ties: no final ranking before the organiser answers (1870).
+  expect(await read()).toMatchObject({ decided: false, waitsForOrganiser: true });
+  await settleLevelRuns(api, cup.id);
+  const answer = await read();
   expect(answer.decided).toBe(true);
   const names = answer.entries.map((e) => e.fighterName);
   expect(names).toHaveLength(12);

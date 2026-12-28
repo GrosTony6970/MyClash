@@ -5,15 +5,14 @@ import {
   FORMAT,
   ensureRoster,
   generateBracket,
-  POINT_CAP,
   readBracket,
-  scoreMatch,
   type Bracket,
   type BracketTournament,
   type E2EFormat,
 } from './_bracket';
 import {
   createPoolTournament,
+  fightPoolBout,
   lowerSeedColor,
   playPoolPhase,
   readPoolMatches,
@@ -96,7 +95,7 @@ export async function aPoolCup(
     await playPoolPhase(api, cup);
   } else {
     for (const bout of await readPoolMatches(api, cup.id)) {
-      await scoreMatch(api, bout.id, higherSeedColor(cup, bout), POINT_CAP);
+      await fightPoolBout(api, cup, bout, higherSeedColor(cup, bout));
     }
   }
   return cup;

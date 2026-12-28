@@ -22,12 +22,10 @@ import { createPoolTournament, readPoolMatches, type PoolMatch } from './_pool';
  * from the dev server there. Only this spec, and the probe recorded in
  * ARCHITECTURE 10.4, run the worker.
  *
- * It needs the STAFF address (`E2E_STAFF_URL`): a PIN session's piste pages
- * push root addresses (`/lices/…`), which leave the admin mount
- * (`<admin>/staff/…`); the piste stays for PIN sessions on the staff address.
+ * It needs the STAFF address (`E2E_STAFF_URL`): the piste stays for PIN
+ * sessions there. (Under `<admin>/staff/…` the pages keep that mount: `padPath`.)
  *
- * WRITTEN BY READING THE CODE, on 2026-10-13, when the deployed build was
- * older than this work. Read its first run as a first run.
+ * First run on a full stack on 2026-12-28: green.
  */
 const STAFF_URL = (process.env.E2E_STAFF_URL ?? '').replace(/\/$/, '');
 const PIN = '481902';
