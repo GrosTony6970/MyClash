@@ -1,9 +1,10 @@
 # The "My Event" recap: five cards a person shares as a picture — design
 
-Date: 2026-12-28. Status: approved by the operator on 2026-12-28 ("Yes, I approve the design"), not built. Third piece of the track "motion and
-moments" (the first two: `docs/superpowers/archive/specs/2026-12-25-motion-layer-design.md` and
-`2026-12-26-ceremony-screen-design.md`). Rulings 1900 to 1949 belong to it; the ones taken here are in the two tables
-below.
+Date: 2026-12-28. Status: approved by the operator on 2026-12-28 ("Yes, I approve the design"), **built the same day**.
+`docs/ARCHITECTURE.md` §30 says what the code does now; the closing notes at the end say where it differs from this
+text. Third piece of the track "motion and moments" (the first two: `2026-12-25-motion-layer-design.md` and
+`2026-12-26-ceremony-screen-design.md`). Rulings 1900 to 1949 belong to it: those of the design are in the two tables
+below, and those of the build, from 1930, in the closing notes.
 
 ## In plain words
 
@@ -63,7 +64,7 @@ not a coach, and it is not a diary.
 | What a person may see of an Event | `visibleTournaments`, `readableEvents` (used by `MeEventsService`) |
 | Keeping an answer some minutes    | `KeptAnswers` (`modules/presentation/kept-answers.ts`)             |
 
-## What the operator decided (2026-12-27 and 28; 1925 and 1926 after the check against the code)
+## What the operator decided (2026-12-27 and 28; 1925 and 1926 after the check against the code, 1929 during the build)
 
 | #    | Decision                                                                                                                                                                                            |
 | ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -78,6 +79,7 @@ not a coach, and it is not a diary.
 | 1908 | A Recap tab and a banner; one card shared at a time; only she can open it; nothing is stored; two Tournaments on one card; five cards at most; nothing moves by itself.                             |
 | 1925 | A Fighter who withdrew hurt has a recap like everybody. A disqualified Fighter has a quiet one: no message, and no card of that place. What that person did elsewhere at the Event keeps its cards. |
 | 1926 | The table has its own words: "34 bouts at the table", and "34 bouts refereed" for the others. Somebody who did both sees one total, "in the crew", with the two counts under it.                    |
+| 1929 | The members of a disqualified team are treated as a disqualified Fighter is (1925). "The same as Hugo".                                                                                             |
 
 Mockups he chose from: `C:\Users\Tony\.claude\plans\motion-tools\recap-mockups\` (look C is the reference for every
 size and place on a card).
@@ -156,7 +158,7 @@ true. So a Fighter who also refereed has her refereeing, and loses the last card
 | 3     | **Refereed**     | the crew        | The bouts: "34"                               | "bouts refereed", "bouts at the table", or "bouts in the crew" with the two counts (1926); on how many pistes |
 | 4     | **Taught**       | instructors     | The Workshops she taught: "2"                 | Each title; how many people followed them                                                                     |
 | 5     | **Workshops**    | participants    | The Workshops she followed: "2"               | Each title with its instructors                                                                               |
-| 6     | **Teammates**    | team Fighters   | How many in the team: "4"                     | Each name, in the order of the Slots                                                                          |
+| 6     | **Teammates**    | team Fighters   | How many in the team: "4"                     | Each name: the Slots by number, then the Reserves; hers is always one of them                                 |
 | 7     | **Best number**  | Fighters        | See 1916: "4" or "29"                         | "wins in a row", or "points in seven bouts" and the fastest hit                                               |
 | 8     | **People met**   | Fighters        | Her opponents: "7"                            | How many for the first time; up to three clubs, the most met first                                            |
 | 9     | **At the piste** | referees        | "5 h 10"                                      | "so that others could fight"                                                                                  |
@@ -167,12 +169,12 @@ true. So a Fighter who also refereed has her refereeing, and loses the last card
 - **Places.** One to three is a medal, and the card is gold (`gold` with ink on it, never small gold text). With two
   Tournaments the best place is the large one; equal places take the one with more entrants. Without a place (a
   Tournament that ended by hand before its last part) the card says how far she went, and with neither it is left out.
-- **How far she went:** the furthest bracket round she fought in, by its usual name; else "In the Pools" or "In the Swiss
+- **How far she went:** the furthest bracket round she fought in, counted from the end of the bracket (1930), by its usual name; else "In the Pools" or "In the Swiss
   rounds".
 - **Best win of a team:** the team's bout, by the same rule, among those the member fought. The other team is not
   named.
-- **The line of the score** is drawn by `buildBoutFlow`. The bout's rows come with the answer, with the two sides named
-  "hers" and "other" in place of their ids. It is left out when the bout has several rounds or duels (its card shows the
+- **The line of the score** is drawn by `buildBoutFlow`. The bout's rows come with the answer, with her side always
+  red and no id of either. It is left out when the bout has several rounds or duels (its card shows the
   rounds or duels won), and when its last point is not the printed score (a result put by hand).
 - **The table** is the system role `arbitre_table`. Every other role, one the organiser made included, is "refereed".
 - **A disqualified Fighter** (1925): the places card leaves that Tournament out, with how far that person went in it. The
@@ -185,8 +187,8 @@ true. So a Fighter who also refereed has her refereeing, and loses the last card
 
 - **`GET me/events/:eventId/recap`**, for the signed-in person only: `{ ready: false }`, or `{ ready: true, event, person,
 cards }`. A card is its kind and its values (numbers, names, instants, codes), never a finished sentence: the words are
-  the page's, in her language. It has the bar of `me/events` (`resolveReader`, `visibleTournaments`): an Event or a
-  Tournament hidden from her is left out. An Event she has no tie to answers like an unknown one, 404.
+  the page's, in her language. Only what the public can see counts: a Tournament, a
+  Workshop or an Event that is a draft, and a test Event, are left out, for an organiser too. An Event she has no tie to answers like an unknown one, 404.
 - **`GET me/events` says, for each Event, whether a recap is ready**, for the tab and the banner. This is the cheap
   question ("did she do something, and is it over?"), asked for all her Events together and with no ranking read.
 - **One module, `modules/recap/`**, with one owner for that cheap question. The tab, the recap and the message ask it,
@@ -194,8 +196,8 @@ cards }`. A card is its kind and its values (numbers, names, instants, codes), n
 - **The kept rankings** move out of `PresentationNumbersService` to a keeper in `TournamentPlacementModule`, which both
   use (nothing may import the presentation's module). It holds what 1921 says, in the memory of the one API process; the
   worker sends the message with no ranking.
-- **No cycle:** `MeModule` may import the recap's module, never the other way. The reads of what a person may see are
-  private in `MeEventsService` today, and move to a leaf that both use.
+- **No cycle:** `MeModule` imports the leaf that holds the cheap question, never the recap's own module. No read of
+  `MeEventsService` moves.
 - Nothing is written, and no table is added.
 
 ### The page
@@ -214,7 +216,7 @@ cards }`. A card is its kind and its values (numbers, names, instants, codes), n
 
 ### The drawing
 
-- One module draws a card on a canvas of 1080 × 1350: `drawCard(ctx, card, words, inks)`. It knows no React and no network.
+- One module draws a card on a canvas of 1080 × 1350: `drawCard(ctx, face, inks, fonts, portrait)`. It knows no React and no network.
 - **The inks come from the tokens** (`accent`, `foreground`, `background`, `gold`), read from the root of the page and not from the
   personal space, whose accent is blue. The order is fixed: red, red, paper, ink, red; a medal is gold.
 - **The fonts are asked for before the first drawing** (`document.fonts.load`, with the text itself, so that the right
@@ -238,12 +240,12 @@ cards }`. A card is its kind and its values (numbers, names, instants, codes), n
   hours let a restarted worker catch up. It sends one notice of a new kind, `recap_ready`, to each account with a recap,
   but to nobody who was disqualified in a Tournament of the Event (1925).
 - Its id names the Event and the account, and a sent notice is remembered for a day, so the three hours never send it twice.
-  A held notice that **failed** is sent again (1928). An organiser who moves the last day after the message causes a second
-  one the day after; that is accepted.
+  A held notice that **failed** is sent again (1928). An organiser who moves the last day after the message may cause a second
+  one; that is accepted.
 - Who gets it is decided as it is queued, the bar of the public Event included: a notice dropped at the moment of sending
   would keep its id for a day.
-- The words follow the two-language rule (ruling 202): « Votre récap de l'Open des Deux Rives est prêt. / Your recap of Open des
-  Deux Rives is ready. » It opens the recap page.
+- The words follow the two-language rule (ruling 202): the title is « Votre récap est prêt / Your recap is ready », and
+  the text « Open des Deux Rives en quelques cartes, à partager. », then the same in English. It opens the recap page.
 - Its switch is a new column of `notification_preferences`, `recap_ready`, true by default (one migration, the number taken
   when it lands). It joins `PREFERENCE_TOGGLE_COLUMNS`, `NotificationsService` and its DTO, the generated API schema and the
   settings page. The export and the erasure read the whole table, so nothing changes there. The new kind joins the lists
@@ -253,15 +255,13 @@ cards }`. A card is its kind and its values (numbers, names, instants, codes), n
 
 Nothing new is stored but the switch. The recap reads what the personal space and the public pages already show her. The
 picture is made on her phone and leaves it by her own hand. A teammate and an instructor are named, as on the public pages;
-an opponent never is. The builder checks whether the privacy policy's list of messages must name the new one; if so, the
-operator approves the sentence.
+an opponent never is. The privacy policy stays as it is (the operator, 2026-12-28).
 
 ### The weight
 
 The public site's words are in every page, and 393 bytes of its budget are left (2026-12-27). So the recap's words are a
-namespace of their own. The recap page loads it in a client module of its own, and wraps **only the cards** in a second
-`I18nProvider` with the page's locale: a nested provider replaces the words above it, so the page's own header stays
-outside. The namespace joins the full dictionary, which the key sweep reads, and not `surfaces/public.ts`. The drawing
+namespace of their own. The recap page loads it in a client module of its own, which makes a translator of these words
+for the cards alone. There is no second `I18nProvider`: a nested one replaces the words above it. The namespace joins the full dictionary, which the key sweep reads, and not `surfaces/public.ts`. The drawing
 code is in that route too. Only the words of the tab, the banner and the switch are shared. If they do not fit, the
 operator is asked before the limit is raised.
 
@@ -300,7 +300,8 @@ happens after the Event, in both languages if the guide has both.
 
 **The picture (browser tests, stubbed API)**
 
-19. Each kind of card is drawn, in English and in French, and is compared with an approved picture.
+19. Each kind of card is drawn, in English and in French: every text stays in its box and apart from the others, and each
+    ground has its own ink. No picture is compared with an approved one.
 20. The picture given to the share window is 1080 × 1350 and is the one on the screen (same bytes).
 21. A name of 60 letters, an Event name of 90 and a club of 60 stay inside their boxes; a Cyrillic name is drawn whole.
 22. With the fonts refused, no picture is made and the page says so.
@@ -340,3 +341,52 @@ Before the merge, the operator sees the cards of an invented Event on the isolat
 - The smallest size of each text, and how the row of cards is built.
 - Where the banner sits when the Overview also shows a warning.
 - The order of the reads.
+
+## Closing notes (2026-12-28)
+
+What the build and its reviews changed, and why. These change what a person sees, and each has a number. The text
+held one of them already, in one line (1931: "its card shows the rounds or duels won"); the plan had left it out.
+
+| #    | Ruling                                                                                                                                                                                             | Commits                  |
+| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
+| 1930 | **How far a bout is, is counted from the end of the bracket**: a semi-final of 8 is further than a quarter-final of 32. It decides the best win, and how far she went.                             | `b6af2ef50`              |
+| 1931 | **A best-of shows the rounds won** on the best win card, as a series shows the duels won, and not the points of its last round.                                                                    | `b71c7487a`              |
+| 1932 | **The teammates are the Slots by number, then the Reserves**, who fight too. The reader is always one of them, last when they have left the team.                                                  | `90a9c8e38`              |
+| 1933 | **A bout whose end was written again adds no time at the piste**: a result put by hand, a bout given up, a bout reopened. It still counts as a bout. A time too short is better than one too long. | `b304eedcf`              |
+| 1934 | **"Was there" (1912) holds for everybody counted on a Workshop card**: Iris ticks 8 of her 14 people by hand, and her card says 8.                                                                 | `b304eedcf`              |
+| 1935 | **The tab can come or go one minute late.** The recap of an Event that ended is kept ten minutes once it is ready, so a correction that takes it away can show ten minutes late.                   | `5fa73852d`, `2179c965a` |
+| 1936 | **A recap of which nothing can be read says "could not load"**, with Try again. It is never shown empty.                                                                                           | `90a9c8e38`              |
+| 1937 | **The small line of the medal card is "In the crew"**: seen alone, the card could be read as a final that she fought. The instructor's card is "Teaching", because "Passed on" also means "died".  | `417bed368`, `86bcaccbd` |
+| 1938 | **The message waits an hour when the email addresses cannot be read.** Queued with no address it would count as sent, and a person with no phone alert would be told nothing.                      | `c4724496b`              |
+| 1939 | **A seat in a team that is out holds nothing back**, unless the person fought for that team: the rule of a withdrawn Registration.                                                                 | `5fa73852d`              |
+| 1940 | **"For the first time on MyClash" looks at individual bouts alone.** A bout of two teams does not say who met whom.                                                                                | `91269312e`, `287531d16` |
+
+**Sentences of this text that were wrong, and were corrected here when it was filed:**
+
+- **Who sees what.** The text gave the recap the bar of `me/events`, where an organiser sees the drafts of the club. Only
+  what the public can see counts, so nobody has a recap of a draft or of a test Event. No read moved out of
+  `MeEventsService`.
+- **No second `I18nProvider`.** The cards take a translator of their own words.
+- **How far she went** had no formula. Round numbers alone put a quarter-final of 32 after a semi-final of 8 (1930).
+- **The teammates** were the Slots alone, and left out a Reserve who fought (1932).
+- **The words of the notice**, which have a title and a text.
+- **A last day that is moved** may cause a second message. It does not always: the queue keeps a sent notice for a day.
+- **Test 19** measures boxes and inks. No picture is compared with an approved one.
+- **The line of the score**: the answer calls her side "red", because `buildBoutFlow` reads the two colours.
+
+**What the text did not say, and the code decides:**
+
+- A result put by hand can give the win to the lower score. Such a win is not the best win: "3–5" is no card to post.
+- A run of wins takes no notice of a bout that somebody gave up. It adds nothing, and does not break the run.
+- An instructor who hides their Workshops is not named, as on the public pages (ruling 132).
+- "Thank you" counts, of a team, the people who hold a numbered Slot now.
+- With two teams, the teammates are those of one team: one she is in now before one she left, then the last she fought for.
+- A team of more than eight shows seven names and how many more there are. The `alt` says them all.
+- A font that is refused is asked for again only by a page that is loaded again, so Try again loads the page.
+- A share window that never answers lets the button go when the page is hidden and seen again.
+- The dates of the cover are "12–13 December 2026": a new long range in `@myclash/time`.
+- The operator allowed a higher weight limit if the shared words did not fit ("yes up to 450KB"). They fit: the limit stays 391 KiB.
+
+**Known and left.** A phone on its side shows little of a card, because the personal space's headers and its bottom bar stay on the screen;
+every tab of the Event has the same. The share window was tried in Chromium alone, with a double: Safari on an iPhone
+was never tried.

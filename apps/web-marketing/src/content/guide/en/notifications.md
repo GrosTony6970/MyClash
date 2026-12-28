@@ -18,24 +18,25 @@ none of them, only what you send by hand.
 
 ## What MyClash sends by itself
 
-| When                                                   | Who                                                                                                | Can they turn it off?                                          |
-| ------------------------------------------------------ | -------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| A bout is placed on the schedule                       | Its two fighters, and the people who follow them: a reminder before the bout (10 minutes at first) | Main switch only                                               |
-| You press **Lock assignments** on the Referees page    | Each referee: their assignment, then a reminder before their first bout                            | **Schedule changes** (the message); main switch (the reminder) |
-| A referee has to fight, and the assignments are locked | The referee taken off, and the one who takes the place                                             | **Schedule changes**                                           |
-| A workshop booking is confirmed                        | The person: a reminder before the session                                                          | Main switch only                                               |
-| A workshop session moves or is cancelled               | Everyone booked, waiting list included                                                             | **Schedule changes** (a move)                                  |
-| A place frees up on a waiting list                     | The person who gets it                                                                             | Main switch only                                               |
-| A tournament is completed                              | All its fighters: the results are out                                                              | **Results published**                                          |
-| A Swiss round is paired                                | Its fighters                                                                                       | **Swiss round paired**                                         |
-| A Standard event is published for the first time       | The people who follow your organisation                                                            | **New events from organisers you follow**                      |
+| When                                                   | Who                                                                                                                                                                                                  | Can they turn it off?                                          |
+| ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| A bout is placed on the schedule                       | Its two fighters, and the people who follow them: a reminder before the bout (10 minutes at first)                                                                                                   | Main switch only                                               |
+| You press **Lock assignments** on the Referees page    | Each referee: their assignment, then a reminder before their first bout                                                                                                                              | **Schedule changes** (the message); main switch (the reminder) |
+| A referee has to fight, and the assignments are locked | The referee taken off, and the one who takes the place                                                                                                                                               | **Schedule changes**                                           |
+| A workshop booking is confirmed                        | The person: a reminder before the session                                                                                                                                                            | Main switch only                                               |
+| A workshop session moves or is cancelled               | Everyone booked, waiting list included                                                                                                                                                               | **Schedule changes** (a move)                                  |
+| A place frees up on a waiting list                     | The person who gets it                                                                                                                                                                               | Main switch only                                               |
+| A tournament is completed                              | All its fighters: the results are out                                                                                                                                                                | **Results published**                                          |
+| A Swiss round is paired                                | Its fighters                                                                                                                                                                                         | **Swiss round paired**                                         |
+| A Standard event is published for the first time       | The people who follow your organisation                                                                                                                                                              | **New events from organisers you follow**                      |
+| The morning after a Standard event                     | Everyone with an account who fought, refereed, or followed or taught a workshop there, except a fighter who was disqualified: their recap is ready (see [For your fighters](/en/guide/for-fighters)) | **Your recap**                                                 |
 
 Since a tournament completes by itself when its bracket has a champion, or when its event completes
 (see [What MyClash does by itself](/en/guide/automation)), the results notice goes out on its own.
 
 **At a Draft event, nothing is sent.** **At a Test event**, bout
-reminders, referee messages and waiting-list places are sent; results and workshop changes are
-not.
+reminders, referee messages and waiting-list places are sent; results, recaps and workshop changes
+are not.
 
 ## What you send by hand
 

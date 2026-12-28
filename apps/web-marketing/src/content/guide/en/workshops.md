@@ -72,7 +72,9 @@ event.
 - **Promote:** gives a place to someone on the waitlist. In a full session, MyClash asks before it
   adds a place.
 - **Remove:** deletes the booking. The person can book again.
-- **Present:** a tick for the people who came. It changes nothing else.
+- **Present:** a tick for the people who came. It never changes a booking. Once you tick one person
+  in a session, only the people with a tick find that session in their recap (see
+  [For your fighters](/en/guide/for-fighters)).
 - **Message the people booked:** writes to everyone booked.
 
 ![A session's roster: three places taken and one person on the waitlist](../../../assets/guide/23-workshop-roster.png)

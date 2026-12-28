@@ -60,6 +60,7 @@ ugly, but cheaper than renumbering. Append new sections at the end instead.
 - [27. Event Photos](#27-event-photos)
 - [28. MCP connector](#28-mcp-connector)
 - [29. The presentation on the big screen](#29-the-presentation-on-the-big-screen)
+- [30. The recap of an Event](#30-the-recap-of-an-event)
 
 ---
 
@@ -373,22 +374,22 @@ Chromium.
 
 ### 4.1 Service responsibilities
 
-| Service             | Responsibility                                                                                                                                                                                                                                                                                                                                                                             |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `web-public`        | Public/Spectator + Competitor PWA. SSR public pages (`/e/[eventSlug]/...`).                                                                                                                                                                                                                                                                                                                |
-| `web-staff`         | Scorekeeper PWA. Heavily client-side, IndexedDB-backed.                                                                                                                                                                                                                                                                                                                                    |
-| `web-admin`         | Organizer Admin + Super Admin SPA-like experience.                                                                                                                                                                                                                                                                                                                                         |
-| `web-marketing`     | Astro, prerendered and served by Caddy — `myclash.fr` apex landing page.                                                                                                                                                                                                                                                                                                                   |
-| `api`               | NestJS — domain logic, REST, BullMQ producer.                                                                                                                                                                                                                                                                                                                                              |
-| `worker`            | The api image started with `--worker`: every BullMQ consumer (the ten queues: notifications, HEMA Ratings sync, Event status ticker, Event archive, data quality, TLS and runtime-health monitors, data retention, photo clean-up, spar-request expiry) and two scans: the auto-lock, and the names that entered a bout. Serves `/health` alone, on 127.0.0.1. The `api` runs no consumer. |
-| `db`                | Postgres 17 from the Supabase image (`supabase/postgres:17.12.0.012`), with the Supabase init scripts.                                                                                                                                                                                                                                                                                     |
-| `redis`             | Redis 8 — cache + BullMQ queue + pub/sub. 512 MB max, appendonly.                                                                                                                                                                                                                                                                                                                          |
-| `supabase-auth`     | GoTrue — password, email magic link and Google OAuth, JWT-based session.                                                                                                                                                                                                                                                                                                                   |
-| `supabase-realtime` | Phoenix Channels broadcasting Postgres row changes to subscribers.                                                                                                                                                                                                                                                                                                                         |
-| `supabase-storage`  | S3-compatible object storage for fighter photos, Event assets and Workshop pictures. Event photos are not here: they have their own bucket (§27).                                                                                                                                                                                                                                          |
-| `supabase-rest`     | PostgREST over the public schema, served at `/rest/v1`.                                                                                                                                                                                                                                                                                                                                    |
-| `traefik`           | Reverse proxy + TLS termination (Let's Encrypt). Routes by hostname to every public-facing service.                                                                                                                                                                                                                                                                                        |
-| `ops-runner`        | Bearer-authed sidecar with `/var/run/docker.sock` mounted. Backups, restore, container lifecycle. See §17.4.                                                                                                                                                                                                                                                                               |
+| Service             | Responsibility                                                                                                                                                                                                                                                                                                                                                                                                |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `web-public`        | Public/Spectator + Competitor PWA. SSR public pages (`/e/[eventSlug]/...`).                                                                                                                                                                                                                                                                                                                                   |
+| `web-staff`         | Scorekeeper PWA. Heavily client-side, IndexedDB-backed.                                                                                                                                                                                                                                                                                                                                                       |
+| `web-admin`         | Organizer Admin + Super Admin SPA-like experience.                                                                                                                                                                                                                                                                                                                                                            |
+| `web-marketing`     | Astro, prerendered and served by Caddy — `myclash.fr` apex landing page.                                                                                                                                                                                                                                                                                                                                      |
+| `api`               | NestJS — domain logic, REST, BullMQ producer.                                                                                                                                                                                                                                                                                                                                                                 |
+| `worker`            | The api image started with `--worker`: every BullMQ consumer (the eleven queues: notifications, HEMA Ratings sync, Event status ticker, Event archive, data quality, TLS and runtime-health monitors, data retention, photo clean-up, spar-request expiry, recap messages) and two scans: the auto-lock, and the names that entered a bout. Serves `/health` alone, on 127.0.0.1. The `api` runs no consumer. |
+| `db`                | Postgres 17 from the Supabase image (`supabase/postgres:17.12.0.012`), with the Supabase init scripts.                                                                                                                                                                                                                                                                                                        |
+| `redis`             | Redis 8 — cache + BullMQ queue + pub/sub. 512 MB max, appendonly.                                                                                                                                                                                                                                                                                                                                             |
+| `supabase-auth`     | GoTrue — password, email magic link and Google OAuth, JWT-based session.                                                                                                                                                                                                                                                                                                                                      |
+| `supabase-realtime` | Phoenix Channels broadcasting Postgres row changes to subscribers.                                                                                                                                                                                                                                                                                                                                            |
+| `supabase-storage`  | S3-compatible object storage for fighter photos, Event assets and Workshop pictures. Event photos are not here: they have their own bucket (§27).                                                                                                                                                                                                                                                             |
+| `supabase-rest`     | PostgREST over the public schema, served at `/rest/v1`.                                                                                                                                                                                                                                                                                                                                                       |
+| `traefik`           | Reverse proxy + TLS termination (Let's Encrypt). Routes by hostname to every public-facing service.                                                                                                                                                                                                                                                                                                           |
+| `ops-runner`        | Bearer-authed sidecar with `/var/run/docker.sock` mounted. Backups, restore, container lifecycle. See §17.4.                                                                                                                                                                                                                                                                                                  |
 
 **The worker's own rules.** Its night jobs run on UTC (`workers/cron-zone.ts` `utcCron`, ruling
 829). The system page's queue tile counts each queue's consumers; a queue read at 0 is read again
@@ -5069,7 +5070,7 @@ A Match's time for conflict detection is its planned window, `[scheduled_at, sch
 - Check-in per session (rulings 539-549, migration 0259). A booking carries `checked_in_at` and
   `check_in_source` (`desk` | `hand` | null; one CHECK: a desk tick always has a time, `hand`
   without one is a tick cleared by hand). Information only: a tick never changes a booking, and a
-  seat is enough to rate (539). A seat or a waiting-list place can be ticked, a refusal cannot
+  seat is enough to rate (539). The recap of an Event reads from it who was there (§30.1). A seat or a waiting-list place can be ticked, a refusal cannot
   (541). The instructor or a `workshop_lead` ticks from either roster through
   `PUT workshop-sessions/:id/enrollments/:personId/check-in` (`{ present }`); a cancelled session
   takes none (526). The one writer is `apps/api/src/modules/workshops/workshop-check-in.ts`.
@@ -5125,6 +5126,7 @@ Web Push (VAPID), no native app. Users opt in from their profile screen. Prefere
 | Promoted from waitlist to confirmed   | immediate         | main only  |
 | Final results published               | immediate         | yes        |
 | Next Swiss round paired               | immediate         | yes        |
+| Your recap of an Event is ready       | 09:00, day after  | yes        |
 | New Event of a followed organiser     | immediate         | yes        |
 | Organizer or instructor broadcast     | immediate         | push only  |
 | A fighter asks you for a spar         | immediate         | yes        |
@@ -8102,7 +8104,7 @@ The production stack is defined in [`infra/docker-compose.prod.yml`](../infra/do
 | `supabase-meta`     | `myclash-supabase-meta`     | `supabase/postgres-meta:v1.1.1`            | Schema/DDL API for Studio. **Unrouted**, on `myclash-dbadmin` only: nothing routes to it and only `supabase-studio` uses it.               |
 | `supabase-studio`   | `myclash-supabase-studio`   | `supabase/studio`                          | Operator DB console at `studio.${DOMAIN}`. Bypasses RLS — see §17.5.                                                                       |
 | `api`               | `myclash-api`               | Built from `apps/api/Dockerfile`           | NestJS REST on internal port 4000. Starts after `db`, `redis`; no database URL (§17.7).                                                    |
-| `worker`            | `myclash-worker`            | Same as `api`, started with `--worker`     | Every BullMQ consumer (the ten queues of the `worker` row above) and the two scans; `/health` alone, on 127.0.0.1.                         |
+| `worker`            | `myclash-worker`            | Same as `api`, started with `--worker`     | Every BullMQ consumer (the eleven queues of the `worker` row above) and the two scans; `/health` alone, on 127.0.0.1.                      |
 | `web-admin`         | `myclash-web-admin`         | Built from `apps/web-admin/Dockerfile`     | Next.js 16 on internal port 3000. Routed at `admin.${DOMAIN}`.                                                                             |
 | `web-public`        | `myclash-web-public`        | Built from `apps/web-public/Dockerfile`    | Next.js 16 on internal port 3000. Routed at `app.${DOMAIN}`.                                                                               |
 | `web-staff`         | `myclash-web-staff`         | Built from `apps/web-staff/Dockerfile`     | Next.js 16 on internal port 3000. Routed at `staff.${DOMAIN}`.                                                                             |
@@ -8323,7 +8325,7 @@ myclash/
 │   │   ├── src/
 │   │   │   ├── common/               # cross-cutting: auth guards, event-authz,
 │   │   │   │                         #   event-readonly, testing doubles
-│   │   │   ├── modules/              # 54 feature modules — `ls apps/api/src/modules`
+│   │   │   ├── modules/              # 64 feature modules — `ls apps/api/src/modules`
 │   │   │   ├── workers/
 │   │   │   └── main.ts
 │   │   └── test/
@@ -10816,13 +10818,14 @@ no switch. Reserves are left out.
 **What is kept in memory** (`PresentationNumbersService`). The reads are many and the route has no login: ranking
 one Tournament is some 50 reads, and a career ranks each Tournament of a Fighter.
 
-| Kept                                          | For        | Effect                                                                                  |
-| --------------------------------------------- | ---------- | --------------------------------------------------------------------------------------- |
-| Each part of an answer, by what it is about   | 15 seconds | All the TVs of a hall share one read. A corrected side is another key                   |
-| The final ranking of a **decided** Tournament | 10 minutes | A corrected old result can show 10 minutes late; one that is not decided is asked again |
-| The HEMA Ratings rank, by number and weapon   | 10 minutes | The list is new once a night                                                            |
+| Kept                                                                              | For        | Effect                                                                                  |
+| --------------------------------------------------------------------------------- | ---------- | --------------------------------------------------------------------------------------- |
+| Each part of an answer, by what it is about                                       | 15 seconds | All the TVs of a hall share one read. A corrected side is another key                   |
+| The final ranking of a **decided** Tournament, by `KeptPlacementsService` (§30.5) | 10 minutes | A corrected old result can show 10 minutes late; one that is not decided is asked again |
+| The HEMA Ratings rank, by number and weapon                                       | 10 minutes | The list is new once a night                                                            |
 
-Only the big screen reads these copies: the profile and the Leagues ask the ranking itself. The bout, the names, the
+Only the big screen reads these copies, but for the final rankings: `KeptPlacementsService` keeps those for the big screen and
+for the recap of an Event (§30.5). The profile and the Leagues ask the ranking itself. The bout, the names, the
 members of a team and the text are read each time, so a last change shows. "Can the public open this profile?" is one of the 15-second parts, and is in
 nothing that is kept for longer. A read that fails is not kept.
 
@@ -10897,6 +10900,218 @@ One line of 80 characters at most, shown on the Fighter's own step (rulings 1825
   the audit log. "Not me?" in the personal space, which unlinks the account, clears the profile's text. A merge keeps the
   text of the profile that stays, or takes the other's when it has none. The Event archive carries the setting and
   the organiser's texts, so a restored Event shows what it showed. The privacy policy names the text.
+
+---
+
+## 30. The recap of an Event
+
+When a person's part of an Event is over, their personal space shows a recap of it: a cover and up to four more cards. The
+phone draws each card as a picture, and the person can share it. On the morning after a standard Event one message says that
+the recap is ready. Rulings 1900 to 1940; design: `docs/superpowers/archive/specs/2026-12-28-my-event-recap-design.md`. Code:
+`apps/api/src/modules/recap`, `apps/api/src/workers/recap-ready.worker.ts`, `packages/types/src/recap.ts`, and in
+`apps/web-public` the folders `src/lib/recap` and `src/components/me/recap`. Migration `0361`. It is not the recap of a
+Tournament that the AI writes (§26): no AI has a part in it.
+
+### 30.1 What counts, and when it is over
+
+**Only what the public can see counts**: a public Event (`isPublicEvent`), a public Tournament of it
+(`isPublicTournamentEmbed`), a public Workshop of it (`isWorkshopNews`). So nobody has a recap of a draft or of a test Event,
+an organiser included. A person needs an account: the Event's Person or the profile is found by who claimed it.
+
+`partOf` (`recap-parts.ts`) says what the person did. One of these four is enough for a recap:
+
+| Did      | What it takes                                                                                |
+| -------- | -------------------------------------------------------------------------------------------- |
+| fought   | A completed Match, their own or one they fought for a Team (`boutsFoughtBy`)                 |
+| refereed | A completed Match on which they had a duty, on the piste or at the table (`refereesOfBouts`) |
+| followed | A confirmed seat in a Workshop session that was not cancelled, and they were there           |
+| taught   | Their profile is an instructor of a Workshop that has a session which was not cancelled      |
+
+- A Match that somebody gave up before its Start was not fought (`wasFought`, ruling 1740).
+- **"Was there"** (`wasThere`, rulings 1912, 1934). Once an instructor or an organiser ticked somebody by hand in a session,
+  only the people with a tick were there. The ticks of the arrival desk alone take nobody away. The same rule counts the other
+  people of a Workshop card.
+
+**Over** (ruling 1911). A completed or archived Event is over for everybody. Else all of these must be true:
+
+| What they have                                                                                   | It is over when                                                  |
+| ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------- |
+| A Registration that is registered or checked in, or one with a fought Match, whatever its status | Its Tournament is completed                                      |
+| A seat in a Team that is still in, or a Match fought for a Team (ruling 1939)                    | Its Tournament is completed                                      |
+| A duty on a Match                                                                                | The Match is completed or voided, or its Tournament is completed |
+| A confirmed seat in a Workshop session, or a session they teach                                  | The session has ended, or it was cancelled                       |
+
+A place on a waiting list holds nothing back. A session with no end time ends after the length of its Workshop, and with
+neither it ends when the Event closes, at 06:00 after its last day.
+
+**Ready** is "over, and did something" (`isReady`). Nothing remembers it, so a recap can go away and come back: a person who
+books a later Workshop loses the tab until that Workshop has ended (ruling 1927).
+
+### 30.2 One owner of the question, and its memory
+
+`RecapPartsService` is the one owner of "what did this person do, and is it over?". The tab, the recap and the message ask it,
+so the message opens no empty page. It reads no ranking. Its module, `RecapPartsModule`, imports the database client alone:
+`MeModule`, `WorkersModule` and `RecapModule` import it. Nothing imports `RecapModule` but `AppModule`, so no module cycle can close there.
+
+`GET me/events` says `recapReady` for each Event. Every page of the personal space reads that list, so the answers are kept in the
+memory of the API process, by account and Event (`partsOfUser`):
+
+| Event                                         | Kept       | Effect                                                           |
+| --------------------------------------------- | ---------- | ---------------------------------------------------------------- |
+| Completed or archived, and the recap is ready | 10 minutes | A correction that takes the recap away can show ten minutes late |
+| Every other one                               | 1 minute   | The tab can come or go one minute late (ruling 1935)             |
+
+- An Event that ends is read at once: its status is a part of the key.
+- Only an Event whose first day has come is asked.
+- While a Tournament still holds the person back, their duties and Workshops are not read.
+- When a read fails, the fault is reported and every Event of that answer says `recapReady: false`. A missing tab is better than
+  an empty personal space.
+
+The recap and the message use `partsOf`, which keeps nothing.
+
+### 30.3 The route and its answers
+
+`GET me/events/:eventId/recap` answers the signed-in person's own recap. No route answers another person's.
+
+| Answer                                       | When                                                                                                         |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| 401                                          | Nobody is signed in                                                                                          |
+| 404                                          | An unknown Event, one the public cannot see, or one the person has no tie to: the three cannot be told apart |
+| `{ ready: false }`                           | Their part is not over, or they did nothing there                                                            |
+| `{ ready: true, event, person, did, cards }` | One to four cards. The page makes the cover from the other three parts                                       |
+| 5xx                                          | The parts, the Matches they fought or a final ranking could not be read, or no card is left (ruling 1936)    |
+
+A card is its kind and its values, never a sentence: the words are the page's, in the reader's language
+(`@myclash/types/recap`). It is made at each ask.
+
+**A part that cannot be read is left out and reported** (`orLeftOut`, ruling 1922), never guessed: the line of a score, the points,
+the people met, the teammates, the crew's cards, the Workshops' cards. The places are the exception, because a recap without them
+would look like a wrong one. Every deed has a card, so an empty list means that the reads failed: the route answers a
+fault, and the page offers Try again.
+
+### 30.4 The cards and their owners
+
+`pickCards` takes the first four that are true, in this order. A person's own entries and their Teams are compared together for
+the places and the best win.
+
+| Order | Card (`kind`)            | Its owner and its rules                                                                                                                                                                                 |
+| ----- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1     | `places`                 | The final ranking (§30.5), of each Tournament where they fought. The smallest place first; of two equal ones, the one among more entrants. With no place, how far they went                             |
+| 2     | `bestWin`                | `boutOutcomes`. The win of the furthest bracket round; with none in a bracket, the largest margin; of two equal ones, the later                                                                         |
+| 3     | `crew`                   | `refereesOfBouts`. The role `arbitre_table` is the table; every other role, and a duty with none, is the piste. A Match counts once                                                                     |
+| 4     | `taught`                 | The titles, and how many people were there                                                                                                                                                              |
+| 5     | `workshops`              | The titles with their instructors. One who hides their Workshops is not named, as on the public pages (ruling 132)                                                                                      |
+| 6     | `teammates`              | `teamRostersOf`: the Slots by number, then the Reserves. The reader is always there, last when they left the Team (ruling 1932). With two Teams: one they are in now, then the one they fought for last |
+| 7     | `winsInARow` or `points` | Three wins in a row or more; else the points they scored, priced by `exchangeDeltas`. Their own entries only                                                                                            |
+| 8     | `peopleMet`              | How many opponents, how many for the first time on MyClash, and up to three Clubs. Their own entries only                                                                                               |
+| 9     | `timeAtPiste`            | From the Start to the end of each Match, overlaps counted once. Under 30 minutes in all there is no card                                                                                                |
+| 10    | `medalBouts`             | `medalBoutOf`: the finals and the Matches for third place where they were in the crew                                                                                                                   |
+| 11    | `thankYou`               | The Fighters of the crew's Matches, each once; of a Team, those who hold a numbered Slot now                                                                                                            |
+| 12    | `practice`               | The planned length of the sessions they followed, and how many other people were there                                                                                                                  |
+
+- **How far** is `boutDepth` (`@myclash/types/presentation`), counted from the END of the bracket (ruling 1930): a semi-final of 8 is
+  further than a quarter-final of 32. The final is above all, then the Match for third place. A Pool or a Swiss round is
+  under every bracket round.
+- **The best win** is never one where somebody gave up or was put out (`GIVEN_UP_REASONS`). Its number must be the larger one: a result
+  put by hand can give the win to the lower score. A best-of shows the rounds won, and a series the duels won
+  (ruling 1931); such a Match has no line.
+- **The line of the score** is `buildBoutFlow`'s. The server sends the Exchanges already priced, with the reader always red. The page draws the
+  line only when it ends on the printed score.
+- **A run of wins** takes no notice of a Match that somebody gave up: it adds nothing, and does not break the run. **The fastest hit** is
+  said up to ten seconds, and only of a Match whose Exchanges hold different clock times.
+- **"For the first time"** (rulings 1917, 1940) looks at the public Events that began before this one, and at individual Matches alone: a Match of two
+  Teams does not say who met whom. It is left out when the reader or one opponent has no profile.
+- **The time at the piste** leaves out a Match of more than two hours, one whose result a forfeit record holds (a result put by hand is one), and one
+  that was put back in play (ruling 1933): their end may have been written long after the fight. They still count as Matches.
+- **A disqualified Fighter**, or a member of a disqualified Team, has no place of that Tournament, and its ranking is not read
+  (rulings 1925, 1929). What they did elsewhere keeps its cards.
+
+### 30.5 The kept rankings
+
+`KeptPlacementsService` (`apps/api/src/modules/tournament-placement`) keeps a final ranking ten minutes in the memory of the API process, 500 at
+most (ruling 1921). On Monday morning everybody opens the recap at once, and one ranking is some 50 reads. The recap and the big
+screen (§29.3) read these copies; the profile, the Leagues and the statistics ask `TournamentPlacementService` itself.
+
+- The caller says whether the Tournament is over: it is completed, or its Event is. Then a ranking that was never decided is
+  kept too. The big screen says "not over", so it keeps a decided ranking alone.
+- That word is in the key, so the big screen never reads an undecided ranking that a recap had kept.
+- A ranking that fails is not kept. A corrected result can show ten minutes late.
+
+### 30.6 The picture
+
+The phone draws it (ruling 1905): no server work, no library, no public address. Five files of `apps/web-public/src/lib/recap`, in the
+order in which they work:
+
+| File              | Job                                                                              |
+| ----------------- | -------------------------------------------------------------------------------- |
+| `card-words.ts`   | Values to words, for each kind of card                                           |
+| `card-face.ts`    | The cover, the ground of each card, its foot, and an `alt` that holds every word |
+| `text-box.ts`     | A text in its box: it shrinks, then takes two lines, then ends with "…"          |
+| `draw-card.ts`    | One card on a canvas of 1080 × 1350, from its foot up. No React, no network      |
+| `card-picture.ts` | The fonts, the photo, the canvas; one PNG file for each card                     |
+
+- **The grounds** are red, red, paper, ink, red, and a medal is gold (`DESIGN.md`, "Do's and Don'ts"). The colours are the tokens of the
+  root of the page, not those of the personal space, whose accent is blue.
+- **The fonts come first.** Without them in five seconds, or when one is refused, there is no picture and the page says so.
+  Try again then loads the page again, because a browser does not ask twice for a font file that it was refused. A letter that Fraunces lacks is
+  drawn in Geist, or in the phone's own font.
+- **The photo** is asked for with `crossOrigin`. With none, or when it does not come in five seconds or its site refuses, the
+  initials stand in the circle and the picture is still made.
+- **A Team of more than eight** shows seven names and how many more there are. The reader is always one of the seven.
+- **The tests** measure the boxes of the text and the contrast of the inks (`draw-card.test.ts`, `card-inks.test.ts`), and
+  `tests/a11y/recap-drawing.spec.ts` draws in Chromium. No picture is compared with an approved one.
+
+### 30.7 The page, and sharing
+
+- **`/me/events/[eventSlug]/recap`** is a tab after Overview while `recapReady` is true (`hubTabs`). The Overview then starts with a banner that leads
+  to it. A recap that went away meanwhile leads back to the Overview.
+- **The picture on the screen is the file that is sent**, byte for byte. One button acts on the card in view: the one that was in view when the
+  finger came down, though the row still moves.
+- **"Share" opens the phone's own window** with the picture alone, with no address beside it (ruling 1919). Where a browser cannot share a file the
+  button is "Save the picture". A closed window is no fault. A window that fails saves the picture, and the button says so
+  (`share-picture.ts`).
+- **A failure is said**, of the read and of the drawing, with Try again. The phone keeps no copy of a recap: with no network the page
+  is one of the "online" group (§2.1).
+
+### 30.8 The message
+
+`RecapReadyWorker` (queue `recap-ready`) runs each hour, at five minutes past.
+
+| Question  | Rule                                                                                                                            |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| When      | From 09:00 until 12:00 on the Event's own clock, the day after its last day (ruling 1906). The last day decides, not the status |
+| Which     | A standard, public Event (ruling 1913). A club night, a draft and a test Event send none                                        |
+| Who       | Each account with a recap that is ready, but nobody who was disqualified at the Event (ruling 1925)                             |
+| What      | "Your recap is ready", with the name of the Event, in both languages (ruling 202). It opens the recap                           |
+| Switch    | "Your recap", `notification_preferences.recap_ready`, on by default (ruling 1914)                                               |
+| How often | Once. The queue keeps a sent notice for a day, under the Event and the account                                                  |
+
+- **The three hours** let a worker that was down catch up. One that starts after the last run of the three tells nobody.
+- **A notice that failed is sent again** by the next run (`retryFailed` of `sendImmediate`, ruling 1928). Every other kind of notice keeps its rule.
+- **The email addresses must be read** (`accountEmailsOrFault`, ruling 1938). A notice queued with no address would count as sent, so when
+  that read fails nobody of the Event is told, and the next hour tells everybody.
+- **Who is told is decided as the notice is queued**, and not again as it is sent: a notice dropped then would keep its place for a day.
+- **Two cases accepted.** An organiser who moves the last day after the message may cause a second one. Two runs that overlap may
+  send a failed notice twice.
+
+### 30.9 What is never told, and personal data
+
+- **No name and no id of an opponent, nor of the other Team,** is in the answer (rulings 1902, 1917). Clubs are named, with how many people. The tests
+  search the whole answer.
+- **No card says** a defeat, a double, a penalty card, a forfeit, a protest, a HEMA Ratings number or an email (ruling 1918).
+- **The place is always said**, the last one too (ruling 1904).
+- **Nothing is stored but the switch.** "Download my data" carries it, and an erasure deletes its row, as for every other
+  notification preference. The two services take the whole row, so they name no new column.
+- **The named people** are the reader, their teammates and their instructors. The picture is made on the phone, and leaves it by the
+  person's own hand. The privacy policy did not change (the operator, 2026-12-28).
+
+### 30.10 The weight
+
+The words of the cards are a namespace of their own, `recap`. It is in the full dictionary, which the key sweep reads, and not in
+`packages/i18n/src/surfaces/public.ts`, whose words every page of the public app loads. The recap's route imports the two languages by itself
+and makes a translator of them for the cards alone, so there is no second `I18nProvider`. Every page carries four texts more: the
+tab, the two sentences of the banner, and the switch. The budget did not move. `absent`, in `scripts/check-bundle-budgets.mjs`, turns
+`pnpm perf:bundle` red when a sentence of the cards is in what every page loads.
 
 ---
 

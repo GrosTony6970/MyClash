@@ -66,6 +66,25 @@ reminder before a bout, a refereeing duty or a workshop, **Schedule changes**, *
 published**, and more. They arrive as phone notifications, or by email if you have not enabled
 them.
 
+## Your recap
+
+After the event, MyClash makes you a recap: up to five cards about what you did there. It is for
+everyone who fought, alone or in a team, refereed on the piste or at the table, or followed or
+taught a workshop. You find your place, your best win and the people you met, or your bouts as a
+referee, or your workshops. It never names an opponent.
+
+It needs an account. In your space, open the event. When your last tournament, your last duty and
+your last workshop are over, there is a **Recap** tab, and **Your weekend in cards** at the top of
+the page leads to it (**Your day in cards** for an event of one day).
+
+- Swipe from one card to the next.
+- Tap **Share** to send the card you see: your phone's own window opens with the picture. If your
+  browser cannot share a picture, the button is **Save the picture**.
+- Only you can open your recap. Others see only the pictures you send.
+
+The morning after a Standard event, one notification tells you that your recap is ready. To stop
+it, turn off **Your recap** in your settings.
+
 ## Your text for the big screen
 
 Before a final, the referee can present you on the hall's screen, with your photo, your club and one

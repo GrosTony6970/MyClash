@@ -69,7 +69,7 @@ l'arme, l'étape, puis le combat.
 Dans l'application publique, chacun voit les pages de l'événement : les combats en direct, le
 planning, les poules, les tableaux et les résultats. Un combattant qui a un compte a aussi un
 espace personnel : ses combats, les ateliers qu'il a rejoints, les personnes et les clubs qu'il
-suit.
+suit, et le récap de chaque événement.
 
 ## Qui voit quoi
 

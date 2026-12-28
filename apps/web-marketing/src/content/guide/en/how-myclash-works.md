@@ -66,7 +66,7 @@ stage, then the bout.
 
 In the public app, people see the event pages: the live bouts, the schedule, the pools, the
 brackets and the results. A fighter with an account also has a personal space: their bouts, the
-workshops they joined, the people and clubs they follow.
+workshops they joined, the people and clubs they follow, and the recap of each event.
 
 ## Who sees what
 

@@ -28,6 +28,7 @@ vous laisse toujours.
 | Rappeler aux combattants, arbitres et abonnés leur combat, leur arbitrage ou leur atelier                                   | Avant qu'il commence                                                                                     |
 | Donner aux combattants leur appariement suisse                                                                              | Quand une ronde est appariée                                                                             |
 | Prévenir vos abonnés d'un nouvel événement                                                                                  | La première fois que vous publiez un événement Standard                                                  |
+| Dire à chaque personne qui a participé que son récap est prêt                                                               | À partir de 9 h, le lendemain du dernier jour d'un événement Standard                                    |
 | Recalculer les classements des ligues                                                                                       | Quand l'événement est terminé, ou qu'une touche ou un carton d'un événement fini est corrigé             |
 
 Le calcul automatique des arbitres ne choisit jamais quelqu'un sur qui une règle alerte. Il laisse

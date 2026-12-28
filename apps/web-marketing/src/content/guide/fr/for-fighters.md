@@ -68,6 +68,27 @@ voulez : un rappel avant un combat, un arbitrage ou un atelier, **Changements d'
 **Résultats publiés**, et d'autres. Elles arrivent en notifications sur le téléphone, ou par
 e-mail si vous ne les avez pas activées.
 
+## Votre récap
+
+Après l'événement, MyClash vous prépare un récap : jusqu'à cinq cartes sur ce que vous y avez fait.
+Il s'adresse à toute personne qui a combattu, seule ou en équipe, arbitré sur la lice ou à la table,
+ou suivi ou animé un atelier. Vous y trouvez votre place, votre plus belle victoire et les
+personnes rencontrées, ou vos combats arbitrés, ou vos ateliers. Il ne nomme jamais un adversaire.
+
+Il demande un compte. Dans votre espace, ouvrez l'événement. Quand votre dernier tournoi, votre
+dernier arbitrage et votre dernier atelier sont finis, il y a un onglet **Récap**, et **Votre
+week-end en cartes**, en haut de la page, y mène (**Votre journée en cartes** pour un événement
+d'un jour).
+
+- Faites glisser d'une carte à l'autre.
+- Touchez **Partager** pour envoyer la carte affichée : la fenêtre de partage du téléphone s'ouvre
+  avec l'image. Si votre navigateur ne sait pas partager une image, le bouton est **Enregistrer
+  l’image**.
+- Vous seul pouvez ouvrir votre récap. Les autres ne voient que les images que vous envoyez.
+
+Le lendemain matin d'un événement Standard, une notification vous dit que votre récap est prêt.
+Pour ne pas la recevoir, désactivez **Votre récap** dans vos réglages.
+
 ## Votre texte pour le grand écran
 
 Avant une finale, l'arbitre peut vous présenter sur l'écran de la salle, avec votre photo, votre club

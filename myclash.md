@@ -75,6 +75,7 @@ It is designed around three convictions:
 - **With no network**: the pass, "My schedule" and one's own Event page still open, as they were, with their time. They leave the phone at a sign-out.
 - **FightBook**: find a sparring partner. Switch it on, then ask a fighter for a spar from their profile, from the Event people page, or from "Find a partner". Answer requests in an Inbox, keep agreed spars in "My spars", mark "We sparred", send a thank-you with stars, keep a private note, star your favourites, block a fighter, and report a safety problem. At a running Event: say "Free to spar now", post an open call, or log a spar by scanning the other fighter's QR code. A daily limit caps the spars you accept, and a reminder comes 10 minutes before each one.
 - **Photos**: send photos to one of your own Events from your personal space, see their status, and delete them.
+- **The recap of an Event**: once your part is over, up to five cards to share as pictures (your weekend, your place, your best win, your best number, the people you met). A team's Fighter finds the team's place and best win there too. The morning after a standard Event, one message says that it is ready.
 - A public fighter profile, listed in the fighter directory or hidden from it, as you choose.
 - **Medals from HEMA Ratings**: type your HEMA Ratings number on your profile, then ask MyClash to look for your medals on your HEMA Ratings page. You tick the ones to add; nothing is added without you.
 - **Your text for the big screen**: one line of 80 characters on your profile, shown in the hall when you are presented before a bout. It is not on your public profile. An organiser can change it or hide it for their Event.
@@ -88,6 +89,7 @@ It is designed around three convictions:
 
 - Schedule overlaid in My Schedule with role labels.
 - A private referee history in the profile, with the protests faced per Match.
+- **The recap of an Event**, for the piste and the table alike: how many bouts, how long at the piste, the finals, and how many Fighters fought in them. To share as pictures.
 - Not built: confirming or declining an assignment, and on-piste tools. An assignment is the organiser's to lock; the clock and the cards are the scorekeeper's.
 
 ### For workshop attendees
@@ -95,6 +97,7 @@ It is designed around three convictions:
 - Browse catalog by day/category/level/language/instructor/weapon.
 - Enroll; see waitlist position when full; auto-promote when a spot opens.
 - Notifications for cancellations and promotions.
+- **The recap of an Event**: the Workshops you followed or taught, as cards to share.
 
 ### For spectators / accompanists
 
@@ -200,7 +203,7 @@ Three tiers: super admin, platform admin and platform viewer (read only).
 | **Statistics engine**          | Fighter, Tournament and Event statistics computed when read, from the exchanges; mirrors lyonamhe.fr layout.                                                                        |
 | **Realtime layer**             | Supabase Realtime broadcasts row changes to subscribed clients.                                                                                                                     |
 | **Offline outbox**             | IndexedDB queue on the staff app, with idempotent server reconciliation.                                                                                                            |
-| **Notification scheduler**     | BullMQ-driven web push for matches, workshops, schedule changes and FightBook; runs in the worker process.                                                                          |
+| **Notification scheduler**     | BullMQ-driven web push for matches, workshops, schedule changes, FightBook and the recap of an Event; runs in the worker process.                                                   |
 | **Organizer AI assistant**     | Organization-BYOK draft-and-review assistant for tournament setup, pools, brackets, scheduling, and referee assignments.                                                            |
 | **Tournament query assistant** | Organization-BYOK natural-language read-only query surface for tournament stats, lices, pools, brackets, schedule, and referees.                                                    |
 | **AI data-quality assistant**  | Super-admin review queue for duplicate people, referees, clubs, and identity gaps using separate platform BYOK.                                                                     |

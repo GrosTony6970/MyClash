@@ -78,7 +78,9 @@ réserver un atelier publié ou en cours. Le public ne voit aucun atelier en bro
 - **Promouvoir :** donne une place à quelqu'un de la liste d'attente. Dans une séance complète,
   MyClash demande avant d'ajouter une place.
 - **Retirer :** supprime la réservation. La personne peut réserver de nouveau.
-- **Présent :** une coche pour les personnes venues. Elle ne change rien d'autre.
+- **Présent :** une coche pour les personnes venues. Elle ne change jamais une réservation. Dès que
+  vous cochez une personne dans une séance, seules les personnes cochées retrouvent cette séance
+  dans leur récap (voir [Pour vos combattants](/guide/for-fighters)).
 - **Écrire aux inscrits :** écrit à toutes les personnes inscrites.
 
 ![Les inscrits d'une séance : trois places prises et une personne en liste d'attente](../../../assets/guide/23-workshop-roster.png)

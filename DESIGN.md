@@ -495,6 +495,7 @@ Every rule here is a **distinction**, not a taste. The Overview predicts most of
 ### Colour
 
 - **Do** spend the accent once per page, on the live action. Two inks; the red is scarce.
+- **A shared card of a recap is a written exception to that rule** (ruling 1924). It is a poster that leaves MyClash as a picture: one flat colour for each card, and a number that fills it. A card may be all red. Each ground has one ink: `accent-foreground` on `accent`, `accent` on `background`, `background` on `foreground`, and for a medal `foreground` on `gold`, never white and never gold words. The colours are the tokens of the root of the page, also under `/me`, whose accent is blue. The page around the cards keeps the rule of one accent. Nothing else takes this exception.
 - **Don't** paint a page in a status colour. `danger` / `success` / `warning` / `info` are badge and alert inks. A rule book does not turn red because one bout was cancelled.
 - **Do** use `gold` for placings and flourish — eyebrows, medals, a card's top rule.
 - **Don't** use `gold` as a warning. It is medal ink. `warning` (`#a24b08`) is the warning; `gold` (`#f59e0b`) is a podium. Two ambers, and this is the easiest mistake in the system to make.

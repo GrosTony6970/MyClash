@@ -28,6 +28,7 @@ to you.
 | Remind fighters, referees and followers before their bout, duty or workshop                        | Before it starts                                                                              |
 | Tell fighters their Swiss pairing                                                                  | When a round is paired                                                                        |
 | Tell your followers about a new event                                                              | The first time you publish a Standard event                                                   |
+| Tell everyone who took part that their recap is ready                                              | From 9:00 the morning after the last day of a Standard event                                  |
 | Recalculate league standings                                                                       | When the event is completed, or a hit or card of a finished event is corrected                |
 
 Auto-assign never picks a referee that a rule warns about. It leaves the slot empty and says why,
