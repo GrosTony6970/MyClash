@@ -39,12 +39,7 @@ describe('AdminDashboardStatsService', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-05-16T12:00:00Z'));
     fromMock.mockReturnValue(makeCountChain({ count: 0, error: null }));
-    countAuthAdminUsersMock.mockResolvedValue({
-      ok: true,
-      data: { total: 0 },
-      status: 200,
-      detail: {},
-    });
+    countAuthAdminUsersMock.mockResolvedValue(0);
     service = new AdminDashboardStatsService(mockSupabase as never);
   });
 
@@ -57,12 +52,7 @@ describe('AdminDashboardStatsService', () => {
       4, 3, 1, 8, 2, 3, 3, 12, 5, 4, 120, 90, 250, 42, 320, 900, 760, 5600, 1, 2, 3, 4, 55, 42, 3,
     ];
     fromMock.mockImplementation(() => makeCountChain({ count: counts.shift() ?? 0, error: null }));
-    countAuthAdminUsersMock.mockResolvedValue({
-      ok: true,
-      data: { total: 1234 },
-      status: 200,
-      detail: {},
-    });
+    countAuthAdminUsersMock.mockResolvedValue(1234);
 
     const stats = await service.getStats();
 
@@ -98,6 +88,12 @@ describe('AdminDashboardStatsService', () => {
     expect(stats.clubs).toEqual({ total: 42 });
     expect(stats.leagues).toEqual({ total: 3 });
     expect(stats.platformUsers).toEqual({ total: 1234 });
+  });
+
+  it('gives no number of accounts when the sign-in service gave none', async () => {
+    fromMock.mockImplementation(() => makeCountChain({ count: 2, error: null }));
+    countAuthAdminUsersMock.mockResolvedValue(null);
+    expect((await service.getStats()).platformUsers).toEqual({ total: null });
   });
 
   it('returns zero for count failures without failing the whole dashboard', async () => {

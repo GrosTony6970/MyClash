@@ -35,10 +35,12 @@ type DashboardStats = {
   };
   clubs: { total: number };
   leagues: { total: number };
-  platformUsers: { total: number };
+  /** Null: the sign-in service gave no number. */
+  platformUsers: { total: number | null };
 };
 
-function formatNumber(value: number) {
+function formatNumber(value: number | null) {
+  if (value === null) return '—';
   return new Intl.NumberFormat('fr-FR').format(value);
 }
 

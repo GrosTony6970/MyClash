@@ -267,13 +267,15 @@ export class SupabaseService {
     };
   }
 
-  async countAuthAdminUsers(): Promise<GoTrueAdminResponse<{ total: number }>> {
-    const response = await this.requestGoTrueAdmin<{ total?: number; users?: unknown }>(
+  /** How many accounts there are, or null: GoTrue says it in a header, never in the body. */
+  async countAuthAdminUsers(): Promise<number | null> {
+    let total: string | null = null;
+    const response = await this.requestGoTrueAdmin<unknown>(
       '/admin/users?page=1&per_page=1',
       { method: 'GET' },
+      (headers) => (total = headers.get('x-total-count')),
     );
-    const total = typeof response.data?.total === 'number' ? response.data.total : 0;
-    return { ...response, data: response.ok ? { total } : null };
+    return response.ok && /^\d+$/.test(total ?? '') ? Number(total) : null;
   }
 
   async createAuthAdminUser(input: {
@@ -329,6 +331,7 @@ export class SupabaseService {
   private async requestGoTrueAdmin<T>(
     requestPath: string,
     init: RequestInit,
+    readHeaders?: (headers: Headers) => void,
   ): Promise<GoTrueAdminResponse<T>> {
     const authUrl =
       this.config.get<string>('SUPABASE_AUTH_INTERNAL_URL') ??
@@ -349,6 +352,7 @@ export class SupabaseService {
         },
       });
       text = await response.text();
+      readHeaders?.(response.headers);
     } catch (error) {
       return { ok: false, status: 0, data: null, detail: String(error) };
     }

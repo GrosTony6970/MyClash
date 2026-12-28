@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { SupabaseService } from '../supabase/supabase.service';
 
 type CountQuery = PromiseLike<{ count: number | null; error: { message?: string } | null }> & {
@@ -54,13 +54,16 @@ export interface AdminDashboardStats {
   leagues: {
     total: number;
   };
+  /** Null: the sign-in service gave no number. */
   platformUsers: {
-    total: number;
+    total: number | null;
   };
 }
 
 @Injectable()
 export class AdminDashboardStatsService {
+  private readonly logger = new Logger(AdminDashboardStatsService.name);
+
   constructor(private readonly supabase: SupabaseService) {}
 
   async getStats(): Promise<AdminDashboardStats> {
@@ -172,10 +175,7 @@ export class AdminDashboardStatsService {
       ),
       this.countRows('clubs', (query) => query.is('archived_at', null)),
       this.countRows('leagues'),
-      this.supabase
-        .countAuthAdminUsers()
-        .then((r) => r.data?.total ?? 0)
-        .catch(() => 0),
+      this.countAccounts(),
     ]);
 
     return {
@@ -221,6 +221,14 @@ export class AdminDashboardStatsService {
       leagues: { total: leaguesTotal },
       platformUsers: { total: platformUsersTotal },
     };
+  }
+
+  /** Null when the sign-in service gave no number: the card shows a dash, never "0 accounts". */
+  private async countAccounts(): Promise<number | null> {
+    const total = await this.supabase.countAuthAdminUsers();
+    if (total === null)
+      this.logger.warn('The number of accounts was not read from the sign-in service');
+    return total;
   }
 
   private async countRows(
