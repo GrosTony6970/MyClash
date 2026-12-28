@@ -137,6 +137,7 @@ export const scoring = {
     },
   },
   scan: {
+    undone: 'Undone',
     open: 'Scan QR',
     title: 'Scan pass',
     waiting: 'Point the camera at a pass. Scans stack up here.',
@@ -151,6 +152,7 @@ export const scoring = {
     errorFailed: 'That scan failed. Try again.',
   },
   gear: {
+    saving: 'Saving…',
     title: 'Gear check',
     tabAll: 'All',
     tabUnchecked: 'To check',

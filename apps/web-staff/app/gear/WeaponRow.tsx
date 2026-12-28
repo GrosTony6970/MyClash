@@ -6,7 +6,8 @@ import type { GearResult, WeaponStatus } from '../../src/lib/useGear';
 
 interface Props {
   weapon: WeaponStatus;
-  onRecord: (result: GearResult, reason?: string) => void;
+  /** Resolves to true once the result is recorded, false when it is not. */
+  onRecord: (result: GearResult, reason?: string) => Promise<boolean>;
 }
 
 // Literal keys, never a template — a computed t() key is invisible to
@@ -23,6 +24,12 @@ const RESULT_TONE: Record<GearResult, string> = {
   conditional: 'text-warning',
 };
 
+const RESULT_OUTLINE: Record<GearResult, string> = {
+  pass: 'border-success text-success',
+  conditional: 'border-warning text-warning',
+  fail: 'border-danger text-danger',
+};
+
 /**
  * One weapon's state and its actions.
  *
@@ -34,23 +41,27 @@ const RESULT_TONE: Record<GearResult, string> = {
 export function WeaponRow({ weapon, onRecord }: Props) {
   const [asking, setAsking] = useState(false);
   const [recheck, setRecheck] = useState(false);
-  const settled = weapon.result !== null && !recheck;
+  const [saving, setSaving] = useState(false);
 
-  // Clearing `recheck` on every write returns the row to its collapsed form,
-  // so recording a result closes the re-check the volunteer opened.
-  const record = (result: GearResult, reason?: string) => {
+  // Every tap records a check of its own, so the buttons wait for the answer: on a slow network
+  // nothing moved, and the volunteer tapped again. A result that did not save leaves the row as it
+  // is, with the reason typed; one that did closes the re-check the volunteer opened.
+  const record = async (result: GearResult, reason?: string) => {
+    setSaving(true);
+    const saved = await onRecord(result, reason);
+    setSaving(false);
+    if (!saved) return;
     setAsking(false);
     setRecheck(false);
-    onRecord(result, reason);
   };
-  const saveConditional = (reason: string) => record('conditional', reason);
 
   if (asking) {
     return (
       <ConditionalReason
         weaponName={weapon.weaponName}
+        saving={saving}
         onCancel={() => setAsking(false)}
-        onSave={saveConditional}
+        onSave={(reason) => void record('conditional', reason)}
       />
     );
   }
@@ -64,13 +75,13 @@ export function WeaponRow({ weapon, onRecord }: Props) {
 
       <WeaponReason reason={weapon.reason} />
 
-      {settled ? (
+      {weapon.result !== null && !recheck ? (
         <RecheckButton onClick={() => setRecheck(true)} />
       ) : (
         <ResultButtons
-          onPass={() => record('pass')}
-          onConditional={() => setAsking(true)}
-          onFail={() => record('fail')}
+          saving={saving}
+          onTap={(result) => (result === 'conditional' ? setAsking(true) : void record(result))}
+          onCancel={recheck ? () => setRecheck(false) : undefined}
         />
       )}
     </div>
@@ -124,40 +135,52 @@ function RecheckButton({ onClick }: { onClick: () => void }) {
  * colour its result will be shown in afterwards.
  */
 function ResultButtons({
-  onPass,
-  onConditional,
-  onFail,
+  saving,
+  onTap,
+  onCancel,
 }: {
-  onPass: () => void;
-  onConditional: () => void;
-  onFail: () => void;
+  saving: boolean;
+  onTap: (result: GearResult) => void;
+  /** Closes a re-check opened by mistake; absent on a weapon not checked yet. */
+  onCancel?: () => void;
 }) {
   const { t } = useI18n();
 
   return (
     <div className="mt-2 flex flex-wrap gap-2">
-      <button
-        type="button"
-        onClick={onPass}
-        className="min-h-[44px] flex-1 rounded-lg border border-success px-4 text-sm font-bold text-success [touch-action:manipulation]"
-      >
-        {t('scoring.gear.resultPass')}
-      </button>
-      <button
-        type="button"
-        onClick={onConditional}
-        className="min-h-[44px] flex-1 rounded-lg border border-warning px-4 text-sm font-bold text-warning"
-      >
-        {t('scoring.gear.resultConditional')}
-      </button>
-      <button
-        type="button"
-        onClick={onFail}
-        className="min-h-[44px] flex-1 rounded-lg border border-danger px-4 text-sm font-bold text-danger"
-      >
-        {t('scoring.gear.resultFail')}
-      </button>
+      {(['pass', 'conditional', 'fail'] as const).map((result) => (
+        <button
+          key={result}
+          type="button"
+          disabled={saving}
+          onClick={() => onTap(result)}
+          className={`min-h-[44px] flex-1 rounded-lg border px-4 text-sm font-bold [touch-action:manipulation] disabled:opacity-40 ${RESULT_OUTLINE[result]}`}
+        >
+          {t(RESULT_KEYS[result])}
+        </button>
+      ))}
+      {onCancel && (
+        <button
+          type="button"
+          disabled={saving}
+          onClick={onCancel}
+          className="min-h-[44px] rounded-lg border border-border px-4 text-sm font-semibold disabled:opacity-40"
+        >
+          {t('scoring.gear.cancel')}
+        </button>
+      )}
+      <SavingNote saving={saving} />
     </div>
+  );
+}
+
+/** The answer to a tap, until the result itself is on the row. */
+function SavingNote({ saving }: { saving: boolean }) {
+  const { t } = useI18n();
+  return (
+    <p role="status" className={saving ? 'w-full text-sm text-muted' : 'sr-only'}>
+      {saving ? t('scoring.gear.saving') : ''}
+    </p>
   );
 }
 
@@ -192,16 +215,18 @@ function WeaponState({ weapon }: { weapon: WeaponStatus }) {
  */
 function ConditionalReason({
   weaponName,
+  saving,
   onCancel,
   onSave,
 }: {
   weaponName: string;
+  saving: boolean;
   onCancel: () => void;
   onSave: (reason: string) => void;
 }) {
   const { t } = useI18n();
   const [reason, setReason] = useState('');
-  const canSave = reason.trim().length > 0;
+  const canSave = reason.trim().length > 0 && !saving;
 
   return (
     <div className="rounded-lg border border-warning bg-surface p-3">
@@ -216,11 +241,13 @@ function ConditionalReason({
         rows={2}
         className="mt-1 w-full rounded border border-border bg-background px-3 py-2 text-sm text-foreground"
       />
+      <SavingNote saving={saving} />
       <div className="mt-2 flex justify-end gap-2">
         <button
           type="button"
+          disabled={saving}
           onClick={onCancel}
-          className="min-h-[44px] rounded-lg border border-border px-4 text-sm font-semibold"
+          className="min-h-[44px] rounded-lg border border-border px-4 text-sm font-semibold disabled:opacity-40"
         >
           {t('scoring.gear.cancel')}
         </button>

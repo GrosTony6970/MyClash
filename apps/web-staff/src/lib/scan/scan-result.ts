@@ -1,3 +1,4 @@
+import type { ApiFailure } from '@myclash/api-client';
 import type { RosterEntry } from '../useDesk';
 
 /**
@@ -8,7 +9,14 @@ import type { RosterEntry } from '../useDesk';
  * dialog would stop the line for exactly the person who is already the problem.
  */
 export type ScanOutcome =
-  | { kind: 'ok'; id: number; person: RosterEntry }
+  | {
+      kind: 'ok';
+      id: number;
+      person: RosterEntry;
+      /** What Undo did on this row. The overlay covers the desk, so the row says it. */
+      undo: 'none' | 'sending' | 'done' | 'failed';
+      undoFailure: ApiFailure | null;
+    }
   | { kind: 'error'; id: number; reason: ScanFailure };
 
 export type ScanFailure =

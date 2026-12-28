@@ -143,6 +143,7 @@ export const scoring = {
     },
   },
   scan: {
+    undone: 'Annulé',
     open: 'Scanner un QR',
     title: 'Scanner un pass',
     waiting: 'Visez un pass avec la caméra. Les scans s’empilent ici.',
@@ -158,6 +159,7 @@ export const scoring = {
     errorFailed: 'Ce scan a échoué. Réessayez.',
   },
   gear: {
+    saving: 'Enregistrement…',
     title: 'Contrôle du matériel',
     tabAll: 'Tous',
     tabUnchecked: 'À contrôler',

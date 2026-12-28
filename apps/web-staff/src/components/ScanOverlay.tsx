@@ -5,13 +5,24 @@ import { useI18n } from '@myclash/next-i18n/client';
 import { useScoringTheme } from '../theme/ThemeProvider';
 import { PersonRow } from './PersonRow';
 import { cameraErrorKey, useCameraScanner, type CameraError } from '@myclash/ui/scan';
+import { failureFromError, failureMessage } from '@myclash/api-client';
 import { classifyScanFailure, scanFailureKey, type ScanOutcome } from '../lib/scan/scan-result';
+import {
+  EMPTY_STACK,
+  refused,
+  scanned,
+  undoFailed,
+  undoing,
+  undone,
+  type ScanStack,
+} from '../lib/scan/scan-stack';
 import type { RosterEntry } from '../lib/useDesk';
 
 interface Props {
   /** Redeem a scanned token. Resolves to the desk row that was just marked. */
   onScan: (token: string) => Promise<RosterEntry>;
-  onUndo: (personId: string) => void;
+  /** Take an arrival back. Rejects when it did not save. */
+  onUndo: (personId: string) => Promise<void>;
   onClose: () => void;
 }
 
@@ -32,7 +43,7 @@ interface Props {
 export function ScanOverlay({ onScan, onUndo, onClose }: Props) {
   const { t } = useI18n();
   const { chromeScope } = useScoringTheme();
-  const { outcomes, handleToken } = useScanQueue(onScan);
+  const { stack, handleToken, handleUndo } = useScanQueue(onScan, onUndo);
   const { videoRef, canvasRef, error } = useCameraScanner(true, handleToken);
 
   return (
@@ -47,9 +58,7 @@ export function ScanOverlay({ onScan, onUndo, onClose }: Props) {
             {t('scoring.desk.backToDesk')}
           </button>
           <h1 className="font-display text-xl font-bold">{t('scoring.scan.title')}</h1>
-          <span className="text-sm text-muted">
-            {outcomes.filter((outcome) => outcome.kind === 'ok').length}
-          </span>
+          <span className="text-sm text-muted">{stack.admitted.size}</span>
         </div>
 
         {error ? (
@@ -58,7 +67,7 @@ export function ScanOverlay({ onScan, onUndo, onClose }: Props) {
           <Viewfinder videoRef={videoRef} canvasRef={canvasRef} />
         )}
 
-        <OutcomeStack outcomes={outcomes} showEmpty={!error} onUndo={onUndo} />
+        <OutcomeStack outcomes={stack.outcomes} showEmpty={!error} onUndo={handleUndo} />
       </div>
     </main>
   );
@@ -76,9 +85,9 @@ function OutcomeStack({
   showEmpty,
   onUndo,
 }: {
-  outcomes: ScanOutcome[];
+  outcomes: readonly ScanOutcome[];
   showEmpty: boolean;
-  onUndo: (personId: string) => void;
+  onUndo: (id: number, personId: string) => void;
 }) {
   const { t } = useI18n();
 
@@ -91,19 +100,7 @@ function OutcomeStack({
       )}
       {outcomes.map((outcome) =>
         outcome.kind === 'ok' ? (
-          <PersonRow
-            key={outcome.id}
-            person={outcome.person}
-            actions={
-              <button
-                type="button"
-                onClick={() => onUndo(outcome.person.personId)}
-                className="min-h-[44px] rounded-lg border border-border px-4 text-sm font-semibold"
-              >
-                {t('scoring.desk.undo')}
-              </button>
-            }
-          />
+          <ScannedPerson key={outcome.id} outcome={outcome} onUndo={onUndo} />
         ) : (
           <p
             key={outcome.id}
@@ -118,20 +115,56 @@ function OutcomeStack({
   );
 }
 
-/**
- * The stack of scans, newest first.
- *
- * Two things here are load-bearing. `inFlight` stops the same pass being
- * redeemed twice while its request is still open — the time-based suppression in
- * the decoder handles a held-still QR, but a slow venue network can outlast it.
- * And the stack is capped, because a morning's worth of confirmations on a cheap
- * tablet is a scroll container nobody reads and a render cost everybody pays;
- * Undo is only ever wanted on the last few.
- */
-const VISIBLE_OUTCOMES = 8;
+/** One person let in, and what Undo did: the button, "Undone", or why it did not save. */
+function ScannedPerson({
+  outcome,
+  onUndo,
+}: {
+  outcome: Extract<ScanOutcome, { kind: 'ok' }>;
+  onUndo: (id: number, personId: string) => void;
+}) {
+  const { t } = useI18n();
+  const { id, person, undo, undoFailure } = outcome;
+  const failure = undoFailure && failureMessage(undoFailure, t, t('scoring.desk.actionError'));
 
-function useScanQueue(onScan: (token: string) => Promise<RosterEntry>) {
-  const [outcomes, setOutcomes] = useState<ScanOutcome[]>([]);
+  return (
+    <PersonRow
+      person={person}
+      actions={
+        undo === 'done' ? (
+          <span role="status" className="text-sm font-semibold text-muted">
+            {t('scoring.scan.undone')}
+          </span>
+        ) : (
+          <button
+            type="button"
+            disabled={undo === 'sending'}
+            onClick={() => onUndo(id, person.personId)}
+            className="min-h-[44px] rounded-lg border border-border px-4 text-sm font-semibold disabled:opacity-40"
+          >
+            {t('scoring.desk.undo')}
+          </button>
+        )
+      }
+    >
+      {failure && (
+        <p role="alert" className="mt-2 text-sm text-danger">
+          {failure}
+        </p>
+      )}
+    </PersonRow>
+  );
+}
+
+/**
+ * The stack of scans (`scan-stack.ts`) and its two writes.
+ *
+ * `inFlight` stops the same pass being redeemed twice while its request is still
+ * open — the time-based suppression in the decoder handles a held-still QR, but
+ * a slow venue network can outlast it.
+ */
+function useScanQueue(onScan: Props['onScan'], onUndo: Props['onUndo']) {
+  const [stack, setStack] = useState<ScanStack>(EMPTY_STACK);
   const nextId = useRef(0);
   const inFlight = useRef(new Set<string>());
 
@@ -141,12 +174,9 @@ function useScanQueue(onScan: (token: string) => Promise<RosterEntry>) {
       inFlight.current.add(token);
       const id = (nextId.current += 1);
 
-      const push = (outcome: ScanOutcome) =>
-        setOutcomes((prev) => [outcome, ...prev].slice(0, VISIBLE_OUTCOMES));
-
       void onScan(token)
-        .then((person) => push({ kind: 'ok', id, person }))
-        .catch((err: unknown) => push({ kind: 'error', id, reason: classifyScanFailure(err) }))
+        .then((person) => setStack((s) => scanned(s, id, person)))
+        .catch((err: unknown) => setStack((s) => refused(s, id, classifyScanFailure(err))))
         .finally(() => {
           inFlight.current.delete(token);
         });
@@ -154,7 +184,18 @@ function useScanQueue(onScan: (token: string) => Promise<RosterEntry>) {
     [onScan],
   );
 
-  return { outcomes, handleToken };
+  const handleUndo = useCallback(
+    (id: number, personId: string) => {
+      const lastId = nextId.current;
+      setStack((s) => undoing(s, id));
+      void onUndo(personId)
+        .then(() => setStack((s) => undone(s, personId, lastId)))
+        .catch((err: unknown) => setStack((s) => undoFailed(s, id, failureFromError(err))));
+    },
+    [onUndo],
+  );
+
+  return { stack, handleToken, handleUndo };
 }
 
 function Viewfinder({

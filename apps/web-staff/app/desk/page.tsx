@@ -95,7 +95,7 @@ function ScanLane({ desk, onClose }: { desk: ReturnType<typeof useDesk>; onClose
   return (
     <ScanOverlay
       onScan={desk.redeemPass}
-      onUndo={desk.undoArrival}
+      onUndo={desk.undoScan}
       onClose={() => {
         onClose();
         void desk.reload();

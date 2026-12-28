@@ -41,9 +41,22 @@ function fetchGearRoster(): Promise<GearList> {
  */
 export function useGear() {
   const reads = useGearReads();
-  const writes = useGearWrites(reads.reload);
+  const writes = useGearWrites(reads.reload, reads.show);
   return { ...reads, ...writes, error: reads.error ?? writes.error };
 }
+
+type Seen = [personId: string, weaponId: string, seen: Pick<WeaponStatus, 'result' | 'reason'>];
+
+/** The list with one recorded result on it, for when the list itself could not be read again. */
+const withResult = (entries: GearEntry[], ...[personId, weaponId, seen]: Seen): GearEntry[] =>
+  entries.map((entry) =>
+    entry.person.personId === personId
+      ? {
+          ...entry,
+          weapons: entry.weapons.map((w) => (w.weaponId === weaponId ? { ...w, ...seen } : w)),
+        }
+      : entry,
+  );
 
 /**
  * The whole roster with its per-weapon results, held locally.
@@ -85,27 +98,43 @@ function useGearReads() {
     setTruncated(page.truncated);
   }, []);
 
-  return { query, setQuery, entries, truncated, loading, error, reload };
+  const show = useCallback((...seen: Seen) => setEntries((all) => withResult(all, ...seen)), []);
+
+  return { query, setQuery, entries, truncated, loading, error, reload, show };
 }
 
 /** Recording a result. Refetches rather than editing local state optimistically. */
-function useGearWrites(reload: () => Promise<void>) {
+function useGearWrites(reload: () => Promise<void>, show: ReturnType<typeof useGearReads>['show']) {
   const [error, setError] = useState<ApiFailure | null>(null);
 
-  // Void-returning: wired straight to onClick, where a Promise-returning
-  // handler is an eslint error because React neither awaits nor catches it.
+  /**
+   * Resolves once the result is on the screen: true when it is recorded. Never rejects. A write that
+   * is recorded and a list that could not be read again after it is still true, and shows its result:
+   * a second tap would record a second check.
+   */
   const recordCheck = useCallback(
-    (personId: string, weaponId: string, result: GearResult, reason?: string): void => {
+    async (
+      personId: string,
+      weaponId: string,
+      result: GearResult,
+      reason?: string,
+    ): Promise<boolean> => {
       setError(null);
-      void api
-        .post(`/api/v1/staff/gear/${personId}/${weaponId}`, {
+      let recorded = false;
+      try {
+        await api.post(`/api/v1/staff/gear/${personId}/${weaponId}`, {
           result,
           ...(reason ? { reason } : {}),
-        })
-        .then(() => reload())
-        .catch((err: unknown) => setError(failureFromError(err)));
+        });
+        recorded = true;
+        await reload();
+      } catch (err) {
+        if (recorded) show(personId, weaponId, { result, reason: reason ?? null });
+        setError(failureFromError(err));
+      }
+      return recorded;
     },
-    [reload],
+    [reload, show],
   );
 
   return { error, recordCheck };
