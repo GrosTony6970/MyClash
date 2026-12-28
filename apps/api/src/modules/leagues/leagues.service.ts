@@ -306,7 +306,8 @@ export class LeaguesService {
   }
 
   async listManageable(userId: string) {
-    if (await this.isPlatformStaffAdmin(userId)) {
+    // Every tier of the platform team: the console's list is a read, and each write asks its own bar.
+    if (await hasPlatformTier(this.supabase, userId, 'platform_viewer')) {
       const { data, error } = await this.supabase.service
         .from('leagues')
         .select('*')
