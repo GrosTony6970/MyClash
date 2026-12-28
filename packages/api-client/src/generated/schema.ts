@@ -17168,6 +17168,7 @@ export interface operations {
         entityType?: string;
         from?: string;
         to?: string;
+        timezone?: string;
         page?: string;
         perPage?: string;
       };
@@ -17193,6 +17194,7 @@ export interface operations {
         entityType?: string;
         from?: string;
         to?: string;
+        timezone?: string;
         page?: string;
         perPage?: string;
       };
@@ -17217,6 +17219,7 @@ export interface operations {
         severity?: string;
         from?: string;
         to?: string;
+        timezone?: string;
         page?: string;
         perPage?: string;
       };

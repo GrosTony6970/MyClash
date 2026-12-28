@@ -30,6 +30,10 @@ function buildParams(filters: PlatformFilters, page?: number, perPage?: number):
   appendFilter(params, 'severity', filters.severity);
   appendFilter(params, 'from', filters.from);
   appendFilter(params, 'to', filters.to);
+  // The days are the reader's own, as the times in the list are.
+  if (filters.from || filters.to) {
+    params.set('timezone', Intl.DateTimeFormat().resolvedOptions().timeZone);
+  }
   if (page) params.set('page', String(page));
   if (perPage) params.set('perPage', String(perPage));
   const query = params.toString();

@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { toCsvCell } from '@myclash/types';
 import { SupabaseService } from '../supabase/supabase.service';
 import {
@@ -8,6 +8,7 @@ import {
 } from '../entity-label/audit-payload-refs';
 import { type AuditOutcome, auditOutcome } from './audit-outcome';
 import type { ListAuditLogQueryDto } from './dto/admin-audit-log.dto';
+import { logWindow } from './log-days';
 import { ENTITY_TYPE_TO_KIND, type EntityKind, labelKey } from '../entity-label/entity-label-specs';
 import {
   EntityLabelService,
@@ -88,7 +89,7 @@ export interface AuditLogListResponse {
 interface QueryLike {
   eq(column: string, value: string): QueryLike;
   gte(column: string, value: string): QueryLike;
-  lte(column: string, value: string): QueryLike;
+  lt(column: string, value: string): QueryLike;
 }
 
 interface ListQueryLike extends QueryLike {
@@ -125,19 +126,14 @@ function positiveInt(value: string | undefined, fallback: number): number {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
 }
 
-function assertDate(value: string | undefined, name: string): void {
-  if (value && Number.isNaN(Date.parse(value))) {
-    throw new BadRequestException(`${name} must be a valid date`);
-  }
-}
-
 function applyFilters<T extends QueryLike>(query: T, filters: ListAuditLogQueryDto): T {
   let next: QueryLike = query;
   if (filters.actor) next = next.eq('actor_user_id', filters.actor);
   if (filters.action) next = next.eq('action', filters.action);
   if (filters.entityType) next = next.eq('entity_type', filters.entityType);
-  if (filters.from) next = next.gte('created_at', filters.from);
-  if (filters.to) next = next.lte('created_at', filters.to);
+  const { since, before } = logWindow(filters);
+  if (since) next = next.gte('created_at', since);
+  if (before) next = next.lt('created_at', before);
   return next as T;
 }
 
@@ -203,9 +199,6 @@ export class AdminAuditLogService {
   ) {}
 
   async list(query: ListAuditLogQueryDto): Promise<AuditLogListResponse> {
-    assertDate(query.from, 'from');
-    assertDate(query.to, 'to');
-
     const page = positiveInt(query.page, DEFAULT_PAGE);
     const perPage = Math.min(positiveInt(query.perPage, DEFAULT_PER_PAGE), MAX_PER_PAGE);
     const from = (page - 1) * perPage;
@@ -268,9 +261,6 @@ export class AdminAuditLogService {
   }
 
   async exportCsv(query: ListAuditLogQueryDto): Promise<string> {
-    assertDate(query.from, 'from');
-    assertDate(query.to, 'to');
-
     const baseQuery = this.supabase.service
       .from('audit_log')
       .select(EXPORT_COLUMNS) as unknown as ExportQueryLike;

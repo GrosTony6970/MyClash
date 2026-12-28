@@ -1,5 +1,6 @@
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
+import { logDaysShape } from '../log-days';
 
 // Query DTO: every value arrives as a string. `page`/`perPage` are kept as
 // strings (matching the original @IsString) because the service parses them
@@ -9,8 +10,7 @@ const listAuditLogQuerySchema = z
     actor: z.string().optional(),
     action: z.string().optional(),
     entityType: z.string().optional(),
-    from: z.string().optional(),
-    to: z.string().optional(),
+    ...logDaysShape,
     page: z.string().optional(),
     perPage: z.string().optional(),
   })

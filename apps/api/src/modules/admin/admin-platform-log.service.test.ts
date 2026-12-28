@@ -1,4 +1,3 @@
-import { BadRequestException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AdminPlatformLogService } from './admin-platform-log.service';
 
@@ -14,7 +13,7 @@ function makeChain(result: { data: unknown; error: unknown }): AwaitableChain {
     'select',
     'eq',
     'gte',
-    'lte',
+    'lt',
     'in',
     'or',
     'not',
@@ -287,9 +286,26 @@ describe('AdminPlatformLogService', () => {
     expect(result.items[0]!.category).toBe('ai_scan');
   });
 
-  it('rejects invalid date filters before querying', async () => {
-    await expect(service.list({ from: 'not-a-date' })).rejects.toThrow(BadRequestException);
-    expect(fromMock).not.toHaveBeenCalled();
+  it('asks every source for the whole of the chosen days', async () => {
+    const chains: AwaitableChain[] = [];
+    fromMock.mockImplementation(() => {
+      const chain = makeChain({ data: [], error: null });
+      chains.push(chain);
+      return chain;
+    });
+
+    await service.list({ from: '2026-12-25', to: '2026-12-25' });
+
+    const windows = chains.map((chain) => [
+      (chain['gte'] as ReturnType<typeof vi.fn>).mock.calls,
+      (chain['lt'] as ReturnType<typeof vi.fn>).mock.calls,
+    ]);
+    expect(windows).toHaveLength(10);
+    for (const [since, before] of windows) {
+      expect(since).toEqual([[expect.any(String), '2026-12-25T00:00:00.000Z']]);
+      // The same column, up to the END of the 25th.
+      expect(before).toEqual([[since![0]![0], '2026-12-26T00:00:00.000Z']]);
+    }
   });
 
   describe('query_error source', () => {
