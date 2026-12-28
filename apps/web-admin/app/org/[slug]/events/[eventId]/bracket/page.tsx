@@ -1799,6 +1799,14 @@ export default function BracketPage() {
               </>
             }
           >
+            {overrideModal.matchId && (
+              <Link
+                href={`/org/${slug}/events/${eventId}/matches/${overrideModal.matchId}`}
+                className="mb-3 inline-block text-sm font-semibold text-accent hover:underline"
+              >
+                {t('organizer.bracket.overrideModal.boutPage')}
+              </Link>
+            )}
             <input
               aria-label={t(words.filterPlaceholder)}
               type="text"
@@ -2163,33 +2171,17 @@ export default function BracketPage() {
                 bracketSize={bracket.bracketSize}
                 // The board is drawn once its first read has landed, never before.
                 armed
-                onMatchClick={(matchId, slotId) => {
-                  // Empty slot → override modal so the operator can
-                  // place fighters. Match exists → jump straight into
-                  // the match-direct scoring pad. The match-direct route
-                  // works without a lice context, so no liceId branching
-                  // is needed — the operator always lands on the
-                  // specific match they clicked. The audit / forfeit
-                  // page is no longer the fallback — operators reach it
-                  // via the WO chip on each card.
-                  if (!matchId) {
-                    openOverride(slotId);
-                    return;
-                  }
-                  // Same-origin proxy at `/scoring/*` serves the scoring
-                  // PWA; externalDisplay carries the read-only admin
-                  // scoreboard URL so the operator can open the
-                  // projection screen in a new tab.
-                  const scoreboardHref = `/display/${matchId}`;
-                  const href = buildMatchScoringHref(
+                // The card and its pencil open the same window; the pad has its own link (ruling 1881).
+                onMatchClick={(_matchId, slotId) => openOverride(slotId)}
+                onOverrideSlot={(slotId) => openOverride(slotId)}
+                scoreHref={(matchId) =>
+                  buildMatchScoringHref(
                     STAFF_APP_PREFIX,
                     matchId,
                     window.location.href,
-                    scoreboardHref,
-                  );
-                  if (href) window.location.href = href;
-                }}
-                onOverrideSlot={(slotId) => openOverride(slotId)}
+                    `/display/${matchId}`,
+                  )
+                }
                 playInLabel={t('organizer.phaseVisibility.playIns')}
                 t={t}
               />

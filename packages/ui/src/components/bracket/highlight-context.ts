@@ -30,6 +30,11 @@ export interface BracketHighlight {
    * a bout gets recorded twice.
    */
   highlightLiceId?: string | null;
+  /**
+   * The scoring pad of a bout: each card with a bout then has a "Score" link of its own (ruling 1881).
+   * Undefined: no link.
+   */
+  scoreHref?: (matchId: string) => string | null;
 }
 
 /**

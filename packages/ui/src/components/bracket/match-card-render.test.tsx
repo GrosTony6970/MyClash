@@ -64,6 +64,27 @@ function fighter(registrationId: string, name: string): BracketSideWire {
   };
 }
 
+describe('MatchCard: the link to the scoring pad (ruling 1881)', () => {
+  const card = (over: Partial<BracketSlotData>, scoreHref?: (matchId: string) => string) =>
+    renderToStaticMarkup(
+      <BracketHighlightContext.Provider value={scoreHref ? { scoreHref } : {}}>
+        <MatchCard t={say} slot={slot(over)} redColor="red" blueColor="blue" roundCode="LSW-F" />
+      </BracketHighlightContext.Provider>,
+    );
+  const pad = (matchId: string) => `/staff/matches/${matchId}`;
+
+  it('names the bout it scores', () => {
+    const html = card({}, pad);
+    expect(html).toContain('href="/staff/matches/match-1"');
+    expect(html).toMatch(/<a [^>]*>[^<]+<span class="sr-only"> LSW-F<\/span><\/a>/);
+  });
+
+  it('is not there for a slot with no bout, nor where the app gives no pad', () => {
+    expect(card({ matchId: null }, pad)).not.toContain('<a ');
+    expect(card({})).not.toContain('<a ');
+  });
+});
+
 function markup(over: Partial<BracketSlotData>, highlightLiceId: string | null) {
   return renderToStaticMarkup(
     <BracketHighlightContext.Provider value={{ highlightLiceId }}>

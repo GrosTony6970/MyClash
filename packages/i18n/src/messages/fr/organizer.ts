@@ -2939,7 +2939,8 @@ export const organizer = {
   },
   bracket: {
     overrideModal: {
-      title: 'Modifier le slot',
+      title: 'Modifier cette place',
+      boutPage: 'Ouvrir la page du combat',
       filterPlaceholder: 'Filtrer les combattants par nom…',
       filterPlaceholderTeam: 'Filtrer les équipes par nom…',
       sideA: 'Côté A (combattant 1)',

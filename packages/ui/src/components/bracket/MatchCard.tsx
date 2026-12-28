@@ -102,8 +102,9 @@ export function MatchCard({
   const blueWins = isCompleted && winsThisRow('blue', slot);
   const board = cardBoard(slot);
 
-  const { highlightSideId, youLabel, showReferees, refereeSelfKeys, highlightLiceId } =
+  const { highlightSideId, youLabel, showReferees, refereeSelfKeys, highlightLiceId, scoreHref } =
     React.useContext(BracketHighlightContext);
+  const padHref = slot.matchId ? scoreHref?.(slot.matchId) : null;
   const isOnHighlightedLice = !!highlightLiceId && slot.liceId === highlightLiceId;
   const referees = slot.referees ?? [];
   // The "you" mark is by side key: her Registration, or her team. No highlight, or an empty one,
@@ -262,14 +263,26 @@ export function MatchCard({
             </span>
           )}
         </div>
-        <span
-          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide ${pill.cls}`}
-        >
-          {isLive && (
-            <span className="h-1.5 w-1.5 motion-safe:animate-pulse rounded-full bg-amber-600" />
+        <div className="flex items-center gap-1.5">
+          <span
+            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide ${pill.cls}`}
+          >
+            {isLive && (
+              <span className="h-1.5 w-1.5 motion-safe:animate-pulse rounded-full bg-amber-600" />
+            )}
+            {pill.label}
+          </span>
+          {/* 24px to press, in a row of 19: the margins keep the card's height, and so the connectors. */}
+          {padHref && (
+            <a
+              href={padHref}
+              className="-my-1 inline-flex h-6 items-center rounded-md border border-slate-300 bg-white px-2 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
+            >
+              {t('common.bracket.score')}
+              {roundCode && <span className="sr-only"> {roundCode}</span>}
+            </a>
           )}
-          {pill.label}
-        </span>
+        </div>
       </div>
 
       {/* Referee band — hangs below the pill row when the bracket's fold/unfold

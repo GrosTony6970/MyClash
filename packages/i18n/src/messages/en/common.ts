@@ -385,6 +385,8 @@ export const common = {
     lice: 'Piste: {name}',
     referee: 'Referee',
     overrideSlot: 'Change this slot',
+    // The link of a bracket card to its bout's scoring pad (organiser app).
+    score: 'Score',
   },
   // The badge shown while a super-admin simulates the clock. Here because the
   // public app, the organiser live board and the display wall all show it.

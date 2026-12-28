@@ -2938,7 +2938,8 @@ export const organizer = {
   },
   bracket: {
     overrideModal: {
-      title: 'Override slot',
+      title: 'Change this slot',
+      boutPage: "Open the bout's page",
       filterPlaceholder: 'Filter fighters by name…',
       filterPlaceholderTeam: 'Filter teams by name…',
       sideA: 'Side A (fighter 1)',

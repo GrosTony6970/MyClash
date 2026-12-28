@@ -317,6 +317,7 @@ export const common = {
     lice: 'Lice : {name}',
     referee: 'Arbitre',
     overrideSlot: 'Modifier cette place',
+    score: 'Marquer',
   },
   simulatedTime: {
     running: 'Heure simulée : {time}',

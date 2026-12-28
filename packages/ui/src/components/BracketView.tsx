@@ -60,6 +60,8 @@ export interface BracketViewProps {
   refereeSelfKeys?: ReadonlySet<string>;
   /** Ring the matches running on this lice. Undefined → no lice highlight. */
   highlightLiceId?: string | null;
+  /** The scoring pad of a bout. Given: each card with a bout has its own "Score" link (ruling 1881). */
+  scoreHref?: (matchId: string) => string | null;
   /** Tailwind horizontal-gap class between round columns. Defaults to the
    *  compact `gap-16`; consumers (e.g. the public bracket) can pass a wider
    *  value like `gap-24` without affecting other brackets. */
@@ -107,6 +109,7 @@ export function BracketView({
   showReferees = false,
   refereeSelfKeys,
   highlightLiceId,
+  scoreHref,
   roundGapClass = ROUND_GAP_CLASS,
   armed,
   t,
@@ -197,6 +200,7 @@ export function BracketView({
         showReferees,
         refereeSelfKeys,
         highlightLiceId,
+        ...(scoreHref ? { scoreHref } : {}),
       }}
     >
       {layout}
