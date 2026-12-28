@@ -846,10 +846,11 @@ function AssignmentsTab({
       setEventEndDateIso(r.data.end_date ?? null);
       setEventTz(timeZone);
       // Today when the Event runs today (O6), else "All days". A day picked meanwhile, "All
-      // days" too, stays: null alone cannot tell it from "not picked yet".
+      // days" too, stays: null alone cannot tell it from "not picked yet". A one-day Event has no
+      // day chips: on "today", nothing would bring back its Pools with no time.
       const days = eachDay(r.data.start_date, r.data.end_date);
       const today = initialDay(days, timeZone, new Date().toISOString());
-      if (!dayPicked.current) setSelectedDayIso(today);
+      if (!dayPicked.current) setSelectedDayIso(days.length > 1 ? today : null);
     });
     return () => controller.abort();
   }, [eventId, apiUrl]);
