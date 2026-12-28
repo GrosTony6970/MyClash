@@ -3162,6 +3162,9 @@ export const organizer = {
       withdraw: 'Forfait',
       withdrawn: 'Combattant déclaré forfait.',
       withdrawnAt: 'sorti à la ronde {round}',
+      withdrawTitle: 'Déclarer {name} forfait des rondes suisses ?',
+      withdrawBody:
+        "Il ou elle n'est plus apparié dans les rondes suivantes. Vous pourrez le remettre dans les appariements.",
       reinstate: 'Remettre dans les appariements',
       reinstated: 'Combattant remis dans les appariements.',
       fighterOut:
@@ -4525,6 +4528,16 @@ export const organizer = {
     refereesFilterNoMatch: "Aucun combat n'a d'arbitre correspondant à « {query} ».",
   },
   pools: {
+    empty: {
+      noTournament: "Aucun tournoi de cet événement n'a encore de poules.",
+      nobody: "Personne n'est encore inscrit à ce tournoi.",
+      noTeam: "Ce tournoi n'a pas encore d'équipe.",
+      open: {
+        tournaments: 'Ouvrir Tournois',
+        persons: 'Ouvrir Participants',
+        teams: 'Ouvrir Équipes',
+      },
+    },
     rounds: {
       switchAria: 'Tours de poules',
       roundTab: 'Tour {round}',
@@ -4709,6 +4722,7 @@ export const organizer = {
       dropFightersHere: 'Déposez des combattants ici.',
       dropTeamsHere: 'Déposez des équipes ici.',
       emptyPools: 'Aucune poule générée pour le moment. Configurez puis cliquez sur Générer.',
+      moveTo: 'Déplacer {name} vers une autre poule',
       loadFailed: 'Impossible de charger les poules.',
       unassignedLoadFailed: "Impossible de lire qui n'est pas dans une poule.",
       configTitle: 'Configuration des poules',
@@ -5329,10 +5343,13 @@ export const organizer = {
       qualifications:
         'Définissez les compétences disponibles pour cet événement et qui possède chaque compétence — Déclarant, Assesseur, Table, ou toute compétence personnalisée.',
       staffing:
-        'Affectez automatiquement les arbitres selon leurs qualifications et disponibilités, puis ajustez le résultat à la main.',
+        "Combien de places d'arbitre a un combat, et qui peut tenir chacune : en poules, en rondes suisses, au tableau et en finales.",
       assignments:
-        'Vue lecture seule de tout ce qui est planifié, avec ses Déclarant / Assesseur / Table affectés. Verrouillez quand le résultat vous convient ; déverrouillez pour le retoucher.',
+        'Qui arbitre quoi. Laissez MyClash proposer un plan, modifiez-le à la main, puis verrouillez : le verrouillage annonce à chaque arbitre son poste.',
     },
+    noTimeYet:
+      "{count} poule(s), ronde(s) ou combat(s) n'ont pas encore d'horaire : leurs conflits ne sont pas vérifiés.",
+    openSchedule: 'Ouvrir le programme',
     unassignedReasons: {
       no_qualified_users: "Personne ayant cette qualification n'est inscrit.",
       all_qualified_already_seated: 'Tous les arbitres qualifiés tiennent déjà ce rôle ici.',

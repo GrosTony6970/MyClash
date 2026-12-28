@@ -27,6 +27,8 @@ import { useI18n } from '@myclash/next-i18n/client';
 import { MatchesTab } from './_tabs/MatchesTab';
 import { StandingsTab } from './_tabs/StandingsTab';
 import { RefereesTab } from './_tabs/RefereesTab';
+import { EmptyPools } from './EmptyPools';
+import { MoveTo } from './MoveTo';
 import { TABS, usePoolsTab } from './usePoolsTab';
 import { RegenerateConfirms } from './RegenerateConfirms';
 import { codeOf, namedRefusal, refusalSentence } from './_rounds/round-actions';
@@ -1016,7 +1018,7 @@ export default function PoolsPage() {
                           draggable={!isReadOnly && !editBusy}
                           onDragStart={() => setDragging({ seat: m, fromPoolId: pool.id })}
                           onDragEnd={() => setDragging(null)}
-                          className="group inline-flex items-center gap-1.5 max-w-full bg-surface border border-border rounded-lg px-2 py-1 text-sm cursor-grab active:cursor-grabbing hover:border-border transition-colors"
+                          className="inline-flex items-center gap-1.5 max-w-full bg-surface border border-border rounded-lg px-2 py-1 text-sm cursor-grab active:cursor-grabbing hover:border-border transition-colors"
                         >
                           <TournamentColorDot color={m.colour} />
                           <span className="font-medium text-foreground truncate max-w-[12rem]">
@@ -1038,12 +1040,19 @@ export default function PoolsPage() {
                           <span className="rounded-full bg-border px-2 py-0.5 text-[11px] font-semibold text-foreground-secondary">
                             #{m.seed}
                           </span>
+                          <MoveTo
+                            name={nameOrUnknown(m.name, 'fighter', t)}
+                            pools={pools.filter((other) => other.id !== pool.id)}
+                            disabled={editBusy || isReadOnly}
+                            onMove={(to) => void moveMemberToPool(m, to)}
+                          />
                           <button
                             type="button"
                             disabled={editBusy || isReadOnly}
                             onClick={() => void removeMemberFromPool(pool.id, m)}
                             title={t('organizer.pools.page.moveToUnassignedTitle')}
-                            className="opacity-0 group-hover:opacity-100 transition-opacity rounded p-0.5 text-muted hover:bg-danger/10 hover:text-danger disabled:opacity-30"
+                            aria-label={t('organizer.pools.page.moveToUnassignedTitle')}
+                            className="rounded p-0.5 text-muted hover:bg-danger/10 hover:text-danger disabled:opacity-30"
                           >
                             ×
                           </button>
@@ -1074,9 +1083,11 @@ export default function PoolsPage() {
             )}
             {(selectedTournament ? pools?.length === 0 && !laterRoundUndrawn : listRead) &&
               !generating && (
-                <div className="text-center py-16 border-2 border-dashed border-border rounded-xl">
-                  <p className="text-muted text-sm">{t('organizer.pools.page.emptyPools')}</p>
-                </div>
+                <EmptyPools
+                  hasTournament={selectedTournament !== ''}
+                  nobody={unassigned.length === 0 && !unassignedError}
+                  team={seatKind === 'team'}
+                />
               )}
           </div>
 

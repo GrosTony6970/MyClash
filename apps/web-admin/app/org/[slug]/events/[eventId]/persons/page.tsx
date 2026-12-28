@@ -955,6 +955,11 @@ export default function ParticipantsPage() {
     setDeleteModal({ persons: targets, scope: activeTab });
   }
 
+  function sayBulkAssign(entered: number, tournament: string) {
+    if (entered === 0) return;
+    toast.success(t('admin.orgPersons.toastBulkEntered', { count: String(entered), tournament }));
+  }
+
   async function handleBulkAssign(tournamentId: string) {
     if (selected.size === 0 || !tournamentId) return;
     setBulkLoading(true);
@@ -990,6 +995,7 @@ export default function ParticipantsPage() {
         refused.add(personId);
       }
     }
+    sayBulkAssign(batch.size - refused.size - fullPending.length, tournamentName);
     if (closedNames.length > 0) {
       toast.warning(t('admin.orgPersons.toastEventOver', { list: closedNames.join(', ') }));
     }
@@ -1542,7 +1548,11 @@ export default function ParticipantsPage() {
                   {filteredPersons.length === 0 ? (
                     <tr>
                       <td colSpan={8} className="py-16 text-center text-sm text-muted">
-                        {t('admin.orgPersons.noParticipantsFound')}
+                        {t(
+                          persons.length === 0
+                            ? 'admin.orgPersons.rosterEmpty'
+                            : 'admin.orgPersons.noParticipantsFound',
+                        )}
                       </td>
                     </tr>
                   ) : (

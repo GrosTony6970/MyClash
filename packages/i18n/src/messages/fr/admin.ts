@@ -368,6 +368,9 @@ export const admin = {
     colClaimStatus: 'Statut de revendication',
     colTournaments: 'Tournois',
     noParticipantsFound: 'Aucun participant trouvé.',
+    rosterEmpty:
+      "Personne n'est encore inscrit à cet événement. Ajoutez un participant, ou importez un fichier CSV.",
+    toastBulkEntered: '{count} inscrits dans {tournament}.',
     edit: 'Modifier',
     delete: 'Supprimer',
     claimStatusLegend: 'Statut de revendication :',

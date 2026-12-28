@@ -10,6 +10,7 @@
  */
 
 import { useI18n } from '@myclash/next-i18n/client';
+import { nameOrUnknown, useConfirm } from '@myclash/ui';
 import type { UseSwissAdmin } from '../useSwissAdmin';
 
 type SwissView = NonNullable<UseSwissAdmin['view']>;
@@ -169,6 +170,21 @@ export function WithdrawPanel({
   onReinstate: (registrationId: string) => void;
 }) {
   const { t } = useI18n();
+  const { confirm, confirmDialog } = useConfirm();
+
+  /** One tap took a Fighter out of every round to come (UX U13): it asks, as the roster does. */
+  async function ask(registrationId: string) {
+    const entrant = view.entrants.find((one) => one.registrationId === registrationId);
+    const name = nameOrUnknown(entrant?.personName, 'fighter', t);
+    const sure = await confirm({
+      title: t('organizer.swiss.configure.withdrawTitle', { name }),
+      description: t('organizer.swiss.configure.withdrawBody'),
+      confirmLabel: t('organizer.swiss.configure.withdraw'),
+      cancelLabel: t('common.cancel'),
+      danger: true,
+    });
+    if (sure) onWithdraw(registrationId);
+  }
 
   if (view.entrants.length === 0) return null;
   return (
@@ -183,11 +199,12 @@ export function WithdrawPanel({
             key={entrant.registrationId}
             entrant={entrant}
             busy={busy}
-            onWithdraw={onWithdraw}
+            onWithdraw={(registrationId) => void ask(registrationId)}
             onReinstate={onReinstate}
           />
         ))}
       </ul>
+      {confirmDialog}
     </div>
   );
 }

@@ -49,6 +49,7 @@ import { PoolSlotCard } from './_components/PoolSlotCard';
 import { countPlaces, type PlaceHolder } from './_components/place-holders';
 import { LockRefusal } from './_components/LockRefusal';
 import { requestLock } from './_components/lock-assignments';
+import { NoTimeYet } from './_components/NoTimeYet';
 import { groupPoolsByTimeslot } from './_components/group-pools-by-timeslot';
 import { NO_LICE, liceColumnsFor } from './_components/timeslot-lice-columns';
 import {
@@ -1364,6 +1365,7 @@ function AssignmentsTab({
               them, undimmed: locking freezes assignments, not looking, and
               this tab calls itself a read-only view. Splitting it here keeps
               the order on screen — health, filters, timeline — unchanged. */}
+          <NoTimeYet count={board.unscheduledPools.length} />
           {board.locked && (
             <div className="flex items-center gap-2 rounded-lg border border-warning/30 bg-warning/10 px-4 py-2 text-sm text-warning">
               <span aria-hidden="true">🔒</span>
@@ -1940,7 +1942,7 @@ export default function RefereesPage() {
 
       <div className="mb-6 border-b border-border">
         <nav aria-label={t('organizer.refereesPage.navLabel')} className="-mb-px flex gap-6">
-          {(['referees', 'assignments', 'qualifications', 'staffing'] as RefereeWorkspaceTab[]).map(
+          {(['referees', 'qualifications', 'staffing', 'assignments'] as RefereeWorkspaceTab[]).map(
             (tab) => (
               <button
                 key={tab}

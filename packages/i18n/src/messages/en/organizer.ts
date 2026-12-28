@@ -3166,6 +3166,9 @@ export const organizer = {
       withdraw: 'Withdraw',
       withdrawn: 'Fighter withdrawn.',
       withdrawnAt: 'out from round {round}',
+      withdrawTitle: 'Withdraw {name} from the Swiss rounds?',
+      withdrawBody:
+        'They are not paired in the rounds to come. You can put them back in the pairings.',
       reinstate: 'Put back in the pairings',
       reinstated: 'Fighter put back in the pairings.',
       fighterOut:
@@ -4577,6 +4580,16 @@ export const organizer = {
     refereesFilterNoMatch: 'No bout has a referee matching "{query}".',
   },
   pools: {
+    empty: {
+      noTournament: 'No tournament of this event has pools yet.',
+      nobody: 'Nobody is entered in this tournament yet.',
+      noTeam: 'This tournament has no team yet.',
+      open: {
+        tournaments: 'Open Tournaments',
+        persons: 'Open Participants',
+        teams: 'Open Teams',
+      },
+    },
     rounds: {
       switchAria: 'Pool rounds',
       roundTab: 'Round {round}',
@@ -4753,6 +4766,7 @@ export const organizer = {
       dropFightersHere: 'Drop fighters here.',
       dropTeamsHere: 'Drop teams here.',
       emptyPools: 'No pools generated yet. Configure and click Generate.',
+      moveTo: 'Move {name} to another pool',
       loadFailed: 'Could not load the pools.',
       unassignedLoadFailed: 'Could not read who is not in a pool.',
       configTitle: 'Pool configuration',
@@ -5358,10 +5372,13 @@ export const organizer = {
       qualifications:
         'Decide which skills exist for this event, and which referees have which skill — Déclarant, Assesseur, Table, or any custom skill you add.',
       staffing:
-        'Auto-assign referees based on their qualifications and availability, then tune the result by hand.',
+        'How many referee places a bout has, and who may take each: in Pools, Swiss rounds, the bracket and the finals.',
       assignments:
-        "Read-only view of everything scheduled, with its assigned Déclarant / Assesseur / Table. Lock once you're happy with the result; unlock if you need to redo it.",
+        'Who referees what. Let MyClash propose a plan, change it by hand, then lock it: locking tells every referee their duty.',
     },
+    noTimeYet:
+      '{count} Pool(s), round(s) or bout(s) have no time yet: clashes are not checked for them.',
+    openSchedule: 'Open the schedule',
     // Why auto-assign left a slot empty: a seat rule, or what the referee checker said about
     // the qualified referees (one line per reason that refused someone).
     unassignedReasons: {

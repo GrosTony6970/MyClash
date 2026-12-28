@@ -369,6 +369,8 @@ export const admin = {
     colClaimStatus: 'Claim status',
     colTournaments: 'Tournaments',
     noParticipantsFound: 'No participants found.',
+    rosterEmpty: 'Nobody is on this event yet. Add a participant, or import a CSV file.',
+    toastBulkEntered: '{count} entered in {tournament}.',
     edit: 'Edit',
     delete: 'Delete',
     claimStatusLegend: 'Claim status:',
