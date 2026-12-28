@@ -41,7 +41,7 @@ export async function readTeamPart(
   const bouts = teams.flatMap((team) => team.bouts);
   const win = bestWinOf(winsOf(bouts));
   const [places, bestWin, teammates] = await Promise.all([
-    placesOf(deps.placements, entries, bouts),
+    placesOf(deps, entries, bouts),
     win && readWithLine(deps, win),
     readTeammates(deps, teams, { personId, name: herName }),
   ]);

@@ -49,6 +49,20 @@ describe('KeptPlacementsService', () => {
     expect(read).toHaveBeenCalledTimes(3);
   });
 
+  it('a caller that says the last change shares a ranking until that moves (ruling 1941)', async () => {
+    const { read, kept } = setup();
+    const [before, after] = ['2026-12-27T16:30:00+00:00', '2026-12-27T18:05:00+00:00'];
+    await kept.of('t-longsword', true, before);
+    await kept.of('t-longsword', true, before);
+    expect(read).toHaveBeenCalledTimes(1);
+    await kept.of('t-longsword', true, after);
+    expect(read).toHaveBeenCalledTimes(2);
+    // The big screen says none: its own copy, for ten minutes, whatever changed.
+    await kept.of('t-longsword', false);
+    await kept.of('t-longsword', false);
+    expect(read).toHaveBeenCalledTimes(3);
+  });
+
   it('a read that fails is thrown, and not kept', async () => {
     const { read, kept } = setup();
     read.mockRejectedValueOnce(new Error('lost'));

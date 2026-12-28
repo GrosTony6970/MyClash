@@ -13,6 +13,7 @@ import {
   type fighterTables,
   fought,
   kindsOf,
+  LAST_WRITE,
   longswordAt,
   readyOf,
   recapWorld as world,
@@ -108,7 +109,7 @@ describe('the recap of a Fighter', () => {
         tables.registrations.rows[0]!.tournaments = longswordAt(event, 't-longsword', its);
       });
       await recapOf();
-      expect(placements.of.mock.calls).toEqual([['t-longsword', true]]);
+      expect(placements.of.mock.calls).toEqual([['t-longsword', true, LAST_WRITE]]);
     },
   );
 

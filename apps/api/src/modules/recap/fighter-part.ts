@@ -29,6 +29,7 @@ import {
   readHerBouts,
   readHerEntries,
   readHits,
+  readLastChange,
   readMet,
   readMetBefore,
   readPenalties,
@@ -64,7 +65,7 @@ export async function readFighterPart(
   const bouts = herBoutsOf(entries, await readHerBouts(db, entries));
   const win = bestWinOf(winsOf(bouts));
   const [places, sheets, penalties, peopleMet] = await Promise.all([
-    placesOf(deps.placements, entries, bouts),
+    placesOf(deps, entries, bouts),
     orLeftOut('the Exchanges of a recap', () => readSheets(deps, bouts)),
     win && readCardsGiven(db, win.bout),
     orLeftOut('the people of a recap', () => readPeopleMet(db, bouts, globalPersonId, firstDay)),
@@ -79,20 +80,29 @@ export async function readFighterPart(
   };
 }
 
-/** The places are asked of the kept rankings: on Monday morning everybody opens the recap at once (ruling 1921). */
+/**
+ * The places are asked of the kept rankings: on Monday morning everybody opens the recap at once (ruling 1921). The
+ * best win is read at each ask, so a ranking is kept only until a bout of its Tournament changes (ruling 1941).
+ */
 export async function placesOf(
-  placements: KeptPlacementsService,
+  { db, placements }: FighterDeps,
   entries: readonly Entrant[],
   bouts: readonly HerBout[],
 ): Promise<PlaceCandidate[]> {
-  const candidates = await Promise.all(
-    placeableOf(entries, bouts).map(async (entry) => {
-      const { id, status, events } = entry.tournaments;
-      const ranking = await placements.of(id, status === 'completed' || isOver(events?.status));
-      return placeCandidateOf(entry, bouts, ranking);
-    }),
+  const placeable = placeableOf(entries, bouts);
+  // Each Tournament once: somebody can have fought for two teams of it.
+  const tournaments = new Map(placeable.map(({ tournaments: of }) => [of.id, of]));
+  const rankings = new Map(
+    await Promise.all(
+      [...tournaments.values()].map(async ({ id, status, events }) => {
+        const over = status === 'completed' || isOver(events?.status);
+        return [id, await placements.of(id, over, await readLastChange(db, id))] as const;
+      }),
+    ),
   );
-  return candidates.filter((candidate) => candidate !== undefined);
+  return placeable.flatMap(
+    (entry) => placeCandidateOf(entry, bouts, rankings.get(entry.tournaments.id)!) ?? [],
+  );
 }
 
 const readCardsGiven = (db: SupabaseClient, { id }: HerBout) =>

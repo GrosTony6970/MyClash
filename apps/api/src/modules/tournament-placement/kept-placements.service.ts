@@ -20,6 +20,9 @@ const MOST = 500;
  * one is some 50 reads, it moves only when an old result is corrected, and many ask at once (the big screen
  * of every hall, everybody's recap on Monday at 09:00). Only those two read this copy: the profile, the
  * Leagues and the statistics ask the ranking itself. One that fails is thrown, and not kept.
+ *
+ * RACE: a result corrected while a recap is made. The change is read before the ranking, so a ranking can be newer
+ * than its key, never older: the next recap reads the later change, and asks for its own.
  */
 @Injectable()
 export class KeptPlacementsService {
@@ -32,14 +35,17 @@ export class KeptPlacementsService {
    * `over`: the Tournament or its Event is completed, so a ranking that is not decided will not be, and is kept
    * too. It is in the key: who says `false` waits for the medals, and never reads an undecided ranking that
    * somebody else had kept.
+   *
+   * `lastChange`: when a bout of the Tournament last changed, for a caller whose other reads are of now (a recap,
+   * ruling 1941). It is in the key, so a corrected result is a new ranking. The big screen says none, and waits.
    */
-  of(tournamentId: string, over: boolean): Promise<KeptPlacements> {
+  of(tournamentId: string, over: boolean, lastChange?: string): Promise<KeptPlacements> {
     const read = async () => {
       const { decided, byEntrantId } = await this.placements.getTournamentPlacements(tournamentId);
       return { decided, byEntrantId };
     };
     return this.kept.ask(
-      JSON.stringify([tournamentId, over]),
+      JSON.stringify([tournamentId, over, ...(lastChange === undefined ? [] : [lastChange])]),
       read,
       ({ decided }) => over || decided,
     );

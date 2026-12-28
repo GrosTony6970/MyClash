@@ -13,6 +13,7 @@ import {
   hit,
   inBracket,
   kindsOf,
+  LAST_WRITE,
   played,
   readyOf,
   recapWorld,
@@ -77,7 +78,7 @@ describe('the place of a team', () => {
     const answer = await recapOf();
     expect(cardOf(answer, 'places')?.others).toEqual([]);
     expect(kindsOf(answer)).not.toContain('teammates');
-    expect(placements.of.mock.calls).toEqual([['t-longsword', true]]);
+    expect(placements.of.mock.calls).toEqual([['t-longsword', true, LAST_WRITE]]);
   });
 
   it('a hidden team Tournament is in no card', async () => {

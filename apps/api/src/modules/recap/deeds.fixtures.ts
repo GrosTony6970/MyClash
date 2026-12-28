@@ -94,7 +94,8 @@ export function inATeam(
   });
   // With the names of both sides, for a read that asks for them.
   const sides = { red_team: { name: 'Les Deux Rives' }, blue_team: { name: 'Opponents of 0pp0' } };
-  tables.matches.rows.push(...bouts.map((bout) => ({ ...played(bout), ...sides })));
+  const of = String(team['tournament_id']);
+  tables.matches.rows.push(...bouts.map((bout) => ({ ...played(bout, of), ...sides })));
 }
 
 /** A bout she had a duty on, between two others: the Pool of the sabre, on piste 1, from 09:00 to 09:20. */

@@ -156,11 +156,17 @@ export const longswordAt = (event = eventRow(), id = 't-longsword', status = 'co
 /** Marc Petit, whom no answer may name: each of his ids starts with `0pp0`. */
 const MARC = { given_name: 'Marc', family_name: 'Petit', email: 'marc.petit@mail.test' };
 
+/** When the bouts of these fixtures were last written. */
+export const LAST_WRITE = '2026-12-26T16:30:00+00:00';
+
 /** The bout as the table holds it. */
-export const played = (row: HerBoutRow): SupabaseRow => ({
+export const played = (row: HerBoutRow, tournamentId = 't-longsword'): SupabaseRow => ({
   ...row,
   status: 'completed',
   ended_at: '2026-12-26T09:20:00Z',
+  updated_at: LAST_WRITE,
+  // The column of the embed that a read filters on.
+  'phases.tournament_id': tournamentId,
 });
 const BOUTS = [
   played(fought('m-pool', [3, 1])),
@@ -232,7 +238,7 @@ export function recapWorld(
   const db = mockSupabase(tables);
   if (!whole) onlySelected(db.from);
   const placements = {
-    of: vi.fn(async (_id: string, _over: boolean) => ({
+    of: vi.fn(async (_id: string, _over: boolean, _lastChange?: string) => ({
       decided: true,
       byEntrantId: new Map([
         ['r-longsword', { place: 12, totalRanked: 42, resultKind: 'pool' }],

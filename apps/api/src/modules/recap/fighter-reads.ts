@@ -116,6 +116,25 @@ export const readHerBouts = (
     HER_BOUT_SELECT,
   );
 
+/**
+ * When a bout of this Tournament last changed, in any of its phases: every write of a bout moves its `updated_at`
+ * (migration 0181). Undefined when it has no bout.
+ */
+export async function readLastChange(
+  db: SupabaseClient,
+  tournamentId: string,
+): Promise<string | undefined> {
+  const { data, error } = await db
+    .from('matches')
+    .select('updated_at, phases!inner(tournament_id)')
+    .eq('phases.tournament_id', tournamentId)
+    .order('updated_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw databaseFailed('the read of matches', error);
+  return (data as { updated_at: string } | null)?.updated_at;
+}
+
 export type HitRow = {
   id: string;
   match_id: string;
