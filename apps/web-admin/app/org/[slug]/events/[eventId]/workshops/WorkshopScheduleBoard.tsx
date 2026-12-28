@@ -265,6 +265,8 @@ export function WorkshopScheduleBoard({
   }
 
   const dragSpanRef = useRef<number>(12);
+  /** How far below its top the card was grabbed, in pixels: it lands under the hand (UX U33). */
+  const dragGrabRef = useRef(0);
   const [ghost, setGhost] = useState<{ columnKey: string; slot: number; span: number } | null>(
     null,
   );
@@ -316,7 +318,8 @@ export function WorkshopScheduleBoard({
   }
 
   function slotFromEvent(rect: DOMRect, clientY: number): number {
-    const raw = snapSlot(Math.max(0, Math.round((clientY - rect.top) / slotHeightPx)));
+    const top = clientY - dragGrabRef.current - rect.top;
+    const raw = snapSlot(Math.max(0, Math.round(top / slotHeightPx)));
     // On the grid by its first quarter of an hour, at least.
     return Math.min(raw, Math.max(0, totalSlots - SNAP_SLOTS));
   }
@@ -660,6 +663,7 @@ export function WorkshopScheduleBoard({
             timezone={timezone}
             readOnly={readOnly}
             onDragStart={(span) => {
+              dragGrabRef.current = 0;
               dragSpanRef.current = span;
             }}
             onDragEnd={() => setGhost(null)}
@@ -789,6 +793,8 @@ export function WorkshopScheduleBoard({
                               key={bl.sessionId}
                               draggable={!fixed}
                               onDragStart={(e) => {
+                                dragGrabRef.current =
+                                  e.clientY - e.currentTarget.getBoundingClientRect().top;
                                 dragSpanRef.current = bl.span;
                                 writeDrag(e.dataTransfer, {
                                   workshopId: bl.workshopId,

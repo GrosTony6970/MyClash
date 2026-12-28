@@ -87,10 +87,10 @@ export interface ProgrammeBars {
     ev: React.PointerEvent<HTMLDivElement>,
     block: ProgrammeBlockRow & { startSlot: number; span: number },
   ) => void;
-  saveBreakEdit: (brk: BgvBreak, draft: BlockEditDraft) => Promise<void>;
+  saveBreakEdit: (brk: BgvBreak, draft: BlockEditDraft) => Promise<boolean>;
   resizeBreakTimeTo: (brk: BgvBreak, newEndSlot: number) => Promise<void>;
   resizeBreakStartTo: (brk: BgvBreak, newStartSlot: number) => Promise<void>;
-  createBreakBlock: (draft: BlockEditDraft) => Promise<void>;
+  createBreakBlock: (draft: BlockEditDraft) => Promise<boolean>;
 }
 
 export function useProgrammeBars(args: {
@@ -254,7 +254,7 @@ export function useProgrammeBars(args: {
   );
 
   const saveBreakEdit = useCallback(
-    async (brk: BgvBreak, draft: BlockEditDraft): Promise<void> => {
+    async (brk: BgvBreak, draft: BlockEditDraft): Promise<boolean> => {
       setBlockEditBusy(true);
       try {
         const steps = breakEditSteps(
@@ -267,7 +267,9 @@ export function useProgrammeBars(args: {
           },
           draft,
         );
-        await sendBars(steps.map((step) => barEditRequest(target, brk.id, step)));
+        const saved = await sendBars(steps.map((step) => barEditRequest(target, brk.id, step)));
+        if (saved) setEditingBreak(null);
+        return saved;
       } finally {
         setBlockEditBusy(false);
       }
@@ -293,13 +295,13 @@ export function useProgrammeBars(args: {
   );
 
   const createBreakBlock = useCallback(
-    async (draft: BlockEditDraft): Promise<void> => {
+    async (draft: BlockEditDraft): Promise<boolean> => {
       // No active day means no day to create on. Deliberately leaves the popover
       // open — closing it would read as "the bar was created".
-      if (dayIndex < 0) return;
+      if (dayIndex < 0) return false;
       setBlockEditBusy(true);
       try {
-        await sendBars([
+        const saved = await sendBars([
           createBarRequest(target, {
             dayIndex,
             blockType: 'break',
@@ -309,9 +311,11 @@ export function useProgrammeBars(args: {
             colorHex: draft.colorHex || null,
           }),
         ]);
+        // Refused, the window stays: the name typed in it was lost.
+        if (saved) setCreatingBreak(null);
+        return saved;
       } finally {
         setBlockEditBusy(false);
-        setCreatingBreak(null);
       }
     },
     [target, dayIndex, t, sendBars],

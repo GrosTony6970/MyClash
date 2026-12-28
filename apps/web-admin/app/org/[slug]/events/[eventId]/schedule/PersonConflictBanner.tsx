@@ -15,9 +15,12 @@ import type { Conflict } from './conflict-detection';
 export function PersonConflictBanner({
   conflicts,
   unavailable,
+  dayOf,
 }: {
   conflicts: Conflict[];
   unavailable: boolean;
+  /** The day of a line, in words; null on an Event of one day. */
+  dayOf?: (conflict: Conflict) => string | null;
 }) {
   const { t } = useI18n();
   if (conflicts.length === 0 && !unavailable) return null;
@@ -41,6 +44,7 @@ export function PersonConflictBanner({
             <strong>{c.personName}</strong> {t('organizer.schedulePage.grid.conflictSegIsInBoth')}{' '}
             <em>{c.matchA}</em> {t('organizer.schedulePage.grid.conflictSegAnd')}{' '}
             <em>{c.matchB}</em> {t('organizer.schedulePage.grid.conflictSegAt')} {c.time}
+            {dayOf?.(c) && ` · ${dayOf(c)}`}
           </li>
         ))}
       </ul>

@@ -182,6 +182,8 @@ export function BlockGridView({
   } | null>(null);
   const dragSpanRef = useRef<number | null>(null);
   const dragKeyRef = useRef<string | null>(null);
+  /** How far below its top the dragged block was grabbed, in rows: it lands under the hand (UX U33). */
+  const dragGrabRef = useRef(0);
   /** The column under the pointer when a run was grabbed. */
   const dragColumnRef = useRef<number | null>(null);
   // While a block/bar is being dragged, blocks/bars go pointer-events:none so
@@ -203,6 +205,11 @@ export function BlockGridView({
     if (!grid) return 0;
     const top = grid.getBoundingClientRect().top + VENUE_HEADER_HEIGHT_PX + LICE_HEADER_HEIGHT_PX;
     return Math.max(0, Math.floor((clientY - top) / slotHeightPx));
+  }
+
+  /** The row the TOP of what is dragged lands on. From the sidebar nothing was grabbed: the pointer's. */
+  function landingSlot(clientY: number): number {
+    return snapSlot(Math.max(0, slotFromClientY(clientY) - dragGrabRef.current));
   }
 
   // Slot ranges already occupied (other runs + every full-width break bar),
@@ -564,7 +571,7 @@ export function BlockGridView({
               onDragOver={(e) => {
                 e.preventDefault();
                 if (!isOver) onDragOverLice(lice.id);
-                const slot = snapSlot(slotFromClientY(e.clientY));
+                const slot = landingSlot(e.clientY);
                 const span = dragSpanRef.current ?? SNAP_SLOTS;
                 const liceIds = landsOn(idx);
                 const conflict = wouldOverlap(
@@ -581,13 +588,14 @@ export function BlockGridView({
                 setGhost((g) => (g?.liceId === lice.id ? null : g));
               }}
               onDrop={(e) => {
-                const slot = snapSlot(slotFromClientY(e.clientY));
+                const slot = landingSlot(e.clientY);
                 onDragOverLice(null);
                 setGhost(null);
                 const target = dropTarget(idx);
                 dragSpanRef.current = null;
                 dragKeyRef.current = null;
                 dragColumnRef.current = null;
+                dragGrabRef.current = 0;
                 onDropOnLice(target, slot);
               }}
               onDoubleClick={(e) => onCreateAtCell(snapSlot(slotFromClientY(e.clientY)))}
@@ -618,13 +626,15 @@ export function BlockGridView({
             <div
               key={`brk-${brk.id}`}
               draggable
-              onDragStart={() => {
+              onDragStart={(e) => {
+                dragGrabRef.current = slotFromClientY(e.clientY) - brk.startSlot;
                 dragSpanRef.current = Math.max(1, brk.span);
                 dragKeyRef.current = brkKey;
                 setDragging(true);
                 onBreakDragStart(brk);
               }}
               onDragEnd={() => {
+                dragGrabRef.current = 0;
                 dragSpanRef.current = null;
                 dragKeyRef.current = null;
                 setDragging(false);
@@ -749,6 +759,7 @@ export function BlockGridView({
               draggable
               onDragStart={(e) => {
                 const { left, width } = e.currentTarget.getBoundingClientRect();
+                dragGrabRef.current = slotFromClientY(e.clientY) - startSlot;
                 dragColumnRef.current =
                   colStart - 2 + Math.floor(((e.clientX - left) / width) * (colEnd - colStart));
                 dragSpanRef.current = Math.max(1, baseEndSlot - startSlot);
@@ -757,6 +768,7 @@ export function BlockGridView({
                 onBlockDragStart(block);
               }}
               onDragEnd={() => {
+                dragGrabRef.current = 0;
                 dragSpanRef.current = null;
                 dragKeyRef.current = null;
                 dragColumnRef.current = null;

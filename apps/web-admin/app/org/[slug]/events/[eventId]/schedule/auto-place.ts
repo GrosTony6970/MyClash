@@ -72,8 +72,17 @@ export function distributeGroups(input: {
  * grid axis is already event-local, so the slot for a wall-clock time needs no
  * timezone at all.
  *
- * Never before the day opens: a day that opens at 18:00 starts its groups then.
+ * It is the hour the day opens, or the end of the bars that follow each other from there: the
+ * registration, the referees' meeting (UX U34). It was 09:00 on every day.
  */
-export const batchStart = ({ start }: { start: string }): string =>
+export function batchStart(
+  { start }: { start: string },
+  bars: ReadonlyArray<{ startTime: string; endTime: string }>,
+): string {
   // "HH:MM" sorts as text.
-  start > '09:00' ? start : '09:00';
+  let free = start;
+  for (const bar of [...bars].sort((a, b) => a.startTime.localeCompare(b.startTime))) {
+    if (bar.startTime <= free && bar.endTime > free) free = bar.endTime;
+  }
+  return free;
+}

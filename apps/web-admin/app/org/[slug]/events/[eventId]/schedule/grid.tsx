@@ -1392,12 +1392,12 @@ export function ScheduleGrid({
    *
    * MUST stay above `savePopover`: see `handleDrop` on the React Compiler.
    */
-  async function saveRunEdit(block: ScheduleBlock, draft: BlockEditDraft): Promise<void> {
-    if (!activeDay) return;
+  async function saveRunEdit(block: ScheduleBlock, draft: BlockEditDraft): Promise<boolean> {
+    if (!activeDay) return false;
     const run = runAsItStands(block, matches, (iso) => matchBelongsToDay(iso, activeDay, eventTz));
     if (!run) {
       setSaveError(t('organizer.schedulePage.editPopover.runGone'));
-      return;
+      return false;
     }
     const plan = planRunWindowSave({
       runMatchIds: run.matches.map((m) => m.id),
@@ -1411,7 +1411,7 @@ export function ScheduleGrid({
     });
     if (plan.kind === 'unreadable-start') {
       setSaveError(t('organizer.schedulePage.editPopover.startUnreadable'));
-      return;
+      return false;
     }
     // Another piste and another start are two saves of one gesture: one Undo takes both back.
     // And a Ctrl+Z waits for the second: between the two it would take back half of the gesture.
@@ -1425,22 +1425,17 @@ export function ScheduleGrid({
     if (retimed) landed = await commit(() => saveRunWindow(plan.body, inGesture));
     ended(landed);
     if (retimed && landed) await refetchScheduleAndBlocks();
+    return landed;
   }
 
-  function savePopover(draft: BlockEditDraft) {
-    if (editingBreak) {
-      const brk = editingBreak;
-      setEditingBreak(null);
-      void saveBreakEdit(brk, draft);
-      return;
-    }
-    if (editingBlock) {
-      const block = editingBlock;
-      setEditingBlock(null);
-      // The popover shows no end field for a run, so only the start, the length
-      // and the lice selection can have moved. `draft.endHHMM` is ignored.
-      void saveRunEdit(block, draft);
-    }
+  async function savePopover(draft: BlockEditDraft): Promise<boolean> {
+    if (editingBreak) return saveBreakEdit(editingBreak, draft);
+    if (!editingBlock) return false;
+    // The popover shows no end field for a run, so only the start, the length
+    // and the lice selection can have moved. `draft.endHHMM` is ignored.
+    const saved = await saveRunEdit(editingBlock, draft);
+    if (saved) setEditingBlock(null);
+    return saved;
   }
 
   /** Beside the reason of the last one refused, when it gave one. */
@@ -1477,6 +1472,12 @@ export function ScheduleGrid({
   // Batch-schedule every ticked group via the branch-aware endpoint: each pool
   // onto the least-loaded lice, each bracket round branch-aware across all
   // lices. Overlap-free (the endpoint appends after occupants); one refetch.
+  const [placingSelected, setPlacingSelected] = useState(false);
+  /** Axis space, not instant space — see `batchStart`. */
+  function batchStartSlot(): number {
+    const bars = programmeBlocks.filter((b) => b.dayIndex === activeDayIndex);
+    return hhmmToSlot(batchStart(openHours, bars), gridStartHour);
+  }
   async function scheduleSelected() {
     if (!activeDay) return;
     const pools = unscheduledPools.filter(
@@ -1490,8 +1491,7 @@ export function ScheduleGrid({
       return;
     }
     setGroupRefusal(null);
-    // Axis space, not instant space — see `batchStart`.
-    const dayStartSlot = hhmmToSlot(batchStart(openHours), gridStartHour);
+    const dayStartSlot = batchStartSlot();
     const lastEnd = (liceId: string) => {
       const onLice = scheduledOnActiveDay.filter((m) => m.liceId === liceId && m.scheduledAt);
       if (onLice.length === 0) return dayStartSlot;
@@ -1535,6 +1535,17 @@ export function ScheduleGrid({
     return map;
   }, [lices]);
 
+  /** What the file and the sheet hold: every day, and no bout without a place. '' when all is in. */
+  function whatTheyLeaveOut(): string {
+    return [
+      days.length > 1 && t('organizer.schedulePage.grid.exportEveryDay', { days: days.length }),
+      unscheduled.length > 0 &&
+        t('organizer.schedulePage.grid.exportLeftOut', { count: unscheduled.length }),
+    ]
+      .filter(Boolean)
+      .join(' ');
+  }
+
   function exportCsv(format: CsvFormat) {
     // The state cell in the reader's words (X1), as the board says it.
     const worded = matches.map((match) => ({
@@ -1560,6 +1571,8 @@ export function ScheduleGrid({
       format,
     );
     downloadCsv(`schedule-${eventId}.csv`, csv);
+    const note = whatTheyLeaveOut();
+    if (note) toast.info(note);
   }
 
   function printSchedule() {
@@ -1615,7 +1628,7 @@ export function ScheduleGrid({
         `body{font-family:system-ui,sans-serif;padding:24px;color:#111}` +
         `h1{font-size:18px}table{border-collapse:collapse;width:100%;font-size:12px}` +
         `th,td{border:1px solid #ccc;padding:4px 8px;text-align:left}th{background:#f3f4f6}` +
-        `</style></head><body><h1>${printTitle}</h1><table><thead><tr>` +
+        `</style></head><body><h1>${printTitle}</h1><p>${esc(whatTheyLeaveOut())}</p><table><thead><tr>` +
         headers +
         `</tr></thead><tbody>${body}</tbody></table></body></html>`,
       () => toast.error(t('organizer.printWindow.popupBlocked')),
@@ -2067,7 +2080,15 @@ export function ScheduleGrid({
         />
       )}
 
-      <PersonConflictBanner conflicts={conflicts} unavailable={personCheckUnavailable} />
+      <PersonConflictBanner
+        conflicts={conflicts}
+        unavailable={personCheckUnavailable}
+        dayOf={(conflict) => {
+          const at = matches.find((m) => m.id === conflict.matchIds[0])?.scheduledAt;
+          const day = at && days.length > 1 ? zonedDay(at, eventTz) : null;
+          return day && formatDayLabel(day, localeToBcp47(locale));
+        }}
+      />
 
       {/* Referees, below the fighter banner: the same question about a
           different body. Two labelled groups — see ./RefereeConflictBanner. */}
@@ -2212,7 +2233,11 @@ export function ScheduleGrid({
           matchIdsCoveredByBracketRoundBlock={matchIdsCoveredByBracketRoundBlock}
           tickedKeys={tickedKeys}
           onToggleTicked={toggleTicked}
-          onScheduleSelected={() => void scheduleSelected()}
+          onScheduleSelected={() => {
+            setPlacingSelected(true);
+            void scheduleSelected().finally(() => setPlacingSelected(false));
+          }}
+          placing={placingSelected}
           savingMatchId={saving}
           onUnscheduleDrop={handleUnscheduleDrop}
           onDragStart={beginDrag}
@@ -2430,6 +2455,8 @@ export function ScheduleGrid({
             null,
           )}
           busy={blockEditBusy}
+          error={saveError}
+          movesTheRest={editingBreak !== null}
           onCancel={() => {
             setEditingBlock(null);
             setEditingBreak(null);
@@ -2449,8 +2476,9 @@ export function ScheduleGrid({
           // createBreakBlock always POSTs blockType: 'break'.
           defaultColorHex={resolveBlockAccent('break', null)}
           busy={blockEditBusy}
+          error={saveError}
           onCancel={() => setCreatingBreak(null)}
-          onSave={(draft) => void createBreakBlock(draft)}
+          onSave={createBreakBlock}
         />
       )}
 

@@ -3443,6 +3443,8 @@ export const organizer = {
       boutLengthLabel: 'Durée de match (min)',
       boutLengthHint:
         'Minutes entières, de 1 à {max}. Laissez vide pour reprendre la durée du planificateur.',
+      movesTheRest:
+        'Un nouveau début décale aussi les barres et les combats qui suivent ce jour-là.',
       startUnreadable: "L'heure de début n'a pas pu être lue. Utilisez HH:MM, par exemple 09:30.",
       timesUnreadable: 'Utilisez HH:MM pour le début et la fin, par exemple 09:30.',
       endNotAfterStart: 'La fin doit être après le début.',
@@ -3747,6 +3749,9 @@ export const organizer = {
       expandPanel: 'Déplier le panneau',
       collapsePanel: 'Replier le panneau',
       scheduleSelected: 'Programmer la sélection ({count})',
+      schedulingSelected: 'Placement en cours…',
+      exportEveryDay: "Il contient les {days} jours de l'événement.",
+      exportLeftOut: 'Combats sans horaire ou sans lice, laissés de côté : {count}.',
       allPlaced: 'Tous les matchs sont placés sur la grille.',
       groupChipTitle: 'Cochez pour sélectionner, ou glissez sur une case — {count} matchs',
       selectAria: 'Sélectionner {label}',

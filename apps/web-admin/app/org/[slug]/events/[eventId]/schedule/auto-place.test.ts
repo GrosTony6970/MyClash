@@ -102,11 +102,18 @@ describe('distributeGroups', () => {
 });
 
 describe('batchStart', () => {
-  it('is 09:00, or the opening of a day that opens later', () => {
-    expect(['07:00', '09:00', '18:00'].map((start) => batchStart({ start }))).toEqual([
-      '09:00',
-      '09:00',
+  const bar = (startTime: string, endTime: string) => ({ startTime, endTime });
+
+  it('is the hour the day opens', () => {
+    expect(['07:00', '18:00'].map((start) => batchStart({ start }, []))).toEqual([
+      '07:00',
       '18:00',
     ]);
+  });
+
+  it('is after the bars that follow each other from there, and not after a later one', () => {
+    const morning = [bar('08:45', '09:00'), bar('08:00', '08:45'), bar('12:00', '13:00')];
+    expect(batchStart({ start: '08:00' }, morning)).toBe('09:00');
+    expect(batchStart({ start: '08:00' }, [bar('09:00', '10:00')])).toBe('08:00');
   });
 });
