@@ -137,7 +137,11 @@ const SCREENS: Screen[] = [
     name: 'the Tournaments of the Pools page',
     empty: [],
     ...{ page: <PoolsPage />, read: `${EV}/tournaments`, answer: [LONGSWORD], others: POOLS },
-    ...{ lies: [NO_POOLS], closed: ['Generate pools', 'Generate empty pools'], truth: 'Pool A' },
+    ...{
+      lies: ['No tournament of this event has pools yet'],
+      closed: ['Generate pools', 'Generate empty pools'],
+      truth: 'Pool A',
+    },
   },
   {
     name: 'the Fighters in no Pool',
