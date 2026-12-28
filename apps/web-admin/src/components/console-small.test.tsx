@@ -75,7 +75,7 @@ it.each([
     answer = { ok: false, errors: ['no_targets'], preview: null };
     await show(
       <RulesetPreviewPanel
-        validateUrl="http://api.test/api/v1/rulesets/validate"
+        validateUrl="http://api.test/api/v1/admin/custom-rulesets/validate"
         scoreFormula={{ type: 'number', value: 1 } as never}
         constants={{} as never}
         tiebreakers={[]}
