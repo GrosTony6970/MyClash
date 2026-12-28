@@ -188,7 +188,7 @@ export const notices = {
     aFighter: 'A followed fighter',
     anOpponent: 'an opponent',
     aMatch: 'Match',
-    theirPiste: 'their lice',
+    theirPiste: 'their piste',
   },
   followReferee: {
     title: 'Followed referee starting soon',

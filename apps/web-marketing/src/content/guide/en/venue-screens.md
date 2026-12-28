@@ -21,7 +21,7 @@ seconds. With nothing left on the piste it shows **Waiting for next match...**.
   display URLs** lists **Display for** each piste, with **Copy URL**. Or open **Live**, open a
   piste's row, and click **Piste kiosk ↗**.
 - **Its controls** appear when you move the mouse or touch the screen, and hide again after a few
-  seconds: **Switch Lice**, **⇄ Swap sides** (puts red and blue the other way round, for a
+  seconds: **Switch piste**, **⇄ Swap sides** (puts red and blue the other way round, for a
   screen that faces the piste from the other side), **Fullscreen**, and **All displays**.
 - It updates live. If the connection drops, it keeps the last picture and shows **Not updating**
   (or **Slower updates**) until it catches up.
@@ -29,9 +29,9 @@ seconds. With nothing left on the piste it shows **Waiting for next match...**.
 ## The list of screens
 
 `app.myclash.fr/e/<your event>/display` opens **Displays**: the bouts **Now live**, and **Choose
-a Lice** with **Open display** for each piste. Open it on the computer by the TV and pick the
+a piste** with **Open display** for each piste. Open it on the computer by the TV and pick the
 piste there. Its address is on **Event Staff**, in the **Staff sign-in** panel: **All displays
-(Lice picker)**, with **Copy URL**.
+(piste picker)**, with **Copy URL**.
 
 ## A bout on a second screen, from the pad
 

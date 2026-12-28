@@ -382,7 +382,7 @@ export const common = {
     losersBracket: 'Losers Bracket',
     finals: 'Finals',
     playIns: 'Play-ins',
-    lice: 'Lice: {name}',
+    lice: 'Piste: {name}',
     referee: 'Referee',
     overrideSlot: 'Change this slot',
   },

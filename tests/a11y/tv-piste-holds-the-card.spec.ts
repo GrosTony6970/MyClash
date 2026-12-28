@@ -137,9 +137,9 @@ test('the last bout of the piste: its end card stays, then the waiting card show
     board.answer = NAMES_NOTHING;
   });
 
-  await expect(page.getByText('Last match on this lice')).toBeVisible({ timeout: 4_000 });
+  await expect(page.getByText('Last match on this piste')).toBeVisible({ timeout: 4_000 });
   await page.waitForTimeout(3_000);
-  await expect(page.getByText('Last match on this lice')).toBeVisible();
+  await expect(page.getByText('Last match on this piste')).toBeVisible();
 
   // No countdown runs for a bout with no next of its own: the screen's cap ends the wait.
   await expect(page.getByText(/waiting for next match/i)).toBeVisible({ timeout: 10_000 });

@@ -487,7 +487,7 @@ test('populate: 2 tournaments + 25 referees + 6 workshops + publish', async ({
 
   // ── Venue find-or-create ─────────────────────────────────────────────────────
   // Venues are org-scoped and UNIQUE(organization_id, name); they persist across
-  // runs (and can't be deleted once their lices have scored matches). So the demo
+  // runs (and can't be deleted once their pistes have scored matches). So the demo
   // names stay clean (no per-run token) and uniqueness is met by REUSING an
   // existing venue / area by name rather than recreating it (which would 409).
   // Event lices have no unique constraint and are recreated for each fresh event,

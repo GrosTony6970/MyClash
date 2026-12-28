@@ -145,7 +145,7 @@ describe('the query panel tools in Claude', () => {
       rows: Record<string, string>[];
     };
     expect(answer.title).toBe('Matching matches');
-    expect(answer.columns).toEqual(['Match', 'Pool', 'Lice', 'Fighters', 'Status', 'Scheduled']);
+    expect(answer.columns).toEqual(['Match', 'Pool', 'Piste', 'Fighters', 'Status', 'Scheduled']);
     expect(answer.rows.map((row) => row['Status'])).toEqual(['Scheduled', 'Completed']);
   });
 

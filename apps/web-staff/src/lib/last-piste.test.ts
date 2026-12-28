@@ -43,7 +43,7 @@ describe('the piste to open at once', () => {
     expect(pisteToOpen(true, [], 'piste-3')).toBeNull();
   });
 
-  // The link "Your Lices" of a piste: the list must stay reachable.
+  // The link "Your pistes" of a piste: the list must stay reachable.
   it('is none when the list is not opened as an arrival', () => {
     expect(pisteToOpen(false, ['piste-1', 'piste-3'], 'piste-3')).toBeNull();
     expect(pisteToOpen(false, ['piste-7'], null)).toBeNull();

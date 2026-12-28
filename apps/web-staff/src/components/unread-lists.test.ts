@@ -117,7 +117,7 @@ describe.each([
     path: 'lices/l-1/matches',
     empty: piste,
     full: piste,
-    failure: 'The matches of this lice could not be loaded.',
+    failure: 'The matches of this piste could not be loaded.',
     never: ['No next match', 'All matches', 'No connection'],
     shows: ['Lice 4', 'No next match'],
   },

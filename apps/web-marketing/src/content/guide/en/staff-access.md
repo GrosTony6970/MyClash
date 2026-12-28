@@ -43,7 +43,7 @@ a PIN. Create them on the event's **Event Staff** page (you need the **Editor** 
 
 - **Username**: 3 to 64 characters, letters, digits, dots, dashes and underscores.
 - **PIN**: 6 to 16 digits. Runs, repeated digits and common PINs are refused.
-- A scoring account scores only the pistes under its **Lice assignments**.
+- A scoring account scores only the pistes under its **Piste assignments**.
 - The **Staff sign-in** link (and its QR code) opens the sign-in with your event filled in. Each
   account also has its own link that fills in the username, so the volunteer only types the PIN.
 - **Disable** stops an account at once; **Enable** brings it back; **Reset PIN** gives it a new

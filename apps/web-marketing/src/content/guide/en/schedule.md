@@ -29,7 +29,7 @@ Each day of the event has its own tab at the top (Day 1, Day 2…).
 3. Adjust by hand: drag a group from **Unscheduled** onto a cell, or move a bout on the grid.
    **Detailed grid** shows every bout; **Blocks** shows the overview. A bout you placed by hand shows
    a 📌: click it to free the bout, and **Place the bouts** may place it again.
-4. **+ Add lice** adds a piste if you are short of one.
+4. **+ Add piste** adds a piste if you are short of one.
 
 ![The schedule: two pools side by side on two pistes, from 09:00](../../../assets/guide/05-schedule.png)
 

@@ -263,7 +263,7 @@ describe('find_matches in a team Tournament', () => {
     summariesMock.mockResolvedValue(new Map([[M1, { roundCode: 'LSW-P1-M01' }]]));
     const result = await run('find_matches', { fighter: 'Paris' });
 
-    expect(result.columns).toEqual(['Match', 'Pool', 'Lice', 'Teams', 'Status', 'Scheduled']);
+    expect(result.columns).toEqual(['Match', 'Pool', 'Piste', 'Teams', 'Status', 'Scheduled']);
     expect(result.rows?.map((row) => row['Teams'])).toEqual([
       'Lyon vs Paris',
       'Paris vs Lyon',

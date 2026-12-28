@@ -159,7 +159,7 @@ describe('follow notification scheduler — matches', () => {
     expect(queue.add).toHaveBeenCalledWith(
       'send',
       expect.objectContaining({
-        body: 'Un combattant suivi combat dans 10 min - Combat contre un adversaire sur sa piste. / A followed fighter fights in 10 min - Match vs an opponent on their lice.',
+        body: 'Un combattant suivi combat dans 10 min - Combat contre un adversaire sur sa piste. / A followed fighter fights in 10 min - Match vs an opponent on their piste.',
       }),
       expect.anything(),
     );

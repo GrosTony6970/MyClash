@@ -67,7 +67,7 @@ const SCREENS: UnreadScreen[] = [
     page,
     read: PISTES,
     empty: [],
-    none: 'No lices configured for this event.',
+    none: 'No pistes configured for this event.',
     answer: [PISTE],
     shows: 'Piste Rouge',
     others: READS,

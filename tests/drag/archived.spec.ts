@@ -60,7 +60,7 @@ test.describe('the schedule board of an archived Event', () => {
     await page.getByRole('button', { name: 'Detailed grid' }).click();
     await expect(page.locator('[data-lice-id][data-slot]').first()).toBeAttached();
     await expect(page.getByRole('button', { name: 'Clear day (2)', exact: true })).toBeDisabled();
-    await expect(page.getByRole('button', { name: '+ Add lice', exact: true })).toBeDisabled();
+    await expect(page.getByRole('button', { name: '+ Add piste', exact: true })).toBeDisabled();
     await expect(page.getByLabel('Pool Match duration (min)', { exact: true })).toBeDisabled();
     await expect(page.getByRole('button', { name: 'Save programme' })).toBeDisabled();
     await expect(page.getByRole('button', { name: 'Delete Lunch' }).first()).toBeDisabled();

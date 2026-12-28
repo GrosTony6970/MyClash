@@ -4,7 +4,7 @@
  * The tablet of piste 3 is closed at lunch. At 14:00 the app showed the list of
  * pistes again. Now it opens the last piste at once, when it is still one of
  * the pistes of this sign-in, and a tablet with ONE piste opens that piste.
- * The link "Your Lices" still shows the list, and stays on it. Sign-out
+ * The link "Your pistes" still shows the list, and stays on it. Sign-out
  * forgets the piste.
  *
  * The API is stubbed. The tablet holds a PIN session: `/staff-auth/me` answers.
@@ -39,7 +39,7 @@ test('the app opens the last piste at once, and the link still shows the list', 
   expect(path(page)).toBe('/lices/piste-3');
 
   // The link shows the list, and the list stays.
-  await page.getByRole('link', { name: /your lices/i }).click();
+  await page.getByRole('link', { name: /your pistes/i }).click();
   await expect(cards(page)).toHaveCount(3);
   expect(path(page)).toBe('/lices');
   await cards(page).filter({ hasText: 'Piste 1' }).click();
@@ -90,7 +90,7 @@ test('a tablet with one piste opens it at once, and its link shows the list of o
   await openApp(page);
   await expect(title(page)).toHaveText('Piste 7');
 
-  await page.getByRole('link', { name: /your lices/i }).click();
+  await page.getByRole('link', { name: /your pistes/i }).click();
   await expect(cards(page)).toHaveCount(1);
   expect(path(page)).toBe('/lices');
 });
@@ -101,7 +101,7 @@ test('sign-out forgets the piste', async ({ page }) => {
   await openApp(page);
   await cards(page).filter({ hasText: 'Piste 3' }).click();
   await expect(title(page)).toHaveText('Piste 3');
-  await page.getByRole('link', { name: /your lices/i }).click();
+  await page.getByRole('link', { name: /your pistes/i }).click();
   await expect(cards(page)).toHaveCount(3);
 
   await logOut(page);

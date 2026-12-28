@@ -256,7 +256,7 @@ describe('the notices about the people and organisations a reader follows', () =
       body: 'Léa Martin combat dans 10 min - Pool A contre Paul Petit sur Piste 2. / Léa Martin fights in 10 min - Pool A vs Paul Petit on Piste 2.',
     });
     expect(texts.followMatch({ ...bout, fighter: '', label: null, piste: null }).body).toBe(
-      'Un combattant suivi combat dans 10 min - Combat contre Paul Petit sur sa piste. / A followed fighter fights in 10 min - Match vs Paul Petit on their lice.',
+      'Un combattant suivi combat dans 10 min - Combat contre Paul Petit sur sa piste. / A followed fighter fights in 10 min - Match vs Paul Petit on their piste.',
     );
     expect(
       texts.followMatch({ ...bout, opponent: '', label: 'Pool A', piste: 'Piste 2' }).body,

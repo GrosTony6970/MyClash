@@ -131,7 +131,7 @@ describe('Matches', () => {
     bouts = [...many(80, 1000), ...many(3, 2000, { pool_name: 'Pool B' })];
     expect(await asked({ pool: 'Pool A' })).toEqual([
       'The list is cut: 50 of 80 matches.',
-      'Ask for more (200 at most), or for one pool, lice, status or name.',
+      'Ask for more (200 at most), or for one pool, piste, status or name.',
     ]);
     expect(await asked({ pool: 'Pool B', limit: 2 }, 'fr')).toEqual([
       'La liste est coupée. Combats affichés : 2 sur 3.',
@@ -143,7 +143,7 @@ describe('Matches', () => {
     bouts = many(201, 1000);
     expect(await asked({ limit: 200 })).toEqual([
       'The list is cut: 200 of 201 matches.',
-      'Ask again for one pool, lice, status or name.',
+      'Ask again for one pool, piste, status or name.',
     ]);
   });
 
@@ -153,7 +153,7 @@ describe('Matches', () => {
     expect(notes).toEqual([
       "Bea Roux fights for Lyon: these are the team's matches.",
       'The list is cut: 1 of 4 matches.',
-      'Ask for more (200 at most), or for one pool, lice, status or name.',
+      'Ask for more (200 at most), or for one pool, piste, status or name.',
     ]);
   });
 

@@ -28,8 +28,8 @@ change something.
    - **Pick existing venue** reuses a venue you saved before, with its pistes. The first time,
      use **Create new venue**: give it a **Venue name**, and tick what it hosts (**Tournament**,
      **Workshop**, or both).
-   - A venue that hosts a tournament needs at least one piste. Add each one with **Add lice** (a
-     "lice" is a piste) and give it a name. You can have up to 12.
+   - A venue that hosts a tournament needs at least one piste. Add each one with **Add piste**
+     and give it a name. You can have up to 12.
 3. **Branding**: your event's logo, as a link or an uploaded file (PNG, JPEG or WebP, up to
    10 MB). This is optional.
 4. **Review**: check everything, then click **Create event**.
@@ -39,7 +39,7 @@ The event is created as a **draft**. Nobody outside your club sees it until you 
 ## Pistes later
 
 You can add pistes after the event exists. On the event's **Schedule** page, click
-**+ Add lice**. Venues you save under **Venues** in the organisation menu pre-fill the pistes of
+**+ Add piste**. Venues you save under **Venues** in the organisation menu pre-fill the pistes of
 your next events.
 
 <aside class="guide-warn">
