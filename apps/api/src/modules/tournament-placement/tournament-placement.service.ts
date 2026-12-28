@@ -17,6 +17,7 @@ import { PhasesService } from '../phases/phases.service';
 import { poolPhasesOf, shownRound } from '../phases/pool-phases';
 import { levelPicksOf } from '../pool-standings/level-picks-store';
 import { PoolRoundsService, type RankingAfter } from '../pool-standings/pool-rounds.service';
+import { databaseFailed } from '../../common/database-failed';
 import { SupabaseService } from '../supabase/supabase.service';
 import { SwissStandingsService } from '../swiss/swiss-standings.service';
 import { TournamentCompletionService } from '../tournament-completion/tournament-completion.service';
@@ -132,20 +133,37 @@ export class TournamentPlacementService implements OnModuleInit {
     const picks = await levelPicksOf(this.supabase.service, tournamentId);
     if (lastPart.kind === 'swiss') return this.swissPlaces(tournamentId, livePhaseId, picks);
 
-    const after = await this.rounds.rankingAfter(
-      tournamentId,
-      lastPart.kind === 'pools'
-        ? lastPart.round
-        : shownRound(await poolPhasesOf(this.supabase.service, tournamentId)),
-    );
-    const poolEntries = poolEntriesOf(after);
+    const round =
+      lastPart.kind === 'pools' ? lastPart.round : await this.lastPoolRound(tournamentId);
+    // Swiss, then a bracket, no Pools: the Swiss standings part the losers of a round, and place those
+    // who missed the bracket (rulings 1873, 1874).
+    if (round === null) {
+      return this.bracketPlaces(
+        tournamentId,
+        await this.swissEntries(tournamentId),
+        picks,
+        'swiss',
+      );
+    }
+    const poolEntries = poolEntriesOf(await this.rounds.rankingAfter(tournamentId, round));
     if (lastPart.kind === 'bracket') return this.bracketPlaces(tournamentId, poolEntries, picks);
     const places = finalPlaces([], poolEntries, { bracket: { phaseType: 'pools' }, picks });
     return { placed: { source: 'pools', places }, livePhaseId };
   }
 
-  /** A bracket over: its places, the Pools placing those it did not reach. */
-  private async bracketPlaces(tournamentId: string, poolEntries: PoolEntry[], picks: LevelPick[]) {
+  /** The pool round whose standings are the Tournament's, or null when it has no Pools. */
+  private async lastPoolRound(tournamentId: string) {
+    const phases = await poolPhasesOf(this.supabase.service, tournamentId);
+    return phases.length > 0 ? shownRound(phases) : null;
+  }
+
+  /** A bracket over: its places, the phase `before` it placing those it did not reach. */
+  private async bracketPlaces(
+    tournamentId: string,
+    poolEntries: PoolEntry[],
+    picks: LevelPick[],
+    before: 'pool' | 'swiss' = 'pool',
+  ) {
     const bracket = await this.phases.getTournamentBracket(tournamentId);
     const livePhaseId = bracket?.phaseId ?? null;
     if (!bracket?.slots?.length) return { placed: null, livePhaseId };
@@ -155,7 +173,7 @@ export class TournamentPlacementService implements OnModuleInit {
     // winners-bracket loss eliminated the fighter, and an unplayed grand-final reset makes the
     // whole ranking come back empty.
     const shape = rankingBracketShape(bracket);
-    const places = finalPlaces(bracket.slots, poolEntries, { bracket: shape, picks });
+    const places = finalPlaces(bracket.slots, poolEntries, { bracket: shape, picks, before });
     return { placed: { source: 'bracket' as const, places }, livePhaseId };
   }
 
@@ -182,21 +200,42 @@ export class TournamentPlacementService implements OnModuleInit {
   private async swissPlaces(tournamentId: string, livePhaseId: string | null, picks: LevelPick[]) {
     const standings = await this.swissStandings?.getSwissStandings(tournamentId);
     if (!standings?.phaseId) return { placed: null, livePhaseId };
-
-    // Swiss has no team path: every row is a Fighter.
-    const entries = standings.rows.map((row): PoolEntry => ({
-      entrantId: row.entrantId,
-      kind: 'individual',
-      fighterName: row.displayName,
-      clubAbbrev: row.club?.abbreviation ?? row.club?.name ?? null,
-      colour: null,
-      poolScore: null,
-      poolRank: row.levelRank ?? row.rank,
-    }));
+    const entries = swissEntriesOf(standings.rows);
     const places = finalPlaces([], entries, { bracket: { phaseType: 'swiss' }, picks });
     return { placed: { source: 'swiss' as const, places }, livePhaseId: standings.phaseId };
   }
+
+  /**
+   * The Swiss standings under a bracket; none when the Tournament has no Swiss phase. Asked first: the
+   * standings need its ruleset, which a bracket alone does not.
+   */
+  private async swissEntries(tournamentId: string): Promise<PoolEntry[]> {
+    const { data, error } = await this.supabase.service
+      .from('phases')
+      .select('id')
+      .eq('tournament_id', tournamentId)
+      .eq('type', 'swiss')
+      .maybeSingle();
+    if (error) throw databaseFailed('the read of phases', error);
+    if (!data) return [];
+    const standings = await this.swissStandings?.getSwissStandings(tournamentId);
+    return standings?.phaseId ? swissEntriesOf(standings.rows) : [];
+  }
 }
+
+type SwissRow = Awaited<ReturnType<SwissStandingsService['getSwissStandings']>>['rows'][number];
+
+/** Swiss has no team path: every row is a Fighter. */
+const swissEntriesOf = (rows: readonly SwissRow[]): PoolEntry[] =>
+  rows.map((row): PoolEntry => ({
+    entrantId: row.entrantId,
+    kind: 'individual',
+    fighterName: row.displayName,
+    clubAbbrev: row.club?.abbreviation ?? row.club?.name ?? null,
+    colour: null,
+    poolScore: null,
+    poolRank: row.levelRank ?? row.rank,
+  }));
 
 /**
  * The Pools' entrants, best first: the ranking over the rounds, its rank their Pool place, one rank for

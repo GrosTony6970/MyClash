@@ -2,8 +2,8 @@
  * Final-ranking computation for an elimination bracket — shared by the admin
  * Final ranking page, the public tournament page, and the API (fighter career
  * placements, league standings) so every surface renders the exact same order.
- * Adds a pool-score tiebreak, and a tail of everyone who competed in the pools
- * but didn't reach the bracket.
+ * Adds a tiebreak by the standings of the phase before it (the Pools, or a Swiss phase with no
+ * Pools: rulings 1873, 1874), and a tail of everyone there who didn't reach the bracket.
  *
  * SINGLE ELIMINATION order:
  *   1. Champion  = winner of the Final
@@ -161,10 +161,13 @@ export function finalPlaces(
     bronzeSlotId,
     bracket,
     picks,
+    before = 'pool',
   }: {
     bronzeSlotId?: string | null | undefined;
     bracket?: RankingBracketShape | null | undefined;
     picks?: readonly LevelPick[] | undefined;
+    /** What `poolEntries` are: the Pool standings, or those of a Swiss phase with no Pools (1873, 1874). */
+    before?: 'pool' | 'swiss' | undefined;
   } = {},
 ): FinalPlaces {
   const r = new Ranking(poolEntries, picks);
@@ -189,10 +192,10 @@ export function finalPlaces(
       : orderSingleElim(slots, bronzeSlotId ?? null, r);
   if (!decided) return { entries: [], levelRuns: [] };
 
-  // Tail: everyone who competed in the pools but never reached the bracket,
-  // ranked by the Pool standings. Kept strictly below all bracket entrants.
+  // Tail: everyone who competed in the pools (or the Swiss phase) but never reached the
+  // bracket, ranked by those standings. Kept strictly below all bracket entrants.
   const nonBracket = poolEntries.filter((e) => !bracketSideIds.has(e.entrantId));
-  r.pushGroup(nonBracket, () => 'pool');
+  r.pushGroup(nonBracket, () => before);
 
   return placesOf(r);
 }

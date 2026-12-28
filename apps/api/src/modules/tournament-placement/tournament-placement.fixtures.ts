@@ -66,14 +66,32 @@ export const TWO_ROUNDS: TournamentFormat = {
 };
 export const SWISS_ONLY: TournamentFormat = { ...POOLS_ONLY, start: 'pools-swiss' };
 
-/** A Swiss phase of three rounds after the Pools, finished or one round short. */
-const swissOf = (finished: boolean) => ({
+/** Swiss, then a bracket, with no Pools. */
+export const SWISS_THEN_BRACKET: TournamentFormat = {
+  ...DEFAULT_FORMAT,
+  start: 'swiss',
+  ending: 'single_elim',
+};
+
+type SwissRowDouble = {
+  entrantId: string;
+  displayName: string;
+  rank: number;
+  levelRank?: number;
+  club: null;
+};
+const ONE_ROW: SwissRowDouble[] = [
+  { entrantId: 'reg-2', displayName: 'Them', rank: 1, club: null },
+];
+
+/** A Swiss phase of three rounds, finished or one round short. */
+const swissOf = ({ finished, rows = ONE_ROW }: NonNullable<ServiceOptions['swiss']>) => ({
   getSwissStandings: vi.fn().mockResolvedValue({
     phaseId: 'swiss-1',
     finalized: false,
     roundCount: 3,
     roundsCompleted: finished ? 3 : 2,
-    rows: [{ entrantId: 'reg-2', displayName: 'Them', rank: 1, club: null }],
+    rows,
   }),
 });
 
@@ -86,8 +104,8 @@ export interface ServiceOptions {
   rounds?: Array<{ round: number; drawnAt: string | null }>;
   format?: TournamentFormat;
   rankingFails?: boolean;
-  /** A Swiss phase after the Pools, finished or not. */
-  swiss?: { finished: boolean };
+  /** A Swiss phase, finished or not, and its standings. */
+  swiss?: { finished: boolean; rows?: SwissRowDouble[] };
   /** The shared check's answer; by default the format's last part, over when no bout is open. */
   progress?: { over: boolean; lastPart: LastPart | null; livePhaseId?: string | null };
 }
@@ -146,13 +164,16 @@ export function makeService(opts: ServiceOptions) {
   const supabase = mockSupabase({
     level_picks: { rows: opts.picks ?? [] },
     phases: {
-      rows: phases.map((p) => ({
-        id: p.id,
-        tournament_id: 'tournament-1',
-        type: 'pool',
-        round: p.round,
-        drawn_at: p.drawnAt,
-      })),
+      rows: [
+        ...phases.map((p) => ({
+          id: p.id,
+          tournament_id: 'tournament-1',
+          type: 'pool',
+          round: p.round,
+          drawn_at: p.drawnAt,
+        })),
+        ...(opts.swiss ? [{ id: 'swiss-1', tournament_id: 'tournament-1', type: 'swiss' }] : []),
+      ],
     },
   });
   const bracket = { getTournamentBracket: vi.fn().mockResolvedValue({ slots: opts.slots }) };
@@ -162,7 +183,7 @@ export function makeService(opts: ServiceOptions) {
     bracket as never,
     rounds as never,
     progressDouble(opts, phases) as never,
-    (opts.swiss && swissOf(opts.swiss.finished)) as never,
+    (opts.swiss && swissOf(opts.swiss)) as never,
   );
   return Object.assign(service, { spies: { rankingAfter: rounds.rankingAfter } });
 }

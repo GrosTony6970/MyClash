@@ -128,6 +128,7 @@ describe('loadSwissContext', () => {
   });
 
   it.each([
+    ['phases', 'phases exploded'],
     ['swiss_entrants', 'entrants exploded'],
     ['swiss_rounds', 'rounds exploded'],
     ['matches', 'matches exploded'],

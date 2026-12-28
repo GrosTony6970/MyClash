@@ -54,7 +54,7 @@ export interface PoolEntry {
   poolScore: number | null;
   /**
    * Her place in the Pool standings, tie-breaks included (decision 40): the ranking over the pool
-   * rounds. Entrants exactly level have the SAME rank. Null when she has none (no Pools). It orders
+   * rounds. Entrants exactly level have the SAME rank. Null when she has none (nothing before the bracket). It orders
    * those who never reached the bracket and those who lost in one bracket round.
    */
   poolRank: number | null;
@@ -294,7 +294,7 @@ export class Ranking {
     }
   }
 
-  /** Sorted sides, those with one Pool rank together. With no Pools nobody has a rank: each alone. */
+  /** Sorted sides, those with one Pool rank together. With nothing before the bracket nobody has a rank: each alone. */
   private runsOf(sorted: readonly Side[]): Side[][] {
     const runs: Side[][] = [];
     for (const side of sorted) {

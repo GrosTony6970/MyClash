@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { computeFinalRanking, rankingBracketShape, type RankingSlot } from './final-ranking';
+import {
+  computeFinalRanking,
+  finalPlaces,
+  rankingBracketShape,
+  type RankingSlot,
+} from './final-ranking';
 import { POOL, mk, poolEntry, resetSlotIds, teamSide } from './final-ranking-test-helpers';
 
 // 8-fighter single-elim: QF (round 1) → SF (round 2) → Final (round 3, pos 1)
@@ -76,6 +81,9 @@ describe('computeFinalRanking', () => {
     expect(ranking[8]?.entrantId).toBe('i');
     expect(ranking[9]?.resultKind).toBe('pool');
     expect(ranking.map((r) => r.place)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    // After a Swiss phase, no Pools: placed by its standings, and named so.
+    const { entries } = finalPlaces(slots, pool, { bronzeSlotId: bronzeId, before: 'swiss' });
+    expect(entries.slice(7).map((e) => e.resultKind)).toEqual(['round', 'swiss', 'swiss']);
   });
 
   it('returns an empty ranking when nothing is decided and no pool fighters', () => {

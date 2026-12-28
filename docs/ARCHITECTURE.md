@@ -2915,8 +2915,11 @@ the answered order; a row nobody answered for is `levelWithAbove`.
   When they do, the club's admins get `final_places_wait`, and the results are held back
   (`tournaments.results_withheld`): the Fighters get "Results published" once nobody is level without an
   answer, by an answer or by a correction. A Tournament completed by hand asks the same (`announce`). A League of an Event that is over is scored again after an answer.
-- **Not asked:** under a bracket with no Pools before it, those who lost in one round have no Pool rank;
-  their names order them, after a Swiss phase too. The draw of a pool round takes its picks in its own call (§11quater.1).
+- **Swiss, then a bracket, no Pools** (rulings 1873, 1874): the Swiss standings do what the Pools' do. They
+  part those who lost in one round, a level pair is asked about, and those who missed the bracket are listed
+  after it, with the League points of their place.
+- **Not asked:** under a bracket with nothing before it, those who lost in one round have no rank to part
+  them; their names order them. The draw of a pool round takes its picks in its own call (§11quater.1).
 
 Every reader takes this order from `PoolRoundsService.rankingAfter`: who goes on (`roundCut`), the
 bracket's seats (`lastRoundSeeds`, `lastRoundPools`; §11sexies), the final places
