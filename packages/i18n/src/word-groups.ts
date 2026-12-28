@@ -10,9 +10,14 @@
 
 /**
  * Cut one level deeper. `packages/types` names `organizer.teams.composition`, so every page of the
- * organiser site needs it; the rest of `organizer.teams` is read on a few pages.
+ * organiser site needs it; the rest of `organizer.teams` is read on a few pages. The other way round for
+ * the AI: many pages say one of its refusals, and what a draft holds is read where drafts are.
  */
-const DEEPER_GROUPS: readonly string[] = ['organizer.teams.composition'];
+const DEEPER_GROUPS: readonly string[] = [
+  'organizer.teams.composition',
+  'organizer.aiAssistant.readable',
+  'organizer.aiAssistant.peopleReport',
+];
 
 export function wordGroupOf(key: string): string {
   const deeper = DEEPER_GROUPS.find((group) => key.startsWith(`${group}.`));
