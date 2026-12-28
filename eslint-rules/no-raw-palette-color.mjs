@@ -30,7 +30,8 @@
 const PREFIXES = [
   'bg',
   'text',
-  'border',
+  'border(?:-[lrtbxyse])?',
+  'placeholder',
   'ring',
   'ring-offset',
   'divide',

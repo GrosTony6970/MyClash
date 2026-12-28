@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AdminPageHeader, FoilMark, MetricCard, StatsGrid } from '@myclash/ui';
 import { localeToBcp47 } from '@myclash/time';
 import { useI18n } from '@myclash/next-i18n/client';
@@ -40,11 +40,6 @@ type DashboardStats = {
   leagues: { total: Total };
   platformUsers: { total: Total };
 };
-
-function formatNumber(value: Total) {
-  if (value === null) return '—';
-  return new Intl.NumberFormat('fr-FR').format(value);
-}
 
 export default function SuperAdminDashboardPage() {
   const { t, locale } = useI18n();
@@ -103,6 +98,12 @@ export default function SuperAdminDashboardPage() {
     });
     return () => controller.abort();
   }, [apiUrl]);
+
+  const formatNumber = useCallback(
+    (value: Total) =>
+      value === null ? '—' : new Intl.NumberFormat(localeToBcp47(locale)).format(value),
+    [locale],
+  );
 
   const metricSections = useMemo(() => {
     if (!stats) return [];
@@ -202,7 +203,7 @@ export default function SuperAdminDashboardPage() {
         ],
       },
     ];
-  }, [stats, t]);
+  }, [stats, t, formatNumber]);
 
   return (
     <main className="mx-auto max-w-[110rem] px-6 py-12 lg:px-8">

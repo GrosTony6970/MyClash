@@ -79,7 +79,9 @@ export const forbiddenEnvKeys = [
   'SEED_ADMIN',
   'SEED_ADMIN_PASSWORD',
 ];
-const scannedExtensions = ['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.json'];
+export const scannedExtensions = [
+  ...['.ts', '.tsx', '.mts', '.js', '.jsx', '.mjs', '.cjs', '.json', '.astro'],
+];
 
 /** Secret-shaped names that are public by construction: they ship in every browser bundle. */
 export const publicEnvKeys = [

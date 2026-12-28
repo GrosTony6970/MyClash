@@ -5,7 +5,7 @@
  * follows the visitor's chosen locale instead of a baked-in 'fr-FR'/'en-GB'.
  * Flags:
  *   x.toLocaleDateString('fr-FR', …)   (also toLocaleTimeString / toLocaleString)
- *   new Intl.DateTimeFormat('fr-FR', …)
+ *   new Intl.DateTimeFormat('fr-FR', …)   (every `Intl.*Format`, numbers and lists too)
  *   formatInZone(iso, tz, opts, 'fr-FR')   (4th arg — from @myclash/time)
  *
  * The fix is always the same: thread the active UI locale and map it with
@@ -70,7 +70,7 @@ export default {
           reportIfLocale(node.arguments[3]);
         }
       },
-      // new Intl.DateTimeFormat(‹locale›, …)
+      // new Intl.DateTimeFormat(‹locale›, …), new Intl.NumberFormat(‹locale›, …)
       NewExpression(node) {
         const callee = node.callee;
         if (
@@ -79,7 +79,7 @@ export default {
           callee.object.type === 'Identifier' &&
           callee.object.name === 'Intl' &&
           callee.property.type === 'Identifier' &&
-          callee.property.name === 'DateTimeFormat'
+          callee.property.name.endsWith('Format')
         ) {
           reportIfLocale(node.arguments[0]);
         }

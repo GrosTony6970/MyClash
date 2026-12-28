@@ -17,7 +17,9 @@
  * Both are single-file syntactic facts, which is the whole reason
  * `getApiUrl()` was split into `getServerApiUrl()` / `getPublicApiUrl()`: the
  * old single helper branched on `typeof window`, making "is this value safe
- * here?" a cross-module dataflow question that ESLint cannot answer.
+ * here?" a cross-module dataflow question that ESLint cannot answer. An address
+ * BUILT from the value (`const href = \`${apiUrl}/api/v1/x\``) is followed too;
+ * what a call returns is not (`await fetch(apiUrl)` is data, not an address).
  *
  * Does NOT flag a server component's own server-side use, which is the point of
  * the helper:
@@ -78,6 +80,25 @@ function isInsideJsx(node) {
   return false;
 }
 
+/** The names an expression is built from. A call's result is not built from its arguments. */
+function namesIn(node) {
+  switch (node?.type) {
+    case 'Identifier':
+      return [node.name];
+    case 'TemplateLiteral':
+      return node.expressions.flatMap(namesIn);
+    case 'BinaryExpression':
+    case 'LogicalExpression':
+      return [...namesIn(node.left), ...namesIn(node.right)];
+    case 'ConditionalExpression':
+      return [...namesIn(node.consequent), ...namesIn(node.alternate)];
+    case 'CallExpression':
+      return node.callee.type === 'Identifier' ? [`${node.callee.name}()`] : [];
+    default:
+      return [];
+  }
+}
+
 export default {
   meta: {
     type: 'problem',
@@ -110,7 +131,18 @@ export default {
 
     /** Local names bound to the tracked helper (survives `import { x as y }`). */
     const trackedLocals = new Set();
+    /** Variables that hold the address, or one built from it, with the helper's name. */
+    const holders = new Map();
     let isClientFile = false;
+
+    /** The helper an expression's value comes from, if any. */
+    const originOf = (init) => {
+      for (const name of namesIn(init)) {
+        if (name.endsWith('()') && trackedLocals.has(name.slice(0, -2))) return name.slice(0, -2);
+        if (holders.has(name)) return holders.get(name);
+      }
+      return null;
+    };
 
     const isTrackedModule = (source) =>
       modules.some((m) => source === m || source.endsWith(`/${m}`));
@@ -154,15 +186,9 @@ export default {
 
       VariableDeclarator(node) {
         if (isClientFile) return;
-        const init = node.init;
-        if (
-          init?.type !== 'CallExpression' ||
-          init.callee.type !== 'Identifier' ||
-          !trackedLocals.has(init.callee.name)
-        ) {
-          return;
-        }
-        const name = init.callee.name;
+        const name = originOf(node.init);
+        if (!name || node.id.type !== 'Identifier') return;
+        holders.set(node.id.name, name);
         for (const variable of sourceCode.getDeclaredVariables(node)) {
           for (const reference of variable.references) {
             const identifier = reference.identifier;
