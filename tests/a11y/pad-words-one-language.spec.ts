@@ -52,15 +52,16 @@ for (const locale of ['en', 'fr'] as const) {
     page,
   }) => {
     await stubSignIn(page);
+    // The server draws the page in the other language; the tablet's choice is this one before the page
+    // is up. (Not the page's HTML handed back by `page.route`: Chrome then blocks the dev server's
+    // socket, and the page never comes alive.)
     await choose(page, OTHER[locale]);
-    const kept = await (await page.request.get(`${PAD}/login`)).text();
-    expect(kept).toContain(SAYS[OTHER[locale]]);
-
-    await choose(page, locale);
-    await page.route(`${PAD}/login`, (route) =>
-      route.fulfill({ contentType: 'text/html; charset=utf-8', body: kept }),
-    );
+    await page.addInitScript((chosen) => {
+      document.cookie = `mc_locale=${chosen}; path=/`;
+    }, locale);
+    const drawn = page.waitForResponse((response) => response.url() === `${PAD}/login`);
     await openSignIn(page);
+    expect(await (await drawn).text()).toContain(SAYS[OTHER[locale]]);
     await expect(page.getByText(SAYS[locale])).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('lang', locale);
     await expect(page.locator('body')).not.toContainText('[scoring.');
