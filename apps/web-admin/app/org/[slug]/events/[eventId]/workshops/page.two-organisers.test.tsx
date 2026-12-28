@@ -1,5 +1,6 @@
 import { act, type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { apiRequest } from '@myclash/api-client';
 import type * as ApiClient from '@myclash/api-client';
 import { EVENT_ID, openEventPage, refused, type, type OpenedPage } from '../archived-page.fixtures';
 import WorkshopsAdminPage from './page';
@@ -46,7 +47,7 @@ const listed = (
   {
     ...{ id: 'w-1', slug: 'w-1', title: 'Longsword', category: null, level: null, weapon: null },
     ...{ language: 'en', capacity: 12, durationMinutes: 60, status: 'published', color: null },
-    ...{ coverImageUrl: null, venueId: null, venue: null },
+    ...{ coverImageUrl: null as string | null, venueId: null, venue: null },
     instructors: instructors.map((id) => ({ globalPersonId: id, displayName: NAMES[id] })),
     sessions,
   },
@@ -151,6 +152,23 @@ describe('the instructors of a Workshop, changed by a colleague while its form i
     await tick('Paul');
     await saveAgain();
     expect(instructorWrites()).toEqual([`POST ${INSTRUCTORS}`, `DELETE ${INSTRUCTORS}/gp-paul`]);
+  });
+});
+
+describe('the logo, removed by a save that is then refused on a session', () => {
+  // Each Save after it removed the logo again: the one Ben uploaded meanwhile was lost.
+  it('is removed once: the next Save leaves the logo of a colleague alone', async () => {
+    const withLogo = (coverImageUrl: string) => [{ ...listed([])[0]!, coverImageUrl }];
+    await openForm(withLogo('http://api.test/anna.png'));
+    await press('Remove');
+    await refusedWhile(withLogo('http://api.test/ben.png'));
+    await saveAgain();
+    const saves = vi
+      .mocked(apiRequest)
+      .mock.calls.filter(([, path, init]) => path.endsWith('/w-1') && init?.method === 'PATCH')
+      .map(([, , init]) => init?.body);
+    expect(saves).toEqual([{ coverImageUrl: null }, {}]);
+    expect(form()).toBeNull();
   });
 });
 

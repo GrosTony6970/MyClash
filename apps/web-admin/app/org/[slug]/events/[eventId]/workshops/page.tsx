@@ -658,8 +658,10 @@ export default function WorkshopsAdminPage() {
   }
 
   /** What this save sent is now stored: a later save of the still-open form compares against it
-   *  (a refused session keeps it open), so a box emptied then is sent. */
+   *  (a refused session keeps it open), so a box emptied then is sent. A logo removed is removed
+   *  once: asked again, it would take the one a colleague uploaded since. */
   function fieldsStored() {
+    setLogoRemoved(false);
     const stored = workshopFields(form);
     setForm((f) => ({ ...f, stored }));
   }
