@@ -101,6 +101,24 @@ describe('a dragged bar', () => {
   });
 });
 
+describe('the × of a run on the Blocks view', () => {
+  it('asks before its bouts lose their place, as on the Detailed view', async () => {
+    const placed = { liceId: 'L1', scheduledAt: `${DAY}T09:00:00.000Z` };
+    page = await openEventPage(
+      <SchedulePage />,
+      reads({ [`${EVENT}/schedule`]: [bout('m1', placed)] }),
+    );
+    const cross = document.querySelector<HTMLElement>('button[aria-label^="Unschedule"]')!;
+    await press(cross);
+    expect(page.writes()).toEqual([]);
+    expect(windowOf()!.textContent).toContain('This will unschedule 1 match');
+    await press(
+      [...windowOf()!.querySelectorAll('button')].find((b) => b.textContent === 'Clear')!,
+    );
+    expect(page.writes()).toHaveLength(1);
+  });
+});
+
 describe('the window of a new bar', () => {
   it('keeps what was typed when the server refuses it, and says why in the window', async () => {
     page = await openEventPage(<SchedulePage />, reads());

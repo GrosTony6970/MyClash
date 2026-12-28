@@ -150,6 +150,9 @@ function cancelDrag(event: SyntheticEvent) {
  * the view's form controls and stops those two gestures. A save behind a plain
  * click on something that is no form control is closed where it is wired.
  */
+/** What the question before a run is cleared needs of it, from either view. */
+type RunToClear = Pick<HeaderRunGroup, 'label' | 'tournamentName' | 'matchIds'>;
+
 function BoardView({ readOnly, children }: { readOnly: boolean; children: ReactNode }) {
   const stop = readOnly ? (event: SyntheticEvent) => event.stopPropagation() : undefined;
   return (
@@ -735,23 +738,6 @@ export function ScheduleGrid({
   /** A gesture on bouts that have all started moves nothing: it says why. */
   function saySomeStarted(): void {
     setSaveError(t('organizer.schedulePage.grid.startedStay'));
-  }
-
-  /**
-   * Inline × on a pool/bracket/other block: unschedule its matches (they
-   * return to the Unscheduled list). No confirm dialog — the message with
-   * its Undo is the safety net for this one-click affordance.
-   */
-  function unscheduleRunBlock(block: ScheduleBlock): void {
-    // Whether this × unschedules at all is decided in ./block-run-plans.
-    const matchIds = runToUnschedule({ block, matches });
-    if (!matchIds) {
-      if (block.matches.some((m) => startedIds.has(m.id))) saySomeStarted();
-      return;
-    }
-    const ids = new Set(matchIds);
-    setMatches(matches.map((m) => (ids.has(m.id) ? { ...m, liceId: null, scheduledAt: null } : m)));
-    void commit(() => savePlacements(unschedulePlacements(matchIds)));
   }
 
   /** Minute assignments → where each bout now sits, as the board and the API
@@ -1706,7 +1692,7 @@ export function ScheduleGrid({
   const rowFor = (slot: number): number =>
     slot + 3 + rowShiftForSlot(slot, poolHeaderStartSlots, POOL_HEADER_SPAN);
 
-  const [pendingRunClear, setPendingRunClear] = useState<HeaderRunGroup | null>(null);
+  const [pendingRunClear, setPendingRunClear] = useState<RunToClear | null>(null);
   const [clearingRun, setClearingRun] = useState(false);
   const pendingRunCount = (pendingRunClear?.matchIds ?? []).filter(
     (id) => !startedIds.has(id),
@@ -1718,10 +1704,18 @@ export function ScheduleGrid({
     else setPendingRunClear(group);
   }
 
+  /** The × of a run on the Blocks view: the same question as its header's on the Detailed one (UX U32). */
+  function unscheduleRunBlock(block: ScheduleBlock): void {
+    // Whether this × unschedules at all is decided in ./block-run-plans.
+    const matchIds = runToUnschedule({ block, matches });
+    if (matchIds) setPendingRunClear({ ...block, matchIds });
+    else if (block.matches.some((m) => startedIds.has(m.id))) saySomeStarted();
+  }
+
   /** Unschedule one run's matches (the ✕ of its header). The board's
    *  batch save rather than the pool-day DELETE endpoint so it works for any
    *  run subset — a separated pool cluster or a bracket round alike. */
-  async function clearRun(group: HeaderRunGroup) {
+  async function clearRun(group: RunToClear) {
     const waitingIds = group.matchIds.filter((id) => !startedIds.has(id));
     setClearingRun(true);
     try {
