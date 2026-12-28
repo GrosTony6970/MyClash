@@ -89,6 +89,7 @@ function seeded(tables: Record<string, TableSeed> = {}) {
     referee_qualifications: { rows: [] },
     phases: { rows: [] },
     lices: { rows: [] },
+    event_staff_lice_assignments: { rows: [] },
     ...tables,
   });
   const service = new EventsService(
@@ -222,7 +223,16 @@ describe('an out team counts nowhere (ruling 1347)', () => {
       values: { count: 3 },
       tournamentId: 't-team',
     });
-    teamRead(db, ['events', 'tournaments', 'registrations', 'phases', 'lices', 'persons', 'teams']);
+    teamRead(db, [
+      'events',
+      'tournaments',
+      'registrations',
+      'phases',
+      'lices',
+      'persons',
+      'teams',
+      'event_staff_lice_assignments',
+    ]);
   });
 });
 

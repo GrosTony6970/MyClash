@@ -1012,6 +1012,8 @@ export const organizer = {
     allClear: 'Nothing outstanding. This event is ready to run.',
     outstanding: '{count} item(s) still need attention.',
     eventLevel: 'Event',
+    next: 'Next: {step}',
+    goThere: 'Go there',
     fix: 'Fix',
     view: 'View',
     level: {
@@ -1071,13 +1073,23 @@ export const organizer = {
       },
       poolReferees: {
         label: 'Pool referees',
-        ok: 'Every pool has a referee.',
-        warn: '{missing} of {total} pool(s) have no referee assigned.',
+        ok: 'Every referee place of every pool is held.',
+        warn: '{places} referee place(s) are empty, in {missing} of {total} pool(s).',
+      },
+      pisteScorers: {
+        label: 'Scorekeepers',
+        ok: 'Every piste has a scorekeeper account.',
+        warn: '{missing} of {total} piste(s) have no scorekeeper account.',
+      },
+      pooledFighters: {
+        label: 'Fighters in a pool',
+        ok: 'Every registered fighter is in a pool.',
+        warn: '{missing} registered fighter(s) are in no pool, so they have no bout.',
       },
       schedule: {
         label: 'Schedule',
-        ok: 'Every pool fight has a piste and a time.',
-        warn: '{unscheduled} of {total} pool fight(s) are missing a piste or a time.',
+        ok: 'Every bout has a piste and a time.',
+        warn: '{unscheduled} of {total} bout(s) are missing a piste or a time.',
       },
       swissRounds: {
         label: 'Swiss rounds',

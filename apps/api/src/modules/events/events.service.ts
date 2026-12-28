@@ -58,6 +58,7 @@ import { eventSlugTaken, eventSlugTakenRefusal, eventWriteRefusal } from './even
 import { statusSwitch, writeStatusSwitch, type StatusSwitch } from './event-status-switch';
 import { computeEventReadiness, type ReadinessRows } from './event-readiness';
 import { buildReadinessSnapshot } from './event-readiness-snapshot';
+import { readPooledRegistrations, readPoolPlaces, readScoredLices } from './event-readiness-reads';
 import { isLive } from '../../common/live-status';
 import { sanitizePostgrestFilterValue } from '../../common/postgrest-filter';
 import type {
@@ -1244,34 +1245,29 @@ export class EventsService {
   private async loadReadinessRows(eventId: string): Promise<ReadinessRows> {
     const tournaments = await this.getEventTournaments(eventId);
     const tournamentIds = tournaments.map((tournament) => tournament.id);
-    const [registrations, phases, liceCount, persons, teams, teamRules] = await Promise.all([
-      readRegistrationsOf(this.supabase.service, tournamentIds),
-      this.getPhasesForTournaments(tournamentIds),
-      this.countEventLices(eventId),
-      // Gated on there being something to register FOR: with no tournaments
-      // there are no active registrations, the roster-quality rules omit
-      // themselves, and this would be a round trip for an answer nothing reads.
-      tournamentIds.length === 0 ? [] : this.getRosterQualityRows(eventId),
-      readTeamsOf(this.supabase.service, tournaments),
-      compositionCountsOf(this.supabase.service, tournaments),
-    ]);
-
-    // Nothing hangs off an event with no phases, and assignments can only
-    // point at a pool or a match — so skip the whole second batch rather than
-    // firing four round-trips whose answers cannot matter.
-    const phaseIds = phases.map((phase) => phase.id);
-    const [pools, swissRounds, matches, refereeAssignments] =
-      phaseIds.length === 0
-        ? [[], [], [], []]
-        : await Promise.all([
-            this.getPoolsForPhases(phaseIds),
-            this.getSwissRoundsForPhases(phaseIds),
-            this.getMatchScheduleRowsForPhases(phaseIds),
-            this.getLiveRefereeAssignmentScopes(eventId),
-          ]);
+    const db = this.supabase.service;
+    const [registrations, phases, liceIds, persons, teams, teamRules, scoredLiceIds] =
+      await Promise.all([
+        readRegistrationsOf(this.supabase.service, tournamentIds),
+        this.getPhasesForTournaments(tournamentIds),
+        this.getEventLiceIds(eventId),
+        // Gated on there being something to register FOR: with no tournaments
+        // there are no active registrations, the roster-quality rules omit
+        // themselves, and this would be a round trip for an answer nothing reads.
+        tournamentIds.length === 0 ? [] : this.getRosterQualityRows(eventId),
+        readTeamsOf(this.supabase.service, tournaments),
+        compositionCountsOf(this.supabase.service, tournaments),
+        tournamentIds.length === 0 ? [] : readScoredLices(db, eventId),
+      ]);
 
     return {
-      liceCount,
+      ...(await this.loadPhaseRows(
+        eventId,
+        tournamentIds,
+        phases.map((phase) => phase.id),
+      )),
+      liceIds,
+      scoredLiceIds,
       tournaments: tournaments.map((tournament) => ({
         id: tournament.id,
         name: tournament.name,
@@ -1284,11 +1280,29 @@ export class EventsService {
       teamRules,
       persons,
       phases,
-      pools,
-      swissRounds,
-      matches,
-      refereeAssignments,
     };
+  }
+
+  /**
+   * What hangs off the phases. Nothing does on an event with none, and assignments can only point at
+   * a pool or a match, so the whole batch is skipped rather than fired for answers that cannot matter.
+   */
+  private async loadPhaseRows(eventId: string, tournamentIds: string[], phaseIds: string[]) {
+    const none = { pools: [], swissRounds: [], matches: [], refereeAssignments: [] };
+    if (phaseIds.length === 0) {
+      return { ...none, poolPlaces: new Map<string, number>(), pooledRegistrationIds: [] };
+    }
+    const db = this.supabase.service;
+    const [pools, swissRounds, matches, refereeAssignments, poolPlaces] = await Promise.all([
+      this.getPoolsForPhases(phaseIds),
+      this.getSwissRoundsForPhases(phaseIds),
+      this.getMatchScheduleRowsForPhases(phaseIds),
+      this.getLiveRefereeAssignmentScopes(eventId),
+      readPoolPlaces(db, eventId, tournamentIds),
+    ]);
+    const poolIds = pools.map((pool) => pool.id);
+    const pooledRegistrationIds = await readPooledRegistrations(db, poolIds);
+    return { pools, swissRounds, matches, refereeAssignments, poolPlaces, pooledRegistrationIds };
   }
 
   /**
@@ -2615,14 +2629,14 @@ export class EventsService {
     return (data ?? []) as Array<{ person_id: string }>;
   }
 
-  /** Pistes configured for the event. Readiness only needs how many. */
-  private async countEventLices(eventId: string): Promise<number> {
+  /** Pistes configured for the event. */
+  private async getEventLiceIds(eventId: string): Promise<string[]> {
     const { data, error } = await this.supabase.service
       .from('lices')
       .select('id')
       .eq('event_id', eventId);
     if (error) throw databaseFailed('the read of lices', error);
-    return ((data ?? []) as Array<{ id: string }>).length;
+    return ((data ?? []) as Array<{ id: string }>).map((lice) => lice.id);
   }
 
   private async getPoolsForPhases(phaseIds: string[]) {
@@ -2656,13 +2670,15 @@ export class EventsService {
   private getMatchScheduleRowsForPhases(phaseIds: string[]) {
     return readEveryRowOfListOrFault<{
       id: string;
+      phase_id: string;
+      status: string | null;
       pool_id: string | null;
       lice_id: string | null;
       scheduled_at: string | null;
     }>('the read of matches', phaseIds, (ids) =>
       this.supabase.service
         .from('matches')
-        .select('id, pool_id, lice_id, scheduled_at')
+        .select('id, phase_id, status, pool_id, lice_id, scheduled_at')
         .in('phase_id', ids),
     );
   }
@@ -2680,10 +2696,12 @@ export class EventsService {
       id: string;
       pool_id: string | null;
       match_id: string | null;
+      person_id: string;
+      role: string | null;
     }>('the read of referee_assignments', ['pool', 'match'], (scopes) =>
       this.supabase.service
         .from('referee_assignments')
-        .select('id, pool_id, match_id')
+        .select('id, pool_id, match_id, person_id, role')
         .eq('event_id', eventId)
         .in('scope_type', scopes)
         .in('status', ['assigned', 'confirmed', 'pending']),

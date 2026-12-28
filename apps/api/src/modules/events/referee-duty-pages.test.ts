@@ -73,7 +73,7 @@ describe('the referee duties of an Event, past the 1000-row cut', () => {
     expect(scopes).toHaveLength(1200);
     expect(scopes.map((scope) => scope.match_id)).toContain('m-1199');
     expect(new Set(selectsFor(db.from, 'referee_assignments'))).toEqual(
-      new Set(['id, pool_id, match_id']),
+      new Set(['id, pool_id, match_id, person_id, role']),
     );
     expect(filtersFor(db.from, 'referee_assignments', 'eq')[0]).toEqual(['event_id', 'event-1']);
     expect(filtersFor(db.from, 'referee_assignments', 'in').slice(0, 2)).toEqual([
@@ -88,7 +88,7 @@ describe('the referee duties of an Event, past the 1000-row cut', () => {
     expect(bouts).toHaveLength(1200);
     expect(bouts.map(({ id }) => id)).toContain('m-1199');
     expect(new Set(selectsFor(db.from, 'matches'))).toEqual(
-      new Set(['id, pool_id, lice_id, scheduled_at']),
+      new Set(['id, phase_id, status, pool_id, lice_id, scheduled_at']),
     );
     expect(filtersFor(db.from, 'matches', 'in')[0]).toEqual(['phase_id', ['ph-ls', 'ph-sabre']]);
     await expect(reads.getMatchScheduleRowsForPhases([])).resolves.toEqual([]);

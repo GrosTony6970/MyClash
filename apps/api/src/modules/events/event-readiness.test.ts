@@ -1,58 +1,12 @@
 import { describe, it, expect } from 'vitest';
+import { computeEventReadiness } from './event-readiness';
 import {
-  computeEventReadiness,
-  type ReadinessCheck,
-  type ReadinessLevel,
-  type ReadinessRosterSnapshot,
-  type ReadinessSnapshot,
-  type ReadinessTournamentSnapshot,
-} from './event-readiness';
-
-/** A tournament that passes every check, so each test varies one thing. */
-function readyTournament(
-  overrides: Partial<ReadinessTournamentSnapshot> = {},
-): ReadinessTournamentSnapshot {
-  return {
-    id: 't1',
-    name: 'Longsword Open',
-    rulesetCode: 'TF_v1',
-    activeFighterCount: 16,
-    entrantKind: 'individual',
-    teamCount: 0,
-    hasPoolPhase: true,
-    hasSwissPhase: false,
-    hasElimPhase: true,
-    poolCount: 4,
-    swissRoundCount: 0,
-    poolsWithoutReferee: 0,
-    poolMatchCount: 24,
-    unscheduledPoolMatchCount: 0,
-    ...overrides,
-  };
-}
-
-/** A roster with nothing missing, so each test varies one gap. */
-function readyRoster(overrides: Partial<ReadinessRosterSnapshot> = {}): ReadinessRosterSnapshot {
-  return {
-    activeFighterCount: 16,
-    withoutClub: 0,
-    withoutRatingsId: 0,
-    withoutGlobalIdentity: 0,
-    ...overrides,
-  };
-}
-
-function readySnapshot(overrides: Partial<ReadinessSnapshot> = {}): ReadinessSnapshot {
-  return { liceCount: 2, tournaments: [readyTournament()], roster: readyRoster(), ...overrides };
-}
-
-function find(checks: ReadinessCheck[], key: string): ReadinessCheck | undefined {
-  return checks.find((check) => check.key === key);
-}
-
-function levelOf(snapshot: ReadinessSnapshot, key: string): ReadinessLevel | undefined {
-  return find(computeEventReadiness(snapshot).checks, key)?.level;
-}
+  find,
+  levelOf,
+  readyRoster,
+  readySnapshot,
+  readyTournament,
+} from './event-readiness.fixtures';
 
 describe('computeEventReadiness — a fully prepared event', () => {
   it('reports no warnings and no criticals', () => {
@@ -159,7 +113,7 @@ describe('computeEventReadiness — format and pools', () => {
           hasElimPhase: false,
           hasSwissPhase: true,
           poolCount: 0,
-          poolMatchCount: 0,
+          boutCount: 0,
           swissRoundCount: 1,
         }),
       ],
@@ -186,34 +140,36 @@ describe('computeEventReadiness — format and pools', () => {
 
   it('reports pools as info — not a warning — when the tournament goes straight to bracket', () => {
     const snapshot = readySnapshot({
-      tournaments: [readyTournament({ hasPoolPhase: false, poolCount: 0, poolMatchCount: 0 })],
+      tournaments: [readyTournament({ hasPoolPhase: false, poolCount: 0, boutCount: 0 })],
     });
     expect(levelOf(snapshot, 'pools')).toBe('info');
   });
 
   it('warns when a pool phase exists but generated no pools', () => {
     const snapshot = readySnapshot({
-      tournaments: [readyTournament({ poolCount: 0, poolMatchCount: 0 })],
+      tournaments: [readyTournament({ poolCount: 0, boutCount: 0 })],
     });
     expect(levelOf(snapshot, 'pools')).toBe('warn');
   });
 });
 
 describe('computeEventReadiness — pool referees', () => {
-  it('warns when any pool lacks an assignment', () => {
-    const snapshot = readySnapshot({ tournaments: [readyTournament({ poolsWithoutReferee: 1 })] });
+  it('warns when a referee place is empty, and counts the places', () => {
+    const snapshot = readySnapshot({
+      tournaments: [readyTournament({ poolsShortOfReferees: 1, emptyRefereePlaces: 2 })],
+    });
     const check = find(computeEventReadiness(snapshot).checks, 'poolReferees');
     expect(check?.level).toBe('warn');
-    expect(check?.values).toEqual({ missing: 1, total: 4 });
+    expect(check?.values).toEqual({ places: 2, missing: 1, total: 4 });
   });
 
-  it('is ok when every pool has one', () => {
+  it('is ok when every place is held', () => {
     expect(levelOf(readySnapshot(), 'poolReferees')).toBe('ok');
   });
 
   it('is omitted rather than reported green when there are no pools', () => {
     const snapshot = readySnapshot({
-      tournaments: [readyTournament({ poolCount: 0, poolsWithoutReferee: 0, poolMatchCount: 0 })],
+      tournaments: [readyTournament({ poolCount: 0, poolsShortOfReferees: 0, boutCount: 0 })],
     });
     expect(find(computeEventReadiness(snapshot).checks, 'poolReferees')).toBeUndefined();
   });
@@ -222,7 +178,7 @@ describe('computeEventReadiness — pool referees', () => {
 describe('computeEventReadiness — schedule', () => {
   it('warns when any pool match is missing its piste or its time', () => {
     const snapshot = readySnapshot({
-      tournaments: [readyTournament({ unscheduledPoolMatchCount: 3 })],
+      tournaments: [readyTournament({ unplacedBoutCount: 3 })],
     });
     const check = find(computeEventReadiness(snapshot).checks, 'schedule');
     expect(check?.level).toBe('warn');
@@ -235,7 +191,7 @@ describe('computeEventReadiness — schedule', () => {
 
   it('is omitted rather than reported green when there are no pool matches', () => {
     const snapshot = readySnapshot({
-      tournaments: [readyTournament({ poolMatchCount: 0, unscheduledPoolMatchCount: 0 })],
+      tournaments: [readyTournament({ boutCount: 0, unplacedBoutCount: 0 })],
     });
     expect(find(computeEventReadiness(snapshot).checks, 'schedule')).toBeUndefined();
   });
@@ -245,7 +201,7 @@ describe('computeEventReadiness — the bracket row never escalates', () => {
   it('stays info on an unpopulated bracket with unfinished pools', () => {
     const snapshot = readySnapshot({
       tournaments: [
-        readyTournament({ poolCount: 4, poolsWithoutReferee: 4, unscheduledPoolMatchCount: 24 }),
+        readyTournament({ poolCount: 4, poolsShortOfReferees: 4, unplacedBoutCount: 24 }),
       ],
     });
     expect(levelOf(snapshot, 'bracket')).toBe('info');
@@ -315,6 +271,7 @@ describe('computeEventReadiness — an empty event', () => {
   it('reports the two event-level rows only, worst critical', () => {
     const report = computeEventReadiness({
       liceCount: 0,
+      licesWithoutScorer: 0,
       tournaments: [],
       roster: readyRoster({ activeFighterCount: 0 }),
     });

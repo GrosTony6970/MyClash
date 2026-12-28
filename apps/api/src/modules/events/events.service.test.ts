@@ -3471,7 +3471,7 @@ describe('EventsService', () => {
       return (table: string): unknown => {
         if (!(table in tables)) throw new Error(`unexpected table in readiness read: ${table}`);
         // Read page by page: the double must answer the page after the last one.
-        if (table === 'referee_assignments' || table === 'matches')
+        if (['referee_assignments', 'matches', 'pool_members'].includes(table))
           return supabaseFrom({ [table]: { rows: tables[table] as SupabaseRow[] } })(table);
         return makeFullChain({ data: tables[table], error: null });
       };
@@ -3485,29 +3485,29 @@ describe('EventsService', () => {
         events: EVENT,
         tournaments: [{ id: 't1', name: 'Longsword', ruleset_code: 'TF_v1' }],
         registrations: [
-          { tournament_id: 't1', person_id: 'p1', status: 'confirmed' },
-          { tournament_id: 't1', person_id: 'p2', status: 'confirmed' },
+          { id: 'r1', tournament_id: 't1', person_id: 'p1', status: 'confirmed' },
+          { id: 'r2', tournament_id: 't1', person_id: 'p2', status: 'confirmed' },
         ],
         phases: [{ id: 'ph1', tournament_id: 't1', type: 'pool', config_json: null }],
         lices: [{ id: 'l1' }],
+        event_staff_lice_assignments: [{ lice_id: 'l1' }],
+        pool_members: ['r1', 'r2'].map((id) => ({
+          id: `pm-${id}`,
+          pool_id: 'pool1',
+          registration_id: id,
+        })),
+        // One place per Pool in this Event's Staffing; the Tournament has none of its own.
+        tournament_slot_config: [],
+        event_slot_config_default: [{ phase_type: 'pool' }, { phase_type: 'bracket' }],
         // Roster quality: both registered fighters fully resolved, so the three
         // roster rows report green and no test below has to account for them.
-        persons: [
-          {
-            id: 'p1',
-            club_id: 'c1',
-            hema_ratings_id: 'HR-1',
-            global_person_id: 'gp1',
-            global_persons: { hema_ratings_id: 'HR-1' },
-          },
-          {
-            id: 'p2',
-            club_id: 'c1',
-            hema_ratings_id: 'HR-2',
-            global_person_id: 'gp2',
-            global_persons: { hema_ratings_id: 'HR-2' },
-          },
-        ],
+        persons: ['1', '2'].map((n) => ({
+          id: `p${n}`,
+          club_id: 'c1',
+          hema_ratings_id: `HR-${n}`,
+          global_person_id: `gp${n}`,
+          global_persons: { hema_ratings_id: `HR-${n}` },
+        })),
         pools: [{ id: 'pool1', phase_id: 'ph1' }],
         swiss_rounds: [],
         matches: [{ ...BOUT, phase_id: 'ph1', pool_id: 'pool1', lice_id: 'l1' }],
@@ -3519,6 +3519,8 @@ describe('EventsService', () => {
             status: 'assigned',
             pool_id: 'pool1',
             match_id: null,
+            person_id: 'ref',
+            role: 'arbitre_declarant',
           },
         ],
         ...overrides,
@@ -3557,9 +3559,45 @@ describe('EventsService', () => {
       expect(check).toMatchObject({
         level: 'warn',
         tournamentId: 't1',
-        values: { missing: 1, total: 1 },
+        values: { places: 1, missing: 1, total: 1 },
       });
       expect(result.worst).toBe('warn');
+    });
+
+    it("counts the places of the Tournament's own Staffing, and the three roles with none", async () => {
+      const placesLeft = async (tables: Record<string, unknown>) => {
+        fromMock.mockImplementation(dispatchByTable(readyTables(tables)));
+        const { checks } = await service.getEventReadiness('event-1', 'user-1');
+        return checks.find((c) => c.key === 'poolReferees')?.values?.['places'];
+      };
+      const own = ['pool', 'pool', 'bracket'].map((phase_type) => ({
+        tournament_id: 't1',
+        phase_type,
+      }));
+      expect(await placesLeft({ tournament_slot_config: own })).toBe(1);
+      expect(await placesLeft({ event_slot_config_default: [] })).toBe(2);
+    });
+
+    it('says the piste with no scorekeeper and the Fighter in no Pool', async () => {
+      fromMock.mockImplementation(
+        dispatchByTable(readyTables({ event_staff_lice_assignments: [], pool_members: [] })),
+      );
+      const { checks } = await service.getEventReadiness('event-1', 'user-1');
+      expect(checks.find((c) => c.key === 'pisteScorers')?.values).toEqual({
+        missing: 1,
+        total: 1,
+      });
+      expect(checks.find((c) => c.key === 'pooledFighters')?.values).toEqual({ missing: 2 });
+    });
+
+    it('asks for the active accounts alone', async () => {
+      const chain = makeFullChain({ data: [], error: null });
+      fromMock.mockImplementation((table: string) =>
+        table === 'event_staff_lice_assignments' ? chain : dispatchByTable(readyTables())(table),
+      );
+      await service.getEventReadiness('event-1', 'user-1');
+      expect(chain['select']).toHaveBeenCalledWith('lice_id, event_staff_accounts!inner(status)');
+      expect(chain['eq']).toHaveBeenCalledWith('event_staff_accounts.status', 'active');
     });
 
     it('turns a thin field into a critical', async () => {

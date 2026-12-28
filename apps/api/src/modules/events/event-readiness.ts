@@ -38,6 +38,8 @@ import { firstPartOf, type FirstPart } from './event-readiness-first-part';
 import type { TeamRuleCounts } from '../teams/composition/composition-counts';
 import { teamRulesCheck } from './event-readiness-team-rules';
 
+export type { ReadinessRows } from './event-readiness-rows';
+
 export type ReadinessLevel = 'ok' | 'warn' | 'critical' | 'info';
 
 export interface ReadinessCheck {
@@ -75,12 +77,15 @@ export interface ReadinessTournamentSnapshot {
   poolCount: number;
   /** Rounds GENERATED so far, not the configured total. */
   swissRoundCount: number;
-  /** Pools with no `referee_assignments` row. */
-  poolsWithoutReferee: number;
-  /** Matches belonging to a pool of this tournament. */
-  poolMatchCount: number;
-  /** Pool matches missing `lice_id` OR `scheduled_at` — both are required. */
-  unscheduledPoolMatchCount: number;
+  /** Pools with a referee place nobody holds on one of its bouts, and how many such places. */
+  poolsShortOfReferees: number;
+  emptyRefereePlaces: number;
+  /** Active Fighters no Pool holds; a team Tournament has none. */
+  fightersInNoPool: number;
+  /** The bouts of every phase, a voided one apart. */
+  boutCount: number;
+  /** Bouts not fought yet that miss `lice_id` OR `scheduled_at` — both are required. */
+  unplacedBoutCount: number;
   /** The teams that break a team rule or miss data; absent: the Tournament holds no team rule. */
   teamRules?: TeamRuleCounts;
 }
@@ -118,6 +123,8 @@ export interface ReadinessRosterSnapshot {
 export interface ReadinessSnapshot {
   /** `lices` rows for the event (pistes). */
   liceCount: number;
+  /** …of those, how many no active scorekeeper account may score on. */
+  licesWithoutScorer: number;
   tournaments: ReadinessTournamentSnapshot[];
   roster: ReadinessRosterSnapshot;
 }
@@ -126,58 +133,6 @@ export interface ReadinessReport {
   checks: ReadinessCheck[];
   worst: ReadinessLevel;
   counts: Record<ReadinessLevel, number>;
-}
-
-/** Raw rows as the service reads them, before they mean anything. */
-export interface ReadinessRows {
-  liceCount: number;
-  tournaments: Array<{
-    id: string;
-    name: string;
-    ruleset_code: string | null;
-    entrant_kind: 'individual' | 'team';
-    /** Absent or null: none stored, the default format. */
-    format_json?: unknown;
-  }>;
-  /** The teams still in of the event's team Tournaments: the read leaves an out team out (1347). */
-  teams: Array<{ tournament_id: string }>;
-  /** By Tournament id, the team Tournaments that hold a team rule (`compositionCountsOf`). */
-  teamRules: ReadonlyMap<string, TeamRuleCounts>;
-  /**
-   * `person_id` is what makes roster quality answerable without a second query
-   * — the service has always fetched it, the type simply did not say so.
-   */
-  registrations: Array<{ tournament_id: string; person_id: string; status: string | null }>;
-  /**
-   * The event's `persons` rows. Includes staff-only and instructor entries, so
-   * the fold intersects with active registrations before concluding anything.
-   *
-   * Empty when the event has no tournaments: with nothing to register for there
-   * are no active fighters, so the roster-quality rows would be vacuous and the
-   * service skips the query entirely rather than paying for an answer no rule
-   * will read.
-   */
-  persons: Array<{
-    id: string;
-    club_id: string | null;
-    hema_ratings_id: string | null;
-    global_person_id: string | null;
-    /** The linked global identity's rating id, when there is one. */
-    global_persons: { hema_ratings_id: string | null } | null;
-  }>;
-  phases: Array<{ id: string; tournament_id: string; type: string }>;
-  pools: Array<{ id: string; phase_id: string }>;
-  /** Swiss rounds GENERATED so far, keyed to their phase. */
-  swissRounds: Array<{ id: string; phase_id: string }>;
-  /** Matches of the event's phases — pool membership is read from `pool_id`. */
-  matches: Array<{
-    id: string;
-    pool_id: string | null;
-    lice_id: string | null;
-    scheduled_at: string | null;
-  }>;
-  /** Live referee assignments (pool- or match-scoped) for the event. */
-  refereeAssignments: Array<{ pool_id: string | null; match_id: string | null }>;
 }
 
 /**
@@ -216,6 +171,20 @@ function eventLevelChecks(snapshot: ReadinessSnapshot): ReadinessCheck[] {
       // be given a time and a place. Warn, not critical.
       level: snapshot.liceCount === 0 ? 'warn' : 'ok',
       values: { count: snapshot.liceCount },
+      tournamentId: null,
+    },
+    ...pisteScorersCheck(snapshot),
+  ];
+}
+
+/** A piste no scorekeeper account may score on; asked once there are bouts to come (UX U18). */
+function pisteScorersCheck(snapshot: ReadinessSnapshot): ReadinessCheck[] {
+  if (snapshot.liceCount === 0 || snapshot.tournaments.length === 0) return [];
+  return [
+    {
+      key: 'pisteScorers',
+      level: snapshot.licesWithoutScorer > 0 ? 'warn' : 'ok',
+      values: { missing: snapshot.licesWithoutScorer, total: snapshot.liceCount },
       tournamentId: null,
     },
   ];
@@ -294,8 +263,11 @@ function tournamentChecks(tournament: ReadinessTournamentSnapshot): ReadinessChe
   }
 
   checks.push(poolsCheck(tournament, at));
-  if (tournament.poolCount > 0) checks.push(poolRefereesCheck(tournament, at));
-  if (tournament.poolMatchCount > 0) checks.push(scheduleCheck(tournament, at));
+  if (tournament.poolCount > 0) {
+    if (tournament.entrantKind !== 'team') checks.push(pooledFightersCheck(tournament, at));
+    checks.push(poolRefereesCheck(tournament, at));
+  }
+  if (tournament.boutCount > 0) checks.push(scheduleCheck(tournament, at));
   // Omitted, not reported green, when there is no Swiss phase — a vacuous
   // check is worse than no check (see the module docstring).
   if (tournament.hasSwissPhase) checks.push(swissRoundsCheck(tournament, at));
@@ -351,24 +323,40 @@ function swissRoundsCheck(
   });
 }
 
+/** A Fighter added after the draw: the page said "added", and nothing said they had no bout (UX U17). */
+function pooledFightersCheck(
+  tournament: ReadinessTournamentSnapshot,
+  at: AtTournament,
+): ReadinessCheck {
+  return at({
+    key: 'pooledFighters',
+    level: tournament.fightersInNoPool > 0 ? 'warn' : 'ok',
+    values: { missing: tournament.fightersInNoPool },
+  });
+}
+
 function poolRefereesCheck(
   tournament: ReadinessTournamentSnapshot,
   at: AtTournament,
 ): ReadinessCheck {
   return at({
     key: 'poolReferees',
-    level: tournament.poolsWithoutReferee > 0 ? 'warn' : 'ok',
-    values: { missing: tournament.poolsWithoutReferee, total: tournament.poolCount },
+    level: tournament.emptyRefereePlaces > 0 ? 'warn' : 'ok',
+    values: {
+      places: tournament.emptyRefereePlaces,
+      missing: tournament.poolsShortOfReferees,
+      total: tournament.poolCount,
+    },
   });
 }
 
 function scheduleCheck(tournament: ReadinessTournamentSnapshot, at: AtTournament): ReadinessCheck {
   return at({
     key: 'schedule',
-    level: tournament.unscheduledPoolMatchCount > 0 ? 'warn' : 'ok',
+    level: tournament.unplacedBoutCount > 0 ? 'warn' : 'ok',
     values: {
-      unscheduled: tournament.unscheduledPoolMatchCount,
-      total: tournament.poolMatchCount,
+      unscheduled: tournament.unplacedBoutCount,
+      total: tournament.boutCount,
     },
   });
 }

@@ -1013,6 +1013,8 @@ export const organizer = {
     allClear: 'Rien en attente. Cet événement est prêt à tourner.',
     outstanding: '{count} point(s) demandent encore votre attention.',
     eventLevel: 'Événement',
+    next: 'À faire maintenant : {step}',
+    goThere: 'Y aller',
     fix: 'Corriger',
     view: 'Voir',
     level: {
@@ -1072,13 +1074,23 @@ export const organizer = {
       },
       poolReferees: {
         label: 'Arbitres de poule',
-        ok: 'Chaque poule a un arbitre.',
-        warn: '{missing} poule(s) sur {total} sans arbitre assigné.',
+        ok: "Chaque place d'arbitre de chaque poule est tenue.",
+        warn: "{places} place(s) d'arbitre vides, dans {missing} poule(s) sur {total}.",
+      },
+      pisteScorers: {
+        label: 'Marqueurs',
+        ok: 'Chaque piste a un compte de marqueur.',
+        warn: '{missing} piste(s) sur {total} sans compte de marqueur.',
+      },
+      pooledFighters: {
+        label: 'Combattants en poule',
+        ok: 'Chaque combattant inscrit est dans une poule.',
+        warn: '{missing} combattant(s) inscrits ne sont dans aucune poule, donc sans combat.',
       },
       schedule: {
         label: 'Planning',
-        ok: 'Chaque combat de poule a une piste et un horaire.',
-        warn: '{unscheduled} combat(s) de poule sur {total} sans piste ou sans horaire.',
+        ok: 'Chaque combat a une piste et un horaire.',
+        warn: '{unscheduled} combat(s) sur {total} sans piste ou sans horaire.',
       },
       swissRounds: {
         label: 'Rondes suisses',

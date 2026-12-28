@@ -112,7 +112,9 @@ const FIX_ROUTE: Record<string, string> = {
   teams: 'teams',
   // The teams that break a team rule or miss data are judged, and accepted, on the Teams page.
   teamRules: 'teams',
+  pisteScorers: 'staff',
   pools: 'pools',
+  pooledFighters: 'pools',
   poolReferees: 'referees',
   schedule: 'schedule',
   bracket: 'bracket',

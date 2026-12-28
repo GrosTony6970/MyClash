@@ -27,9 +27,11 @@ function tournament(
     hasElimPhase: false,
     poolCount: 1,
     swissRoundCount: 0,
-    poolsWithoutReferee: 0,
-    poolMatchCount: 6,
-    unscheduledPoolMatchCount: 0,
+    poolsShortOfReferees: 0,
+    emptyRefereePlaces: 0,
+    fightersInNoPool: 0,
+    boutCount: 6,
+    unplacedBoutCount: 0,
     ...overrides,
   };
 }
@@ -44,6 +46,7 @@ const roster = {
 function entrantChecks(overrides: Partial<ReadinessTournamentSnapshot>): ReadinessCheck[] {
   const { checks } = computeEventReadiness({
     liceCount: 1,
+    licesWithoutScorer: 0,
     tournaments: [tournament(overrides)],
     roster,
   });

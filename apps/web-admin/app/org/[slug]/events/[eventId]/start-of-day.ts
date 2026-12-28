@@ -36,8 +36,8 @@ const STAGE_KEYS: Record<StageKey, readonly string[]> = {
   // `teams` is a team Tournament's `fighters`: its entrants.
   event: ['tournaments', 'fighters', 'teams', 'ruleset'],
   roster: ['rosterIdentity', 'rosterClub', 'rosterRatings'],
-  draw: ['phases_generated', 'pools', 'swissRounds', 'bracket'],
-  run: ['pistes', 'schedule', 'poolReferees'],
+  draw: ['phases_generated', 'pools', 'pooledFighters', 'swissRounds', 'bracket'],
+  run: ['pistes', 'schedule', 'poolReferees', 'pisteScorers'],
 };
 
 export const STAGE_ORDER: readonly StageKey[] = ['event', 'roster', 'draw', 'run'];

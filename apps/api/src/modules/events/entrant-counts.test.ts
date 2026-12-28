@@ -56,7 +56,7 @@ describe('readEntrantCounts', () => {
       ['t-1', 1],
       ['t-2', 1],
     ]);
-    expect(selectsFor(db.from, 'registrations')).toEqual(['tournament_id, person_id, status']);
+    expect(selectsFor(db.from, 'registrations')).toEqual(['id, tournament_id, person_id, status']);
     expect(filtersFor(db.from, 'registrations', 'in')).toEqual([['tournament_id', ['t-1', 't-2']]]);
     expect(selectsFor(db.from, 'teams')).toEqual(['tournament_id']);
     expect(filtersFor(db.from, 'teams', 'in')).toEqual([['tournament_id', ['t-2']]]);

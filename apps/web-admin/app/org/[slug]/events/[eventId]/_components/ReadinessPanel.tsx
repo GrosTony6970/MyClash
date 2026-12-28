@@ -15,6 +15,7 @@ import {
   type ReadinessLevel,
   type ReadinessReport,
 } from '../readiness-copy';
+import { buildStartOfDay, tournamentTag } from '../start-of-day';
 
 interface Props {
   report: ReadinessReport | null;
@@ -32,13 +33,12 @@ interface Props {
  * are the reassurance, and their absence would leave the organiser wondering
  * whether the check ran at all.
  *
- * That completeness makes the panel long, so it starts folded and the dashboard
- * below it stays above the fold. Folding costs nothing here because the header
- * that remains carries the outstanding count and the roll-up chip — the whole
- * signal an organiser needs to decide whether to open it.
+ * It is open until the event is ready (UX U18, U19: folded, nobody opened it), and folds by itself
+ * once nothing is outstanding or the event is over. The organiser's own fold wins. The next step
+ * stands above it either way.
  */
 export function ReadinessPanel({ report, error, slug, eventId }: Props) {
-  const [open, setOpen] = useState(false);
+  const [chosen, setChosen] = useState<boolean | null>(null);
 
   if (error) {
     return (
@@ -48,18 +48,59 @@ export function ReadinessPanel({ report, error, slug, eventId }: Props) {
     );
   }
   if (!report) return null;
+  const over = report.eventStatus === 'completed' || report.eventStatus === 'archived';
+  const open = chosen ?? (!over && report.checks.some(isOutstanding));
 
   return (
     <section className="rounded-lg border border-border bg-surface p-4 shadow-sm">
+      {!over && <NextStep report={report} slug={slug} eventId={eventId} />}
       <CollapsibleSection
         open={open}
-        onToggle={() => setOpen((wasOpen) => !wasOpen)}
+        onToggle={() => setChosen(!open)}
         header={<PanelHeader report={report} />}
         bodyClassName="mt-4"
       >
         <ReadinessGroups report={report} slug={slug} eventId={eventId} />
       </CollapsibleSection>
     </section>
+  );
+}
+
+/**
+ * The one thing to do next (UX U19): the first row with work left, in the order Start of day works
+ * them down, for each stage waits for the one above it.
+ */
+function NextStep({
+  report,
+  slug,
+  eventId,
+}: {
+  report: ReadinessReport;
+  slug: string;
+  eventId: string;
+}) {
+  const { t } = useI18n();
+  const check = buildStartOfDay(report).find((stage) => stage.current)?.checks[0];
+  const href = check && readinessFixHref(check, slug, eventId);
+  if (!check || !href) return null;
+  const tournament = tournamentTag(report, check);
+  return (
+    <p className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border pb-4 text-sm">
+      <span className="font-semibold text-foreground">
+        {t('organizer.readiness.next', {
+          step: [t(readinessLabelKey(check)), tournament].filter(Boolean).join(' · '),
+        })}
+      </span>
+      <span className="min-w-0 flex-1 text-foreground-secondary">
+        {t(readinessMessageKey(check), check.values ?? {})}
+      </span>
+      <Link
+        href={href}
+        className="shrink-0 rounded-md bg-accent px-3 py-1.5 text-sm font-semibold text-accent-foreground hover:bg-accent-hover"
+      >
+        {t('organizer.readiness.goThere')}
+      </Link>
+    </p>
   );
 }
 
