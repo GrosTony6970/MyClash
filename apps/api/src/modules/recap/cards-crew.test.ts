@@ -140,6 +140,35 @@ describe('the time at the piste (ruling 1923)', () => {
     expect(minutesOf(...half, from('m-3', '11:00', '11:35'))).toBe(35);
   });
 
+  describe('a bout whose end was written again later', () => {
+    // Fought from 10:00 to 10:10. The result was put by hand, or the bout reopened, at 11:30.
+    const again = (over: SupabaseRow) => ({ ...from('m-again', '10:00', '11:30'), ...over });
+    const reopened = { back_in_play_at: '2026-12-26T11:28:00Z' };
+
+    it.each([
+      ['put by hand', { end_reason: 'override' }],
+      ['given up after its Start', { end_reason: 'forfeit' }],
+      ['ended by a black card', { end_reason: 'black_card' }],
+      ['reopened', reopened],
+    ])('%s: it adds no time, and reaches no 30 minutes', (_, over) => {
+      const [short, long] = [from('m-1', '14:00', '14:29'), from('m-2', '14:00', '14:40')];
+      expect(minutesOf(again(over))).toBeUndefined();
+      expect(minutesOf(again(over), short)).toBeUndefined();
+      expect(minutesOf(again(over), long)).toBe(40);
+    });
+
+    it('it is counted among the bouts, and its Fighters thank her', async () => {
+      const long = { ended_at: '2026-12-26T09:40:00Z' };
+      const later = { started_at: '2026-12-26T12:00:00Z', ended_at: '2026-12-26T12:40:00Z' };
+      const answer = await crewWorld((tables) =>
+        onDuty(tables, [refereed('m-1', long), refereed('m-2', { ...later, ...reopened })]),
+      ).recapOf();
+      expect(cardOf(answer, 'crew')?.bouts).toBe(2);
+      expect(cardOf(answer, 'thankYou')?.fighters).toBe(4);
+      expect(cardOf(answer, 'timeAtPiste')?.ms).toBe(40 * 60_000);
+    });
+  });
+
   it('is said of the table too', async () => {
     const long = refereed('m-1', { ended_at: '2026-12-26T10:00:00Z' });
     const answer = await crewWorld((tables) => onDuty(tables, [long], 'arbitre_table')).recapOf();

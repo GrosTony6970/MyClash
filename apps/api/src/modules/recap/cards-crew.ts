@@ -8,6 +8,7 @@ import type { RecapCard } from '@myclash/types/recap';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { isPublicTournamentEmbed } from '../../common/auth/competition-visibility';
 import { readEveryRowOfListOrFault } from '../../common/read-every-row-in-chunks';
+import { endedByForfeitRecord } from '../matches/forfeit-end-reason';
 import type { RefereeRole } from '../referees/qualifications.service';
 import { teamRostersOf } from '../teams/team-roster-read';
 import { orLeftOut } from './left-out';
@@ -18,6 +19,7 @@ import { idsOf, readCrewBouts } from './recap-reads';
 export type HerCrewBoutRow = CrewBoutRow & {
   scheduled_at: string | null;
   ended_at: string | null;
+  back_in_play_at: string | null;
   red_registration_id: string | null;
   blue_registration_id: string | null;
   red_team_id: string | null;
@@ -31,7 +33,7 @@ export type HerCrewBoutRow = CrewBoutRow & {
 };
 
 export const HER_CREW_BOUT_SELECT =
-  'id, pool_id, lice_id, status, started_at, scheduled_at, ended_at, end_reason, ' +
+  'id, pool_id, lice_id, status, started_at, scheduled_at, ended_at, back_in_play_at, end_reason, ' +
   'red_registration_id, blue_registration_id, red_team_id, blue_team_id, ' +
   'phases(type, config_json, tournaments(id, weapon, status, events(id, status, event_kind))), ' +
   'bracket_slots(round, position)';
@@ -98,11 +100,19 @@ const ONE_MINUTE = 60_000;
 const LONGEST_BOUT_MS = 120 * ONE_MINUTE;
 const LEAST_TO_SAY_MS = 30 * ONE_MINUTE;
 
+/**
+ * Its end is the end of the fight. A forfeit record (a result put by hand is one) and a Reopen write the end
+ * again, maybe an hour later: that bout adds no time, for a time too short is better than one too long.
+ */
+const endStands = (bout: HerCrewBoutRow): boolean =>
+  bout.back_in_play_at === null && !endedByForfeitRecord(bout);
+
 /** From the start to the end of each bout, the overlaps counted once (ruling 1923). */
 export function timeAtPisteOf(
   bouts: readonly HerCrewBoutRow[],
 ): Extract<RecapCard, { kind: 'timeAtPiste' }> | undefined {
   const spans = bouts
+    .filter(endStands)
     .map(({ started_at, ended_at }) => ({
       start: Date.parse(started_at ?? ''),
       end: Date.parse(ended_at ?? ''),

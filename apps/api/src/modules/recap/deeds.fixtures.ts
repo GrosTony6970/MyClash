@@ -108,6 +108,7 @@ export const refereed = (id: string, over: SupabaseRow = {}): SupabaseRow => ({
   ),
   pool_id: 'pool-1',
   lice_id: 'l-1',
+  back_in_play_at: null,
   phases: {
     type: 'pool',
     config_json: {},

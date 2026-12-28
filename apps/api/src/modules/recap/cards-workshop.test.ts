@@ -44,7 +44,7 @@ describe('the Workshops she followed', () => {
     expect(readyOf(answer).did).toMatchObject({ followed: 1, taught: 0 });
   });
 
-  /** A second seat of hers in another Workshop, on 27 December in the morning. */
+  /** A second seat of hers in another Workshop, on 26 December in the morning. */
   const buckler = (tables: Tables, sessionOver: object = {}, by = workshop('w-second')) => {
     const morning = {
       starts_at: '2026-12-26T09:00:00Z',
@@ -150,6 +150,54 @@ describe('the Workshops she followed', () => {
       );
     });
     expect(cardOf(answer, 'practice')?.others).toBe(1);
+  });
+});
+
+describe('who was there, when somebody was ticked by hand (ruling 1912)', () => {
+  /** The holder of the seat was ticked present, by hand or by the arrival desk. */
+  const ticked = (by: string) => ({
+    checked_in_at: '2026-12-26T14:05:00Z',
+    check_in_source: by,
+  });
+  /** So many confirmed seats in a session, the first ones ticked. */
+  const seatsIn = (sessionId: string, count: number, ticks: number, by: string) =>
+    Array.from({ length: count }, (_, n) =>
+      bookedBy(`p-${n}`, sessionId, n < ticks ? ticked(by) : {}),
+    );
+
+  it.each([
+    ['8 of 14 by hand: those 8', 'hand', 8, 8, 7],
+    ['8 of 14 by the arrival desk: all of them', 'desk', 8, 14, 13],
+    ['nobody: all of them', 'hand', 0, 14, 13],
+  ])('%s', async (_, by, ticks, people, others) => {
+    const taughtThem = await answerOf((tables) => {
+      taught(tables);
+      tables.workshop_enrollments.rows = seatsIn('s-buckler', 14, ticks, by);
+    });
+    expect(cardOf(taughtThem, 'taught')?.people).toBe(people);
+
+    // She is one of the fourteen, and one of those ticked.
+    const wasThere = await answerOf((tables) => {
+      followed(tables, ticks > 0 ? ticked(by) : {});
+      const [hers] = tables.workshop_enrollments.rows;
+      const seats = seatsIn('s-rapier', 13, Math.max(ticks - 1, 0), by);
+      tables.workshop_enrollments.rows = [hers!, ...seats];
+    });
+    expect(cardOf(wasThere, 'practice')?.others).toBe(others);
+  });
+
+  it('each session by itself; somebody in both counts once', async () => {
+    const answer = await answerOf((tables) => {
+      taught(tables, [session('s-buckler'), session('s-again')]);
+      tables.workshop_enrollments.rows = [
+        // Zoé was not ticked where Tom was. Nobody was in the other session.
+        bookedBy('p-tom', 's-buckler', ticked('hand')),
+        bookedBy('p-zoe', 's-buckler'),
+        bookedBy('p-tom', 's-again'),
+        bookedBy('p-hugo', 's-again'),
+      ];
+    });
+    expect(cardOf(answer, 'taught')?.people).toBe(2);
   });
 });
 

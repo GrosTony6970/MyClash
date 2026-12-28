@@ -146,12 +146,17 @@ const isHeld = (session: SessionRow | null): session is SessionRow =>
   session !== null && session.status !== 'cancelled';
 
 /**
- * Was this person there (ruling 1912)? Once somebody was ticked by hand in the session, a tick is needed. The
- * arrival desk's ticks are left out of `tickedByHand`: they prove nothing about a Workshop of the next day.
+ * Was the holder of this confirmed seat there (ruling 1912)? Once somebody was ticked by hand in the session, a tick
+ * is needed. The arrival desk's ticks are left out of `tickedByHand`: they prove nothing about a Workshop of the
+ * next day.
  */
+export const wasThere = (
+  seat: Pick<SeatRow, 'workshop_session_id' | 'checked_in_at'>,
+  tickedByHand: ReadonlySet<string>,
+): boolean => !tickedByHand.has(seat.workshop_session_id) || seat.checked_in_at !== null;
+
 export const wasFollowed = (seat: SeatRow, tickedByHand: ReadonlySet<string>): boolean =>
-  isHeld(seat.workshop_sessions) &&
-  (!tickedByHand.has(seat.workshop_session_id) || seat.checked_in_at !== null);
+  isHeld(seat.workshop_sessions) && wasThere(seat, tickedByHand);
 
 /** The sessions of a Workshop that were not cancelled. */
 export const heldSessions = ({ workshops }: TaughtRow): SessionRow[] =>

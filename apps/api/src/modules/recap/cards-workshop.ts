@@ -15,11 +15,13 @@ import {
   plannedLengthOf,
   type RecapPart,
   type RecapPerson,
+  type SeatRow,
   type SessionRow,
   wasFollowed,
+  wasThere,
   type WorkshopRow,
 } from './recap-parts';
-import { idsOf, readSeats, readTaught } from './recap-reads';
+import { idsOf, readSeats, readTaught, readTickedByHand } from './recap-reads';
 
 /** A session that counts, with its Workshop. */
 interface HeldSession {
@@ -39,7 +41,7 @@ type TitleRow = {
   title: string;
   workshop_instructors: { global_person_id: string | null; display_name: string }[];
 };
-type BookingRow = { id: string; user_id: string; workshop_session_id: string };
+type BookingRow = Pick<SeatRow, 'id' | 'user_id' | 'workshop_session_id' | 'checked_in_at'>;
 
 export async function readWorkshopPart(
   db: SupabaseClient,
@@ -116,21 +118,27 @@ const readTitles = (db: SupabaseClient, workshopIds: readonly string[]): Promise
       .in('id', piece),
   );
 
-/** Every confirmed seat of these sessions, whoever holds it. */
-const readBookings = (
+/** The confirmed seats of these sessions whose holder was there, by the rule that says it of her (`wasThere`). */
+async function readBookings(
   db: SupabaseClient,
   sessions: readonly HeldSession[],
-): Promise<BookingRow[]> =>
-  readEveryRowOfListOrFault<BookingRow>(
-    'the read of the seats of workshop_enrollments',
-    idsOf(sessions.map(({ session }) => session.id)),
-    (piece) =>
-      db
-        .from('workshop_enrollments')
-        .select('id, user_id, workshop_session_id')
-        .in('workshop_session_id', piece)
-        .eq('status', 'confirmed'),
-  );
+): Promise<BookingRow[]> {
+  const sessionIds = idsOf(sessions.map(({ session }) => session.id));
+  const [seats, tickedByHand] = await Promise.all([
+    readEveryRowOfListOrFault<BookingRow>(
+      'the read of the seats of workshop_enrollments',
+      sessionIds,
+      (piece) =>
+        db
+          .from('workshop_enrollments')
+          .select('id, user_id, workshop_session_id, checked_in_at')
+          .in('workshop_session_id', piece)
+          .eq('status', 'confirmed'),
+    ),
+    readTickedByHand(db, sessionIds),
+  ]);
+  return seats.filter((seat) => wasThere(seat, tickedByHand));
+}
 
 function peopleIn(sessions: readonly HeldSession[], bookings: readonly BookingRow[]): string[] {
   const asked = new Set(sessions.map(({ session }) => session.id));

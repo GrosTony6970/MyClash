@@ -132,7 +132,7 @@ describe('the reads', () => {
       expect.arrayContaining([HER_BOUT_SELECT, HER_CREW_BOUT_SELECT]),
     );
     expect(HER_CREW_BOUT_SELECT).toBe(
-      'id, pool_id, lice_id, status, started_at, scheduled_at, ended_at, end_reason, ' +
+      'id, pool_id, lice_id, status, started_at, scheduled_at, ended_at, back_in_play_at, end_reason, ' +
         'red_registration_id, blue_registration_id, red_team_id, blue_team_id, ' +
         'phases(type, config_json, tournaments(id, weapon, status, events(id, status, event_kind))), ' +
         'bracket_slots(round, position)',
@@ -141,7 +141,9 @@ describe('the reads', () => {
     expect(asked('workshops')).toContain(
       'id, title, workshop_instructors(id, global_person_id, display_name)',
     );
-    expect(asked('workshop_enrollments')).toContain('id, user_id, workshop_session_id');
+    expect(asked('workshop_enrollments')).toContain(
+      'id, user_id, workshop_session_id, checked_in_at',
+    );
   });
 
   it('ask nothing of what she did not do', async () => {
@@ -188,7 +190,7 @@ describe('a read that fails', () => {
       'the seats: how many were there is not said',
       followed,
       'workshop_enrollments',
-      'id, user_id, workshop_session_id',
+      'id, user_id, workshop_session_id, checked_in_at',
       ['workshops'],
     ],
     [

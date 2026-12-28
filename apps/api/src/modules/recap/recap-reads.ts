@@ -205,9 +205,18 @@ export async function readSeats(
         .in('user_id', piece)
         .eq('status', 'confirmed'),
   );
+  const sessionIds = idsOf(seats.map((seat) => seat.workshop_session_id));
+  return { seats, tickedByHand: await readTickedByHand(db, sessionIds) };
+}
+
+/** Those of these sessions in which somebody, whoever it is, was ticked present by hand. */
+export async function readTickedByHand(
+  db: SupabaseClient,
+  sessionIds: readonly string[],
+): Promise<Set<string>> {
   const ticks = await readEveryRowOfListOrFault<{ id: string; workshop_session_id: string }>(
     'the read of the ticks of workshop_enrollments',
-    idsOf(seats.map((seat) => seat.workshop_session_id)),
+    sessionIds,
     (piece) =>
       db
         .from('workshop_enrollments')
@@ -216,7 +225,7 @@ export async function readSeats(
         .eq('check_in_source', 'hand')
         .not('checked_in_at', 'is', null),
   );
-  return { seats, tickedByHand: new Set(ticks.map((tick) => tick.workshop_session_id)) };
+  return new Set(ticks.map((tick) => tick.workshop_session_id));
 }
 
 /** The Workshops these profiles teach, at any Event, each with its sessions. */
