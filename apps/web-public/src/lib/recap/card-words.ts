@@ -7,8 +7,9 @@
 import type { Locale } from '@myclash/i18n/runtime';
 import { formatDate, formatDateTime, formatMinuteSpan } from '@myclash/time';
 import type { RecapCard, RecapPlace, RecapScoreLine, RecapStage } from '@myclash/types/recap';
-import { buildBoutFlow, roundLabel, type Translator } from '@myclash/ui';
+import { buildBoutFlow, type Translator } from '@myclash/ui';
 import type { CardWords, Draft } from '../picture/card-face';
+import { roundOf } from '../round-of';
 
 type CardOf<Kind extends RecapCard['kind']> = Extract<RecapCard, { kind: Kind }>;
 
@@ -44,10 +45,6 @@ export function ordinalOf(place: number, locale: Locale): { digits: string; suff
       : (ENGLISH_SUFFIX[englishOrdinal.select(place)] ?? 'th');
   return { digits: String(place), suffix };
 }
-
-/** A bout for third place has the final's own token in a single elimination: `bronze` is asked first. */
-const roundOf = ({ token, bronze }: RecapStage, t: Translator) =>
-  bronze ? t('common.bracket.bronzeMatch') : roundLabel(token, t);
 
 /** How far she went: the round by its usual name, else the phase. '' when no word names it. */
 function reachedOf(reached: RecapStage | null, { say, t }: Words): string {

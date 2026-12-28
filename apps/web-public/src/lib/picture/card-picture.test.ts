@@ -136,7 +136,7 @@ describe('the pictures of a recap', () => {
     vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(() => {
       throw fault;
     });
-    expect(await make()).toEqual({ failed: 'canvas' });
+    expect(await make()).toEqual({ failed: 'canvas', reported: true });
     expect(reported.mock.calls).toEqual([[fault]]);
   });
 
@@ -147,7 +147,7 @@ describe('the pictures of a recap', () => {
         throw fault;
       },
     } as unknown as null);
-    expect(await make()).toEqual({ failed: 'canvas' });
+    expect(await make()).toEqual({ failed: 'canvas', reported: true });
     expect(reported.mock.calls).toEqual([[fault]]);
   });
 

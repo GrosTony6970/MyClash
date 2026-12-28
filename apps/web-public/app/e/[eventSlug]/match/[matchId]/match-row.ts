@@ -69,6 +69,8 @@ export interface MatchSummary {
   matchLabel: string;
   /** Where it was fought, for the bout's picture: the round's own token, the Pool, the weapon, the Event. An older API sends less. */
   roundToken?: string | null;
+  /** The bout for third place, whose token is the final's. */
+  bronzeBout?: boolean;
   poolName?: string;
   weapon?: string;
   eventName?: string;

@@ -2,14 +2,14 @@ import { DEFAULT_MATCH_FORMAT_CONFIG, type MatchFormatConfig } from '@myclash/ty
 import { describe, expect, it } from 'vitest';
 import type { FoughtRound } from './bout-rounds';
 import { bout, LEA, MARC, series, THREE_DUELS, type Over } from './bouts.fixtures';
-import type { FinishedBout, Pair } from './steps';
-import { pictureOf, storyOf, type Story } from './story';
+import type { Pair } from './steps';
+import { pictureOf, storyOf, type PrintedBout, type Story } from './story';
 
 /**
  * What the picture of a bout tells (rulings 1957 to 1962; the design's tests 10 and 12): each story with
  * a bout that has it, and the ones that just miss it.
  */
-type Bout = [FinishedBout, readonly FoughtRound[]];
+type Bout = [PrintedBout, readonly FoughtRound[]];
 type Case = [what: string, one: Bout, story: Story | null];
 
 const lastHit: Story = { kind: 'lastHit' };
@@ -261,6 +261,35 @@ describe('the picture of a series', () => {
   });
 });
 
+/** The page prints 4–2 and "Rounds 0–0": nothing was won when it stopped. */
+const GIVEN_UP_IN_ROUND_1 = series([['r2 b2 r2', [4, 2], null]], {
+  endReason: 'forfeit',
+  winnerSideId: LEA,
+});
+
+describe('a bout given up with something won, and a 0–0 that was fought to its end', () => {
+  it.each<[string, Bout, (one: Bout) => object]>([
+    [
+      'a best of 3 given up at 1–0 in rounds',
+      series([RED, ['r2', [2, 0], null]], { endReason: 'forfeit', winnerSideId: LEA }),
+      () => ({ line: null, rows: [] }),
+    ],
+    [
+      'one round given up at 0–2',
+      bout('b2', [0, 2], { endReason: 'forfeit', winnerSideId: LEA }),
+      () => ({ line: null, rows: [] }),
+    ],
+    ['doubles alone', bout('x x x', [0, 0]), (one) => ({ line: one[1][0]!.series })],
+    [
+      'doubles alone, ended as a draw',
+      bout('x x x', [0, 0], { endReason: 'max_doubles_draw' }),
+      (one) => ({ line: one[1][0]!.series }),
+    ],
+  ])('has a picture: %s', (_, one, holds) => {
+    expect(picture(one)).toMatchObject({ kind: 'score', story: null, ...holds(one) });
+  });
+});
+
 describe('no picture', () => {
   it.each<[string, Bout]>([
     [
@@ -275,6 +304,16 @@ describe('no picture', () => {
     ['a bout the public cannot open', bout(COMEBACK, [7, 6], { hiddenFromPublic: true })],
     ['a live bout', bout(COMEBACK, [7, 6], { status: 'running' })],
     ['a voided bout', bout(COMEBACK, [7, 6], { status: 'voided' })],
+    ['given up at 0–0', bout('x', [0, 0], { endReason: 'forfeit', winnerSideId: LEA })],
+    ['a best of 3 given up in round 1, at 4–2', GIVEN_UP_IN_ROUND_1],
+    [
+      'a series of duels given up in its first duel',
+      series([['b2', [0, 2], null]], {
+        plan: THREE_DUELS,
+        endReason: 'black_card',
+        winnerSideId: LEA,
+      }),
+    ],
   ])('%s', (_, one) => {
     expect(picture(one)).toBeNull();
   });

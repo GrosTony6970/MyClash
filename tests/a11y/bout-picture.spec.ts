@@ -133,6 +133,27 @@ test('nothing is drawn before the button is on the screen', async ({ page }) => 
   expect(drawn).toEqual(['1080x1350']);
 });
 
+test('a bout that does not play and whose picture cannot be made: the button goes away, and the list under it stands still', async ({
+  page,
+}) => {
+  // The phone gives no file, and only once the story says so.
+  await page.addInitScript(() => {
+    HTMLCanvasElement.prototype.toBlob = (done) => {
+      Object.assign(window, { giveNoFile: () => done(null) });
+    };
+  });
+  await browserWith(page, 'opens');
+  await openBout(page, 'bout-given-up');
+  await pictureButton(page).scrollIntoViewIfNeeded();
+  await expect(pictureButton(page)).toBeVisible();
+  await page.waitForFunction(() => 'giveNoFile' in window);
+  const top = async () => (await page.locator('li[data-event-number]').first().boundingBox())!.y;
+  const before = await top();
+  await page.evaluate(() => (window as unknown as { giveNoFile: () => void }).giveNoFile());
+  await expect(pictureButton(page)).toHaveCount(0);
+  expect(await top()).toBe(before);
+});
+
 test('with its fonts refused the button goes away, and Play stays', async ({ page }) => {
   await page.route('**/*.woff2', (route) => route.fulfill({ status: 503 }));
   await browserWith(page, 'opens');

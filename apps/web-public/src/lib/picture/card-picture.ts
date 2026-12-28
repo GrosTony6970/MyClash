@@ -9,7 +9,13 @@ import * as Sentry from '@sentry/nextjs';
 import type { CardFace } from './card-face';
 import { CARD_HEIGHT, CARD_WIDTH, drawCard, GROUND_INKS, type CardInks } from './draw-card';
 
-export type PictureOutcome = { files: File[] } | { failed: 'fonts' | 'canvas' };
+export type PictureOutcome =
+  | { files: File[] }
+  | {
+      failed: 'fonts' | 'canvas';
+      /** A fault of the drawing: it is sent to Sentry already, and nobody sends it twice. */
+      reported?: true;
+    };
 
 export interface PictureOrder {
   faces: CardFace[];
@@ -116,26 +122,28 @@ async function drawPicture(
   }
 }
 
-/** Null when the phone gave a card no picture. A fault of the drawing is reported. */
+/** Every card or none. A fault of the drawing is reported here, with its own words. */
 async function drawFaces(
   { faces, nameOf }: PictureOrder,
   photo: HTMLImageElement | null,
   drawing: Drawing,
   signal: AbortSignal,
-): Promise<File[] | null> {
+): Promise<PictureOutcome> {
   const files: File[] = [];
   for (const [at, face] of faces.entries()) {
-    const picture = await drawPicture(face, face.portrait ? photo : null, drawing).catch(
-      (error: unknown) => {
-        Sentry.captureException(error);
-        return null;
-      },
-    );
+    let picture: Blob | null;
+    try {
+      picture = await drawPicture(face, face.portrait ? photo : null, drawing);
+    } catch (error) {
+      Sentry.captureException(error);
+      signal.throwIfAborted();
+      return { failed: 'canvas', reported: true };
+    }
     signal.throwIfAborted();
-    if (!picture) return null;
+    if (!picture) return { failed: 'canvas' };
     files.push(new File([picture], nameOf(at), { type: 'image/png' }));
   }
-  return files;
+  return { files };
 }
 
 /**
@@ -165,6 +173,5 @@ export async function makePictures(
     display: [...display, ...body, ...phone].join(', '),
     body: [...body, ...display, ...phone].join(', '),
   };
-  const files = await drawFaces(order, photo, { inks: inksOfPage(), fonts, initials }, signal);
-  return files ? { files } : { failed: 'canvas' };
+  return drawFaces(order, photo, { inks: inksOfPage(), fonts, initials }, signal);
 }

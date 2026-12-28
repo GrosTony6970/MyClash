@@ -6,6 +6,7 @@ import { DEFAULT_MATCH_FORMAT_CONFIG, type SeriesPlan } from '@myclash/types';
 import type { ExchangeRow, Penalty } from '@myclash/ui';
 import { foughtRounds, type BoutRows, type FoughtRound, type RoundSnapshot } from './bout-rounds';
 import type { FinishedBout } from './steps';
+import type { PrintedBout } from './story';
 
 export const LEA = 'reg-lea';
 export const MARC = 'reg-marc';
@@ -61,7 +62,7 @@ function rowsOf(rounds: readonly string[]): { exchanges: ExchangeRow[]; penaltie
 }
 
 export type Over = Partial<BoutRows & FinishedBout>;
-type Bout = [bout: FinishedBout, rounds: FoughtRound[]];
+type Bout = [bout: PrintedBout, rounds: FoughtRound[]];
 
 const leader = ([red, blue]: readonly [number, number]) =>
   red > blue ? LEA : blue > red ? MARC : null;

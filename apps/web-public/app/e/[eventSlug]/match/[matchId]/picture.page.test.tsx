@@ -38,6 +38,9 @@ vi.mock('../../../../../src/lib/supabase-browser', () => ({
 }));
 vi.mock('../../../../../src/lib/api-url', () => ({ getPublicApiUrl: () => 'https://api.test' }));
 
+const GIVEN_UP = { end_reason: 'forfeit', started_at: '2026-12-26T10:00:00Z' };
+const rowOf = () => page().querySelector('[data-testid="bout-buttons"]');
+
 beforeEach(() => {
   saved.mockClear();
   reported.mockClear();
@@ -118,7 +121,7 @@ describe('its place, beside Play', () => {
   });
 
   it('is alone for a bout that cannot play: given up after its Start', async () => {
-    await open({ end_reason: 'forfeit', started_at: '2026-12-26T10:00:00Z' });
+    await open(GIVEN_UP);
     await asked[0]!.comes();
     expect(row()).toEqual([SHARE]);
     expect(button('Back to the result')).toBeUndefined();
@@ -141,10 +144,43 @@ describe('its place, beside Play', () => {
     ['a bout in play', LIVE],
     ['a double loss', { end_reason: 'max_doubles', winner_registration_id: null }],
     ['a bout nobody fought', { end_reason: 'forfeit', started_at: null }],
-  ])('is not there for %s', async (_, over) => {
+    ['a bout given up at 0–0', { ...GIVEN_UP, red_score: 0, blue_score: 0 }],
+  ])('is not there for %s, and leaves no row', async (_, over) => {
     await open(over);
     expect(button(SHARE)).toBeUndefined();
+    expect(rowOf()).toBeNull();
     expect(asked).toEqual([]);
+  });
+});
+
+describe('the keyboard', () => {
+  const hide = async () => {
+    const state = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    await act(async () => document.dispatchEvent(new Event('visibilitychange')));
+    state.mockRestore();
+  };
+
+  it('goes to Play when a share window hides the page, and the button leaves its place', async () => {
+    await open();
+    await asked[0]!.comes();
+    await play();
+    seen(SHARE)!.focus();
+    await click(seen(SHARE)!);
+    expect(document.activeElement).toBe(button(SHARE));
+    await hide();
+    expect(row()).toEqual(['Play', 'Back to the result']);
+    expect(document.activeElement).toBe(button('Play'));
+  });
+
+  it('stays where it is when it was elsewhere', async () => {
+    await open();
+    await asked[0]!.comes();
+    await play();
+    const other = page().querySelector<HTMLElement>('main')!;
+    other.focus();
+    expect(document.activeElement).toBe(other);
+    await hide();
+    expect(document.activeElement).toBe(other);
   });
 });
 

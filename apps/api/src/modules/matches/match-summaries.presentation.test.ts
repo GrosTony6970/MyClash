@@ -59,6 +59,36 @@ function over(
 
 const NONE = { pool: false, bracket: false, swiss: false, bare: false };
 
+/** One bout of the last round of a single elimination of 8, in this place of it. */
+const inTheLastRound = async (position: number) => {
+  const seed = summarySeed();
+  const rowsOf = (table: string) => (seed[table] as { rows: Record<string, unknown>[] }).rows;
+  const db = mockSupabase({
+    ...seed,
+    vw_tournament_query_matches: {
+      rows: rowsOf('vw_tournament_query_matches').map((row) =>
+        row['match_id'] === 'bracket'
+          ? { ...row, bracket_round: 3, phase_type: 'single_elim' }
+          : row,
+      ),
+    },
+    phases: { rows: [{ id: 'phase-de', config_json: { bracketSize: 8 } }] },
+    matches: {
+      rows: rowsOf('matches').map((row) =>
+        row['id'] === 'bracket' ? { ...row, bracket_slots: { round: 3, position } } : row,
+      ),
+    },
+  });
+  return (await matchSummaries(db.service as never, SUMMARY_BOUTS, null)).get('bracket');
+};
+
+describe('the bout for third place, on the summary', () => {
+  it('is told from the final, which has the same round token', async () => {
+    expect(await inTheLastRound(1)).toMatchObject({ roundToken: 'F', bronzeBout: false });
+    expect(await inTheLastRound(2)).toMatchObject({ roundToken: 'F', bronzeBout: true });
+  });
+});
+
 describe('presentable, on the summary', () => {
   it('is true for the final alone, whatever the setting of the Pools’ Tournament', async () => {
     const { read } = over({ t1: 'quarters', t2: 'finals' });

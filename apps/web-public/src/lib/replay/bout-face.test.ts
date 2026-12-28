@@ -229,10 +229,10 @@ describe('the foot', () => {
 
   it.each([
     ['a semi-final', {}, 'Semi Final, Longsword', 'Demi-finale, Longsword'],
-    ['the final', { roundToken: 'F', matchLabel: 'F' }, 'Final, Longsword', 'Finale, Longsword'],
+    ['the final', { roundToken: 'F' }, 'Final, Longsword', 'Finale, Longsword'],
     [
       'the bout for third place, which has the final’s own token',
-      { roundToken: 'F', matchLabel: 'BRONZE' },
+      { roundToken: 'F', bronzeBout: true },
       'Bronze Match, Longsword',
       'Petite finale, Longsword',
     ],
@@ -300,6 +300,7 @@ describe('what a screen reader and a search for words find', () => {
 
 describe('there is no picture', () => {
   it.each([
+    ['of a bout given up at 0–0', bout('x', [0, 0], { endReason: 'forfeit', winnerSideId: LEA })],
     [
       'of a bout nobody fought',
       bout('', [0, 0], { startedAt: null, endReason: 'forfeit', winnerSideId: LEA }),

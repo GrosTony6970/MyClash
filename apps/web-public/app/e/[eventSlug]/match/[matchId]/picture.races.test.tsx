@@ -12,6 +12,7 @@ import {
   hit,
   open,
   page,
+  play,
   settle,
   wait,
   world,
@@ -136,6 +137,16 @@ describe('a corrected bout', () => {
     await asked[1]!.comes();
     await click(seen(SHARE)!);
     expect(shared.mock.calls).toEqual([[{ files: [asked[1]!.file] }]]);
+  });
+
+  it('ends a replay that stood still, and the keyboard goes from the way back to Play', async () => {
+    await openLiveThenEnd();
+    await play();
+    await click(button('Pause')!);
+    seen('Back to the result')!.focus();
+    await correct();
+    expect(seen('Back to the result')).toBeUndefined();
+    expect(document.activeElement).toBe(button('Play'));
   });
 
   it('whose old picture could not be made has its button again', async () => {

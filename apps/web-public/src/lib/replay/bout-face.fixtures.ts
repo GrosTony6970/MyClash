@@ -9,7 +9,6 @@ import { bout, LEA, series, THREE_DUELS } from './bouts.fixtures';
 export const NAMES = { red: 'Léa Fontaine', blue: 'Marc Petit' };
 const PLACE: BoutPlace = {
   roundToken: 'SF',
-  matchLabel: '1',
   phaseType: 'single_elim',
   poolName: '',
   weapon: 'Longsword',
@@ -28,7 +27,7 @@ export const faceIn = (
   { locale = 'en', names = NAMES, place = {} }: On = {},
 ) =>
   boutFaceOf(
-    fought as Parameters<typeof boutFaceOf>[0],
+    fought,
     rounds,
     names,
     { ...PLACE, ...place },

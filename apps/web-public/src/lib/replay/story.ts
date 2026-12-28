@@ -6,7 +6,7 @@
  * number comes first in each Pair. Pure.
  */
 import { runsRounds } from '@myclash/types';
-import { wasFought } from '@myclash/types/was-fought';
+import { givenUp, wasFought } from '@myclash/types/was-fought';
 import type { BoutFlowSeries } from '@myclash/ui';
 import { isPublicResult, type FoughtRound } from './bout-rounds';
 import { canPlay, winnerOf, type FinishedBout, type Pair } from './steps';
@@ -77,6 +77,21 @@ export function storyOf(bout: FinishedBout, rounds: readonly FoughtRound[]): Sto
   return inRounds ? storyOfRounds(bout, scores, to) : storyOfPoints(line, scores, to);
 }
 
+/** A bout with the board that its page prints. */
+export type PrintedBout = FinishedBout & { redScore: number; blueScore: number };
+
+/** The result that the picture prints: the points, or in a bout of rounds or duels those that were won. */
+export const printedResultOf = (bout: PrintedBout): { red: number; blue: number } =>
+  runsRounds(bout.plan)
+    ? { red: bout.redRoundWins, blue: bout.blueRoundWins }
+    : { red: bout.redScore, blue: bout.blueScore };
+
+/** Given up with nothing won yet: a "0–0" with a winner would tell nothing but that somebody gave up (1959). */
+function stoppedAtNothing(bout: PrintedBout): boolean {
+  const { red, blue } = printedResultOf(bout);
+  return givenUp(bout.endReason) && red === 0 && blue === 0;
+}
+
 export interface BoutPicture {
   kind: 'story' | 'score';
   story: Story | null;
@@ -87,13 +102,13 @@ export interface BoutPicture {
 }
 
 /**
- * Null: no picture (1958). `names`: as the page READ them, an unread one empty; never the words "Red" and
+ * Null: no picture (1958), nor for a bout given up at 0–0. `names`: as the page READ them, an unread one empty; never the words "Red" and
  * "Blue" that the page prints in their place.
  *
  * A bout given up after its Start, and one whose result was put by hand, have the score alone.
  */
 export function pictureOf(
-  bout: FinishedBout,
+  bout: PrintedBout,
   rounds: readonly FoughtRound[],
   names: { red: string; blue: string },
 ): BoutPicture | null {
@@ -101,6 +116,7 @@ export function pictureOf(
   // `isDoubleLossBout` of @myclash/rules owns this fact. It is not in the client's door, for the weight.
   const doubleLoss = bout.endReason === 'max_doubles';
   if (!isPublicResult(bout) || !fought || doubleLoss || !names.red || !names.blue) return null;
+  if (stoppedAtNothing(bout)) return null;
 
   const story = storyOf(bout, rounds);
   const told = { kind: story ? 'story' : 'score', story } as const;

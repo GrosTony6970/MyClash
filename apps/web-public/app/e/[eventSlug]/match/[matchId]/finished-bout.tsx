@@ -1,6 +1,6 @@
 'use client';
 
-import { useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
+import { useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type Ref } from 'react';
 import { replay as en } from '@myclash/i18n/messages/en/replay';
 import { replay as fr } from '@myclash/i18n/messages/fr/replay';
 import { createTranslator } from '@myclash/i18n/runtime';
@@ -85,10 +85,26 @@ export function FinishedBout({
 }
 
 /**
+ * The two buttons of the second place can change without a press on them: a share window that hides the page pauses the
+ * replay, and a corrected bout ends it. The one that goes away would drop the keyboard, so it goes to Play. Before the
+ * paint the button still holds it.
+ */
+function useKeptFocus(stands: boolean) {
+  const first = useRef<HTMLButtonElement>(null);
+  const second = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (second.current?.contains(document.activeElement))
+      first.current?.focus({ preventScroll: true });
+  }, [stands]);
+  return { first, second };
+}
+
+/**
  * One row, two places, and never three. Play has the first. The second has the picture's button; while a replay stands
  * still, when the board holds a score of the past over the winner's name, it has the way back to the result.
  *
- * A bout that does not play has the picture alone, and a bout with no picture has Play and the way back.
+ * A bout that does not play has the picture alone, and a bout with no picture has Play and the way back. When that
+ * alone picture cannot be made, the row keeps its height with nothing in it: the list under it stands still.
  */
 function Buttons({
   replay,
@@ -99,31 +115,23 @@ function Buttons({
   face: CardFace | null;
   say: Translator;
 }) {
-  const first = useRef<HTMLButtonElement>(null);
   const playing = replay?.playing ?? false;
   const stands = !!replay?.step && !playing;
+  const { first, second } = useKeptFocus(stands);
   const goBack = () => {
     replay?.reset();
     // This button goes away, and the keyboard must not be lost with it.
     first.current?.focus({ preventScroll: true });
   };
   return (
-    <div className="mb-4 flex flex-wrap gap-3">
-      {replay && (
-        <Button
-          ref={first}
-          type="button"
-          onClick={playing ? replay.pause : replay.play}
-          leftIcon={<Mark playing={playing} />}
-          // One width for its two words: what stands beside it does not move.
-          className="min-h-11 min-w-28"
-        >
-          {say(playing ? 'replay.pause' : 'replay.play')}
-        </Button>
-      )}
+    <div data-testid="bout-buttons" className="mb-4 flex min-h-11 flex-wrap gap-3">
+      {replay && <PlayButton ref={first} replay={replay} say={say} />}
       {/* Both stand in one cell, as wide as the wider, and one is seen. So nothing moves when they change places.
           `invisible` takes the other one away from the keyboard and from a screen reader too. */}
-      <div className="grid justify-items-start [&>button]:col-start-1 [&>button]:row-start-1">
+      <div
+        ref={second}
+        className="grid justify-items-start [&>button]:col-start-1 [&>button]:row-start-1"
+      >
         {face && <PictureButton face={face} playing={playing} away={stands} say={say} />}
         {replay && (
           <Button
@@ -137,6 +145,30 @@ function Buttons({
         )}
       </div>
     </div>
+  );
+}
+
+function PlayButton({
+  ref,
+  replay,
+  say,
+}: {
+  ref: Ref<HTMLButtonElement>;
+  replay: Replay;
+  say: Translator;
+}) {
+  const { playing, play, pause } = replay;
+  return (
+    <Button
+      ref={ref}
+      type="button"
+      onClick={playing ? pause : play}
+      leftIcon={<Mark playing={playing} />}
+      // One width for its two words: what stands beside it does not move.
+      className="min-h-11 min-w-28"
+    >
+      {say(playing ? 'replay.pause' : 'replay.play')}
+    </Button>
   );
 }
 

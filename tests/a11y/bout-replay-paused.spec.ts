@@ -124,6 +124,25 @@ test('with the keyboard: it is reached after Play while it stands, and leaves th
   expect(await picture(page)).toEqual(before);
 });
 
+test('with the keyboard on the picture’s button, a share window that hides the page leaves the focus on Play', async ({
+  page,
+}) => {
+  await browserWith(page, 'opens');
+  await openBout(page, 'bout-comeback');
+  await expect(pictureButton(page)).toBeEnabled({ timeout: 20_000 });
+  await play(page).click();
+  await pictureButton(page).focus();
+  await page.keyboard.press('Enter');
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await expect(back(page)).toBeVisible();
+  // Longer than a paint: a browser takes the focus of a button that is no more seen a moment later.
+  await page.waitForTimeout(300);
+  await expect(play(page)).toBeFocused();
+});
+
 /** Each change of the words under the line, with its voice at that very moment. */
 const listen = (page: Page) =>
   line(page).evaluate((svg) => {

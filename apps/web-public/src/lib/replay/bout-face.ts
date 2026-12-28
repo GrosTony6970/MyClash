@@ -7,20 +7,23 @@
 import { runsRounds, type SeriesPlan } from '@myclash/types';
 import { boutName, type Translator } from '@myclash/ui';
 import { faceOf, type CardFace, type CardWords } from '../picture/card-face';
+import { roundOf } from '../round-of';
 import type { FoughtRound } from './bout-rounds';
 import { winnerOf, type FinishedBout, type Pair } from './steps';
-import { pictureOf, type BoutPicture, type Story } from './story';
-
-/** A bout with the board that its page prints. */
-type PrintedBout = FinishedBout & { redScore: number; blueScore: number };
+import {
+  pictureOf,
+  printedResultOf,
+  type BoutPicture,
+  type PrintedBout,
+  type Story,
+} from './story';
 
 type Names = { red: string; blue: string };
 
 /** Where the bout was fought. A summary of an older server leaves some of it out. */
 export interface BoutPlace {
   roundToken?: string | null;
-  /** The stored label: it alone tells the bout for third place, whose token is the final's. Never shown. */
-  matchLabel: string;
+  bronzeBout?: boolean;
   phaseType: string | null;
   poolName?: string;
   weapon?: string;
@@ -84,8 +87,7 @@ function saidOf(
   const { say } = words;
   const { plan } = bout;
   const inRounds = runsRounds(plan);
-  const won = { red: bout.redRoundWins, blue: bout.blueRoundWins };
-  const score = pairOf(bout, inRounds ? won : { red: bout.redScore, blue: bout.blueScore });
+  const score = pairOf(bout, printedResultOf(bout));
 
   let lineName = '';
   if (inRounds && line) {
@@ -104,12 +106,8 @@ function saidOf(
   return { big: scoreOf(score), sentence: result || unit, detail };
 }
 
-/** The stored label of the bout for third place: `bracketBoutLabel` of the API writes it. */
-const BRONZE_LABEL = 'BRONZE';
-
-function footOf({ matchLabel, weapon, eventName, ...place }: BoutPlace, { t }: Words) {
-  const bronze = matchLabel === BRONZE_LABEL;
-  const round = bronze ? t('common.bracket.bronzeMatch') : boutName(place, t);
+function footOf({ roundToken, bronzeBout, weapon, eventName, ...place }: BoutPlace, { t }: Words) {
+  const round = roundOf({ token: roundToken, bronze: bronzeBout }, t) ?? boutName(place, t);
   const where = [round, weapon].filter(Boolean).join(', ');
   return { left: [where, eventName ?? ''].filter(Boolean), right: t('app.name') };
 }

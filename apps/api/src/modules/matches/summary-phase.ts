@@ -3,8 +3,9 @@ import { presentableBoutOf, presentableInputOf } from '../presentation/presentab
 type Row = Record<string, unknown>;
 
 /**
- * What a bout's summary says of its phase (`match-summaries.ts`): its kind, and whether the bout can be
- * presented on the big screen (ruling 1823), from which the pad shows its presentation control.
+ * What a bout's summary says of its phase (`match-summaries.ts`): its kind, whether the bout can be
+ * presented on the big screen (ruling 1823), from which the pad shows its presentation control, and whether
+ * it is the bout for third place, which the picture of a finished bout names.
  *
  * The summary reads the phase and the Tournament apart from the bout's row. A phase is read for a
  * bracket bout only: no other bout is ever presented, so it needs no config.
@@ -24,8 +25,6 @@ export function summaryPhaseOf(
     tournaments: context.tournaments.get(view.tournament_id),
   };
   const bout = { ...context.bouts.get(view.match_id), phases };
-  return {
-    phaseType: view.phase_type ?? null,
-    presentable: presentableBoutOf(presentableInputOf(bout)).presentable,
-  };
+  const { presentable, bronze } = presentableBoutOf(presentableInputOf(bout));
+  return { phaseType: view.phase_type ?? null, presentable, bronzeBout: bronze };
 }

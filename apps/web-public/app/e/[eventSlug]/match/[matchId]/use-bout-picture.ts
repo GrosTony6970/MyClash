@@ -7,14 +7,18 @@ import type { CardFace } from '@/lib/picture/card-face';
 /** What a face says, as one text: it holds the content and the language, so another one asks for another file. */
 type FaceKey = string;
 
-/** The tools that draw, and their fonts, are asked for with the first picture and not before. */
-async function fileOf(face: FaceKey, signal: AbortSignal): Promise<File> {
+/**
+ * The tools that draw, and their fonts, are asked for with the first picture and not before. Null: it cannot be made,
+ * and that is reported already.
+ */
+async function fileOf(face: FaceKey, signal: AbortSignal): Promise<File | null> {
   const { makePictures } = await import('@/lib/picture/card-picture');
   signal.throwIfAborted();
   const order = { faces: [JSON.parse(face) as CardFace], nameOf: () => 'myclash-bout.png' };
   const made = await makePictures(order, signal);
-  if ('failed' in made) throw new Error(`The picture of a bout was not made: ${made.failed}`);
-  return made.files[0]!;
+  if (!('failed' in made)) return made.files[0]!;
+  if (made.reported) return null;
+  throw new Error(`The picture of a bout was not made: ${made.failed}`);
 }
 
 /** Calls `onSeen` once the element is on the screen; at once in a browser that cannot say so. Answers its end. */
