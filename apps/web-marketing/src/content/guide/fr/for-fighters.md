@@ -39,8 +39,9 @@ nom**, puis votre nom. Sous **C'est moi !**, deux choix :
 - **Revendiquer mon profil :** vous relie à votre compte MyClash (voir plus bas).
 
 **Mon planning** liste vos combats avec la lice, l'adversaire et le score, vos arbitrages et vos
-ateliers, et signale les conflits. **Me concentrer sur moi** ne garde que ce qui vous concerne. Le
-téléphone en garde une copie pour quand le réseau tombe.
+ateliers, et signale les conflits. Le prochain porte la mention **Suivant**, et ce qui est fini se
+replie sous **Terminé**. **Me concentrer sur moi** ne garde que ce qui vous concerne. Le téléphone en
+garde une copie pour quand le réseau tombe.
 
 ## Votre pass pour l'accueil
 

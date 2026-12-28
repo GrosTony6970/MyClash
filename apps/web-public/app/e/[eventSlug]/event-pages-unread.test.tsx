@@ -33,6 +33,7 @@ vi.mock('@/lib/login-cookie', () => ({
 vi.mock('./display/NowLiveSection', () => ({ NowLiveSection: () => null }));
 vi.mock('next/navigation', () => ({
   usePathname: () => '/e/fal',
+  useRouter: () => ({ refresh: () => undefined }),
   notFound: () => {
     throw new Error('NOT FOUND');
   },

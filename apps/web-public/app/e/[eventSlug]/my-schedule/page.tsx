@@ -8,6 +8,7 @@
  *   ✓ Day filter (Sat/Sun)
  *   ✓ Conflicts visually flagged (red border, "Conflicts with X")
  *   ✓ Referee role shown on referee items
+ *   ✓ What is on now and what is next are marked; what is over folds away (UX U39)
  *   ✓ "Show all": the whole of the Fighter's Pools, their own bouts marked (ruled 2026-12-25)
  */
 
@@ -36,6 +37,7 @@ import { DEFAULT_EVENT_TIMEZONE, formatInZone, localeToBcp47, type AppLocale } f
 import { isLiveStatus } from '@myclash/types';
 // A duel bout's duels won, any other bout's scores (slice 6, call 37).
 import { boardOf } from '@myclash/types/screen-board';
+import { useClientClock } from '@myclash/ui';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { useI18n } from '@myclash/next-i18n/client';
@@ -49,8 +51,9 @@ import {
 } from './schedule-days';
 import { PoolBoutLines, WholePoolsNotice } from './PoolBoutLines';
 import { ScheduleNotShown, type NotShownReason } from './ScheduleNotShown';
+import { dayNow, type ScheduleItem } from './schedule-now';
 import { ScoreLine } from './ScoreLine';
-import { poolTournaments, useWholePools, type PoolBout } from './use-whole-pools';
+import { poolTournaments, useWholePools } from './use-whole-pools';
 import { endGuestSession } from '@/lib/phone-alerts';
 import { ScheduleUpdatedBadge } from '@/components/me/ScheduleUpdatedBadge';
 import { useMySchedule } from '@/components/me/use-my-schedule';
@@ -91,14 +94,6 @@ function ResultPill({ outcome }: { outcome: ScheduleMatch['outcome'] }): ReactNo
     </span>
   );
 }
-
-// ── Types ─────────────────────────────────────────────────────────────────────
-
-type ScheduleItem =
-  | { kind: 'match'; data: ScheduleMatch; time: string | null }
-  | { kind: 'poolBout'; data: PoolBout; time: string | null }
-  | { kind: 'referee'; data: RefereeSlot; time: string | null }
-  | { kind: 'workshop'; data: ScheduleWorkshop; time: string | null };
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -231,6 +226,8 @@ function MySchedule() {
     return () => controller.abort();
   }, [apiUrl]);
 
+  const { nowMs, simulated } = useClientClock(apiUrl);
+
   const signedOut = mine.state === 'signedOut';
   const unknown = useUnknownCaller(signedOut);
 
@@ -311,6 +308,49 @@ function MySchedule() {
   }
 
   const isEmpty = sorted.length === 0;
+  const { live, next, finished } = dayNow(sorted, nowMs, simulated);
+
+  const cardOf = (item: ScheduleItem) => {
+    const key = itemKey(item);
+    const itemConflicts = conflicts.get(key) ?? [];
+    const hasConflict = itemConflicts.length > 0;
+
+    return (
+      <ScheduleCard
+        key={key}
+        href={cardHref(item, eventSlug)}
+        className={`border-2 rounded-xl px-4 py-3 text-sm ${cardTone(item, hasConflict)}`}
+      >
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex-1">
+            <WhenAndWhere
+              item={item}
+              time={formatTime(item.time, tz, t, locale)}
+              markOwn={showAll}
+            />
+            {item.kind === 'match' && <OwnBoutLines match={item.data} />}
+
+            {item.kind === 'poolBout' && <PoolBoutLines bout={item.data} />}
+
+            {item.kind === 'referee' && <DutyLines slot={item.data} />}
+
+            {item.kind === 'workshop' && <WorkshopLines workshop={item.data} />}
+
+            {/* Conflict warning */}
+            {hasConflict && (
+              <p className="text-xs text-danger mt-1 font-medium">
+                {t('publicApp.mySchedule.conflictsWith', {
+                  items: itemConflicts.join(', '),
+                })}
+              </p>
+            )}
+          </div>
+
+          <NowBadge item={item} live={live.has(item)} next={item === next} />
+        </div>
+      </ScheduleCard>
+    );
+  };
 
   return (
     <main id="main-content" className="px-4 py-6 max-w-lg mx-auto">
@@ -441,120 +481,62 @@ function MySchedule() {
             </h2>
           )}
           <div className="flex flex-col gap-2">
-            {items.map((item) => {
-              const key = itemKey(item);
-              const itemConflicts = conflicts.get(key) ?? [];
-              const hasConflict = itemConflicts.length > 0;
-
-              return (
-                <ScheduleCard
-                  key={key}
-                  href={
-                    item.kind === 'match'
-                      ? boutPageHref(eventSlug, item.data.id, `/e/${eventSlug}/my-schedule`)
-                      : item.kind === 'poolBout'
-                        ? boutPageHref(eventSlug, item.data.matchId, `/e/${eventSlug}/my-schedule`)
-                        : undefined
-                  }
-                  className={[
-                    'border-2 rounded-xl px-4 py-3 text-sm',
-                    hasConflict
-                      ? 'border-danger/40 bg-danger/10'
-                      : item.kind === 'match' || item.kind === 'poolBout'
-                        ? `border-border ${isOwn(item) ? 'bg-surface' : 'bg-background'}`
-                        : item.kind === 'referee'
-                          ? 'border-info/30 bg-info/10'
-                          : 'border-warning/30 bg-warning/10',
-                  ].join(' ')}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex-1">
-                      {/* Time */}
-                      <p className="text-xs text-foreground-secondary mb-0.5">
-                        {formatTime(item.time, tz, t, locale)}
-                        {(item.kind === 'match' || item.kind === 'poolBout') &&
-                          item.data.liceName && (
-                            <span className="ml-1">· {item.data.liceName}</span>
-                          )}
-                        {showAll && item.kind === 'match' && (
-                          <span className="ml-2 rounded-full border border-border bg-surface px-2 py-0.5 font-bold text-foreground">
-                            {t('publicApp.mySchedule.yourMatch')}
-                          </span>
-                        )}
-                        {item.kind === 'referee' && item.data.poolName && (
-                          <span className="ml-1">· {item.data.poolName}</span>
-                        )}
-                      </p>
-
-                      {/* Content */}
-                      {item.kind === 'match' && (
-                        <>
-                          <p className="font-semibold text-foreground">{item.data.roundCode}</p>
-                          <p className="text-foreground-secondary text-xs mt-0.5">
-                            {t('publicApp.mySchedule.vs')}{' '}
-                            {item.data.opponentName ?? t('publicApp.mySchedule.tbd')}
-                            {item.data.tournamentName && ` · ${item.data.tournamentName}`}
-                            {item.data.teamName && ` · ${item.data.teamName}`}
-                          </p>
-                          {item.data.status === 'completed' && (
-                            <ScoreLine
-                              board={boardOf(item.data)}
-                              winner={winnerSide(item.data)}
-                              colors={item.data.sideColors}
-                            >
-                              <ResultPill outcome={item.data.outcome} />
-                            </ScoreLine>
-                          )}
-                        </>
-                      )}
-
-                      {item.kind === 'poolBout' && <PoolBoutLines bout={item.data} />}
-
-                      {item.kind === 'referee' && (
-                        <>
-                          <p className="font-semibold text-info">
-                            {t('publicApp.mySchedule.refereePrefix')} — {dutyName(item.data)}
-                          </p>
-                          <p className="text-info text-xs mt-0.5">
-                            {refereeRoleLabel(item.data.skillName, t)}
-                            {item.data.tournamentName && ` · ${item.data.tournamentName}`}
-                          </p>
-                        </>
-                      )}
-
-                      {item.kind === 'workshop' && <WorkshopLines workshop={item.data} />}
-
-                      {/* Conflict warning */}
-                      {hasConflict && (
-                        <p className="text-xs text-danger mt-1 font-medium">
-                          {t('publicApp.mySchedule.conflictsWith', {
-                            items: itemConflicts.join(', '),
-                          })}
-                        </p>
-                      )}
-                    </div>
-
-                    {/* Status badge: a halted bout is still on the piste (`isLiveStatus`), as the hub says */}
-                    {(item.kind === 'match' || item.kind === 'poolBout') &&
-                      isLiveStatus(item.data.status) &&
-                      (item.data.status === 'paused' ? (
-                        <span className="flex-shrink-0 rounded-full border border-border bg-background px-2 py-0.5 text-xs font-bold text-muted">
-                          {t('publicApp.live.paused')}
-                        </span>
-                      ) : (
-                        <span className="flex items-center gap-1 text-xs font-bold text-danger flex-shrink-0">
-                          <span className="w-1.5 h-1.5 rounded-full bg-danger motion-safe:animate-pulse" />
-                          {t('publicApp.mySchedule.live')}
-                        </span>
-                      ))}
-                  </div>
-                </ScheduleCard>
-              );
-            })}
+            <Finished items={items.filter((item) => finished.has(item))} cardOf={cardOf} />
+            {items.filter((item) => !finished.has(item)).map(cardOf)}
           </div>
         </section>
       ))}
     </main>
+  );
+}
+
+/** What is over, folded above what is to come: at 15:00 the morning is not what they look for. */
+function Finished({
+  items,
+  cardOf,
+}: {
+  items: ScheduleItem[];
+  cardOf: (item: ScheduleItem) => ReactNode;
+}) {
+  const { t } = useI18n();
+  if (items.length === 0) return null;
+  return (
+    <details>
+      <summary className="cursor-pointer rounded-lg px-1 py-2 text-xs font-semibold text-muted hover:text-foreground">
+        {t('publicApp.mySchedule.finished', { count: items.length })}
+      </summary>
+      <div className="mt-2 flex flex-col gap-2">{items.map(cardOf)}</div>
+    </details>
+  );
+}
+
+/**
+ * "LIVE" or "Next" on a card. A halted bout is still on the piste (`isLiveStatus`), as the hub says;
+ * a bout says so by its status alone, whatever the clock.
+ */
+function NowBadge({ item, live, next }: { item: ScheduleItem; live: boolean; next: boolean }) {
+  const { t } = useI18n();
+  const status = item.kind === 'match' || item.kind === 'poolBout' ? item.data.status : null;
+  if (status === 'paused') {
+    return (
+      <span className="flex-shrink-0 rounded-full border border-border bg-background px-2 py-0.5 text-xs font-bold text-muted">
+        {t('publicApp.live.paused')}
+      </span>
+    );
+  }
+  if (live || isLiveStatus(status ?? '')) {
+    return (
+      <span className="flex items-center gap-1 text-xs font-bold text-danger flex-shrink-0">
+        <span className="w-1.5 h-1.5 rounded-full bg-danger motion-safe:animate-pulse" />
+        {t('publicApp.mySchedule.live')}
+      </span>
+    );
+  }
+  if (!next) return null;
+  return (
+    <span className="flex-shrink-0 rounded-full bg-accent px-2 py-0.5 text-xs font-bold text-accent-foreground">
+      {t('publicApp.me.schedule.next')}
+    </span>
   );
 }
 
@@ -577,6 +559,92 @@ function ScheduleCard({
     <Link href={href} className={`${className} block transition-colors hover:border-muted`}>
       {children}
     </Link>
+  );
+}
+
+/** A bout's card opens the bout's page. */
+function cardHref(item: ScheduleItem, eventSlug: string): string | undefined {
+  const back = `/e/${eventSlug}/my-schedule`;
+  if (item.kind === 'match') return boutPageHref(eventSlug, item.data.id, back);
+  if (item.kind === 'poolBout') return boutPageHref(eventSlug, item.data.matchId, back);
+  return undefined;
+}
+
+function cardTone(item: ScheduleItem, hasConflict: boolean): string {
+  if (hasConflict) return 'border-danger/40 bg-danger/10';
+  switch (item.kind) {
+    case 'match':
+      return 'border-border bg-surface';
+    case 'poolBout':
+      return 'border-border bg-background';
+    case 'referee':
+      return 'border-info/30 bg-info/10';
+    case 'workshop':
+      return 'border-warning/30 bg-warning/10';
+  }
+}
+
+/** The first line of a card. `markOwn`: among all the bouts of their Pools, theirs say so. */
+function WhenAndWhere({
+  item,
+  time,
+  markOwn,
+}: {
+  item: ScheduleItem;
+  time: string;
+  markOwn: boolean;
+}) {
+  const { t } = useI18n();
+  return (
+    <p className="text-xs text-foreground-secondary mb-0.5">
+      {time}
+      {(item.kind === 'match' || item.kind === 'poolBout') && item.data.liceName && (
+        <span className="ml-1">· {item.data.liceName}</span>
+      )}
+      {markOwn && item.kind === 'match' && (
+        <span className="ml-2 rounded-full border border-border bg-surface px-2 py-0.5 font-bold text-foreground">
+          {t('publicApp.mySchedule.yourMatch')}
+        </span>
+      )}
+      {item.kind === 'referee' && item.data.poolName && (
+        <span className="ml-1">· {item.data.poolName}</span>
+      )}
+    </p>
+  );
+}
+
+/** One of the person's own bouts: its code, who they face, and the result once there is one. */
+function OwnBoutLines({ match }: { match: ScheduleMatch }) {
+  const { t } = useI18n();
+  return (
+    <>
+      <p className="font-semibold text-foreground">{match.roundCode}</p>
+      <p className="text-foreground-secondary text-xs mt-0.5">
+        {t('publicApp.mySchedule.vs')} {match.opponentName ?? t('publicApp.mySchedule.tbd')}
+        {match.tournamentName && ` · ${match.tournamentName}`}
+        {match.teamName && ` · ${match.teamName}`}
+      </p>
+      {match.status === 'completed' && (
+        <ScoreLine board={boardOf(match)} winner={winnerSide(match)} colors={match.sideColors}>
+          <ResultPill outcome={match.outcome} />
+        </ScoreLine>
+      )}
+    </>
+  );
+}
+
+function DutyLines({ slot }: { slot: RefereeSlot }) {
+  const { t } = useI18n();
+  return (
+    <>
+      <p className="font-semibold text-info">
+        {t('publicApp.mySchedule.refereePrefix')} — {dutyName(slot)}
+      </p>
+      <p className="text-info text-xs mt-0.5">
+        {refereeRoleLabel(slot.skillName, t)}
+        {slot.tournamentName && ` · ${slot.tournamentName}`}
+      </p>
+    </>
   );
 }
 

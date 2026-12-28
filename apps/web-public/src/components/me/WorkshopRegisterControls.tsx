@@ -1,8 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { Button } from '@myclash/ui';
-import type { ReactNode } from 'react';
+import { Button, ConfirmDialog } from '@myclash/ui';
+import { useState, type ReactNode } from 'react';
 import type { WorkshopBooking } from './workshop-booking';
 
 /** The anchor of a Workshop's card on the instructor's page; that page opens its Edit panel. */
@@ -17,6 +17,9 @@ export interface WorkshopRegisterLabels {
   /** The chip of a place on the waitlist, and the button that gives it up. */
   onWaitlist: string;
   leaveWaitlist: string;
+  /** The question before a place is given up: a full session may give it to somebody else. */
+  askCancel: { title: string; help: string; keep: string };
+  askLeave: { title: string; help: string; keep: string };
   /** The sentence a refused viewer reads, and the button that books them again. */
   refused: string;
   registerAgain: string;
@@ -37,6 +40,16 @@ export function registerLabels(t: (key: string) => string): WorkshopRegisterLabe
     joinWaitlist: t('publicApp.me.workshops.joinWaitlist'),
     onWaitlist: t('publicApp.me.workshops.onWaitlist'),
     leaveWaitlist: t('publicApp.me.workshops.leaveWaitlist'),
+    askCancel: {
+      title: t('publicApp.me.workshops.askCancel.title'),
+      help: t('publicApp.me.workshops.askCancel.help'),
+      keep: t('publicApp.me.workshops.askCancel.keep'),
+    },
+    askLeave: {
+      title: t('publicApp.me.workshops.askLeave.title'),
+      help: t('publicApp.me.workshops.askLeave.help'),
+      keep: t('publicApp.me.workshops.askLeave.keep'),
+    },
     refused: t('publicApp.me.workshops.refused'),
     registerAgain: t('publicApp.me.workshops.registerAgain'),
     full: t('publicApp.me.workshops.full'),
@@ -118,6 +131,45 @@ function BookingNotice({
   return null;
 }
 
+/** The button of a place, or of a turn on the waitlist. It asks: one tap gave the place up. */
+function GiveUpButton({
+  booking,
+  busy,
+  labels,
+  onCancel,
+}: Pick<WorkshopRegisterControlsProps, 'booking' | 'busy' | 'labels' | 'onCancel'>) {
+  const [asking, setAsking] = useState(false);
+  const waitlisted = booking === 'waitlisted';
+  const giveUp = waitlisted ? labels.leaveWaitlist : labels.cancel;
+  const ask = waitlisted ? labels.askLeave : labels.askCancel;
+  return (
+    <>
+      <Button
+        variant="danger"
+        size="sm"
+        className="w-full"
+        loading={busy}
+        onClick={() => setAsking(true)}
+      >
+        {giveUp}
+      </Button>
+      <ConfirmDialog
+        open={asking}
+        danger
+        title={ask.title}
+        description={ask.help}
+        confirmLabel={giveUp}
+        cancelLabel={ask.keep}
+        onCancel={() => setAsking(false)}
+        onConfirm={() => {
+          setAsking(false);
+          onCancel?.();
+        }}
+      />
+    </>
+  );
+}
+
 /**
  * Registration footer for a personal-space workshop card: the warn-but-allow
  * conflict badge, the chip of the viewer's booking, and the action button
@@ -181,9 +233,14 @@ export function WorkshopRegisterControls({
       <BookingNotice booking={booking} labels={labels} />
 
       {booked ? (
-        <Button variant="danger" size="sm" className="w-full" loading={busy} onClick={onCancel}>
-          {booking === 'waitlisted' ? labels.leaveWaitlist : labels.cancel}
-        </Button>
+        // A new question for a new state: a turn that became a place asks about the place.
+        <GiveUpButton
+          key={booking}
+          booking={booking}
+          busy={busy}
+          labels={labels}
+          onCancel={onCancel}
+        />
       ) : full && !waitlistEnabled ? (
         // Before "Register again": a refused person would book nothing, and the server keeps
         // the refusal (0280).
