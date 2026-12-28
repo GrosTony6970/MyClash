@@ -23,8 +23,8 @@ const LONGSWORD: Record<string, unknown> = {
   ...{ lock_config_json: { autoLock: true }, penalty_ruleset_id: 'pen-1' },
   ...{ penalty_ruleset_version: '2.0.0', forfeit_rules: { injury: { score: 'keep' } } },
 };
-const role = (id: string, name = id, is_system = true) => ({
-  referee_skills: { ...{ id, name, color: 'teal', description: null, is_system } },
+const role = (id: string, name = id, is_system = true, sort_order = 0) => ({
+  referee_skills: { ...{ id, name, color: 'teal', description: null, is_system, sort_order } },
 });
 const VIDEO = role('custom-2025-video', 'Video judge', false);
 const SLOTS = [
@@ -161,7 +161,7 @@ describe('a Tournament that starts from another', () => {
     await create(db);
     const read = calls.find((c) => c.table === 'tournament_slot_config' && c.verb === 'select')!;
     expect(read.what).toBe(
-      'phase_type, slot_index, display_name, tournament_slot_allowed_skills(referee_skills(id, name, color, description, is_system))',
+      'phase_type, slot_index, display_name, tournament_slot_allowed_skills(referee_skills(id, name, color, description, is_system, sort_order))',
     );
     expect(read.filters).toEqual([['eq', 'tournament_id', SOURCE_ID]]);
     expect(inserted(calls, 'tournament_slot_config')).toEqual([
@@ -197,6 +197,34 @@ describe('a Tournament that starts from another', () => {
     expect(rolesWritten(none.calls)).toEqual(['referee', made!.id]);
   });
 
+  it('makes the missing roles in the order of the source: the first one names a place', async () => {
+    const held = [
+      role('custom-2025-side', 'Side judge', false, 5),
+      role('custom-2025-main', 'Main judge', false, 4),
+    ];
+    const slots = [{ ...SLOTS[1]!, tournament_slot_allowed_skills: held }];
+    const { calls, ...db } = database(LONGSWORD, [], {
+      ...{ tournament_slot_config: slots, referee_skills: [] },
+    });
+    await create(db);
+    const made = inserted(calls, 'referee_skills') as Array<{ name: string; sort_order: number }>;
+    expect(made.map(({ name, sort_order }) => [name, sort_order])).toEqual([
+      ['Side judge', 5],
+      ['Main judge', 4],
+    ]);
+  });
+
+  it('writes a role once for a place, when two roles of the source have the same name here', async () => {
+    const twice = [VIDEO, role('custom-2025-video2', ' video judge', false)];
+    const slots = [{ ...SLOTS[1]!, tournament_slot_allowed_skills: twice }];
+    const { calls, ...db } = database(LONGSWORD, [], {
+      ...{ tournament_slot_config: slots },
+      ...{ referee_skills: [{ id: 'custom-e1-1', name: 'Video judge' }] },
+    });
+    await create(db);
+    expect(rolesWritten(calls)).toEqual(['custom-e1-1']);
+  });
+
   it("writes the places of the source's Event when the source has none and is of another Event", async () => {
     const shared = [
       {
@@ -210,7 +238,7 @@ describe('a Tournament that starts from another', () => {
     await create(db);
     const read = calls.find((c) => c.table === 'event_slot_config_default')!;
     expect(read.what).toBe(
-      'phase_type, slot_index, display_name, event_slot_config_default_skills(referee_skills(id, name, color, description, is_system))',
+      'phase_type, slot_index, display_name, event_slot_config_default_skills(referee_skills(id, name, color, description, is_system, sort_order))',
     );
     expect(read.filters).toEqual([['eq', 'event_id', 'e-old']]);
     expect(inserted(calls, 'tournament_slot_config')).toEqual([

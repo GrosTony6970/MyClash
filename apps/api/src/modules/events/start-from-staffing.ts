@@ -20,6 +20,8 @@ interface Role {
   color: string;
   description: string | null;
   is_system: boolean;
+  /** The place of the role in its Event's list: the first role of a place names it (`skillsOfSlots`). */
+  sort_order: number;
 }
 
 interface Place {
@@ -30,7 +32,7 @@ interface Place {
 }
 
 const systemRole = (id: string): Role => ({
-  ...{ id, name: id, color: 'slate', description: null, is_system: true },
+  ...{ id, name: id, color: 'slate', description: null, is_system: true, sort_order: 0 },
 });
 
 /** What a source with no places stored anywhere runs on. */
@@ -57,7 +59,7 @@ export async function readPlaces(
   const own = await db
     .from('tournament_slot_config')
     .select(
-      'phase_type, slot_index, display_name, tournament_slot_allowed_skills(referee_skills(id, name, color, description, is_system))',
+      'phase_type, slot_index, display_name, tournament_slot_allowed_skills(referee_skills(id, name, color, description, is_system, sort_order))',
     )
     .eq('tournament_id', source.id);
   if (own.error) throw databaseFailed('the read of tournament_slot_config', own.error);
@@ -67,7 +69,7 @@ export async function readPlaces(
   const shared = await db
     .from('event_slot_config_default')
     .select(
-      'phase_type, slot_index, display_name, event_slot_config_default_skills(referee_skills(id, name, color, description, is_system))',
+      'phase_type, slot_index, display_name, event_slot_config_default_skills(referee_skills(id, name, color, description, is_system, sort_order))',
     )
     .eq('event_id', source.eventId);
   if (shared.error) throw databaseFailed('the read of event_slot_config_default', shared.error);
@@ -95,7 +97,7 @@ async function rolesHere(
     .eq('event_id', eventId);
   if (error) throw databaseFailed('the read of referee_skills', error);
   const made: object[] = [];
-  for (const { id, name, color, description } of custom.values()) {
+  for (const { id, name, color, description, sort_order } of custom.values()) {
     const known = data.find((role) => role.id === id || sameName(role.name, name));
     // As `createCustomSkill` names one.
     const hex = (uuid: string, length: number) => uuid.replace(/-/g, '').slice(0, length);
@@ -103,7 +105,7 @@ async function rolesHere(
     here.set(id, roleId);
     if (known) continue;
     made.push({
-      ...{ id: roleId, event_id: eventId, name, color, is_system: false, sort_order: 0 },
+      ...{ id: roleId, event_id: eventId, name, color, is_system: false, sort_order },
       description: description ?? '',
     });
   }
@@ -129,10 +131,11 @@ export async function writePlaces(
     .select('id, phase_type, slot_index');
   if (error) throw databaseFailed('the write of tournament_slot_config', error);
   const idOf = new Map(data.map((row) => [`${row.phase_type}:${row.slot_index}`, row.id]));
+  // Two roles of the source with one name are one role here: a place holds it once.
   const roles = places.flatMap((place) =>
-    place.roles.map((role) => ({
+    [...new Set(place.roles.map((role) => here.get(role.id) ?? role.id))].map((skill_id) => ({
       slot_config_id: idOf.get(`${place.phase_type}:${place.slot_index}`),
-      skill_id: here.get(role.id) ?? role.id,
+      skill_id,
     })),
   );
   if (roles.length === 0) return;
