@@ -3,23 +3,24 @@
 /**
  * WorkshopScheduleBoard — the `#schedule` tab.
  *
- * Day-tabbed planner: an unscheduled drawer + add-block + grid-window config
+ * Day-tabbed planner: an unscheduled drawer + add-block
  * on the LEFT, the calendar grid on the RIGHT, a toolbar (zoom / CSV / print).
  * Drag-to-(re)schedule with a 15-min snap + a drop-shadow ghost showing the
  * live target time; conflicts cascade DOWN past other workshops AND the day's
  * break bars (fixed obstacles). Workshop cards resize from top or bottom;
  * break bars (Lunch/pause) are full-width, draggable, top/bottom-resizable and
  * deletable. A red "now" line marks the current time; still-overlapping cards
- * are outlined red. The visible window (start/end hour) is configurable, and
- * opens earlier on a day that has something before the start hour picked.
+ * are outlined red. The board draws the hours of the day (ruling 1878), and more
+ * for something outside them.
  */
 
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import {
-  GRID_START_HOUR,
+  calendarHours,
   SLOT_HEIGHT_MAX,
   SLOT_HEIGHT_MIN,
   SLOT_MINUTES,
+  SNAP_SLOTS,
   buildAreaColumns,
   buildColumnBands,
   buildWorkshopSessionBlocks,
@@ -36,6 +37,7 @@ import {
   type AreaColumn,
   type BoardVenue,
   type BoardWorkshop,
+  type DayHoursSheet,
 } from '@myclash/schedule-core';
 import { localeToBcp47 } from '@myclash/time';
 import {
@@ -91,6 +93,8 @@ interface Props {
   /** Event IANA timezone — the board axis + placement are resolved in it. */
   timezone: string;
   breaks?: WorkshopBreak[];
+  /** The planner's sheet, for the hours of each day; null until it is read. */
+  hoursSheet: DayHoursSheet | null;
   /** The Event is archived: no card is dragged or resized, so `onPlace` is never called. */
   readOnly: boolean;
   /** Session id → why an instructor of it is busy elsewhere then (rulings 553-555). */
@@ -125,24 +129,7 @@ const GUTTER_PX = 56;
 // default instead of staying where they were.
 const DEFAULT_ZOOM = SLOT_HEIGHT_MIN;
 const ZOOM_KEY = 'myclash.workshops.zoom.v2';
-const GRID_KEY = 'myclash.workshops.grid';
 const SLOTS_PER_HOUR = 60 / SLOT_MINUTES;
-
-function readGridWindow(): { startHour: number; endHour: number } {
-  if (typeof window === 'undefined') return { startHour: GRID_START_HOUR, endHour: 20 };
-  try {
-    const raw = window.localStorage.getItem(GRID_KEY);
-    if (raw) {
-      const v = JSON.parse(raw) as { startHour?: number; endHour?: number };
-      const startHour = Number.isInteger(v.startHour) ? v.startHour! : GRID_START_HOUR;
-      const endHour = Number.isInteger(v.endHour) && v.endHour! > startHour ? v.endHour! : 20;
-      return { startHour, endHour };
-    }
-  } catch {
-    /* fall through to defaults */
-  }
-  return { startHour: GRID_START_HOUR, endHour: 20 };
-}
 
 /** Today when the Event runs today (O6), else day 1. */
 function openingDay(days: readonly string[], timezone: string): string {
@@ -155,6 +142,7 @@ export function WorkshopScheduleBoard({
   days,
   timezone,
   breaks = [],
+  hoursSheet,
   readOnly,
   personClashes,
   busyCheck,
@@ -189,14 +177,6 @@ export function WorkshopScheduleBoard({
     });
   }
 
-  // Grid window (start/end hour) — persisted, board-local.
-  const [grid, setGrid] = useState(readGridWindow);
-  const { endHour } = grid;
-  function setWindow(next: { startHour: number; endHour: number }) {
-    setGrid(next);
-    if (typeof window !== 'undefined') window.localStorage.setItem(GRID_KEY, JSON.stringify(next));
-  }
-
   // "Now" line — tick each minute (setState from a timer callback is fine).
   const [nowIso, setNowIso] = useState<string | null>(null);
   useEffect(() => {
@@ -219,15 +199,15 @@ export function WorkshopScheduleBoard({
   const dayStarts = buildWorkshopSessionBlocks(workshops, columns, activeDay, timezone).map(
     (block) => block.startsAt,
   );
-  // A card drawn on a later row than its time would be saved at that row's time by its next resize.
-  const firstHour = (latest: number) =>
-    deriveStartHour(
-      dayStarts,
-      dayBreaks.map((b) => b.startTime),
-      timezone,
-      latest,
-    );
-  const startHour = firstHour(grid.startHour);
+  // The board shows the hours of the day (ruling 1878), and more for a card outside them: one drawn on a
+  // later row than its time would be saved at that row's time by its next resize.
+  const hours = calendarHours(hoursSheet, dayIndex);
+  const startHour = deriveStartHour(
+    dayStarts,
+    dayBreaks.map((b) => b.startTime),
+    timezone,
+    hours.firstHour,
+  );
 
   // Size the area columns to fill the grid viewport so the board uses the whole
   // screen (matching the main schedule grid). Measured live so it tracks window
@@ -261,12 +241,15 @@ export function WorkshopScheduleBoard({
     })),
   );
 
-  // Grid runs to the window end, floored by the latest session/break of the day shown.
-  const windowSlots = (endHour - startHour) * SLOTS_PER_HOUR;
+  // To the end of the day, by whole hours, and further for the latest session or break of the day shown.
+  const windowSlots = Math.ceil(hhmmToSlot(hours.end, startHour) / SLOTS_PER_HOUR) * SLOTS_PER_HOUR;
   let totalSlots = windowSlots;
   for (const bl of blocks) totalSlots = Math.max(totalSlots, bl.endSlot);
   for (const b of dayBreaks) totalSlots = Math.max(totalSlots, hhmmToSlot(b.endTime, startHour));
   const gridHeight = totalSlots * slotHeightPx;
+  // A gesture may go past the end of the day: the server refuses it, with the hours that would hold it
+  // (ruling 1877). Stopped at the closing hour, it would save the card earlier than it was dropped.
+  const midnight = (24 - startHour) * SLOTS_PER_HOUR;
 
   /** Day-break bars as immovable obstacle intervals (excluding one being edited). */
   function obstaclesExcept(skipId?: string): Interval[] {
@@ -306,7 +289,8 @@ export function WorkshopScheduleBoard({
       obstacles: obstaclesExcept(),
       dropped: { span: Math.max(1, span), resized },
       dropSlot: startSlot,
-      gridEndSlot: totalSlots,
+      // Further still for a session that ends after midnight, on a day open to midnight.
+      gridEndSlot: Math.max(midnight, startSlot + span),
     });
     const toIso = (slot: number, length: number) => ({
       startTime: slotToTime(slot, activeDay, timezone, startHour),
@@ -328,16 +312,17 @@ export function WorkshopScheduleBoard({
     }
   }
 
-  function slotFromEvent(rect: DOMRect, clientY: number, span: number): number {
+  function slotFromEvent(rect: DOMRect, clientY: number): number {
     const raw = snapSlot(Math.max(0, Math.round((clientY - rect.top) / slotHeightPx)));
-    return Math.min(raw, Math.max(0, totalSlots - span));
+    // On the grid by its first quarter of an hour, at least.
+    return Math.min(raw, Math.max(0, totalSlots - SNAP_SLOTS));
   }
 
   function handleDragOver(c: AreaColumn, e: React.DragEvent<HTMLDivElement>) {
     e.preventDefault();
     const rect = e.currentTarget.getBoundingClientRect();
     const span = dragSpanRef.current;
-    setGhost({ columnKey: c.key, slot: slotFromEvent(rect, e.clientY, span), span });
+    setGhost({ columnKey: c.key, slot: slotFromEvent(rect, e.clientY), span });
   }
 
   function handleDrop(column: AreaColumn, e: React.DragEvent<HTMLDivElement>) {
@@ -349,7 +334,7 @@ export function WorkshopScheduleBoard({
     const sessionId = e.dataTransfer.getData('sessionId') || null;
     const span = Number(e.dataTransfer.getData('span')) || 12;
     const rect = e.currentTarget.getBoundingClientRect();
-    commitWorkshop(workshopId, sessionId, column, slotFromEvent(rect, e.clientY, span), span);
+    commitWorkshop(workshopId, sessionId, column, slotFromEvent(rect, e.clientY), span);
   }
 
   // ── Workshop resize (top or bottom grip) ──────────────────────────────────────
@@ -383,7 +368,7 @@ export function WorkshopScheduleBoard({
         if (delta === 0) return { ...cur, curStart: cur.baseStart, curEnd: cur.baseEnd };
         if (cur.edge === 'bottom') {
           const curEnd = Math.min(
-            totalSlots,
+            Math.max(midnight, cur.baseEnd),
             Math.max(cur.baseStart + 1, snapSlot(cur.baseEnd + delta)),
           );
           return { ...cur, curStart: cur.baseStart, curEnd };
@@ -448,12 +433,12 @@ export function WorkshopScheduleBoard({
         if (delta === 0) return { ...cur, curStart: cur.baseStart, curEnd: cur.baseEnd };
         const dur = cur.baseEnd - cur.baseStart;
         if (cur.mode === 'move') {
-          const curStart = Math.min(Math.max(0, snapSlot(cur.baseStart + delta)), totalSlots - dur);
+          const curStart = Math.min(Math.max(0, snapSlot(cur.baseStart + delta)), midnight - dur);
           return { ...cur, curStart, curEnd: curStart + dur };
         }
         if (cur.mode === 'bottom') {
           const curEnd = Math.min(
-            totalSlots,
+            Math.max(midnight, cur.baseEnd),
             Math.max(cur.baseStart + 1, snapSlot(cur.baseEnd + delta)),
           );
           return { ...cur, curStart: cur.baseStart, curEnd };
@@ -571,12 +556,6 @@ export function WorkshopScheduleBoard({
     );
   }
 
-  const hourOptions = (lo: number, hi: number) => {
-    const out: number[] = [];
-    for (let h = lo; h <= hi; h++) out.push(h);
-    return out;
-  };
-
   return (
     <div className="flex flex-col gap-3">
       {busyCheck === 'failed' && (
@@ -657,7 +636,7 @@ export function WorkshopScheduleBoard({
       </div>
 
       <div className="flex gap-4">
-        {/* Workshop drawer + add-block + grid window (LEFT) */}
+        {/* Workshop drawer + add-block (LEFT) */}
         <aside
           className="w-60 shrink-0"
           onDragOver={(e) => e.preventDefault()}
@@ -691,43 +670,6 @@ export function WorkshopScheduleBoard({
               {t('organizer.schedulePage.planner.addBlock')}
             </button>
           )}
-
-          {/* Grid window config */}
-          <div className="mt-4 rounded-lg border border-border p-3">
-            <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">
-              {t('organizer.workshopsPage.board.gridWindow')}
-            </p>
-            <div className="flex items-center gap-2 text-xs">
-              <label className="flex items-center gap-1">
-                {t('organizer.schedulePage.editPopover.startLabel')}
-                <select
-                  value={startHour}
-                  onChange={(e) => setWindow({ startHour: Number(e.target.value), endHour })}
-                  className="rounded border border-border px-1.5 py-1"
-                >
-                  {hourOptions(0, firstHour(endHour - 1)).map((h) => (
-                    <option key={h} value={h}>
-                      {String(h).padStart(2, '0')}:00
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="flex items-center gap-1">
-                {t('organizer.schedulePage.editPopover.endLabel')}
-                <select
-                  value={endHour}
-                  onChange={(e) => setWindow({ ...grid, endHour: Number(e.target.value) })}
-                  className="rounded border border-border px-1.5 py-1"
-                >
-                  {hourOptions(grid.startHour + 1, 24).map((h) => (
-                    <option key={h} value={h}>
-                      {String(h).padStart(2, '0')}:00
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
-          </div>
         </aside>
 
         {/* Grid (RIGHT) */}

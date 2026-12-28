@@ -48,7 +48,7 @@ interface Props {
 
 export function WorkshopScheduleGrid({ data, emptyLabel }: Props) {
   const { t, locale } = useI18n();
-  const { tz, startHour, days, columns, bands, blocks, breaks, initialDayIndex } = data;
+  const { tz, days, columns, bands, blocks, breaks, initialDayIndex } = data;
   // null until the viewer picks a tab themselves — their choice then wins.
   const [pickedDayIndex, setPickedDayIndex] = useState<number | null>(null);
   const { nowMs: clock, simulated } = useClientClock(getPublicApiUrl());
@@ -67,7 +67,7 @@ export function WorkshopScheduleGrid({ data, emptyLabel }: Props) {
   const activeIndex = pickedDayIndex ?? simulatedDay?.index ?? initialDayIndex;
   const activeDay = days[activeIndex] ?? days[0]!;
   const dayKey = activeDay.dayKey;
-  const endSlot = activeDay.endSlot;
+  const { startHour, endSlot } = activeDay;
 
   const dayBlocks = blocks.filter((b) => b.dayIndex === activeDay.index);
   const dayBreaks = breaks.filter((b) => b.dayIndex === activeDay.index);

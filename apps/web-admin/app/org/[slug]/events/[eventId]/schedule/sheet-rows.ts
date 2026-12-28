@@ -122,13 +122,16 @@ export function widestHours(a: SheetHours, b: SheetHours): SheetHours {
   return { dayStartTime: start, dayEndTime: end, dayHours };
 }
 
-/** These hours with one day longer: the Event itself, when it has no other day. */
-export function longerHours(hours: SheetHours, day: DayToExtend, isOnlyDay: boolean): SheetHours {
+/** This sheet with one day longer: the Event itself, when it has no other day. */
+export function withLongerDay(
+  sheet: SuggestConfig,
+  day: DayToExtend,
+  isOnlyDay: boolean,
+): SuggestConfig {
   const { dayIndex, ...change } = day;
-  const { dayStartTime, dayEndTime, dayHours } = hours;
   if (!isOnlyDay) {
-    return { dayStartTime, dayEndTime, dayHours: withDayHours(dayHours, dayIndex, change) };
+    return { ...sheet, dayHours: withDayHours(sheet.dayHours, dayIndex, change) };
   }
-  const { start, end } = { ...hoursOfDay(hours, dayIndex), ...change };
-  return { dayStartTime: start, dayEndTime: end, dayHours: [] };
+  const { start, end } = { ...hoursOfDay(sheet, dayIndex), ...change };
+  return { ...sheet, dayStartTime: start, dayEndTime: end, dayHours: [] };
 }

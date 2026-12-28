@@ -27,7 +27,7 @@ import {
 } from './session-edits';
 import { WorkshopSessionsField } from './WorkshopSessionsField';
 import { sessionPlaceLabel, sessionTimeRange } from './workshop-row-sessions';
-import { eachDay, isCancelledSession } from '@myclash/schedule-core';
+import { calendarHours, eachDay, formatDayLabel, isCancelledSession } from '@myclash/schedule-core';
 import { localeToBcp47 } from '@myclash/time';
 import {
   DataTable,
@@ -49,6 +49,10 @@ import {
 } from '@myclash/ui';
 import { TOURNAMENT_COLORS } from '@myclash/types/word-keys';
 import { WorkshopScheduleBoard, type WorkshopBreak } from './WorkshopScheduleBoard';
+import { newBreakTimes } from './new-break-times';
+import { useDayHours } from './use-day-hours';
+import { dayToExtend, type DayToExtend } from '../schedule/day-hours-refusal';
+import { RefusalBanner } from '../schedule/RefusalBanner';
 import { useInstructorClashes } from './use-instructor-clashes';
 import { changedFields, workshopFields, type WorkshopBoxes } from './workshop-fields';
 import { WorkshopTextFields } from './WorkshopTextFields';
@@ -952,6 +956,29 @@ export default function WorkshopsAdminPage() {
     };
   }, [apiUrl, eventId, refreshKey]);
 
+  // The hours of the days, and a change the board was refused for them (rulings 1877, 1878).
+  const dayHours = useDayHours(apiUrl, eventId, refreshKey);
+  const [refusal, setRefusal] = useState<{ reason: string; day: DayToExtend } | null>(null);
+
+  /** A gesture of the board was refused: with the way out when the day is too short, else said. */
+  function sayBoardRefusal(failure: ApiFailure) {
+    const reason = failureMessage(failure, t, t('admin.common.saveFailed'));
+    if (!reason) return;
+    const day = dayToExtend(failure);
+    if (day) setRefusal({ reason, day });
+    else toast.error(reason);
+  }
+
+  const dayNameOf = ({ dayIndex }: DayToExtend) => {
+    const date = eventDays.length > 1 ? eventDays[dayIndex] : undefined;
+    return date ? formatDayLabel(date, localeToBcp47(locale)) : null;
+  };
+
+  async function extendDay(day: DayToExtend): Promise<string | null> {
+    const refused = await dayHours.extendDay(day, eventDays.length === 1);
+    return refused && failureMessage(refused, t, t('admin.common.saveFailed'));
+  }
+
   // Break editor modal (create when id is null, else edit existing).
   const [breakModal, setBreakModal] = useState<WorkshopBreak | { dayIndex: number } | null>(null);
   const [breakForm, setBreakForm] = useState({
@@ -963,7 +990,8 @@ export default function WorkshopsAdminPage() {
   });
 
   function openBreakCreate(dayIndex: number) {
-    setBreakForm({ dayIndex, startTime: '12:00', endTime: '13:00', label: '', color: '' });
+    const times = newBreakTimes(calendarHours(dayHours.sheet, dayIndex));
+    setBreakForm({ dayIndex, ...times, label: '', color: '' });
     setBreakModal({ dayIndex });
   }
   function openBreakEdit(b: WorkshopBreak) {
@@ -1020,6 +1048,9 @@ export default function WorkshopsAdminPage() {
     sessionId: string | null,
     placement: { venueId: string; areaId: string | null; startTime: string; endTime: string },
   ) {
+    // Cleared as a gesture starts, never by a save that lands: one drop saves the cards it pushed too, each
+    // on its own, and the one that lands last must not wipe the refusal of another.
+    setRefusal(null);
     // The race this touches: the board is optimistic, and the refresh below is
     // what reconciles it. A refused placement used to leave the card where the
     // operator dropped it until that refresh silently moved it back.
@@ -1040,10 +1071,7 @@ export default function WorkshopsAdminPage() {
           method: 'POST',
           body,
         });
-    if (!r.ok) {
-      const message = failureMessage(r, t, t('admin.common.saveFailed'));
-      if (message) toast.error(message);
-    }
+    if (!r.ok) sayBoardRefusal(r);
     setRefreshKey((k) => k + 1);
   }
 
@@ -1065,14 +1093,12 @@ export default function WorkshopsAdminPage() {
     b: WorkshopBreak,
     times: { startTime: string; endTime: string },
   ) {
+    setRefusal(null);
     const r = await apiRequest(apiUrl, `/api/v1/workshop-breaks/${b.id}`, {
       method: 'PATCH',
       body: times,
     });
-    if (!r.ok) {
-      const message = failureMessage(r, t, t('admin.common.saveFailed'));
-      if (message) toast.error(message);
-    }
+    if (!r.ok) sayBoardRefusal(r);
     setRefreshKey((k) => k + 1);
   }
 
@@ -1146,29 +1172,44 @@ export default function WorkshopsAdminPage() {
       {loading ? (
         <p className="text-muted text-sm">{t('organizer.workshopsPage.loading')}</p>
       ) : tab === 'schedule' ? (
-        <WorkshopScheduleBoard
-          workshops={workshops.map((w) => ({
-            ...w,
-            instructorNames: w.instructors.map((i) => i.displayName),
-            // Drawn struck through, its room free (rulings 526, 528).
-            sessions: w.sessions.map((s) => ({ ...s, cancelled: isCancelledSession(s) })),
-          }))}
-          venues={venues}
-          days={eventDays}
-          timezone={eventTz}
-          breaks={breaks}
-          readOnly={isReadOnly}
-          personClashes={personClashes.lines}
-          busyCheck={personClashes.check}
-          unknownInstructors={personClashes.unknown}
-          onPlace={(wid, sid, placement) => void handlePlaceSession(wid, sid, placement)}
-          onBlockClick={(_wid, sessionId) => void openRoster(sessionId)}
-          onUnschedule={isReadOnly ? undefined : (sessionId) => void handleUnschedule(sessionId)}
-          onAddBreak={isReadOnly ? undefined : openBreakCreate}
-          onEditBreak={isReadOnly ? undefined : openBreakEdit}
-          onUpdateBreak={isReadOnly ? undefined : (b, times) => void handleUpdateBreak(b, times)}
-          onDeleteBreak={isReadOnly ? undefined : (id) => void handleDeleteBreakById(id)}
-        />
+        <>
+          {refusal && (
+            <RefusalBanner
+              key={refusal.reason}
+              prefix={t('organizer.schedulePage.grid.saveFailedPrefix')}
+              reason={refusal.reason}
+              onDismiss={() => setRefusal(null)}
+              day={isReadOnly ? null : refusal.day}
+              // The board can show another day by now.
+              dayName={dayNameOf(refusal.day)}
+              onExtend={extendDay}
+            />
+          )}
+          <WorkshopScheduleBoard
+            workshops={workshops.map((w) => ({
+              ...w,
+              instructorNames: w.instructors.map((i) => i.displayName),
+              // Drawn struck through, its room free (rulings 526, 528).
+              sessions: w.sessions.map((s) => ({ ...s, cancelled: isCancelledSession(s) })),
+            }))}
+            venues={venues}
+            days={eventDays}
+            timezone={eventTz}
+            breaks={breaks}
+            hoursSheet={dayHours.sheet}
+            readOnly={isReadOnly}
+            personClashes={personClashes.lines}
+            busyCheck={personClashes.check}
+            unknownInstructors={personClashes.unknown}
+            onPlace={(wid, sid, placement) => void handlePlaceSession(wid, sid, placement)}
+            onBlockClick={(_wid, sessionId) => void openRoster(sessionId)}
+            onUnschedule={isReadOnly ? undefined : (sessionId) => void handleUnschedule(sessionId)}
+            onAddBreak={isReadOnly ? undefined : openBreakCreate}
+            onEditBreak={isReadOnly ? undefined : openBreakEdit}
+            onUpdateBreak={isReadOnly ? undefined : (b, times) => void handleUpdateBreak(b, times)}
+            onDeleteBreak={isReadOnly ? undefined : (id) => void handleDeleteBreakById(id)}
+          />
+        </>
       ) : workshops.length === 0 ? (
         <div className="text-center py-16 border-2 border-dashed border-border rounded-xl">
           <p className="text-muted text-sm">{t('organizer.workshopsPage.empty')}</p>

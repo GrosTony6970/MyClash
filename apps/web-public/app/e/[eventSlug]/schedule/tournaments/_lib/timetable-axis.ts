@@ -4,10 +4,12 @@ import { hhmmToMinutes, zonedDay } from '@myclash/time';
 import { deriveStartHour, SLOT_MINUTES } from '@myclash/schedule-core';
 
 /**
- * The hour of slot 0, the same for every day: of what the timetable draws. A competition block has a
- * bar of its own only when it is estimated.
+ * The hour of a day's slot 0: when the day opens, or the hour of the first thing the timetable draws on it
+ * when that is earlier. A competition block has a bar of its own only when it is estimated.
  */
 export function firstHourOf(
+  day: { index: number; dayKey: string },
+  opens: number,
   matches: ReadonlyArray<{ liceId: string | null; scheduledAt: string | null }>,
   programme: ReadonlyArray<{
     dayIndex: number;
@@ -15,18 +17,19 @@ export function firstHourOf(
     estimated?: boolean;
     startTime: string;
   }>,
-  days: ReadonlyArray<{ dayKey: string }>,
   tz: string,
 ): number {
-  const dayKeys = new Set<string | null>(days.map((day) => day.dayKey));
   return deriveStartHour(
     matches.flatMap((m) =>
-      m.liceId && m.scheduledAt && dayKeys.has(zonedDay(m.scheduledAt, tz)) ? [m.scheduledAt] : [],
+      m.liceId && m.scheduledAt && zonedDay(m.scheduledAt, tz) === day.dayKey
+        ? [m.scheduledAt]
+        : [],
     ),
     programme
-      .filter((p) => days[p.dayIndex] && (p.blockType !== 'competition' || p.estimated))
+      .filter((p) => p.dayIndex === day.index && (p.blockType !== 'competition' || p.estimated))
       .map((p) => p.startTime),
     tz,
+    opens,
   );
 }
 

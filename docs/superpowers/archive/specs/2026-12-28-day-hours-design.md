@@ -1,6 +1,6 @@
 # Day hours: the organiser sets how long each day is
 
-Status: ruled 2026-12-28 (rulings 1875 to 1878). Slice 1 (the server) is built; slices 2 and 3 are not.
+Status: ruled 2026-12-28 (rulings 1875 to 1878). Built 2026-12-28.
 
 ## The story
 
@@ -70,4 +70,7 @@ drop a bout at 22:00, and the calendar always draws 08:00 to 20:00 at least.
 - Suggest says "this does not fit" for any day that is too short, not the last one alone: a bar goes no further than its
   day now, so what a first day cannot hold has no place.
 - A day that opens after the time of Lunch gets none.
+- The Referees board changed nothing: it has no time axis, and lists only the times that hold something.
+- A push past the end of the day is sent to the server and refused with the button. The board no longer moves the
+  earlier bouts up instead.
 - A platform or club staff member has no way around the hours: extending the day is one press.

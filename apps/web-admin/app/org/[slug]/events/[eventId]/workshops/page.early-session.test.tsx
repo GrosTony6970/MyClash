@@ -2,7 +2,13 @@ import { act, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiRequest } from '@myclash/api-client';
 import type * as ApiClient from '@myclash/api-client';
-import { openEventPage, type OpenedPage } from '../archived-page.fixtures';
+import {
+  openEventPage,
+  refused,
+  SHEET_READ,
+  sheetOf,
+  type OpenedPage,
+} from '../archived-page.fixtures';
 import WorkshopsAdminPage from './page';
 
 /**
@@ -84,7 +90,6 @@ const reads = (
 });
 
 let page: OpenedPage;
-let pickedHours: string | null = null;
 beforeEach(() => {
   vi.stubGlobal(
     'ResizeObserver',
@@ -93,54 +98,65 @@ beforeEach(() => {
       disconnect() {}
     },
   );
-  vi.stubGlobal('localStorage', {
-    getItem: (key: string) => (key === 'myclash.workshops.grid' ? pickedHours : null),
-    setItem: (key: string, value: string) => {
-      if (key === 'myclash.workshops.grid') pickedHours = value;
-    },
-  });
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date('2025-05-03T04:00:00Z'));
 });
 afterEach(() => {
   page.unmount();
-  pickedHours = null;
   vi.useRealTimers();
 });
 
-async function openBoard(startsAt: string, endsAt: string, venueId: string | null = 'v-1') {
-  page = await openEventPage(<WorkshopsAdminPage />, reads(startsAt, endsAt, venueId), {
-    'PATCH /api/v1/workshop-sessions/s-1': {},
-  });
+async function openBoard(
+  startsAt: string,
+  endsAt: string,
+  {
+    venueId = 'v-1',
+    hours = {},
+    saves = {},
+  }: {
+    venueId?: string | null;
+    hours?: object;
+    saves?: Record<string, unknown>;
+  } = {},
+) {
+  page = await openEventPage(
+    <WorkshopsAdminPage />,
+    { ...reads(startsAt, endsAt, venueId), [SHEET_READ]: sheetOf(hours) },
+    { 'PATCH /api/v1/workshop-sessions/s-1': {}, ...saves },
+  );
   const tab = [...document.body.querySelectorAll('button')].find(
     (b) => b.textContent === 'Workshop schedule',
   )!;
   await act(async () => tab.click());
   await page.settle();
   const card = document.body.querySelector('main [draggable][role="button"]')!;
-  const select = (label: string) =>
-    [...document.body.querySelectorAll('select')].find((s) =>
-      s.closest('label')?.textContent?.startsWith(label),
-    )!;
-  return { card, start: select('Start'), end: select('End') };
+  return { card, hours: hoursDrawn() };
+}
+
+/** The hours down the side of the board. */
+const hoursDrawn = () =>
+  [...document.body.querySelectorAll('main .right-1.font-mono')].map((label) => label.textContent!);
+const fire = (target: EventTarget, type: string, clientY: number) =>
+  act(async () => {
+    target.dispatchEvent(new MouseEvent(type, { bubbles: true, clientY }));
+  });
+/** Drags the bottom edge of the card down. */
+async function lengthen(card: Element) {
+  const grip = card.querySelector('.cursor-ns-resize.bottom-0')!;
+  await fire(grip, 'pointerdown', 0);
+  await fire(window, 'pointermove', 0);
+  await fire(window, 'pointermove', 400);
+  await fire(window, 'pointerup', 400);
+  await page.settle();
 }
 
 describe('a Workshop session that starts before the board does', () => {
   it('is drawn at its own hour, and a resize leaves its start alone', async () => {
-    const { card, start } = await openBoard('2025-05-03T05:00:00Z', '2025-05-03T06:00:00Z');
+    const { card, hours } = await openBoard('2025-05-03T05:00:00Z', '2025-05-03T06:00:00Z');
     expect(card.textContent).toContain('07:00–08:00');
-    expect(start.value).toBe('7');
+    expect(hours[0]).toBe('07:00');
 
-    const grip = card.querySelector('.cursor-ns-resize.bottom-0')!;
-    const fire = (target: EventTarget, type: string, clientY: number) =>
-      act(async () => {
-        target.dispatchEvent(new MouseEvent(type, { bubbles: true, clientY }));
-      });
-    await fire(grip, 'pointerdown', 0);
-    await fire(window, 'pointermove', 0);
-    await fire(window, 'pointermove', 400);
-    await fire(window, 'pointerup', 400);
-    await page.settle();
+    await lengthen(card);
 
     const body = vi
       .mocked(apiRequest)
@@ -153,25 +169,67 @@ describe('a Workshop session that starts before the board does', () => {
   });
 
   it('does not open the day earlier for a session with no venue: it is in the drawer', async () => {
-    const { start } = await openBoard('2025-05-03T05:00:00Z', '2025-05-03T06:00:00Z', null);
-    expect(start.value).toBe('8');
-  });
-
-  it('keeps the start hour the organiser picked when the end hour changes on such a day', async () => {
-    pickedHours = JSON.stringify({ startHour: 9, endHour: 18 });
-    const { end } = await openBoard('2025-05-03T05:00:00Z', '2025-05-03T06:00:00Z');
-    await act(async () => {
-      end.value = '19';
-      end.dispatchEvent(new Event('change', { bubbles: true }));
+    const { hours } = await openBoard('2025-05-03T05:00:00Z', '2025-05-03T06:00:00Z', {
+      venueId: null,
     });
-    expect(JSON.parse(pickedHours)).toEqual({ startHour: 9, endHour: 19 });
+    expect(hours[0]).toBe('08:00');
+  });
+});
+
+describe('the hours of the day on the Workshops board (ruling 1878)', () => {
+  // 11:00 to 12:00 in Paris.
+  const NOON = ['2025-05-03T09:00:00Z', '2025-05-03T10:00:00Z'] as const;
+
+  it('are the only ones drawn, by whole hours', async () => {
+    const own = { dayEndTime: '16:30', dayHours: [{ dayIndex: 0, start: '10:30' }] };
+    const { hours } = await openBoard(...NOON, { hours: own });
+    expect(hours).toEqual(['10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00']);
   });
 
-  it('leaves the hour the organiser picked when nothing starts before it', async () => {
-    pickedHours = JSON.stringify({ startHour: 9, endHour: 18 });
-    const { start } = await openBoard('2025-05-03T08:00:00Z', '2025-05-03T09:00:00Z');
-    expect(start.value).toBe('9');
-    // No hour that would hide the 10:00 card is offered.
-    expect([...start.options].at(-1)?.value).toBe('10');
+  it('refuse a session past the end, and the button makes the day longer', async () => {
+    const outside = refused({
+      ok: false,
+      kind: 'http',
+      status: 409,
+      detail: 'English',
+      code: 'outside_day_hours',
+      details: {
+        dayIndex: 0,
+        hours: { start: '08:00', end: '14:00' },
+        hold: { start: '08:00', end: '15:00' },
+        thing: { kind: 'session' },
+        from: '11:00',
+        to: '14:20',
+        count: 1,
+      },
+      validationErrors: null,
+    });
+    const { card } = await openBoard(...NOON, {
+      hours: { dayEndTime: '14:00' },
+      saves: {
+        'PATCH /api/v1/workshop-sessions/s-1': outside,
+        'PUT /api/v1/events/ev1/programme/config': {},
+      },
+    });
+    await lengthen(card);
+    // Sent as it was pulled, past 14:00: stopped at the closing hour, it would never be refused.
+    const pulled = vi
+      .mocked(apiRequest)
+      .mock.calls.find(([, path, init]) => path.endsWith('/s-1') && init?.method)![2]!.body;
+    const { endTime } = pulled as { endTime: string };
+    expect(Date.parse(endTime)).toBeGreaterThan(Date.parse('2025-05-03T12:00:00Z'));
+    const alert = document.body.querySelector('[role="alert"]')!;
+    expect(alert.textContent).toContain('That day runs from 08:00 to 14:00');
+
+    const button = [...alert.querySelectorAll('button')].find(
+      (b) => b.textContent === 'End this day at 15:00',
+    )!;
+    await act(async () => button.click());
+    await page.settle();
+    const saved = vi.mocked(apiRequest).mock.calls.find(([, , init]) => init?.method === 'PUT');
+    // The Event has one day: its own hours change.
+    expect(saved![2]!.body).toMatchObject({ dayStartTime: '08:00', dayEndTime: '15:00' });
+    expect(alert.isConnected).toBe(false);
+    expect(hoursDrawn().at(-1)).toBe('15:00');
   });
 });

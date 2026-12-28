@@ -33,6 +33,18 @@ export function hoursOfDay(sheet: DayHoursSheet, dayIndex: number): OpenHours {
   return { start: own?.start ?? sheet.dayStartTime, end: own?.end ?? sheet.dayEndTime };
 }
 
+/**
+ * What a calendar draws of a day: its hours, and until the sheet is read the window every calendar always
+ * had. `firstHour` is the whole hour its axis starts at, when nothing on the day starts earlier.
+ */
+export function calendarHours(
+  sheet: DayHoursSheet | null,
+  dayIndex: number,
+): OpenHours & { firstHour: number } {
+  const hours = sheet ? hoursOfDay(sheet, dayIndex) : { start: '08:00', end: '20:00' };
+  return { ...hours, firstHour: Math.floor(hhmmToMinutes(hours.start) / 60) };
+}
+
 /** The same in minutes since midnight, a day that ends at 23:59 ending at midnight. */
 export function hoursInMinutes(hours: OpenHours): {
   startMin: number;

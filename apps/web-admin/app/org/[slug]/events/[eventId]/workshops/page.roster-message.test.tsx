@@ -112,6 +112,7 @@ function setReads(sessionStatus = 'scheduled', roster: unknown[] = ROSTER) {
       workshop('w-2', 'Sabre', 's-2'),
     ],
     '/api/v1/events/ev1/workshop-breaks': [],
+    '/api/v1/events/ev1/programme/planner/sheet': { sheet: null, tournaments: [] },
     '/api/v1/workshop-sessions/s-1/roster': roster,
   };
 }

@@ -3930,7 +3930,6 @@ export const organizer = {
       unplacedSession: 'Séance à placer : {when}',
       unplacedSessionNoTime: 'Séance à placer : sans horaire',
       minutesShort: '{min} min',
-      gridWindow: 'Fenêtre de la grille',
       noVenues:
         "Aucun site compatible ateliers pour cet événement. Ajoutez-en un depuis l'onglet Sites.",
       overlapsTitle: '{title} — chevauche un autre atelier',

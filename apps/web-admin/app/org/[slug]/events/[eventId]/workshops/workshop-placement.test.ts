@@ -175,6 +175,10 @@ describe('findWorkshopOverlaps', () => {
 });
 
 describe('breakTimesFromSlots', () => {
+  it('ends at 23:59 when the break is pulled to midnight', () => {
+    expect(breakTimesFromSlots(180, 192, 8)).toEqual({ startTime: '23:00', endTime: '23:59' });
+  });
+
   it('maps slots to HH:MM at the given start hour', () => {
     expect(breakTimesFromSlots(0, 12, 8)).toEqual({ startTime: '08:00', endTime: '09:00' });
     expect(breakTimesFromSlots(6, 18, 8)).toEqual({ startTime: '08:30', endTime: '09:30' });

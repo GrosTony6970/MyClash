@@ -35,6 +35,13 @@ export const ORG_READ = `/api/v1/organizations/slug/${SLUG}`;
 /** The club's own Event list: where a page takes its Event's status from (ruling 380). */
 export const EVENTS_READ = `/api/v1/organizations/${ORG_ID}/events`;
 const EVENT_READ = `/api/v1/events/${EVENT_ID}`;
+/** The planner's sheet: two calendars read the hours of the days from it. */
+export const SHEET_READ = `${EVENT_READ}/programme/planner/sheet`;
+/** An Event open from 08:00 to 20:00, as an organiser's page reads its sheet. */
+export const sheetOf = (hours: object = {}) => ({
+  sheet: { dayStartTime: '08:00', dayEndTime: '20:00', dayHours: [], tournaments: [], ...hours },
+  tournaments: [],
+});
 
 /** What the server answers a refused save on an archived Event. */
 const REFUSAL = {
@@ -329,6 +336,7 @@ export async function openEventPage(
   const answers = {
     [ORG_READ]: { id: ORG_ID, name: 'Club' },
     [EVENTS_READ]: EVENT_READ in reads ? [reads[EVENT_READ]] : [],
+    [SHEET_READ]: sheetOf(),
     ...reads,
   };
   standInServer(answers, taken, sent);

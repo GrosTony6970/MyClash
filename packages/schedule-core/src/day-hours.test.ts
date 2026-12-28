@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hoursOfDay, hoursToHold, minutesOutside } from './day-hours';
+import { calendarHours, hoursOfDay, hoursToHold, minutesOutside } from './day-hours';
 
 const SHEET = {
   dayStartTime: '08:00',
@@ -33,6 +33,12 @@ describe('the hours of a day', () => {
     ['23:50', 20, 310],
   ])('something at %s for %i min is outside for %i min', (start, minutes, outside) => {
     expect(minutesOutside(at(start, minutes), SATURDAY)).toBe(outside);
+  });
+
+  it('are what a calendar draws, from a whole hour, and 08:00 to 20:00 until they are read', () => {
+    const late = { ...SHEET, dayHours: [{ dayIndex: 0, start: '09:30' }] };
+    expect(calendarHours(late, 0)).toEqual({ start: '09:30', end: '19:00', firstHour: 9 });
+    expect(calendarHours(null, 0)).toEqual({ start: '08:00', end: '20:00', firstHour: 8 });
   });
 
   it('a day open to midnight holds what starts on it and ends the next day', () => {

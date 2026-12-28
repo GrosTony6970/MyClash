@@ -8,9 +8,9 @@
  *
  *  - Venues come from the event-linked public list, not the org catalogue, so
  *    spectators don't see empty rooms the organizer merely could drag into.
- *  - The vertical window is DERIVED from the data (see `deriveStartHour` /
- *    `dayEndSlot`) rather than read from the operator's localStorage, because
- *    the public grid has no window controls.
+ *  - A day outside the Event's dates has a tab when a session is on it.
+ *
+ * Both draw the hours of each day (ruling 1878), and more only for something outside them.
  *
  * Server-only (plain `fetch`, `cache: 'no-store'`).
  */
@@ -20,6 +20,8 @@ import {
   buildAreaColumns,
   buildColumnBands,
   buildWorkshopSessionBlocks,
+  calendarHours,
+  computeGridEndSlot,
   eachDay,
   deriveStartHour,
   hhmmToSlot,
@@ -30,7 +32,7 @@ import {
   type WorkshopBlock,
 } from '@myclash/schedule-core';
 import { isCancelledSession } from '@/components/workshops/session-cancelled';
-import { dayEndSlot } from './workshop-grid-window';
+import { fetchDayHours } from '../../_lib/fetch-day-hours';
 import { eventOrNotFound } from '../../../_lib/event-or-not-found';
 import {
   fetchVenues,
@@ -43,7 +45,9 @@ import {
 export interface WorkshopGridDay {
   index: number;
   dayKey: string;
-  /** Vertical extent of this day, in slots on the `startHour`-anchored axis. */
+  /** The hour of slot 0. */
+  startHour: number;
+  /** Vertical extent of this day, in slots from `startHour`. */
   endSlot: number;
 }
 
@@ -72,8 +76,6 @@ export interface UnlistedWorkshop {
 
 export interface WorkshopScheduleData {
   tz: string;
-  /** First hour on the axis — 08:00 unless the day genuinely starts earlier. */
-  startHour: number;
   days: WorkshopGridDay[];
   columns: AreaColumn[];
   bands: ColumnBand[];
@@ -106,8 +108,9 @@ export async function loadWorkshopSchedule(
   eventSlug: string,
   apiUrl: string,
 ): Promise<WorkshopScheduleData> {
-  const [event, workshops, venues, breaks] = await Promise.all([
+  const [event, hoursSheet, workshops, venues, breaks] = await Promise.all([
     eventOrNotFound(eventSlug),
+    eventOrNotFound(eventSlug).then((read) => fetchDayHours(read.id, apiUrl)),
     fetchWorkshops(eventSlug, apiUrl),
     fetchVenues(eventSlug, apiUrl),
     fetchWorkshopBreaks(eventSlug, apiUrl),
@@ -153,10 +156,14 @@ export async function loadWorkshopSchedule(
     if (key && !dayKeys.includes(key)) dayKeys.push(key);
   }
 
-  const startHour = deriveStartHour(
-    starts,
-    breaks.map((b) => b.startTime),
-    tz,
+  const startHours = dayKeys.map((dayKey, index) =>
+    deriveStartHour(
+      // Those the grid draws: one with no column is in the lists beside it.
+      buildWorkshopSessionBlocks(boardWorkshops, columns, dayKey, tz).map((b) => b.startsAt),
+      breaks.filter((b) => b.dayIndex === index).map((b) => b.startTime),
+      tz,
+      calendarHours(hoursSheet, index).firstHour,
+    ),
   );
 
   const blocks: WorkshopGridBlock[] = [];
@@ -166,7 +173,7 @@ export async function loadWorkshopSchedule(
       columns,
       dayKey,
       tz,
-      startHour,
+      startHours[dayIndex],
     )) {
       const slug = slugById.get(block.workshopId);
       if (!slug) continue;
@@ -174,14 +181,19 @@ export async function loadWorkshopSchedule(
     }
   });
 
-  const days: WorkshopGridDay[] = dayKeys.map((dayKey, index) => ({
-    index,
-    dayKey,
-    endSlot: dayEndSlot(startHour, [
-      ...blocks.filter((b) => b.dayIndex === index).map((b) => b.endSlot),
-      ...breaks.filter((b) => b.dayIndex === index).map((b) => hhmmToSlot(b.endTime, startHour)),
-    ]),
-  }));
+  const days: WorkshopGridDay[] = dayKeys.map((dayKey, index) => {
+    const startHour = startHours[index]!;
+    const endSlot = computeGridEndSlot({
+      blockEndSlots: blocks.filter((b) => b.dayIndex === index).map((b) => b.endSlot),
+      breakEndSlots: breaks
+        .filter((b) => b.dayIndex === index)
+        .map((b) => hhmmToSlot(b.endTime, startHour)),
+      dayEndHHMM: null,
+      startHour,
+      openUntil: calendarHours(hoursSheet, index).end,
+    });
+    return { index, dayKey, startHour, endSlot };
+  });
 
   // A Workshop with no session, and each session the grid cannot place.
   const unlisted = [
@@ -222,7 +234,6 @@ export async function loadWorkshopSchedule(
 
   return {
     tz,
-    startHour,
     days,
     columns,
     bands,

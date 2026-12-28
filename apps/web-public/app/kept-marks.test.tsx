@@ -80,6 +80,7 @@ const answers = (kind: 'individual' | 'team') =>
         seatedEntrantIds: [],
       },
     ],
+    [/\/programme\/config$/, { dayStartTime: '08:00', dayEndTime: '19:00', dayHours: [] }],
     [/\/teams\/lyon$/, TEAM],
     [/\/live-state$/, { currentBlock: null, nextBlock: null, lices: [] }],
     [/tournament_recap/, null],

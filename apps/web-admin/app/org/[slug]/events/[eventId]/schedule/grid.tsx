@@ -92,7 +92,7 @@ import {
   SLOT_MINUTES,
   axisMinutesToTime,
   hhmmToSlot,
-  hoursOfDay,
+  calendarHours,
   isoToAxisMinutes,
   isoToSlot,
   nowSlotForDay,
@@ -127,9 +127,6 @@ import { mutateSchedule } from './schedule-mutations';
 //
 // The axis extent is NOT a constant here any more — see `gridEndSlot`, which
 // is the closing hour of the day on screen and grows to cover the latest block.
-
-/** Until the sheet is read: the window the board always had. */
-const UNREAD_HOURS = { start: '08:00', end: '20:00' };
 
 // Stable empty set for the block grid's conflict/overlap tint props until S7b
 // computes the real ones (avoids a new-ref churn each render).
@@ -309,8 +306,7 @@ export function ScheduleGrid({
    */
   const activeDayIndex = useMemo(() => days.indexOf(activeDay), [days, activeDay]);
   const openHours = useMemo(
-    () =>
-      hoursSheet && activeDayIndex >= 0 ? hoursOfDay(hoursSheet, activeDayIndex) : UNREAD_HOURS,
+    () => calendarHours(hoursSheet, activeDayIndex),
     [hoursSheet, activeDayIndex],
   );
 
@@ -333,7 +329,7 @@ export function ScheduleGrid({
         ),
         programmeBlocks.filter((b) => b.dayIndex === activeDayIndex).map((b) => b.startTime),
         eventTz,
-        Math.floor(hhmmToMinutes(openHours.start) / 60),
+        openHours.firstHour,
       ),
     [matches, programmeBlocks, activeDay, activeDayIndex, eventTz, openHours],
   );
@@ -1828,9 +1824,6 @@ export function ScheduleGrid({
   // start, or when it's past the grid end — caller renders nothing in
   // those cases.
   //
-  // Not memoized: `nowSlotForDay` is a cheap pure call, and wrapping it made
-  // the React Compiler bail out of optimizing the whole component because it
-  // could not preserve a manual memo that depends on `gridEndSlot`.
   /** The button of a refusal banner: none without the sheet it changes, or on an archived Event. */
   const wayOut = (day: DayToExtend | null) => {
     const date = day && day.dayIndex !== activeDayIndex ? days[day.dayIndex] : undefined;
@@ -1841,6 +1834,9 @@ export function ScheduleGrid({
     };
   };
 
+  // Not memoized: `nowSlotForDay` is a cheap pure call, and wrapping it made
+  // the React Compiler bail out of optimizing the whole component because it
+  // could not preserve a manual memo that depends on `gridEndSlot`.
   const nowSlotRaw = activeDay
     ? nowSlotForDay(now.toISOString(), activeDay, eventTz, gridStartHour)
     : null;
@@ -2020,6 +2016,7 @@ export function ScheduleGrid({
 
       {saveError && (
         <RefusalBanner
+          key={saveError}
           prefix={t('organizer.schedulePage.grid.saveFailedPrefix')}
           reason={saveError}
           onDismiss={() => setSaveError(null)}
@@ -2029,6 +2026,7 @@ export function ScheduleGrid({
 
       {groupRefusal && (
         <RefusalBanner
+          key={groupRefusal.reason}
           prefix={t('organizer.schedulePage.grid.groupScheduleFailedPrefix')}
           reason={groupRefusal.reason}
           onDismiss={() => setGroupRefusal(null)}

@@ -81,7 +81,9 @@ export function useStoredSheet({ url, loaded, onSaved, onSettled }: StoredSheetA
     return unsaved.current?.reason ?? null;
   }
 
-  return { stored: lastSaved ?? loaded, schedule, flush, save };
+  const isStored = (sheet: SuggestConfig): boolean => saved.current === sheet;
+
+  return { stored: lastSaved ?? loaded, schedule, flush, save, isStored };
 }
 
 /**

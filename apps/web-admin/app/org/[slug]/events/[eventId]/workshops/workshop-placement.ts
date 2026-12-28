@@ -130,11 +130,16 @@ export function findWorkshopOverlaps(blocks: ReadonlyArray<OverlapBlock>): Set<s
   return conflicting;
 }
 
-/** Slot range → HH:MM start/end on the axis (for committing a break move/resize). */
+/** Slot range → HH:MM start/end on the axis (for committing a break move/resize). Midnight is 23:59: the
+ *  last time a break can end at. */
 export function breakTimesFromSlots(
   startSlot: number,
   endSlot: number,
   startHour: number,
 ): { startTime: string; endTime: string } {
-  return { startTime: slotToHHMM(startSlot, startHour), endTime: slotToHHMM(endSlot, startHour) };
+  const endTime = slotToHHMM(endSlot, startHour);
+  return {
+    startTime: slotToHHMM(startSlot, startHour),
+    endTime: endTime >= '24:00' ? '23:59' : endTime,
+  };
 }

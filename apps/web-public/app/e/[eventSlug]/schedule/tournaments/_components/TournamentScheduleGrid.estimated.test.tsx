@@ -50,7 +50,7 @@ const DATA: TournamentScheduleData = {
       endTime: '16:00',
     },
   ],
-  startHour: 8,
+  startHourByDay: [8],
   gridEndByDay: [120],
   tournaments: [{ name: 'Longsword', color: 'red', slug: 'longsword' }],
   initialDayIndex: 0,
@@ -70,7 +70,7 @@ function draw(data: TournamentScheduleData, lang: 'en' | 'fr' = 'en') {
 describe('a day that opens before 08:00', () => {
   it('has its first hour on the ruler, and a 13:00 block on the 13:00 row', () => {
     const blocks = [{ ...DATA.blocks[0]!, tournamentSlug: null }];
-    const early = { ...DATA, blocks, estimates: [], startHour: 7, gridEndByDay: [156] };
+    const early = { ...DATA, blocks, estimates: [], startHourByDay: [7], gridEndByDay: [156] };
     expect(draw(early)).toContain('07:00');
     // Slot 0 is row 3; 13:00 is 6 hours of 12 slots after 07:00.
     expect(markupOf(early)).toContain('grid-row:75 / 87');

@@ -215,3 +215,25 @@ test('an edge pulled into a break can be pulled back', async ({ page }) => {
   await page.mouse.up();
   await expect.poll(saves).toEqual([['dagger-session', at('09:00'), at('09:30')]]);
 });
+
+// The day ends at 19:00. The board used to pull the card back to 18:00: saved where nobody put it, with no
+// word and no "End this day at 20:00".
+test('a session dropped past the end of the day is sent where it was dropped', async ({ page }) => {
+  const { saves, card } = await openBoard(page);
+  await card('Messer').evaluate((element, halfPastSix) => {
+    const column = element.parentElement!;
+    const row = element.getBoundingClientRect().height / 12;
+    const clientY = column.getBoundingClientRect().top + halfPastSix * row;
+    const dataTransfer = new DataTransfer();
+    const fire = (target: Element, type: string) =>
+      target.dispatchEvent(
+        new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer, clientY }),
+      );
+    fire(element, 'dragstart');
+    fire(column, 'dragover');
+    fire(column, 'drop');
+    fire(element, 'dragend');
+    // Rows of five minutes after 08:00.
+  }, 126);
+  await expect.poll(saves).toEqual([['messer-session', at('18:30'), at('19:30')]]);
+});

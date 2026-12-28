@@ -29,7 +29,8 @@ interface Props {
 
 /**
  * Why the board did not keep a change. For a drop outside the hours of its day, the button that makes the
- * day long enough (ruling 1877): the organiser then drops it again.
+ * day long enough (ruling 1877): the organiser then drops it again. Give it a `key` per refusal: why the
+ * hours were not saved belongs to one.
  */
 export function RefusalBanner(props: Props) {
   const { t } = useI18n();

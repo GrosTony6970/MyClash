@@ -1,13 +1,13 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { SuggestConfig } from '@myclash/types';
 import { useI18n } from '@myclash/next-i18n/client';
 import { loadPlannerSheet } from './schedule-reads';
 import type { DayToExtend } from './day-hours-refusal';
 import { refusalText } from './schedule-mutations';
 import type { TournamentOption } from './sheet-inputs';
-import { keepLiveRows, longerHours } from './sheet-rows';
+import { keepLiveRows, withLongerDay } from './sheet-rows';
 import { useStoredSheet } from './useStoredSheet';
 
 export interface ProgrammeSheet {
@@ -63,44 +63,62 @@ export function useProgrammeSheet(args: {
 }): ProgrammeSheet {
   const { apiUrl, eventId } = args;
   const { t } = useI18n();
-  const { config, setConfig, tournaments, loadFailed, loaded } = useSheetLoad(apiUrl, eventId);
+  const { tournaments, loadFailed, loaded } = useSheetLoad(apiUrl, eventId);
+  const { config, valid, shown, show } = useSheetBoxes(loaded);
   const [saveError, setSaveError] = useState<string | null>(null);
-  const [lastValid, setLastValid] = useState<SuggestConfig | null>(null);
 
   const words = (err: unknown) =>
     refusalText(err, t, t('organizer.schedulePage.planner.sheetSaveFailed'));
-  const { stored, schedule, flush, save } = useStoredSheet({
+  const { stored, schedule, flush, save, isStored } = useStoredSheet({
     url: `${apiUrl}/api/v1/events/${eventId}/programme/config`,
     loaded,
     onSaved: args.onSaved,
     onSettled: (err) => setSaveError(err === null ? null : words(err)),
   });
 
-  function edit(next: SuggestConfig, valid: boolean): SuggestConfig {
+  function edit(next: SuggestConfig, isValid: boolean): SuggestConfig {
     const known = new Set(tournaments.map((tournament) => tournament.id));
     const sheet = { ...next, tournaments: keepLiveRows(next.tournaments, known) };
-    setConfig(sheet);
-    // The first edit of all, not valid: the sheet as it was read still is.
-    setLastValid((before) => (valid ? sheet : (before ?? config)));
-    if (valid) schedule(sheet);
+    show(sheet, isValid);
+    if (isValid) schedule(sheet);
     return sheet;
   }
-
-  const valid = lastValid ?? config;
 
   async function extendDay(day: DayToExtend, isOnlyDay: boolean): Promise<string | null> {
     // What was typed here first, then the sheet as it is now: another organiser can have changed it.
     await flush();
     const now = await loadPlannerSheet(apiUrl, eventId, new AbortController().signal);
     if (!now.ok) return t('organizer.schedulePage.planner.sheetSaveFailed');
-    const longer = { ...now.data.sheet, ...longerHours(now.data.sheet, day, isOnlyDay) };
-    setConfig(longer);
-    setLastValid(longer);
+    const typed = shown.current;
+    const isTaken = typed === null || isStored(typed.sheet);
+    const longer = withLongerDay(now.data.sheet, day, isOnlyDay);
     const err = await save(longer);
-    return err === null ? null : words(err);
+    if (err !== null) return words(err);
+    const boxes = shown.current;
+    if (isTaken && boxes === typed) show(longer, true);
+    // What the server has not taken stays as it was typed: hours it refused, a number typed since.
+    else if (boxes) edit(withLongerDay(boxes.sheet, day, isOnlyDay), boxes.isValid);
+    return null;
   }
 
   return { config, valid, stored, tournaments, loadFailed, saveError, edit, flush, extendDay };
+}
+
+/** The boxes of the sheet: as they were read, then as they are typed. */
+function useSheetBoxes(loaded: SuggestConfig | null) {
+  const [typed, setTyped] = useState<SuggestConfig | null>(null);
+  const [lastValid, setLastValid] = useState<SuggestConfig | null>(null);
+  // The boxes now, for a caller that waited: null until one is typed in.
+  const shown = useRef<{ sheet: SuggestConfig; isValid: boolean } | null>(null);
+
+  function show(sheet: SuggestConfig, isValid: boolean): void {
+    shown.current = { sheet, isValid };
+    setTyped(sheet);
+    if (isValid) setLastValid(sheet);
+  }
+
+  // Nothing valid typed yet: the sheet as it was read is.
+  return { config: typed ?? loaded, valid: lastValid ?? loaded, shown, show };
 }
 
 /**
@@ -109,7 +127,6 @@ export function useProgrammeSheet(args: {
  * dropped on save, so neither may come from a read that leaves a draft Tournament out.
  */
 function useSheetLoad(apiUrl: string, eventId: string) {
-  const [config, setConfig] = useState<SuggestConfig | null>(null);
   const [loaded, setLoaded] = useState<SuggestConfig | null>(null);
   const [tournaments, setTournaments] = useState<TournamentOption[]>([]);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -121,12 +138,11 @@ function useSheetLoad(apiUrl: string, eventId: string) {
       // A sheet that did not load must not look like a fresh one: edits typed
       // over stand-in numbers would replace the Event's real sheet on save.
       if (!planner.ok) return setLoadFailed(true);
-      setConfig(planner.data.sheet);
       setLoaded(planner.data.sheet);
       setTournaments(planner.data.tournaments);
     });
     return () => controller.abort();
   }, [eventId, apiUrl]);
 
-  return { config, setConfig, tournaments, loadFailed, loaded };
+  return { tournaments, loadFailed, loaded };
 }

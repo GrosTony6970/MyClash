@@ -61,7 +61,7 @@ export function TournamentScheduleGrid({ data, eventSlug, emptyLabel }: Props) {
     blocks,
     breaks,
     estimates,
-    startHour,
+    startHourByDay,
     gridEndByDay,
     tournaments,
     initialDayIndex,
@@ -86,6 +86,7 @@ export function TournamentScheduleGrid({ data, eventSlug, emptyLabel }: Props) {
 
   const activeDay = days[activeIndex] ?? days[0]!;
   const dayKey = activeDay.dayKey;
+  const startHour = startHourByDay[activeDay.index] ?? 8;
   const gridEndSlot = gridEndByDay[activeDay.index] ?? 144;
   const dayBlocks = blocks.filter((b) => b.dayIndex === activeDay.index);
   const dayBreaks = breaks.filter((b) => b.dayIndex === activeDay.index);

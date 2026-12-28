@@ -197,6 +197,32 @@ describe('a day made longer from the board', () => {
     expect(server.sheet.poolMatchDurationMinutes).toBe(6);
   });
 
+  it('leaves hours typed and refused in their box, with their reason', async () => {
+    await type({ dayEndTime: '17:00' });
+    expect(await extend(1)).toBeNull();
+    // The day is longer at once, for the drop to be made again.
+    expect(server.sheet.dayHours).toContainEqual(
+      expect.objectContaining({ dayIndex: 1, end: '20:00' }),
+    );
+    await flush();
+    expect(sheet.config).toMatchObject({
+      dayEndTime: '17:00',
+      dayHours: [{ dayIndex: 1, end: '20:00' }],
+    });
+    expect(sheet.saveError).toContain('Day 1: programme bars (1)');
+    expect(server.sheet.dayHours).toContainEqual(
+      expect.objectContaining({ dayIndex: 1, end: '20:00' }),
+    );
+  });
+
+  it('leaves a number half typed in its box, and does not save it', async () => {
+    await act(async () => void sheet.edit({ ...sheet.config!, dayEndTime: '1' }, false));
+    expect(await extend(1)).toBeNull();
+    await flush();
+    expect(sheet.config!.dayEndTime).toBe('1');
+    expect(server.sheet).toMatchObject({ dayEndTime: '19:00', dayHours: [{ dayIndex: 1 }] });
+  });
+
   it('says why when it was not saved', async () => {
     vi.stubGlobal(
       'fetch',

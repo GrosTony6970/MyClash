@@ -21,6 +21,9 @@ vi.mock('../../../home/_lib/public-event-data', () => ({
   fetchWorkshopBreaks: async () => [],
 }));
 
+const hoursSheet = vi.fn();
+vi.mock('../../_lib/fetch-day-hours', () => ({ fetchDayHours: () => hoursSheet() }));
+
 const { loadWorkshopSchedule } = await import('./workshop-grid-data');
 
 const session = (
@@ -52,7 +55,10 @@ const workshop = (id: string, sessions: ReturnType<typeof session>[]) => ({
   sessions,
 });
 
-beforeEach(() => workshops.mockReset());
+beforeEach(() => {
+  workshops.mockReset();
+  hoursSheet.mockReset().mockResolvedValue(null);
+});
 
 describe('the public Workshop grid, a Workshop with several sessions', () => {
   it('draws each placed session, gives its day a tab, and lists each it cannot place', async () => {
@@ -115,5 +121,54 @@ describe('the public Workshop grid, a Workshop with several sessions', () => {
       ['s-longsword', 0, 'end'],
       ['s-rapier', 1, null],
     ]);
+  });
+});
+
+describe('the hours of each day on the public Workshop grid (ruling 1878)', () => {
+  it('open and close its axis, and a session outside them makes that day longer', async () => {
+    workshops.mockResolvedValue([
+      workshop('longsword', [
+        // 10:00 on Saturday, then 09:00 on Sunday, in Paris.
+        session('s-saturday', '2027-06-05T08:00:00.000Z', 'v-hall'),
+        session('s-sunday', '2027-06-06T07:00:00.000Z', 'v-hall'),
+      ]),
+    ]);
+    hoursSheet.mockResolvedValue({
+      dayStartTime: '10:00',
+      dayEndTime: '18:00',
+      dayHours: [{ dayIndex: 1, end: '12:00' }],
+    });
+
+    const data = await loadWorkshopSchedule('fal', 'https://api.test');
+
+    expect(data.days.map(({ startHour, endSlot }) => [startHour, endSlot])).toEqual([
+      [10, 96],
+      [9, 36],
+    ]);
+    expect(data.blocks.map((b) => [b.sessionId, b.startSlot])).toEqual([
+      ['s-saturday', 0],
+      ['s-sunday', 0],
+    ]);
+  });
+
+  it('are not opened earlier by a session the grid does not draw', async () => {
+    workshops.mockResolvedValue([
+      workshop('longsword', [
+        // 07:00 in Paris, in a room that is not on the grid.
+        session('s-elsewhere', '2027-06-05T05:00:00.000Z', 'v-gone'),
+        session('s-saturday', '2027-06-05T08:00:00.000Z', 'v-hall'),
+      ]),
+    ]);
+    const { days, unplaced } = await loadWorkshopSchedule('fal', 'https://api.test');
+    expect(days[0]!.startHour).toBe(8);
+    expect(unplaced.map((u) => u.key)).toEqual(['s-elsewhere']);
+  });
+
+  it('are 08:00 to 20:00 until they can be read', async () => {
+    workshops.mockResolvedValue([
+      workshop('longsword', [session('s-saturday', '2027-06-05T08:00:00.000Z', 'v-hall')]),
+    ]);
+    const { days } = await loadWorkshopSchedule('fal', 'https://api.test');
+    expect(days).toMatchObject([{ startHour: 8, endSlot: 144 }]);
   });
 });

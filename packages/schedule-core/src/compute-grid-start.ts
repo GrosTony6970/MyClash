@@ -25,9 +25,8 @@ import { DEFAULT_GRID_START_HOUR } from './schedule-grid-geometry';
  * event's timezone by the caller — this module never touches zones, the same
  * split `compute-grid-end.ts` uses for slots.
  *
- * An empty day keeps the default. Anything at or after the default hour keeps
- * the default too, so the common event never shifts. A board whose first hour the
- * organiser picks passes that hour as `latestHour`.
+ * `latestHour` is the hour the day opens (`calendarHours`): an empty day starts there,
+ * and so does one with nothing earlier.
  */
 export function computeGridStartHour(
   startMinutes: readonly number[],

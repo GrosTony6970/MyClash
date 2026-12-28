@@ -3983,7 +3983,6 @@ export const organizer = {
       unplacedSession: 'Session to place: {when}',
       unplacedSessionNoTime: 'Session to place: no time',
       minutesShort: '{min} min',
-      gridWindow: 'Grid window',
       noVenues: 'No workshop-capable venues for this event yet. Add one from the Venues tab.',
       overlapsTitle: '{title} — overlaps another workshop',
       teachesClash: '{name} also teaches {against} at this time',
