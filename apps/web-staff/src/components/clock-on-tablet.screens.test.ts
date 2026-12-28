@@ -237,9 +237,11 @@ describe('"End match" on the tablet', () => {
       'const resultReason = unconfirmed ? ownReason : (match.endReason ?? null);',
     );
     // The headline gets that reason. The review's chart draws the SERVER's rows,
-    // so it keeps the server's reason: with the tablet's it would put the
-    // wiped board on the last hit the server holds.
-    expect(view).toContain('endReason={match.endReason}\n          resultReason={resultReason}');
+    // so it keeps the server's reason, of the round it draws: with the tablet's it
+    // would put the wiped board on the last hit the server holds.
+    expect(view).toContain(
+      'endReason={roundEndReason(match.roundsJson, series.round, match.endReason)}\n          resultReason={resultReason}',
+    );
     // The headline takes the screen's props whole and reads `resultReason`, never `endReason`.
     expect(overlay).toContain('<ResultHeadline {...props} />');
     const headline = overlay.slice(

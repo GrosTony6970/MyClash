@@ -242,6 +242,29 @@ test('a bout answers its row, its two names, and four empty lists', () => {
   assert.equal(answerFor('GET', '/api/v1/matches/bout-1/summary/x', undefined), null);
 });
 
+test('a finished bout of several rounds: the hits of each round add up to its snapshot', () => {
+  const read = (path) => answerFor('GET', `/api/v1/matches/${path}`, undefined).json;
+  for (const [id, rounds] of [
+    ['bout-best-of-3', 3],
+    ['bout-of-duels', 3],
+  ]) {
+    const bout = read(id);
+    assert.equal(bout.status, 'completed');
+    assert.equal(bout.rounds_json.length, rounds);
+    const hits = read(`${id}/exchanges`);
+    for (const { round, redScore, blueScore } of bout.rounds_json) {
+      const of = (side) =>
+        hits.filter((hit) => hit.round_number === round && hit.scoringSide === side).length;
+      assert.deepEqual([of('red'), of('blue')], [redScore, blueScore], `${id}, round ${round}`);
+    }
+    const { red_score: red, blue_score: blue } = bout;
+    const last = bout.rounds_json.at(-1);
+    assert.deepEqual([red, blue], [last.redScore, last.blueScore]);
+  }
+  assert.equal(read('bout-of-duels/team-scorers').duels.length, 3);
+  assert.equal(answerFor('GET', '/api/v1/matches/bout-1/team-scorers', undefined), null);
+});
+
 test('a path the stub does not know has no answer', () => {
   assert.equal(answerFor('GET', '/api/v1/matches/m-1', undefined), null);
   assert.equal(answerFor('GET', '/api/v1/events/some-other-event', undefined), null);

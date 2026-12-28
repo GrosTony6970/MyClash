@@ -54,7 +54,7 @@ import { roundLabel } from '../utils/round-label';
 import { boutIsOver } from '../utils/bout-is-over';
 import { venuesWonInRound } from '../utils/venues-won';
 import { statusLabelKey } from '../utils/status-label';
-import { buildBoutFlow } from '../utils/bout-flow';
+import { buildBoutFlow, roundEndReason } from '../utils/bout-flow';
 import { BoutFlowChart } from './BoutFlowChart';
 import { MatchTimeline } from './MatchTimeline';
 import { TeamChip } from './team-chip';
@@ -921,7 +921,8 @@ function CenterColumn({
         blueSideId: match.blueSideId,
         matchFormat: match.matchFormat ?? DEFAULT_MATCH_FORMAT_CONFIG,
         phaseType: match.phaseType,
-        endReason: match.endReason,
+        // As the board: the open round is wiped by its own end, which the bout may not name.
+        endReason: roundEndReason(match.roundsJson, match.currentRound ?? 1, match.endReason),
         roundsRun,
         currentRound: match.currentRound,
         clockEvents,
@@ -934,6 +935,7 @@ function CenterColumn({
       match.matchFormat,
       match.phaseType,
       match.endReason,
+      match.roundsJson,
       roundsRun,
       match.currentRound,
       clockEvents,

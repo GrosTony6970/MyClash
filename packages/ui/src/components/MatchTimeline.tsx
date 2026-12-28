@@ -71,6 +71,8 @@ export interface MatchTimelineProps {
   highlightNumber?: number | null;
   /** Provide to let rows drive the highlight. Omit for a static list. */
   onHighlightChange?: (n: number | null) => void;
+  /** A click or a tap on a row that has a number, never a mouse that passes over it. */
+  onPick?: (n: number) => void;
   /** Accessible name for the list. */
   ariaLabel?: string;
   /**
@@ -178,6 +180,7 @@ export function MatchTimeline({
   emptyLabel,
   highlightNumber = null,
   onHighlightChange,
+  onPick,
   ariaLabel,
   redColour,
   blueColour,
@@ -262,6 +265,7 @@ export function MatchTimeline({
                   onPointerLeave: () => onHighlightChange(null),
                 }
               : {})}
+            onClick={onPick && numbered ? () => onPick(ev.number!) : undefined}
           >
             {/* Kept empty on a protest, so the time column stays aligned. */}
             <span className={s.num}>{numbered ? `#${ev.number}` : ''}</span>

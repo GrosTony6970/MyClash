@@ -12,8 +12,8 @@
  *
  *   - `reverse_zero_loses` scores DOWN from the point cap (a side hitting 0
  *     loses), so the running total is `pointCap − opponentEarned`.
- *   - A pool bout that reaches the double cap is a DOUBLE LOSS: both scores are
- *     zero, not the points earned.
+ *   - A pool bout that reaches the double cap has its board WIPED, as a loss for
+ *     both or as a draw: the points earned are gone, and what the cards cost stays.
  *   - In a best-of match `matches.red_score` holds the OPEN round only.
  *
  * The order of operations (earn → direction → penalties) is `recomputeMatchScore`'s.
@@ -71,7 +71,7 @@ export interface BoutFlowSeries {
   doubles: number;
   /** The double cap for this phase, when one applies. Drives the doubles chip. */
   maxDoubles: number | null;
-  /** True when the bout ended 0–0 on the double cap. */
+  /** True when the double cap ended the bout as a loss for BOTH. A draw on it is wiped too, and is no loss. */
   doubleLoss: boolean;
   /** The score that ends the bout — drawn as the chart's ceiling. Null in a venues bout: no cap. */
   pointCap: number | null;
@@ -91,7 +91,7 @@ export interface BuildBoutFlowArgs {
   matchFormat: MatchFormatConfig;
   /** The bout's phase: the double cap holds in Pools and Swiss only. Unknown reads as none. */
   phaseType: PhaseType | null | undefined;
-  /** `matches.end_reason` — 'max_doubles' is the double loss. */
+  /** Why the DRAWN round ended: `roundEndReason` in a bout of rounds, `matches.end_reason` in any other. */
   endReason?: string | null;
   /**
    * The bout runs rounds (`runsRounds` of its plan: a best-of above 1, or any series of duels, even
@@ -109,6 +109,7 @@ interface FlowDraft {
   occurredAt: string;
   seq: number;
   kind: 'exchange' | 'penalty';
+  round: number;
   elapsedMs: number | null;
   /** Points EARNED this event, before the direction transform. */
   redEarned: number;
@@ -141,15 +142,16 @@ function exchangeEarnings(e: ExchangeRow): { red: number; blue: number } {
     : { red: defenderPts, blue: strikerPts };
 }
 
-function exchangeDrafts(exchanges: ExchangeRow[], inRound: (r?: number | null) => boolean) {
+function exchangeDrafts(exchanges: ExchangeRow[]) {
   return exchanges
-    .filter((e) => !e.voided && inRound(e.round_number))
+    .filter((e) => !e.voided)
     .map((e): FlowDraft => {
       const earned = exchangeEarnings(e);
       return {
         occurredAt: e.occurredAt,
         seq: e.sequence,
         kind: 'exchange',
+        round: e.round_number ?? 1,
         elapsedMs: e.clockTimeMs ?? null,
         redEarned: earned.red,
         blueEarned: earned.blue,
@@ -162,18 +164,10 @@ function exchangeDrafts(exchanges: ExchangeRow[], inRound: (r?: number | null) =
     });
 }
 
-/**
- * Cards carry no round_number: a card belongs to the bout, and the server adds
- * every non-voided card's delta to the score whatever round it landed in.
- */
-function penaltyDrafts(
-  penalties: Penalty[],
-  redSideId: string | null,
-  blueSideId: string | null,
-  inRound: (round?: number | null) => boolean,
-) {
+/** A card has a round, as a hit has (migration 0191): one written before it counts in round 1. */
+function penaltyDrafts(penalties: Penalty[], redSideId: string | null, blueSideId: string | null) {
   return penalties
-    .filter((p) => !p.voided && inRound(p.round_number))
+    .filter((p) => !p.voided)
     .map((p): FlowDraft => {
       const side = rowSide(p, redSideId, blueSideId);
       const delta = p.score_delta ?? 0;
@@ -181,6 +175,7 @@ function penaltyDrafts(
         occurredAt: p.occurred_at ?? '',
         seq: p.sequence,
         kind: 'penalty',
+        round: p.round_number ?? 1,
         elapsedMs: p.clock_time_ms ?? null,
         redEarned: 0,
         blueEarned: 0,
@@ -193,10 +188,15 @@ function penaltyDrafts(
     });
 }
 
-/** Run the drafts up into scores, applying the direction on the way. */
+/**
+ * Run the drafts up into scores, applying the direction on the way. `wiped`: the double cap took the
+ * hits off the board. It is always reached on the last double, which closes the round, so it is the
+ * final point that drops; the cards still count, as the scorer adds them after the wipe.
+ */
 function accumulate(
   ordered: (FlowDraft & { number: number })[],
   matchFormat: Pick<MatchFormatConfig, 'pointCap' | 'scoringDirection'>,
+  wiped: boolean,
 ): { points: BoutFlowPoint[]; doubles: number } {
   const reverse = matchFormat.scoringDirection === 'reverse_zero_loses';
   const points: BoutFlowPoint[] = [
@@ -224,7 +224,10 @@ function accumulate(
     bluePenalty += row.bluePenalty;
     if (row.isDouble) doubles += 1;
     // Direction first, penalties after — the order `recomputeMatchScore` uses.
-    const directed = applyScoringDirection(matchFormat, redEarned, blueEarned);
+    const directed =
+      wiped && row === ordered.at(-1)
+        ? { redScore: 0, blueScore: 0 }
+        : applyScoringDirection(matchFormat, redEarned, blueEarned);
     points.push({
       number: row.number,
       elapsedMs: row.elapsedMs,
@@ -299,6 +302,23 @@ function resolveAxis(points: BoutFlowPoint[]): 'time' | 'index' {
   return timed ? 'time' : 'index';
 }
 
+/**
+ * Why the round a chart draws ended. Its own closed snapshot (`rounds_json`) says it first: a series ends
+ * with the reason of the last round somebody WON, or with "rounds spent", so a last round that met the
+ * double cap kept its earned points on the chart, beside a board of 0–0. The bout's reason is for a round
+ * with no reason of its own. Not `closedDuelsOf`: this file ships on every page, and that reader does not.
+ */
+export function roundEndReason(
+  roundsJson: unknown,
+  round: number,
+  boutEndReason: string | null | undefined,
+): string | null | undefined {
+  const closed = Array.isArray(roundsJson)
+    ? (roundsJson as (Partial<{ round: number; endReason: string | null }> | null)[])
+    : [];
+  return closed.find((one) => one?.round === round)?.endReason ?? boutEndReason;
+}
+
 export function buildBoutFlow({
   exchanges,
   penalties,
@@ -314,27 +334,17 @@ export function buildBoutFlow({
   const reverse = matchFormat.scoringDirection === 'reverse_zero_loses';
   const cap = matchFormat.pointCap;
   const doubleLoss = endReason === 'max_doubles';
-  // Rounds (a best-of, any series of duels): only the open round, as the server
+  // Rounds (a best-of, any series of duels): only the drawn round, as the server
   // filters. A single round match keeps every row, `round_number` unread.
   //
-  // Penalties go through the SAME filter since migration 0191 gave them a round.
-  // They used not to, so a best-of chart re-applied every card from every round
-  // to the open round and drifted from the score beside it.
-  const inRound = (round?: number | null) => !roundsRun || (round ?? 1) === currentRound;
-
+  // The filter comes AFTER the numbers: the list numbers the whole bout, and a line that
+  // numbered its round from 1 lit another round's hit in it (ruling 1967).
   const ordered = ascendingWithNumbers([
-    ...exchangeDrafts(exchanges, inRound),
-    ...penaltyDrafts(penalties, redSideId, blueSideId, inRound),
-  ]);
-  const { points, doubles } = accumulate(ordered, matchFormat);
-
-  // The double cap zeroes BOTH fighters. The cap is always reached on the last
-  // double, which closes the match, so it is the final point that drops.
-  const last = points[points.length - 1];
-  if (doubleLoss && last && last.kind !== 'origin') {
-    last.red = 0;
-    last.blue = 0;
-  }
+    ...exchangeDrafts(exchanges),
+    ...penaltyDrafts(penalties, redSideId, blueSideId),
+  ]).filter(({ round }) => !roundsRun || round === currentRound);
+  const wiped = doubleLoss || endReason === 'max_doubles_draw';
+  const { points, doubles } = accumulate(ordered, matchFormat, wiped);
 
   const maxDoubles = getEffectiveMaxDoubles({ phaseType: phaseType ?? undefined }, matchFormat);
   return {

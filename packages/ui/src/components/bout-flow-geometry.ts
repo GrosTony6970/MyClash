@@ -115,7 +115,8 @@ export function boutFlowGeometry(
           { x: xOfMs(maxMs), label: timeLabel(maxMs) },
         ]
       : [
-          { x: xOf(points[0]!, 0), label: '1' },
+          // The first number drawn: a round of a series goes on from the one before.
+          { x: xOf(points[0]!, 0), label: String(points[1]?.number ?? 1) },
           { x: xOf(last!, n - 1), label: String(last?.number ?? n) },
         ];
 

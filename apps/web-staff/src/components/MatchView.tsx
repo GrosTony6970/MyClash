@@ -71,7 +71,7 @@ import {
 } from '../lib/bout-rules';
 import { padPointCap, venuesCounterOnPad } from '../lib/venues-pad';
 import { cardCatalogueKey } from '../lib/penalty-catalogue';
-import { sideStyle, useWakeLock } from '@myclash/ui';
+import { roundEndReason, sideStyle, useWakeLock } from '@myclash/ui';
 import { effectiveTimeLimitSeconds, levelChainApplies } from './scoreboard-clock';
 import { pendingLevelStep, type LevelStep } from '@myclash/types';
 import { resumeBlockedByRuleset } from './resume-guard';
@@ -1295,7 +1295,7 @@ export function MatchView({
           rounds={seriesDecided ? series.closed : undefined}
           duels={plan.duels}
           winnerSideId={sideIds.winnerSideId}
-          endReason={match.endReason}
+          endReason={roundEndReason(match.roundsJson, series.round, match.endReason)}
           resultReason={resultReason}
           roundsRun={isBestOf}
           currentRound={series.round}

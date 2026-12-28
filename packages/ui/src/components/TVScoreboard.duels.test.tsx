@@ -269,3 +269,60 @@ describe('a best-of and an individual bout, as before slice 6', () => {
     expect(scores(host)).toEqual(['1', '4']);
   });
 });
+
+/** The board and its line agree at the end (ruling 1967): the double limit wipes the board of a draw too. */
+describe('the chart of a bout that its doubles ended', () => {
+  const double = (round: number): ExchangeRow => ({
+    ...hit('red', 0, round),
+    type: 'double',
+    scoringSide: null,
+    scoreDelta: null,
+  });
+  const ended = (more: Partial<DisplayMatch>) => {
+    live.match = duelBout({
+      status: 'completed',
+      matchFormat: DEFAULT_MATCH_FORMAT_CONFIG,
+      bestOf: 1,
+      currentRound: 1,
+      redScore: 0,
+      blueScore: 0,
+      redRoundWins: 0,
+      blueRoundWins: 0,
+      ...more,
+    });
+    live.clock = { status: 'ended', activeMs: 0, runningFrom: null, events: [] };
+    const host = render();
+    return { board: scores(host), chart: chartScore(host), said: host.textContent };
+  };
+
+  it('as a draw: 0–0 on both, and no "double loss"', () => {
+    live.exchanges = [hit('red', 2, 1), double(1)];
+    const { board, chart, said } = ended({ endReason: 'max_doubles_draw' });
+    expect([board, chart]).toEqual([['0', '0'], '0:0']);
+    expect(said).not.toContain('doubleLoss');
+  });
+
+  it('as a loss for both, and with its result kept: as before', () => {
+    live.exchanges = [hit('red', 2, 1), double(1)];
+    const loss = ended({ endReason: 'max_doubles' });
+    expect(loss.chart).toBe('0:0');
+    expect(loss.said).toContain('scoring.boutFlow.doubleLoss');
+    expect(ended({ endReason: 'max_doubles_result_stands', redScore: 2 }).chart).toBe('2:0');
+  });
+
+  it('in the last round of a best-of alone: the bout says "rounds spent", its round says why', () => {
+    live.exchanges = [hit('red', 3, 1), hit('red', 2, 2), double(2)];
+    const { board, chart } = ended({
+      bestOf: 2,
+      currentRound: 2,
+      redRoundWins: 1,
+      winnerSideId: 'lyon',
+      endReason: 'rounds_spent',
+      roundsJson: [
+        { round: 1, redScore: 3, blueScore: 0, winnerColor: 'red', endReason: 'time_limit' },
+        { round: 2, redScore: 0, blueScore: 0, winnerColor: null, endReason: 'max_doubles_draw' },
+      ],
+    });
+    expect([board, chart]).toEqual([['0', '0'], '0:0']);
+  });
+});

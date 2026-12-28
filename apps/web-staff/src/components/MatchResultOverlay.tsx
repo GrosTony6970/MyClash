@@ -71,7 +71,7 @@ export interface MatchResultOverlayProps {
    * the screen says the server has not confirmed it (operator ruling 11).
    */
   unconfirmed?: boolean;
-  /** Why the bout ended on the SERVER: the review's chart draws the server's rows. */
+  /** Why the round of the review's chart ended (`roundEndReason`), on the SERVER, whose rows it draws. */
   endReason?: string | null;
   /**
    * Why the result above is what it is: the server's reason, or the tablet's

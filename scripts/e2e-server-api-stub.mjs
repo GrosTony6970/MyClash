@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { bracketOf, SEMI_FINALS } from './e2e-server-api-stub-bracket.mjs';
 import { headToHeadAnswer } from './e2e-server-api-stub-head-to-head.mjs';
 import { leagueAnswer } from './e2e-server-api-stub-league.mjs';
+import { REPLAY_BOUTS } from './e2e-server-api-stub-replay.mjs';
 import { RANKED_POOL, standingsAnswer } from './e2e-server-api-stub-standings.mjs';
 import { teamAnswer } from './e2e-server-api-stub-team.mjs';
 
@@ -199,6 +200,7 @@ const BOUTS = {
   'bout-nameless': { names: ['', ''] },
   'bout-hidden': { names: ['Jean Dupont', 'Paul Martin'], hiddenFromPublic: true },
   'bout-in-play': { names: ['Ada Lovelace', 'Mary Somerville'], inPlay: true },
+  ...REPLAY_BOUTS,
 };
 
 const IN_PLAY = {
@@ -224,6 +226,7 @@ function boutRow(id) {
     winner_registration_id: 'r-red',
     end_reason: 'first_to_points',
     ...(BOUTS[id].inPlay ? IN_PLAY : {}),
+    ...BOUTS[id].row,
     ...(BOUTS[id].hiddenFromPublic ? { hiddenFromPublic: true } : {}),
   };
 }
@@ -241,6 +244,7 @@ function boutSummary(id) {
     bestOf: 1,
     matchFormat: null,
     scoringConfig: null,
+    ...BOUTS[id].summary,
   };
 }
 
@@ -253,7 +257,9 @@ function boutAnswer([id, read, ...more]) {
   if (read === undefined) return ok(boutRow(id));
   if (read === 'summary') return ok(boutSummary(id));
   if (read === 'head-to-head') return ok(headToHeadAnswer(id));
-  return ['exchanges', 'penalties', 'protests', 'lineups'].includes(read) ? ok([]) : null;
+  if (read === 'exchanges') return ok(BOUTS[id].exchanges ?? []);
+  if (read === 'team-scorers' && BOUTS[id].scorers) return ok(BOUTS[id].scorers);
+  return ['penalties', 'protests', 'lineups'].includes(read) ? ok([]) : null;
 }
 
 /** The one line of the fighter directory: it opens the profile below. */

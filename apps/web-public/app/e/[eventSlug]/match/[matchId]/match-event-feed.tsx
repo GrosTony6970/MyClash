@@ -1,7 +1,7 @@
 'use client';
 
-import { useMemo, useState } from 'react';
-import { BoutFlowChart, MatchTimeline, buildBoutFlow, buildUnifiedTimeline } from '@myclash/ui';
+import { useMemo } from 'react';
+import { BoutFlowChart, MatchTimeline, buildUnifiedTimeline } from '@myclash/ui';
 import { DEFAULT_MATCH_FORMAT_CONFIG, DEFAULT_SCORING_CONFIG, runsRounds } from '@myclash/types';
 import { inTheirPlace } from '@myclash/types/corrected-hits';
 import { useI18n } from '@myclash/next-i18n/client';
@@ -13,6 +13,8 @@ import {
   type MatchRow,
   type MatchSummary,
 } from './match-row';
+import { RoundChoice } from './round-choice';
+import { useBoutLine } from './use-bout-line';
 
 /** The bout's momentum chart and its history, under the scoreboard of the public match page. */
 export function MatchEventFeed({
@@ -36,7 +38,6 @@ export function MatchEventFeed({
   armed: boolean;
 }) {
   const { t } = useI18n();
-  const [highlight, setHighlight] = useState<number | null>(null);
   // The tournament's own config now reaches this page (via /summary), so the
   // timeline paints the operator's side colours like every other surface.
   const config = summary.scoringConfig ?? DEFAULT_SCORING_CONFIG;
@@ -77,22 +78,19 @@ export function MatchEventFeed({
 
   // The same rows read as momentum. No pause markers: they need the clock
   // endpoint, which this page does not fetch (and which is not yet @Public).
-  const flow = useMemo(
-    () =>
-      buildBoutFlow({
-        exchanges: placed,
-        penalties,
-        redSideId: match.redSideId,
-        blueSideId: match.blueSideId,
-        matchFormat: summary.matchFormat ?? DEFAULT_MATCH_FORMAT_CONFIG,
-        phaseType: summary.phaseType,
-        endReason: match.endReason,
-        // The page's one plan: a bout of one duel runs its duels as rounds too (call 30).
-        roundsRun: runsRounds(summaryPlanOf(summary)),
-        currentRound: match.currentRound,
-      }),
+  const rows = useMemo(
+    () => ({
+      ...match,
+      exchanges: placed,
+      penalties,
+      matchFormat: summary.matchFormat ?? DEFAULT_MATCH_FORMAT_CONFIG,
+      phaseType: summary.phaseType,
+      // The page's one plan: a bout of one duel runs its duels as rounds too (call 30).
+      roundsRun: runsRounds(summaryPlanOf(summary)),
+    }),
     [placed, penalties, match, summary],
   );
+  const shown = useBoutLine(rows, match.status === 'completed');
 
   // Exchange-scoped ON PURPOSE: the string says "voided exchanges", so folding
   // voided cards into the same number would misreport them as exchanges.
@@ -101,8 +99,9 @@ export function MatchEventFeed({
 
   return (
     <div className="mt-4">
+      <RoundChoice {...shown} summary={summary} />
       <BoutFlowChart
-        series={flow}
+        series={shown.line}
         config={config}
         redName={redName}
         blueName={blueName}
@@ -110,8 +109,8 @@ export function MatchEventFeed({
         blueColour={summary.blueColour}
         surface="light"
         scale="page"
-        highlightNumber={highlight}
-        onHighlightChange={setHighlight}
+        highlightNumber={shown.highlight}
+        onHighlightChange={shown.setHighlight}
         t={t}
         className="mb-4"
       />
@@ -125,8 +124,9 @@ export function MatchEventFeed({
         scale="page"
         emptyLabel={t('scoring.liveMatch.noExchanges')}
         ariaLabel={header}
-        highlightNumber={highlight}
-        onHighlightChange={setHighlight}
+        highlightNumber={shown.highlight}
+        onHighlightChange={shown.setHighlight}
+        onPick={shown.pick}
         redColour={summary.redColour}
         blueColour={summary.blueColour}
         t={t}
