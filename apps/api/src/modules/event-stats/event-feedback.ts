@@ -16,12 +16,13 @@
  *
  * What this protects is WHO answered, as the form promises, not the ratings
  * themselves: a comment shows its rating, and a role where everybody gave the
- * same rating shows that rating.
+ * same rating shows that rating. But not under the threshold: the page says
+ * there are too few answers to show a rating, so an anonymous comment has none.
  */
 
 export type RespondentRole = 'fighter' | 'referee' | 'instructor' | 'attendee';
 
-/** Below this many anonymous responses, a line of the breakdown would name its author. */
+/** Below this many anonymous responses, a line or the headline would give its author's rating. */
 export const MIN_SEGMENT_SIZE = 3;
 
 export interface FeedbackRow {
@@ -40,7 +41,8 @@ export interface RoleSegment {
 }
 
 export interface FeedbackComment {
-  rating: number;
+  /** null: anonymous, and too few anonymous answers to show a rating. */
+  rating: number | null;
   comment: string;
   /** null for an anonymous response. Never a placeholder id. */
   attributedTo: string | null;
@@ -48,7 +50,8 @@ export interface FeedbackComment {
 
 export interface FeedbackSummary {
   totalResponses: number;
-  averageRating: number;
+  /** null: too few anonymous answers, and the average would give a rating away. */
+  averageRating: number | null;
   segments: RoleSegment[];
   comments: FeedbackComment[];
 }
@@ -91,7 +94,7 @@ function breakDownByRole(rows: FeedbackRow[]): RoleSegment[] {
   }
 
   const segments = shown.map(([role, group]) => toSegment(role, group));
-  // Still exposed: fewer than three anonymous answers in all. The headline says all there is.
+  // Still exposed: fewer than three anonymous answers in all. The headline gives no average either.
   if (pooled.length > 0 && !exposesSomeone(pooled)) segments.push(toSegment('other', pooled));
   return segments;
 }
@@ -100,7 +103,7 @@ export function summariseFeedback(rows: FeedbackRow[]): FeedbackSummary {
   const comments: FeedbackComment[] = rows
     .filter((row): row is FeedbackRow & { comment: string } => Boolean(row.comment?.trim()))
     .map((row) => ({
-      rating: row.rating,
+      rating: !row.isAttributed && exposesSomeone(rows) ? null : row.rating,
       comment: row.comment.trim(),
       // The flag decides, never the presence of a name: a name that leaked into
       // the row by any other route must still not be shown.
@@ -109,7 +112,7 @@ export function summariseFeedback(rows: FeedbackRow[]): FeedbackSummary {
 
   return {
     totalResponses: rows.length,
-    averageRating: average(rows.map((row) => row.rating)),
+    averageRating: exposesSomeone(rows) ? null : average(rows.map((row) => row.rating)),
     segments: breakDownByRole(rows),
     comments,
   };

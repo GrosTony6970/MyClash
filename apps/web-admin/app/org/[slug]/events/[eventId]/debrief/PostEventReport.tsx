@@ -23,9 +23,10 @@ interface Report {
 
 interface FeedbackSummary {
   totalResponses: number;
-  averageRating: number;
+  /** null: too few anonymous answers, and the average would give a rating away. */
+  averageRating: number | null;
   segments: Array<{ role: string; responses: number; averageRating: number }>;
-  comments: Array<{ rating: number; comment: string; attributedTo: string | null }>;
+  comments: Array<{ rating: number | null; comment: string; attributedTo: string | null }>;
 }
 
 function useReport(eventId: string): { report: Report | null; loading: boolean } {
@@ -87,6 +88,15 @@ function useFeedback(eventId: string): FeedbackSummary | null {
   return summary;
 }
 
+/** The average, or why there is none. */
+function FeedbackHeadline({ summary }: { summary: FeedbackSummary }) {
+  const { t } = useI18n();
+  const { averageRating: average, totalResponses: count } = summary;
+  return average === null
+    ? t('organizer.debrief.feedback.headlineTooFew', { count })
+    : t('organizer.debrief.feedback.headline', { average, count });
+}
+
 /**
  * What people said. Names appear only where the author ticked the box that told
  * them the organiser would see it; everything else is unattributed. The
@@ -112,10 +122,7 @@ function FeedbackPanel({ summary }: { summary: FeedbackSummary }) {
           {t('organizer.debrief.feedback.title')}
         </h2>
         <span className="text-sm font-semibold text-foreground">
-          {t('organizer.debrief.feedback.headline', {
-            average: summary.averageRating,
-            count: summary.totalResponses,
-          })}
+          <FeedbackHeadline summary={summary} />
         </span>
       </div>
       <ul className="mt-2 space-y-1">
@@ -133,7 +140,7 @@ function FeedbackPanel({ summary }: { summary: FeedbackSummary }) {
               <span className="font-semibold">
                 {entry.attributedTo ?? t('organizer.debrief.feedback.anonymous')}
               </span>{' '}
-              ({entry.rating}) — {entry.comment}
+              {entry.rating !== null && `(${entry.rating}) `}— {entry.comment}
             </li>
           ))}
         </ul>

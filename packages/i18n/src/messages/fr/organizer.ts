@@ -945,6 +945,7 @@ export const organizer = {
       title: 'Ce que les gens ont dit',
       empty: "Personne n'a encore répondu.",
       headline: '{average} sur 5 · réponses : {count}',
+      headlineTooFew: 'Trop peu de réponses anonymes pour afficher une note · réponses : {count}',
       anonymous: 'Anonyme',
       roles: {
         fighter: 'Combattants',

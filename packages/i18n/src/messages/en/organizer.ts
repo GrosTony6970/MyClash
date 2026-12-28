@@ -944,6 +944,7 @@ export const organizer = {
       title: 'What people said',
       empty: 'Nobody has answered yet.',
       headline: '{average} out of 5 · responses: {count}',
+      headlineTooFew: 'Too few anonymous answers to show a rating · responses: {count}',
       anonymous: 'Anonymous',
       roles: {
         fighter: 'Fighters',

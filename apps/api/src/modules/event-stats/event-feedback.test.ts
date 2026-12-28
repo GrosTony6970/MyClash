@@ -129,12 +129,31 @@ describe('summariseFeedback', () => {
     expect(summary.averageRating).toBe(4.2);
   });
 
+  it.each([
+    ['one anonymous answer', [row({ rating: 1 })]],
+    ['two anonymous answers', rows(2, { rating: 1 })],
+    ['one, beside signed ones', [row({ rating: 1 }), ...rows(5, { isAttributed: true })]],
+  ])('gives no average for %s: it would give their rating away', (_, answers) => {
+    const summary = summariseFeedback(answers);
+    expect(summary.averageRating).toBeNull();
+    // How many answered is still said, so the page can say why there is no rating.
+    expect(summary.totalResponses).toBe(answers.length);
+  });
+
+  it.each([
+    ['three anonymous answers', rows(3, { rating: 2 })],
+    ['one signed answer: its author chose to be named', [row({ rating: 2, isAttributed: true })]],
+  ])('gives the average of %s', (_, answers) => {
+    expect(summariseFeedback(answers).averageRating).toBe(2);
+  });
+
   it('leaves a comment unattributed unless the respondent opted in', () => {
     const summary = summariseFeedback([
       row({ comment: 'Ran late all day', isAttributed: false, respondentName: 'Jean Dupont' }),
     ]);
     expect(summary.comments).toEqual([
-      { rating: 4, comment: 'Ran late all day', attributedTo: null },
+      // The only anonymous answer: its rating is held back too.
+      { rating: null, comment: 'Ran late all day', attributedTo: null },
     ]);
   });
 
@@ -156,5 +175,25 @@ describe('summariseFeedback', () => {
 
   it('drops whitespace-only comments rather than rendering empty quotes', () => {
     expect(summariseFeedback([row({ comment: '   ' })]).comments).toEqual([]);
+  });
+});
+
+describe('the rating beside a comment', () => {
+  const comment = 'Ran late all day';
+  it('is left out while too few answered without signing: the headline shows none either', () => {
+    const { averageRating, comments } = summariseFeedback([
+      row({ comment, isAttributed: false }),
+      row({ comment: 'Great pistes', isAttributed: true, respondentName: 'Jean Dupont' }),
+    ]);
+    expect(averageRating).toBeNull();
+    // The signed one chose to be named, rating included.
+    expect(comments.map(({ rating }) => rating)).toEqual([null, 4]);
+  });
+
+  it('is shown from three anonymous answers on', () => {
+    const { comments } = summariseFeedback(
+      [1, 2, 3].map(() => row({ comment, isAttributed: false })),
+    );
+    expect(comments.map(({ rating }) => rating)).toEqual([4, 4, 4]);
   });
 });
