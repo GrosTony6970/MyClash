@@ -99,6 +99,18 @@ describe('the Teams entry of the organiser sidebar', () => {
     expect(at('/org/club/events/ev1/live')).toBeLessThan(at('/org/club/venues'));
   });
 
+  it('offers the other Events as links, so a page with unsaved settings can ask first', async () => {
+    await openShell(false);
+    const picker = [...container!.querySelectorAll('button')].find((b) =>
+      b.textContent?.includes('Open 2026'),
+    );
+    await act(async () => picker!.click());
+    const menu = container!.querySelector('[role="menu"]')!;
+    expect([...menu.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toContain(
+      '/org/club/events/ev1',
+    );
+  });
+
   it('is not there for an Event without one', async () => {
     const hrefs = await openShell(false);
     expect(hrefs).not.toContain(TEAMS);
