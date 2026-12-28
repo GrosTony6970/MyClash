@@ -4,8 +4,10 @@ import { useCallback, useEffect, useState } from 'react';
 import * as Sentry from '@sentry/nextjs';
 import type { RecapAnswer } from '@myclash/types/recap';
 import { initialsOf } from '@myclash/ui/name-size';
-import type { CardFace } from '@/lib/recap/card-face';
-import { makePictures } from '@/lib/recap/card-picture';
+import type { CardFace } from '@/lib/picture/card-face';
+import { makePictures } from '@/lib/picture/card-picture';
+
+const nameOf = (at: number) => `myclash-recap-${at + 1}.png`;
 
 type Person = Extract<RecapAnswer, { ready: true }>['person'];
 
@@ -28,7 +30,8 @@ export function usePictures(faces: CardFace[], person: Person) {
     const leaving = new AbortController();
     const { signal } = leaving;
     let urls: string[] = [];
-    makePictures(faces, photoUrl, initialsOf(givenName, familyName), signal)
+    const portrait = { photoUrl, initials: initialsOf(givenName, familyName) };
+    makePictures({ faces, nameOf, portrait }, signal)
       .then((made) => {
         // Left between the last file and this answer: nobody would give the memory back.
         if (signal.aborted) return;

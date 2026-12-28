@@ -3,7 +3,7 @@ import { bytesOnScreen, CARDS, drawn, openRecap, pictures, recapOf } from './rec
 
 /**
  * The pictures of the recap as a real browser draws them, with the real fonts and tokens of the page (rulings 1903,
- * 1905). Where each text stands is held by `lib/recap/draw-card.test.ts`, whose canvas is a double.
+ * 1905). Where each text stands is held by `lib/picture/draw-card.test.ts`, whose canvas is a double.
  */
 
 /** The colour of a token at the root of the page, where the accent is red, and not in the personal space. */

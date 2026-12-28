@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { makePictures } from './card-picture';
-import { bestWin, EVERY_CARD, facesIn, recapOf } from './recap.fixtures';
+import { bestWin, EVERY_CARD, facesIn, recapOf } from '../recap/recap.fixtures';
 
 const reported = vi.hoisted(() => vi.fn());
 vi.mock('@sentry/nextjs', () => ({ captureException: reported }));
@@ -98,7 +98,14 @@ afterEach(() => {
 });
 
 const make = (photoUrl: string | null = null, signal = new AbortController().signal) =>
-  makePictures(FACES, photoUrl, 'LF', signal);
+  makePictures(
+    {
+      faces: FACES,
+      nameOf: (at) => `lea-${at + 1}.png`,
+      portrait: { photoUrl, initials: 'LF' },
+    },
+    signal,
+  );
 const wordsDrawn = () => drawn.map(({ text }) => text);
 
 describe('the pictures of a recap', () => {
@@ -106,9 +113,9 @@ describe('the pictures of a recap', () => {
     const outcome = await make();
     if (!('files' in outcome)) throw new Error('no files');
     expect(outcome.files.map(({ name, type }) => [name, type])).toEqual([
-      ['myclash-recap-1.png', 'image/png'],
-      ['myclash-recap-2.png', 'image/png'],
-      ['myclash-recap-3.png', 'image/png'],
+      ['lea-1.png', 'image/png'],
+      ['lea-2.png', 'image/png'],
+      ['lea-3.png', 'image/png'],
     ]);
     expect(sizes).toEqual(['1080x1350', '1080x1350', '1080x1350']);
     expect(wordsDrawn()).toContain('Léa Fontaine');

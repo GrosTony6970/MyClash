@@ -1,5 +1,5 @@
 /**
- * One card of a recap on a canvas of 1080 × 1350: the approved look, "the poster" (rulings 1903, 1920). One flat
+ * One card on a canvas of 1080 × 1350: the approved look, "the poster" (rulings 1903, 1920). One flat
  * colour, and a number that fills it. The sizes are the mockup's: 1% of the card's width is 10.8 pixels here.
  *
  * A card is built from its foot up, so that the number takes the room that the words leave. It knows no React and

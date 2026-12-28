@@ -1,23 +1,15 @@
 /**
  * The faces of a recap: the cover, made here, and a face for each card of the server's answer (rulings 1900 to 1926).
- * `drawCard` places the words of a face, and a screen reader gets the same ones in `alt`. Pure.
+ * Pure.
  */
 import type { Locale } from '@myclash/i18n/runtime';
 import { formatLongDateRange } from '@myclash/time';
 import type { RecapAnswer, RecapCard } from '@myclash/types/recap';
 import type { Translator } from '@myclash/ui';
-import { crewPlaceOf, draftOf, joined, type CardWords, type Draft, type Words } from './card-words';
+import { faceOf, type CardFace } from '../picture/card-face';
+import { crewPlaceOf, draftOf, joined, type Words } from './card-words';
 
 export { ordinalOf } from './card-words';
-
-export interface CardFace extends CardWords {
-  ground: 'red' | 'paper' | 'ink' | 'gold';
-  foot: { left: string[]; right: string };
-  /** The cover alone. */
-  portrait: boolean;
-  /** Every word of the card, in reading order. */
-  alt: string;
-}
 
 type ReadyRecap = Extract<RecapAnswer, { ready: true }>;
 
@@ -30,24 +22,6 @@ function groundOf(card: RecapCard, at: number): CardFace['ground'] {
   const place = card.kind === 'places' ? card.best.place : null;
   if (place !== null && place <= LAST_MEDAL) return 'gold';
   return GROUNDS[at % GROUNDS.length] ?? 'red';
-}
-
-function faceOf(
-  { saidRows, ...draft }: Draft,
-  rest: Pick<CardFace, 'ground' | 'foot' | 'portrait'>,
-): CardFace {
-  const words = { big: '', suffix: '', detail: '', rows: [], line: null, ...draft };
-  const said = [
-    ...words.kicker.split('\n'),
-    [words.big + words.suffix, words.sentence].filter(Boolean).join(' '),
-    words.detail,
-    ...(saidRows ?? words.rows.map(({ left, right }) => [left, right].filter(Boolean).join(', '))),
-    rest.foot.left.join(', '),
-    rest.foot.right,
-  ];
-  // A sentence that has its full stop gets no second one.
-  const alt = said.filter(Boolean).map((part) => part.replace(/\.$/, ''));
-  return { ...words, ...rest, alt: alt.join('. ') };
 }
 
 const CREW_BOUTS = {

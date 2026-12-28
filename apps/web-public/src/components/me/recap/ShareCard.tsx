@@ -8,7 +8,7 @@ import {
   canSharePicture,
   sharePicture,
   type SharePictureOutcome,
-} from '@/lib/recap/share-picture';
+} from '@/lib/picture/share-picture';
 import { useSharePress } from '@/lib/use-share-press';
 
 /** A failure stays longer: it must be read. A share and a closed window say nothing. */

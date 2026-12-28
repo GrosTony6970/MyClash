@@ -3,7 +3,7 @@ import type { RecapCard } from '@myclash/types/recap';
 import type { CardFace } from './card-face';
 import type { PlacedText } from './card-pen';
 import { drawCard, type CardInks } from './draw-card';
-import { bestWin, EVERY_CARD, faceOf, facesIn, place, recapOf } from './recap.fixtures';
+import { bestWin, EVERY_CARD, faceOf, facesIn, place, recapOf } from '../recap/recap.fixtures';
 
 const INKS: CardInks = {
   accent: 'the accent',

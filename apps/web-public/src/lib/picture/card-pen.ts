@@ -1,5 +1,5 @@
 /**
- * The pen of the recap's cards: a text fitted in its type and written on the canvas. Which types there are, and where
+ * The pen of a card: a text fitted in its type and written on the canvas. Which types there are, and where
  * each text stands, is `draw-card.ts`'s.
  */
 import { fitWhole, type FittedText, type WidthOf } from './text-box';

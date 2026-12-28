@@ -10909,7 +10909,7 @@ When a person's part of an Event is over, their personal space shows a recap of 
 phone draws each card as a picture, and the person can share it. On the morning after a standard Event one message says that
 the recap is ready. Rulings 1900 to 1941; design: `docs/superpowers/archive/specs/2026-12-28-my-event-recap-design.md`. Code:
 `apps/api/src/modules/recap`, `apps/api/src/workers/recap-ready.worker.ts`, `packages/types/src/recap.ts`, and in
-`apps/web-public` the folders `src/lib/recap` and `src/components/me/recap`. Migration `0361`. It is not the recap of a
+`apps/web-public` the folders `src/lib/recap`, `src/lib/picture` and `src/components/me/recap`. Migration `0361`. It is not the recap of a
 Tournament that the AI writes (§26): no AI has a part in it.
 
 ### 30.1 What counts, and when it is over
@@ -11047,17 +11047,18 @@ screen (§29.3) read these copies; the profile, the Leagues and the statistics a
 
 ### 30.6 The picture
 
-The phone draws it (ruling 1905): no server work, no library, no public address. Six files of `apps/web-public/src/lib/recap`, in the
-order in which they work:
+The phone draws it (ruling 1905): no server work, no library, no public address. The words of a recap are
+made in `apps/web-public/src/lib/recap`; the tools that draw any card are in `src/lib/picture`. In the order in which they work:
 
-| File              | Job                                                                              |
-| ----------------- | -------------------------------------------------------------------------------- |
-| `card-words.ts`   | Values to words, for each kind of card                                           |
-| `card-face.ts`    | The cover, the ground of each card, its foot, and an `alt` that holds every word |
-| `text-box.ts`     | A text in its box: it shrinks, then takes two lines, then ends with "…"          |
-| `card-pen.ts`     | One text in its type, written on the canvas                                      |
-| `draw-card.ts`    | One card on a canvas of 1080 × 1350, from its foot up. No React, no network      |
-| `card-picture.ts` | The fonts, the photo, the canvas; one PNG file for each card                     |
+| File                      | Job                                                                         |
+| ------------------------- | --------------------------------------------------------------------------- |
+| `recap/card-words.ts`     | Values to words, for each kind of card                                      |
+| `recap/card-face.ts`      | The cover, the ground of each card, its foot                                |
+| `picture/card-face.ts`    | What any card says, and an `alt` that holds every word                      |
+| `picture/text-box.ts`     | A text in its box: it shrinks, then takes two lines, then ends with "…"     |
+| `picture/card-pen.ts`     | One text in its type, written on the canvas                                 |
+| `picture/draw-card.ts`    | One card on a canvas of 1080 × 1350, from its foot up. No React, no network |
+| `picture/card-picture.ts` | The fonts, the photo, the canvas; one PNG file for each card                |
 
 - **The grounds** are red, red, paper, ink, red, and a medal is gold (`DESIGN.md`, "Do's and Don'ts"). The colours are the tokens of the
   root of the page, not those of the personal space, whose accent is blue.

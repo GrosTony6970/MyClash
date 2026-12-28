@@ -1,5 +1,5 @@
 /**
- * The faces of a recap as files, made on the phone (ruling 1905): what stands on the page is what is sent. The inks and
+ * Cards as files, made on the phone (ruling 1905): what stands on the page is what is sent. The inks and
  * the fonts are the tokens of the root of the page, not those of the personal space, whose accent is blue.
  *
  * A picture drawn before its fonts are there comes out in another face, and nothing says so afterwards. So the fonts
@@ -10,6 +10,14 @@ import type { CardFace } from './card-face';
 import { CARD_HEIGHT, CARD_WIDTH, drawCard, GROUND_INKS, type CardInks } from './draw-card';
 
 export type PictureOutcome = { files: File[] } | { failed: 'fonts' | 'canvas' };
+
+export interface PictureOrder {
+  faces: CardFace[];
+  /** The name of the file of each face, by its place. */
+  nameOf: (at: number) => string;
+  /** For a face that has one: the photo's address, and the initials that stand there without it. */
+  portrait?: { photoUrl: string | null; initials: string };
+}
 
 /** For all the fonts together, and for the photo. */
 const LONGEST_WAIT_MS = 5_000;
@@ -41,7 +49,7 @@ const inksOfPage = (): CardInks => ({
 /** What stands in a card's place before its picture is there. */
 export const groundColourOf = ({ ground }: CardFace) => inksOfPage()[GROUND_INKS[ground].fill];
 
-const nameOf = (family: string) => family.trim().replace(/^["']|["']$/g, '');
+const plain = (family: string) => family.trim().replace(/^["']|["']$/g, '');
 
 /**
  * The families of a font token that the page brings itself. The others are left out: a phone's own serif (Georgia)
@@ -49,10 +57,10 @@ const nameOf = (family: string) => family.trim().replace(/^["']|["']$/g, '');
  * there before the real one.
  */
 function familiesOf(token: string): string[] {
-  const brought = new Set([...document.fonts].map(({ family }) => nameOf(family)));
+  const brought = new Set([...document.fonts].map(({ family }) => plain(family)));
   return tokenOf(token)
     .split(',')
-    .map(nameOf)
+    .map(plain)
     .filter((family) => brought.has(family) && !family.endsWith('Fallback'))
     .map((family) => `"${family}"`);
 }
@@ -110,7 +118,7 @@ async function drawPicture(
 
 /** Null when the phone gave a card no picture. A fault of the drawing is reported. */
 async function drawFaces(
-  faces: CardFace[],
+  { faces, nameOf }: PictureOrder,
   photo: HTMLImageElement | null,
   drawing: Drawing,
   signal: AbortSignal,
@@ -125,7 +133,7 @@ async function drawFaces(
     );
     signal.throwIfAborted();
     if (!picture) return null;
-    files.push(new File([picture], `myclash-recap-${at + 1}.png`, { type: 'image/png' }));
+    files.push(new File([picture], nameOf(at), { type: 'image/png' }));
   }
   return files;
 }
@@ -135,15 +143,14 @@ async function drawFaces(
  * When `signal` is aborted no file is made, and the promise rejects with the signal's reason.
  */
 export async function makePictures(
-  faces: CardFace[],
-  photoUrl: string | null,
-  initials: string,
+  order: PictureOrder,
   signal: AbortSignal,
 ): Promise<PictureOutcome> {
+  const { photoUrl, initials } = order.portrait ?? { photoUrl: null, initials: '' };
   // An old browser that cannot say which fonts it has.
   if (!document.fonts) return { failed: 'fonts' };
   const [display, body] = [familiesOf('--font-display'), familiesOf('--font-body')];
-  const words = [...faces.map(({ alt }) => alt), initials].join(' ');
+  const words = [...order.faces.map(({ alt }) => alt), initials].join(' ');
   // Asked for beside the fonts, and waited for after them: a font that is refused is said at once.
   const portrait = photoUrl ? inTime(loadPhoto(photoUrl)) : null;
   const loaded = await inTime(Promise.all([loadFonts(display, words), loadFonts(body, words)]));
@@ -158,6 +165,6 @@ export async function makePictures(
     display: [...display, ...body, ...phone].join(', '),
     body: [...body, ...display, ...phone].join(', '),
   };
-  const files = await drawFaces(faces, photo, { inks: inksOfPage(), fonts, initials }, signal);
+  const files = await drawFaces(order, photo, { inks: inksOfPage(), fonts, initials }, signal);
   return files ? { files } : { failed: 'canvas' };
 }

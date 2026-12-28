@@ -2,24 +2,16 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import type { CardFace } from '@/lib/recap/card-face';
-import type { PictureOutcome } from '@/lib/recap/card-picture';
+import type { CardFace } from '@/lib/picture/card-face';
+import type { PictureOrder, PictureOutcome } from '@/lib/picture/card-picture';
 import { usePictures } from './use-pictures';
 
 /** What the page holds of the pictures, and what it gives back when it is left. Their drawing is `card-picture.test.ts`. */
 
 const drawing = vi.hoisted(() => ({
-  makePictures:
-    vi.fn<
-      (
-        faces: unknown,
-        photo: string | null,
-        initials: string,
-        signal: AbortSignal,
-      ) => Promise<PictureOutcome>
-    >(),
+  makePictures: vi.fn<(order: PictureOrder, signal: AbortSignal) => Promise<PictureOutcome>>(),
 }));
-vi.mock('@/lib/recap/card-picture', () => drawing);
+vi.mock('@/lib/picture/card-picture', () => drawing);
 const reported = vi.hoisted(() => vi.fn());
 vi.mock('@sentry/nextjs', () => ({ captureException: reported }));
 
@@ -61,7 +53,9 @@ afterEach(() => act(() => root.unmount()));
 it('are drawn with the photo and the initials of the person, and have an address each', async () => {
   draw();
   expect(seen.pictures).toBeNull();
-  expect(drawing.makePictures.mock.calls[0]!.slice(0, 3)).toEqual([FACES, '/lea.jpg', 'LF']);
+  const [{ faces, portrait, nameOf }] = drawing.makePictures.mock.calls[0]!;
+  expect([faces, portrait]).toEqual([FACES, { photoUrl: '/lea.jpg', initials: 'LF' }]);
+  expect([nameOf(0), nameOf(1)]).toEqual(['myclash-recap-1.png', 'myclash-recap-2.png']);
   await act(async () => answer({ files: FILES }));
   expect(seen.pictures).toEqual({ files: FILES, urls: ['blob:1.png', 'blob:2.png'] });
   expect(givenBack).not.toHaveBeenCalled();
@@ -71,7 +65,7 @@ it('stop, and give each address back, when the page is left', async () => {
   draw();
   await act(async () => answer({ files: FILES }));
   act(() => root.render(null));
-  expect(drawing.makePictures.mock.calls[0]![3].aborted).toBe(true);
+  expect(drawing.makePictures.mock.calls[0]![1].aborted).toBe(true);
   expect(givenBack.mock.calls).toEqual([['blob:1.png'], ['blob:2.png']]);
 });
 
@@ -105,7 +99,7 @@ it('are a failure, and reported, when the drawing breaks', async () => {
 
 it('are no failure when the page is left', async () => {
   drawing.makePictures.mockImplementation(
-    (...[, , , signal]) =>
+    (_order, signal) =>
       new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason))),
   );
   draw();

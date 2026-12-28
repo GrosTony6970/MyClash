@@ -7,7 +7,7 @@ import { ShareCard } from './ShareCard';
 /** Which card a press sends: the one in view when the finger came down, and never one of an earlier press. */
 
 const share = vi.hoisted(() => vi.fn(async (_file: File) => 'shared' as const));
-vi.mock('@/lib/recap/share-picture', () => ({
+vi.mock('@/lib/picture/share-picture', () => ({
   browserDoors: () => ({}),
   canSharePicture: () => true,
   sharePicture: share,

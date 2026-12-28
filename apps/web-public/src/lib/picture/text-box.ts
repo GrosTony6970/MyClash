@@ -1,5 +1,5 @@
 /**
- * A text in its box, for every text on a card of the recap: it shrinks to a smallest size, then breaks in two lines,
+ * A text in its box, for every text on a card: it shrinks to a smallest size, then breaks in two lines,
  * then ends with "…". It never leaves its box. Where the box stands is the drawing's: it knows only once the text is
  * fitted. Pure: how wide a text is comes from the caller (a canvas, or a test).
  */

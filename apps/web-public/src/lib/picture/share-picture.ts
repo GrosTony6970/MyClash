@@ -1,5 +1,5 @@
 /**
- * What a press under a card of the recap does (rulings 1905, 1908, 1919): the phone's own share window with the
+ * What a press that shares a picture does (rulings 1905, 1908, 1919): the phone's own share window with the
  * picture alone in it, or the picture saved where the browser cannot share a file. `share-link.ts` sends an address.
  */
 import { saveFile } from '../save-file';

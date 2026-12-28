@@ -1,4 +1,4 @@
-// A recap of the "Open des Deux Rives" as the server answers it, for the tests of `lib/recap`. Invented people.
+// A recap of the "Open des Deux Rives" as the server answers it, for the tests of `lib/recap` and `lib/picture`. Invented people.
 import { messages } from '@myclash/i18n';
 import { messages as publicMessages } from '@myclash/i18n/public';
 import { createTranslator, type Locale } from '@myclash/i18n/runtime';
@@ -10,7 +10,8 @@ import type {
   RecapScoreLine,
   RecapStage,
 } from '@myclash/types/recap';
-import { facesOf, type CardFace } from './card-face';
+import type { CardFace } from '../picture/card-face';
+import { facesOf } from './card-face';
 
 export type ReadyRecap = Extract<RecapAnswer, { ready: true }>;
 export type CardOf<Kind extends RecapCard['kind']> = Extract<RecapCard, { kind: Kind }>;

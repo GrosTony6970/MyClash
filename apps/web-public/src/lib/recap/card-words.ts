@@ -1,6 +1,6 @@
 /**
  * What each kind of card says, in the reader's language (rulings 1900 to 1926): the server's values in, words out.
- * Pure. `card-face.ts` adds what every card has: its ground, its foot, its `alt`.
+ * Pure. `card-face.ts` adds what every card has: its ground and its foot.
  *
  * A card says only what its value holds: a number that is not known, or a 0 that can mean "not read", is left out.
  */
@@ -8,33 +8,9 @@ import type { Locale } from '@myclash/i18n/runtime';
 import { formatDate, formatDateTime, formatMinuteSpan } from '@myclash/time';
 import type { RecapCard, RecapPlace, RecapScoreLine, RecapStage } from '@myclash/types/recap';
 import { buildBoutFlow, roundLabel, type Translator } from '@myclash/ui';
+import type { CardWords, Draft } from '../picture/card-face';
 
 type CardOf<Kind extends RecapCard['kind']> = Extract<RecapCard, { kind: Kind }>;
-
-/** The words of one card, and the line of its score. */
-export interface CardWords {
-  /** The small line at the top; on the cover two, the Event and its dates, with a line break between them. */
-  kicker: string;
-  /** "12", "7–2", "5 h 10"; '' on the cover, and on a places card with no place. */
-  big: string;
-  /** "th", "e", "re"; '' otherwise. */
-  suffix: string;
-  /** "of 42 Fighters"; on the cover the name. */
-  sentence: string;
-  /** '' when there is none. */
-  detail: string;
-  /** Four at most. */
-  rows: { left: string; right: string }[];
-  /** The score after each event, from the start; null when there is none to draw. */
-  line: { hers: number[]; other: number[] } | null;
-}
-
-/** What a kind of card has to say: the parts it leaves out are empty. */
-export type Draft = Pick<CardWords, 'kicker' | 'sentence'> &
-  Partial<CardWords> & {
-    /** What a screen reader says in place of the rows, when the card has no room for all of them. */
-    saidRows?: string[];
-  };
 
 export interface Words {
   /** The words of `recap`. */
