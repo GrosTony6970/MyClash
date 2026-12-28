@@ -98,7 +98,7 @@ export function MatchEventFeed({
     }),
     [placed, penalties, match, summary],
   );
-  const { shown, contentKey, onShow } = replay;
+  const { shown, quiet, contentKey, onShow } = replay;
   const controls = useRef<ReplayControls>(null);
   const line = useBoutLine(rows, match.status === 'completed', shown, (at) =>
     controls.current?.jumpTo(at),
@@ -131,7 +131,7 @@ export function MatchEventFeed({
         onHighlightChange={line.setHighlight}
         onPick={line.pick}
         drawnUpTo={shown?.number}
-        quiet={shown?.playing}
+        quiet={quiet}
         t={t}
         className={contentKey === null ? 'mb-4' : `mb-4 ${STILL}`}
       />

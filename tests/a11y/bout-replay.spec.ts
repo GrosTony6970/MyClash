@@ -14,61 +14,17 @@ import {
 } from './helpers';
 import { recordMotion } from './motion-recorder';
 import { PUBLIC } from './public-pages-stub';
-
-const PHONE = { width: 390, height: 844 };
-const BEAT = 800;
-
-const play = (page: Page) => page.getByRole('button', { name: 'Play', exact: true });
-const pause = (page: Page) => page.getByRole('button', { name: 'Pause', exact: true });
-const line = (page: Page) => page.getByRole('img', { name: /^Running score of/u });
-const hit = (page: Page, number: number) => page.locator(`li[data-event-number="${number}"]`);
-
-async function openBout(page: Page, id: string) {
-  await stubPublicApi(page);
-  await page.goto(`${PUBLIC}/e/test-event/match/${id}`);
-  await waitForPageMain(page);
-  await expect(play(page)).toBeVisible();
-}
-
-/** On a clock that the story moves: `beats` makes the replay go on. */
-async function openOnClock(page: Page, id: string) {
-  await page.clock.install({ time: new Date('2026-12-28T10:00:00Z') });
-  await openBout(page, id);
-  await page.clock.pauseAt(new Date('2026-12-28T11:00:00Z'));
-}
-/** One at a time: React draws each step, and only then is the next timer set. */
-async function beats(page: Page, count: number) {
-  for (let left = count; left > 0; left -= 1) {
-    await page.clock.runFor(Math.min(left, 1) * BEAT);
-    await page.evaluate(async () => {
-      for (const _ of [1, 2, 3])
-        await new Promise((done) => {
-          const { port1, port2 } = new MessageChannel();
-          port1.onmessage = done;
-          port2.postMessage(0);
-        });
-    });
-  }
-}
-
-/** The board, the line's own score, the hit that is lit, and what the button says: one read. */
-const picture = (page: Page) =>
-  page.evaluate(() => {
-    const svg = document.querySelector('main svg[role="img"]');
-    const numerals = [...document.querySelectorAll('main .motion-numeral')];
-    return {
-      board: numerals.map((one) => one.textContent).join('–'),
-      line: svg?.previousElementSibling?.lastElementChild?.textContent?.replace(':', '–'),
-      lit: Number(
-        document
-          .querySelector('li[data-event-number].bg-background')
-          ?.getAttribute('data-event-number') ?? 0,
-      ),
-      button: [...document.querySelectorAll('main button')]
-        .map((one) => one.textContent)
-        .find((word) => word === 'Play' || word === 'Pause'),
-    };
-  });
+import {
+  beats,
+  hit,
+  line,
+  openBout,
+  openOnClock,
+  pause,
+  PHONE,
+  picture,
+  play,
+} from './bout-replay-page';
 
 /** What every paint of the page held, from now on, and where its parts stood. */
 interface Paint {
@@ -79,6 +35,8 @@ interface Paint {
   counter: string | null;
   /** The top of the board, the line, the button and the list; the page's height and its scroll. */
   places: number[];
+  /** The chosen round's button is whole inside its strip. */
+  chosenInView: boolean;
   /** The names of the shared movements that play. */
   moves: string[];
   at: number;
@@ -88,6 +46,12 @@ const watchPaints = (page: Page) =>
     const main = document.querySelector('main')!;
     const top = (one: Element | null | undefined) =>
       Math.round(one ? one.getBoundingClientRect().top + scrollY : -1);
+    const inView = (tab: Element | null) => {
+      if (!tab) return true;
+      const own = tab.getBoundingClientRect();
+      const box = tab.parentElement!.getBoundingClientRect();
+      return own.left >= box.left - 1 && own.right <= box.right + 1;
+    };
     const paints: Paint[] = [];
     (window as unknown as { __paints: Paint[] }).__paints = paints;
     const write = () => {
@@ -108,6 +72,7 @@ const watchPaints = (page: Page) =>
           document.documentElement.scrollHeight,
           Math.round(scrollY),
         ],
+        chosenInView: inView(main.querySelector('[role="tab"][aria-selected="true"]')),
         moves: document
           .getAnimations()
           .map((one) => (one as CSSAnimation).animationName)
@@ -177,14 +142,8 @@ test('a series of ten duels plays in 15 seconds: the chosen duel stays in view, 
   await page.setViewportSize(PHONE);
   await openBout(page, 'bout-of-ten-duels');
   const strip = page.getByRole('tablist', { name: 'Duels' });
-  /** Is the chosen button whole inside its track? */
-  const inView = () =>
-    strip.evaluate((track) => {
-      const own = track.querySelector('[aria-selected="true"]')!.getBoundingClientRect();
-      const box = track.getBoundingClientRect();
-      return own.left >= box.left - 1 && own.right <= box.right + 1;
-    });
-  expect(await inView()).toBe(true);
+  // The last duel is chosen, at the far end of the strip.
+  await expect(strip.getByRole('tab', { selected: true })).toBeInViewport({ ratio: 0.95 });
   for (const tab of await strip.getByRole('tab').all()) {
     const box = (await tab.boundingBox())!;
     expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
@@ -192,14 +151,8 @@ test('a series of ten duels plays in 15 seconds: the chosen duel stays in view, 
   await play(page).scrollIntoViewIfNeeded();
   await watchPaints(page);
   await play(page).click();
-  for (const round of ['3', '6', '9', 'Extra duel']) {
-    await expect(strip.getByRole('tab', { name: round, exact: true })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    );
-    expect(await inView()).toBe(true);
-  }
-  await expect(play(page)).toBeVisible({ timeout: 10_000 });
+  await expect(pause(page)).toBeVisible();
+  await expect(play(page)).toBeVisible({ timeout: 20_000 });
 
   const paints = await paintsOf(page);
   expect(paints.at(-1)!.at - paints[0]!.at).toBeLessThan(16_000);
@@ -208,6 +161,7 @@ test('a series of ten duels plays in 15 seconds: the chosen duel stays in view, 
     ...['1', '2', '3', '4', '5', '6', '7', '8', '9', '10'],
     'Extra duel',
   ]);
+  expect(paints.filter(({ chosenInView }) => !chosenInView)).toEqual([]);
   const counters = inTurn(paints.map(({ counter }) => counter));
   expect(counters[0]).toBe('Duel 1 of 10 · 0–0');
   // The last rest is the result as the page prints it, with no pill.

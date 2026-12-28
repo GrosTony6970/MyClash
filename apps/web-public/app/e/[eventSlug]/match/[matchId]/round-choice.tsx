@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import { SegmentedTabs } from '@myclash/ui';
 import { useI18n } from '@myclash/next-i18n/client';
 import type { FoughtRound } from '@/lib/replay/bout-rounds';
@@ -13,10 +13,10 @@ const FINGER = '[&>button]:min-h-11 [&>button]:min-w-11 [&>button]:shrink-0 [&>b
 const INK =
   '[--color-accent-foreground:var(--color-background)] [--color-accent:var(--color-foreground)]';
 
-/** Brings the chosen button to the middle of its track. The track alone moves, never the page. */
+/** Brings the chosen button to the middle of its track, before the paint. The track alone moves, never the page. */
 function useChosenInView(chosen: number | undefined) {
   const strip = useRef<HTMLDivElement>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const track = strip.current?.querySelector('[role="tablist"]');
     const tab = track?.querySelector('[aria-selected="true"]');
     if (!track || !tab) return;

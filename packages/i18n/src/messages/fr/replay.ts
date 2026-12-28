@@ -5,6 +5,7 @@ import type { replay as enReplay } from '../en/replay.js';
 export const replay = {
   play: 'Lecture',
   pause: 'Pause',
+  backToResult: 'Revenir au résultat',
   ended: 'Fin de la relecture : {red} {redScore}, {blue} {blueScore}',
   endedInRounds: 'Fin de la relecture : {red} {redScore}, {blue} {blueScore} en manches',
   endedInDuels: 'Fin de la relecture : {red} {redScore}, {blue} {blueScore} en duels',

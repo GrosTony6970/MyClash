@@ -7,6 +7,8 @@ import type { MessageTree } from '../../message-tree.js';
 export const replay = {
   play: 'Play',
   pause: 'Pause',
+  /** While a replay stands still: the board has a score of the past. */
+  backToResult: 'Back to the result',
   /** For a screen reader, once, when the page stands on its result again. */
   ended: 'End of the replay: {red} {redScore}, {blue} {blueScore}',
   endedInRounds: 'End of the replay: {red} {redScore}, {blue} {blueScore} in rounds',

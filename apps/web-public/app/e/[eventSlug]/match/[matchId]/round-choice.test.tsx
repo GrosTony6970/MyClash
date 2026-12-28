@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { act } from 'react';
+import { act, useLayoutEffect, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_MATCH_FORMAT_CONFIG } from '@myclash/types';
 import { I18nProvider } from '../../../../../src/i18n/I18nProvider';
 import { MatchEventFeed } from './match-event-feed';
@@ -92,21 +92,31 @@ afterEach(() => {
   host.remove();
 });
 
+/** Where the strip of the buttons stands before the browser paints for the first time. */
+let scrolledTo: number | undefined;
+function BeforePaint({ children }: { children: ReactNode }) {
+  useLayoutEffect(() => {
+    scrolledTo = document.querySelector('[role="tablist"]')?.scrollLeft;
+  });
+  return children;
+}
 const show = (row: object = {}, summary = SUMMARY, exchanges = HITS) =>
   act(async () =>
     root.render(
       <I18nProvider locale="en">
-        <MatchEventFeed
-          exchanges={exchanges}
-          penalties={[]}
-          protests={[]}
-          match={mapMatchRow({ ...ROW, ...row })}
-          summary={summary}
-          redName="Léa Fontaine"
-          blueName="Marc Petit"
-          armed
-          replay={{ shown: null, contentKey: null, onShow: () => undefined }}
-        />
+        <BeforePaint>
+          <MatchEventFeed
+            exchanges={exchanges}
+            penalties={[]}
+            protests={[]}
+            match={mapMatchRow({ ...ROW, ...row })}
+            summary={summary}
+            redName="Léa Fontaine"
+            blueName="Marc Petit"
+            armed
+            replay={{ shown: null, quiet: false, contentKey: null, onShow: () => undefined }}
+          />
+        </BeforePaint>
       </I18nProvider>,
     ),
   );
@@ -157,6 +167,18 @@ describe('the line of a finished best of 3', () => {
     await click(buttons()[1]!);
     expect([chosen(), lit()]).toEqual(['2', []]);
     expect(host.querySelectorAll('li[data-event-number]')).toHaveLength(5);
+  });
+
+  it('has its button in view before the first paint, in a strip that is wider than the phone', async () => {
+    // Three buttons of 200 px in a strip of 300.
+    const place = vi.spyOn(Element.prototype, 'getBoundingClientRect');
+    place.mockImplementation(function (this: Element) {
+      if (this.getAttribute('role') !== 'tab') return new DOMRect(0, 0, 300, 44);
+      return new DOMRect(200 * (Number(this.textContent) - 1), 0, 200, 44);
+    });
+    await show();
+    place.mockRestore();
+    expect(scrolledTo).toBe(350);
   });
 
   it('a click on a hit of the list chooses its round; a mouse that passes over it does not', async () => {

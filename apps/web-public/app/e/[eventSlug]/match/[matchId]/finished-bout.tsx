@@ -1,6 +1,6 @@
 'use client';
 
-import { useImperativeHandle, useMemo, useState, type Ref } from 'react';
+import { useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
 import { replay as en } from '@myclash/i18n/messages/en/replay';
 import { replay as fr } from '@myclash/i18n/messages/fr/replay';
 import { createTranslator } from '@myclash/i18n/runtime';
@@ -57,10 +57,11 @@ export function FinishedBout({
   );
   // The bout whose replay has just ended: its result is said once, and never that of a corrected one.
   const [ended, setEnded] = useState<string | null>(null);
-  const { playing, play, pause, jumpTo } = useReplay(steps, contentKey, (shown) => {
+  const replay = useReplay(steps, contentKey, (shown) => {
     setEnded(shown ? null : contentKey);
     onShow(shown);
   });
+  const { jumpTo } = replay;
   useImperativeHandle(controls, () => ({ jumpTo }));
 
   const line = empty && <EmptyRound say={say} duel={summaryPlanOf(summary).duels} />;
@@ -68,21 +69,50 @@ export function FinishedBout({
   return (
     <>
       {line}
-      <div className="mb-4 flex flex-wrap gap-3">
-        <Button
-          type="button"
-          onClick={playing ? pause : play}
-          leftIcon={<Mark playing={playing} />}
-          // One width for its two words: what stands beside it does not move.
-          className="min-h-11 min-w-32"
-        >
-          {say(playing ? 'replay.pause' : 'replay.play')}
-        </Button>
-        <span role="status" className="sr-only">
-          {ended === contentKey && resultWords(say, match, summary, redName, blueName)}
-        </span>
-      </div>
+      <ReplayButtons replay={replay} say={say} />
+      <span role="status" className="sr-only">
+        {ended === contentKey && resultWords(say, match, summary, redName, blueName)}
+      </span>
     </>
+  );
+}
+
+/**
+ * Play, and the way back to the result: there while a replay stands still, when the board holds a score of the
+ * past over the winner's name.
+ *
+ * Nothing moves when it comes or goes: its place is kept, the last of the row. `invisible` takes it away from the
+ * keyboard and from a screen reader too. A button between the two sends it to a line of its own on a phone.
+ */
+function ReplayButtons({ replay, say }: { replay: Replay; say: Translator }) {
+  const { playing, step, play, pause, reset } = replay;
+  const first = useRef<HTMLButtonElement>(null);
+  const goBack = () => {
+    reset();
+    // This button goes away, and the keyboard must not be lost with it.
+    first.current?.focus({ preventScroll: true });
+  };
+  return (
+    <div className="mb-4 flex flex-wrap gap-3">
+      <Button
+        ref={first}
+        type="button"
+        onClick={playing ? pause : play}
+        leftIcon={<Mark playing={playing} />}
+        // One width for its two words: what stands beside it does not move.
+        className="min-h-11 min-w-28"
+      >
+        {say(playing ? 'replay.pause' : 'replay.play')}
+      </Button>
+      <Button
+        type="button"
+        variant="outline"
+        onClick={goBack}
+        className={step && !playing ? 'min-h-11' : 'invisible min-h-11'}
+      >
+        {say('replay.backToResult')}
+      </Button>
+    </div>
   );
 }
 

@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useDeferredValue, useMemo, useState } from 'react';
 import { boutKeyOf } from '@/lib/replay/bout-key';
 import { isPublicResult } from '@/lib/replay/bout-rounds';
 import type { Shown } from '@/lib/replay/use-replay';
@@ -16,6 +16,11 @@ import {
 export interface PageReplay {
   /** The step to draw, or null for the bout's own result. */
   shown: Shown | null;
+  /**
+   * The sentence under the line is not said aloud: while it plays, and in the paint that brings the result
+   * back, whose words are said by the late part.
+   */
+  quiet: boolean;
   /** What the bout is (`boutKeyOf`); null when it has no replay: it is not over, or not public. */
   contentKey: string | null;
   onShow: (shown: Shown | null) => void;
@@ -45,8 +50,12 @@ export function useShownStep(
   const [played, setPlayed] = useState<{ contentKey: string | null; shown: Shown } | null>(null);
   const stale = played !== null && played.contentKey !== contentKey;
   if (stale) setPlayed(null);
+  const shown = stale ? null : (played?.shown ?? null);
+  // One paint behind: a replay that is over is still here in the paint that ends it.
+  const before = useDeferredValue(shown);
   return {
-    shown: stale ? null : (played?.shown ?? null),
+    shown,
+    quiet: shown ? shown.playing : before !== null,
     contentKey,
     onShow: (shown) => setPlayed(shown && { contentKey, shown }),
   };

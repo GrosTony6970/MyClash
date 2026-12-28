@@ -73,7 +73,10 @@ export interface BoutFlowChartProps {
   onHighlightChange?: (n: number | null) => void;
   /** Beside `onHighlightChange`: a finger that comes down on the line, or a key, never a mouse that passes. */
   onPick?: (n: number) => void;
-  /** A replay: what comes after this hit is drawn faint, on the axes of the whole round. */
+  /**
+   * A replay: what comes after this hit is drawn faint, on the axes of the whole round. But for the clock's pauses
+   * (`series.pauses`), which stay in full ink: the page that plays has none.
+   */
   drawnUpTo?: number | null;
   /** A replay: the sentence under the line is not said aloud at each hit. */
   quiet?: boolean;

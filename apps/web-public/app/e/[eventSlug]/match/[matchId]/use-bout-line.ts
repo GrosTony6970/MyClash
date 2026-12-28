@@ -16,7 +16,7 @@ import type { Shown } from '@/lib/replay/use-replay';
  *
  * A replay (`shown`) says the round and the hit while it is there, playing or paused, and a mouse that
  * passes lights nothing. A press goes to its clock (`jumpTo`). What was chosen and lit before it comes back
- * at its end.
+ * at its end, but for a hit that the mouse has left since.
  */
 export function useBoutLine(
   rows: BoutRows,
@@ -56,7 +56,7 @@ export function useBoutLine(
     choose,
     highlight: shown ? shown.number : highlight,
     setHighlight: (number: number | null) => {
-      if (!shown) setHighlight(number);
+      if (!shown || number === null) setHighlight(number);
     },
     /** Absent on a bout of one line that does not play: a click on its list does nothing, as before. */
     pick: shown || rounds.length > 1 ? pick : undefined,
