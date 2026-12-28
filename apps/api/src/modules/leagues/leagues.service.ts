@@ -305,9 +305,14 @@ export class LeaguesService {
     return data;
   }
 
-  async listManageable(userId: string) {
-    // Every tier of the platform team: the console's list is a read, and each write asks its own bar.
-    if (await hasPlatformTier(this.supabase, userId, 'platform_viewer')) {
+  /**
+   * The Leagues this account manages. `console`: the platform console's list, a read every tier of the
+   * platform team has; the personal page lists all of them to those who can manage all of them.
+   */
+  async listManageable(userId: string, { console = false } = {}) {
+    if (
+      await hasPlatformTier(this.supabase, userId, console ? 'platform_viewer' : 'platform_admin')
+    ) {
       const { data, error } = await this.supabase.service
         .from('leagues')
         .select('*')
@@ -2010,7 +2015,10 @@ export class LeaguesService {
     // tie-breaker key on which they differ from the fighter directly above them
     // in the same ranking group. Read-time derivation over the already-sorted
     // rows — no migration; every value it needs is on the row already.
-    const tieBreakers = normalizeScoringConfig(league['scoring_config']).tieBreakers;
+    // By the order that ranked them: the scoring system's own comes before the League's stored one.
+    const { tieBreakers } = await this.scoring.resolveConfig(
+      normalizeScoringConfig(league['scoring_config']),
+    );
     const linked = await withFighterSlugs({ supabase: this.supabase }, (data ?? []) as Row[]);
     const rows = attachDecidingTiebreaks(linked, tieBreakers);
 

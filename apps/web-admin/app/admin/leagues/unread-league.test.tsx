@@ -51,7 +51,7 @@ const TOURNAMENTS = '/api/v1/events/ev1/tournaments';
 const EVENTS = { '/api/v1/events?status=all': [{ id: 'ev1', name: 'Spring Cup', slug: 'cup' }] };
 const READS = {
   ...EVENTS,
-  '/api/v1/admin/leagues': [LEAGUE],
+  '/api/v1/admin/leagues?scope=platform': [LEAGUE],
   '/api/v1/admin/league-scoring-systems': [],
   '/api/v1/admin/organizations?excludePlatform=true': [
     { id: 'o2', name: 'Paris HEMA', slug: 'paris' },

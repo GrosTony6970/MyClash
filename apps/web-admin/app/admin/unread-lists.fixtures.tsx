@@ -123,7 +123,7 @@ export const SCREENS: Screen[] = [
   {
     name: 'the Leagues',
     page: <LeaguesPage />,
-    read: '/api/v1/admin/leagues',
+    read: '/api/v1/admin/leagues?scope=platform',
     full: [LEAGUE],
     none: [],
     row: 'North League',
@@ -132,7 +132,7 @@ export const SCREENS: Screen[] = [
   {
     name: 'the Leagues, on the ranking tab',
     page: <LeaguesPage />,
-    read: '/api/v1/admin/leagues',
+    read: '/api/v1/admin/leagues?scope=platform',
     full: [LEAGUE],
     none: [],
     row: 'North League',

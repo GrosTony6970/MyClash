@@ -64,7 +64,11 @@ export class TournamentCompletionService {
    */
   async announce(tournamentId: string): Promise<void> {
     const waits = await this.placesWait(tournamentId);
-    if (waits === null) return this.notificationEvents.resultsPublished(tournamentId);
+    if (waits === null) {
+      // Held back by an earlier end of this Tournament: told now, a later correction tells no more.
+      if (await this.isWithheld(tournamentId)) await this.withhold(tournamentId, false);
+      return this.notificationEvents.resultsPublished(tournamentId);
+    }
     await this.withhold(tournamentId, true);
     this.notificationEvents.finalPlacesWait(tournamentId, waits);
   }

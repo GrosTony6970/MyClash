@@ -9,7 +9,8 @@ import { BackLink } from './BackLink';
 
 export interface RouteErrorProps {
   error: Error & { digest?: string };
-  reset: () => void;
+  /** Asks the server for the page again, then draws it. `reset` alone drew the same failed answer. */
+  retry: () => void;
 }
 
 /**
@@ -21,7 +22,7 @@ export interface RouteErrorProps {
  * It offers the retry AND a way home: when the second try fails too, "Try
  * again" alone was a dead end (quick win F14).
  */
-export function RouteErrorCard({ error, reset }: RouteErrorProps) {
+export function RouteErrorCard({ error, retry }: RouteErrorProps) {
   const { t } = useI18n();
   const { eventSlug } = useParams<{ eventSlug?: string }>();
   const path = usePathname();
@@ -39,7 +40,7 @@ export function RouteErrorCard({ error, reset }: RouteErrorProps) {
         <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
           <button
             type="button"
-            onClick={reset}
+            onClick={retry}
             className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-foreground hover:bg-accent-hover"
           >
             {t('offline.tryAgain')}

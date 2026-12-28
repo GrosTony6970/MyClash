@@ -49,6 +49,14 @@ describe('titleBout', () => {
     expect(champion(slots)).toBe('ana');
   });
 
+  it('is the grand final when a Fighter put in the place of the unbeaten one wins it', () => {
+    // Ana won the winners' final and went home hurt: the organiser put Eve in her place.
+    const slots = [...upTo('ana').slice(0, -1), mk(GRAND_FINAL, 1, 'eve', 5, 'ben', 3)];
+    const withReset = [...slots, reset('scheduled', { red: null, blue: null })];
+    expect(roundOf(withReset)).toBe(GRAND_FINAL);
+    expect(champion(withReset)).toBe('eve');
+  });
+
   it('is the grand final with the option off, whoever won it', () => {
     expect(roundOf(upTo('ben'))).toBe(GRAND_FINAL);
     expect(champion(upTo('ben'))).toBe('ben');

@@ -17,6 +17,7 @@ import {
   useSortableList,
   useToast,
   type SortableHeaderProps,
+  nameActionClass,
 } from '@myclash/ui';
 
 import type { LeagueRankingDimensions } from '@myclash/types';
@@ -91,7 +92,8 @@ export default function AdminLeaguesPage() {
   const [refreshKey, setRefreshKey] = useState(0);
 
   const fetchLeagues = useCallback(
-    (signal?: AbortSignal) => apiRequest<League[]>(apiUrl, '/api/v1/admin/leagues', { signal }),
+    (signal?: AbortSignal) =>
+      apiRequest<League[]>(apiUrl, '/api/v1/admin/leagues?scope=platform', { signal }),
     [],
   );
 
@@ -468,7 +470,9 @@ export default function AdminLeaguesPage() {
                 </DataTableCell>
                 <DataTableCell>
                   <p className="flex items-center gap-2 font-medium text-foreground">
-                    {league.name}
+                    <Link href={`/admin/leagues/${league.id}/edit`} className={nameActionClass}>
+                      {league.name}
+                    </Link>
                     {league.finalized_at && (
                       <span className="inline-flex items-center rounded-full bg-accent/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-accent">
                         {t('admin.adminLeagues.finalizedBadge')}

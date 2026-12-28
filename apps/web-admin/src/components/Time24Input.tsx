@@ -56,7 +56,8 @@ export function Time24Input({ value, onChange, disabled, id, className, ...aria 
     <>
       <input
         type="text"
-        maxLength={5}
+        // "14 h 30" whole: cut at five it read as 14:00.
+        maxLength={8}
         placeholder="HH:MM"
         aria-invalid={refused !== null}
         aria-describedby={refused === null ? undefined : messageId}

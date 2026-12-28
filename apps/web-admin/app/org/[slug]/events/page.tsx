@@ -445,7 +445,7 @@ export default function OrgEventsListPage() {
         eventKind: form.eventKind,
       };
       if (logoRemove && !logoPendingFile) patchBody['logoUrl'] = null;
-      const r = await apiRequest(apiUrl, `/api/v1/events/${editing.id}`, {
+      const r = await apiRequest<OrgEvent>(apiUrl, `/api/v1/events/${editing.id}`, {
         method: 'PATCH',
         body: patchBody,
       });
@@ -466,7 +466,10 @@ export default function OrgEventsListPage() {
           { method: 'PUT', body: { venueIds: eventVenueIds } },
         );
         if (!venuesRes.ok) {
-          // The rest is saved: the window stays open on the one part that is not.
+          // The rest is saved: the window stays open on the one part that is not. The list shows it,
+          // or a second Edit would start from the old values and save them back.
+          const saved = r.data;
+          setEvents((list) => list.map((e) => (e.id === saved.id ? { ...e, ...saved } : e)));
           const reason = failureMessage(venuesRes, t, '');
           setError([t('organizer.events.venuesNotSaved'), reason].filter(Boolean).join(' '));
           return;

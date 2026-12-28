@@ -12,6 +12,7 @@ import 'reflect-metadata';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as HiddenEntrants from '../../common/auth/hidden-entrants';
 import { mockSupabase, selectsFor } from '../../common/testing/supabase-chain';
+import { LeagueScoringService } from './league-scoring.service';
 import { LeaguesController } from './leagues.controller';
 import { LeaguesService } from './leagues.service';
 
@@ -75,7 +76,7 @@ function build() {
     platform_roles: { rows: [{ user_id: 'u-padmin', role: 'platform_admin' }] },
   });
   const supabase = { service: db.service };
-  const service = new LeaguesService(supabase as never, {} as never, {} as never);
+  const service = new LeaguesService(supabase as never, {} as never, new LeagueScoringService());
   return { db, supabase, service, controller: new LeaguesController(service, supabase as never) };
 }
 

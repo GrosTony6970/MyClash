@@ -14,12 +14,6 @@ type TitleSlot = Pick<
   'round' | 'position' | 'status' | 'redSideId' | 'blueSideId' | 'winnerSideId'
 >;
 
-/** The side key of a bout's winner; null while it has none. */
-function winnerIdOf(slot: TitleSlot | null): string | null {
-  const side = slot && resolveMatchWinner(slot);
-  return side === 'red' ? slot!.redSideId : side === 'blue' ? slot!.blueSideId : null;
-}
-
 /** Null while the title is not decided by one bout: nothing fought yet, or a reset owed. */
 export function titleBout<S extends TitleSlot>(
   slots: readonly S[],
@@ -31,9 +25,8 @@ export function titleBout<S extends TitleSlot>(
   const grandFinalRound = wbRounds + (shape.lbRounds ?? 0) + 1;
   const [grandFinal, reset] = [at(grandFinalRound), at(grandFinalRound + 1)];
   if (reset?.status === 'completed') return reset;
-  // Who came through the winners' side won its final. Unknown, the grand final stands as it is.
-  const unbeaten = winnerIdOf(at(wbRounds));
-  const winner = winnerIdOf(grandFinal);
-  const owed = reset !== null && winner !== null && unbeaten !== null && winner !== unbeaten;
+  // The winners' side is the slot's side A (red), as for the server (`grandFinalEndsBracket`). Not "who
+  // won the winners' final": an organiser may have put somebody else in that place since.
+  const owed = reset !== null && grandFinal !== null && resolveMatchWinner(grandFinal) === 'blue';
   return owed ? null : grandFinal;
 }

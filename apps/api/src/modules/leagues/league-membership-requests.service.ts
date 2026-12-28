@@ -235,9 +235,12 @@ export class LeagueMembershipRequestsService {
       .from('league_membership_requests')
       .update({ status: 'withdrawn', updated_at: now })
       .eq('id', requestId)
+      // A reviewer may answer it between the read above and here.
+      .eq('status', 'requested')
       .select('*')
-      .single();
+      .maybeSingle();
     if (error) throw databaseFailed('the write of league_membership_requests', error);
+    if (!data) throw new ConflictException('This request was already reviewed.');
 
     await this.writeAuditLog(userId, 'league.membership_request.withdrawn', requestId, {
       leagueId: existing.league_id,

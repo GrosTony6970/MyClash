@@ -23,7 +23,7 @@
 import { useI18n } from '@myclash/next-i18n/client';
 import { apiRequest, failureMessage } from '@myclash/api-client';
 import { ReadFailed } from '@/components/ReadFailed';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, useRef } from 'react';
 import { Modal, SkillBadge, useToast } from '@myclash/ui';
 
 const PHASE_TYPES = ['pool', 'swiss', 'bracket', 'finals'] as const;
@@ -120,8 +120,13 @@ export function StaffingTab({ eventId, apiUrl, skills, isReadOnly }: Props) {
       : `/api/v1/tournaments/${selectedTournamentId}/slot-config`;
 
   // Load slot config whenever the target changes (tournament or event default).
+  // Every reader calls it (the effect, a save, a reset, Retry): a new read ends the one before, whose
+  // answer would fill the form with the crews of another Tournament.
+  const lastRead = useRef<AbortController | null>(null);
   const loadConfig = useCallback(() => {
+    lastRead.current?.abort();
     const controller = new AbortController();
+    lastRead.current = controller;
     setLoading(true);
     void apiRequest<ResolvedConfigResponse>(apiUrl, slotConfigPath, {
       signal: controller.signal,

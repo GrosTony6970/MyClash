@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   buildClearCookieOptions,
   buildCorsOrigins,
@@ -20,10 +20,14 @@ describe('HTTP security configuration', () => {
   });
 
   it('lets a page on localhost in for development alone', () => {
-    const local = (domain: string) =>
-      buildCorsOrigins(domain).filter((origin) => origin.startsWith('http://localhost'));
-    expect(local('myclash.fr')).toEqual([]);
-    expect(local('myclash.localhost')).toHaveLength(3);
+    const local = () =>
+      buildCorsOrigins('myclash.fr').filter((origin) => origin.startsWith('http://localhost'));
+    vi.stubEnv('NODE_ENV', 'production');
+    expect(local()).toEqual([]);
+    // The `.env` of the setup guide holds a sample domain, and `pnpm dev` serves localhost.
+    vi.stubEnv('NODE_ENV', 'development');
+    expect(local()).toHaveLength(3);
+    vi.unstubAllEnvs();
   });
 
   it('uses secure httpOnly sameSite=lax session cookies in production', () => {

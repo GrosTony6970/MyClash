@@ -51,7 +51,8 @@ describe('the three error pages are one card', () => {
     const card = readFileSync(join(__dirname, '..', 'components', 'RouteErrorCard.tsx'), 'utf8');
     expect(card).toContain('const home = errorHome(eventSlug, path);');
     expect(card).toContain('<BackLink href={home.href} label={t(home.labelKey)} />');
-    expect(card).toContain('onClick={reset}');
+    // `retry` asks the server again; `reset` alone drew the same failed answer.
+    expect(card).toContain('onClick={retry}');
     expect(card.match(/Sentry\.captureException\(error\)/g)).toHaveLength(1);
   });
 });

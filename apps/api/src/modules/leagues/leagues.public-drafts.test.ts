@@ -14,6 +14,7 @@ import 'reflect-metadata';
 import { HttpException } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
 import { mockSupabase, selectsFor } from '../../common/testing/supabase-chain';
+import { LeagueScoringService } from './league-scoring.service';
 import { LeaguesController } from './leagues.controller';
 import { LeaguesService } from './leagues.service';
 
@@ -82,7 +83,7 @@ function build(links: Link[], linksRead?: { data: null; error: { message: string
     platform_roles: { rows: [{ user_id: 'u-padmin', role: 'platform_admin' }] },
   });
   const supabase = { service: db.service };
-  const service = new LeaguesService(supabase as never, {} as never, {} as never);
+  const service = new LeaguesService(supabase as never, {} as never, new LeagueScoringService());
   return { db, service, controller: new LeaguesController(service, supabase as never) };
 }
 

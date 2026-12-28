@@ -52,6 +52,15 @@ describe('a time field', () => {
     ),
   );
 
+  it.each([
+    ['14 h 30', '14:30'],
+    ['9 h 30', '09:30'],
+  ])('holds %s whole, and reads it as %s', async (typed, time) => {
+    // A script writes past `maxLength`: a hand is cut at it.
+    await type(typed.slice(0, input().maxLength));
+    expect(saved).toBe(time);
+  });
+
   it('takes the time as it is written in French', async () => {
     await type('9h30');
     expect(saved).toBe('09:30');

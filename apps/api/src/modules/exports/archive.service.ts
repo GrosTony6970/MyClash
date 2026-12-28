@@ -349,6 +349,12 @@ export class ArchiveService {
       }),
     ];
 
+    // One row of referee rules and one theme per Event (0363): an older archive may hold more.
+    data.poolAssignmentSettings = data.poolAssignmentSettings
+      .filter((row) => !row['tournament_id'])
+      .slice(-1);
+    data.themes = data.themes.slice(-1);
+
     const crossOrg =
       (sourceEvent['organization_id'] as string | undefined) !== targetOrganizationId;
     await this.assertRestoredRulesets(data, targetOrganizationId, userId);
@@ -412,6 +418,8 @@ export class ArchiveService {
 
     data.events = [];
     data.themes = [];
+    // The referee rules are the Event's, one row (0363), and the target has its own.
+    data.poolAssignmentSettings = [];
     // Restoring back into the event the tournament came from: the people, the
     // custom referee skills and the Lices are ALREADY there. Self-map their ids so every
     // reference resolves to the existing rows, and carry none of them, or the

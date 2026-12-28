@@ -27,8 +27,9 @@ export function buildCorsOrigins(domain: string): string[] {
     // already taken by web-public, which means the apex entry above does not
     // cover it and its stats band would silently fail CORS locally.
     `https://marketing.${domain}`,
-    // `pnpm dev`: never on a real domain, whose login cookie a page on somebody's localhost would use.
-    ...(domain.endsWith('localhost')
+    // `pnpm dev`, whatever DOMAIN its .env holds: never in production, whose login cookie a page on
+    // somebody's localhost would use.
+    ...(!isProductionEnvironment(process.env['NODE_ENV'])
       ? ['http://localhost:3001', 'http://localhost:3002', 'http://localhost:3003']
       : []),
   ];

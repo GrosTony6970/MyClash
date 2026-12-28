@@ -46,6 +46,13 @@ describe('a Tournament that ends with level Fighters', () => {
     expect(over.heldBack()).toEqual([true]);
   });
 
+  it('tells results held back by an earlier end, and holds them back no more', async () => {
+    const over = world({ status: 'completed', waits: null, withheld: true });
+    await over.service.announce('t-1');
+    expect(over.told()).toEqual({ fighters: 1, organisers: [] });
+    expect(over.heldBack()).toEqual([false]);
+  });
+
   it('tells the Fighters at once when nobody is level', async () => {
     const over = world({ status: 'running', waits: null });
     await over.service.settleAfterBout('t-1');
