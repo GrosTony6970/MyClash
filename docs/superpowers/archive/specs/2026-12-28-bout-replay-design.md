@@ -263,7 +263,11 @@ What the build and its reviews changed, and why. The text above is as it was bef
 **Known and left.**
 
 - After a colour swap the channel brings the hits one after another, each with its new colour. For that moment the list and the line can put a hit on the
-  other side; the names, the score and the winner are right.
+  other side; the names, the score and the winner are right. In the second live check this lasted less than a tenth of a second on a phone. On a network made very
+  poor it lasted 3 to 9 seconds, and a picture sent then had a wrong line.
+- The logo, the team page, the members and the weapons of a side come from a second read of the server. A swap between its two reads crosses them, with the right
+  names, until the page reads the summary again.
+- When a live Match of two teams ends, "Who scored" and Play come in above the list of hits, which goes down by about 400 px. The board does not move.
 - A page that polls, because its channel is down, does not read the names again. When a side is given to somebody else meanwhile, it says "Fighter 2" until
   the channel is back or the page is opened again.
 - The share window was tried in Chromium alone, with a double. A press on a real iPhone and on a real Android phone was never tried, nor were Safari and Firefox.

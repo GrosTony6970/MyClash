@@ -11270,10 +11270,12 @@ the page held the new sides and the old names, so it said that the loser had won
 - **The summary says whose names it holds**: `redSideId` and `blueSideId`, the `sideKey` of each side, from the row of the view that holds the names.
 - **`summaryOnSides`** (`summary-sides.ts`) gives the page a summary on the sides that the Match has now. All that belongs to a side moves with it: name,
   club, team colour, logo, team page, members, weapons. It does not matter which of the two reads is the older, nor whether the next one fails.
-  Every part of the page and the picture read that one summary, on a live Match too.
+  Every part of the page and the picture read that one summary, on a live Match too. One limit: the logo, team page, members and weapons come from a second
+  read of the server, so a swap between its two reads crosses them until the page reads the summary again. The names stay right.
 - **A side that the summary does not know** has no name until the next summary: the page prints "Fighter 2", and there is no picture.
 - **What the summary cannot put right.** The hits change colour in rows of their own, which the channel brings one after another. For that moment the list and
-  the line can put a hit on the other side. The line does not end on the score then, as a rule, so there is no Play.
+  the line can put a hit on the other side. The line does not end on the score then, as a rule, so there is no Play. A level score is the exception: it is the
+  same after the swap, so Play stays. On a very poor network a picture sent in that moment can have a wrong line; its names, score and winner are right.
 
 ---
 
