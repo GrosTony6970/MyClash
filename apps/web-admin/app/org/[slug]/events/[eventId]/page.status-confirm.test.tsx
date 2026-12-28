@@ -111,6 +111,13 @@ const pick = async (status: string) => {
   await page.settle();
 };
 
+it('a running Event opens with the hall: the way to Live comes first (UX U14)', async () => {
+  await open();
+  const live = [...document.body.querySelectorAll('a')].find((a) => a.textContent === 'Open Live');
+  expect(live?.getAttribute('href')).toBe('/org/club/events/ev1/live');
+  expect(headings()[0]).toBe('The hall now');
+});
+
 describe('the status menu of a Tournament on the Event dashboard', () => {
   it('sends "published" at once', async () => {
     await open();

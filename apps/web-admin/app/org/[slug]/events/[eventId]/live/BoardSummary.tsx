@@ -75,7 +75,7 @@ export function BoardSummary({ mode, onModeChange, freshness, ...stats }: Summar
 }
 
 /** The at-a-glance numbers: what is running, what is behind, what is left. */
-function SummaryStats({ rows, stateOf, attention, progress, nowMs, t }: StatsProps) {
+export function SummaryStats({ rows, stateOf, attention, progress, nowMs, t }: StatsProps) {
   const { locale } = useI18n();
   const states = rows.map(stateOf);
   const runningBouts = rows.flatMap((r) => (r.currentMatch?.startedAt ? [r.currentMatch] : []));

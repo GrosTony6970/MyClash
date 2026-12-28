@@ -110,6 +110,8 @@ const SERVER_FAULT = {
 };
 
 export interface OpenedPage {
+  /** What a read answers from now on: the page asks it again by itself. */
+  answer: (path: string, answer: unknown) => void;
   /** Every save the page sent, as `METHOD path`, in order. */
   writes: () => string[];
   /** Fills, ticks, changes and presses everything the page left live. */
@@ -338,7 +340,7 @@ export async function openEventPage(
 ): Promise<OpenedPage> {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   const sent: string[] = [];
-  const answers = {
+  const answers: Record<string, unknown> = {
     [ORG_READ]: { id: ORG_ID, name: 'Club' },
     [EVENTS_READ]: EVENT_READ in reads ? [reads[EVENT_READ]] : [],
     [SHEET_READ]: sheetOf(),
@@ -367,6 +369,7 @@ export async function openEventPage(
   await settle();
 
   return {
+    answer: (path, answer) => void (answers[path] = answer),
     writes: () => [...sent],
     pressEverything,
     settle,

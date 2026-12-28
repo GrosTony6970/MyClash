@@ -1812,6 +1812,12 @@ export const organizer = {
   },
   eventHub: {
     backToOrg: 'Organization',
+    // On the overview of a running event (UX U14).
+    hall: {
+      title: 'The hall now',
+      open: 'Open Live',
+      reviews: 'Disqualifications to decide: {count}',
+    },
     loadingEvent: 'Loading event…',
     untitledEvent: 'Untitled event',
     aiBudget: 'AI Budget',

@@ -15,11 +15,12 @@
  * organiser-scoped `matches/:id/audit-log` and reports a real error.
  */
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { EventCrumb, OrgCrumb } from '@/components/Crumbs';
 import {
+  Button,
   DuelPill,
   Modal,
   sideColorsFor,
@@ -52,6 +53,9 @@ import { FORFEIT_REASON_LABEL_KEY as REASON_LABEL_KEY } from '@/lib/forfeit-reas
 import { forfeitingSide, type BoutSideColumns } from './forfeiting-side';
 import { forfeitConfirm } from './forfeit-confirm';
 import { FighterNotHere } from '@/components/FighterNotHere';
+
+/** While the bout is not over, the page reads it again this often: a hit of the pad shows (UX U15). */
+const BOUT_REREAD_MS = 10_000;
 
 /**
  * The one live forfeit-or-override on a match (`match_forfeits` allows no second), or, with none,
@@ -251,6 +255,18 @@ export default function MatchDetailPage() {
   const [loading, setLoading] = useState(true);
   const [refreshKey, setRefreshKey] = useState(0);
   const reread = () => setRefreshKey((k) => k + 1);
+  // The next read is the page's own, on its clock: when it fails, what is on screen stays.
+  const quietRead = useRef(false);
+  const boutOn = match !== null && match.status !== 'completed' && match.status !== 'voided';
+  useEffect(() => {
+    if (!boutOn) return;
+    const timer = setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
+      quietRead.current = true;
+      setRefreshKey((k) => k + 1);
+    }, BOUT_REREAD_MS);
+    return () => clearInterval(timer);
+  }, [boutOn]);
   const [pendingNotice, setPendingNotice] = useState<string | null>(null);
 
   // The organiser's configured side colours. This page is light chrome, so a
@@ -341,6 +357,8 @@ export default function MatchDetailPage() {
 
   useEffect(() => {
     const controller = new AbortController();
+    const quiet = quietRead.current;
+    quietRead.current = false;
 
     const init = { signal: controller.signal };
     void Promise.all([
@@ -350,6 +368,7 @@ export default function MatchDetailPage() {
       apiRequest<AuditEntry[]>(apiUrl, `/api/v1/matches/${matchId}/audit-log?limit=50`, init),
       apiRequest<ActiveForfeit | null>(apiUrl, `/api/v1/matches/${matchId}/forfeit`, init),
     ]).then(([matchRes, summaryRes, exRes, auditRes, forfeitRes]) => {
+      if (quiet && !(matchRes.ok && summaryRes.ok && exRes.ok && auditRes.ok)) return;
       setLoading(false);
       const why = (r: ApiResult<unknown>, fallback: string) =>
         r.ok ? null : failureMessage(r, t, fallback);
@@ -900,7 +919,7 @@ export default function MatchDetailPage() {
         </section>
       )}
 
-      <div className="grid grid-cols-2 gap-8">
+      <div className="grid gap-8 lg:grid-cols-2">
         {/* ── Exchange list ── */}
         <section>
           <h2 className="text-xs font-semibold uppercase tracking-wider text-muted mb-3">
@@ -973,23 +992,28 @@ export default function MatchDetailPage() {
                     {/* Actions */}
                     <div className="flex gap-2 flex-shrink-0">
                       {!ex.voided ? (
-                        <button
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="text-danger"
                           onClick={() => {
                             setVoidTarget(ex);
                             setVoidReason('');
                             setVoidError(null);
                           }}
-                          className="text-xs text-danger hover:underline"
                         >
                           {t('organizer.matchDetail.voidAction')}
-                        </button>
+                        </Button>
                       ) : (
-                        <button
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
                           onClick={() => void handleRevert(ex.id)}
-                          className="text-xs text-success hover:underline"
                         >
                           {t('organizer.matchDetail.restoreAction')}
-                        </button>
+                        </Button>
                       )}
                     </div>
                   </div>

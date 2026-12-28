@@ -1806,6 +1806,11 @@ export const organizer = {
   },
   eventHub: {
     backToOrg: 'Organisation',
+    hall: {
+      title: 'La salle maintenant',
+      open: 'Ouvrir En direct',
+      reviews: 'Disqualifications à décider : {count}',
+    },
     loadingEvent: "Chargement de l'événement...",
     untitledEvent: 'Événement sans nom',
     aiBudget: 'Budget IA',

@@ -32,6 +32,7 @@ import { useEventStatus } from './_hooks/useEventStatus';
 import { useBusyRows } from './_hooks/useBusyRows';
 import { RequestDeletionModal } from '../_components/RequestDeletionModal';
 import { EventLogoCard } from './_components/EventLogoCard';
+import { HallToday } from './_components/HallToday';
 import { MetricCard, WorkshopMetricCards, type WorkshopTotals } from './_components/MetricCards';
 import { ReadinessChip, ReadinessPanel } from './_components/ReadinessPanel';
 import { PublishReadinessDialog } from './_components/PublishReadinessDialog';
@@ -532,6 +533,17 @@ export default function EventDetailPage() {
         <div className="mb-6">
           <ReadFailed message={statsError} onRetry={() => void reloadStats()} />
         </div>
+      )}
+
+      {event?.status === 'running' && (
+        <HallToday
+          slug={slug}
+          eventId={eventId}
+          reviews={Number(
+            readiness?.checks.find((check) => check.key === 'penaltyReviews')?.values?.['count'] ??
+              0,
+          )}
+        />
       )}
 
       {/* No table and no numbers before the read: "Tournaments (0)" is not true of an unread Event. */}
