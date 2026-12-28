@@ -19,29 +19,27 @@ function fmtRatio(n: number | null): string {
 }
 
 // ── Exchange distribution bar (clean / afterblow / double) ──────────────────
-function DistributionBar({
-  fighters,
-  exchangeCount,
-  doublesCount,
+/** Counted on the Tournament, not summed over its Fighters: a team's bout has no Fighter row. */
+export function DistributionBar({
+  summary,
   t,
 }: {
-  fighters: FighterStats[];
-  exchangeCount: number;
-  doublesCount: number;
+  summary: Pick<
+    TournamentSummary,
+    'exchangeCount' | 'cleanCount' | 'afterblowCount' | 'doublesCount'
+  >;
   t: Translate;
 }) {
-  // Each clean/afterblow blow is counted by both fighters → halve. Summed over
-  // EVERY point value: adding two named buckets undercounted any tournament
-  // that used a deeper target.
-  const sumBlows = (kind: 'hitsGiven' | 'afterblowGiven') =>
-    fighters.reduce((sum, f) => sum + f.byValue.reduce((s, v) => s + v[kind], 0), 0) / 2;
-  const clean = sumBlows('hitsGiven');
-  const afterblow = sumBlows('afterblowGiven');
+  const { exchangeCount, cleanCount, afterblowCount, doublesCount } = summary;
   const total = exchangeCount > 0 ? exchangeCount : 1;
   const pct = (n: number) => `${Math.round((n / total) * 100)}%`;
   const seg = [
-    { n: clean, cls: 'bg-success', label: t('organizer.eventStats.distribution.clean') },
-    { n: afterblow, cls: 'bg-warning', label: t('organizer.eventStats.distribution.afterblow') },
+    { n: cleanCount, cls: 'bg-success', label: t('organizer.eventStats.distribution.clean') },
+    {
+      n: afterblowCount,
+      cls: 'bg-warning',
+      label: t('organizer.eventStats.distribution.afterblow'),
+    },
     { n: doublesCount, cls: 'bg-danger', label: t('organizer.eventStats.distribution.double') },
   ];
   return (
@@ -417,14 +415,7 @@ export function TournamentStatSection({
               </p>
             ) : (
               <div className="space-y-6">
-                {detail.fighters.length > 0 ? (
-                  <DistributionBar
-                    fighters={detail.fighters}
-                    exchangeCount={summary.exchangeCount}
-                    doublesCount={summary.doublesCount}
-                    t={t}
-                  />
-                ) : null}
+                {summary.exchangeCount > 0 ? <DistributionBar summary={summary} t={t} /> : null}
                 <StandingsTable detail={detail} t={t} />
                 {detail.fighters.length > 0 ? (
                   <DetailTable fighters={detail.fighters} afterblow={detail.afterblow} t={t} />

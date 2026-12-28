@@ -1426,7 +1426,9 @@ test('populate: 2 tournaments + 25 referees + 6 workshops + publish', async ({
       // Freshness: scored data is visible immediately, no refresh needed.
       expect(overview.exchangeCount).toBeGreaterThan(0);
       expect(overview.participantCount).toBeGreaterThan(0);
-      expect(fighters.length).toBe(overview.participantCount);
+      // The entries, where `fighters` holds those with an exchange: one who never fought has no row.
+      expect(fighters.length).toBeGreaterThan(0);
+      expect(fighters.length).toBeLessThanOrEqual(overview.participantCount);
 
       // Deductive sanity: netted points never go negative.
       for (const f of fighters) {

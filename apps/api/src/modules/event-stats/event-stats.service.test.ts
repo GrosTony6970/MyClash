@@ -60,6 +60,8 @@ const overview = (o: Partial<Record<string, unknown>> = {}) => ({
   participantCount: 0,
   matchCount: 0,
   exchangeCount: 0,
+  cleanCount: 0,
+  afterblowCount: 0,
   doublesCount: 0,
   doublesPercent: 0,
   clubCount: 0,
@@ -166,6 +168,8 @@ describe('EventStatsService', () => {
         t1: overview({
           matchCount: 10,
           exchangeCount: 100,
+          cleanCount: 70,
+          afterblowCount: 20,
           doublesCount: 8,
           doublesPercent: 8,
           clubCount: 5,
@@ -200,6 +204,7 @@ describe('EventStatsService', () => {
     // Weighted: 15 doubles / 150 exchanges = 10% (NOT mean(8,14)=11%).
     expect(res.event.doublesPercent).toBe(10);
     expect(res.event.exchangeCount).toBe(150);
+    expect(res.tournaments[0]).toMatchObject({ cleanCount: 70, afterblowCount: 20 });
     expect(res.event.doublesCount).toBe(15);
     // Completion: 13 completed / 15 total = 87%.
     expect(res.event.matchCount).toBe(15);

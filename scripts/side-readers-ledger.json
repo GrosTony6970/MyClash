@@ -1205,6 +1205,11 @@
       "hits": 15,
       "why": "`write_pool_round` again (ruling 1089), its reads and writes of 0327 unchanged: each seat and each bout side in the column of the Tournament's kind (a team, or a Registration); a bout had names when any of its four side columns has one"
     },
+    "packages/db/migrations/0361_stats_leave_voided_bouts_out.sql": {
+      "verdict": "individual-only",
+      "hits": 20,
+      "why": "the three statistics functions of 0189, 0285 and 0135 again, their reads of the sides unchanged: all three now leave a voided bout out; a team bout still gives no row"
+    },
     "scripts/lib/generate-pools-probe.mjs": {
       "verdict": "side-key",
       "hits": 4,

@@ -90,14 +90,9 @@ export function StatsView({ overview, fighters, afterblow, targets, colorToken, 
   // Point-value distribution (1pt/2pt/3pt) for the stacked bar.
   const targetTotal = targets.distribution.reduce((s, d) => s + d.cleanHits, 0);
 
-  // Exchange type distribution
-  // Every value, not just 1 and 2 — summing two named buckets undercounted any
-  // tournament that used a deeper target. Halved because each exchange appears
-  // twice, once for the attacker and once for the defender.
-  const sumBlows = (kind: 'hitsGiven' | 'afterblowGiven') =>
-    fighters.reduce((sum, f) => sum + f.byValue.reduce((s, v) => s + v[kind], 0), 0) / 2;
-  const totalClean = sumBlows('hitsGiven');
-  const totalAfterblows = sumBlows('afterblowGiven');
+  // Counted on the Tournament, not summed over its Fighters: a team's bout has no Fighter row.
+  const totalClean = overview?.cleanCount ?? 0;
+  const totalAfterblows = overview?.afterblowCount ?? 0;
   const totalDoubles = overview?.doublesCount ?? 0;
   const totalEx = overview?.exchangeCount ?? 1;
 

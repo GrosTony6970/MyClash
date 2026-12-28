@@ -75,6 +75,8 @@ globalThis.fetch = async (input: string | URL | Request): Promise<Response> => {
       participantCount: FIGHTER_COUNT,
       matchCount: 240,
       exchangeCount: 2_400,
+      cleanCount: 1_700,
+      afterblowCount: 520,
       doublesCount: 180,
       doublesPercent: 7.5,
       clubCount: 10,
