@@ -11,18 +11,28 @@ export interface ClubVenue {
   hosts_workshop: boolean;
 }
 
-const sameSet = (a: string[], b: string[]) =>
-  a.length === b.length && a.every((id) => b.includes(id));
+/** The boxes the organiser changed: true to add the venue, false to take it off. */
+type Ticks = Record<string, boolean>;
+
+/** The venues of the Event with the changed boxes over them. */
+function withTicks(stored: string[], ticks: Ticks): string[] {
+  const added = Object.keys(ticks).filter((id) => ticks[id] && !stored.includes(id));
+  return [...stored.filter((id) => ticks[id] !== false), ...added];
+}
 
 /**
- * The venues an Event is spread on, among the club's. `ticked` is null until both lists are read: the
- * list is saved whole, so a Save before that leaves the venues as they are.
+ * The venues an Event is spread on, among the club's. `ticked` is null until both lists are read, and a
+ * Save then leaves the venues as they are.
+ *
+ * THE RACE. The server takes the list whole, and a venue taken off loses its pistes. The page may have
+ * been open for hours, and another organiser may have added a venue since. So the changed boxes alone
+ * are kept, and a save puts them over the Event's venues as they are at that moment.
  */
 export function useEventVenues(eventId: string, orgId: string | null) {
   const apiUrl = getPublicApiUrl();
   const [club, setClub] = useState<ClubVenue[] | null>(null);
   const [stored, setStored] = useState<string[] | null>(null);
-  const [edited, setEdited] = useState<string[] | null>(null);
+  const [ticks, setTicks] = useState<Ticks>({});
   const [unread, setUnread] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
@@ -44,25 +54,32 @@ export function useEventVenues(eventId: string, orgId: string | null) {
     return () => controller.abort();
   }, [apiUrl, eventId, orgId, attempt]);
 
-  const ticked = edited ?? stored;
-  const changed = edited !== null && stored !== null && !sameSet(edited, stored);
+  const ticked = stored && withTicks(stored, ticks);
+  const changed = Object.keys(ticks).length > 0;
 
   function toggle(id: string) {
-    if (!ticked) return;
-    setEdited(ticked.includes(id) ? ticked.filter((x) => x !== id) : [...ticked, id]);
+    if (!stored) return;
+    const { [id]: was, ...others } = ticks;
+    setTicks(was === undefined ? { ...ticks, [id]: !stored.includes(id) } : others);
   }
 
   /** Saves the ticks. Answers the names of the venues still in use, which the server kept. */
   async function save(): Promise<{ failure: ApiFailure } | { kept: string[] }> {
-    const r = await apiRequest<{ blocked?: Array<{ venueId: string }> }>(
-      apiUrl,
-      `/api/v1/events/${eventId}/venues`,
-      { method: 'PUT', body: { venueIds: edited } },
+    const path = `/api/v1/events/${eventId}/venues`;
+    const now = await apiRequest<Array<{ id: string }>>(apiUrl, path);
+    if (!now.ok) return { failure: now };
+    const venueIds = withTicks(
+      now.data.map((venue) => venue.id),
+      ticks,
     );
+    const r = await apiRequest<{ blocked?: Array<{ venueId: string }> }>(apiUrl, path, {
+      method: 'PUT',
+      body: { venueIds },
+    });
     if (!r.ok) return { failure: r };
     const kept = (r.data.blocked ?? []).map((blocked) => blocked.venueId);
-    setStored([...new Set([...(edited ?? []), ...kept])]);
-    setEdited(null);
+    setStored([...new Set([...venueIds, ...kept])]);
+    setTicks({});
     return { kept: kept.map((id) => club?.find((venue) => venue.id === id)?.name ?? id) };
   }
 

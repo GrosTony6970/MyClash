@@ -124,6 +124,17 @@ function durationDays(start: string | null, end: string | null): number {
   return Math.max(1, diff + 1);
 }
 
+/**
+ * An Event under way is closed by hand. One that is completed with a Tournament still open is a close
+ * that stopped half way: the server finishes it when it is asked again, and the settings below send
+ * nothing for a status that is already stored.
+ */
+function mayClose(status: string, tournaments: Tournament[]): boolean {
+  if (status === 'running') return true;
+  const open = tournaments.some((t) => t.status === 'published' || t.status === 'running');
+  return status === 'completed' && open;
+}
+
 /** The viewer's own calendar day as `YYYY-MM-DD`, to diff against a date-only start. */
 function localDay(now: number): string {
   const d = new Date(now);
@@ -157,6 +168,8 @@ export default function EventDetailPage() {
   const [tournamentError, setTournamentError] = useState<string | null>(null);
   const [visibilityBusy, setVisibilityBusy] = useState(false);
   const [aiEnabled, setAiEnabled] = useState(false);
+  /** Whether the club has an AI key is known, or will not be: the AI panel is drawn, or never. */
+  const [aiRead, setAiRead] = useState(false);
   const [aiUsage, setAiUsage] = useState<AIUsage | null>(null);
   const [now] = useState(() => Date.now());
 
@@ -342,7 +355,7 @@ export default function EventDetailPage() {
       });
       if (aiRes.ok && aiRes.data !== null) setAiEnabled(true);
       await reloadAiUsage(controller.signal);
-    })();
+    })().finally(() => setAiRead(true));
     return () => controller.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slug, eventId, apiUrl]);
@@ -439,7 +452,7 @@ export default function EventDetailPage() {
               <StatusHelp domain="event" status={event.status} t={t} />
             </span>
           )}
-          {event?.status === 'running' && (
+          {event && mayClose(event.status, tournaments) && (
             <Button
               type="button"
               variant="outline"
@@ -842,7 +855,9 @@ export default function EventDetailPage() {
       <EventSettings
         eventId={eventId}
         status={event?.status}
-        pageReady={stats !== null || unread}
+        pageReady={
+          (stats !== null || unread) && (readiness !== null || readinessError !== null) && aiRead
+        }
         aiUsage={aiEnabled ? aiUsage : undefined}
         onSaved={onSettingsSaved}
       />

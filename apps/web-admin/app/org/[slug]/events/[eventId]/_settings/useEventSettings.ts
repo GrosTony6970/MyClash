@@ -21,6 +21,13 @@ async function saveVenues(venues: EventVenues, t: Translator): Promise<Outcome> 
   return successOutcome(t('organizer.events.venuesBlocked', { venues: r.kept.join(', ') }));
 }
 
+/** `edits` less those a save has just sent. One typed while it was on its way stays. */
+function editsLeft(edits: Partial<SettingsForm>, sent: Partial<SettingsForm>) {
+  const keys = Object.keys(edits) as Array<keyof SettingsForm>;
+  const left = keys.filter((key) => edits[key] !== sent[key]);
+  return Object.fromEntries(left.map((key) => [key, edits[key]])) as Partial<SettingsForm>;
+}
+
 interface Page {
   eventId: string;
   orgId: string | null;
@@ -47,19 +54,22 @@ export function useEventSettings({ eventId, orgId, status, confirm, onSaved }: P
     const r = await apiRequest<EventRow>(getPublicApiUrl(), path, { method: 'PATCH', body });
     if (!r.ok) return errorOutcome(failureMessage(r, t, t('organizer.events.saveError')) ?? '');
     setRow(r.data);
-    setEdits({});
+    setEdits((now) => editsLeft(now, edits));
     reread();
     onSaved();
     return null;
   }
 
+  async function agreed(): Promise<boolean> {
+    if (body['status'] !== 'completed') return true;
+    return confirm(await closeEventQuestion(eventId, edits.name ?? row?.name ?? '', t));
+  }
+
   async function save() {
-    if (body['status'] === 'completed') {
-      const question = await closeEventQuestion(eventId, edits.name ?? row?.name ?? '', t);
-      if (!(await confirm(question))) return;
-    }
+    // Busy from the first press: the question reads counts, and what was typed meanwhile was not sent.
     setBusy(true);
     setOutcome(null);
+    if (!(await agreed())) return setBusy(false);
     const refused = fieldsChanged ? await saveFields() : null;
     const saved = successOutcome(t('organizer.events.saved'));
     setOutcome(refused ?? (venues.changed ? await saveVenues(venues, t) : saved));

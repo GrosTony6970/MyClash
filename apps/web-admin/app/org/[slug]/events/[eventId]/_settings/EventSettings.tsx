@@ -109,6 +109,7 @@ function SettingsBody({
       <p className="mb-4 mt-1 text-sm text-muted">
         {t('organizer.events.slugReadOnly', { slug: row.slug })}
       </p>
+      {why && <ReadFailed message={why} onRetry={reread} />}
       <div className="grid items-start gap-6 lg:grid-cols-[1fr_18rem]">
         <SettingsForm eventId={eventId} settings={settings} readOnly={isReadOnly} ai={ai} />
         <LogoField row={row} disabled={isReadOnly} onChanged={reread} />

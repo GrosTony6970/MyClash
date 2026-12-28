@@ -863,8 +863,8 @@ export class EventsService {
     // a pointless full-event recompute.
     const statsEligibilityChanged = countsTowardStats(previousKind) !== countsTowardStats(nextKind);
 
-    // Any status but draft makes the Event public (a draft may skip `published`, ruling 189). The
-    // edit form sends its status on every save, so this is a first publish only when the
+    // Any status but draft makes the Event public (a draft may skip `published`, ruling 189). A
+    // caller may send a status the Event already has, so this is a first publish only when the
     // compare-and-set says so.
     const { row: data, firstPublish } =
       dto.status !== undefined && dto.status !== 'draft'
@@ -923,8 +923,8 @@ export class EventsService {
   /**
    * Writes `updates`, which set a status other than draft. Compare-and-set on first_published_at:
    * the first write stamps it only while it is still null, so exactly one publish in the Event's
-   * life gets its row back there and may be announced. A republish next month, or the edit form
-   * sending its status with every save, must not re-spam every follower. Two saves at once: SQL
+   * life gets its row back there and may be announced. A republish next month, or a save
+   * that sends the status the Event has, must not re-spam every follower. Two saves at once: SQL
    * gives the row to one of them. Already published once: the second write, without the stamp.
    * The stamp is the write's own `updated_at`, which the type makes every caller pass: without it
    * the stamp would drop out of the body and every publish would announce. With `move` (the

@@ -158,10 +158,13 @@ describe('closing the Event from its dashboard (UX U10)', () => {
     [...document.body.querySelectorAll('button')].find((b) => b.textContent === 'Close the event');
   const openWith = async (status: string) => {
     const stats = READS[`/api/v1/events/${EVENT_ID}/dashboard-stats`] as { event: object };
+    // Its Tournament is as far as the Event: a completed one with an open Tournament is another case.
+    const tournaments = [{ ...TOURNAMENT, status }];
     page = await openEventPage(
       <EventDetailPage />,
       {
         ...READS,
+        [`/api/v1/events/${EVENT_ID}/tournaments`]: tournaments,
         [`/api/v1/events/${EVENT_ID}/dashboard-stats`]: {
           ...stats,
           event: { ...stats.event, status },

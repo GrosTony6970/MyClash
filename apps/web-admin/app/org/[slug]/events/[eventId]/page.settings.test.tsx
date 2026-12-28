@@ -169,6 +169,67 @@ it('saves the venues when a tick changed, and names those the server kept', asyn
   expect(field('Grande halle').checked).toBe(true);
 });
 
+it('puts the changed boxes over the venues the Event has at that moment', async () => {
+  page = await openEventPage(<EventDetailPage />, READS, { [SAVE_VENUES]: { blocked: [] } });
+  // Somebody added a third venue since this page was opened: this page never saw it.
+  page.answer(`${EV}/venues`, [{ id: 'v1' }, { id: 'v3' }]);
+  await press(field('Gymnase'));
+  await press(button('Save changes'));
+  expect(bodyOf('PUT')).toEqual({ venueIds: ['v1', 'v3', 'v2'] });
+});
+
+it('saves no venues when it cannot read them again', async () => {
+  page = await openEventPage(<EventDetailPage />, READS, { [SAVE_VENUES]: { blocked: [] } });
+  page.answer(`${EV}/venues`, FAILED_READ);
+  await press(field('Gymnase'));
+  await press(button('Save changes'));
+  expect(page.writes()).toEqual([]);
+  expect(section().textContent).toContain('its venues could not be saved');
+});
+
+it('has nothing to save once a box is ticked back', async () => {
+  page = await openEventPage(<EventDetailPage />, READS);
+  await press(field('Gymnase'));
+  await press(field('Gymnase'));
+  expect(button('Save changes').disabled).toBe(true);
+});
+
+it('keeps an AI text that lands while a save is on its way', async () => {
+  const write = `POST /api/v1/generated-content/organizer_content/${EVENT_ID}/generate?locale=en`;
+  let landed: (text: object) => void = () => undefined;
+  let saved: (row: object) => void = () => undefined;
+  page = await openEventPage(<EventDetailPage />, READS, {
+    [write]: () => new Promise((resolve) => (landed = resolve)),
+    [SAVE]: () => new Promise((resolve) => (saved = resolve)),
+  });
+  await put('City', 'Grenoble');
+  await press(button('Draft with AI'));
+  await press(button('Save changes'));
+  await act(async () => landed({ content: 'Come and fight' }));
+  await act(async () => saved({ ...ROW, city: 'Grenoble' }));
+  await page.settle();
+  expect(field('Public landing content').value).toBe('Come and fight');
+  expect(button('Save changes').disabled).toBe(false);
+});
+
+it('offers to close again an Event whose close stopped half way', async () => {
+  const half = (status: string) => ({
+    ...READS,
+    '/api/v1/organizations/org-1/ai-settings': null,
+    [`${EV}/tournaments`]: [{ id: 't1', slug: 'sabre', name: 'Sabre', status }],
+    [`${EV}/dashboard-stats`]: stats('completed'),
+    [EVENTS_READ]: [{ ...ROW, status: 'completed' }],
+  });
+  page = await openEventPage(<EventDetailPage />, half('running'), { [SAVE]: ROW });
+  await press(button('Close the event'));
+  await press([...document.querySelectorAll<HTMLElement>('[role="dialog"] button')].at(-1)!);
+  expect(bodyOf('PATCH')).toEqual({ status: 'completed' });
+  page.unmount();
+
+  page = await openEventPage(<EventDetailPage />, half('completed'));
+  expect(button('Close the event')).toBeUndefined();
+});
+
 /**
  * The venues are saved as one whole list. Not read, or not yet, no box was ticked, and a Save of a new
  * name took every venue off the Event.
