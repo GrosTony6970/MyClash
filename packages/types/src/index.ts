@@ -24,6 +24,7 @@ export * from './final-ranking';
 export { titleBout } from './title-bout';
 export * from './html';
 export * from './event-photos';
+export * from './league-group-name';
 export * from './league-ranking';
 export * from './legal';
 export * from './lice-placement';

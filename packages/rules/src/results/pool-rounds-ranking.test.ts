@@ -183,6 +183,26 @@ describe('a round drawn and not started yet (the operator, 2026-12-15)', () => {
     },
   );
 
+  it('one round only: those level with a Fighter who is out are not level with each other', () => {
+    // Round 1: Zed first, then Abe and Bea level. Abe stays home; round 2: Bea and Zed level.
+    const first = table(1, [
+      ['Zed', 3, 9],
+      ['Abe', 2, 5],
+      ['Bea', 2, 5],
+    ]);
+    const second = table(2, [
+      ['Bea', 1, 4],
+      ['Zed', 1, 4],
+    ]);
+    const only = new Set(['id-Bea', 'id-Zed']);
+    const ranked = rankAcrossRounds([first, second], 'last-round', WINS_FIRST, { only });
+    // Zed was above Bea in round 1. With Abe taken out first, Bea read as level with Zed there too.
+    expect(ranked.map((r) => [r.displayName, r.levelWithAbove])).toEqual([
+      ['Zed', false],
+      ['Bea', false],
+    ]);
+  });
+
   it('with no round started at all, a Fighter reads her own row', () => {
     const [ada] = rankAcrossRounds([notStarted(1, ['Ada'])], 'score-first', WINS_FIRST);
     expect(ada!.stats).toEqual({ W: 0, score: 0 });

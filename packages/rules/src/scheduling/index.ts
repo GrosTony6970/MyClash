@@ -59,3 +59,4 @@ export type {
 
 export { groupBracketBranches } from './bracket-branches';
 export type { BracketSlotInput, BranchUnit, GroupBracketBranchesResult } from './bracket-branches';
+export { BracketDoesNotFit } from './bracket-does-not-fit';

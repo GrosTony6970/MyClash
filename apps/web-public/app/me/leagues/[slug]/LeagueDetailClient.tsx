@@ -8,7 +8,8 @@ import { EmptyState, tabArrows } from '@myclash/ui';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { useI18n } from '@myclash/next-i18n/client';
 import { ReadFailed } from '@/components/me/ReadFailed';
-import { formatGroup, rankMedal } from '../helpers';
+import { leagueGroupName } from '@myclash/types';
+import { rankMedal } from '../helpers';
 
 interface MyLeagueGroup {
   groupKey: string;
@@ -158,7 +159,7 @@ export default function LeagueDetailClient() {
                           : 'border border-border text-muted hover:text-foreground',
                       ].join(' ')}
                     >
-                      {formatGroup(g.groupKey)}
+                      {leagueGroupName(g.groupKey)}
                     </button>
                   );
                 })}

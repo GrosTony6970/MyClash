@@ -6,7 +6,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { singleElimBracket } from '@myclash/rules/scheduling';
 import { describe, expect, it } from 'vitest';
-import { refuseBracketAboveEntrants } from './bracket-shape';
+import { buildBracketShape, refuseBracketAboveEntrants } from './bracket-shape';
 
 type Input = Parameters<typeof refuseBracketAboveEntrants>[0];
 
@@ -26,6 +26,38 @@ function refusalOf(input: Input, entrantsIn: number, noun: 'teams' | 'fighters' 
 const ABOVE_8_OF_6 =
   'Only 6 are still in: a bracket cannot qualify 8. Lower the qualify count, or leave it on Auto ' +
   'and pick a bracket size: the places above 6 are then byes.';
+
+describe('a bracket the generator cannot build', () => {
+  it.each([
+    [
+      'a second chance for bronze, too few in it',
+      4,
+      { phaseType: 'double_elim', secondChanceTarget: 'bronze', bronzeMatch: false },
+      { code: 'bracket_second_chance_small', least: 8, field: 4 },
+    ],
+    [
+      'double elimination with places left empty',
+      12,
+      { phaseType: 'double_elim', bracketSize: 16 },
+      { code: 'bracket_double_not_full', bracketSize: 16, fighterCount: 12 },
+    ],
+    [
+      'a bracket of 256',
+      200,
+      { phaseType: 'single_elim', bracketSize: 256 },
+      { code: 'bracket_too_big', bracketSize: 256, largestSize: 128 },
+    ],
+  ])('%s: a code and its numbers, for the screens', (_what, field, dto, body) => {
+    let refused: unknown;
+    try {
+      buildBracketShape(field, dto as never);
+    } catch (error) {
+      refused = error;
+    }
+    expect(refused).toBeInstanceOf(BadRequestException);
+    expect((refused as BadRequestException).getResponse()).toMatchObject(body);
+  });
+});
 
 describe('a qualify count above the entrants still in', () => {
   it('qualify 8, six in: refused, with both numbers', () => {

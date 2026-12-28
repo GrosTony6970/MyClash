@@ -209,14 +209,24 @@ export function compareRankings(
   return byCodepoint(a.fighterName, b.fighterName) || byCodepoint(a.fighterId, b.fighterId);
 }
 
+/**
+ * A weapon or a League group as a key: accents, case and punctuation folded, so one division typed two
+ * ways is one table. A sign before a number stays a word: "-80 kg" and "+80 kg" are two divisions, and
+ * they shared one table. Letters of every script stay: a name in Greek or Cyrillic was "unknown".
+ */
 function normalizeDimension(value: string | null | undefined): string {
   return (
     (value ?? 'unknown')
       .trim()
       .toLowerCase()
       .normalize('NFKD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/\p{M}/gu, '')
+      .replace(/\+(?=\s*\d)/g, ' plus ')
+      .replace(
+        /(^|[^\p{L}\p{N}\s])[-\u2212\u2013](?=\s*\d)|(\s)[-\u2212\u2013](?=\d)/gu,
+        '$1$2 minus ',
+      )
+      .replace(/[^\p{L}\p{N}]+/gu, '-')
       .replace(/^-|-$/g, '') || 'unknown'
   );
 }

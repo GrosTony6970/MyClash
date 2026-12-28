@@ -136,13 +136,9 @@ export class PoolRoundsService {
     }
     const format = await formatOfTournament(db, tournamentId);
     const { tables, chain } = await this.tablesUpTo(tournamentId, phases, asked, format);
-    const inRound = new Set(table.rows.map((row) => row.entrantId));
-    const only = tables.map((t) => ({
-      ...t,
-      rows: t.rows.filter((r) => inRound.has(r.entrantId)),
-    }));
+    const only = new Set(table.rows.map((row) => row.entrantId));
     const common = format.cuts[asked - 2]?.tiers?.back.way === 'common';
-    const ranked = rankAcrossRounds(only, format.ranking, chain, { tiers: !common });
+    const ranked = rankAcrossRounds(tables, format.ranking, chain, { tiers: !common, only });
     return { ...table, rows: withPicks(ranked, picks) };
   }
 

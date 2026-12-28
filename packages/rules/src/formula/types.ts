@@ -105,7 +105,3 @@ export function exceedsMaxFormulaDepth(value: unknown, max = MAX_FORMULA_DEPTH):
   }
   return false;
 }
-
-export function isVariableKey(value: string): value is VariableKey {
-  return (FORMULA_VARIABLE_KEYS as readonly string[]).includes(value);
-}

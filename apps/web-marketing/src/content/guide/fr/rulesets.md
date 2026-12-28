@@ -25,7 +25,7 @@ Ouvrez **Rulesets** dans le menu de votre organisation pour les voir tous.
   les victoires (3 chacune) plus les points marqués, divisés par les touches reçues plus une
   pénalité qui grandit avec les doubles (jamais par moins de 1). Les poules se classent selon ce score, puis les
   victoires, puis le moins de doubles, puis le moins de touches reçues.
-- **Points Cap (Premier à N points)** : le premier qui atteint la limite de points gagne. Une seule
+- **Points Cap** : le premier qui atteint la limite de points gagne. Une seule
   cible, qui vaut 1. Les poules se classent selon les victoires, puis la différence de points,
   puis les points marqués.
 

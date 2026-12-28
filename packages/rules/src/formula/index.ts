@@ -3,7 +3,6 @@ export {
   FORMULA_VARIABLE_KEYS,
   MAX_FORMULA_DEPTH,
   exceedsMaxFormulaDepth,
-  isVariableKey,
 } from './types';
 export type {
   BinaryOperator,

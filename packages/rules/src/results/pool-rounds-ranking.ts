@@ -199,23 +199,30 @@ export function rankWithinPools<P extends { poolId: string; rows: readonly Stand
   });
 }
 
-/** The Fighters of `tables`, best first, by the Tournament's card. */
+/**
+ * The Fighters of `tables`, best first, by the Tournament's card; `only` keeps those of one round. Hand
+ * the tables over whole: two Fighters are level in a round by the row right above, and a table with rows
+ * taken out made level two who were not.
+ */
 export function rankAcrossRounds<R extends StandingsRow>(
   tables: ReadonlyArray<RoundTable<R>>,
   card: RankingCard,
   chain: readonly RankingRule[],
-  options: { tiers?: boolean } = {},
+  options: { tiers?: boolean; only?: ReadonlySet<string> } = {},
 ): Array<AcrossRow<R>> {
   const tiers = options.tiers !== false && tables.some((table) => table.tierOf !== undefined);
   // With levels, "score first" is "stage first" (decision 57): Upper above Lower above home.
   const steps = stepsOf(tiers && card === 'score-first' ? 'stage-first' : card, chain);
   const counts = (a: Entry, b: Entry) => steps.reduce((found, step) => found || step(a, b), 0);
-  const sorted = entriesOf(tables, card, tiers).sort(
-    (a, b) =>
-      counts(a, b) ||
-      byCodepoint(a.row.displayName, b.row.displayName) ||
-      byCodepoint(a.row.entrantId, b.row.entrantId),
-  );
+  const { only } = options;
+  const sorted = entriesOf(tables, card, tiers)
+    .filter((entry) => !only || only.has(entry.row.entrantId))
+    .sort(
+      (a, b) =>
+        counts(a, b) ||
+        byCodepoint(a.row.displayName, b.row.displayName) ||
+        byCodepoint(a.row.entrantId, b.row.entrantId),
+    );
   return sorted.map((entry, i) => ({
     ...(entry.row as R),
     stats: entry.stats,

@@ -131,6 +131,24 @@ describe('groupKey', () => {
     expect(groupKey(weaponGroup, longsword)).not.toBe(groupKey(weaponGroup, sidesword));
   });
 
+  it('keeps apart two divisions that differ by the sign of a weight', () => {
+    const of = (groupName: string) =>
+      groupKey({ ...baseConfig, rankingDimensions: 'group' }, input('f1', 1, { groupName }));
+    expect(of('-80 kg')).toBe('minus-80-kg');
+    expect(of('+80 kg')).toBe('plus-80-kg');
+    expect(of('Men −80')).toBe('men-minus-80');
+    // A range, or a hyphen inside a name, is no sign.
+    expect(of('70-80 kg')).toBe('70-80-kg');
+    expect(of('U18 - 2027')).toBe('u18-2027');
+  });
+
+  it('keeps a name written in another script', () => {
+    const of = (groupName: string) =>
+      groupKey({ ...baseConfig, rankingDimensions: 'group' }, input('f1', 1, { groupName }));
+    expect(of('Женщины')).toBe('женщины');
+    expect(of('Άνδρες')).toBe('ανδρες');
+  });
+
   it('folds accents and punctuation so one division is one table', () => {
     const accented = input('f1', 1, { weapon: 'Épée', groupName: 'Séniors A' });
 
