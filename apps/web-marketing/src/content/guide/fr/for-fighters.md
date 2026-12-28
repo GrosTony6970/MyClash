@@ -84,7 +84,8 @@ d'un jour).
 - Touchez **Partager** pour envoyer la carte affichée : la fenêtre de partage du téléphone s'ouvre
   avec l'image. Si votre navigateur ne sait pas partager une image, le bouton est **Enregistrer
   l’image**.
-- Vous seul pouvez ouvrir votre récap. Les autres ne voient que les images que vous envoyez.
+- Personne d'autre que vous ne peut ouvrir votre récap. Les autres ne voient que les images que
+  vous envoyez.
 
 Le lendemain matin d'un événement Standard, une notification vous dit que votre récap est prêt.
 Pour ne pas la recevoir, désactivez **Votre récap** dans vos réglages.

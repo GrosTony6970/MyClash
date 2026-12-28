@@ -10907,7 +10907,7 @@ One line of 80 characters at most, shown on the Fighter's own step (rulings 1825
 
 When a person's part of an Event is over, their personal space shows a recap of it: a cover and up to four more cards. The
 phone draws each card as a picture, and the person can share it. On the morning after a standard Event one message says that
-the recap is ready. Rulings 1900 to 1940; design: `docs/superpowers/archive/specs/2026-12-28-my-event-recap-design.md`. Code:
+the recap is ready. Rulings 1900 to 1941; design: `docs/superpowers/archive/specs/2026-12-28-my-event-recap-design.md`. Code:
 `apps/api/src/modules/recap`, `apps/api/src/workers/recap-ready.worker.ts`, `packages/types/src/recap.ts`, and in
 `apps/web-public` the folders `src/lib/recap` and `src/components/me/recap`. Migration `0361`. It is not the recap of a
 Tournament that the AI writes (§26): no AI has a part in it.
@@ -10929,8 +10929,8 @@ an organiser included. A person needs an account: the Event's Person or the prof
 
 - A Match that somebody gave up before its Start was not fought (`wasFought`, ruling 1740).
 - **"Was there"** (`wasThere`, rulings 1912, 1934). Once an instructor or an organiser ticked somebody by hand in a session,
-  only the people with a tick were there. The ticks of the arrival desk alone take nobody away. The same rule counts the other
-  people of a Workshop card.
+  only the people with a tick were there. The ticks of the arrival desk alone take nobody away. Somebody whose own tick was
+  taken away by hand was not there; that alone asks no tick of the others. The same rule counts the other people of a Workshop card.
 
 **Over** (ruling 1911). A completed or archived Event is over for everybody. Else all of these must be true:
 
@@ -10965,7 +10965,7 @@ memory of the API process, by account and Event (`partsOfUser`):
 - Only an Event whose first day has come is asked.
 - While a Tournament still holds the person back, their duties and Workshops are not read.
 - When a read fails, the fault is reported and every Event of that answer says `recapReady: false`. A missing tab is better than
-  an empty personal space.
+  an empty personal space. A read that gives no answer in three seconds is the same; its late answer is still kept.
 
 The recap and the message use `partsOf`, which keeps nothing.
 
@@ -11018,7 +11018,8 @@ the places and the best win.
 - **The line of the score** is `buildBoutFlow`'s. The server sends the Exchanges already priced, with the reader always red. The page draws the
   line only when it ends on the printed score.
 - **A run of wins** takes no notice of a Match that somebody gave up: it adds nothing, and does not break the run. **The fastest hit** is
-  said up to ten seconds, and only of a Match whose Exchanges hold different clock times.
+  said up to ten seconds, and only of a Match whose Exchanges hold different clock times. A Match of several rounds or duels says
+  none, because its clock starts again at each. In the others the hits after the clock went back (a Reset, extra time) are left out.
 - **"For the first time"** (rulings 1917, 1940) looks at the public Events that began before this one, and at individual Matches alone: a Match of two
   Teams does not say who met whom. It is left out when the reader or one opponent has no profile.
 - **The time at the piste** leaves out a Match of more than two hours, one whose result a forfeit record holds (a result put by hand is one), and one
@@ -11035,11 +11036,18 @@ screen (§29.3) read these copies; the profile, the Leagues and the statistics a
 - The caller says whether the Tournament is over: it is completed, or its Event is. Then a ranking that was never decided is
   kept too. The big screen says "not over", so it keeps a decided ranking alone.
 - That word is in the key, so the big screen never reads an undecided ranking that a recap had kept.
-- A ranking that fails is not kept. A corrected result can show ten minutes late.
+- **For a recap, the key also holds the last change of the Tournament's Matches** (ruling 1941): the greatest `updated_at` of all
+  its phases, which every write of a Match moves (migration `0181`). It is read once for each Tournament and recap
+  (`readLastChange`). The best win is read at each ask, so a place kept for ten minutes contradicted it after a corrected result.
+  Now the next opening shows the correction, and all who open between two changes share one ranking.
+- A ranking that fails is not kept.
+- **What can still show ten minutes late**: on the big screen, every correction, for it names no last change. On a recap, a change
+  that writes no Match: the Tournament's rules, its format or its ranking card; a Swiss phase finalised early; a seat of a Pool;
+  a hit corrected in a Match whose result a forfeit holds; a forfeit record taken back alone, its Match left as it is.
 
 ### 30.6 The picture
 
-The phone draws it (ruling 1905): no server work, no library, no public address. Five files of `apps/web-public/src/lib/recap`, in the
+The phone draws it (ruling 1905): no server work, no library, no public address. Six files of `apps/web-public/src/lib/recap`, in the
 order in which they work:
 
 | File              | Job                                                                              |
@@ -11047,11 +11055,14 @@ order in which they work:
 | `card-words.ts`   | Values to words, for each kind of card                                           |
 | `card-face.ts`    | The cover, the ground of each card, its foot, and an `alt` that holds every word |
 | `text-box.ts`     | A text in its box: it shrinks, then takes two lines, then ends with "…"          |
+| `card-pen.ts`     | One text in its type, written on the canvas                                      |
 | `draw-card.ts`    | One card on a canvas of 1080 × 1350, from its foot up. No React, no network      |
 | `card-picture.ts` | The fonts, the photo, the canvas; one PNG file for each card                     |
 
 - **The grounds** are red, red, paper, ink, red, and a medal is gold (`DESIGN.md`, "Do's and Don'ts"). The colours are the tokens of the
   root of the page, not those of the personal space, whose accent is blue.
+- **The number** fills the card as far as the margin of the other texts. The units of a length of time ("3 h 30", "42 min") are half as
+  large as its digits, on the same line. A line that breaks after a " · " leaves the dot away.
 - **The fonts come first.** Without them in five seconds, or when one is refused, there is no picture and the page says so.
   Try again then loads the page again, because a browser does not ask twice for a font file that it was refused. A letter that Fraunces lacks is
   drawn in Geist, or in the phone's own font.
@@ -11090,7 +11101,8 @@ order in which they work:
 - **A notice that failed is sent again** by the next run (`retryFailed` of `sendImmediate`, ruling 1928). Every other kind of notice keeps its rule.
 - **The email addresses must be read** (`accountEmailsOrFault`, ruling 1938). A notice queued with no address would count as sent, so when
   that read fails nobody of the Event is told, and the next hour tells everybody.
-- **Who is told is decided as the notice is queued**, and not again as it is sent: a notice dropped then would keep its place for a day.
+- **Who has a recap is decided as the notice is queued**, and not again as it is sent. The person's switches are read as it is sent, as for every
+  notice: one for somebody who turned "Your recap" off is queued, then dropped, and it keeps its place for a day.
 - **Two cases accepted.** An organiser who moves the last day after the message may cause a second one. Two runs that overlap may
   send a failed notice twice.
 

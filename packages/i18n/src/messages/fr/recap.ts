@@ -63,7 +63,7 @@ export const recap = {
     pistes: 'Sur {count} pistes',
   },
   taught: {
-    title: 'Transmis',
+    title: 'Transmission',
     workshopsOne: 'atelier animé',
     workshops: 'ateliers animés',
     peopleOne: 'Avec une personne',
