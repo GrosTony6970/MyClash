@@ -25,6 +25,8 @@ export interface SessionLine {
   cancelled?: boolean;
   /** A colleague deleted the session, and the organiser had changed this line: no save takes it. */
   gone?: boolean;
+  /** A colleague cancelled the session, and what the organiser had typed on this line is dropped. */
+  changeLost?: boolean;
 }
 
 export interface ExistingSession extends PlacedSession {
@@ -76,31 +78,62 @@ const sameLine = (a: SessionLine, b: SessionLine | undefined) =>
   a.venueId === b.venueId &&
   Boolean(a.cancelled) === Boolean(b.cancelled);
 
+/** What a line with no end or no venue of its own takes from its Workshop. */
+export interface WorkshopOfLines {
+  tz: string;
+  durationMinutes: number | null;
+  venueId: string;
+}
+
+/** The listed session is the one a save of this line, which has no id, makes. */
+function madeFrom(line: SessionLine, listed: SessionLine, workshop: WorkshopOfLines): boolean {
+  const { tz, durationMinutes, venueId } = workshop;
+  const sent = line.id === null ? timesOf(line, tz, durationMinutes) : null;
+  const stored = timesOf(listed, tz, durationMinutes);
+  return (
+    !listed.cancelled &&
+    sent !== null &&
+    sent.startTime === stored?.startTime &&
+    sent.endTime === stored.endTime &&
+    (line.venueId || venueId) === listed.venueId
+  );
+}
+
 /**
  * The open form after its Workshop was read again. A session a colleague added gets a line: with
  * none, the next save would read it as removed, and delete it. One they changed takes its new
  * values, or the next save would send the old ones back; but a line the organiser changed since it
  * was shown keeps what they typed, and is sent. One they deleted leaves the form; its line stays,
- * `gone`, when the organiser had changed it. `shown`: the line of each session as last taken from
- * the list, and of each one this form made. `wasListed`: the sessions of the list taken before this
- * one: a session this form made is in neither until a later read, and is not deleted for that.
+ * `gone`, when the organiser had changed it. One they cancelled is locked, whatever was typed: the
+ * server moves no cancelled session (ruling 527). A new one made from a line with no id takes that
+ * line: the answer to its creation was lost, and the next save would make it twice.
+ *
+ * `shown`: the line of each session as last taken from the list, and of each one this form made.
+ * `wasListed`: the sessions of the list taken before this one: a session this form made is in neither until a later
+ * read, and is not deleted for that.
  */
 export function takeList(
   form: { sessions: SessionLine[]; shown: SessionLine[] },
   wasListed: readonly string[],
   listed: readonly SessionLine[],
+  workshop: WorkshopOfLines,
 ): { sessions: SessionLine[]; shown: SessionLine[] } {
   const before = new Map(form.shown.map((l) => [l.id, l]));
   const news = listed.filter((l) => l.id !== null && !sameLine(l, before.get(l.id)));
   const newOf = new Map(news.map((l) => [l.id, l]));
+  const added = news.filter((l) => !before.has(l.id));
   const deleted = wasListed.filter((id) => !listed.some((l) => l.id === id));
   const kept = form.sessions.flatMap((line) => {
     const untouched = sameLine(line, before.get(line.id));
     if (line.id && deleted.includes(line.id)) return untouched ? [] : [{ ...line, gone: true }];
-    return [untouched ? (newOf.get(line.id) ?? line) : line];
+    const now = newOf.get(line.id);
+    if (now?.cancelled && !untouched) return [{ ...now, changeLost: true }];
+    const made = added.findIndex((l) => madeFrom(line, l, workshop));
+    if (made >= 0) return added.splice(made, 1);
+    return [(untouched && now) || line];
   });
   return {
-    sessions: [...kept, ...news.filter((l) => !before.has(l.id))],
+    sessions: [...kept, ...added],
     shown: [...form.shown.filter((l) => !newOf.has(l.id)), ...news],
   };
 }

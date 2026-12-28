@@ -4044,6 +4044,7 @@ export const organizer = {
     addSession: 'Add a session',
     sessionEndsTooEarly:
       'A session starts at {start} and ends at {end}: the end must come after the start.',
+    sessionChangeLost: 'It was cancelled while you were changing it. Your change cannot be saved.',
     sessionNoLongerExists:
       'Session {number} no longer exists. Remove it with ✕, then add a new session if you still need one.',
     sessionIncomplete: {

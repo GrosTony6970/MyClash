@@ -3990,6 +3990,8 @@ export const organizer = {
     addSession: 'Ajouter une séance',
     sessionEndsTooEarly:
       'Une séance commence à {start} et finit à {end} : la fin doit venir après le début.',
+    sessionChangeLost:
+      'Elle a été annulée pendant votre modification. Votre changement ne peut pas être enregistré.',
     sessionNoLongerExists:
       "La séance {number} n'existe plus. Retirez-la avec ✕, puis ajoutez une nouvelle séance si besoin.",
     sessionIncomplete: {

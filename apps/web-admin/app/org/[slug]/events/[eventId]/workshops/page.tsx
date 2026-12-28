@@ -422,13 +422,18 @@ export default function WorkshopsAdminPage() {
 
   // The Workshop in the form, as last read: its saved instructors have a details button (564).
   const editingWorkshop = editingId ? workshops.find((w) => w.id === editingId) : undefined;
+  const formDuration = form.durationMinutes ? Number(form.durationMinutes) : null;
   // A refused save reads the list again under the open form: what a colleague did since is shown at
   // once (the "adjust state during render" pattern).
   if (editingWorkshop && editingWorkshop !== form.taken) {
     const wasListed = (form.taken?.sessions ?? []).map((s) => s.id);
     setForm((f) => ({
       ...f,
-      ...takeList(f, wasListed, linesOf(editingWorkshop.sessions, eventTz, '')),
+      ...takeList(f, wasListed, linesOf(editingWorkshop.sessions, eventTz, ''), {
+        tz: eventTz,
+        durationMinutes: formDuration,
+        venueId: f.venueId,
+      }),
       instructorIds: takeTicks(
         f.instructorIds,
         profilesOf(form.taken),
@@ -541,8 +546,6 @@ export default function WorkshopsAdminPage() {
   }, [eventId, apiUrl, refreshKey, t]);
 
   // ── Create workshop ────────────────────────────────────────────────────────────
-
-  const formDuration = form.durationMinutes ? Number(form.durationMinutes) : null;
 
   /**
    * Send the form's sessions of `workshopId` (rulings 515, 524, 525). A refused call keeps the

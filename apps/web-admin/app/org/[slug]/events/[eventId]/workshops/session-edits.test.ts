@@ -7,6 +7,7 @@ import {
   linesOf,
   removedSessions,
   sessionEdits,
+  takeList,
   type ExistingSession,
   type SessionLine,
 } from './session-edits';
@@ -57,6 +58,41 @@ describe('lineEndingTooEarly', () => {
     expect(found(line('14:00', ''))).toBeNull();
     expect(found({ ...line('14:00', '13:00'), day: '' })).toBeNull();
     expect(found({ ...line('14:00', '13:00'), cancelled: true })).toBeNull();
+  });
+});
+
+// The answer of a creation was lost: the list holds the session, the line of the form has no id.
+describe('takeList, a session made from a line with no id', () => {
+  const typed: SessionLine = { ...blankLine(''), day: '2027-06-06', start: '14:00' };
+  const stored: SessionLine = { ...typed, id: 's-new', end: '15:30', venueId: 'v-hall' };
+  /** The lines after the list came, for a Workshop of 90 minutes in the hall. */
+  const taken = (lines: SessionLine[], listed: SessionLine[]) =>
+    takeList({ sessions: lines, shown: [] }, [], listed, {
+      tz: TZ,
+      durationMinutes: 90,
+      venueId: 'v-hall',
+    }).sessions;
+
+  it('is known by what was sent: the length and the venue of the Workshop, when left empty', () => {
+    expect(taken([typed], [stored])).toEqual([stored]);
+    expect(taken([{ ...typed, end: '15:30', venueId: 'v-hall' }], [stored])).toEqual([stored]);
+  });
+
+  it('is another one with another time or venue, or when it was cancelled', () => {
+    const others = [
+      { ...stored, start: '14:15' },
+      { ...stored, end: '16:00' },
+      { ...stored, venueId: 'v-annex' },
+      { ...stored, cancelled: true },
+    ];
+    for (const other of others) expect(taken([typed], [other])).toEqual([typed, other]);
+  });
+
+  it('takes one line each', () => {
+    expect(taken([typed, typed], [stored])).toEqual([stored, typed]);
+    const second = { ...stored, id: 's-second' };
+    expect(taken([typed], [stored, second])).toEqual([stored, second]);
+    expect(taken([blankLine('')], [stored])).toEqual([blankLine(''), stored]);
   });
 });
 

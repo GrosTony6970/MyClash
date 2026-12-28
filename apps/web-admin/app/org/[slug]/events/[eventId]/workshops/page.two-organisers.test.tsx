@@ -154,6 +154,52 @@ describe('the instructors of a Workshop, changed by a colleague while its form i
   });
 });
 
+describe('a session made by a save whose answer was lost', () => {
+  // The server made Sunday 14:00 and the wifi dropped the answer: the form showed 14:00 twice, the
+  // second Save made it a second time.
+  it('takes the line it was made from: one line, and no second session', async () => {
+    const lost = refused({ ok: false, kind: 'network' });
+    await openForm(listed([]), lost);
+    const sunday = {
+      ...session('s-sunday', '2026-05-03'),
+      ...{ startsAt: '2026-05-03T12:00:00.000Z', endsAt: '2026-05-03T13:00:00.000Z' },
+    };
+    const [workshop] = listed([]);
+    await refusedWhile([{ ...workshop!, sessions: [...workshop!.sessions, sunday] }]);
+    const shown = starts();
+    await press('Save');
+    expect(page.writes().filter((w) => w === SESSIONS)).toHaveLength(1);
+    expect(shown).toEqual(['10:00', '10:00', '14:00']);
+    expect(form()).toBeNull();
+  });
+});
+
+describe('a session cancelled by a colleague while the form is open', () => {
+  // The server refuses to move a cancelled session (ruling 527): it refused every Save after.
+  it('locks its line, and says that the change typed on it cannot be saved', async () => {
+    const [workshop] = listed([]);
+    const [friday, saturday] = workshop!.sessions;
+    await openForm([workshop!]);
+    await fill(fields('Start time')[1]!, '16:00');
+    await refusedWhile([
+      { ...workshop!, sessions: [friday!, { ...saturday!, status: 'cancelled' }] },
+    ]);
+    expect(starts()).toEqual(['10:00', '14:00']);
+    expect(form().querySelector('.line-through')?.textContent).toBe('2026-05-02 10:00–11:00');
+    expect(form().textContent).toContain(
+      'It was cancelled while you were changing it. Your change cannot be saved.',
+    );
+    const moves = () =>
+      page.writes().filter((w) => w === 'PATCH /api/v1/workshop-sessions/s-saturday').length;
+    const before = moves();
+    // Her refused session is the third line: the locked one has its ✕ too.
+    await takeOff(2);
+    await press('Save');
+    expect(moves()).toBe(before);
+    expect(form()).toBeNull();
+  });
+});
+
 describe('a session deleted by a colleague while the form is open', () => {
   const FRIDAY_ONLY = listed([], [session('s-friday', '2026-05-01')]);
   const GONE = 'Session 2 no longer exists.';

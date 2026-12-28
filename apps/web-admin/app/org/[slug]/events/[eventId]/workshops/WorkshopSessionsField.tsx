@@ -96,6 +96,11 @@ function CancelledLineRow({ line, onRemove }: { line: SessionLine; onRemove: () 
       <span>
         <span className="line-through">{when.join(' ') || '—'}</span>
         <span className="ml-2 font-semibold">{statusLabel('workshopSession', 'cancelled', t)}</span>
+        {line.changeLost && (
+          <span role="alert" className="block text-xs text-danger">
+            {t('organizer.workshopsPage.sessionChangeLost')}
+          </span>
+        )}
       </span>
       <RemoveButton onRemove={onRemove} />
     </div>
