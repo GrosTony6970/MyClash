@@ -1,7 +1,6 @@
 'use client';
 
-import dynamic from 'next/dynamic';
-import { Suspense, useMemo, useRef } from 'react';
+import { useMemo, useRef } from 'react';
 import { BoutFlowChart, MatchTimeline, buildUnifiedTimeline } from '@myclash/ui';
 import { DEFAULT_MATCH_FORMAT_CONFIG, DEFAULT_SCORING_CONFIG, runsRounds } from '@myclash/types';
 import { inTheirPlace } from '@myclash/types/corrected-hits';
@@ -15,16 +14,11 @@ import {
   type MatchSummary,
 } from './match-row';
 import type { ReplayControls } from './finished-bout';
+import { LatePart } from './late-part';
 import { RoundChoice } from './round-choice';
 import { useBoutLine } from './use-bout-line';
 import type { PageReplay } from './use-shown-step';
 
-/**
- * Drawn by the server too, so Play is in the page's first paint. A live bout asks for no file of it (1969).
- * It needs a `Suspense` of its own: a bout that ends while its page is open loads it then, and without one
- * the page's loading screen would take the place of the whole page.
- */
-const FinishedBout = dynamic(() => import('./finished-bout').then((late) => late.FinishedBout));
 /** The sentence under the line has the height of two of its lines: the buttons under it stand still. */
 const STILL = '[&>p:last-child]:min-h-8';
 
@@ -142,19 +136,17 @@ export function MatchEventFeed({
         className={contentKey === null ? 'mb-4' : `mb-4 ${STILL}`}
       />
       {(contentKey !== null || line.empty) && (
-        <Suspense>
-          <FinishedBout
-            match={match}
-            summary={summary}
-            rounds={line.rounds}
-            empty={line.empty}
-            redName={redName}
-            blueName={blueName}
-            contentKey={contentKey}
-            onShow={onShow}
-            controls={controls}
-          />
-        </Suspense>
+        <LatePart
+          match={match}
+          summary={summary}
+          rounds={line.rounds}
+          empty={line.empty}
+          redName={redName}
+          blueName={blueName}
+          contentKey={contentKey}
+          onShow={onShow}
+          controls={controls}
+        />
       )}
 
       <h2 className="mb-2 text-sm font-semibold tracking-wide text-muted uppercase">{header}</h2>

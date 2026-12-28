@@ -23,7 +23,7 @@ const WORDS = { en, fr };
 /** What the line and the list ask of the replay: to stand on the hit that was pressed. */
 export type ReplayControls = Pick<Replay, 'jumpTo'>;
 
-interface FinishedBoutProps {
+export interface FinishedBoutProps {
   match: MatchRow;
   summary: MatchSummary;
   rounds: readonly FoughtRound[];
