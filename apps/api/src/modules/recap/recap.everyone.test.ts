@@ -109,6 +109,15 @@ describe('every person who is ready has a card', () => {
     const out = teamRow({ out_status: 'disqualified' });
     expect(await kindsAfter((tables) => lostWithTeam(tables, out))).toEqual(['teammates']);
   });
+
+  it('one who left a disqualified team that won nothing, and where no Slot holds anybody today', async () => {
+    const emptied = teamRow({ out_status: 'disqualified', team_slots: [] });
+    const kinds = await kindsAfter((tables) => {
+      lostWithTeam(tables, emptied);
+      tables.team_slots.rows[0]!.retired_at = '2026-12-26T18:00:00Z';
+    });
+    expect(kinds).toEqual(['teammates']);
+  });
 });
 
 describe('the reads', () => {
@@ -209,6 +218,29 @@ describe('a read that fails', () => {
       expect(reported.mock.calls[0]![1]).toEqual({ door: 'me/events/recap' });
     },
   );
+
+  const crewFails = (db: ReturnType<typeof recapWorld>['db']) =>
+    failCall(db.from, { table: 'matches', verb: 'select', columns: HER_CREW_BOUT_SELECT });
+
+  it('of the only card there is: a fault, never a recap with no card', async () => {
+    const { db, recapOf } = alone(onDuty);
+    const made = crewFails(db);
+    await expect(recapOf()).rejects.toThrow('the cards of a recap: none could be made');
+    expect(made()).toBe(true);
+    // The read that failed is named; the filter reports the fault itself.
+    expect(reported).toHaveBeenCalledTimes(1);
+    expect(String(reported.mock.calls[0]![0])).toContain('the read of matches');
+  });
+
+  it('of one deed of two: the cards of the other stay', async () => {
+    const { db, recapOf } = alone((tables) => {
+      onDuty(tables);
+      followed(tables);
+    });
+    const made = crewFails(db);
+    expect(kindsOf(await recapOf())).toEqual(['workshops', 'practice']);
+    expect(made()).toBe(true);
+  });
 
   it('of the bouts her team fought: a fault, as for a Fighter’s own', async () => {
     const { db, recapOf } = alone(inATeam);

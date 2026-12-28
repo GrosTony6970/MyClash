@@ -7,7 +7,7 @@
  */
 import type { RecapCard } from '@myclash/types/recap';
 import { isPublicTournamentEmbed } from '../../common/auth/competition-visibility';
-import { type TeamRoster, teamRostersOf } from '../teams/team-roster-read';
+import { type RosterMember, type TeamRoster, teamRostersOf } from '../teams/team-roster-read';
 import { type Entrant, type HerBout, herBoutsOf, winsOf } from './cards-fighter';
 import { type FighterDeps, type FighterPart, placesOf, readWithLine } from './fighter-part';
 import { HER_BOUT_SELECT, type HerBoutRow } from './fighter-reads';
@@ -22,7 +22,12 @@ interface HerTeam {
   bouts: HerBout[];
 }
 
-export async function readTeamPart(deps: FighterDeps, personId: string): Promise<FighterPart> {
+/** `herName` is for a team she has left: its roster no longer names her. */
+export async function readTeamPart(
+  deps: FighterDeps,
+  personId: string,
+  herName: string,
+): Promise<FighterPart> {
   const teams = (await readTeams<HerBoutRow>(deps.db, [personId], HER_BOUT_SELECT))
     .flatMap(({ team, seated, bouts }): HerTeam[] => {
       const { id, name, out_status: status, tournaments } = team;
@@ -38,7 +43,7 @@ export async function readTeamPart(deps: FighterDeps, personId: string): Promise
   const [places, bestWin, teammates] = await Promise.all([
     placesOf(deps.placements, entries, bouts),
     win && readWithLine(deps, win),
-    readTeammates(deps, teams),
+    readTeammates(deps, teams, { personId, name: herName }),
   ]);
   return {
     bouts: bouts.length,
@@ -55,6 +60,7 @@ const lastOf = ({ bouts }: HerTeam) => Date.parse(bouts.at(-1)?.at ?? '') || 0;
 async function readTeammates(
   { db }: FighterDeps,
   teams: readonly HerTeam[],
+  her: Pick<RosterMember, 'personId' | 'name'>,
 ): Promise<RecapCard | undefined> {
   const [team] = [...teams].sort(
     (one, other) => Number(other.seated) - Number(one.seated) || lastOf(other) - lastOf(one),
@@ -63,14 +69,18 @@ async function readTeammates(
   const rosters = await orLeftOut('the teammates of a recap', () =>
     teamRostersOf(db, { teamIds: [team.entry.id] }),
   );
-  return rosters?.[0] && teammatesOf(rosters[0]);
+  return rosters?.[0] && teammatesOf(rosters[0], her);
 }
 
-/** The people who hold a number in the team now, by number. An empty Slot and a Reserve are not among them. */
-export const holdersOf = ({ members }: TeamRoster) =>
-  members.filter(({ position }) => position !== null);
-
-function teammatesOf(roster: TeamRoster): RecapCard | undefined {
-  const names = holdersOf(roster).map(({ name }) => name);
-  return names.length > 0 ? { kind: 'teammates', team: roster.name, names } : undefined;
+/**
+ * The people in the team now, in the roster's order: the Slots by number, then the Reserves, who fight every team
+ * Match too (ruling 1106). She is always one of them, last when she has left: so whoever fought for a team has a card.
+ */
+function teammatesOf(
+  { name: team, members }: TeamRoster,
+  her: Pick<RosterMember, 'personId' | 'name'>,
+): RecapCard {
+  const isIn = members.some(({ personId }) => personId === her.personId);
+  const names = [...members, ...(isIn ? [] : [her])].map(({ name }) => name);
+  return { kind: 'teammates', team, names };
 }

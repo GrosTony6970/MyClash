@@ -18,7 +18,7 @@ type Seated = { position: number | null; name: [string, string] | null; left?: b
 const memberOf = ({ position, name, left = false }: Seated): SupabaseRow => ({
   id: `slot-${name?.[0] ?? position}`,
   position,
-  person_id: name && `p-${name[0]}`,
+  person_id: name && `p-${name[0] === 'Léa' ? 'lea' : name[0]}`,
   is_captain: false,
   retired_at: left ? '2026-12-26T08:00:00Z' : null,
   persons: name && {

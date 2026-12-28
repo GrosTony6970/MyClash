@@ -1,16 +1,18 @@
 import { Injectable } from '@nestjs/common';
 import type { RecapAnswer } from '@myclash/types/recap';
 import { eventNotFound } from '../../common/auth/event-read-gate';
+import { OwnWordsError } from '../../common/log-reason';
 import { RulesetResolver } from '../matches/ruleset-resolver.service';
 import { PrivacyService } from '../persons/privacy.service';
 import { presentedPersonOf } from '../presentation/presentation-members';
+import { personName } from '../referees/referee-match-assignments';
 import { SupabaseService } from '../supabase/supabase.service';
 import { KeptPlacementsService } from '../tournament-placement/kept-placements.service';
 import { readCrewPart } from './cards-crew';
 import { readTeamPart } from './cards-team';
 import { readWorkshopPart } from './cards-workshop';
 import { readFighterPart } from './fighter-part';
-import { readNamed, readRecapEvent } from './fighter-reads';
+import { type NamedRow, readNamed, readRecapEvent, type RecapEventRow } from './fighter-reads';
 import { bestWinOf, pickCards, placesCard } from './pick-cards';
 import { isReady, partKey, type RecapPart, type RecapPerson } from './recap-parts';
 import { RecapPartsService } from './recap-parts.service';
@@ -26,6 +28,7 @@ const hasTie = ({ personId }: RecapPerson, { did, over }: RecapPart): boolean =>
 /**
  * The recap of one person at one Event (rulings 1900 to 1929), made at each ask and never stored (1908). Whether
  * there is one is `RecapPartsService`'s question. Each card is there when it is true, and `pickCards` takes the first.
+ * A recap that is ready has one card at least: with none left it is a fault (ruling 1922), never an empty list.
  */
 @Injectable()
 export class RecapService {
@@ -51,9 +54,19 @@ export class RecapService {
     // Deleted since the part was read.
     if (!event || !named) throw eventNotFound(eventId);
 
-    const [own, team, crew, workshops] = await this.readDeeds(person, part, event.start_date);
+    const [own, team, crew, workshops] = await this.readDeeds(person, part, event, named);
     // Her own bouts and her team's are compared here.
     const wins = [own?.bestWin, team?.bestWin].filter((win) => win !== undefined);
+    const cards = pickCards({
+      ...own?.cards,
+      ...team?.cards,
+      ...crew?.cards,
+      ...workshops.cards,
+      places: placesCard([...(own?.places ?? []), ...(team?.places ?? [])]),
+      bestWin: bestWinOf(wins)?.card,
+    });
+    // Every deed has a card, so none left means that they could not be read. The page then offers Try again.
+    if (cards.length === 0) throw new OwnWordsError('the cards of a recap: none could be made');
     const { givenName, familyName, photoUrl } = presentedPersonOf(named);
     return {
       ready: true,
@@ -71,25 +84,23 @@ export class RecapService {
         followed: workshops.followed,
         taught: workshops.taught,
       },
-      cards: pickCards({
-        ...own?.cards,
-        ...team?.cards,
-        ...crew?.cards,
-        ...workshops.cards,
-        places: placesCard([...(own?.places ?? []), ...(team?.places ?? [])]),
-        bestWin: bestWinOf(wins)?.card,
-      }),
+      cards,
     };
   }
 
   /** Side by side, and each reads only what she did. */
-  private readDeeds(person: RecapPerson, { did }: RecapPart, firstDay: string) {
+  private readDeeds(
+    person: RecapPerson,
+    { did }: RecapPart,
+    { start_date: firstDay }: RecapEventRow,
+    named: NamedRow,
+  ) {
     const db = this.supabase.service;
     const deps = { db, placements: this.placements, rulesets: this.rulesets };
     const fought = did.fought ? person.personId : null;
     return Promise.all([
       fought === null ? undefined : readFighterPart(deps, fought, person.globalPersonId, firstDay),
-      fought === null ? undefined : readTeamPart(deps, fought),
+      fought === null ? undefined : readTeamPart(deps, fought, personName(named)),
       did.refereed ? readCrewPart(db, person) : undefined,
       readWorkshopPart(db, person, did, (ids) => this.privacy.hiddenWorkshopGlobalPersonIds(ids)),
     ]);

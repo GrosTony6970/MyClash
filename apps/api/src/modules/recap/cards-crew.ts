@@ -10,7 +10,6 @@ import { isPublicTournamentEmbed } from '../../common/auth/competition-visibilit
 import { readEveryRowOfListOrFault } from '../../common/read-every-row-in-chunks';
 import type { RefereeRole } from '../referees/qualifications.service';
 import { teamRostersOf } from '../teams/team-roster-read';
-import { holdersOf } from './cards-team';
 import { orLeftOut } from './left-out';
 import type { RecapCards } from './pick-cards';
 import { type CrewBoutRow, type RecapPerson, type TournamentRow, wasRefereed } from './recap-parts';
@@ -155,7 +154,9 @@ async function countFighters(
     ),
     teamRostersOf(db, { teamIds: idsOf(teamIds) }),
   ]);
-  const holders = rosters.flatMap(holdersOf);
+  const holders = rosters.flatMap(({ members }) =>
+    members.filter(({ position }) => position !== null),
+  );
   return idsOf([
     ...entries.map(({ person_id }) => person_id),
     ...holders.map(({ personId }) => personId),

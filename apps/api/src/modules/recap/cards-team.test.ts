@@ -188,14 +188,40 @@ describe('the best win of a team', () => {
 });
 
 describe('the teammates', () => {
-  it('are the numbered Slots that hold somebody now, in their order, herself included', async () => {
+  const namesIn = async (team_slots: typeof ROSTER) => {
+    const { recapOf } = inTeamAlone((tables) =>
+      inATeam(tables, undefined, teamRow({ team_slots })),
+    );
+    return cardOf(await recapOf(), 'teammates')?.names;
+  };
+
+  it('are the Slots that hold somebody now, in their order, then the Reserves (ruling 1106)', async () => {
     const answer = await inTeamAlone((tables) => inATeam(tables)).recapOf();
-    // Slot 3 holds nobody, Hugo left it, and Iris is a Reserve.
+    // Slot 3 holds nobody, and Hugo left it.
     expect(cardOf(answer, 'teammates')).toEqual({
       kind: 'teammates',
       team: 'Les Deux Rives',
-      names: ['Léa Fontaine', 'Tom Mercier', 'Zoé Lambert'],
+      names: ['Léa Fontaine', 'Tom Mercier', 'Zoé Lambert', 'Iris Morel'],
     });
+  });
+
+  it('she is on her own list, last, once she has left; as a Reserve she is there once', async () => {
+    const others = ROSTER.filter(({ person_id }) => person_id !== 'p-lea');
+    expect(await namesIn(others)).toEqual([
+      'Tom Mercier',
+      'Zoé Lambert',
+      'Iris Morel',
+      'Léa Fontaine',
+    ]);
+    const lea = ROSTER.find(({ person_id }) => person_id === 'p-lea')!;
+    const asReserve = [{ ...lea, position: null }, ...others];
+    expect(await namesIn(asReserve)).toEqual([
+      'Tom Mercier',
+      'Zoé Lambert',
+      'Iris Morel',
+      'Léa Fontaine',
+    ]);
+    expect(await namesIn([])).toEqual(['Léa Fontaine']);
   });
 
   it('with two teams: the one she is in now, then the one she fought for last', async () => {
