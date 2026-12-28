@@ -8,6 +8,10 @@ export const recap = {
   cover: {
     boutsOne: 'Un combat',
     bouts: '{count} combats',
+    refereedOne: 'Un combat arbitré',
+    refereed: '{count} combats arbitrés',
+    atTableOne: 'Un combat à la table',
+    atTable: '{count} combats à la table',
     crewOne: 'Un combat à l’arbitrage',
     crew: '{count} combats à l’arbitrage',
     followedOne: 'Un atelier suivi',
@@ -35,6 +39,7 @@ export const recap = {
   },
   crew: {
     title: 'Arbitrage',
+    titleAtTable: 'L’équipe d’arbitrage',
     refereedOne: 'combat arbitré',
     refereed: 'combats arbitrés',
     atTableOne: 'combat à la table',
@@ -89,11 +94,12 @@ export const recap = {
     sentence: 'pour que les autres combattent',
   },
   medalBouts: {
+    title: 'Pour les médailles',
     finalsOne: 'finale',
     finals: 'finales',
     bronzesOne: 'petite finale',
     bronzes: 'petites finales',
-    both: 'combats pour une médaille',
+    both: 'combats',
   },
   thankYou: {
     title: 'Merci',

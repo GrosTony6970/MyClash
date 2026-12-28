@@ -12,6 +12,10 @@ export const recap = {
   cover: {
     boutsOne: 'One bout',
     bouts: '{count} bouts',
+    refereedOne: 'One bout refereed',
+    refereed: '{count} bouts refereed',
+    atTableOne: 'One bout at the table',
+    atTable: '{count} bouts at the table',
     crewOne: 'One bout in the crew',
     crew: '{count} bouts in the crew',
     followedOne: 'One Workshop',
@@ -39,6 +43,7 @@ export const recap = {
   },
   crew: {
     title: 'Refereeing',
+    titleAtTable: 'The crew',
     refereedOne: 'bout refereed',
     refereed: 'bouts refereed',
     atTableOne: 'bout at the table',
@@ -51,7 +56,7 @@ export const recap = {
     pistes: 'On {count} pistes',
   },
   taught: {
-    title: 'Passed on',
+    title: 'Teaching',
     workshopsOne: 'Workshop taught',
     workshops: 'Workshops taught',
     peopleOne: 'With one person',
@@ -92,11 +97,12 @@ export const recap = {
     sentence: 'so that others could fight',
   },
   medalBouts: {
+    title: 'For the medals',
     finalsOne: 'final',
     finals: 'finals',
     bronzesOne: 'bronze bout',
     bronzes: 'bronze bouts',
-    both: 'bouts for a medal',
+    both: 'bouts',
   },
   thankYou: {
     title: 'Thank you',

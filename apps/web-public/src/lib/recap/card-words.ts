@@ -178,25 +178,34 @@ function bestWinDraft(card: CardOf<'bestWin'>, { say, t, locale, timezone }: Wor
   };
 }
 
-function crewDraft({ piste, table, bouts, pistes }: CardOf<'crew'>, { say }: Words): Draft {
-  const one = bouts === 1;
-  const both = piste > 0 && table > 0;
-  const refereed = say(one ? 'recap.crew.refereedOne' : 'recap.crew.refereed');
-  const atTable = say(one ? 'recap.crew.atTableOne' : 'recap.crew.atTable');
-  const inCrew = say(one ? 'recap.crew.inCrewOne' : 'recap.crew.inCrew');
+/** Where the crew's bouts were: the cover says it too. */
+export const crewPlaceOf = ({ piste, table }: CardOf<'crew'>): 'piste' | 'table' | 'both' =>
+  piste > 0 && table > 0 ? 'both' : table > 0 ? 'table' : 'piste';
+
+const CREW_BOUTS = {
+  piste: ['recap.crew.refereedOne', 'recap.crew.refereed'],
+  table: ['recap.crew.atTableOne', 'recap.crew.atTable'],
+  both: ['recap.crew.inCrewOne', 'recap.crew.inCrew'],
+} as const;
+
+function crewDraft(card: CardOf<'crew'>, { say }: Words): Draft {
+  const { piste, table, bouts, pistes } = card;
+  const place = crewPlaceOf(card);
+  const [one, many] = CREW_BOUTS[place];
   const onPistes =
     pistes === 1 ? say('recap.crew.pistesOne') : say('recap.crew.pistes', { count: pistes });
   return {
-    kicker: say('recap.crew.title'),
+    kicker: say(place === 'table' ? 'recap.crew.titleAtTable' : 'recap.crew.title'),
     big: String(bouts),
-    sentence: both ? inCrew : table > 0 ? atTable : refereed,
+    sentence: say(bouts === 1 ? one : many),
     detail: pistes > 0 ? onPistes : '',
-    rows: both
-      ? [
-          { left: say('recap.crew.piste'), right: String(piste) },
-          { left: say('recap.crew.table'), right: String(table) },
-        ]
-      : [],
+    rows:
+      place === 'both'
+        ? [
+            { left: say('recap.crew.piste'), right: String(piste) },
+            { left: say('recap.crew.table'), right: String(table) },
+          ]
+        : [],
   };
 }
 
@@ -311,7 +320,7 @@ function medalBoutsDraft({ bouts }: CardOf<'medalBouts'>, words: Words): Draft {
   const alone = lines.length === 1 ? lines[0] : undefined;
   const [one, many] = MEDAL_BOUTS[first?.medal ?? 'final'];
   return {
-    kicker: say('recap.crew.title'),
+    kicker: say('recap.medalBouts.title'),
     big: String(bouts.length),
     sentence: say(mixed ? 'recap.medalBouts.both' : alone ? one : many),
     detail: alone ? joined(alone.weapon, alone.right) : '',

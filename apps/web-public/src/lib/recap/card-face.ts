@@ -3,10 +3,10 @@
  * `drawCard` places the words of a face, and a screen reader gets the same ones in `alt`. Pure.
  */
 import type { Locale } from '@myclash/i18n/runtime';
-import { formatDateRange } from '@myclash/time';
-import type { RecapAnswer, RecapCard, RecapDid } from '@myclash/types/recap';
+import { formatLongDateRange } from '@myclash/time';
+import type { RecapAnswer, RecapCard } from '@myclash/types/recap';
 import type { Translator } from '@myclash/ui';
-import { draftOf, joined, type CardWords, type Draft, type Words } from './card-words';
+import { crewPlaceOf, draftOf, joined, type CardWords, type Draft, type Words } from './card-words';
 
 export { ordinalOf } from './card-words';
 
@@ -47,14 +47,28 @@ function faceOf(draft: Draft, rest: Pick<CardFace, 'ground' | 'foot' | 'portrait
   return { ...words, ...rest, alt: alt.join('. ') };
 }
 
+const CREW_BOUTS = {
+  piste: ['recap.cover.refereedOne', 'recap.cover.refereed'],
+  table: ['recap.cover.atTableOne', 'recap.cover.atTable'],
+  both: ['recap.cover.crewOne', 'recap.cover.crew'],
+} as const;
+
+/** What her own card says of the crew. With no such card nothing says where she was: "in the crew" is true of all. */
+function crewOf({ did, cards }: ReadyRecap, { say }: Words): string {
+  const card = cards.find((one) => one.kind === 'crew');
+  const [one, many] = CREW_BOUTS[card ? crewPlaceOf(card) : 'both'];
+  return did.crewBouts === 1 ? say(one) : say(many, { count: did.crewBouts });
+}
+
 /** What she did, in a few words. A 0 is left out: it can also mean "not read". */
-function didOf({ bouts, weapons, crewBouts, followed, taught }: RecapDid, { say }: Words): string {
+function didOf(answer: ReadyRecap, words: Words): string {
+  const { say } = words;
+  const { bouts, weapons, crewBouts, followed, taught } = answer.did;
   const fought =
     bouts === 1 ? say('recap.cover.boutsOne') : say('recap.cover.bouts', { count: bouts });
   return joined(
     bouts > 0 && [fought, ...weapons].join(', '),
-    crewBouts === 1 && say('recap.cover.crewOne'),
-    crewBouts > 1 && say('recap.cover.crew', { count: crewBouts }),
+    crewBouts > 0 && crewOf(answer, words),
     followed === 1 && say('recap.cover.followedOne'),
     followed > 1 && say('recap.cover.followed', { count: followed }),
     taught === 1 && say('recap.cover.taughtOne'),
@@ -65,14 +79,14 @@ function didOf({ bouts, weapons, crewBouts, followed, taught }: RecapDid, { say 
 const nameOf = ({ givenName, familyName }: ReadyRecap['person']) =>
   `${givenName} ${familyName}`.trim();
 
-function coverOf({ event, person, did }: ReadyRecap, words: Words, brand: string): CardFace {
-  // The two days are the Event's own already, with no hour: a zone would move them (`schedule-days.ts`).
-  const dates = formatDateRange(event.startDate, event.endDate, words.locale, undefined, 'UTC');
+function coverOf(answer: ReadyRecap, words: Words, brand: string): CardFace {
+  const { event, person } = answer;
+  const dates = formatLongDateRange(event.startDate, event.endDate, words.locale);
   return faceOf(
     {
       kicker: [event.name, dates].filter(Boolean).join('\n'),
       sentence: nameOf(person),
-      detail: didOf(did, words),
+      detail: didOf(answer, words),
     },
     {
       ground: 'red',

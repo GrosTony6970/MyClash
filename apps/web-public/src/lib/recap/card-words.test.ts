@@ -102,6 +102,15 @@ describe('the crew', () => {
     expect(crewOf(over, 'fr').sentence).toBe(french);
   });
 
+  it.each([
+    [{ piste: 0, table: 34 }, 'The crew', 'L’équipe d’arbitrage'],
+    [{ piste: 34, table: 0 }, 'Refereeing', 'Arbitrage'],
+    [{ piste: 30, table: 10 }, 'Refereeing', 'Arbitrage'],
+  ])('with %o is under "%s"', (over, english, french) => {
+    expect(crewOf(over).kicker).toBe(english);
+    expect(crewOf(over, 'fr').kicker).toBe(french);
+  });
+
   it('gives the two counts to somebody who did both, whatever they add up to', () => {
     expect(crewOf({})).toMatchObject({
       big: '34',
@@ -299,6 +308,11 @@ describe('the bouts for the medals', () => {
   const final = { medal: 'final' as const, weapon: 'Longsword', at: '2026-12-13T15:40:00Z' };
   const third = { ...final, medal: 'third' as const, at: SATURDAY };
 
+  it('are under words that are true for the table too', () => {
+    expect(medalsOf([final]).kicker).toBe('For the medals');
+    expect(medalsOf([final], 'fr').kicker).toBe('Pour les médailles');
+  });
+
   it('of one say the weapon and when, on the Event’s clock', () => {
     expect(medalsOf([final])).toMatchObject({
       big: '1',
@@ -328,7 +342,7 @@ describe('the bouts for the medals', () => {
 
   it('of both kinds say which is which', () => {
     expect(medalsOf([third, final])).toMatchObject({
-      sentence: 'bouts for a medal',
+      sentence: 'bouts',
       rows: [
         { left: 'Bronze Match · Longsword', right: 'Saturday 10:30' },
         { left: 'Final · Longsword', right: 'Sunday 16:40' },

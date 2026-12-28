@@ -53,7 +53,7 @@ describe('the cover', () => {
     expect(others).toHaveLength(1);
     expect(cover).toEqual({
       ground: 'red',
-      kicker: 'Open des Deux Rives\n12 Dec 2026 – 13 Dec 2026',
+      kicker: 'Open des Deux Rives\n12–13 December 2026',
       big: '',
       suffix: '',
       sentence: 'Léa Fontaine',
@@ -62,7 +62,7 @@ describe('the cover', () => {
       line: null,
       foot: { left: ['Lames du Rhône'], right: 'MyClash' },
       portrait: true,
-      alt: 'Open des Deux Rives. 12 Dec 2026 – 13 Dec 2026. Léa Fontaine. 7 bouts, Longsword. Lames du Rhône. MyClash',
+      alt: 'Open des Deux Rives. 12–13 December 2026. Léa Fontaine. 7 bouts, Longsword. Lames du Rhône. MyClash',
     });
   });
 
@@ -70,7 +70,7 @@ describe('the cover', () => {
     const { kicker } = coverOf({
       event: { startDate: '2026-12-12', endDate: '2026-12-12', timezone: 'America/New_York' },
     });
-    expect(kicker).toBe('Open des Deux Rives\n12 Dec 2026');
+    expect(kicker).toBe('Open des Deux Rives\n12 December 2026');
   });
 
   it('says nothing of dates and of a club that are not known', () => {
@@ -91,6 +91,20 @@ describe('the cover', () => {
   ] as const)('says one of each in %s', (locale, words) => {
     const did = { bouts: 1, crewBouts: 1, followed: 1, taught: 1 };
     expect(coverOf({ did }, locale).detail).toBe(words);
+  });
+
+  it.each([
+    [{ piste: 34, table: 0 }, '34 bouts refereed', '34 combats arbitrés'],
+    [{ piste: 0, table: 34 }, '34 bouts at the table', '34 combats à la table'],
+    [{ piste: 30, table: 10 }, '34 bouts in the crew', '34 combats à l’arbitrage'],
+    [{ piste: 1, table: 0, bouts: 1 }, 'One bout refereed', 'Un combat arbitré'],
+    [{ piste: 0, table: 1, bouts: 1 }, 'One bout at the table', 'Un combat à la table'],
+    [{ piste: 1, table: 1, bouts: 1 }, 'One bout in the crew', 'Un combat à l’arbitrage'],
+  ])('says of the crew what the card says: %o', (over, english, french) => {
+    const crew = { ...EVERY_CARD.crew, ...over };
+    const answer = recapOf([crew], { did: { bouts: 0, weapons: [], crewBouts: crew.bouts } });
+    expect(facesIn(answer)[0]!.detail).toBe(english);
+    expect(facesIn(answer, 'fr')[0]!.detail).toBe(french);
   });
 
   it('names somebody with one name only', () => {
