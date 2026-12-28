@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { isPublicEvent } from '../../common/auth/event-read-gate';
-import { KeptAnswers } from '../presentation/kept-answers';
+import { KeptAnswers } from '../../common/kept-answers';
 import { SupabaseService } from '../supabase/supabase.service';
 import {
   isReady,

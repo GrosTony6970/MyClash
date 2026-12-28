@@ -446,6 +446,16 @@
       "hits": 2,
       "why": "the protest door judges its side with `named-side.ts` against the bout's side keys and teams from `sideKindsOf` (`:173`), so a side still null on the bout is refused (`:146`-`:156`), and writes it in the column of its kind (`:95`); the two hits are the Registration columns of the bout's read (`:24`)"
     },
+    "apps/api/src/modules/recap/cards-fighter.ts": {
+      "verdict": "individual-only",
+      "hits": 7,
+      "why": "the cards of a Fighter's own entries: the bouts come from `readHerBouts`, by her Registrations, so no side is a team's; the result is asked with side keys (`sideKey`)"
+    },
+    "apps/api/src/modules/recap/fighter-reads.ts": {
+      "verdict": "individual-only",
+      "hits": 8,
+      "why": "the reads of those cards: her bouts by her own Registrations, the cards given in one of them, and whom she met before; a team bout has no Registration"
+    },
     "apps/api/src/modules/recap/recap-reads.ts": {
       "verdict": "individual-only",
       "hits": 8,

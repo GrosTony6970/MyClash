@@ -4,6 +4,7 @@
 import type { Presentation } from '@myclash/types/presentation';
 import { vi } from 'vitest';
 import { mockSupabase, type SupabaseRow } from '../../common/testing/supabase-chain';
+import { KeptPlacementsService } from '../tournament-placement/kept-placements.service';
 import { PresentationContentService } from './presentation-content.service';
 import { PresentationNumbersService } from './presentation-numbers.service';
 
@@ -210,7 +211,7 @@ export function contentOf(
     sources.fighters as never,
     sources.headToHead as never,
     sources.ratings as never,
-    sources.placements as never,
+    new KeptPlacementsService(sources.placements as never),
   );
   const service = new PresentationContentService(db as never, numbers);
   /** The organiser corrects the bout: the next read holds this row. */

@@ -46,7 +46,8 @@ const SECOND_CHANCE_FOR_BRONZE: Record<string, PresentedStage> = {
   WBQF: 'quarters',
 };
 
-function tokenOf({ round, config }: BoutPlace): string | null {
+/** The round's token (`bracketToken`); null outside a bracket. */
+export function bracketTokenOf({ round, config }: BoutPlace): string | null {
   const size = config?.['bracketSize'] ?? config?.['mainBracketSize'];
   return bracketToken({
     bracketRound: round,
@@ -59,11 +60,11 @@ function tokenOf({ round, config }: BoutPlace): string | null {
 const playsForBronze = (place: BoutPlace) => place.config?.['secondChanceTarget'] === 'bronze';
 
 const lastLosersRound = (place: BoutPlace) =>
-  tokenOf(place) === `LB${String(place.config?.['lbRounds'])}`;
+  bracketTokenOf(place) === `LB${String(place.config?.['lbRounds'])}`;
 
 /** The stage a bout belongs to, or null: never presented. */
 export function presentedStageOf(place: BoutPlace): PresentedStage | null {
-  const token = tokenOf(place);
+  const token = bracketTokenOf(place);
   if (token === null) return null;
   if (place.phaseType === 'single_elim') return SINGLE_ELIM[token] ?? null;
   if (place.phaseType !== 'double_elim') return null;
@@ -80,13 +81,35 @@ export function presentedStageOf(place: BoutPlace): PresentedStage | null {
  * format has no bronze bout: two Fighters are then left there, and their order comes from the Pools.
  */
 export function isBronzeBout(place: BoutPlace): boolean {
-  if (place.phaseType === 'single_elim') return tokenOf(place) === 'F' && place.position === 2;
+  if (place.phaseType === 'single_elim')
+    return bracketTokenOf(place) === 'F' && place.position === 2;
   return (
     place.phaseType === 'double_elim' &&
     playsForBronze(place) &&
     place.config?.['bronzeMatch'] !== false &&
     lastLosersRound(place)
   );
+}
+
+/** The bouts a medal is decided in: the final, and the one for third place. */
+export function medalBoutOf(place: BoutPlace): 'final' | 'third' | null {
+  if (presentedStageOf(place) !== 'finals') return null;
+  // A second chance for gold has no bronze bout: its last losers' round gives third place.
+  return isBronzeBout(place) || lastLosersRound(place) ? 'third' : 'final';
+}
+
+/**
+ * How far in the bracket a bout is, to tell the furthest of several: a play-in 0, then the rounds, and the bouts
+ * for a medal over them all. Under zero outside a bracket. The losers of the winners' round r go into the
+ * losers' round 2(r - 1), so a losers' round k counts as 1 + k / 2.
+ */
+export function boutDepth(place: BoutPlace): number {
+  const medal = medalBoutOf(place);
+  if (medal !== null) return medal === 'final' ? 1000 : 999;
+  if (place.round === null) return -1;
+  const { wbRounds } = roundCodeShapeFromConfig(place.config);
+  const inLosersSide = place.phaseType === 'double_elim' && !!wbRounds && place.round > wbRounds;
+  return inLosersSide ? 1 + (place.round - wbRounds) / 2 : place.round;
 }
 
 /** Each setting holds the stages above it. A setting that is not one of the four offers nothing. */

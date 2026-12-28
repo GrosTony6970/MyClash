@@ -2,18 +2,15 @@ import { Injectable } from '@nestjs/common';
 import type { HeadToHead } from '@myclash/types/head-to-head';
 import { medalCountOf } from '@myclash/types/medal-count';
 import { databaseFailed, reportDatabaseFault } from '../../common/database-failed';
+import { KeptAnswers } from '../../common/kept-answers';
 import { logReason } from '../../common/log-reason';
 import { FightersService } from '../fighters/fighters.service';
 import { HeadToHeadService } from '../fighters/head-to-head.service';
 import { eventHemaRatingsId } from '../hema-ratings/event-hema-ratings-id';
 import { HemaRatingsService } from '../hema-ratings/hema-ratings.service';
 import { SupabaseService } from '../supabase/supabase.service';
-import {
-  type PlacesOf,
-  type TournamentPlacements,
-  TournamentPlacementService,
-} from '../tournament-placement/tournament-placement.service';
-import { KeptAnswers } from './kept-answers';
+import { KeptPlacementsService } from '../tournament-placement/kept-placements.service';
+import type { PlacesOf } from '../tournament-placement/tournament-placement.service';
 import {
   boutsWonIn,
   medalsOf,
@@ -57,9 +54,6 @@ export interface PresentedNumbers {
   met: ReturnType<typeof metOf>;
 }
 
-/** The ranking without its ordered list: the places are looked up by side. */
-type Ranking = Pick<TournamentPlacements, 'byEntrantId' | 'decided'>;
-
 /** The two columns that hold a side of a bout, for a Fighter's Registration and for a team. */
 const SIDE_COLUMNS = {
   registration: ['red_registration_id', 'blue_registration_id'],
@@ -68,10 +62,6 @@ const SIDE_COLUMNS = {
 
 const A_FILL_MS = 15_000;
 const LONG_MS = 10 * 60_000;
-/**
- * Two long careers name about a hundred Tournaments, so the finals of one day fit. A ranking holds one
- * small line for each entrant: 500 of them are a few megabytes.
- */
 const MOST = 500;
 
 /**
@@ -85,10 +75,9 @@ const MOST = 500;
  *   about (the two entries, the profile, the number and the weapon), so a corrected side or another
  *   profile is another key. Each part apart: one that keeps failing does not make the others be read
  *   again. "Can the public open this profile" is such a part, and is in nothing that is kept for longer.
- * - The final ranking of a DECIDED Tournament, for 10 MINUTES, by the Tournament: it is nearly all the
- *   cost, two finalists have often fought in the same ones, and it moves only when an old result is
- *   corrected. One that is not decided is asked again, so a new medal shows. Only the big screen reads
- *   this copy: the profile, the Leagues and the statistics ask the ranking itself.
+ * - The final ranking of a DECIDED Tournament, for 10 MINUTES, by `KeptPlacementsService`: it is nearly
+ *   all the cost, and two finalists have often fought in the same ones. One that is not decided is asked
+ *   again, so a new medal shows.
  * - The HEMA Ratings rank, for 10 MINUTES, by the number and the weapon: to find it loads everybody on HEMA
  *   Ratings, and that list is new once a night.
  *
@@ -98,7 +87,6 @@ const MOST = 500;
 @Injectable()
 export class PresentationNumbersService {
   private readonly parts = new KeptAnswers<unknown>(A_FILL_MS, MOST);
-  private readonly rankings = new KeptAnswers<Ranking>(LONG_MS, MOST);
   private readonly ranks = new KeptAnswers<number | null>(LONG_MS, MOST);
 
   // Value imports, not `import type`: Nest needs the runtime classes for DI metadata.
@@ -107,7 +95,7 @@ export class PresentationNumbersService {
     private readonly fighters: FightersService,
     private readonly headToHead: HeadToHeadService,
     private readonly ratings: HemaRatingsService,
-    private readonly placements: TournamentPlacementService,
+    private readonly placements: KeptPlacementsService,
   ) {}
 
   /**
@@ -246,7 +234,7 @@ export class PresentationNumbersService {
       let ranked = true;
       const placesOf: PlacesOf = async (tournamentId) => {
         try {
-          return await this.rankingOf(tournamentId);
+          return await this.placements.of(tournamentId, false);
         } catch (error) {
           if (ranked) reportPart('the ranking of a Tournament', error);
           ranked = false;
@@ -260,14 +248,6 @@ export class PresentationNumbersService {
       };
     };
     return this.part('the career', [profileId], read, (career) => career.places !== undefined);
-  }
-
-  private rankingOf(tournamentId: string): Promise<Ranking> {
-    const read = async () => {
-      const { decided, byEntrantId } = await this.placements.getTournamentPlacements(tournamentId);
-      return { decided, byEntrantId };
-    };
-    return this.rankings.ask(tournamentId, read, (ranking) => ranking.decided);
   }
 }
 

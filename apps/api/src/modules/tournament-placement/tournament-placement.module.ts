@@ -5,6 +5,7 @@ import { PhasesModule } from '../phases/phases.module';
 import { PoolStandingsModule } from '../pool-standings/pool-standings.module';
 import { SupabaseModule } from '../supabase/supabase.module';
 import { SwissCoreModule } from '../swiss/swiss-core.module';
+import { KeptPlacementsService } from './kept-placements.service';
 import { TournamentPlacementController } from './tournament-placement.controller';
 import { TournamentPlacementService } from './tournament-placement.service';
 
@@ -13,6 +14,7 @@ import { TournamentPlacementService } from './tournament-placement.service';
  * and exports a single `TournamentPlacementService` that the careers, the League scoring, a
  * person's page, the statistics and the recap consume, and that `GET final-ranking` serves to both
  * final ranking pages: every surface derives a finish from the same `computeFinalRanking`.
+ * `KeptPlacementsService` keeps its answers some minutes, for the big screen and a person's recap of an Event.
  */
 @Module({
   // SwissCoreModule (the LEAF), never SwissModule: this module is reachable
@@ -28,7 +30,7 @@ import { TournamentPlacementService } from './tournament-placement.service';
     FormatProgressModule,
   ],
   controllers: [TournamentPlacementController],
-  providers: [TournamentPlacementService],
-  exports: [TournamentPlacementService],
+  providers: [TournamentPlacementService, KeptPlacementsService],
+  exports: [TournamentPlacementService, KeptPlacementsService],
 })
 export class TournamentPlacementModule {}

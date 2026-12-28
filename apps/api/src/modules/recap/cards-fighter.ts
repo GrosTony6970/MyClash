@@ -1,0 +1,337 @@
+/**
+ * The cards of a Fighter in the individual Tournaments of an Event, as plain functions over rows already read
+ * (rulings 1904, 1915 to 1918): places, best win, best number, people met. Every owner of a rule is asked: the
+ * result (`boutOutcomes`), the price of an Exchange (`exchangeDeltas`), the board (`boardOf`), the round.
+ *
+ * No id and no name of an opponent goes into a card.
+ */
+import {
+  type AfterblowMode,
+  type BoutOutcome,
+  boutOutcomes,
+  exchangeDeltas,
+  type MatchFormatConfig,
+  runsRounds,
+  seriesPlan,
+} from '@myclash/rules';
+import {
+  type BoutPlace,
+  boutDepth,
+  bracketTokenOf,
+  isBronzeBout,
+} from '@myclash/types/presentation';
+import type { RecapCard, RecapScoreLine, RecapStage } from '@myclash/types/recap';
+import { boardOf } from '@myclash/types/screen-board';
+import { sideKey } from '@myclash/types/side-key';
+import { GIVEN_UP_REASONS, wasFought } from '../matches/forfeit-end-reason';
+import { listBoardOf } from '../matches/list-board';
+import type { KeptPlacements } from '../tournament-placement/kept-placements.service';
+import type { HerBoutRow, HerEntryRow, HitRow, MetRow, PenaltyRow } from './fighter-reads';
+import type { PlaceCandidate, WinCandidate } from './pick-cards';
+import { groupedBy } from './recap-reads';
+
+/** A bout she fought, from her side. */
+export interface HerBout {
+  id: string;
+  entry: HerEntryRow;
+  side: 'red' | 'blue';
+  opponentEntryId: string | null;
+  outcome: BoutOutcome;
+  /** Somebody gave up or was put out, before the Start or after: it is no win to be proud of (ruling 1915). */
+  givenUp: boolean;
+  /** The two numbers a list prints for the bout. */
+  hers: number;
+  other: number;
+  stage: RecapStage | null;
+  depth: number;
+  at: string | null;
+  row: HerBoutRow;
+}
+
+const instantOf = ({ at }: HerBout) => (at === null ? 0 : Date.parse(at));
+
+/** The round, else the Pool. A bout made by hand in a bracket has neither. */
+function stageOf(row: HerBoutRow, place: BoutPlace): RecapStage | null {
+  const token =
+    bracketTokenOf(place) ?? (row.swiss_rounds ? `S${row.swiss_rounds.round_number}` : null);
+  const pool = row.pools?.name ?? null;
+  return token === null && pool === null ? null : { token, pool, bronze: isBronzeBout(place) };
+}
+
+function herBoutOf(entry: HerEntryRow, row: HerBoutRow): HerBout {
+  const side = row.red_registration_id === entry.id ? 'red' : 'blue';
+  const otherSide = side === 'red' ? 'blue' : 'red';
+  const outcomes = boutOutcomes({
+    winnerSideId: sideKey(row.winner_registration_id, null),
+    redSideId: sideKey(row.red_registration_id, null),
+    blueSideId: sideKey(row.blue_registration_id, null),
+    endReason: row.end_reason,
+  });
+  const board = boardOf({
+    redScore: row.red_score ?? 0,
+    blueScore: row.blue_score ?? 0,
+    ...listBoardOf(row),
+  });
+  const place: BoutPlace = {
+    phaseType: row.phases.type,
+    round: row.bracket_slots?.round ?? null,
+    position: row.bracket_slots?.position ?? null,
+    config: row.phases.config_json,
+  };
+  return {
+    id: row.id,
+    entry,
+    side,
+    opponentEntryId: row[`${otherSide}_registration_id`],
+    outcome: outcomes[side],
+    givenUp: GIVEN_UP_REASONS.includes(row.end_reason ?? ''),
+    hers: board[side],
+    other: board[otherSide],
+    stage: stageOf(row, place),
+    depth: boutDepth(place),
+    at: row.started_at ?? row.scheduled_at,
+    row,
+  };
+}
+
+/** The bouts she fought, by the clock: their start, else their plan (a result typed from paper has no start). */
+export function herBoutsOf(
+  entries: readonly HerEntryRow[],
+  rows: readonly HerBoutRow[],
+): HerBout[] {
+  const entryOf = new Map(entries.map((entry) => [entry.id, entry]));
+  return rows
+    .filter(wasFought)
+    .flatMap((row) => {
+      const entry =
+        entryOf.get(row.red_registration_id ?? '') ?? entryOf.get(row.blue_registration_id ?? '');
+      return entry ? [herBoutOf(entry, row)] : [];
+    })
+    .sort((one, other) => instantOf(one) - instantOf(other) || one.id.localeCompare(other.id));
+}
+
+/**
+ * Her place in the Tournament of an entry, and how far she went there. None for a Tournament she did not fight
+ * in, nor for one she was disqualified from (ruling 1925), nor when there is neither a place nor a round to say.
+ */
+export function placeCandidateOf(
+  entry: HerEntryRow,
+  bouts: readonly HerBout[],
+  { byEntrantId }: Pick<KeptPlacements, 'byEntrantId'>,
+): PlaceCandidate | undefined {
+  // By the clock, so of two bouts as far the later one is said: the last Swiss round, not the first.
+  const furthest = bouts
+    .filter((bout) => bout.entry.id === entry.id)
+    .reduce<HerBout | undefined>(
+      (best, bout) => (best && best.depth > bout.depth ? best : bout),
+      undefined,
+    );
+  if (!furthest || entry.status === 'disqualified') return undefined;
+  // Not decided: it holds nobody.
+  const placement = byEntrantId.get(entry.id);
+  if (!placement && !furthest.stage) return undefined;
+  return {
+    depth: furthest.depth,
+    place: {
+      tournament: entry.tournaments.name,
+      weapon: entry.tournaments.weapon,
+      team: null,
+      place: placement?.place ?? null,
+      of: placement?.totalRanked ?? null,
+      reached: furthest.stage,
+    },
+  };
+}
+
+/**
+ * The wins that can be her best one (ruling 1915). Her number must be the larger: a result put by hand can give
+ * the win to the lower score, and "3–5" is no card to post.
+ */
+export const winsOf = (bouts: readonly HerBout[]): (WinCandidate & { bout: HerBout })[] =>
+  bouts
+    .filter(({ outcome, givenUp, hers, other }) => outcome === 'win' && !givenUp && hers > other)
+    .map((bout) => ({
+      bout,
+      depth: bout.depth,
+      card: {
+        kind: 'bestWin',
+        weapon: bout.entry.tournaments.weapon,
+        team: null,
+        hers: bout.hers,
+        other: bout.other,
+        stage: bout.stage,
+        at: bout.at,
+        line: null,
+      },
+    }));
+
+/** What a bout's own copy of its rules says of its Exchanges. */
+export interface Pricing {
+  matchFormat: MatchFormatConfig;
+  afterblowMode: AfterblowMode;
+}
+
+/** An Exchange as each of the two gained on it. */
+interface PricedHit {
+  row: HitRow;
+  /** Who struck first; null for a double and for no Exchange. */
+  striker: 'hers' | 'other' | null;
+  hers: number;
+  other: number;
+}
+
+/** The priced sheet of a bout she fought. */
+export interface HerSheet {
+  matchFormat: MatchFormatConfig;
+  hits: PricedHit[];
+}
+
+export function sheetOf(
+  { side }: HerBout,
+  rows: readonly HitRow[],
+  { matchFormat, afterblowMode }: Pricing,
+): HerSheet {
+  const hits = rows.map((row): PricedHit => {
+    const deltas = exchangeDeltas(
+      {
+        type: row.type,
+        firstStrikerColor: row.first_striker_color,
+        firstStrikeValue: row.first_strike_value,
+        afterblowValue: row.afterblow_value,
+      },
+      afterblowMode,
+      matchFormat.scoringUnit,
+    );
+    const struck = row.type === 'clean' || row.type === 'afterblow';
+    const striker = row.first_striker_color === side ? 'hers' : 'other';
+    return {
+      row,
+      striker: struck && row.first_striker_color !== null ? striker : null,
+      hers: deltas[side],
+      other: deltas[side === 'red' ? 'blue' : 'red'],
+    };
+  });
+  return { matchFormat, hits };
+}
+
+/** "Three wins in a row" is a thing to say; two are not (ruling 1916). */
+const A_RUN = 3;
+/** "The fastest hit" is one of the first ten seconds (ruling 1916). */
+const FASTEST_AT_MOST_MS = 10_000;
+
+/** The longest run. A bout that somebody gave up neither adds to it nor breaks it (ruling 1915). */
+function longestRunOf(bouts: readonly HerBout[]): number {
+  let [run, longest] = [0, 0];
+  for (const { outcome, givenUp } of bouts) {
+    if (givenUp) continue;
+    run = outcome === 'win' ? run + 1 : 0;
+    longest = Math.max(longest, run);
+  }
+  return longest;
+}
+
+/** Of a bout scored with the clock stopped, each hit holds the same time: nothing is said of it. */
+function fastestIn({ hits }: HerSheet): number[] {
+  const times = new Set(hits.flatMap(({ row }) => row.clock_time_ms ?? []));
+  if (times.size < 2) return [];
+  return hits.flatMap(({ row, striker, hers }) => {
+    const time = row.clock_time_ms;
+    const counts = striker === 'hers' && hers > 0 && time !== null && time <= FASTEST_AT_MOST_MS;
+    return counts ? [time] : [];
+  });
+}
+
+/** Her best number (ruling 1916). `sheets` is undefined when they could not be read: only a run is said then. */
+export function bestNumberOf(
+  bouts: readonly HerBout[],
+  sheets: ReadonlyMap<string, HerSheet> | undefined,
+): Extract<RecapCard, { kind: 'winsInARow' | 'points' }> | undefined {
+  const wins = longestRunOf(bouts);
+  if (wins >= A_RUN) return { kind: 'winsInARow', wins, bouts: bouts.length };
+  const read = [...(sheets?.values() ?? [])];
+  const points = read.flatMap(({ hits }) => hits).reduce((sum, { hers }) => sum + hers, 0);
+  if (points <= 0) return undefined;
+  const times = read.flatMap(fastestIn);
+  const fastestMs = times.length > 0 ? Math.min(...times) : null;
+  return { kind: 'points', points, bouts: bouts.length, fastestMs };
+}
+
+/**
+ * The line of a bout's score, turned round so that she is red. None for a bout of several rounds or duels: its card
+ * says those that were won. Its Exchanges are priced already, the afterblow included.
+ */
+export function scoreLineOf(
+  { entry, row }: HerBout,
+  { matchFormat, hits }: HerSheet,
+  penalties: readonly PenaltyRow[],
+): RecapScoreLine | null {
+  const phaseType = row.phases.type;
+  const plan = seriesPlan({ phaseType, matchNumberLabel: row.match_number_label }, matchFormat);
+  if (runsRounds(plan)) return null;
+  const colourOf = { hers: 'red', other: 'blue' } as const;
+  return {
+    exchanges: hits.map(({ row: hit, striker, hers, other }) => {
+      const [struck, struckBack] = striker === 'hers' ? [hers, other] : [other, hers];
+      return {
+        sequence: hit.sequence,
+        type: hit.type,
+        occurredAt: hit.occurred_at,
+        clockTimeMs: hit.clock_time_ms,
+        scoringSide: striker && colourOf[striker],
+        scoreDelta: striker && struck,
+        defenderDelta: striker && hit.type === 'afterblow' ? struckBack : null,
+      };
+    }),
+    penalties: penalties.map((card) => ({
+      sequence: card.sequence,
+      occurredAt: card.occurred_at,
+      side: card.registration_id === entry.id ? 'red' : 'blue',
+      scoreDelta: card.score_delta ?? 0,
+    })),
+    matchFormat,
+    phaseType,
+    endReason: row.end_reason,
+  };
+}
+
+const MOST_CLUBS = 3;
+
+/**
+ * The people she fought (ruling 1917), each once: by profile, else by the Event's Person. `metBefore` holds the
+ * profiles she had met at an earlier Event; null when she has no profile herself, so nothing says whom she met.
+ */
+export function peopleMetOf(
+  met: readonly MetRow[],
+  metBefore: ReadonlySet<string> | null,
+): Extract<RecapCard, { kind: 'peopleMet' }> | undefined {
+  const people = [
+    ...new Map(
+      met.flatMap(({ persons }) =>
+        persons ? [[persons.global_person_id ?? persons.id, persons] as const] : [],
+      ),
+    ).values(),
+  ];
+  if (people.length === 0) return undefined;
+  const newOnes =
+    metBefore && everyoneHasAProfile(met)
+      ? people.filter((person) => !metBefore.has(person.global_person_id ?? '')).length
+      : 0;
+  const clubs = [
+    ...groupedBy(
+      people.flatMap(({ clubs: club }) => club ?? []),
+      ({ name }) => name,
+    ),
+  ].map(([name, members]) => ({ name, met: members.length }));
+  return {
+    kind: 'peopleMet',
+    opponents: people.length,
+    firstTime: newOnes || null,
+    clubs: clubs
+      .sort((one, other) => other.met - one.met || one.name.localeCompare(other.name))
+      .slice(0, MOST_CLUBS),
+  };
+}
+
+/** Without that, "for the first time" cannot be said, and nobody asks whom she met before. */
+export const everyoneHasAProfile = (met: readonly MetRow[]): boolean =>
+  met.every(({ persons }) => !persons || persons.global_person_id !== null);

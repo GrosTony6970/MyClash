@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  boutDepth,
+  bracketTokenOf,
   canBePresented,
   isBronzeBout,
+  medalBoutOf,
   pasteOnOneLine,
   PRESENTATION_FROM,
   PRESENTATION_TEXT_MAX,
@@ -162,6 +165,44 @@ describe('presentedStageOf', () => {
 
   it('a bracket with no config names no round, so nothing is presented', () => {
     expect(presentedStageOf({ ...single(8, 3), config: null })).toBeNull();
+  });
+});
+
+describe('the medal of a bout, and how far it is', () => {
+  const BRONZE = { secondChanceTarget: 'bronze', lbRounds: 3, bronzeMatch: true };
+  const NO_BRONZE_BOUT = { secondChanceTarget: 'bronze', lbRounds: 2, bronzeMatch: false };
+  const outside = (phaseType: string) => ({ phaseType, round: null, position: null, config: {} });
+
+  it.each<[string, BoutPlace, string | null, 'final' | 'third' | null, number]>([
+    ['the final', single(16, 4), 'F', 'final', 1000],
+    ['the bronze bout', single(16, 4, 2), 'F', 'third', 999],
+    ['a semi-final', single(16, 3), 'SF', null, 3],
+    ['a round of 16', single(16, 1), 'R16', null, 1],
+    ['a play-in', single(8, 0), 'PI', null, 0],
+    ['gold: the grand final', double({}, 8), 'GF', 'final', 1000],
+    ['gold: the reset', double({}, 9), 'GFR', 'final', 1000],
+    ['gold: the last losers bout', double({}, 7), 'LB4', 'third', 999],
+    ['gold: the winners final', double({}, 3), 'WBF', null, 3],
+    ['gold: a play-in', double({}, 0), 'PI', null, 0],
+    ['bronze: the winners final', double(BRONZE, 3), 'WBF', 'final', 1000],
+    ['bronze: the bronze bout', double(BRONZE, 6), 'LB3', 'third', 999],
+    ['bronze, no bronze bout: the last losers round', double(NO_BRONZE_BOUT, 5, 2), 'LB2', null, 2],
+    ['a Pool bout', outside('pool'), null, null, -1],
+    ['a bout made by hand', outside('single_elim'), null, null, -1],
+  ])('%s', (_name, place, token, medal, depth) => {
+    expect([bracketTokenOf(place), medalBoutOf(place), boutDepth(place)]).toEqual([
+      token,
+      medal,
+      depth,
+    ]);
+  });
+
+  it('the losers of the winners’ round r come into the losers’ round 2(r − 1), further than that round', () => {
+    // Winners' rounds 1 to 4, then losers' rounds 1 to 6.
+    const depthOf = (round: number) =>
+      boutDepth(double({ bracketSize: 16, wbRounds: 4, lbRounds: 6 }, round));
+    expect([1, 2, 3, 4].map(depthOf)).toEqual([1, 2, 3, 4]);
+    expect([5, 6, 7, 8, 9].map(depthOf)).toEqual([1.5, 2, 2.5, 3, 3.5]);
   });
 });
 

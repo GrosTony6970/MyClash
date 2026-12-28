@@ -38,6 +38,7 @@ import { CompensationModule } from './modules/compensation/compensation.module';
 import { PenaltiesModule } from './modules/penalties/penalties.module';
 import { PhasesModule } from './modules/phases/phases.module';
 import { PresentationModule } from './modules/presentation/presentation.module';
+import { RecapModule } from './modules/recap/recap.module';
 import { BoutWritesModule } from './modules/bout-writes/bout-writes.module';
 import { ProtestsModule } from './modules/protests/protests.module';
 import { LineupsModule } from './modules/lineups/lineups.module';
@@ -115,6 +116,7 @@ import { throttlerOptions } from './common/throttling/throttler-options';
     NotificationsModule,
     PhasesModule,
     PresentationModule,
+    RecapModule,
     BoutWritesModule,
     ProgrammeModule,
     SwissModule,

@@ -54,6 +54,7 @@
     // The rows of a recap (rulings 1911, 1912), shared by the tests of the recap. It imports the Supabase
     // double.
     "src/modules/recap/recap.fixtures.ts",
+    "src/modules/recap/fighter.fixtures.ts",
     "src/modules/swiss/swiss.fixtures.ts",
     // The standings' field, shared by their two test files, split out at the 400-line cap.
     "src/modules/swiss/swiss-standings.fixtures.ts",

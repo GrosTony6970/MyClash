@@ -24,7 +24,7 @@ import type {
   TeamWithBouts,
 } from './recap-parts';
 
-type EntryBoutRow = FoughtRow & {
+export type EntryBoutRow = FoughtRow & {
   red_registration_id: string | null;
   blue_registration_id: string | null;
 };
@@ -55,6 +55,27 @@ export const readEvents = (db: SupabaseClient, eventIds: readonly string[]): Pro
       .in('id', piece),
   );
 
+/** Whose bout it was, and whether it was fought. */
+export const ENTRY_BOUT_SELECT =
+  'id, red_registration_id, blue_registration_id, started_at, end_reason';
+
+/** The finished bouts of these entries, each once: one whose sides are in two pieces is read twice. */
+export async function readFinishedBouts<Row extends EntryBoutRow>(
+  db: SupabaseClient,
+  entryIds: readonly string[],
+  columns: string,
+): Promise<Row[]> {
+  const rows = await readEveryRowOfListOrFault<Row>('the read of matches', entryIds, (piece) => {
+    const list = `in.(${piece.join(',')})`;
+    return db
+      .from('matches')
+      .select(columns)
+      .eq('status', 'completed')
+      .or(`red_registration_id.${list},blue_registration_id.${list}`);
+  });
+  return [...new Map(rows.map((bout) => [bout.id, bout])).values()];
+}
+
 /** The entries of these people, whatever their status, each with its finished bouts. */
 export async function readEntries(
   db: SupabaseClient,
@@ -69,22 +90,13 @@ export async function readEntries(
         .select('id, person_id, status, tournaments(id, status, events(id, status, event_kind))')
         .in('person_id', piece),
   );
-  const bouts = await readEveryRowOfListOrFault<EntryBoutRow>(
-    'the read of matches',
+  const bouts = await readFinishedBouts<EntryBoutRow>(
+    db,
     entries.map(({ id }) => id),
-    (piece) => {
-      const list = `in.(${piece.join(',')})`;
-      return db
-        .from('matches')
-        .select('id, red_registration_id, blue_registration_id, started_at, end_reason')
-        .eq('status', 'completed')
-        .or(`red_registration_id.${list},blue_registration_id.${list}`);
-    },
+    ENTRY_BOUT_SELECT,
   );
-  // A bout whose sides are in two pieces is read twice.
-  const once = new Map(bouts.map((bout) => [bout.id, bout])).values();
   const bySide = groupedBy(
-    [...once].flatMap((bout) =>
+    bouts.flatMap((bout) =>
       idsOf([bout.red_registration_id, bout.blue_registration_id]).map((side) => ({ side, bout })),
     ),
     ({ side }) => side,

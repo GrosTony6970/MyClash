@@ -12,6 +12,8 @@ import type { MatchFormatConfig, PhaseType } from '@myclash/rules';
 export interface RecapStage {
   token: string | null;
   pool: string | null;
+  /** The bout for third place: in a single elimination its token is `F`, the final's own. */
+  bronze: boolean;
 }
 
 /** Her place in one Tournament, or her team's. */
