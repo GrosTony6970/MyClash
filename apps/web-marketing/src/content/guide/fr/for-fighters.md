@@ -33,26 +33,25 @@ ce qui se dispute sur chaque lice.
 Ouvrez la page d'un combat terminé : touchez-le dans sa poule, dans le tableau ou dans un planning.
 Tout le monde peut le faire, sans compte.
 
-- **Lecture**, sous la courbe du score, rejoue le combat. Le score revient à son départ et avance
-  touche par touche, en 15 secondes au plus. Un combat en plusieurs manches ou en plusieurs duels
-  les rejoue tous, l'un après l'autre.
-- **Pause** l'arrête. Toucher la courbe, ou une touche de la liste, l'arrête à cet endroit.
-  **Lecture** reprend ensuite de là.
-- **Revenir au résultat** est là tant que le combat est arrêté en cours de route. Il remet le score
-  final.
+- **Lecture**, sous la courbe du score, rejoue le combat. Le score repart du début et avance touche
+  par touche, en 15 secondes au plus. Les manches ou les duels d'un même combat s'enchaînent.
+- **Pause** arrête le replay. Vous pouvez aussi appuyer sur la courbe, ou sur une touche de la liste,
+  pour l'arrêter à cet endroit. **Lecture** reprend ensuite de là.
+- **Revenir au résultat** apparaît tant que le replay est arrêté en cours de route. Ce bouton remet
+  le score final.
 - **Partager l’image** ouvre la fenêtre de partage du téléphone avec une image du combat. Si votre
   navigateur ne sait pas partager une image, le bouton est **Enregistrer l’image**.
 
-L'image porte les deux noms, avec en tête la personne qui a gagné, le tour et l'événement. Quand le
-score a une histoire, l'image la raconte : « Remontée de 1–5 à 7–6 », « Victoire sur la dernière
-touche », « 4 changements de leader » ou « En tête dès la première touche ». Sinon, elle montre le
-score. Elle ne parle jamais d'un carton ni d'un forfait.
+L'image porte les deux noms, le tour et l'événement. Le nom de la personne qui a gagné vient en
+premier. Quand le score a une histoire, l'image la raconte : « Remontée de 1–5 à 7–6 », « Victoire
+sur la dernière touche », « 4 changements de leader » ou « En tête dès la première touche ». Sinon,
+elle montre le score. Elle ne parle jamais d'un carton ni d'un forfait.
 
-Certains combats n'ont pas de **Lecture** : un combat abandonné, ou terminé par un carton noir ; un
-combat de moins de deux touches ou cartons ; et un combat dont les touches ne donnent pas le score
-final, par exemple quand l'organisateur a corrigé le résultat à la main. Il n'y a pas d'image d'un
-combat que personne n'a disputé, que les deux combattants ont perdu à cause des doubles, ou qui s'est
-fini à 0–0 sur un abandon.
+Certains combats n'ont pas de bouton **Lecture** : un combat abandonné, ou terminé par un carton
+noir ; un combat qui compte moins de deux touches ou cartons ; et un combat dont les touches ne
+donnent pas le score final, par exemple quand l'organisateur a corrigé le résultat à la main. Il n'y a
+pas d'image d'un combat que personne n'a disputé, que les deux combattants ont perdu à cause des
+doubles, ou qui s'est terminé à 0–0 par un abandon.
 
 ## Votre planning
 
