@@ -18,6 +18,7 @@ import {
   herBoutsOf,
   type HerSheet,
   peopleMetOf,
+  placeableOf,
   placeCandidateOf,
   type Pricing,
   scoreLineOf,
@@ -98,9 +99,8 @@ async function placesOf(
   entries: readonly HerEntryRow[],
   bouts: readonly HerBout[],
 ): Promise<PlaceCandidate[]> {
-  const fought = entries.filter((entry) => bouts.some((bout) => bout.entry.id === entry.id));
   const candidates = await Promise.all(
-    fought.map(async (entry) => {
+    placeableOf(entries, bouts).map(async (entry) => {
       const { id, status, events } = entry.tournaments;
       const ranking = await placements.of(id, status === 'completed' || isOver(events?.status));
       return placeCandidateOf(entry, bouts, ranking);

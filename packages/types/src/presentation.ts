@@ -48,12 +48,16 @@ const SECOND_CHANCE_FOR_BRONZE: Record<string, PresentedStage> = {
 
 /** The round's token (`bracketToken`); null outside a bracket. */
 export function bracketTokenOf({ round, config }: BoutPlace): string | null {
-  const size = config?.['bracketSize'] ?? config?.['mainBracketSize'];
   return bracketToken({
     bracketRound: round,
-    bracketSize: typeof size === 'number' ? size : null,
+    bracketSize: bracketSizeOf(config),
     ...roundCodeShapeFromConfig(config),
   });
+}
+
+function bracketSizeOf(config: BoutPlace['config']): number | null {
+  const size = config?.['bracketSize'] ?? config?.['mainBracketSize'];
+  return typeof size === 'number' ? size : null;
 }
 
 /** A phase that does not say its mode plays its second chance for gold, as the generator does. */
@@ -99,17 +103,36 @@ export function medalBoutOf(place: BoutPlace): 'final' | 'third' | null {
 }
 
 /**
- * How far in the bracket a bout is, to tell the furthest of several: a play-in 0, then the rounds, and the bouts
- * for a medal over them all. Under zero outside a bracket. The losers of the winners' round r go into the
- * losers' round 2(r - 1), so a losers' round k counts as 1 + k / 2.
+ * How far a bout is, to tell the furthest of several, in one bracket or in two of different sizes. It is counted
+ * from the END: 100 less the rounds left before the final, so every semi-final is 99, the one of 8 and the
+ * one of 32. The bouts for a medal are over them all, a play-in is 0, and a bout outside a bracket is under zero.
  */
 export function boutDepth(place: BoutPlace): number {
   const medal = medalBoutOf(place);
   if (medal !== null) return medal === 'final' ? 1000 : 999;
   if (place.round === null) return -1;
+  if (place.round === 0) return 0;
+  const left = roundsLeft(place, place.round);
+  // A bracket that does not say its size: behind every other, its later round first.
+  return left === null ? 50 + place.round : 100 - left;
+}
+
+/** The rounds after this one, up to the final; null when the bracket does not say its size. */
+function roundsLeft(place: BoutPlace, round: number): number | null {
+  if (place.phaseType !== 'double_elim') {
+    const size = bracketSizeOf(place.config);
+    // The count of `bracketRoundLabel`: 24 Fighters fight the rounds of 32.
+    return size === null || size < 2 ? null : Math.ceil(Math.log2(size)) - round;
+  }
   const { wbRounds } = roundCodeShapeFromConfig(place.config);
-  const inLosersSide = place.phaseType === 'double_elim' && !!wbRounds && place.round > wbRounds;
-  return inLosersSide ? 1 + (place.round - wbRounds) / 2 : place.round;
+  if (!wbRounds) return null;
+  // With a second chance for gold, the grand final comes after the winners' final.
+  const last = playsForBronze(place) ? wbRounds : wbRounds + 1;
+  if (round <= wbRounds) return last - round;
+  // The losers of the winners' round `entry + k / 2` come into the losers' round k, when k is even. The entry is
+  // later than round 1 when only the last ones have a second chance.
+  const entry = place.config?.['repechageEntryRound'];
+  return last - ((typeof entry === 'number' ? entry : 1) + (round - wbRounds) / 2);
 }
 
 /** Each setting holds the stages above it. A setting that is not one of the four offers nothing. */

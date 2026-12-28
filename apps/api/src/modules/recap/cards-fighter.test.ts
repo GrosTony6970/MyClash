@@ -3,7 +3,7 @@
  * Rives". She is the red side unless the case says so. What is made of the Exchanges: `cards-fighter.sheets.test.ts`.
  */
 import { describe, expect, it } from 'vitest';
-import { herBoutsOf, peopleMetOf, placeCandidateOf, winsOf } from './cards-fighter';
+import { herBoutsOf, peopleMetOf, placeableOf, placeCandidateOf, winsOf } from './cards-fighter';
 import {
   asBlue,
   entryIn,
@@ -36,9 +36,9 @@ describe('the places', () => {
       rows,
     );
     return placesCard(
-      places.flatMap(
-        ([entry, place]) => placeCandidateOf(entry, bouts, ranking(entry, place)) ?? [],
-      ),
+      places
+        .filter(([entry]) => placeableOf([entry], bouts).length > 0)
+        .flatMap(([entry, place]) => placeCandidateOf(entry, bouts, ranking(entry, place)) ?? []),
     );
   };
   const longsword = fought('m-1', [0, 5]);
@@ -158,6 +158,27 @@ describe('the best win', () => {
     it('second chance for bronze: the winners’ final before the bout for third place', () => {
       expect(won(bronze, 3, 6)).toBe('WBF');
     });
+  });
+
+  it('a semi-final of 8, not the quarter-final of 32 won with a larger margin', () => {
+    const quarter = fought('m-32', [5, 0], inBracket(3, { bracketSize: 32 }));
+    const semi = fought('m-8', [5, 4], inBracket(2));
+    expect(bestOf(semi, quarter)?.stage?.token).toBe('SF');
+  });
+
+  it('a second chance from the last 8 of 32: the losers’ round, further than the round of 16', () => {
+    const config = { bracketSize: 32, wbRounds: 5, lbRounds: 4, repechageEntryRound: 3 };
+    // By the clock: the round of 32, the round of 16, the winners' quarter-final, the second chance.
+    const rows = [1, 2, 3, 6].map((round) =>
+      fought(`m-${round}`, round === 3 ? [2, 5] : [5, 4], {
+        ...inBracket(round, config, 'double_elim'),
+        started_at: `2026-12-26T1${round}:00:00Z`,
+      }),
+    );
+    expect(bestOf(...rows)?.stage?.token).toBe('LB1');
+    const bouts = herBoutsOf(ENTRIES, rows);
+    const reached = placeCandidateOf(LONGSWORD, bouts, { byEntrantId: new Map() })?.place.reached;
+    expect(reached?.token).toBe('LB1');
   });
 
   it('never a win because the other gave up or was put out, before the Start or after', () => {

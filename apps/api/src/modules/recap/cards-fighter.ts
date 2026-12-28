@@ -60,7 +60,10 @@ function stageOf(row: HerBoutRow, place: BoutPlace): RecapStage | null {
   return token === null && pool === null ? null : { token, pool, bronze: isBronzeBout(place) };
 }
 
-/** By the bout's own copy of its rules, as a team's page asks it (`teamBoutOf`). */
+/**
+ * By the bout's own copy of its rules, as a team's page asks it (`teamBoutOf`). A bout with no copy fails the whole
+ * recap, and that is wanted: every bout holds one (0229, 0230), so it is a fault to hear of, never a guess.
+ */
 function runsRoundsIn(row: HerBoutRow): boolean {
   const { matchFormat, phaseType, matchNumberLabel } = matchFormatContext(row);
   return runsRounds(seriesPlan({ phaseType, matchNumberLabel }, matchFormat));
@@ -124,10 +127,16 @@ export function herBoutsOf(
     .sort((one, other) => instantOf(one) - instantOf(other) || one.id.localeCompare(other.id));
 }
 
-/**
- * Her place in the Tournament of an entry, and how far she went there. None for a Tournament she did not fight
- * in, nor for one she was disqualified from (ruling 1925), nor when there is neither a place nor a round to say.
- */
+/** The entries that can have a place on the card: she fought there, and was not disqualified (ruling 1925). */
+export const placeableOf = (
+  entries: readonly HerEntryRow[],
+  bouts: readonly HerBout[],
+): HerEntryRow[] =>
+  entries.filter(
+    ({ id, status }) => status !== 'disqualified' && bouts.some(({ entry }) => entry.id === id),
+  );
+
+/** Her place in the Tournament of an entry (`placeableOf`), and how far she went; none when there is neither. */
 export function placeCandidateOf(
   entry: HerEntryRow,
   bouts: readonly HerBout[],
@@ -140,7 +149,7 @@ export function placeCandidateOf(
       (best, bout) => (best && best.depth > bout.depth ? best : bout),
       undefined,
     );
-  if (!furthest || entry.status === 'disqualified') return undefined;
+  if (!furthest) return undefined;
   // Not decided: it holds nobody.
   const placement = byEntrantId.get(entry.id);
   if (!placement && !furthest.stage) return undefined;

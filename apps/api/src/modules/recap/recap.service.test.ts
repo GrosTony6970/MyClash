@@ -116,6 +116,14 @@ describe('the recap of a Fighter', () => {
     },
   );
 
+  it('asks no ranking of a Tournament she was disqualified from; her other cards stay', async () => {
+    const { placements, recapOf } = world((tables) => {
+      tables.registrations.rows[0]!.status = 'disqualified';
+    });
+    expect(kindsOf(await recapOf())).toEqual(['bestWin', 'points', 'peopleMet']);
+    expect(placements.of).not.toHaveBeenCalled();
+  });
+
   it('prices each bout with the engine that its own copy names', async () => {
     const { rulesets, recapOf } = world();
     await recapOf();
