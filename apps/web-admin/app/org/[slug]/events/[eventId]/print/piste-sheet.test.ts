@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { groupByPiste, pisteNames, pisteSheetHtml } from './piste-sheet';
+import { groupByPiste, joinedPisteSheets, pisteNames, pisteSheetHtml } from './piste-sheet';
 import type { PrintLabels, PrintMatch, PrintTournamentMeta } from './print-types';
 
 /**
@@ -28,6 +28,7 @@ const LABELS: PrintLabels = {
   winner: 'Vainqueur',
   signature: 'Signature',
   round: 'Combat',
+  tournament: 'Tournoi',
   time: 'Heure',
   generatedAt: 'Généré le',
   red: 'Rouge',
@@ -80,6 +81,47 @@ describe('the days on a piste sheet', () => {
 
   it('are not written for one day', () => {
     expect(days('2026-06-06T13:00:00Z', '2026-06-06T14:00:00Z', null)).toEqual([]);
+  });
+});
+
+describe('a piste that several Tournaments share (ruling 1884)', () => {
+  const bout = (roundCode: string, liceName: string, time: string): PrintMatch => ({
+    ...{ roundCode, liceName, redName: `${roundCode} red`, blueName: 'b', redClub: null },
+    ...{ blueClub: null, scheduledAt: `2026-06-06T${time}:00Z`, referees: [] },
+  });
+  const pack = (tournamentName: string, red: string, allMatches: PrintMatch[]) => ({
+    meta: { ...META, tournamentName, sideColors: { red, blue: '#7e22ce' } },
+    labels: LABELS,
+    allMatches,
+  });
+
+  it('has one sheet, in clock order, where each bout names its Tournament in its own colours', () => {
+    const sheets = joinedPisteSheets([
+      pack('Longsword', '#15803d', [
+        bout('LSW', 'Piste 2', '14:00'),
+        bout('LSW-1', 'Piste 1', '14:00'),
+      ]),
+      pack('Sabre', '#b45309', [bout('SAB', 'Piste 2', '13:00')]),
+    ]);
+
+    expect(sheets).toHaveLength(2);
+    const [piste2] = sheets;
+    expect(piste2).toContain('Feuille de piste — Piste 2');
+    expect(piste2).toContain('Sabre, Longsword<br>');
+    const rows = [...piste2!.matchAll(/<tr><td>(.*?)<\/tr>/g)].map(([, row]) => row!);
+    expect(rows.map((row) => row.split('</td><td>').slice(0, 3))).toEqual([
+      ['09:00', 'Sabre', 'SAB'],
+      ['10:00', 'Longsword', 'LSW'],
+    ]);
+    expect(rows[0]).toContain('#b45309');
+    expect(rows[1]).toContain('#15803d');
+    expect(piste2).toContain('<th>Tournoi</th>');
+    expect(sheets[1]).not.toContain('Sabre');
+  });
+
+  it('keeps the sheet of one Tournament alone as it was, with no such column', () => {
+    const alone = { liceName: 'Piste 1', matches: [bout('LSW', 'Piste 1', '14:00')] };
+    expect(pisteSheetHtml(alone, META, LABELS)).not.toContain('<th>Tournoi</th>');
   });
 });
 

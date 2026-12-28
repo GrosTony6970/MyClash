@@ -38,6 +38,7 @@ export const organizer = {
       poolSheet: 'Pool sheet',
       scoresheet: 'Scoresheet',
       pisteSheet: 'Piste sheet',
+      tournament: 'Tournament',
       bracketSheet: 'Bracket',
       fighter: 'Fighter',
       club: 'Club',

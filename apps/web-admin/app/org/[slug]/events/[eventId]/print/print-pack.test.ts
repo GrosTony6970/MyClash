@@ -27,6 +27,7 @@ const LABELS: PrintLabels = {
   winner: 'Vainqueur',
   signature: 'Signature',
   round: 'Combat',
+  tournament: 'Tournoi',
   time: 'Heure',
   generatedAt: 'Généré le',
   red: 'Rouge',

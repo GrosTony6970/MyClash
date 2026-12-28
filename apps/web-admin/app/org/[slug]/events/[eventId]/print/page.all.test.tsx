@@ -119,6 +119,9 @@ describe('the print pack of every Tournament', () => {
     expect(html.indexOf('Pool L')).toBeGreaterThan(0);
     expect(html.indexOf('Pool L')).toBeLessThan(html.indexOf('Pool S'));
     expect(html).not.toContain('Rapier');
+    // One list for the bouts of the two, not one per Tournament (ruling 1884).
+    expect(html.match(/Piste sheet — /g)).toHaveLength(1);
+    expect(html).toContain('<th>Tournament</th>');
   });
 
   it('prints nothing, and says why, when one Tournament could not be read', async () => {

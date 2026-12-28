@@ -96,30 +96,40 @@ function dayOf(match: PrintMatch, meta: PrintTournamentMeta): string | null {
 }
 
 /** A line with the day above its first bout, on a piste used on several days: "09:00" twice is not an order. */
-function dayLine(matches: readonly PrintMatch[], index: number, meta: PrintTournamentMeta): string {
+function dayLine(
+  matches: readonly PrintMatch[],
+  index: number,
+  meta: PrintTournamentMeta,
+  columns: number,
+): string {
   const day = dayOf(matches[index]!, meta);
   const several = new Set(matches.map((m) => dayOf(m, meta)).filter(Boolean)).size > 1;
   if (!several || !day) return '';
   const before = index > 0 ? dayOf(matches[index - 1]!, meta) : null;
-  return day === before ? '' : `<tr><th colspan="6">${escapeHtml(day)}</th></tr>`;
+  return day === before ? '' : `<tr><th colspan="${columns}">${escapeHtml(day)}</th></tr>`;
 }
 
+/** `tournamentOf`: the bouts are of several Tournaments, so each row names its own and has its colours. */
 export function pisteSheetHtml(
   piste: PrintPiste,
   meta: PrintTournamentMeta,
   labels: PrintLabels,
+  tournamentOf?: ReadonlyMap<PrintMatch, PrintTournamentMeta>,
 ): string {
   const rows = piste.matches
-    .map(
-      (match, index) =>
-        dayLine(piste.matches, index, meta) +
+    .map((match, index) => {
+      const own = tournamentOf?.get(match) ?? meta;
+      return (
+        dayLine(piste.matches, index, meta, tournamentOf ? 7 : 6) +
         `<tr><td>${escapeHtml(clockCell(match.scheduledAt, meta.timeZone))}</td>` +
+        (tournamentOf ? `<td>${escapeHtml(own.tournamentName)}</td>` : '') +
         `<td>${escapeHtml(match.roundCode)}</td>` +
-        `<td>${cornerSwatch(meta.sideColors.red)}${escapeHtml(match.redName)}</td>` +
-        `<td>${cornerSwatch(meta.sideColors.blue)}${escapeHtml(match.blueName)}</td>` +
+        `<td>${cornerSwatch(own.sideColors.red)}${escapeHtml(match.redName)}</td>` +
+        `<td>${cornerSwatch(own.sideColors.blue)}${escapeHtml(match.blueName)}</td>` +
         `<td>${escapeHtml(match.referees.length > 0 ? match.referees.join(', ') : labels.unassigned)}</td>` +
-        `<td class="box narrow"></td></tr>`,
-    )
+        `<td class="box narrow"></td></tr>`
+      );
+    })
     .join('');
 
   return (
@@ -127,6 +137,7 @@ export function pisteSheetHtml(
     sheetHead(`${labels.pisteSheet} — ${piste.liceName}`, meta, labels) +
     `<table><thead><tr>` +
     `<th class="narrow">${escapeHtml(labels.time)}</th>` +
+    (tournamentOf ? `<th>${escapeHtml(labels.tournament)}</th>` : '') +
     `<th>${escapeHtml(labels.round)}</th>` +
     `<th>${escapeHtml(labels.red)}</th>` +
     `<th>${escapeHtml(labels.blue)}</th>` +
@@ -135,4 +146,27 @@ export function pisteSheetHtml(
     `</tr></thead><tbody>${rows}</tbody></table>` +
     `</section>`
   );
+}
+
+/**
+ * One sheet per piste for the whole Event: the bouts of every pack in clock order, so the table of a
+ * piste that three Tournaments share has one list (ruling 1884).
+ */
+export function joinedPisteSheets(
+  packs: readonly {
+    meta: PrintTournamentMeta;
+    labels: PrintLabels;
+    allMatches: readonly PrintMatch[];
+  }[],
+): string[] {
+  const [first] = packs;
+  if (!first) return [];
+  const tournamentOf = new Map(
+    packs.flatMap(({ meta, allMatches }) => allMatches.map((match) => [match, meta] as const)),
+  );
+  return groupByPiste([...tournamentOf.keys()], first.labels.unassigned).map((piste) => {
+    const names = new Set(piste.matches.map((match) => tournamentOf.get(match)!.tournamentName));
+    const meta = { ...first.meta, tournamentName: [...names].join(', '), rulesetLabel: '' };
+    return pisteSheetHtml(piste, meta, first.labels, tournamentOf);
+  });
 }

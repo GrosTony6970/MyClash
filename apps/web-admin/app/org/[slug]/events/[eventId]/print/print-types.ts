@@ -97,6 +97,8 @@ export interface PrintLabels {
   winner: string;
   signature: string;
   round: string;
+  /** The column of a piste sheet that holds several Tournaments (ruling 1884). */
+  tournament: string;
   time: string;
   generatedAt: string;
   red: string;

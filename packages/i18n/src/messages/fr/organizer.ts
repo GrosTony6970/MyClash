@@ -35,6 +35,7 @@ export const organizer = {
       poolSheet: 'Feuille de poule',
       scoresheet: 'Feuille de match',
       pisteSheet: 'Feuille de piste',
+      tournament: 'Tournoi',
       bracketSheet: 'Tableau',
       fighter: 'Combattant',
       club: 'Club',
