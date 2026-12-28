@@ -4,7 +4,7 @@
  * lices, no color. Pure — the caller turns the draft into a POST.
  */
 
-import { SLOT_MINUTES, slotToHHMM, snapSlot } from '@myclash/schedule-core';
+import { hoursInMinutes, SLOT_MINUTES, slotToHHMM, snapSlot } from '@myclash/schedule-core';
 import type { BlockEditDraft } from './BlockEditPopover';
 
 const DEFAULT_SPAN_SLOTS = 6; // 30 min at SLOT_MINUTES = 5
@@ -17,15 +17,17 @@ const DEFAULT_SPAN_SLOTS = 6; // 30 min at SLOT_MINUTES = 5
  * got an English bar name every time.
  *
  * `startHour` is the first hour of the grid that was clicked: the slot is counted from it. Clicked on
- * the last rows of the day, the break ends at midnight.
+ * the last rows of the day, the break ends when the day does (`closes`, "HH:MM"): nothing goes after.
  */
 export function newBreakDraftFromCell(
   slot: number,
   label: string,
   startHour: number,
+  closes: string,
 ): BlockEditDraft {
-  const midnight = ((24 - startHour) * 60) / SLOT_MINUTES;
-  const start = Math.min(snapSlot(slot), midnight - DEFAULT_SPAN_SLOTS);
+  const { endMin } = hoursInMinutes({ start: '00:00', end: closes });
+  const lastSlot = Math.floor((endMin - startHour * 60) / SLOT_MINUTES);
+  const start = Math.max(0, Math.min(snapSlot(slot), lastSlot - DEFAULT_SPAN_SLOTS));
   return {
     label,
     startHHMM: slotToHHMM(start, startHour),

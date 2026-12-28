@@ -193,10 +193,10 @@ export interface SuggestConfig {
   dayStartTime: string;
   dayEndTime: string;
   /**
-   * The days whose hours are not the Event's two above (ruling 1875), one row per day at most. Nothing
-   * is placed outside the hours of its day: `hoursOfDay` (@myclash/schedule-core) reads them.
+   * The days whose hours are not the Event's two above (ruling 1875), one row per day at most. A blank
+   * start or end is the Event's. Nothing is placed outside the hours of its day: `hoursOfDay` (@myclash/schedule-core) reads them.
    */
-  dayHours: Array<{ dayIndex: number; start: string; end: string }>;
+  dayHours: Array<{ dayIndex: number; start?: string; end?: string }>;
   middayBreakStart: string;
   /** How long the midday break lasts, from `middayBreakStart`, in minutes. */
   middayBreakMinutes: number;

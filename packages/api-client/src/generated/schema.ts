@@ -12842,8 +12842,8 @@ export interface components {
       /** @default [] */
       dayHours: {
         dayIndex: number;
-        start: string;
-        end: string;
+        start?: string;
+        end?: string;
       }[];
       /** @default 12:00 */
       middayBreakStart: string;

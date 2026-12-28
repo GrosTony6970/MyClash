@@ -3415,6 +3415,14 @@ export const organizer = {
         },
         dayStart: 'Day start',
         dayEnd: 'Day end',
+        // The hours of each day (rulings 1875 to 1878).
+        dayHours: {
+          hint: 'Nothing can be placed outside these hours, and the schedule shows only them.',
+          blankMeansEvent: 'A day can have its own hours. Leave a box blank to use the ones above.',
+          startAria: 'Start of {day}',
+          endAria: 'End of {day}',
+          reversed: 'A day must end after it starts. Nothing is saved until it does.',
+        },
         poolMatchDuration: 'Pool Match duration (min)',
         swissMatchDuration: 'Swiss Match duration (min)',
         eliminationMatchDuration: 'Elimination Match duration (min)',
@@ -3445,7 +3453,7 @@ export const organizer = {
       sheetSaveFailed: 'The planner sheet was not saved.',
       // New hours that would leave something outside, by the code `day_hours_not_empty` (ruling 1876).
       hoursNotEmpty:
-        'The hours were not changed: something is planned outside them. {days}. Move these first.',
+        'These hours are not saved yet: something is planned outside them. {days}. Move these first, then try again.',
       hoursLeftDay: 'Day {n}: {what}',
       hoursLeftBouts: 'matches ({count})',
       hoursLeftBars: 'programme bars ({count})',
@@ -3639,6 +3647,12 @@ export const organizer = {
       // The same, when a fight started while the batch was saved.
       partlyPlacedStarted:
         '{applied} of {total} fights were saved in their place. A fight started meanwhile and stays where it is: check the schedule.',
+      // The way out of a drop outside the hours of its day (ruling 1877).
+      extendDayEnd: 'End {day} at {end}',
+      extendDayStart: 'Start {day} at {start}',
+      extendDayBoth: 'Open {day} from {start} to {end}',
+      extendThisDay: 'this day',
+      extendNamedDay: '{date}',
       // A shift refused whole: it would carry a bar or a fight past midnight.
       pastMidnightMove:
         'Moving "{bar}" by {delta} min would carry {what} past midnight ({from} becomes {to}). Nothing was moved.',

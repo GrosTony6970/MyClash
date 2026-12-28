@@ -3387,6 +3387,14 @@ export const organizer = {
         },
         dayStart: 'Début de journée',
         dayEnd: 'Fin de journée',
+        dayHours: {
+          hint: 'Rien ne peut être placé en dehors de ces heures, et le planning ne montre qu’elles.',
+          blankMeansEvent:
+            'Un jour peut avoir ses propres heures. Laissez une case vide pour prendre celles du dessus.',
+          startAria: 'Début du {day}',
+          endAria: 'Fin du {day}',
+          reversed: 'Une journée doit finir après son début. Rien n’est enregistré avant.',
+        },
         poolMatchDuration: 'Durée de match de poule (min)',
         swissMatchDuration: 'Durée de match suisse (min)',
         eliminationMatchDuration: "Durée de match d'élimination (min)",
@@ -3416,7 +3424,7 @@ export const organizer = {
         "La feuille du planificateur n'a pas pu être chargée. Rechargez la page avant de la modifier.",
       sheetSaveFailed: "La feuille du planificateur n'a pas été enregistrée.",
       hoursNotEmpty:
-        'Les heures n’ont pas changé : quelque chose est prévu en dehors. {days}. Déplacez-les d’abord.',
+        'Ces heures ne sont pas encore enregistrées : quelque chose est prévu en dehors. {days}. Déplacez-les d’abord, puis réessayez.',
       hoursLeftDay: 'Jour {n} : {what}',
       hoursLeftBouts: 'matchs ({count})',
       hoursLeftBars: 'blocs du programme ({count})',
@@ -3592,6 +3600,11 @@ export const organizer = {
         '{piste} est occupée à cette heure : {bout} chevaucherait {other}. Autres chevauchements dans le même déplacement : {more}.',
       partlyPlaced:
         '{applied} combat(s) sur {total} enregistré(s) à leur place. La base de données a refusé le reste : vérifiez le planning, puis replacez-les.',
+      extendDayEnd: 'Finir {day} à {end}',
+      extendDayStart: 'Commencer {day} à {start}',
+      extendDayBoth: 'Ouvrir {day} de {start} à {end}',
+      extendThisDay: 'cette journée',
+      extendNamedDay: 'le {date}',
       pastMidnightMove:
         'Déplacer « {bar} » de {delta} min ferait passer {what} après minuit ({from} deviendrait {to}). Rien n’a été déplacé.',
       pastMidnightDelay:

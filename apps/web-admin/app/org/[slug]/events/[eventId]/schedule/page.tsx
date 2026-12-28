@@ -110,6 +110,8 @@ export default function SchedulePage() {
           onProgrammeMutated={() => setProgrammeRefreshKey((k) => k + 1)}
           sheetVersion={sheetVersion}
           planSheet={sheet.valid}
+          hoursSheet={sheet.stored}
+          onExtendDay={sheet.extendDay}
           keptDay={boardDay}
           onDayChange={setBoardDay}
           readOnly={isReadOnly}

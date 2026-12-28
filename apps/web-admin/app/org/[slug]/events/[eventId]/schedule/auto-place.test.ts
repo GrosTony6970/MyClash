@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chooseAutoPlacement, distributeGroups } from './auto-place';
+import { batchStart, chooseAutoPlacement, distributeGroups } from './auto-place';
 
 describe('chooseAutoPlacement', () => {
   it('returns null when there are no lices', () => {
@@ -88,5 +88,15 @@ describe('distributeGroups', () => {
       dayStartSlot: 12,
     });
     expect(out.map((p) => p.key)).toEqual(['first', 'second']);
+  });
+});
+
+describe('batchStart', () => {
+  it('is 09:00, or the opening of a day that opens later', () => {
+    expect(['07:00', '09:00', '18:00'].map((start) => batchStart({ start }))).toEqual([
+      '09:00',
+      '09:00',
+      '18:00',
+    ]);
   });
 });

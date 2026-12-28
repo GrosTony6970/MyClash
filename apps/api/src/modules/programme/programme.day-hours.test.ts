@@ -293,6 +293,7 @@ describe('new hours for the Event (ruling 1876)', () => {
   it.each([
     ['the Event', { dayStartTime: '19:00' }],
     ['one day', { dayHours: [{ ...SUNDAY, end: '09:00' }] }],
+    ['a day whose start is the Event’s', { dayHours: [{ dayIndex: 1, end: '07:00' }] }],
   ])('are refused when %s would end before it starts', async (_, over) => {
     const { db, refusal } = put({}, over);
     expect(await refusal).toMatchObject({ statusCode: 400 });

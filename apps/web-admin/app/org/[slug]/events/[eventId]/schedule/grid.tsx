@@ -60,7 +60,12 @@ import { previewDayDelay, suggestDayDelay } from './day-delay';
 import { RunningLateDialog } from './RunningLateDialog';
 import { clampPanelWidth } from './panel-width';
 import { useSchedulePrefs } from './useSchedulePrefs';
-import { unschedulePlacements, useScheduleWrites, type Placement } from './useScheduleWrites';
+import {
+  refusedDayOf,
+  unschedulePlacements,
+  useScheduleWrites,
+  type Placement,
+} from './useScheduleWrites';
 import { useProgrammeBars } from './useProgrammeBars';
 import {
   barWarningSlotSpan,
@@ -70,7 +75,9 @@ import {
   retimeBlockMinutes,
   type MinuteAssignment,
 } from './block-geometry';
+import type { DayToExtend } from './day-hours-refusal';
 import type { BoardNames } from './piste-busy-refusal';
+import { RefusalBanner } from './RefusalBanner';
 import { matchBelongsToDay, planMatchDrop, sameInstant } from './plan-match-drop';
 import { useScheduleData } from './useScheduleData';
 import { BlockGridView, type BgvBreak } from './BlockGridView';
@@ -78,13 +85,14 @@ import { BlockEditPopover, type BlockEditDraft } from './BlockEditPopover';
 import { planRunWindowSave, sharedBoutLength } from './run-window';
 import { computeLiceDrift } from './lice-drift';
 import { scheduleToCsv } from './schedule-csv';
-import { distributeGroups } from './auto-place';
+import { batchStart, distributeGroups } from './auto-place';
 import { detectLiceStacks } from './detect-overlaps';
 import { detectBarCollisions } from './bar-collisions';
 import {
   SLOT_MINUTES,
   axisMinutesToTime,
   hhmmToSlot,
+  hoursOfDay,
   isoToAxisMinutes,
   isoToSlot,
   nowSlotForDay,
@@ -118,26 +126,10 @@ import { mutateSchedule } from './schedule-mutations';
 // @myclash/schedule-core package.
 //
 // The axis extent is NOT a constant here any more — see `gridEndSlot`, which
-// grows per day to cover the latest block. The fixed 08:00–20:00 window this
-// file used to carry is now only the floor, inside `computeGridEndSlot`.
+// is the closing hour of the day on screen and grows to cover the latest block.
 
-/**
- * Where "Schedule selected" starts a group on an empty lice.
- *
- * This is a wall-clock time read directly into axis space. It used to be built
- * as `${activeDay}T09:00:00` — an ISO string with NO offset, which JS parses in
- * the BROWSER's zone — and then diffed against the event-zone day start. On a
- * browser east or west of the event the two disagreed by exactly the offset, so
- * every ticked group was POSTed at the wrong hour and the server stored it
- * there: a Paris event scheduled from New York landed at 15:00, not 09:00. The
- * grid axis is already event-local, so the slot for a wall-clock time needs no
- * timezone at all.
- *
- * NOTE: the Configure planner defaults its own `dayStartTime` to 08:00, so the
- * two disagree. Left alone here — this slice is about the timezone, not the
- * default, and changing it would move where batches land.
- */
-const BATCH_SCHEDULE_START_HHMM = '09:00';
+/** Until the sheet is read: the window the board always had. */
+const UNREAD_HOURS = { start: '08:00', end: '20:00' };
 
 // Stable empty set for the block grid's conflict/overlap tint props until S7b
 // computes the real ones (avoids a new-ref churn each render).
@@ -182,6 +174,8 @@ export function ScheduleGrid({
   onDayChange,
   readOnly,
   planSheet,
+  hoursSheet,
+  onExtendDay,
   onPlanWriteReady,
 }: {
   slug: string;
@@ -202,6 +196,11 @@ export function ScheduleGrid({
   /** The planner's sheet, for the gap and the rest of a Pool dropped for the first time. Null until it
    *  is read: such a Pool is then laid with no pause, as the planner says it has no sheet. */
   planSheet: SuggestConfig | null;
+  /** The sheet as the server has it: the board shows the hours of its day (ruling 1878). Null until it
+   *  is read. */
+  hoursSheet: SuggestConfig | null;
+  /** Makes one day longer, after a drop outside its hours. Answers why it was not saved, or null. */
+  onExtendDay: (day: DayToExtend, isOnlyDay: boolean) => Promise<string | null>;
   /** Bumped by the page after each planner sheet save. The board re-reads on it. */
   sheetVersion?: number;
   /** The day shown before the page drew the board again (after a Generate or a Save). */
@@ -236,6 +235,7 @@ export function ScheduleGrid({
     saving,
     saveError,
     setSaveError,
+    refusedDay,
     isBusy,
     track,
     savePlacements,
@@ -302,13 +302,24 @@ export function ScheduleGrid({
   historyRef.current = history;
 
   /**
-   * The axis ORIGIN, derived from the bars and the placed bouts rather than fixed at
-   * 08:00 — the mirror of `gridEndSlot` below.
+   * Which day of the event is on screen, as the index the programme endpoints
+   * key by. Negative when there is no active day yet — the same answer the two
+   * readers below used to reach by their own `days.indexOf`, one of them behind
+   * an extra empty-string guard that `indexOf` already gives for free.
+   */
+  const activeDayIndex = useMemo(() => days.indexOf(activeDay), [days, activeDay]);
+  const openHours = useMemo(
+    () =>
+      hoursSheet && activeDayIndex >= 0 ? hoursOfDay(hoursSheet, activeDayIndex) : UNREAD_HOURS,
+    [hoursSheet, activeDayIndex],
+  );
+
+  /**
+   * The axis ORIGIN: the hour the day on screen opens (ruling 1878), or the first bar or bout it holds when
+   * that is earlier — the mirror of `gridEndSlot` below.
    *
-   * A 07:30 gear-check block used to render at 08:00, because both converters
-   * clamped anything earlier to slot 0. Dragging a neighbour then wrote that
-   * wrong time back. Nothing floors such a block on the way in: the planner's
-   * day-start field takes any HH:MM and the generator seeds the day from it.
+   * Nothing may be hidden: both converters put anything earlier than the origin on slot 0, so a 07:30
+   * bout would RENDER at 08:00, and dragging a neighbour would then write that wrong time back.
    *
    * Declared here, above the two closures below, because they capture it.
    */
@@ -316,14 +327,15 @@ export function ScheduleGrid({
     () =>
       deriveStartHour(
         matches.flatMap((m) =>
-          m.liceId && m.scheduledAt && days.includes(zonedDay(m.scheduledAt, eventTz) ?? '')
+          m.liceId && m.scheduledAt && matchBelongsToDay(m.scheduledAt, activeDay, eventTz)
             ? [m.scheduledAt]
             : [],
         ),
-        programmeBlocks.filter((b) => days[b.dayIndex]).map((b) => b.startTime),
+        programmeBlocks.filter((b) => b.dayIndex === activeDayIndex).map((b) => b.startTime),
         eventTz,
+        Math.floor(hhmmToMinutes(openHours.start) / 60),
       ),
-    [matches, programmeBlocks, days, eventTz],
+    [matches, programmeBlocks, activeDay, activeDayIndex, eventTz, openHours],
   );
 
   // Thin closures so the many grid call sites stay 2-arg; both resolve the
@@ -369,6 +381,11 @@ export function ScheduleGrid({
       ),
     [matches, activeDay, eventTz],
   );
+
+  // How far a drop may push the others: to midnight, never to the closing hour. A push past the end of the
+  // day is the server's to refuse, with the hours that would hold it (ruling 1877): stopped here, it would
+  // send the earlier bouts up instead.
+  const midnightOnAxis = (24 - gridStartHour) * 60;
 
   // The bouts that have started keep their place, when they have one: every gesture leaves them out, and the server
   // refuses a batch that moves one (ruling 1851).
@@ -416,14 +433,6 @@ export function ScheduleGrid({
     [scheduledOnActiveDay, t],
   );
 
-  /**
-   * Which day of the event is on screen, as the index the programme endpoints
-   * key by. Negative when there is no active day yet — the same answer the two
-   * readers below used to reach by their own `days.indexOf`, one of them behind
-   * an extra empty-string guard that `indexOf` already gives for free.
-   */
-  const activeDayIndex = useMemo(() => days.indexOf(activeDay), [days, activeDay]);
-
   // Slice 7: programme blocks (admin / break) scoped to the active day,
   // with their start/end converted into grid slot indices for rendering.
   const blocksOnActiveDay = useMemo(() => {
@@ -432,8 +441,8 @@ export function ScheduleGrid({
     return programmeBlocksForDay(programmeBlocks, activeDayIndex, gridStartHour);
   }, [programmeBlocks, activeDayIndex, gridStartHour]);
 
-  // The board's visible vertical extent grows to cover the latest block/break
-  // and the configured day-end. BOTH views use it — the detailed grid used to
+  // The board's visible vertical extent is the day's own closing hour (ruling 1878), and grows to cover
+  // the latest block/break. BOTH views use it — the detailed grid used to
   // keep a fixed 08:00–20:00 window, so a 21:00 final rendered in an implicit
   // row with no time label and no drop target behind it: visible, unreadable
   // and impossible to move.
@@ -455,8 +464,9 @@ export function ScheduleGrid({
       breakEndSlots,
       dayEndHHMM,
       startHour: gridStartHour,
+      openUntil: openHours.end,
     });
-  }, [dayBlocks, blocksOnActiveDay, activeDay, isoToAxisMinutesTz, gridStartHour]);
+  }, [dayBlocks, blocksOnActiveDay, activeDay, isoToAxisMinutesTz, gridStartHour, openHours]);
 
   /**
    * Every write to a programme bar — break, admin slot, workshop band — plus the
@@ -649,7 +659,11 @@ export function ScheduleGrid({
   const [dragOverCell, setDragOverCell] = useState<{ liceId: string; slot: number } | null>(null);
   // Why a group schedule failed: the server's reason for a re-fan across Lices,
   // or one general line when some of the ticked groups did not schedule.
-  const [groupScheduleError, setGroupScheduleError] = useState<string | null>(null);
+  // With the day to make longer, when that is the way out.
+  const [groupRefusal, setGroupRefusal] = useState<{
+    reason: string;
+    day: DayToExtend | null;
+  } | null>(null);
 
   // Slice C: inline "Add lice" form. Toggled by the toolbar button;
   // POSTs to /events/:id/lices then refetches the lice list so the
@@ -762,7 +776,7 @@ export function ScheduleGrid({
     inGesture = asItIs,
   ): Promise<boolean> {
     if (!activeDay) return false;
-    setGroupScheduleError(null);
+    setGroupRefusal(null);
 
     const plan = planGroupDrop({
       matches,
@@ -773,7 +787,7 @@ export function ScheduleGrid({
       onOneLice,
       day: activeDay,
       tz: eventTz,
-      gridEndMinutes: gridEndSlot * SLOT_MINUTES,
+      gridEndMinutes: midnightOnAxis,
       minuteOf: (iso) => isoToAxisMinutesTz(iso, activeDay),
       pauses,
     });
@@ -865,7 +879,7 @@ export function ScheduleGrid({
       dropAtMinutes: slot * SLOT_MINUTES,
       day: activeDay,
       tz: eventTz,
-      gridEndMinutes: gridEndSlot * SLOT_MINUTES,
+      gridEndMinutes: midnightOnAxis,
       minuteOf: (iso) => isoToAxisMinutesTz(iso, activeDay),
     });
     const placedById = new Map(
@@ -1279,7 +1293,8 @@ export function ScheduleGrid({
       // Keep the server's own reason. This endpoint can commit part of a re-fan
       // and still fail, so "could not re-fan" on its own leaves the operator
       // with nothing to act on.
-      setGroupScheduleError(describeSaveError(err));
+      const reason = describeSaveError(err);
+      setGroupRefusal(reason === null ? null : { reason, day: refusedDayOf(err) });
       return false;
     }
   }
@@ -1421,7 +1436,9 @@ export function ScheduleGrid({
   /** Beside the reason of the last one refused, when it gave one. */
   function saySomeGroupsRefused(): void {
     const some = t('admin.common.someGroupsNotScheduled');
-    setGroupScheduleError((reason) => (reason ? `${some} ${reason}` : some));
+    setGroupRefusal((was) =>
+      was ? { ...was, reason: `${some} ${was.reason}` } : { reason: some, day: null },
+    );
   }
 
   /**
@@ -1462,9 +1479,9 @@ export function ScheduleGrid({
       setTickedKeys(new Set());
       return;
     }
-    setGroupScheduleError(null);
-    // Axis space, not instant space — see BATCH_SCHEDULE_START_HHMM.
-    const dayStartSlot = hhmmToSlot(BATCH_SCHEDULE_START_HHMM, gridStartHour);
+    setGroupRefusal(null);
+    // Axis space, not instant space — see `batchStart`.
+    const dayStartSlot = hhmmToSlot(batchStart(openHours), gridStartHour);
     const lastEnd = (liceId: string) => {
       const onLice = scheduledOnActiveDay.filter((m) => m.liceId === liceId && m.scheduledAt);
       if (onLice.length === 0) return dayStartSlot;
@@ -1814,6 +1831,16 @@ export function ScheduleGrid({
   // Not memoized: `nowSlotForDay` is a cheap pure call, and wrapping it made
   // the React Compiler bail out of optimizing the whole component because it
   // could not preserve a manual memo that depends on `gridEndSlot`.
+  /** The button of a refusal banner: none without the sheet it changes, or on an archived Event. */
+  const wayOut = (day: DayToExtend | null) => {
+    const date = day && day.dayIndex !== activeDayIndex ? days[day.dayIndex] : undefined;
+    return {
+      day: hoursSheet && !readOnly ? day : null,
+      dayName: date ? formatDayLabel(date, localeToBcp47(locale)) : null,
+      onExtend: (longer: DayToExtend) => onExtendDay(longer, days.length === 1),
+    };
+  };
+
   const nowSlotRaw = activeDay
     ? nowSlotForDay(now.toISOString(), activeDay, eventTz, gridStartHour)
     : null;
@@ -1992,38 +2019,21 @@ export function ScheduleGrid({
       )}
 
       {saveError && (
-        <div
-          role="alert"
-          className="bg-danger/10 border border-danger/30 rounded-xl px-4 py-3 mb-4 text-sm flex items-start gap-3"
-        >
-          <span className="font-bold text-danger">
-            {t('organizer.schedulePage.grid.saveFailedPrefix')}
-          </span>
-          <span className="text-danger">{saveError}</span>
-          <button
-            type="button"
-            onClick={() => setSaveError(null)}
-            className="ml-auto text-danger hover:text-danger-hover font-bold"
-          >
-            ✕
-          </button>
-        </div>
+        <RefusalBanner
+          prefix={t('organizer.schedulePage.grid.saveFailedPrefix')}
+          reason={saveError}
+          onDismiss={() => setSaveError(null)}
+          {...wayOut(refusedDay)}
+        />
       )}
 
-      {groupScheduleError && (
-        <div className="bg-danger/10 border border-danger/30 rounded-xl px-4 py-3 mb-4 text-sm flex items-start gap-3">
-          <span className="font-bold text-danger">
-            {t('organizer.schedulePage.grid.groupScheduleFailedPrefix')}
-          </span>
-          <span className="text-danger">{groupScheduleError}</span>
-          <button
-            type="button"
-            onClick={() => setGroupScheduleError(null)}
-            className="ml-auto text-danger hover:text-danger-hover font-bold"
-          >
-            ✕
-          </button>
-        </div>
+      {groupRefusal && (
+        <RefusalBanner
+          prefix={t('organizer.schedulePage.grid.groupScheduleFailedPrefix')}
+          reason={groupRefusal.reason}
+          onDismiss={() => setGroupRefusal(null)}
+          {...wayOut(groupRefusal.day)}
+        />
       )}
 
       <PersonConflictBanner conflicts={conflicts} unavailable={personCheckUnavailable} />
@@ -2299,6 +2309,7 @@ export function ScheduleGrid({
                         slot,
                         t('organizer.schedulePage.grid.breakDefaultLabel'),
                         gridStartHour,
+                        openHours.end,
                       ),
                     )
                   }

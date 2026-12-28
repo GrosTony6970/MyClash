@@ -59,8 +59,8 @@ const programmeConfigFields = {
       z
         .object({
           dayIndex: z.number().int().min(0).max(MAX_DAY_ROWS),
-          start: z.string().regex(HH_MM),
-          end: z.string().regex(HH_MM),
+          start: z.string().regex(HH_MM).optional(),
+          end: z.string().regex(HH_MM).optional(),
         })
         .strict(),
     )

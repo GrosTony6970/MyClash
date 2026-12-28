@@ -46,3 +46,21 @@ export function distributeGroups(input: {
   }
   return out;
 }
+
+/**
+ * Where "Schedule selected" starts a group on an empty lice.
+ *
+ * This is a wall-clock time read directly into axis space. It used to be built
+ * as `${activeDay}T09:00:00` — an ISO string with NO offset, which JS parses in
+ * the BROWSER's zone — and then diffed against the event-zone day start. On a
+ * browser east or west of the event the two disagreed by exactly the offset, so
+ * every ticked group was POSTed at the wrong hour and the server stored it
+ * there: a Paris event scheduled from New York landed at 15:00, not 09:00. The
+ * grid axis is already event-local, so the slot for a wall-clock time needs no
+ * timezone at all.
+ *
+ * Never before the day opens: a day that opens at 18:00 starts its groups then.
+ */
+export const batchStart = ({ start }: { start: string }): string =>
+  // "HH:MM" sorts as text.
+  start > '09:00' ? start : '09:00';

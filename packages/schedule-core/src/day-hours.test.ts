@@ -18,6 +18,9 @@ describe('the hours of a day', () => {
   it('are its own, else those of the Event', () => {
     expect(FRIDAY).toEqual({ start: '18:00', end: '23:59' });
     expect(SATURDAY).toEqual({ start: '08:00', end: '19:00' });
+    // Sunday closes early, and opens with the Event.
+    const sunday = { ...SHEET, dayHours: [{ dayIndex: 2, end: '16:00' }] };
+    expect(hoursOfDay(sunday, 2)).toEqual({ start: '08:00', end: '16:00' });
   });
 
   it.each([

@@ -5,12 +5,15 @@
  */
 import { hhmmToMinutes } from '@myclash/time';
 
-/** The hours of one day, where they are not the Event's. Its day is an index, as a bar's. */
-export interface DayHours {
-  dayIndex: number;
-  /** `HH:MM`, on the Event's clock. */
+/** When a day opens and closes: `HH:MM`, on the Event's clock. */
+export interface OpenHours {
   start: string;
   end: string;
+}
+
+/** The hours of one day, where they are not the Event's: a blank one is. Its day is an index, as a bar's. */
+export interface DayHours extends Partial<OpenHours> {
+  dayIndex: number;
 }
 
 /** The part of the planner's sheet that says how long each day is. */
@@ -25,15 +28,13 @@ const LAST_MINUTE = 23 * 60 + 59;
 const DAY_MINUTES = 24 * 60;
 
 /** The hours of a day: its own, else the Event's. */
-export function hoursOfDay(sheet: DayHoursSheet, dayIndex: number): Omit<DayHours, 'dayIndex'> {
+export function hoursOfDay(sheet: DayHoursSheet, dayIndex: number): OpenHours {
   const own = sheet.dayHours.find((day) => day.dayIndex === dayIndex);
-  return own
-    ? { start: own.start, end: own.end }
-    : { start: sheet.dayStartTime, end: sheet.dayEndTime };
+  return { start: own?.start ?? sheet.dayStartTime, end: own?.end ?? sheet.dayEndTime };
 }
 
 /** The same in minutes since midnight, a day that ends at 23:59 ending at midnight. */
-export function hoursInMinutes(hours: Omit<DayHours, 'dayIndex'>): {
+export function hoursInMinutes(hours: OpenHours): {
   startMin: number;
   endMin: number;
 } {
@@ -52,7 +53,7 @@ export function hoursInMinutes(hours: Omit<DayHours, 'dayIndex'>): {
  */
 export function minutesOutside(
   span: { startMin: number; endMin: number },
-  hours: Omit<DayHours, 'dayIndex'>,
+  hours: OpenHours,
 ): number {
   const { startMin, endMin } = hoursInMinutes(hours);
   const late = endMin === DAY_MINUTES ? 0 : Math.max(0, span.endMin - endMin);
@@ -62,8 +63,8 @@ export function minutesOutside(
 /** The whole hour that would hold it: what "End this day at 20:00" offers. */
 export function hoursToHold(
   span: { startMin: number; endMin: number },
-  hours: Omit<DayHours, 'dayIndex'>,
-): Omit<DayHours, 'dayIndex'> {
+  hours: OpenHours,
+): OpenHours {
   const hhmm = (minutes: number) =>
     minutes >= DAY_MINUTES ? '23:59' : `${String(minutes / 60).padStart(2, '0')}:00`;
   const { startMin, endMin } = hoursInMinutes(hours);

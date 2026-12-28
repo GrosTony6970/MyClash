@@ -2,7 +2,7 @@ import { BadRequestException, ConflictException, type Logger } from '@nestjs/com
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { SuggestConfig } from '@myclash/types';
 import { DAY_HOURS_NOT_EMPTY_CODE } from '@myclash/types/day-hours';
-import { hoursInMinutes } from '@myclash/schedule-core';
+import { hoursInMinutes, hoursOfDay } from '@myclash/schedule-core';
 import { hhmmToMinutes } from '@myclash/time';
 import { databaseFailed, pagedReadOrFault } from '../../common/database-failed';
 import { readEventClock, type EventClock } from '../../common/event-clock';
@@ -35,7 +35,8 @@ const sameHours = (a: SuggestConfig, b: SuggestConfig): boolean => {
 };
 
 function assertHoursReadable(sheet: SuggestConfig): void {
-  const pairs = [{ start: sheet.dayStartTime, end: sheet.dayEndTime }, ...sheet.dayHours];
+  const own = sheet.dayHours.map(({ dayIndex }) => hoursOfDay(sheet, dayIndex));
+  const pairs = [{ start: sheet.dayStartTime, end: sheet.dayEndTime }, ...own];
   for (const hours of pairs) {
     const { startMin, endMin } = hoursInMinutes(hours);
     if (endMin <= startMin) {

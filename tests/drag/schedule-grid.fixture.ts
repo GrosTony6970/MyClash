@@ -369,6 +369,7 @@ export const suggestionFixture = {
 export const sheetFixture = {
   dayStartTime: '08:00',
   dayEndTime: '19:00',
+  dayHours: [],
   middayBreakStart: '12:00',
   middayBreakMinutes: 60,
   poolMatchDurationMinutes: 5,

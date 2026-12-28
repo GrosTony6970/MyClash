@@ -1,5 +1,5 @@
 import { failureCode, type ApiFailure } from '@myclash/api-client';
-import { DAY_HOURS_NOT_EMPTY_CODE } from '@myclash/types/day-hours';
+import { DAY_HOURS_NOT_EMPTY_CODE, OUTSIDE_DAY_HOURS_CODE } from '@myclash/types/day-hours';
 
 type Translate = (key: string, values?: Record<string, string>) => string;
 
@@ -44,4 +44,27 @@ export function dayHoursRefusal(failure: ApiFailure, t: Translate): string | nul
     });
   });
   return t('organizer.schedulePage.planner.hoursNotEmpty', { days: days.join('. ') });
+}
+
+/** The hours that would let a refused drop in: what "End this day at 20:00" sets, on that day only. */
+export interface DayToExtend {
+  dayIndex: number;
+  start?: string;
+  end?: string;
+}
+
+/** What to offer after a drop outside the hours of its day (ruling 1877); null for any other failure. */
+export function dayToExtend(failure: ApiFailure): DayToExtend | null {
+  if (failureCode(failure) !== OUTSIDE_DAY_HOURS_CODE || failure.kind !== 'http') return null;
+  const { dayIndex, hours, hold } = (failure.details ?? {}) as {
+    dayIndex?: unknown;
+    hours?: { start?: unknown; end?: unknown };
+    hold?: { start?: unknown; end?: unknown };
+  };
+  if (typeof dayIndex !== 'number') return null;
+  const { start, end } = hold ?? {};
+  const opens = typeof start === 'string' && start !== hours?.start ? { start } : {};
+  const closes = typeof end === 'string' && end !== hours?.end ? { end } : {};
+  const day = { dayIndex, ...opens, ...closes };
+  return Object.keys(day).length > 1 ? day : null;
 }
