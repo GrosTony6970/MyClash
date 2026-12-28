@@ -30,7 +30,12 @@ import type { PoolTitle, RoundNamer } from './build-print-data';
 import { packInput } from './pack-input';
 import { poolWithRound } from '@/lib/pool-round-label';
 import { printRoundName } from './print-round-name';
-import { printJoinedPacksHtml, printPackHtml, type PrintSectionKey } from './print-pack';
+import {
+  printJoinedPacksHtml,
+  printPackHtml,
+  printPackSheets,
+  type PrintSectionKey,
+} from './print-pack';
 import { printedAt } from './print-shell';
 import type { PrintLabels } from './print-types';
 import { usePrintPackData } from './usePrintPackData';
@@ -222,7 +227,11 @@ export default function PrintPackPage() {
   // Derived, never stored: the event list has to have landed, and the packs on
   // screen have to belong to the choice currently made.
   const loading = !eventLoaded || packs.loading;
-  const canPrint = sections.length > 0 && printable.length > 0;
+  // The bouts of a Swiss Tournament have no Pool sheet and no bracket sheet: those alone print nothing.
+  const canPrint = useMemo(
+    () => printable.some((input) => printPackSheets(input).length > 0),
+    [printable],
+  );
 
   function toggleSection(key: PrintSectionKey) {
     setSections((current) =>

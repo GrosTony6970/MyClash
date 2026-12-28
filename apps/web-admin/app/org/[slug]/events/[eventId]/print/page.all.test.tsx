@@ -55,13 +55,16 @@ const pool = (poolName: string, red: string, blue: string) => ({
 
 /** One Swiss round with one bout, or no Swiss phase. */
 const swiss = (code?: string) => ({
+  config: { finalized: { atRound: 1 } },
   entrants: [
     { registrationId: 'r-1', personName: 'Eve Noir', clubLabel: null },
     { registrationId: 'r-2', personName: 'Fay Blanc', clubLabel: 'LYA' },
   ],
   rounds: code
     ? [
+        { roundNumber: 2, matches: [{ roundCode: 'SET-ASIDE', liceId: 'l-1', referees: [] }] },
         {
+          roundNumber: 1,
           matches: [
             {
               ...{ roundCode: code, scheduledAt: '2026-06-06T11:00:00Z', liceId: 'l-1' },
@@ -159,6 +162,21 @@ describe('the print pack of every Tournament', () => {
     const row = /<tr><td>13:00<.*?<\/tr>/.exec(written[0]!)![0];
     for (const word of ['Rapier', 'RAP-S1-M1', 'Eve Noir', 'Fay Blanc', 'Gil Roy'])
       expect(row).toContain(word);
+    // The Swiss phase was finalised after round 1: the bouts of round 2 are never fought.
+    expect(written[0]).not.toContain('SET-ASIDE');
+  });
+
+  it('has nothing to print for a Swiss Tournament with the Pool and bracket sheets alone', async () => {
+    NAVIGATION.search = new URLSearchParams('tournamentId=t-3');
+    page = await openEventPage(<PrintPackPage />, {
+      ...READS,
+      ...tournamentReads('t-3', 'Rapier', [], 'RAP-S1-M1'),
+    });
+    const print = () =>
+      [...document.body.querySelectorAll('button')].find((b) => b.textContent === 'Print')!;
+    expect(print().disabled).toBe(false);
+    await act(async () => document.querySelector<HTMLInputElement>('#print-pistes')!.click());
+    expect(print().disabled).toBe(true);
   });
 
   it('prints nothing, and says why, when one Tournament could not be read', async () => {

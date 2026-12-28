@@ -78,8 +78,11 @@ export interface ApiBracket {
 
 /** `GET tournaments/:id/swiss-admin`, as far as the pack reads it. No Swiss phase: no round. */
 export interface ApiSwiss {
+  /** Finalised after `atRound`: the bouts of the rounds after it are set aside, never fought (ruling 80). */
+  config?: { finalized?: { atRound: number } | null } | null;
   entrants: Array<{ registrationId: string; personName: string; clubLabel: string | null }>;
   rounds: Array<{
+    roundNumber: number;
     matches: Array<{
       roundCode: string;
       scheduledAt: string | null;
@@ -212,7 +215,9 @@ export function swissToPrint(
   words: Pick<PrintLabels, 'unknownReferee' | 'toBeDecided'>,
 ): PrintMatch[] {
   const entrants = new Map(swiss.entrants.map((entrant) => [entrant.registrationId, entrant]));
-  return swiss.rounds.flatMap((round) =>
+  const last = swiss.config?.finalized?.atRound ?? Infinity;
+  const fought = swiss.rounds.filter((round) => round.roundNumber <= last);
+  return fought.flatMap((round) =>
     round.matches.map((match) => {
       const red = entrants.get(match.redRegistrationId ?? '');
       const blue = entrants.get(match.blueRegistrationId ?? '');
