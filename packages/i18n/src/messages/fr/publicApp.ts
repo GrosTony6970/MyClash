@@ -166,6 +166,7 @@ export const publicApp = {
     emptyPast: 'Aucun événement passé à afficher.',
     emptyLiveNoMatch: 'Aucun événement en direct ne correspond à « {query} ».',
     emptyUpcomingNoMatch: 'Aucun événement à venir ne correspond à « {query} ».',
+    emptyFiltered: 'Aucun événement ne correspond aux filtres.',
     emptyPastNoMatch: 'Aucun événement passé ne correspond à « {query} ».',
     unavailableTitle: 'Les événements sont temporairement indisponibles',
     unavailableDescription:

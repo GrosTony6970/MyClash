@@ -6,11 +6,15 @@
 
 /**
  * Normalise free-typed time into canonical `HH:MM` (24h), or `null` when
- * it isn't a valid time. Accepts colon forms ("9:5", "09:00") and
+ * it isn't a valid time. Accepts colon forms ("9:5", "09:00"), the way it is
+ * written in French ("9h30", "9 h", "14H05") or with a point ("9.30"), and
  * digit-only forms ("14", "905", "0900").
  */
 export function normalizeTime24(raw: string): string | null {
-  const s = (raw ?? '').trim();
+  const s = (raw ?? '')
+    .replace(/\s/g, '')
+    .replace(/^(\d{1,2})[hH]$/, '$1')
+    .replace(/[hH.]/, ':');
   if (!s) return null;
 
   let h: number;

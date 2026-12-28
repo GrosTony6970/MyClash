@@ -113,6 +113,8 @@ interface Props {
   teams: boolean;
   /** Active UI locale — drives the section date/time + labels. */
   locale: Locale;
+  /** The Event's own clock: this is drawn on the server, whose zone is nobody's. */
+  timezone: string;
 }
 
 function statusDot(status: string): string {
@@ -122,16 +124,18 @@ function statusDot(status: string): string {
 }
 
 // Day + time for the section header, in the active UI locale (24h times).
-function formatDay(iso: string, locale: Locale): string {
+function formatDay(iso: string, locale: Locale, timeZone: string): string {
   return new Date(iso).toLocaleDateString(localeToBcp47(locale), {
+    timeZone,
     weekday: 'long',
     day: 'numeric',
     month: 'long',
   });
 }
 
-function formatTime(iso: string, locale: Locale): string {
+function formatTime(iso: string, locale: Locale, timeZone: string): string {
   return new Date(iso).toLocaleTimeString(localeToBcp47(locale), {
+    timeZone,
     hour: '2-digit',
     minute: '2-digit',
   });
@@ -147,6 +151,7 @@ export function PoolsCompositionView({
   wide = false,
   teams,
   locale,
+  timezone,
 }: Props) {
   const t = createTranslator(messages[locale]);
   const titleClass = colorToken ? tintTextClassFor(colorToken) : 'text-foreground';
@@ -174,7 +179,7 @@ export function PoolsCompositionView({
           <header className="flex items-center gap-3">
             <h3 className={`text-xs font-semibold uppercase tracking-wider ${titleClass}`}>
               {section.startAt
-                ? `${formatDay(section.startAt, locale)} · ${formatTime(section.startAt, locale)}`
+                ? `${formatDay(section.startAt, locale, timezone)} · ${formatTime(section.startAt, locale, timezone)}`
                 : t('publicApp.tournament.pools.notScheduled')}
             </h3>
             <span aria-hidden="true" className="h-px flex-1 bg-border" />

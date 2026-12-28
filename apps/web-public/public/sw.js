@@ -51,10 +51,14 @@ self.addEventListener('notificationclick', (event) => {
   const url = event.notification.data?.url || '/';
 
   event.waitUntil(
-    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
-      const existing = clients.find((client) => client.url.endsWith(url));
-      if (existing) return existing.focus();
-      return self.clients.openWindow(url);
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (clients) => {
+      const target = new URL(url, self.location.origin).href;
+      const existing = clients.find((client) => client.url === target);
+      if (!existing) return self.clients.openWindow(url);
+      await existing.focus();
+      // The page was drawn before this message came: read it again. A page another worker holds
+      // refuses, and stays as it is.
+      return existing.navigate(target).catch(() => undefined);
     }),
   );
 });

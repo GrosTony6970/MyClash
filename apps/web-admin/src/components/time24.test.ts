@@ -1,6 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { normalizeTime24 } from './time24';
 
+it.each([
+  ['9h30', '09:30'],
+  ['9 h', '09:00'],
+  ['14H05', '14:05'],
+  ['9.30', '09:30'],
+  ['h30', null],
+  ['9hh30', null],
+  ['25h', null],
+])('reads %s as %s', (typed, time) => {
+  expect(normalizeTime24(typed)).toBe(time);
+});
+
 describe('normalizeTime24', () => {
   it('passes a valid HH:MM through unchanged', () => {
     expect(normalizeTime24('09:00')).toBe('09:00');

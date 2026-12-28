@@ -2822,7 +2822,8 @@ export class EventsService {
       const { data: matchTimeData, error: matchTimeDataError } = await this.supabase.service
         .from('matches')
         .select('pool_id, scheduled_at, lices(name, color_hex)')
-        .in('pool_id', poolIds);
+        .in('pool_id', poolIds)
+        .neq('status', 'voided');
       if (matchTimeDataError) throw databaseFailed('the read of matches', matchTimeDataError);
       const byPool = new Map<string, PoolMatchTimeRow[]>();
       for (const row of (matchTimeData ?? []) as unknown as Array<

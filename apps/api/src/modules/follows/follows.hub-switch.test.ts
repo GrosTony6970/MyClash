@@ -225,7 +225,15 @@ describe('the "Following" tab is handed the hub switch as saved', () => {
 describe('PATCH me/follows/by-global-person/:globalPersonId', () => {
   const follows = { setHubRefereeAlert: vi.fn() };
   const guestJwt = { verify: vi.fn(() => ({ sub: 'g1', event_id: 'open' })) };
-  const supabase = { getAuthUser: vi.fn(async (token: string) => ({ id: token })) };
+  const supabase = {
+    ...mockSupabase({
+      guest_sessions: {
+        data: { revoked_at: null, persons: { claimed_by_user_id: null } },
+        error: null,
+      },
+    }),
+    getAuthUser: vi.fn(async (token: string) => ({ id: token })),
+  };
   const controller = new FollowsController(
     follows as never,
     { list: vi.fn() } as never,

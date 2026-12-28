@@ -3,21 +3,26 @@ import { emptySectionMessageKey } from './empty-section-message-key';
 
 describe('emptySectionMessageKey', () => {
   it('returns the generic-empty key when the search is empty', () => {
-    expect(emptySectionMessageKey('live', '')).toBe('publicApp.home.emptyLive');
-    expect(emptySectionMessageKey('upcoming', '')).toBe('publicApp.home.emptyUpcoming');
-    expect(emptySectionMessageKey('past', '')).toBe('publicApp.home.emptyPast');
+    expect(emptySectionMessageKey('live', '', false)).toBe('publicApp.home.emptyLive');
+    expect(emptySectionMessageKey('upcoming', '', false)).toBe('publicApp.home.emptyUpcoming');
+    expect(emptySectionMessageKey('past', '', false)).toBe('publicApp.home.emptyPast');
   });
 
   it('returns the no-match key when the query is non-empty after trim', () => {
-    expect(emptySectionMessageKey('live', 'lyon')).toBe('publicApp.home.emptyLiveNoMatch');
-    expect(emptySectionMessageKey('upcoming', '  paris  ')).toBe(
+    expect(emptySectionMessageKey('live', 'lyon', true)).toBe('publicApp.home.emptyLiveNoMatch');
+    expect(emptySectionMessageKey('upcoming', '  paris  ', true)).toBe(
       'publicApp.home.emptyUpcomingNoMatch',
     );
-    expect(emptySectionMessageKey('past', 'a')).toBe('publicApp.home.emptyPastNoMatch');
+    expect(emptySectionMessageKey('past', 'a', true)).toBe('publicApp.home.emptyPastNoMatch');
+  });
+
+  it('says the filters hide them, never that there are none, when a filter is set', () => {
+    for (const section of ['live', 'upcoming', 'past'] as const)
+      expect(emptySectionMessageKey(section, ' ', true)).toBe('publicApp.home.emptyFiltered');
   });
 
   it('treats whitespace-only queries as empty (returns generic key)', () => {
-    expect(emptySectionMessageKey('live', '   ')).toBe('publicApp.home.emptyLive');
-    expect(emptySectionMessageKey('upcoming', '\t\n')).toBe('publicApp.home.emptyUpcoming');
+    expect(emptySectionMessageKey('live', '   ', false)).toBe('publicApp.home.emptyLive');
+    expect(emptySectionMessageKey('upcoming', '\t\n', false)).toBe('publicApp.home.emptyUpcoming');
   });
 });

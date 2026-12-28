@@ -2774,6 +2774,8 @@ describe('EventsService', () => {
       }
       // Sanity: person_id is the canonical key post-0063.
       expect(String(selectCalls[0]![0])).toMatch(/\bperson_id\b/);
+      // The Pool's piste and start come from its live bouts: a voided one keeps its old time.
+      expect(poolMatchesChain.neq.mock.calls).toEqual([['status', 'voided']]);
     });
 
     it('attaches match-scoped referees to bracket slots (and [] when none)', async () => {

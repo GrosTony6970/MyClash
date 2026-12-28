@@ -2,6 +2,7 @@ import { Injectable, UnauthorizedException } from '@nestjs/common';
 import type { FastifyRequest } from 'fastify';
 import { SupabaseService } from '../supabase/supabase.service';
 import { GuestJwtService, type GuestJwtPayload } from './guest-jwt.service';
+import { guestSessionIsOpen } from './guest-session-open';
 
 /**
  * "Which `persons` row is the caller, at this event?"
@@ -92,17 +93,9 @@ export class ParticipantIdentityService {
    * identity here rather than as an error: a stale guest cookie is a normal
    * thing for a shared tablet to be carrying.
    *
-   * A signed-out session is no identity either. "Sign out this device" stamps
-   * `revoked_at` on the session row and the cookie's signature stays valid until
-   * the Event ends + 7 days, so only the row can say the session is over. A
-   * failed read throws rather than answering "signed out": it is not a verdict,
-   * and treating it as one would sign every guest out on a database blip.
-   *
-   * A session on a name an account holds is no identity (operator ruling 265).
-   * A guest session takes no proof, so on such a name it would let anybody read
-   * and act as the account's holder. No new one is opened there
-   * (`guest-sessions.controller.ts`); this ends the ones opened before the claim.
-   * Only a person the read hands back with no holder passes.
+   * A session that is over is no identity either (`guestSessionIsOpen`): signed out, or on a name an
+   * account holds. No new one is opened on such a name (`guest-sessions.controller.ts`); this ends the
+   * ones opened before the claim.
    */
   private async fromGuestSession(
     guestToken: string | undefined,
@@ -117,18 +110,6 @@ export class ParticipantIdentityService {
       return null;
     }
     if (payload.event_id !== eventId) return null;
-
-    const { data, error } = await this.supabase.service
-      .from('guest_sessions')
-      .select('revoked_at, persons ( claimed_by_user_id )')
-      .eq('id', payload.sub)
-      .maybeSingle();
-    if (error) throw new Error(`Guest session ${payload.sub} unreadable: ${error.message}`);
-    const session = data as { revoked_at: string | null; persons?: unknown } | null;
-    if (!session || session.revoked_at) return null;
-    // PostgREST embeds a to-one parent as an object; the typed client says array.
-    const person = (Array.isArray(session.persons) ? session.persons[0] : session.persons) as
-      { claimed_by_user_id: string | null } | null | undefined;
-    return person?.claimed_by_user_id === null ? payload.person_id : null;
+    return (await guestSessionIsOpen(this.supabase, payload.sub)) ? payload.person_id : null;
   }
 }

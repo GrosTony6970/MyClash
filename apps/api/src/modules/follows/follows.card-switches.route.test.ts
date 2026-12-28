@@ -6,6 +6,7 @@
 import { UnauthorizedException } from '@nestjs/common';
 import type { FastifyRequest } from 'fastify';
 import { describe, expect, it, vi } from 'vitest';
+import { mockSupabase } from '../../common/testing/supabase-chain';
 import { cardSwitchesSchema, FollowsController } from './follows.controller';
 
 const PAUL = '0b9c3a52-7d59-4a57-9f55-1b1f3f5c2a01';
@@ -14,7 +15,15 @@ const MARC = 'u-marc';
 describe('PATCH me/follows/by-global-person/:globalPersonId/events', () => {
   const follows = { setCardSwitches: vi.fn() };
   const guestJwt = { verify: vi.fn(() => ({ sub: 'g1', event_id: 'lyon' })) };
-  const supabase = { getAuthUser: vi.fn(async (token: string) => ({ id: token })) };
+  const supabase = {
+    ...mockSupabase({
+      guest_sessions: {
+        data: { revoked_at: null, persons: { claimed_by_user_id: null } },
+        error: null,
+      },
+    }),
+    getAuthUser: vi.fn(async (token: string) => ({ id: token })),
+  };
   const controller = new FollowsController(
     follows as never,
     { list: vi.fn() } as never,

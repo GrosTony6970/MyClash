@@ -36,6 +36,7 @@ import {
 import { PoolsCompositionView } from '../../../../../e/[eventSlug]/t/[tournamentSlug]/PoolsCompositionView';
 import { PoolListSelfFocus } from '../../../../../e/[eventSlug]/t/[tournamentSlug]/PoolListSelfFocus';
 import { buildSelfPoolHighlight } from '../../../../../e/[eventSlug]/t/[tournamentSlug]/self-pool-highlight';
+import { DEFAULT_EVENT_TIMEZONE } from '@myclash/time';
 import { FinalRankingTab } from '../../../../../e/[eventSlug]/t/[tournamentSlug]/FinalRankingTab';
 
 function BackIcon() {
@@ -207,6 +208,7 @@ export default function PersonalTournamentPage() {
                     wide
                     teams={teams}
                     locale={locale}
+                    timezone={myEvent?.event.timezone ?? DEFAULT_EVENT_TIMEZONE}
                   />
                 </>
               ),

@@ -6,6 +6,7 @@
 import type { FastifyRequest } from 'fastify';
 import { describe, expect, it, vi } from 'vitest';
 import { ANONYMOUS_USER_ID } from '../../common/auth/request-user';
+import { mockSupabase } from '../../common/testing/supabase-chain';
 import { FollowsController } from './follows.controller';
 
 const EVENT = '11111111-1111-4111-8111-111111111111';
@@ -19,7 +20,12 @@ describe('POST /events/:eventId/follows (ruling 130)', () => {
       follows as never,
       {} as never,
       guestJwt as never,
-      {} as never,
+      mockSupabase({
+        guest_sessions: {
+          data: { revoked_at: null, persons: { claimed_by_user_id: null } },
+          error: null,
+        },
+      }) as never,
     );
     // What the guard makes of a guest cookie: a guest identity, no login, no staff session.
     const req = {

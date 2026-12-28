@@ -275,7 +275,8 @@ export function PoolMatchesView({
       ...pool,
       matches: [...pool.matches]
         .sort((a, b) => comparePoolBouts(a.roundCode, b.roundCode))
-        .filter((m) => matchesQuery(m, query)),
+        // By the state as the row says it, in the reader's language.
+        .filter((m) => matchesQuery({ ...m, status: statusLabel('match', m.status, t) }, query)),
     }))
     .filter((pool) => (q ? pool.matches.length > 0 : true));
 

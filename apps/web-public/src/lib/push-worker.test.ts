@@ -48,6 +48,45 @@ async function deliver(...payloads: object[]): Promise<Shown[]> {
   return shown;
 }
 
+/** Taps a notification with `open` windows on the phone; what was focused, read again and opened. */
+async function tap(url: string, open: string[]) {
+  const handlers = new Map<string, (event: unknown) => void>();
+  const done: string[] = [];
+  const windows = open.map((href) => ({
+    url: href,
+    focus: async () => void done.push(`focus ${href}`),
+    navigate: async (to: string) => void done.push(`read ${to}`),
+  }));
+  const self = {
+    location: { origin: 'https://app.test' },
+    addEventListener: (type: string, handler: (event: unknown) => void) =>
+      handlers.set(type, handler),
+    clients: {
+      matchAll: async () => windows,
+      openWindow: async (to: string) => void done.push(`open ${to}`),
+    },
+  };
+  runInNewContext(SOURCE, { self, URL });
+  const work: Promise<unknown>[] = [];
+  handlers.get('notificationclick')!({
+    notification: { close: () => undefined, data: { url } },
+    waitUntil: (p: Promise<unknown>) => work.push(p),
+  });
+  await Promise.all(work);
+  return done;
+}
+
+describe('a tap on an alert', () => {
+  it('reads the open inbox again: it was drawn before the message came', async () => {
+    const inbox = 'https://app.test/me/notifications';
+    expect(await tap('/me/notifications', [inbox])).toEqual([`focus ${inbox}`, `read ${inbox}`]);
+  });
+
+  it('opens its page when only another one is open, one that ends the same included', async () => {
+    expect(await tap('/', ['https://app.test/fighters/'])).toEqual(['open /']);
+  });
+});
+
 describe("the phone's worker", () => {
   it('shows two alert messages as two notifications, neither replacing the other', async () => {
     const shown = await deliver(

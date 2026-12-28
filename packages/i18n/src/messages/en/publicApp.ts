@@ -168,6 +168,7 @@ export const publicApp = {
     emptyPast: 'No past events to display.',
     emptyLiveNoMatch: 'No live events match "{query}".',
     emptyUpcomingNoMatch: 'No upcoming events match "{query}".',
+    emptyFiltered: 'No Event matches the filters.',
     emptyPastNoMatch: 'No past events match "{query}".',
     unavailableTitle: 'Events are temporarily unavailable',
     unavailableDescription: 'Try again in a moment, or open an event link shared by an organizer.',

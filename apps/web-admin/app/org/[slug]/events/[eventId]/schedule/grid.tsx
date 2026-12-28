@@ -86,7 +86,7 @@ import { BlockEditPopover, type BlockEditDraft } from './BlockEditPopover';
 import { planRunWindowSave, sharedBoutLength } from './run-window';
 import { computeLiceDrift } from './lice-drift';
 import { scheduleToCsv } from './schedule-csv';
-import { batchStart, distributeGroups } from './auto-place';
+import { batchStart, distributeGroups, slotsOfBouts } from './auto-place';
 import { detectLiceStacks } from './detect-overlaps';
 import { detectBarCollisions } from './bar-collisions';
 import {
@@ -1492,7 +1492,7 @@ export function ScheduleGrid({
     };
     const loads = lices.map((l) => ({ liceId: l.id, lastEndSlot: lastEnd(l.id) }));
     const placements = distributeGroups({
-      groups: pools.map((p) => ({ key: p.poolId, spanSlots: p.matchIds.length })),
+      groups: pools.map((p) => ({ key: p.poolId, spanSlots: slotsOfBouts(p.matchIds, matches) })),
       loads,
       dayStartSlot,
     });

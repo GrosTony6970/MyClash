@@ -105,9 +105,10 @@ export function EventsListSections({
   // still says "no live events match {query}".
   const query = filters.q ?? '';
 
+  const filtered = hasAnyFilter(filters);
   const collapsed = shouldCollapseEmptySections(
     { live: live.length, published: published.length, past: past.length },
-    hasAnyFilter(filters),
+    filtered,
   );
 
   return (
@@ -118,9 +119,9 @@ export function EventsListSections({
         <EmptyCatalogue />
       ) : (
         <>
-          <LiveSection events={live} query={query} />
-          <UpcomingSection events={published} query={query} />
-          <PastSection events={past} query={query} />
+          <LiveSection events={live} query={query} filtered={filtered} />
+          <UpcomingSection events={published} query={query} filtered={filtered} />
+          <PastSection events={past} query={query} filtered={filtered} />
         </>
       )}
     </div>
@@ -158,11 +159,20 @@ function EmptyCatalogue() {
   );
 }
 
-function EmptySectionMessage({ sectionKey, query }: { sectionKey: SectionKey; query: string }) {
+/** What a section was asked: its text, and whether any filter is set. */
+interface Asked {
+  query: string;
+  filtered: boolean;
+}
+
+function EmptySectionMessage({ sectionKey, query, filtered }: { sectionKey: SectionKey } & Asked) {
   const { t } = useI18n();
 
   const trimmed = query.trim();
-  const message = t(emptySectionMessageKey(sectionKey, trimmed)).replace('{query}', trimmed);
+  const message = t(emptySectionMessageKey(sectionKey, trimmed, filtered)).replace(
+    '{query}',
+    trimmed,
+  );
   return (
     <p className="rounded-lg border border-dashed border-border bg-background p-6 text-center text-sm text-muted">
       {message}
@@ -303,7 +313,7 @@ function PastTag() {
   );
 }
 
-function LiveSection({ events, query }: { events: PublicEvent[]; query: string }) {
+function LiveSection({ events, query, filtered }: { events: PublicEvent[] } & Asked) {
   const { t, locale } = useI18n();
 
   return (
@@ -314,7 +324,7 @@ function LiveSection({ events, query }: { events: PublicEvent[]; query: string }
         count={events.length}
       />
       {events.length === 0 ? (
-        <EmptySectionMessage sectionKey="live" query={query} />
+        <EmptySectionMessage sectionKey="live" query={query} filtered={filtered} />
       ) : (
         <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {events.map((event) => (
@@ -479,7 +489,7 @@ function EventListHeader({
   );
 }
 
-function UpcomingSection({ events, query }: { events: PublicEvent[]; query: string }) {
+function UpcomingSection({ events, query, filtered }: { events: PublicEvent[] } & Asked) {
   const { t } = useI18n();
 
   const hasLogos = events.some((event) => Boolean(event.logo_url));
@@ -491,7 +501,7 @@ function UpcomingSection({ events, query }: { events: PublicEvent[]; query: stri
         count={events.length}
       />
       {events.length === 0 ? (
-        <EmptySectionMessage sectionKey="upcoming" query={query} />
+        <EmptySectionMessage sectionKey="upcoming" query={query} filtered={filtered} />
       ) : (
         <div>
           <EventListHeader variant="published" hasLogos={hasLogos} />
@@ -515,7 +525,7 @@ function UpcomingSection({ events, query }: { events: PublicEvent[]; query: stri
   );
 }
 
-function PastSection({ events, query }: { events: PublicEvent[]; query: string }) {
+function PastSection({ events, query, filtered }: { events: PublicEvent[] } & Asked) {
   const { t } = useI18n();
 
   const hasLogos = events.some((event) => Boolean(event.logo_url));
@@ -527,7 +537,7 @@ function PastSection({ events, query }: { events: PublicEvent[]; query: string }
         count={events.length}
       />
       {events.length === 0 ? (
-        <EmptySectionMessage sectionKey="past" query={query} />
+        <EmptySectionMessage sectionKey="past" query={query} filtered={filtered} />
       ) : (
         <div>
           <EventListHeader variant="past" hasLogos={hasLogos} />

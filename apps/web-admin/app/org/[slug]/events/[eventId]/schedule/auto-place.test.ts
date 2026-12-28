@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { batchStart, chooseAutoPlacement, distributeGroups } from './auto-place';
+import { batchStart, chooseAutoPlacement, distributeGroups, slotsOfBouts } from './auto-place';
+
+it('counts a Pool by the time its bouts take, not by their number', () => {
+  const bouts = [
+    { id: 'a', durationMinutes: 15 },
+    { id: 'b', durationMinutes: 10 },
+    { id: 'c', durationMinutes: 60 },
+  ];
+  expect(slotsOfBouts(['a', 'b'], bouts)).toBe(5);
+  expect(slotsOfBouts([], bouts)).toBe(0);
+});
 
 describe('chooseAutoPlacement', () => {
   it('returns null when there are no lices', () => {

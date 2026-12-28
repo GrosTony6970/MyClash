@@ -84,6 +84,7 @@ describe('a prepared Pool on the public page', () => {
           accentColor="#000000"
           teams={false}
           locale="en"
+          timezone="Europe/Paris"
         />,
       );
     });
@@ -102,6 +103,7 @@ describe('a prepared Pool on the public page', () => {
           accentColor="#000000"
           teams={false}
           locale="fr"
+          timezone="Europe/Paris"
         />,
       );
     });

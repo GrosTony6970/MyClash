@@ -2557,6 +2557,9 @@ export class PhasesService {
       .from('matches')
       .select('id, scheduled_at')
       .eq('pool_id', poolId)
+      // A voided bout keeps its old time beside the live ones: read here, it moved, and the whole
+      // Pool could be placed from it.
+      .neq('status', 'voided')
       .order('match_number_label', { ascending: true });
     if (matchesErr) throw databaseFailed('the read of matches', matchesErr);
     const matches = ((matchesData ?? []) as Array<{ id: string; scheduled_at: string | null }>).map(

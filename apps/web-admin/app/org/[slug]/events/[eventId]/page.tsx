@@ -740,7 +740,9 @@ export default function EventDetailPage() {
                 </p>
                 {!vis.canToggle && (
                   <p className="mt-1 text-xs text-warning">
-                    {t('organizer.events.visibilityLocked', { status: event.status })}
+                    {t('organizer.events.visibilityLocked', {
+                      status: statusLabel('event', event.status, t),
+                    })}
                   </p>
                 )}
               </div>

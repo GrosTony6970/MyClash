@@ -2,11 +2,24 @@
  * Pure placement helpers for tick-to-schedule. `chooseAutoPlacement` finds the
  * least-loaded lice and the next free start slot (floored at the day start).
  * `distributeGroups` spreads several groups (pools / rounds) across lices,
- * stacking when lices run out — overlap-free by construction (each group lands
- * after the running per-lice load).
+ * stacking when lices run out: each group lands after the running load of its
+ * lice, so its `spanSlots` must be the time it takes (`slotsOfBouts`).
  *
  * Pure: no React, no I/O.
  */
+import { matchSlotSpan } from './block-geometry';
+
+/** The slots these bouts take one after the other. It was their number: right for 5-minute bouts only. */
+export function slotsOfBouts(
+  ids: readonly string[],
+  bouts: ReadonlyArray<{ id: string; durationMinutes: number }>,
+): number {
+  const these = new Set(ids);
+  return bouts.reduce(
+    (slots, bout) => (these.has(bout.id) ? slots + matchSlotSpan(bout.durationMinutes) : slots),
+    0,
+  );
+}
 
 export interface LiceLoad {
   liceId: string;

@@ -50,6 +50,43 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+it('finds a bout by its state in the words of the page', async () => {
+  const read = {
+    tournamentId: 't-1',
+    sideColors: { red: 'red', blue: 'blue' },
+    timezone: 'Europe/Paris',
+    pools: [
+      {
+        poolId: 'p-1',
+        poolName: 'Pool A',
+        matches: [bout('LSW-P1-M1'), { ...bout('LSW-P1-M2'), status: 'completed' }],
+      },
+    ],
+  };
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(() => Promise.resolve({ ok: true, json: () => Promise.resolve(read) })),
+  );
+  await act(async () => {
+    root.render(
+      <I18nProvider locale="fr">
+        <PoolMatchesView eventSlug="e" tournamentSlug="t" teams={false} />
+      </I18nProvider>,
+    );
+  });
+  const search = container.querySelector<HTMLInputElement>('input[type="search"]')!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(
+      search,
+      'termine',
+    );
+    search.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  const rows = [...container.querySelectorAll('tbody tr')].map((row) => row.textContent);
+  expect(rows).toHaveLength(1);
+  expect(rows[0]).toContain('LSW-P1-M2');
+});
+
 it("lists a Pool's bouts by their number, and a bout with no number last", async () => {
   const read = {
     tournamentId: 't-1',
