@@ -809,6 +809,10 @@ export class PhasesService {
     if (wantsDoubleElimEdit && phaseType !== 'double_elim') {
       throw new BadRequestException('Podium options only apply to double-elim brackets');
     }
+    // The stored mode decides, which the request does not name: the DTO checks the pair it is sent.
+    if (dto.grandFinalReset === true && config['secondChanceTarget'] === 'bronze') {
+      throw new BadRequestException('A bracket with a bronze repechage has no grand final');
+    }
 
     // This endpoint updates config_json ONLY — it never rebuilds bracket_slots.
     // The podium model and the repechage cutoff change which slots exist, so

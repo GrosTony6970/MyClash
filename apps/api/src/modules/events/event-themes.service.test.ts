@@ -88,6 +88,24 @@ describe('EventThemesService', () => {
     expect(themeUpdatePayload['hero_image_url']).toBe('https://example.com/hero.jpg');
   });
 
+  it.each([
+    ['keeps the stored picture when none is named', { logoUrl: null }, false],
+    ['clears it when it is sent as null', { heroImageUrl: null }, true],
+  ])('%s', async (_what, dto, sent) => {
+    const themes = chain({ data: { id: 'theme-1' }, error: null });
+    fromMock.mockImplementation((table: string) =>
+      table === 'themes'
+        ? themes
+        : chain({
+            data: { id: 'event-1', organization_id: 'org-1', logo_url: null },
+            error: null,
+          }),
+    );
+    await service.upsertTheme('event-1', dto, 'user-1');
+    const [row] = (themes.upsert.mock.calls as unknown as Array<[object]>)[0]!;
+    expect('hero_image_url' in row).toBe(sent);
+  });
+
   // (uploadLogo shim tests removed with the shim — logo uploads go through
   // EventsService.uploadLogo via `POST events/:id/logo` directly.)
 });

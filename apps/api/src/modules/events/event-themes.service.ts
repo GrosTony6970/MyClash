@@ -94,7 +94,8 @@ export class EventThemesService {
     // unified MyClash design (packages/ui/src/theme.css) applies.
     return {
       event_id: eventId,
-      hero_image_url: dto.heroImageUrl ?? null,
+      // Not sent: the stored one stays. Null clears it.
+      ...(dto.heroImageUrl === undefined ? {} : { hero_image_url: dto.heroImageUrl }),
     };
   }
 

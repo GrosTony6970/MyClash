@@ -86,6 +86,18 @@ const doubleElim = (config: Record<string, unknown>): SupabaseRow => ({
 const RESET_OFF = { bracketSize: 8, fighterCount: 8, wbRounds: 3, lbRounds: 4 };
 
 describe('editBracketConfig — a failed database call stops the edit', () => {
+  it('refuses a second grand final on a bracket that has no grand final', async () => {
+    const { service, supabase } = makeService({
+      phases: { rows: [doubleElim({ ...RESET_OFF, secondChanceTarget: 'bronze' })] },
+      matches: { rows: [] },
+      bracket_slots: { rows: [] },
+    });
+    await expect(
+      service.editBracketConfig('phase-1', 'actor-1', { grandFinalReset: true }),
+    ).rejects.toThrow('has no grand final');
+    expect(writesTo(supabase, 'phases')).toEqual([]);
+  });
+
   it('a failed "has a bout completed" read is a fault, and the config is not written', async () => {
     quietFailedCalls();
     const { service, supabase } = makeService({
