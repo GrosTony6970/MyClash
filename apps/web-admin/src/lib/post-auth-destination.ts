@@ -34,7 +34,7 @@ interface EventRow {
 }
 
 function isManageableRole(role: OrgRole): boolean {
-  return role === 'owner' || role === 'admin' || role === 'scorekeeper';
+  return ['owner', 'admin', 'editor', 'scorekeeper'].includes(role);
 }
 
 /** A dry run or an Event that is over is opened by hand, from the list. */

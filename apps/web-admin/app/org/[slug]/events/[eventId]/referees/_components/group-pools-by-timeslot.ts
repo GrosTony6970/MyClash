@@ -22,8 +22,9 @@ export function groupPoolsByTimeslot<T extends { scheduledStart: string | null }
   pools: T[],
 ): { blocks: TimeslotBlock<T>[]; unscheduled: T[] } {
   const scheduled = pools
-    .filter((p) => p.scheduledStart !== null)
-    .sort((a, b) => (a.scheduledStart! < b.scheduledStart! ? -1 : 1));
+    .filter((p) => p.scheduledStart)
+    // Two that start together keep the order they came in.
+    .sort((a, b) => Date.parse(a.scheduledStart!) - Date.parse(b.scheduledStart!));
 
   const blocks: TimeslotBlock<T>[] = [];
   for (const pool of scheduled) {

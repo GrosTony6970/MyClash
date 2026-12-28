@@ -3,9 +3,9 @@
  * the Referees-tab table header to show how many referees are currently
  * qualified for each role (Déclarant / Assesseur / Table / custom).
  *
- * "Qualified" = has a non-null rating for that skill. An entry with
- * `rating === null` is a tracked-but-unrated row (e.g. operator added
- * the skill but hasn't given a level yet) and is NOT counted.
+ * "Qualified" = has the skill, rated or not: the assignment takes a referee
+ * whose level nobody gave yet, so a count without them said "0" for a role
+ * that could be filled.
  */
 
 interface RefereeQualification {
@@ -21,7 +21,6 @@ export function countQualifiedBySkill(referees: RefereeRow[]): Map<string, numbe
   const map = new Map<string, number>();
   for (const r of referees) {
     for (const q of r.qualifications) {
-      if (q.rating == null) continue;
       map.set(q.skillId, (map.get(q.skillId) ?? 0) + 1);
     }
   }

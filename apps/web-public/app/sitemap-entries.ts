@@ -104,7 +104,8 @@ export function buildSitemapEntries(origin: string, sources: SitemapSources): Si
 
   for (const event of sources.events) {
     if (!event.slug) continue;
-    push(`/e/${event.slug}`, {
+    // The Event's own page: `/e/<slug>` alone only sends there.
+    push(`/e/${event.slug}/home`, {
       // An event's page changes constantly while it runs and never afterwards,
       // but `lastModified` already carries that signal; a single honest value
       // beats guessing per row.

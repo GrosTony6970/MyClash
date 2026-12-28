@@ -41,7 +41,10 @@ function nearestStepIndex(value: number): number {
   return best;
 }
 
-/** −/+ stepper that snaps an arbitrary minute value to {@link LEAD_STEPS}. */
+/**
+ * −/+ stepper that snaps an arbitrary minute value to {@link LEAD_STEPS}. The value is an
+ * `<output>`: a screen reader says it when a press changes it, for the focus stays on the button.
+ */
 export function Stepper({
   value,
   onChange,
@@ -63,7 +66,7 @@ export function Stepper({
   const atMin = idx === 0;
   const atMax = idx === LEAD_STEPS.length - 1;
   const btn =
-    'flex h-7 w-7 items-center justify-center rounded-md border border-border text-foreground hover:bg-background disabled:cursor-not-allowed disabled:opacity-40';
+    'flex h-11 w-11 items-center justify-center rounded-md border border-border text-foreground hover:bg-background disabled:cursor-not-allowed disabled:opacity-40';
 
   return (
     <div className="inline-flex items-center gap-2" role="group" aria-label={ariaLabel}>
@@ -76,9 +79,9 @@ export function Stepper({
       >
         <span aria-hidden>−</span>
       </button>
-      <span className="min-w-[6rem] text-center text-sm font-semibold tabular-nums text-foreground">
+      <output className="min-w-[6rem] text-center text-sm font-semibold tabular-nums text-foreground">
         {formatValue(value)}
-      </span>
+      </output>
       <button
         type="button"
         className={btn}

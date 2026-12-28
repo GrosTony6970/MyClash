@@ -194,7 +194,7 @@ export function PersonalSpaceDashboard() {
               <StatCard
                 label={t('publicApp.personalSpace.stats.refereeAssignments')}
                 value={data.counts.refereeAssignments}
-                href="/me/referee"
+                href="/me/profile?tab=referee"
                 hint={t('publicApp.personalSpace.stats.emptyHint')}
               />
               <StatCard
@@ -216,13 +216,13 @@ export function PersonalSpaceDashboard() {
                         active={roleEnabled(globalPerson, 'is_fighter')}
                         label={t('publicApp.personalSpace.roles.fighter')}
                         linkedText={t('publicApp.personalSpace.roles.fighterLinked')}
-                        href="/me/fighter"
+                        href="/me/profile"
                       />
                       <RolePill
                         active={roleEnabled(globalPerson, 'is_referee')}
                         label={t('publicApp.personalSpace.roles.referee')}
                         linkedText={t('publicApp.personalSpace.roles.refereeLinked')}
-                        href="/me/referee"
+                        href="/me/profile?tab=referee"
                       />
                       <RolePill
                         active={roleEnabled(globalPerson, 'is_workshop_participant')}

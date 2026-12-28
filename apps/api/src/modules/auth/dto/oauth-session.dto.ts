@@ -5,14 +5,14 @@ import { signupClubShape } from '../../organizations/dto/signup.dto';
 
 const oAuthSessionSchema = z
   .object({
-    accessToken: z.string(),
-    refreshToken: z.string(),
+    accessToken: z.string().max(16_384),
+    refreshToken: z.string().max(4_096),
     mode: z.enum(['admin_login', 'organizer_signup', 'person_claim', 'public_login']),
     personId: z.uuid().optional(),
     // The form's own rules: the Google sign-up took any name and any address.
     orgName: signupClubShape.orgName.optional(),
     orgSlug: signupClubShape.orgSlug.optional(),
-    next: z.string().optional(),
+    next: z.string().max(2_048).optional(),
     /**
      * Optional at the schema level and required at the mode level: only
      * `organizer_signup` is account creation this endpoint can recognise as

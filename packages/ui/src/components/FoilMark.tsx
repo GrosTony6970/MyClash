@@ -15,22 +15,15 @@ export interface FoilMarkProps {
   className?: string;
   /** Aspect-friendly width. Default 32px. */
   width?: number;
-  /** Aria-hidden by default (decorative). Set to a string to announce. */
-  ariaLabel?: string;
 }
 
-export const FoilMark: React.FC<FoilMarkProps> = ({
-  className = 'text-slate-300',
-  width = 32,
-  ariaLabel,
-}) => (
+export const FoilMark: React.FC<FoilMarkProps> = ({ className = 'text-slate-300', width = 32 }) => (
   <svg
     width={width}
     height={(width / 32) * 6}
     viewBox="0 0 32 6"
     xmlns="http://www.w3.org/2000/svg"
-    aria-hidden={ariaLabel ? undefined : true}
-    aria-label={ariaLabel}
+    aria-hidden
     className={className}
     fill="none"
     stroke="currentColor"

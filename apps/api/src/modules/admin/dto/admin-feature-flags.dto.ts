@@ -7,7 +7,7 @@ const upsertFeatureFlagSchema = z
     enabled: z.boolean(),
     /**
      * Structured config attached to flags that declare `payload` in the
-     * registry (today only `maintenance_banner`). Sent as a plain object
+     * registry. Sent as a plain object
      * to keep the contract simple; the service validates the shape
      * against the registry entry before persisting.
      */

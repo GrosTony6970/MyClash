@@ -117,7 +117,7 @@ export default function NotificationSettingsClient() {
         setBroadcasts(result.data);
         // Opening the inbox marks everything delivered so far as read and
         // clears the unread badge in the personal-shell nav.
-        markBroadcastsSeen();
+        markBroadcastsSeen(result.data);
       } else if (result.kind === 'unauthenticated' && result.status === 401) {
         signInAgainHere();
       } else if (result.kind !== 'aborted') {

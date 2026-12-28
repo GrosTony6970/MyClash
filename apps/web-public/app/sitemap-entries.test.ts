@@ -42,7 +42,7 @@ describe('buildSitemapEntries', () => {
   it('includes PAST events, not only upcoming ones', () => {
     // A finished event's results are the most durable thing this platform
     // publishes and what people search for months later.
-    expect(urls()).toContain(`${ORIGIN}/e/paris-cup-2024`);
+    expect(urls()).toContain(`${ORIGIN}/e/paris-cup-2024/home`);
   });
 
   it('includes leagues and organisers', () => {
@@ -90,14 +90,14 @@ describe('buildSitemapEntries', () => {
       ...SOURCES,
       events: [...SOURCES.events, SOURCES.events[0]!],
     });
-    expect(built.filter((u) => u.endsWith('/e/lyon-open-2026'))).toHaveLength(1);
+    expect(built.filter((u) => u.endsWith('/e/lyon-open-2026/home'))).toHaveLength(1);
   });
 
   it("carries a real lastModified: the event's last day", () => {
     // `start_date` and `end_date` are NOT NULL DATE columns (0001, 0223), so
     // the API always sends both as `YYYY-MM-DD`.
     const [event] = buildSitemapEntries(ORIGIN, SOURCES).filter((e) =>
-      e.url.endsWith('/e/lyon-open-2026'),
+      e.url.endsWith('/e/lyon-open-2026/home'),
     );
     expect(event?.lastModified?.toISOString()).toBe('2026-06-02T00:00:00.000Z');
   });
@@ -106,7 +106,7 @@ describe('buildSitemapEntries', () => {
     const event = buildSitemapEntries(ORIGIN, {
       ...EMPTY_SITEMAP_SOURCES,
       events: [{ slug: 'a', start_date: '2026-06-01', end_date: null }],
-    }).find((e) => e.url === `${ORIGIN}/e/a`);
+    }).find((e) => e.url === `${ORIGIN}/e/a/home`);
     expect(event?.lastModified?.toISOString()).toBe('2026-06-01T00:00:00.000Z');
   });
 
@@ -117,7 +117,7 @@ describe('buildSitemapEntries', () => {
       ...EMPTY_SITEMAP_SOURCES,
       events: [{ slug: 'a', start_date: 'not-a-date', end_date: null }],
     });
-    const entry = entries.find((e) => e.url === `${ORIGIN}/e/a`);
+    const entry = entries.find((e) => e.url === `${ORIGIN}/e/a/home`);
     expect(entry).toBeDefined();
     expect(entry!.lastModified).toBeUndefined();
   });
