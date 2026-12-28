@@ -30,7 +30,11 @@ export interface CardWords {
 }
 
 /** What a kind of card has to say: the parts it leaves out are empty. */
-export type Draft = Pick<CardWords, 'kicker' | 'sentence'> & Partial<CardWords>;
+export type Draft = Pick<CardWords, 'kicker' | 'sentence'> &
+  Partial<CardWords> & {
+    /** What a screen reader says in place of the rows, when the card has no room for all of them. */
+    saidRows?: string[];
+  };
 
 export interface Words {
   /** The words of `recap`. */
@@ -40,9 +44,13 @@ export interface Words {
   locale: Locale;
   /** The Event's own: every hour and every day of a bout is read on its clock. */
   timezone: string;
+  /** The name of the person whose recap it is. */
+  reader: string;
 }
 
 const MOST_ROWS = 4;
+/** Two on a line. */
+const MOST_NAMES = 2 * MOST_ROWS;
 
 export const joined = (...parts: (string | false | null | undefined)[]) =>
   parts.filter(Boolean).join(' · ');
@@ -233,18 +241,28 @@ function workshopsDraft({ workshops }: CardOf<'workshops'>, { say }: Words): Dra
   };
 }
 
-/** Above four names, two share a line: a card has room for eight. */
-function teammatesDraft({ team, names }: CardOf<'teammates'>, { say }: Words): Draft {
-  const perRow = names.length > MOST_ROWS ? 2 : 1;
-  const rows = names.flatMap((left, at) =>
-    at % perRow === 0 ? [{ left, right: perRow === 2 ? (names[at + 1] ?? '') : '' }] : [],
+/** With too many names the last place says how many more there are. The reader is always one of the names. */
+function shownNames(names: string[], reader: string): string[] {
+  if (names.length <= MOST_NAMES) return names;
+  const shown = names.slice(0, MOST_NAMES - 1);
+  if (names.includes(reader) && !shown.includes(reader)) shown.splice(-1, 1, reader);
+  return [...shown, `+${names.length - shown.length}`];
+}
+
+/** Above four names, two share a line. */
+function teammatesDraft({ team, names }: CardOf<'teammates'>, { say, reader }: Words): Draft {
+  const shown = shownNames(names, reader);
+  const perRow = shown.length > MOST_ROWS ? 2 : 1;
+  const rows = shown.flatMap((left, at) =>
+    at % perRow === 0 ? [{ left, right: perRow === 2 ? (shown[at + 1] ?? '') : '' }] : [],
   );
   return {
     kicker: say('recap.teammates.title'),
     big: String(names.length),
     sentence: say(names.length === 1 ? 'recap.teammates.namesOne' : 'recap.teammates.names'),
     detail: team,
-    rows: rows.slice(0, MOST_ROWS),
+    rows,
+    saidRows: names,
   };
 }
 

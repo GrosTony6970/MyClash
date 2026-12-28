@@ -3,6 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { makePictures } from './card-picture';
 import { bestWin, EVERY_CARD, facesIn, recapOf } from './recap.fixtures';
 
+const reported = vi.hoisted(() => vi.fn());
+vi.mock('@sentry/nextjs', () => ({ captureException: reported }));
+
 /**
  * The browser's parts are doubles: jsdom draws nothing and has no font. Each double answers as the browser does, and
  * a test changes the one that it is about.
@@ -23,6 +26,8 @@ const fonts = {
 const drawn: { font: string; text: string }[] = [];
 const images: unknown[] = [];
 let canvases: HTMLCanvasElement[];
+/** The size of each canvas when its file is made. */
+const sizes: string[] = [];
 /** The photo's server: does it answer, and how? */
 let photo: 'loads' | 'fails' | 'is silent' | 'taints';
 
@@ -38,7 +43,6 @@ function contextOf(canvas: HTMLCanvasElement) {
           images.push(image);
           if (photo === 'taints') canvas.dataset['tainted'] = 'yes';
         };
-      // A canvas is cleaned by nothing but a new size, which the code never sets again.
       return name in target ? target[name] : () => undefined;
     },
   });
@@ -62,7 +66,8 @@ beforeEach(() => {
   vi.useFakeTimers();
   photo = 'loads';
   canvases = [];
-  for (const list of [drawn, images, asked]) list.length = 0;
+  for (const list of [drawn, images, asked, sizes]) list.length = 0;
+  reported.mockClear();
   fonts.load.mockReset().mockResolvedValue([{}]);
   Object.defineProperty(document, 'fonts', { configurable: true, value: fonts });
   vi.stubGlobal('Image', PhotoDouble);
@@ -80,6 +85,7 @@ beforeEach(() => {
     done,
     type,
   ) {
+    sizes.push(`${this.width}x${this.height}`);
     if (this.dataset['tainted']) throw new DOMException('Tainted', 'SecurityError');
     done(new Blob(['picture'], { type }));
   });
@@ -104,9 +110,7 @@ describe('the pictures of a recap', () => {
       ['myclash-recap-2.png', 'image/png'],
       ['myclash-recap-3.png', 'image/png'],
     ]);
-    expect(new Set(canvases.map(({ width, height }) => `${width}x${height}`))).toEqual(
-      new Set(['1080x1350']),
-    );
+    expect(sizes).toEqual(['1080x1350', '1080x1350', '1080x1350']);
     expect(wordsDrawn()).toContain('Léa Fontaine');
   });
 
@@ -118,6 +122,33 @@ describe('the pictures of a recap', () => {
   it('say so when the canvas gives no file', async () => {
     vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((done) => done(null));
     expect(await make()).toEqual({ failed: 'canvas' });
+  });
+
+  it('say so and report it when the canvas gives a fault', async () => {
+    const fault = new Error('out of memory');
+    vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(() => {
+      throw fault;
+    });
+    expect(await make()).toEqual({ failed: 'canvas' });
+    expect(reported.mock.calls).toEqual([[fault]]);
+  });
+
+  it('say so and report it when a card cannot be drawn', async () => {
+    const fault = new Error('no such font');
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      fillRect: () => {
+        throw fault;
+      },
+    } as unknown as null);
+    expect(await make()).toEqual({ failed: 'canvas' });
+    expect(reported.mock.calls).toEqual([[fault]]);
+  });
+
+  it('give the memory of each canvas back once its file is made', async () => {
+    photo = 'taints';
+    await make('https://photos.example/lea.jpg');
+    // Four: the photo's site refused the first cover, which was drawn again.
+    expect(canvases.map(({ width }) => width)).toEqual([0, 0, 0, 0]);
   });
 });
 
@@ -163,8 +194,20 @@ describe('the fonts', () => {
     expect(drawn).toEqual([]);
   });
 
-  it('that are refused stop them at once', async () => {
+  it('that are refused stop them at once, whatever the photo does', async () => {
     fonts.load.mockRejectedValue(new DOMException('refused', 'NetworkError'));
+    expect(await make()).toEqual({ failed: 'fonts' });
+    photo = 'is silent';
+    const settled = vi.fn();
+    void make('https://photos.example/lea.jpg').then(settled);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(settled).toHaveBeenCalledWith({ failed: 'fonts' });
+    // The photo was asked for beside the fonts, not after them.
+    expect(asked).toHaveLength(1);
+  });
+
+  it('stop them in a browser that cannot say which fonts it has', async () => {
+    Object.defineProperty(document, 'fonts', { configurable: true, value: undefined });
     expect(await make()).toEqual({ failed: 'fonts' });
   });
 
@@ -233,5 +276,6 @@ describe('a page that is left', () => {
     });
     await expect(make(null, leaving.signal)).rejects.toHaveProperty('name', 'AbortError');
     expect(canvases).toHaveLength(1);
+    expect(reported).not.toHaveBeenCalled();
   });
 });

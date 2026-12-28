@@ -5,6 +5,7 @@
  * A picture drawn before its fonts are there comes out in another face, and nothing says so afterwards. So the fonts
  * are asked for first, and without them there is no picture.
  */
+import * as Sentry from '@sentry/nextjs';
 import type { CardFace } from './card-face';
 import { CARD_HEIGHT, CARD_WIDTH, drawCard, type CardInks } from './draw-card';
 
@@ -98,7 +99,32 @@ async function drawPicture(
     // The photo's site refused after all, and the canvas is locked: a new one, with the initials.
     if (photo && (error as Error).name === 'SecurityError') return drawPicture(face, null, drawing);
     throw error;
+  } finally {
+    // A phone keeps the 6 MB of a canvas for a while after the page let go of it.
+    canvas.width = 0;
   }
+}
+
+/** Null when the phone gave a card no picture. A fault of the drawing is reported. */
+async function drawFaces(
+  faces: CardFace[],
+  photo: HTMLImageElement | null,
+  drawing: Drawing,
+  signal: AbortSignal,
+): Promise<File[] | null> {
+  const files: File[] = [];
+  for (const [at, face] of faces.entries()) {
+    const picture = await drawPicture(face, face.portrait ? photo : null, drawing).catch(
+      (error: unknown) => {
+        Sentry.captureException(error);
+        return null;
+      },
+    );
+    signal.throwIfAborted();
+    if (!picture) return null;
+    files.push(new File([picture], `myclash-recap-${at + 1}.png`, { type: 'image/png' }));
+  }
+  return files;
 }
 
 /**
@@ -111,14 +137,17 @@ export async function makePictures(
   initials: string,
   signal: AbortSignal,
 ): Promise<PictureOutcome> {
+  // An old browser that cannot say which fonts it has.
+  if (!document.fonts) return { failed: 'fonts' };
   const [display, body] = [familiesOf('--font-display'), familiesOf('--font-body')];
   const words = [...faces.map(({ alt }) => alt), initials].join(' ');
-  const [loaded, photo] = await Promise.all([
-    inTime(Promise.all([loadFonts(display, words), loadFonts(body, words)])),
-    photoUrl ? inTime(loadPhoto(photoUrl)) : null,
-  ]);
+  // Asked for beside the fonts, and waited for after them: a font that is refused is said at once.
+  const portrait = photoUrl ? inTime(loadPhoto(photoUrl)) : null;
+  const loaded = await inTime(Promise.all([loadFonts(display, words), loadFonts(body, words)]));
   signal.throwIfAborted();
   if (!loaded?.every(Boolean)) return { failed: 'fonts' };
+  const photo = await portrait;
+  signal.throwIfAborted();
 
   const phone = ['system-ui', 'sans-serif'];
   // The browser takes each letter from the first family that holds it, so a Cyrillic name is whole.
@@ -126,13 +155,6 @@ export async function makePictures(
     display: [...display, ...body, ...phone].join(', '),
     body: [...body, ...display, ...phone].join(', '),
   };
-  const drawing = { inks: inksOfPage(), fonts, initials };
-  const files: File[] = [];
-  for (const [at, face] of faces.entries()) {
-    const picture = await drawPicture(face, face.portrait ? photo : null, drawing);
-    signal.throwIfAborted();
-    if (!picture) return { failed: 'canvas' };
-    files.push(new File([picture], `myclash-recap-${at + 1}.png`, { type: 'image/png' }));
-  }
-  return { files };
+  const files = await drawFaces(faces, photo, { inks: inksOfPage(), fonts, initials }, signal);
+  return files ? { files } : { failed: 'canvas' };
 }

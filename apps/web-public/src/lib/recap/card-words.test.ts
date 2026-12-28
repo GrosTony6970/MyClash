@@ -176,8 +176,11 @@ describe('the Workshops', () => {
   it('of practice say how long, and with whom', () => {
     const practice = (minutes: number, others: number) =>
       faceOf({ kind: 'practice', ms: minutes * 60_000, others });
-    expect(practice(210, 28)).toMatchObject({ big: '3 h 30', detail: 'With 28 other people' });
-    expect(practice(60, 1)).toMatchObject({ big: '1 h', detail: 'With one other person' });
+    expect(practice(210, 28)).toMatchObject({
+      big: '3\u00a0h\u00a030',
+      detail: 'With 28 other people',
+    });
+    expect(practice(60, 1)).toMatchObject({ big: '1\u00a0h', detail: 'With one other person' });
     expect(practice(45, 0)).toMatchObject({ big: '45 mins', detail: '' });
   });
 });
@@ -185,6 +188,9 @@ describe('the Workshops', () => {
 describe('the teammates', () => {
   const teamOf = (names: string[], locale: Locale = 'en') =>
     faceOf({ kind: 'teammates', team: 'Les Cèdres', names }, locale);
+  const cellsOf = (names: string[]) =>
+    teamOf(names).rows.flatMap(({ left, right }) => [left, right]);
+  const NINE = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I'];
 
   it('are a line each up to four', () => {
     expect(faceOf(EVERY_CARD.teammates)).toMatchObject({
@@ -208,6 +214,31 @@ describe('the teammates', () => {
       { left: 'C', right: 'D' },
       { left: 'E', right: '' },
     ]);
+  });
+
+  it('are eight names at most: above that the last place says how many more', () => {
+    expect(cellsOf(NINE.slice(0, 8))).toEqual(NINE.slice(0, 8));
+    expect(cellsOf(NINE)).toEqual(['A', 'B', 'C', 'D', 'E', 'F', 'G', '+2']);
+    expect(teamOf(NINE).big).toBe('9');
+  });
+
+  it('always show the reader', () => {
+    const first = ['Léa Fontaine', ...NINE];
+    expect(cellsOf(first)).toEqual(['Léa Fontaine', 'A', 'B', 'C', 'D', 'E', 'F', '+3']);
+    const last = [...NINE, 'Léa Fontaine'];
+    expect(cellsOf(last)).toEqual(['A', 'B', 'C', 'D', 'E', 'F', 'Léa Fontaine', '+3']);
+  });
+
+  it('are all said to a screen reader, and "+3" is not', () => {
+    const { alt } = teamOf([...NINE, 'Léa Fontaine']);
+    expect(alt).toBe(
+      'Shoulder to shoulder. 10 Fighters, one team. Les Cèdres. A. B. C. D. E. F. G. H. I. ' +
+        'Léa Fontaine. Léa Fontaine, Open des Deux Rives. MyClash',
+    );
+  });
+
+  it('are called with a word that fits every reader', () => {
+    expect(teamOf(NINE, 'fr').sentence).toBe('personnes, une équipe');
   });
 
   it('of a team of one name depend on no gender', () => {
@@ -281,16 +312,16 @@ describe('the people met', () => {
 
 describe('the referee’s time and thanks', () => {
   it.each([
-    [310, '5 h 10', '5 h 10'],
-    [305, '5 h 05', '5 h 05'],
-    [300, '5 h', '5 h'],
-    [59.8, '1 h', '1 h'],
-    [35, '35 mins', '35 min'],
+    [310, '5\u00a0h\u00a010', '5\u00a0h\u00a010'],
+    [305, '5\u00a0h\u00a005', '5\u00a0h\u00a005'],
+    [300, '5\u00a0h', '5\u00a0h'],
+    [59.8, '1\u00a0h', '1\u00a0h'],
+    [35, '35 mins', '35\u00a0min'],
   ])('%d minutes read %s', (minutes, english, french) => {
     const card: RecapCard = { kind: 'timeAtPiste', ms: minutes * 60_000 };
-    // On one line: the spaces do not break.
-    expect(faceOf(card).big.replaceAll('\u00a0', ' ')).toBe(english);
-    expect(faceOf(card, 'fr').big.replaceAll('\u00a0', ' ')).toBe(french);
+    // A number of hours never leaves its "h". The minutes alone are written by the browser, as each language does.
+    expect(faceOf(card).big).toBe(english);
+    expect(faceOf(card, 'fr').big).toBe(french);
   });
 
   it('thank for one Fighter and for many', () => {

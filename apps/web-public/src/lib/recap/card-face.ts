@@ -32,13 +32,16 @@ function groundOf(card: RecapCard, at: number): CardFace['ground'] {
   return GROUNDS[at % GROUNDS.length] ?? 'red';
 }
 
-function faceOf(draft: Draft, rest: Pick<CardFace, 'ground' | 'foot' | 'portrait'>): CardFace {
+function faceOf(
+  { saidRows, ...draft }: Draft,
+  rest: Pick<CardFace, 'ground' | 'foot' | 'portrait'>,
+): CardFace {
   const words = { big: '', suffix: '', detail: '', rows: [], line: null, ...draft };
   const said = [
     ...words.kicker.split('\n'),
     [words.big + words.suffix, words.sentence].filter(Boolean).join(' '),
     words.detail,
-    ...words.rows.map(({ left, right }) => [left, right].filter(Boolean).join(', ')),
+    ...(saidRows ?? words.rows.map(({ left, right }) => [left, right].filter(Boolean).join(', '))),
     rest.foot.left.join(', '),
     rest.foot.right,
   ];
@@ -85,7 +88,7 @@ function coverOf(answer: ReadyRecap, words: Words, brand: string): CardFace {
   return faceOf(
     {
       kicker: [event.name, dates].filter(Boolean).join('\n'),
-      sentence: nameOf(person),
+      sentence: words.reader,
       detail: didOf(answer, words),
     },
     {
@@ -104,8 +107,9 @@ export function facesOf(
   locale: Locale,
 ): CardFace[] {
   const { event, person, cards } = answer;
-  const words: Words = { say, t, locale, timezone: event.timezone };
-  const foot = { left: [nameOf(person), event.name], right: t('app.name') };
+  const reader = nameOf(person);
+  const words: Words = { say, t, locale, timezone: event.timezone, reader };
+  const foot = { left: [reader, event.name], right: t('app.name') };
   return [
     coverOf(answer, words, foot.right),
     ...cards.map((card, at) =>

@@ -115,8 +115,9 @@ export const recap = {
     othersOne: 'With one other person',
     others: 'With {count} other people',
   },
+  // No-break spaces: a number never leaves its "h".
   duration: {
-    hours: '{hours} h',
-    hoursAndMinutes: '{hours} h {minutes}',
+    hours: '{hours}\u00a0h',
+    hoursAndMinutes: '{hours}\u00a0h\u00a0{minutes}',
   },
 } as const satisfies MessageTree;

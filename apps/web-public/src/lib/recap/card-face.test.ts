@@ -87,7 +87,10 @@ describe('the cover', () => {
 
   it.each([
     ['en', 'One bout, Longsword · One bout in the crew · One Workshop · One Workshop taught'],
-    ['fr', 'Un combat, Longsword · Un combat à l’arbitrage · Un atelier suivi · Un atelier animé'],
+    [
+      'fr',
+      'Un combat, Longsword · Un combat dans l’équipe d’arbitrage · Un atelier suivi · Un atelier animé',
+    ],
   ] as const)('says one of each in %s', (locale, words) => {
     const did = { bouts: 1, crewBouts: 1, followed: 1, taught: 1 };
     expect(coverOf({ did }, locale).detail).toBe(words);
@@ -96,10 +99,14 @@ describe('the cover', () => {
   it.each([
     [{ piste: 34, table: 0 }, '34 bouts refereed', '34 combats arbitrés'],
     [{ piste: 0, table: 34 }, '34 bouts at the table', '34 combats à la table'],
-    [{ piste: 30, table: 10 }, '34 bouts in the crew', '34 combats à l’arbitrage'],
+    [{ piste: 30, table: 10 }, '34 bouts in the crew', '34 combats dans l’équipe d’arbitrage'],
     [{ piste: 1, table: 0, bouts: 1 }, 'One bout refereed', 'Un combat arbitré'],
     [{ piste: 0, table: 1, bouts: 1 }, 'One bout at the table', 'Un combat à la table'],
-    [{ piste: 1, table: 1, bouts: 1 }, 'One bout in the crew', 'Un combat à l’arbitrage'],
+    [
+      { piste: 1, table: 1, bouts: 1 },
+      'One bout in the crew',
+      'Un combat dans l’équipe d’arbitrage',
+    ],
   ])('says of the crew what the card says: %o', (over, english, french) => {
     const crew = { ...EVERY_CARD.crew, ...over };
     const answer = recapOf([crew], { did: { bouts: 0, weapons: [], crewBouts: crew.bouts } });
