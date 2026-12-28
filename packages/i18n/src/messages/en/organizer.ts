@@ -1168,6 +1168,15 @@ export const organizer = {
       'A tournament is a competition inside this event - longsword, messer, sabre and so on. Add one to start managing pools, the bracket, and registrations.',
     loadError: 'Failed to load tournaments.',
     loading: 'Loading tournaments...',
+    startFrom: {
+      label: 'Start from',
+      nothing: 'Nothing',
+      help: 'Pick a tournament of your club to fill the three steps with its settings.',
+      copied:
+        'The format, the bout rules, the card rules and the referee places come from {name}. Its fighters, pools and bouts do not.',
+      unread: 'The tournaments of your club could not be loaded.',
+      pickUnread: 'Could not read that tournament.',
+    },
     kind: {
       legend: 'Entrants',
       individual: 'Individual fighters',

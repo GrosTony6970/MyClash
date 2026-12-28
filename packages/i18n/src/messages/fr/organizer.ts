@@ -1166,6 +1166,15 @@ export const organizer = {
       'Un tournoi est une compétition au sein de cet événement - épée longue, messer, sabre, etc. Ajoutez-en un pour commencer à gérer les poules, le tableau et les inscriptions.',
     loadError: 'Échec du chargement des tournois.',
     loading: 'Chargement des tournois...',
+    startFrom: {
+      label: 'Partir de',
+      nothing: 'Rien',
+      help: 'Choisissez un tournoi de votre club pour remplir les trois étapes avec ses réglages.',
+      copied:
+        "Le format, les règles des combats, les règles des cartons et les places d'arbitre viennent de {name}. Ses combattants, ses poules et ses combats, non.",
+      unread: 'Impossible de charger les tournois de votre club.',
+      pickUnread: 'Impossible de lire ce tournoi.',
+    },
     kind: {
       legend: 'Participants',
       individual: 'Combattants individuels',

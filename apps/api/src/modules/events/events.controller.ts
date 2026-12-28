@@ -372,6 +372,19 @@ export class EventsController {
     });
   }
 
+  /** GET /api/v1/events/:eventId/tournament-sources */
+  @Get('events/:eventId/tournament-sources')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "The club's Tournaments a new one may start from (org admin+)" })
+  @ApiParam({ name: 'eventId', type: 'string', format: 'uuid' })
+  async listTournamentSources(
+    @Param('eventId', ParseUUIDPipe) eventId: string,
+    @Req() req: FastifyRequest,
+  ) {
+    const userId = await getUserId(req, this.supabase);
+    return this.events.listTournamentSources(eventId, userId);
+  }
+
   /** POST /api/v1/events/:eventId/tournaments */
   @Post('events/:eventId/tournaments')
   @HttpCode(HttpStatus.CREATED)

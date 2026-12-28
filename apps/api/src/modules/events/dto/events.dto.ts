@@ -443,6 +443,12 @@ export const createTournamentSchema = z
      * "Resume setup" for a setup nobody started.
      */
     wizardStep: z.literal(1).optional(),
+    /**
+     * Another Tournament of the same club, whose format, rules, caps, team settings and referee places
+     * the new one takes (`start-from.ts`, ruling 1886). What this body sends over them wins; the
+     * ruleset, the card rules and the format may not be sent beside it.
+     */
+    startFrom: z.uuid().optional(),
   })
   .strict();
 export class CreateTournamentDto extends createZodDto(createTournamentSchema) {}

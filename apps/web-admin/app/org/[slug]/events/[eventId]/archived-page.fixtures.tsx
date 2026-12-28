@@ -347,6 +347,8 @@ export async function openEventPage(
     // The settings section of the Event's page.
     [`/api/v1/organizations/${ORG_ID}/venues`]: [],
     [`${EVENT_READ}/venues`]: [],
+    // "Start from", in the wizard of a Tournament.
+    [`${EVENT_READ}/tournament-sources`]: [],
     ...reads,
   };
   standInServer(answers, taken, sent);

@@ -6082,6 +6082,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/events/{eventId}/tournament-sources': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The club's Tournaments a new one may start from (org admin+) */
+    get: operations['EventsController_listTournamentSources'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/tournaments/{id}': {
     parameters: {
       query?: never;
@@ -13254,6 +13271,8 @@ export interface components {
       blindLineUp?: boolean;
       /** @enum {number} */
       wizardStep?: 1;
+      /** Format: uuid */
+      startFrom?: string;
     };
     UpdateTournamentDto: {
       name?: string;
@@ -23777,6 +23796,25 @@ export interface operations {
       header?: never;
       path: {
         eventSlug: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  EventsController_listTournamentSources: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        eventId: string;
       };
       cookie?: never;
     };

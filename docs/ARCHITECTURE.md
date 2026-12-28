@@ -1721,6 +1721,11 @@ settings tabs, on the same fields.
   saved, 1 to 3, and null for a Tournament the wizard did not make: only the wizard sends it. The
   list offers "Resume setup" on the step after it; no step, or the last one, offers none. An Event
   archive older than `0310` may carry a 4, which its restore reads as 3 (`archive-wizard-step.ts`).
+- **"Start from"** (ruling 1886). The first step offers the club's Tournaments
+  (`GET events/:id/tournament-sources`, this Event's first). The create then sends `startFrom`, and the
+  server copies the settings (`start-from.ts`): the browser never sends them back, so a setting it does
+  not know is not lost. The file lists every column of `tournaments` as copied or never copied, and a
+  test fails for a column in neither list. The referee places of the phases come too.
 - **Cancel.** Before the draft exists it leaves. After, it asks: delete the draft (offered on a draft,
   to a reader who may edit it; `deleteTournament` is the judge), keep it for later, or stay.
 - **The venues of the phases** say where new bouts are scheduled and move none. A read that fails

@@ -127,6 +127,7 @@ import {
 } from './tournament-delete-rules';
 import { forkSettingsOf } from './swap-rule';
 import { assertKindSwitchPlayable } from './duels-rule';
+import { insertFromAnother, listTournamentSources } from './start-from';
 import {
   assertAuditedSaveShape,
   changesRulesColumn,
@@ -3165,6 +3166,13 @@ export class EventsService {
     };
   }
 
+  /** What "Start from" offers in the wizard of `eventId` (ruling 1886). */
+  async listTournamentSources(eventId: string, userId: string) {
+    const { organization_id } = (await this.getEventById(eventId)) as { organization_id: string };
+    await this.orgs.assertOrgRole(organization_id, userId, 'admin');
+    return listTournamentSources(this.supabase.service, eventId, organization_id);
+  }
+
   async createTournament(eventId: string, dto: CreateTournamentDto, userId: string) {
     const event = await this.getEventById(eventId);
     await this.orgs.assertOrgRole(
@@ -3172,9 +3180,6 @@ export class EventsService {
       userId,
       'admin',
     );
-    const entrantKind = dto.entrantKind ?? 'individual';
-    assertFitsKind(entrantKind, dto);
-
     const { data: existing, error: existingError } = await this.supabase.service
       .from('tournaments')
       .select('id')
@@ -3185,6 +3190,21 @@ export class EventsService {
 
     if (existing)
       throw new ConflictException(`Tournament slug "${dto.slug}" already exists in this event`);
+
+    const { startFrom } = dto;
+    if (startFrom) {
+      const { organization_id } = event as { organization_id: string };
+      const made = await insertFromAnother(
+        this.supabase.service,
+        { id: eventId, organization_id },
+        { ...dto, startFrom },
+      );
+      await this.stampTournamentContentHash(made.id);
+      return made;
+    }
+
+    const entrantKind = dto.entrantKind ?? 'individual';
+    assertFitsKind(entrantKind, dto);
 
     // Seed ruleset_config from the ruleset's defaults so a freshly created
     // tournament inherits per-ruleset match-format defaults (and any
