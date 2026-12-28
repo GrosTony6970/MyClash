@@ -539,8 +539,8 @@ importers:
         specifier: ^3.7.8
         version: 3.7.8
       '@fontsource/cinzel':
-        specifier: ^5.3.1
-        version: 5.3.1
+        specifier: ^6.0.0
+        version: 6.0.0
       '@fontsource/cormorant-garamond':
         specifier: ^5.3.1
         version: 5.3.1
@@ -1726,8 +1726,8 @@ packages:
   '@fastify/static@10.1.12':
     resolution: {integrity: sha512-D0pmf8OgurIsKiIjxC8ZJP/bCYnUSAiU6PS/se/6Me63UoliAu8FqrzDRX8FdgJMqFMXy45ISlfUZ1Gi6AJnqA==}
 
-  '@fontsource/cinzel@5.3.1':
-    resolution: {integrity: sha512-ufbWVewK5gDCQ2PFu4JX2jQ6IQxXyyLfcLBTHew8DXnF20/sXwewVK/mE1awA4/c03zKSJk5L/YxwEwcBRXmzg==}
+  '@fontsource/cinzel@6.0.0':
+    resolution: {integrity: sha512-YiiMP0y+paE2QgqhYfGMp9GYe9k1r4tk8IUnrlHURlxZkTNb2p55YbbwgpM2tTqAHMepcXtybSLISQK5MlJy4w==}
 
   '@fontsource/cormorant-garamond@5.3.1':
     resolution: {integrity: sha512-p4s1hwOL1LRi3yttsa53gytDm1PwcBI7ImJ5K/IRtLOxajZCCaQKLsNPE6VBs4e2YL3WkB6vEMon5ocHqPeO6w==}
@@ -8290,7 +8290,7 @@ snapshots:
       fastq: 1.20.1
       glob: 14.0.6
 
-  '@fontsource/cinzel@5.3.1': {}
+  '@fontsource/cinzel@6.0.0': {}
 
   '@fontsource/cormorant-garamond@5.3.1': {}
 
