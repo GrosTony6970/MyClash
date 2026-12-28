@@ -41,6 +41,14 @@ describe('the penalty ruleset pick', () => {
     expect(help?.textContent).toBe(HELP);
   });
 
+  // Shown as "None", it read as if no list was pinned, and the next save looked harmless.
+  it('never shows a pinned list it cannot name as None', async () => {
+    page = await open('p-of-another-day');
+    const select = document.body.querySelector('select')!;
+    expect(select.value).toBe('p-of-another-day');
+    expect(select.selectedOptions[0]?.textContent).toContain('The one in use');
+  });
+
   it('marks no choice as recommended: the label is the field name alone', async () => {
     page = await open('p-1');
     expect(document.body.querySelector('label > span')?.textContent).toBe('Penalty ruleset');

@@ -6,6 +6,7 @@ import { useI18n } from '@myclash/next-i18n/client';
 import { apiRequest, failureMessage } from '@myclash/api-client';
 import { AiUsageView, type UsageRollup } from '@/components/ai/AiUsageView';
 import { getPublicApiUrl } from '@/lib/api-url';
+import { ReadFailed } from '@/components/ReadFailed';
 
 interface PlatformAIConfig {
   monthlyBudgetEur: number | null;
@@ -25,8 +26,8 @@ function monthStartIso(): string {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString();
 }
 
-function eur(n: number): string {
-  return `€${n.toFixed(2)}`;
+function eur(n: number | null): string {
+  return n === null ? '—' : `€${n.toFixed(2)}`;
 }
 
 export default function AdminAIDashboardPage() {
@@ -35,6 +36,7 @@ export default function AdminAIDashboardPage() {
   const [config, setConfig] = useState<PlatformAIConfig | null>(null);
   const [rollup, setRollup] = useState<UsageRollup | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -55,19 +57,22 @@ export default function AdminAIDashboardPage() {
       // connection reached the catch — so a 403 on this console left it showing
       // zeroes with nothing to explain them.
       const failed = [cfg, usage].find((r) => !r.ok);
+      if (!failed) setError(null);
       if (failed && !failed.ok) {
         const message = failureMessage(failed, t, t('admin.aiSettings.loadError'));
         if (message) setError(message);
       }
     });
     return () => controller.abort();
-  }, [apiUrl, t]);
+  }, [apiUrl, t, attempt]);
 
   // Against the ceiling: the platform budget's own number (ruling 1167), never the rollup, which
   // is the organisations' usage report and leaves the platform key out.
-  const spent = config?.spentMtdEur ?? 0;
+  // Null: not read. A dash, never €0 nor "unlimited".
+  const spent = config?.spentMtdEur ?? null;
   const ceiling = config?.monthlyBudgetEur ?? null;
-  const utilization = ceiling && ceiling > 0 ? Math.round((spent / ceiling) * 100) : null;
+  const utilization =
+    spent !== null && ceiling && ceiling > 0 ? Math.round((spent / ceiling) * 100) : null;
 
   return (
     <main className="mx-auto max-w-5xl px-6 py-12 lg:px-8">
@@ -78,8 +83,8 @@ export default function AdminAIDashboardPage() {
       />
 
       {error && (
-        <div className="mb-6 rounded-md border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger">
-          {error}
+        <div className="mb-6">
+          <ReadFailed message={error} onRetry={() => setAttempt((n) => n + 1)} />
         </div>
       )}
 
@@ -87,11 +92,11 @@ export default function AdminAIDashboardPage() {
         <MetricCard label={t('admin.aiSettings.spendMtd')} value={eur(spent)} />
         <MetricCard
           label={t('admin.aiSettings.organisationsSpendMtd')}
-          value={eur(rollup?.total.costEur ?? 0)}
+          value={eur(rollup?.total.costEur ?? null)}
         />
         <MetricCard
           label={t('admin.aiSettings.budgetCeiling')}
-          value={ceiling == null ? t('admin.aiSettings.keys.unlimited') : eur(ceiling)}
+          value={config && ceiling == null ? t('admin.aiSettings.keys.unlimited') : eur(ceiling)}
         />
         <MetricCard
           label={t('admin.aiSettings.utilization')}
@@ -103,7 +108,11 @@ export default function AdminAIDashboardPage() {
         <h2 className="mb-4 font-display text-lg font-semibold text-foreground">
           {t('admin.aiSettings.usageTitle')}
         </h2>
-        <AiUsageView rollup={rollup} t={t} />
+        {rollup ? (
+          <AiUsageView rollup={rollup} t={t} />
+        ) : (
+          !error && <p className="text-sm text-muted">{t('common.loading')}</p>
+        )}
       </section>
     </main>
   );

@@ -44,6 +44,8 @@ import { validateLogoFile } from '../../../../src/lib/validate-logo-file';
 import { RequestDeletionModal } from './_components/RequestDeletionModal';
 import { apiRequest, failureMessage, type ApiFailure } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
+import { errorOutcome, PageAlert } from '@/components/PageAlert';
+import { ReadFailed } from '@/components/ReadFailed';
 import { visibilityFailureMessage } from '@/lib/event-status-refusal';
 import { useOrganizerSelectedEvent } from '@/components/organizer-event-context';
 
@@ -199,7 +201,10 @@ export default function OrgEventsListPage() {
   const [orgVenues, setOrgVenues] = useState<
     Array<{ id: string; name: string; hosts_tournament: boolean; hosts_workshop: boolean }>
   >([]);
-  const [eventVenueIds, setEventVenueIds] = useState<string[]>([]);
+  // Null until read, and a Save then leaves the venues as they are: the list is saved whole.
+  const [eventVenueIds, setEventVenueIds] = useState<string[] | null>(null);
+  const [venuesUnread, setVenuesUnread] = useState(false);
+  const [venuesAttempt, setVenuesAttempt] = useState(0);
 
   // One ref per row, keyed by event id, so the per-row "Upload logo" button
   // can trigger its own hidden <input type="file">.
@@ -318,7 +323,8 @@ export default function OrgEventsListPage() {
     setForm(toForm(event));
     setLogoPendingFile(null);
     setLogoRemove(false);
-    setEventVenueIds([]);
+    setEventVenueIds(null);
+    setVenuesUnread(false);
     setError(null);
     setNotice(null);
   }
@@ -351,27 +357,28 @@ export default function OrgEventsListPage() {
     setForm(null);
     setLogoPendingFile(null);
     setLogoRemove(false);
-    setEventVenueIds([]);
+    setEventVenueIds(null);
   }
 
   // Load the venues the event currently spreads on when the modal opens.
-  // (The reset to [] lives in openEdit/closeEdit — event handlers — so this
+  // (The reset to null lives in openEdit/closeEdit — event handlers — so this
   // effect stays side-effect-only and doesn't setState synchronously.)
   useEffect(() => {
     if (!editing) return;
     const controller = new AbortController();
-    // Tolerant: the multi-select opens with nothing ticked, and the save below
-    // reports its own refusal.
     void apiRequest<Array<{ id: string }>>(apiUrl, `/api/v1/events/${editing.id}/venues`, {
       signal: controller.signal,
     }).then((r) => {
       if (r.ok) setEventVenueIds(r.data.map((v) => v.id));
+      setVenuesUnread(!r.ok && r.kind !== 'aborted');
     });
     return () => controller.abort();
-  }, [editing, apiUrl]);
+  }, [editing, apiUrl, venuesAttempt]);
 
   const toggleVenue = (id: string) =>
-    setEventVenueIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+    setEventVenueIds(
+      (prev) => prev && (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]),
+    );
 
   // Local preview URL for the staged file. Revoke when it changes so we
   // don't leak the previous one.
@@ -444,12 +451,18 @@ export default function OrgEventsListPage() {
       // Reconcile the event's venues (adds links + seeds tournament lices;
       // safe-removes — venues with matches/sessions are reported as blocked).
       let blockedNames: string[] = [];
-      const venuesRes = await apiRequest<{ blocked?: Array<{ venueId: string }> }>(
-        apiUrl,
-        `/api/v1/events/${editing.id}/venues`,
-        { method: 'PUT', body: { venueIds: eventVenueIds } },
-      );
-      if (venuesRes.ok) {
+      if (eventVenueIds) {
+        const venuesRes = await apiRequest<{ blocked?: Array<{ venueId: string }> }>(
+          apiUrl,
+          `/api/v1/events/${editing.id}/venues`,
+          { method: 'PUT', body: { venueIds: eventVenueIds } },
+        );
+        if (!venuesRes.ok) {
+          // The rest is saved: the window stays open on the one part that is not.
+          const reason = failureMessage(venuesRes, t, '');
+          setError([t('organizer.events.venuesNotSaved'), reason].filter(Boolean).join(' '));
+          return;
+        }
         blockedNames = (venuesRes.data.blocked ?? []).map(
           (b) => orgVenues.find((v) => v.id === b.venueId)?.name ?? b.venueId,
         );
@@ -585,7 +598,7 @@ export default function OrgEventsListPage() {
         </Link>
       </div>
 
-      {error && (
+      {error && !editing && (
         <div className="mb-6 rounded-md border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger">
           {error}
         </div>
@@ -889,6 +902,8 @@ export default function OrgEventsListPage() {
           }
         >
           <form id="edit-event-form" onSubmit={(event) => void saveEdit(event)}>
+            {/* In the window: on the page it stood behind it, unseen. */}
+            {error && <PageAlert outcome={errorOutcome(error)} className="mt-4" />}
             {/* Logo edit block — staged. Picking a file shows a local
                 preview only; the actual upload runs from saveEdit
                 alongside the field PATCH. Remove flags the slot for
@@ -1067,31 +1082,40 @@ export default function OrgEventsListPage() {
                   <p className="text-xs font-normal text-muted">
                     {t('organizer.events.venuesHelp')}
                   </p>
-                  <div className="grid gap-1.5 sm:grid-cols-2">
-                    {orgVenues.map((v) => (
-                      <label
-                        key={v.id}
-                        className="flex items-center gap-2 rounded-md border border-border px-3 py-2 text-sm font-normal"
-                      >
-                        <input
-                          type="checkbox"
-                          checked={eventVenueIds.includes(v.id)}
-                          onChange={() => toggleVenue(v.id)}
-                        />
-                        <span className="min-w-0 flex-1 truncate">{v.name}</span>
-                        {v.hosts_tournament && (
-                          <span className="shrink-0 rounded-full bg-info/10 px-1.5 py-0.5 text-[10px] font-semibold text-info">
-                            {t('organizer.venues.tournamentBadge')}
-                          </span>
-                        )}
-                        {v.hosts_workshop && (
-                          <span className="shrink-0 rounded-full bg-success/10 px-1.5 py-0.5 text-[10px] font-semibold text-success">
-                            {t('organizer.venues.workshopBadge')}
-                          </span>
-                        )}
-                      </label>
-                    ))}
-                  </div>
+                  {venuesUnread ? (
+                    <ReadFailed
+                      message={t('organizer.events.venuesUnread')}
+                      onRetry={() => setVenuesAttempt((n) => n + 1)}
+                    />
+                  ) : !eventVenueIds ? (
+                    <p className="text-xs font-normal text-muted">{t('common.loading')}</p>
+                  ) : (
+                    <div className="grid gap-1.5 sm:grid-cols-2">
+                      {orgVenues.map((v) => (
+                        <label
+                          key={v.id}
+                          className="flex items-center gap-2 rounded-md border border-border px-3 py-2 text-sm font-normal"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={eventVenueIds.includes(v.id)}
+                            onChange={() => toggleVenue(v.id)}
+                          />
+                          <span className="min-w-0 flex-1 truncate">{v.name}</span>
+                          {v.hosts_tournament && (
+                            <span className="shrink-0 rounded-full bg-info/10 px-1.5 py-0.5 text-[10px] font-semibold text-info">
+                              {t('organizer.venues.tournamentBadge')}
+                            </span>
+                          )}
+                          {v.hosts_workshop && (
+                            <span className="shrink-0 rounded-full bg-success/10 px-1.5 py-0.5 text-[10px] font-semibold text-success">
+                              {t('organizer.venues.workshopBadge')}
+                            </span>
+                          )}
+                        </label>
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
             </div>

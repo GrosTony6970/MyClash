@@ -859,6 +859,9 @@ export const organizer = {
     venuesSection: 'Lieux',
     venuesHelp:
       'Choisissez le ou les lieux de cet événement. Les lieux de tournoi y injectent leurs pistes ; un lieu ne peut pas être retiré tant qu’il a des assauts programmés ou des sessions d’atelier.',
+    venuesUnread:
+      "Les lieux de cet événement n'ont pas pu être chargés. Si vous enregistrez maintenant, ils restent tels quels.",
+    venuesNotSaved: "L'événement est enregistré, mais ses lieux n'ont pas pu l'être.",
     venuesBlocked: 'Enregistré. Ces lieux sont encore utilisés et ont été conservés : {venues}.',
     deleteTitle: 'Suppression définitive',
     deleteWarning:
@@ -1317,6 +1320,7 @@ export const organizer = {
       title: 'Créer un tournoi',
       displayPreviewTitle: 'Aperçu',
       penaltyRuleset: 'Règlement de pénalités',
+      penaltyRulesetInUse: "Celui en place (son nom n'a pas pu être chargé)",
       penaltyRulesetHelp:
         "Fixe les cartons et les forfaits. Aucun : le règlement de pénalités de l'événement s'applique, ou celui intégré si l'événement n'en a pas.",
       publishOnFinish: 'Publier à la fin',
@@ -3708,6 +3712,8 @@ export const organizer = {
     saveError: "Impossible de modifier l'inscription par soi-même.",
   },
   workshopsPage: {
+    descriptionUnread:
+      "La description n'a pas pu être chargée : le champ est vide. Laissez-le vide pour garder celle qui est enregistrée ; un texte saisi ici la remplace.",
     breadcrumbEvent: 'Événement',
     breadcrumbWorkshops: 'Ateliers',
     title: 'Ateliers',
@@ -5112,6 +5118,7 @@ export const organizer = {
     reasonPresetCreatedForTest: 'Créé pour un test',
   },
   staffing: {
+    loadError: "Impossible de charger la configuration de l'équipe d'arbitrage.",
     tournamentLabel: 'Tournoi',
     eventDefault: "Défaut de l'événement",
     overrideToggle: 'Surcharger pour ce tournoi',

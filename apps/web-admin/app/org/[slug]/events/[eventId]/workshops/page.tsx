@@ -379,13 +379,17 @@ export default function WorkshopsAdminPage() {
     setShowCreate(true);
     // Enrich with the long description (not present in the list payload).
     void (async () => {
-      // Silent: the description just stays blank, and a blank box that was
-      // blank from the start is not sent.
+      // Not read: a box left blank is not sent, and the form says that words typed replace the
+      // description it could not show.
       const r = await apiRequest<{ descriptionMd?: string | null }>(
         apiUrl,
         `/api/v1/workshops/${w.id}`,
       );
-      if (!r.ok || opening !== formOpening.current) return;
+      if (opening !== formOpening.current) return;
+      if (!r.ok) {
+        setFormError(t('organizer.workshopsPage.descriptionUnread'));
+        return;
+      }
       const description = r.data.descriptionMd ?? '';
       setForm((f) => ({
         ...f,

@@ -32,6 +32,10 @@ export function PenaltyPickField({
         className="w-full rounded-md border border-border px-3 py-2 text-sm"
       >
         <option value="">{t('common.none')}</option>
+        {/* The one in use, when the list was not read or no longer holds it: never shown as "None". */}
+        {value && !options.some((p) => p.id === value) && (
+          <option value={value}>{t('organizer.tournaments.wizard.penaltyRulesetInUse')}</option>
+        )}
         {options.map((p) => (
           <option key={p.id} value={p.id}>
             {p.name}

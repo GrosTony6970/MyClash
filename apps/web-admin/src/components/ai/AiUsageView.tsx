@@ -105,14 +105,8 @@ function TrendChart({ title, rows }: { title: string; rows: UsageBucket[] }) {
   );
 }
 
-export function AiUsageView({
-  rollup,
-  t,
-}: {
-  rollup: UsageRollup | null;
-  t: (key: string) => string;
-}) {
-  if (!rollup || rollup.total.calls === 0) {
+export function AiUsageView({ rollup, t }: { rollup: UsageRollup; t: (key: string) => string }) {
+  if (rollup.total.calls === 0) {
     return <p className="text-sm text-muted">{t('admin.aiSettings.noUsage')}</p>;
   }
   const tokens = rollup.total.inputTokens + rollup.total.outputTokens;

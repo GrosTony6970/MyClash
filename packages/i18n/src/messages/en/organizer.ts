@@ -858,6 +858,9 @@ export const organizer = {
     venuesSection: 'Venues',
     venuesHelp:
       'Pick the venue(s) this event spreads on. Tournament venues seed their lices into the event; a venue can’t be removed while it has scheduled matches or workshop sessions.',
+    venuesUnread:
+      'The venues of this event could not be loaded. If you save now, they stay as they are.',
+    venuesNotSaved: 'The event is saved, but its venues could not be saved.',
     venuesBlocked: 'Saved. These venues are still in use and were kept: {venues}.',
     deleteTitle: 'Hard delete event',
     deleteWarning:
@@ -1322,6 +1325,7 @@ export const organizer = {
       title: 'Create a tournament',
       displayPreviewTitle: 'Sample',
       penaltyRuleset: 'Penalty ruleset',
+      penaltyRulesetInUse: 'The one in use (its name could not be loaded)',
       penaltyRulesetHelp:
         "Sets the cards and forfeits. None: the Event's penalty ruleset applies, or the built-in one if the Event has none.",
       publishOnFinish: 'Publish on finish',
@@ -3764,6 +3768,8 @@ export const organizer = {
     saveError: 'Could not change whether people may join by themselves.',
   },
   workshopsPage: {
+    descriptionUnread:
+      'The description could not be loaded, so the box is empty. Leave it empty to keep the saved one; words typed here replace it.',
     breadcrumbEvent: 'Event',
     breadcrumbWorkshops: 'Workshops',
     title: 'Workshops',
@@ -5146,6 +5152,7 @@ export const organizer = {
     reasonPresetCreatedForTest: 'Created for testing',
   },
   staffing: {
+    loadError: 'Could not load the staffing config.',
     tournamentLabel: 'Tournament',
     eventDefault: 'Event default',
     overrideToggle: 'Override per tournament',

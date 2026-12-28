@@ -14,7 +14,8 @@ export function AiBudgetView({
   disabled = false,
 }: {
   budgetEur: number | null;
-  spentEur: number;
+  /** Null: the spend was not read. */
+  spentEur: number | null;
   onSave: (value: number | null) => Promise<void>;
   t: (key: string) => string;
   disabled?: boolean;
@@ -24,11 +25,11 @@ export function AiBudgetView({
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const ratio = budgetEur && budgetEur > 0 ? spentEur / budgetEur : 0;
+  const ratio = budgetEur && budgetEur > 0 ? (spentEur ?? 0) / budgetEur : 0;
   const near = ratio >= 0.8 && ratio < 1;
   // A display of the ceiling, not the per-call rule: a call is refused earlier, when the spend
   // plus its own estimate would go over the budget (ruling 1165).
-  const reached = budgetEur != null && spentEur >= budgetEur;
+  const reached = budgetEur != null && spentEur != null && spentEur >= budgetEur;
 
   async function save() {
     setSaving(true);
@@ -56,7 +57,7 @@ export function AiBudgetView({
           {t('admin.aiSettings.budgetSpent')}
         </p>
         <p className="mt-1 text-xl font-semibold text-foreground">
-          {eur(spentEur)}
+          {spentEur === null ? '—' : eur(spentEur)}
           {budgetEur != null && (
             <span className="ml-1 text-sm font-normal text-muted"> / {eur(budgetEur)}</span>
           )}
