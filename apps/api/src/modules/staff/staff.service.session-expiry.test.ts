@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Logger } from '@nestjs/common';
 import { selectsFor } from '../../common/testing/supabase-chain';
+import { EVENT_RESULTS_FROZEN } from '../matches/event-results-frozen';
 import {
   EVENT,
   PIN,
@@ -16,11 +17,15 @@ import {
  * the Event's own clock (rulings 154, 155). It used to end at 23:59 UTC on the
  * last day, which is 19:59 in New York.
  */
-async function signIn(event: Record<string, unknown>, by: 'id' | 'slug' = 'id') {
+async function signIn(
+  event: Record<string, unknown>,
+  by: 'id' | 'slug' = 'id',
+  account: Record<string, unknown> = {},
+) {
   const hash = await pinHash(PIN);
   const built = build({
     events: { rows: [eventRow(EVENT, event)] },
-    event_staff_accounts: signInQueue(accountRow(hash)),
+    event_staff_accounts: signInQueue({ ...accountRow(hash), ...account }),
     event_staff_lice_assignments: { rows: [] },
   });
   const logger = (built.service as unknown as { logger: Logger }).logger;
@@ -97,15 +102,21 @@ describe('StaffService.login: the sign-in expiry', () => {
     expect(warned(warn)).toEqual([expect.stringContaining(EVENT)]);
   });
 
-  it('lasts 12 hours when signing in after the Event closed', async () => {
-    // 07:00 Paris on the morning after: the close has passed, the ticker has not run yet.
-    vi.setSystemTime(new Date('2026-07-13T05:00:00Z'));
-    const { expiresAt } = await signIn({
-      start_date: '2026-07-11',
-      end_date: '2026-07-12',
-      timezone: 'Europe/Paris',
-    });
+  /** 07:00 Paris on the morning after the last day: the Event completes by itself a day later. */
+  const CLOSED = { start_date: '2026-07-11', end_date: '2026-07-12', timezone: 'Europe/Paris' };
+  const MORNING_AFTER = new Date('2026-07-13T05:00:00Z');
 
-    expect(expiresAt).toEqual(new Date('2026-07-13T17:00:00.000Z'));
+  it('is refused once the last day is over, while the results are checked', async () => {
+    vi.setSystemTime(MORNING_AFTER);
+    await expect(signIn(CLOSED)).rejects.toMatchObject({
+      response: { code: EVENT_RESULTS_FROZEN },
+    });
+  });
+
+  it('lasts 12 hours then for a photographer, and on a rehearsal still in draft', async () => {
+    vi.setSystemTime(MORNING_AFTER);
+    const twelveHours = new Date('2026-07-13T17:00:00.000Z');
+    expect((await signIn(CLOSED, 'id', { role: 'photos' })).expiresAt).toEqual(twelveHours);
+    expect((await signIn({ ...CLOSED, status: 'draft' })).expiresAt).toEqual(twelveHours);
   });
 });

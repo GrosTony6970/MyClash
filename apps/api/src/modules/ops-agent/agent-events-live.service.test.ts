@@ -81,6 +81,13 @@ describe('AgentEventsLiveService.read', () => {
     ]);
   });
 
+  it('a running Event whose last day is over is not live: its results are checked', async () => {
+    const { answer } = await read({
+      events: [event({ status: 'running', start_date: '2026-11-19', end_date: '2026-11-20' })],
+    });
+    expect(answer.live).toBe(false);
+  });
+
   it("today counts in the Event's own zone", async () => {
     const today = await read({
       events: [event({ start_date: '2026-11-22', end_date: '2026-11-22' })],

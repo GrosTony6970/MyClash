@@ -49,3 +49,9 @@ export function eventOpenWindow(event: {
     unknownZone,
   };
 }
+
+/** Is the last day over, by the Event's own clock? False when its dates cannot be read. */
+export function hasClosed(event: Parameters<typeof eventOpenWindow>[0], now = new Date()): boolean {
+  const closesAt = eventOpenWindow(event)?.closesAt;
+  return closesAt !== undefined && now >= closesAt;
+}

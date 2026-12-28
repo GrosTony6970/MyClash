@@ -12738,6 +12738,7 @@ export interface components {
       confirm?: boolean;
       replaces?: string[];
       onlyEmptyBouts?: boolean;
+      throughLock?: boolean;
     };
     LegacyManualAssignmentRequestDto: {
       poolId: string;
@@ -12748,6 +12749,7 @@ export interface components {
       confirm?: boolean;
       replaces?: string[];
       onlyEmptyBouts?: boolean;
+      throughLock?: boolean;
       /** Format: uuid */
       eventId: string;
     };

@@ -177,6 +177,13 @@ function dispatchWithRulesetResolution(queue: unknown[]) {
   };
 }
 
+const SCORER = { status: 'active', role: 'scoring' };
+/** An Event whose Staffing gives a Pool and a bracket bout one place. */
+const ONE_REFEREE = ['pool', 'bracket'].map((phase_type) => ({
+  phase_type,
+  event_slot_config_default_skills: [{ skill_id: 'arbitre_declarant' }],
+}));
+
 describe('EventsService', () => {
   let service: EventsService;
 
@@ -3490,7 +3497,7 @@ describe('EventsService', () => {
         ],
         phases: [{ id: 'ph1', tournament_id: 't1', type: 'pool', config_json: null }],
         lices: [{ id: 'l1' }],
-        event_staff_lice_assignments: [{ lice_id: 'l1' }],
+        event_staff_lice_assignments: [{ lice_id: 'l1', event_staff_accounts: SCORER }],
         pool_members: ['r1', 'r2'].map((id) => ({
           id: `pm-${id}`,
           pool_id: 'pool1',
@@ -3498,7 +3505,7 @@ describe('EventsService', () => {
         })),
         // One place per Pool in this Event's Staffing; the Tournament has none of its own.
         tournament_slot_config: [],
-        event_slot_config_default: [{ phase_type: 'pool' }, { phase_type: 'bracket' }],
+        event_slot_config_default: ONE_REFEREE,
         tournament_penalty_reviews: [],
         // Roster quality: both registered fighters fully resolved, so the three
         // roster rows report green and no test below has to account for them.
@@ -3574,6 +3581,7 @@ describe('EventsService', () => {
       const own = ['pool', 'pool', 'bracket'].map((phase_type) => ({
         tournament_id: 't1',
         phase_type,
+        tournament_slot_allowed_skills: [{ skill_id: 'arbitre_declarant' }],
       }));
       expect(await placesLeft({ tournament_slot_config: own })).toBe(1);
       expect(await placesLeft({ event_slot_config_default: [] })).toBe(2);
@@ -3612,22 +3620,12 @@ describe('EventsService', () => {
       expect(result.checks.find((c) => c.key === 'penaltyReviews')?.values).toEqual({ count: 1 });
     });
 
-    it('asks for the active accounts and the waiting reviews alone', async () => {
-      const chainOf = async (asked: string) => {
-        const chain = makeFullChain({ data: [], error: null });
-        fromMock.mockImplementation((table: string) =>
-          table === asked ? chain : dispatchByTable(readyTables())(table),
-        );
-        await service.getEventReadiness('event-1', 'user-1');
-        // In an object: the chain is a thenable, and a promise of it would run it.
-        return { chain };
-      };
-      const { chain: accounts } = await chainOf('event_staff_lice_assignments');
-      expect(accounts['select']).toHaveBeenCalledWith(
-        'lice_id, event_staff_accounts!inner(status)',
+    it('asks for the waiting reviews alone', async () => {
+      const reviews = makeFullChain({ data: [], error: null });
+      fromMock.mockImplementation((table: string) =>
+        table === 'tournament_penalty_reviews' ? reviews : dispatchByTable(readyTables())(table),
       );
-      expect(accounts['eq']).toHaveBeenCalledWith('event_staff_accounts.status', 'active');
-      const { chain: reviews } = await chainOf('tournament_penalty_reviews');
+      await service.getEventReadiness('event-1', 'user-1');
       expect(reviews['in']).toHaveBeenCalledWith('tournament_id', ['t1']);
       expect(reviews['eq']).toHaveBeenCalledWith('status', 'pending');
     });

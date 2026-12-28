@@ -92,13 +92,17 @@ describe('buildReadinessSnapshot — pool referee coverage', () => {
     expect(half).toMatchObject({ poolsShortOfReferees: 1, emptyRefereePlaces: 1 });
   });
 
+  const THREE = new Map([
+    ['t1', [['arbitre_declarant'], ['arbitre_assesseur'], ['arbitre_table']]],
+  ]);
+
   it('counts the empty places: one person in one of three roles leaves two', () => {
-    const tournament = onlyTournament(baseRows({ poolPlaces: new Map([['t1', 3]]) }));
+    const tournament = onlyTournament(baseRows({ poolPlaces: THREE }));
     expect(tournament).toMatchObject({ poolsShortOfReferees: 1, emptyRefereePlaces: 2 });
     // One person who holds two roles holds two places.
     const two = onlyTournament(
       baseRows({
-        poolPlaces: new Map([['t1', 3]]),
+        poolPlaces: THREE,
         refereeAssignments: ['arbitre_declarant', 'arbitre_table'].map((role) => ({
           pool_id: 'p1',
           match_id: null,
@@ -110,9 +114,35 @@ describe('buildReadinessSnapshot — pool referee coverage', () => {
     expect(two.emptyRefereePlaces).toBe(1);
   });
 
+  it('fills a place with a role it takes: two people in one role leave the others empty', () => {
+    const inPool = (person_id: string, role: string) => ({
+      ...{ pool_id: 'p1', match_id: null, person_id, role },
+    });
+    const twice = onlyTournament(
+      baseRows({
+        poolPlaces: THREE,
+        refereeAssignments: [
+          inPool('ref', 'arbitre_declarant'),
+          inPool('Marc', 'arbitre_declarant'),
+        ],
+      }),
+    );
+    expect(twice.emptyRefereePlaces).toBe(2);
+    // The place that takes one role alone is filled first, whichever comes first in the Staffing.
+    const open = onlyTournament(
+      baseRows({
+        poolPlaces: new Map([
+          ['t1', [['arbitre_table', 'arbitre_declarant'], ['arbitre_declarant']]],
+        ]),
+        refereeAssignments: [inPool('ref', 'arbitre_declarant'), inPool('Marc', 'arbitre_table')],
+      }),
+    );
+    expect(open.emptyRefereePlaces).toBe(0);
+  });
+
   it('asks for nobody where Staffing gives a Pool no place', () => {
     const none = onlyTournament(
-      baseRows({ poolPlaces: new Map([['t1', 0]]), refereeAssignments: [] }),
+      baseRows({ poolPlaces: new Map([['t1', []]]), refereeAssignments: [] }),
     );
     expect(none.emptyRefereePlaces).toBe(0);
   });

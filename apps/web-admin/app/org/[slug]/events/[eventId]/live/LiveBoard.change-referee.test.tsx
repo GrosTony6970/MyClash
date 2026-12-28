@@ -1,5 +1,6 @@
 import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { apiRequest } from '@myclash/api-client';
 import type * as ApiClient from '@myclash/api-client';
 import type * as Ui from '@myclash/ui';
 import { mkRow } from '@/lib/live-board/live-board.fixtures';
@@ -52,11 +53,7 @@ const BOARD = {
   candidates: [],
   locked: true,
 };
-const DOORS = {
-  unlock: 'POST /api/v1/events/ev1/unlock-referee-assignments',
-  assign: 'POST /api/v1/events/ev1/referee-assignments',
-  lock: 'POST /api/v1/events/ev1/lock-referee-assignments',
-};
+const ASSIGN = 'POST /api/v1/events/ev1/referee-assignments';
 
 let page: OpenedPage;
 afterEach(() => page.unmount());
@@ -81,16 +78,20 @@ describe('"Change a referee" on the Live board', () => {
         '/api/v1/events/ev1/referee-skills': [],
         '/api/v1/events/ev1/referee-assignment-board': BOARD,
       },
-      { [DOORS.unlock]: {}, [DOORS.assign]: BOARD, [DOORS.lock]: { notTold: 0 } },
+      { [ASSIGN]: { ...BOARD, notTold: 1 } },
     );
     await press(document.querySelector<HTMLElement>('[data-testid="live-row"] button')!);
     await press(button('Change a referee'));
     expect(document.body.textContent).toContain('Referees · Pool 1');
     expect(document.body.textContent).toContain('Bob Roy');
-    expect(document.body.textContent).toContain('Only the people whose duty changes are told');
+    expect(document.body.textContent).toContain('Your change goes through the lock');
     await press(button('Replace'));
     expect(document.body.textContent).toContain('Zoé Lund');
     await press(button('Pick'));
-    expect(page.writes()).toEqual([DOORS.unlock, DOORS.assign, DOORS.lock]);
+    // One request, so a tab closed in the middle never leaves the whole Event unlocked.
+    expect(page.writes()).toEqual([ASSIGN]);
+    const sent = vi.mocked(apiRequest).mock.calls.find(([, , init]) => init?.method === 'POST');
+    expect(sent?.[2]?.body).toMatchObject({ throughLock: true, personId: 'zoe' });
+    expect(document.body.textContent).toContain('1 referee(s) could not be told');
   });
 });

@@ -34,6 +34,7 @@ function makeController(member: boolean) {
     { getInstructorBusy } as never,
     supabase as never,
     orgs as never,
+    {} as never,
   );
   return { controller, orgs, getInstructorBusy };
 }

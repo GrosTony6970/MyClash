@@ -14,6 +14,7 @@ import { createTranslator, type Locale } from '@myclash/i18n/runtime';
 import { messages } from '@myclash/i18n/public';
 import { EventKindBadge, formatCountryName } from '@myclash/ui';
 import { asEventKind, asPhotoMode, type EventKind, type PhotoMode } from '@myclash/types';
+import { eventIsOn } from '@/lib/event-is-on';
 import { formatDateRange } from '../../../_components/format-date-range';
 import { FollowOrganizerButton } from '../../../_components/FollowOrganizerButton';
 import { eventReadFailure, type EventRead } from '../_lib/event-read';
@@ -212,7 +213,11 @@ export function EventHeader({
               </div>
             )}
 
-            {event.status === 'running' &&
+            {eventIsOn({
+              status: event.status,
+              end_date: event.endDate,
+              timezone: event.timezone,
+            }) &&
               (eventSlug ? (
                 <Link
                   href={`/e/${eventSlug}/live`}

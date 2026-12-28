@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { Button, Modal, nameOrUnknown, useToast } from '@myclash/ui';
+import { formatTime } from '@myclash/time';
 import { useI18n } from '@myclash/next-i18n/client';
 import { apiRequest, failureMessage } from '@myclash/api-client';
 import {
@@ -18,7 +19,7 @@ interface Props {
   matchId: string;
   eventId: string;
   /** The next bout that waits on the same piste: "later" changes places with it. */
-  next: { matchId: string; scheduledAt: string | null } | null;
+  next: { matchId: string; label: string; scheduledAt: string | null } | null;
   readOnly: boolean;
   onDone: () => void;
 }
@@ -108,15 +109,22 @@ function useNotHere({ eventId, next, onDone, onClose }: WindowProps, read: BoutR
       t,
     );
     setBusy(false);
-    if (said.recorded) onDone();
-    setRefusal(said.refusal);
-    if (said.refusal) return;
-    toast.success(t(`organizer.notHere.done.${choice}`, { name: nameOf(corner) }));
+    if (!said.recorded) {
+      setRefusal(said.refusal);
+      return;
+    }
+    // In a toast: the bout is over now, so its row folds and this window goes with it.
+    if (said.refusal) toast.error(said.refusal);
+    else toast.success(t(`organizer.notHere.done.${choice}`, { name: nameOf(corner) }));
     onClose();
+    onDone();
   }
 
   const choices: NotHereChoice[] = swap ? ['later', 'forfeit', 'out'] : ['forfeit', 'out'];
-  return { corner, setCorner, choice, setChoice, choices, busy, ready, refusal, nameOf, record };
+  return {
+    ...{ corner, setCorner, choice, setChoice, choices, swap },
+    ...{ busy, ready, refusal, nameOf, record },
+  };
 }
 
 function NotHereWindow(props: WindowProps) {
@@ -165,9 +173,14 @@ function Questions({
   choice,
   setChoice,
   choices,
+  swap,
   nameOf,
 }: ReturnType<typeof useNotHere>) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const after = {
+    bout: swap?.label ?? '',
+    time: swap?.scheduledAt ? formatTime(swap.scheduledAt, locale) : '',
+  };
   return (
     <div className="space-y-5">
       <Radios
@@ -181,7 +194,7 @@ function Questions({
         options={choices.map((value) => ({
           value,
           label: t(`organizer.notHere.choice.${value}`),
-          help: t(`organizer.notHere.help.${value}`),
+          help: t(`organizer.notHere.help.${value}`, after),
         }))}
         value={choice}
         onChange={setChoice}

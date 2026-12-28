@@ -27,7 +27,12 @@ import { FollowNotificationSchedulerService } from '../../workers/follow-notific
 import { NotificationSchedulerService } from '../../workers/notification-scheduler.worker';
 import { NotificationEventsService } from '../notifications/event-handlers/notification-events.service';
 import { SupabaseService } from '../supabase/supabase.service';
-import { AssignmentBoardService, type RefereeConflictEntry } from './assignment-board.service';
+import {
+  AssignmentBoardService,
+  type AssignmentBoard,
+  type ManualAssignmentDto,
+  type RefereeConflictEntry,
+} from './assignment-board.service';
 import { type DutyGroup, dutyMessage, groupDuties, type DutyOfUnit } from './duty-units';
 import type { DutyStanding } from './unit-places';
 
@@ -185,14 +190,7 @@ export class RefereeLockService {
     }
 
     const rows = await this.rowsIn(eventId, 'assigned');
-    const { count, error } = await this.supabase.service
-      .from('referee_assignments')
-      .update({ status: 'confirmed' }, { count: 'exact' })
-      .eq('event_id', eventId)
-      .eq('status', 'assigned');
-    // "Nothing was locked" would tell the organiser the referees were told.
-    if (error) throw new Error(`Could not lock the referee assignments: ${error.message}`);
-    const confirmed = count ?? 0;
+    const confirmed = await this.confirmAll(eventId);
 
     const toTell =
       confirmed === 0 ? [] : liveDuties(rows).filter(({ lead }) => standingOf(lead.id).toCome);
@@ -202,6 +200,56 @@ export class RefereeLockService {
       notificationsScheduled: told,
       notTold: toTell.length - told + Math.max(0, confirmed - rows.length),
     };
+  }
+
+  /** Every assigned row of the Event is confirmed; how many were. */
+  private async confirmAll(eventId: string): Promise<number> {
+    const { count, error } = await this.supabase.service
+      .from('referee_assignments')
+      .update({ status: 'confirmed' }, { count: 'exact' })
+      .eq('event_id', eventId)
+      .eq('status', 'assigned');
+    // "Nothing was locked" would tell the organiser the referees were told.
+    if (error) throw new Error(`Could not lock the referee assignments: ${error.message}`);
+    return count ?? 0;
+  }
+
+  /**
+   * One assignment on a locked board (UX U4): a referee twists an ankle at 11:00. Unlock, assign,
+   * lock again as it was, a refused assignment too.
+   *
+   * The lock it puts back is the one the organiser made: it asks nothing of the duties that were
+   * locked before, a red one they sent anyway among them (ruling 138), and the door of the new one
+   * refuses an Impossible duty itself. Asked again over the whole Event, one red duty elsewhere left
+   * every crew unlocked, and an unlocked duty rings for nobody (ruling 220). Only a duty with a row
+   * written meanwhile is told.
+   *
+   * The races, named: another organiser may assign while the board is open, and that duty is locked and
+   * told with this one. A process that dies between the steps leaves the board unlocked, as it shows.
+   */
+  async assignThroughLock(
+    eventId: string,
+    pick: ManualAssignmentDto,
+  ): Promise<AssignmentBoard & { notTold: number }> {
+    const lockedBefore = new Set((await this.rowsIn(eventId, 'confirmed')).map((row) => row.id));
+    if (lockedBefore.size === 0) {
+      return { ...(await this.board.applyManual(eventId, pick)), notTold: 0 };
+    }
+    await this.unlock(eventId);
+    try {
+      await this.board.applyManual(eventId, pick);
+    } catch (refusal) {
+      await this.confirmAll(eventId);
+      throw refusal;
+    }
+    const written = liveDuties(await this.rowsIn(eventId, 'assigned')).filter(({ live }) =>
+      live.some((row) => !lockedBefore.has(row.id)),
+    );
+    await this.confirmAll(eventId);
+    const { standingOf } = await this.checkEvent(eventId);
+    const toTell = written.filter(({ lead }) => standingOf(lead.id).toCome);
+    const told = (await Promise.all(toTell.map((duty) => this.tell(duty)))).filter(Boolean).length;
+    return { ...(await this.board.getBoard(eventId)), notTold: toTell.length - told };
   }
 
   /**

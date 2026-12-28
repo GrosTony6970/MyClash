@@ -31,6 +31,9 @@ export const namesOfCell = (cell: string | undefined): string[] =>
     .map((name) => name.trim())
     .filter(Boolean);
 
+/** An entry that puts nobody on a piste, as the counts read it (`entrantCountsOf`). */
+const NOT_ACTIVE = new Set(['withdrawn', 'disqualified', 'waitlist']);
+
 /** A Tournament by its name or its address, without case or accents, as a header is matched. */
 const named = (tournaments: readonly ListedTournament[], name: string) => {
   const key = headerKey(name);
@@ -43,7 +46,8 @@ const named = (tournaments: readonly ListedTournament[], name: string) => {
  * Participants page (`RegistrationsService.create`), one by one: its seats, its bib, its profile.
  *
  * Somebody already on the roster is entered too: the list of the Sabre holds people the list of the
- * Longsword brought in before. One already in the Tournament is left as they are, and is no problem.
+ * Longsword brought in before. One already in the Tournament is left as they are, and is no problem;
+ * one who withdrew from it, or waits for a seat, is said, for the file asks for something else.
  */
 @Injectable()
 export class ImportEntriesService {
@@ -87,8 +91,13 @@ export class ImportEntriesService {
       for (const name of chosen ? [chosen.name] : namesOfCell(person.tournaments)) {
         const tournament = chosen ?? named(tournaments, name);
         const key = `${tournament?.id} ${person.personId}`;
-        if (already.has(key)) continue;
-        const problem = over ? 'not_entered' : await this.enterOne(person, tournament);
+        const status = already.get(key);
+        if (status && !NOT_ACTIVE.has(status)) continue;
+        const problem = status
+          ? 'entry_not_active'
+          : over
+            ? 'not_entered'
+            : await this.enterOne(person, tournament);
         if (problem) {
           report.notEntered.push({
             line: person.line,
@@ -98,13 +107,13 @@ export class ImportEntriesService {
           });
           continue;
         }
-        already.add(key);
+        already.set(key, 'registered');
         counts.set(tournament!.id, counts.get(tournament!.id)! + 1);
       }
     }
     report.entered = tournaments.flatMap(({ id, name }) => {
       const count = counts.get(id) ?? 0;
-      return count > 0 ? [{ tournament: name, count }] : [];
+      return count > 0 ? [{ tournamentId: id, tournament: name, count }] : [];
     });
     return report;
   }
@@ -146,19 +155,22 @@ export class ImportEntriesService {
     }));
   }
 
-  /** Who is in which of these Tournaments already, waiting or withdrawn too: one entry a person. */
-  private async entriesOf(tournamentIds: readonly string[]): Promise<Set<string>> {
+  /** Who is in which of these Tournaments already, and how: one entry a person. */
+  private async entriesOf(tournamentIds: readonly string[]): Promise<Map<string, string>> {
     const rows = await readEveryRowOfListOrFault<{
       id: string;
       tournament_id: string;
       person_id: string;
+      status: string | null;
     }>('the read of registrations', tournamentIds, (ids) =>
       this.supabase.service
         .from('registrations')
-        .select('id, tournament_id, person_id')
+        .select('id, tournament_id, person_id, status')
         .in('tournament_id', ids),
     );
-    return new Set(rows.map((row) => `${row.tournament_id} ${row.person_id}`));
+    return new Map(
+      rows.map((row) => [`${row.tournament_id} ${row.person_id}`, row.status ?? 'registered']),
+    );
   }
 
   private async isOver(eventId: string): Promise<boolean> {

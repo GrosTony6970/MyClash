@@ -19,6 +19,7 @@ import type {
 } from '@myclash/types';
 import { apiRequest, failureMessage } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
+import { withTournament } from '@/lib/tournament-choice';
 import { useEventStatus } from '../../_hooks/useEventStatus';
 import { EnterChoice } from './_components/EnterChoice';
 import { ImportDone, ImportRowList, LineLabel, type ListedRow } from './_components/import-rows';
@@ -614,7 +615,11 @@ export default function CsvImportPage() {
       {step === 'done' && report && (
         <ImportDone
           report={report}
-          poolsHref={`/org/${slug}/events/${eventId}/pools`}
+          // The Pools of a Tournament this file filled, not of the last one looked at.
+          poolsHref={withTournament(
+            `/org/${slug}/events/${eventId}/pools`,
+            report.entered[0]?.tournamentId ?? '',
+          )}
           onBack={() => router.push(`/org/${slug}/events/${eventId}/persons`)}
         />
       )}

@@ -117,7 +117,8 @@ const FIX_ROUTE: Record<string, string> = {
   pisteScorers: 'staff',
   penaltyReviews: 'penalties',
   pools: 'pools',
-  pooledFighters: 'pools',
+  // Where the seats are given: with Pools drawn, the page opens on its bouts.
+  pooledFighters: 'pools#configure',
   poolReferees: 'referees',
   schedule: 'schedule',
   bracket: 'bracket',

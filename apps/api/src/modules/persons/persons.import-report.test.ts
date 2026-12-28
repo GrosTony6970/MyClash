@@ -123,7 +123,7 @@ describe('the import of a roster file', () => {
       ].join('\n'),
     );
     const enter = vi.fn(async () => ({
-      entered: [{ tournament: 'Sabre', count: 2 }],
+      entered: [{ tournamentId: 't-sabre', tournament: 'Sabre', count: 2 }],
       notEntered: [],
     }));
     const report = await service(ROSTER).importCsv(EVENT, file, 'u-claire', [], enter);
@@ -131,10 +131,12 @@ describe('the import of a roster file', () => {
       [
         { line: 2, name: 'Léa Martin', personId: 'p-lea', tournaments: 'Sabre' },
         { line: 3, name: 'Paul Petit', personId: 'p-paul', tournaments: 'Sabre|Rapier' },
+        // One line per Tournament: the second one is a repeat, and enters its Tournament too.
+        { line: 4, name: 'Paul Petit', personId: 'p-paul', tournaments: 'Messer' },
       ],
       true,
     );
-    expect(report.entered).toEqual([{ tournament: 'Sabre', count: 2 }]);
+    expect(report.entered).toEqual([{ tournamentId: 't-sabre', tournament: 'Sabre', count: 2 }]);
     const preview = await service(ROSTER).previewImport(EVENT, file, async (cells) =>
       cells.flatMap((cell) => (cell === 'Messer' ? [cell] : [])),
     );

@@ -55,8 +55,8 @@ describe('the people of an import, entered in Tournaments', () => {
     expect(created(create)).toEqual(['ana > t-ls', 'ana > t-epee', 'bo > t-ls']);
     expect(report).toEqual({
       entered: [
-        { tournament: 'Longsword Open', count: 2 },
-        { tournament: 'Épée féminine', count: 1 },
+        { tournamentId: 't-ls', tournament: 'Longsword Open', count: 2 },
+        { tournamentId: 't-epee', tournament: 'Épée féminine', count: 1 },
       ],
       notEntered: [],
     });
@@ -69,7 +69,9 @@ describe('the people of an import, entered in Tournaments', () => {
   });
 
   it('are left as they are when they are in it already, and entered once when named twice', async () => {
-    const registrations = [{ id: 'r-1', tournament_id: 't-ls', person_id: 'ana' }];
+    const registrations = [
+      { id: 'r-1', tournament_id: 't-ls', person_id: 'ana', status: 'registered' },
+    ];
     const { service, create, db } = world({ registrations });
     const report = await service.enter(
       EVENT,
@@ -78,7 +80,21 @@ describe('the people of an import, entered in Tournaments', () => {
     );
     expect(created(create)).toEqual(['bo > t-ls']);
     expect(report.notEntered).toEqual([]);
-    expect(selectsFor(db.from, 'registrations')[0]).toBe('id, tournament_id, person_id');
+    expect(selectsFor(db.from, 'registrations')[0]).toBe('id, tournament_id, person_id, status');
+  });
+
+  it('are said when they withdrew, or wait for a seat: the file asks for something else', async () => {
+    const registrations = ['withdrawn', 'waitlist', 'confirmed'].map((status) => ({
+      ...{ id: status, tournament_id: 't-ls', person_id: status, status },
+    }));
+    const { service, create } = world({ registrations });
+    const people = registrations.map(({ id }) => person(id, 'Longsword Open'));
+    const report = await service.enter(EVENT, people, null);
+    expect(create).not.toHaveBeenCalled();
+    expect(report.notEntered.map((r) => [r.name, r.reason])).toEqual([
+      ['withdrawn', 'entry_not_active'],
+      ['waitlist', 'entry_not_active'],
+    ]);
   });
 
   it('are said, by their line, when the name is unknown, a team one, or it is full', async () => {
@@ -102,7 +118,9 @@ describe('the people of an import, entered in Tournaments', () => {
       [4, 'tournament_is_team', 'Team Sabre'],
     ]);
     // One that fails never stops the rest.
-    expect(report.entered).toEqual([{ tournament: 'Longsword Open', count: 1 }]);
+    expect(report.entered).toEqual([
+      { tournamentId: 't-ls', tournament: 'Longsword Open', count: 1 },
+    ]);
   });
 
   it('enter nothing once the Event is over', async () => {

@@ -1,8 +1,7 @@
 'use client';
 
-import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { Button, Modal, nameOrUnknown } from '@myclash/ui';
+import { Button, Modal, nameOrUnknown, useToast } from '@myclash/ui';
 import { useI18n } from '@myclash/next-i18n/client';
 import { apiRequest, failureMessage } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
@@ -17,11 +16,9 @@ import {
   type AssignmentBoardRoleSlot,
   type UseAssignmentBoard,
 } from '../referees/_components/useAssignmentBoard';
-import { changeWhileLocked } from './change-while-locked';
 
 interface Props {
   matchId: string;
-  slug: string;
   eventId: string;
   readOnly: boolean;
   /** The crew changed: the board reads its rows again. */
@@ -81,18 +78,17 @@ function useCrewChange({ matchId, eventId, onChanged }: Props) {
     mutationFailed: t('organizer.poolsPage.refereesAssignFailed'),
   });
   const pool = usePoolId(matchId);
-  const [lockNote, setLockNote] = useState<string | null>(null);
+  const toast = useToast();
   const { board, allBoardPools } = crews;
 
   async function assign(pick: AssignPick) {
-    const change = () => crews.manualAssign(pick);
-    const { answer, lockNote: note } = board?.locked
-      ? await changeWhileLocked(eventId, change, t)
-      : { answer: await change(), lockNote: null };
-    setLockNote(note);
-    if (answer.assigned) onChanged();
-    // The board as the lock left it.
-    if (board?.locked) await crews.reload();
+    const answer = await crews.manualAssign({ ...pick, throughLock: board?.locked === true });
+    if (answer.assigned) {
+      if (answer.notTold) {
+        toast.warning(t('organizer.changeReferee.notTold', { count: answer.notTold }));
+      }
+      onChanged();
+    }
     return answer;
   }
 
@@ -100,7 +96,6 @@ function useCrewChange({ matchId, eventId, onChanged }: Props) {
   return {
     crews,
     assign,
-    lockNote,
     error,
     loading: !error && (!board || pool.poolId === undefined),
     unit: pool.poolId === undefined ? null : unitOf(allBoardPools, matchId, pool.poolId),
@@ -113,7 +108,7 @@ function useCrewChange({ matchId, eventId, onChanged }: Props) {
 
 function ChangeWindow(props: Props & { onClose: () => void }) {
   const { t } = useI18n();
-  const { crews, assign, lockNote, error, loading, unit, retry } = useCrewChange(props);
+  const { crews, assign, error, loading, unit, retry } = useCrewChange(props);
   const [slot, setSlot] = useState<AssignmentBoardRoleSlot | null>(null);
   // One window at a time: the list of who may take the place stands for the crew's.
   if (slot && unit) {
@@ -142,22 +137,8 @@ function ChangeWindow(props: Props & { onClose: () => void }) {
     >
       {error && <ReadFailed message={error} onRetry={retry} />}
       {loading && <p className="text-sm text-muted">{t('common.loading')}</p>}
-      {lockNote && <LockNote note={lockNote} slug={props.slug} eventId={props.eventId} />}
       {!error && !loading && <Crew unit={unit} crews={crews} onPick={setSlot} />}
     </Modal>
-  );
-}
-
-/** What the lock did not do, with the page where it is done. */
-function LockNote({ note, slug, eventId }: { note: string; slug: string; eventId: string }) {
-  const { t } = useI18n();
-  return (
-    <p role="alert" className="mb-3 text-sm font-medium text-warning">
-      {note}{' '}
-      <Link href={`/org/${slug}/events/${eventId}/referees#assignments`} className="underline">
-        {t('organizer.changeReferee.openReferees')}
-      </Link>
-    </p>
   );
 }
 

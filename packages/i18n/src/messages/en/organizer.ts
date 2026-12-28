@@ -4093,15 +4093,12 @@ export const organizer = {
     title: 'Referees · {unit}',
     noCrew: 'The referee board does not hold this bout yet.',
     locked:
-      'The referees are locked. Your change unlocks them, is saved, and locks them again. Only the people whose duty changes are told.',
+      'The referees are locked. Your change goes through the lock, which stays as it is. The new referee is told; tell the one who leaves yourself.',
     empty: 'Nobody',
     replace: 'Replace',
     choose: 'Choose',
     allStarted: 'Every bout has started: its referees stay.',
-    stillUnlocked:
-      'The referees are now unlocked, and nobody was told: a duty breaks a rule, or the lock did not answer. Lock them again from the Referees page.',
     notTold: '{count} referee(s) could not be told.',
-    openReferees: 'Open Referees',
   },
   notHere: {
     button: 'Fighter not here',
@@ -4115,7 +4112,7 @@ export const organizer = {
       out: 'Take them out of the tournament',
     },
     help: {
-      later: 'It changes places with the next bout on this piste.',
+      later: 'It changes places with {bout}, the next one on this piste, and is fought at {time}.',
       forfeit:
         'Reason: did not come. Their other bouts stay, unless the forfeit rules say otherwise.',
       out: 'This bout is forfeited, and their other pool bouts too.',
@@ -4338,6 +4335,8 @@ export const organizer = {
       tournament_is_team: 'On the roster, but "{value}" is a team tournament: put them on a team.',
       tournament_full:
         'On the roster, but "{value}" is full. Add them to its waiting list from Participants.',
+      entry_not_active:
+        'In "{value}" already, but withdrawn, disqualified or on its waiting list: change that on Participants.',
       not_entered: 'On the roster, but could not be entered in "{value}".',
     },
     enterLabel: 'Enter them all in',

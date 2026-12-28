@@ -78,8 +78,8 @@ their first bout.
 ## A referee is missing
 
 - Fastest: open the piste's row in **Live** and press **Change a referee**. The list says who is free
-  now. If the referees are locked, it unlocks them, saves, locks again, and tells only the people
-  whose duty changed.
+  now. If the referees are locked, your change goes through the lock, which stays as it is. MyClash
+  tells the new referee. Tell the one who leaves yourself.
 - Or change the referee of a pool on **Referees**, or of one bout in **Pools**, tab **Matches**.
   _Editor_ or above.
 - The referee rules still apply. MyClash refuses a referee who would referee their own bout, who

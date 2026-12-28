@@ -4044,15 +4044,12 @@ export const organizer = {
     title: 'Arbitres · {unit}',
     noCrew: 'Le tableau des arbitres ne contient pas encore ce combat.',
     locked:
-      'Les arbitres sont verrouillés. Votre changement les déverrouille, est enregistré, puis les verrouille à nouveau. Seules les personnes dont le poste change sont prévenues.',
+      'Les arbitres sont verrouillés. Votre changement passe à travers le verrou, qui reste en place. Le nouvel arbitre est prévenu ; prévenez vous-même celui qui quitte le poste.',
     empty: 'Personne',
     replace: 'Remplacer',
     choose: 'Choisir',
     allStarted: 'Tous les combats ont commencé : leurs arbitres restent.',
-    stillUnlocked:
-      "Les arbitres sont maintenant déverrouillés, et personne n'a été prévenu : un poste enfreint une règle, ou le verrouillage n'a pas répondu. Verrouillez-les à nouveau depuis la page Arbitres.",
     notTold: "{count} arbitre(s) n'ont pas pu être prévenus.",
-    openReferees: 'Ouvrir Arbitres',
   },
   notHere: {
     button: 'Combattant absent',
@@ -4066,7 +4063,7 @@ export const organizer = {
       out: 'Sortir ce combattant du tournoi',
     },
     help: {
-      later: 'Il change de place avec le combat suivant sur cette lice.',
+      later: 'Il change de place avec {bout}, le suivant sur cette lice, et se fait à {time}.',
       forfeit:
         'Raison : absent. Ses autres combats restent, sauf si les règles de forfait en décident autrement.',
       out: 'Ce combat est perdu par forfait, et ses autres combats de poule aussi.',
@@ -4292,6 +4289,8 @@ export const organizer = {
         'Sur la liste, mais « {value} » est un tournoi par équipes : ajoutez cette personne à une équipe.',
       tournament_full:
         'Sur la liste, mais « {value} » est complet. Ajoutez cette personne à sa liste d’attente depuis Participants.',
+      entry_not_active:
+        'Déjà dans « {value} », mais retirée, disqualifiée ou en liste d’attente : changez-le depuis Participants.',
       not_entered: 'Sur la liste, mais n’a pas pu être inscrite dans « {value} ».',
     },
     enterLabel: 'Les inscrire tous dans',

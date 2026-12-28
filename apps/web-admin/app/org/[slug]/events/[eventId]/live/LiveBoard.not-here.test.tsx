@@ -4,6 +4,7 @@ import type * as ApiClient from '@myclash/api-client';
 import type * as Ui from '@myclash/ui';
 import { mkMatch, mkRow } from '@/lib/live-board/live-board.fixtures';
 import { openEventPage, type OpenedPage } from '../archived-page.fixtures';
+import { nextToSwap } from './BoardRowDetail';
 import { LiveBoard } from './LiveBoard';
 
 /** "Fighter not here" on a piste's row (UX U5): two questions, nothing ticked in advance. */
@@ -34,7 +35,10 @@ const reads = (status: string) => ({
   '/api/v1/events/ev1/live-board': {
     rows: [
       mkRow({
-        currentMatch: mkMatch({ status, startedAt: status === 'scheduled' ? null : AT }),
+        currentMatch: mkMatch({
+          ...{ status, scheduledAt: AT },
+          startedAt: status === 'scheduled' ? null : AT,
+        }),
         queue: [{ matchId: 'm2', label: 'LSW-P1-M02', scheduledAt: '2026-07-21T10:06:00Z' }],
       }),
     ],
@@ -85,6 +89,31 @@ describe('"Fighter not here" on the Live board', () => {
     expect(page.writes()).toEqual([FORFEIT]);
     expect(document.body.textContent).toContain('Bo Lund forfeited this bout');
     expect(document.querySelector('[role="dialog"]')).toBeNull();
+  });
+
+  it('says it on the page when the forfeit is recorded and the Fighter is still in', async () => {
+    await openRow('scheduled');
+    await press(button('Fighter not here'));
+    await tick('Bo Lund');
+    await tick('Take them out of the tournament');
+    // The door that takes them out refuses: the row folds with the bout, so a toast says it.
+    await press(button('Record'));
+    expect(page.writes()).toHaveLength(2);
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(document.body.textContent).toContain('still in the tournament');
+  });
+
+  it('changes places with the next bout that has a time on the same day, or with none', () => {
+    const at = (matchId: string, scheduledAt: string | null) => ({
+      ...{ matchId, label: matchId, scheduledAt },
+    });
+    const none = at('none', null);
+    const passed = at('passed', '2026-07-21T09:00:00Z');
+    const soon = at('soon', '2026-07-21T10:06:00Z');
+    const tomorrow = at('tomorrow', '2026-07-22T08:00:00Z');
+    expect(nextToSwap(AT, [none, passed, soon, tomorrow])).toEqual(soon);
+    expect(nextToSwap(AT, [none, tomorrow])).toBeNull();
+    expect(nextToSwap(null, [soon])).toBeNull();
   });
 
   it('is not offered once the bout runs', async () => {

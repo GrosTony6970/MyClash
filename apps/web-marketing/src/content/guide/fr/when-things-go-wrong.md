@@ -86,8 +86,9 @@ son premier combat.
 ## Un arbitre manque
 
 - Le plus rapide : dépliez la ligne de la lice dans **En direct** et cliquez sur **Changer un
-  arbitre**. La liste dit qui est libre. Si les arbitres sont verrouillés, ce bouton les déverrouille,
-  enregistre, les verrouille à nouveau, et ne prévient que les personnes dont le poste a changé.
+  arbitre**. La liste dit qui est libre. Si les arbitres sont verrouillés, votre changement passe à
+  travers le verrou, qui reste en place. MyClash prévient le nouvel arbitre. Prévenez vous-même celui
+  qui part.
 - Ou changez l'arbitre d'une poule sur **Arbitres**, ou d'un combat dans **Poules**, onglet
   **Matchs**. _Éditeur_ ou plus.
 - Les règles d'arbitrage s'appliquent toujours. MyClash refuse un arbitre qui arbitrerait son

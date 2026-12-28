@@ -108,6 +108,7 @@ export const IMPORT_ROW_REASONS = [
   'tournament_unknown',
   'tournament_is_team',
   'tournament_full',
+  'entry_not_active',
   'not_entered',
 ] as const;
 export type ImportRowReason = (typeof IMPORT_ROW_REASONS)[number];
@@ -142,7 +143,7 @@ export interface CsvImportWithoutProfile {
 /** The people a roster import entered in Tournaments, and those it could not (UX U21). */
 export interface CsvImportEntries {
   /** Per Tournament, by name; one nobody entered is left out. */
-  entered: Array<{ tournament: string; count: number }>;
+  entered: Array<{ tournamentId: string; tournament: string; count: number }>;
   /** `value` is the Tournament, as the file or the Event names it. */
   notEntered: Array<ImportRowProblem & { line: number; name: string }>;
 }

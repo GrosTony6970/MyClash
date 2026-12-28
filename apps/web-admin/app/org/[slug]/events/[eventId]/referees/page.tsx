@@ -199,6 +199,8 @@ interface AssignmentBoard {
     reasons: string[];
   }>;
   locked: boolean;
+  /** After an assignment through the lock: how many could not be told. */
+  notTold?: number;
   conflicts: RefereeConflictEntry[];
   capacityWarnings: CapacityWarning[];
   deadEndSlots: Array<{ poolId: string; poolName: string; role: string }>;

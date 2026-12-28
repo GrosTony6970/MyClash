@@ -59,7 +59,7 @@ import { isPublicEvent } from '../../common/auth/event-read-gate';
 import { getStaffSession, staffSessionVerdict } from '../../common/auth/identity';
 import { readPlatformTier } from '../../common/auth/platform-role';
 import { unknownZoneWarning } from '../../common/event-clock';
-import { eventOpenWindow } from '../../common/event-open-window';
+import { eventOpenWindow, hasClosed } from '../../common/event-open-window';
 import { isOver } from '../../common/live-status';
 import { OrganizationsService } from '../organizations/organizations.service';
 import { PhasesService } from '../phases/phases.service';
@@ -545,6 +545,7 @@ export class StaffService {
       event,
       account ? parseStaffRole((account as StaffAccountRow).role) : null,
     );
+    this.assertPadsNotDone(event, parseStaffRole((account as StaffAccountRow | null)?.role));
     if (!account) throw new UnauthorizedException('Invalid staff credentials');
 
     const staff = account as StaffAccountRow & { pin_changed_at: string };
@@ -566,6 +567,20 @@ export class StaffService {
       expiresAt,
     );
     return { token, expiresAt, me: await this.getMeForStaff(staff.id) };
+  }
+
+  /**
+   * The Event completes by itself a day after its last one (UX U10); its pads are done at the hour they
+   * always were, or a volunteer would sign in again and score while the results are checked. A draft
+   * never completes by itself: a rehearsal keeps its pads whatever its dates.
+   */
+  private assertPadsNotDone(
+    event: Parameters<typeof hasClosed>[0] & { status: string },
+    job: StaffRole,
+  ) {
+    if (event.status !== 'draft' && job !== 'photos' && hasClosed(event)) {
+      throw eventNotOpenForStaff();
+    }
   }
 
   async getMe(req: FastifyRequest) {

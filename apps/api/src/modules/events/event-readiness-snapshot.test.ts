@@ -99,8 +99,8 @@ describe('buildReadinessSnapshot — several tournaments', () => {
       scoredLiceIds: [],
       pendingReviews: [],
       poolPlaces: new Map([
-        ['t1', 1],
-        ['t2', 1],
+        ['t1', [['arbitre_declarant']]],
+        ['t2', [['arbitre_declarant']]],
       ]),
       pooledRegistrationIds: ['r-per1'],
       tournaments: [

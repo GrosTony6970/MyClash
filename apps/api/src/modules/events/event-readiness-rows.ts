@@ -31,8 +31,8 @@ export interface ReadinessRows {
   pendingReviews: Array<{ tournament_id: string }>;
   /** The Registrations the event's Pools hold. */
   pooledRegistrationIds: string[];
-  /** By Tournament id, the referee places a Pool's crew has under Staffing (`poolPlacesOf`). */
-  poolPlaces: ReadonlyMap<string, number>;
+  /** By Tournament id, the places of a Pool's crew under Staffing: the roles each takes. */
+  poolPlaces: ReadonlyMap<string, readonly (readonly string[])[]>;
   /**
    * The event's `persons` rows. Includes staff-only and instructor entries, so
    * the fold intersects with active registrations before concluding anything.

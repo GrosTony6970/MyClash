@@ -229,16 +229,19 @@ function buildQueue(
   liceMatches: RawBoardMatch[],
   currentId: string | undefined,
 ): BoardQueueEntry[] {
-  return liceMatches
-    .filter((m) => m.status === 'scheduled' && m.id !== currentId)
-    .slice()
-    .sort((a, b) => (a.scheduled_at ?? '').localeCompare(b.scheduled_at ?? ''))
-    .slice(0, 3)
-    .map((m) => ({
-      matchId: m.id,
-      label: codeOf(m),
-      scheduledAt: m.scheduled_at,
-    }));
+  return (
+    liceMatches
+      .filter((m) => m.status === 'scheduled' && m.id !== currentId)
+      .slice()
+      // One with no time comes last: it was "next", ahead of the bout due in five minutes.
+      .sort((a, b) => (a.scheduled_at ?? '9').localeCompare(b.scheduled_at ?? '9'))
+      .slice(0, 3)
+      .map((m) => ({
+        matchId: m.id,
+        label: codeOf(m),
+        scheduledAt: m.scheduled_at,
+      }))
+  );
 }
 
 /**

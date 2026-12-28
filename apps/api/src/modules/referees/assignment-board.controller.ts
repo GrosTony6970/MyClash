@@ -26,6 +26,7 @@ import { resolveRequestUserId } from '../../common/auth/request-user';
 import { OrganizationsService } from '../organizations/organizations.service';
 import { SupabaseService } from '../supabase/supabase.service';
 import { AssignmentBoardService } from './assignment-board.service';
+import { RefereeLockService } from './referee-lock.service';
 import { BlockOnCompletedEvent } from '../../common/event-readonly/block-on-completed.decorator';
 
 const manualAssignmentRequestSchema = z
@@ -45,6 +46,8 @@ const manualAssignmentRequestSchema = z
     replaces: z.array(z.uuid()).max(100).optional(),
     // Only the bouts nobody holds in that place; nobody is replaced. The server finds them.
     onlyEmptyBouts: z.boolean().optional(),
+    // Go through a locked board: unlock, assign, lock again as it was (UX U4).
+    throughLock: z.boolean().optional(),
   })
   .strict();
 export class ManualAssignmentRequestDto extends createZodDto(manualAssignmentRequestSchema) {}
@@ -97,6 +100,7 @@ export class AssignmentBoardController {
     private readonly assignments: AssignmentBoardService,
     private readonly supabase: SupabaseService,
     private readonly organizations: OrganizationsService,
+    private readonly lock: RefereeLockService,
   ) {}
 
   /** Deps in the shape `event-authz` takes. */
@@ -222,7 +226,10 @@ export class AssignmentBoardController {
     @Req() req: FastifyRequest,
   ) {
     await assertCanManageEvent(this.authz, eventId, await this.userId(req));
-    return this.assignments.applyManual(eventId, dto);
+    const { throughLock, ...pick } = dto;
+    return throughLock
+      ? this.lock.assignThroughLock(eventId, pick)
+      : this.assignments.applyManual(eventId, pick);
   }
 
   @Post('referee-assignments')

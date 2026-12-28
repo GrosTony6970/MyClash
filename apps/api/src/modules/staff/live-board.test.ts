@@ -91,6 +91,16 @@ describe('assembleBoardRows', () => {
     expect(JSON.stringify(row)).not.toMatch(/L1-PD/);
   });
 
+  it('puts the bouts with no time last: the one due next is next', () => {
+    const input = base();
+    input.matches = [
+      match({ id: 'm1', status: 'running' }),
+      match({ id: 'none', status: 'scheduled', scheduled_at: null }),
+      match({ id: 'due', status: 'scheduled', scheduled_at: '2027-05-22T07:06:00Z' }),
+    ];
+    expect(assembleBoardRows(input)[0]!.queue.map((q) => q.matchId)).toEqual(['due', 'none']);
+  });
+
   it('reads the round from swiss_rounds for a Swiss bout', () => {
     // staff.service.ts has selected swiss_rounds(round_number) since the Swiss
     // schema landed, but nothing read it — Swiss rows showed no round at all.

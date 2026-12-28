@@ -138,7 +138,7 @@ describe('the Tournaments of the people of the file', () => {
   it('are sent with the file, and the last screen says who entered and who did not', async () => {
     await previewed('en', {
       ...REPORT,
-      entered: [{ tournament: 'Longsword Open', count: 59 }],
+      entered: [{ tournamentId: 't-ls', tournament: 'Longsword Open', count: 59 }],
       notEntered: [
         { line: 61, name: 'Zoé Lund', reason: 'tournament_full', value: 'Longsword Open' },
       ],
@@ -152,7 +152,8 @@ describe('the Tournaments of the people of the file', () => {
     const pools = [...document.querySelectorAll('a')].find(
       (a) => a.textContent === 'Draw the pools',
     );
-    expect(pools?.getAttribute('href')).toContain('/pools');
+    // Of the Tournament they entered, not of the one looked at last.
+    expect(pools?.getAttribute('href')).toMatch(/\/pools\?.*t-ls/);
   });
 
   it('are read from the file when it has the column: nothing is asked, unknown names are said', async () => {

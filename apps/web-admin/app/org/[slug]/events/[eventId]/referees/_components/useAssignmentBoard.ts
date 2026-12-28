@@ -130,6 +130,8 @@ export interface AssignmentBoard {
   timeZone: string;
   candidates: AssignmentBoardCandidate[];
   locked: boolean;
+  /** Only in the answer to an assignment through the lock. */
+  notTold?: number;
 }
 
 interface RefereeSkill {

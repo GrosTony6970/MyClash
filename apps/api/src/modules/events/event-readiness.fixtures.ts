@@ -88,7 +88,7 @@ export function baseRows(overrides: Partial<ReadinessRows> = {}): ReadinessRows 
     scoredLiceIds: ['l1'],
     pendingReviews: [],
     // One place per Pool, so one referee holds them all.
-    poolPlaces: new Map([['t1', 1]]),
+    poolPlaces: new Map([['t1', [['arbitre_declarant']]]]),
     pooledRegistrationIds: ['r-per1', 'r-per2'],
     tournaments: [
       { id: 't1', name: 'Longsword', ruleset_code: 'TF_v1', entrant_kind: 'individual' },

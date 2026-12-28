@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { partitionEvents, type PublicEventLike } from './filter-events';
 
 const ev = (overrides: Partial<PublicEventLike>): PublicEventLike => ({
@@ -25,6 +25,18 @@ describe('partitionEvents', () => {
     expect(out.live.map((e) => e.id)).toEqual(['r']);
     expect(out.published.map((e) => e.id)).toEqual(['p']);
     expect(out.past.map((e) => e.id)).toEqual(['c']);
+  });
+
+  it('files a running Event under what is over once its last day is', () => {
+    vi.useFakeTimers({ now: new Date('2026-07-13T05:00:00Z') });
+    const zone = { status: 'running', timezone: 'Europe/Paris' };
+    const out = partitionEvents([
+      ev({ id: 'yesterday', end_date: '2026-07-12', ...zone }),
+      ev({ id: 'today', end_date: '2026-07-13', ...zone }),
+    ]);
+    vi.useRealTimers();
+    expect(out.live.map((e) => e.id)).toEqual(['today']);
+    expect(out.past.map((e) => e.id)).toEqual(['yesterday']);
   });
 
   it('lists the next Event first in what is to come, and the last one first in what is over', () => {

@@ -527,6 +527,8 @@ export class PersonsService {
     const roster = { emails: existingByEmail, names: existingByName };
     // The rows saved so far: a repeat of one is skipped too.
     const earlierRows = { emails: new Set<string>(), names: new Set<string>() };
+    /** Who each saved row became: a file may name somebody once per Tournament (UX U21). */
+    const savedAs = new Map<string, string>();
 
     const done: RowDone[] = [];
     for (const row of rows) {
@@ -536,7 +538,7 @@ export class PersonsService {
       if (reason) {
         const ep = emailKey ? existingByEmail.get(emailKey) : existingByName.get(nameKey);
         const existingEmail = ep?.email ?? null;
-        const personId = reason === 'already_on_roster' ? (ep?.id ?? null) : null;
+        const personId = ep?.id ?? savedAs.get(emailKey ?? nameKey) ?? null;
         done.push({ row, outcome: { kind: 'duplicate', reason, existingEmail, personId } });
         continue;
       }
@@ -549,6 +551,8 @@ export class PersonsService {
       if (outcome.kind === 'saved') {
         if (emailKey) earlierRows.emails.add(emailKey);
         earlierRows.names.add(nameKey);
+        if (emailKey) savedAs.set(emailKey, outcome.personId);
+        savedAs.set(nameKey, outcome.personId);
       }
       done.push({ row, outcome });
     }

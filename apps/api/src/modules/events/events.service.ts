@@ -1304,7 +1304,7 @@ export class EventsService {
       pendingReviews: [],
     };
     if (phaseIds.length === 0) {
-      return { ...none, poolPlaces: new Map<string, number>(), pooledRegistrationIds: [] };
+      return { ...none, poolPlaces: new Map<string, string[][]>(), pooledRegistrationIds: [] };
     }
     const db = this.supabase.service;
     const [pools, swissRounds, matches, duties, poolPlaces, pendingReviews] = await Promise.all([

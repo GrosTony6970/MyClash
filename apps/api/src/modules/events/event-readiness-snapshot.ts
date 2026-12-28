@@ -54,7 +54,7 @@ export function buildReadinessSnapshot(rows: ReadinessRows): ReadinessSnapshot {
       const types = phaseTypesByTournament.get(tournament.id) ?? new Set<string>();
       const poolIds = poolIdsByTournament.get(tournament.id) ?? [];
       const stats = boutStats.get(tournament.id);
-      const short = emptyPoolPlaces(poolIds, rows.poolPlaces.get(tournament.id) ?? 0, rows);
+      const short = emptyPoolPlaces(poolIds, rows.poolPlaces.get(tournament.id) ?? [], rows);
       const teamRules = rows.teamRules.get(tournament.id);
       return {
         id: tournament.id,

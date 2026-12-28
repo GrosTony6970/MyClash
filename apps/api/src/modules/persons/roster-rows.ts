@@ -38,7 +38,7 @@ export type RowOutcome =
       reason: 'already_on_roster' | 'repeated_in_file';
       /** The address of the person of the roster it repeats, whole: a report masks it. */
       existingEmail: string | null;
-      /** The person of the roster it repeats; null for a repeat of a row of this file. */
+      /** The person it repeats, of the roster or of an earlier row; null when that row was not saved. */
       personId: string | null;
     }
   | { kind: 'refused'; reason: typeof PROFILE_NOT_LIVE_CODE | 'not_saved' }

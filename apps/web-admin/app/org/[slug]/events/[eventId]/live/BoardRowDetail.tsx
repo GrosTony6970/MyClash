@@ -53,6 +53,20 @@ export function BoardRowDetail(props: DetailProps) {
   );
 }
 
+/** Past this, "the next bout on the piste" is after a night: nobody means to fight that much later. */
+const SWAP_WITHIN_MS = 6 * 60 * 60_000;
+
+/** The bout "fight later" changes places with: the next one with a time, on the same day. */
+export function nextToSwap(scheduledAt: string | null, queue: BoardRow['queue']) {
+  if (!scheduledAt) return null;
+  const from = Date.parse(scheduledAt);
+  const later = queue.filter(({ scheduledAt: at }) => {
+    const wait = at ? Date.parse(at) - from : -1;
+    return wait > 0 && wait <= SWAP_WITHIN_MS;
+  });
+  return later[0] ?? null;
+}
+
 /** Who scores the piste, and what an organiser can do about its bout. */
 function ScorerSection(props: DetailProps) {
   const { row, serverNowMs, eventSlug, accounts, readOnly, slug, eventId, t } = props;
@@ -86,7 +100,7 @@ function ScorerSection(props: DetailProps) {
           key={cm.id}
           matchId={cm.id}
           eventId={eventId}
-          next={row.queue[0] ?? null}
+          next={nextToSwap(cm.scheduledAt, row.queue)}
           readOnly={readOnly}
           onDone={props.onBoutChanged}
         />
@@ -134,7 +148,7 @@ function BoutSection({ row, nowMs, t }: { row: BoardRow; nowMs: number; t: T }) 
 }
 
 /** Who is officiating, and what this piste runs next. */
-function RefereeSection({ row, slug, eventId, readOnly, onBoutChanged, t }: DetailProps) {
+function RefereeSection({ row, eventId, readOnly, onBoutChanged, t }: DetailProps) {
   const cm = row.currentMatch;
   const referees = cm?.referees ?? [];
   return (
@@ -153,7 +167,6 @@ function RefereeSection({ row, slug, eventId, readOnly, onBoutChanged, t }: Deta
         <ChangeReferee
           key={cm.id}
           matchId={cm.id}
-          slug={slug}
           eventId={eventId}
           readOnly={readOnly}
           onChanged={onBoutChanged}

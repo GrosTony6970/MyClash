@@ -2,18 +2,24 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { databaseFailed } from '../../common/database-failed';
 import { readEveryRowOfListOrFault } from '../../common/read-every-row-in-chunks';
 import { HARD_CODED_DEFAULT_SLOTS } from '../referees/staffing.service';
+import { canScore } from '../staff/board-accounts';
 
 /** The reads only the readiness checklist makes (UX U17, U18). Gathering only: no rules here. */
 
-/** The pistes an active staff account is assigned to. */
+/** The pistes an account that can score is assigned to: one moved to another job keeps its pistes. */
 export async function readScoredLices(db: SupabaseClient, eventId: string): Promise<string[]> {
   const { data, error } = await db
     .from('event_staff_lice_assignments')
-    .select('lice_id, event_staff_accounts!inner(status)')
-    .eq('event_id', eventId)
-    .eq('event_staff_accounts.status', 'active');
+    .select('lice_id, event_staff_accounts!inner(status, role)')
+    .eq('event_id', eventId);
   if (error) throw databaseFailed('the read of event_staff_lice_assignments', error);
-  return ((data ?? []) as unknown as Array<{ lice_id: string }>).map((row) => row.lice_id);
+  type Row = {
+    lice_id: string;
+    event_staff_accounts: { status: string | null; role: string | null };
+  };
+  return ((data ?? []) as unknown as Row[]).flatMap((row) =>
+    canScore(row.event_staff_accounts) ? [row.lice_id] : [],
+  );
 }
 
 /** The disqualifications nobody decided yet. */
@@ -44,34 +50,48 @@ export async function readPooledRegistrations(
   return rows.flatMap((row) => row.registration_id ?? []);
 }
 
+type SlotRow<S extends string> = { phase_type: string } & Record<S, Array<{ skill_id: string }>>;
+
+/** The roles each Pool place takes. */
+const poolSlots = <S extends string>(rows: ReadonlyArray<SlotRow<S>>, skills: S): string[][] =>
+  rows
+    .filter((row) => row.phase_type === 'pool')
+    .map((row) => row[skills].map(({ skill_id }) => skill_id));
+
 /**
- * How many referee places a Pool of each Tournament has: the Tournament's own Staffing, else the
- * Event's, else the three roles, as `StaffingService.getResolvedConfig` resolves it. A Tournament with
- * a Staffing of its own and no place for Pools has none.
+ * The referee places a Pool of each Tournament has, as the roles each takes: the Tournament's own
+ * Staffing, else the Event's, else the three roles, as `StaffingService.getResolvedConfig` resolves
+ * it. A Tournament with a Staffing of its own and no place for Pools has none.
  */
 export async function readPoolPlaces(
   db: SupabaseClient,
   eventId: string,
   tournamentIds: readonly string[],
-): Promise<Map<string, number>> {
+): Promise<Map<string, string[][]>> {
   const [own, shared] = await Promise.all([
     db
       .from('tournament_slot_config')
-      .select('tournament_id, phase_type')
+      .select('tournament_id, phase_type, tournament_slot_allowed_skills(skill_id)')
       .in('tournament_id', [...tournamentIds]),
-    db.from('event_slot_config_default').select('phase_type').eq('event_id', eventId),
+    db
+      .from('event_slot_config_default')
+      .select('phase_type, event_slot_config_default_skills(skill_id)')
+      .eq('event_id', eventId),
   ]);
   if (own.error) throw databaseFailed('the read of tournament_slot_config', own.error);
   if (shared.error) throw databaseFailed('the read of event_slot_config_default', shared.error);
-  const poolSlots = (rows: ReadonlyArray<{ phase_type: string }>) =>
-    rows.filter((row) => row.phase_type === 'pool').length;
-  const event = (shared.data ?? []) as Array<{ phase_type: string }>;
-  const fallback = event.length > 0 ? poolSlots(event) : HARD_CODED_DEFAULT_SLOTS.length;
-  const rows = (own.data ?? []) as Array<{ tournament_id: string; phase_type: string }>;
+  const event = (shared.data ?? []) as unknown as SlotRow<'event_slot_config_default_skills'>[];
+  const fallback =
+    event.length > 0
+      ? poolSlots(event, 'event_slot_config_default_skills')
+      : HARD_CODED_DEFAULT_SLOTS.map((slot) => slot.allowedSkillIds);
+  const rows = (own.data ?? []) as unknown as Array<
+    SlotRow<'tournament_slot_allowed_skills'> & { tournament_id: string }
+  >;
   return new Map(
     tournamentIds.map((id) => {
       const mine = rows.filter((row) => row.tournament_id === id);
-      return [id, mine.length > 0 ? poolSlots(mine) : fallback];
+      return [id, mine.length > 0 ? poolSlots(mine, 'tournament_slot_allowed_skills') : fallback];
     }),
   );
 }
