@@ -14,7 +14,7 @@ import {
   StatusHelp,
   TournamentColorDot,
 } from '@myclash/ui';
-import { DEFAULT_SCORING_CONFIG } from '@myclash/types';
+import { DEFAULT_SCORING_CONFIG, hasStartedStatus } from '@myclash/types';
 import { boardOf } from '@myclash/types/screen-board';
 import { parseSideColors, type SideColors } from './parse-side-colors';
 import { mergeScores, type MatchScoreUpdate } from './match-scores-merge';
@@ -158,6 +158,7 @@ export function MatchesTab({
   const [lices, setLices] = useState<Lice[]>([]);
   const [referees, setReferees] = useState<Referee[]>([]);
   const [roleConfig, setRoleConfig] = useState<RoleConfig[]>([]);
+  const [crewChoice, setCrewChoice] = useState<boolean | null>(null);
   // The roles' read failed: the referee columns are hidden, and the tab says why.
   const [rolesUnread, setRolesUnread] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -367,6 +368,13 @@ export function MatchesTab({
     return <p className="text-sm text-muted">{t('common.loading')}</p>;
   }
 
+  // Before the first bout the list is for the crews; from then on for the results, and the referee
+  // pickers pushed those off a laptop's screen (UX U51). A search finds a referee's bouts too, so it
+  // shows them. The organiser's own choice wins.
+  const underWay = pools.some((pool) => pool.matches.some((m) => hasStartedStatus(m.status)));
+  const crewShown = crewChoice ?? (!underWay || filters.query !== '');
+  const crewColumns = crewShown ? roleConfig : [];
+
   return (
     <div className="space-y-6">
       <RefereeWriteNotice write={refereeWrite} />
@@ -377,6 +385,18 @@ export function MatchesTab({
       )}
       <div className="flex items-center justify-end gap-3">
         <MatchListFilterBar {...filters} />
+        {roleConfig.length > 0 && (
+          <button
+            type="button"
+            aria-pressed={crewShown}
+            onClick={() => setCrewChoice(!crewShown)}
+            className="rounded-md border border-border bg-surface px-3 py-1.5 text-xs font-semibold text-foreground-secondary hover:bg-background"
+          >
+            {crewShown
+              ? t('organizer.pools.matches.hideReferees')
+              : t('organizer.pools.matches.showReferees')}
+          </button>
+        )}
         <button
           type="button"
           onClick={refresh}
@@ -487,7 +507,7 @@ export function MatchesTab({
                             ))}
                           </select>
                         </th>
-                        {roleConfig.map((role) => (
+                        {crewColumns.map((role) => (
                           <th key={role.id} className={`w-32 px-4 py-2 ${APPLY_ROW_TH}`}>
                             <RoleRefereeSelect
                               label={t('organizer.refereeBoard.poolRoleLabel', {
@@ -531,7 +551,7 @@ export function MatchesTab({
                             custom — coming from the tournament's staffing
                             config. Each cell renders a dropdown of
                             referees QUALIFIED for that role. */}
-                        {roleConfig.map((role) => (
+                        {crewColumns.map((role) => (
                           <th key={role.id} className={`w-32 px-4 py-2 ${HEAD_ROW_TH}`}>
                             {roleName(role)}
                           </th>
@@ -710,7 +730,7 @@ export function MatchesTab({
                                 ))}
                               </select>
                             </td>
-                            {roleConfig.map((role) => (
+                            {crewColumns.map((role) => (
                               <td
                                 key={role.id}
                                 className="px-4 py-2"

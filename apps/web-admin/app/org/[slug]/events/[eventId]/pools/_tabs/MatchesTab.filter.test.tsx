@@ -186,3 +186,37 @@ describe('the filter of the bouts tab', () => {
     ]);
   });
 });
+
+describe('the referee columns (UX U51)', () => {
+  const ROLE = { id: 'arbitre_declarant', displayName: 'Director' };
+  const reads = (...statuses: string[]) => ({
+    ...READS,
+    '/api/v1/tournaments/t-1/pool-match-role-config': { roles: [ROLE] },
+    '/api/v1/tournaments/t-1/pools-with-matches': [
+      {
+        ...{ poolId: 'pool-1', poolName: 'Pool A' },
+        matches: statuses.map((status, n) => bout(`M${n}`, 'Cy Morel', 'Di Vidal', status)),
+      },
+    ],
+  });
+  const shown = () =>
+    [...document.body.querySelectorAll('th')].some((th) => th.textContent === 'Director');
+  const press = async (label: string) => {
+    const button = [...document.body.querySelectorAll('button')].find(
+      (b) => b.textContent === label,
+    )!;
+    await act(async () => button.click());
+  };
+
+  it('are there while the crews are made, and leave the room to the results from the first bout', async () => {
+    page = await openEventPage(tab, reads('scheduled', 'voided'));
+    expect(shown()).toBe(true);
+    page.unmount();
+    page = await openEventPage(tab, reads('running', 'scheduled'));
+    expect(shown()).toBe(false);
+    await press('Show the referees');
+    expect(shown()).toBe(true);
+    await press('Hide the referees');
+    expect(shown()).toBe(false);
+  });
+});

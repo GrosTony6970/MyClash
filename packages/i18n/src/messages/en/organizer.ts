@@ -4855,6 +4855,8 @@ export const organizer = {
       },
     },
     matches: {
+      showReferees: 'Show the referees',
+      hideReferees: 'Hide the referees',
       refereeRolesUnread:
         'The referee roles could not be read: the referee columns are hidden. Refresh to try again.',
       round: 'Round',

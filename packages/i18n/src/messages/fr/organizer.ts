@@ -4812,6 +4812,8 @@ export const organizer = {
       },
     },
     matches: {
+      showReferees: 'Afficher les arbitres',
+      hideReferees: 'Masquer les arbitres',
       refereeRolesUnread:
         "Les rôles d'arbitre n'ont pas pu être lus : les colonnes d'arbitrage sont masquées. Actualisez pour réessayer.",
       round: 'Manche',
