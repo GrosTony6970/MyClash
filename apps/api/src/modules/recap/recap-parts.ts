@@ -188,7 +188,10 @@ function isOver(rows: PersonRows, now: Date): boolean {
         isDone(entry.tournaments) || !(IN_STATUSES.includes(entry.status) || bouts.some(wasFought)),
     ) &&
     rows.teams.every(
-      ({ team, seated, bouts }) => isDone(team.tournaments) || !(seated || bouts.some(wasFought)),
+      // A team that is out counts as a withdrawn entry: only a bout fought for it makes somebody wait.
+      ({ team, seated, bouts }) =>
+        isDone(team.tournaments) ||
+        !((seated && team.out_status === null) || bouts.some(wasFought)),
     ) &&
     // A Swiss phase finished early leaves bouts that nobody fights: the Tournament decides then.
     rows.crewBouts.every(

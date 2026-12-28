@@ -99,6 +99,15 @@ describe('a member of a team', () => {
     expect(part({ teams: [inTeam(GOING, [gaveUp('m1')], { seated: false })] }).over).toBe(true);
   });
 
+  it.each(['withdrawn', 'disqualified'])(
+    'of a team that is %s waits for the Tournament only after a bout fought for it',
+    (outStatus) => {
+      expect(part({ teams: [inTeam(GOING, [], { outStatus })] }).over).toBe(true);
+      expect(part({ teams: [inTeam(GOING, [gaveUp('m1')], { outStatus })] }).over).toBe(true);
+      expect(part({ teams: [inTeam(GOING, [fight('m1')], { outStatus })] }).over).toBe(false);
+    },
+  );
+
   it('is disqualified with the team (ruling 1929), not withdrawn with it', () => {
     const of = (outStatus: string) => part({ teams: [inTeam(DONE, [fight('m1')], { outStatus })] });
     expect(of('disqualified').disqualified).toBe(true);

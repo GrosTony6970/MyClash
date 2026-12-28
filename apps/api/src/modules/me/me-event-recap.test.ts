@@ -15,7 +15,10 @@ import {
   onlySelected,
   OPEN,
   openTables,
+  session,
+  teaches,
   tournament,
+  workshop,
 } from '../recap/recap.fixtures';
 import { withRecapReady } from './me-event-recap';
 import type { MyEvent } from './me-events.service';
@@ -54,12 +57,18 @@ function world(events: EventRow[] = [eventRow()]) {
   const db = mockSupabase(tables);
   onlySelected(db.from);
   const service = new RecapPartsService(db as never);
+  /** How many requests one more look at the list makes. */
+  const costOf = async (look: () => Promise<unknown>) => {
+    const before = db.from.mock.calls.length;
+    await look();
+    return db.from.mock.calls.length - before;
+  };
   const ask = async (now = new Date()) => {
     const list = await withRecapReady(service, events.map(listed), 'u-lea', now);
     return Object.fromEntries(list.map((one) => [one.event.id, one.recapReady]));
   };
   const askedEvents = () => filtersFor(db.from, 'events', 'in').map(([, ids]) => ids);
-  return { db, tables, ask, askedEvents };
+  return { db, tables, ask, askedEvents, costOf };
 }
 
 describe('withRecapReady', () => {
@@ -125,12 +134,24 @@ describe('withRecapReady', () => {
     expect([await readyFor('u-lea'), await readyFor('u-paul')]).toEqual([true, false]);
   });
 
-  it('a running Event is read each time', async () => {
-    const { db, ask } = world();
-    await ask();
-    const once = db.from.mock.calls.length;
-    await ask();
-    expect(db.from.mock.calls).toHaveLength(2 * once);
+  it('the part of a running Event is read again after one minute', async () => {
+    const { ask, costOf } = world();
+    const once = await costOf(ask);
+    vi.advanceTimersByTime(60_000 - 1);
+    expect(await costOf(ask)).toBe(0);
+    vi.advanceTimersByTime(1);
+    expect(await costOf(ask)).toBe(once);
+  });
+
+  it('an Event that ends is read at once: its minute is not waited for', async () => {
+    const events = [eventRow()];
+    const { tables, ask } = world(events);
+    tables.registrations.rows = [
+      entry('checked_in', tournament('t-longsword', 'running'), []).entry,
+    ];
+    expect(await ask()).toEqual({ [OPEN]: false });
+    events[0] = eventRow({ status: 'completed' });
+    expect(await ask()).toEqual({ [OPEN]: true });
   });
 });
 
@@ -141,8 +162,11 @@ describe('what it costs GET me/events', () => {
     eventRow({ id: 'e-summer', status: 'archived' }),
   ];
 
-  it('one round of reads for three Events, whatever she did there; then the running one alone', async () => {
-    const { db, tables, ask, askedEvents } = world(THREE);
+  /** What the reads by profile and of the Workshops are made for, and what they are not made for. */
+  const OTHERS = ['referee_assignments', 'workshop_enrollments', 'workshop_instructors'];
+
+  it('one round of reads for three Events, whatever she did there; then none for a minute, then the running one alone', async () => {
+    const { db, tables, ask, askedEvents, costOf } = world(THREE);
     tables.referee_assignments.rows.push(dutyRow('d-spring', 'gp-lea', { event_id: 'e-spring' }));
     await ask();
     const perTable: Record<string, number> = {};
@@ -168,9 +192,36 @@ describe('what it costs GET me/events', () => {
     expect(db.from).toHaveBeenCalledTimes(32);
     expect(new Set(askedEvents().flat())).toEqual(new Set([OPEN, 'e-spring', 'e-summer']));
 
+    expect(await costOf(ask)).toBe(0);
+    vi.advanceTimersByTime(60_000);
     db.from.mockClear();
     await ask();
     expect(new Set(askedEvents().flat())).toEqual(new Set([OPEN]));
+  });
+
+  it('while her own Tournament runs: her duties and her Workshops are not read, they change nothing', async () => {
+    const { db, tables, ask, costOf } = world();
+    const running = tournament('t-longsword', 'running');
+    tables.registrations.rows = [{ ...entry('checked_in', running).entry, id: 'r-lea' }];
+    expect(await costOf(ask)).toBe(20);
+    expect(queriedTables(db.from).filter((table) => OTHERS.includes(table))).toEqual([]);
+    expect(await costOf(ask)).toBe(0);
+  });
+
+  it('of two Events, only the one whose Tournament runs is spared', async () => {
+    const night = eventRow({ id: 'e-spring', status: 'completed' });
+    const { db, tables, ask } = world([eventRow(), night]);
+    const running = tournament('t-longsword', 'running');
+    tables.registrations.rows = [entry('checked_in', running).entry];
+    tables.workshop_instructors.rows = [
+      teaches([session('s-spring')], workshop('w-spring', {}, night)),
+    ];
+    expect(await ask()).toEqual({ [OPEN]: false, 'e-spring': true });
+    // The duties of the spared Event are not asked for.
+    const events = filtersFor(db.from, 'referee_assignments', 'in').filter(
+      ([column]) => column === 'event_id',
+    );
+    expect(events).toEqual([['event_id', ['e-spring']]]);
   });
 
   it('for somebody with nothing at these Events, eleven requests', async () => {

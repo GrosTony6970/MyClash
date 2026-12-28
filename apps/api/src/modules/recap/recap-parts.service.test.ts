@@ -151,6 +151,21 @@ describe('the parts', () => {
     expect((await partOf(LEA))?.did.fought).toBe(false);
   });
 
+  it('all she did is said while a Tournament still runs: the page and the message ask for the whole', async () => {
+    const { partOf } = world((tables) => {
+      const running = tournament('t-longsword', 'running');
+      tables.registrations.rows = tables.registrations.rows.map((entry) => ({
+        ...entry,
+        tournaments: running,
+      }));
+    });
+    expect(await partOf(LEA)).toEqual({
+      did: { fought: true, refereed: true, followed: true, taught: true },
+      over: false,
+      disqualified: false,
+    });
+  });
+
   it('250 entries are read in pieces', async () => {
     const people = Array.from({ length: 250 }, (_, n) => ({
       eventId: OPEN,

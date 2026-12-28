@@ -22,35 +22,51 @@ export interface AskedEvent {
   ended: boolean;
 }
 
-const TEN_MINUTES = 10 * 60_000;
+const ONE_MINUTE = 60_000;
+const TEN_MINUTES = 10 * ONE_MINUTE;
 /** A part is six booleans: this many are about a megabyte. */
 const MOST = 5_000;
 
-/** The rows of all these people in one round of reads, then each one's own. */
-async function readRows(
+type Fights = Pick<PersonRows, 'entries' | 'teams'>;
+type Others = Omit<PersonRows, 'event' | keyof Fights>;
+const NO_OTHERS: Others = { crewBouts: [], seats: [], tickedByHand: new Set(), taught: [] };
+
+/** What all these people fight in, in one round of reads, then each one's own. */
+async function readFights(
   db: SupabaseClient,
   people: readonly RecapPerson[],
-): Promise<(person: RecapPerson) => Omit<PersonRows, 'event'>> {
+): Promise<(person: RecapPerson) => Fights> {
   const personIds = idsOf(people.map(({ personId }) => personId));
-  const [entries, teams, crew, { seats, tickedByHand }, taught] = await Promise.all([
+  const [entries, teams] = await Promise.all([
     readEntries(db, personIds),
     readTeams(db, personIds),
-    readCrewBouts(db, people),
-    readSeats(db, personIds),
-    readTaught(db, idsOf(people.map(({ globalPersonId }) => globalPersonId))),
   ]);
-  // A roster row is of one Event. A profile is of them all, so its rows are told apart by the Event.
   const entriesOf = groupedBy(entries, ({ entry }) => entry.person_id);
   const teamsOf = groupedBy(teams, ({ personId }) => personId);
+  return ({ personId }) => ({
+    entries: entriesOf.get(personId ?? '') ?? [],
+    teams: teamsOf.get(personId ?? '') ?? [],
+  });
+}
+
+/** Their duties and their Workshops, read and answered alike. */
+async function readOthers(
+  db: SupabaseClient,
+  people: readonly RecapPerson[],
+): Promise<(person: RecapPerson) => Others> {
+  const [crew, { seats, tickedByHand }, taught] = await Promise.all([
+    readCrewBouts(db, people),
+    readSeats(db, idsOf(people.map(({ personId }) => personId))),
+    readTaught(db, idsOf(people.map(({ globalPersonId }) => globalPersonId))),
+  ]);
   const seatsOf = groupedBy(seats, (seat) => seat.user_id);
+  // A roster row is of one Event. A profile is of them all, so its rows are told apart by the Event.
   const at = (profileId: string | null, eventId?: string) => `${profileId}:${eventId}`;
   const crewOf = groupedBy(crew, ({ bout, personId }) =>
     at(personId, bout.phases?.tournaments?.events?.id),
   );
   const taughtOf = groupedBy(taught, (row) => at(row.global_person_id, row.workshops?.events?.id));
   return ({ eventId, personId, globalPersonId }) => ({
-    entries: entriesOf.get(personId ?? '') ?? [],
-    teams: teamsOf.get(personId ?? '') ?? [],
     crewBouts: (crewOf.get(at(globalPersonId, eventId)) ?? []).map(({ bout }) => bout),
     seats: seatsOf.get(personId ?? '') ?? [],
     tickedByHand,
@@ -66,32 +82,47 @@ async function readRows(
 @Injectable()
 export class RecapPartsService {
   /** By account and Event, in the memory of this process: an ended Event changes only by a correction. */
-  private readonly kept = new KeptAnswers<RecapPart | undefined>(TEN_MINUTES, MOST);
+  private readonly ofEnded = new KeptAnswers<RecapPart | undefined>(TEN_MINUTES, MOST);
+  /** The tab may show a minute late, so that the list costs its reads once a minute on the day of the Event. */
+  private readonly ofRunning = new KeptAnswers<RecapPart | undefined>(ONE_MINUTE, MOST);
 
   // A value import, not `import type`: Nest needs the runtime class for DI metadata.
   constructor(private readonly supabase: SupabaseService) {}
 
-  /** By `partKey`. An unknown Event, a draft or a test Event has no part. */
-  async partsOf(people: readonly RecapPerson[], now: Date): Promise<Map<string, RecapPart>> {
+  /** By `partKey`, each part whole. An unknown Event, a draft or a test Event has no part. */
+  partsOf(people: readonly RecapPerson[], now: Date): Promise<Map<string, RecapPart>> {
+    return this.partsAmong(people, now, () => true);
+  }
+
+  /**
+   * `goOn` is asked of a part made of the entries and the teams alone. More rows never make an unfinished part
+   * over, so a caller that only wants the parts that are over stops there, and that person is left out.
+   */
+  private async partsAmong(
+    people: readonly RecapPerson[],
+    now: Date,
+    goOn: (ofFights: RecapPart) => boolean,
+  ): Promise<Map<string, RecapPart>> {
     const db = this.supabase.service;
     const events = new Map(
       (await readEvents(db, idsOf(people.map(({ eventId }) => eventId))))
         .filter(isPublicEvent)
         .map((event) => [event.id, event]),
     );
-    const asked = people.filter(({ eventId }) => events.has(eventId));
-    const rowsOf = await readRows(db, asked);
-    return new Map(
-      asked.map((person) => [
-        partKey(person),
-        partOf({ event: events.get(person.eventId)!, ...rowsOf(person) }, now),
-      ]),
-    );
+    const known = people.filter(({ eventId }) => events.has(eventId));
+    const fightsOf = await readFights(db, known);
+    const partWith = (person: RecapPerson, others: Others) =>
+      partOf({ event: events.get(person.eventId)!, ...fightsOf(person), ...others }, now);
+    const wanted = known.filter((person) => goOn(partWith(person, NO_OTHERS)));
+    const othersOf = await readOthers(db, wanted);
+    return new Map(wanted.map((person) => [partKey(person), partWith(person, othersOf(person))]));
   }
 
   /**
    * The parts of one account at its Events, by Event id, for the list that every page of the personal space
-   * reads: all that is not kept is read together, and the part of an ended Event is kept ten minutes.
+   * reads: all that is not kept is read together. A part is kept ten minutes when its Event has ended, else
+   * one. An Event where a Tournament still holds the person back is not in the answer: there is no recap, and
+   * the duties and the Workshops are not read to say so.
    */
   async partsOfUser(
     userId: string,
@@ -101,17 +132,15 @@ export class RecapPartsService {
     const toRead: string[] = [];
     // It runs once the loop below has asked for every Event, so one round of reads serves them all.
     const read = Promise.resolve().then(async () =>
-      this.partsOf(await this.peopleOfUser(userId, toRead), now),
+      this.partsAmong(await this.peopleOfUser(userId, toRead), now, ({ over }) => over),
     );
     const readOne = (eventId: string) => {
       toRead.push(eventId);
       return read.then((parts) => parts.get(partKey({ eventId, userId })));
     };
     const answers = events.map(async ({ id, ended }) => {
-      const part = ended
-        ? this.kept.ask(JSON.stringify([userId, id]), () => readOne(id))
-        : readOne(id);
-      return [id, await part] as const;
+      const kept = ended ? this.ofEnded : this.ofRunning;
+      return [id, await kept.ask(JSON.stringify([userId, id]), () => readOne(id))] as const;
     });
     const parts = new Map<string, RecapPart>();
     for (const [id, part] of await Promise.all(answers)) if (part) parts.set(id, part);
