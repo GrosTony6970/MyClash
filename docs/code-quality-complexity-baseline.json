@@ -702,7 +702,7 @@
     "apps/web-public/app/me/PersonalSpaceDashboard.tsx:629",
     "apps/web-public/app/me/PersonalSpaceDashboard.tsx:70",
     "apps/web-public/app/me/claim-confirm/page.tsx:64",
-    "apps/web-public/app/me/events/[eventSlug]/page.tsx:119",
+    "apps/web-public/app/me/events/[eventSlug]/page.tsx:121",
     "apps/web-public/app/me/events/[eventSlug]/t/[tournamentSlug]/page.tsx:47",
     "apps/web-public/app/me/events/[eventSlug]/workshops/page.tsx:296",
     "apps/web-public/app/me/events/[eventSlug]/workshops/page.tsx:57",

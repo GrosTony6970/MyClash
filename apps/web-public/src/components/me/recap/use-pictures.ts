@@ -1,0 +1,51 @@
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+import type { RecapAnswer } from '@myclash/types/recap';
+import { initialsOf } from '@myclash/ui/name-size';
+import type { CardFace } from '@/lib/recap/card-face';
+import { makePictures } from '@/lib/recap/card-picture';
+
+type Person = Extract<RecapAnswer, { ready: true }>['person'];
+
+/** The files, and an address for each one that an `<img>` can show. */
+type Pictures = { files: File[]; urls: string[] } | { failed: 'fonts' | 'canvas' };
+
+/**
+ * The pictures of these faces; null while they are drawn. When the page is left the drawing stops, and the browser
+ * gets the memory of the files back.
+ */
+export function usePictures(faces: CardFace[], person: Person) {
+  const [pictures, setPictures] = useState<Pictures | null>(null);
+  const [asked, setAsked] = useState(0);
+  const { givenName, familyName, photoUrl } = person;
+
+  useEffect(() => {
+    const leaving = new AbortController();
+    const { signal } = leaving;
+    let urls: string[] = [];
+    makePictures(faces, photoUrl, initialsOf(givenName, familyName), signal).then(
+      (made) => {
+        // Left between the last file and this answer: nobody would give the memory back.
+        if (signal.aborted) return;
+        if ('failed' in made) return setPictures(made);
+        urls = made.files.map((file) => URL.createObjectURL(file));
+        setPictures({ files: made.files, urls });
+      },
+      (error: unknown) => {
+        if (!signal.aborted) throw error;
+      },
+    );
+    return () => {
+      leaving.abort();
+      urls.forEach((url) => URL.revokeObjectURL(url));
+    };
+  }, [faces, photoUrl, givenName, familyName, asked]);
+
+  const drawAgain = useCallback(() => {
+    setPictures(null);
+    setAsked((n) => n + 1);
+  }, []);
+
+  return { pictures, drawAgain };
+}

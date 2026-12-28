@@ -15,6 +15,7 @@ import { useI18n } from '@myclash/next-i18n/client';
 import { useMyEvents } from '@/components/me/hooks';
 import { useMySchedule } from '@/components/me/use-my-schedule';
 import { ReadFailed } from '@/components/me/ReadFailed';
+import { RecapBanner } from '@/components/me/recap/RecapBanner';
 import { matchKindHash, matchKindLabel } from '@/components/me/match-kind';
 import { buildWorkshopRows } from '@/components/me/workshop-rows';
 import { ScheduleUpdatedBadge } from '@/components/me/ScheduleUpdatedBadge';
@@ -43,6 +44,7 @@ export default function HubOverviewPage() {
 
   return (
     <EventHubChrome myEvent={myEvent} active="overview">
+      <RecapBanner myEvent={myEvent} />
       <OverviewContent myEvent={myEvent} />
     </EventHubChrome>
   );

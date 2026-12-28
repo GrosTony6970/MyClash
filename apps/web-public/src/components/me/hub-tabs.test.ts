@@ -40,10 +40,23 @@ describe('the hub tabs', () => {
     expect(hubTabs(myEvent(null, true))).toContain('photos');
   });
 
+  it('have Recap after Overview while her recap is ready', () => {
+    const ready = { ...myEvent('live', false), recapReady: true };
+    expect(hubTabs(ready)).toEqual(['overview', 'recap', 'schedule', 'workshops', 'photos']);
+    expect(hubTabs({ ...ready, recapReady: false })).not.toContain('recap');
+  });
+
+  it('have no Recap from a copy that the phone kept before the server said it', () => {
+    const kept = JSON.parse(JSON.stringify(myEvent('off', false))) as MyEvent;
+    expect(kept).not.toHaveProperty('recapReady');
+    expect(hubTabs(kept)).toEqual(['overview', 'schedule', 'workshops']);
+  });
+
   it('open Overview at the Event itself and every other tab below it', () => {
     expect(hubTabPath('lyon', 'overview')).toBe('/me/events/lyon');
     expect(hubTabPath('lyon', 'schedule')).toBe('/me/events/lyon/schedule');
     expect(hubTabPath('lyon', 'photos')).toBe('/me/events/lyon/photos');
+    expect(hubTabPath('lyon', 'recap')).toBe('/me/events/lyon/recap');
   });
 
   it('name every tab with a key that exists in English and French', () => {

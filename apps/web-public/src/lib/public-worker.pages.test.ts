@@ -55,6 +55,7 @@ const GROUPS = {
     '/me/claim-confirm',
     '/me/events',
     '/me/events/[eventSlug]/photos',
+    '/me/events/[eventSlug]/recap',
     '/me/events/[eventSlug]/t/[tournamentSlug]',
     '/me/events/[eventSlug]/workshops',
     '/me/fightbook',

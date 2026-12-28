@@ -15,6 +15,7 @@
 
 import { useState } from 'react';
 import { Button } from '@myclash/ui';
+import { saveFile } from '@/lib/save-file';
 import { signInAgainHere } from '@/lib/sign-in-return';
 
 export function DataAndPrivacySection({
@@ -91,17 +92,7 @@ async function fetchAndSaveExport(apiUrl: string): Promise<void> {
   if (res.status === 401) throw new UnauthorizedError();
   if (!res.ok) throw new Error('export');
 
-  const blob = await res.blob();
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement('a');
-  anchor.href = url;
-  anchor.download = filenameFrom(res.headers.get('Content-Disposition'));
-  document.body.appendChild(anchor);
-  anchor.click();
-  anchor.remove();
-  // Revoking immediately can cancel the download in some browsers; a tick is
-  // enough for the click to have been handed off.
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  saveFile(await res.blob(), filenameFrom(res.headers.get('Content-Disposition')));
 }
 
 /** Falls back to a sane name when the header is missing or unparseable. */

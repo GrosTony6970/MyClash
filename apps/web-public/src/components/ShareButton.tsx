@@ -1,12 +1,12 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '@myclash/next-i18n/client';
 import { Button } from '@myclash/ui';
 import { shareLink, shareMessageKey, type ShareOutcome } from '@/lib/share-link';
+import { useSharePress } from '@/lib/use-share-press';
 
 /** How long the button shows what happened. A failed copy stays longer: it must be read. */
-const SHOWS_MS = { copied: 2000, failed: 6000 } as const;
+const SHOWS_MS = { copied: 2000, failed: 6000 };
 
 /**
  * The Share button of a public page (quick win F19). `path` is the page's plain
@@ -14,40 +14,15 @@ const SHOWS_MS = { copied: 2000, failed: 6000 } as const;
  * the sender's way back, not the receiver's.
  *
  * The button shows what happened, then reads "Share" again; the same words go
- * to a polite live region for a screen reader. What a tap does is `shareLink`.
- *
- * The race: a tap while the share sheet is open. The browser refuses a second
- * sheet, and not as "closed by the person", so that refusal would copy the link
- * and say "Copied!" under the sheet. A tap is ignored until the one before it
- * has its answer.
- *
- * The timer that ends a message belongs to the effect, not to the tap: React
- * may clean an effect up and set it up again while the button stays (Strict
- * Mode as the page wakes up, a hidden `<Activity>` shown again), and a timer
- * the tap started would be lost, leaving "Copied!" for good.
+ * to a polite live region for a screen reader. What a tap does is `shareLink`;
+ * how long its message stays, and a second tap, are `useSharePress`.
  */
 export function ShareButton({ path }: { path: string }) {
   const { t } = useI18n();
-  // A new object per tap: a second tap starts the message's time again.
-  const [shown, setShown] = useState<{ outcome: ShareOutcome } | null>(null);
-  const underWay = useRef(false);
-
-  useEffect(() => {
-    const outcome = shown?.outcome;
-    if (outcome !== 'copied' && outcome !== 'failed') return;
-    const hide = setTimeout(() => setShown(null), SHOWS_MS[outcome]);
-    return () => clearTimeout(hide);
-  }, [shown]);
-
-  const share = async () => {
-    if (underWay.current) return;
-    underWay.current = true;
-    const outcome = await shareLink(window.location.origin + path, document.title, navigator);
-    underWay.current = false;
-    setShown({ outcome });
-  };
-
-  const messageKey = shareMessageKey(shown?.outcome ?? null);
+  const { outcome, press } = useSharePress<ShareOutcome>(SHOWS_MS);
+  const share = () =>
+    press(() => shareLink(window.location.origin + path, document.title, navigator));
+  const messageKey = shareMessageKey(outcome);
 
   return (
     <>

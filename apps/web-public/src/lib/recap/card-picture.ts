@@ -7,7 +7,7 @@
  */
 import * as Sentry from '@sentry/nextjs';
 import type { CardFace } from './card-face';
-import { CARD_HEIGHT, CARD_WIDTH, drawCard, type CardInks } from './draw-card';
+import { CARD_HEIGHT, CARD_WIDTH, drawCard, GROUND_INKS, type CardInks } from './draw-card';
 
 export type PictureOutcome = { files: File[] } | { failed: 'fonts' | 'canvas' };
 
@@ -37,6 +37,9 @@ const inksOfPage = (): CardInks => ({
   background: tokenOf('--color-background'),
   gold: tokenOf('--color-gold'),
 });
+
+/** What stands in a card's place before its picture is there. */
+export const groundColourOf = ({ ground }: CardFace) => inksOfPage()[GROUND_INKS[ground].fill];
 
 const nameOf = (family: string) => family.trim().replace(/^["']|["']$/g, '');
 

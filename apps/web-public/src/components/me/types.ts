@@ -283,6 +283,9 @@ export interface MyEvent {
   counts: { matches: number; refereeSlots: number; workshops: number };
   /** She sent photos to this Event from her personal space: its Photos tab shows (slice 6b). */
   hasMyPhotos: boolean;
+  /** Her part of the Event is over and gives a recap (ruling 1907). Absent in a copy kept before the
+   *  API sent it: no recap. */
+  recapReady?: boolean;
 }
 
 export interface UpcomingItem {

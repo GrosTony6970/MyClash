@@ -4,6 +4,17 @@ import type { recap as enRecap } from '../en/recap.js';
 // Locked to EN's exact shape: a missing or extra key is a tsc error here.
 // No word depends on the person's gender: "personnes" and "adversaire", never an adjective about the reader.
 export const recap = {
+  title: 'Mon récap',
+  page: {
+    row: 'Vos cartes',
+    position: 'Carte {at} sur {count}',
+    previous: 'Carte précédente',
+    next: 'Carte suivante',
+    save: 'Enregistrer l’image',
+    saved: 'Image enregistrée',
+    saveFailed: 'Image non enregistrée',
+    failed: 'Les images n’ont pas pu être créées.',
+  },
   withTeam: 'Avec {team}',
   cover: {
     boutsOne: 'Un combat',

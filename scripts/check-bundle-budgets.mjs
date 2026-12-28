@@ -49,7 +49,7 @@
  * a smaller number, and both are exported so their shape is asserted in a test.
  */
 import { existsSync, readFileSync } from 'node:fs';
-import { join, relative, sep } from 'node:path';
+import { basename, join, relative, sep } from 'node:path';
 import { gzipSync } from 'node:zlib';
 
 import { builtRoutes, weighWords } from './lib/admin-words-budget.mjs';
@@ -88,6 +88,8 @@ export const budgets = [
     root: join('apps', 'web-public'),
     app: 'web-public',
     budgetBytes: 391 * 1024,
+    // The words of the recap's cards are on its own page alone (`packages/i18n/src/messages/en/recap.ts`).
+    absent: ['so that others could fight'],
   },
   // The pad's raised on 2026-10-17 (operator, "Pad budget"): 327,694 measured
   // against 320 KiB when the end decision gained its editions, the headroom
@@ -337,11 +339,23 @@ function pageLoadVerdict(budget, parts, files) {
       `budget ${budget.budgetBytes}).`,
     ...words.logs,
   ];
-  const failures = [...words.failures];
+  const failures = [...words.failures, ...sentencesThatLeaked(budget, files)];
   if (total > budget.budgetBytes) {
     failures.push(`${budget.name} is ${total} bytes gzip, above ${budget.budgetBytes}.`);
   }
   return failures.length > 0 ? { failures, logs } : { logs };
+}
+
+/** `absent`: a sentence of each page that loads its words by itself, and that no other page may load. */
+function sentencesThatLeaked({ name, absent = [] }, files) {
+  return files.flatMap((file) => {
+    const text = readFileSync(file, 'utf8');
+    return absent
+      .filter((sentence) => text.includes(sentence))
+      .map(
+        (sentence) => `${name}: ${basename(file)} holds "${sentence}", a word of one page alone.`,
+      );
+  });
 }
 
 // ── CLI ──────────────────────────────────────────────────────────────────────

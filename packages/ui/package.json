@@ -29,6 +29,10 @@
     "./presentation": {
       "types": "./dist/presentation/index.d.ts",
       "default": "./dist/presentation/index.js"
+    },
+    "./name-size": {
+      "types": "./dist/presentation/name-size.d.ts",
+      "default": "./dist/presentation/name-size.js"
     }
   },
   "scripts": {

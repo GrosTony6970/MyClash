@@ -8,6 +8,19 @@ import type { MessageTree } from '../../message-tree.js';
  * most sentences go on from it: "34 / bouts refereed". No word depends on the person's gender.
  */
 export const recap = {
+  /** The browser's tab. */
+  title: 'My recap',
+  /** Around the cards. "Share" is a word of every page (`publicApp.share`). */
+  page: {
+    row: 'Your cards',
+    position: 'Card {at} of {count}',
+    previous: 'Previous card',
+    next: 'Next card',
+    save: 'Save the picture',
+    saved: 'Saved',
+    saveFailed: 'Picture not saved',
+    failed: 'The pictures could not be made.',
+  },
   withTeam: 'With {team}',
   cover: {
     boutsOne: 'One bout',

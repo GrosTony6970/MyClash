@@ -6,6 +6,9 @@ export interface PageIssue {
   message: string;
 }
 
+/** A key shown in place of its word: `[organizer.swiss.title]`. */
+export const KEY_ON_SCREEN = /\[[a-z]\w*(?:\.\w+)+\]/;
+
 export function collectPageIssues(page: Page): PageIssue[] {
   const issues: PageIssue[] = [];
 

@@ -10,7 +10,7 @@
  * `apps/web-admin/src/i18n/loaded-words.test.tsx`: here the map is right, and none may come late.
  */
 import { test, expect, type Page } from '@playwright/test';
-import { waitForPageMain } from './helpers';
+import { KEY_ON_SCREEN, waitForPageMain } from './helpers';
 import { EVENT_ID, ORG_SLUG, eventFixture, meFixture } from '../drag/schedule-grid.fixture';
 
 const ADMIN = 'http://localhost:3003';
@@ -67,9 +67,6 @@ const PAGES: Array<[path: string, en: string, fr: string]> = [
   ['/leagues', 'Leagues you manage', 'Ligues que vous gérez'],
   ['/admin/weapons', 'The shared weapon catalog', 'Le catalogue partagé des armes'],
 ];
-
-/** A key shown in place of its word: `[organizer.swiss.title]`. */
-const KEY_ON_SCREEN = /\[[a-z]\w*(?:\.\w+)+\]/;
 
 /** Opens the site in one language, and notes every late word and every key on screen, at any moment. */
 async function openSite(page: Page, locale: 'en' | 'fr') {

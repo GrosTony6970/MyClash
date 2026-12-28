@@ -90,6 +90,7 @@ const IN_THE_PERSONAL_SPACE: Array<[path: string, title: string]> = [
   ['/me/events/test-event', 'My event · Open de Lyon'],
   ['/me/events/test-event/schedule', 'My schedule · Open de Lyon'],
   ['/me/events/test-event/photos', 'My photos · Open de Lyon'],
+  ['/me/events/test-event/recap', 'My recap · Open de Lyon'],
   ['/me/settings', 'Settings · MyClash'],
   ['/me/security', 'Security · MyClash'],
   // Opens the inbox of the personal space.
