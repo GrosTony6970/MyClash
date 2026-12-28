@@ -190,7 +190,11 @@ import {
   freezePenaltyRulesetVersion,
   loadPinnablePenaltyRulesetVersion,
 } from '../penalties/penalty-version.util';
-import { databaseFailed, isUniqueViolation } from '../../common/database-failed';
+import {
+  databaseFailed,
+  isUniqueViolation,
+  reportDatabaseFault,
+} from '../../common/database-failed';
 import { PHASE_VENUE_COLUMNS, phaseVenuesOf, type PhaseVenueRow } from '../venues/phase-venues';
 import { readEveryRowOfListOrFault } from '../../common/read-every-row-in-chunks';
 import { databaseReason } from '../../common/log-reason';
@@ -858,7 +862,7 @@ export class EventsService {
     const { row: data, firstPublish } =
       dto.status !== undefined && dto.status !== 'draft'
         ? await this.writePublishedEvent(eventId, updates, orgId)
-        : { row: await this.writeEvent(eventId, updates, orgId), firstPublish: false };
+        : { row: await this.writeEvent(eventId, updates, orgId), firstPublish: null };
     // Before the recompute, which may throw: the status and the first-publish stamp are already
     // written, so nothing would ever send these again.
     await this.afterEventStatus(eventId, event, dto.status, firstPublish);
@@ -933,11 +937,11 @@ export class EventsService {
     if (move) write = write.eq('status', move.from);
     const { data: first, error } = await write.select('*').maybeSingle();
     if (error) throw await this.writeRefusal(error, updates, orgId);
-    if (first) return { row: first, firstPublish: true };
+    if (first) return { row: first, firstPublish: updates.updated_at };
     const row = move
       ? await writeStatusSwitch(this.supabase.service, move, eventId, updates)
       : await this.writeEvent(eventId, updates, orgId);
-    return { row, firstPublish: false };
+    return { row, firstPublish: null };
   }
 
   private async writeEvent(eventId: string, updates: Record<string, unknown>, orgId: string) {
@@ -971,10 +975,10 @@ export class EventsService {
     eventId: string,
     before: { status?: unknown },
     next: string | undefined,
-    firstPublish: boolean,
+    firstPublish: string | null,
   ): Promise<void> {
     if (!isLive(next)) return;
-    if (firstPublish) await this.announceFirstPublish(eventId);
+    if (firstPublish) await this.announceFirstPublish(eventId, firstPublish);
     if (before.status === 'draft') await this.resendLockMessages(eventId, null);
   }
 
@@ -1017,8 +1021,11 @@ export class EventsService {
    * Wrapped so a notification failure can never fail the publish: the operator
    * pressed "publish", and the event IS published — losing the announcement is
    * a far smaller harm than a 500 that makes them think it did not work.
+   *
+   * The stamp is given back then, so the next save or publish announces the Event: kept, nobody
+   * was ever told. Only this publish's own `stamp` is taken off.
    */
-  private async announceFirstPublish(eventId: string): Promise<void> {
+  private async announceFirstPublish(eventId: string, stamp: string): Promise<void> {
     try {
       await this.notificationEvents.organizerPublishedEvent(eventId);
     } catch (err) {
@@ -1027,6 +1034,12 @@ export class EventsService {
           err instanceof Error ? err.message : String(err)
         }`,
       );
+      const { error } = await this.supabase.service
+        .from('events')
+        .update({ first_published_at: null })
+        .eq('id', eventId)
+        .eq('first_published_at', stamp);
+      if (error) reportDatabaseFault('the write of events', error, 'EventsService');
     }
   }
 

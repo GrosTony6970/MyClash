@@ -108,6 +108,20 @@ describe('an Event is announced once in its life', () => {
     expect(row['first_published_at']).toBe(row['updated_at']);
   });
 
+  it('again by the next publish when nobody could be told', async () => {
+    const { db, service, notificationEvents } = setup('draft', null);
+    notificationEvents.organizerPublishedEvent.mockRejectedValueOnce(new Error('followers unread'));
+    await expect(service.publishEvent(EVENT, 'u')).resolves.toBeDefined();
+    const [publish, back] = writesTo(db, 'events');
+    expect(back!.row).toEqual({ first_published_at: null });
+    const stamp = (publish!.row as Record<string, unknown>)['first_published_at'];
+    // This publish's own stamp only: another one's stays.
+    expect(back!.filters.map((f) => f.args)).toEqual([
+      ['id', EVENT],
+      ['first_published_at', stamp],
+    ]);
+  });
+
   it('not by a save that sends no status', async () => {
     const { db, service, notificationEvents } = setup('draft', null);
     await service.updateEvent(EVENT, { city: 'Lyon' }, 'u');
