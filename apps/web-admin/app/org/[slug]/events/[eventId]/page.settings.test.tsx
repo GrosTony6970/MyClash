@@ -136,6 +136,9 @@ it('saves the edited fields alone, in one save', async () => {
   expect(page.writes()).toEqual([SAVE]);
   expect(bodyOf('PATCH')).toEqual({ city: null, endDate: '2026-06-08', aiSpendCapEur: 7.5 });
   expect(section().textContent).toContain('Event updated.');
+  // Every page of the Event reads its status from the club's list: read again after the save.
+  const lists = vi.mocked(fetch).mock.calls.filter(([url]) => String(url).endsWith(EVENTS_READ));
+  expect(lists).toHaveLength(2);
 });
 
 it('keeps an edit when the Event changes under it, and never sends the old status back', async () => {
