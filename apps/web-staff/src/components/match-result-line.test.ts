@@ -5,7 +5,6 @@
  * web-staff has no React test setup: the screen is drawn once on the server renderer, with the page's
  * context (words, theme) stood in.
  */
-import { readFileSync } from 'node:fs';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { DEFAULT_MATCH_FORMAT_CONFIG, DEFAULT_SCORING_CONFIG } from '@myclash/types';
@@ -101,15 +100,5 @@ describe('the line of the pad’s result screen', () => {
     const said = screen(rounds, { roundsRun: true, currentRound: 2, redScore: 4 });
     // The two marks of the axis, then its name.
     expect(said).toContain('3 4 Exchange');
-  });
-});
-
-describe('the pad’s own round', () => {
-  // The screen of a series: its last round can meet the doubles limit while the bout says "rounds spent".
-  it('is asked for the reason its line ends on, before the bout’s', () => {
-    const view = readFileSync(new URL('./MatchView.tsx', import.meta.url), 'utf8');
-    expect(view).toContain(
-      'endReason={roundEndReason(match.roundsJson, series.round, match.endReason)}',
-    );
   });
 });

@@ -137,6 +137,18 @@ describe('a round, or a whole bout, that its doubles ended', () => {
     expect(end(build({ ...args, endReason: 'max_doubles_draw' }))).toBe('0--1');
   });
 
+  // A finished bout still takes a card: only a bout nobody started refuses one (`assertBoutTakes`).
+  it('is wiped at its last double, whatever is written after it', () => {
+    const args = {
+      exchanges: [hit(1, 1), hit(2, 1, double), hit(3, 1), hit(4, 1, double)],
+      penalties: [card(5, 1)],
+    };
+    for (const endReason of ['max_doubles', 'max_doubles_draw']) {
+      const boards = build({ ...args, endReason }).points.map(({ red, blue }) => `${red}/${blue}`);
+      expect(boards).toEqual(['0/0', '1/0', '1/0', '2/0', '0/0', '0/-1']);
+    }
+  });
+
   it('a bout that counts down falls to 0–0 as well', () => {
     const matchFormat: MatchFormatConfig = {
       ...DEFAULT_MATCH_FORMAT_CONFIG,
