@@ -8591,7 +8591,7 @@ A two-layer scheduling tool for tournament organisers.
 
 **Layer 1 — Programme** (`event_programme_blocks`): organisers build a high-level day plan as ordered blocks (Registration, Pool Session, Break, Workshop…). An auto-suggest algorithm builds the plan from event parameters. Blocks can be dragged to reorder.
 
-**Layer 2 — Grid** (existing T-706): after pressing "Generate schedule", matches get `scheduledAt` + `liceId` assigned within each block's time window. The organiser fine-tunes on the 5-minute drag-drop grid.
+**Layer 2 — Grid** (existing T-706): after pressing "2. Place the bouts", matches get `scheduledAt` + `liceId` assigned within each block's time window. The organiser fine-tunes on the 5-minute drag-drop grid.
 
 The grid is the workspace, and the programme planner is a panel inside its right sidebar, under
 the Unscheduled list — not a second tab. The Schedule tab used to split into a **Programme** and a
@@ -8721,7 +8721,7 @@ rest of the planner's sheet; so is one the run window sends to one Lice.
 ### 24.4 Frontend
 
 - **Schedule tab** — the grid, with the programme planner as a collapsible panel in its right sidebar, plus a Detailed grid.
-- **Programme planner** — collapsible config bar, day tabs, drag-drop block list, overflow warnings with "Suggest fit" / "Override" actions, "Generate schedule" with a confirmation modal.
+- **Programme planner** — collapsible config bar, day tabs, drag-drop block list, overflow warnings with "Suggest fit" / "Override" actions, "1. Plan the day" (Suggest) and "2. Place the bouts" (Generate), each with a confirmation modal.
 - **Workshop creation** — optional `Duration (min)` field used by the programme planner for block sizing.
 
 **This is the largest single subsystem in the repo**: 82 files under

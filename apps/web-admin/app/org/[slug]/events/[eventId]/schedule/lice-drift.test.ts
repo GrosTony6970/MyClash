@@ -72,6 +72,13 @@ describe('computeLiceDrift', () => {
     expect(d.get('L1')).toMatchObject({ driftMin: 13, basisLabel: 'M2' });
   });
 
+  it('says nothing of bouts fought on another day: a rehearsal (UX U47)', () => {
+    const rehearsed = m({ status: 'completed', endedAt: '2027-05-01T11:05:00.000Z' });
+    expect(computeLiceDrift([rehearsed, NEXT], NOW).size).toBe(0);
+    const nextDay = m({ status: 'running', startedAt: '2027-06-22T11:00:00.000Z' });
+    expect(computeLiceDrift([nextDay, NEXT], NOW).size).toBe(0);
+  });
+
   it('omits lices with nothing started yet', () => {
     expect(computeLiceDrift([m({ status: 'scheduled' })], NOW).has('L1')).toBe(false);
   });

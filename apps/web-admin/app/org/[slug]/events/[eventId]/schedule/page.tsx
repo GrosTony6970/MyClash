@@ -23,7 +23,7 @@ export default function SchedulePage() {
   const { isReadOnly } = useEventStatus(eventId);
 
   // Bumping these nonces tells the children to act:
-  //   - gridRefreshKey        → grid remounts after a Generate Grid run so it
+  //   - gridRefreshKey        → grid remounts after a "Place the bouts" run so it
   //                             re-fetches matches + programme blocks (drawer → grid).
   //   - programmeRefreshKey   → planner re-runs its mount fetch after the grid
   //                             mutates a block (inline ×, drag-move). Symmetric to

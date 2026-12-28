@@ -3,7 +3,7 @@ export type InGesture = (url: string) => string;
 
 /**
  * The requests of one gesture, as one change for Undo (ruling 1860): the server joins those that carry
- * the same id. The break window sends up to three, "Schedule selected" one a Pool, and "Generate Grid"
+ * the same id. The break window sends up to three, "Schedule selected" one a Pool, and "Place the bouts"
  * saves before it generates.
  *
  * With no `crypto.randomUUID` (a page not served over HTTPS) each request is a change of its own: Undo

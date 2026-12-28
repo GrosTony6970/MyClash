@@ -1920,18 +1920,6 @@ export function ScheduleGrid({
                 {t('organizer.schedulePage.grid.runningLateButton', { min: dayDelaySeed.deltaMin })}
               </button>
             ) : null}
-            {/* Clear active day — Slice 3. Disables when the active day has
-                nothing to clear, opens a confirm modal otherwise. */}
-            <button
-              type="button"
-              onClick={() => setPendingClear(true)}
-              disabled={clearingDay || clearableOnActiveDay.length === 0 || readOnly}
-              className="rounded-md border border-danger/30 px-3 py-1.5 text-xs font-semibold text-danger hover:bg-danger/10 disabled:opacity-50 disabled:hover:bg-transparent"
-            >
-              {t('organizer.schedulePage.grid.clearDayButton', {
-                count: clearableOnActiveDay.length,
-              })}
-            </button>
             {/* Slice C: spawn a new lice. Toggles an inline form below
                 the toolbar; submit POSTs to /events/:id/lices and the
                 new column appears in the grid live. */}
@@ -1943,6 +1931,19 @@ export function ScheduleGrid({
               className="rounded-md border border-dashed border-border px-3 py-1.5 text-xs font-semibold text-foreground-secondary hover:border-muted hover:bg-background"
             >
               {t('organizer.schedulePage.grid.addLice')}
+            </button>
+            {/* Clear active day — Slice 3. Last and apart (UX U48): it empties the day, and it stood
+                beside Undo. Disables when the active day has
+                nothing to clear, opens a confirm modal otherwise. */}
+            <button
+              type="button"
+              onClick={() => setPendingClear(true)}
+              disabled={clearingDay || clearableOnActiveDay.length === 0 || readOnly}
+              className="ml-6 rounded-md border border-danger/30 px-3 py-1.5 text-xs font-semibold text-danger hover:bg-danger/10 disabled:opacity-50 disabled:hover:bg-transparent"
+            >
+              {t('organizer.schedulePage.grid.clearDayButton', {
+                count: clearableOnActiveDay.length,
+              })}
             </button>
           </div>
         </div>

@@ -3394,8 +3394,8 @@ export const organizer = {
     breadcrumbEvent: 'Événement',
     breadcrumbSchedule: 'Programme',
     title: 'Programme',
-    generateScheduleAction: 'Générer le programme',
-    generateGridAction: 'Générer la grille',
+    generateScheduleAction: '1. Planifier la journée',
+    generateGridAction: '2. Placer les combats',
     configureAction: 'Configurer le programme',
     generateToastSummary: 'Généré : {matches} matchs',
     generateToastBlockLine: '{scheduled}/{fetched} programmés sur {lices} lices',
@@ -3544,10 +3544,10 @@ export const organizer = {
       suggestConfirmDescription:
         'MyClash écrit un nouveau programme à la place de celui-ci. Blocs qui disparaissent : {count}, avec leurs noms, couleurs et horaires. Les matchs déjà placés sur la grille des lices ne bougent pas.',
       suggestConfirmLabel: 'Remplacer le programme',
-      generateConfirmTitle: 'Générer le programme ?',
+      generateConfirmTitle: 'Placer les combats ?',
       generateConfirmDescription:
         "Les matchs qui n'ont pas encore commencé recevront une heure de début et une lice d'après le programme enregistré. Leur heure et leur lice actuelles seront écrasées. Les matchs commencés, terminés ou placés à la main (📌) restent où ils sont.",
-      generateConfirmLabel: 'Générer',
+      generateConfirmLabel: 'Placer les combats',
       generatedNothing:
         "Rien n'a été placé sur la grille. Statut par bloc ci-dessous — corrigez les blocs signalés et réessayez.",
       diagNoMatches: ' · aucun match dans cette compétition — le tirage a-t-il été effectué ?',
@@ -3576,9 +3576,9 @@ export const organizer = {
       },
       dayTab: 'Jour {n}',
       noBlocksForDay:
-        'Aucun bloc pour ce jour. Utilisez « Générer le programme » ou ajoutez des blocs manuellement.',
+        'Aucun bloc pour ce jour. Utilisez « Planifier la journée » ou ajoutez des blocs à la main.',
       addBlock: '+ Ajouter un bloc',
-      generateDays: 'Jours à générer',
+      generateDays: 'Jours à placer',
       saveProgramme: 'Enregistrer le programme',
       saving: 'Enregistrement…',
       resetSchedule: 'Réinitialiser le programme',
@@ -3615,7 +3615,7 @@ export const organizer = {
       undoOf: '↶ Annuler : {what}',
       redoOf: '↷ Rétablir : {what}',
       change: {
-        generated: 'génération de la grille',
+        generated: 'placement des combats',
         reset: 'réinitialisation du planning',
         programmeSaved: 'enregistrement du programme',
         delayed: 'décalage du reste de la journée',
@@ -3665,7 +3665,7 @@ export const organizer = {
         "Cette barre a été déplacée ou supprimée au même moment. Le planning affiche maintenant le programme tel qu'il est : vérifiez-le, puis réessayez si besoin.",
       pinFree: 'Libérer {label}',
       pinTitle:
-        'Placé à la main : {count}. « Générer la grille » le laisse là. Cliquez pour le libérer.',
+        'Placé à la main : {count}. « Placer les combats » le laisse là. Cliquez pour le libérer.',
       startedStay: "Un combat commencé garde sa lice et son heure. Rien n'a été déplacé.",
       partlyPlacedStarted:
         'Combats enregistrés à leur place : {applied} sur {total}. Un combat a commencé entre-temps et reste où il est : vérifiez le planning.',

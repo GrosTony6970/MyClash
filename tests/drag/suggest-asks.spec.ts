@@ -8,10 +8,10 @@ import {
 import { SCHEDULE_URL, mockApi } from './schedule-grid.harness';
 
 /**
- * "Generate schedule" replaces the whole programme and saves it at once. The organiser has tuned the
+ * "1. Plan the day" replaces the whole programme and saves it at once. The organiser has tuned the
  * bars for an hour: the button asks first, and says how many bars go away (ruling 1854).
  */
-test.describe('"Generate schedule" over a saved programme', () => {
+test.describe('"Plan the day" over a saved programme', () => {
   test.use({ viewport: { width: 1680, height: 1600 } });
 
   /** The board with the saved bars the planner reads `answer`ed. */

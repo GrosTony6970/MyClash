@@ -62,7 +62,7 @@ export function ProgrammePlanner({
 }: {
   eventId: string;
   /**
-   * Fired after a successful Generate Grid run. Receives the
+   * Fired after a successful "Place the bouts" run. Receives the
    * GenerateResult so the page can surface a toast above the grid
    * (replaces the inline result banner this component used to show).
    */
@@ -592,7 +592,7 @@ export function ProgrammePlanner({
         >
           {suggesting
             ? t('organizer.schedulePage.planner.generating')
-            : `✦ ${t('organizer.schedulePage.generateScheduleAction')}`}
+            : t('organizer.schedulePage.generateScheduleAction')}
         </button>
       </aside>
 
@@ -749,7 +749,7 @@ export function ProgrammePlanner({
           >
             {generating
               ? t('organizer.schedulePage.planner.generating')
-              : `${t('organizer.schedulePage.generateGridAction')} →`}
+              : t('organizer.schedulePage.generateGridAction')}
           </button>
           <button
             onClick={() => void confirmAndReset()}

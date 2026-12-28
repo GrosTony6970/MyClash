@@ -3421,8 +3421,8 @@ export const organizer = {
     breadcrumbEvent: 'Event',
     breadcrumbSchedule: 'Schedule',
     title: 'Schedule',
-    generateScheduleAction: 'Generate schedule',
-    generateGridAction: 'Generate Grid',
+    generateScheduleAction: '1. Plan the day',
+    generateGridAction: '2. Place the bouts',
     configureAction: 'Configure schedule',
     generateToastSummary: 'Generated {matches} matches',
     generateToastBlockLine: '{scheduled}/{fetched} scheduled on {lices} lice',
@@ -3570,10 +3570,10 @@ export const organizer = {
       suggestConfirmDescription:
         'MyClash writes a new programme in the place of this one. Bars that go away: {count}, with their names, colours and times. Matches already on the lice grid do not move.',
       suggestConfirmLabel: 'Replace the programme',
-      generateConfirmTitle: 'Generate schedule?',
+      generateConfirmTitle: 'Place the bouts?',
       generateConfirmDescription:
         'This will assign start times and lices to the matches not started yet, based on the saved programme. The times and lices they have now will be overwritten. Matches started, finished or placed by hand (📌) stay where they are.',
-      generateConfirmLabel: 'Generate',
+      generateConfirmLabel: 'Place the bouts',
       generatedNothing:
         'Nothing landed on the grid. See the status of each block below, fix the flagged ones and try again.',
       diagNoMatches: ' · no matches in this competition — has the draw run?',
@@ -3602,9 +3602,9 @@ export const organizer = {
           '{tournament}: its format cannot be read, so its time was not estimated. Repair it on its Format tab.',
       },
       dayTab: 'Day {n}',
-      noBlocksForDay: 'No blocks for this day. Use Generate schedule or add blocks manually.',
+      noBlocksForDay: 'No blocks for this day. Use "Plan the day" or add blocks by hand.',
       addBlock: '+ Add block',
-      generateDays: 'Generate days',
+      generateDays: 'Days to place',
       saveProgramme: 'Save programme',
       saving: 'Saving…',
       resetSchedule: 'Reset schedule',
@@ -3645,7 +3645,7 @@ export const organizer = {
       redoOf: '↷ Redo: {what}',
       // What Undo and Redo are about (rulings 1860-1863), after "Undo:" and at the start of a sentence.
       change: {
-        generated: 'grid generated',
+        generated: 'bouts placed',
         reset: 'schedule reset',
         programmeSaved: 'programme saved',
         delayed: 'rest of the day moved',
@@ -3704,7 +3704,7 @@ export const organizer = {
         'This bar was moved or deleted at the same moment. The board now shows the programme as it is: check it, then try again if you need to.',
       // The pin of a fight placed by hand (ruling 1852), on its card or on its block.
       pinFree: 'Free {label}',
-      pinTitle: 'Placed by hand: {count}. "Generate Grid" leaves it there. Click to free it.',
+      pinTitle: 'Placed by hand: {count}. "Place the bouts" leaves it there. Click to free it.',
       // A drag, a resize or a "clear" on fights that have all started: nothing was sent.
       startedStay: 'A fight that has started keeps its piste and its time. Nothing was moved.',
       // Who a side of a bracket bout waits for, while nobody is on it.

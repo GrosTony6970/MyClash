@@ -33,6 +33,11 @@ export interface LiceDrift {
 }
 
 const MINUTE_MS = 60_000;
+/**
+ * Past this, bouts are not late or ahead: they were fought on another day than the planned one. A
+ * rehearsal weeks before the Event read "▼ 212904m ahead" on every Lice (UX U47).
+ */
+const OTHER_DAY_MS = 12 * 60 * MINUTE_MS;
 const startOf = (m: DriftMatch) => Date.parse(m.scheduledAt!);
 const lengthOf = (m: DriftMatch) => m.durationMinutes * MINUTE_MS;
 
@@ -94,6 +99,7 @@ export function computeLiceDrift(matches: DriftMatch[], nowMs: number): Map<stri
     const measured = measure(list);
     if (!measured) continue;
     const { basis, delayMs, freeMs } = measured;
+    if (Math.abs(delayMs) > OTHER_DAY_MS) continue;
     const say = (ms: number, pushMs: number, reachesDay: boolean) =>
       out.set(liceId, {
         driftMin: Math.round(ms / MINUTE_MS),

@@ -91,7 +91,7 @@ test.describe('the Undo button names the last change', () => {
     await page.locator('body').press('Control+z');
 
     await expect(page.getByRole('status').filter({ hasText: 'Generated 2 matches' })).toBeVisible();
-    // This server records the save that "Generate Grid" sends first.
+    // This server records the save that "Place the bouts" sends first.
     await expect(undoButton(page, 'programme saved')).toBeEnabled();
     expect(api.presses()).toEqual([]);
   });
