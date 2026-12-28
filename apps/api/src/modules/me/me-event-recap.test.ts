@@ -124,6 +124,18 @@ describe('withRecapReady', () => {
     },
   );
 
+  it('somebody who claims a profile after the Event has the tab one minute later', async () => {
+    const { tables, ask } = world([eventRow({ status: 'completed' })]);
+    const claimed = [tables.persons.rows, tables.global_persons.rows];
+    [tables.persons.rows, tables.global_persons.rows] = [[], []];
+    expect(await ask()).toEqual({ [OPEN]: false });
+    [tables.persons.rows, tables.global_persons.rows] = claimed as [never, never];
+    vi.advanceTimersByTime(60_000 - 1);
+    expect(await ask()).toEqual({ [OPEN]: false });
+    vi.advanceTimersByTime(1);
+    expect(await ask()).toEqual({ [OPEN]: true });
+  });
+
   it('what is kept is of one account', async () => {
     const { db, ask } = world([eventRow({ status: 'completed' })]);
     await ask();
@@ -168,7 +180,12 @@ describe('what it costs GET me/events', () => {
   it('one round of reads for three Events, whatever she did there; then none for a minute, then the running one alone', async () => {
     const { db, tables, ask, askedEvents, costOf } = world(THREE);
     tables.referee_assignments.rows.push(dutyRow('d-spring', 'gp-lea', { event_id: 'e-spring' }));
-    await ask();
+    // A recap is ready at each Event that has ended: only such a part is kept ten minutes.
+    for (const event of THREE.slice(1))
+      tables.workshop_instructors.rows.push(
+        teaches([session(`s-${event.id}`)], workshop(`w-${event.id}`, {}, event)),
+      );
+    expect(await ask()).toEqual({ [OPEN]: true, 'e-spring': true, 'e-summer': true });
     const perTable: Record<string, number> = {};
     for (const table of queriedTables(db.from)) perTable[table] = (perTable[table] ?? 0) + 1;
     // Each read that finds rows asks twice: a paged read ends on an empty page.

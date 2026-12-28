@@ -3,7 +3,14 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { isPublicEvent } from '../../common/auth/event-read-gate';
 import { KeptAnswers } from '../presentation/kept-answers';
 import { SupabaseService } from '../supabase/supabase.service';
-import { partKey, partOf, type PersonRows, type RecapPart, type RecapPerson } from './recap-parts';
+import {
+  isReady,
+  partKey,
+  partOf,
+  type PersonRows,
+  type RecapPart,
+  type RecapPerson,
+} from './recap-parts';
 import { readPeopleOfEvent, readPeopleOfUser } from './recap-people';
 import {
   groupedBy,
@@ -81,10 +88,13 @@ async function readOthers(
  */
 @Injectable()
 export class RecapPartsService {
-  /** By account and Event, in the memory of this process: an ended Event changes only by a correction. */
-  private readonly ofEnded = new KeptAnswers<RecapPart | undefined>(TEN_MINUTES, MOST);
-  /** The tab may show a minute late, so that the list costs its reads once a minute on the day of the Event. */
-  private readonly ofRunning = new KeptAnswers<RecapPart | undefined>(ONE_MINUTE, MOST);
+  /** By account and Event, in the memory of this process: a recap that is there changes only by a correction. */
+  private readonly readyOfEnded = new KeptAnswers<RecapPart | undefined>(TEN_MINUTES, MOST);
+  /**
+   * The tab may show a minute late, so that the list costs its reads once a minute on the day of the Event. After
+   * the Event too when there is no recap: somebody can still claim the profile that refereed there.
+   */
+  private readonly ofAMinute = new KeptAnswers<RecapPart | undefined>(ONE_MINUTE, MOST);
 
   // A value import, not `import type`: Nest needs the runtime class for DI metadata.
   constructor(private readonly supabase: SupabaseService) {}
@@ -120,9 +130,9 @@ export class RecapPartsService {
 
   /**
    * The parts of one account at its Events, by Event id, for the list that every page of the personal space
-   * reads: all that is not kept is read together. A part is kept ten minutes when its Event has ended, else
-   * one. An Event where a Tournament still holds the person back is not in the answer: there is no recap, and
-   * the duties and the Workshops are not read to say so.
+   * reads: all that is not kept is read together. A part is kept ten minutes when its Event has ended and its
+   * recap is ready, else one. An Event where a Tournament still holds the person back is not in the answer:
+   * there is no recap, and the duties and the Workshops are not read to say so.
    */
   async partsOfUser(
     userId: string,
@@ -139,8 +149,10 @@ export class RecapPartsService {
       return read.then((parts) => parts.get(partKey({ eventId, userId })));
     };
     const answers = events.map(async ({ id, ended }) => {
-      const kept = ended ? this.ofEnded : this.ofRunning;
-      return [id, await kept.ask(JSON.stringify([userId, id]), () => readOne(id))] as const;
+      // `ended` too: an Event that ends is read at once, whatever the minute before it holds.
+      const key = JSON.stringify([userId, id, ended]);
+      const ask = () => this.ofAMinute.ask(key, () => readOne(id));
+      return [id, await (ended ? this.readyOfEnded.ask(key, ask, isReady) : ask())] as const;
     });
     const parts = new Map<string, RecapPart>();
     for (const [id, part] of await Promise.all(answers)) if (part) parts.set(id, part);

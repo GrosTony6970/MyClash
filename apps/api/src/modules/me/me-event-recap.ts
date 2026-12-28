@@ -1,11 +1,10 @@
 import { reportDatabaseFault } from '../../common/database-failed';
 import { eventOpenWindow } from '../../common/event-open-window';
+import { isOver } from '../../common/live-status';
 import { logReason } from '../../common/log-reason';
 import { isReady, type RecapPart } from '../recap/recap-parts';
 import type { RecapPartsService } from '../recap/recap-parts.service';
 import type { MyEvent } from './me-events.service';
-
-const ENDED_STATUSES = ['completed', 'archived'];
 
 /**
  * "Is her recap there?" for each listed Event (ruling 1907), for the Recap tab and the banner. Only an Event
@@ -30,7 +29,7 @@ export async function withRecapReady<E extends MyEvent>(
   });
   const asked = begun.map(({ event }) => ({
     id: event.id,
-    ended: ENDED_STATUSES.includes(event.status),
+    ended: isOver(event.status),
   }));
   let read = new Map<string, RecapPart>();
   try {

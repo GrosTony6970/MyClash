@@ -42,6 +42,13 @@ export const GIVEN_UP_REASONS: readonly string[] = ['forfeit', 'black_card'] sat
   ReturnType<typeof forfeitEndReason>
 >;
 
+/** The two columns of a finished bout that say whether it was fought. */
+export type EndedBout = { started_at: string | null; end_reason: string | null };
+
+/** A finished bout was fought, unless it was given up before its Start (ruling 1740). */
+export const wasFought = (bout: EndedBout): boolean =>
+  bout.started_at !== null || !GIVEN_UP_REASONS.includes(bout.end_reason ?? '');
+
 /**
  * Does this bout's ROW say a `match_forfeits` record ended it?
  *

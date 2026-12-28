@@ -7,7 +7,8 @@
  */
 import { isPublicTournamentEmbed } from '../../common/auth/competition-visibility';
 import { eventOpenWindow } from '../../common/event-open-window';
-import { GIVEN_UP_REASONS } from '../matches/forfeit-end-reason';
+import { isOver } from '../../common/live-status';
+import { type EndedBout, wasFought } from '../matches/forfeit-end-reason';
 import { isWorkshopNews } from '../workshops/workshop-visibility';
 
 /** Somebody with an account, at one Event. */
@@ -16,6 +17,11 @@ export interface RecapPerson {
   userId: string;
   /** The claimed `persons` row of the Event; null for a referee or instructor with a profile alone. */
   personId: string | null;
+  /**
+   * The claimed profile. Null means one thing from each reader: `readPeopleOfUser`, the account claimed
+   * none; `readPeopleOfEvent`, none, or one with no duty and no Workshop at this Event, so never read null
+   * there as "has no profile".
+   */
   globalPersonId: string | null;
 }
 
@@ -46,7 +52,7 @@ export type EventRow = EventEmbed & {
 export type TournamentRow = { id: string; status: string; events: EventEmbed | null };
 
 /** A finished bout, as "was it fought?" reads it. */
-export type FoughtRow = { id: string; started_at: string | null; end_reason: string | null };
+export type FoughtRow = EndedBout & { id: string };
 
 export type EntryRow = {
   id: string;
@@ -126,12 +132,7 @@ export interface PersonRows {
 
 /** The entries that make somebody wait for a Tournament, fought or not. A waiting list is not one (1911). */
 const IN_STATUSES = ['registered', 'checked_in'];
-const OVER_EVENT_STATUSES = ['completed', 'archived'];
 const OVER_BOUT_STATUSES = ['completed', 'voided'];
-
-/** A finished bout was fought, unless it was given up before its Start: as `boutsWonIn` counts (ruling 1740). */
-export const wasFought = (bout: Pick<FoughtRow, 'started_at' | 'end_reason'>): boolean =>
-  bout.started_at !== null || !GIVEN_UP_REASONS.includes(bout.end_reason ?? '');
 
 /** The crew of this bout worked: it is finished, and it was fought. */
 export const wasRefereed = (bout: CrewBoutRow): boolean =>
@@ -176,8 +177,8 @@ function publicRows(rows: PersonRows): PersonRows {
   };
 }
 
-function isOver(rows: PersonRows, now: Date): boolean {
-  if (OVER_EVENT_STATUSES.includes(rows.event.status)) return true;
+function partIsOver(rows: PersonRows, now: Date): boolean {
+  if (isOver(rows.event.status)) return true;
   const isDone = (tournament: TournamentRow | null | undefined) =>
     tournament?.status === 'completed';
   const hasEnded = (session: SessionRow, workshop: WorkshopRow | null) =>
@@ -215,7 +216,7 @@ export function partOf(all: PersonRows, now: Date): RecapPart {
       followed: rows.seats.some((seat) => wasFollowed(seat, rows.tickedByHand)),
       taught: rows.taught.some((row) => heldSessions(row).length > 0),
     },
-    over: isOver(rows, now),
+    over: partIsOver(rows, now),
     disqualified:
       rows.entries.some(({ entry }) => entry.status === 'disqualified') ||
       rows.teams.some(({ team, seated }) => seated && team.out_status === 'disqualified'),
