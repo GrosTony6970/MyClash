@@ -1,3 +1,4 @@
+import { slugFromName } from '@myclash/types';
 import {
   BadRequestException,
   ConflictException,
@@ -47,11 +48,7 @@ import {
 } from '../../../common/ruleset-export';
 import type { CreateCustomRulesetDto, UpdateCustomRulesetDto } from './dto/custom-rulesets.dto';
 import { validateMatchFormatDefaults, validatePointsCapTfConfig } from './match-format-defaults';
-import {
-  databaseFailed,
-  isUniqueViolation,
-  reportDatabaseFault,
-} from '../../../common/database-failed';
+import { databaseFailed, isUniqueViolation } from '../../../common/database-failed';
 
 export interface CustomRulesetRow {
   id: string;
@@ -392,16 +389,7 @@ export interface CustomRulesetRowHydrated extends CustomRulesetRow {
 // the FormulaConfigSchema's array shape via a manual length check below.
 const MAX_TIEBREAKERS = 16;
 
-function slugify(value: string): string {
-  return value
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 60);
-}
+const slugify = (name: string) => slugFromName(name, 60);
 
 /**
  * Map authored grammar onto its columns.
@@ -884,30 +872,6 @@ export class CustomRulesetsService {
       if ((count ?? 0) > 0) return true;
     }
     return false;
-  }
-
-  /**
-   * Mark all snapshots matching (code, version) as frozen. Called from
-   * EventsService.createTournament once a tournament insert succeeds.
-   * No-op for unknown (code, version) — system rulesets are never snapshotted.
-   */
-  async freezeVersion(code: string, version: string): Promise<void> {
-    const { data: ruleset, error: rulesetError } = await this.supabase.service
-      .from('custom_rulesets')
-      .select('id')
-      .eq('code', code)
-      .maybeSingle();
-    if (rulesetError) throw databaseFailed('the read of custom_rulesets', rulesetError);
-    if (!ruleset) return;
-    const rulesetId = (ruleset as { id: string }).id;
-    const { error } = await this.supabase.service
-      .from('custom_ruleset_versions')
-      .update({ is_frozen: true })
-      .eq('custom_ruleset_id', rulesetId)
-      .eq('version', version);
-    // The Tournament that uses it is saved by now.
-    if (error)
-      reportDatabaseFault('the write of custom_ruleset_versions', error, 'rulesets/freeze-version');
   }
 
   /** History of published snapshots, most recent first. */

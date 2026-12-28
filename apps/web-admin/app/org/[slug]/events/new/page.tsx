@@ -26,6 +26,7 @@ import {
   type UnsavedPart,
 } from './create-event';
 import { slugTakenMessage } from './slug-taken';
+import { MAX_LOGO_BYTES } from '@/lib/validate-logo-file';
 
 const UNSAVED_WORD: Record<UnsavedPart, string> = {
   details: 'organizer.newEvent.unsaved.details',
@@ -72,7 +73,6 @@ type Action =
   | { type: 'SUBMIT_START' }
   | { type: 'SUBMIT_ERROR'; error: string };
 
-const MAX_LOGO_BYTES = 10 * 1024 * 1024;
 const ALLOWED_LOGO_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
 
 function reducer(state: WizardState, action: Action): WizardState {

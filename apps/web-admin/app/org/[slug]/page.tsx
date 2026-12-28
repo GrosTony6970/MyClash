@@ -14,6 +14,7 @@ import { MenuProfileCard } from './_components/MenuProfileCard';
 import { OwnedClubNotice } from './_components/OwnedClubNotice';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { ReadFailed } from '@/components/ReadFailed';
+import { MAX_LOGO_BYTES } from '@/lib/validate-logo-file';
 
 interface DashboardStats {
   eventsTotal: number;
@@ -150,7 +151,7 @@ export default function OrgDashboardPage() {
 
   async function uploadLogo(file: File) {
     if (!org) return;
-    if (file.size > 10 * 1024 * 1024) {
+    if (file.size > MAX_LOGO_BYTES) {
       setError(t('organizer.events.logoTooLarge'));
       return;
     }
@@ -317,7 +318,7 @@ export default function OrgDashboardPage() {
                 // is Cancel — surfacing the size / type error here
                 // mirrors the previous flow.
                 if (!file) return;
-                if (file.size > 10 * 1024 * 1024) {
+                if (file.size > MAX_LOGO_BYTES) {
                   setError(t('organizer.events.logoTooLarge'));
                   ev.target.value = '';
                   return;

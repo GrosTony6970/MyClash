@@ -1,3 +1,4 @@
+import { slugFromName } from '@myclash/types';
 import {
   BadRequestException,
   ConflictException,
@@ -492,12 +493,7 @@ export class PenaltiesService {
       );
     }
     const def = parsed.data;
-    const slug =
-      def.name
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '-')
-        .replace(/^-|-$/g, '')
-        .slice(0, 40) || 'ruleset';
+    const slug = slugFromName(def.name, 40) || 'ruleset';
     return this.createRuleset(
       {
         ownerOrganizationId: orgId,

@@ -1,3 +1,4 @@
+import { slugFromName } from '@myclash/types';
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { databaseFailed, isUniqueViolation } from '../../common/database-failed';
 import { personEmailMatchesUser } from '../auth/person-email-match';
@@ -83,17 +84,8 @@ interface MintFields {
   is_fighter: true;
 }
 
-/** Slug seed for newly-created global_persons rows (mirrors the helpers in
- *  persons.service.ts / fighters.service.ts). */
-function slugifyName(name: string): string {
-  return name
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 50);
-}
+/** Slug seed for newly-created global_persons rows. */
+const slugifyName = (name: string) => slugFromName(name, 50);
 
 /** Minimal masker for the unique-email error message. */
 function maskEmail(email: string): string {

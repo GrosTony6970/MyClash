@@ -25,8 +25,8 @@ import { apiRequest, failureMessage } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { ReadFailed } from '@/components/ReadFailed';
 import { useEventStatus } from '../_hooks/useEventStatus';
+import { MAX_LOGO_BYTES } from '@/lib/validate-logo-file';
 
-const MAX_LOGO_BYTES = 10 * 1024 * 1024;
 const MAX_HERO_BYTES = 10 * 1024 * 1024;
 const ALLOWED_IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
 

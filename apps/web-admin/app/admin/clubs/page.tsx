@@ -25,6 +25,7 @@ import { apiRequest, failureMessage } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { errorOutcome, PageAlert } from '@/components/PageAlert';
 import { ReadFailed } from '@/components/ReadFailed';
+import { MAX_LOGO_BYTES } from '@/lib/validate-logo-file';
 
 interface ClubRow {
   id: string;
@@ -85,7 +86,6 @@ const emptyCreateState: CreateState = {
   logoUrl: '',
 };
 
-const MAX_LOGO_BYTES = 10 * 1024 * 1024;
 const ALLOWED_LOGO_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
 const LIGHTBOX_PREVIEW_SIZE = 256;
 

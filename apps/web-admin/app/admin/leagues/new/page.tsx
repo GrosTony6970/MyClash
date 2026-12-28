@@ -17,6 +17,7 @@ import {
   useAccountSearch,
   type AccountSearchResult,
 } from '@/hooks/useAccountSearch';
+import { MAX_LOGO_BYTES } from '@/lib/validate-logo-file';
 
 const apiUrl = getPublicApiUrl();
 
@@ -43,7 +44,6 @@ interface TournamentOption {
 }
 
 const ALLOWED_LOGO_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
-const MAX_LOGO_BYTES = 10 * 1024 * 1024;
 
 export default function NewLeaguePage() {
   const { t } = useI18n();

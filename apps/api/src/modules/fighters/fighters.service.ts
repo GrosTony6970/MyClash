@@ -18,6 +18,7 @@ import {
   countsTowardStats,
   LIVE_STATUSES,
   type ImportRowProblem,
+  slugFromName,
 } from '@myclash/types';
 import { isPublicTournamentEmbed } from '../../common/auth/competition-visibility';
 import { firstPubliclyKnown, publiclyKnownProfileIds } from '../../common/auth/hidden-entrants';
@@ -135,15 +136,7 @@ export interface MatchSummary {
   status: string;
 }
 
-function slugify(name: string): string {
-  return name
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 50);
-}
+const slugify = (name: string) => slugFromName(name, 50);
 
 // Fighter profile photos live in their own bucket (not the events
 // `event-assets` bucket) so their 15 MB cap isn't blocked by that

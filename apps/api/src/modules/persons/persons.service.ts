@@ -1,3 +1,4 @@
+import { slugFromName } from '@myclash/types';
 import {
   BadRequestException,
   ConflictException,
@@ -796,13 +797,7 @@ export class PersonsService {
     }
 
     const name = clubName ?? clubAbv ?? '';
-    const slug = name
-      .toLowerCase()
-      .normalize('NFD')
-      .replace(/[̀-ͯ]/g, '')
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '')
-      .slice(0, 50);
+    const slug = slugFromName(name, 50);
 
     const uniqueSlug = `${slug}-${Date.now().toString(36)}`;
 
