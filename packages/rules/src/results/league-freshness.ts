@@ -17,7 +17,7 @@
 export type LeagueFreshnessState =
   /** A finalized season. Its table is frozen ON PURPOSE and cannot go stale. */
   | 'frozen'
-  /** Linked tournaments exist, and none of them has ever been counted. */
+  /** Linked tournaments that can count exist, and none of them ever was counted. */
   | 'never_computed'
   /** Every linked tournament was counted, and none has changed since. */
   | 'fresh'
@@ -28,6 +28,11 @@ export type LeagueFreshnessState =
 export interface LinkedTournamentChange {
   tournamentId: string;
   name: string;
+  /**
+   * Can it give points: a public tournament of a standard event (ruling 178)? A recompute gives
+   * the others nothing, and takes their date off.
+   */
+  canCount: boolean;
   /**
    * `league_tournament_links.computed_at` (0367): when the last recompute that read this
    * tournament began, whatever it found; null when none did.
@@ -56,12 +61,14 @@ export interface LeagueFreshnessReport {
 
 /**
  * A tournament never counted is stale: its points are missing, however old its
- * last match. Else it is when its last match write is strictly AFTER its recompute. Equal timestamps are treated as unchanged: a recompute reads
- * the results it is computing from, so a tie means the same state, and
- * reporting it as stale would leave a badge nobody can ever clear.
+ * last match. So is one that cannot count any more and still has a date: its
+ * points are in the table until the next recompute. Else it is stale when its last
+ * match write is strictly AFTER its recompute. Equal timestamps are treated as
+ * unchanged: a recompute reads the results it is computing from, so a tie means the
+ * same state, and reporting it as stale would leave a badge nobody can ever clear.
  */
-function isStale({ computedAt, lastChangedAt }: LinkedTournamentChange): boolean {
-  if (!computedAt) return true;
+function isStale({ canCount, computedAt, lastChangedAt }: LinkedTournamentChange): boolean {
+  if (!computedAt || !canCount) return true;
   if (!lastChangedAt) return false;
   return Date.parse(lastChangedAt) > Date.parse(computedAt);
 }
@@ -76,7 +83,10 @@ function newestComputedAt(tournaments: readonly LinkedTournamentChange[]): strin
 }
 
 export function computeLeagueFreshness(input: LeagueFreshnessInput): LeagueFreshnessReport {
-  const computedAt = newestComputedAt(input.linkedTournaments);
+  // One that cannot count and has no date gives nothing, and no recompute would change
+  // that: named, it would leave a badge nobody can clear.
+  const linked = input.linkedTournaments.filter((t) => t.canCount || t.computedAt);
+  const computedAt = newestComputedAt(linked);
   // Frozen wins over everything. A finalized season deliberately stops moving
   // as late linked events tick over (`recomputeForEvent` skips it and
   // `recomputeLeagueRankings` refuses it), so "stale" would be a lie: there is
@@ -85,10 +95,10 @@ export function computeLeagueFreshness(input: LeagueFreshnessInput): LeagueFresh
     return { state: 'frozen', computedAt, staleTournamentNames: [] };
   }
 
-  // No linked tournaments means nothing can contribute, so there is nothing to
+  // No linked tournament left means nothing can contribute, so there is nothing to
   // be stale about — an empty league reads fresh rather than never-computed,
   // which would nag an organiser to run a recompute that would do nothing.
-  if (input.linkedTournaments.length === 0) {
+  if (linked.length === 0) {
     return { state: 'fresh', computedAt, staleTournamentNames: [] };
   }
 
@@ -96,7 +106,7 @@ export function computeLeagueFreshness(input: LeagueFreshnessInput): LeagueFresh
     return { state: 'never_computed', computedAt, staleTournamentNames: [] };
   }
 
-  const stale = input.linkedTournaments.filter(isStale);
+  const stale = linked.filter(isStale);
   return {
     state: stale.length > 0 ? 'stale' : 'fresh',
     computedAt,

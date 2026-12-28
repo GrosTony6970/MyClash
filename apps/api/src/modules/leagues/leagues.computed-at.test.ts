@@ -4,7 +4,9 @@
  * The stories. Marie links a Tournament that is still being fought and presses "Recompute": there is
  * nothing to count yet, no row is written, and the badge still said "Never computed". And: a League
  * links the Longsword of Event A and the Rapier of Event B, which finished and was never counted.
- * Event A completes, only the Longsword is counted, and the badge must not say "Up to date".
+ * Event A completes, only the Longsword is counted, and the badge must not say "Up to date". And: the
+ * Longsword is still a draft at the recompute, which gives it nothing (ruling 178). It is published
+ * later, no bout changes, and the badge must name it.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -26,13 +28,26 @@ const link = (tournamentId: string, name: string, computedAt: string | null, lea
   ...{ id: `link-${tournamentId}`, league_id: leagueId, tournament_id: tournamentId },
   ...{ status: 'approved', league_groups: null, computed_at: computedAt },
   leagues: { ...LEAGUE, id: leagueId },
-  tournaments: { id: tournamentId, name, event_id: 'e1', events: { organization_id: 'org-1' } },
+  tournaments: {
+    ...{ id: tournamentId, name, event_id: 'e1', status: 'running' },
+    events: { organization_id: 'org-1', event_kind: 'standard', status: 'published' },
+  },
 });
+
+const EVENT = { organization_id: 'org-1', event_kind: 'standard', status: 'published' };
 
 const tournament = (id: string, eventId: string) => ({
   ...{ id, event_id: eventId, weapon: 'Longsword', status: 'running', entrant_kind: 'individual' },
-  events: { organization_id: 'org-1', event_kind: 'standard', status: 'published' },
+  events: EVENT,
 });
+
+/** What feeds no League: `[what, its own fields, its Event's]`. */
+const FEEDS_NOTHING = [
+  ['a draft Tournament', { status: 'draft' }, {}],
+  ['a Tournament of a draft Event', {}, { status: 'draft' }],
+  ['a Tournament of a test Event', {}, { event_kind: 'test' }],
+  ['a Tournament of a club Event', {}, { event_kind: 'club' }],
+] as const;
 
 /** T1 of Event A (`e1`) and T2 of Event B (`e2`), both linked; their last bouts moved on 30 July. */
 const tables = (links: Array<ReturnType<typeof link>>): Record<string, TableSeed> => ({
@@ -98,14 +113,16 @@ afterEach(() => {
 
 describe('a recompute dates the links it counted, by when it began', () => {
   /** A link that left while the recompute ran is not dated: its results went with it. */
-  const held = (leagueId: string, ...tournamentIds: string[]) => [
-    { computed_at: BEGAN },
+  const write = (computedAt: string | null, leagueId: string, tournamentIds: string[]) => [
+    { computed_at: computedAt },
     [
       ['eq', 'league_id', leagueId],
       ['in', 'tournament_id', tournamentIds],
       ['eq', 'status', 'approved'],
     ],
   ];
+  const held = (leagueId: string, ...tournamentIds: string[]) =>
+    write(BEGAN, leagueId, tournamentIds);
 
   it('the Recompute button: every link, with nothing decided to count', async () => {
     const { service, dates } = world();
@@ -117,6 +134,24 @@ describe('a recompute dates the links it counted, by when it began', () => {
     const { service, dates } = world([...BOTH, link('t1', 'Longsword', null, 'L2')]);
     await service.recomputeForEvent('e1');
     expect(dates()).toEqual([held('L1', 't1'), held('L2', 't1')]);
+  });
+
+  it.each(FEEDS_NOTHING)('takes the date off %s: its points just went', async (_, own, event) => {
+    const hidden = { ...tournament('t1', 'e1'), ...own, events: { ...EVENT, ...event } };
+    const tournaments = { rows: [hidden, tournament('t2', 'e2'), tournament('t3', 'e1')] };
+    const links = [
+      ...[link('t1', 'Longsword', BEGAN), link('t2', 'Rapier', null)],
+      link('t3', 'Sabre', null),
+    ];
+    const byButton = world(links, { tournaments });
+    await byButton.service.recomputeLeagueRankings('L1', 'marie');
+    expect(byButton.dates()).toEqual([held('L1', 't2', 't3'), write(null, 'L1', ['t1'])]);
+
+    // The same when Event A completes, beside another Tournament of it.
+    const byEvent = world(links, { tournaments });
+    vi.setSystemTime(new Date(BEGAN));
+    await byEvent.service.recomputeForEvent('e1');
+    expect(byEvent.dates()).toEqual([held('L1', 't3'), write(null, 'L1', ['t1'])]);
   });
 
   it('dates nothing when the ranking fails: the table does not hold the points yet', async () => {
@@ -173,7 +208,7 @@ describe('the badge', () => {
     });
     // The double answers every column it holds: the select says which are asked for.
     expect(selectsFor(db.from, 'league_tournament_links')).toEqual([
-      'tournament_id, computed_at, tournaments(name)',
+      'tournament_id, computed_at, tournaments(name, status, events(status, event_kind))',
     ]);
     expect(filtersFor(db.from, 'league_tournament_links', 'eq')).toEqual([
       ['league_id', 'L1'],
@@ -186,6 +221,27 @@ describe('the badge', () => {
     const { service } = world([link('t1', 'Longsword', BEGAN), link('t2', 'Rapier', BEGAN)]);
     expect(await service.getFreshness('L1', 'marie')).toEqual({
       ...{ state: 'fresh', computedAt: BEGAN, staleTournamentNames: [] },
+    });
+  });
+
+  it.each(FEEDS_NOTHING)('leaves out %s, and names it once it can count', async (_, own, event) => {
+    const rapier = link('t2', 'Rapier', null);
+    const { tournaments: shown } = rapier;
+    const hidden = {
+      ...rapier,
+      tournaments: { ...shown, ...own, events: { ...shown.events, ...event } },
+    };
+    const before = world([link('t1', 'Longsword', BEGAN), hidden as typeof rapier]);
+    expect(await before.service.getFreshness('L1', 'marie')).toMatchObject({ state: 'fresh' });
+    // Published: no bout changed.
+    const after = world([link('t1', 'Longsword', BEGAN), rapier]);
+    expect(await after.service.getFreshness('L1', 'marie')).toMatchObject({
+      ...{ state: 'stale', staleTournamentNames: ['Rapier'] },
+    });
+    // The only one linked: as with none, there is nothing to recompute.
+    const alone = world([hidden as typeof rapier]);
+    expect(await alone.service.getFreshness('L1', 'marie')).toEqual({
+      ...{ state: 'fresh', computedAt: null, staleTournamentNames: [] },
     });
   });
 

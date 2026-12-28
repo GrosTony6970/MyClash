@@ -7,7 +7,8 @@ const AFTER = '2026-08-02T18:30:00.000Z';
 
 function linked(overrides: Partial<LinkedTournamentChange> = {}): LinkedTournamentChange {
   return {
-    ...{ tournamentId: 't-1', name: 'Longsword', computedAt: COMPUTED, lastChangedAt: BEFORE },
+    ...{ tournamentId: 't-1', name: 'Longsword', canCount: true },
+    ...{ computedAt: COMPUTED, lastChangedAt: BEFORE },
     ...overrides,
   };
 }
@@ -88,6 +89,23 @@ describe('computeLeagueFreshness', () => {
     // Nothing can contribute, so a recompute would do nothing — nagging for one
     // would be noise on every empty league.
     expect(freshness([]).state).toBe('fresh');
+  });
+
+  describe('a tournament that can give nothing: a draft, or a test or club event', () => {
+    const draft = linked({ tournamentId: 't-2', name: 'Rapier', canCount: false });
+
+    it('is left out: no recompute could count it, so the badge could never be cleared', () => {
+      const never = { ...draft, computedAt: null, lastChangedAt: AFTER };
+      expect(freshness([linked(), never]).state).toBe('fresh');
+      // Alone, it reads as no tournament linked at all.
+      expect(freshness([never])).toEqual(freshness([]));
+    });
+
+    it('is named while it has a date: its points are in the table until a recompute', () => {
+      expect(freshness([linked(), draft])).toMatchObject({
+        ...{ state: 'stale', staleTournamentNames: ['Rapier'] },
+      });
+    });
   });
 
   it('treats a tournament with no matches as unchanged', () => {

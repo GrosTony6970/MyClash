@@ -96,6 +96,21 @@ function flattenTournamentEvent(row: Row): Row {
   };
 }
 
+/**
+ * Can this Tournament row, its Event embed kept, give a League points? The one owner: a recompute
+ * scores by it, dates the links by it, and the freshness badge reads it.
+ *
+ * Only STANDARD events contribute to a league — test events are dry runs and club events are
+ * internal activity. Nor does a draft Tournament, or one of a draft Event, until it is published
+ * (ruling 178). A row read without either status counts as hidden.
+ */
+function feedsLeague(tournament: unknown): boolean {
+  const event = (tournament as { events?: Row | null } | null)?.events;
+  return (
+    countsTowardStats(asEventKind(event?.['event_kind'])) && isPublicTournamentEmbed(tournament)
+  );
+}
+
 /** Published and visible: a league the public pages show (ruling 88). */
 export function isPublicLeague(league: Row): boolean {
   return league['public_visibility'] === true && league['status'] === 'published';
@@ -1626,9 +1641,9 @@ export class LeaguesService {
 
     for (const [leagueId, config] of affected) {
       await this.rankLeagueFromResults(leagueId, config);
-      const counted = work.filter((item) => item.leagueId === leagueId);
-      const ids = counted.map((item) => String(item.tournament['id']));
-      await this.markComputed(leagueId, ids, began);
+      const read = work.filter((item) => item.leagueId === leagueId);
+      const tournaments = read.map((item) => item.tournament);
+      await this.markComputed(leagueId, tournaments, began);
     }
 
     return { eventId, recomputedLeagues: [...affected.keys()] };
@@ -1743,7 +1758,7 @@ export class LeaguesService {
 
     const { data: links, error: linksError } = await this.supabase.service
       .from('league_tournament_links')
-      .select('tournament_id, computed_at, tournaments(name)')
+      .select('tournament_id, computed_at, tournaments(name, status, events(status, event_kind))')
       .eq('league_id', leagueId)
       .eq('status', 'approved');
     if (linksError) throw databaseFailed('the read of league_tournament_links', linksError);
@@ -1765,6 +1780,7 @@ export class LeaguesService {
       linkedTournaments.push({
         tournamentId,
         name: String((link['tournaments'] as { name?: string } | null)?.name ?? ''),
+        canCount: feedsLeague(link['tournaments']),
         computedAt: (link['computed_at'] as string | null) ?? null,
         lastChangedAt: (latestMatch as { updated_at?: string } | null)?.updated_at ?? null,
       });
@@ -1925,38 +1941,45 @@ export class LeaguesService {
     const config = await this.scoring.resolveConfig(
       normalizeScoringConfig(league['scoring_config']),
     );
-    const links = await this.approvedLinks(leagueId);
-    for (const link of links) {
+    const tournaments: Row[] = [];
+    for (const link of await this.approvedLinks(leagueId)) {
       const tournament = await this.getTournamentWithEvent(String(link['tournament_id']));
       await this.recomputeLink(leagueId, tournament, linkGroupName(link), config);
+      tournaments.push(tournament);
     }
     const rankings = await this.rankLeagueFromResults(leagueId, config);
-    const ids = links.map((link) => String(link['tournament_id']));
-    await this.markComputed(leagueId, ids, began);
+    await this.markComputed(leagueId, tournaments, began);
     return rankings;
   }
 
   /**
    * Dates the links a recompute counted, for the freshness badge (0367), once the table is ranked
-   * with them: whatever they gave, since a Tournament not decided yet leaves no row to tell by.
+   * with them: whatever they gave, since a Tournament not decided yet leaves no row to tell by. One
+   * that feeds no League lost its points in the recompute, so its date goes: published later, with no
+   * bout changed, it has none, and the badge names it.
    *
-   * The races. `began`, not the end: a bout corrected while the recompute ran may have been read
+   * The races. `tournaments` are the very rows the recompute scored by, so one published meanwhile is
+   * told as it was read. `began`, not the end: a bout corrected while the recompute ran may have been read
    * before the correction, so it counts as changed since. And a link that left meanwhile took its
    * points and its date with it: it is no longer approved, so it gets none here.
    */
-  private async markComputed(
-    leagueId: string,
-    tournamentIds: string[],
-    began: string,
-  ): Promise<void> {
-    if (tournamentIds.length === 0) return;
-    const { error } = await this.supabase.service
-      .from('league_tournament_links')
-      .update({ computed_at: began })
-      .eq('league_id', leagueId)
-      .in('tournament_id', tournamentIds)
-      .eq('status', 'approved');
-    if (error) throw databaseFailed('the write of league_tournament_links', error);
+  private async markComputed(leagueId: string, tournaments: Row[], began: string): Promise<void> {
+    for (const [computedAt, rows] of [
+      [began, tournaments.filter((row) => feedsLeague(row))],
+      [null, tournaments.filter((row) => !feedsLeague(row))],
+    ] as const) {
+      if (rows.length === 0) continue;
+      const { error } = await this.supabase.service
+        .from('league_tournament_links')
+        .update({ computed_at: computedAt })
+        .eq('league_id', leagueId)
+        .in(
+          'tournament_id',
+          rows.map((row) => String(row['id'])),
+        )
+        .eq('status', 'approved');
+      if (error) throw databaseFailed('the write of league_tournament_links', error);
+    }
   }
 
   /**
@@ -2369,16 +2392,12 @@ export class LeaguesService {
     groupName: string | null,
   ): Promise<TournamentContributionInput[]> {
     const tournamentId = String(tournament['id']);
-    // Only STANDARD events contribute to a league — test events are dry runs
-    // and club events are internal activity. Returning no contributions makes
-    // replaceTournamentResults delete any existing rows for this tournament, so
-    // a recompute (incl. the one updateEvent triggers when an event's kind
-    // changes) self-heals in BOTH directions: rows drop when an event becomes
-    // unrated and come back when it becomes standard again.
-    if (!countsTowardStats(asEventKind(tournament['event_kind']))) return [];
-    // Nor does a draft Tournament, or one of a draft Event, until it is published (ruling 178); it
-    // self-heals the same way. A row read without either status counts as hidden.
-    if (!isPublicTournamentEmbed(tournament)) return [];
+    // Returning no contributions makes replaceTournamentResults delete any
+    // existing rows for this tournament, so a recompute (incl. the one
+    // updateEvent triggers when an event's kind changes) self-heals in BOTH
+    // directions: rows drop when an event becomes unrated, or a tournament goes
+    // back to draft, and come back when it is standard and public again.
+    if (!feedsLeague(tournament)) return [];
     // No placement service wired (only in some unit constructions) → nothing to
     // score. Production always injects it.
     if (!this.placement) return [];

@@ -2021,7 +2021,11 @@ describe('LeaguesService placement-driven contributions', () => {
         }
       ).computeTournamentContributions(
         'L1',
-        { ...STANDARD_TOURNAMENT, event_kind: kind },
+        {
+          ...STANDARD_TOURNAMENT,
+          event_kind: kind,
+          events: { ...STANDARD_TOURNAMENT.events, event_kind: kind },
+        },
         null,
         config,
       );
@@ -2584,7 +2588,11 @@ describe('LeaguesService.getFreshness gathering', () => {
       {
         tournament_id: 'T1',
         computed_at: '2026-08-01T12:00:00Z',
-        tournaments: { name: 'Longsword' },
+        tournaments: {
+          name: 'Longsword',
+          status: 'completed',
+          events: { status: 'completed', event_kind: 'standard' },
+        },
       },
     ];
     const links: Record<string, unknown> = {

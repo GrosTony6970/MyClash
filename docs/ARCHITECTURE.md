@@ -3371,14 +3371,19 @@ report rather than a stored flag.
 | State            | Meaning                                                         |
 | ---------------- | --------------------------------------------------------------- |
 | `frozen`         | `finalized_at` is set. The table is frozen on purpose.          |
-| `never_computed` | No linked Tournament has ever been counted.                     |
+| `never_computed` | No linked Tournament that can count ever was counted.           |
 | `fresh`          | Each linked Tournament was counted, and has not changed since.  |
 | `stale`          | A linked Tournament changed since it was counted, or never was. |
 
 `league_tournament_links.computed_at` (0367) is the moment the last recompute that counted that
 Tournament began: one date per link, since an Event that completes counts its own Tournaments
-alone. The League's Recompute dates every approved link, whatever each one gave: a Tournament not
-decided yet writes no result, and was counted all the same. A ranking made again without scoring (a
+alone. The League's Recompute dates every approved link that can count, whatever each one gave: a
+Tournament not decided yet writes no result, and was counted all the same. A Tournament that feeds no
+League (a draft, one of a draft Event, or of a test or club Event: ruling 178, `feedsLeague`) gets
+nothing from a recompute, which takes its date off. The badge leaves it out while it has no date, so a
+League with only such links reads as one with none. Published later, it has no date and can count, so
+the badge names it. Hidden after it was counted, it keeps its date and its points until the next
+recompute, and the badge names it until then. A ranking made again without scoring (a
 group renamed, another link removed) leaves the dates alone, and a link that leaves loses its own
 with its points. The badge names the Tournaments that are behind. The date beside it is the newest
 of the links' dates, the last recompute of any kind.
