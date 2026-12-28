@@ -40,7 +40,10 @@ export const ROW: Record<string, unknown> = {
   winner_registration_id: 'reg-lea',
   end_reason: 'first_to_points',
 };
+/** Fields that the API sends and that the page's type does not name: nothing on the page says them. */
+const ALSO_SENT = { tournamentName: 'Longsword Open', liceName: 'Piste 1', status: 'completed' };
 export const SUMMARY: MatchSummary = {
+  ...ALSO_SENT,
   roundCode: 'LSW-SF1',
   matchLabel: 'SF1',
   eventName: 'Open des Deux Rives',

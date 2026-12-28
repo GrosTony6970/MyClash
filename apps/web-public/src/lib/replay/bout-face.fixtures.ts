@@ -7,10 +7,16 @@ import { boutFaceOf, type BoutPlace } from './bout-face';
 import { bout, LEA, series, THREE_DUELS } from './bouts.fixtures';
 
 export const NAMES = { red: 'Léa Fontaine', blue: 'Marc Petit' };
-const PLACE: BoutPlace = {
+/** As the API sends it: more than a picture reads, and its page hands over the whole of it. */
+const PLACE = {
+  matchLabel: 'SF1',
+  roundCode: 'LSW-SF1',
   roundToken: 'SF',
   phaseType: 'single_elim',
   poolName: '',
+  tournamentName: 'Longsword Open',
+  tournamentSlug: 'longsword-open',
+  liceName: 'Piste 1',
   weapon: 'Longsword',
   eventName: 'Open des Deux Rives',
 };

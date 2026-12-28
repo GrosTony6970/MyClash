@@ -106,8 +106,14 @@ function saidOf(
   return { big: scoreOf(score), sentence: result || unit, detail };
 }
 
-function footOf({ roundToken, bronzeBout, weapon, eventName, ...place }: BoutPlace, { t }: Words) {
-  const round = roundOf({ token: roundToken, bronze: bronzeBout }, t) ?? boutName(place, t);
+/**
+ * The round of the bracket or the Pool, the weapon and the Event. Each field by its name: the caller hands over the
+ * whole summary, and `boutName` puts the Tournament's name before the Pool when it is given one.
+ */
+function footOf(place: BoutPlace, { t }: Words) {
+  const { roundToken, bronzeBout, poolName, phaseType, weapon, eventName } = place;
+  const round =
+    roundOf({ token: roundToken, bronze: bronzeBout }, t) ?? boutName({ poolName, phaseType }, t);
   const where = [round, weapon].filter(Boolean).join(', ');
   return { left: [where, eventName ?? ''].filter(Boolean), right: t('app.name') };
 }

@@ -236,6 +236,7 @@ function boutSummary(id) {
   return {
     roundCode: 'LSW-P1-M03',
     eventName: 'Open de Lyon',
+    tournamentName: 'Longsword Open',
     redName,
     blueName,
     redClub: null,
