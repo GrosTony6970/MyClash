@@ -1649,6 +1649,7 @@ export default function ParticipantsPage() {
                               {activeTab !== 'all' && displayRegs[0] && (
                                 <WithdrawControls
                                   apiUrl={apiUrl}
+                                  tournamentId={displayRegs[0].tournamentId}
                                   registrationId={displayRegs[0].id}
                                   entryStatus={displayRegs[0].entryStatus}
                                   fighterName={formatRosterName({

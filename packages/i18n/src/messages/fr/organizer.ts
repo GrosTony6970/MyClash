@@ -5257,6 +5257,8 @@ export const organizer = {
       undo: 'Annuler le retrait',
       confirmTitle: 'Retirer {name} de {tournament} ?',
       confirmBody: 'Ses combats de poule restants seront déclarés forfaits.',
+      confirmCount: 'Combats de poule déclarés forfaits avec ce retrait : {count}.',
+      confirmNone: 'Il ne lui reste aucun combat de poule à déclarer forfait.',
       confirm: 'Retirer',
       withdrawn: '{name} est retiré(e) de {tournament}.',
       undone:
