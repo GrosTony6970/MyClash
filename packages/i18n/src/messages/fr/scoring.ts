@@ -696,6 +696,7 @@ export const scoring = {
     reasons: {
       injury: 'Blessure',
       voluntary: 'Volontaire',
+      no_show: 'Absent',
       black_card_1: 'Carton noir',
       black_card_2: 'Deuxième carton noir',
       conduct_violation: 'Violence / comportement',

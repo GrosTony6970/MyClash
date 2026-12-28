@@ -96,6 +96,7 @@ export function BoardRowView({
   eventSlug,
   accounts,
   onAssignScorer,
+  onBoutChanged,
   readOnly,
   slug,
   eventId,
@@ -113,6 +114,7 @@ export function BoardRowView({
   eventSlug: string | null;
   accounts: LiveBoardAccount[];
   onAssignScorer: (liceId: string, staffAccountId: string | null) => Promise<string[]>;
+  onBoutChanged: () => void;
   /** The Event is archived: the server refuses the board's two saves. */
   readOnly: boolean;
   slug: string;
@@ -212,6 +214,7 @@ export function BoardRowView({
             eventSlug={eventSlug}
             accounts={accounts}
             onAssignScorer={onAssignScorer}
+            onBoutChanged={onBoutChanged}
             readOnly={readOnly}
             slug={slug}
             eventId={eventId}

@@ -77,9 +77,10 @@ Par défaut, un combat se verrouille 15 minutes après la fin de sa poule ou de 
 
 ## Un combattant ne se présente pas
 
-Il n'y a pas de raison « absent » : enregistrez un forfait **Volontaire**, ou retirez le
-combattant. Regardez d'abord l'accueil : son onglet **Pas arrivés** liste ceux qui n'ont pas été
-pointés. Certaines règles de forfait disqualifient aussi un combattant qui déclare forfait avant
+Dépliez la ligne de la lice dans **En direct** et cliquez sur **Combattant absent**. Dites qui, puis
+choisissez : faire ce combat plus tard (il change de place avec le suivant sur la lice), le perdre par
+forfait (raison **Absent**), ou sortir le combattant du tournoi. Regardez d'abord l'accueil : son
+onglet **Pas arrivés** liste ceux qui n'ont pas été pointés. Certaines règles de forfait disqualifient aussi un combattant qui déclare forfait avant
 son premier combat.
 
 ## Un arbitre manque

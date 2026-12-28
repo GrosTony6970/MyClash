@@ -50,6 +50,8 @@ import { useForfeitAsks } from './useForfeitAsks';
 import { forfeitQuestion } from '@myclash/types/forfeit-rules';
 import { FORFEIT_REASON_LABEL_KEY as REASON_LABEL_KEY } from '@/lib/forfeit-reason-label';
 import { forfeitingSide, type BoutSideColumns } from './forfeiting-side';
+import { forfeitConfirm } from './forfeit-confirm';
+import { FighterNotHere } from '@/components/FighterNotHere';
 
 /**
  * The one live forfeit-or-override on a match (`match_forfeits` allows no second), or, with none,
@@ -262,8 +264,10 @@ export default function MatchDetailPage() {
   const [voidReason, setVoidReason] = useState('');
   const [voidSaving, setVoidSaving] = useState(false);
   const [voidError, setVoidError] = useState<string | null>(null);
-  const [forfeitReason, setForfeitReason] = useState<string>('injury');
-  const [forfeitSide, setForfeitSide] = useState<'red' | 'blue'>('red');
+  // Nothing is chosen in advance (UX U1): with red and "injury" preset, one press of an interrupted
+  // organiser forfeited the wrong Fighter.
+  const [forfeitReason, setForfeitReason] = useState<string>('');
+  const [forfeitSide, setForfeitSide] = useState<'red' | 'blue' | null>(null);
   const [forfeitCanContinue, setForfeitCanContinue] = useState(true);
   const [forfeitSaving, setForfeitSaving] = useState(false);
   // Two scores, not one: an override states the whole result. Kept as strings
@@ -305,22 +309,23 @@ export default function MatchDetailPage() {
   // The API hands the bout's row as the database holds it: `locked_at`.
   const lockedAt = match?.locked_at;
   const overrideLosingScore =
-    overrideLosingScoreEdit ?? String(forfeitSide === 'red' ? currentRedScore : currentBlueScore);
+    overrideLosingScoreEdit ?? String(forfeitSide === 'blue' ? currentBlueScore : currentRedScore);
   const overrideWinningScore =
-    overrideWinningScoreEdit ?? String(forfeitSide === 'red' ? currentBlueScore : currentRedScore);
+    overrideWinningScoreEdit ?? String(forfeitSide === 'blue' ? currentRedScore : currentBlueScore);
   const [activeForfeit, setActiveForfeit] = useState<ActiveForfeit | null>(null);
   const [voidingForfeit, setVoidingForfeit] = useState(false);
   // A finished bout takes an override, never a forfeit: the API refuses a forfeit
   // reason there ("Match is already closed"). Derived in render, not by an effect.
   const boutEnded = match?.status === 'completed';
-  const reason =
-    boutEnded && !isOverrideReason(forfeitReason) ? OVERRIDE_REASONS[0] : forfeitReason;
-  const isOverride = isOverrideReason(reason);
+  const reason = boutEnded && !isOverrideReason(forfeitReason) ? '' : forfeitReason;
+  // A finished bout takes nothing else, so its panel is an override's before a reason is chosen.
+  const isOverride = boutEnded || isOverrideReason(reason);
   const forfeitAsks = useForfeitAsks(apiUrl, summary?.tournamentId);
-  const side = match ? forfeitingSide(match, forfeitSide) : null;
+  const side = match && forfeitSide ? forfeitingSide(match, forfeitSide) : null;
+  const isTeamBout = match !== null && forfeitingSide(match, 'red')?.kind === 'team';
   // A team has no Fighter status: its forfeit asks nothing (call 4).
   const asksCanContinue =
-    side?.kind !== 'team' && forfeitQuestion(reason, forfeitAsks, summary?.phaseType).ask;
+    !isTeamBout && forfeitQuestion(reason, forfeitAsks, summary?.phaseType).ask;
   // Derived in render, not in an effect: what a void does is a pure function of
   // the record the API just returned.
   const replacedRecord = activeForfeit?.replaced_at != null;
@@ -492,10 +497,22 @@ export default function MatchDetailPage() {
 
   async function handleForfeit() {
     if (!match) return;
-    if (!side) {
+    if (!side || !forfeitSide) {
       toast.error(t('admin.common.missingRegistrationId'));
       return;
     }
+    const name = (corner: 'red' | 'blue') =>
+      summary?.[`${corner}Name`] || t(`organizer.matchDetail.${corner}`);
+    const question = forfeitConfirm(t, {
+      name: name(forfeitSide),
+      opponent: name(forfeitSide === 'red' ? 'blue' : 'red'),
+      bout: summary?.roundCode ?? '',
+      reason: t(REASON_LABEL_KEY[reason] as never),
+      override: isOverride ? [overrideLosingScore, overrideWinningScore] : null,
+      goesOn: isTeamBout ? 'team' : asksCanContinue ? forfeitCanContinue : null,
+      pool: summary?.phaseType === 'pool',
+    });
+    if (!(await confirm(question))) return;
     setForfeitSaving(true);
     const r = await apiRequest(apiUrl, `/api/v1/matches/${matchId}/forfeit`, {
       method: 'POST',
@@ -772,10 +789,14 @@ export default function MatchDetailPage() {
           </h2>
           <div className="grid gap-3 md:grid-cols-4">
             <select
-              value={forfeitSide}
+              value={forfeitSide ?? ''}
+              aria-label={t('organizer.matchDetail.forfeitWho')}
               onChange={(event) => setForfeitSide(event.target.value as 'red' | 'blue')}
               className="rounded-lg border border-danger/30 bg-surface px-3 py-2 text-sm"
             >
+              <option value="" disabled>
+                {t('organizer.matchDetail.forfeitWho')}
+              </option>
               <option value="red">{summary?.redName || t('organizer.matchDetail.red')}</option>
               <option value="blue">{summary?.blueName || t('organizer.matchDetail.blue')}</option>
             </select>
@@ -783,13 +804,17 @@ export default function MatchDetailPage() {
                 a reason added there appears here without a second edit. */}
             <select
               value={reason}
+              aria-label={t('organizer.matchDetail.forfeitWhy')}
               onChange={(event) => setForfeitReason(event.target.value)}
               className="rounded-lg border border-danger/30 bg-surface px-3 py-2 text-sm"
             >
+              <option value="" disabled>
+                {t('organizer.matchDetail.forfeitWhy')}
+              </option>
               {!boutEnded && (
                 <optgroup
                   label={t(
-                    side?.kind === 'team'
+                    isTeamBout
                       ? 'organizer.bracketPage.forfeitReasonGroupTeam'
                       : 'organizer.bracketPage.forfeitReasonGroup',
                   )}
@@ -847,7 +872,7 @@ export default function MatchDetailPage() {
             <button
               type="button"
               onClick={() => void handleForfeit()}
-              disabled={forfeitSaving || isReadOnly}
+              disabled={forfeitSaving || isReadOnly || !forfeitSide || !reason}
               title={isReadOnly ? t('organizer.deletionRequest.archivedReadOnly') : undefined}
               className="rounded-lg bg-danger px-4 py-2 text-sm font-semibold text-danger-foreground disabled:opacity-50"
             >
@@ -860,6 +885,17 @@ export default function MatchDetailPage() {
           </div>
           {isOverride && (
             <p className="mt-3 text-xs text-muted">{t('organizer.bracketPage.overrideHint')}</p>
+          )}
+          {match.status === 'scheduled' && (
+            <div className="mt-3">
+              <FighterNotHere
+                matchId={matchId}
+                eventId={eventId}
+                next={null}
+                readOnly={isReadOnly}
+                onDone={reread}
+              />
+            </div>
           )}
         </section>
       )}

@@ -754,6 +754,7 @@ export const scoring = {
     reasons: {
       injury: 'Injury',
       voluntary: 'Voluntary',
+      no_show: 'Did not come',
       black_card_1: 'Black card',
       black_card_2: 'Second black card',
       conduct_violation: 'Conduct violation',

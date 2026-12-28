@@ -33,7 +33,8 @@ const RUNNING_EVENT = { '/api/v1/events/ev1': { id: 'ev1', name: 'Open 2025', st
 const reasonsOffered = () =>
   [...document.querySelectorAll('select option')]
     .map((option) => (option as HTMLOptionElement).value)
-    .filter((value) => value !== 'red' && value !== 'blue');
+    // Not the sides, nor the "Who?" and "Why?" that stand before a choice.
+    .filter((value) => !['red', 'blue', ''].includes(value));
 
 let page: OpenedPage;
 afterEach(() => page.unmount());

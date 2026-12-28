@@ -1689,7 +1689,7 @@ export const admin = {
       help: 'Ce que fait un forfait dans les tournois qui suivent ces règles.',
       reason: {
         injury: 'Blessure',
-        voluntary: 'Abandon volontaire',
+        voluntary: 'Abandon volontaire, ou absent',
         conduct_violation: 'Faute de comportement',
       },
       outcome: 'Le combat compte comme',

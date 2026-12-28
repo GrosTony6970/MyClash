@@ -12414,6 +12414,7 @@ export interface components {
       reason:
         | 'injury'
         | 'voluntary'
+        | 'no_show'
         | 'black_card_1'
         | 'black_card_2'
         | 'conduct_violation'

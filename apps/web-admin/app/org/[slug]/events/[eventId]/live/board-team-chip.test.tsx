@@ -48,6 +48,7 @@ const surfaces: Record<string, (row: ReturnType<typeof mkRow>) => ReactElement> 
       eventSlug="open"
       accounts={[]}
       onAssignScorer={async () => []}
+      onBoutChanged={() => undefined}
       readOnly={false}
       slug="club"
       eventId="ev1"

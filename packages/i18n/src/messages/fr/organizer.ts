@@ -4036,7 +4036,44 @@ export const organizer = {
       printColSlots: 'Places',
     },
   },
+  notHere: {
+    button: 'Combattant absent',
+    title: 'Combattant absent · {bout}',
+    who: "Qui n'est pas là ?",
+    what: 'Que voulez-vous faire ?',
+    record: 'Enregistrer',
+    choice: {
+      later: 'Faire ce combat plus tard',
+      forfeit: 'Déclarer forfait pour ce combat',
+      out: 'Sortir ce combattant du tournoi',
+    },
+    help: {
+      later: 'Il change de place avec le combat suivant sur cette lice.',
+      forfeit:
+        'Raison : absent. Ses autres combats restent, sauf si les règles de forfait en décident autrement.',
+      out: 'Ce combat est perdu par forfait, et ses autres combats de poule aussi.',
+    },
+    done: {
+      later: 'Le combat a changé de place avec le suivant.',
+      forfeit: '{name} est forfait pour ce combat : absent.',
+      out: '{name} est sorti du tournoi.',
+    },
+    notMoved: "Le combat n'a pas pu être déplacé.",
+    stillIn:
+      'Le combat est perdu par forfait, mais ce combattant est encore dans le tournoi. Retirez-le depuis la page Participants.',
+  },
   matchDetail: {
+    forfeitWho: 'Qui ?',
+    forfeitWhy: 'Pourquoi ?',
+    forfeitQuestion: '{name} déclare forfait pour {bout} ?',
+    forfeitQuestionReason: 'Raison : {reason}.',
+    forfeitGoesOn: '{name} continue : les autres combats restent.',
+    forfeitByRules: 'Les règles de forfait de ce tournoi décident si {name} continue.',
+    forfeitLeaves: '{name} quitte le tournoi.',
+    forfeitLeavesPool:
+      '{name} quitte le tournoi : ses autres combats de poule sont aussi perdus par forfait.',
+    overrideQuestion: 'Enregistrer la victoire de {opponent} dans {bout} ?',
+    overrideQuestionBody: '{opponent} {won} – {lost} {name}. Raison : {reason}.',
     breadcrumbEvent: 'Événement',
     breadcrumbMatch: 'Match',
     crumbPools: 'Poules · {tournament}',
@@ -4380,6 +4417,7 @@ export const organizer = {
     forfeitRedTeam: "Forfait de l'équipe 1",
     forfeitBlueTeam: "Forfait de l'équipe 2",
     forfeitReasonVoluntary: 'Volontaire',
+    forfeitReasonNoShow: 'Absent',
     forfeitReasonInjury: 'Blessure',
     forfeitReasonBlackCard1: 'Carton noir (simple)',
     forfeitReasonBlackCard2: 'Carton noir (double)',

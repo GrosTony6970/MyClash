@@ -33,6 +33,12 @@ describe('"can the Fighter continue?" on the pad (ruling 76)', () => {
     }
   });
 
+  it('is asked of a no-show when the voluntary rule asks', () => {
+    const asks = { injury: false, voluntary: true, conduct_violation: false };
+    expect(forfeitQuestion('no_show', asks, 'pool').ask).toBe(true);
+    expect(forfeitQuestion('no_show', { ...asks, voluntary: false }, 'pool').ask).toBe(false);
+  });
+
   it('is never asked on a bracket bout, nor for a black card', () => {
     const all = { injury: true, voluntary: true, conduct_violation: true };
     expect(forfeitQuestion('injury', all, 'single_elim').ask).toBe(false);

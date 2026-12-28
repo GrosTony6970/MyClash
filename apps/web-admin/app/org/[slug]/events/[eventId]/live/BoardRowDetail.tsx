@@ -1,6 +1,7 @@
 'use client';
 import { asColorToken, statusLabel, tintBgClassFor, tintTextClassFor } from '@myclash/ui';
 import { useI18n } from '@myclash/next-i18n/client';
+import { FighterNotHere } from '@/components/FighterNotHere';
 import { BoardRowActions } from './BoardRowActions';
 import { BoardRowScorer } from './BoardRowScorer';
 import { BoardRowTimeline } from './BoardRowTimeline';
@@ -25,52 +26,22 @@ interface DetailProps {
   eventSlug: string | null;
   accounts: LiveBoardAccount[];
   onAssignScorer: (liceId: string, staffAccountId: string | null) => Promise<string[]>;
+  /** The bout changed under the board: read it again now, not at the next poll. */
+  onBoutChanged: () => void;
   readOnly: boolean;
   slug: string;
   eventId: string;
   t: T;
 }
 
-export function BoardRowDetail({
-  row,
-  nowMs,
-  serverNowMs,
-  eventSlug,
-  accounts,
-  onAssignScorer,
-  readOnly,
-  slug,
-  eventId,
-  t,
-}: DetailProps) {
+export function BoardRowDetail(props: DetailProps) {
+  const { row, nowMs, t } = props;
   const cm = row.currentMatch;
   return (
     <div className="mt-2 grid gap-4 rounded-md border border-border bg-surface p-3 text-sm md:grid-cols-3">
       <BoutSection row={row} nowMs={nowMs} t={t} />
       <RefereeSection row={row} t={t} />
-      <section className="flex flex-col gap-2">
-        <h3 className="text-xs uppercase text-muted">{t('organizer.live.detail.scorer')}</h3>
-        <BoardRowScorer row={row} serverNowMs={serverNowMs} t={t} />
-        <fieldset disabled={readOnly} className="contents">
-          <BoardScorerPicker
-            liceId={row.lice.id}
-            currentAccountId={row.scorer?.accountId ?? null}
-            accounts={accounts}
-            onAssign={onAssignScorer}
-            t={t}
-          />
-        </fieldset>
-        {cm && (
-          <BoardRowActions
-            matchId={cm.id}
-            liceName={row.lice.name}
-            eventSlug={eventSlug}
-            slug={slug}
-            eventId={eventId}
-            t={t}
-          />
-        )}
-      </section>
+      <ScorerSection {...props} />
       {cm && (
         <section className="flex flex-col gap-1 md:col-span-3">
           <h3 className="text-xs uppercase text-muted">{t('organizer.live.detail.timeline')}</h3>
@@ -78,6 +49,48 @@ export function BoardRowDetail({
         </section>
       )}
     </div>
+  );
+}
+
+/** Who scores the piste, and what an organiser can do about its bout. */
+function ScorerSection(props: DetailProps) {
+  const { row, serverNowMs, eventSlug, accounts, readOnly, slug, eventId, t } = props;
+  const cm = row.currentMatch;
+  return (
+    <section className="flex flex-col gap-2">
+      <h3 className="text-xs uppercase text-muted">{t('organizer.live.detail.scorer')}</h3>
+      <BoardRowScorer row={row} serverNowMs={serverNowMs} t={t} />
+      <fieldset disabled={readOnly} className="contents">
+        <BoardScorerPicker
+          liceId={row.lice.id}
+          currentAccountId={row.scorer?.accountId ?? null}
+          accounts={accounts}
+          onAssign={props.onAssignScorer}
+          t={t}
+        />
+      </fieldset>
+      {cm && (
+        <BoardRowActions
+          matchId={cm.id}
+          liceName={row.lice.name}
+          eventSlug={eventSlug}
+          slug={slug}
+          eventId={eventId}
+          t={t}
+        />
+      )}
+      {cm?.status === 'scheduled' && (
+        <FighterNotHere
+          // The window is this bout's: another bout on the piste closes it.
+          key={cm.id}
+          matchId={cm.id}
+          eventId={eventId}
+          next={row.queue[0] ?? null}
+          readOnly={readOnly}
+          onDone={props.onBoutChanged}
+        />
+      )}
+    </section>
   );
 }
 

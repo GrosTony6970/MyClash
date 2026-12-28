@@ -69,9 +69,11 @@ By default a bout locks 15 minutes after its pool or its bracket is complete. **
 
 ## A fighter does not show up
 
-There is no "no-show" reason: record a forfeit with **Voluntary**, or withdraw the fighter. Check
-the welcome desk first: its **Not arrived** tab lists who has not been checked in. Some forfeit
-rules also disqualify a fighter who forfeits before their first bout.
+Open the piste's row in **Live** and press **Fighter not here**. Say who, then choose: fight this
+bout later (it changes places with the next one on the piste), forfeit this bout (**Did not come**),
+or take the fighter out of the tournament. Check the welcome desk first: its **Not arrived** tab
+lists who has not been checked in. Some forfeit rules also disqualify a fighter who forfeits before
+their first bout.
 
 ## A referee is missing
 

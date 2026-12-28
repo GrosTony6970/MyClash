@@ -156,6 +156,7 @@ export function LiveBoard({ slug, eventId }: { slug: string; eventId: string }) 
                   eventSlug={eventSlug}
                   accounts={accounts}
                   onAssignScorer={setLiceScorer}
+                  onBoutChanged={() => void refetch()}
                   readOnly={isReadOnly}
                   slug={slug}
                   eventId={eventId}

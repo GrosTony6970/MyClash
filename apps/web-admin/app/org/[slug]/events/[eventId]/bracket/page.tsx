@@ -342,7 +342,7 @@ export default function BracketPage() {
   // Posts to /matches/:id/forfeit so the operator doesn't have to leave
   // the bracket page for the common "Red couldn't make it" case.
   type ForfeitReason =
-    'voluntary' | 'injury' | 'black_card_1' | 'black_card_2' | 'conduct_violation';
+    'voluntary' | 'no_show' | 'injury' | 'black_card_1' | 'black_card_2' | 'conduct_violation';
   // Forfeit draft — lives inside the ✎ edit modal (no separate forfeit modal).
   const [forfeitSide, setForfeitSide] = useState<'red' | 'blue' | null>(null);
   const [forfeitReason, setForfeitReason] = useState<ForfeitReason>('voluntary');
@@ -1985,6 +1985,7 @@ export default function BracketPage() {
                   <option value="voluntary">
                     {t('organizer.bracketPage.forfeitReasonVoluntary')}
                   </option>
+                  <option value="no_show">{t('organizer.bracketPage.forfeitReasonNoShow')}</option>
                   <option value="injury">{t('organizer.bracketPage.forfeitReasonInjury')}</option>
                   <option value="black_card_1">
                     {t('organizer.bracketPage.forfeitReasonBlackCard1')}

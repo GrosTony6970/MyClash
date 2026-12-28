@@ -1690,7 +1690,7 @@ export const admin = {
       help: 'What a forfeit does in the tournaments that use these rules.',
       reason: {
         injury: 'Injury',
-        voluntary: 'Voluntary withdrawal',
+        voluntary: 'Voluntary withdrawal, or did not come',
         conduct_violation: 'Conduct violation',
       },
       outcome: 'The bout counts as',
