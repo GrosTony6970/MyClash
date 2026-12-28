@@ -542,8 +542,8 @@ importers:
         specifier: ^5.3.1
         version: 5.3.1
       '@fontsource/cormorant-garamond':
-        specifier: ^5.3.1
-        version: 5.3.1
+        specifier: ^6.0.0
+        version: 6.0.0
       astro:
         specifier: ~7.5.3
         version: 7.5.3(@types/node@26.6.12)(@typescript-eslint/types@8.77.0)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1)
@@ -1729,8 +1729,8 @@ packages:
   '@fontsource/cinzel@5.3.1':
     resolution: {integrity: sha512-ufbWVewK5gDCQ2PFu4JX2jQ6IQxXyyLfcLBTHew8DXnF20/sXwewVK/mE1awA4/c03zKSJk5L/YxwEwcBRXmzg==}
 
-  '@fontsource/cormorant-garamond@5.3.1':
-    resolution: {integrity: sha512-p4s1hwOL1LRi3yttsa53gytDm1PwcBI7ImJ5K/IRtLOxajZCCaQKLsNPE6VBs4e2YL3WkB6vEMon5ocHqPeO6w==}
+  '@fontsource/cormorant-garamond@6.0.0':
+    resolution: {integrity: sha512-QP43gztMWdw9m3bNlbarp7CtWWlxvouDrgbllJzhAJcdYcOPLmouwfDQqMuB9barHXmXBXWvXedTz1dKzoviqQ==}
 
   '@google/design.md@0.5.0':
     resolution: {integrity: sha512-h3cDO8dwNDVOV77lS9yV2MdQZhih42wR/u6w++ZztVuiSlRpFQUKdwamSbIfT2OldoimO+IyMxVKcDeEba5K0g==}
@@ -8292,7 +8292,7 @@ snapshots:
 
   '@fontsource/cinzel@5.3.1': {}
 
-  '@fontsource/cormorant-garamond@5.3.1': {}
+  '@fontsource/cormorant-garamond@6.0.0': {}
 
   '@google/design.md@0.5.0(supports-color@10.2.2)':
     dependencies:
