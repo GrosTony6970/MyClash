@@ -84,8 +84,8 @@ export function MatchEventFeed({
     [placed, penalties, protests, redName, blueName, match.redSideId, match.blueSideId, config, t],
   );
 
-  // The same rows read as momentum. No pause markers: they need the clock
-  // endpoint, which this page does not fetch (and which is not yet @Public).
+  // The same rows read as momentum. No pause markers: they need the clock's
+  // route, which is public (`GET matches/:id/clock`), but this page does not read it.
   const rows = useMemo(
     () => ({
       ...match,

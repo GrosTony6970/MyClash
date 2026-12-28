@@ -10,8 +10,8 @@
  * starts after the last :05 of the window tells nobody. The queue keeps a sent notice for a day under the Event
  * and the account, so the later runs send nothing twice. A notice that failed is sent again by the next run, and
  * an Event whose addresses cannot be read waits for it whole: a notice queued with no address would count as
- * sent. Who is told is decided here, as it is queued: a notice dropped as it is sent would hold its id for that
- * day.
+ * sent. Who has a recap, and was not disqualified, is decided here, as it is queued. The person's switches are read
+ * as it is sent: a notice dropped then, because "Your recap" is off, holds its id for that day.
  *
  * Queue name: "recap-ready"
  * Job: "sweep", hourly at :05 UTC. A failed run fails its job, so Sentry hears of it; the queue is on the

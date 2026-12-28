@@ -28,6 +28,32 @@ Ouvrez l'adresse de l'événement sur votre téléphone. Les tournois, les poule
 combats en direct et les résultats y sont, sans compte. Pendant l'événement, **En direct** montre
 ce qui se dispute sur chaque lice.
 
+## Revoir un combat et le partager
+
+Ouvrez la page d'un combat terminé : touchez-le dans sa poule, dans le tableau ou dans un planning.
+Tout le monde peut le faire, sans compte.
+
+- **Lecture**, sous la courbe du score, rejoue le combat. Le score revient à son départ et avance
+  touche par touche, en 15 secondes au plus. Un combat en plusieurs manches ou en plusieurs duels
+  les rejoue tous, l'un après l'autre.
+- **Pause** l'arrête. Toucher la courbe, ou une touche de la liste, l'arrête à cet endroit.
+  **Lecture** reprend ensuite de là.
+- **Revenir au résultat** est là tant que le combat est arrêté en cours de route. Il remet le score
+  final.
+- **Partager l’image** ouvre la fenêtre de partage du téléphone avec une image du combat. Si votre
+  navigateur ne sait pas partager une image, le bouton est **Enregistrer l’image**.
+
+L'image porte les deux noms, avec en tête la personne qui a gagné, le tour et l'événement. Quand le
+score a une histoire, l'image la raconte : « Remontée de 1–5 à 7–6 », « Victoire sur la dernière
+touche », « 4 changements de leader » ou « En tête dès la première touche ». Sinon, elle montre le
+score. Elle ne parle jamais d'un carton ni d'un forfait.
+
+Certains combats n'ont pas de **Lecture** : un combat abandonné, ou terminé par un carton noir ; un
+combat de moins de deux touches ou cartons ; et un combat dont les touches ne donnent pas le score
+final, par exemple quand l'organisateur a corrigé le résultat à la main. Il n'y a pas d'image d'un
+combat que personne n'a disputé, que les deux combattants ont perdu à cause des doubles, ou qui s'est
+fini à 0–0 sur un abandon.
+
 ## Votre planning
 
 Sur la page de l'événement, sous **Vous participez à cet événement ?**, touchez **Trouver mon

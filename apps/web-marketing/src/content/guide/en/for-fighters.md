@@ -27,6 +27,30 @@ Open the event's address on your phone. The tournaments, the pools, the schedule
 and the results are there, with no account. While the event runs, **Live now** shows what is
 being fought on each piste.
 
+## Play a bout again, and share it
+
+Open the page of a finished bout: tap it in its pool, in the bracket or in a schedule. Anyone can
+do it, with no account.
+
+- **Play**, under the line that shows how the bout went, plays it again. The score goes back to its
+  start and moves hit by hit, in 15 seconds at most. A bout of several rounds or duels plays them
+  all, one after the other.
+- **Pause** stops it. A tap on the line, or on a hit of the list, stops it on that hit. **Play** then
+  goes on from there.
+- **Back to the result** is there while the bout stands still in the middle. It brings the final
+  score back.
+- **Share the picture** opens your phone's own window with a picture of the bout. If your browser
+  cannot share a picture, the button is **Save the picture**.
+
+The picture has both names, the winner first, the round and the event. When the score has a story,
+the picture tells it: "From 1–5 down to 7–6", "Won on the last hit", "The lead changed 4 times" or
+"Ahead from the first hit". If not, it shows the score. It never speaks of a card or of a forfeit.
+
+Some bouts have no **Play**: one that somebody gave up, or that a black card ended; one with fewer
+than two hits or cards; and one whose hits do not add up to the final score, for example when the
+organiser corrected the result by hand. There is no picture of a bout that nobody fought, that both
+fighters lost on doubles, or that ended at 0–0 because somebody gave up.
+
 ## Your schedule
 
 On the event page, under **Taking part in this event?**, tap **Find my name**, then your name. Under

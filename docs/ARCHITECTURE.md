@@ -61,6 +61,7 @@ ugly, but cheaper than renumbering. Append new sections at the end instead.
 - [28. MCP connector](#28-mcp-connector)
 - [29. The presentation on the big screen](#29-the-presentation-on-the-big-screen)
 - [30. The recap of an Event](#30-the-recap-of-an-event)
+- [31. A finished Match, played again and shared](#31-a-finished-match-played-again-and-shared)
 
 ---
 
@@ -331,6 +332,10 @@ and the VS stay the same elements from step to step (`PresentationStage`), so th
 `motion-present-travel`. No movement is longer than 420 ms and a step has settled within 1.2 s: the delays are in
 `packages/ui/src/presentation/timing.ts`, and `packages/ui/src/motion/lengths.test.ts` holds them equal to
 `motion.css`. `tests/a11y/tv-presentation*.spec.ts` hold the behaviour.
+
+**The replay of a finished Match (§31) is a seventh moment, and takes no exception**: a press that plays. The score goes back to
+its start and climbs, or falls in a Match that counts down, one step for each hit, through the same `ScoreNumeral`. Each start, each jump and each Round is a new
+count, drawn still. Nothing plays without the press.
 
 **The gate** is `pnpm quality:css-vars` (`scripts/lib/motion-rules.mjs`): a class with no keyframe, a class
 or a keyframe that nothing plays, a pulse with no guard, a movement outside the media query, and an app
@@ -11016,7 +11021,7 @@ the places and the best win.
   put by hand can give the win to the lower score. A best-of shows the rounds won, and a series the duels won
   (ruling 1931); such a Match has no line.
 - **The line of the score** is `buildBoutFlow`'s. The server sends the Exchanges already priced, with the reader always red. The page draws the
-  line only when it ends on the printed score.
+  line only when it ends on the printed score. A corrected hit has the place and the clock of the first one (§31.1).
 - **A run of wins** takes no notice of a Match that somebody gave up: it adds nothing, and does not break the run. **The fastest hit** is
   said up to ten seconds, and only of a Match whose Exchanges hold different clock times. A Match of several rounds or duels says
   none, because its clock starts again at each. In the others the hits after the clock went back (a Reset, extra time) are left out.
@@ -11125,6 +11130,127 @@ The words of the cards are a namespace of their own, `recap`. It is in the full 
 and makes a translator of them for the cards alone, so there is no second `I18nProvider`. Every page carries four texts more: the
 tab, the two sentences of the banner, and the switch. The budget did not move. `absent`, in `scripts/check-bundle-budgets.mjs`, turns
 `pnpm perf:bundle` red when a sentence of the cards is in what every page loads.
+
+---
+
+## 31. A finished Match, played again and shared
+
+On the public page of a finished Match, one press plays it again, hit after hit, in 15 seconds at most. One more press sends
+a picture that tells it. Rulings 1950 to 1981; design: `docs/superpowers/archive/specs/2026-12-28-bout-replay-design.md`. Code: in
+`apps/web-public`, the folders `src/lib/replay` and `src/lib/picture`, and the page's own files in
+`app/e/[eventSlug]/match/[matchId]`; `corrected-hits.ts` and `was-fought.ts` of `@myclash/types`; the line's builder,
+`packages/ui/src/utils/bout-flow.ts`.
+
+**Nothing is stored.** There is no table, no column and no route for it. Each number is read from the rows that the page already
+has, through `buildBoutFlow`. The server does not learn that somebody played a Match again, nor that a picture was sent.
+
+### 31.1 A corrected hit in its place
+
+A correction voids the old row and writes a new one, with the last sequence, the time of the correction and no clock. So the line and
+the list showed a corrected hit last, and one such row took the clock off the whole line. `inTheirPlace`
+(`@myclash/types/corrected-hits`, ruling 1970) gives it the order, the time and the clock of the first row of its chain. A missing link
+ends the chain at the furthest row found, and a circle ends it too. The voided rows must be in the list: they are the links.
+
+- **Who asks.** The Match's page, once, before it builds the list and the line. The recap's read of the hits (`readHits`, §30.4), which then
+  drops the voided rows before anybody counts. The team lines of the TV follow the same chains (`versionsOf`).
+- **Who does not.** The pad, the TV and the organiser's live board keep a corrected hit last, because the pad's undo takes the last line of its
+  list. So on a corrected Match the `#N` of the public page can differ from theirs.
+
+### 31.2 The line of each Round
+
+A duel is a Round here, as everywhere.
+
+- **One number for each hit.** `buildBoutFlow` numbers the hits and the cards of the whole Match, then keeps those of the Round it draws. The
+  line and the list then speak of the same hit in every Round. The pad's result screen and the TV draw with the same builder.
+- **Each Round ends for its own reason** (`roundEndReason`): its closed snapshot's, else the Match's. A series can end with "rounds spent" while
+  its last Round met the doubles limit.
+- **A wiped board.** `max_doubles` and `max_doubles_draw` both wipe the line, from the last double on. What the cards cost stays, as on the board.
+- **`foughtRounds`** (`bout-rounds.ts`) is what the buttons, the replay and the picture read. The Rounds are the union, by number, of the closed
+  snapshots and the current one. Each has its line, the rounds won after it, and `endsRight`: the line ends on the snapshot's score, and
+  for the current Round on the board's too.
+- **On a finished Match of two Rounds or more**, one button for each Round chooses the line that is drawn; the page opens on the last (ruling 1967). The page
+  of a live Match draws the line of its open Round alone, and has no button.
+
+### 31.3 Can it play?
+
+`canPlay` (`steps.ts`) is the one answer, for Play, for the story and for the line of the picture (rulings 1956, 1957). All of these must be true:
+
+- The Match is completed, and the public can open it.
+- Nobody gave it up or was put out of it (`givenUp`, `@myclash/types/was-fought`).
+- It has two events or more, hits and cards together.
+- The line of each Round ends on the score of that Round, and the Rounds add up to the rounds won.
+
+A result put by hand with another score fails the last rule by itself. One with the same score plays: the replay ends on the printed
+score, so nothing false is shown (ruling 1974).
+
+`replayStepsOf` makes the steps: the start of a Round, then one for each event, then a rest before the next Round. In the rest the board keeps the
+last score of the Round, and the rounds won change. A series of duels has one more rest at its end, on the duels won. A step is one beat of
+800 ms, and a rest a beat and a half. A long Match has a shorter beat, so that the whole never passes 15 seconds (ruling 1955). A Match that counts
+down plays from cap to cap (ruling 1971).
+
+### 31.4 The clock of the replay
+
+`useReplay` owns the place, with one timer. It hands each step to the page in the press or in the timer's callback, never in an effect. So the board, the
+counter, the line and the list are of one step at every paint.
+
+- **A step belongs to the Match that was played.** `boutKeyOf` makes one key of what the Match says: its result, hits, cards and format. A poll
+  that brings the same rows in new lists has the same key, and the replay goes on. A corrected hit, a reopening or a hiding has another one:
+  `useShownStep` drops the step in the render that brings it. So no replay leaves an old score on a live Match.
+- **Between the two halves of a correction** the line does not end on the score. Play goes away for that moment, and comes back.
+- **What stops it there:** Pause, a press on the line, a key on it, a tap on a hit of the list, a hidden tab. A Round's button
+  goes to the start of that Round and stops there. A mouse that only passes over stops nothing. Play goes on from there.
+- **While it stands still**, the board holds a score of the past above the winner's name. "Back to the result" is then in the place of the picture's
+  button (ruling 1976). The winner's line and the status never leave the page.
+- **What moves** is the score, through `ScoreNumeral` (§3.4). Each start, each jump and each Round is a new count, drawn still. Under a beat
+  of 240 ms no number slides, because the next one would cut it. With "less motion" the replay plays, and nothing slides.
+- **A screen reader** hears Play or Pause. The sentence under the line is silent while it plays, and the result is said once at the end.
+
+### 31.5 The part that loads late
+
+`LatePart` loads the buttons, the clock, the picture and their words through `next/dynamic`, for a finished Match alone (ruling 1969). The server draws it
+too, so Play is in the page that it sends. The words are a namespace of their own, `replay`, outside `packages/i18n/src/surfaces/public.ts`.
+
+- **When its file does not come**, the failure is reported and the page stays as it is, with its score, its line and its list, and without
+  Play or the picture (ruling 1977). The next opening asks for the file again.
+- **The tools that draw** are one more file, asked for with the first picture.
+- **The page of a live Match** asks for no file of it. Its own scripts are 2,859 bytes gzip heavier, for the door to that part (ruling 1981).
+- **The gates.** `absent`, in `scripts/check-bundle-budgets.mjs`, knows one sentence of `replay` in each language. `tests/a11y/bout-replay-live.spec.ts`
+  reads each script that a live Match asks for. The budget of every page did not move.
+
+### 31.6 The picture
+
+The phone draws it, with the tools of the recap (§30.6). Both names are on it, and anybody who can open the page can send it (ruling 1953): the page is a
+result, so the recap's rule 1902 does not hold here.
+
+**There is no picture** (`pictureOf`, `story.ts`; rulings 1958 and 1980) of a Match that is not finished or that the public cannot open, of one that nobody
+fought, of a double loss, of one given up at 0–0, or when a name could not be read.
+
+**The story** is the first of these that is true, and a Match that cannot play has none (rulings 1959 to 1961, 1972, 1973, 1975):
+
+| Sentence                 | It takes                                                                                                                                         |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| From 1–5 down to 7–6     | The winner was behind by a third of the winning score or more, two at least. In Rounds or duels one is enough. Never in a Match that counts down |
+| Won on the last hit      | The last event is a hit, from a level score                                                                                                      |
+| The lead changed 4 times | Three changes or more                                                                                                                            |
+| Ahead from the first hit | The first change of the score is a hit, and the winner is ahead from it to the end. It speaks of the score, not of who struck first              |
+
+- **A Match of Rounds or duels** has the first story or none: it tells its rounds won, and nothing of its hits.
+- **No story tells a fault.** A comeback starts from no score below 0, nor from one that the final score cannot follow without a number going down:
+  only a card does that. A change of the lead that a card made still counts as one, with no word of the card. There is no story when the loser has 0 or less, nor when the winner has the lower or the same score.
+- **With no story** the picture has the line and the score. When the Match cannot play it has the score alone.
+- **Under a sentence that does not say the final score, the score stands.** A Match of Rounds names the Round whose line is drawn: "Round 3: 3–0" (ruling 1979).
+  That line is the last Round's, when the winner won it and ends ahead on it. Else the scores of the Rounds stand there.
+- **The winner comes first**, in the names and in the scores. On the lower or the same score the picture says "Winner:" and the name. "Draw" is for a level
+  score with no winner.
+- **The grounds** are paper for a story, and red for the rest.
+
+`boutFaceOf` turns that into words, and `drawCard` places them. The foot names the Round of the bracket or the Pool, the weapon and the Event: for it
+`GET matches/:id/summary` says `eventName` (ruling 1978) and `bronzeBout`, the Match for third place. An older API sends no name, and the picture then has no Event.
+
+- **The file is ready before the press** (`useBoutPicture`): it is made when the button comes on the screen, and never while a replay plays. It is kept with the
+  content and the language that it shows, so an old picture is never behind the button.
+- **The button** is "Share the picture", or "Save the picture" where the browser cannot share a file. The server cannot know which, so the button keeps its
+  place and is seen once the page is awake. When the picture cannot be made it goes away.
 
 ---
 
