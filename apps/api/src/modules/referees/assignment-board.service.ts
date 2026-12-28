@@ -501,6 +501,8 @@ export interface PoolRoleWrite {
   only?: ReadonlySet<string>;
   /** The duties read on the unit: one that came since refuses the write (`p_seen_row_ids`, 0336). */
   seenRowIds?: readonly string[];
+  /** As `RefereeRoleWrite.throughLock`. */
+  throughLock?: boolean;
   /**
    * The write is about the place that accepts `role`, not the role alone: whoever holds it in another role
    * it accepts leaves too. As `checkPoolCrew` asked it.
@@ -1262,14 +1264,21 @@ export class AssignmentBoardService {
       otherRoles: write.otherRoles ?? [],
       seenRowIds: write.seenRowIds ?? null,
       stored,
+      throughLock: write.throughLock === true,
     });
     return { skippedMatchIds: bouts.own, startedMatchIds: bouts.started };
   }
 
   async applyManual(eventId: string, dto: ManualAssignmentDto) {
+    await this.writeManual(eventId, dto);
+    return this.getBoard(eventId);
+  }
+
+  /** The write of "Assign", with its refusals. `throughLock`: `RefereeLockService.assignThroughLock`'s. */
+  async writeManual(eventId: string, dto: ManualAssignmentDto, throughLock = false): Promise<void> {
     const context = await this.loadContext(eventId);
     // `locked` is `referee-lock.ts`'s rule over the rows the board already read.
-    if (context.locked) throw refereeBoardLocked();
+    if (context.locked && !throughLock) throw refereeBoardLocked();
     const pool = context.pools.find((p) => p.id === dto.poolId);
     if (!pool) throw new NotFoundException(`Pool ${dto.poolId} not found for event ${eventId}`);
 
@@ -1298,12 +1307,11 @@ export class AssignmentBoardService {
       role,
       personId: dto.personId,
       confirm: dto.confirm === true,
+      throughLock,
       ...(dto.onlyEmptyBouts
         ? emptyBoutsAsked(context, pool, dto)
         : placeAsked(context, pool, dto)),
     });
-
-    return this.getBoard(eventId);
   }
 
   /** The verdict on `personId` taking `target`, over the whole Event (ADR-016). */

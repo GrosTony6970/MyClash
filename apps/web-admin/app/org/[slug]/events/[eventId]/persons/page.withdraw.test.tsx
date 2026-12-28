@@ -73,15 +73,12 @@ const READS: Record<string, unknown> = {
   '/api/v1/events/ev1/referees': [],
   '/api/v1/events/ev1/instructors': [],
 };
-const POOLS_READ = '/api/v1/tournaments/t-1/pools-with-matches';
-const poolBout = (status: string, red: string, blue: string) => ({
-  ...{ status, red_registration_id: red, blue_registration_id: blue },
-});
+const LEFT_READ = '/api/v1/tournaments/t-1/registrations/r-ana/bouts-left';
 
 let container: HTMLDivElement;
 let root: Root;
 let answer: { ok: boolean; [key: string]: unknown };
-let pools: { ok: boolean; [key: string]: unknown };
+let left: { ok: boolean; [key: string]: unknown };
 
 async function settle() {
   for (let i = 0; i < 5; i++) {
@@ -129,11 +126,11 @@ async function press(button: HTMLButtonElement | undefined) {
 beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   answer = { ok: true, data: {} };
-  pools = { ok: false, kind: 'network' };
+  left = { ok: false, kind: 'network' };
   vi.mocked(apiRequest).mockReset();
   vi.mocked(apiRequest).mockImplementation(async (_base: string, path: string, init?: unknown) => {
     if ((init as { method?: string } | undefined)?.method === 'PATCH') return answer as never;
-    if (path === POOLS_READ) return pools as never;
+    if (path === LEFT_READ) return left as never;
     if (path in READS) return { ok: true, data: READS[path] } as never;
     throw new Error(`unexpected request ${path}`);
   });
@@ -177,21 +174,15 @@ describe('withdrawing a Fighter by hand, on the roster (rulings 110, 111, 115)',
     expect(writes()).toEqual([]);
   });
 
-  it('the question counts her Pool bouts to come, and says when there is none (UX U13)', async () => {
-    const theirs = [
-      poolBout('completed', 'r-ana', 'r-ben'),
-      poolBout('scheduled', 'r-ana', 'r-ben'),
-      poolBout('scheduled', 'r-ben', 'r-ana'),
-      poolBout('scheduled', 'r-ben', 'r-cy'),
-    ];
-    pools = { ok: true, data: [{ matches: theirs }] };
+  it('the question gives the count of the server, and says when there is none (UX U13)', async () => {
+    left = { ok: true, data: { bouts: 2 } };
     await openRoster('tournamentId=t-1');
     await press(buttonIn(rowOf('ROUX'), 'Withdraw'));
-    expect(dialog()?.textContent).toContain('Pool bouts forfeited with it: 2.');
+    expect(dialog()?.textContent).toContain('Pool and Swiss bouts forfeited with it: 2.');
     await press(buttonIn(dialog() ?? undefined, 'Cancel'));
-    pools = { ok: true, data: [] };
+    left = { ok: true, data: { bouts: 0 } };
     await press(buttonIn(rowOf('ROUX'), 'Withdraw'));
-    expect(dialog()?.textContent).toContain('They have no Pool bout left to forfeit.');
+    expect(dialog()?.textContent).toContain('They have no Pool or Swiss bout left to forfeit.');
   });
 
   it('confirmed, it withdraws her entry and reads the roster again', async () => {

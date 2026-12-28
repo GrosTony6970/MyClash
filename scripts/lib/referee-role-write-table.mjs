@@ -84,10 +84,12 @@ export const write = async (
     replaced = null,
     seen = null,
     reasons = [],
+    /** Through a locked board (0365). */
+    through = false,
   },
 ) =>
   (
-    await q`SELECT write_referee_role(${event}::uuid, ${DIRECTOR}, ${others}::text[],
+    await q`SELECT ${q(through ? 'write_referee_role_through_lock' : 'write_referee_role')}(${event}::uuid, ${DIRECTOR}, ${others}::text[],
                                       ${pool ? POOL : null}::uuid, ${bouts}::uuid[], ${waiting}::boolean,
                                       ${person}::uuid, ${replaced}::uuid[], ${seen}::uuid[],
                                       ${q.json(reasons)}) AS said`

@@ -47,7 +47,7 @@ test.describe('what the planner has to say of a bar', () => {
   const line = { blockId: COMP_BLOCK, bar, startedMatches: 0, pinnedMatches: 0, licesAvailable: 2 };
   async function generate(page: Page) {
     await page.getByTestId('schedule-generate').click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Generate' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Place the bouts' }).click();
   }
 
   test('Generate says which bar was too short, beside the count of matches', async ({ page }) => {

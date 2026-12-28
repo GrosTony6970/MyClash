@@ -42,6 +42,20 @@ describe('write_referee_role', () => {
   });
 });
 
+describe('write_referee_role_through_lock (0365)', () => {
+  const body = functionStatement(sql, 'write_referee_role_through_lock');
+
+  it('opens the locked duties, writes, and locks them again, under one lock', () => {
+    inOrder(body, [
+      LOCK,
+      "set status = 'assigned' where r.id = any (v_locked)",
+      'v_said := public.write_referee_role(',
+      "set status = 'confirmed'",
+      'return v_said',
+    ]);
+  });
+});
+
 describe('take_off_referees', () => {
   const body = functionStatement(sql, 'take_off_referees');
 

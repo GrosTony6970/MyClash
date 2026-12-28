@@ -2,6 +2,7 @@
 import { formatTime } from '@myclash/time';
 import { useI18n } from '@myclash/next-i18n/client';
 import { isLate, type HealthState } from '@/lib/live-board/live-board-state';
+import { useOrganizerSelectedEvent } from '@/components/organizer-event-context';
 import { projectedFinishMs } from '@/lib/live-board/live-board-timing';
 import type { BoardRow, LiveBoardProgress } from '@/lib/live-board/types';
 
@@ -15,6 +16,8 @@ type T = ReturnType<typeof useI18n>['t'];
  * questions an organizer actually asks between bouts — am I behind, and how
  * much is left.
  */
+type Freshness = { readAt: number | null; failed: number };
+
 interface StatsProps {
   rows: BoardRow[];
   stateOf: (row: BoardRow) => HealthState;
@@ -27,27 +30,39 @@ interface StatsProps {
 interface SummaryProps extends StatsProps {
   mode: 'piste' | 'worst';
   onModeChange: (mode: 'piste' | 'worst') => void;
-  freshness: { readAt: number | null; failed: number };
+  freshness: Freshness;
 }
 
 /** One lost read is a blip on a hall's wifi; two in a row (14 seconds) are said out loud. */
 const FAILED_READS_SAID = 2;
 
+/** When the board was read, on the clock of whoever reads it: how old it is, not when a bout is. */
+function useReadAt({ readAt }: Freshness): string | null {
+  const { locale } = useI18n();
+  return readAt === null ? null : formatTime(new Date(readAt).toISOString(), locale);
+}
+
+/** Said out loud once the server stopped answering, wherever the board's numbers show. */
+export function StaleNumbers({ freshness }: { freshness: Freshness }) {
+  const { t } = useI18n();
+  const readAt = useReadAt(freshness);
+  if (freshness.failed < FAILED_READS_SAID || !readAt) return null;
+  return (
+    <p
+      role="status"
+      className="mb-3 rounded-md border border-warning/30 bg-warning/10 px-4 py-3 text-sm font-medium text-foreground"
+    >
+      {t('organizer.live.staleRefresh', { time: readAt })}
+    </p>
+  );
+}
+
 export function BoardSummary({ mode, onModeChange, freshness, ...stats }: SummaryProps) {
   const { t } = stats;
-  const { locale } = useI18n();
-  const readAt =
-    freshness.readAt === null ? null : formatTime(new Date(freshness.readAt).toISOString(), locale);
+  const readAt = useReadAt(freshness);
   return (
     <>
-      {freshness.failed >= FAILED_READS_SAID && readAt && (
-        <p
-          role="status"
-          className="mb-3 rounded-md border border-warning/30 bg-warning/10 px-4 py-3 text-sm font-medium text-foreground"
-        >
-          {t('organizer.live.staleRefresh', { time: readAt })}
-        </p>
-      )}
+      <StaleNumbers freshness={freshness} />
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <SummaryStats {...stats} />
         <div className="flex shrink-0 gap-2 text-sm">
@@ -77,6 +92,7 @@ export function BoardSummary({ mode, onModeChange, freshness, ...stats }: Summar
 /** The at-a-glance numbers: what is running, what is behind, what is left. */
 export function SummaryStats({ rows, stateOf, attention, progress, nowMs, t }: StatsProps) {
   const { locale } = useI18n();
+  const { currentEvent } = useOrganizerSelectedEvent();
   const states = rows.map(stateOf);
   const runningBouts = rows.flatMap((r) => (r.currentMatch?.startedAt ? [r.currentMatch] : []));
   const running = runningBouts.length;
@@ -105,7 +121,12 @@ export function SummaryStats({ rows, stateOf, attention, progress, nowMs, t }: S
       {finishMs !== null && (
         <span>
           {t('organizer.live.projectedFinish', {
-            time: formatTime(new Date(finishMs).toISOString(), locale),
+            time: formatTime(
+              new Date(finishMs).toISOString(),
+              locale,
+              undefined,
+              currentEvent?.timezone,
+            ),
           })}
         </span>
       )}

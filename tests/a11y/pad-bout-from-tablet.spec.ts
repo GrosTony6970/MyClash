@@ -359,12 +359,14 @@ test('a bout the server says is gone leaves the screen, and its copy opens no mo
   await expect(notice(page)).toHaveCount(0);
 });
 
-test('a server fault does not open the copy, and does not remove it', async ({ page }) => {
+test('a server fault opens the copy, and does not remove it', async ({ page }) => {
   const stub = await openBoutOnline(page);
 
+  // A fault says nothing about the bout: it is not "unavailable", and the referee has it.
   await reload(page, stub, 'server fault');
-  await expect(main(page).getByText(/match unavailable/i)).toBeVisible();
-  await expect(notice(page)).toHaveCount(0);
+  await expect(notice(page)).toBeVisible();
+  await expect(main(page).getByText('Ana Red').first()).toBeVisible();
+  await expect(main(page).getByText(/match unavailable/i)).toHaveCount(0);
 
   // The server is restarting and the hall's wifi drops: the copy is still there.
   await reload(page, stub, 'down');

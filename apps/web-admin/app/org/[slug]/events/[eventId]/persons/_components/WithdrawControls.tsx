@@ -38,29 +38,14 @@ function refusalOf(
   return correctionFailureMessage(failure, t, t('organizer.persons.withdraw.failed'));
 }
 
-interface PoolRead {
-  matches: Array<{
-    status: string;
-    red_registration_id: string | null;
-    blue_registration_id: string | null;
-  }>;
-}
-
-/** What the question says goes with them (UX U13): their Pool bouts to come, counted when it is asked. */
+/** What the question says goes with them (UX U13): the bouts the server would forfeit, by its own count. */
 async function forfeitsOf({ apiUrl, tournamentId, registrationId }: Props, t: Translator) {
-  const path = `/api/v1/tournaments/${tournamentId}/pools-with-matches`;
-  const r = await apiRequest<PoolRead[]>(apiUrl, path);
+  const path = `/api/v1/tournaments/${tournamentId}/registrations/${registrationId}/bouts-left`;
+  const r = await apiRequest<{ bouts: number }>(apiUrl, path);
   // Not read, not counted: the sentence without a number is still true.
   if (!r.ok) return t('organizer.persons.withdraw.confirmBody');
-  const count = r.data
-    .flatMap((pool) => pool.matches)
-    .filter(
-      (m) =>
-        m.status === 'scheduled' &&
-        (m.red_registration_id === registrationId || m.blue_registration_id === registrationId),
-    ).length;
-  return count > 0
-    ? t('organizer.persons.withdraw.confirmCount', { count })
+  return r.data.bouts > 0
+    ? t('organizer.persons.withdraw.confirmCount', { count: r.data.bouts })
     : t('organizer.persons.withdraw.confirmNone');
 }
 

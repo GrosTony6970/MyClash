@@ -225,14 +225,15 @@ test('a session dropped past the end of the day is sent where it was dropped', a
     const row = element.getBoundingClientRect().height / 12;
     const clientY = column.getBoundingClientRect().top + halfPastSix * row;
     const dataTransfer = new DataTransfer();
-    const fire = (target: Element, type: string) =>
+    const fire = (target: Element, type: string, y: number) =>
       target.dispatchEvent(
-        new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer, clientY }),
+        new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer, clientY: y }),
       );
-    fire(element, 'dragstart');
-    fire(column, 'dragover');
-    fire(column, 'drop');
-    fire(element, 'dragend');
+    // Grabbed by its top edge: the card lands where it is held.
+    fire(element, 'dragstart', element.getBoundingClientRect().top);
+    fire(column, 'dragover', clientY);
+    fire(column, 'drop', clientY);
+    fire(element, 'dragend', clientY);
     // Rows of five minutes after 08:00.
   }, 126);
   await expect.poll(saves).toEqual([['messer-session', at('18:30'), at('19:30')]]);

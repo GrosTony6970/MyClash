@@ -5655,7 +5655,9 @@ use). So a bout given to somebody else changes one role of one bout.
 - **The writes** are database functions, one transaction each, under the Event's duties lock (0312):
   `write_referee_role` and `take_off_referees` (`0336`), `replace_auto_referees` (`0338`),
   `remove_event_referee` (`0339`). Each refuses while the board is locked (off the list, only for somebody
-  who holds a duty), and answers a word, never an error, for a refusal (`referee-role-writes.ts`, `off-the-list.ts`).
+  who holds a duty). One door goes through the lock, "Change a referee" on the Live board: its
+  `write_referee_role_through_lock` (`0365`) opens, writes and locks again in one transaction, so a failure
+  leaves no crew unlocked, and the new referee is told at once (`RefereeLockService.assignThroughLock`). Each answers a word, never an error, for a refusal (`referee-role-writes.ts`, `off-the-list.ts`).
 - **A bout that has started or ended keeps the referee it had** when a whole Pool or round is given to
   somebody else, cleared, or taken off with its person. When that is all there is, 409
   `referee_duty_started`. One bout is corrected on its own (`setBoutRole`), fought or not: on the Pools and

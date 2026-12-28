@@ -77,6 +77,11 @@ test.describe('schedule grid unschedule', () => {
     const api = await openRunBoard(page);
     const unschedule = page.getByRole('button', { name: 'Unschedule Pool A', exact: true });
     await unschedule.click();
+    // It asks first, as the Detailed view does (UX U32).
+    await page
+      .getByRole('dialog', { name: 'Clear Pool A?' })
+      .getByRole('button', { name: 'Clear', exact: true })
+      .click();
 
     await expectRunUnscheduled(api);
     await expect(unschedule).toHaveCount(0);

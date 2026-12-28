@@ -138,6 +138,15 @@ describe('the panel beside the board (UX U46)', () => {
       [...windowOf()!.querySelectorAll('button')].find((b) => b.textContent === 'Clear')!,
     );
     expect(panel().getAttribute('aria-expanded')).toBe('true');
+    // Placed again, the bout is no reason to fold the panel under the hand.
+    const chip = [...document.querySelectorAll<HTMLElement>('[draggable="true"]')].find((el) =>
+      el.textContent?.includes('Pool 1'),
+    )!;
+    await fire(chip, 'dragstart', 400);
+    await fire(column(), 'drop', 400);
+    await page.settle();
+    expect(document.querySelector('button[aria-label^="Unschedule"]')).not.toBeNull();
+    expect(panel().getAttribute('aria-expanded')).toBe('true');
   });
 
   it('is open while something waits, and as the organiser left it once they chose', async () => {

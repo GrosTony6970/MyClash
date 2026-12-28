@@ -211,6 +211,11 @@ test.describe('multi-bout gestures are one save', () => {
   test('undoing a cleared run puts all six back, from the message', async ({ page }) => {
     const api = await openRunBlocks(page);
     await page.getByRole('button', { name: 'Unschedule Pool A', exact: true }).click();
+    // It asks first, as the Detailed view does (UX U32).
+    await page
+      .getByRole('dialog', { name: 'Clear Pool A?' })
+      .getByRole('button', { name: 'Clear', exact: true })
+      .click();
     await expect.poll(() => api.placementWrites().length).toBe(1);
     const message = page.getByRole('status').filter({ hasText: 'taken off' });
     await expect(message).toContainText(`${RUN_MATCH_IDS.length} bouts`);

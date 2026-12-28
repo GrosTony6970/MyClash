@@ -11,6 +11,7 @@ import {
 } from '../../app/org/[slug]/events/[eventId]/matches/[matchId]/forfeiting-side';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { recordNotHere, type NotHereBout, type NotHereChoice } from '@/lib/fighter-not-here';
+import { useOrganizerSelectedEvent } from './organizer-event-context';
 import { ReadFailed } from './ReadFailed';
 
 type Corner = 'red' | 'blue';
@@ -177,9 +178,12 @@ function Questions({
   nameOf,
 }: ReturnType<typeof useNotHere>) {
   const { t, locale } = useI18n();
+  const { currentEvent } = useOrganizerSelectedEvent();
   const after = {
     bout: swap?.label ?? '',
-    time: swap?.scheduledAt ? formatTime(swap.scheduledAt, locale) : '',
+    time: swap?.scheduledAt
+      ? formatTime(swap.scheduledAt, locale, undefined, currentEvent?.timezone)
+      : '',
   };
   return (
     <div className="space-y-5">

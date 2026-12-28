@@ -46,7 +46,7 @@ const manualAssignmentRequestSchema = z
     replaces: z.array(z.uuid()).max(100).optional(),
     // Only the bouts nobody holds in that place; nobody is replaced. The server finds them.
     onlyEmptyBouts: z.boolean().optional(),
-    // Go through a locked board: unlock, assign, lock again as it was (UX U4).
+    // Go through a locked board, which stays locked (UX U4, 0365).
     throughLock: z.boolean().optional(),
   })
   .strict();

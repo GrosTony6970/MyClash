@@ -7,9 +7,10 @@
  * `referee_board_locked` while it is — the organiser unlocks first, so nobody's duty
  * changes after they were told it.
  *
- * One writer goes through a lock: the worker replaces a referee whose name entered a Match at that
- * time (`name-arrivals.service.ts`; ADR-019, 2026-12-13). The new row is `confirmed` too, and both
- * people are told.
+ * Two writers go through a lock. "Change a referee" on the Live board (UX U4,
+ * `RefereeLockService.assignThroughLock`, 0365): the lock stays and holds the new duty. And the worker
+ * replaces a referee whose name entered a Match at that time (`name-arrivals.service.ts`; ADR-019,
+ * 2026-12-13): the new row is `confirmed` too, and both people are told.
  *
  * A failed read throws a plain Error (a 5xx): "no row" would read as unlocked.
  *

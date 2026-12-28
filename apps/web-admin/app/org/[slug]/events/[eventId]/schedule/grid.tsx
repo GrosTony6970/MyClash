@@ -298,11 +298,16 @@ export function ScheduleGrid({
     refetchWhenIdle();
   }, [sheetVersion, refetchWhenIdle]);
 
+  /** The last delay saved here: a ready message tells the people it moves (UX U12). */
+  const [delayDone, setDelayDone] = useState<DelayDone | null>(null);
+
   /** Undo or Redo moved the plan: read it again, and go to the day it moved on (ruling 1860). */
   const showWhere = useCallback(
     (goesTo: ScheduleChangeSummary['goesTo']): void => {
       const day = dayToShow(goesTo, { days, activeDay, dayOf: (at) => zonedDay(at, eventTz) });
       if (day) setActiveDay(day);
+      // An undone delay is told to nobody.
+      setDelayDone(null);
       onProgrammeMutated?.();
       void refetchScheduleAndBlocks();
     },
@@ -545,7 +550,7 @@ export function ScheduleGrid({
     setPanelWidth,
     slotHeightPx,
     setSlotHeightPx,
-    venueFilter,
+    venueFilter: storedFilter,
     setVenueFilter,
     viewMode,
     setViewMode,
@@ -567,6 +572,12 @@ export function ScheduleGrid({
   // lices are all hidden are skipped by BlockGridView. A stale/empty filter
   // (e.g. a venue removed from the event) falls back to showing all lices.
   useAskedPiste(askedPiste, lices);
+  // The filter of the last visit hid the piste a link asks for: every hall shows until one is picked here.
+  const [filterPicked, setFilterPicked] = useState(false);
+  const askedVenue = lices.find((l) => l.id === askedPiste)?.venues?.id ?? 'none';
+  const hidesAsked =
+    askedPiste !== null && !filterPicked && storedFilter !== 'all' && storedFilter !== askedVenue;
+  const venueFilter = hidesAsked ? 'all' : storedFilter;
   const visibleLices = useMemo(() => {
     if (venueFilter === 'all') return lices;
     if (venueFilter === 'none') {
@@ -593,7 +604,10 @@ export function ScheduleGrid({
         </span>
         <select
           value={venueFilter}
-          onChange={(e) => setVenueFilter(e.target.value)}
+          onChange={(e) => {
+            setFilterPicked(true);
+            setVenueFilter(e.target.value);
+          }}
           className="rounded border border-border px-1.5 py-0.5 text-[11px]"
         >
           <option value="all">{t('organizer.schedulePage.grid.allHalls')}</option>
@@ -947,14 +961,15 @@ export function ScheduleGrid({
   const unscheduled = useMemo(() => matches.filter((m) => !m.scheduledAt || !m.liceId), [matches]);
 
   // The page opened on a plan that is complete: the bouts take the room of the setup beside them, which was
-  // a third of a laptop (UX U46). Decided once, at the first read, so that placing the last bout never
-  // folds the panel under the hand; a bout taken off the board opens it, for that is where it goes. The
-  // organiser's own choice wins, and stays.
+  // a third of a laptop (UX U46). Decided at the first read. A bout taken off the board opens the
+  // panel, for that is where it goes, and for good: placing the last bout never folds it under the hand.
+  // The organiser's own choice wins, and stays.
   const [openedComplete, setOpenedComplete] = useState<boolean | null>(null);
   if (openedComplete === null && !loading) {
     setOpenedComplete(firstDraw && matches.length > 0 && unscheduled.length === 0);
   }
-  const panelFolded = panelCollapsed ?? (openedComplete === true && unscheduled.length === 0);
+  if (openedComplete === true && unscheduled.length > 0) setOpenedComplete(false);
+  const panelFolded = panelCollapsed ?? openedComplete === true;
 
   // Slice 4: group unscheduled pool matches so the operator can drag
   // a whole pool onto a cell instead of placing fights one by one.
@@ -1138,8 +1153,6 @@ export function ScheduleGrid({
 
   // Push a lice's not-yet-started future matches by the drift, to re-align the
   // rest of the day after a delay. Optimistic, then one save.
-  /** The last delay saved here: a ready message tells the people it moves (UX U12). */
-  const [delayDone, setDelayDone] = useState<DelayDone | null>(null);
   function shiftLiceRemaining(liceId: string, driftMin: number) {
     if (!driftMin || !activeDay) return;
     const future = matches.filter(
@@ -2058,7 +2071,8 @@ export function ScheduleGrid({
         </div>
       )}
 
-      {saveError && (
+      {/* While a window is open it says why itself; the banner waits for it to close. */}
+      {saveError && !editingBlock && !editingBreak && !creatingBreak && (
         <RefusalBanner
           key={saveError}
           prefix={t('organizer.schedulePage.grid.saveFailedPrefix')}

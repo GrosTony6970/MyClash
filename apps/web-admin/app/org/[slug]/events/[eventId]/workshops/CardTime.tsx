@@ -69,17 +69,26 @@ export function CardTime(props: Props) {
   const hours = `${start}–${end}`;
   if (fixed) return <span className={`block font-mono text-sm ${className}`}>{hours}</span>;
   return (
-    // A press or a key here is not the card's, which opens the roster.
-    <span onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+    <>
       <button
         type="button"
-        onClick={() => setAsking(true)}
+        // A press or a key on the hours is not the card's, which opens the roster. Beside them it is.
+        onClick={(e) => {
+          e.stopPropagation();
+          setAsking(true);
+        }}
+        onKeyDown={(e) => e.stopPropagation()}
         aria-label={t('organizer.workshopsPage.board.changeStart', { title, hours })}
         className={`block rounded font-mono text-sm underline decoration-dotted underline-offset-2 hover:decoration-solid ${className}`}
       >
         {hours}
       </button>
-      {asking && <StartPrompt {...props} onClose={() => setAsking(false)} />}
-    </span>
+      {asking && (
+        // The window is drawn on the page, and its presses still climb to the card.
+        <span onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+          <StartPrompt {...props} onClose={() => setAsking(false)} />
+        </span>
+      )}
+    </>
   );
 }

@@ -32,16 +32,23 @@ const show = (pools: Array<{ id: string; name: string }>) => {
 
 describe('MoveTo', () => {
   it('names the Fighter, offers the other Pools, and moves to the one picked', () => {
-    const onMove = show([{ id: 'p2', name: 'Pool 2' }]);
-    const select = container.querySelector('select')!;
-    expect(select.getAttribute('aria-label')).toBe('Move Ana to another pool');
-    select.value = 'p2';
-    act(() => void select.dispatchEvent(new Event('change', { bubbles: true })));
-    expect(onMove).toHaveBeenCalledWith('p2');
+    const onMove = show([
+      { id: 'p2', name: 'Pool 2' },
+      { id: 'p3', name: 'Pool 3' },
+    ]);
+    const open = container.querySelector('button')!;
+    expect(open.getAttribute('aria-label')).toBe('Move Ana to another pool');
+    act(() => open.click());
+    // Opening moves nobody: a closed list did, on its first arrow key.
+    expect(onMove).not.toHaveBeenCalled();
+    const third = [...document.querySelectorAll('button')].find((b) => b.textContent === 'Pool 3')!;
+    act(() => third.click());
+    expect(onMove.mock.calls).toEqual([['p3']]);
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
   });
 
   it('is not there when there is one Pool', () => {
     show([]);
-    expect(container.querySelector('select')).toBeNull();
+    expect(container.querySelector('button')).toBeNull();
   });
 });

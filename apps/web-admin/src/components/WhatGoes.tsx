@@ -27,11 +27,13 @@ export function WhatGoes({
   phaseId,
 }: {
   tournamentId: string;
+  /** Null: the page does not know the phase yet, so nothing is counted. Absent: the whole Tournament. */
   phaseId?: string | null;
 }) {
   const { t } = useI18n();
   const [read, setRead] = useState<RemovalCounts | 'failed' | null>(null);
   useEffect(() => {
+    if (phaseId === null) return;
     const controller = new AbortController();
     const path = `/api/v1/tournaments/${tournamentId}/removal-counts${phaseId ? `?phaseId=${phaseId}` : ''}`;
     void apiRequest<RemovalCounts>(getPublicApiUrl(), path, { signal: controller.signal }).then(

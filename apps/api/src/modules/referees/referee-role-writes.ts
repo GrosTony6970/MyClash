@@ -15,6 +15,8 @@ import type { AutoAssignChanges } from './auto-assign-changes';
 import { refereeBoardLocked } from './referee-lock';
 
 export interface RefereeRoleWrite {
+  /** On a locked board too: the lock stays, and holds the new duty (0365). */
+  throughLock?: boolean;
   eventId: string;
   role: string;
   /** The Pool of a Pool-wide write; null for bouts written on their own. */
@@ -84,7 +86,7 @@ export async function writeRefereeRole(
   db: Pick<SupabaseClient, 'rpc'>,
   write: RefereeRoleWrite,
 ): Promise<void> {
-  const { data, error } = await db.rpc('write_referee_role', {
+  const payload = {
     p_event_id: write.eventId,
     p_role: write.role,
     p_other_roles: write.otherRoles ?? [],
@@ -95,7 +97,11 @@ export async function writeRefereeRole(
     p_replaced_person_ids: write.replaces,
     p_seen_row_ids: write.seenRowIds ?? null,
     p_conflicts: write.stored,
-  });
+  };
+  // Two literal calls: the schema conformance scan reads the name of each.
+  const { data, error } = write.throughLock
+    ? await db.rpc('write_referee_role_through_lock', payload)
+    : await db.rpc('write_referee_role', payload);
   if (error) throw databaseFailed('the call of write_referee_role', error);
   if (data === 'done') return;
   if (data === 'locked') throw refereeBoardLocked();

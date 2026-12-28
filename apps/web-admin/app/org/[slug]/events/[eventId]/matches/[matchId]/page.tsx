@@ -368,7 +368,8 @@ export default function MatchDetailPage() {
       apiRequest<AuditEntry[]>(apiUrl, `/api/v1/matches/${matchId}/audit-log?limit=50`, init),
       apiRequest<ActiveForfeit | null>(apiUrl, `/api/v1/matches/${matchId}/forfeit`, init),
     ]).then(([matchRes, summaryRes, exRes, auditRes, forfeitRes]) => {
-      if (quiet && !(matchRes.ok && summaryRes.ok && exRes.ok && auditRes.ok)) return;
+      // The bout and its hits: a scorekeeper may read no audit log, and their page must move too.
+      if (quiet && !(matchRes.ok && summaryRes.ok && exRes.ok)) return;
       setLoading(false);
       const why = (r: ApiResult<unknown>, fallback: string) =>
         r.ok ? null : failureMessage(r, t, fallback);
@@ -376,8 +377,10 @@ export default function MatchDetailPage() {
       setBoutError(why(matchRes, boutUnread) ?? why(summaryRes, boutUnread));
       setExchangesError(why(exRes, t('organizer.matchDetail.exchangesUnread')));
       const closed = !forfeitRes.ok && isApiForbidden(forfeitRes);
-      setForfeitClosed(closed);
-      setForfeitError(closed ? null : why(forfeitRes, t('organizer.matchDetail.forfeitUnread')));
+      if (!quiet || forfeitRes.ok) {
+        setForfeitClosed(closed);
+        setForfeitError(closed ? null : why(forfeitRes, t('organizer.matchDetail.forfeitUnread')));
+      }
       if (matchRes.ok) setMatch(matchRes.data);
       if (summaryRes.ok) setSummary(summaryRes.data);
       if (exRes.ok) setExchanges(exRes.data);
@@ -392,6 +395,7 @@ export default function MatchDetailPage() {
         setAuditError(null);
         return;
       }
+      if (quiet) return;
       const message = failureMessage(auditRes, t, t('organizer.matchDetail.auditLoadError'));
       if (message) setAuditError(message);
     });

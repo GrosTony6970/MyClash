@@ -3808,6 +3808,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/tournaments/{tournamentId}/registrations/{registrationId}/bouts-left': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** How many bouts a withdrawal would forfeit (org member) */
+    get: operations['PhaseReadsController_boutsLeft'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/tournaments/{tournamentId}/removal-counts': {
     parameters: {
       query?: never;
@@ -20557,6 +20574,26 @@ export interface operations {
       header?: never;
       path: {
         tournamentId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  PhaseReadsController_boutsLeft: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tournamentId: string;
+        registrationId: string;
       };
       cookie?: never;
     };

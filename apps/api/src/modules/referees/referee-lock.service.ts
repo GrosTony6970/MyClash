@@ -190,7 +190,14 @@ export class RefereeLockService {
     }
 
     const rows = await this.rowsIn(eventId, 'assigned');
-    const confirmed = await this.confirmAll(eventId);
+    const { count, error } = await this.supabase.service
+      .from('referee_assignments')
+      .update({ status: 'confirmed' }, { count: 'exact' })
+      .eq('event_id', eventId)
+      .eq('status', 'assigned');
+    // "Nothing was locked" would tell the organiser the referees were told.
+    if (error) throw new Error(`Could not lock the referee assignments: ${error.message}`);
+    const confirmed = count ?? 0;
 
     const toTell =
       confirmed === 0 ? [] : liveDuties(rows).filter(({ lead }) => standingOf(lead.id).toCome);
@@ -202,54 +209,51 @@ export class RefereeLockService {
     };
   }
 
-  /** Every assigned row of the Event is confirmed; how many were. */
-  private async confirmAll(eventId: string): Promise<number> {
-    const { count, error } = await this.supabase.service
-      .from('referee_assignments')
-      .update({ status: 'confirmed' }, { count: 'exact' })
-      .eq('event_id', eventId)
-      .eq('status', 'assigned');
-    // "Nothing was locked" would tell the organiser the referees were told.
-    if (error) throw new Error(`Could not lock the referee assignments: ${error.message}`);
-    return count ?? 0;
-  }
-
   /**
-   * One assignment on a locked board (UX U4): a referee twists an ankle at 11:00. Unlock, assign,
-   * lock again as it was, a refused assignment too.
+   * One assignment on a locked board (UX U4): a referee twists an ankle at 11:00. The lock stays and holds
+   * the new duty, in one database transaction (0365), so a failure leaves the board as it was. It asks
+   * nothing of the other duties: a red one the organiser sent anyway (ruling 138) stays sent, and the door
+   * of the new one refuses an Impossible duty itself.
    *
-   * The lock it puts back is the one the organiser made: it asks nothing of the duties that were
-   * locked before, a red one they sent anyway among them (ruling 138), and the door of the new one
-   * refuses an Impossible duty itself. Asked again over the whole Event, one red duty elsewhere left
-   * every crew unlocked, and an unlocked duty rings for nobody (ruling 220). Only a duty with a row
-   * written meanwhile is told.
-   *
-   * The races, named: another organiser may assign while the board is open, and that duty is locked and
-   * told with this one. A process that dies between the steps leaves the board unlocked, as it shows.
+   * Who is told: each duty with a row that was not there before. That is the new referee, and one whose
+   * Pool duty is now some of its bouts.
    */
   async assignThroughLock(
     eventId: string,
     pick: ManualAssignmentDto,
   ): Promise<AssignmentBoard & { notTold: number }> {
-    const lockedBefore = new Set((await this.rowsIn(eventId, 'confirmed')).map((row) => row.id));
-    if (lockedBefore.size === 0) {
-      return { ...(await this.board.applyManual(eventId, pick)), notTold: 0 };
-    }
-    await this.unlock(eventId);
+    const read = await Promise.all([
+      this.rowsIn(eventId, 'confirmed'),
+      this.rowsIn(eventId, 'assigned'),
+    ]);
+    const before = new Set(read.flat().map((row) => row.id));
+    await this.board.writeManual(eventId, pick, true);
+    const notTold = await this.tellNew(eventId, before);
+    return { ...(await this.board.getBoard(eventId)), notTold };
+  }
+
+  /**
+   * Tells the locked duties that hold a row `before` does not; how many could not be told. The duty is
+   * saved and locked, so nothing is an error any more: what cannot be read is counted as not told, and a
+   * standing that cannot be read tells them.
+   */
+  private async tellNew(eventId: string, before: ReadonlySet<string>): Promise<number> {
     try {
-      await this.board.applyManual(eventId, pick);
-    } catch (refusal) {
-      await this.confirmAll(eventId);
-      throw refusal;
+      const written = liveDuties(await this.rowsIn(eventId, 'confirmed')).filter(({ live }) =>
+        live.some((row) => !before.has(row.id)),
+      );
+      if (written.length === 0) return 0;
+      const checked = await this.checkEvent(eventId).catch((error: unknown) => {
+        this.logger.warn(`Standing of the new duties not read: ${logReason(error)}`);
+        return null;
+      });
+      const toTell = written.filter(({ lead }) => checked?.standingOf(lead.id).toCome ?? true);
+      const told = await Promise.all(toTell.map((duty) => this.tell(duty)));
+      return told.filter((sent) => !sent).length;
+    } catch (error) {
+      this.logger.warn(`The new referee of event ${eventId} was not told: ${logReason(error)}`);
+      return 1;
     }
-    const written = liveDuties(await this.rowsIn(eventId, 'assigned')).filter(({ live }) =>
-      live.some((row) => !lockedBefore.has(row.id)),
-    );
-    await this.confirmAll(eventId);
-    const { standingOf } = await this.checkEvent(eventId);
-    const toTell = written.filter(({ lead }) => standingOf(lead.id).toCome);
-    const told = (await Promise.all(toTell.map((duty) => this.tell(duty)))).filter(Boolean).length;
-    return { ...(await this.board.getBoard(eventId)), notTold: toTell.length - told };
   }
 
   /**

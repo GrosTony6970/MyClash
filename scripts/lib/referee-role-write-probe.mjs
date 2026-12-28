@@ -11,7 +11,8 @@
  * bouts, a locked Event, a bout started since, a web role, the worker's swap (0312) over rows written
  * here. The races are `referee-role-write-race.mjs`'s. What auto-assign writes (0338) runs on the same
  * Pool: `referee-auto-assign-probe.mjs`; so does a referee taken off the Event's list (0339):
- * `referee-off-list-probe.mjs`.
+ * `referee-off-list-probe.mjs`, and one changed on a locked board (0365):
+ * `referee-through-lock-probe.mjs`.
  */
 import { rolledBack, rolledBackCase } from './lineup-write-kit.mjs';
 import {
@@ -43,6 +44,7 @@ import {
 import { refereeRoleWriteRaces } from './referee-role-write-race.mjs';
 import { autoAssignWriteCases } from './referee-auto-assign-probe.mjs';
 import { offTheListCases } from './referee-off-list-probe.mjs';
+import { throughLockCases } from './referee-through-lock-probe.mjs';
 
 // The seed's individual Tournament: its Pool phase, its copy of the rules.
 const PHASE = 'ca5c0000-0000-4000-8000-0000000000b1';
@@ -372,6 +374,7 @@ export async function refereeRoleWriteCases(conns) {
     await noBoutCases(conns);
     await fillCase(conns);
     await refusedCases(conns);
+    await throughLockCases(conns);
     await closedCases(conns);
     await workerCases(conns);
     await refereeRoleWriteRaces(conns);

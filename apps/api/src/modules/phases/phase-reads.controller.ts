@@ -11,6 +11,7 @@ import { poolRoundStates, type RankingAfterRead } from './pool-rounds/round-stat
 import { ReserveService } from './pool-rounds/reserve.service';
 import { poolRoundOfQuery } from './pool-phases';
 import { removalCounts } from './removal-counts';
+import { boutsUnfoughtBy } from '../matches/out-bouts';
 // Value import ON PURPOSE: `import type` erases the DI metadata Nest needs.
 import { PoolRoundsService } from '../pool-standings/pool-rounds.service';
 import { SupabaseService } from '../supabase/supabase.service';
@@ -72,6 +73,29 @@ export class PhaseReadsController {
     await this.assertMember(req, tournamentId);
     const rankingAfter: RankingAfterRead = (id, round) => this.rounds.rankingAfter(id, round);
     return poolRoundStates(this.supabase.service, rankingAfter, tournamentId);
+  }
+
+  /**
+   * GET /api/v1/tournaments/:tournamentId/registrations/:registrationId/bouts-left: the bouts a
+   * withdrawal forfeits, by its one owner (`boutsUnfoughtBy`): Pool and Swiss, a halted one too.
+   */
+  @Get('tournaments/:tournamentId/registrations/:registrationId/bouts-left')
+  @ApiOperation({ summary: 'How many bouts a withdrawal would forfeit (org member)' })
+  @ApiParam({ name: 'tournamentId', type: 'string', format: 'uuid' })
+  @ApiParam({ name: 'registrationId', type: 'string', format: 'uuid' })
+  async boutsLeft(
+    @Param('tournamentId', ParseUUIDPipe) tournamentId: string,
+    @Param('registrationId', ParseUUIDPipe) registrationId: string,
+    @Req() req: FastifyRequest,
+  ): Promise<{ bouts: number }> {
+    await this.assertMember(req, tournamentId);
+    const side = {
+      kind: 'registration',
+      id: registrationId,
+      tournamentId,
+      outSince: null,
+    } as const;
+    return { bouts: (await boutsUnfoughtBy(this.supabase.service, side)).length };
   }
 
   /** GET /api/v1/tournaments/:tournamentId/removal-counts: what a delete would take with it. */

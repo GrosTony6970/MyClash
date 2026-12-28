@@ -1,6 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import 'reflect-metadata';
+import { describe, expect, it, vi } from 'vitest';
 import { mockSupabase, selectsFor } from '../../common/testing/supabase-chain';
+import { PhaseReadsController } from './phase-reads.controller';
 import { removalCounts } from './removal-counts';
+
+type Deps = ConstructorParameters<typeof PhaseReadsController>;
 
 /** What a delete takes with it, said before it (UX U20). Two phases here, and another Tournament. */
 const T = 't-1';
@@ -40,6 +44,33 @@ const world = () =>
       ],
     },
   });
+
+/** The question before a withdrawal: the bouts it forfeits, by their one owner (UX U13). */
+it('counts the Pool and Swiss bouts a withdrawal forfeits, a halted one too', async () => {
+  const side = (id: string, phase_id: string, status: string, red: string) => ({
+    ...{ id, phase_id, status, red_registration_id: red, blue_registration_id: 'r-ben' },
+  });
+  const tables = {
+    phases: {
+      rows: ['pool', 'swiss', 'single_elim'].map((type) => ({ id: type, type, tournament_id: T })),
+    },
+    matches: {
+      rows: [
+        side('m1', 'pool', 'completed', 'r-ana'),
+        side('m2', 'pool', 'paused', 'r-ana'),
+        side('m3', 'swiss', 'scheduled', 'r-ana'),
+        side('m4', 'single_elim', 'scheduled', 'r-ana'),
+        side('m5', 'pool', 'scheduled', 'r-cleo'),
+      ],
+    },
+  };
+  const db = mockSupabase(tables, { swiss_phase_over: () => ({ data: false, error: null }) });
+  const controller = new PhaseReadsController(...([{}, db, {}, {}, {}] as never as Deps));
+  // Who may ask is `phase-reads.controller.test.ts`'s.
+  const door = controller as unknown as { assertMember: () => Promise<void> };
+  vi.spyOn(door, 'assertMember').mockResolvedValue(undefined);
+  await expect(controller.boutsLeft(T, 'r-ana', {} as never)).resolves.toEqual({ bouts: 2 });
+});
 
 describe('what a delete takes with it', () => {
   it('the whole Tournament: its entries, and each phase', async () => {

@@ -6,7 +6,7 @@ import { useI18n } from '@myclash/next-i18n/client';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { useBoardStates } from '@/lib/live-board/use-board-states';
 import { useLiveBoard } from '@/lib/live-board/useLiveBoard';
-import { SummaryStats } from '../live/BoardSummary';
+import { StaleNumbers, SummaryStats } from '../live/BoardSummary';
 
 function WaysIn({ base }: { base: string }) {
   const { t } = useI18n();
@@ -37,7 +37,7 @@ export function HallToday({
   reviews: number;
 }) {
   const { t } = useI18n();
-  const { rows, progress } = useLiveBoard(eventId);
+  const { rows, progress, freshness } = useLiveBoard(eventId);
   const { nowMs, serverNowMs } = useSecondsClock(getPublicApiUrl());
   const stateOf = useBoardStates(rows, nowMs, serverNowMs);
   const base = `/org/${slug}/events/${eventId}`;
@@ -50,6 +50,7 @@ export function HallToday({
         <h2 className="font-display text-lg font-semibold text-foreground sm:text-xl">
           {t('organizer.eventHub.hall.title')}
         </h2>
+        <StaleNumbers freshness={freshness} />
         {rows && (
           <SummaryStats
             rows={rows}

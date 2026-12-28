@@ -82,7 +82,7 @@ test.describe('the Undo button names the last change', () => {
     });
     await page.goto(SCHEDULE_URL);
     await page.getByTestId('schedule-generate').click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Generate' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Place the bouts' }).click();
     await expect.poll(() => started).toBe(true);
     await page.locator('body').press('Control+z');
     answer();

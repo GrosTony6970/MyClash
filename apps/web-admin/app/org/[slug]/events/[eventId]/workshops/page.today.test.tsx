@@ -187,6 +187,19 @@ describe('the hours of a card', () => {
     await page.settle();
   };
 
+  it('leave the rest of the card to its roster: a press beside them opens it', async () => {
+    vi.setSystemTime(new Date('2025-05-03T09:00:00Z'));
+    page = await openEventPage(<WorkshopsAdminPage />, READS);
+    await boardShows();
+    const hours = [...document.querySelectorAll('button')].find((b) =>
+      /change the start/.test(b.getAttribute('aria-label') ?? ''),
+    )!;
+    await act(async () => hours.parentElement!.click());
+    await page.settle();
+    expect(document.querySelector('[role="dialog"]')!.textContent).toContain('Session roster');
+    expect(document.querySelector('[role="dialog"] input[placeholder="HH:MM"]')).toBeNull();
+  });
+
   it('take a start typed to five minutes, and nothing the board could not draw (UX U38)', async () => {
     vi.setSystemTime(new Date('2025-05-03T09:00:00Z'));
     page = await openEventPage(<WorkshopsAdminPage />, READS);

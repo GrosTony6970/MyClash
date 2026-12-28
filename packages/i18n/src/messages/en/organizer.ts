@@ -5295,8 +5295,8 @@ export const organizer = {
       undo: 'Undo withdrawal',
       confirmTitle: 'Withdraw {name} from {tournament}?',
       confirmBody: 'Their remaining Pool bouts will be forfeited.',
-      confirmCount: 'Pool bouts forfeited with it: {count}.',
-      confirmNone: 'They have no Pool bout left to forfeit.',
+      confirmCount: 'Pool and Swiss bouts forfeited with it: {count}.',
+      confirmNone: 'They have no Pool or Swiss bout left to forfeit.',
       confirm: 'Withdraw',
       withdrawn: '{name} is withdrawn from {tournament}.',
       undone:

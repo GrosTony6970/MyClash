@@ -68,7 +68,7 @@ export function makeService(
     standing: new Map(Object.entries(standing)),
     emptyPlaces: 4,
   });
-  const applyManual = vi.fn().mockResolvedValue({ locked: false });
+  const writeManual = vi.fn().mockResolvedValue(undefined);
   const getBoard = vi.fn().mockResolvedValue({ locked: true });
   // What each step did, in its order: the moved message, then the lock message and the alerts.
   const steps: string[] = [];
@@ -83,9 +83,10 @@ export function makeService(
     { scheduleRefereeAssignmentStarting: own, scheduleRefereeAssignmentMoved: moved } as never,
     { scheduleRefereeStarting: followers } as never,
     { assignmentChanged: message } as never,
-    { checkEvent, applyManual, getBoard } as never,
+    { checkEvent, writeManual, getBoard } as never,
   );
-  return { service, supabase, own, followers, message, moved, steps, applyManual, getBoard };
+  const board = { checkEvent, writeManual, getBoard };
+  return { service, supabase, own, followers, message, moved, steps, ...board };
 }
 
 export const OVER: DutyStanding = { progress: 'over', toCome: false };

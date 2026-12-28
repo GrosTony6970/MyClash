@@ -2,7 +2,12 @@ import { act } from 'react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as ApiClient from '@myclash/api-client';
-import { FAILED_READ, openEventPage, type OpenedPage } from '../../archived-page.fixtures';
+import {
+  FAILED_READ,
+  FORBIDDEN_READ,
+  openEventPage,
+  type OpenedPage,
+} from '../../archived-page.fixtures';
 import { BOUT, boutReads } from './page.fixtures';
 import MatchDetailPage from './page';
 
@@ -59,6 +64,20 @@ describe('the page of a bout', () => {
     await tenSeconds();
     expect(text()).toContain('#2');
     expect(document.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('moves for a scorekeeper, who may read no audit log, and says no forfeit fault of a quiet read', async () => {
+    const reads = boutReads({ ...BOUT, status: 'running', locked_at: null }, null);
+    const [first, second] = reads[HITS] as object[];
+    const audit = '/api/v1/matches/m1/audit-log?limit=50';
+    page = await openEventPage(<MatchDetailPage />, {
+      ...{ ...EVENT, ...reads, [audit]: FORBIDDEN_READ, [HITS]: [first] as unknown },
+    });
+    page.answer(HITS, [first, second]);
+    page.answer('/api/v1/matches/m1/forfeit', FAILED_READ);
+    await tenSeconds();
+    expect(text()).toContain('#2');
+    expect(text()).not.toContain('Could not read whether this match has a forfeit');
   });
 
   it('reads a bout that is over once', async () => {
