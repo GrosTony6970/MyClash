@@ -62,7 +62,7 @@ interface Props {
   onDragStart: (payload: DragPayload) => void;
   onDragEnd: () => void;
 
-  onPlaceLice: (lice: Lice) => void;
+  onEditLice: (lice: Lice) => void;
   /** Slot of "now" on the active day, or null when it is not today or the
    *  current time falls outside the axis. */
   nowSlot: number | null;
@@ -95,7 +95,7 @@ export function DetailedGridView({
   onDropOnCell,
   onDragStart,
   onDragEnd,
-  onPlaceLice,
+  onEditLice,
   nowSlot,
 }: Props) {
   return (
@@ -108,7 +108,7 @@ export function DetailedGridView({
           gridAutoRows: `${SLOT_HEIGHT_PX}px`,
         }}
       >
-        <DetailedHeaderBands visibleLices={visibleLices} slug={slug} onPlaceLice={onPlaceLice} />
+        <DetailedHeaderBands visibleLices={visibleLices} slug={slug} onEditLice={onEditLice} />
         <DetailedSlotCells
           visibleLices={visibleLices}
           gridEndSlot={gridEndSlot}

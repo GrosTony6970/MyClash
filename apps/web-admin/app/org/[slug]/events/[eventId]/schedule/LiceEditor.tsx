@@ -1,16 +1,13 @@
 'use client';
 
 /**
- * LicePlacementEditor — says where a piste physically stands.
+ * LiceEditor — everything of a piste that an organiser sets: its name, its colour, and the venue and
+ * area it stands in. A click on its name opens it, and so does the button beside the name (ruling 1879).
  *
- * Until this existed nothing in the admin could write `lices.venue_id` after
- * the event wizard ran: the grid's "Add lice" form sends a name and a colour,
- * and `PATCH /lices/:id` had no caller at all. So every piste added to a
- * running event was unplaced, and the public display picker had nothing to
- * group by — which matters the moment a tournament spreads across two halls.
+ * The colour and the name are what spectators and the crew see. The venue and the area group the pistes on
+ * the board and on the public display picker, when a Tournament spreads across two halls.
  *
- * Lives in its own file rather than inside grid.tsx, which is already ~2 600
- * lines and sitting on the complexity baseline.
+ * It sends only what changed: another organiser can have changed the rest meanwhile.
  */
 
 import { useEffect, useState } from 'react';
@@ -35,9 +32,13 @@ interface EventVenue {
 export interface EditableLice {
   id: string;
   name: string;
+  color_hex?: string | null;
   venues?: { id: string; name: string } | null;
   venue_areas?: { id: string; name: string } | null;
 }
+
+/** What the colour box shows for a piste that has none. */
+const NO_COLOR_SHOWN = '#ef4444';
 
 interface Props {
   eventId: string;
@@ -47,11 +48,14 @@ interface Props {
   onSaved: () => void | Promise<void>;
 }
 
-export function LicePlacementEditor({ eventId, lice, onClose, onSaved }: Props) {
+export function LiceEditor({ eventId, lice, onClose, onSaved }: Props) {
   const { t } = useI18n();
   const apiUrl = getPublicApiUrl();
 
   const [venues, setVenues] = useState<EventVenue[]>([]);
+  const [name, setName] = useState(lice.name);
+  /** Null: no colour picked, before or now. */
+  const [color, setColor] = useState(lice.color_hex ?? null);
   const [venueId, setVenueId] = useState(lice.venues?.id ?? '');
   const [areaId, setAreaId] = useState(lice.venue_areas?.id ?? '');
   const [busy, setBusy] = useState(false);
@@ -68,7 +72,7 @@ export function LicePlacementEditor({ eventId, lice, onClose, onSaved }: Props) 
       // dropdown indistinguishable from "this event has no venues".
       if (!r.ok) {
         // No message is this dialog closing mid-read.
-        const message = failureMessage(r, t, t('organizer.schedulePage.placement.loadFailed'));
+        const message = failureMessage(r, t, t('organizer.schedulePage.liceEditor.loadFailed'));
         if (message) setError(message);
         return;
       }
@@ -88,13 +92,22 @@ export function LicePlacementEditor({ eventId, lice, onClose, onSaved }: Props) 
     setAreaId('');
   }
 
+  const isMoved = venueId !== (lice.venues?.id ?? '') || areaId !== (lice.venue_areas?.id ?? '');
+  const changes = {
+    ...(name.trim() !== lice.name && { name: name.trim() }),
+    ...(color !== (lice.color_hex ?? null) && { colorHex: color }),
+    ...(isMoved && { venueId: venueId || null, areaId: areaId || null }),
+  };
+  const isSame = Object.keys(changes).length === 0;
+
   async function save(): Promise<void> {
+    if (isSame) return onClose();
     setBusy(true);
     setError(null);
     try {
       await mutateSchedule(`${apiUrl}/api/v1/lices/${lice.id}`, {
         method: 'PATCH',
-        body: { venueId: venueId || null, areaId: areaId || null },
+        body: changes,
       });
       await onSaved();
       onClose();
@@ -105,8 +118,8 @@ export function LicePlacementEditor({ eventId, lice, onClose, onSaved }: Props) 
       // now, and read as such.
       const message =
         err instanceof ScheduleMutationError
-          ? failureMessage(err.failure, t, t('organizer.schedulePage.placement.saveFailed'))
-          : t('organizer.schedulePage.placement.saveFailed');
+          ? failureMessage(err.failure, t, t('organizer.schedulePage.liceEditor.saveFailed'))
+          : t('organizer.schedulePage.liceEditor.saveFailed');
       if (message) setError(message);
     } finally {
       setBusy(false);
@@ -119,8 +132,8 @@ export function LicePlacementEditor({ eventId, lice, onClose, onSaved }: Props) 
       onClose={onClose}
       busy={busy}
       size="md"
-      title={t('organizer.schedulePage.placement.title', { lice: lice.name })}
-      description={t('organizer.schedulePage.placement.help')}
+      title={t('organizer.schedulePage.liceEditor.title', { lice: lice.name })}
+      description={t('organizer.schedulePage.liceEditor.help')}
       footer={
         <>
           <button
@@ -134,7 +147,7 @@ export function LicePlacementEditor({ eventId, lice, onClose, onSaved }: Props) 
           <button
             type="button"
             onClick={() => void save()}
-            disabled={busy}
+            disabled={busy || !name.trim()}
             className="rounded-md bg-accent px-4 py-2 text-sm font-bold text-accent-foreground transition hover:bg-accent-hover disabled:opacity-50"
           >
             {t('actions.save')}
@@ -143,15 +156,38 @@ export function LicePlacementEditor({ eventId, lice, onClose, onSaved }: Props) 
       }
     >
       <div className="flex flex-col gap-4">
+        <div className="flex items-end gap-3">
+          <label className="flex min-w-0 flex-1 flex-col gap-1 text-sm">
+            <span className="font-semibold">{t('organizer.schedulePage.liceEditor.name')}</span>
+            <input
+              type="text"
+              value={name}
+              maxLength={50}
+              disabled={busy}
+              onChange={(event) => setName(event.target.value)}
+              className="rounded-md border border-border bg-surface px-3 py-2 text-sm"
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-sm">
+            <span className="font-semibold">{t('organizer.schedulePage.liceEditor.color')}</span>
+            <input
+              type="color"
+              value={color ?? NO_COLOR_SHOWN}
+              disabled={busy}
+              onChange={(event) => setColor(event.target.value)}
+              className="h-10 w-14 cursor-pointer rounded-md border border-border bg-surface"
+            />
+          </label>
+        </div>
         <label className="flex flex-col gap-1 text-sm">
-          <span className="font-semibold">{t('organizer.schedulePage.placement.venue')}</span>
+          <span className="font-semibold">{t('organizer.schedulePage.liceEditor.venue')}</span>
           <select
             value={venueId}
             onChange={(e) => pickVenue(e.target.value)}
             disabled={busy}
             className="rounded-md border border-border bg-surface px-3 py-2 text-sm"
           >
-            <option value="">{t('organizer.schedulePage.placement.noVenue')}</option>
+            <option value="">{t('organizer.schedulePage.liceEditor.noVenue')}</option>
             {venues.map((venue) => (
               <option key={venue.id} value={venue.id}>
                 {venue.name}
@@ -164,14 +200,14 @@ export function LicePlacementEditor({ eventId, lice, onClose, onSaved }: Props) 
             the venue directly, so there is nothing to choose. */}
         {areas.length > 0 && (
           <label className="flex flex-col gap-1 text-sm">
-            <span className="font-semibold">{t('organizer.schedulePage.placement.area')}</span>
+            <span className="font-semibold">{t('organizer.schedulePage.liceEditor.area')}</span>
             <select
               value={areaId}
               onChange={(e) => setAreaId(e.target.value)}
               disabled={busy}
               className="rounded-md border border-border bg-surface px-3 py-2 text-sm"
             >
-              <option value="">{t('organizer.schedulePage.placement.noArea')}</option>
+              <option value="">{t('organizer.schedulePage.liceEditor.noArea')}</option>
               {[...areas]
                 .sort((a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name))
                 .map((area) => (

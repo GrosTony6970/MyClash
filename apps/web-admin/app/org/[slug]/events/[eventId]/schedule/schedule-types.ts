@@ -19,6 +19,8 @@ import type { HeaderRunRest } from './compute-header-runs';
 export interface Lice {
   id: string;
   name: string;
+  /** "#rrggbb": what spectators and the crew see it in. */
+  color_hex?: string | null;
   sortOrder: number;
   /**
    * Slice 8 of the venues feature: when a lice is attached to an

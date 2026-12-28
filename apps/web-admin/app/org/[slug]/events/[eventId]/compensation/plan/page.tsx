@@ -11,6 +11,7 @@ import { apiRequest, failureMessage } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { refereeRoleName } from '@/lib/referee-role-name';
 import { builtInDescription } from './built-in-description';
+import { PlanIdentity } from './PlanIdentity';
 
 /** A referee_skills catalog entry (the 3 system skills + this event's custom skills). */
 interface RefereeSkill {
@@ -187,6 +188,11 @@ export default function OrgCompensationPlansPage() {
     setSaveError(null);
   }
 
+  /** A saved plan, in the place of the one shown. */
+  function keepPlan(saved: CompensationPlan) {
+    setPlans((prev) => prev.map((p) => (p.id === saved.id ? saved : p)));
+  }
+
   async function createPlan() {
     if (!newName.trim()) return;
     if (!orgId) {
@@ -280,7 +286,7 @@ export default function OrgCompensationPlansPage() {
         if (message) setSaveError(message);
         return;
       }
-      setPlans((prev) => prev.map((p) => (p.id === planId ? r.data : p)));
+      keepPlan(r.data);
       toast.success(t('organizer.compensationSettings.ratesSaved'));
     } finally {
       setSavingRates(false);
@@ -309,7 +315,7 @@ export default function OrgCompensationPlansPage() {
         if (message) setSaveError(message);
         return;
       }
-      setPlans((prev) => prev.map((p) => (p.id === planId ? r.data : p)));
+      keepPlan(r.data);
       toast.success(t('organizer.compensationSettings.tiersSaved'));
     } finally {
       setSavingTiers(false);
@@ -491,6 +497,8 @@ export default function OrgCompensationPlansPage() {
               {expandedId === plan.id && (
                 <div className="border-t border-border px-4 py-4">
                   {saveError && <p className="text-xs text-danger mb-3">{saveError}</p>}
+
+                  <PlanIdentity apiUrl={apiUrl} plan={plan} onSaved={keepPlan} />
 
                   {/* Rates grid */}
                   <div className="mb-5">

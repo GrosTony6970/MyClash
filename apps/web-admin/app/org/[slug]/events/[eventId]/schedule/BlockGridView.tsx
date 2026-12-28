@@ -114,6 +114,8 @@ interface Props {
   /** Drop on a lice column at a 15-min-snapped slot (vertical position). */
   onDropOnLice: (liceId: string, slot: number) => void;
   /** Double-click an empty cell → start a new break at that 15-min slot. */
+  /** The name of a piste was clicked: its window opens. */
+  onEditLice: (liceId: string) => void;
   onCreateAtCell: (slot: number) => void;
   dragOverLiceId: string | null;
   onDragOverLice: (liceId: string | null) => void;
@@ -156,6 +158,7 @@ export function BlockGridView({
   onBreakDragStart,
   onBreakDragEnd,
   onDropOnLice,
+  onEditLice,
   onCreateAtCell,
   dragOverLiceId,
   onDragOverLice,
@@ -471,9 +474,13 @@ export function BlockGridView({
                   {util}%
                 </span>
               ) : null}
-              <span className="text-xs font-bold uppercase tracking-wider text-foreground-secondary truncate">
+              <NameButton
+                onClick={() => onEditLice(lice.id)}
+                title={t('organizer.schedulePage.liceEditor.editLabel')}
+                className="max-w-full truncate text-xs font-bold uppercase tracking-wider text-foreground-secondary"
+              >
                 {lice.name}
-              </span>
+              </NameButton>
               {d && Math.abs(d.driftMin) >= DRIFT_NOTICE_MIN ? (
                 <span className="flex items-center gap-1">
                   <span

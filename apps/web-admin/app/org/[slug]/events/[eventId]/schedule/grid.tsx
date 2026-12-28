@@ -111,7 +111,7 @@ import {
 import { getPublicApiUrl } from '@/lib/api-url';
 import { openPrintWindow } from '@/lib/print-window';
 import { downloadCsv } from '@/lib/csv-file';
-import { LicePlacementEditor } from './LicePlacementEditor';
+import { LiceEditor } from './LiceEditor';
 import { mutateSchedule } from './schedule-mutations';
 
 // `computeVenueGroups` + the `VenueGroup` type now live in
@@ -672,7 +672,7 @@ export function ScheduleGrid({
 
   // The lice whose venue/area is being edited, or null. The editor is its
   // own component — grid.tsx is long enough.
-  const [placingLice, setPlacingLice] = useState<Lice | null>(null);
+  const [editingLice, setEditingLice] = useState<Lice | null>(null);
 
   async function addLice() {
     const name = newLiceName.trim();
@@ -2301,6 +2301,7 @@ export function ScheduleGrid({
                   }
                   onBreakDragEnd={endDrag}
                   onDropOnLice={handleBlockViewDrop}
+                  onEditLice={(id) => setEditingLice(lices.find((l) => l.id === id) ?? null)}
                   onCreateAtCell={(slot) =>
                     setCreatingBreak(
                       newBreakDraftFromCell(
@@ -2347,7 +2348,7 @@ export function ScheduleGrid({
                   onDropOnCell={handleDrop}
                   onDragStart={beginDrag}
                   onDragEnd={endDrag}
-                  onPlaceLice={setPlacingLice}
+                  onEditLice={setEditingLice}
                   nowSlot={nowSlot}
                 />
               </BoardView>
@@ -2524,11 +2525,11 @@ export function ScheduleGrid({
 
       <UndoMessageLine history={history} bouts={matches} />
 
-      {placingLice && (
-        <LicePlacementEditor
+      {editingLice && (
+        <LiceEditor
           eventId={eventId}
-          lice={placingLice}
-          onClose={() => setPlacingLice(null)}
+          lice={editingLice}
+          onClose={() => setEditingLice(null)}
           onSaved={refetchLices}
         />
       )}

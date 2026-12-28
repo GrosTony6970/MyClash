@@ -2742,6 +2742,9 @@ export const organizer = {
     noMaximum: 'infinity',
     addRow: '+ Add row',
     saveRates: 'Save rates',
+    savePlan: 'Save the plan',
+    planSaved: 'Plan saved. It belongs to your club: every Event that uses it shows this.',
+    savePlanError: 'Could not save the plan.',
     saveTiers: 'Save tiers',
     saving: 'Saving...',
     rateInputLabel: '{role} {phase} tokens per match',
@@ -3334,16 +3337,18 @@ export const organizer = {
     },
     // Where a piste physically stands. Grouping the public display picker
     // by hall only works if someone can set the hall.
-    placement: {
-      title: 'Where is {lice}?',
-      help: 'The venue and area a Lice stands in. Spectators and screen operators see this on the display picker.',
+    liceEditor: {
+      title: 'Edit {lice}',
+      help: 'Spectators and the crew see the name and the colour. The venue and the area group the pistes on the display picker.',
+      name: 'Name',
+      color: 'Colour',
       venue: 'Venue',
       area: 'Area',
       noVenue: 'No venue',
       noArea: 'No area',
-      editLabel: 'Set venue',
+      editLabel: 'Edit the piste',
       loadFailed: 'Could not load the venues for this event.',
-      saveFailed: 'Could not save the placement.',
+      saveFailed: 'Could not save the piste.',
     },
     breadcrumbEvent: 'Event',
     breadcrumbSchedule: 'Schedule',
