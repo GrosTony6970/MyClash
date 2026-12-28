@@ -10,7 +10,6 @@ import { snakeSeed, sortBySkill, type Fighter, type PoolAssignment } from './sna
  */
 const BOTH: PoolAssignmentSettings = {
   enforceSchoolSeparation: true,
-  schoolSeparationStrictness: 'soft',
   enforceSkillBalance: true,
 };
 

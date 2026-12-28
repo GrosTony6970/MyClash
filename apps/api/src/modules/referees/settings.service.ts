@@ -15,7 +15,6 @@ export interface PoolAssignmentSettings {
   eventId: string;
   tournamentId: string | null;
   enforceSchoolSeparation: boolean;
-  schoolSeparationStrictness: 'hard' | 'soft';
   enforceSkillBalance: boolean;
   /** ADR-019 rest: the switch, and how many day slots apart two duties must be (0–5). */
   enforceRefereeNoBackToBack: boolean;
@@ -39,7 +38,6 @@ export const REFEREE_RULE_DEFAULTS: Omit<
   'id' | 'eventId' | 'tournamentId'
 > = {
   enforceSchoolSeparation: true,
-  schoolSeparationStrictness: 'soft',
   enforceSkillBalance: true,
   enforceRefereeNoBackToBack: true,
   refereeRestMinSlots: 1,
@@ -86,8 +84,6 @@ export class SettingsService {
     const updates: Record<string, unknown> = {};
     if (patch.enforceSchoolSeparation !== undefined)
       updates['enforce_school_separation'] = patch.enforceSchoolSeparation;
-    if (patch.schoolSeparationStrictness !== undefined)
-      updates['school_separation_strictness'] = patch.schoolSeparationStrictness;
     if (patch.enforceSkillBalance !== undefined)
       updates['enforce_skill_balance'] = patch.enforceSkillBalance;
     if (patch.enforceRefereeNoBackToBack !== undefined)
@@ -131,7 +127,6 @@ export class SettingsService {
         event_id: eventId,
         tournament_id: null,
         enforce_school_separation: REFEREE_RULE_DEFAULTS.enforceSchoolSeparation,
-        school_separation_strictness: REFEREE_RULE_DEFAULTS.schoolSeparationStrictness,
         enforce_skill_balance: REFEREE_RULE_DEFAULTS.enforceSkillBalance,
         enforce_referee_no_back_to_back: REFEREE_RULE_DEFAULTS.enforceRefereeNoBackToBack,
         referee_rest_min_slots: REFEREE_RULE_DEFAULTS.refereeRestMinSlots,
@@ -165,7 +160,6 @@ export class SettingsService {
       eventId: r['event_id'] as string,
       tournamentId: (r['tournament_id'] as string | null) ?? null,
       enforceSchoolSeparation: Boolean(r['enforce_school_separation'] ?? true),
-      schoolSeparationStrictness: (r['school_separation_strictness'] as 'hard' | 'soft') ?? 'soft',
       enforceSkillBalance: Boolean(r['enforce_skill_balance'] ?? true),
       enforceRefereeNoBackToBack: Boolean(r['enforce_referee_no_back_to_back'] ?? true),
       refereeRestMinSlots: (r['referee_rest_min_slots'] as number) ?? 1,

@@ -46,7 +46,6 @@ describe('SettingsService', () => {
         event_id: 'event-1',
         tournament_id: null,
         enforce_school_separation: true,
-        school_separation_strictness: 'soft',
         enforce_skill_balance: true,
         enforce_referee_no_back_to_back: true,
         referee_rest_min_slots: 1,

@@ -14,7 +14,6 @@ import type { Fighter, PoolAssignment } from './snake-seeding';
 
 export interface PoolAssignmentSettings {
   enforceSchoolSeparation: boolean;
-  schoolSeparationStrictness: 'soft' | 'strict';
   enforceSkillBalance: boolean;
 }
 

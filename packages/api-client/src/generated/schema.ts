@@ -12753,8 +12753,6 @@ export interface components {
     };
     UpdateSettingsDto: {
       enforceSchoolSeparation?: boolean;
-      /** @enum {string} */
-      schoolSeparationStrictness?: 'hard' | 'soft';
       enforceSkillBalance?: boolean;
       enforceRefereeNoBackToBack?: boolean;
       refereeRestMinSlots?: number;

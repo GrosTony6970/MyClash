@@ -20,7 +20,6 @@ function makeFighters(count: number, clubCount = 1): Fighter[] {
 
 const DEFAULT_SETTINGS: PoolAssignmentSettings = {
   enforceSchoolSeparation: true,
-  schoolSeparationStrictness: 'soft',
   enforceSkillBalance: true,
 };
 

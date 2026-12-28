@@ -171,7 +171,6 @@ function randomSearch(input: RoundDrawInput): RoundSearch {
   }));
   const settings: PoolAssignmentSettings = {
     enforceSchoolSeparation: input.keepClubsApart,
-    schoolSeparationStrictness: 'soft',
     enforceSkillBalance: false,
   };
   const iterations = Math.max(2000, 40 * entrants.length);

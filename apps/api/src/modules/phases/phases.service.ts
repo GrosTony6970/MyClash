@@ -505,7 +505,6 @@ export class PhasesService {
 
       const settings = {
         enforceSchoolSeparation: dto.enforceSchoolSeparation ?? true,
-        schoolSeparationStrictness: 'soft' as const,
         enforceSkillBalance: dto.enforceSkillBalance ?? true,
       };
 
@@ -2497,9 +2496,9 @@ export class PhasesService {
   /**
    * Set (or clear) the lice for every match in a pool.
    *
-   * Mirrors the per-match `liceId` field on PATCH /matches/:id but applied
-   * to every match in the pool in one UPDATE — the matches-tab pool-header
-   * lets the operator pick once instead of N times.
+   * The matches-tab pool-header lets the operator pick once instead of N
+   * times: every match in the pool, in one UPDATE. The piste of ONE match goes
+   * through the schedule board's save, which looks for a clash.
    *
    * Deliberately NOT guarded against piste collisions, unlike every door that
    * picks a (piste, time) pair — those go through `MatchPlacementService`. This
