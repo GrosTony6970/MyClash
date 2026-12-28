@@ -102,6 +102,12 @@ describe('the steps of a series', () => {
     ]);
   });
 
+  it('a last round with no hit, in a best of 3, is one start that counts the last win', () => {
+    const steps = replayStepsOf(...series([ROUNDS[0], ROUNDS[1], ['', [0, 0], 'red', null]]))!;
+    expect(said(steps)?.slice(-2)).toEqual(['R2 1-1', '0: 0-0']);
+    expect(steps.at(-1)).toMatchObject({ kind: 'point', round: 3, wins: [2, 1] });
+  });
+
   it('a series of duels ends with one more rest, on the duels won', () => {
     const steps = replayStepsOf(...series(ROUNDS, { plan: THREE_DUELS }))!;
     expect(said(steps)?.slice(-3)).toEqual(['0: 0-0', '5: 2-0', 'R3 2-1']);

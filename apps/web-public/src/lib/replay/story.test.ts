@@ -52,6 +52,17 @@ describe('a comeback', () => {
   ]);
 });
 
+// A number that falls inside the sentence, or one below 0, is a card that the sentence tells (1959).
+describe('a comeback shows no card', () => {
+  table([
+    ['on the loser: 0–2, never 0–3', bout('b3 cb1 r1 r1 r1', [3, 2]), comeback([0, 2], [3, 2])],
+    ['on the winner: 0–2, never −1–2', bout('cr1 b2 r1 r2 r1', [3, 2]), comeback([0, 2], [3, 2])],
+    ['no: behind through −2–0 alone', bout('cr2 r3 b1 r2 b1', [3, 2]), null],
+    ['no: the winner had 4–6, and ends on 3–1', bout('r4 b6 cb5 cr2 r1', [3, 1]), null],
+    ['no: 0–3 alone was far enough, so the next story', bout('b3 cb2 r1 r1', [2, 1]), lastHit],
+  ]);
+});
+
 describe('won on the last hit', () => {
   table([
     ['from a level score', bout('r1 b1 r1', [2, 1]), lastHit],
@@ -82,6 +93,7 @@ describe('ahead from the first hit', () => {
     ['to the end', bout('r1 r1 b1 r1', [3, 1]), ahead],
     ['after a double and a card without points', bout('cr0 x r1 r1 b1', [2, 1]), ahead],
     ['with an afterblow that both score', bout('r2/1 r1', [3, 1]), ahead],
+    ['by the score, though the other side struck first', bout('b1/2 r1 b1', [3, 2]), ahead],
     ['in a bout that counts down', bout('r2 b1 r1', [4, 2], DOWN), ahead],
     ['no: level once', bout('r1 b1 r1 r1', [3, 1]), null],
     ['no: a card made the lead', bout('cb1 r2 b2 r1', [3, 1]), null],

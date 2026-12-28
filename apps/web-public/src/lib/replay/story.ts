@@ -25,20 +25,27 @@ const winnerFirst =
 
 const behind = ([own, other]: Pair): number => other - own;
 
-/** Where the winner was furthest behind; the last such score, when there are two. */
-const furthestBehind = (scores: readonly Pair[]): Pair =>
-  scores.reduce((worst, one) => (behind(one) >= behind(worst) ? one : worst));
+/**
+ * Where the winner was furthest behind; the last such score, when there are two. Only a score that `to` can
+ * follow with no number falling, and with none below 0: only a card does that, and no sentence tells a card
+ * (1959). The winner's own number needs no upper limit: above its last one, beside a loser's that did not
+ * fall, it is ahead. `to` always stays, so the list is never empty.
+ */
+const furthestBehind = (scores: readonly Pair[], to: Pair): Pair =>
+  scores
+    .filter(([own, other]) => own >= 0 && other <= to[1])
+    .reduce((worst, one) => (behind(one) >= behind(worst) ? one : worst));
 
 /** A bout of rounds tells its rounds, and nothing of its hits: one round behind is enough (1961). */
 function storyOfRounds(bout: FinishedBout, wins: readonly Pair[], to: Pair): Story | null {
-  const from = furthestBehind(wins);
+  const from = furthestBehind(wins, to);
   if (behind(from) < 1) return null;
   return { kind: 'comeback', from, to, unit: bout.plan.duels ? 'duels' : 'rounds' };
 }
 
 /** The first that is true (1960). `scores`: the board after each point, the winner's number first. */
 function storyOfPoints(line: BoutFlowSeries, scores: readonly Pair[], to: Pair): Story | null {
-  const from = furthestBehind(scores);
+  const from = furthestBehind(scores, to);
   const enough = Math.max(2, to[0] / 3);
   if (!line.reverse && behind(from) >= enough) {
     return { kind: 'comeback', from, to, unit: 'points' };
@@ -91,6 +98,7 @@ export function pictureOf(
   names: { red: string; blue: string },
 ): BoutPicture | null {
   const fought = wasFought({ started_at: bout.startedAt, end_reason: bout.endReason });
+  // `isDoubleLossBout` of @myclash/rules owns this fact. It is not in the client's door, for the weight.
   const doubleLoss = bout.endReason === 'max_doubles';
   if (!isPublicResult(bout) || !fought || doubleLoss || !names.red || !names.blue) return null;
 
