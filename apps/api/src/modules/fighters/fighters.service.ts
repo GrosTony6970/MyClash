@@ -1709,7 +1709,7 @@ export class FightersService {
     const { data, error } = await this.supabase.service
       .from('matches')
       .select(
-        'id, phase_id, status, red_registration_id, blue_registration_id, winner_registration_id, end_reason, red_score, blue_score, scheduled_at, match_number_label, phases(tournament_id)',
+        'id, phase_id, status, red_registration_id, blue_registration_id, winner_registration_id, end_reason, red_score, blue_score, started_at, scheduled_at, created_at, match_number_label, phases(tournament_id)',
       )
       .or(
         `red_registration_id.in.(${registrationIds.join(',')}),blue_registration_id.in.(${registrationIds.join(',')})`,
@@ -1730,7 +1730,9 @@ export class FightersService {
         endReason: (row['end_reason'] as string | null) ?? null,
         redScore: Number(row['red_score'] ?? 0),
         blueScore: Number(row['blue_score'] ?? 0),
+        startedAt: (row['started_at'] as string | null) ?? null,
         scheduledAt: (row['scheduled_at'] as string | null) ?? null,
+        createdAt: String(row['created_at']),
         matchNumberLabel: (row['match_number_label'] as string | null) ?? null,
         opponentName: null,
       };

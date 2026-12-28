@@ -1,5 +1,6 @@
 import type { FinalRankingResultKind } from '../ranking';
 import { boutOutcomes } from '../match-format';
+import { byCodepoint } from './by-codepoint';
 
 export interface CareerRegistrationInput {
   id: string;
@@ -27,7 +28,10 @@ export interface CareerMatchInput {
   endReason: string | null;
   redScore: number;
   blueScore: number;
+  /** When the clock started; null for a bout given up before it, or typed in from paper. */
+  startedAt: string | null;
   scheduledAt: string | null;
+  createdAt: string;
   matchNumberLabel: string | null;
   opponentName: string | null;
 }
@@ -178,6 +182,27 @@ function scopeOf(registration: CareerRegistrationInput): FighterScope {
     weapon: registration.weapon ?? 'Unknown',
   };
 }
+
+/** When a bout was fought, as near as its row and its Event say: its start, its plan, the Event's day. */
+function foughtAt(match: CareerMatchInput, registration: CareerRegistrationInput | undefined) {
+  return match.startedAt ?? match.scheduledAt ?? registration?.eventStartDate ?? null;
+}
+
+/**
+ * The newest first. Bouts of one Event with no time of their own share its day: the last made comes
+ * first, then, in a Pool made at once, the last by its number.
+ */
+const newestFirst =
+  (matchById: ReadonlyMap<string, CareerMatchInput>) =>
+  (a: { matchId: string; date: string | null }, b: { matchId: string; date: string | null }) => {
+    const moment = (date: string | null) => (date === null ? 0 : Date.parse(date));
+    const [matchA, matchB] = [matchById.get(a.matchId)!, matchById.get(b.matchId)!];
+    return (
+      moment(b.date) - moment(a.date) ||
+      moment(matchB.createdAt) - moment(matchA.createdAt) ||
+      byCodepoint(matchB.matchNumberLabel ?? '', matchA.matchNumberLabel ?? '')
+    );
+  };
 
 export function buildFighterCareer(input: BuildFighterCareerInput) {
   const registrationById = new Map(
@@ -343,15 +368,14 @@ export function buildFighterCareer(input: BuildFighterCareerInput) {
       return [
         {
           matchId: match.id,
-          date: match.scheduledAt,
+          date: foughtAt(match, registrationById.get(registrationId)),
           outcome,
           ourScore: onRed ? match.redScore : match.blueScore,
           opponentScore: onRed ? match.blueScore : match.redScore,
         },
       ];
     })
-    // Most recent first; matches without a scheduled time sort last.
-    .sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''));
+    .sort(newestFirst(matchById));
 
   const recentForm = formMatches.slice(0, 10);
 

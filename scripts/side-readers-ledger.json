@@ -1028,7 +1028,7 @@
     },
     "packages/rules/src/results/fighter-career.ts": {
       "verdict": "individual-only",
-      "hits": 37,
+      "hits": 38,
       "why": "one person's career keeps its own names (design call 23); personal statistics and profile history from team Matches are a non-goal"
     },
     "packages/rules/src/results/index.ts": {

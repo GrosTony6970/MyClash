@@ -1534,6 +1534,40 @@ describe("a fighter's protests made", () => {
     expect(filtersFor(db.from, 'match_protests', 'eq')).toEqual([['voided', false]]);
   });
 
+  // The recent form runs by the clock, not by the plan: without `started_at` in the read, a bout
+  // fought last and planned first reads as an old one. The double ignores the select, so it is pinned.
+  it('reads when each bout was started, and gives the last one fought first', async () => {
+    const bout = (id: string, started_at: string, scheduled_at: string, won: boolean) => ({
+      ...{ id, started_at, scheduled_at, created_at: '2026-02-20T09:00:00Z', status: 'completed' },
+      ...{ red_registration_id: 'reg-ls', blue_registration_id: 'reg-other' },
+      ...{ winner_registration_id: won ? 'reg-ls' : 'reg-other', end_reason: null },
+      ...{ red_score: 0, blue_score: 0, match_number_label: null },
+      phases: { tournament_id: 't-ls' },
+    });
+    const db = seededSupabase({
+      ...tables(),
+      exchanges: { data: [], error: null },
+      matches: {
+        data: [
+          bout('m-first', '2026-03-01T09:30:00Z', '2026-03-01T12:00:00Z', true),
+          bout('m-last', '2026-03-01T13:00:00Z', '2026-03-01T09:00:00Z', false),
+        ],
+        error: null,
+      },
+    });
+    const career = await new FightersService(db as never, {} as never).getCareerForFighter(
+      'gp-anna',
+    );
+    expect(career.recentForm.map((form) => [form.matchId, form.date])).toEqual([
+      ['m-last', '2026-03-01T13:00:00Z'],
+      ['m-first', '2026-03-01T09:30:00Z'],
+    ]);
+    expect(career.currentStreak).toEqual({ kind: 'loss', count: 1 });
+    expect(selectsFor(db.from, 'matches')).toEqual([
+      'id, phase_id, status, red_registration_id, blue_registration_id, winner_registration_id, end_reason, red_score, blue_score, started_at, scheduled_at, created_at, match_number_label, phases(tournament_id)',
+    ]);
+  });
+
   it('reads none for the public career', async () => {
     const db = seededSupabase(tables());
     const career = await new FightersService(db as never, {} as never).getCareerForFighter(
