@@ -9,7 +9,7 @@ import type { LiceMatch } from '../../../../src/components/lice-match-types';
 import { LiceMatchCard } from './LiceMatchCard';
 
 /**
- * A list of bouts, split under the tournament each belongs to.
+ * A list of bouts in the piste's order, with a heading where the tournament changes.
  *
  * A busy piste runs two or three tournaments back to back, and a flat list of
  * twenty bouts gives the operator no way to see where one ends and the next
@@ -43,7 +43,7 @@ export function GroupedMatchList({
   return (
     <div className="flex flex-col gap-4">
       {groups.map((group) => (
-        <div key={group.tournamentId ?? '__none__'} className="flex flex-col gap-2">
+        <div key={group.matches[0]?.id} className="flex flex-col gap-2">
           <h3 className="text-[11px] font-semibold uppercase tracking-wider text-foreground-secondary">
             {group.tournamentName ?? t('scoring.lice.otherMatches')}
           </h3>

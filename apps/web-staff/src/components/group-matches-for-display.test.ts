@@ -25,35 +25,38 @@ const match = (over: Partial<LiceMatch> = {}): LiceMatch => ({
 });
 
 describe('groupMatchesForDisplay', () => {
-  it('returns one group per tournament, in first-appearance order', () => {
+  it("keeps the piste's order when two tournaments take turns", () => {
     const groups = groupMatchesForDisplay([
-      match({ id: 'a', tournamentId: 't1', tournamentName: 'Sidesword' }),
-      match({ id: 'b', tournamentId: 't2', tournamentName: 'Longsword' }),
-      match({ id: 'c', tournamentId: 't1' }),
+      match({ id: 'longsword-bronze', tournamentId: 't1', tournamentName: 'Longsword' }),
+      match({ id: 'sabre-bronze', tournamentId: 't2', tournamentName: 'Sabre' }),
+      match({ id: 'longsword-final', tournamentId: 't1', tournamentName: 'Longsword' }),
     ]);
-    expect(groups.map((g) => g.tournamentId)).toEqual(['t1', 't2']);
-    expect(groups[0]?.matches.map((m) => m.id)).toEqual(['a', 'c']);
-    expect(groups[1]?.tournamentName).toBe('Longsword');
+    expect(groups.map((g) => [g.tournamentName, g.matches.map((m) => m.id)])).toEqual([
+      ['Longsword', ['longsword-bronze']],
+      ['Sabre', ['sabre-bronze']],
+      ['Longsword', ['longsword-final']],
+    ]);
   });
 
-  it('preserves schedule order inside each group', () => {
+  it('keeps the matches of one tournament in one group', () => {
     const groups = groupMatchesForDisplay([
       match({ id: 'a', tournamentId: 't1' }),
       match({ id: 'b', tournamentId: 't1' }),
       match({ id: 'c', tournamentId: 't1' }),
     ]);
+    expect(groups).toHaveLength(1);
     expect(groups[0]?.matches.map((m) => m.id)).toEqual(['a', 'b', 'c']);
   });
 
-  it('keeps matches with no tournament, in a trailing null bucket', () => {
+  it('keeps a match with no tournament, in its place', () => {
     // The sibling grouper DROPS these because it drives fetches. A display list
     // that dropped them would hide a bout the operator still has to score.
     const groups = groupMatchesForDisplay([
       match({ id: 'orphan', tournamentId: null, tournamentName: null }),
       match({ id: 'a', tournamentId: 't1' }),
     ]);
-    expect(groups.map((g) => g.tournamentId)).toEqual(['t1', null]);
-    expect(groups[1]?.matches.map((m) => m.id)).toEqual(['orphan']);
+    expect(groups.map((g) => g.tournamentId)).toEqual([null, 't1']);
+    expect(groups[0]?.matches.map((m) => m.id)).toEqual(['orphan']);
   });
 
   it('returns nothing for an empty list', () => {
@@ -83,7 +86,7 @@ describe('needsTournamentHeadings', () => {
     expect(needsTournamentHeadings(groups)).toBe(true);
   });
 
-  it('counts the orphan bucket as a group', () => {
+  it('counts the matches with no tournament as a group', () => {
     const groups = groupMatchesForDisplay([
       match({ id: 'a', tournamentId: 't1' }),
       match({ id: 'orphan', tournamentId: null }),

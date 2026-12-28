@@ -1,19 +1,21 @@
 /**
- * Group a piste's matches under the tournament each belongs to, for DISPLAY.
+ * Split a piste's matches into runs of one tournament, for DISPLAY. The matches keep the order
+ * they came in: the piste fights Longsword bronze, Sabre bronze, then the Longsword final, so
+ * Longsword heads two runs. One group per tournament put the Longsword final second, and the
+ * scorekeeper called it too early.
  *
  * Deliberately not `groupLiceMatchesByTournament` (lice-tournament-context.ts):
  * that one drops matches with no `tournamentId`, because its output drives
  * pool/bracket FETCHES and there is nothing to fetch without an id. A display
  * list must drop nothing — a bout the operator has to score is not allowed to
- * vanish because its phase lost its tournament join. Those land in a trailing
- * null-id bucket the caller labels generically.
+ * vanish because its phase lost its tournament join. Those stay in their place,
+ * in a null-id run the caller labels generically.
  *
- * Order is first-appearance, so the tournament running now heads the list.
  * React-free and structurally typed, like its sibling.
  */
 
 export interface DisplayMatchGroup<T> {
-  /** Null for the bucket of matches with no tournament — always last. */
+  /** Null for a run of matches with no tournament. */
   tournamentId: string | null;
   tournamentName: string | null;
   matches: T[];
@@ -27,30 +29,15 @@ interface GroupableMatch {
 export function groupMatchesForDisplay<T extends GroupableMatch>(
   matches: readonly T[],
 ): Array<DisplayMatchGroup<T>> {
-  const byId = new Map<string, DisplayMatchGroup<T>>();
-  const orphans: T[] = [];
-
+  const groups: Array<DisplayMatchGroup<T>> = [];
   for (const match of matches) {
-    const id = match.tournamentId ?? null;
-    if (!id) {
-      orphans.push(match);
+    const tournamentId = match.tournamentId || null;
+    const last = groups.at(-1);
+    if (last && last.tournamentId === tournamentId) {
+      last.matches.push(match);
       continue;
     }
-    const existing = byId.get(id);
-    if (existing) {
-      existing.matches.push(match);
-      continue;
-    }
-    byId.set(id, {
-      tournamentId: id,
-      tournamentName: match.tournamentName ?? null,
-      matches: [match],
-    });
-  }
-
-  const groups = Array.from(byId.values());
-  if (orphans.length > 0) {
-    groups.push({ tournamentId: null, tournamentName: null, matches: orphans });
+    groups.push({ tournamentId, tournamentName: match.tournamentName ?? null, matches: [match] });
   }
   return groups;
 }
