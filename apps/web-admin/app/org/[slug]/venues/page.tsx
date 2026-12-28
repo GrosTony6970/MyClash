@@ -15,6 +15,7 @@ import { localeToBcp47, type AppLocale } from '@myclash/time';
 import { useI18n } from '@myclash/next-i18n/client';
 import { apiRequest, failureMessage, type ApiFailure, type ApiResult } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
+import { ReadFailed } from '@/components/ReadFailed';
 import { AreaLeavesList, type AreaLeaves } from './_components/AreaLeaves';
 
 interface VenueArea {
@@ -86,8 +87,11 @@ export default function OrgVenuesPage() {
   const { confirm, confirmDialog } = useConfirm();
 
   const [orgId, setOrgId] = useState<string | null>(null);
-  const [venues, setVenues] = useState<VenueRow[]>([]);
-  const [events, setEvents] = useState<OrgEventOption[]>([]);
+  // Null until read, both.
+  const [venues, setVenues] = useState<VenueRow[] | null>(null);
+  const [events, setEvents] = useState<OrgEventOption[] | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -108,17 +112,17 @@ export default function OrgVenuesPage() {
       });
       if (r.ok) {
         setVenues(r.data);
+        setLoadError(null);
         return;
       }
       const message = failureMessage(r, t, t('organizer.venues.loadError'));
-      if (message) setMessage(message);
+      if (message) setLoadError(message);
     },
     [t],
   );
 
   // Org events power the modal's "attach to event" checklist. Non-fatal: if it
-  // fails the checklist just shows the empty state. Archived events are hidden;
-  // most recent first.
+  // fails, the checklist says so. Archived events are hidden; most recent first.
   const loadEvents = useCallback(async (id: string, signal?: AbortSignal) => {
     const r = await apiRequest<Array<Record<string, unknown>>>(
       apiUrl,
@@ -154,7 +158,7 @@ export default function OrgVenuesPage() {
         const message = failureMessage(r, t, t('organizer.venues.loadError'));
         // Aborted: the effect that replaced this one owns the loading flag now.
         if (!message) return;
-        setMessage(message);
+        setLoadError(message);
         setLoading(false);
         return;
       }
@@ -166,7 +170,7 @@ export default function OrgVenuesPage() {
       setLoading(false);
     })();
     return () => controller.abort();
-  }, [slug, loadVenues, loadEvents, t]);
+  }, [slug, loadVenues, loadEvents, t, attempt]);
 
   const onDelete = async (venue: VenueRow) => {
     if (
@@ -211,7 +215,8 @@ export default function OrgVenuesPage() {
             setNotice(null);
             setCreating(true);
           }}
-          className="rounded-lg bg-accent px-3 py-2 text-sm font-semibold text-accent-foreground hover:bg-accent-hover"
+          disabled={loading || !venues}
+          className="rounded-lg bg-accent px-3 py-2 text-sm font-semibold text-accent-foreground hover:bg-accent-hover disabled:opacity-50"
         >
           + {t('organizer.venues.newVenue')}
         </button>
@@ -229,9 +234,15 @@ export default function OrgVenuesPage() {
         </div>
       )}
 
+      {loadError && !loading && (
+        <div className="mb-4">
+          <ReadFailed message={loadError} onRetry={() => setAttempt((n) => n + 1)} />
+        </div>
+      )}
+
       {loading ? (
         <p className="text-sm text-muted">{t('admin.leagues.loading')}</p>
-      ) : venues.length === 0 ? (
+      ) : !venues ? null : venues.length === 0 ? (
         <p className="text-sm text-muted">{t('organizer.venues.empty')}</p>
       ) : (
         <DataTable>
@@ -316,6 +327,7 @@ export default function OrgVenuesPage() {
           orgId={orgId}
           venue={null}
           events={events}
+          onRetryEvents={() => void loadEvents(orgId)}
           onClose={() => setCreating(false)}
           onSaved={async (msg) => {
             setCreating(false);
@@ -330,6 +342,7 @@ export default function OrgVenuesPage() {
           orgId={orgId}
           venue={editing}
           events={events}
+          onRetryEvents={() => void loadEvents(orgId)}
           onClose={() => setEditing(null)}
           onSaved={async (msg) => {
             setEditing(null);
@@ -366,12 +379,20 @@ function failureReason(failure: ApiFailure, t: (key: string) => string): string 
 interface VenueFormModalProps {
   orgId: string;
   venue: VenueRow | null;
-  events: OrgEventOption[];
+  events: OrgEventOption[] | null;
+  onRetryEvents: () => void;
   onClose: () => void;
   onSaved: (message?: string) => void | Promise<void>;
 }
 
-function VenueFormModal({ orgId, venue, events, onClose, onSaved }: VenueFormModalProps) {
+function VenueFormModal({
+  orgId,
+  venue,
+  events,
+  onRetryEvents,
+  onClose,
+  onSaved,
+}: VenueFormModalProps) {
   const { locale, t } = useI18n();
   const { confirm, confirmDialog } = useConfirm();
   const isEdit = venue !== null;
@@ -440,7 +461,7 @@ function VenueFormModal({ orgId, venue, events, onClose, onSaved }: VenueFormMod
 
     const blockedNames = blockedIds
       .filter((id): id is string => id !== null)
-      .map((id) => events.find((e) => e.id === id)?.name ?? id);
+      .map((id) => events?.find((e) => e.id === id)?.name ?? id);
     return blockedNames.length > 0
       ? t('organizer.venues.eventsBlocked').replace('{events}', blockedNames.join(', '))
       : undefined;
@@ -755,7 +776,9 @@ function VenueFormModal({ orgId, venue, events, onClose, onSaved }: VenueFormMod
         <div className="grid gap-2 text-sm font-medium">
           <span>{t('organizer.venues.eventsSection')}</span>
           <p className="text-xs font-normal text-muted">{t('organizer.venues.eventsHelp')}</p>
-          {events.length === 0 ? (
+          {!events ? (
+            <ReadFailed message={t('organizer.venues.eventsUnread')} onRetry={onRetryEvents} />
+          ) : events.length === 0 ? (
             <p className="text-xs font-normal text-muted">{t('organizer.venues.noEvents')}</p>
           ) : (
             <ul className="max-h-40 space-y-1 overflow-y-auto">

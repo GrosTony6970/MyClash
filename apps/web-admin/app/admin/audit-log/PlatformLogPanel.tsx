@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useI18n } from '@myclash/next-i18n/client';
 import { apiRequest, failureMessage } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
+import { ReadFailed } from '@/components/ReadFailed';
 import { type PlatformFilters, type PlatformLogEntry, emptyFilters } from './platform-entry';
 import { PlatformEntryPanel } from './PlatformEntryPanel';
 import { PlatformLogFilters } from './PlatformLogFilters';
@@ -63,7 +64,7 @@ export function PlatformLogPanel() {
   const [resolveFailure, setResolveFailure] = useState<{ id: string; message: string } | null>(
     null,
   );
-  /** Bumped after a resolve so the feed refetches without a full remount. */
+  /** Bumped after a resolve, and by Retry, so the feed refetches without a full remount. */
   const [reloadToken, setReloadToken] = useState(0);
   const selection = useEntrySelection(response.items);
 
@@ -154,11 +155,14 @@ export function PlatformLogPanel() {
     setPage(1);
   }
 
+  // A read that failed with nothing on screen: no "no entry", and no total of 0 either.
+  const unread = error !== null && response.items.length === 0;
+
   return (
     <>
       <p className="text-muted text-sm mb-6">{t('admin.platformLog.subtitle')}</p>
 
-      {error && (
+      {error && !unread && (
         <div className="bg-danger/10 border border-danger/30 text-danger rounded-md px-4 py-3 mb-4 text-sm">
           {error}
         </div>
@@ -187,7 +191,8 @@ export function PlatformLogPanel() {
         <span>
           {loading
             ? t('admin.platformLog.pagination.loading')
-            : t('admin.platformLog.pagination.summary', {
+            : !unread &&
+              t('admin.platformLog.pagination.summary', {
                 total: response.total,
                 page: response.page,
                 totalPages: response.totalPages,
@@ -218,7 +223,11 @@ export function PlatformLogPanel() {
       </div>
 
       {response.items.length === 0 && !loading ? (
-        <p className="text-muted text-sm">{t('admin.platformLog.empty')}</p>
+        error ? (
+          <ReadFailed message={error} onRetry={() => setReloadToken((n) => n + 1)} />
+        ) : (
+          <p className="text-muted text-sm">{t('admin.platformLog.empty')}</p>
+        )
       ) : (
         <PlatformLogTable
           items={response.items}

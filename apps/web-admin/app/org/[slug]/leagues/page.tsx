@@ -9,6 +9,7 @@ import { useI18n } from '@myclash/next-i18n/client';
 import { apiRequest, failureMessage } from '@myclash/api-client';
 import { LeagueAttachmentsSection } from './_components/LeagueAttachmentsSection';
 import { getPublicApiUrl } from '@/lib/api-url';
+import { ReadFailed } from '@/components/ReadFailed';
 import { publicAppUrl as readPublicAppUrl } from '@/lib/public-app-url';
 
 const apiUrl = getPublicApiUrl();
@@ -72,10 +73,11 @@ export default function OrgLeaguesPage() {
 
   const [org, setOrg] = useState<OrgRow | null>(null);
   const [tab, setTab] = useState<LeaguesTab>('membership');
-  const [memberships, setMemberships] = useState<ManagedLeagueRow[]>([]);
-  const [managed, setManaged] = useState<ManagedLeagueRow[]>([]);
-  const [leagues, setLeagues] = useState<LeagueRow[]>([]);
-  const [requests, setRequests] = useState<MembershipRequestRow[]>([]);
+  // Null until read, all four: a refused list is never "none".
+  const [memberships, setMemberships] = useState<ManagedLeagueRow[] | null>(null);
+  const [managed, setManaged] = useState<ManagedLeagueRow[] | null>(null);
+  const [leagues, setLeagues] = useState<LeagueRow[] | null>(null);
+  const [requests, setRequests] = useState<MembershipRequestRow[] | null>(null);
   const [memberOfLeagueIds, setMemberOfLeagueIds] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -111,20 +113,21 @@ export default function OrgLeaguesPage() {
         apiUrl,
         `/api/v1/organizations/${orgRow.id}/league-memberships`,
       );
-      const memData = memRes.ok ? memRes.data : [];
-      setMemberships(memData);
-      setMemberOfLeagueIds(new Set(memData.map((l) => l.id)));
+      if (memRes.ok) {
+        setMemberships(memRes.data);
+        setMemberOfLeagueIds(new Set(memRes.data.map((l) => l.id)));
+      }
 
       // Leagues this org manages (admin/owner role). Powers the Manage tab.
       const managedRes = await apiRequest<ManagedLeagueRow[]>(
         apiUrl,
         `/api/v1/organizations/${orgRow.id}/leagues`,
       );
-      setManaged(managedRes.ok ? managedRes.data : []);
+      if (managedRes.ok) setManaged(managedRes.data);
 
       // Public leagues list.
       const leaguesRes = await apiRequest<LeagueRow[]>(apiUrl, '/api/v1/leagues');
-      setLeagues(leaguesRes.ok ? leaguesRes.data : []);
+      if (leaguesRes.ok) setLeagues(leaguesRes.data);
 
       // This org's existing membership requests (drives the pending badge +
       // the Discover "Pending requests" section and withdraw).
@@ -132,11 +135,9 @@ export default function OrgLeaguesPage() {
         apiUrl,
         `/api/v1/orgs/${orgRow.id}/league-requests`,
       );
-      setRequests(reqRes.ok ? reqRes.data : []);
+      if (reqRes.ok) setRequests(reqRes.data);
 
-      // The four lists stay tolerant — each tab shows whatever did load — but a
-      // refused one used to be completely silent, so an organiser saw an empty
-      // Discover tab and no reason for it. The first failure now says why.
+      // Each tab shows whatever did load; the first failure says why the rest is missing.
       const failed = [memRes, managedRes, leaguesRes, reqRes].find((r) => !r.ok);
       setError(
         failed && !failed.ok
@@ -172,7 +173,7 @@ export default function OrgLeaguesPage() {
   }, [tab]);
 
   const pendingRequests = useMemo(
-    () => requests.filter((r) => r.status === 'requested'),
+    () => (requests ?? []).filter((r) => r.status === 'requested'),
     [requests],
   );
   const pendingByLeagueId = useMemo(() => {
@@ -182,7 +183,7 @@ export default function OrgLeaguesPage() {
   }, [pendingRequests]);
   const roleByLeagueId = useMemo(() => {
     const map = new Map<string, string>();
-    for (const m of memberships) if (m.org_role) map.set(m.id, m.org_role);
+    for (const m of memberships ?? []) if (m.org_role) map.set(m.id, m.org_role);
     return map;
   }, [memberships]);
 
@@ -252,8 +253,8 @@ export default function OrgLeaguesPage() {
       </header>
 
       {error && (
-        <div className="mb-4 rounded-md border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger">
-          {error}
+        <div className="mb-4">
+          <ReadFailed message={error} onRetry={() => void loadAll()} />
         </div>
       )}
 
@@ -275,11 +276,11 @@ export default function OrgLeaguesPage() {
             {t('organizer.leagues.membership.heading')}
           </h2>
           {loading && <p className="text-sm text-muted">{t('organizer.leagues.loadingState')}</p>}
-          {!loading && memberships.length === 0 && (
+          {!loading && memberships?.length === 0 && (
             <p className="text-sm text-muted">{t('organizer.leagues.membership.empty')}</p>
           )}
           <ul className="divide-y divide-border">
-            {memberships.map((league) => {
+            {memberships?.map((league) => {
               const role = league.org_role ?? 'member';
               const canManage = role === 'admin' || role === 'owner';
               const roleKey = canManage ? role : 'member';
@@ -364,11 +365,11 @@ export default function OrgLeaguesPage() {
             {t('organizer.leagues.manage.listHeading')}
           </h2>
           {loading && <p className="text-sm text-muted">{t('organizer.leagues.loadingState')}</p>}
-          {!loading && managed.length === 0 && (
+          {!loading && managed?.length === 0 && (
             <p className="text-sm text-muted">{t('organizer.leagues.manage.listEmpty')}</p>
           )}
           <ul className="divide-y divide-border">
-            {managed.map((league) => (
+            {managed?.map((league) => (
               <li key={league.id}>
                 <Link
                   href={`/org/${orgSlug}/leagues/${league.id}`}
@@ -443,11 +444,11 @@ export default function OrgLeaguesPage() {
               {t('organizer.leagues.availableHeading')}
             </h2>
             {loading && <p className="text-sm text-muted">{t('organizer.leagues.loadingState')}</p>}
-            {!loading && leagues.length === 0 && (
+            {!loading && leagues?.length === 0 && (
               <p className="text-sm text-muted">{t('organizer.leagues.emptyState')}</p>
             )}
             <ul className="divide-y divide-border">
-              {leagues.map((league) => {
+              {leagues?.map((league) => {
                 const alreadyMember = memberOfLeagueIds.has(league.id);
                 const role = roleByLeagueId.get(league.id);
                 const isManageRole = role === 'admin' || role === 'owner';
@@ -481,7 +482,7 @@ export default function OrgLeaguesPage() {
                         <span className="rounded-full bg-warning/10 px-3 py-1 text-xs font-semibold text-warning">
                           {t('organizer.leagues.pendingBadge')}
                         </span>
-                      ) : (
+                      ) : !memberships || !requests ? null : (
                         <>
                           <input
                             aria-label={t('organizer.leagues.messagePlaceholder')}

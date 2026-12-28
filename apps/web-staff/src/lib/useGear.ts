@@ -42,7 +42,7 @@ function fetchGearRoster(): Promise<GearList> {
 export function useGear() {
   const reads = useGearReads();
   const writes = useGearWrites(reads.reload, reads.show);
-  return { ...reads, ...writes, error: reads.error ?? writes.error };
+  return { ...reads, ...writes, readError: reads.error, error: writes.error };
 }
 
 type Seen = [personId: string, weaponId: string, seen: Pick<WeaponStatus, 'result' | 'reason'>];
@@ -68,9 +68,9 @@ const withResult = (entries: GearEntry[], ...[personId, weaponId, seen]: Seen): 
  */
 function useGearReads() {
   const [query, setQuery] = useState('');
-  const [entries, setEntries] = useState<GearEntry[]>([]);
+  // Null until a read has come: an empty list would say that nobody is entered.
+  const [entries, setEntries] = useState<GearEntry[] | null>(null);
   const [truncated, setTruncated] = useState(false);
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<ApiFailure | null>(null);
 
   useEffect(() => {
@@ -83,9 +83,6 @@ function useGearReads() {
       })
       .catch((err: unknown) => {
         if (!cancelled) setError(failureFromError(err));
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
       });
     return () => {
       cancelled = true;
@@ -96,11 +93,21 @@ function useGearReads() {
     const page = await fetchGearRoster();
     setEntries(page.entries);
     setTruncated(page.truncated);
+    setError(null);
   }, []);
 
-  const show = useCallback((...seen: Seen) => setEntries((all) => withResult(all, ...seen)), []);
+  /** The same read for a caller that waits for nothing: a failure is said, and the list stays. */
+  const readAgain = useCallback((): void => {
+    setError(null);
+    reload().catch((err: unknown) => setError(failureFromError(err)));
+  }, [reload]);
 
-  return { query, setQuery, entries, truncated, loading, error, reload, show };
+  const show = useCallback(
+    (...seen: Seen) => setEntries((all) => all && withResult(all, ...seen)),
+    [],
+  );
+
+  return { query, setQuery, entries, truncated, error, reload, readAgain, show };
 }
 
 /** Recording a result. Refetches rather than editing local state optimistically. */

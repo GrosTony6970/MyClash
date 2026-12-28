@@ -13,6 +13,7 @@ import { usePisteQueue } from '../../../src/hooks/usePisteQueue';
 import { partitionLiceMatches } from '../../../src/components/partition-lice-matches';
 import type { LiceMatch } from '../../../src/components/lice-match-types';
 import { QuarantineInbox } from '../../../src/components/QuarantineInbox';
+import { ReadFailed } from '../../../src/components/ReadFailed';
 import { SyncBar } from '../../../src/components/SyncBar';
 import { OtherTabletBanner } from '../../../src/components/OtherTabletBanner';
 import { useOpenPiste } from '../../../src/offline/open-piste';
@@ -117,10 +118,8 @@ export default function LiceMatchListPage() {
   useOpenPiste(liceId);
 
   const apiUrl = getApiUrl();
-  const { data, readFromTabletAt, loading, sessionExpired, unreachable, refresh } = useLiceMatches(
-    apiUrl,
-    liceId,
-  );
+  const { data, readFromTabletAt, loading, sessionExpired, failed, unreachable, refresh } =
+    useLiceMatches(apiUrl, liceId);
   // The piste this tablet works on, however it got here: a card of the list,
   // the Back of a bout, a link (`last-piste.ts`). Only once the SERVER gave its
   // list to the person who is signed in: the Back of the browser after a
@@ -198,6 +197,8 @@ export default function LiceMatchListPage() {
           >
             {t('scoring.lice.listUnreachable')}
           </p>
+        ) : !data && failed ? (
+          <ReadFailed message={t('scoring.lice.listFailed')} onRetry={() => void refresh()} />
         ) : (
           <>
             {/* The list came off the tablet: said with the DAY of the read, as a

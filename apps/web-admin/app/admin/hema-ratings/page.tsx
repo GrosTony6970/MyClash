@@ -6,6 +6,7 @@ import { apiRequest, failureCode, failureMessage } from '@myclash/api-client';
 import { HEMA_RATINGS_ID_TAKEN_CODE } from '@myclash/types/hema-ratings-id-taken';
 import { PROFILE_NOT_LIVE_CODE } from '@myclash/types/profile-not-live';
 import { getPublicApiUrl } from '@/lib/api-url';
+import { ReadFailed } from '@/components/ReadFailed';
 
 /**
  * Sync poll cadence after clicking "Sync now". The BullMQ worker writes a
@@ -94,6 +95,7 @@ export default function HemaRatingsAdminPage() {
   const [health, setHealth] = useState<HealthResult | null>(null);
   const [checkingHealth, setCheckingHealth] = useState(false);
   const [history, setHistory] = useState<SyncHistoryEntry[] | null>(null);
+  const [historyError, setHistoryError] = useState<string | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   // The snapshot a queued sync waits to see replaced; null while no sync waits.
   const [waitingFor, setWaitingFor] = useState<{ syncedAt: string | null } | null>(null);
@@ -108,7 +110,6 @@ export default function HemaRatingsAdminPage() {
     // It used to show `HTTP 502` — the status line, not a reason.
     const message = failureMessage(r, t, t('admin.common.loadTrackedFightersFailed'));
     if (message) setLoadError(message);
-    setFighters([]);
     return [];
   }, [t]);
 
@@ -242,14 +243,21 @@ export default function HemaRatingsAdminPage() {
 
   async function handleOpenHistory() {
     setHistoryOpen(true);
-    if (history) return;
+    if (!history) await loadHistory();
+  }
+
+  async function loadHistory() {
+    setHistoryError(null);
     const r = await apiRequest<SyncHistoryEntry[]>(
       API_URL,
       '/api/v1/admin/hema-ratings/sync-history?limit=10',
     );
-    // Silent, as before: the drawer shows its empty state rather than an error,
-    // and the operator can close and reopen it to retry.
-    setHistory(r.ok ? r.data : []);
+    if (r.ok) {
+      setHistory(r.data);
+      return;
+    }
+    const message = failureMessage(r, t, t('admin.hemaRatings.syncHistoryLoadError'));
+    if (message) setHistoryError(message);
   }
 
   async function handleSaveEdit(globalPersonId: string, newValue: string) {
@@ -358,14 +366,16 @@ export default function HemaRatingsAdminPage() {
         />
       </div>
 
-      {loadError && (
+      {loadError && fighters !== null && fighters.length > 0 && (
         <div className="mb-4 rounded-lg border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger">
           {loadError}
         </div>
       )}
 
       {/* Table */}
-      {fighters === null ? (
+      {loadError && !fighters?.length ? (
+        <ReadFailed message={loadError} onRetry={() => void loadFighters()} />
+      ) : fighters === null ? (
         <p className="text-sm text-muted">{t('admin.hemaRatings.loading')}</p>
       ) : filtered.length === 0 ? (
         <div className="rounded-xl border border-border bg-surface px-6 py-12 text-center">
@@ -589,7 +599,9 @@ export default function HemaRatingsAdminPage() {
               </button>
             </header>
             <div className="flex-1 overflow-y-auto px-5 py-4 text-sm">
-              {history === null ? (
+              {historyError ? (
+                <ReadFailed message={historyError} onRetry={() => void loadHistory()} />
+              ) : history === null ? (
                 <p className="text-muted">{t('admin.hemaRatings.loading')}</p>
               ) : history.length === 0 ? (
                 <p className="text-muted">{t('admin.hemaRatings.syncHistoryEmpty')}</p>

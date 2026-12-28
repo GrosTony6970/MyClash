@@ -52,6 +52,7 @@ import { isDoubleLoss } from './is-double-loss';
 import { blackCardLoserName } from './black-card-loss';
 import { NoExchangeReasonDialog } from './NoExchangeReasonDialog';
 import { CornerDot } from './CornerDot';
+import { HistoryNotLoaded } from './HistoryNotLoaded';
 
 interface ScoringCenterControlsProps {
   /** Match status (DB enum) — drives the DOUBLE LOSS banner once completed. */
@@ -595,9 +596,11 @@ export function ScoringCenterControls({
 
           {/* Exchanges count + Undo last entry */}
           <div className="flex flex-col items-center gap-1 mt-3 w-full">
-            <p className="text-xs text-muted">
-              {t('scoring.lice.exchangesCount', { count: String(entriesCounted) })}
-            </p>
+            {!scoring.historyUnread && (
+              <p className="text-xs text-muted">
+                {t('scoring.lice.exchangesCount', { count: String(entriesCounted) })}
+              </p>
+            )}
             <button
               type="button"
               // The bout's list: hits and cards, the server's and the ones that
@@ -635,6 +638,8 @@ export function ScoringCenterControls({
         <p className="text-xs font-bold uppercase tracking-wide text-muted mb-1.5 text-center">
           {t('scoring.lice.eventsHeader')}
         </p>
+        {/* What the tablet still holds stays listed under it. */}
+        <HistoryNotLoaded scoring={scoring} />
         <MatchTimeline
           events={events}
           identity="pad" // Asked only when armed: the pad gets no movement (ruling 1805).

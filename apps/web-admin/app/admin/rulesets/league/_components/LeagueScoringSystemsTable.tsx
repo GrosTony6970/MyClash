@@ -19,6 +19,7 @@ import { apiRequest, failureMessage } from '@myclash/api-client';
 import { CreateRulesetCta } from '../../../../../src/components/rulesets/CreateRulesetCta';
 import { RulesetBadge } from '../../../../../src/components/rulesets/RulesetBadge';
 import { getPublicApiUrl } from '@/lib/api-url';
+import { ReadFailed } from '@/components/ReadFailed';
 
 const apiUrl = getPublicApiUrl();
 
@@ -194,7 +195,7 @@ export function LeagueScoringSystemsTable({ readOnly = false }: Props) {
         </div>
       )}
 
-      {error && (
+      {error && rows.length > 0 && (
         <div className="mb-4 rounded-md border border-danger/30 bg-danger/10 px-4 py-2 text-sm text-danger">
           {error}
         </div>
@@ -234,7 +235,11 @@ export function LeagueScoringSystemsTable({ readOnly = false }: Props) {
           {!loading && rows.length === 0 && (
             <tr>
               <td colSpan={colCount} className="py-12 text-center text-sm text-muted">
-                {t('admin.rulesets.league.emptyState')}
+                {error ? (
+                  <ReadFailed message={error} onRetry={() => void reload()} />
+                ) : (
+                  t('admin.rulesets.league.emptyState')
+                )}
               </td>
             </tr>
           )}

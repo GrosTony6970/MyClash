@@ -114,6 +114,7 @@ export const scoring = {
     everyoneArrived: 'Tout le monde est arrivé.',
     notScheduled: 'Pas encore programmé',
     actionError: "L'enregistrement a échoué. Réessayez.",
+    loadError: 'La liste des personnes n’a pas pu être chargée.',
   },
   drill: {
     start: "S'entraîner hors ligne",
@@ -356,6 +357,7 @@ export const scoring = {
     nextMatchLabel: 'SUIVANT',
     previousMatchLabel: 'PRÉCÉDENT',
     noNextMatch: 'Aucun assaut suivant',
+    listFailed: 'Les assauts de cette lice n’ont pas pu être chargés.',
     listUnreachable:
       'Pas de connexion. Les assauts de cette lice ne sont pas encore chargés. Ils se chargeront au retour du réseau.',
     listFromTablet:
@@ -384,6 +386,7 @@ export const scoring = {
     contextLoading: 'Chargement...',
     contextLoadError: 'Chargement impossible. Touchez pour réessayer.',
     eventsHeader: 'Historique des échanges',
+    historyUnread: 'L’historique de cet assaut n’a pas pu être chargé.',
     exchangesCount: 'Échanges : {count}',
     pending: 'en attente',
     pendingHint: 'Enregistré sur cette tablette — en attente d’envoi au serveur.',
@@ -399,6 +402,7 @@ export const scoring = {
     penaltiesHeader: 'Pénalités',
     penaltySearch: 'Rechercher une pénalité',
     penaltiesNone: 'Aucune entrée de pénalité configurée.',
+    penaltiesUnread: 'La liste des pénalités n’a pas pu être chargée.',
     penaltiesNoMatch: 'Aucune pénalité ne correspond à « {query} ».',
     directCardSection: 'Carton direct',
     directCardReason: 'Motif du carton direct',

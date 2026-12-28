@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from 'react';
 import { SegmentedTabs, statusLabelKey, usePrompt } from '@myclash/ui';
-import { STAFF_ROLES, type StaffRole } from '@myclash/types';
+import { STAFF_ROLES, staffRoleUsesLices, type StaffRole } from '@myclash/types';
 import { useI18n } from '@myclash/next-i18n/client';
+import { ReadFailed } from '@/components/ReadFailed';
 import { CreateStaffAccountForm } from './CreateStaffAccountForm';
 import { StaffAccountList } from './StaffAccountList';
 import { pinPromptOptions } from './pin-feedback';
@@ -51,8 +52,10 @@ export function StaffRoleSection({ staff, staffUrl, publicAppUrl, eventSlug }: P
       {staff.error && <p className="mt-4 text-sm text-danger">{staff.error}</p>}
       {staff.notice && <p className="mt-4 text-sm text-success">{staff.notice}</p>}
 
+      <UnreadParts staff={staff} role={tab} />
+
       <StaffAccountList
-        accounts={staff.accounts.filter((account) => account.role === tab)}
+        accounts={staff.accounts?.filter((account) => account.role === tab) ?? null}
         role={tab}
         lices={staff.lices}
         loading={staff.loading}
@@ -73,6 +76,20 @@ export function StaffRoleSection({ staff, staffUrl, publicAppUrl, eventSlug }: P
   );
 }
 
+/** The accounts, or the pistes an account may score on, that could not be read. */
+function UnreadParts({ staff, role }: { staff: Props['staff']; role: StaffRole }) {
+  const { t } = useI18n();
+  const message =
+    staff.loadError ??
+    (staff.licesUnread && staffRoleUsesLices(role) ? t('organizer.staff.licesUnread') : null);
+  if (!message) return null;
+  return (
+    <div className="mt-6">
+      <ReadFailed message={message} onRetry={() => void staff.load()} />
+    </div>
+  );
+}
+
 /**
  * The three tabs, each carrying its own live count, plus the hint that says
  * what the selected role actually does — an organiser meeting these tabs for
@@ -84,7 +101,8 @@ function RoleTabs({
   tab,
   onChange,
 }: {
-  accounts: ReadonlyArray<{ role: StaffRole }>;
+  /** Null until read: a tab then carries no count. */
+  accounts: ReadonlyArray<{ role: StaffRole }> | null;
   tab: StaffRole;
   onChange: (next: StaffRole) => void;
 }) {
@@ -95,7 +113,9 @@ function RoleTabs({
       <SegmentedTabs
         tabs={STAFF_ROLES.map((role) => ({
           value: role,
-          label: `${t(statusLabelKey('staffRole', role))} (${countByRole(accounts, role)})`,
+          label:
+            t(statusLabelKey('staffRole', role)) +
+            (accounts ? ` (${countByRole(accounts, role)})` : ''),
         }))}
         value={tab}
         onChange={onChange}

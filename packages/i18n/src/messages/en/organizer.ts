@@ -99,6 +99,8 @@ export const organizer = {
     eventsHelp:
       'Attach this venue to one or more events. A venue cannot be detached from an event while it has matches or workshop sessions there.',
     eventsBlocked: 'Saved. Could not detach from these events (still in use): {events}.',
+    eventsUnread:
+      'Your events could not be loaded. If you save now, this venue stays in the events it is in.',
     noEvents: 'No events yet.',
     actions: 'Actions',
     edit: 'Edit',
@@ -160,6 +162,7 @@ export const organizer = {
       leave: 'Leave',
       leaveConfirm: 'Remove this tournament from the league?',
       detachError: 'Could not update the attachment',
+      loadError: 'Could not load the tournaments attached to this league.',
     },
     attach: {
       heading: 'Attach a tournament',
@@ -182,6 +185,8 @@ export const organizer = {
       backToList: 'Back to leagues',
       loadingState: 'Loading…',
       loadError: 'Could not load this league',
+      listLoadError: 'This list could not be loaded.',
+      systemsLoadError: 'The scoring systems could not be loaded.',
       notFound: 'League not found, or you do not manage it.',
       saveButton: 'Save changes',
       saveError: 'Could not save',
@@ -752,6 +757,7 @@ export const organizer = {
       'The person must already have a MyClash account with this email. The owner role can only be reassigned by a super-admin.',
     unknownUser: 'Unknown user',
     loadFailed: 'Could not load the organization.',
+    membersLoadFailed: 'Could not load the members.',
   },
   dashboard: {
     manageEvents: 'Manage events',
@@ -861,6 +867,8 @@ export const organizer = {
     venuesUnread:
       'The venues of this event could not be loaded. If you save now, they stay as they are.',
     venuesNotSaved: 'The event is saved, but its venues could not be saved.',
+    deletionsUnread:
+      'The deletion requests of your organization could not be loaded. You can delete an event once they are read.',
     venuesBlocked: 'Saved. These venues are still in use and were kept: {venues}.',
     deleteTitle: 'Hard delete event',
     deleteWarning:
@@ -1326,6 +1334,7 @@ export const organizer = {
       displayPreviewTitle: 'Sample',
       penaltyRuleset: 'Penalty ruleset',
       penaltyRulesetInUse: 'The one in use (its name could not be loaded)',
+      rulesetsUnread: 'Could not load all the rulesets. One may be missing from the lists below.',
       penaltyRulesetHelp:
         "Sets the cards and forfeits. None: the Event's penalty ruleset applies, or the built-in one if the Event has none.",
       publishOnFinish: 'Publish on finish',
@@ -1404,6 +1413,7 @@ export const organizer = {
         "The end of this tournament's public address, made from its name. It cannot change once the tournament exists.",
       weapon: 'Weapon',
       weaponHelp: 'Ratings are read for this weapon. With none, no rating is read.',
+      weaponsUnread: 'Could not load the weapon list.',
       ruleset: 'Ruleset',
       rulesetHelp:
         'How hits count, how a bout ends and how the standings are ranked. A pick applies when you press "Change ruleset".',
@@ -1546,6 +1556,7 @@ export const organizer = {
       quickPenalties: 'Quick-pick penalties',
       quickPenaltiesHelp: 'Pinned penalties show as one-tap chips on the scoreboard.',
       quickPenaltiesEmpty: 'No penalty ruleset entries found for this tournament.',
+      quickPenaltiesUnread: 'Could not load the penalties of this tournament.',
       protestLimit: 'Protest limit',
       protestLimitHelp: 'Per fighter or team, per Match. Empty: no limit.',
       protestOfferPenalty: 'Penalty offered past the limit',
@@ -1777,6 +1788,7 @@ export const organizer = {
     save: 'Save',
     saving: 'Saving...',
     timezoneSaveError: 'Could not change the event timezone.',
+    timezoneUnread: 'Could not read the event timezone.',
     spendCapSaveError: 'Could not change the AI spend cap.',
     budgetUsed: 'EUR {spent} used of EUR {cap} cap',
     budgetNoCap: 'No cap set - EUR {spent} spent ({calls} calls)',
@@ -1893,6 +1905,7 @@ export const organizer = {
   },
   live: {
     forbidden: 'You do not have access to this event.',
+    unread: 'Could not load the board. It tries again every few seconds.',
     summary: '{pistes} pistes · {attention} need attention',
     sortPiste: 'By piste',
     sortWorst: 'Worst first',
@@ -2050,6 +2063,7 @@ export const organizer = {
   },
   recap: {
     title: 'AI recap',
+    loadFailed: 'Could not read whether there is a recap.',
     subtitle:
       'Generate a short recap of this tournament from its results, then publish it to the public page.',
     language: 'Language',
@@ -2065,6 +2079,7 @@ export const organizer = {
     error: 'Could not complete the request.',
   },
   chat: {
+    loadError: 'Could not load the chat.',
     title: 'Organizer chatbot',
     description:
       'Ask questions about your event and propose setup actions. Actions are applied only after you confirm.',
@@ -2098,6 +2113,7 @@ export const organizer = {
     },
   },
   aiAssistant: {
+    loadError: 'Could not load the assistant.',
     backToEvent: 'Back to event',
     title: 'AI tournament setup assistant',
     description:
@@ -2677,6 +2693,8 @@ export const organizer = {
     metric: 'Metric',
     history: 'Recent queries',
     emptyHistory: 'No queries yet.',
+    historyLoadError: 'Could not load the last questions.',
+    settingsLoadError: 'Could not load the settings.',
     settings: 'Query settings',
     accessPolicy: 'Who can use queries?',
     rateLimit: 'Per-user hourly limit',
@@ -2703,6 +2721,7 @@ export const organizer = {
     tabReferees: 'Referee compensation',
   },
   compensationSettings: {
+    loadSkillsError: 'Could not load the referee roles of this event.',
     title: 'Compensation plans',
     deleteError: 'Could not delete the compensation plan.',
     description: 'Manage token rates and conversion tiers for referee compensation.',
@@ -3156,6 +3175,7 @@ export const organizer = {
     },
     standings: {
       empty: 'No standings yet.',
+      loadFailed: 'Could not load the standings.',
       after: 'After {done} of {total} rounds',
       rankedBy: {
         swissPts: 'ranked on Swiss points',
@@ -3459,6 +3479,7 @@ export const organizer = {
       },
       sheetLoadFailed:
         'The planner sheet could not be loaded. Reload the page before you change it.',
+      programmeUnread: 'Could not load the saved programme. You can save again once it is read.',
       sheetSaveFailed: 'The planner sheet was not saved.',
       // New hours that would leave something outside, by the code `day_hours_not_empty` (ruling 1876).
       hoursNotEmpty:
@@ -3768,6 +3789,10 @@ export const organizer = {
     saveError: 'Could not change whether people may join by themselves.',
   },
   workshopsPage: {
+    listUnread: 'Could not load the workshops.',
+    rosterUnread: 'Could not load the people booked on this session.',
+    instructorsUnread: 'Could not load the instructors of this event.',
+    venuesUnread: 'Could not load the venues of your organization.',
     descriptionUnread:
       'The description could not be loaded, so the box is empty. Leave it empty to keep the saved one; words typed here replace it.',
     breadcrumbEvent: 'Event',
@@ -4071,6 +4096,10 @@ export const organizer = {
     auditHeading: 'Audit log',
     noAudit: 'No audit entries yet.',
     auditLoadError: 'Could not load the audit log for this match.',
+    boutUnread: 'Could not load this match.',
+    exchangesUnread: 'Could not load the exchanges of this match.',
+    exchangesTitle: 'Exchanges',
+    forfeitUnread: 'Could not read whether this match has a forfeit.',
     byLabel: 'by',
     voidModalTitle: 'Void exchange #{seq}',
     voidReasonLabel: 'Reason * (required)',
@@ -4085,6 +4114,7 @@ export const organizer = {
     exNoExchangeWithReason: 'No exchange ({reason})',
   },
   finalRanking: {
+    loadFailed: 'Could not load the final ranking.',
     breadcrumbEvent: 'Event',
     title: 'Final ranking',
     subtitle:
@@ -4418,6 +4448,8 @@ export const organizer = {
       "Configure the bracket above (size and seeding), then click Generate to lock in the matchups for the tournament's teams.",
     refereesLoading: 'Loading referees...',
     refereesLoadFailed: 'Could not load bracket assignments.',
+    loadFailed: 'Could not load the bracket.',
+    entrantsLoadFailed: 'Could not load the entrants.',
     refereesAssignFailed: 'Could not save referee assignment.',
     refereesEmpty: 'No bracket matches yet. Generate a bracket and configure Staffing first.',
     refereesAssign: 'Assign',
@@ -4605,6 +4637,8 @@ export const organizer = {
       dropFightersHere: 'Drop fighters here.',
       dropTeamsHere: 'Drop teams here.',
       emptyPools: 'No pools generated yet. Configure and click Generate.',
+      loadFailed: 'Could not load the pools.',
+      unassignedLoadFailed: 'Could not read who is not in a pool.',
       configTitle: 'Pool configuration',
       sizingLabel: 'Sizing',
       modeTargetSize: 'Auto · target size per pool',
@@ -4675,6 +4709,7 @@ export const organizer = {
       summary: '{done} of {total} matches done',
       empty: 'No matches generated for this pool.',
       noPools: 'No pools yet. Generate pools first in the Configure tab.',
+      poolsLoadFailed: 'Could not load the bouts of the pools.',
       applyToAll: 'Apply to all:',
       mixed: '(mixed)',
       filterLabel: 'Find a match',
@@ -4683,6 +4718,7 @@ export const organizer = {
       noneShown: 'No match of this pool fits the filter.',
     },
     standings: {
+      loadFailed: 'Could not load the standings.',
       overall: 'Overall',
       byPool: 'By pool',
       rank: 'Rank',
@@ -4809,6 +4845,7 @@ export const organizer = {
       'That username belongs to a disabled staff account on this event. Re-enable it instead of creating a second one.',
     loading: 'Loading staff accounts...',
     loadError: 'Could not load staff accounts.',
+    licesUnread: 'Could not load the pistes, so the pistes of each account are not shown.',
     tabsLabel: 'Staff role',
     tabHint: {
       scoring: 'Runs a piste with the scoring pad. Assign the Lices this account covers.',
@@ -4907,6 +4944,7 @@ export const organizer = {
   },
   archive: {
     navLabel: 'Archive',
+    tournamentsUnread: 'Could not load the tournaments of this event.',
     open: 'Open archive tools',
     backToEvent: 'Back to event',
     title: 'Archive & Restore',
@@ -5274,6 +5312,9 @@ export const organizer = {
       rosterShortBy: '{skill}: short by {count} ({open} open, {qualified} qualified)',
     },
     catalogEmpty: 'No skills yet. Add a custom skill to get started.',
+    skillsLoadFailed: 'Could not load the referee skills.',
+    refereesLoadFailed: 'Could not load the referees.',
+    searchFailed: 'Could not search the participants. Type again to try once more.',
     catalogColColor: 'Color',
     catalogColName: 'Skill',
     catalogColCount: 'Qualified referees',

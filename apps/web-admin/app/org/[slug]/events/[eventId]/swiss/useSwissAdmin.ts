@@ -146,7 +146,11 @@ export function useSwissAdmin(tournamentId: string, loadFailed: string): UseSwis
 
   useEffect(() => {
     const controller = new AbortController();
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- async fetch lifecycle: load sets state only after the awaited request resolves
+    // The last Tournament's phase is not this one's: kept after a failed read, its settings would
+    // be saved on this one.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- a switch starts from nothing read
+    setView(null);
+    setError(null);
     void load(controller.signal);
     return () => controller.abort();
   }, [load]);

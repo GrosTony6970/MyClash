@@ -160,6 +160,8 @@ describe('Send on the broadcast page', () => {
       ...READS,
       [`/api/v1/events/${EVENT_ID}/persons`]: FAILED_READ,
     });
+    // Said where the list would be: the other audiences do not need it.
+    await press('Specific people');
     expect(document.body.querySelector('main [role="alert"]')?.textContent).toBeTruthy();
     expect(document.body.querySelector('main [role="status"]')).toBeNull();
   });

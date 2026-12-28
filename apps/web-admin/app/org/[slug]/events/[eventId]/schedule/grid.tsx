@@ -77,6 +77,7 @@ import {
 } from './block-geometry';
 import type { DayToExtend } from './day-hours-refusal';
 import type { BoardNames } from './piste-busy-refusal';
+import { ReadFailed } from '@/components/ReadFailed';
 import { RefusalBanner } from './RefusalBanner';
 import { matchBelongsToDay, planMatchDrop, sameInstant } from './plan-match-drop';
 import { useScheduleData } from './useScheduleData';
@@ -254,6 +255,8 @@ export function ScheduleGrid({
     loading,
     fetchError,
     setFetchError,
+    bootError,
+    bootAgain,
     programmeBlocks,
     conflicts,
     personCheckUnavailable,
@@ -1851,6 +1854,15 @@ export function ScheduleGrid({
       <div className="flex items-center justify-center py-16">
         <span className="w-8 h-8 border-2 border-border border-t-transparent rounded-full animate-spin" />
       </div>
+    );
+  }
+  // An empty board says "no pistes" and "all matches placed": it is not drawn before it was read.
+  if (bootError) {
+    return (
+      <ReadFailed
+        message={`${t('organizer.schedulePage.grid.loadFailedPrefix')} ${bootError}`}
+        onRetry={bootAgain}
+      />
     );
   }
 

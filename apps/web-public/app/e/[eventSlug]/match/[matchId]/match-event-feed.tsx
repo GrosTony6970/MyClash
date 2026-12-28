@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { BoutFlowChart, MatchTimeline, buildBoutFlow, buildUnifiedTimeline } from '@myclash/ui';
 import { DEFAULT_MATCH_FORMAT_CONFIG, DEFAULT_SCORING_CONFIG, runsRounds } from '@myclash/types';
 import { useI18n } from '@myclash/next-i18n/client';
+import { ReadFailed } from '@/components/me/ReadFailed';
 import {
   summaryPlanOf,
   type ExchangeRow,
@@ -17,6 +18,8 @@ import {
 export function MatchEventFeed({
   exchanges,
   penalties,
+  unread,
+  onRetry,
   protests,
   match,
   summary,
@@ -26,6 +29,9 @@ export function MatchEventFeed({
 }: {
   exchanges: ExchangeRow[];
   penalties: MatchPenaltyRow[];
+  /** The hits, or the cards, were never read: said with a Retry. Without the hits there is no history. */
+  unread: { hits: boolean; cards: boolean };
+  onRetry: () => void;
   protests: MatchProtest[];
   match: MatchRow;
   summary: MatchSummary;
@@ -98,36 +104,43 @@ export function MatchEventFeed({
 
   return (
     <div className="mt-4">
-      <BoutFlowChart
-        series={flow}
-        config={config}
-        redName={redName}
-        blueName={blueName}
-        redColour={summary.redColour}
-        blueColour={summary.blueColour}
-        surface="light"
-        scale="page"
-        highlightNumber={highlight}
-        onHighlightChange={setHighlight}
-        t={t}
-        className="mb-4"
-      />
+      {!unread.hits && (
+        <BoutFlowChart
+          series={flow}
+          config={config}
+          redName={redName}
+          blueName={blueName}
+          redColour={summary.redColour}
+          blueColour={summary.blueColour}
+          surface="light"
+          scale="page"
+          highlightNumber={highlight}
+          onHighlightChange={setHighlight}
+          t={t}
+          className="mb-4"
+        />
+      )}
 
       <h2 className="mb-2 text-sm font-semibold tracking-wide text-muted uppercase">{header}</h2>
 
-      <MatchTimeline
-        events={events}
-        identity={match.id}
-        armed={armed}
-        scale="page"
-        emptyLabel={t('scoring.liveMatch.noExchanges')}
-        ariaLabel={header}
-        highlightNumber={highlight}
-        onHighlightChange={setHighlight}
-        redColour={summary.redColour}
-        blueColour={summary.blueColour}
-        t={t}
-      />
+      {(unread.hits || unread.cards) && (
+        <ReadFailed title={t('publicApp.tournament.partFailed')} onRetry={onRetry} />
+      )}
+      {!unread.hits && (
+        <MatchTimeline
+          events={events}
+          identity={match.id}
+          armed={armed}
+          scale="page"
+          emptyLabel={t('scoring.liveMatch.noExchanges')}
+          ariaLabel={header}
+          highlightNumber={highlight}
+          onHighlightChange={setHighlight}
+          redColour={summary.redColour}
+          blueColour={summary.blueColour}
+          t={t}
+        />
+      )}
 
       {voidedExchanges > 0 && (
         <p className="mt-3 text-center text-xs text-muted">

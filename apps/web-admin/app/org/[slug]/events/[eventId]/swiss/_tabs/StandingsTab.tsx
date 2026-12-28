@@ -17,8 +17,9 @@ import { useCallback, useEffect, useState } from 'react';
 import { StandingsHeaderCell } from '@/components/standings/StandingsHeaderCell';
 import { useStandingsView } from '@/components/standings/useStandingsView';
 import { getColumnHelp } from '@/components/standings/columnHelp';
-import { apiRequest } from '@myclash/api-client';
+import { apiRequest, failureMessage } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
+import { ReadFailed } from '@/components/ReadFailed';
 import { downloadCsv } from '@/lib/csv-file';
 import { csvFile, type CsvFormat } from '@myclash/types';
 
@@ -44,11 +45,11 @@ export function StandingsTab({ tournamentId }: { tournamentId: string }) {
 
   const [data, setData] = useState<SwissStandings | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(
     async (signal?: AbortSignal) => {
       setLoading(true);
-      // Left to the empty state — the page-level banner owns real errors.
       const r = await apiRequest<SwissStandings>(
         getPublicApiUrl(),
         `/api/v1/tournaments/${tournamentId}/swiss-standings`,
@@ -57,9 +58,10 @@ export function StandingsTab({ tournamentId }: { tournamentId: string }) {
       // An abort means a newer load is already running, and it owns the spinner.
       if (!r.ok && r.kind === 'aborted') return;
       if (r.ok) setData(r.data);
+      setError(r.ok ? null : failureMessage(r, t, t('organizer.swiss.standings.loadFailed')));
       setLoading(false);
     },
-    [tournamentId],
+    [tournamentId, t],
   );
 
   useEffect(() => {
@@ -70,6 +72,7 @@ export function StandingsTab({ tournamentId }: { tournamentId: string }) {
   }, [load]);
 
   if (loading && !data) return <p className="text-sm text-muted">{t('common.loading')}</p>;
+  if (error && !data) return <ReadFailed message={error} onRetry={() => void load()} />;
   if (!data || data.rows.length === 0) {
     return (
       <div className="rounded-lg border-2 border-dashed border-border p-8 text-center">

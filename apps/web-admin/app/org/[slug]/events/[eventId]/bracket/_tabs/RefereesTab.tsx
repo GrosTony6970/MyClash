@@ -18,6 +18,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useI18n } from '@myclash/next-i18n/client';
+import { ReadFailed } from '@/components/ReadFailed';
 import { UncheckedFightersNotice } from '@/components/UncheckedFightersNotice';
 import { slotRoleName } from '@/lib/referee-role-name';
 import { fuzzyMatch, nameOrUnknown, roundGroupName } from '@myclash/ui';
@@ -49,6 +50,7 @@ export function RefereesTab({ eventId, tournamentId, isReadOnly }: Props) {
     skillNameById,
     skillColorById,
     liceNameById,
+    reload,
     manualAssign,
     unassign,
   } = useAssignmentBoard(eventId, {
@@ -113,6 +115,7 @@ export function RefereesTab({ eventId, tournamentId, isReadOnly }: Props) {
   if (loading && !board) {
     return <p className="text-sm text-muted">{t('organizer.bracketPage.refereesLoading')}</p>;
   }
+  if (!board && error) return <ReadFailed message={error} onRetry={() => void reload()} />;
   if (!board || bracketPools.length === 0) {
     return (
       <div className="rounded-lg border-2 border-dashed border-border p-8 text-center">

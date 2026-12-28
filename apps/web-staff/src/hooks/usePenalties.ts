@@ -68,7 +68,13 @@ interface UsePenaltiesResult {
   /** Set of card colours the ruleset uses (derived from entry sanctions). */
   ruleSetCards: PenaltyCard[];
   loading: boolean;
-  error: string | null;
+  /** The server refused the bout's cards, and no list is on screen: a count of 0 would be a guess. */
+  unread: boolean;
+  /**
+   * The catalogue: `read` (it may be empty), `missing` when no read gave it and the tablet keeps
+   * none, `reading` before the first answer. Only `read` may say "no penalties configured".
+   */
+  catalogue: 'reading' | 'read' | 'missing';
   refresh: () => void;
 }
 
@@ -99,13 +105,13 @@ export function usePenalties(
   const [scope, setScope] = useState<PenaltyScope | null>(null);
   const [list, setList] = useState<ShownList<MatchPenalty> | null>(null);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [refused, setRefused] = useState(false);
+  const [catalogue, setCatalogue] = useState<UsePenaltiesResult['catalogue']>('reading');
 
   const refresh = useCallback(() => {
     if (!matchId) return;
     const controller = new AbortController();
     setLoading(true);
-    setError(null);
     Promise.all([
       // The catalogue is SETUP data — which entries exist and what card each
       // one carries — so it is cached on the tablet. Without it an offline pad
@@ -134,14 +140,19 @@ export function usePenalties(
         if (rulesetResult) {
           setRuleset(rulesetResult.body);
         }
+        // A read after a good one takes nothing away.
+        setCatalogue((now) => (rulesetResult || now === 'read' ? 'read' : 'missing'));
         setList((now) => listAfterRead(now, matchId, cardsRead));
+        setRefused(cardsRead.kind === 'failed');
         if (scopeResult) {
           setScope(scopeResult.body);
         }
       })
       .catch((err) => {
         if (controller.signal.aborted) return;
-        setError(err instanceof Error ? err.message : String(err));
+        console.error('[pad] the cards could not be read', err);
+        setRefused(true);
+        setCatalogue((now) => (now === 'read' ? now : 'missing'));
       })
       .finally(() => {
         setLoading(false);
@@ -177,7 +188,8 @@ export function usePenalties(
     active,
     ruleSetCards,
     loading,
-    error,
+    unread: refused && list?.matchId !== matchId,
+    catalogue,
     refresh,
   };
 }

@@ -74,21 +74,25 @@ async function fetchSummary(matchId: string, login: LoginHeaders): Promise<Match
   return (await res.json()) as MatchSummary;
 }
 
-async function fetchExchanges(matchId: string, login: LoginHeaders): Promise<ExchangeRow[]> {
+/** The hits, and the cards below: null when they could not be read, never "no exchanges". */
+async function fetchExchanges(matchId: string, login: LoginHeaders): Promise<ExchangeRow[] | null> {
   const res = await fetch(`${API_URL}/api/v1/matches/${matchId}/exchanges`, {
     next: { revalidate: 0 },
     headers: login,
   });
-  if (!res.ok) return [];
+  if (!res.ok) return null;
   return (await res.json()) as ExchangeRow[];
 }
 
-async function fetchPenalties(matchId: string, login: LoginHeaders): Promise<MatchPenaltyRow[]> {
+async function fetchPenalties(
+  matchId: string,
+  login: LoginHeaders,
+): Promise<MatchPenaltyRow[] | null> {
   const res = await fetch(`${API_URL}/api/v1/matches/${matchId}/penalties`, {
     next: { revalidate: 0 },
     headers: login,
   });
-  if (!res.ok) return [];
+  if (!res.ok) return null;
   return (await res.json()) as MatchPenaltyRow[];
 }
 

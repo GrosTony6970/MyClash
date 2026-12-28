@@ -5,6 +5,7 @@ import { useConfirm, statusLabel, statusPillTone, reviewStatusSemantic } from '@
 import { useI18n } from '@myclash/next-i18n/client';
 import { apiRequest, failureMessage } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
+import { ReadFailed } from '@/components/ReadFailed';
 import { kindRefusal } from '@/lib/named-refusal';
 
 const apiUrl = getPublicApiUrl();
@@ -63,7 +64,7 @@ export function LeagueAttachmentsSection({ orgId, leagueId }: Props) {
   const { confirm, confirmDialog } = useConfirm();
   const [expanded, setExpanded] = useState(false);
   const [loaded, setLoaded] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [tournaments, setTournaments] = useState<OrgTournament[]>([]);
   const [groups, setGroups] = useState<LeagueGroup[]>([]);
@@ -78,30 +79,30 @@ export function LeagueAttachmentsSection({ orgId, leagueId }: Props) {
       apiUrl,
       `/api/v1/organizations/${orgId}/league-attachments?leagueId=${leagueId}`,
     );
-    // Silent on a refusal, as before: this runs after an attach or a leave the
-    // operator already got an answer for, and the list keeps what it had.
     if (r.ok) setAttachments(r.data);
+    return r;
   }, [orgId, leagueId]);
 
   const loadAll = useCallback(async () => {
-    setLoading(true);
-    try {
-      const [tRes, gRes] = await Promise.all([
-        apiRequest<OrgTournament[]>(apiUrl, `/api/v1/organizations/${orgId}/tournaments`),
-        apiRequest<LeagueGroup[]>(apiUrl, `/api/v1/leagues/${leagueId}/groups`),
-      ]);
-      const tData = tRes.ok ? tRes.data : [];
-      const gData = gRes.ok ? gRes.data : [];
-      setTournaments(tData);
-      setGroups(gData);
-      setTournamentId(tData.find((tr) => !isTeam(tr))?.id ?? '');
-      setGroupId(gData[0]?.id ?? '');
-      await loadAttachments();
-      setLoaded(true);
-    } finally {
-      setLoading(false);
+    setLoadError(null);
+    const [tRes, gRes, aRes] = await Promise.all([
+      apiRequest<OrgTournament[]>(apiUrl, `/api/v1/organizations/${orgId}/tournaments`),
+      apiRequest<LeagueGroup[]>(apiUrl, `/api/v1/leagues/${leagueId}/groups`),
+      loadAttachments(),
+    ]);
+    // All three or nothing: what is attached decides what may be attached.
+    if (!tRes.ok || !gRes.ok || !aRes.ok) {
+      const failed = [tRes, gRes, aRes].find((r) => !r.ok);
+      if (failed && !failed.ok)
+        setLoadError(failureMessage(failed, t, t('organizer.leagues.attachments.loadError')));
+      return;
     }
-  }, [orgId, leagueId, loadAttachments]);
+    setTournaments(tRes.data);
+    setGroups(gRes.data);
+    setTournamentId(tRes.data.find((tr) => !isTeam(tr))?.id ?? '');
+    setGroupId(gRes.data[0]?.id ?? '');
+    setLoaded(true);
+  }, [orgId, leagueId, loadAttachments, t]);
 
   useEffect(() => {
     if (!expanded || loaded) return;
@@ -204,12 +205,17 @@ export function LeagueAttachmentsSection({ orgId, leagueId }: Props) {
 
       {expanded && (
         <div className="mt-3 space-y-4">
-          {loading && <p className="text-sm text-muted">{t('organizer.leagues.loadingState')}</p>}
+          {!loaded &&
+            (loadError ? (
+              <ReadFailed message={loadError} onRetry={() => void loadAll()} />
+            ) : (
+              <p className="text-sm text-muted">{t('organizer.leagues.loadingState')}</p>
+            ))}
 
-          {!loading && attachments.length === 0 && (
+          {loaded && attachments.length === 0 && (
             <p className="text-sm text-muted">{t('organizer.leagues.attachments.empty')}</p>
           )}
-          {attachments.length > 0 && (
+          {loaded && attachments.length > 0 && (
             <ul className="space-y-2">
               {attachments.map((a) => {
                 const canDetach = a.status === 'requested' || a.status === 'approved';
@@ -256,10 +262,10 @@ export function LeagueAttachmentsSection({ orgId, leagueId }: Props) {
             </ul>
           )}
 
-          {!loading && tournaments.length === 0 ? (
+          {loaded && tournaments.length === 0 ? (
             <p className="text-xs text-muted">{t('organizer.leagues.attach.noTournaments')}</p>
           ) : (
-            !loading && (
+            loaded && (
               <div className="rounded-md border border-border bg-background p-3">
                 <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">
                   {t('organizer.leagues.attach.heading')}

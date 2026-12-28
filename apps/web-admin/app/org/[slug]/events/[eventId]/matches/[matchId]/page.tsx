@@ -38,9 +38,10 @@ import { FORFEIT_REASONS, OVERRIDE_REASONS, isOverrideReason } from '@myclash/ru
 import { localeToBcp47 } from '@myclash/time';
 import { useI18n } from '@myclash/next-i18n/client';
 import { PayloadCell, type PayloadLabel } from '../../../../../../../src/components/PayloadCell';
-import { apiRequest, failureMessage } from '@myclash/api-client';
+import { apiRequest, failureMessage, isApiForbidden, type ApiResult } from '@myclash/api-client';
 import { correctionFailureMessage } from '@/lib/correction-refusal';
 import { getPublicApiUrl } from '@/lib/api-url';
+import { ReadFailed } from '@/components/ReadFailed';
 import { useEventStatus } from '../../_hooks/useEventStatus';
 import { voidConfirmCopy, type ForfeitCascade } from './void-confirm-copy';
 import { UncompleteDialog, UncompleteHint } from './UncompleteConfirm';
@@ -238,8 +239,16 @@ export default function MatchDetailPage() {
   const [exchanges, setExchanges] = useState<Exchange[]>([]);
   const [auditLog, setAuditLog] = useState<AuditEntry[]>([]);
   const [auditError, setAuditError] = useState<string | null>(null);
+  // What the last read did not bring, each said where it would stand: 0–0, "no exchanges" and a
+  // free forfeit form are true only of a bout that was read.
+  const [boutError, setBoutError] = useState<string | null>(null);
+  const [exchangesError, setExchangesError] = useState<string | null>(null);
+  const [forfeitError, setForfeitError] = useState<string | null>(null);
+  // The forfeit record is an editor's to read: anybody below may record none, so nothing of it shows.
+  const [forfeitClosed, setForfeitClosed] = useState(false);
   const [loading, setLoading] = useState(true);
   const [refreshKey, setRefreshKey] = useState(0);
+  const reread = () => setRefreshKey((k) => k + 1);
   const [pendingNotice, setPendingNotice] = useState<string | null>(null);
 
   // The organiser's configured side colours. This page is light chrome, so a
@@ -337,6 +346,14 @@ export default function MatchDetailPage() {
       apiRequest<ActiveForfeit | null>(apiUrl, `/api/v1/matches/${matchId}/forfeit`, init),
     ]).then(([matchRes, summaryRes, exRes, auditRes, forfeitRes]) => {
       setLoading(false);
+      const why = (r: ApiResult<unknown>, fallback: string) =>
+        r.ok ? null : failureMessage(r, t, fallback);
+      const boutUnread = t('organizer.matchDetail.boutUnread');
+      setBoutError(why(matchRes, boutUnread) ?? why(summaryRes, boutUnread));
+      setExchangesError(why(exRes, t('organizer.matchDetail.exchangesUnread')));
+      const closed = !forfeitRes.ok && isApiForbidden(forfeitRes);
+      setForfeitClosed(closed);
+      setForfeitError(closed ? null : why(forfeitRes, t('organizer.matchDetail.forfeitUnread')));
       if (matchRes.ok) setMatch(matchRes.data);
       if (summaryRes.ok) setSummary(summaryRes.data);
       if (exRes.ok) setExchanges(exRes.data);
@@ -616,11 +633,13 @@ export default function MatchDetailPage() {
             )}
           </div>
           <div className="text-right">
-            <p className="text-3xl font-black tabular-nums">
-              <span style={{ color: sideColors.red }}>{board.red}</span>
-              <span className="text-muted mx-2">–</span>
-              <span style={{ color: sideColors.blue }}>{board.blue}</span>
-            </p>
+            {match && (
+              <p className="text-3xl font-black tabular-nums">
+                <span style={{ color: sideColors.red }}>{board.red}</span>
+                <span className="text-muted mx-2">–</span>
+                <span style={{ color: sideColors.blue }}>{board.blue}</span>
+              </p>
+            )}
             {board.pill && (
               <p className="mt-0.5 text-xs font-semibold text-muted tabular-nums">
                 <DuelPill
@@ -673,6 +692,12 @@ export default function MatchDetailPage() {
             </div>
             <UncompleteHint matchId={matchId} refreshToken={refreshKey} />
           </div>
+        </div>
+      )}
+
+      {boutError && (
+        <div className="mb-5">
+          <ReadFailed message={boutError} onRetry={reread} />
         </div>
       )}
 
@@ -732,7 +757,13 @@ export default function MatchDetailPage() {
         </section>
       )}
 
-      {match && (!activeForfeit || replacedRecord) && (
+      {/* No form over a record that could not be read: the bout may already have one. */}
+      {match && forfeitError && (
+        <div className="mb-6">
+          <ReadFailed message={forfeitError} onRetry={reread} />
+        </div>
+      )}
+      {match && !forfeitClosed && !forfeitError && (!activeForfeit || replacedRecord) && (
         <section className="mb-6 rounded-xl border border-danger/30 bg-danger/10 p-4">
           <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-danger">
             {isOverride
@@ -837,10 +868,13 @@ export default function MatchDetailPage() {
         {/* ── Exchange list ── */}
         <section>
           <h2 className="text-xs font-semibold uppercase tracking-wider text-muted mb-3">
-            {t('organizer.matchDetail.exchangesHeading', { count: exchanges.length })}
+            {exchangesError
+              ? t('organizer.matchDetail.exchangesTitle')
+              : t('organizer.matchDetail.exchangesHeading', { count: exchanges.length })}
           </h2>
 
-          {exchanges.length === 0 ? (
+          {exchangesError && <ReadFailed message={exchangesError} onRetry={reread} />}
+          {exchanges.length === 0 && exchangesError ? null : exchanges.length === 0 ? (
             <p className="text-muted text-sm">{t('organizer.matchDetail.noExchanges')}</p>
           ) : (
             <div className="flex flex-col gap-2">

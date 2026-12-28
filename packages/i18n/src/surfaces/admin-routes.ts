@@ -50,11 +50,11 @@ export const ADMIN_ROUTE_WORDS: Readonly<Record<string, string>> = {
   '/admin/leagues':
     'admin.adminLeagues admin.common admin.notifications admin.reviewQueue admin.shell admin.workspaceSwitcher',
   '/admin/leagues/[id]/edit':
-    'admin.adminLeagues admin.adminRulesetsReview admin.leagues admin.notifications admin.reviewQueue admin.rulesets admin.shell admin.workspaceSwitcher organizer.teams organizer.tournaments',
+    'admin.adminLeagues admin.adminRulesetsReview admin.leagues admin.notifications admin.organizations admin.reviewQueue admin.rulesets admin.shell admin.workspaceSwitcher organizer.leagues organizer.teams organizer.tournaments',
   '/admin/leagues/[id]/ranking':
     'admin.adminLeagues admin.common admin.notifications admin.reviewQueue admin.shell admin.workspaceSwitcher',
   '/admin/leagues/new':
-    'admin.adminLeagues admin.common admin.leagues admin.notifications admin.reviewQueue admin.shell admin.workspaceSwitcher organizer.teams organizer.tournaments',
+    'admin.adminLeagues admin.common admin.leagues admin.notifications admin.organizations admin.reviewQueue admin.shell admin.workspaceSwitcher organizer.leagues organizer.teams organizer.tournaments',
   '/admin/organizations':
     'admin.common admin.notifications admin.organizations admin.reviewQueue admin.shell admin.workspaceSwitcher',
   '/admin/organizations/[id]':
@@ -109,7 +109,7 @@ export const ADMIN_ROUTE_WORDS: Readonly<Record<string, string>> = {
   '/org/[slug]/events':
     'admin.common admin.shell admin.workspaceSwitcher common.country organizer.archive organizer.clockReport organizer.dashboard organizer.debrief organizer.deletionRequest organizer.eventHub organizer.events organizer.fieldNames organizer.newEvent organizer.shell organizer.startOfDay organizer.venues',
   '/org/[slug]/events/[eventId]':
-    'admin.common admin.shell admin.workspaceSwitcher organizer.archive organizer.clockReport organizer.dashboard organizer.debrief organizer.deletionRequest organizer.eventHub organizer.events organizer.fieldNames organizer.printPack organizer.readiness organizer.shell organizer.startOfDay organizer.teams organizer.tournamentQuery organizer.tournaments',
+    'admin.common admin.shell admin.workspaceSwitcher organizer.archive organizer.clockReport organizer.dashboard organizer.debrief organizer.deletionRequest organizer.eventCompensation organizer.eventHub organizer.events organizer.fieldNames organizer.printPack organizer.readiness organizer.shell organizer.startOfDay organizer.teams organizer.tournamentQuery organizer.tournaments',
   '/org/[slug]/events/[eventId]/ai-assistant':
     'admin.common admin.orgTournaments admin.rulesChange admin.shell admin.workspaceSwitcher organizer.aiAssistant organizer.archive organizer.bracketPage organizer.clockReport organizer.debrief organizer.deletionRequest organizer.eventHub organizer.events organizer.fieldNames organizer.photos organizer.pools organizer.refereeBoard organizer.refereesPage organizer.shell organizer.startOfDay organizer.teams organizer.tournaments',
   '/org/[slug]/events/[eventId]/archive':

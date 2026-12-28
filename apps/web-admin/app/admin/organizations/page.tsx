@@ -24,6 +24,7 @@ import { useAddressFilters } from '@/hooks/useAddressFilters';
 import { useI18n } from '@myclash/next-i18n/client';
 import { apiRequest, failureMessage } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
+import { ReadFailed } from '@/components/ReadFailed';
 
 interface OrgListItem {
   id: string;
@@ -112,6 +113,8 @@ export default function AdminOrganizationsPage() {
     Array<{ id: string; email?: string; display_name?: string | null }>
   >([]);
   const [ownerSearchLoading, setOwnerSearchLoading] = useState(false);
+  const [ownerSearchError, setOwnerSearchError] = useState<string | null>(null);
+  const [ownerSearchKey, setOwnerSearchKey] = useState(0);
   const [tempPasswordCopied, setTempPasswordCopied] = useState(false);
 
   useEffect(() => {
@@ -120,6 +123,8 @@ export default function AdminOrganizationsPage() {
     if (!q) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- clear stale search results when the query is emptied
       setOwnerResults([]);
+      setOwnerSearchError(null);
+      setOwnerSearchLoading(false);
       return;
     }
     const controller = new AbortController();
@@ -128,20 +133,22 @@ export default function AdminOrganizationsPage() {
       const params = new URLSearchParams({ q, perPage: '10' });
       void apiRequest<{
         users?: Array<{ id: string; email?: string; display_name?: string | null }>;
-      }>(apiUrl, `/api/v1/admin/users?${params}`, { signal: controller.signal })
-        .then((r) => {
-          // Silent by design: this is a type-ahead. A banner under a picker the
-          // operator is still typing into would be noise, and the empty list
-          // already says the search found nothing.
-          setOwnerResults(r.ok ? (r.data.users ?? []) : []);
-        })
-        .finally(() => setOwnerSearchLoading(false));
+      }>(apiUrl, `/api/v1/admin/users?${params}`, { signal: controller.signal }).then((r) => {
+        const message = r.ok
+          ? null
+          : failureMessage(r, t, t('admin.organizations.detail.accountSearchFailed'));
+        // No message is the key typed after this one: its own search answers.
+        if (!r.ok && !message) return;
+        setOwnerResults(r.ok ? (r.data.users ?? []) : []);
+        setOwnerSearchError(message);
+        setOwnerSearchLoading(false);
+      });
     }, 200);
     return () => {
       controller.abort();
       clearTimeout(handle);
     };
-  }, [form.ownerMode, ownerSearch, apiUrl]);
+  }, [form.ownerMode, ownerSearch, ownerSearchKey, apiUrl, t]);
 
   const refresh = useCallback(() => setRefreshKey((k) => k + 1), []);
 
@@ -476,7 +483,18 @@ export default function AdminOrganizationsPage() {
                     {t('admin.organizations.detail.accountSearchLoading')}
                   </p>
                 ) : null}
-                {!ownerSearchLoading && ownerSearch && ownerResults.length === 0 ? (
+                {!ownerSearchLoading && ownerSearchError ? (
+                  <div className="mt-2">
+                    <ReadFailed
+                      message={ownerSearchError}
+                      onRetry={() => setOwnerSearchKey((k) => k + 1)}
+                    />
+                  </div>
+                ) : null}
+                {!ownerSearchLoading &&
+                !ownerSearchError &&
+                ownerSearch &&
+                ownerResults.length === 0 ? (
                   <p className="mt-2 text-xs text-muted">
                     {t('admin.organizations.detail.noAccountMatches')}
                   </p>
@@ -628,7 +646,7 @@ export default function AdminOrganizationsPage() {
         </select>
       </div>
 
-      {error && (
+      {error && orgs.length > 0 && (
         <div className="mb-4 rounded-md border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger">
           {error}
         </div>
@@ -637,7 +655,11 @@ export default function AdminOrganizationsPage() {
       {loading ? (
         <p className="text-sm text-muted">{t('admin.organizations.loading')}</p>
       ) : orgs.length === 0 ? (
-        <p className="text-sm text-muted">{t('admin.organizations.empty')}</p>
+        error ? (
+          <ReadFailed message={error} onRetry={refresh} />
+        ) : (
+          <p className="text-sm text-muted">{t('admin.organizations.empty')}</p>
+        )
       ) : (
         <DataTable>
           <DataTableHead>

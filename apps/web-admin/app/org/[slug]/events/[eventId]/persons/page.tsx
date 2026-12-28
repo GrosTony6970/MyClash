@@ -5,7 +5,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNod
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { EventCrumb, OrgCrumb } from '@/components/Crumbs';
-import { PageAlert, errorOutcome, type Outcome } from '@/components/PageAlert';
+import { ReadFailed } from '@/components/ReadFailed';
 import {
   ConfirmDialog,
   Modal,
@@ -37,6 +37,7 @@ import {
 import { DeleteParticipantModal } from './_components/DeleteParticipantModal';
 import { GenderSelect } from './_components/GenderSelect';
 import { MailPassesButton } from './_components/MailPassesButton';
+import { SearchFailed, useTypedSearch } from './_components/useTypedSearch';
 import { WaitingListPanel } from './_components/WaitingListPanel';
 import { WithdrawControls, type EntryStatus } from './_components/WithdrawControls';
 import {
@@ -179,6 +180,9 @@ export default function ParticipantsPage() {
   const [registrations, setRegistrations] = useState<Registration[]>([]);
   const [tournaments, setTournaments] = useState<Tournament[]>([]);
   const [loading, setLoading] = useState(true);
+  // The three lists of the roster were read together. Before that nothing is drawn from one of
+  // them alone: without the Registrations, everybody looks unregistered and no one waits.
+  const [rosterRead, setRosterRead] = useState(false);
   // The tab is in the address, so a dashboard row's link and a refresh keep it. Opened bare,
   // the roster shows every Tournament: it never opens on the last one picked (ruled 2026-10-14).
   // No choice before the list first lands: "all" would replace a link's Tournament.
@@ -251,14 +255,14 @@ export default function ParticipantsPage() {
   const [addForm, setAddForm] = useState<AddForm>(EMPTY_ADD_FORM);
   const [addError, setAddError] = useState<string | null>(null);
   /** The roster's own read failed: said on the page, not in a window. */
-  const [readFailure, setReadFailure] = useState<Outcome | null>(null);
+  const [readFailure, setReadFailure] = useState<string | null>(null);
   const [addSaving, setAddSaving] = useState(false);
   const [selectedTournaments, setSelectedTournaments] = useState<Set<string>>(new Set());
   const [globalSearch, setGlobalSearch] = useState('');
-  const [globalSuggestions, setGlobalSuggestions] = useState<GlobalPersonSuggestion[]>([]);
+
   const [selectedGlobalId, setSelectedGlobalId] = useState<string | null>(null);
   const [clubSearch, setClubSearch] = useState('');
-  const [clubSuggestions, setClubSuggestions] = useState<ClubSuggestion[]>([]);
+
   const [selectedClubId, setSelectedClubId] = useState<string | null>(null);
   const [selectedClubLabel, setSelectedClubLabel] = useState('');
   const [newClubName, setNewClubName] = useState<string | null>(null);
@@ -267,7 +271,7 @@ export default function ParticipantsPage() {
   const [editError, setEditError] = useState<string | null>(null);
   const [editSaving, setEditSaving] = useState(false);
   const [editClubSearch, setEditClubSearch] = useState('');
-  const [editClubSuggestions, setEditClubSuggestions] = useState<ClubSuggestion[]>([]);
+
   const [editClubId, setEditClubId] = useState<string | null>(null);
   const [editClubLabel, setEditClubLabel] = useState('');
   // Tournament assignments inside the Edit modal. Initialized to the
@@ -319,6 +323,7 @@ export default function ParticipantsPage() {
       setLoading(false);
       // A list that did not land knows no Tournament: the tab shows "all" and writes nothing.
       if (tRes.ok) setTabsKnown(true);
+      if (pRes.ok && rRes.ok && tRes.ok) setRosterRead(true);
       if (pRes.ok) setPersons(pRes.data);
       if (rRes.ok) setRegistrations(rRes.data);
       if (tRes.ok) {
@@ -336,14 +341,12 @@ export default function ParticipantsPage() {
             })),
         );
       }
-      // The three lists were tolerant and stay tolerant — the roster draws from
-      // whatever landed — but a refusal reached nothing at all, so an empty
-      // roster and a refused roster looked identical. It is the PAGE's alert: it
-      // once went to the Add window's line, and showed only when that opened.
+      // It is the PAGE's alert: it once went to the Add window's line, and showed only when that
+      // opened. After a first good read, the last roster stays under it.
       const failed = [pRes, rRes, tRes].find((r) => !r.ok);
-      const message =
-        failed && !failed.ok ? failureMessage(failed, t, t('admin.orgPersons.loadError')) : null;
-      setReadFailure(message ? errorOutcome(message) : null);
+      setReadFailure(
+        failed && !failed.ok ? failureMessage(failed, t, t('admin.orgPersons.loadError')) : null,
+      );
     });
     return () => controller.abort();
   }, [eventId, apiUrl, refreshKey, t]);
@@ -398,58 +401,23 @@ export default function ParticipantsPage() {
     return Array.from(byId.entries()).sort((a, b) => a[1].localeCompare(b[1]));
   }, [persons]);
 
-  useEffect(() => {
-    if (globalSearch.trim().length < 2) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- clear stale suggestions when the query is too short
-      setGlobalSuggestions([]);
-      return;
-    }
-    const timer = setTimeout(() => {
-      // Silent: a suggestion list that will not load shows nothing, and the
-      // operator can still type the name in full.
-      void apiRequest<Array<Record<string, unknown>>>(
-        apiUrl,
-        `/api/v1/global-persons?q=${encodeURIComponent(globalSearch)}`,
-      ).then((r) => {
-        if (r.ok) setGlobalSuggestions(r.data.map(mapGlobalPersonSuggestion));
-      });
-    }, 250);
-    return () => clearTimeout(timer);
-  }, [globalSearch, apiUrl]);
-
-  useEffect(() => {
-    if (!showAdd || selectedClubId || clubSearch.trim().length < 2) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- clear stale club suggestions when the picker is inactive
-      if (!selectedClubId) setClubSuggestions([]);
-      return;
-    }
-    const timer = setTimeout(() => {
-      void apiRequest<ClubSuggestion[]>(
-        apiUrl,
-        `/api/v1/clubs?q=${encodeURIComponent(clubSearch)}&searchAbv=true`,
-      ).then((r) => {
-        if (r.ok) setClubSuggestions(r.data);
-      });
-    }, 250);
-    return () => clearTimeout(timer);
-  }, [clubSearch, showAdd, selectedClubId, apiUrl]);
-
-  useEffect(() => {
-    if (!editPerson || editClubId || editClubSearch.trim().length < 2) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- clear stale club suggestions when the edit picker is inactive
-      if (!editClubId) setEditClubSuggestions([]);
-      return;
-    }
-    const timer = setTimeout(() => {
-      void apiRequest<ClubSuggestion[]>(
-        apiUrl,
-        `/api/v1/clubs?q=${encodeURIComponent(editClubSearch)}&searchAbv=true`,
-      ).then((r) => {
-        if (r.ok) setEditClubSuggestions(r.data);
-      });
-    }, 250);
-    return () => clearTimeout(timer);
-  }, [editClubSearch, editPerson, editClubId, apiUrl]);
+  const profileSearch = useTypedSearch<Record<string, unknown>>(
+    !selectedGlobalId && globalSearch.trim().length >= 2
+      ? `/api/v1/global-persons?q=${encodeURIComponent(globalSearch)}`
+      : null,
+    t('admin.orgPersons.profileSearchFailed'),
+  );
+  const globalSuggestions = profileSearch.rows.map(mapGlobalPersonSuggestion);
+  const clubsPath = (typed: string) =>
+    typed.trim().length >= 2 ? `/api/v1/clubs?q=${encodeURIComponent(typed)}&searchAbv=true` : null;
+  const addClubSearch = useTypedSearch<ClubSuggestion>(
+    showAdd && !selectedClubId && !newClubName ? clubsPath(clubSearch) : null,
+    t('admin.orgPersons.clubSearchFailed'),
+  );
+  const editClubs = useTypedSearch<ClubSuggestion>(
+    editPerson && !editClubId ? clubsPath(editClubSearch) : null,
+    t('admin.orgPersons.clubSearchFailed'),
+  );
 
   const filteredPersons = useMemo(() => {
     let list = persons;
@@ -539,10 +507,8 @@ export default function ParticipantsPage() {
     setAddForm(EMPTY_ADD_FORM);
     setAddError(null);
     setGlobalSearch('');
-    setGlobalSuggestions([]);
     setSelectedGlobalId(null);
     setClubSearch('');
-    setClubSuggestions([]);
     setSelectedClubId(null);
     setSelectedClubLabel('');
     setNewClubName(null);
@@ -557,7 +523,6 @@ export default function ParticipantsPage() {
   function pickProfile(g: GlobalPersonSuggestion) {
     setSelectedGlobalId(g.id);
     setGlobalSearch(g.displayName);
-    setGlobalSuggestions([]);
     setAddForm((f) => ({
       ...f,
       givenName: g.givenName,
@@ -568,7 +533,6 @@ export default function ParticipantsPage() {
       setSelectedClubId(g.clubId);
       setSelectedClubLabel(g.clubLabel);
       setClubSearch(g.clubLabel);
-      setClubSuggestions([]);
     }
   }
 
@@ -582,14 +546,16 @@ export default function ParticipantsPage() {
       setSelectedClubId(null);
       setSelectedClubLabel('');
     }
-    setClubSuggestions([]);
   }
 
-  // The club list as shown under the club field: none once a club is picked or named.
+  // The club list as shown under the club field: none once a club is picked or named, and
+  // "create it" only once the server said that no club has this name.
   const addClubRows =
     selectedClubId || newClubName
       ? []
-      : computeClubPickerRows(clubSearch, clubSuggestions as ClubPickerSuggestion[]);
+      : computeClubPickerRows(clubSearch, addClubSearch.rows as ClubPickerSuggestion[]).filter(
+          (row) => row.kind === 'existing' || addClubSearch.answered,
+        );
 
   /**
    * Enter in a search field picks its first suggestion while the list shows (O16, ruled
@@ -1198,7 +1164,7 @@ export default function ParticipantsPage() {
             locale={locale}
             label={t('organizer.persons.export.button')}
             onExport={exportRoster}
-            disabled={mode === 'waiting-list' || filteredPersons.length === 0}
+            disabled={mode === 'waiting-list' || !rosterRead || filteredPersons.length === 0}
             className="border border-border hover:border-border text-foreground-secondary font-medium py-2 px-4 rounded-lg text-sm transition-colors disabled:opacity-50"
           />
           <button
@@ -1213,7 +1179,11 @@ export default function ParticipantsPage() {
         </div>
       </div>
 
-      <PageAlert outcome={readFailure} className="mb-4" />
+      {readFailure && (
+        <div className="mb-4">
+          <ReadFailed message={readFailure} onRetry={refresh} />
+        </div>
+      )}
 
       {/* Slice 5: top-level mode toggle. 'Persons' is the existing roster
        *  view; 'Waiting list' renders per-tournament queue tables instead. */}
@@ -1244,7 +1214,10 @@ export default function ParticipantsPage() {
         </button>
       </div>
 
-      {mode === 'waiting-list' && (
+      {mode === 'waiting-list' && !rosterRead && loading && (
+        <p className="text-muted text-sm">{t('admin.orgPersons.loading')}</p>
+      )}
+      {mode === 'waiting-list' && rosterRead && (
         <WaitingListPanel
           apiUrl={apiUrl}
           tournaments={tournaments}
@@ -1270,7 +1243,7 @@ export default function ParticipantsPage() {
       {mode === 'persons' && (
         <>
           <div className="flex gap-2 mb-4 flex-wrap">
-            {(['all', ...tournaments.map((tour) => tour.id)] as string[]).map((tabId) => {
+            {(rosterRead ? ['all', ...tournaments.map((tour) => tour.id)] : []).map((tabId) => {
               const label =
                 tabId === 'all'
                   ? t('admin.orgPersons.tabAllParticipants')
@@ -1445,7 +1418,7 @@ export default function ParticipantsPage() {
 
           {loading ? (
             <p className="text-muted text-sm">{t('admin.orgPersons.loading')}</p>
-          ) : (
+          ) : !rosterRead ? null : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm border-collapse">
                 <thead>
@@ -1840,6 +1813,7 @@ export default function ParticipantsPage() {
                   placeholder={t('admin.orgPersons.searchNamePlaceholder')}
                   className="w-full border border-border rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-accent"
                 />
+                <SearchFailed search={profileSearch} />
                 {globalSuggestions.length > 0 && !selectedGlobalId && (
                   <div className="border border-border rounded-lg mt-1 max-h-36 overflow-y-auto">
                     {globalSuggestions.map((g) => {
@@ -1956,11 +1930,16 @@ export default function ParticipantsPage() {
                     }}
                     onKeyDown={(e) => {
                       const first = addClubRows[0];
-                      enterPicks(e, first ? () => pickClubRow(first) : null);
+                      // Enter sends the form only with no search under way: it would leave out
+                      // the club she typed.
+                      const waits =
+                        clubSearch.trim().length >= 2 && !selectedClubId && !newClubName;
+                      enterPicks(e, first ? () => pickClubRow(first) : waits ? () => {} : null);
                     }}
                     placeholder={t('admin.orgPersons.clubSearchPlaceholder')}
                     className="w-full border border-border rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-accent"
                   />
+                  <SearchFailed search={addClubSearch} />
                   {addClubRows.length > 0 && (
                     <div className="border border-border rounded-lg mt-1 max-h-36 overflow-y-auto">
                       {addClubRows.map((row, idx) =>
@@ -2203,9 +2182,10 @@ export default function ParticipantsPage() {
                     placeholder={t('admin.orgPersons.searchClubPlaceholder')}
                     className="w-full border border-border rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-accent"
                   />
-                  {editClubSuggestions.length > 0 && !editClubId && (
+                  <SearchFailed search={editClubs} />
+                  {editClubs.rows.length > 0 && !editClubId && (
                     <div className="border border-border rounded-lg mt-1 max-h-36 overflow-y-auto">
-                      {editClubSuggestions.map((c) => (
+                      {editClubs.rows.map((c) => (
                         <button
                           key={c.id}
                           type="button"
@@ -2213,7 +2193,6 @@ export default function ParticipantsPage() {
                             setEditClubId(c.id);
                             setEditClubLabel(c.name);
                             setEditClubSearch(c.name);
-                            setEditClubSuggestions([]);
                           }}
                           className="w-full text-left px-3 py-2 text-sm hover:bg-background border-b border-border last:border-0"
                         >

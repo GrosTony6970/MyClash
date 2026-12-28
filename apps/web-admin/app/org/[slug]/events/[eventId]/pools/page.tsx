@@ -54,6 +54,7 @@ import { kindRefusal } from '@/lib/named-refusal';
 import { NOT_IN_FORMAT_KEYS, phaseNotInFormat } from '@/lib/phase-not-in-format';
 import { pageFormat, phaseChoices } from '@/lib/tournaments-using';
 import { PhaseNotInFormat } from '@/components/PhaseNotInFormat';
+import { ReadFailed } from '@/components/ReadFailed';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { withTournament } from '@/lib/tournament-choice';
 import { useTournamentChoice } from '@/hooks/useTournamentChoice';
@@ -151,6 +152,9 @@ export default function PoolsPage() {
       format_json?: unknown;
     }>
   >([]);
+  const [listRead, setListRead] = useState(false);
+  const [listError, setListError] = useState<string | null>(null);
+  const [listAttempt, setListAttempt] = useState(0);
   // Ruling 67: the picker offers the Tournaments whose format has Pools; one a link names
   // without it opens too, and the page says so instead of offering its buttons.
   const linked = useSearchParams().get('tournamentId');
@@ -182,7 +186,9 @@ export default function PoolsPage() {
   });
   const laterRound = round > 1;
   const laterRoundUndrawn = laterRound && rounds.state?.state !== 'drawn';
+  // Null until read: "no Pools yet", and Generate, need an answer that says so.
   const [pools, setPools] = useState<Pool[] | null>(null);
+  const [poolsError, setPoolsError] = useState<string | null>(null);
   const [poolPhaseId, setPoolPhaseId] = useState<string | null>(null);
   // Every round's phases and Pools, as the Pools read gave them: the names a tie or a notice says.
   const [poolsRead, setPoolsRead] = useState<PoolsResponse | null>(null);
@@ -270,6 +276,8 @@ export default function PoolsPage() {
 
   // Unassigned bucket + member editing state
   const [unassigned, setUnassigned] = useState<UnassignedSeat[]>([]);
+  // The last read of the bucket failed: what it holds may be old, and "0" is not known.
+  const [unassignedError, setUnassignedError] = useState<string | null>(null);
   const [editBusy, setEditBusy] = useState(false);
   const [lockBanner, setLockBanner] = useState<string | null>(null);
   const [renamingPoolId, setRenamingPoolId] = useState<string | null>(null);
@@ -280,17 +288,18 @@ export default function PoolsPage() {
 
   useEffect(() => {
     const controller = new AbortController();
-    // Silent: the picker stays empty and every action below reports its own
-    // refusal against the tournament it was asked for.
     void apiRequest<Array<{ id: string; name: string; format_json?: unknown }>>(
       apiUrl,
       `/api/v1/events/${eventId}/tournaments`,
       { signal: controller.signal },
     ).then((r) => {
-      if (r.ok) setTournaments(r.data);
+      setListError(r.ok ? null : failureMessage(r, t, t('organizer.tournaments.loadError')));
+      if (!r.ok) return;
+      setTournaments(r.data);
+      setListRead(true);
     });
     return () => controller.abort();
-  }, [eventId, apiUrl]);
+  }, [eventId, apiUrl, t, listAttempt]);
 
   // ── Load existing pools ─────────────────────────────────────────────────────
 
@@ -315,6 +324,14 @@ export default function PoolsPage() {
     ]);
     if (!keeps(poolsRes.ok)) return;
 
+    setPoolsError(
+      poolsRes.ok ? null : failureMessage(poolsRes, t, t('organizer.pools.page.loadFailed')),
+    );
+    setUnassignedError(
+      unassignedRes.ok
+        ? null
+        : failureMessage(unassignedRes, t, t('organizer.pools.page.unassignedLoadFailed')),
+    );
     if (poolsRes.ok) {
       const data = poolsRes.data;
       // The round shown (S2 part 2); every round's Pools are kept for the names they hold.
@@ -355,6 +372,9 @@ export default function PoolsPage() {
     // in for this one's until (or, on a failed read, after) the load lands.
     // eslint-disable-next-line react-hooks/set-state-in-effect -- resets the per-Tournament view on a switch, before the fetch below
     setPools(null);
+    setPoolsError(null);
+    setUnassigned([]);
+    setUnassignedError(null);
     setOutFollowFailed(false);
     // What was said or asked about the last view goes with it: a yes would go to this one.
     setError(null);
@@ -867,6 +887,16 @@ export default function PoolsPage() {
         <TeamRulesNotice rules={selectedTournamentObj?.team_rules} list={teamList} />
       )}
 
+      {listError && !listRead && (
+        <ReadFailed message={listError} onRetry={() => setListAttempt((n) => n + 1)} />
+      )}
+      {/* On the tabs that show Pools; the Referees tab reads its own board. */}
+      {activeTab !== 'referees' && !outside && !pools && poolsError && (
+        <div className="mb-4">
+          <ReadFailed message={poolsError} onRetry={() => void loadPools(selectedTournament)} />
+        </div>
+      )}
+
       {activeTab === 'configure' && !outside && (
         <div className="grid gap-6 lg:grid-cols-[1fr_280px]">
           {/* ── Left column: banners + pool grid ────────────────────────────── */}
@@ -1079,11 +1109,15 @@ export default function PoolsPage() {
               </div>
             )}
 
-            {!pools && !generating && (
-              <div className="text-center py-16 border-2 border-dashed border-border rounded-xl">
-                <p className="text-muted text-sm">{t('organizer.pools.page.emptyPools')}</p>
-              </div>
+            {selectedTournament && !pools && !poolsError && (
+              <p className="text-sm text-muted">{t('common.loading')}</p>
             )}
+            {(selectedTournament ? pools?.length === 0 && !laterRoundUndrawn : listRead) &&
+              !generating && (
+                <div className="text-center py-16 border-2 border-dashed border-border rounded-xl">
+                  <p className="text-muted text-sm">{t('organizer.pools.page.emptyPools')}</p>
+                </div>
+              )}
           </div>
 
           {/* ── Right sidebar: config form + constraints + lifecycle ─────────── */}
@@ -1178,7 +1212,7 @@ export default function PoolsPage() {
                   </div>
 
                   {/* Preview line */}
-                  {selectedTournament && !existingPhase && (
+                  {selectedTournament && pools && !existingPhase && !unassignedError && (
                     <p className="mt-3 text-xs text-muted">
                       {(() => {
                         const fighters = unassigned.length;
@@ -1246,7 +1280,7 @@ export default function PoolsPage() {
                 <div className="space-y-2 border-t border-border pt-4">
                   <button
                     onClick={() => void generate(false)}
-                    disabled={generating || !selectedTournament || isReadOnly}
+                    disabled={generating || !selectedTournament || !pools || isReadOnly}
                     title={isReadOnly ? t('organizer.deletionRequest.archivedReadOnly') : undefined}
                     className="w-full bg-accent hover:bg-accent-hover disabled:opacity-50 text-accent-foreground font-semibold py-2 px-5 rounded-lg text-sm transition-colors"
                   >
@@ -1254,14 +1288,14 @@ export default function PoolsPage() {
                       ? t('organizer.pools.page.generating')
                       : existingPhase
                         ? t('organizer.pools.page.regenerate')
-                        : unassigned.length === 0
+                        : pools && unassigned.length === 0 && !unassignedError
                           ? t('organizer.pools.page.generateEmpty')
                           : t('organizer.pools.page.generateButton')}
                   </button>
                   <button
                     type="button"
                     onClick={() => void addEmptyPool()}
-                    disabled={lifecycleBusy || !selectedTournament || isReadOnly}
+                    disabled={lifecycleBusy || !selectedTournament || !pools || isReadOnly}
                     className="w-full rounded-lg border border-border bg-surface px-4 py-2 text-sm font-semibold text-foreground-secondary hover:bg-background disabled:opacity-50 transition-colors"
                   >
                     {t('organizer.pools.page.addEmptyPool')}
@@ -1269,7 +1303,9 @@ export default function PoolsPage() {
                   <button
                     type="button"
                     onClick={() => setPendingDeleteAll(true)}
-                    disabled={lifecycleBusy || !existingPhase || !selectedTournament || isReadOnly}
+                    disabled={
+                      lifecycleBusy || !existingPhase || !selectedTournament || !pools || isReadOnly
+                    }
                     className="w-full rounded-lg border border-danger/30 bg-danger/10 px-4 py-2 text-sm font-semibold text-danger hover:bg-danger/20 disabled:opacity-50 transition-colors"
                   >
                     {t('organizer.pools.page.deleteAllButton')}
@@ -1306,9 +1342,17 @@ export default function PoolsPage() {
                   <h3 className="text-xs font-semibold uppercase tracking-wider text-muted">
                     {t('organizer.pools.page.unassignedTitle')}
                   </h3>
-                  <span className="text-xs text-muted">{unassigned.length}</span>
+                  {!unassignedError && (
+                    <span className="text-xs text-muted">{unassigned.length}</span>
+                  )}
                 </div>
-                {unassigned.length === 0 ? (
+                {unassignedError && (
+                  <ReadFailed
+                    message={unassignedError}
+                    onRetry={() => void loadPools(selectedTournament)}
+                  />
+                )}
+                {unassigned.length === 0 && unassignedError ? null : unassigned.length === 0 ? (
                   <p className="text-xs text-muted italic">{t(words.unassignedEmpty)}</p>
                 ) : (
                   <div className="flex max-h-[40vh] flex-col gap-1.5 overflow-y-auto">
@@ -1354,6 +1398,8 @@ export default function PoolsPage() {
 
       {activeTab === 'matches' && poolPhaseId && (
         <MatchesTab
+          // One view, one table: a failed read keeps the last rows of ITS Tournament only.
+          key={view.key}
           tournamentId={selectedTournament}
           poolPhaseId={poolPhaseId}
           round={round}
@@ -1365,6 +1411,7 @@ export default function PoolsPage() {
 
       {activeTab === 'standings' && poolPhaseId && (
         <StandingsTab
+          key={view.key}
           tournamentId={selectedTournament}
           poolPhaseId={poolPhaseId}
           teams={seatKind === 'team'}

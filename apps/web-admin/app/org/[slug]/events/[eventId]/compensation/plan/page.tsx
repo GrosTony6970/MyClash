@@ -9,6 +9,7 @@ import { rulesetHelp } from '@/components/rulesets/rulesetHelp';
 import { useI18n } from '@myclash/next-i18n/client';
 import { apiRequest, failureMessage } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
+import { ReadFailed } from '@/components/ReadFailed';
 import { refereeRoleName } from '@/lib/referee-role-name';
 import { builtInDescription } from './built-in-description';
 import { PlanIdentity } from './PlanIdentity';
@@ -93,6 +94,10 @@ export default function OrgCompensationPlansPage() {
     { minTokens: '0', maxTokens: '', amount: '0' },
   ]);
   const [loading, setLoading] = useState(true);
+  const [plansRead, setPlansRead] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [skillsError, setSkillsError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
   // New plan form
@@ -122,7 +127,7 @@ export default function OrgCompensationPlansPage() {
             t,
             t('organizer.compensationSettings.organizationLoadError'),
           );
-          if (message) setError(message);
+          if (message) setLoadError(message);
           return;
         }
         setOrgId(orgRes.data.id);
@@ -139,30 +144,34 @@ export default function OrgCompensationPlansPage() {
             t,
             t('organizer.compensationSettings.loadPlansError'),
           );
-          if (message) setError(message);
+          if (message) setLoadError(message);
           return;
         }
         setPlans(plansRes.data);
+        setPlansRead(true);
+        setLoadError(null);
       } finally {
         setLoading(false);
       }
     })();
     return () => controller.abort();
-  }, [slug, apiUrl, t]);
+  }, [slug, apiUrl, t, attempt]);
 
   // Referee-skills catalog for this event (3 system skills + custom ones) — the
   // source of the role rows, replacing the old hardcoded 3-role list.
   useEffect(() => {
     const controller = new AbortController();
-    // Silent: without it the rate grid falls back to the raw skill id, which
-    // the table already handles.
+    // Not read: a built-in plan shows the raw skill id, and the rate grid says it has no rows.
     void apiRequest<RefereeSkill[]>(apiUrl, `/api/v1/events/${eventId}/referee-skills`, {
       signal: controller.signal,
     }).then((r) => {
       if (r.ok) setSkills(r.data);
+      setSkillsError(
+        r.ok ? null : failureMessage(r, t, t('organizer.compensationSettings.loadSkillsError')),
+      );
     });
     return () => controller.abort();
-  }, [eventId, apiUrl]);
+  }, [eventId, apiUrl, t, attempt]);
 
   const skillNameById: Record<string, string> = {};
   const skillOrderById: Record<string, number> = {};
@@ -341,6 +350,12 @@ export default function OrgCompensationPlansPage() {
 
       {loading && <p className="text-muted text-sm">{t('common.loading')}</p>}
 
+      {loadError && (
+        <div className="mb-4">
+          <ReadFailed message={loadError} onRetry={() => setAttempt((n) => n + 1)} />
+        </div>
+      )}
+
       {/* Built-in plans */}
       {builtInPlans.length > 0 && (
         <section className="mb-8">
@@ -394,7 +409,8 @@ export default function OrgCompensationPlansPage() {
           </h2>
           <button
             onClick={() => setShowNewForm(true)}
-            className="text-sm bg-accent hover:bg-accent-hover text-accent-foreground font-semibold py-1.5 px-3 rounded-md transition-colors"
+            disabled={!plansRead}
+            className="disabled:opacity-50 text-sm bg-accent hover:bg-accent-hover text-accent-foreground font-semibold py-1.5 px-3 rounded-md transition-colors"
           >
             {t('organizer.compensationSettings.newPlanAction')}
           </button>
@@ -455,7 +471,7 @@ export default function OrgCompensationPlansPage() {
           </div>
         )}
 
-        {orgPlans.length === 0 && !showNewForm && (
+        {plansRead && orgPlans.length === 0 && !showNewForm && (
           <p className="text-sm text-muted">
             {t('organizer.compensationSettings.emptyCustomPlans')}
           </p>
@@ -505,6 +521,9 @@ export default function OrgCompensationPlansPage() {
                     <p className="text-xs font-semibold text-foreground-secondary uppercase tracking-wide mb-2">
                       {t('organizer.compensationSettings.tokenRates')}
                     </p>
+                    {skillsError && (
+                      <ReadFailed message={skillsError} onRetry={() => setAttempt((n) => n + 1)} />
+                    )}
                     <div className="overflow-x-auto">
                       <table className="text-sm border-collapse">
                         <thead>

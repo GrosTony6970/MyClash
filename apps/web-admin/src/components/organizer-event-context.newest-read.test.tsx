@@ -99,3 +99,29 @@ describe('two reads of the club Event list at once', () => {
     expect(probe().textContent).toBe('published|null');
   });
 });
+
+describe('the club that could not be reached', () => {
+  it('says so: its Event list is not "no events"', async () => {
+    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        throw new TypeError('network down');
+      }),
+    );
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    root = createRoot(container);
+    await act(async () => {
+      root?.render(
+        <I18nProvider locale="en">
+          <OrganizerEventContextProvider slug="club" urlEventId="ev1">
+            <Probe />
+          </OrganizerEventContextProvider>
+        </I18nProvider>,
+      );
+    });
+    await settle();
+    expect(probe().textContent).toBe('|network down');
+  });
+});

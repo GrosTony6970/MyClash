@@ -6,6 +6,7 @@ import { formatCountryName, type Translator } from '@myclash/ui';
 import { getServerApiUrl } from '@/lib/api-url';
 import { requestLoginHeader } from '@/lib/login-cookie';
 import { everyReadCame, readFailed } from '@/lib/page-reads';
+import { PartsNotLoaded } from '@/components/PartsNotLoaded';
 import { WholePage } from '@/components/WholePage';
 import { getServerT, resolveServerLocale } from '@myclash/next-i18n/server';
 import { FollowOrganizerButton } from '../../../_components/FollowOrganizerButton';
@@ -31,7 +32,11 @@ function formatEventPlace(event: Pick<EventInfo, 'city' | 'country'>): string | 
   return parts.length === 0 ? null : parts.join(', ');
 }
 
-async function fetchParticipants(eventSlug: string, t: Translator): Promise<ParticipantLike[]> {
+/** Null when the list could not be read: the page then says so, never "no participants". */
+async function fetchParticipants(
+  eventSlug: string,
+  t: Translator,
+): Promise<ParticipantLike[] | null> {
   const apiUrl = getServerApiUrl();
   try {
     const res = await fetch(
@@ -43,7 +48,7 @@ async function fetchParticipants(eventSlug: string, t: Translator): Promise<Part
     return rows.map((row) => ({ ...row, displayName: participantName(row, t) }));
   } catch {
     readFailed();
-    return [];
+    return null;
   }
 }
 
@@ -155,7 +160,8 @@ export default async function ParticipantsPage({
         </div>
       </header>
 
-      <ParticipantsTabbedView eventSlug={eventSlug} participants={participants} />
+      <PartsNotLoaded />
+      {participants && <ParticipantsTabbedView eventSlug={eventSlug} participants={participants} />}
     </main>
   );
 }

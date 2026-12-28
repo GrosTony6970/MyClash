@@ -47,6 +47,7 @@ import { getPublicApiUrl } from '@/lib/api-url';
 import { visibilityFailureMessage } from '@/lib/event-status-refusal';
 import { withTournament } from '@/lib/tournament-choice';
 import { EventZoneSelect } from '@/components/EventZoneSelect';
+import { ReadFailed } from '@/components/ReadFailed';
 import { useOrganizerSelectedEvent } from '@/components/organizer-event-context';
 
 interface Tournament {
@@ -165,7 +166,10 @@ export default function EventDetailPage() {
   const [spendCap, setSpendCap] = useState<string>('');
   const [savingCap, setSavingCap] = useState(false);
   const [budgetOpen, setBudgetOpen] = useState(false);
-  const [timezone, setTimezone] = useState<string>('Europe/Paris');
+  /** Null until it is read: the app's own zone would pass for the Event's. */
+  const [timezone, setTimezone] = useState<string | null>(null);
+  const [timezoneError, setTimezoneError] = useState<string | null>(null);
+  const [timezoneAttempt, setTimezoneAttempt] = useState(0);
   const [savingTz, setSavingTz] = useState(false);
   const [now] = useState(() => Date.now());
 
@@ -366,15 +370,14 @@ export default function EventDetailPage() {
   useEffect(() => {
     if (!eventId) return;
     const controller = new AbortController();
-    // Silent: the picker falls back to the app default, and the dashboard's own
-    // load above already reports if the event cannot be read at all.
     void apiRequest<{ timezone?: string | null }>(apiUrl, `/api/v1/events/${eventId}`, {
       signal: controller.signal,
     }).then((r) => {
-      if (r.ok && r.data.timezone) setTimezone(r.data.timezone);
+      if (r.ok) setTimezone(r.data.timezone ?? 'Europe/Paris');
+      setTimezoneError(r.ok ? null : failureMessage(r, t, t('organizer.eventHub.timezoneUnread')));
     });
     return () => controller.abort();
-  }, [apiUrl, eventId]);
+  }, [apiUrl, eventId, t, timezoneAttempt]);
 
   async function handleSaveTimezone(next: string) {
     const previous = timezone;
@@ -399,6 +402,11 @@ export default function EventDetailPage() {
   }
 
   const event = stats?.event;
+  // The numbers did not come and none are on screen: the club's Event list may still know the name.
+  const unread = !stats && statsError !== null;
+  const eventName = event
+    ? event.name?.trim() || t('organizer.eventHub.untitledEvent')
+    : selected.currentEvent?.name || t('organizer.eventCompensation.event');
   const vis = event ? eventVisibility(event) : null;
   // Both sides are calendar days, so the gap is diffed day-to-day rather than
   // instant-to-midnight — which is what makes "starts today" exact all day.
@@ -432,10 +440,8 @@ export default function EventDetailPage() {
               {t('organizer.eventHub.backToOrg')}
             </Link>
             <span>/</span>
-            {event ? (
-              <span className="font-medium text-foreground">
-                {event.name?.trim() ? event.name : t('organizer.eventHub.untitledEvent')}
-              </span>
+            {event || unread ? (
+              <span className="font-medium text-foreground">{eventName}</span>
             ) : (
               <span
                 aria-hidden="true"
@@ -443,9 +449,9 @@ export default function EventDetailPage() {
               />
             )}
           </div>
-          {event ? (
+          {event || unread ? (
             <h1 className="mt-3 font-display font-bold text-2xl sm:text-3xl text-foreground">
-              {event.name?.trim() ? event.name : t('organizer.eventHub.untitledEvent')}
+              {eventName}
             </h1>
           ) : (
             <span
@@ -483,18 +489,24 @@ export default function EventDetailPage() {
         </div>
       </div>
 
-      {statsError && (
+      {statsError && stats && (
         <div className="mb-6 rounded-lg border border-danger/30 bg-danger/10 px-4 py-3 text-sm font-medium text-danger">
           {statsError}
         </div>
       )}
+      {statsError && !stats && (
+        <div className="mb-6">
+          <ReadFailed message={statsError} onRetry={() => void reloadStats()} />
+        </div>
+      )}
 
-      {showTournaments && (
+      {/* No table and no numbers before the read: "Tournaments (0)" is not true of an unread Event. */}
+      {showTournaments && stats && (
         <section className="mb-8">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <h2 className="font-display font-semibold text-lg sm:text-xl text-foreground">
               {t('organizer.eventHub.dashboard.tournamentsSection', {
-                count: stats?.totals.tournaments ?? 0,
+                count: stats.totals.tournaments,
               })}
             </h2>
             {isArchived ? (
@@ -540,14 +552,14 @@ export default function EventDetailPage() {
               <DataTableCell as="th">{t('organizer.tournaments.table.actions')}</DataTableCell>
             </DataTableHead>
             <tbody>
-              {(stats?.tournaments ?? []).length === 0 && (
+              {stats.tournaments.length === 0 && (
                 <tr>
                   <td colSpan={showSwiss ? 11 : 10} className="px-4 py-6 text-center text-muted">
                     {t('organizer.eventHub.dashboard.noTournaments')}
                   </td>
                 </tr>
               )}
-              {(stats?.tournaments ?? []).map((tournament) => {
+              {stats.tournaments.map((tournament) => {
                 const settingsHref = `/org/${slug}/events/${eventId}/tournaments/${tournament.id}/settings`;
                 const cellLinkClass =
                   'block w-full text-foreground-secondary hover:text-accent hover:underline';
@@ -775,90 +787,92 @@ export default function EventDetailPage() {
         />
       )}
 
-      <section className="mb-8">
-        <div className="mb-4 flex items-end justify-between gap-4">
-          <div>
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-muted">
-              {t('organizer.eventHub.dashboard.title')}
-            </h2>
-            <p className="mt-1 text-sm text-muted">
-              {t('organizer.eventHub.dashboard.description')}
-            </p>
+      {stats && (
+        <section className="mb-8">
+          <div className="mb-4 flex items-end justify-between gap-4">
+            <div>
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-muted">
+                {t('organizer.eventHub.dashboard.title')}
+              </h2>
+              <p className="mt-1 text-sm text-muted">
+                {t('organizer.eventHub.dashboard.description')}
+              </p>
+            </div>
           </div>
-        </div>
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-          <EventLogoCard
-            apiUrl={apiUrl}
-            eventId={eventId}
-            label={t('organizer.eventHub.dashboard.logo')}
-            logoUrl={event?.logoUrl ?? null}
-            name={event?.name ?? ''}
-            emptyLabel={t('organizer.events.logoEmpty')}
-            uploadHint={t('organizer.events.uploadLogo')}
-            replaceHint={t('organizer.events.logoReplace')}
-            uploadingLabel={t('organizer.events.logoUploading')}
-            tooLargeLabel={t('organizer.events.logoTooLarge')}
-            wrongTypeLabel={t('organizer.events.logoWrongType')}
-            failedLabel={t('organizer.events.logoUploadFailed')}
-            onUploaded={() => reloadStats()}
-            disabled={isReadOnly}
-          />
-          <MetricCard
-            label={t('organizer.eventHub.dashboard.startDate')}
-            value={formatDate(event?.startDate ?? null, locale)}
-            detail={formatDayCount(
-              durationDays(event?.startDate ?? null, event?.endDate ?? null),
-              locale,
-            )}
-          />
-          <MetricCard
-            label={t('organizer.eventHub.dashboard.endDate')}
-            value={formatDate(event?.endDate ?? null, locale)}
-            detail={liveState}
-          />
-          {showTournaments ? (
-            <>
-              <MetricCard
-                label={t('organizer.eventHub.dashboard.participants')}
-                value={formatCountOfMax(
-                  stats?.totals.registeredFighters ?? 0,
-                  stats?.totals.maxParticipants ?? null,
-                )}
-              />
-              <MetricCard
-                label={t('organizer.eventHub.dashboard.uniqueFighters')}
-                value={String(stats?.totals.uniqueFighters ?? 0)}
-              />
-              <MetricCard
-                label={t('organizer.eventHub.dashboard.waitlist')}
-                value={formatCountOfMax(
-                  stats?.totals.waitlistedFighters ?? 0,
-                  stats?.totals.maxWaitlist ?? null,
-                )}
-              />
-            </>
-          ) : (
-            <WorkshopMetricCards totals={stats?.workshops} />
-          )}
-          <MetricCard
-            label={t('organizer.eventHub.dashboard.clubs')}
-            value={String(stats?.totals.clubsRepresented ?? 0)}
-          />
-          {showTournaments && (
-            <MetricCard
-              label={t('organizer.eventHub.dashboard.uniqueReferees')}
-              value={String(stats?.totals.uniqueReferees ?? 0)}
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+            <EventLogoCard
+              apiUrl={apiUrl}
+              eventId={eventId}
+              label={t('organizer.eventHub.dashboard.logo')}
+              logoUrl={event?.logoUrl ?? null}
+              name={event?.name ?? ''}
+              emptyLabel={t('organizer.events.logoEmpty')}
+              uploadHint={t('organizer.events.uploadLogo')}
+              replaceHint={t('organizer.events.logoReplace')}
+              uploadingLabel={t('organizer.events.logoUploading')}
+              tooLargeLabel={t('organizer.events.logoTooLarge')}
+              wrongTypeLabel={t('organizer.events.logoWrongType')}
+              failedLabel={t('organizer.events.logoUploadFailed')}
+              onUploaded={() => reloadStats()}
+              disabled={isReadOnly}
             />
-          )}
-          <MetricCard
-            label={t('organizer.eventHub.dashboard.countdown')}
-            value={liveState}
-            detail={t('organizer.eventHub.dashboard.visibility', {
-              status: event?.status ?? '-',
-            })}
-          />
-        </div>
-      </section>
+            <MetricCard
+              label={t('organizer.eventHub.dashboard.startDate')}
+              value={formatDate(event?.startDate ?? null, locale)}
+              detail={formatDayCount(
+                durationDays(event?.startDate ?? null, event?.endDate ?? null),
+                locale,
+              )}
+            />
+            <MetricCard
+              label={t('organizer.eventHub.dashboard.endDate')}
+              value={formatDate(event?.endDate ?? null, locale)}
+              detail={liveState}
+            />
+            {showTournaments ? (
+              <>
+                <MetricCard
+                  label={t('organizer.eventHub.dashboard.participants')}
+                  value={formatCountOfMax(
+                    stats.totals.registeredFighters,
+                    stats.totals.maxParticipants,
+                  )}
+                />
+                <MetricCard
+                  label={t('organizer.eventHub.dashboard.uniqueFighters')}
+                  value={String(stats.totals.uniqueFighters)}
+                />
+                <MetricCard
+                  label={t('organizer.eventHub.dashboard.waitlist')}
+                  value={formatCountOfMax(
+                    stats.totals.waitlistedFighters,
+                    stats.totals.maxWaitlist,
+                  )}
+                />
+              </>
+            ) : (
+              <WorkshopMetricCards totals={stats.workshops} />
+            )}
+            <MetricCard
+              label={t('organizer.eventHub.dashboard.clubs')}
+              value={String(stats.totals.clubsRepresented)}
+            />
+            {showTournaments && (
+              <MetricCard
+                label={t('organizer.eventHub.dashboard.uniqueReferees')}
+                value={String(stats.totals.uniqueReferees)}
+              />
+            )}
+            <MetricCard
+              label={t('organizer.eventHub.dashboard.countdown')}
+              value={liveState}
+              detail={t('organizer.eventHub.dashboard.visibility', {
+                status: event?.status ?? '-',
+              })}
+            />
+          </div>
+        </section>
+      )}
 
       {aiEnabled && showTournaments && (
         <TournamentQueryPanel apiUrl={apiUrl} tournaments={tournaments} readOnly={isReadOnly} />
@@ -944,14 +958,19 @@ export default function EventDetailPage() {
           <span className="mb-1 block text-xs font-semibold uppercase tracking-wider text-muted">
             {t('organizer.eventHub.timezone')}
           </span>
-          <EventZoneSelect
-            id="eventTimezone"
-            value={timezone}
-            disabled={savingTz || isReadOnly}
-            onChange={(zone) => void handleSaveTimezone(zone)}
-            className="mt-1 w-full max-w-xs rounded-md border border-border px-3 py-2 text-sm disabled:opacity-50"
-          />
+          {timezone !== null && (
+            <EventZoneSelect
+              id="eventTimezone"
+              value={timezone}
+              disabled={savingTz || isReadOnly}
+              onChange={(zone) => void handleSaveTimezone(zone)}
+              className="mt-1 w-full max-w-xs rounded-md border border-border px-3 py-2 text-sm disabled:opacity-50"
+            />
+          )}
         </label>
+        {timezone === null && timezoneError && (
+          <ReadFailed message={timezoneError} onRetry={() => setTimezoneAttempt((n) => n + 1)} />
+        )}
       </section>
 
       <section className="mb-8">

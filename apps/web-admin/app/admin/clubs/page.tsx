@@ -23,6 +23,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '@myclash/next-i18n/client';
 import { apiRequest, failureMessage } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
+import { errorOutcome, PageAlert } from '@/components/PageAlert';
+import { ReadFailed } from '@/components/ReadFailed';
 
 interface ClubRow {
   id: string;
@@ -138,6 +140,8 @@ export default function AdminClubsPage() {
   // succeeded AFTER a failed list cleared the list's reason, and the screen said
   // "No clubs found." over a list that never loaded.
   const [requestsError, setRequestsError] = useState<string | null>(null);
+  // So does the club list: `error` is what the last action came to, and opening a form clears it.
+  const [listError, setListError] = useState<string | null>(null);
   const [reviewingId, setReviewingId] = useState<string | null>(null);
   const [linkQueryByRequest, setLinkQueryByRequest] = useState<Record<string, string>>({});
   const [linkMatchesByRequest, setLinkMatchesByRequest] = useState<Record<string, ClubRow[]>>({});
@@ -186,10 +190,11 @@ export default function AdminClubsPage() {
       const r = await fetchClubs('');
       if (r.ok) {
         setClubs(r.data);
+        setListError(null);
         return;
       }
       const message = failureMessage(r, t, t('admin.clubs.loadError'));
-      if (message) setError(message);
+      if (message) setListError(message);
     } finally {
       setLoading(false);
     }
@@ -202,12 +207,12 @@ export default function AdminClubsPage() {
       .then((r) => {
         if (r.ok) {
           setClubs(r.data);
-          setError(null);
+          setListError(null);
           return;
         }
         // No message is the unmount, or the read this one replaced.
         const message = failureMessage(r, t, t('admin.clubs.loadError'));
-        if (message) setError(message);
+        if (message) setListError(message);
       })
       .finally(() => setLoading(false));
 
@@ -806,23 +811,19 @@ export default function AdminClubsPage() {
           <button
             type="button"
             onClick={() => setShowCreateModal(true)}
-            className="inline-flex items-center rounded-md bg-accent px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-accent-hover"
+            // The club may be in the list that was not read: a second one would be made.
+            disabled={clubs.length === 0 && (loading || listError !== null)}
+            className="inline-flex items-center rounded-md bg-accent px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-accent-hover disabled:opacity-50"
           >
             + {t('admin.clubs.create')}
           </button>
         }
       />
 
-      {error && (
-        <div className="mb-4 flex flex-col gap-3 rounded-md border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger sm:flex-row sm:items-center sm:justify-between">
-          <span>{error}</span>
-          <button
-            type="button"
-            onClick={() => void refreshClubs()}
-            className="w-fit rounded-md border border-danger/30 bg-surface px-3 py-1.5 text-xs font-semibold text-danger hover:bg-danger/10"
-          >
-            {t('actions.retry')}
-          </button>
+      {error && <PageAlert className="mb-4" outcome={errorOutcome(error)} />}
+      {listError && visibleClubs.length > 0 && (
+        <div className="mb-4">
+          <ReadFailed message={listError} onRetry={() => void refreshClubs()} />
         </div>
       )}
       {createSuccess && (
@@ -848,7 +849,7 @@ export default function AdminClubsPage() {
             {t('actions.refresh')}
           </button>
         </div>
-        {requestsError && (
+        {requestsError && requests.length > 0 && (
           <p
             role="alert"
             className="mb-3 rounded-md border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger"
@@ -856,7 +857,9 @@ export default function AdminClubsPage() {
             {requestsError}
           </p>
         )}
-        {requests.length === 0 ? (
+        {requestsError && requests.length === 0 ? (
+          <ReadFailed message={requestsError} onRetry={() => void refreshRequests()} />
+        ) : requests.length === 0 ? (
           <div className="rounded-md border border-dashed border-border bg-background px-4 py-6 text-center text-sm text-muted">
             {requestLoading ? t('common.loading') : t('admin.clubs.requestsEmpty')}
           </div>
@@ -1074,7 +1077,13 @@ export default function AdminClubsPage() {
           {visibleClubs.length === 0 && (
             <DataTableRow>
               <DataTableCell colSpan={9} className="py-8 text-center text-muted text-sm">
-                {loading ? t('common.loading') : t('admin.clubs.empty')}
+                {loading ? (
+                  t('common.loading')
+                ) : listError ? (
+                  <ReadFailed message={listError} onRetry={() => void refreshClubs()} />
+                ) : (
+                  t('admin.clubs.empty')
+                )}
               </DataTableCell>
             </DataTableRow>
           )}

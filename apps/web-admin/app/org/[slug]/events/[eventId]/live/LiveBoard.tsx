@@ -12,6 +12,7 @@ import { partitionByHealth, sortBoardRows } from '@/lib/live-board/live-board-st
 import { useBoardStates } from '@/lib/live-board/use-board-states';
 import { BoardRowView } from './BoardRowView';
 import { BoardCard } from './BoardCard';
+import { ReadFailed } from '@/components/ReadFailed';
 import { BoardSummary } from './BoardSummary';
 import type { BoardRow, MatchChange } from '@/lib/live-board/types';
 import { useEventStatus } from '../_hooks/useEventStatus';
@@ -68,6 +69,7 @@ export function LiveBoard({ slug, eventId }: { slug: string; eventId: string }) 
     accounts,
     eventSlug,
     error,
+    refetch,
     acknowledge,
     setLiceScorer,
     applyMatchChange,
@@ -99,6 +101,8 @@ export function LiveBoard({ slug, eventId }: { slug: string; eventId: string }) 
 
   if (error === 'forbidden')
     return <p className="p-6 text-muted">{t('organizer.live.forbidden')}</p>;
+  if (!rows && error)
+    return <ReadFailed message={t('organizer.live.unread')} onRetry={() => void refetch()} />;
   if (!rows) return <p className="p-6 text-muted">{t('common.loading')}</p>;
 
   const sorted = sortBoardRows(rows, mode, stateOf);

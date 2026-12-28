@@ -7,6 +7,7 @@ import { failureMessage } from '@myclash/api-client';
 import { useScoringTheme } from '../../src/theme/ThemeProvider';
 import { EventBanner } from '../../src/components/EventBanner';
 import { PersonRow } from '../../src/components/PersonRow';
+import { ReadFailed } from '../../src/components/ReadFailed';
 import { RosterNotice } from '../../src/components/RosterNotice';
 import { useGear, type GearEntry } from '../../src/lib/useGear';
 import {
@@ -58,9 +59,11 @@ export default function GearPage() {
   // refusal used to read "That did not save. Try again." — including a 403 from
   // the edge, which no amount of trying again would have cleared.
   const error = gear.error && failureMessage(gear.error, t, t('scoring.desk.actionError'));
+  // Said in the place of the list, as the desk does.
+  const unread = gear.readError && failureMessage(gear.readError, t, t('scoring.desk.loadError'));
 
-  const counts = countsByStanding(gear.entries);
-  const shown = visibleGear(gear.entries, tab, gear.query);
+  const entries = gear.entries ?? [];
+  const shown = visibleGear(entries, tab, gear.query);
 
   return (
     <main data-theme={chromeScope} className="min-h-screen bg-background text-foreground">
@@ -79,16 +82,25 @@ export default function GearPage() {
           className="w-full rounded-lg border border-border bg-surface px-4 py-3 text-lg text-foreground focus:outline-none focus:ring-2 focus:ring-gold-text"
         />
 
-        <GearTabs counts={counts} value={tab} onChange={setTab} />
+        <GearTabs
+          counts={gear.entries && countsByStanding(gear.entries)}
+          value={tab}
+          onChange={setTab}
+        />
 
         {error && <p className="mt-3 text-sm text-danger">{error}</p>}
-        <RosterNotice truncated={gear.truncated} shown={gear.entries.length} />
+        {unread && (
+          <div className="mt-3">
+            <ReadFailed message={unread} onRetry={gear.readAgain} />
+          </div>
+        )}
+        <RosterNotice truncated={gear.truncated} shown={entries.length} />
 
         <GearList
-          entries={shown}
-          loading={gear.loading}
+          entries={gear.entries && shown}
+          loading={!gear.entries && !unread}
           tab={tab}
-          elsewhere={countMatchingQuery(gear.entries, gear.query) - shown.length}
+          elsewhere={countMatchingQuery(entries, gear.query) - shown.length}
           onShowAll={() => setTab('all')}
           onRecord={gear.recordCheck}
         />
@@ -101,34 +113,32 @@ export default function GearPage() {
  * The five ways to look at the roster, each carrying its own count.
  *
  * `To check` sits second rather than last because it is the tab the gear table
- * actually works from: it holds everyone nobody has cleared yet.
+ * actually works from: it holds everyone nobody has cleared yet. No count before the roster is read.
  */
 function GearTabs({
   counts,
   value,
   onChange,
 }: {
-  counts: GearCounts;
+  counts: GearCounts | null;
   value: GearTab;
   onChange: (next: GearTab) => void;
 }) {
   const { t } = useI18n();
+  const label = (name: string, tab: GearTab) => (counts ? `${name} (${counts[tab]})` : name);
 
   return (
     <SegmentedTabs
       className="mt-3"
       tabs={[
-        { value: 'all' as const, label: `${t('scoring.gear.tabAll')} (${counts.all})` },
-        {
-          value: 'unchecked' as const,
-          label: `${t('scoring.gear.tabUnchecked')} (${counts.unchecked})`,
-        },
-        { value: 'pass' as const, label: `${t('scoring.gear.tabPass')} (${counts.pass})` },
+        { value: 'all' as const, label: label(t('scoring.gear.tabAll'), 'all') },
+        { value: 'unchecked' as const, label: label(t('scoring.gear.tabUnchecked'), 'unchecked') },
+        { value: 'pass' as const, label: label(t('scoring.gear.tabPass'), 'pass') },
         {
           value: 'conditional' as const,
-          label: `${t('scoring.gear.tabConditional')} (${counts.conditional})`,
+          label: label(t('scoring.gear.tabConditional'), 'conditional'),
         },
-        { value: 'fail' as const, label: `${t('scoring.gear.tabFail')} (${counts.fail})` },
+        { value: 'fail' as const, label: label(t('scoring.gear.tabFail'), 'fail') },
       ]}
       value={value}
       onChange={onChange}
@@ -145,7 +155,8 @@ function GearList({
   onShowAll,
   onRecord,
 }: {
-  entries: GearEntry[];
+  /** Null until the roster is read: only then does an empty list say that there is nobody. */
+  entries: GearEntry[] | null;
   loading: boolean;
   tab: GearTab;
   /** People the search matches that this tab is hiding. */
@@ -158,10 +169,10 @@ function GearList({
   return (
     <div className="mt-3 flex-1 space-y-2">
       {loading && <p className="text-sm text-muted">{t('scoring.desk.loading')}</p>}
-      {!loading && entries.length === 0 && (
+      {entries?.length === 0 && (
         <GearEmptyState tab={tab} elsewhere={elsewhere} onShowAll={onShowAll} />
       )}
-      {entries.map((entry) => (
+      {entries?.map((entry) => (
         <GearPersonRow key={entry.person.personId} entry={entry} onRecord={onRecord} />
       ))}
     </div>

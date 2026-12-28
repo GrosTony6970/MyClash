@@ -7,6 +7,7 @@ import { DISPLAY_FORM, protestLimitValid, type DisplayState } from '../../../_sh
 import { DisplayPreview } from '../../../_shared/DisplayPreview';
 import { ProtestLimitFields } from '../../../_shared/ProtestLimitFields';
 import { RulesFormState } from '../../../_shared/RulesFormState';
+import { ReadFailed } from '@/components/ReadFailed';
 import type { RulesForm } from '../../../_shared/useEffectiveRules';
 import { usePenaltyEntries } from '../../../_shared/usePenaltyEntries';
 import { ScoringButtonsField } from './ScoringButtonsField';
@@ -90,7 +91,7 @@ function PadFields({
   onOpenMatchRules,
 }: { tournamentId: string; rules: RulesForm<DisplayState>; data: DisplayState } & OpenMatchRules) {
   // Effective penalty ruleset entries → the quick-pick pin picker and the protest offer below.
-  const { entries, read } = usePenaltyEntries(tournamentId);
+  const penalties = usePenaltyEntries(tournamentId);
   const part: PadPart = { data, set: (change) => rules.setForm({ ...data, ...change }) };
   // The RULESET's own answer, not a guess from its code: a club ruleset may have afterblow.
   const hasAfterblow = Boolean(
@@ -107,13 +108,13 @@ function PadFields({
           onOpenMatchRules={onOpenMatchRules}
         />
       )}
-      <QuickPenalties {...part} entries={entries} />
+      <QuickPenalties {...part} penalties={penalties} />
       {/* The protest limit, and the penalty of the same list the pad offers past it. */}
       <ProtestLimitFields
         data={data}
         setData={rules.setForm}
-        penaltyEntries={entries}
-        penaltyListRead={read}
+        penaltyEntries={penalties.entries}
+        penaltyListRead={penalties.read}
       />
     </div>
   );
@@ -221,9 +222,10 @@ function AfterblowButtons({
 function QuickPenalties({
   data,
   set,
-  entries,
-}: PadPart & { entries: ReturnType<typeof usePenaltyEntries>['entries'] }) {
+  penalties,
+}: PadPart & { penalties: ReturnType<typeof usePenaltyEntries> }) {
   const { t } = useI18n();
+  const { entries } = penalties;
   const pinned = data.quickPenalties;
   const toggle = (ref: string) =>
     set({
@@ -237,9 +239,13 @@ function QuickPenalties({
       <p className="text-[11px] text-muted">
         {t('organizer.tournaments.settings.quickPenaltiesHelp')}
       </p>
-      {entries.length === 0 ? (
+      {penalties.error ? (
+        <ReadFailed message={penalties.error} onRetry={penalties.retry} />
+      ) : entries.length === 0 ? (
         <p className="text-[11px] text-muted">
-          {t('organizer.tournaments.settings.quickPenaltiesEmpty')}
+          {penalties.read
+            ? t('organizer.tournaments.settings.quickPenaltiesEmpty')
+            : t('common.loading')}
         </p>
       ) : (
         <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">

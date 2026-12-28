@@ -194,6 +194,9 @@ export default function OrgEventsListPage() {
   // event id → pending deletion request, so rows under review show the pending
   // pill + a cancel action instead of a delete button.
   const [pendingDeletions, setPendingDeletions] = useState<Map<string, { id: string }>>(new Map());
+  // Not read: a row then offers no deletion, for one may already wait for its answer.
+  const [deletionsUnread, setDeletionsUnread] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   // Venue editing: the org's venue catalogue (options) + the venues the event
@@ -201,6 +204,7 @@ export default function OrgEventsListPage() {
   const [orgVenues, setOrgVenues] = useState<
     Array<{ id: string; name: string; hosts_tournament: boolean; hosts_workshop: boolean }>
   >([]);
+  const [orgVenuesUnread, setOrgVenuesUnread] = useState(false);
   // Null until read, and a Save then leaves the venues as they are: the list is saved whole.
   const [eventVenueIds, setEventVenueIds] = useState<string[] | null>(null);
   const [venuesUnread, setVenuesUnread] = useState(false);
@@ -230,7 +234,6 @@ export default function OrgEventsListPage() {
     if (!eventsRes.ok) return { failure: eventsRes as ApiFailure };
 
     // Org venue catalogue — options for the per-event venue multi-select.
-    // Tolerant: an empty multi-select is its own empty state.
     const venuesRes = await apiRequest<unknown[]>(
       apiUrl,
       `/api/v1/organizations/${org.id}/venues`,
@@ -259,8 +262,8 @@ export default function OrgEventsListPage() {
       failure: undefined,
       orgName: org.name,
       events: eventsRes.data.map(normalizeEvent),
-      venues: venuesRes.ok ? venuesRes.data : [],
-      pending,
+      venues: venuesRes.ok ? venuesRes.data : null,
+      pending: pendingRes.ok ? pending : null,
     };
   };
 
@@ -272,20 +275,25 @@ export default function OrgEventsListPage() {
         if (result.failure) {
           // No message is the unmount, or the load that replaced this one.
           const message = failureMessage(result.failure, t, t('organizer.events.loadError'));
-          if (message) setError(message);
+          if (message) setLoadError(message);
           return;
         }
         setOrgName(result.orgName);
         setEvents(result.events);
-        setPendingDeletions(result.pending);
-        setOrgVenues(
-          (result.venues ?? []) as Array<{
-            id: string;
-            name: string;
-            hosts_tournament: boolean;
-            hosts_workshop: boolean;
-          }>,
-        );
+        if (result.pending) setPendingDeletions(result.pending);
+        setDeletionsUnread(!result.pending);
+        if (result.venues) {
+          setOrgVenues(
+            result.venues as Array<{
+              id: string;
+              name: string;
+              hosts_tournament: boolean;
+              hosts_workshop: boolean;
+            }>,
+          );
+        }
+        setOrgVenuesUnread(!result.venues);
+        setLoadError(null);
         setError(null);
       })
       .finally(() => setLoading(false));
@@ -610,6 +618,14 @@ export default function OrgEventsListPage() {
       )}
 
       <section>
+        {!loading && (loadError ?? deletionsUnread) && (
+          <div className="mb-6">
+            <ReadFailed
+              message={loadError ?? t('organizer.events.deletionsUnread')}
+              onRetry={() => void load()}
+            />
+          </div>
+        )}
         {loading && (
           <div className="flex items-center gap-2 px-5 py-8 text-sm text-muted">
             <span className="h-4 w-4 animate-spin rounded-full border-2 border-border border-t-accent" />
@@ -617,7 +633,7 @@ export default function OrgEventsListPage() {
           </div>
         )}
 
-        {!loading && events.length === 0 && (
+        {!loading && !loadError && events.length === 0 && (
           <div className="flex flex-col items-center justify-center px-6 py-20 text-center">
             <h2 className="mb-3 font-display font-semibold text-lg sm:text-xl text-foreground">
               {t('organizer.dashboard.emptyTitle')}
@@ -844,7 +860,7 @@ export default function OrgEventsListPage() {
                             {t('organizer.deletionRequest.cancelRequest')}
                           </Button>
                         </div>
-                      ) : !allowsDirectHardDelete(event.eventKind) &&
+                      ) : deletionsUnread ? null : !allowsDirectHardDelete(event.eventKind) &&
                         (event.status === 'archived' || event.hasRecordedResults) ? (
                         <Button
                           type="button"
@@ -1076,16 +1092,19 @@ export default function OrgEventsListPage() {
                   {draftDescError && <span className="text-xs text-danger">{draftDescError}</span>}
                 </div>
               </label>
-              {orgVenues.length > 0 && (
+              {(orgVenues.length > 0 || orgVenuesUnread) && (
                 <div className="grid gap-1 text-sm font-semibold text-foreground-secondary sm:col-span-2">
                   <span>{t('organizer.events.venuesSection')}</span>
                   <p className="text-xs font-normal text-muted">
                     {t('organizer.events.venuesHelp')}
                   </p>
-                  {venuesUnread ? (
+                  {venuesUnread || orgVenuesUnread ? (
                     <ReadFailed
                       message={t('organizer.events.venuesUnread')}
-                      onRetry={() => setVenuesAttempt((n) => n + 1)}
+                      onRetry={() => {
+                        setVenuesAttempt((n) => n + 1);
+                        if (orgVenuesUnread) load();
+                      }}
                     />
                   ) : !eventVenueIds ? (
                     <p className="text-xs font-normal text-muted">{t('common.loading')}</p>

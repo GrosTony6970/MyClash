@@ -13,6 +13,7 @@ import { LogoCropperModal } from './_components/LogoCropperModal';
 import { MenuProfileCard } from './_components/MenuProfileCard';
 import { OwnedClubNotice } from './_components/OwnedClubNotice';
 import { getPublicApiUrl } from '@/lib/api-url';
+import { ReadFailed } from '@/components/ReadFailed';
 
 interface DashboardStats {
   eventsTotal: number;
@@ -30,14 +31,6 @@ interface OrgRow {
   brandColor: string | null;
 }
 
-const EMPTY_STATS: DashboardStats = {
-  eventsTotal: 0,
-  upcomingEvents: 0,
-  tournamentsTotal: 0,
-  fighterParticipations: 0,
-  refereeParticipations: 0,
-};
-
 export default function OrgDashboardPage() {
   const params = useParams<{ slug: string }>();
   const { slug } = params;
@@ -49,7 +42,8 @@ export default function OrgDashboardPage() {
   const { refetchOrg } = useOrganizerSelectedEvent();
 
   const [org, setOrg] = useState<OrgRow | null>(null);
-  const [stats, setStats] = useState<DashboardStats>(EMPTY_STATS);
+  const [stats, setStats] = useState<DashboardStats | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [nameDraft, setNameDraft] = useState<string>('');
@@ -62,7 +56,8 @@ export default function OrgDashboardPage() {
   const logoInput = useRef<HTMLInputElement | null>(null);
   const orgName = org?.name ?? slug;
 
-  const loadOrg = async (signal?: AbortSignal) => {
+  /** `keepDrafts`: the Retry of the numbers, over a name being typed in the form below. */
+  const loadOrg = async (signal?: AbortSignal, keepDrafts = false) => {
     const init = signal ? { signal } : {};
     try {
       const orgRes = await apiRequest<Record<string, unknown>>(
@@ -73,7 +68,7 @@ export default function OrgDashboardPage() {
       if (!orgRes.ok) {
         // No message is the unmount, or the load that replaced this one.
         const message = failureMessage(orgRes, t, t('organizer.dashboard.failedStats'));
-        if (message) setError(message);
+        if (message) setLoadError(message);
         return;
       }
       const raw = orgRes.data;
@@ -91,8 +86,10 @@ export default function OrgDashboardPage() {
             : null,
       };
       setOrg(orgRow);
-      setNameDraft(orgRow.name);
-      setBrandColorDraft(orgRow.brandColor ?? '');
+      if (!keepDrafts) {
+        setNameDraft(orgRow.name);
+        setBrandColorDraft(orgRow.brandColor ?? '');
+      }
       const statsRes = await apiRequest<DashboardStats>(
         apiUrl,
         `/api/v1/organizations/${orgRow.id}/dashboard-stats`,
@@ -100,10 +97,11 @@ export default function OrgDashboardPage() {
       );
       if (!statsRes.ok) {
         const message = failureMessage(statsRes, t, t('organizer.dashboard.failedStats'));
-        if (message) setError(message);
+        if (message) setLoadError(message);
         return;
       }
       setStats(statsRes.data);
+      setLoadError(null);
       setError(null);
     } finally {
       setLoading(false);
@@ -198,27 +196,27 @@ export default function OrgDashboardPage() {
   const cards = [
     {
       label: t('organizer.dashboard.metrics.eventsCreated'),
-      value: stats.eventsTotal,
+      value: stats?.eventsTotal ?? '—',
       detail: t('organizer.dashboard.metrics.eventsCreatedDetail'),
     },
     {
       label: t('organizer.dashboard.metrics.upcomingEvents'),
-      value: stats.upcomingEvents,
+      value: stats?.upcomingEvents ?? '—',
       detail: t('organizer.dashboard.metrics.upcomingEventsDetail'),
     },
     {
       label: t('organizer.dashboard.metrics.tournaments'),
-      value: stats.tournamentsTotal,
+      value: stats?.tournamentsTotal ?? '—',
       detail: t('organizer.dashboard.metrics.tournamentsDetail'),
     },
     {
       label: t('organizer.dashboard.metrics.fighters'),
-      value: stats.fighterParticipations,
+      value: stats?.fighterParticipations ?? '—',
       detail: t('organizer.dashboard.metrics.fightersDetail'),
     },
     {
       label: t('organizer.dashboard.metrics.referees'),
-      value: stats.refereeParticipations,
+      value: stats?.refereeParticipations ?? '—',
       detail: t('organizer.dashboard.metrics.refereesDetail'),
     },
   ];
@@ -244,6 +242,12 @@ export default function OrgDashboardPage() {
       {error && (
         <div className="mb-6 rounded-md border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger">
           {error}
+        </div>
+      )}
+
+      {loadError && (
+        <div className="mb-6">
+          <ReadFailed message={loadError} onRetry={() => void loadOrg(undefined, org !== null)} />
         </div>
       )}
 

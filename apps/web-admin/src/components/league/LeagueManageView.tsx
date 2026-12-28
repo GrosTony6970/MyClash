@@ -5,14 +5,16 @@ import { SegmentedTabs, useConfirm, useToast, statusLabel } from '@myclash/ui';
 import { localeToBcp47 } from '@myclash/time';
 import type { LeagueRankingDimensions } from '@myclash/types';
 import { useI18n } from '@myclash/next-i18n/client';
-import { apiRequest, failureMessage } from '@myclash/api-client';
+import { apiRequest, failureMessage, type ApiResult } from '@myclash/api-client';
 import { LeagueRequestsPanel } from './LeagueRequestsPanel';
 import { ScoringSystemPreview } from './ScoringSystemPreview';
 import { getPublicApiUrl } from '../../lib/api-url';
 import { BackLink } from '../BackLink';
+import { ReadFailed } from '../ReadFailed';
 
 const apiUrl = getPublicApiUrl();
 
+type ListName = 'users' | 'orgs' | 'links' | 'groups' | 'systems';
 type SectionTab = 'basics' | 'ruleset' | 'groups' | 'tournaments' | 'requests' | 'roles';
 
 export interface LeagueManageViewProps {
@@ -133,17 +135,20 @@ export function LeagueManageView({ leagueId, backHref, source }: LeagueManageVie
   const [scoringSystem, setScoringSystem] = useState('ffamhe_tf_2026');
   const [scoringSystemVersion, setScoringSystemVersion] = useState<string | null>(null);
   const [customPoints, setCustomPoints] = useState<Record<number, number>>({});
-  const [scoringSystemOptions, setScoringSystemOptions] = useState<ScoringSystemOption[]>([]);
+  const [scoringSystemOptions, setScoringSystemOptions] = useState<ScoringSystemOption[] | null>(
+    null,
+  );
   const [versionsByCode, setVersionsByCode] = useState<Record<string, ScoringSystemVersionRow[]>>(
     {},
   );
 
-  // Groups / tournaments / roles
-  const [groups, setGroups] = useState<LeagueGroup[]>([]);
+  // Groups / tournaments / roles. Null until read; `unread` says why a list could not be.
+  const [unread, setUnread] = useState<Partial<Record<ListName, string | null>>>({});
+  const [groups, setGroups] = useState<LeagueGroup[] | null>(null);
   const [newGroupName, setNewGroupName] = useState('');
-  const [tournamentLinks, setTournamentLinks] = useState<TournamentLink[]>([]);
-  const [userRoles, setUserRoles] = useState<UserRoleRow[]>([]);
-  const [orgRoles, setOrgRoles] = useState<OrgRoleRow[]>([]);
+  const [tournamentLinks, setTournamentLinks] = useState<TournamentLink[] | null>(null);
+  const [userRoles, setUserRoles] = useState<UserRoleRow[] | null>(null);
+  const [orgRoles, setOrgRoles] = useState<OrgRoleRow[] | null>(null);
 
   const applyLeague = useCallback((found: League) => {
     setLeague(found);
@@ -215,13 +220,22 @@ export function LeagueManageView({ leagueId, backHref, source }: LeagueManageVie
       apiRequest<TournamentLink[]>(apiUrl, `${base}/tournament-links`),
       apiRequest<LeagueGroup[]>(apiUrl, `${base}/groups`),
     ]);
-    // Four independent panels: each fills in if its own read landed, exactly as
-    // before. The page's error line belongs to the league itself.
+    // Four independent panels: each fills in if its own read landed, and says so if it did not.
+    // The page's error line belongs to the league itself.
     if (users.ok) setUserRoles(users.data ?? []);
     if (orgs.ok) setOrgRoles(orgs.data ?? []);
     if (links.ok) setTournamentLinks((links.data ?? []).filter((l) => l.status !== 'removed'));
     if (leagueGroups.ok) setGroups(leagueGroups.data ?? []);
-  }, [leagueId]);
+    const lost = (r: ApiResult<unknown>) =>
+      r.ok ? null : failureMessage(r, t, t('organizer.leagues.manage.listLoadError'));
+    setUnread((before) => ({
+      ...before,
+      users: lost(users),
+      orgs: lost(orgs),
+      links: lost(links),
+      groups: lost(leagueGroups),
+    }));
+  }, [leagueId, t]);
 
   const loadScoringSystems = useCallback(async () => {
     const r = await apiRequest<ScoringSystemOption[]>(
@@ -229,7 +243,11 @@ export function LeagueManageView({ leagueId, backHref, source }: LeagueManageVie
       '/api/v1/admin/league-scoring-systems',
     );
     if (r.ok) setScoringSystemOptions(r.data);
-  }, []);
+    const systems = r.ok
+      ? null
+      : failureMessage(r, t, t('organizer.leagues.manage.systemsLoadError'));
+    setUnread((before) => ({ ...before, systems }));
+  }, [t]);
 
   const loadVersionsForSystem = useCallback(async (systemId: string, code: string) => {
     const r = await apiRequest<ScoringSystemVersionRow[]>(
@@ -259,7 +277,7 @@ export function LeagueManageView({ leagueId, backHref, source }: LeagueManageVie
   useEffect(() => {
     if (scoringSystem === 'custom') return;
     if (versionsByCode[scoringSystem]) return;
-    const opt = scoringSystemOptions.find((o) => o.code === scoringSystem);
+    const opt = scoringSystemOptions?.find((o) => o.code === scoringSystem);
     if (!opt) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- async data fetch caches version snapshots on demand
     void loadVersionsForSystem(opt.id, scoringSystem);
@@ -288,7 +306,7 @@ export function LeagueManageView({ leagueId, backHref, source }: LeagueManageVie
         version: versionRow.version,
       };
     }
-    const opt = scoringSystemOptions.find((o) => o.code === scoringSystem);
+    const opt = scoringSystemOptions?.find((o) => o.code === scoringSystem);
     return {
       pointsByRank: opt?.points_by_rank ?? {},
       tieBreakers: opt?.tie_breakers ?? [],
@@ -350,7 +368,7 @@ export function LeagueManageView({ leagueId, backHref, source }: LeagueManageVie
 
   async function createGroup() {
     const groupName = newGroupName.trim();
-    if (!groupName) return;
+    if (!groupName || !groups) return;
     setBusy(true);
     setError(null);
     try {
@@ -532,6 +550,13 @@ export function LeagueManageView({ leagueId, backHref, source }: LeagueManageVie
     [t],
   );
 
+  const notRead = (list: ListName, reload: () => Promise<void>) =>
+    unread[list] && (
+      <div className="mb-3">
+        <ReadFailed message={unread[list]} onRetry={() => void reload()} />
+      </div>
+    );
+
   if (loading && !league) {
     return (
       <main className="mx-auto w-full max-w-5xl px-6 py-12 lg:px-8">
@@ -635,7 +660,8 @@ export function LeagueManageView({ leagueId, backHref, source }: LeagueManageVie
         </section>
       )}
 
-      {tab === 'ruleset' && (
+      {tab === 'ruleset' && !scoringSystemOptions && notRead('systems', loadScoringSystems)}
+      {tab === 'ruleset' && scoringSystemOptions && (
         <section className="rounded-lg border border-border bg-surface p-5 shadow-sm">
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="block">
@@ -732,11 +758,12 @@ export function LeagueManageView({ leagueId, backHref, source }: LeagueManageVie
 
       {tab === 'groups' && (
         <section className="rounded-lg border border-border bg-surface p-5 shadow-sm">
-          {groups.length === 0 && (
+          {notRead('groups', loadAssignments)}
+          {groups?.length === 0 && !unread.groups && (
             <p className="mb-3 text-sm text-muted">{t('organizer.leagues.manage.groups.empty')}</p>
           )}
           <ul className="mb-4 divide-y divide-border">
-            {groups.map((g) => (
+            {groups?.map((g) => (
               <li key={g.id} className="flex items-center justify-between py-2 text-sm">
                 <span className="font-medium text-foreground">{g.name}</span>
                 <button
@@ -762,7 +789,7 @@ export function LeagueManageView({ leagueId, backHref, source }: LeagueManageVie
             <button
               type="button"
               onClick={() => void createGroup()}
-              disabled={busy || !newGroupName.trim()}
+              disabled={busy || !groups || !newGroupName.trim()}
               className="rounded-md bg-accent px-4 py-2 text-sm font-semibold text-accent-foreground hover:bg-accent-hover disabled:opacity-50"
             >
               {t('organizer.leagues.manage.groups.addButton')}
@@ -773,11 +800,12 @@ export function LeagueManageView({ leagueId, backHref, source }: LeagueManageVie
 
       {tab === 'tournaments' && (
         <section className="rounded-lg border border-border bg-surface p-5 shadow-sm">
-          {tournamentLinks.length === 0 && (
+          {notRead('links', loadAssignments)}
+          {tournamentLinks?.length === 0 && !unread.links && (
             <p className="text-sm text-muted">{t('organizer.leagues.manage.tournaments.empty')}</p>
           )}
           <ul className="divide-y divide-border">
-            {tournamentLinks.map((link) => (
+            {tournamentLinks?.map((link) => (
               <li key={link.id} className="flex items-center justify-between py-3 text-sm">
                 <div className="min-w-0">
                   <p className="font-medium text-foreground">
@@ -810,11 +838,12 @@ export function LeagueManageView({ leagueId, backHref, source }: LeagueManageVie
             <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted">
               {t('organizer.leagues.manage.roles.orgsHeading')}
             </h2>
-            {orgRoles.length === 0 && (
+            {notRead('orgs', loadAssignments)}
+            {orgRoles?.length === 0 && !unread.orgs && (
               <p className="text-sm text-muted">{t('organizer.leagues.manage.roles.noOrgs')}</p>
             )}
             <ul className="divide-y divide-border">
-              {orgRoles.map((r) => (
+              {orgRoles?.map((r) => (
                 <li
                   key={r.organizationId}
                   className="flex items-center justify-between gap-3 py-2 text-sm"
@@ -851,11 +880,12 @@ export function LeagueManageView({ leagueId, backHref, source }: LeagueManageVie
             <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted">
               {t('organizer.leagues.manage.roles.ownersHeading')}
             </h2>
-            {userRoles.length === 0 && (
+            {notRead('users', loadAssignments)}
+            {userRoles?.length === 0 && !unread.users && (
               <p className="text-sm text-muted">{t('organizer.leagues.manage.roles.noUsers')}</p>
             )}
             <ul className="divide-y divide-border">
-              {userRoles.map((r) => (
+              {userRoles?.map((r) => (
                 <li key={r.userId} className="flex items-center justify-between gap-3 py-2 text-sm">
                   <div className="min-w-0">
                     <p className="truncate font-medium text-foreground">

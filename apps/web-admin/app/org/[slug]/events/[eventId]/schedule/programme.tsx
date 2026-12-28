@@ -26,6 +26,7 @@ import { isProgrammeChanged, mutateSchedule, refusalText } from './schedule-muta
 import { ProgrammeSheetInputs } from './sheet-inputs';
 import type { ProgrammeSheet } from './useProgrammeSheet';
 import { ColorSwatchPicker } from '@/components/ColorSwatchPicker';
+import { ReadFailed } from '@/components/ReadFailed';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { SuggestNotes } from './SuggestNotes';
 import { SuggestOver } from './SuggestOver';
@@ -141,6 +142,7 @@ export function ProgrammePlanner({
   const [loading, setLoading] = useState(true);
   /** Load failed → the board is not a trustworthy base for a replace-all save. */
   const [loadFailed, setLoadFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [suggesting, setSuggesting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [generating, setGenerating] = useState(false);
@@ -178,14 +180,11 @@ export function ProgrammePlanner({
     // the organiser's read, never the public one (ruling 166b).
     void loadPlannerBlocks(apiUrl, eventId)
       .then((r) => {
-        if (r.ok) {
-          reread(r.data);
-          return;
-        }
-        setLoadFailed(true);
+        if (r.ok) reread(r.data);
+        setLoadFailed(!r.ok);
       })
       .finally(() => setLoading(false));
-  }, [eventId, apiUrl, programmeRefreshKey, reread]);
+  }, [eventId, apiUrl, programmeRefreshKey, reread, attempt]);
 
   // Quiet: a failed read only leaves the planner on day 1, as before.
   useEffect(() => {
@@ -600,9 +599,10 @@ export function ProgrammePlanner({
       {/* Preview / output column. */}
       <div className="min-w-0 space-y-4">
         {loadFailed && (
-          <div className="bg-danger/10 border border-danger/30 text-danger rounded-lg px-4 py-3 text-sm mb-4">
-            {t('admin.common.loadFailedNoSave')}
-          </div>
+          <ReadFailed
+            message={t('organizer.schedulePage.planner.programmeUnread')}
+            onRetry={() => setAttempt((n) => n + 1)}
+          />
         )}
 
         {error && (
@@ -651,9 +651,11 @@ export function ProgrammePlanner({
 
         {/* Block list */}
         {dayBlocks.length === 0 ? (
-          <div className="bg-info/10 border border-info/30 text-info rounded-lg px-4 py-3 text-sm mb-4">
-            {t('organizer.schedulePage.planner.noBlocksForDay')}
-          </div>
+          !loadFailed && (
+            <div className="bg-info/10 border border-info/30 text-info rounded-lg px-4 py-3 text-sm mb-4">
+              {t('organizer.schedulePage.planner.noBlocksForDay')}
+            </div>
+          )
         ) : (
           <div className="flex flex-col gap-1.5 mb-2">
             {dayBlocks.map((block, idx) => {

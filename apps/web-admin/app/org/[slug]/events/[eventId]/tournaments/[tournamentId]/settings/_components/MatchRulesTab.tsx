@@ -14,6 +14,7 @@ import {
 } from '../../../_shared/match-rules-form';
 import { MatchRulesFields, matchRulesHeld } from '../../../_shared/MatchRulesFields';
 import { PenaltyPickField } from '../../../_shared/PenaltyPickField';
+import { RulesetsUnread } from '../../../_shared/RulesetsUnread';
 import { RulesFormState } from '../../../_shared/RulesFormState';
 import { TournamentForfeitRules } from '../../../_shared/TournamentForfeitRules';
 import type { RulesForm, RulesRow } from '../../../_shared/useEffectiveRules';
@@ -130,11 +131,13 @@ function RulesPins({
   'dirty' | 'onMoving' | 'onPendingChange' | 'onMoved'
 >) {
   const { slug, eventId } = useParams<{ slug: string; eventId: string }>();
-  const { rulesets, penaltyRulesets } = useRulesetChoices(slug, eventId);
+  const choices = useRulesetChoices(slug, eventId);
+  const { rulesets, penaltyRulesets } = choices;
   const { form, row, setForm } = rules;
   if (!row) return null;
   return (
     <fieldset disabled={moving} className="min-w-0 space-y-4">
+      <RulesetsUnread choices={choices} />
       <RulesetPick
         {...{ tournamentId, row, rulesets, readOnly, ...pick }}
         busy={moving || rules.saving}

@@ -43,7 +43,8 @@ const SLOTS_PER_HOUR = 12;
 
 interface Props {
   data: WorkshopScheduleData;
-  emptyLabel: string;
+  /** Null when a read of the page failed: "not scheduled" would be a guess, and the page says it. */
+  emptyLabel: string | null;
 }
 
 export function WorkshopScheduleGrid({ data, emptyLabel }: Props) {
@@ -54,7 +55,7 @@ export function WorkshopScheduleGrid({ data, emptyLabel }: Props) {
   const { nowMs: clock, simulated } = useClientClock(getPublicApiUrl());
 
   if (columns.length === 0 || (blocks.length === 0 && breaks.length === 0)) {
-    return <p className="text-sm text-muted">{emptyLabel}</p>;
+    return emptyLabel && <p className="text-sm text-muted">{emptyLabel}</p>;
   }
 
   const nowIso = clock > 0 ? new Date(clock).toISOString() : null;

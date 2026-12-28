@@ -3,9 +3,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useToast } from '@myclash/ui';
 import { useI18n } from '@myclash/next-i18n/client';
-import { apiRequest, failureMessage } from '@myclash/api-client';
+import { apiRequest, failureMessage, type ApiResult } from '@myclash/api-client';
 import { getPublicApiUrl } from '../../lib/api-url';
 import { kindRefusal } from '../../lib/named-refusal';
+import { ReadFailed } from '../ReadFailed';
 
 const apiUrl = getPublicApiUrl();
 
@@ -62,11 +63,13 @@ export function LeagueRequestsPanel({ leagueId, standalone = false, title }: Pro
   const { t } = useI18n();
   const [tab, setTab] = useState<Tab>('tournament_attaches');
 
-  const [tournamentRows, setTournamentRows] = useState<LeagueTournamentRequest[]>([]);
-  const [membershipRows, setMembershipRows] = useState<LeagueMembershipRequest[]>([]);
+  // Null until read, both.
+  const [tournamentRows, setTournamentRows] = useState<LeagueTournamentRequest[] | null>(null);
+  const [membershipRows, setMembershipRows] = useState<LeagueMembershipRequest[] | null>(null);
 
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [errors, setErrors] = useState<Partial<Record<Tab, string | null>>>({});
+  const error = errors[tab];
   const [busyId, setBusyId] = useState<string | null>(null);
   const [rejectingId, setRejectingId] = useState<string | null>(null);
   const [rejectReason, setRejectReason] = useState('');
@@ -83,22 +86,14 @@ export function LeagueRequestsPanel({ leagueId, standalone = false, title }: Pro
           `${base}/membership-requests?status=requested`,
         ),
       ]);
-      if (!tRes.ok) {
-        const message = failureMessage(
-          tRes,
-          t,
-          t('admin.leagues.requestsPanel.loadTournamentError'),
-        );
-        if (message) setError(message);
-        return;
-      }
-      setTournamentRows(tRes.data);
-      // The join-request list is tolerant — the tournament tab still renders —
-      // but a refused one used to blank it with no word at all.
-      setMembershipRows(mRes.ok ? mRes.data : []);
-      setError(
-        mRes.ok ? null : failureMessage(mRes, t, t('admin.leagues.requestsPanel.loadGenericError')),
-      );
+      if (tRes.ok) setTournamentRows(tRes.data);
+      if (mRes.ok) setMembershipRows(mRes.data);
+      const lost = (r: ApiResult<unknown>, fallback: string) =>
+        r.ok ? null : failureMessage(r, t, t(fallback));
+      setErrors({
+        tournament_attaches: lost(tRes, 'admin.leagues.requestsPanel.loadTournamentError'),
+        membership_requests: lost(mRes, 'admin.leagues.requestsPanel.loadGenericError'),
+      });
     } finally {
       setLoading(false);
     }
@@ -225,7 +220,7 @@ export function LeagueRequestsPanel({ leagueId, standalone = false, title }: Pro
         >
           {t('admin.leagues.requestsPanel.tabTournament')}{' '}
           <span className="ml-1 rounded bg-background px-1.5 py-0.5 text-[11px] text-foreground-secondary">
-            {tournamentRows.length}
+            {tournamentRows?.length ?? '—'}
           </span>
         </button>
         <button
@@ -240,14 +235,14 @@ export function LeagueRequestsPanel({ leagueId, standalone = false, title }: Pro
         >
           {t('admin.leagues.requestsPanel.tabMembership')}{' '}
           <span className="ml-1 rounded bg-background px-1.5 py-0.5 text-[11px] text-foreground-secondary">
-            {membershipRows.length}
+            {membershipRows?.length ?? '—'}
           </span>
         </button>
       </div>
 
       {error && (
-        <div className="mb-3 rounded-md border border-danger/30 bg-danger/10 px-3 py-2 text-xs text-danger">
-          {error}
+        <div className="mb-3">
+          <ReadFailed message={error} onRetry={() => void reload()} />
         </div>
       )}
 
@@ -258,13 +253,13 @@ export function LeagueRequestsPanel({ leagueId, standalone = false, title }: Pro
               {t('admin.leagues.requestsPanel.loadingState')}
             </p>
           )}
-          {!loading && tournamentRows.length === 0 && (
+          {!loading && !error && tournamentRows?.length === 0 && (
             <p className="py-4 text-sm text-muted">
               {t('admin.leagues.requestsPanel.emptyTournament')}
             </p>
           )}
           <ul className="space-y-2">
-            {tournamentRows.map((row) => {
+            {tournamentRows?.map((row) => {
               const tournament = row.tournaments;
               const event = tournament?.events;
               const org = event?.organizations;
@@ -345,13 +340,13 @@ export function LeagueRequestsPanel({ leagueId, standalone = false, title }: Pro
               {t('admin.leagues.requestsPanel.loadingState')}
             </p>
           )}
-          {!loading && membershipRows.length === 0 && (
+          {!loading && !error && membershipRows?.length === 0 && (
             <p className="py-4 text-sm text-muted">
               {t('admin.leagues.requestsPanel.emptyMembership')}
             </p>
           )}
           <ul className="space-y-2">
-            {membershipRows.map((row) => {
+            {membershipRows?.map((row) => {
               const isRejecting = rejectingId === row.id;
               return (
                 <li

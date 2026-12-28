@@ -48,24 +48,20 @@ export const generateMetadata = titled('publicApp.display.hubTitle');
  * `lices(*, venues(id, name), venue_areas(id, name))`, so the hub needs no
  * endpoint of its own. A test Event 404s there for anybody outside its club, and so here. It sends the
  * viewer's login: a draft Event 404s without one, and its club runs the screens
- * on a test day (ruling 90).
+ * on a test day (ruling 90). Null when there is no such Event; a read that failed throws, so the error
+ * page offers "Try again".
  */
 async function fetchDisplays(eventSlug: string, apiUrl: string): Promise<EventDisplays | null> {
-  try {
-    const res = await fetch(`${apiUrl}/api/v1/events/${encodeURIComponent(eventSlug)}`, {
-      cache: 'no-store',
-      headers: loginCookieHeader(await cookies()),
-    });
-    if (!res.ok) return null;
-    const raw = (await res.json()) as Record<string, unknown>;
-    const rows = Array.isArray(raw['lices'])
-      ? (raw['lices'] as Array<Record<string, unknown>>)
-      : [];
-    const lices = rows.map(mapHubLice).filter((lice): lice is HubLice => lice !== null);
-    return { name: String(raw['name'] ?? eventSlug), lices };
-  } catch {
-    return null;
-  }
+  const res = await fetch(`${apiUrl}/api/v1/events/${encodeURIComponent(eventSlug)}`, {
+    cache: 'no-store',
+    headers: loginCookieHeader(await cookies()),
+  });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`The read of the Event "${eventSlug}" failed`);
+  const raw = (await res.json()) as Record<string, unknown>;
+  const rows = Array.isArray(raw['lices']) ? (raw['lices'] as Array<Record<string, unknown>>) : [];
+  const lices = rows.map(mapHubLice).filter((lice): lice is HubLice => lice !== null);
+  return { name: String(raw['name'] ?? eventSlug), lices };
 }
 
 function LiceCard({ eventSlug, lice, label }: { eventSlug: string; lice: HubLice; label: string }) {

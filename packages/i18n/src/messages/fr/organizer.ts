@@ -95,6 +95,8 @@ export const organizer = {
       "Rattachez ce lieu à un ou plusieurs événements. Un lieu ne peut pas être détaché d'un événement tant qu'il y a des matchs ou des sessions d'atelier.",
     eventsBlocked:
       'Enregistré. Impossible de détacher de ces événements (toujours utilisés) : {events}.',
+    eventsUnread:
+      "Vos événements n'ont pas pu être chargés. Si vous enregistrez maintenant, ce lieu reste dans les événements où il est.",
     noEvents: 'Aucun événement pour le moment.',
     actions: 'Actions',
     edit: 'Modifier',
@@ -156,6 +158,7 @@ export const organizer = {
       leave: 'Quitter',
       leaveConfirm: 'Retirer ce tournoi de la ligue ?',
       detachError: 'Impossible de mettre à jour le rattachement',
+      loadError: 'Impossible de charger les tournois rattachés à cette ligue.',
     },
     attach: {
       heading: 'Rattacher un tournoi',
@@ -178,6 +181,8 @@ export const organizer = {
       backToList: 'Retour aux ligues',
       loadingState: 'Chargement…',
       loadError: 'Impossible de charger cette ligue',
+      listLoadError: "Cette liste n'a pas pu être chargée.",
+      systemsLoadError: "Les systèmes de pointage n'ont pas pu être chargés.",
       notFound: 'Ligue introuvable, ou vous ne la gérez pas.',
       saveButton: 'Enregistrer',
       saveError: "Impossible d'enregistrer",
@@ -751,6 +756,7 @@ export const organizer = {
       'La personne doit déjà avoir un compte MyClash avec cet email. Le rôle owner ne peut être réattribué que par un super-admin.',
     unknownUser: 'Utilisateur inconnu',
     loadFailed: "Impossible de charger l'organisation.",
+    membersLoadFailed: 'Impossible de charger les membres.',
   },
   dashboard: {
     manageEvents: 'Gérer les événements',
@@ -862,6 +868,8 @@ export const organizer = {
     venuesUnread:
       "Les lieux de cet événement n'ont pas pu être chargés. Si vous enregistrez maintenant, ils restent tels quels.",
     venuesNotSaved: "L'événement est enregistré, mais ses lieux n'ont pas pu l'être.",
+    deletionsUnread:
+      "Les demandes de suppression de votre organisation n'ont pas pu être chargées. Vous pourrez supprimer un événement une fois qu'elles sont lues.",
     venuesBlocked: 'Enregistré. Ces lieux sont encore utilisés et ont été conservés : {venues}.',
     deleteTitle: 'Suppression définitive',
     deleteWarning:
@@ -1321,6 +1329,8 @@ export const organizer = {
       displayPreviewTitle: 'Aperçu',
       penaltyRuleset: 'Règlement de pénalités',
       penaltyRulesetInUse: "Celui en place (son nom n'a pas pu être chargé)",
+      rulesetsUnread:
+        'Impossible de charger tous les règlements. Il en manque peut-être un dans les listes ci-dessous.',
       penaltyRulesetHelp:
         "Fixe les cartons et les forfaits. Aucun : le règlement de pénalités de l'événement s'applique, ou celui intégré si l'événement n'en a pas.",
       publishOnFinish: 'Publier à la fin',
@@ -1396,6 +1406,7 @@ export const organizer = {
         "La fin de l'adresse publique du tournoi, tirée de son nom. Elle ne change plus une fois le tournoi créé.",
       weapon: 'Arme',
       weaponHelp: "Les notes sont lues pour cette arme. Sans arme, aucune note n'est lue.",
+      weaponsUnread: 'Impossible de charger la liste des armes.',
       ruleset: 'Règlement',
       rulesetHelp:
         "Comment les touches comptent, comment un match se termine et comment le classement est établi. Un choix s'applique quand vous appuyez sur « Changer le règlement ».",
@@ -1541,6 +1552,7 @@ export const organizer = {
       quickPenaltiesHelp:
         'Les pénalités épinglées apparaissent en accès rapide sur le tableau de score.',
       quickPenaltiesEmpty: 'Aucune entrée de barème de pénalités pour ce tournoi.',
+      quickPenaltiesUnread: 'Impossible de charger les pénalités de ce tournoi.',
       protestLimit: 'Limite de réclamations',
       protestLimitHelp: 'Par combattant ou équipe, par match. Vide : pas de limite.',
       protestOfferPenalty: 'Pénalité proposée au-delà de la limite',
@@ -1770,6 +1782,7 @@ export const organizer = {
     save: 'Enregistrer',
     saving: 'Enregistrement...',
     timezoneSaveError: "Impossible de changer le fuseau horaire de l'événement.",
+    timezoneUnread: "Impossible de lire le fuseau horaire de l'événement.",
     spendCapSaveError: 'Impossible de changer le plafond de dépense IA.',
     budgetUsed: '{spent} EUR utilisés sur {cap} EUR',
     budgetNoCap: 'Aucun plafond - {spent} EUR dépensés ({calls} appels)',
@@ -1887,6 +1900,7 @@ export const organizer = {
   },
   live: {
     forbidden: "Vous n'avez pas accès à cet événement.",
+    unread: 'Impossible de charger le tableau. Nouvel essai automatique dans quelques secondes.',
     summary: '{pistes} pistes · {attention} à surveiller',
     sortPiste: 'Par piste',
     sortWorst: 'Problèmes en premier',
@@ -2040,6 +2054,7 @@ export const organizer = {
   },
   recap: {
     title: 'Récap IA',
+    loadFailed: "Impossible de lire s'il existe déjà un récap.",
     subtitle:
       'Générez un court récap de ce tournoi à partir des résultats, puis publiez-le sur la page publique.',
     language: 'Langue',
@@ -2056,6 +2071,7 @@ export const organizer = {
     error: 'Impossible de traiter la demande.',
   },
   chat: {
+    loadError: 'Impossible de charger le chat.',
     title: 'Chatbot organisateur',
     description:
       "Posez des questions sur votre événement et proposez des actions de configuration. Les actions ne sont appliquées qu'après votre confirmation.",
@@ -2089,6 +2105,7 @@ export const organizer = {
     },
   },
   aiAssistant: {
+    loadError: "Impossible de charger l'assistant.",
     backToEvent: "Retour à l'événement",
     title: 'Assistant IA de préparation tournoi',
     description:
@@ -2677,6 +2694,8 @@ export const organizer = {
     metric: 'Mesure',
     history: 'Questions récentes',
     emptyHistory: 'Aucune question pour le moment.',
+    historyLoadError: 'Impossible de charger les dernières questions.',
+    settingsLoadError: 'Impossible de charger les réglages.',
     settings: 'Paramètres des questions',
     accessPolicy: 'Qui peut utiliser les questions ?',
     rateLimit: 'Limite horaire par utilisateur',
@@ -2703,6 +2722,7 @@ export const organizer = {
     tabReferees: 'Compensation des arbitres',
   },
   compensationSettings: {
+    loadSkillsError: "Impossible de charger les rôles d'arbitrage de cet événement.",
     title: 'Plans de compensation',
     deleteError: 'Impossible de supprimer le plan de compensation.',
     description: 'Gérer les taux de jetons et les paliers de conversion pour les arbitres.',
@@ -3149,6 +3169,7 @@ export const organizer = {
     },
     standings: {
       empty: 'Pas encore de classement.',
+      loadFailed: 'Impossible de charger le classement.',
       after: 'Après {done} rondes sur {total}',
       rankedBy: {
         swissPts: 'classé sur les points suisses',
@@ -3432,6 +3453,8 @@ export const organizer = {
       },
       sheetLoadFailed:
         "La feuille du planificateur n'a pas pu être chargée. Rechargez la page avant de la modifier.",
+      programmeUnread:
+        "Impossible de charger le programme enregistré. Vous pourrez de nouveau l'enregistrer une fois qu'il est lu.",
       sheetSaveFailed: "La feuille du planificateur n'a pas été enregistrée.",
       hoursNotEmpty:
         'Ces heures ne sont pas encore enregistrées : quelque chose est prévu en dehors. {days}. Déplacez-les d’abord, puis réessayez.',
@@ -3712,6 +3735,10 @@ export const organizer = {
     saveError: "Impossible de modifier l'inscription par soi-même.",
   },
   workshopsPage: {
+    listUnread: 'Impossible de charger les ateliers.',
+    rosterUnread: 'Impossible de charger les inscrits de cette session.',
+    instructorsUnread: 'Impossible de charger les instructeurs de cet événement.',
+    venuesUnread: 'Impossible de charger les lieux de votre organisation.',
     descriptionUnread:
       "La description n'a pas pu être chargée : le champ est vide. Laissez-le vide pour garder celle qui est enregistrée ; un texte saisi ici la remplace.",
     breadcrumbEvent: 'Événement',
@@ -4020,6 +4047,10 @@ export const organizer = {
     auditHeading: "Journal d'audit",
     noAudit: "Aucune entrée d'audit pour le moment.",
     auditLoadError: "Impossible de charger le journal d'audit de ce match.",
+    boutUnread: 'Impossible de charger ce match.',
+    exchangesUnread: 'Impossible de charger les échanges de ce match.',
+    exchangesTitle: 'Échanges',
+    forfeitUnread: 'Impossible de lire si ce match a un forfait.',
     byLabel: 'par',
     voidModalTitle: "Invalider l'échange n°{seq}",
     voidReasonLabel: 'Motif * (obligatoire)',
@@ -4034,6 +4065,7 @@ export const organizer = {
     exNoExchangeWithReason: "Pas d'échange ({reason})",
   },
   finalRanking: {
+    loadFailed: 'Impossible de charger le classement final.',
     breadcrumbEvent: 'Événement',
     title: 'Classement final',
     subtitle:
@@ -4360,6 +4392,8 @@ export const organizer = {
       'Configurez le tableau ci-dessus (taille, tirage), puis cliquez sur Générer pour figer les rencontres des combattants inscrits.',
     emptyBodyTeam:
       'Configurez le tableau ci-dessus (taille, tirage), puis cliquez sur Générer pour figer les rencontres des équipes du tournoi.',
+    loadFailed: 'Impossible de charger le tableau.',
+    entrantsLoadFailed: 'Impossible de charger les inscrits.',
     refereesLoading: 'Chargement des arbitres...',
     refereesLoadFailed: 'Impossible de charger les affectations.',
     refereesAssignFailed: "Impossible d'enregistrer l'affectation.",
@@ -4557,6 +4591,8 @@ export const organizer = {
       dropFightersHere: 'Déposez des combattants ici.',
       dropTeamsHere: 'Déposez des équipes ici.',
       emptyPools: 'Aucune poule générée pour le moment. Configurez puis cliquez sur Générer.',
+      loadFailed: 'Impossible de charger les poules.',
+      unassignedLoadFailed: "Impossible de lire qui n'est pas dans une poule.",
       configTitle: 'Configuration des poules',
       sizingLabel: 'Répartition',
       modeTargetSize: 'Auto · taille cible par poule',
@@ -4630,6 +4666,7 @@ export const organizer = {
       summary: '{done} sur {total} combats terminés',
       empty: 'Aucun combat généré pour cette poule.',
       noPools: "Aucune poule générée. Générez les poules dans l'onglet Configurer.",
+      poolsLoadFailed: 'Impossible de charger les combats des poules.',
       applyToAll: 'Appliquer à tous :',
       mixed: '(mixte)',
       filterLabel: 'Trouver un combat',
@@ -4638,6 +4675,7 @@ export const organizer = {
       noneShown: 'Aucun combat de cette poule ne correspond au filtre.',
     },
     standings: {
+      loadFailed: 'Impossible de charger le classement.',
       overall: 'Global',
       byPool: 'Par poule',
       rank: 'Rang',
@@ -4766,6 +4804,8 @@ export const organizer = {
       'Cet identifiant appartient à un compte staff désactivé de cet événement. Réactivez-le au lieu d’en créer un second.',
     loading: 'Chargement des comptes staff...',
     loadError: 'Impossible de charger les comptes staff.',
+    licesUnread:
+      'Impossible de charger les pistes : celles de chaque compte ne sont pas affichées.',
     tabsLabel: 'Rôle du staff',
     tabHint: {
       scoring:
@@ -4867,6 +4907,7 @@ export const organizer = {
   },
   archive: {
     navLabel: 'Archive',
+    tournamentsUnread: 'Impossible de charger les tournois de cet événement.',
     open: "Ouvrir les outils d'archive",
     backToEvent: "Retour à l'événement",
     title: 'Archive et restauration',
@@ -5239,6 +5280,9 @@ export const organizer = {
       rosterOk: 'Toutes les compétences sont couvertes.',
       rosterShortBy: '{skill} : il manque {count} ({open} postes ouverts, {qualified} qualifiés)',
     },
+    skillsLoadFailed: "Impossible de charger les compétences d'arbitrage.",
+    refereesLoadFailed: 'Impossible de charger les arbitres.',
+    searchFailed: 'La recherche de participants a échoué. Tapez à nouveau pour réessayer.',
     catalogEmpty:
       'Aucune compétence pour le moment. Ajoutez une compétence personnalisée pour commencer.',
     catalogColColor: 'Couleur',

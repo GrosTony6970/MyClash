@@ -16,6 +16,7 @@ import { apiRequest, failureMessage } from '@myclash/api-client';
 import { correctionFailureMessage } from '@/lib/correction-refusal';
 import { PayloadCell, type PayloadLabel } from '../../../src/components/PayloadCell';
 import { getPublicApiUrl } from '@/lib/api-url';
+import { ReadFailed } from '@/components/ReadFailed';
 import { requestStatusKey, requestTypeKey } from './request-copy';
 
 type RequestStatus = 'pending' | 'approved' | 'rejected' | 'all';
@@ -191,6 +192,9 @@ export default function ExchangeEditRequestsPage() {
     }
   }
 
+  // A read that failed with nothing on screen: no "no request", and no count of 0 either.
+  const unread = error !== null && items.length === 0;
+
   return (
     <main className="mx-auto max-w-[110rem] px-6 py-8 lg:px-8">
       <div className="mb-6 flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
@@ -220,7 +224,7 @@ export default function ExchangeEditRequestsPage() {
         </label>
       </div>
 
-      {error && (
+      {error && !unread && (
         <div className="bg-danger/10 border border-danger/30 text-danger rounded-md px-4 py-3 mb-4 text-sm">
           {error}
         </div>
@@ -229,11 +233,15 @@ export default function ExchangeEditRequestsPage() {
       <div className="mb-3 text-sm text-muted">
         {loading
           ? t('admin.adminDesignReq.loading')
-          : t('admin.adminDesignReq.requestCount', { count: items.length })}
+          : !unread && t('admin.adminDesignReq.requestCount', { count: items.length })}
       </div>
 
       {items.length === 0 && !loading ? (
-        <p className="text-muted text-sm">{t('admin.adminDesignReq.emptyState')}</p>
+        error ? (
+          <ReadFailed message={error} onRetry={refresh} />
+        ) : (
+          <p className="text-muted text-sm">{t('admin.adminDesignReq.emptyState')}</p>
+        )
       ) : (
         <DataTable className="min-w-[1180px]">
           <DataTableHead>

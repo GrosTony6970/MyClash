@@ -29,6 +29,7 @@ import {
 } from '../../referees/_components/useAssignmentBoard';
 import { apiRequest } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
+import { ReadFailed } from '@/components/ReadFailed';
 import { assignFailureText, takenOffNote, type TakenOff } from '@/lib/referee-reasons';
 import { RoundBouts } from '../_components/RoundBouts';
 import type { UseSwissAdmin } from '../useSwissAdmin';
@@ -111,6 +112,7 @@ export function RefereesTab({
   if (loading && !board) {
     return <p className="text-sm text-muted">{t('organizer.swiss.referees.loading')}</p>;
   }
+  if (!board && error) return <ReadFailed message={error} onRetry={() => void reload()} />;
   if (!board || rounds.length === 0) {
     return (
       <div className="rounded-lg border-2 border-dashed border-border p-8 text-center">

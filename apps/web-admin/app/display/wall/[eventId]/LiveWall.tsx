@@ -39,7 +39,8 @@ export function LiveWall({ eventId }: { eventId: string }) {
   const stateOf = useBoardStates(rows, nowMs, serverNowMs);
 
   if (error === 'forbidden') return <StageMessage>{t('organizer.live.forbidden')}</StageMessage>;
-  if (!rows) return <StageMessage>{t('common.loading')}</StageMessage>;
+  if (!rows)
+    return <StageMessage>{error ? t('organizer.live.unread') : t('common.loading')}</StageMessage>;
 
   // Worst-first is hardcoded: nobody is standing at the projector to change it,
   // and the piste that needs a human is the reason the screen is on the wall.

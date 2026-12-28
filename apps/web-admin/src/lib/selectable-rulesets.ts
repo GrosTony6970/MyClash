@@ -47,21 +47,31 @@ export function withPinnedVersion(
  * requires — so a lower-privileged viewer gets a 403. They cannot save a
  * ruleset change anyway: the built-ins keep the pin named as the list names
  * it, where an empty list leaves `withPinnedVersion` its code alone.
+ *
+ * Any other failure is `incomplete`: the club's own rulesets are missing from
+ * a list that looks whole.
  */
 export async function fetchSelectableRulesets(
   apiUrl: string,
   eventId: string | undefined,
-): Promise<SelectableRuleset[]> {
+): Promise<{ rulesets: SelectableRuleset[]; incomplete: boolean }> {
+  let refused = false;
   if (eventId) {
     const scoped = await fetchRenewingLogin(apiUrl, `/api/v1/rulesets/for-event/${eventId}`, {
       credentials: 'include',
     }).catch(() => null);
-    if (scoped?.ok) return (await scoped.json()) as SelectableRuleset[];
+    if (scoped?.ok) {
+      return { rulesets: (await scoped.json()) as SelectableRuleset[], incomplete: false };
+    }
+    refused = scoped?.status === 403;
   }
 
   const coded = await fetchRenewingLogin(apiUrl, '/api/v1/rulesets', {
     credentials: 'include',
   }).catch(() => null);
-  return coded?.ok ? ((await coded.json()) as SelectableRuleset[]) : [];
+  return {
+    rulesets: coded?.ok ? ((await coded.json()) as SelectableRuleset[]) : [],
+    incomplete: !refused || !coded?.ok,
+  };
 }
 import { fetchRenewingLogin } from '@myclash/api-client';

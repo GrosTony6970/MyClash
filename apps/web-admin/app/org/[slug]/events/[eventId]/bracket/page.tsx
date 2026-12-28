@@ -71,6 +71,7 @@ import { kindRefusal } from '@/lib/named-refusal';
 import { phaseNotInFormat } from '@/lib/phase-not-in-format';
 import { pageFormat, phaseChoices } from '@/lib/tournaments-using';
 import { PhaseNotInFormat } from '@/components/PhaseNotInFormat';
+import { ReadFailed } from '@/components/ReadFailed';
 import { OverBlockNotice, type OverBlock } from '@/components/OverBlockNotice';
 import { fillGateRefusal } from '@/lib/fill-gate-refusal';
 import { FoughtBoutsConfirm, RegenerateConfirm, type FoughtAsk } from './DiscardConfirms';
@@ -262,6 +263,9 @@ export default function BracketPage() {
   }
 
   const [tournaments, setTournaments] = useState<Tournament[]>([]);
+  const [listRead, setListRead] = useState(false);
+  const [listError, setListError] = useState<string | null>(null);
+  const [listAttempt, setListAttempt] = useState(0);
   // Nothing is read for a Tournament before the list says the Event holds it.
   // Ruling 67: the picker offers the Tournaments whose format has a bracket; one a link names
   // without it opens too, and the page says so instead of offering its buttons.
@@ -284,6 +288,10 @@ export default function BracketPage() {
   const [bracket, setBracket] = useState<BracketResult | null>(null);
   const [bracketPhaseId, setBracketPhaseId] = useState<string | null>(null);
   const [existingBracket, setExistingBracket] = useState(false);
+  // "No bracket yet", and Generate under it, need an answer that says so: one that did not come
+  // may hide a bracket, and a second one would be made.
+  const [bracketRead, setBracketRead] = useState(false);
+  const [bracketError, setBracketError] = useState<string | null>(null);
   const [redColor, setRedColor] = useState<ColorToken>('red');
   const [blueColor, setBlueColor] = useState<ColorToken>('blue');
   const [tournamentWeapon, setTournamentWeapon] = useState<string | null>(null);
@@ -399,6 +407,7 @@ export default function BracketPage() {
    * don't double-fetch when a row is reassigned.
    */
   const [pickerEntrants, setPickerEntrants] = useState<PickerEntrant[]>([]);
+  const [entrantsError, setEntrantsError] = useState<string | null>(null);
   // Event lices (drives the lice pill on each fight + the edit-modal dropdown)
   // and the referee assignment board (per-match role slots for the modal).
   const [lices, setLices] = useState<EventLice[]>([]);
@@ -466,15 +475,16 @@ export default function BracketPage() {
 
   useEffect(() => {
     const controller = new AbortController();
-    // Silent: the picker stays empty, and every action below reports its own
-    // refusal against the tournament it was asked for.
     void apiRequest<Tournament[]>(apiUrl, `/api/v1/events/${eventId}/tournaments`, {
       signal: controller.signal,
     }).then((r) => {
-      if (r.ok) setTournaments(r.data);
+      setListError(r.ok ? null : failureMessage(r, t, t('organizer.tournaments.loadError')));
+      if (!r.ok) return;
+      setTournaments(r.data);
+      setListRead(true);
     });
     return () => controller.abort();
-  }, [eventId, apiUrl]);
+  }, [eventId, apiUrl, t, listAttempt]);
 
   // ── Load tournament side colors ─────────────────────────────────────────────
 
@@ -514,6 +524,11 @@ export default function BracketPage() {
     setBracket(null);
     setBracketPhaseId(null);
     setExistingBracket(false);
+    setBracketRead(false);
+    setBracketError(null);
+    // The entrants of the last Tournament are not this one's.
+    setPickerEntrants([]);
+    setEntrantsError(null);
     setEditPodium(podiumFromBracket({}));
     savedPodiumRef.current = null;
     // So Tournament B takes its own stored fill choice, even one equal to A's.
@@ -530,15 +545,15 @@ export default function BracketPage() {
   useEffect(() => {
     if (!selectedTournament) return;
     const controller = new AbortController();
-    // Silent, and it has to be: no bracket yet is the normal case here, and it
-    // renders the "Configure your bracket" state — the same one a refused read
-    // has to leave in place.
+    // A re-read that fails keeps the bracket on screen: `bracketError` shows only before a first answer.
     void apiRequest<BracketResult | null>(
       apiUrl,
       `/api/v1/tournaments/${selectedTournament}/bracket`,
       { signal: controller.signal },
     ).then((r) => {
+      setBracketError(r.ok ? null : failureMessage(r, t, t('organizer.bracketPage.loadFailed')));
       if (!r.ok) return;
+      setBracketRead(true);
       const data = r.data;
       if (data && data.slots?.length > 0) {
         setBracket(data);
@@ -572,7 +587,7 @@ export default function BracketPage() {
       }
     });
     return () => controller.abort();
-  }, [selectedTournament, apiUrl, bracketRefreshKey]);
+  }, [selectedTournament, apiUrl, bracketRefreshKey, t]);
 
   // ── Load the entrants for the override picker ──────────────────────────────
   // Refetched whenever the bracket itself refreshes (manual save, reseed,
@@ -586,8 +601,7 @@ export default function BracketPage() {
       return;
     }
     const controller = new AbortController();
-    // Silent: the override picker keeps whatever it last held, and the save it
-    // feeds reports its own refusal.
+    // A failed re-read keeps the entrants of the last one; with none, the picker says it.
     void apiRequest<
       Array<{
         id: string;
@@ -598,6 +612,9 @@ export default function BracketPage() {
     >(apiUrl, `/api/v1/tournaments/${selectedTournament}/registrations`, {
       signal: controller.signal,
     }).then((r) => {
+      setEntrantsError(
+        r.ok ? null : failureMessage(r, t, t('organizer.bracketPage.entrantsLoadFailed')),
+      );
       if (!r.ok) return;
       const raw = r.data;
       const mapped: PickerEntrant[] = raw.map((row) => {
@@ -616,7 +633,7 @@ export default function BracketPage() {
       setPickerEntrants(mapped);
     });
     return () => controller.abort();
-  }, [selectedTournament, entrantKind, apiUrl, bracketRefreshKey]);
+  }, [selectedTournament, entrantKind, apiUrl, bracketRefreshKey, t]);
 
   const reloadTeams = teamList.reload;
   useEffect(() => {
@@ -631,6 +648,15 @@ export default function BracketPage() {
     }))
     .sort((x, y) => x.displayName.localeCompare(y.displayName));
   const entrants = entrantKind === 'team' ? teamEntrants : pickerEntrants;
+  const entrantsUnread =
+    entrants.length > 0
+      ? null
+      : entrantKind !== 'team'
+        ? entrantsError
+        : teamList.loadFailure &&
+          failureMessage(teamList.loadFailure, t, t('organizer.bracketPage.entrantsLoadFailed'));
+  /** No bracket exists, as the server said it; with no Tournament of this phase, there is none. */
+  const noBracket = selectedTournament ? bracketRead && !existingBracket : listRead;
   const filteredEntrants = useMemo(() => {
     const q = pickerFilter.trim();
     if (!q) return entrants;
@@ -1180,6 +1206,10 @@ export default function BracketPage() {
         })}
       </nav>
 
+      {listError && !listRead && (
+        <ReadFailed message={listError} onRetry={() => setListAttempt((n) => n + 1)} />
+      )}
+
       {/* R5: Referees tab — bracket + finals assignment + timeline. */}
       {activeTab === 'referees' && selectedTournament && (
         <BracketRefereesTab
@@ -1278,8 +1308,18 @@ export default function BracketPage() {
           </div>
         )}
 
+        {selectedTournament && !bracketRead && !outside && (
+          <div className="mb-6">
+            {bracketError ? (
+              <ReadFailed message={bracketError} onRetry={refreshBracket} />
+            ) : (
+              <p className="text-sm text-muted">{t('common.loading')}</p>
+            )}
+          </div>
+        )}
+
         {/* Generate config */}
-        {!existingBracket && !outside && (
+        {noBracket && !outside && (
           <div className="bg-background border border-border rounded-xl p-5 mb-6">
             <h2 className="font-display font-semibold text-lg sm:text-xl text-foreground-secondary mb-4">
               {t('organizer.bracketPage.configTitle')}
@@ -1764,6 +1804,11 @@ export default function BracketPage() {
               placeholder={t(words.filterPlaceholder)}
               className="w-full border border-border rounded-lg px-3 py-1.5 text-sm mb-3 focus:outline-none focus:ring-2 ring-accent"
             />
+            {entrantsUnread && (
+              <div className="mb-3">
+                <ReadFailed message={entrantsUnread} onRetry={refreshBracket} />
+              </div>
+            )}
             <div className="grid grid-cols-2 gap-3 mb-4">
               {(['A', 'B'] as const).map((side) => {
                 const currentId = side === 'A' ? overrideModal.sideAId : overrideModal.sideBId;
@@ -1782,7 +1827,7 @@ export default function BracketPage() {
                       {sideLabel}
                     </div>
                     <div className="max-h-48 overflow-y-auto">
-                      {filteredEntrants.length === 0 ? (
+                      {entrantsUnread ? null : filteredEntrants.length === 0 ? (
                         <p className="px-3 py-3 text-xs italic text-muted">{t(words.empty)}</p>
                       ) : (
                         filteredEntrants.map((reg) => {
@@ -2148,7 +2193,7 @@ export default function BracketPage() {
           </div>
         )}
 
-        {!bracket && !generating && !outside && (
+        {noBracket && !bracket && !generating && !outside && (
           <div className="text-center py-14 px-8 bg-surface border border-border rounded-xl shadow-sm">
             <div className="mx-auto mb-4 w-12 h-12 rounded-full bg-gold/10 flex items-center justify-center text-2xl">
               🏆

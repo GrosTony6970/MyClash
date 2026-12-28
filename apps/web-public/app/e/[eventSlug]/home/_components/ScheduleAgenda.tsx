@@ -18,13 +18,14 @@ export function ScheduleAgenda({
   entries: ScheduleEntry[];
   tz: string;
   locale: Locale;
-  emptyLabel: string;
+  /** Null when a read of the page failed: "not scheduled" would be a guess, and the page says it. */
+  emptyLabel: string | null;
 }) {
   const tag = localeToBcp47(locale);
   const t = createTranslator(getMessages(locale));
   const days = groupByDay(entries, tz);
   if (days.length === 0) {
-    return <p className="text-sm text-muted">{emptyLabel}</p>;
+    return emptyLabel && <p className="text-sm text-muted">{emptyLabel}</p>;
   }
   return (
     <div className="flex flex-col gap-4">

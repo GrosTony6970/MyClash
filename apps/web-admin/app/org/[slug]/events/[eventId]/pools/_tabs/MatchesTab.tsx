@@ -21,8 +21,9 @@ import { mergeScores, type MatchScoreUpdate } from './match-scores-merge';
 import { countPoolFighters, isTeamPool } from './count-pool-fighters';
 import { poolBoutWinner } from './pool-bout-winner';
 import { buildMatchScoringHref, STAFF_APP_PREFIX } from './build-scoring-href';
-import { apiRequest, failureDetail } from '@myclash/api-client';
+import { apiRequest, failureDetail, failureMessage } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
+import { ReadFailed } from '@/components/ReadFailed';
 import { refereeRoleName } from '@/lib/referee-role-name';
 import { putBoutRole, useRefereeWrite } from '@/hooks/useRefereeWrite';
 import { RoleRefereeSelect } from '@/components/RoleRefereeSelect';
@@ -151,6 +152,7 @@ export function MatchesTab({
   const { t } = useI18n();
 
   const [pools, setPools] = useState<PoolWithMatches[]>([]);
+  const [poolsError, setPoolsError] = useState<string | null>(null);
   const [sideColors, setSideColors] = useState<SideColors>({ red: 'red', blue: 'blue' });
   const [lices, setLices] = useState<Lice[]>([]);
   const [referees, setReferees] = useState<Referee[]>([]);
@@ -172,8 +174,8 @@ export function MatchesTab({
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- async fetch lifecycle: loading flag toggled before the network call resolves
     setLoading(true);
-    // Every one of the five is tolerant, and stays that way: the grid renders
-    // whatever landed, and each empty picker below is its own visible answer.
+    // The four beside the Pools are tolerant: the grid renders whatever landed, and each empty
+    // picker below is its own visible answer. The Pools' own failure is said, over the last ones.
     void Promise.all([
       apiRequest<PoolWithMatches[]>(
         apiUrl,
@@ -192,7 +194,12 @@ export function MatchesTab({
         `/api/v1/tournaments/${tournamentId}/pool-match-role-config`,
       ),
     ]).then(([poolsRes, tournamentRes, licesRes, refereesRes, roleConfigRes]) => {
-      setPools(poolsRes.ok ? poolsRes.data.filter((pool) => (pool.round ?? 1) === round) : []);
+      if (poolsRes.ok) setPools(poolsRes.data.filter((pool) => (pool.round ?? 1) === round));
+      setPoolsError(
+        poolsRes.ok
+          ? null
+          : failureMessage(poolsRes, t, t('organizer.pools.matches.poolsLoadFailed')),
+      );
       setSideColors(parseSideColors(tournamentRes.ok ? tournamentRes.data : null));
       setLices(licesRes.ok ? licesRes.data : []);
       setReferees(refereesRes.ok ? refereesRes.data : []);
@@ -200,7 +207,7 @@ export function MatchesTab({
       setRolesUnread(!roleConfigRes.ok);
       setLoading(false);
     });
-  }, [tournamentId, eventId, poolPhaseId, round, refreshKey]);
+  }, [tournamentId, eventId, poolPhaseId, round, refreshKey, t]);
 
   // Surgical sync: pull (id, status, the scores, the round wins, the winner) only and
   // merge in place. Used by both the manual entry-point and the 30s
@@ -378,7 +385,8 @@ export function MatchesTab({
         </button>
       </div>
 
-      {pools.length === 0 && (
+      {poolsError && <ReadFailed message={poolsError} onRetry={refresh} />}
+      {pools.length === 0 && !poolsError && (
         <p className="rounded-md border border-dashed border-border bg-background p-8 text-center text-sm text-muted">
           {t('organizer.pools.matches.noPools')}
         </p>

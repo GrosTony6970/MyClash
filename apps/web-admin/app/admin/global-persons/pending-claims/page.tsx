@@ -12,6 +12,7 @@ import { useI18n } from '@myclash/next-i18n/client';
 import { apiRequest, failureMessage } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { BackLink } from '@/components/BackLink';
+import { ReadFailed } from '@/components/ReadFailed';
 
 interface GlobalPersonPreview {
   id: string;
@@ -129,7 +130,7 @@ export default function PendingClaimsPage() {
         />
       </div>
 
-      {error && (
+      {error && rows.length > 0 && (
         <div className="bg-danger/10 border border-danger/30 text-danger rounded-lg px-4 py-3 mb-4 text-sm">
           {error}
         </div>
@@ -138,7 +139,11 @@ export default function PendingClaimsPage() {
       {loading ? (
         <p className="text-sm text-muted">{t('admin.pendingClaims.loading')}</p>
       ) : rows.length === 0 ? (
-        <p className="text-sm text-muted">{t('admin.pendingClaims.empty')}</p>
+        error ? (
+          <ReadFailed message={error} onRetry={() => void load()} />
+        ) : (
+          <p className="text-sm text-muted">{t('admin.pendingClaims.empty')}</p>
+        )
       ) : (
         <DataTable>
           <DataTableHead>

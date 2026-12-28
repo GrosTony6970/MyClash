@@ -12,6 +12,7 @@ export const publicApp = {
     submit: 'Send',
     sending: 'Sending…',
     failed: 'Could not send your feedback.',
+    eventUnread: 'This event could not be loaded, so your answer cannot be sent yet.',
     thanksTitle: 'Thank you',
     thanksBody: 'Your answer has been recorded.',
   },
@@ -450,6 +451,7 @@ export const publicApp = {
       empty: 'You are not ranked in any league yet.',
       emptyHint: 'Compete in a tournament that feeds a league and your ranking shows up here.',
       loadError: 'Could not load your leagues.',
+      standingsError: 'Could not load this ranking.',
       season: 'Season {year}',
       rankValue: '#{rank}',
       pointsValue: '{points} pts',
@@ -569,6 +571,7 @@ export const publicApp = {
       rateSubmit: 'Submit rating',
       rateSaved: 'Thanks for your feedback!',
       rateError: 'Could not submit your rating.',
+      rateLoadError: 'Your rating could not be loaded.',
     },
     enableAlerts: {
       title: 'Enable alerts',
@@ -710,6 +713,7 @@ export const publicApp = {
     clubSearchPlaceholder: 'Search clubs…',
     clubCreate: 'Create “{name}”',
     clubNoMatch: 'No clubs match',
+    clubSearchFailed: 'The club search did not work. Change a letter to try again.',
     clubClear: 'Clear club',
     clubMultiHelp: 'Pick existing clubs or type to add a new one.',
     clubRowLabel: 'Club {index}',
@@ -876,6 +880,7 @@ export const publicApp = {
     unpublish: 'Make private',
     liveNote: 'Your profile keeps the insight it shows until you show this new text.',
     error: 'Could not complete the request.',
+    loadError: 'Your insight could not be loaded.',
   },
   meSettings: {
     title: 'Settings',
@@ -993,6 +998,7 @@ export const publicApp = {
     requestSuccess: 'Confirmation link sent.',
     cancelSuccess: 'Pending email change cancelled.',
     requestError: 'Could not request this email change.',
+    loadError: 'We could not check if an email change is waiting.',
     cancelError: 'Could not cancel the pending request.',
     sameEmail: 'Enter a different email address.',
     invalidEmail: 'Enter a valid email address.',
@@ -1112,6 +1118,7 @@ export const publicApp = {
       'Type your name to find an existing global profile. If we match by email, we will send a confirmation link to verify it is you.',
     searchPlaceholder: 'Type your name...',
     searching: 'Searching...',
+    searchFailed: 'The search did not work.',
     noResults: 'No matching profile yet. Try a different spelling or use Find Events below.',
     noClub: 'No club on file',
     thisIsMe: 'This is me',
@@ -1578,6 +1585,8 @@ export const publicApp = {
     deviceNote:
       'This pass belongs to this device. Opening it elsewhere issues a new one and retires this.',
     linkExpired: 'This link is no longer valid. Ask at the check-in desk.',
+    linkUnchecked:
+      'We could not check this pass just now. You can still show the code at the check-in desk.',
   },
   photoSend: {
     title: 'Send photos',

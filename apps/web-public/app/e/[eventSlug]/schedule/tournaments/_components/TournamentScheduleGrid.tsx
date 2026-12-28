@@ -49,7 +49,8 @@ import { EstimateBar, EstimatedChip } from './EstimatedParts';
 interface Props {
   data: TournamentScheduleData;
   eventSlug: string;
-  emptyLabel: string;
+  /** Null when a read of the page failed: "not scheduled" would be a guess, and the page says it. */
+  emptyLabel: string | null;
 }
 
 export function TournamentScheduleGrid({ data, eventSlug, emptyLabel }: Props) {
@@ -71,7 +72,7 @@ export function TournamentScheduleGrid({ data, eventSlug, emptyLabel }: Props) {
   const { nowMs: clock, simulated } = useClientClock(getPublicApiUrl());
 
   if (lices.length === 0 || blocks.length + breaks.length + estimates.length === 0) {
-    return <p className="text-sm text-muted">{emptyLabel}</p>;
+    return emptyLabel && <p className="text-sm text-muted">{emptyLabel}</p>;
   }
 
   const nowIso = clock > 0 ? new Date(clock).toISOString() : null;

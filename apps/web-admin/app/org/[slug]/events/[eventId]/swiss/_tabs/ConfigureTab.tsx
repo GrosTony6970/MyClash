@@ -15,7 +15,7 @@ import type { OverBlock } from '@/components/OverBlockNotice';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ConfirmDialog, useToast } from '@myclash/ui';
-import { apiRequest } from '@myclash/api-client';
+import { apiRequest, failureMessage } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { swissFailureMessage } from '@/lib/swiss-refusal';
 import { phaseNotInFormat } from '@/lib/phase-not-in-format';
@@ -74,6 +74,8 @@ export function ConfigureTab({
   const [refused, setRefused] = useState<{ tournamentId: string; phase: PhaseType } | null>(null);
   const notInFormat = refused?.tournamentId === tournamentId ? refused.phase : null;
   const [standings, setStandings] = useState<BandPreviewPlayer[]>([]);
+  const [standingsError, setStandingsError] = useState<string | null>(null);
+  const [standingsAttempt, setStandingsAttempt] = useState(0);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- seeds the form from the freshly-loaded view
@@ -84,13 +86,15 @@ export function ConfigureTab({
   useEffect(() => {
     if (!view?.phaseId) return;
     const controller = new AbortController();
-    // Silent: the band preview is advisory, and a refused read leaves it empty
-    // rather than blocking the config form it sits beside.
+    // The band preview is advisory: a refused read is said in its place, and never blocks the form.
     void apiRequest<StandingsPayload>(
       getPublicApiUrl(),
       `/api/v1/tournaments/${tournamentId}/swiss-standings`,
       { signal: controller.signal },
     ).then((r) => {
+      setStandingsError(
+        r.ok ? null : failureMessage(r, t, t('organizer.swiss.standings.loadFailed')),
+      );
       setStandings(
         (r.ok ? (r.data.rows ?? []) : []).map((row) => ({
           registrationId: row.entrantId,
@@ -100,7 +104,7 @@ export function ConfigureTab({
       );
     });
     return () => controller.abort();
-  }, [tournamentId, view?.phaseId]);
+  }, [tournamentId, view?.phaseId, standingsAttempt, t]);
 
   if (!view || !draft) return <p className="text-sm text-muted">{t('common.loading')}</p>;
 
@@ -210,6 +214,8 @@ export function ConfigureTab({
         <GroupingField
           grouping={draft.grouping}
           players={standings}
+          unread={standingsError}
+          onRetry={() => setStandingsAttempt((n) => n + 1)}
           disabled={locked || frozen}
           disabledReason={frozenReason}
           onChange={(grouping) => setDraft({ ...draft, grouping })}

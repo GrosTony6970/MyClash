@@ -69,6 +69,12 @@ export interface MatchScoringData {
   activePenalties: Penalty[];
   /** The server's protests, by the same rule. They number nothing in the history. */
   activeProtests: MatchProtest[];
+  /** The server refused the bout's cards, and the pad has no list of them: a chip's 0 is a guess. */
+  cardsUnread: boolean;
+  /** The same of the hits or of the cards: the history is not whole. */
+  historyUnread: boolean;
+  /** Whether the penalty list was read (`usePenalties`): only then may it say that it is empty. */
+  catalogue: 'reading' | 'read' | 'missing';
 
   // ── What the tablet is still holding ───────────────────────────────────────
   /** Queued rows the server has not acknowledged, deduped on `client_uuid`. */
@@ -133,6 +139,8 @@ export interface MatchScoringData {
    */
   resolveCard: (entry: PenaltyRulesetEntry, sideId: string | null) => PenaltyCard | undefined;
   refreshExchanges: () => void;
+  /** Reads the hits, the cards and the penalty list again: the Retry of what was not read. */
+  readEventsAgain: () => void;
 }
 
 export function useMatchScoringData(args: {
@@ -178,6 +186,7 @@ export function useMatchScoringData(args: {
   const takenBack = useTakenBack(refreshKey, args.syncPendingCount);
   const {
     askedAt,
+    unread: hitsUnread,
     active: serverExchanges,
     refresh: refreshExchanges,
   } = useExchanges(apiUrl, matchId, refreshKey);
@@ -185,6 +194,9 @@ export function useMatchScoringData(args: {
     ruleset,
     priors,
     ruleSetCards,
+    unread: cardsUnread,
+    catalogue,
+    refresh: refreshPenalties,
     active: serverPenalties,
   } = usePenalties(apiUrl, matchId, refreshKey, args.tournamentId, args.cardKey);
   const { active: serverProtests } = useProtests(apiUrl, matchId, refreshKey);
@@ -295,6 +307,9 @@ export function useMatchScoringData(args: {
     activeExchanges,
     activePenalties,
     activeProtests,
+    cardsUnread,
+    historyUnread: hitsUnread || cardsUnread,
+    catalogue,
     pendingExchanges: pending.exchanges,
     pendingPenalties: pending.penalties,
     pendingProtests: pending.protests,
@@ -308,5 +323,9 @@ export function useMatchScoringData(args: {
     protestCountFor,
     resolveCard,
     refreshExchanges,
+    readEventsAgain: () => {
+      refreshExchanges();
+      refreshPenalties();
+    },
   };
 }

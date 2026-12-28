@@ -18,7 +18,8 @@ export interface NewStaffAccount {
 interface StaffSnapshot {
   event: EventInfo | null;
   accounts: StaffAccount[];
-  lices: Lice[];
+  /** Null when the pistes could not be read. */
+  lices: Lice[] | null;
 }
 
 /**
@@ -61,7 +62,7 @@ async function fetchStaffSnapshot(base: string): Promise<StaffSnapshot> {
   return {
     event: event.ok ? event.data : null,
     accounts: accounts.data,
-    lices: lices.ok ? lices.data : [],
+    lices: lices.ok ? lices.data : null,
   };
 }
 
@@ -90,7 +91,7 @@ export function useStaffAccounts(eventId: string) {
     ...data,
     ...lifecycle,
     ...config,
-    error: data.error ?? lifecycle.error ?? config.error,
+    error: lifecycle.error ?? config.error,
     isReadOnly,
   };
 }
@@ -99,9 +100,11 @@ export function useStaffAccounts(eventId: string) {
 function useStaffData(base: string) {
   const { t } = useI18n();
   const [event, setEvent] = useState<EventInfo | null>(null);
-  const [accounts, setAccounts] = useState<StaffAccount[]>([]);
-  const [lices, setLices] = useState<Lice[]>([]);
-  const [error, setError] = useState<string | null>(null);
+  // Null until read, both.
+  const [accounts, setAccounts] = useState<StaffAccount[] | null>(null);
+  const [lices, setLices] = useState<Lice[] | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [licesUnread, setLicesUnread] = useState(false);
   const [loading, setLoading] = useState(true);
 
   const apply = useCallback((snapshot: StaffSnapshot) => {
@@ -109,11 +112,17 @@ function useStaffData(base: string) {
     // slug would blank every sign-in link and QR code on the page.
     if (snapshot.event) setEvent(snapshot.event);
     setAccounts(snapshot.accounts);
-    setLices(snapshot.lices);
+    if (snapshot.lices) setLices(snapshot.lices);
+    setLicesUnread(!snapshot.lices);
+    setLoadError(null);
   }, []);
+  const fail = useCallback(() => setLoadError(t('organizer.staff.loadError')), [t]);
 
-  /** Refetch after a mutation, so the three tab counts stay true. */
-  const load = useCallback(() => fetchStaffSnapshot(base).then(apply), [base, apply]);
+  /** Refetch after a mutation, so the three tab counts stay true; also the page's Retry. */
+  const load = useCallback(
+    () => fetchStaffSnapshot(base).then(apply).catch(fail),
+    [base, apply, fail],
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -122,7 +131,7 @@ function useStaffData(base: string) {
         if (!cancelled) apply(snapshot);
       })
       .catch(() => {
-        if (!cancelled) setError(t('organizer.staff.loadError'));
+        if (!cancelled) fail();
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -130,9 +139,9 @@ function useStaffData(base: string) {
     return () => {
       cancelled = true;
     };
-  }, [base, apply, t]);
+  }, [base, apply, fail]);
 
-  return { event, accounts, lices, loading, error, load };
+  return { event, accounts, lices, licesUnread, loading, loadError, load };
 }
 
 /** Writes that change whether an account exists, is usable, and what job it does. */

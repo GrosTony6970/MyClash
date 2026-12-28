@@ -15,6 +15,7 @@ export const publicApp = {
     submit: 'Envoyer',
     sending: 'Envoi…',
     failed: "Impossible d'envoyer votre avis.",
+    eventUnread: 'Cet événement n’a pas pu être chargé : votre réponse ne peut pas encore partir.',
     thanksTitle: 'Merci',
     thanksBody: 'Votre réponse a été enregistrée.',
   },
@@ -449,6 +450,7 @@ export const publicApp = {
       empty: "Vous n'êtes classé dans aucune ligue pour le moment.",
       emptyHint: 'Participez à un tournoi rattaché à une ligue et votre classement apparaîtra ici.',
       loadError: 'Impossible de charger vos ligues.',
+      standingsError: 'Impossible de charger ce classement.',
       season: 'Saison {year}',
       rankValue: '#{rank}',
       pointsValue: '{points} pts',
@@ -564,6 +566,7 @@ export const publicApp = {
       rateSubmit: 'Envoyer l’évaluation',
       rateSaved: 'Merci pour votre retour !',
       rateError: 'Impossible d’envoyer votre évaluation.',
+      rateLoadError: 'Votre évaluation n’a pas pu être chargée.',
     },
     enableAlerts: {
       title: 'Activer les alertes',
@@ -707,6 +710,7 @@ export const publicApp = {
     clubSearchPlaceholder: 'Rechercher un club…',
     clubCreate: 'Créer « {name} »',
     clubNoMatch: 'Aucun club correspondant',
+    clubSearchFailed: 'La recherche de clubs n’a pas abouti. Changez une lettre pour réessayer.',
     clubClear: 'Effacer le club',
     clubMultiHelp: 'Choisissez des clubs existants ou tapez pour en ajouter un.',
     clubRowLabel: 'Club {index}',
@@ -876,6 +880,7 @@ export const publicApp = {
     liveNote:
       "Votre profil garde le bilan qu'il affiche tant que vous n'affichez pas ce nouveau texte.",
     error: 'Impossible de traiter la demande.',
+    loadError: 'Votre bilan n’a pas pu être chargé.',
   },
   meSettings: {
     title: 'Paramètres',
@@ -995,6 +1000,7 @@ export const publicApp = {
     requestSuccess: 'Lien de confirmation envoyé.',
     cancelSuccess: 'Demande de changement annulée.',
     requestError: "Impossible de demander ce changement d'email.",
+    loadError: 'Impossible de vérifier si un changement d’email est en attente.',
     cancelError: "Impossible d'annuler la demande.",
     sameEmail: 'Saisissez une adresse email différente.',
     invalidEmail: 'Saisissez une adresse email valide.',
@@ -1114,6 +1120,7 @@ export const publicApp = {
       "Tapez votre nom pour retrouver un profil global existant. Si l'email correspond, nous enverrons un lien de confirmation pour vérifier que c'est bien vous.",
     searchPlaceholder: 'Tapez votre nom...',
     searching: 'Recherche en cours...',
+    searchFailed: 'La recherche n’a pas abouti.',
     noResults:
       'Aucun profil ne correspond. Essayez une autre orthographe ou utilisez Trouver des événements ci-dessous.',
     noClub: 'Aucun club enregistré',
@@ -1577,6 +1584,8 @@ export const publicApp = {
     deviceNote:
       'Ce pass appartient à cet appareil. L’ouvrir ailleurs en génère un nouveau et annule celui-ci.',
     linkExpired: 'Ce lien n’est plus valide. Adressez-vous à l’accueil.',
+    linkUnchecked:
+      'Impossible de vérifier ce pass pour le moment. Vous pouvez quand même présenter le code à l’accueil.',
   },
   photoSend: {
     title: 'Envoyer des photos',

@@ -21,6 +21,7 @@ import { CreateRulesetCta } from '../../../../src/components/rulesets/CreateRule
 import { RulesetBadge } from '../../../../src/components/rulesets/RulesetBadge';
 import { adminRulesetRowActions } from '../../../../src/components/rulesets/ruleset-row-actions';
 import { getPublicApiUrl } from '@/lib/api-url';
+import { ReadFailed } from '@/components/ReadFailed';
 
 interface PenaltyRulesetRow {
   id: string;
@@ -118,6 +119,7 @@ export default function AdminPenaltyRulesetsPage() {
         if (cancelled) return;
         if (r.ok) {
           setRows(r.data);
+          setError(null);
           return;
         }
         // No message is the unmount, or the refresh that replaced this read.
@@ -211,7 +213,7 @@ export default function AdminPenaltyRulesetsPage() {
 
       <RulesetsTopNav active="penalty" />
 
-      {error && (
+      {error && rows.length > 0 && (
         <div className="mb-4 rounded-md border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger">
           {error}
         </div>
@@ -323,7 +325,11 @@ export default function AdminPenaltyRulesetsPage() {
       {loading ? (
         <p className="text-sm text-muted">{t('admin.rulesets.loading')}</p>
       ) : rows.length === 0 ? (
-        <p className="text-sm text-muted">{t('admin.penaltyRulesets.empty')}</p>
+        error ? (
+          <ReadFailed message={error} onRetry={refresh} />
+        ) : (
+          <p className="text-sm text-muted">{t('admin.penaltyRulesets.empty')}</p>
+        )
       ) : (
         <DataTable>
           <DataTableHead>

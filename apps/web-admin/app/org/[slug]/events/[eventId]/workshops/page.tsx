@@ -13,6 +13,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { EventCrumb, OrgCrumb } from '@/components/Crumbs';
+import { ReadFailed } from '@/components/ReadFailed';
 import { useWeaponOptions } from '@/hooks/useWeaponOptions';
 import { nextSlugFromName } from './slug-from-name';
 import {
@@ -252,7 +253,9 @@ export default function WorkshopsAdminPage() {
 
   const [workshops, setWorkshops] = useState<Workshop[]>([]);
   const [loading, setLoading] = useState(true);
+  const [listError, setListError] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
+  const readAgain = () => setRefreshKey((k) => k + 1);
 
   // Event days + timezone (for the schedule fields + board, resolved in event tz).
   const [eventDays, setEventDays] = useState<string[]>([]);
@@ -276,23 +279,29 @@ export default function WorkshopsAdminPage() {
   }, [apiUrl, eventId]);
 
   // Event-tagged instructors (event_instructors) for the workshop picker.
-  const [eventInstructors, setEventInstructors] = useState<
-    Array<{ personId: string; displayName: string }>
-  >([]);
+  // Null until read.
+  const [eventInstructors, setEventInstructors] = useState<Array<{
+    personId: string;
+    displayName: string;
+  }> | null>(null);
+  const [instructorsError, setInstructorsError] = useState<string | null>(null);
   useEffect(() => {
     let cancelled = false;
     void (async () => {
-      // Silent: the instructor picker stays empty.
       const r = await apiRequest<Array<{ personId: string; displayName: string }>>(
         apiUrl,
         `/api/v1/events/${eventId}/instructors`,
       );
-      if (r.ok && !cancelled) setEventInstructors(r.data);
+      if (cancelled) return;
+      if (r.ok) setEventInstructors(r.data);
+      setInstructorsError(
+        r.ok ? null : failureMessage(r, t, t('organizer.workshopsPage.instructorsUnread')),
+      );
     })();
     return () => {
       cancelled = true;
     };
-  }, [apiUrl, eventId, refreshKey]);
+  }, [apiUrl, eventId, refreshKey, t]);
 
   // Weapon options for the workshop editor — the active shared weapon_catalog
   // (same strict source as tournaments). The stored value must be a catalog
@@ -443,6 +452,7 @@ export default function WorkshopsAdminPage() {
     (e) => e.status === 'confirmed' || e.status === 'waitlisted',
   ).length;
   const [rosterLoading, setRosterLoading] = useState(false);
+  const [rosterError, setRosterError] = useState<string | null>(null);
   const [linkingEnrollmentId, setLinkingEnrollmentId] = useState<string | null>(null);
   const [gpSearch, setGpSearch] = useState('');
   const [gpResults, setGpResults] = useState<GlobalPersonResult[]>([]);
@@ -451,29 +461,31 @@ export default function WorkshopsAdminPage() {
   // Org venues for the workshop + session venue pickers. Source is
   // the org-level catalogue so a freshly-added org venue is pickable
   // immediately, even before any session here uses it. Filtered to
-  // workshop-capable venues only.
-  const [venues, setVenues] = useState<EventVenue[]>([]);
+  // workshop-capable venues only. Null until read.
+  const [venues, setVenues] = useState<EventVenue[] | null>(null);
+  const [venuesError, setVenuesError] = useState<string | null>(null);
   useEffect(() => {
     let cancelled = false;
     void (async () => {
-      // Silent: the picker shows empty plus its warning hint.
       const orgRes = await apiRequest<{ id: string }>(
         apiUrl,
         `/api/v1/organizations/slug/${encodeURIComponent(slug)}`,
       );
-      if (!orgRes.ok || cancelled) return;
-      const venuesRes = await apiRequest<EventVenue[]>(
-        apiUrl,
-        `/api/v1/organizations/${orgRes.data.id}/venues`,
+      const venuesRes = orgRes.ok
+        ? await apiRequest<EventVenue[]>(apiUrl, `/api/v1/organizations/${orgRes.data.id}/venues`)
+        : orgRes;
+      if (cancelled) return;
+      if (venuesRes.ok) setVenues(venuesRes.data.filter((v) => v.hosts_workshop));
+      setVenuesError(
+        venuesRes.ok
+          ? null
+          : failureMessage(venuesRes, t, t('organizer.workshopsPage.venuesUnread')),
       );
-      if (venuesRes.ok && !cancelled) {
-        setVenues(venuesRes.data.filter((v) => v.hosts_workshop));
-      }
     })();
     return () => {
       cancelled = true;
     };
-  }, [apiUrl, slug, refreshKey]);
+  }, [apiUrl, slug, refreshKey, t]);
 
   // ── Fetch workshops ────────────────────────────────────────────────────────────
 
@@ -485,15 +497,15 @@ export default function WorkshopsAdminPage() {
       setLoading(false);
       if (r.ok) {
         setWorkshops(r.data);
+        setListError(null);
         return;
       }
-      // No message is the unmount, or the refresh that replaced this read. An
-      // empty list and a refused list used to look identical.
-      const message = failureMessage(r, t, t('admin.common.loadFailed'));
-      if (message) toast.error(message);
+      // No message is the unmount, or the refresh that replaced this read.
+      const message = failureMessage(r, t, t('organizer.workshopsPage.listUnread'));
+      if (message) setListError(message);
     });
     return () => controller.abort();
-  }, [eventId, apiUrl, refreshKey, t, toast]);
+  }, [eventId, apiUrl, refreshKey, t]);
 
   // ── Create workshop ────────────────────────────────────────────────────────────
 
@@ -775,12 +787,8 @@ export default function WorkshopsAdminPage() {
       `/api/v1/workshop-sessions/${sessionId}/roster`,
     );
     if (rosterRead.current.seq !== read) return;
-    if (r.ok) {
-      setRoster(r.data);
-    } else {
-      const message = failureMessage(r, t, t('admin.common.loadFailed'));
-      if (message) toast.error(message);
-    }
+    if (r.ok) setRoster(r.data);
+    setRosterError(r.ok ? null : failureMessage(r, t, t('organizer.workshopsPage.rosterUnread')));
     setRosterLoading(false);
   }
 
@@ -1173,10 +1181,21 @@ export default function WorkshopsAdminPage() {
         ))}
       </div>
 
+      {listError && (
+        <div className="mb-4">
+          <ReadFailed message={listError} onRetry={readAgain} />
+        </div>
+      )}
+
       {loading ? (
         <p className="text-muted text-sm">{t('organizer.workshopsPage.loading')}</p>
-      ) : tab === 'schedule' ? (
+      ) : listError && workshops.length === 0 ? null : tab === 'schedule' ? (
         <>
+          {venuesError && (
+            <div className="mb-4">
+              <ReadFailed message={venuesError} onRetry={readAgain} />
+            </div>
+          )}
           {refusal && (
             <RefusalBanner
               key={refusal.reason}
@@ -1196,7 +1215,8 @@ export default function WorkshopsAdminPage() {
               // Drawn struck through, its room free (rulings 526, 528).
               sessions: w.sessions.map((s) => ({ ...s, cancelled: isCancelledSession(s) })),
             }))}
-            venues={venues}
+            venues={venues ?? []}
+            venuesUnread={!venues}
             days={eventDays}
             timezone={eventTz}
             breaks={breaks}
@@ -1562,7 +1582,7 @@ export default function WorkshopsAdminPage() {
             lines={form.sessions}
             onChange={(sessions) => setForm((f) => ({ ...f, sessions }))}
             days={eventDays}
-            venues={venues}
+            venues={venues ?? []}
             workshopVenueId={form.venueId}
             durationMinutes={formDuration}
           />
@@ -1587,7 +1607,9 @@ export default function WorkshopsAdminPage() {
             <label className="block text-xs font-medium text-foreground-secondary mb-1">
               {t('organizer.workshopsPage.instructorsLabel')}
             </label>
-            {eventInstructors.length === 0 ? (
+            {!eventInstructors ? (
+              instructorsError && <ReadFailed message={instructorsError} onRetry={readAgain} />
+            ) : eventInstructors.length === 0 ? (
               <p className="text-xs text-warning">{t('organizer.workshopsPage.noInstructors')}</p>
             ) : (
               <div className="flex flex-col gap-1 max-h-32 overflow-y-auto border border-border rounded-lg p-2">
@@ -1675,13 +1697,18 @@ export default function WorkshopsAdminPage() {
               className="w-full border border-border rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-accent"
             >
               <option value="">{t('organizer.workshopsPage.noDefaultVenue')}</option>
-              {venues.map((v) => (
+              {venues?.map((v) => (
                 <option key={v.id} value={v.id}>
                   {v.name}
                 </option>
               ))}
             </select>
-            {venues.length === 0 && (
+            {venuesError && !venues && (
+              <div className="mt-1">
+                <ReadFailed message={venuesError} onRetry={readAgain} />
+              </div>
+            )}
+            {venues?.length === 0 && (
               <p className="mt-1 text-xs text-warning">
                 {t('organizer.workshopsPage.noOrgVenues', { slug })}
               </p>
@@ -1765,10 +1792,17 @@ export default function WorkshopsAdminPage() {
               {t('organizer.workshopsPage.editFromRoster')}
             </RowActionButton>
           )}
+          {rosterError && !rosterLoading && (
+            <div className="mb-3">
+              <ReadFailed message={rosterError} onRetry={() => void openRoster(rosterSession)} />
+            </div>
+          )}
           {rosterLoading ? (
             <p className="text-muted text-sm">{t('organizer.workshopsPage.loading')}</p>
           ) : roster.length === 0 ? (
-            <p className="text-muted text-sm">{t('organizer.workshopsPage.noEnrollments')}</p>
+            !rosterError && (
+              <p className="text-muted text-sm">{t('organizer.workshopsPage.noEnrollments')}</p>
+            )
           ) : (
             <div className="flex flex-col gap-2">
               {roster.map((entry) => (
@@ -1888,8 +1922,9 @@ export default function WorkshopsAdminPage() {
               ))}
             </div>
           )}
-          {/* A cancelled session takes nobody (the server refuses it too). One box per session. */}
-          {!rosterCancelled && (
+          {/* A cancelled session takes nobody (the server refuses it too). One box per session.
+              Not over a roster that was not read: it would offer who is on it already. */}
+          {!rosterCancelled && !(rosterError && roster.length === 0) && (
             <RosterAddPerson
               key={`add-${rosterSession}`}
               apiUrl={apiUrl}

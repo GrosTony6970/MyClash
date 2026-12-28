@@ -141,6 +141,9 @@ export function OrganizerEventContextProvider({
   // the older one can land last: a mount read sent before the save would put the old menu profile
   // (or name, or logo) back. Only the newest read's answer is kept.
   const latestOrgRead = useRef(0);
+  // The club whose read has come. A re-read after a save that fails then says nothing of its Events:
+  // their list is on screen, and only a new read of it would take the words away.
+  const clubRead = useRef<string | null>(null);
   const refetchOrg = useCallback(
     async (signal?: AbortSignal): Promise<void> => {
       if (!slug) return;
@@ -155,21 +158,26 @@ export function OrganizerEventContextProvider({
         );
         if (read !== latestOrgRead.current) return;
         if (!res.ok) {
-          setEventsError(`${res.status} ${res.statusText || t('admin.common.requestFailed')}`);
+          if (clubRead.current !== slug)
+            setEventsError(`${res.status} ${res.statusText || t('admin.common.requestFailed')}`);
           return;
         }
         const raw = (await res.json()) as Record<string, unknown>;
         if (read !== latestOrgRead.current) return;
+        clubRead.current = slug;
         if (typeof raw['id'] === 'string') setOrgId(raw['id']);
         if (typeof raw['name'] === 'string') setOrgName(raw['name']);
         const logo = raw['logo_url'] ?? raw['logoUrl'];
         if (typeof logo === 'string') setOrgLogoUrl(logo);
         else setOrgLogoUrl(null);
         setMenuProfile(asOrgMenuProfile(raw['menu_profile']));
-      } catch {
-        // Swallow — caller is a fire-and-forget invalidation; the next render
-        // already shows whatever stale value we have, which is no worse than
-        // before this call.
+      } catch (err) {
+        if (err instanceof Error && err.name === 'AbortError') return;
+        if (read !== latestOrgRead.current) return;
+        // The name and logo on screen stay. Without the organisation the Event list is never
+        // asked for, so its picker must not say "no events".
+        if (clubRead.current !== slug)
+          setEventsError(err instanceof Error ? err.message : t('admin.common.loadEventsFailed'));
       }
     },
     [slug, t],

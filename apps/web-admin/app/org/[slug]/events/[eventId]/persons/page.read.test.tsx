@@ -7,7 +7,8 @@ import PersonsPage from './page';
 /**
  * A roster the server failed to read said so only inside the Add window: the page looked
  * like an Event with nobody registered, and the reason showed when the organiser opened
- * Add, as if her new participant had been refused.
+ * Add, as if her new participant had been refused. The page then said it above "no participants":
+ * the failure stands in the place of the roster now, with Retry.
  */
 vi.mock('next/navigation', () => ({
   useParams: () => ({ slug: 'club', eventId: 'ev1' }),
@@ -44,7 +45,8 @@ afterEach(() => page.unmount());
 describe('a roster the server failed to read', () => {
   it('says so on the page, with no window opened', async () => {
     page = await openEventPage(<PersonsPage />, READS);
-    expect(alerts()).toContain('Could not load the roster.');
+    expect(alerts()).toEqual(['Could not load the roster.Retry']);
+    expect(document.body.textContent).not.toContain('No participants found');
   });
 
   it('leaves the Add window clean', async () => {

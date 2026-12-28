@@ -18,6 +18,7 @@ import type { BoutScorers } from '@myclash/types/public-team';
 import type { HeadToHead } from '@myclash/types/head-to-head';
 import { useMatchLiveChannel } from './use-match-live-channel';
 import { useMatchOrders } from './use-match-orders';
+import { useReadUntilCome, useUnreadFeed } from './use-unread-feed';
 import { OrdersReveal } from './orders-reveal';
 import { MatchWeaponsLines } from './match-weapons';
 import { MatchEventFeed } from './match-event-feed';
@@ -200,8 +201,9 @@ interface Props {
   /** "Who scored", as the server read it for a completed team bout (`WhoScored`); else null. */
   initialScorers: BoutScorers | null;
   initialSummary: MatchSummary;
-  initialExchanges: ExchangeRow[];
-  initialPenalties: MatchPenaltyRow[];
+  /** Null, here and for the cards: the server could not read them. */
+  initialExchanges: ExchangeRow[] | null;
+  initialPenalties: MatchPenaltyRow[] | null;
   initialProtests: MatchProtest[];
   /** A team bout's line-ups, read with the protests; `[]` on a Fighter's bout. */
   initialLineups: LineupRow[];
@@ -237,8 +239,9 @@ export function MatchLiveView({
   const { t } = useI18n();
   const [match, setMatch] = useState<MatchRow>(initialMatch);
   const [summary, setSummary] = useState<MatchSummary>(initialSummary);
-  const [exchanges, setExchanges] = useState<ExchangeRow[]>(initialExchanges);
-  const [penalties, setPenalties] = useState<MatchPenaltyRow[]>(initialPenalties);
+  const [exchanges, setExchanges] = useState<ExchangeRow[]>(initialExchanges ?? []);
+  const [penalties, setPenalties] = useState<MatchPenaltyRow[]>(initialPenalties ?? []);
+  const { unread, came } = useUnreadFeed({ hits: initialExchanges, cards: initialPenalties });
   const [protests, setProtests] = useState<MatchProtest[]>(initialProtests);
   const [lineups, setLineups] = useState<LineupRow[]>(initialLineups);
   const teamBout = !!(match.redTeamId || match.blueTeamId);
@@ -288,11 +291,12 @@ export function MatchLiveView({
       if (exRes.ok) setExchanges((await exRes.json()) as ExchangeRow[]);
       if (penaltyRes.ok) setPenalties((await penaltyRes.json()) as MatchPenaltyRow[]);
       if (protestRes.ok) setProtests(protestRes.data);
+      came(exRes.ok, penaltyRes.ok);
       return matchRes.ok && exRes.ok;
     } catch {
       return false; // network failure — stay with current state
     }
-  }, [matchId, apiUrl, teamBout, refreshLineups]);
+  }, [matchId, apiUrl, teamBout, refreshLineups, came]);
 
   /** Everything, summary included — the reconnect backfill, where a referee or
    *  config change made during the outage also has to land. Says what `refreshLive` says. */
@@ -312,6 +316,8 @@ export function MatchLiveView({
     ]);
     return read;
   }, [refreshLive, matchId, apiUrl]);
+
+  useReadUntilCome({ unread, off: isFinal }, refreshLive);
 
   const { freshness, landed } = useMatchLiveChannel({
     matchId,
@@ -371,6 +377,8 @@ export function MatchLiveView({
       <MatchEventFeed
         exchanges={exchanges}
         penalties={penalties}
+        unread={unread}
+        onRetry={() => void refreshLive()}
         protests={protests}
         match={match}
         summary={summary}

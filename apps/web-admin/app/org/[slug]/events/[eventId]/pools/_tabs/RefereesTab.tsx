@@ -29,6 +29,7 @@ import { DEFAULT_EVENT_TIMEZONE, type AppLocale } from '@myclash/time';
 import { useI18n } from '@myclash/next-i18n/client';
 import { apiRequest } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
+import { ReadFailed } from '@/components/ReadFailed';
 import { nameOrUnknown } from '@myclash/ui';
 import { PoolTimelineGrid, type TimelinePool } from './_components/PoolTimelineGrid';
 import { PoolSlotCard } from '../../referees/_components/PoolSlotCard';
@@ -71,6 +72,7 @@ export function RefereesTab({
     skillNameById,
     skillColorById,
     liceNameById,
+    reload,
     manualAssign,
     unassign,
   } = useAssignmentBoard(eventId, {
@@ -147,6 +149,7 @@ export function RefereesTab({
   if (loading && !board) {
     return <p className="text-sm text-muted">{t('organizer.poolsPage.refereesLoading')}</p>;
   }
+  if (!board && error) return <ReadFailed message={error} onRetry={() => void reload()} />;
   if (!board || tournamentPools.length === 0) {
     return (
       <div className="rounded-lg border-2 border-dashed border-border p-8 text-center">

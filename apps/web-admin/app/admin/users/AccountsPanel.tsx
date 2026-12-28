@@ -135,7 +135,7 @@ export function AccountsPanel({ tab }: { tab: UsersTab }) {
       {loading ? (
         <p className="text-sm text-muted">{t('admin.users.loading')}</p>
       ) : users.length === 0 ? (
-        <p className="text-sm text-muted">{t('admin.users.empty')}</p>
+        !error && <p className="text-sm text-muted">{t('admin.users.empty')}</p>
       ) : (
         <AccountsTable
           tab={tab}

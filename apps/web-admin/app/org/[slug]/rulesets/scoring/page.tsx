@@ -25,6 +25,7 @@ import { ScoringManageActions } from './_components/ScoringManageActions';
 import { toScoringDiscoverCards } from './_components/scoring-discover-cards';
 import { rulesetSourceBadge, rulesetSubmissionBadge } from './_components/manage-row-badges';
 import { getPublicApiUrl } from '@/lib/api-url';
+import { ReadFailed } from '@/components/ReadFailed';
 
 type RulesetsTab = 'manage' | 'discover';
 
@@ -75,8 +76,7 @@ export default function OrgScoringRulesetsPage() {
   const toast = useToast();
 
   const [orgId, setOrgId] = useState<string | null>(null);
-  const [rows, setRows] = useState<CustomRulesetRow[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [rows, setRows] = useState<CustomRulesetRow[] | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
@@ -119,7 +119,7 @@ export default function OrgScoringRulesetsPage() {
     return () => {
       cancelled = true;
     };
-  }, [params.slug, t]);
+  }, [params.slug, refreshKey, t]);
 
   useEffect(() => {
     if (!orgId) return;
@@ -127,20 +127,17 @@ export default function OrgScoringRulesetsPage() {
     const controller = new AbortController();
     void apiRequest<CustomRulesetRow[]>(apiUrl, `/api/v1/organizations/${orgId}/custom-rulesets`, {
       signal: controller.signal,
-    })
-      .then((r) => {
-        if (cancelled) return;
-        if (r.ok) {
-          setRows(r.data ?? []);
-          return;
-        }
-        // No message is the unmount, or the refresh that replaced this read.
-        const message = failureMessage(r, t, t('admin.rulesets.curatedLoadError'));
-        if (message) setError(message);
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
+    }).then((r) => {
+      if (cancelled) return;
+      if (r.ok) {
+        setRows(r.data ?? []);
+        setError(null);
+        return;
+      }
+      // No message is the unmount, or the refresh that replaced this read.
+      const message = failureMessage(r, t, t('admin.rulesets.curatedLoadError'));
+      if (message) setError(message);
+    });
     return () => {
       cancelled = true;
       controller.abort();
@@ -199,7 +196,7 @@ export default function OrgScoringRulesetsPage() {
 
   // Manage shows only the org's own rulesets; built-ins and other orgs' shared
   // rows live in the Discover catalog tab.
-  const manageRows = rows.filter((row) => row.owner_organization_id === orgId);
+  const manageRows = (rows ?? []).filter((row) => row.owner_organization_id === orgId);
 
   return (
     <main className="mx-auto max-w-[110rem] px-6 py-8 lg:px-8">
@@ -224,8 +221,8 @@ export default function OrgScoringRulesetsPage() {
       />
 
       {error && (
-        <div className="mb-4 rounded-md border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger">
-          {error}
+        <div className="mb-4">
+          <ReadFailed message={error} onRetry={refresh} />
         </div>
       )}
 
@@ -258,8 +255,8 @@ export default function OrgScoringRulesetsPage() {
             </div>
           </div>
 
-          {loading ? (
-            <p className="text-sm text-muted">{t('admin.rulesets.loading')}</p>
+          {rows === null ? (
+            !error && <p className="text-sm text-muted">{t('admin.rulesets.loading')}</p>
           ) : manageRows.length === 0 ? (
             <p className="text-sm text-muted">{t('admin.rulesets.discover.manageEmpty')}</p>
           ) : (

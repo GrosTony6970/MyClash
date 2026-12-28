@@ -109,6 +109,7 @@ export const scoring = {
     everyoneArrived: 'Everyone has arrived.',
     notScheduled: 'Not scheduled yet',
     actionError: 'That did not save. Try again.',
+    loadError: 'The list of people could not be loaded.',
   },
   drill: {
     start: 'Practice going offline',
@@ -364,6 +365,7 @@ export const scoring = {
     nextMatchLabel: 'NEXT',
     previousMatchLabel: 'PREVIOUS',
     noNextMatch: 'No next match',
+    listFailed: 'The matches of this lice could not be loaded.',
     listUnreachable:
       'No connection. The matches of this lice are not loaded yet. They load when the network is back.',
     // The server cannot be reached and the tablet holds the list of an earlier read.
@@ -396,6 +398,7 @@ export const scoring = {
     contextLoading: 'Loading...',
     contextLoadError: 'Could not load. Tap to retry.',
     eventsHeader: 'Exchange history',
+    historyUnread: 'The history of this match could not be loaded.',
     exchangesCount: 'Exchanges: {count}',
     // A row the referee scored that is still queued on the tablet. Kept short:
     // it sits inline on a 380px column beside the fighter name and the delta.
@@ -423,6 +426,7 @@ export const scoring = {
     penaltiesHeader: 'Penalties',
     penaltySearch: 'Search penalties',
     penaltiesNone: 'No penalty entries configured.',
+    penaltiesUnread: 'The penalty list could not be loaded.',
     penaltiesNoMatch: 'No penalty matches "{query}".',
     directCardSection: 'Direct card',
     directCardReason: 'Reason for direct card',

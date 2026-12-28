@@ -4,6 +4,7 @@ import { useI18n } from '@myclash/next-i18n/client';
 import { useEffect, useState } from 'react';
 import { useToast } from '@myclash/ui';
 import { useOrganizerSelectedEvent } from '@/components/organizer-event-context';
+import { ReadFailed } from '@/components/ReadFailed';
 import { type EntrantKind } from '../../../_shared/entrant-kind';
 import { TournamentFields, type TournamentFieldsValue } from '../../../_shared/TournamentFields';
 import { TournamentLogoField } from '../../../_shared/TournamentLogoField';
@@ -36,6 +37,8 @@ export function TournamentTab({
   const toast = useToast();
   const { refetchEvents } = useOrganizerSelectedEvent();
   const [data, setData] = useState<TournamentFieldsValue | null>(null);
+  const [readError, setReadError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   // The logo as read: it saves at once (`TournamentLogoField`), never through this tab's Save.
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
   // Registrations plus teams, as read: above zero the kind is fixed (`entrant_kind_is_settled`).
@@ -49,7 +52,11 @@ export function TournamentTab({
     let live = true;
     void apiRequest<Record<string, unknown>>(apiUrl, `/api/v1/tournaments/${tournamentId}`).then(
       (r) => {
-        if (!live || !r.ok) return;
+        if (!live) return;
+        setReadError(
+          r.ok ? null : failureMessage(r, t, t('organizer.tournaments.wizard.draftReadFailed')),
+        );
+        if (!r.ok) return;
         const { form, entrantCount: entrants } = tournamentFormOf(r.data);
         setData(form);
         setLogoUrl((r.data['logo_url'] as string | null) ?? null);
@@ -61,7 +68,7 @@ export function TournamentTab({
     return () => {
       live = false;
     };
-  }, [tournamentId, markSaved]);
+  }, [tournamentId, markSaved, attempt, t]);
 
   async function save() {
     if (!data) return;
@@ -99,6 +106,9 @@ export function TournamentTab({
     }
   }
 
+  if (!data && readError) {
+    return <ReadFailed message={readError} onRetry={() => setAttempt((n) => n + 1)} />;
+  }
   if (!data) return <p className="text-sm text-muted">{t('common.loading')}</p>;
 
   return (

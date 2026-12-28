@@ -4,6 +4,7 @@ import { fetchRenewingLogin } from '@myclash/api-client';
 import { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { getPublicApiUrl } from '@/lib/api-url';
+import { ReadFailed } from '@/components/me/ReadFailed';
 import { useI18n } from '@myclash/next-i18n/client';
 
 const RATINGS = [1, 2, 3, 4, 5] as const;
@@ -20,9 +21,14 @@ const RATINGS = [1, 2, 3, 4, 5] as const;
  * The respondent's ROLE is never sent from here — the server derives it from
  * the roster, so nobody can file as a referee to weight their opinion.
  */
-/** Resolve the slug in the URL to the id the feedback endpoint takes. */
-function useEventId(eventSlug: string): string | null {
+/**
+ * Resolve the slug in the URL to the id the feedback endpoint takes. `unread`: it could not be read,
+ * so nothing can be sent, and the page says it.
+ */
+function useEventId(eventSlug: string) {
   const [eventId, setEventId] = useState<string | null>(null);
+  const [unread, setUnread] = useState(false);
+  const [asked, setAsked] = useState(0);
 
   const loadEvent = useCallback(
     async (signal: AbortSignal) => {
@@ -32,11 +38,11 @@ function useEventId(eventSlug: string): string | null {
           `/api/v1/events/${encodeURIComponent(eventSlug)}`,
           { credentials: 'include', signal },
         );
-        if (!res.ok) return;
-        const body = (await res.json()) as { id?: string };
+        const body = res.ok ? ((await res.json()) as { id?: string }) : {};
         if (body.id) setEventId(body.id);
+        setUnread(!body.id);
       } catch {
-        // Leave it null — the form stays disabled rather than posting nowhere.
+        if (!signal.aborted) setUnread(true);
       }
     },
     [eventSlug],
@@ -50,9 +56,9 @@ function useEventId(eventSlug: string): string | null {
     return () => {
       controller.abort();
     };
-  }, [loadEvent]);
+  }, [loadEvent, asked]);
 
-  return eventId;
+  return { eventId, unread, retry: () => setAsked((n) => n + 1) };
 }
 
 function RatingPicker({
@@ -201,7 +207,7 @@ function Thanks({ title, body }: { title: string; body: string }) {
 export default function EventFeedbackPage() {
   const { t } = useI18n();
   const params = useParams<{ eventSlug: string }>();
-  const eventId = useEventId(params.eventSlug);
+  const { eventId, unread, retry } = useEventId(params.eventSlug);
 
   const [rating, setRating] = useState<number | null>(null);
   const [comment, setComment] = useState('');
@@ -243,6 +249,11 @@ export default function EventFeedbackPage() {
       />
 
       {error && <p className="mt-4 text-sm text-danger">{error}</p>}
+      {unread && (
+        <div className="mt-4">
+          <ReadFailed title={t('publicApp.eventFeedback.eventUnread')} onRetry={retry} />
+        </div>
+      )}
 
       <button
         type="button"

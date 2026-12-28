@@ -6,10 +6,10 @@ import { StaffAccountCard } from './StaffAccountCard';
 import { STAFF_TAB_EMPTY_KEYS, type Lice, type StaffAccount } from './types';
 
 interface Props {
-  /** Already filtered to the active tab by the page. */
-  accounts: StaffAccount[];
+  /** Already filtered to the active tab by the page; null when not read, which the page says. */
+  accounts: StaffAccount[] | null;
   role: StaffRole;
-  lices: Lice[];
+  lices: Lice[] | null;
   loading: boolean;
   publicAppUrl: string;
   staffUrl: string;
@@ -33,6 +33,8 @@ export function StaffAccountList({ accounts, role, loading, ...card }: Props) {
   const { t } = useI18n();
 
   if (loading) return <p className="mt-8 text-sm text-muted">{t('organizer.staff.loading')}</p>;
+
+  if (!accounts) return null;
 
   if (accounts.length === 0) {
     return (

@@ -72,7 +72,8 @@ export function useAdminUsers(scope: UsersTab, page: number, perPage: number, se
       // No message is the unmount, or the search that replaced this read. The
       // 429 sentence used to be picked here; `failureMessage` owns it now.
       const message = failureMessage(r, t, t('admin.users.loadError'));
-      if (message) setState({ ...EMPTY, loading: false, error: message });
+      // The accounts already on screen stay under it.
+      if (message) setState((last) => ({ ...last, loading: false, error: message }));
     });
 
     return () => {

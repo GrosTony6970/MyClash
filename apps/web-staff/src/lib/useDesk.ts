@@ -69,7 +69,7 @@ const undoScan = (personId: string): Promise<void> =>
 export function useDesk() {
   const reads = useDeskReads();
   const writes = useDeskWrites(reads.reload);
-  return { ...reads, ...writes, error: reads.error ?? writes.error };
+  return { ...reads, ...writes, readError: reads.error, error: writes.error };
 }
 
 /**
@@ -86,9 +86,9 @@ export function useDesk() {
  */
 function useDeskReads() {
   const [query, setQuery] = useState('');
-  const [roster, setRoster] = useState<RosterEntry[]>([]);
+  // Null until a read has come: an empty list would say "everyone has arrived".
+  const [roster, setRoster] = useState<RosterEntry[] | null>(null);
   const [truncated, setTruncated] = useState(false);
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<ApiFailure | null>(null);
 
   useEffect(() => {
@@ -101,9 +101,6 @@ function useDeskReads() {
       })
       .catch((err: unknown) => {
         if (!cancelled) setError(failureFromError(err));
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
       });
     return () => {
       cancelled = true;
@@ -114,9 +111,16 @@ function useDeskReads() {
     const page = await fetchRoster();
     setRoster(page.entries);
     setTruncated(page.truncated);
+    setError(null);
   }, []);
 
-  return { query, setQuery, roster, truncated, loading, error, reload };
+  /** The same read for a caller that waits for nothing: a failure is said, and the list stays. */
+  const readAgain = useCallback((): void => {
+    setError(null);
+    reload().catch((err: unknown) => setError(failureFromError(err)));
+  }, [reload]);
+
+  return { query, setQuery, roster, truncated, error, reload, readAgain };
 }
 
 /**

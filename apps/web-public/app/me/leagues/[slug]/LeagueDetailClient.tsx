@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { EmptyState } from '@myclash/ui';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { useI18n } from '@myclash/next-i18n/client';
+import { ReadFailed } from '@/components/me/ReadFailed';
 import { formatGroup, rankMedal } from '../helpers';
 
 interface MyLeagueGroup {
@@ -50,7 +51,10 @@ export default function LeagueDetailClient() {
   const [fighterId, setFighterId] = useState<string | null>(null);
   const [league, setLeague] = useState<MyLeague | null>(null);
   const [group, setGroup] = useState<string | null>(null);
-  const [rows, setRows] = useState<StandingRow[]>([]);
+  // Each with the category it was read for: the rows of one never stand under another.
+  const [standings, setStandings] = useState<{ group: string; rows: StandingRow[] } | null>(null);
+  const [unreadGroup, setUnreadGroup] = useState<string | null>(null);
+  const [asked, setAsked] = useState(0);
   const [status, setStatus] = useState<Status>('loading');
 
   // Step 1 — the user's membership in this league (gives leagueId + fighterId).
@@ -90,16 +94,19 @@ export default function LeagueDetailClient() {
       { credentials: 'include', signal: controller.signal },
     )
       .then(async (res) => {
-        if (res.ok) {
-          const data = (await res.json()) as { rows?: StandingRow[] };
-          setRows(data.rows ?? []);
-        }
+        if (!res.ok) throw new Error('standings');
+        const data = (await res.json()) as { rows?: StandingRow[] };
+        setStandings({ group, rows: data.rows ?? [] });
+        setUnreadGroup(null);
       })
       .catch((err: unknown) => {
         if (err instanceof DOMException && err.name === 'AbortError') return;
+        setUnreadGroup(group);
       });
     return () => controller.abort();
-  }, [apiUrl, league, group]);
+  }, [apiUrl, league, group, asked]);
+
+  const rows = standings?.group === group ? standings.rows : null;
 
   return (
     <main className="px-4 py-6 sm:px-6 lg:px-8">
@@ -157,7 +164,22 @@ export default function LeagueDetailClient() {
               </div>
             )}
 
-            <div className="overflow-hidden rounded-lg border border-border bg-surface">
+            {group && !rows && unreadGroup !== group && (
+              <p className="text-sm text-muted">{t('common.loading')}</p>
+            )}
+            {group && !rows && unreadGroup === group && (
+              <ReadFailed
+                title={t('publicApp.me.leagues.standingsError')}
+                onRetry={() => {
+                  setUnreadGroup(null);
+                  setAsked((n) => n + 1);
+                }}
+              />
+            )}
+            <div
+              hidden={Boolean(group) && !rows}
+              className="overflow-hidden rounded-lg border border-border bg-surface"
+            >
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-border text-left text-[11px] uppercase tracking-wide text-muted">
@@ -179,7 +201,7 @@ export default function LeagueDetailClient() {
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.map((row) => {
+                  {rows?.map((row) => {
                     const isMe = fighterId != null && row.fighter_id === fighterId;
                     const club = row.global_persons?.clubs?.name ?? null;
                     return (

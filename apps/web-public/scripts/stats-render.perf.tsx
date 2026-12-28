@@ -1,5 +1,5 @@
 import React from 'react';
-import { renderToString } from 'react-dom/server';
+import { prerenderToNodeStream } from 'react-dom/static';
 
 const RENDER_BUDGET_MS = 1_000;
 const FIGHTER_COUNT = 100;
@@ -108,7 +108,10 @@ async function main(): Promise<void> {
   const element = await StatsPage({
     params: Promise.resolve({ eventSlug: 'perf-event', tournamentSlug: 'perf-tournament' }),
   });
-  const html = renderToString(element);
+  // Waits for a part of the page that is itself asynchronous, as the server does.
+  const { prelude } = await prerenderToNodeStream(element);
+  let html = '';
+  for await (const chunk of prelude) html += String(chunk);
   const elapsed = performance.now() - start;
 
   if (!html.includes('Fighter0') || !html.includes('Fighter99')) {

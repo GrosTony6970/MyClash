@@ -40,6 +40,7 @@ import type { SyncEngine } from '../offline/sync';
 import { AskFirstDialog } from './AskFirstDialog';
 import { OnPisteLine } from './OnPisteLine';
 import { ProtestControl } from './ProtestControl';
+import { ReadFailed } from './ReadFailed';
 
 interface ScoringColumnProps {
   side: ExchangeSide;
@@ -378,7 +379,8 @@ export function ScoringColumn({
                   count === 0 ? CARD_CHIP_COLOR[card] : 'bg-white/70'
                 }`}
               />
-              {count}
+              {/* The server's cards were not read: what the tablet holds is the least there is. */}
+              {!scoring.cardsUnread ? count : count === 0 ? '–' : `${count}+`}
             </span>
           );
         })}
@@ -550,7 +552,13 @@ export function ScoringColumn({
           />
 
           <div className="max-h-[220px] space-y-1.5 overflow-y-auto pr-1">
-            {entries.length === 0 && (
+            {scoring.catalogue === 'missing' && (
+              <ReadFailed
+                message={t('scoring.lice.penaltiesUnread')}
+                onRetry={scoring.readEventsAgain}
+              />
+            )}
+            {scoring.catalogue === 'read' && entries.length === 0 && (
               <p className="text-center text-xs text-muted py-3">
                 {t('scoring.lice.penaltiesNone')}
               </p>

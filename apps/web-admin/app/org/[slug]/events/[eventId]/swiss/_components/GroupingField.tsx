@@ -19,6 +19,7 @@
 import { useI18n } from '@myclash/next-i18n/client';
 import { useMemo, useState } from 'react';
 import { bandsOf, type SwissPlayer } from '@myclash/rules/scheduling';
+import { ReadFailed } from '@/components/ReadFailed';
 import type { SwissGrouping } from '../useSwissAdmin';
 
 export interface BandPreviewPlayer {
@@ -30,6 +31,8 @@ export interface BandPreviewPlayer {
 export function GroupingField({
   grouping,
   players,
+  unread = null,
+  onRetry = () => {},
   disabled,
   disabledReason,
   onChange,
@@ -37,6 +40,9 @@ export function GroupingField({
   grouping: SwissGrouping;
   /** The current standings, for the live preview. Empty before round 1. */
   players: BandPreviewPlayer[];
+  /** Why the standings could not be read, in the preview's place; null when they were. */
+  unread?: string | null;
+  onRetry?: () => void;
   disabled: boolean;
   disabledReason: string | null;
   onChange: (next: SwissGrouping) => void;
@@ -106,7 +112,11 @@ export function GroupingField({
             onChange={(next) => onChange({ kind: 'scoreBands', boundaries: next })}
           />
           <p className="text-xs text-muted">{t('organizer.swiss.configure.boundariesHint')}</p>
-          <BandPreview bands={bands} players={players} />
+          {unread ? (
+            <ReadFailed message={unread} onRetry={onRetry} />
+          ) : (
+            <BandPreview bands={bands} players={players} />
+          )}
         </div>
       )}
 

@@ -94,7 +94,7 @@ describe('the people search page', () => {
   it('looks people up under the Event id', () => {
     const source = read('page.tsx');
     expect(source).toContain("fetchEventInfo(eventSlug, apiUrl, { credentials: 'include' })");
-    expect(source).toContain('`${apiUrl}/api/v1/events/${eventId}/persons/lookup?q=');
+    expect(source).toContain('`/api/v1/events/${eventId}/persons/lookup?q=');
     expect(source).not.toMatch(/api\/v1\/events\/\$\{eventSlug\}/);
   });
 });

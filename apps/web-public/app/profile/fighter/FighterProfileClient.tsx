@@ -13,7 +13,15 @@ import {
 } from 'react';
 import { fetchRenewingLogin } from '@myclash/api-client';
 import { getDateFormat } from '@myclash/types';
-import { Avatar, Button, Card, ClubCombobox, type ClubOption, type ClubValue } from '@myclash/ui';
+import {
+  Avatar,
+  Button,
+  Card,
+  ClubCombobox,
+  type ClubComboboxProps,
+  type ClubOption,
+  type ClubValue,
+} from '@myclash/ui';
 import { useI18n } from '@myclash/next-i18n/client';
 import { AvatarCropper } from './AvatarCropper';
 import { CountryField } from './CountryField';
@@ -318,12 +326,19 @@ export function FighterProfileClient({
   >([]);
 
   // Async fuzzy club search powering every ClubCombobox (main + secondary +
-  // previous). The combobox stays API-agnostic; the URL lives here.
+  // previous). The combobox stays API-agnostic; the URL lives here. A search that failed is said, and
+  // offers no "Create": the club may well exist. The newest search asked decides (`clubAsk`).
+  const [clubSearchFailed, setClubSearchFailed] = useState(false);
+  const clubAsk = useRef(0);
   const searchClubs = useCallback(
     async (query: string): Promise<ClubOption[]> => {
       const path = `/api/v1/clubs?q=${encodeURIComponent(query)}&searchAbv=true`;
-      const res = await fetchRenewingLogin(apiUrl, path, { credentials: 'include' });
-      if (!res.ok) return [];
+      const ask = ++clubAsk.current;
+      const res = await fetchRenewingLogin(apiUrl, path, { credentials: 'include' }).catch(
+        () => null,
+      );
+      if (ask === clubAsk.current) setClubSearchFailed(!res?.ok);
+      if (!res?.ok) return [];
       const data = (await res.json()) as
         | Array<{ id: string; name: string; city?: string | null; abbreviation?: string | null }>
         | {
@@ -346,6 +361,13 @@ export function FighterProfileClient({
     },
     [apiUrl],
   );
+  const clubSearch = {
+    searchClubs,
+    allowCreate: !clubSearchFailed,
+    noMatchLabel: clubSearchFailed
+      ? t('publicApp.fighterProfile.clubSearchFailed')
+      : t('publicApp.fighterProfile.clubNoMatch'),
+  };
 
   const loadClaimable = useCallback(async () => {
     try {
@@ -868,10 +890,9 @@ export function FighterProfileClient({
             <ClubCombobox
               value={form.mainClub}
               onChange={(value) => setForm((current) => ({ ...current, mainClub: value }))}
-              searchClubs={searchClubs}
+              {...clubSearch}
               placeholder={t('publicApp.fighterProfile.clubSearchPlaceholder')}
               createLabel={(q) => t('publicApp.fighterProfile.clubCreate', { name: q })}
-              noMatchLabel={t('publicApp.fighterProfile.clubNoMatch')}
               clearLabel={t('publicApp.fighterProfile.clubClear')}
               aria-label={t('publicApp.fighterProfile.mainClub')}
             />
@@ -883,7 +904,7 @@ export function FighterProfileClient({
             <ClubMultiField
               values={form.secondaryClubs}
               onChange={(values) => setForm((current) => ({ ...current, secondaryClubs: values }))}
-              searchClubs={searchClubs}
+              search={clubSearch}
               t={t}
             />
           </ClubField>
@@ -894,7 +915,7 @@ export function FighterProfileClient({
             <ClubMultiField
               values={form.previousClubs}
               onChange={(values) => setForm((current) => ({ ...current, previousClubs: values }))}
-              searchClubs={searchClubs}
+              search={clubSearch}
               t={t}
             />
           </ClubField>
@@ -1223,19 +1244,18 @@ function ClubField({
 function ClubMultiField({
   values,
   onChange,
-  searchClubs,
+  search,
   t,
 }: {
   values: ClubValue[];
   onChange: (values: ClubValue[]) => void;
-  searchClubs: (query: string) => Promise<ClubOption[]>;
+  search: Pick<ClubComboboxProps, 'searchClubs' | 'allowCreate' | 'noMatchLabel'>;
   t: (key: string, values?: Record<string, string | number>) => string;
 }) {
   const comboProps = {
-    searchClubs,
+    ...search,
     placeholder: t('publicApp.fighterProfile.clubSearchPlaceholder'),
     createLabel: (q: string) => t('publicApp.fighterProfile.clubCreate', { name: q }),
-    noMatchLabel: t('publicApp.fighterProfile.clubNoMatch'),
     clearLabel: t('publicApp.fighterProfile.clubClear'),
   };
   return (

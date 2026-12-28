@@ -24,6 +24,7 @@ import {
 import { useI18n } from '@myclash/next-i18n/client';
 import { apiRequest, failureMessage } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
+import { ReadFailed } from '@/components/ReadFailed';
 
 interface OrgMember {
   userId: string;
@@ -53,6 +54,8 @@ export default function OrgMembersPage() {
   const [orgId, setOrgId] = useState<string | null>(null);
   const [members, setMembers] = useState<OrgMember[] | null>(null);
   const [membersForbidden, setMembersForbidden] = useState(false);
+  const [membersError, setMembersError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [loading, setLoading] = useState(true);
 
   const [newEmail, setNewEmail] = useState('');
@@ -69,16 +72,18 @@ export default function OrgMembersPage() {
         return;
       }
       if (r.ok) setMembers(r.data);
+      setMembersError(
+        r.ok ? null : failureMessage(r, t, t('organizer.orgSettings.membersLoadFailed')),
+      );
     },
-    [apiUrl],
+    [apiUrl, t],
   );
 
   useEffect(() => {
     let cancelled = false;
     void (async () => {
       try {
-        // A refused resolve leaves `orgId` null, and the render below already
-        // says the organisation could not be loaded. Silent here, as before.
+        // A refused resolve leaves `orgId` null, and the render below says so.
         const r = await apiRequest<{ id: string }>(
           apiUrl,
           `/api/v1/organizations/slug/${encodeURIComponent(slug)}`,
@@ -93,7 +98,7 @@ export default function OrgMembersPage() {
     return () => {
       cancelled = true;
     };
-  }, [apiUrl, slug, refreshMembers]);
+  }, [apiUrl, slug, refreshMembers, attempt]);
 
   async function addMember(e: React.FormEvent) {
     e.preventDefault();
@@ -145,7 +150,14 @@ export default function OrgMembersPage() {
     return <p className="p-6 text-sm text-muted">{t('common.loading')}</p>;
   }
   if (!orgId) {
-    return <p className="p-6 text-sm text-danger">{t('organizer.orgSettings.loadFailed')}</p>;
+    return (
+      <div className="p-6">
+        <ReadFailed
+          message={t('organizer.orgSettings.loadFailed')}
+          onRetry={() => setAttempt((n) => n + 1)}
+        />
+      </div>
+    );
   }
 
   return (
@@ -162,45 +174,50 @@ export default function OrgMembersPage() {
           <p className="text-sm text-muted">{t('organizer.orgSettings.membersForbidden')}</p>
         ) : (
           <>
-            <DataTable>
-              <DataTableHead>
-                <DataTableCell as="th" scope="col">
-                  {t('organizer.orgSettings.colMember')}
-                </DataTableCell>
-                <DataTableCell as="th" scope="col">
-                  {t('organizer.orgSettings.colRole')}
-                </DataTableCell>
-                <DataTableCell as="th" scope="col" className="text-right">
-                  {t('organizer.orgSettings.colActions')}
-                </DataTableCell>
-              </DataTableHead>
-              <tbody>
-                {(members ?? []).map((m) => (
-                  <DataTableRow key={m.userId}>
-                    <DataTableCell>
-                      <p className="font-medium text-foreground">
-                        {m.name ?? m.email ?? t('organizer.orgSettings.unknownUser')}
-                      </p>
-                      {m.name && m.email && <p className="text-xs text-muted">{m.email}</p>}
-                    </DataTableCell>
-                    <DataTableCell className="text-foreground">
-                      {statusLabel('orgRole', m.role, t)}
-                    </DataTableCell>
-                    <DataTableCell className="text-right">
-                      {m.role !== 'owner' && (
-                        <button
-                          type="button"
-                          onClick={() => void removeMember(m)}
-                          className="text-xs font-semibold text-danger underline hover:no-underline"
-                        >
-                          {t('organizer.orgSettings.remove')}
-                        </button>
-                      )}
-                    </DataTableCell>
-                  </DataTableRow>
-                ))}
-              </tbody>
-            </DataTable>
+            {membersError && (
+              <ReadFailed message={membersError} onRetry={() => void refreshMembers(orgId)} />
+            )}
+            {members && (
+              <DataTable>
+                <DataTableHead>
+                  <DataTableCell as="th" scope="col">
+                    {t('organizer.orgSettings.colMember')}
+                  </DataTableCell>
+                  <DataTableCell as="th" scope="col">
+                    {t('organizer.orgSettings.colRole')}
+                  </DataTableCell>
+                  <DataTableCell as="th" scope="col" className="text-right">
+                    {t('organizer.orgSettings.colActions')}
+                  </DataTableCell>
+                </DataTableHead>
+                <tbody>
+                  {members.map((m) => (
+                    <DataTableRow key={m.userId}>
+                      <DataTableCell>
+                        <p className="font-medium text-foreground">
+                          {m.name ?? m.email ?? t('organizer.orgSettings.unknownUser')}
+                        </p>
+                        {m.name && m.email && <p className="text-xs text-muted">{m.email}</p>}
+                      </DataTableCell>
+                      <DataTableCell className="text-foreground">
+                        {statusLabel('orgRole', m.role, t)}
+                      </DataTableCell>
+                      <DataTableCell className="text-right">
+                        {m.role !== 'owner' && (
+                          <button
+                            type="button"
+                            onClick={() => void removeMember(m)}
+                            className="text-xs font-semibold text-danger underline hover:no-underline"
+                          >
+                            {t('organizer.orgSettings.remove')}
+                          </button>
+                        )}
+                      </DataTableCell>
+                    </DataTableRow>
+                  ))}
+                </tbody>
+              </DataTable>
+            )}
 
             <form
               onSubmit={(e) => void addMember(e)}

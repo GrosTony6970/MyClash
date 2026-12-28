@@ -89,6 +89,8 @@ const noCardDrag = (e: MouseEvent) => e.preventDefault();
 interface Props {
   workshops: BoardWorkshop[];
   venues: BoardVenue[];
+  /** The venues are not read: the board says nothing of them, for the page does. */
+  venuesUnread?: boolean;
   days: string[];
   /** Event IANA timezone — the board axis + placement are resolved in it. */
   timezone: string;
@@ -139,6 +141,7 @@ function openingDay(days: readonly string[], timezone: string): string {
 export function WorkshopScheduleBoard({
   workshops,
   venues,
+  venuesUnread = false,
   days,
   timezone,
   breaks = [],
@@ -675,7 +678,9 @@ export function WorkshopScheduleBoard({
         {/* Grid (RIGHT) */}
         <div ref={gridScrollRef} className="flex-1 overflow-x-auto">
           {columns.length === 0 ? (
-            <p className="text-sm text-warning">{t('organizer.workshopsPage.board.noVenues')}</p>
+            !venuesUnread && (
+              <p className="text-sm text-warning">{t('organizer.workshopsPage.board.noVenues')}</p>
+            )
           ) : (
             <div className="inline-flex flex-col">
               {/* Venue band row */}

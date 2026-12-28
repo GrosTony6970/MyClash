@@ -11,6 +11,7 @@ import { getPublicApiUrl } from '@/lib/api-url';
 import { useEventStatus } from '../_hooks/useEventStatus';
 import { applyFailureMessage, rejectFailureMessage } from '@/lib/discard-refusal';
 import { BackLink } from '@/components/BackLink';
+import { ReadFailed } from '@/components/ReadFailed';
 import type { AssistantDraft, DraftType } from '@/components/ai/assistant-draft';
 import { DecisionLines } from './DecisionLines';
 import { DraftPanel } from './DraftPanel';
@@ -57,7 +58,10 @@ export default function EventAIAssistantPage() {
   const [orgId, setOrgId] = useState<string | null>(null);
   const [aiReady, setAiReady] = useState<boolean | null>(null);
   const [tournaments, setTournaments] = useState<Tournament[]>([]);
-  const [drafts, setDrafts] = useState<AssistantDraft[]>([]);
+  const [drafts, setDrafts] = useState<AssistantDraft[] | null>(null);
+  const [draftsError, setDraftsError] = useState<string | null>(null);
+  const [readError, setReadError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [draftType, setDraftType] = useState<DraftType>(initialType);
   const [tournamentId, setTournamentId] = useState(search.get('tournamentId') ?? '');
   const [prompt, setPrompt] = useState('');
@@ -84,24 +88,23 @@ export default function EventAIAssistantPage() {
         signal: controller.signal,
       }),
     ]).then(async ([orgRes, tournamentRes, draftsRes]) => {
-      // `aiReady` gates the whole form, so a refused read still reads as NOT
-      // ready — unchanged.
-      if (orgRes.ok) {
-        setOrgId(orgRes.data.id);
-        const ai = await apiRequest<unknown>(
-          apiUrl,
-          `/api/v1/organizations/${orgRes.data.id}/ai-settings`,
-          { signal: controller.signal },
-        );
-        setAiReady(ai.ok && ai.data !== null);
-      } else {
-        setAiReady(false);
-      }
+      const lost = (r: ApiResult<unknown>) =>
+        r.ok ? null : failureMessage(r, t, t('organizer.aiAssistant.loadError'));
       if (tournamentRes.ok) setTournaments(tournamentRes.data);
       if (draftsRes.ok) setDrafts(draftsRes.data);
+      setDraftsError(lost(draftsRes));
+      if (orgRes.ok) setOrgId(orgRes.data.id);
+      const ai = orgRes.ok
+        ? await apiRequest<unknown>(apiUrl, `/api/v1/organizations/${orgRes.data.id}/ai-settings`, {
+            signal: controller.signal,
+          })
+        : orgRes;
+      if (ai.ok) setAiReady(ai.data !== null);
+      setReadError(lost(ai) ?? lost(tournamentRes));
     });
     return () => controller.abort();
-  }, [apiUrl, eventId, slug]);
+  }, [apiUrl, eventId, slug, t, attempt]);
+  const readAgain = () => setAttempt((n) => n + 1);
 
   const draftTypeOptions = useMemo(
     () =>
@@ -113,11 +116,10 @@ export default function EventAIAssistantPage() {
   );
 
   async function refreshDrafts() {
-    const r = await apiRequest<AssistantDraft[]>(
-      apiUrl,
-      `/api/v1/events/${eventId}/ai-assistant/drafts`,
-    );
-    if (r.ok) setDrafts(r.data);
+    const r = await apiRequest<AssistantDraft[]>(apiUrl, draftsPath);
+    if (!r.ok) return;
+    setDrafts(r.data);
+    setDraftsError(null);
   }
 
   /**
@@ -274,6 +276,7 @@ export default function EventAIAssistantPage() {
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
         <section className="space-y-4 rounded-lg border border-border bg-surface p-5">
+          {readError && <ReadFailed message={readError} onRetry={readAgain} />}
           <div className="grid gap-3 sm:grid-cols-2">
             <label
               className="text-sm font-medium text-foreground-secondary"
@@ -336,7 +339,7 @@ export default function EventAIAssistantPage() {
             <button
               type="button"
               onClick={() => void createDraft()}
-              disabled={busy || aiReady === false || prompt.trim().length < 4 || isReadOnly}
+              disabled={busy || !aiReady || !!readError || prompt.trim().length < 4 || isReadOnly}
               title={isReadOnly ? t('organizer.deletionRequest.archivedReadOnly') : undefined}
               className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-foreground hover:bg-accent-hover disabled:opacity-50"
             >
@@ -368,10 +371,11 @@ export default function EventAIAssistantPage() {
             {t('organizer.aiAssistant.history')}
           </h2>
           <div className="mt-4 space-y-2">
-            {drafts.length === 0 && (
+            {draftsError && <ReadFailed message={draftsError} onRetry={readAgain} />}
+            {drafts?.length === 0 && !draftsError && (
               <p className="text-sm text-muted">{t('organizer.aiAssistant.emptyHistory')}</p>
             )}
-            {drafts.map((draft) => (
+            {drafts?.map((draft) => (
               <button
                 key={draft.id}
                 type="button"

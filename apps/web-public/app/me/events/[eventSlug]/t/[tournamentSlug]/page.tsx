@@ -18,6 +18,7 @@ import { sideKey } from '@myclash/types/side-key';
 import { refereeRowKey } from '@myclash/ui';
 import { useMyEvents } from '@/components/me/hooks';
 import { HubLoading, HubNotFound } from '@/components/me/EventHubChrome';
+import { ReadFailed } from '@/components/me/ReadFailed';
 import {
   bracketPhaseType,
   derivePodium,
@@ -50,7 +51,9 @@ export default function PersonalTournamentPage() {
   const { t, locale } = useI18n();
   const { events, loading } = useMyEvents();
   const [data, setData] = useState<TournamentData | null>(null);
-  const [notFound, setNotFound] = useState(false);
+  // Only a 404 says there is no such Tournament; any other failure offers the read again.
+  const [failure, setFailure] = useState<'notFound' | 'unread' | null>(null);
+  const [asked, setAsked] = useState(0);
 
   const myEvent = events?.find((e) => e.event.slug === eventSlug) ?? null;
   const myEntry = myEvent?.tournaments.find((tr) => tr.slug === tournamentSlug) ?? null;
@@ -69,16 +72,27 @@ export default function PersonalTournamentPage() {
     )
       .then(async (res) => {
         if (res.ok) setData((await res.json()) as TournamentData);
-        else setNotFound(true);
+        else setFailure(res.status === 404 ? 'notFound' : 'unread');
       })
       .catch((err: unknown) => {
-        if (!(err instanceof DOMException && err.name === 'AbortError')) setNotFound(true);
+        if (!(err instanceof DOMException && err.name === 'AbortError')) setFailure('unread');
       });
     return () => controller.abort();
-  }, [eventSlug, tournamentSlug]);
+  }, [eventSlug, tournamentSlug, asked]);
 
-  if (loading || (!data && !notFound)) return <HubLoading />;
-  if (notFound || !data) return <HubNotFound />;
+  if (loading || (!data && !failure)) return <HubLoading />;
+  if (failure === 'unread') {
+    const readAgain = () => {
+      setFailure(null);
+      setAsked((n) => n + 1);
+    };
+    return (
+      <main id="main-content" className="mx-auto min-h-screen max-w-2xl px-4 py-6">
+        <ReadFailed title={t('publicApp.tournament.errors.loadFailedTitle')} onRetry={readAgain} />
+      </main>
+    );
+  }
+  if (failure || !data) return <HubNotFound />;
 
   const { tournament, pools, bracketSlots, bracketSize, seatedEntrantIds, bracketRounds } = data;
   // Every tab names the entrants by the Tournament's kind, never by guessing from the seats.

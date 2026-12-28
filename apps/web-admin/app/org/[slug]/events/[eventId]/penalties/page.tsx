@@ -18,7 +18,7 @@ import { nameOrUnknown, useConfirm, useToast } from '@myclash/ui';
 import { useI18n } from '@myclash/next-i18n/client';
 import { apiRequest, failureMessage } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
-import { PageAlert, errorOutcome } from '@/components/PageAlert';
+import { ReadFailed } from '@/components/ReadFailed';
 import { localeToBcp47 } from '@myclash/time';
 import { readPenaltyReviews, type PenaltyReview, type Tournament } from './penalty-reviews-read';
 import { reviewedAt } from './reviewed-at';
@@ -70,16 +70,21 @@ export default function PenaltyReviewsPage() {
   // Every read that failed, by name: an empty list must never stand for a list that
   // could not be read (O10). Each read replaces them, so a read that lands clears them.
   const [problems, setProblems] = useState<string[]>([]);
+  // Every Tournament's reviews were read: only then may the page say there is none.
+  const [whole, setWhole] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
     void readPenaltyReviews(apiUrl, eventId, t, controller.signal).then((read) => {
       if (!read) return;
+      setProblems(read.problems);
+      setWhole(read.whole);
+      setLoading(false);
+      // Not read: what was read before stays on screen.
+      if (!read.tournaments) return;
       setTournaments(read.tournaments);
       setPersonByRegistration(read.personByRegistration);
       setReviews(read.reviews);
-      setProblems(read.problems);
-      setLoading(false);
     });
     return () => controller.abort();
   }, [apiUrl, eventId, refreshKey, t]);
@@ -137,64 +142,63 @@ export default function PenaltyReviewsPage() {
         <p className="mt-1 text-sm text-muted">{t('organizer.penaltyReviews.subtitle')}</p>
       </header>
 
-      {problems.map((problem, index) => (
-        // By place: two Tournaments of one name can both fail.
-        <PageAlert key={index} outcome={errorOutcome(problem)} />
-      ))}
+      {problems.length > 0 && <ReadFailed message={problems.join(' ')} onRetry={refresh} />}
 
       {loading ? (
         <p className="text-sm text-muted">{t('common.loading')}</p>
       ) : (
         <>
-          <section className="rounded-lg border border-border bg-surface p-5">
-            <h2 className="font-display text-lg font-semibold text-foreground">
-              {t('organizer.penaltyReviews.pendingTitle', { count: pending.length })}
-            </h2>
-            {pending.length === 0 ? (
-              <p className="mt-3 text-sm text-muted">
-                {t('organizer.penaltyReviews.emptyPending')}
-              </p>
-            ) : (
-              <ul className="mt-4 flex flex-col gap-3">
-                {pending.map((review) => (
-                  <li
-                    key={review.id}
-                    className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-danger/30 bg-danger/10 px-4 py-3"
-                  >
-                    <div>
-                      <p className="font-semibold text-foreground">
-                        {fighterName(review.registration_id)}
-                      </p>
-                      <p className="text-xs text-muted">
-                        {tournamentName(review.tournament_id)} ·{' '}
-                        {t('organizer.penaltyReviews.blackCards', {
-                          count: review.black_card_count ?? 2,
-                        })}
-                      </p>
-                    </div>
-                    <div className="flex gap-2">
-                      <button
-                        type="button"
-                        disabled={answerClosed}
-                        onClick={() => void resolve(review, 'confirmed')}
-                        className="rounded-md bg-danger px-3 py-1.5 text-sm font-semibold text-danger-foreground hover:bg-danger-hover disabled:opacity-50"
-                      >
-                        {t('organizer.penaltyReviews.confirmDq')}
-                      </button>
-                      <button
-                        type="button"
-                        disabled={answerClosed}
-                        onClick={() => void resolve(review, 'dismissed')}
-                        className="rounded-md border border-border px-3 py-1.5 text-sm font-semibold text-foreground disabled:opacity-50"
-                      >
-                        {t('organizer.penaltyReviews.dismiss')}
-                      </button>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
+          {(whole || pending.length > 0) && (
+            <section className="rounded-lg border border-border bg-surface p-5">
+              <h2 className="font-display text-lg font-semibold text-foreground">
+                {t('organizer.penaltyReviews.pendingTitle', { count: pending.length })}
+              </h2>
+              {pending.length === 0 ? (
+                <p className="mt-3 text-sm text-muted">
+                  {t('organizer.penaltyReviews.emptyPending')}
+                </p>
+              ) : (
+                <ul className="mt-4 flex flex-col gap-3">
+                  {pending.map((review) => (
+                    <li
+                      key={review.id}
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-danger/30 bg-danger/10 px-4 py-3"
+                    >
+                      <div>
+                        <p className="font-semibold text-foreground">
+                          {fighterName(review.registration_id)}
+                        </p>
+                        <p className="text-xs text-muted">
+                          {tournamentName(review.tournament_id)} ·{' '}
+                          {t('organizer.penaltyReviews.blackCards', {
+                            count: review.black_card_count ?? 2,
+                          })}
+                        </p>
+                      </div>
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          disabled={answerClosed}
+                          onClick={() => void resolve(review, 'confirmed')}
+                          className="rounded-md bg-danger px-3 py-1.5 text-sm font-semibold text-danger-foreground hover:bg-danger-hover disabled:opacity-50"
+                        >
+                          {t('organizer.penaltyReviews.confirmDq')}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={answerClosed}
+                          onClick={() => void resolve(review, 'dismissed')}
+                          className="rounded-md border border-border px-3 py-1.5 text-sm font-semibold text-foreground disabled:opacity-50"
+                        >
+                          {t('organizer.penaltyReviews.dismiss')}
+                        </button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          )}
 
           {resolved.length > 0 && (
             <section className="rounded-lg border border-border bg-surface p-5">

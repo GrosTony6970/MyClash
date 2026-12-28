@@ -33,8 +33,9 @@ import {
 import { LevelRuns } from './LevelRuns';
 import { useFinalRankingData } from './useFinalRankingData';
 import { useI18n } from '@myclash/next-i18n/client';
-import { apiRequest } from '@myclash/api-client';
+import { apiRequest, failureMessage } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
+import { ReadFailed } from '@/components/ReadFailed';
 import { openPrintWindow } from '@/lib/print-window';
 import { downloadCsv } from '@/lib/csv-file';
 import { slugFromName, type CsvFormat } from '@myclash/types';
@@ -59,6 +60,8 @@ export default function FinalRankingPage() {
   const toast = useToast();
 
   const [tournaments, setTournaments] = useState<Tournament[]>([]);
+  const [listError, setListError] = useState<string | null>(null);
+  const [listAttempt, setListAttempt] = useState(0);
   const [selectedTournament, setSelectedTournament] = useTournamentChoice(
     eventId,
     tournaments.map((tour) => tour.id),
@@ -66,15 +69,19 @@ export default function FinalRankingPage() {
 
   useEffect(() => {
     const controller = new AbortController();
-    // Tolerant, as before: an empty picker is its own empty state, and the
-    // ranking panel below says when it has nothing to draw.
     void apiRequest<Tournament[]>(apiUrl, `/api/v1/events/${eventId}/tournaments`, {
       signal: controller.signal,
-    }).then((r) => setTournaments(r.ok ? r.data : []));
+    }).then((r) => {
+      setListError(r.ok ? null : failureMessage(r, t, t('organizer.tournaments.loadError')));
+      if (r.ok) setTournaments(r.data);
+    });
     return () => controller.abort();
-  }, [eventId]);
+  }, [eventId, listAttempt, t]);
 
-  const { bracket, ranking: answer, loading, reread } = useFinalRankingData(selectedTournament);
+  const read = useFinalRankingData(selectedTournament);
+  const { bracket, ranking: answer, loading, reread } = read;
+  const unread = listError ?? (answer ? null : read.error);
+  const retry = listError ? () => setListAttempt((n) => n + 1) : reread;
 
   const maxRound = useMemo(
     () => (bracket?.slots ?? []).reduce((m, s) => Math.max(m, s.round), 0),
@@ -218,6 +225,8 @@ export default function FinalRankingPage() {
       )}
       {loading ? (
         <p className="text-sm text-muted">{t('organizer.finalRanking.loading')}</p>
+      ) : unread ? (
+        <ReadFailed message={unread} onRetry={retry} />
       ) : answer?.waitsForOrganiser ? null : ranking.length === 0 ? (
         <div className="rounded-xl border-2 border-dashed border-border py-16 text-center">
           <p className="text-sm text-muted">{t('organizer.finalRanking.emptyRanking')}</p>

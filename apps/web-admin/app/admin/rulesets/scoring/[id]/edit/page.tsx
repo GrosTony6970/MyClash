@@ -28,6 +28,7 @@ import { rulesetUpdateBody } from '../../../../../../src/components/rulesets/cod
 import { getPublicApiUrl } from '@/lib/api-url';
 import { matchFormatRefusalMessage } from '@/lib/rules-change-refusal';
 import { BackLink } from '@/components/BackLink';
+import { ReadFailed } from '@/components/ReadFailed';
 
 type TfConfigOverride = NonNullable<RulesetRowLike['tf_config']>;
 
@@ -302,9 +303,15 @@ export default function EditRulesetPage() {
             <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted">
               {t('admin.rulesets.versionHistoryTitle')}
             </h2>
-            {versionsError && <p className="mb-2 text-xs text-danger">{versionsError}</p>}
+            {versionsError && versions.length > 0 && (
+              <p className="mb-2 text-xs text-danger">{versionsError}</p>
+            )}
             {versions.length === 0 ? (
-              <p className="text-xs text-muted">{t('admin.rulesets.versionHistoryEmpty')}</p>
+              versionsError ? (
+                <ReadFailed message={versionsError} onRetry={() => void loadVersions()} />
+              ) : (
+                <p className="text-xs text-muted">{t('admin.rulesets.versionHistoryEmpty')}</p>
+              )
             ) : (
               <ul className="space-y-3">
                 {versions.map((snap) => (

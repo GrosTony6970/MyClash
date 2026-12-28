@@ -32,12 +32,24 @@ export interface PenaltyReview {
 }
 
 export interface PenaltyReviewsRead {
-  tournaments: Tournament[];
+  /** Null when the Tournaments could not be read: then no list here is one. */
+  tournaments: Tournament[] | null;
   reviews: PenaltyReview[];
   /** registration id → fighter name (never a raw id on screen). */
   personByRegistration: Map<string, string>;
   /** One sentence per read that failed. Empty: every list on screen is whole (O10). */
   problems: string[];
+  /** Every Tournament's reviews were read: an empty list then means none. */
+  whole: boolean;
+}
+
+/** Without the Tournaments no list of reviews is one. */
+const UNREAD = { tournaments: null, reviews: [], whole: false };
+
+/** registration id → the Fighter's name. */
+function namesOf(registrations: Registration[], persons: Person[]): Map<string, string> {
+  const nameByPerson = new Map(persons.map((p) => [p.id, `${p.givenName} ${p.familyName}`.trim()]));
+  return new Map(registrations.map((r) => [r.id, nameByPerson.get(r.personId) ?? '']));
 }
 
 /**
@@ -64,17 +76,11 @@ export async function readPenaltyReviews(
   if (!tRes.ok) {
     // The whole page is a list of reviews per tournament: without them there is nothing.
     said(failureMessage(tRes, t, t('organizer.penaltyReviews.loadError')));
-    return { tournaments: [], reviews: [], personByRegistration: new Map(), problems };
+    return { ...UNREAD, personByRegistration: new Map(), problems };
   }
-  const personByRegistration = new Map<string, string>();
-  if (rRes.ok && pRes.ok) {
-    const nameByPerson = new Map(
-      pRes.data.map((p) => [p.id, `${p.givenName} ${p.familyName}`.trim()]),
-    );
-    for (const r of rRes.data) personByRegistration.set(r.id, nameByPerson.get(r.personId) ?? '');
-  } else {
-    said(t('organizer.penaltyReviews.namesLoadError'));
-  }
+  const personByRegistration =
+    rRes.ok && pRes.ok ? namesOf(rRes.data, pRes.data) : new Map<string, string>();
+  if (!rRes.ok || !pRes.ok) said(t('organizer.penaltyReviews.namesLoadError'));
   const lists = await Promise.all(
     tRes.data.map(async (tournament) => {
       const res = await apiRequest<PenaltyReview[]>(
@@ -86,9 +92,15 @@ export async function readPenaltyReviews(
       if (res.kind !== 'aborted') {
         said(t('organizer.penaltyReviews.tournamentLoadError', { tournament: tournament.name }));
       }
-      return [];
+      return null;
     }),
   );
   if (signal.aborted) return null;
-  return { tournaments: tRes.data, reviews: lists.flat(), personByRegistration, problems };
+  return {
+    tournaments: tRes.data,
+    reviews: lists.flatMap((list) => list ?? []),
+    personByRegistration,
+    problems,
+    whole: !lists.includes(null),
+  };
 }

@@ -12,6 +12,7 @@ import { getServerApiUrl } from '@/lib/api-url';
 import { titled } from '@/lib/page-metadata';
 import { requestLoginHeader } from '@/lib/login-cookie';
 import { everyReadCame, readFailed } from '@/lib/page-reads';
+import { PartsNotLoaded } from '@/components/PartsNotLoaded';
 import { WholePage } from '@/components/WholePage';
 import { getServerT } from '@myclash/next-i18n/server';
 import { WorkshopsBrowser, type WorkshopListItem } from './WorkshopsBrowser';
@@ -23,7 +24,11 @@ interface Props {
 
 export const generateMetadata = titled('publicApp.titles.workshops');
 
-async function fetchWorkshops(eventSlug: string, apiUrl: string): Promise<WorkshopListItem[]> {
+/** Null when the list could not be read: the page then says so, never "no Workshop matches". */
+async function fetchWorkshops(
+  eventSlug: string,
+  apiUrl: string,
+): Promise<WorkshopListItem[] | null> {
   try {
     const res = await fetch(`${apiUrl}/api/v1/events/${eventSlug}/public-workshops`, {
       cache: 'no-store',
@@ -33,7 +38,7 @@ async function fetchWorkshops(eventSlug: string, apiUrl: string): Promise<Worksh
     return (await res.json()) as WorkshopListItem[];
   } catch {
     readFailed();
-    return [];
+    return null;
   }
 }
 
@@ -61,7 +66,10 @@ export default async function WorkshopsPage({ params }: Props) {
         {t('publicApp.eventHome.section.workshops')}
       </h1>
 
-      <WorkshopsBrowser workshops={workshops} eventSlug={eventSlug} timezone={event.timezone} />
+      <PartsNotLoaded />
+      {workshops && (
+        <WorkshopsBrowser workshops={workshops} eventSlug={eventSlug} timezone={event.timezone} />
+      )}
     </main>
   );
 }

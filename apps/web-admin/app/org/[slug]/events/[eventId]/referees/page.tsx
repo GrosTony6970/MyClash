@@ -40,6 +40,7 @@ import { postAssignment, type AssignAnswer, type AssignPick } from './_component
 import { useI18n } from '@myclash/next-i18n/client';
 import { displayName, type StoredBlockName } from '@/lib/block-name';
 import { useEventStatus } from '../_hooks/useEventStatus';
+import { ReadFailed } from '@/components/ReadFailed';
 import { SkillCatalog } from './_components/SkillCatalog';
 import { StaffingTab } from './_components/StaffingTab';
 import { AssignmentDiagnosticsPanel } from './_components/AssignmentDiagnosticsPanel';
@@ -1324,7 +1325,7 @@ function AssignmentsTab({
         )}
       </div>
 
-      {error && <p className="text-sm text-danger">{error}</p>}
+      {error && board && <p className="text-sm text-danger">{error}</p>}
       {note && (
         <p role="status" className="text-sm text-muted">
           {note}
@@ -1340,6 +1341,8 @@ function AssignmentsTab({
       )}
       {loading ? (
         <p className="text-sm text-muted">{t('organizer.refereesPage.loading')}</p>
+      ) : !board && error ? (
+        <ReadFailed message={error} onRetry={() => void loadBoard()} />
       ) : !board || (board.pools.length === 0 && board.unscheduledPools.length === 0) ? (
         <div className="text-center py-16 border-2 border-dashed border-border rounded-xl">
           <p className="text-muted text-sm">{t('organizer.refereesPage.noPoolsForAssignments')}</p>
@@ -1487,6 +1490,13 @@ interface PersonResult {
   global_person_id: string | null;
 }
 
+/** The place of the roster and of the skills until both were read: each counts the other. */
+function RosterUnread({ error, onRetry }: { error: string | null; onRetry: () => void }) {
+  const { t } = useI18n();
+  if (error) return <ReadFailed message={error} onRetry={onRetry} />;
+  return <p className="text-muted text-sm">{t('organizer.refereesPage.loading')}</p>;
+}
+
 export default function RefereesPage() {
   const { t } = useI18n();
   const params = useParams<{ slug: string; eventId: string }>();
@@ -1527,7 +1537,12 @@ export default function RefereesPage() {
    *  availability column. Derived from event.start_date / end_date. */
   const [eventDates, setEventDates] = useState<string[]>([]);
   const [qualIdMap, setQualIdMap] = useState<QualIdMap>(new Map());
-  const [loading, setLoading] = useState(true);
+  // "No skills" and "No referees" need an answer that says so. A failed re-read keeps the last one.
+  const [skillsRead, setSkillsRead] = useState(false);
+  const [refereesRead, setRefereesRead] = useState(false);
+  const [skillsError, setSkillsError] = useState<string | null>(null);
+  const [refereesError, setRefereesError] = useState<string | null>(null);
+  const unread = !skillsRead || !refereesRead;
   // ConfirmDialog state for destructive skill delete (replaces native confirm).
   const [pendingDeleteSkill, setPendingDeleteSkill] = useState<{
     id: string;
@@ -1557,9 +1572,6 @@ export default function RefereesPage() {
     }
     return map;
   }, [visibleSkills]);
-  // Ref (not state) so it does not re-trigger the effect when it flips.
-  // Prevents full-table flash on subsequent refetches (refereesKey increments).
-  const hasLoadedOnceRef = useRef(false);
 
   // ── Refresh keys ────────────────────────────────────────────────────────────
   const [skillsKey, setSkillsKey] = useState(0);
@@ -1573,6 +1585,7 @@ export default function RefereesPage() {
   const [search, setSearch] = useState('');
   const [searchFocused, setSearchFocused] = useState(false);
   const [searchResults, setSearchResults] = useState<PersonResult[]>([]);
+  const [searchError, setSearchError] = useState<string | null>(null);
 
   // ── Saving state ────────────────────────────────────────────────────────────
   const [savingQual, setSavingQual] = useState<string | null>(null);
@@ -1595,15 +1608,18 @@ export default function RefereesPage() {
 
   useEffect(() => {
     const controller = new AbortController();
-    // Silent: an empty catalogue renders the "no skills yet" state, and every
-    // action on it below reports its own refusal.
     void apiRequest<RefereeSkill[]>(apiUrl, `/api/v1/events/${eventId}/referee-skills`, {
       signal: controller.signal,
     }).then((r) => {
-      if (r.ok) setSkills(r.data);
+      setSkillsError(
+        r.ok ? null : failureMessage(r, t, t('organizer.refereesPage.skillsLoadFailed')),
+      );
+      if (!r.ok) return;
+      setSkills(r.data);
+      setSkillsRead(true);
     });
     return () => controller.abort();
-  }, [eventId, apiUrl, skillsKey]);
+  }, [eventId, apiUrl, skillsKey, t]);
 
   // Slice 8: tournaments + event days for the availability chip columns.
   useEffect(() => {
@@ -1647,10 +1663,6 @@ export default function RefereesPage() {
 
   useEffect(() => {
     const controller = new AbortController();
-    // Only show the full-page loading skeleton on initial mount.
-    // Subsequent refetches (refereesKey increments) keep existing data visible.
-    if (!hasLoadedOnceRef.current) setLoading(true);
-
     void Promise.all([
       apiRequest<EventRefereeRow[]>(apiUrl, `/api/v1/events/${eventId}/referees`, {
         signal: controller.signal,
@@ -1663,11 +1675,16 @@ export default function RefereesPage() {
         { signal: controller.signal },
       ),
     ]).then(([refRes, qualRes]) => {
-      setLoading(false);
-      hasLoadedOnceRef.current = true;
+      const failed = [refRes, qualRes].find((r) => !r.ok);
+      setRefereesError(
+        failed && !failed.ok
+          ? failureMessage(failed, t, t('organizer.refereesPage.refereesLoadFailed'))
+          : null,
+      );
       if (!refRes.ok || !qualRes.ok) return;
 
       setReferees(refRes.data);
+      setRefereesRead(true);
 
       // Build qual id map: key = `${personId}:${skillId}` → qualId
       const map = new Map<string, string>();
@@ -1679,7 +1696,7 @@ export default function RefereesPage() {
     });
 
     return () => controller.abort();
-  }, [eventId, apiUrl, refereesKey]);
+  }, [eventId, apiUrl, refereesKey, t]);
 
   // ── Person search ───────────────────────────────────────────────────────────
   // Fires whenever the input has focus. Empty `search` returns all event
@@ -1690,6 +1707,7 @@ export default function RefereesPage() {
     if (!searchFocused) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- clear stale search results when the input loses focus
       setSearchResults([]);
+      setSearchError(null);
       return;
     }
     const trimmed = search.trim();
@@ -1701,17 +1719,20 @@ export default function RefereesPage() {
       const path = trimmed
         ? `/api/v1/events/${eventId}/persons/lookup?q=${encodeURIComponent(trimmed)}`
         : `/api/v1/events/${eventId}/persons/lookup`;
-      // Silent: a search that finds nothing and a search that was refused both
-      // render the same empty dropdown. The next keystroke retries.
+      // A refused search says so under the box; the next key, or a click in the box, asks again.
       void apiRequest<PersonResult[]>(apiUrl, path, { signal: controller.signal }).then((r) => {
-        if (r.ok) setSearchResults(r.data);
+        if (!r.ok && r.kind === 'aborted') return;
+        setSearchResults(r.ok ? r.data : []);
+        setSearchError(
+          r.ok ? null : failureMessage(r, t, t('organizer.refereesPage.searchFailed')),
+        );
       });
     }, delay);
     return () => {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [search, searchFocused, eventId, apiUrl]);
+  }, [search, searchFocused, eventId, apiUrl, t]);
 
   // ── Actions ─────────────────────────────────────────────────────────────────
 
@@ -1944,6 +1965,14 @@ export default function RefereesPage() {
           skillNameById={skillNameById}
           skillColorById={skillColorById}
         />
+      ) : (activeTab === 'referees' || activeTab === 'qualifications') && unread ? (
+        <RosterUnread
+          error={skillsError ?? refereesError}
+          onRetry={() => {
+            setSkillsKey((k) => k + 1);
+            setRefereesKey((k) => k + 1);
+          }}
+        />
       ) : activeTab === 'qualifications' ? (
         <SkillCatalog
           skills={skills}
@@ -1997,6 +2026,11 @@ export default function RefereesPage() {
                   }
                   className="w-full border border-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 ring-accent disabled:opacity-50 disabled:cursor-not-allowed"
                 />
+                {searchError && (
+                  <p role="alert" className="mt-1 text-sm text-danger">
+                    {searchError}
+                  </p>
+                )}
                 {searchResults.length > 0 && (
                   <div className="absolute top-full left-0 right-0 mt-1 bg-surface border border-border rounded-lg shadow-lg z-10 max-h-48 overflow-y-auto">
                     {searchResults.map((p) => (
@@ -2037,9 +2071,7 @@ export default function RefereesPage() {
               default skill columns) even when no referees exist yet, so the
               operator can see what skills will be available. The body shows
               an empty-state row instead of hiding the whole table. */}
-          {loading ? (
-            <p className="text-muted text-sm">{t('organizer.refereesPage.loading')}</p>
-          ) : referees.length === 0 ? (
+          {referees.length === 0 ? (
             <div className="text-center py-16 border-2 border-dashed border-border rounded-xl">
               <p className="text-muted text-sm">{t('organizer.refereesPage.noReferees')}</p>
             </div>

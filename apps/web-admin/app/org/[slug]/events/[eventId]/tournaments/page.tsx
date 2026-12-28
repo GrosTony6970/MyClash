@@ -28,6 +28,7 @@ import { AttachToLeaguePanel } from './_components/AttachToLeaguePanel';
 import { TournamentRowActions } from './_components/TournamentRowActions';
 import { apiRequest, failureMessage, type ApiFailure } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
+import { ReadFailed } from '@/components/ReadFailed';
 
 interface Tournament {
   id: string;
@@ -109,6 +110,8 @@ export default function EventTournamentsPage() {
   const { confirm, confirmDialog } = useConfirm();
 
   const [tournaments, setTournaments] = useState<Tournament[]>([]);
+  // "No Tournaments yet, create one" needs an answer that says so.
+  const [listRead, setListRead] = useState(false);
   const [eventName, setEventName] = useState<string>('');
   const [loading, setLoading] = useState(true);
   const { isBusy, setBusy } = useBusyRows();
@@ -146,6 +149,7 @@ export default function EventTournamentsPage() {
           return;
         }
         setTournaments(result.rows);
+        setListRead(true);
         setError(null);
       })
       .finally(() => setLoading(false));
@@ -164,6 +168,7 @@ export default function EventTournamentsPage() {
           return;
         }
         setTournaments(result.rows);
+        setListRead(true);
         setError(null);
       })
       .finally(() => setLoading(false));
@@ -199,7 +204,7 @@ export default function EventTournamentsPage() {
 
   return (
     <main className="mx-auto max-w-[110rem] p-6 lg:p-8">
-      {(loading || tournaments.length > 0) && (
+      {(loading || !listRead || tournaments.length > 0) && (
         <div className="mb-8 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div>
             <div className="flex items-center gap-2 text-sm text-muted">
@@ -241,7 +246,8 @@ export default function EventTournamentsPage() {
         </div>
       )}
 
-      {error && (
+      {error && !listRead && !loading && <ReadFailed message={error} onRetry={() => void load()} />}
+      {error && listRead && (
         <div className="mb-6 rounded-md border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger">
           {error}
         </div>
@@ -264,7 +270,7 @@ export default function EventTournamentsPage() {
           </div>
         )}
 
-        {!loading && tournaments.length === 0 && (
+        {!loading && listRead && tournaments.length === 0 && (
           <div className="flex flex-col items-center justify-center px-6 py-20 text-center">
             <h2 className="mb-3 font-display font-semibold text-lg sm:text-xl text-foreground">
               {t('organizer.tournaments.emptyTitle')}

@@ -5,6 +5,7 @@ import { useI18n } from '@myclash/next-i18n/client';
 import { Button } from '@myclash/ui';
 import type { ArmouryView } from '@myclash/types/armoury';
 import { PageAlert, errorOutcome } from '@/components/PageAlert';
+import { ReadFailed } from '@/components/ReadFailed';
 import { armouryCallRefusal } from '../armoury-refusal';
 import type { Translate } from '../armoury-words';
 import { pickerBoutsOf } from '../proposed-bouts';
@@ -45,7 +46,14 @@ export function ArmouryPanel({
       <fieldset disabled={locked} className="flex min-w-0 flex-col gap-4">
         <PressNotices armoury={armoury} t={t} />
         {shown === null && view && bouts && (
-          <PickerStep view={view} bouts={bouts} inCall={inCall} onStart={armoury.start} t={t} />
+          <PickerStep
+            view={view}
+            bouts={bouts}
+            inCall={inCall}
+            onStart={armoury.start}
+            onReload={() => void reload()}
+            t={t}
+          />
         )}
         {call && (
           <PressBusy.Provider value={armoury.busy}>
@@ -122,12 +130,14 @@ function PickerStep({
   bouts,
   inCall,
   onStart,
+  onReload,
   t,
 }: {
   view: ArmouryView;
   bouts: NonNullable<ReturnType<typeof useCallBouts>['bouts']>;
   inCall: ReadonlySet<string>;
   onStart: (matchIds: string[], replace: boolean) => Promise<void>;
+  onReload: () => void;
   t: Translate;
 }) {
   const teams = new Map(view.teams.map((team) => [team.id, team]));
@@ -136,14 +146,13 @@ function PickerStep({
   return (
     <>
       {bouts.partial && (
-        <p role="status" className="text-sm text-warning">
-          {t('organizer.armoury.page.boutsLoadError')}
-        </p>
+        <ReadFailed message={t('organizer.armoury.page.boutsLoadError')} onRetry={onReload} />
       )}
       <CallPicker
         // The ticks start from the list: a list read again starts them again.
         key={list.map((b) => `${b.matchId}${b.ticked ? '+' : ''}`).join()}
         bouts={list}
+        partial={bouts.partial}
         weapons={weapons}
         inCall={inCall}
         onStart={(ids, replace) => void onStart(ids, replace)}

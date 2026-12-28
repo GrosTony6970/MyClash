@@ -12,9 +12,11 @@ import {
   failureMessage,
   responseFailure,
   fetchRenewingLogin,
+  type ApiResult,
 } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { BackLink } from '@/components/BackLink';
+import { ReadFailed } from '@/components/ReadFailed';
 import { applyFailureMessage, rejectFailureMessage } from '@/lib/discard-refusal';
 import { useEventStatus } from '../_hooks/useEventStatus';
 
@@ -103,7 +105,12 @@ export default function EventChatPage() {
 
   const [orgId, setOrgId] = useState<string | null>(null);
   const [aiReady, setAiReady] = useState<boolean | null>(null);
-  const [conversations, setConversations] = useState<ConversationSummary[]>([]);
+  const [aiError, setAiError] = useState<string | null>(null);
+  const [conversations, setConversations] = useState<ConversationSummary[] | null>(null);
+  const [historyError, setHistoryError] = useState<string | null>(null);
+  /** The conversation asked for that could not be read. */
+  const [unopened, setUnopened] = useState<{ id: string; message: string } | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [active, setActive] = useState<ConversationView | null>(null);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
@@ -111,8 +118,14 @@ export default function EventChatPage() {
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState('');
   const [activity, setActivity] = useState<string[]>([]);
+  // The conversation she asked for last, null for a new one. An answer for another one is dropped,
+  // good or bad: she clicks A, then B, and A's late failure took B off the screen.
+  const asked = useRef<string | null>(null);
+  const openedFirst = useRef(false);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const renameInputRef = useRef<HTMLInputElement | null>(null);
+  const lost = (r: ApiResult<unknown>) =>
+    r.ok ? null : failureMessage(r, t, t('organizer.chat.loadError'));
 
   useEffect(() => {
     const controller = new AbortController();
@@ -124,27 +137,29 @@ export default function EventChatPage() {
         signal: controller.signal,
       }),
     ]).then(async ([orgRes, convRes]) => {
-      // `aiReady` decides whether the composer is enabled at all, so a refused
-      // read has to read as NOT ready — that half is unchanged.
-      if (orgRes.ok) {
-        setOrgId(orgRes.data.id);
-        const ai = await apiRequest<unknown>(
-          apiUrl,
-          `/api/v1/organizations/${orgRes.data.id}/ai-settings`,
-          { signal: controller.signal },
-        );
-        setAiReady(ai.ok && ai.data !== null);
-      } else {
-        setAiReady(false);
-      }
+      if (orgRes.ok) setOrgId(orgRes.data.id);
+      const ai = orgRes.ok
+        ? await apiRequest<unknown>(apiUrl, `/api/v1/organizations/${orgRes.data.id}/ai-settings`, {
+            signal: controller.signal,
+          })
+        : orgRes;
+      if (ai.ok) setAiReady(ai.data !== null);
+      setAiError(lost(ai));
+      setHistoryError(lost(convRes));
       if (convRes.ok) {
         setConversations(convRes.data);
-        if (convRes.data[0]) await openConversation(convRes.data[0].id, controller.signal);
+        // Once, when the page opens. A Retry reads the lists again and leaves her where she is, on a
+        // new conversation too: her question went into the last old one.
+        const first = convRes.data[0];
+        if (first && !openedFirst.current && !asked.current)
+          await openConversation(first.id, controller.signal);
+        openedFirst.current = true;
       }
     });
     return () => controller.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [apiUrl, eventId, slug]);
+  }, [apiUrl, eventId, slug, attempt]);
+  const readAgain = () => setAttempt((n) => n + 1);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight });
@@ -155,12 +170,18 @@ export default function EventChatPage() {
   }, [renamingId]);
 
   async function openConversation(id: string, signal?: AbortSignal) {
+    asked.current = id;
     const r = await apiRequest<ConversationView>(
       apiUrl,
       `/api/v1/events/${eventId}/chat/conversations/${id}`,
       { signal },
     );
+    if (asked.current !== id) return;
+    const message = lost(r);
+    setUnopened(message ? { id, message } : null);
     if (r.ok) setActive(r.data);
+    // Another conversation's messages never stand in for this one's.
+    else if (message) setActive((shown) => (shown?.id === id ? shown : null));
   }
 
   async function refreshConversations() {
@@ -168,11 +189,16 @@ export default function EventChatPage() {
       apiUrl,
       `/api/v1/events/${eventId}/chat/conversations`,
     );
-    if (r.ok) setConversations(r.data);
+    if (!r.ok) return;
+    setConversations(r.data);
+    setHistoryError(null);
   }
 
   function startNewConversation() {
+    asked.current = null;
+    openedFirst.current = true;
     setActive(null);
+    setUnopened(null);
     setError(null);
   }
 
@@ -183,9 +209,13 @@ export default function EventChatPage() {
     return null; // status/assistant: no separate activity line
   }
 
+  // Without its answer, no message leaves: whether the club has a key, or the conversation asked
+  // for (the message would start another one).
+  const sendClosed = !aiReady || !!aiError || (!active && !!unopened);
+
   async function send() {
     const content = input.trim();
-    if (!content || busy) return;
+    if (!content || busy || sendClosed) return;
     setBusy(true);
     setError(null);
     setActivity([]);
@@ -341,7 +371,7 @@ export default function EventChatPage() {
       if (message) setError(message);
       return;
     }
-    if (active?.id === id) setActive(null);
+    if (asked.current === id) startNewConversation();
     await refreshConversations();
   }
 
@@ -360,6 +390,11 @@ export default function EventChatPage() {
         <p className="mt-1 text-sm text-foreground-secondary">{t('organizer.chat.description')}</p>
       </div>
 
+      {aiError && (
+        <div className="mb-6">
+          <ReadFailed message={aiError} onRetry={readAgain} />
+        </div>
+      )}
       {aiReady === false && (
         <div className="mb-6 rounded-lg border border-warning/30 bg-warning/10 p-4 text-sm text-warning">
           {t('organizer.chat.missingKey')}{' '}
@@ -384,10 +419,11 @@ export default function EventChatPage() {
             {t('organizer.chat.conversations')}
           </p>
           <div className="space-y-1">
-            {conversations.length === 0 && (
+            {historyError && <ReadFailed message={historyError} onRetry={readAgain} />}
+            {conversations?.length === 0 && !historyError && (
               <p className="text-sm text-muted">{t('organizer.chat.emptyHistory')}</p>
             )}
-            {conversations.map((c) =>
+            {conversations?.map((c) =>
               renamingId === c.id ? (
                 <input
                   key={c.id}
@@ -447,7 +483,13 @@ export default function EventChatPage() {
 
         <section className="flex min-h-[60vh] flex-col rounded-lg border border-border bg-surface">
           <div ref={scrollRef} className="flex-1 space-y-4 overflow-y-auto p-5">
-            {(!active || active.messages.length === 0) && (
+            {unopened && (
+              <ReadFailed
+                message={unopened.message}
+                onRetry={() => void openConversation(unopened.id)}
+              />
+            )}
+            {(!active || active.messages.length === 0) && !unopened && (
               <p className="text-sm text-muted">{t('organizer.chat.emptyConversation')}</p>
             )}
             {active?.messages.map((m) => (
@@ -519,7 +561,7 @@ export default function EventChatPage() {
             <button
               type="button"
               onClick={() => void send()}
-              disabled={busy || aiReady === false || input.trim().length === 0 || isReadOnly}
+              disabled={busy || sendClosed || input.trim().length === 0 || isReadOnly}
               title={isReadOnly ? t('organizer.deletionRequest.archivedReadOnly') : undefined}
               className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-foreground hover:bg-accent-hover disabled:opacity-50"
             >

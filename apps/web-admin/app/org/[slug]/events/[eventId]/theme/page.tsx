@@ -23,6 +23,7 @@ import { localeToBcp47 } from '@myclash/time';
 import { useI18n } from '@myclash/next-i18n/client';
 import { apiRequest, failureMessage } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
+import { ReadFailed } from '@/components/ReadFailed';
 import { useEventStatus } from '../_hooks/useEventStatus';
 
 const MAX_LOGO_BYTES = 10 * 1024 * 1024;
@@ -46,6 +47,8 @@ export default function BrandingEditorPage() {
   const [eventCity, setEventCity] = useState<string | null>(null);
   const [eventCountry, setEventCountry] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [uploadingHero, setUploadingHero] = useState(false);
@@ -84,18 +87,17 @@ export default function BrandingEditorPage() {
           if (typeof evTheme.logoUrl === 'string') setLogoUrl(evTheme.logoUrl);
           if (typeof evTheme.heroImageUrl === 'string') setHeroImageUrl(evTheme.heroImageUrl);
         }
-        // Both reads were tolerant before and stay tolerant — the preview draws
-        // with whatever landed. But a refusal used to reach nothing at all, so
-        // the first one now says why above the preview.
+        // Either one missing, the page cannot tell "no picture" from "not read".
         const failed = [eventRes, themeRes].find((r) => !r.ok);
-        if (failed && !failed.ok) {
-          const message = failureMessage(failed, t, t('organizer.branding.loadError'));
-          if (message) setError(message);
-        }
+        setLoadError(
+          failed && !failed.ok
+            ? failureMessage(failed, t, t('organizer.branding.loadError'))
+            : null,
+        );
       })
       .finally(() => setLoading(false));
     return () => controller.abort();
-  }, [eventId, apiUrl, t]);
+  }, [eventId, apiUrl, t, attempt]);
 
   async function handleLogoUpload(file: File) {
     if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
@@ -216,170 +218,176 @@ export default function BrandingEditorPage() {
         </div>
       )}
 
-      <div className="flex flex-col gap-8">
-        {/* ── Logo ─────────────────────────────────────────────────────── */}
-        <section className="rounded-lg border border-border bg-surface p-5 shadow-sm">
-          <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted">
-            {t('organizer.branding.logoSection')}
-          </h2>
-          <div className="flex items-start gap-5">
-            <button
-              type="button"
-              onClick={() => logoInputRef.current?.click()}
-              disabled={uploadingLogo || isReadOnly}
-              aria-label={
-                logoUrl
-                  ? t('organizer.branding.replaceLogoAria')
-                  : t('organizer.branding.uploadLogoAria')
-              }
-              className="group h-24 w-24 shrink-0 overflow-hidden rounded-lg border border-border bg-background transition-colors hover:border-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {logoUrl ? (
-                /* eslint-disable-next-line @next/next/no-img-element */
-                <img src={logoUrl} alt="" className="h-full w-full object-cover" />
-              ) : (
-                <div className="flex h-full w-full items-center justify-center text-2xl font-bold uppercase text-muted group-hover:text-foreground-secondary">
-                  {(eventName || '?').slice(0, 2)}
-                </div>
-              )}
-            </button>
-            <div className="flex flex-1 flex-col gap-2">
-              <input
-                ref={logoInputRef}
-                type="file"
-                accept="image/png,image/jpeg,image/webp"
-                className="hidden"
-                disabled={isReadOnly}
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (file) void handleLogoUpload(file);
-                  e.target.value = '';
-                }}
-              />
+      {loadError ? (
+        <ReadFailed message={loadError} onRetry={() => setAttempt((n) => n + 1)} />
+      ) : (
+        <div className="flex flex-col gap-8">
+          {/* ── Logo ─────────────────────────────────────────────────────── */}
+          <section className="rounded-lg border border-border bg-surface p-5 shadow-sm">
+            <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted">
+              {t('organizer.branding.logoSection')}
+            </h2>
+            <div className="flex items-start gap-5">
               <button
                 type="button"
                 onClick={() => logoInputRef.current?.click()}
                 disabled={uploadingLogo || isReadOnly}
-                className="w-fit rounded-md border border-border bg-surface px-3 py-1.5 text-sm font-semibold text-foreground-secondary transition-colors hover:bg-background disabled:cursor-not-allowed disabled:opacity-50"
+                aria-label={
+                  logoUrl
+                    ? t('organizer.branding.replaceLogoAria')
+                    : t('organizer.branding.uploadLogoAria')
+                }
+                className="group h-24 w-24 shrink-0 overflow-hidden rounded-lg border border-border bg-background transition-colors hover:border-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:cursor-not-allowed disabled:opacity-50"
               >
-                {uploadingLogo
-                  ? t('organizer.branding.uploading')
-                  : logoUrl
-                    ? t('organizer.branding.replaceLogo')
-                    : t('organizer.branding.uploadLogo')}
+                {logoUrl ? (
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img src={logoUrl} alt="" className="h-full w-full object-cover" />
+                ) : (
+                  <div className="flex h-full w-full items-center justify-center text-2xl font-bold uppercase text-muted group-hover:text-foreground-secondary">
+                    {(eventName || '?').slice(0, 2)}
+                  </div>
+                )}
               </button>
-              <p className="text-xs text-muted">{t('organizer.branding.logoHint')}</p>
-            </div>
-          </div>
-        </section>
-
-        {/* ── Hero ─────────────────────────────────────────────────────── */}
-        <section className="rounded-lg border border-border bg-surface p-5 shadow-sm">
-          <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted">
-            {t('organizer.branding.heroSection')}
-          </h2>
-          <p className="mb-3 text-xs text-muted">
-            {t('organizer.branding.heroHintPrefix')}{' '}
-            <code className="font-mono">/e/&lt;slug&gt;/home</code>{' '}
-            {t('organizer.branding.heroHintSuffix')}
-          </p>
-          <button
-            type="button"
-            onClick={() => heroInputRef.current?.click()}
-            disabled={uploadingHero || isReadOnly}
-            aria-label={
-              heroImageUrl
-                ? t('organizer.branding.replaceHeroAria')
-                : t('organizer.branding.uploadHeroAria')
-            }
-            className="group block aspect-[3/1] w-full overflow-hidden rounded-lg border border-border bg-background transition-colors hover:border-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {heroImageUrl ? (
-              /* eslint-disable-next-line @next/next/no-img-element */
-              <img src={heroImageUrl} alt="" className="h-full w-full object-cover" />
-            ) : (
-              <div className="flex h-full w-full items-center justify-center text-sm font-medium text-muted group-hover:text-foreground-secondary">
-                {uploadingHero
-                  ? t('organizer.branding.uploading')
-                  : t('organizer.branding.clickToUploadHero')}
+              <div className="flex flex-1 flex-col gap-2">
+                <input
+                  ref={logoInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  className="hidden"
+                  disabled={isReadOnly}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) void handleLogoUpload(file);
+                    e.target.value = '';
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={() => logoInputRef.current?.click()}
+                  disabled={uploadingLogo || isReadOnly}
+                  className="w-fit rounded-md border border-border bg-surface px-3 py-1.5 text-sm font-semibold text-foreground-secondary transition-colors hover:bg-background disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {uploadingLogo
+                    ? t('organizer.branding.uploading')
+                    : logoUrl
+                      ? t('organizer.branding.replaceLogo')
+                      : t('organizer.branding.uploadLogo')}
+                </button>
+                <p className="text-xs text-muted">{t('organizer.branding.logoHint')}</p>
               </div>
-            )}
-          </button>
-          <input
-            ref={heroInputRef}
-            type="file"
-            accept="image/png,image/jpeg,image/webp"
-            className="hidden"
-            disabled={isReadOnly}
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              if (file) void handleHeroUpload(file);
-              e.target.value = '';
-            }}
-          />
-          <div className="mt-3 flex justify-start">
+            </div>
+          </section>
+
+          {/* ── Hero ─────────────────────────────────────────────────────── */}
+          <section className="rounded-lg border border-border bg-surface p-5 shadow-sm">
+            <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted">
+              {t('organizer.branding.heroSection')}
+            </h2>
+            <p className="mb-3 text-xs text-muted">
+              {t('organizer.branding.heroHintPrefix')}{' '}
+              <code className="font-mono">/e/&lt;slug&gt;/home</code>{' '}
+              {t('organizer.branding.heroHintSuffix')}
+            </p>
             <button
               type="button"
               onClick={() => heroInputRef.current?.click()}
               disabled={uploadingHero || isReadOnly}
-              className="rounded-md border border-border bg-surface px-3 py-1.5 text-sm font-semibold text-foreground-secondary transition-colors hover:bg-background disabled:cursor-not-allowed disabled:opacity-50"
+              aria-label={
+                heroImageUrl
+                  ? t('organizer.branding.replaceHeroAria')
+                  : t('organizer.branding.uploadHeroAria')
+              }
+              className="group block aspect-[3/1] w-full overflow-hidden rounded-lg border border-border bg-background transition-colors hover:border-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {uploadingHero
-                ? t('organizer.branding.uploading')
-                : heroImageUrl
-                  ? t('organizer.branding.replaceHero')
-                  : t('organizer.branding.uploadHero')}
+              {heroImageUrl ? (
+                /* eslint-disable-next-line @next/next/no-img-element */
+                <img src={heroImageUrl} alt="" className="h-full w-full object-cover" />
+              ) : (
+                <div className="flex h-full w-full items-center justify-center text-sm font-medium text-muted group-hover:text-foreground-secondary">
+                  {uploadingHero
+                    ? t('organizer.branding.uploading')
+                    : t('organizer.branding.clickToUploadHero')}
+                </div>
+              )}
             </button>
-          </div>
-        </section>
+            <input
+              ref={heroInputRef}
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              className="hidden"
+              disabled={isReadOnly}
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) void handleHeroUpload(file);
+                e.target.value = '';
+              }}
+            />
+            <div className="mt-3 flex justify-start">
+              <button
+                type="button"
+                onClick={() => heroInputRef.current?.click()}
+                disabled={uploadingHero || isReadOnly}
+                className="rounded-md border border-border bg-surface px-3 py-1.5 text-sm font-semibold text-foreground-secondary transition-colors hover:bg-background disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {uploadingHero
+                  ? t('organizer.branding.uploading')
+                  : heroImageUrl
+                    ? t('organizer.branding.replaceHero')
+                    : t('organizer.branding.uploadHero')}
+              </button>
+            </div>
+          </section>
 
-        {/* ── Preview ──────────────────────────────────────────────────── */}
-        <section className="rounded-lg border border-border bg-surface p-5 shadow-sm">
-          <h2 className="mb-1 text-xs font-semibold uppercase tracking-wider text-muted">
-            {t('organizer.branding.previewSection')}
-          </h2>
-          <p className="mb-3 text-xs text-muted">
-            {t('organizer.branding.previewHintPrefix')}{' '}
-            <code className="font-mono">/e/&lt;slug&gt;/home</code>.
-          </p>
-          <div className="overflow-hidden rounded-xl border border-border">
-            {heroImageUrl ? (
-              /* eslint-disable-next-line @next/next/no-img-element */
-              <img
-                key={heroImageUrl}
-                src={heroImageUrl}
-                alt=""
-                className="aspect-[16/7] max-h-48 w-full object-cover"
-              />
-            ) : (
-              <div className="flex aspect-[16/7] max-h-48 w-full items-center justify-center border-b border-dashed border-border bg-background text-xs font-medium text-muted">
-                {t('organizer.branding.heroPreviewPlaceholder')}
-              </div>
-            )}
-            <div className="flex items-center gap-4 p-4">
-              {logoUrl ? (
+          {/* ── Preview ──────────────────────────────────────────────────── */}
+          <section className="rounded-lg border border-border bg-surface p-5 shadow-sm">
+            <h2 className="mb-1 text-xs font-semibold uppercase tracking-wider text-muted">
+              {t('organizer.branding.previewSection')}
+            </h2>
+            <p className="mb-3 text-xs text-muted">
+              {t('organizer.branding.previewHintPrefix')}{' '}
+              <code className="font-mono">/e/&lt;slug&gt;/home</code>.
+            </p>
+            <div className="overflow-hidden rounded-xl border border-border">
+              {heroImageUrl ? (
                 /* eslint-disable-next-line @next/next/no-img-element */
                 <img
-                  key={logoUrl}
-                  src={logoUrl}
+                  key={heroImageUrl}
+                  src={heroImageUrl}
                   alt=""
-                  className="h-16 w-16 shrink-0 rounded-lg border border-border bg-surface object-cover"
+                  className="aspect-[16/7] max-h-48 w-full object-cover"
                 />
               ) : (
-                <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg border border-border bg-background text-xl font-bold uppercase text-muted">
-                  {(eventName || '?').slice(0, 2)}
-                </span>
+                <div className="flex aspect-[16/7] max-h-48 w-full items-center justify-center border-b border-dashed border-border bg-background text-xs font-medium text-muted">
+                  {t('organizer.branding.heroPreviewPlaceholder')}
+                </div>
               )}
-              <div className="min-w-0">
-                <p className="font-display text-xl font-bold text-foreground">
-                  {eventName || t('organizer.branding.eventNameFallback')}
-                </p>
-                {previewMeta && <p className="mt-0.5 truncate text-sm text-muted">{previewMeta}</p>}
+              <div className="flex items-center gap-4 p-4">
+                {logoUrl ? (
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img
+                    key={logoUrl}
+                    src={logoUrl}
+                    alt=""
+                    className="h-16 w-16 shrink-0 rounded-lg border border-border bg-surface object-cover"
+                  />
+                ) : (
+                  <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg border border-border bg-background text-xl font-bold uppercase text-muted">
+                    {(eventName || '?').slice(0, 2)}
+                  </span>
+                )}
+                <div className="min-w-0">
+                  <p className="font-display text-xl font-bold text-foreground">
+                    {eventName || t('organizer.branding.eventNameFallback')}
+                  </p>
+                  {previewMeta && (
+                    <p className="mt-0.5 truncate text-sm text-muted">{previewMeta}</p>
+                  )}
+                </div>
               </div>
             </div>
-          </div>
-        </section>
-      </div>
+          </section>
+        </div>
+      )}
     </main>
   );
 }
