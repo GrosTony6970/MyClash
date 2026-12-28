@@ -6,10 +6,12 @@
  * Event completed, put back in play or archived by hand is told of too. A club night, a test Event and a draft
  * tell nobody, and nobody who was disqualified at the Event is told.
  *
- * Nothing is stored. The window is three hours long so that a worker that was down catches up, and the queue
- * keeps a sent notice for a day under the Event and the account, so the later runs of the window send nothing
- * twice. A notice that failed is sent again by the next run. Who is told is decided here, as it is queued: a
- * notice dropped as it is sent would hold its id for that day.
+ * Nothing is stored. The window holds three runs, so a worker that was down catches up at the next one; one that
+ * starts after the last :05 of the window tells nobody. The queue keeps a sent notice for a day under the Event
+ * and the account, so the later runs send nothing twice. A notice that failed is sent again by the next run, and
+ * an Event whose addresses cannot be read waits for it whole: a notice queued with no address would count as
+ * sent. Who is told is decided here, as it is queued: a notice dropped as it is sent would hold its id for that
+ * day.
  *
  * Queue name: "recap-ready"
  * Job: "sweep", hourly at :05 UTC. A failed run fails its job, so Sentry hears of it; the queue is on the
@@ -24,7 +26,7 @@ import { isPublicEvent } from '../common/auth/event-read-gate';
 import { databaseFailed } from '../common/database-failed';
 import { eventZone, unknownZoneWarning } from '../common/event-clock';
 import { logReason, OwnWordsError } from '../common/log-reason';
-import { accountEmails } from '../modules/notifications/account-emails';
+import { accountEmailsOrFault } from '../modules/notifications/account-emails';
 import { recapReady } from '../modules/notifications/notice-texts/notice-texts';
 import { isReady, partKey } from '../modules/recap/recap-parts';
 import { RecapPartsService } from '../modules/recap/recap-parts.service';
@@ -107,14 +109,16 @@ export class RecapReadyWorker extends SentryReportingWorkerHost implements OnMod
     };
     for (const event of await this.dueEvents(now)) {
       const recap = `The recap of Event ${event.id}`;
+      const before = asked;
       await attempt(`${recap}: nobody was told`, async () => {
-        for (const notice of await this.noticesOf(event, now, recap)) {
+        for (const notice of await this.noticesOf(event, now)) {
           await attempt(`${recap}: one person was not told`, async () => {
             await this.notifications.sendImmediate(notice, { retryFailed: true });
             asked += 1;
           });
         }
       });
+      if (asked > before) this.logger.log(`${recap}: ${asked - before} notices asked for`);
     }
     if (failures.length > 0) {
       throw new OwnWordsError(
@@ -149,7 +153,6 @@ export class RecapReadyWorker extends SentryReportingWorkerHost implements OnMod
   private async noticesOf(
     { id, name, slug }: EndedEvent,
     now: Date,
-    what: string,
   ): Promise<ScheduledNotificationJob[]> {
     const people = await this.recaps.peopleOfEvent(id);
     const parts = await this.recaps.partsOf(people, now);
@@ -157,11 +160,7 @@ export class RecapReadyWorker extends SentryReportingWorkerHost implements OnMod
       const part = parts.get(partKey(person));
       return isReady(part) && !part?.disqualified ? [person.userId] : [];
     });
-    const emails = await accountEmails(
-      { supabase: this.supabase, logger: this.logger },
-      told,
-      what,
-    );
+    const emails = await accountEmailsOrFault(this.supabase, told);
     return told.map((userId) => ({
       kind: 'recap_ready',
       entityId: id,

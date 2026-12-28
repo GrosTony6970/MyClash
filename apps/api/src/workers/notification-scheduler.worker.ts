@@ -372,6 +372,8 @@ export class NotificationSchedulerService {
    * the held job first (ruling 186). One being sent at this instant cannot be removed: it throws.
    * `delayMs`: a little later than now, for a notice that is looked at again as it is sent.
    * `retryFailed`: a held job that failed gives its place, one that waits or was sent keeps it (ruling 1928).
+   * The race, accepted: two overlapping sweeps both read "failed", and the second removes the job the first
+   * has queued. The reader gets two only when that job is sent whole between the second's two Redis calls.
    */
   async sendImmediate(
     input: ScheduledNotificationJob,

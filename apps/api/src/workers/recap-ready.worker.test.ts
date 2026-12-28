@@ -5,7 +5,7 @@
  */
 import { Logger } from '@nestjs/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { failCall } from '../common/testing/failing-call';
+import { failCall, LOST } from '../common/testing/failing-call';
 import {
   mockSupabase,
   queriedTables,
@@ -64,6 +64,12 @@ function fighter(
     tables.matches.rows.push(boutRow(`m-${name}-${n}`, longsword, { red: `r-${name}` }));
 }
 
+/** An Event where nobody holds an account. */
+function withNoAccount(tables: Tables) {
+  tables.persons.rows = [];
+  tables.global_persons.rows = [];
+}
+
 /** The queue as BullMQ keeps it: one job for each id, and a second one under a held id is ignored. */
 function heldQueue() {
   const held = new Map<string, { data: ScheduledNotificationJob; failed: boolean }>();
@@ -112,6 +118,15 @@ function world(change: (tables: Tables) => void = () => undefined, of: SupabaseR
     );
   return { db, held, queue, told, own, start, worker: start() };
 }
+
+/** A second Event that ended on the same day. */
+const COAST = 'e-coast';
+const two = (change: (tables: Tables) => void = () => undefined) =>
+  world((tables) => {
+    tables.events.rows.push(event({ id: COAST, name: 'Coupe du Rivage', slug: 'coupe-du-rivage' }));
+    fighter(tables, 'zoe', { at: COAST });
+    change(tables);
+  });
 
 let lines: { level: string; line: string }[];
 const said = (level: string) => lines.filter((one) => one.level === level).map(({ line }) => line);
@@ -239,6 +254,23 @@ describe('to whom', () => {
   });
 });
 
+describe('what the log says of a run', () => {
+  it('each Event that was told of, with how many, and no account', async () => {
+    await two((tables) => fighter(tables, 'tom')).worker.sweep(AT_0905);
+    expect(said('log')).toEqual([
+      `The recap of Event ${OPEN}: 2 notices asked for`,
+      `The recap of Event ${COAST}: 1 notices asked for`,
+    ]);
+  });
+
+  it('nothing when nobody is told', async () => {
+    const { worker } = world(withNoAccount);
+    await worker.sweep(AT_0905);
+    await worker.sweep(monday('17:05'));
+    expect(said('log')).toEqual([]);
+  });
+});
+
 describe('the notice', () => {
   it('opens the recap page, names the Event, and carries the switch and the address', async () => {
     const { worker, db, queue } = world((tables) => fighter(tables, 'iris', { fought: 0 }));
@@ -270,15 +302,6 @@ describe('the notice', () => {
 });
 
 describe('a failure', () => {
-  const COAST = 'e-coast';
-  const two = () =>
-    world((tables) => {
-      tables.events.rows.push(
-        event({ id: COAST, name: 'Coupe du Rivage', slug: 'coupe-du-rivage' }),
-      );
-      fighter(tables, 'zoe', { at: COAST });
-    });
-
   it('of one Event leaves the other’s notices sent, fails the job, and the next hour tells the rest', async () => {
     const { worker, db, told } = two();
     const made = failCall(db.from, {
@@ -296,6 +319,32 @@ describe('a failure', () => {
     );
     await worker.sweep(monday('15:05'));
     expect(told()).toEqual(['u-zoe', 'u-lea']);
+  });
+
+  it('of the addresses of one Event queues nothing for it, and the next hour tells everybody, with an address', async () => {
+    const { worker, db, queue, told } = two();
+    db.rpc.mockResolvedValueOnce(LOST);
+    await expect(worker.sweep(AT_0905)).rejects.toThrow(
+      'The recap notices: 1 failed, the first with "the call of account_emails: connection_failure (08006)"',
+    );
+    expect(told()).toEqual(['u-zoe']);
+    expect(said('error')).toContain(
+      `The recap of Event ${OPEN}: nobody was told: the call of account_emails: connection_failure (08006)`,
+    );
+    await worker.sweep(monday('15:05'));
+    expect(queue.add.mock.calls.map(([, { userId, email }]) => [userId, email])).toEqual([
+      ['u-zoe', 'u-zoe@example.com'],
+      ['u-lea', 'u-lea@example.com'],
+    ]);
+  });
+
+  it('is not an account that has no address: a phone can still ring', async () => {
+    const { worker, db, queue } = world();
+    db.rpc.mockResolvedValueOnce({ data: [], error: null });
+    expect(await worker.sweep(AT_0905)).toBe(1);
+    expect(queue.add.mock.calls.map(([, { userId, email }]) => [userId, email])).toEqual([
+      ['u-lea', null],
+    ]);
   });
 
   it('of one person leaves the others told, and no line and no fault names the account', async () => {
