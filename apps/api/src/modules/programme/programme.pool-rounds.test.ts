@@ -161,6 +161,7 @@ describe('Suggest, one Pools bar per pool round', () => {
       {
         dayStartTime: '09:00',
         dayEndTime: '20:00',
+        dayHours: [],
         middayBreakStart: '23:00',
         middayBreakMinutes: 0,
         poolMatchDurationMinutes: 10,
@@ -206,6 +207,7 @@ describe('Save keeps each bar its round', () => {
   function saved(over: Record<string, unknown>) {
     const supabase = mockSupabase(
       {
+        event_programme_configs: { rows: [] },
         event_programme_blocks: {
           rows: [
             {

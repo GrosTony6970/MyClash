@@ -41,6 +41,7 @@ const waitingBout: SupabaseRow = {
   label: 'L1-P1-M01',
 };
 const tables = () => ({
+  event_programme_configs: { rows: [] },
   event_programme_blocks: { rows: [bar] },
   events: { rows: [{ id: 'event-1', start_date: '2026-12-13', timezone: 'UTC' }] },
   tournaments: { rows: [] },

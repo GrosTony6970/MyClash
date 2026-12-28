@@ -52,6 +52,9 @@ Five shape questions on the two boards, each with a fact behind it.
 - **Generate refuses a day that would cross midnight**, whole, the way a bar drag already does. The
   warning text becomes the refusal: shorten the day or move a block. Nothing lands where no tab can
   show it.
+  _Amended 2026-12-28 (rulings 1875 to 1878): each day has its own hours, and midnight is no longer
+  the limit. Generate places what fits in them. A bout past the end gets no place and waits with the
+  unscheduled ones, and a warning counts them: a whole refusal would hide how much is too long._
 - **Twelve planner fields in three groups.** The piste count goes (the Event's Lices decide);
   arrival and gear check become one duration; the midday break is a start and a length. Day: start,
   end, midday start, midday length. Bouts: the four lengths, with the per-Tournament rows of

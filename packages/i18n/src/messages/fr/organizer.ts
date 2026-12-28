@@ -3415,6 +3415,13 @@ export const organizer = {
       sheetLoadFailed:
         "La feuille du planificateur n'a pas pu être chargée. Rechargez la page avant de la modifier.",
       sheetSaveFailed: "La feuille du planificateur n'a pas été enregistrée.",
+      hoursNotEmpty:
+        'Les heures n’ont pas changé : quelque chose est prévu en dehors. {days}. Déplacez-les d’abord.',
+      hoursLeftDay: 'Jour {n} : {what}',
+      hoursLeftBouts: 'matchs ({count})',
+      hoursLeftBars: 'blocs du programme ({count})',
+      hoursLeftSessions: 'sessions d’atelier ({count})',
+      hoursLeftBreaks: 'pauses des ateliers ({count})',
       generating: 'Génération…',
       resetConfirmTitle: 'Réinitialiser le programme ?',
       resetConfirmDescription:
@@ -3467,9 +3474,10 @@ export const organizer = {
         barTooShort: 'Ses combats demandent {minutes} min de plus que ce bloc.',
         tooShort:
           '{bar} : ses combats demandent {minutes} min de plus que ce bloc. Le bloc est plus long maintenant, et les blocs suivants peuvent commencer plus tard.',
-        pastMidnight:
-          '{bar} : ses combats dépassent minuit, de {minutes} min. Commencez plus tôt, ou déplacez ce bloc à un autre jour.',
-        pushedPastMidnight: '{bar} : les blocs précédents le poussent après minuit.',
+        pastDayEnd:
+          '{bar} : la journée finit à {end}, donc certains de ses matchs n’ont pas de place : {count}. Ils attendent avec les matchs non planifiés. Commencez plus tôt, finissez la journée plus tard, ou déplacez ce bloc à un autre jour.',
+        pushedPastDayEnd:
+          '{bar} : les blocs précédents le pousseraient après la fin de la journée ({end}), donc il reste où il était.',
         dayNotInEvent:
           "{bar} : ce bloc est sur un jour que l'événement n'a pas, donc rien n'y a été placé.",
       },

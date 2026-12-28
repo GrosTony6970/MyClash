@@ -40,7 +40,11 @@ function planner(answer: { data: unknown; error: unknown }) {
     end_time: '09:00:00',
   };
   const db = mockSupabase(
-    { event_programme_blocks: { rows: [stored] }, phases: { rows: [] } },
+    {
+      event_programme_configs: { rows: [] },
+      event_programme_blocks: { rows: [stored] },
+      phases: { rows: [] },
+    },
     { save_programme: () => answer as never },
   );
   const service = new ProgrammeService(db as never, {} as never, {} as never);

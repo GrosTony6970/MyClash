@@ -12,7 +12,10 @@ export type TournamentOption = ProgrammePlannerSheet['tournaments'][number];
 export type SheetEdit = (next: SuggestConfig, valid: boolean) => void;
 
 type BoxKind = 'time' | 'length' | 'count';
-type RequiredField = Exclude<keyof SuggestConfig, 'swissMatchDurationMinutes' | 'tournaments'>;
+type RequiredField = Exclude<
+  keyof SuggestConfig,
+  'swissMatchDurationMinutes' | 'tournaments' | 'dayHours'
+>;
 
 // Label keys spelled out in full. The i18n reverse sweep matches literal keys,
 // and a key built from a shared prefix would mark every leaf under that prefix

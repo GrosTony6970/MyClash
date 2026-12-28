@@ -68,13 +68,9 @@ export const DAY_LAST_MIN = 23 * 60 + 59;
  *     refuses any shift that would carry a bar past `DAY_LAST_MIN` before
  *     either of them writes, which is exactly the property that refusal buys
  *     (see block-move-plan.ts, fault 2).
- *   - `generate` — CAN reach it, and this is the one that hurts. A clamped bar
- *     is written while the bouts inside it are placed by millisecond arithmetic
- *     and roll onto the next calendar day, so the bar and its fights disagree
- *     permanently. `generate` may not refuse the way a bar move does — it warns
- *     and continues on purpose, so one over-long block does not throw away a
- *     whole generated programme — so it warns about this instead. Silence was
- *     the actual defect; the clamp is the mechanism.
+ *   - `generate` — reaches it for a day that ends at midnight only, and there
+ *     23:59 IS midnight. It keeps every bar and every bout inside the hours of
+ *     its day (ruling 1878), and warns of what does not fit.
  */
 export function clampedMinToTime(min: number): string {
   const clamped = Math.max(0, Math.min(min, DAY_LAST_MIN));

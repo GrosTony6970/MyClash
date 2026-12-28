@@ -52,6 +52,7 @@ import {
   publicInstructors,
 } from './instructor-about';
 import { databaseFailed } from '../../common/database-failed';
+import { assertBreakInHours, assertSessionInHours } from '../schedule/day-hours-guard';
 
 /** Multipart file payload for the workshop logo upload endpoint. */
 export interface WorkshopLogoUpload {
@@ -229,6 +230,13 @@ export interface WorkshopBreakView {
 }
 
 // ── Raw row shapes (as returned by Supabase, snake_case) ───────────────────────
+
+interface StoredBreak {
+  event_id: string;
+  day_index: number;
+  start_time: string;
+  end_time: string;
+}
 
 interface RawSession {
   id: string;
@@ -932,6 +940,8 @@ export class WorkshopsService {
     const eventId = await this.resolveWorkshopEvent(workshopId);
     await this.assertCanManageEvent(eventId, userId);
     assertEndsAfterStart(dto.startTime, dto.endTime);
+    const times = { startsAt: dto.startTime, endsAt: dto.endTime };
+    await assertSessionInHours(this.supabase.service, eventId, times, null, this.logger);
 
     if (dto.venueId) {
       await this.assertVenueBelongsToEventsOrg(dto.venueId, eventId);
@@ -1006,8 +1016,14 @@ export class WorkshopsService {
     }
     await this.assertSessionPlace(sessionId, eventId, dto);
     const before = await this.sessionPlace(sessionId);
-    if (dto.startTime !== undefined || dto.endTime !== undefined) {
-      assertEndsAfterStart(dto.startTime ?? before?.startsAt, dto.endTime ?? before?.endsAt);
+    // One taken back from "cancelled" is placed again: the hours can have changed since.
+    const isBack = wasCancelled && dto.status !== undefined && dto.status !== 'cancelled';
+    if (dto.startTime !== undefined || dto.endTime !== undefined || isBack) {
+      const startsAt = dto.startTime ?? before?.startsAt;
+      const endsAt = dto.endTime ?? before?.endsAt;
+      assertEndsAfterStart(startsAt, endsAt);
+      const [db, times] = [this.supabase.service, { startsAt, endsAt }];
+      await assertSessionInHours(db, eventId, times, isBack ? null : before, this.logger);
     }
 
     const updates: Record<string, unknown> = {};
@@ -1352,6 +1368,8 @@ export class WorkshopsService {
     if (dto.endTime <= dto.startTime) {
       throw new BadRequestException('Break end time must be after the start time');
     }
+    const placed = { ...dto, dayIndex: dto.dayIndex ?? 0 };
+    await assertBreakInHours(this.supabase.service, eventId, placed);
     const { data, error } = await this.supabase.service
       .from('workshop_breaks')
       .insert({
@@ -1379,7 +1397,15 @@ export class WorkshopsService {
     },
     userId: string,
   ) {
-    await this.assertCanManageBreak(breakId, userId);
+    const stored = await this.assertCanManageBreak(breakId, userId);
+    const { event_id: eventId, day_index: dayIndex, start_time, end_time } = stored;
+    const now = { dayIndex, startTime: start_time, endTime: end_time };
+    const moved = {
+      dayIndex: dto.dayIndex ?? now.dayIndex,
+      startTime: dto.startTime ?? now.startTime,
+      endTime: dto.endTime ?? now.endTime,
+    };
+    await assertBreakInHours(this.supabase.service, eventId, moved, now);
     const updates: Record<string, unknown> = {};
     if (dto.dayIndex !== undefined) updates['day_index'] = dto.dayIndex;
     if (dto.startTime !== undefined) updates['start_time'] = dto.startTime;
@@ -1405,14 +1431,18 @@ export class WorkshopsService {
     if (error) throw databaseFailed('the write of workshop_breaks', error);
   }
 
-  private async assertCanManageBreak(breakId: string, userId: string): Promise<void> {
-    const { data } = await this.supabase.service
+  /** The break as stored, for one who may manage its Event. */
+  private async assertCanManageBreak(breakId: string, userId: string): Promise<StoredBreak> {
+    const { data, error } = await this.supabase.service
       .from('workshop_breaks')
-      .select('event_id')
+      .select('event_id, day_index, start_time, end_time')
       .eq('id', breakId)
       .maybeSingle();
+    if (error) throw databaseFailed('the read of workshop_breaks', error);
     if (!data) throw new NotFoundException(`Break ${breakId} not found`);
-    await this.assertCanManageEvent(String((data as { event_id: string }).event_id), userId);
+    const stored = data as StoredBreak;
+    await this.assertCanManageEvent(stored.event_id, userId);
+    return stored;
   }
 
   // ── Authorization helpers ───────────────────────────────────────────────────────

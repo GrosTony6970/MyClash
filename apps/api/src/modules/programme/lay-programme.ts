@@ -1,4 +1,5 @@
 import type { BlockWarning, PartOver, ProgrammeBlock, SuggestConfig } from '@myclash/types';
+import { hoursInMinutes, hoursOfDay } from '@myclash/schedule-core';
 import { hhmmToMinutes } from '@myclash/time';
 import { sheetLengthFor, sheetRestFor } from '../schedule/planned-length';
 import { clampedMinToTime } from './block-move-plan';
@@ -20,7 +21,7 @@ export interface LayoutInput {
 export interface ProgrammeLayout {
   blocks: ProgrammeBlock[];
   warnings: BlockWarning[];
-  /** What the last day cannot hold: the parts left out, and the ones cut short. */
+  /** What the days cannot hold: the parts left out, and the ones cut short. */
   over: PartOver[];
 }
 
@@ -39,13 +40,17 @@ class DayWalk {
   private day = 0;
   private cursor: number;
   private lunchDone = false;
-  private readonly dayStart: number;
-  private readonly dayEnd: number;
 
   constructor(private readonly input: LayoutInput) {
-    this.dayStart = hhmmToMinutes(input.cfg.dayStartTime);
-    this.dayEnd = hhmmToMinutes(input.cfg.dayEndTime);
     this.cursor = this.dayStart;
+  }
+
+  /** The hours of the day it stands on (ruling 1875). */
+  private get dayStart(): number {
+    return hoursInMinutes(hoursOfDay(this.input.cfg, this.day)).startMin;
+  }
+  private get dayEnd(): number {
+    return hoursInMinutes(hoursOfDay(this.input.cfg, this.day)).endMin;
   }
 
   /** Every day of the Event is full. */
@@ -56,7 +61,9 @@ class DayWalk {
   /** A bar of no Tournament. One of zero minutes means "none": the save refuses it. */
   bar(blockType: 'admin' | 'break', nameKind: ProgrammeBlock['nameKind'], minutes: number): void {
     if (this.full) return;
-    if (minutes > 0) this.push({ blockType, nameKind }, minutes);
+    // Cut at the end of the day, where its bouts end too.
+    const given = Math.min(minutes, this.dayEnd - this.cursor);
+    if (given > 0) this.push({ blockType, nameKind }, given);
     this.advance(minutes);
   }
 
@@ -80,24 +87,19 @@ class DayWalk {
         suggestedEndTime: clampedMinToTime(from + needed),
         overflowMinutes: minutes,
       });
-      // A day that fills up is not the Event's: the next one has room. A part longer than a whole day
-      // fits in none.
-      const lastDay = this.day === this.input.days - 1;
-      if (lastDay || needed > this.dayEnd - this.dayStart) {
-        this.over.push({ ...overOf(part), minutes, leftOut: false });
-      }
+      // On any day: its bouts have no place after the end of it, and no bar on the next one.
+      this.over.push({ ...overOf(part), minutes, leftOut: false });
     }
     this.advance(needed);
   }
 
   private lunchWhenDue(): void {
-    if (this.lunchDone || this.cursor < hhmmToMinutes(this.input.cfg.middayBreakStart)) return;
+    const { middayBreakStart, middayBreakMinutes } = this.input.cfg;
+    const noon = hhmmToMinutes(middayBreakStart);
+    if (this.lunchDone || this.cursor < noon) return;
     this.lunchDone = true;
-    this.bar(
-      'break',
-      'lunch',
-      Math.min(this.input.cfg.middayBreakMinutes, this.dayEnd - this.cursor),
-    );
+    // A day that opens in the evening has none.
+    if (this.dayStart < noon + middayBreakMinutes) this.bar('break', 'lunch', middayBreakMinutes);
   }
 
   private push(

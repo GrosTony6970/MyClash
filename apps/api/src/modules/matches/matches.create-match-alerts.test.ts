@@ -32,7 +32,7 @@ function makeService(matches: TableSeed) {
           type: 'pool',
           round: 1,
           drawn_at: null,
-          tournaments: { entrant_kind: 'individual' },
+          tournaments: { entrant_kind: 'individual', event_id: 'event-1' },
           pools: [{ id: 'pool-1' }],
         },
       ],
@@ -56,14 +56,15 @@ function makeService(matches: TableSeed) {
       return Promise.resolve();
     }),
   };
+  const placeMatches = vi.fn(() => Promise.resolve());
   const service = new MatchesService(
     supabase as never,
     {} as never,
     matchAlerts as never,
-    { placeMatches: vi.fn(() => Promise.resolve()) } as never,
+    { placeMatches } as never,
     {} as never,
   );
-  return { service, supabase, matchAlerts, whenAsked, boutWritesAtStamp };
+  return { service, supabase, matchAlerts, placeMatches, whenAsked, boutWritesAtStamp };
 }
 
 describe('createMatch: the alerts of the new bout (ruling 221)', () => {
@@ -79,6 +80,16 @@ describe('createMatch: the alerts of the new bout (ruling 221)', () => {
     expect(matchAlerts.refresh.mock.calls).toEqual([[['new-match']]]);
     // Saved, and stamped again with the ruleset in force (R3).
     expect(whenAsked).toEqual([{ writes: ['insert'], stamps: 2 }]);
+  });
+
+  // A time is a place: the hours of the day judge it, with or without a piste (ruling 1878).
+  it('asks the placement owner for a time with no piste', async () => {
+    const { service, placeMatches } = makeService({ returning: { id: 'new-match' }, rows: [] });
+    await service.createMatch(DTO as never);
+    const placement = { matchId: null, liceId: null, scheduledAt: DTO.scheduledAt };
+    expect(placeMatches.mock.calls).toEqual([
+      ['event-1', [{ ...placement, phaseId: 'phase-1' }], { checkOnly: true }],
+    ]);
   });
 
   // The Tournament's rules can change between the door's stamp and the write: the change moves

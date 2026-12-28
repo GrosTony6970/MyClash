@@ -266,6 +266,15 @@ test.describe('live control room', () => {
     // threshold (10 min) produces the "nobody has picked it up" case. Reusing
     // this run's fixtures rather than building a second tournament: the shared
     // event is already large, and the assertion needs one scheduled bout.
+    // Whatever the hour of this run: the Event is open all day.
+    const sheet = await api.json<Record<string, unknown>>(
+      await api.get(`events/${eventId}/programme/config`),
+    );
+    await api.ok(
+      await api.put(`events/${eventId}/programme/config`, {
+        data: { ...sheet, dayStartTime: '00:00', dayEndTime: '23:59' },
+      }),
+    );
     const overdue = new Date(Date.now() - 45 * 60_000).toISOString();
     await api.ok(
       await api.patch(`matches/${matchB}/schedule`, {

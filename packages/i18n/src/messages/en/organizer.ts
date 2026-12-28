@@ -3443,6 +3443,14 @@ export const organizer = {
       sheetLoadFailed:
         'The planner sheet could not be loaded. Reload the page before you change it.',
       sheetSaveFailed: 'The planner sheet was not saved.',
+      // New hours that would leave something outside, by the code `day_hours_not_empty` (ruling 1876).
+      hoursNotEmpty:
+        'The hours were not changed: something is planned outside them. {days}. Move these first.',
+      hoursLeftDay: 'Day {n}: {what}',
+      hoursLeftBouts: 'matches ({count})',
+      hoursLeftBars: 'programme bars ({count})',
+      hoursLeftSessions: 'Workshop sessions ({count})',
+      hoursLeftBreaks: 'Workshop breaks ({count})',
       generating: 'Generating…',
       resetConfirmTitle: 'Reset the schedule?',
       resetConfirmDescription:
@@ -3495,9 +3503,10 @@ export const organizer = {
         barTooShort: 'Its bouts need {minutes} min more than this bar has.',
         tooShort:
           '{bar}: its bouts need {minutes} min more than this bar had. The bar is longer now, and the bars after it can start later.',
-        pastMidnight:
-          '{bar}: its bouts run past midnight, by {minutes} min. Start earlier, or move this bar to another day.',
-        pushedPastMidnight: '{bar}: the bars before it push it past midnight.',
+        pastDayEnd:
+          '{bar}: the day ends at {end}, so some of its matches have no place: {count}. They wait with the unscheduled ones. Start earlier, end the day later, or move this bar to another day.',
+        pushedPastDayEnd:
+          '{bar}: the bars before it would push it past the end of the day ({end}), so it stays where it was.',
         dayNotInEvent:
           '{bar}: this bar is on a day the Event does not have, so nothing was placed there.',
       },

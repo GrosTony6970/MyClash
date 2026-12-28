@@ -566,6 +566,8 @@ test('populate: 2 tournaments + 25 referees + 6 workshops + publish', async ({
     reqOk(
       await put(`events/${eventId}/programme/config`, {
         data: {
+          // Nothing is placed after the end of the day: long Pools must still fit.
+          dayEndTime: '22:00',
           poolMatchDurationMinutes: 5,
           eliminationMatchDurationMinutes: 5,
           finalsMatchDurationMinutes: 5,

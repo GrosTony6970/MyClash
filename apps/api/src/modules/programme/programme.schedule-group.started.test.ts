@@ -29,6 +29,7 @@ function refan(
   rows: SupabaseRow[],
   body: { pinned?: true; startTime?: string } = {},
   others: SupabaseRow[] = [],
+  opts?: { whatFits: boolean },
 ) {
   const supabase = mockSupabase({
     event_programme_configs: {
@@ -41,13 +42,14 @@ function refan(
   });
   const placement = { placeMatches: vi.fn(() => Promise.resolve()) };
   const service = new ProgrammeService(supabase as never, {} as never, placement as never);
-  const answer = service.scheduleGroupUnchecked('event-1', {
+  const group = {
     matchIds: rows.map((row) => row['id'] as string),
     liceIds: ['l1'],
     startTime: at('09:00'),
-    mode: 'pool',
+    mode: 'pool' as const,
     ...body,
-  });
+  };
+  const answer = service.scheduleGroupUnchecked('event-1', group, opts);
   return { answer, placement };
 }
 
@@ -117,5 +119,32 @@ describe('scheduleGroup before the Event begins', () => {
     expect((await refan([bout('m1')], body, [pool]).answer).scheduled).toEqual([
       { matchId: 'm1', liceId: 'l1', scheduledAt: '2026-12-19T13:10:00.000Z' },
     ]);
+  });
+});
+
+describe('a Swiss round and the hours of the day (rulings 1875 to 1878)', () => {
+  // The Event opens at 08:00 in New York (13:00Z) and closes at 19:00 (00:00Z).
+  const round = [bout('m1'), bout('m2'), bout('m3')];
+  const laid = async (startTime: string, opts?: { whatFits: boolean }) => {
+    const { scheduled } = await refan(round, { startTime }, [], opts).answer;
+    return scheduled.map(({ matchId, scheduledAt }) => `${matchId} ${scheduledAt.slice(11, 16)}`);
+  };
+
+  it('starts at the opening when it is paired before', async () => {
+    expect(await laid(at('12:40'), { whatFits: true })).toEqual([
+      'm1 13:00',
+      'm2 13:10',
+      'm3 13:20',
+    ]);
+  });
+
+  it('places the bouts that fit when it is paired late, and none after the end', async () => {
+    expect(await laid(at('23:35'), { whatFits: true })).toEqual(['m1 23:35', 'm2 23:45']);
+    expect(await laid('2026-12-20T00:10:00.000Z', { whatFits: true })).toEqual([]);
+  });
+
+  it("leaves a hand's drop as it is: the placement owner refuses it with the reason", async () => {
+    expect(await laid(at('12:40'))).toEqual(['m1 12:40', 'm2 12:50', 'm3 13:00']);
+    expect(await laid(at('23:45'))).toHaveLength(3);
   });
 });

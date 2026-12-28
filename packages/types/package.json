@@ -245,6 +245,10 @@
     "./level-picks": {
       "types": "./dist/level-picks.d.ts",
       "default": "./dist/level-picks.js"
+    },
+    "./day-hours": {
+      "types": "./dist/day-hours.d.ts",
+      "default": "./dist/day-hours.js"
     }
   },
   "scripts": {

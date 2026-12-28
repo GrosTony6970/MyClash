@@ -135,39 +135,18 @@ describe('generate on the Event clock', () => {
     );
   });
 
-  it("puts a run pushed past midnight on the next day's New York clock", async () => {
-    // Day 1 (05-22): a bar 00:00-23:59 then a 61-minute one push the cursor to 1500 = 25:00.
-    const { supabase, service } = harness({
-      event: eventIn('America/New_York'),
-      bars: [
-        bar({
-          id: 'all-day',
-          block_type: 'admin',
-          competition_id: null,
-          day_index: 1,
-          sort_order: 1,
-          start_time: '00:00',
-          end_time: '23:59',
-        }),
-        bar({
-          id: 'late',
-          block_type: 'admin',
-          competition_id: null,
-          day_index: 1,
-          sort_order: 2,
-          start_time: '00:00',
-          end_time: '01:01',
-        }),
-        bar({ id: 'pools', day_index: 1, sort_order: 3, start_time: '00:00', end_time: '00:30' }),
-      ],
-    });
-
-    await service.generate(EVENT, {}, CALLER);
-
-    // 01:00 New York on 05-23.
-    expect(sentTo(supabase, 'programme_place_bouts')?.[0]?.['scheduled_at']).toBe(
-      '2026-05-23T05:00:00.000Z',
-    );
+  it('judges the end of the day on the New York clock', async () => {
+    const laidFrom = async (start_time: string, end_time: string) => {
+      const { supabase, service } = harness({
+        event: eventIn('America/New_York'),
+        bars: [bar({ start_time, end_time })],
+      });
+      await service.generate(EVENT, {}, CALLER);
+      return sentTo(supabase, 'programme_place_bouts')?.[0]?.['scheduled_at'];
+    };
+    // The day ends at 19:00 and the bout lasts five minutes.
+    expect(await laidFrom('18:55', '19:00')).toBe('2026-05-21T22:55:00.000Z');
+    expect(await laidFrom('18:56', '19:00')).toBeNull();
   });
 
   it('reads an unknown zone as Paris, and warns once naming the Event and the zone', async () => {

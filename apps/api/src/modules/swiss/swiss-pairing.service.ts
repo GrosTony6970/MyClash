@@ -218,7 +218,8 @@ export class SwissPairingService {
    *
    * `mode: 'pool'` is the greedy fan-out, which is what a Swiss round wants: a
    * round is a flat set of simultaneous bouts spread ACROSS pistes, with no
-   * tree to respect. Failure is logged, not thrown — an unscheduled round is
+   * tree to respect. It is laid from now, or from the opening of the day; a bout that would end
+   * after the hours of the day waits with the unscheduled ones. Failure is logged, not thrown — an unscheduled round is
    * recoverable from the schedule grid, an unpaired one is not. It is reported too.
    */
   private async scheduleRound(phaseId: string, matchIds: string[]): Promise<void> {
@@ -228,12 +229,13 @@ export class SwissPairingService {
       if (!context || context.liceIds.length === 0) return;
       // Unchecked by design: no HTTP caller to attribute, and the round
       // advance this belongs to is authorized upstream.
-      await this.programme.scheduleGroupUnchecked(context.eventId, {
+      const round = {
         matchIds,
         liceIds: context.liceIds,
         startTime: new Date().toISOString(),
-        mode: 'pool',
-      });
+        mode: 'pool' as const,
+      };
+      await this.programme.scheduleGroupUnchecked(context.eventId, round, { whatFits: true });
     } catch (err) {
       this.logger.warn(`swiss round scheduling failed for phase ${phaseId}: ${describe(err)}`);
       // The round is written and its caller is a bout's completion: nobody asks again. A refusal of

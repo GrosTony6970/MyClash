@@ -11,10 +11,17 @@ function sentenceOf(warning: BlockWarning, t: Translator): string {
   switch (warning.code) {
     case 'too_short':
       return t('organizer.schedulePage.planner.warning.tooShort', { bar, minutes });
-    case 'past_midnight':
-      return t('organizer.schedulePage.planner.warning.pastMidnight', { bar, minutes });
-    case 'pushed_past_midnight':
-      return t('organizer.schedulePage.planner.warning.pushedPastMidnight', { bar });
+    case 'past_day_end':
+      return t('organizer.schedulePage.planner.warning.pastDayEnd', {
+        bar,
+        end: warning.suggestedEndTime,
+        count: warning.bouts ?? 0,
+      });
+    case 'pushed_past_day_end':
+      return t('organizer.schedulePage.planner.warning.pushedPastDayEnd', {
+        bar,
+        end: warning.suggestedEndTime,
+      });
     case 'day_not_in_event':
       return t('organizer.schedulePage.planner.warning.dayNotInEvent', { bar });
     case 'pool_round_overlaps':

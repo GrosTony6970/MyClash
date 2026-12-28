@@ -191,14 +191,14 @@ export class MatchesService {
     // A new bout goes through the same door as a moved one. It used to write
     // `lice_id` and `scheduled_at` with no occupancy check at all, so a bout
     // could be created straight onto a busy strip — `checkOnly` because there
-    // is nothing to update yet.
-    if (dto.liceId) {
+    // is nothing to update yet. A time with no piste is asked too: the hours of the day judge it.
+    if (dto.liceId || dto.scheduledAt) {
       await this.placement.placeMatches(
         await this.eventIdOfPhase(dto.phaseId),
         [
           {
             matchId: null,
-            liceId: dto.liceId,
+            liceId: dto.liceId ?? null,
             scheduledAt: dto.scheduledAt ?? null,
             phaseId: dto.phaseId,
           },

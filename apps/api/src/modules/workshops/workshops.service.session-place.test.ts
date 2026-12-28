@@ -35,10 +35,22 @@ const SESSIONS = [
   { id: BARE_SESSION, workshop_id: WORKSHOP_A, venue_id: null, area_id: null },
 ];
 
+const EVENT = {
+  id: EVENT_A,
+  organization_id: 'org-a',
+  status: 'published',
+  start_date: '2026-07-04',
+  timezone: 'UTC',
+};
+
 /** `sessions` are the seeded rows; an insert reads back its own row, stamped with a new id. */
-function build(sessions: Record<string, unknown>[] = SESSIONS) {
+function build(
+  sessions: Record<string, unknown>[] = SESSIONS,
+  config_json: Record<string, unknown> = {},
+) {
   db = mockSupabase({
-    events: { rows: [{ id: EVENT_A, organization_id: 'org-a', status: 'published' }] },
+    events: { rows: [EVENT] },
+    event_programme_configs: { rows: [{ event_id: EVENT_A, config_json }] },
     workshops: { rows: [{ id: WORKSHOP_A, event_id: EVENT_A }] },
     workshop_sessions: { rows: sessions, returning: { id: NEW_SESSION } },
     venues: {
@@ -167,6 +179,66 @@ describe('editing a session (ruling 80)', () => {
     expect(selectsFor(db.from, 'workshop_sessions')).toContain('venue_id');
     await service.updateSession(SESSION, { venueId: 'venue-a1' }, LEAD);
     expect(selectsFor(db.from, 'venues')).toEqual(['organization_id']);
+  });
+});
+
+describe('a session outside the hours of its day (ruling 1878)', () => {
+  const evening = { startTime: '2026-07-04T18:30:00Z', endTime: '2026-07-04T19:30:00Z' };
+  const refused = {
+    response: { code: 'outside_day_hours', thing: { kind: 'session' }, hold: { end: '20:00' } },
+  };
+
+  it('is neither made nor moved there', async () => {
+    build([{ ...SESSIONS[0], starts_at: '2026-07-04T10:00:00Z', ends_at: '2026-07-04T11:00:00Z' }]);
+    await expect(service.createSession(WORKSHOP_A, evening, LEAD)).rejects.toMatchObject(refused);
+    // One of the two alone, judged with the stored other.
+    const longer = { endTime: evening.endTime };
+    db.writes.length = 0;
+    await expect(service.updateSession(SESSION, longer, LEAD)).rejects.toMatchObject(refused);
+    expect(db.writes).toEqual([]);
+  });
+});
+
+describe('a session of the evening, or taken back', () => {
+  it('ends after midnight on a day open to midnight', async () => {
+    build(SESSIONS, { dayEndTime: '23:59' });
+    const night = { startTime: '2026-07-04T23:00:00Z', endTime: '2026-07-05T00:30:00Z' };
+    await service.createSession(WORKSHOP_A, night, LEAD);
+    expect(sessionWrites()).toHaveLength(1);
+  });
+
+  it('is judged again when it comes back from "cancelled"', async () => {
+    build([
+      {
+        ...SESSIONS[0],
+        status: 'cancelled',
+        starts_at: '2026-07-04T18:30:00Z',
+        ends_at: '2026-07-04T19:30:00Z',
+      },
+    ]);
+    await expect(
+      service.updateSession(SESSION, { status: 'scheduled' }, LEAD),
+    ).rejects.toMatchObject({ response: { code: 'outside_day_hours' } });
+  });
+});
+
+describe('a session left outside by hours cut since', () => {
+  it('still changes its place: its times are sent with it, unchanged', async () => {
+    build([
+      {
+        ...SESSIONS[0],
+        starts_at: '2026-07-04T18:30:00+00:00',
+        ends_at: '2026-07-04T19:30:00+00:00',
+      },
+    ]);
+    const sent = {
+      startTime: '2026-07-04T18:30:00.000Z',
+      endTime: '2026-07-04T19:30:00.000Z',
+      venueId: 'venue-a2',
+      areaId: null,
+    };
+    await service.updateSession(SESSION, sent, LEAD);
+    expect(sessionWrites()).toHaveLength(1);
   });
 });
 

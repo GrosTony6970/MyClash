@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { inListChunks } from '../../common/postgrest-in-list';
@@ -13,8 +14,18 @@ import { resolveMatchLengths } from '../schedule/match-lengths';
 import { plannedLengthOf } from '../schedule/planned-length';
 import { boutStarted } from './bout-started';
 import { findLiceCollisions } from './lice-occupancy';
+import { assertPlacementsInHours } from './match-placement.hours';
+import {
+  changesNothing,
+  keepsItsPlace,
+  lengthInputFor,
+  occupiesAStrip,
+  PENDING_ID,
+  type BatchRow,
+  type OccupantRow,
+  type StoredMatch,
+} from './match-placement.rows';
 import { pisteBusy } from './piste-busy';
-import { hasStartedStatus } from '@myclash/types';
 import { DATABASE_REFUSED_CODE } from '@myclash/types/database-refused';
 import { DATABASE_REFUSED_MESSAGE, databaseFailed } from '../../common/database-failed';
 
@@ -81,87 +92,10 @@ export interface PlaceMatchesOptions {
   undoOf?: readonly string[];
 }
 
-interface StoredMatch {
-  id: string;
-  phase_id: string;
-  planned_duration_override_minutes: number | null;
-}
-
-interface OccupantRow extends StoredMatch {
-  lice_id: string | null;
-  scheduled_at: string | null;
-}
-
-/** A Match of the batch, as it sits now. */
-interface BatchRow extends OccupantRow {
-  status: string;
-}
-
-/** A bout that has started on a piste, at a time, keeps both. One fought with no piste or no time
- *  has no place to keep: it can be given one. */
-function keepsItsPlace(row: BatchRow | undefined): boolean {
-  if (!row || !hasStartedStatus(row.status)) return false;
-  return row.lice_id !== null && row.scheduled_at !== null;
-}
-
-const instantOf = (iso: string | null) => (iso ? Date.parse(iso) : null);
-
-/** Does this placement leave the Match exactly as it is? */
-function changesNothing(placement: MatchPlacement, row: BatchRow): boolean {
-  const length = placement.plannedDurationOverrideMinutes;
-  return (
-    (placement.liceId || null) === row.lice_id &&
-    instantOf(placement.scheduledAt) === instantOf(row.scheduled_at) &&
-    (length === undefined || length === row.planned_duration_override_minutes)
-  );
-}
-
-/**
- * A placement holds a strip only when it names BOTH a piste and a time.
- *
- * Naming a piste without a time is a real half-step — "assign the pistes now,
- * fix the clock after" — and it cannot collide with anything. It is still a
- * Lice the caller chose, so it is still checked against the Event; only the
- * occupancy test needs both halves.
- */
-function occupiesAStrip(placement: MatchPlacement): boolean {
-  return Boolean(placement.liceId) && Boolean(placement.scheduledAt);
-}
-
-/**
- * The id a proposed placement is known by while it is being checked.
- *
- * Only `createMatch` produces one, and only with `checkOnly`, so it never
- * reaches a write. Not a valid uuid, so it cannot equal a real Match id: the
- * batch excludes itself from the occupant list by id, and a placeholder that
- * collided with a real row would exclude the wrong one.
- */
-const PENDING_ID = '__pending__';
-
-/**
- * What the length helper needs for one placement.
- *
- * The override the placement names wins over the row's, `null` included: a
- * batch that types a new length must be judged at the length it is about to
- * write, or six bouts growing from 5 to 7 minutes would be checked at 5 and
- * written at 7. With no key, the row's own override counts. A Match that does
- * not exist yet has no row, which is why `phaseId` is on the placement at all —
- * and no stored override either, so it takes the sheet's length.
- */
-function lengthInputFor(placement: MatchPlacement, stored: Map<string, StoredMatch>) {
-  const id = placement.matchId ?? PENDING_ID;
-  return {
-    id,
-    phaseId: placement.phaseId ?? (stored.get(id)?.phase_id as string),
-    plannedDurationOverrideMinutes:
-      placement.plannedDurationOverrideMinutes !== undefined
-        ? placement.plannedDurationOverrideMinutes
-        : (stored.get(id)?.planned_duration_override_minutes ?? null),
-  };
-}
-
 @Injectable()
 export class MatchPlacementService {
+  private readonly logger = new Logger(MatchPlacementService.name);
+
   constructor(
     private readonly supabase: SupabaseService,
     private readonly matchAlerts: MatchAlertRefresherService,
@@ -179,12 +113,11 @@ export class MatchPlacementService {
     const ids = placements.flatMap((placement) => placement.matchId ?? []);
     if (new Set(ids).size < ids.length) throw new BadRequestException('Name each Match once');
 
-    for (const placement of placements) {
-      if (placement.scheduledAt != null && readInstant(placement.scheduledAt) === null) {
-        // Before `matchWindowMs`, which throws a RangeError — a scrubbed 500.
-        // The AI door hands us `String(action['scheduledAt'])` unvalidated.
-        throw new BadRequestException(`Cannot read the time "${placement.scheduledAt}"`);
-      }
+    for (const { scheduledAt } of placements) {
+      // Before `matchWindowMs`, which throws a RangeError — a scrubbed 500.
+      // The AI door hands us `String(action['scheduledAt'])` unvalidated.
+      if (scheduledAt != null && readInstant(scheduledAt) === null)
+        throw new BadRequestException(`Cannot read the time "${scheduledAt}"`);
     }
 
     // Every Lice the caller named, whether or not a time came with it. Scoping
@@ -207,6 +140,7 @@ export class MatchPlacementService {
     const moved = started.filter((p) => !changesNothing(p, stored.get(p.matchId as string)!));
     if (moved.length > 0) throw boutStarted(moved.length);
 
+    await assertPlacementsInHours(this.supabase.service, eventId, stored, placements, this.logger);
     const occupying = placements.filter(occupiesAStrip);
     if (occupying.length > 0) await this.assertNoCollision(eventId, stored, occupying, opts);
 

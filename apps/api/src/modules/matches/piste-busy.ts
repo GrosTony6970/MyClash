@@ -2,6 +2,12 @@ import { ConflictException } from '@nestjs/common';
 import { PISTE_BUSY_CODE } from '@myclash/types';
 import type { LiceCollision } from './lice-occupancy';
 
+/** Is it the refusal below? The placement owner has other 409s: a bout started, a day that is over. */
+export function isPisteBusy(err: unknown): boolean {
+  if (!(err instanceof ConflictException)) return false;
+  return (err.getResponse() as { code?: unknown }).code === PISTE_BUSY_CODE;
+}
+
 /**
  * The refusal of a bout on a piste already busy, by its code. The sentence is for a reader without a
  * translation, and names no bout: this owner has ids only, and an id tells an organiser nothing. The

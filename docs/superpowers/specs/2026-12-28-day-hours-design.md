@@ -1,6 +1,6 @@
 # Day hours: the organiser sets how long each day is
 
-Status: ruled 2026-12-28 (rulings 1875 to 1878). Not built yet.
+Status: ruled 2026-12-28 (rulings 1875 to 1878). Slice 1 (the server) is built; slices 2 and 3 are not.
 
 ## The story
 
@@ -27,7 +27,8 @@ drop a bout at 22:00, and the calendar always draws 08:00 to 20:00 at least.
 | ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | "Running late" pushes the last bouts past the end                         | Refused whole, as past midnight today, with the same button                                                      |
 | Suggest                                                                   | Lays each day inside its own hours. The proposals "Start at" / "End at" change the hours of the Event            |
-| Generate                                                                  | Refuses a day that would cross its end, whole, as midnight today (ADR-021)                                       |
+| Generate                                                                  | Places what fits. A bout past the end gets no place, waits with the unscheduled ones, and a warning counts them  |
+| A break or an admin bar that Generate would push past the end             | Stays where it was, with a warning                                                                               |
 | Undo would put a bout back outside, because the hours changed since       | Refused with the reason, as any taken place                                                                      |
 | A bout that ran late on the day (started at 18:55, still fought at 19:10) | Untouched: the hours judge the plan, never the clock                                                             |
 | Two organisers: A shortens the day while B drops a bout at the end of it  | The checks are two reads and two writes. If both land, the calendar grows to show the bout: hidden never happens |
@@ -39,10 +40,11 @@ drop a bout at 22:00, and the calendar always draws 08:00 to 20:00 at least.
   already. One new field: `dayHours: [{ dayIndex, start, end }]`. Bars store their day as an index too, so an Event moved
   to other dates keeps its hours. No migration. The archive carries them already.
 - **One reader**: `packages/schedule-core/src/day-hours.ts`, pure: `hoursOfDay(sheet, dayIndex)` and
-  `outsideDayHours(span, hours)`. The API and the three apps read it.
-- **One refusal**: `common/day-hours-guard.ts`, code `outside_day_hours`, with the day, its hours, what is outside and the
+  `minutesOutside(span, hours)`. The API and the three apps read it.
+- **One refusal**: `modules/schedule/day-hours-guard.ts`, code `outside_day_hours`, with the day, its hours, what is outside and the
   whole hour that would hold it. Called by `MatchPlacementService.placeMatches` (every door that places a bout), by the
-  bar doors of `programme.service.ts`, by the two session doors of `workshops.service.ts`, by Generate.
+  bar doors of `programme.service.ts` and Undo (`programme/day-hours-doors.ts`), by the session and
+  break doors of `workshops.service.ts`.
 - **Saving the sheet** (`PUT …/programme/config`): when the hours change, the server reads the bouts, bars and sessions of
   the Event and refuses with the list (`day_hours_not_empty`).
 - **The axis**: `computeGridStartHour` and `computeGridEndSlot` take the day's hours in place of 08:00 and 20:00, and still
@@ -59,4 +61,13 @@ drop a bout at 22:00, and the calendar always draws 08:00 to 20:00 at least.
 - The end counts, not only the start.
 - The hours judge every kind of bar, gear check and the referee meeting included: a 07:30 gear check needs a day that
   starts at 07:30.
+- Generate does not refuse a day whole, as ADR-021 planned for midnight: one bout too many would throw away a whole
+  programme, and the organiser would not see by how much it is too long.
+- What was outside already (the race above) never blocks another change: it may stay or come nearer, not go further.
+- A Swiss round is laid from the opening of the day at the earliest. Its bouts that would end after the day are not
+  placed: they wait with the unscheduled ones.
+- A day that ends at 23:59 is open to midnight: a Workshop from 23:00 to 00:30 may start on it.
+- Suggest says "this does not fit" for any day that is too short, not the last one alone: a bar goes no further than its
+  day now, so what a first day cannot hold has no place.
+- A day that opens after the time of Lunch gets none.
 - A platform or club staff member has no way around the hours: extending the day is one press.
