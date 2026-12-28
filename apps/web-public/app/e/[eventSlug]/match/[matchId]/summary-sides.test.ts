@@ -49,28 +49,30 @@ const on = (colour: 'red' | 'blue', side: object) =>
 const summaryOf = (red: object, blue: object, more: object = {}) =>
   ({ ...COMMON, ...on('red', red), ...on('blue', blue), ...more }) as unknown as MatchSummary;
 
+const sides = (redSideId: string | null, blueSideId: string | null) => ({ redSideId, blueSideId });
+
 const READ = summaryOf(CEDRES, CYGNES, {
   matchWeapons: { red: ['Sabre'], blue: [null, 'Dagger'] },
 });
 
 describe('the summary on the sides that the bout has now', () => {
   it('moves everything of a side when the two are exchanged, and nothing else', () => {
-    const swapped = summaryOnSides(READ, 'team-cygnes', 'team-cedres');
+    const swapped = summaryOnSides(READ, sides('team-cygnes', 'team-cedres'));
     expect(swapped).toEqual(
       summaryOf(CYGNES, CEDRES, { matchWeapons: { red: [null, 'Dagger'], blue: ['Sabre'] } }),
     );
-    expect(summaryOnSides(swapped, 'team-cedres', 'team-cygnes')).toEqual(READ);
+    expect(summaryOnSides(swapped, sides('team-cedres', 'team-cygnes'))).toEqual(READ);
   });
 
   it('knows nothing of another side, and keeps the one it knows, on either colour', () => {
-    expect(summaryOnSides(READ, 'team-cedres', 'team-other')).toEqual(
+    expect(summaryOnSides(READ, sides('team-cedres', 'team-other'))).toEqual(
       summaryOf(
         CEDRES,
         { ...NOBODY, SideId: 'team-other' },
         { matchWeapons: { red: ['Sabre'], blue: [] } },
       ),
     );
-    expect(summaryOnSides(READ, 'team-other', 'team-cedres')).toEqual(
+    expect(summaryOnSides(READ, sides('team-other', 'team-cedres'))).toEqual(
       summaryOf({ ...NOBODY, SideId: 'team-other' }, CEDRES, {
         matchWeapons: { red: [], blue: ['Sabre'] },
       }),
@@ -79,27 +81,31 @@ describe('the summary on the sides that the bout has now', () => {
 
   it('a side that nobody has yet, and then has: no name, and not that of the side that waits', () => {
     const waits = summaryOf(CEDRES, { ...NOBODY, SideId: null });
-    expect(summaryOnSides(waits, 'team-cedres', 'team-cygnes')).toMatchObject({
+    expect(summaryOnSides(waits, sides('team-cedres', 'team-cygnes'))).toMatchObject({
       redName: 'Les Cèdres',
       blueName: '',
       blueTeam: null,
     });
-    expect(summaryOnSides(READ, 'team-cedres', null)).toMatchObject({
+    expect(summaryOnSides(READ, sides('team-cedres', null))).toMatchObject({
       redName: 'Les Cèdres',
       blueName: '',
     });
   });
 
   it('is the very same one for the same sides, and when the summary does not say its sides', () => {
-    expect(summaryOnSides(READ, 'team-cedres', 'team-cygnes')).toBe(READ);
+    expect(summaryOnSides(READ, sides('team-cedres', 'team-cygnes'))).toBe(READ);
     const { redSideId: _red, blueSideId: _blue, ...old } = READ;
-    expect(summaryOnSides(old, 'team-cygnes', 'team-cedres')).toBe(old);
+    expect(summaryOnSides(old, sides('team-cygnes', 'team-cedres'))).toBe(old);
   });
 
   it('leaves weapons that could not be read, or that the bout has not, as they are', () => {
     const unread = { ...READ, matchWeapons: 'unknown' as const };
-    expect(summaryOnSides(unread, 'team-cygnes', 'team-cedres').matchWeapons).toBe('unknown');
+    expect(summaryOnSides(unread, sides('team-cygnes', 'team-cedres')).matchWeapons).toBe(
+      'unknown',
+    );
     const { matchWeapons: _weapons, ...none } = READ;
-    expect(summaryOnSides(none, 'team-cygnes', 'team-cedres')).not.toHaveProperty('matchWeapons');
+    expect(summaryOnSides(none, sides('team-cygnes', 'team-cedres'))).not.toHaveProperty(
+      'matchWeapons',
+    );
   });
 });

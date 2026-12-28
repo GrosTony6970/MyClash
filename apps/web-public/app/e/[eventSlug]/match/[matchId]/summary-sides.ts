@@ -38,22 +38,22 @@ const sideOf = (summary: MatchSummary, colour: Colour): Side => ({
  */
 export function summaryOnSides(
   summary: MatchSummary,
-  red: MatchRow['redSideId'],
-  blue: MatchRow['blueSideId'],
+  match: Pick<MatchRow, 'redSideId' | 'blueSideId'>,
 ): MatchSummary {
   const { redSideId, blueSideId } = summary;
-  if (redSideId === undefined || (redSideId === red && blueSideId === blue)) return summary;
+  if (redSideId === undefined) return summary;
+  if (redSideId === match.redSideId && blueSideId === match.blueSideId) return summary;
 
   const colourOf = (side: string | null): Colour | null =>
     side === redSideId ? 'red' : side === blueSideId ? 'blue' : null;
-  const [redWas, blueWas] = [colourOf(red), colourOf(blue)];
+  const [redWas, blueWas] = [colourOf(match.redSideId), colourOf(match.blueSideId)];
   const onRed = redWas ? sideOf(summary, redWas) : NOT_KNOWN;
   const onBlue = blueWas ? sideOf(summary, blueWas) : NOT_KNOWN;
   const weapons = matchWeaponsOf(summary.matchWeapons);
   return {
     ...summary,
-    redSideId: red,
-    blueSideId: blue,
+    redSideId: match.redSideId,
+    blueSideId: match.blueSideId,
     redName: onRed.Name,
     blueName: onBlue.Name,
     redClub: onRed.Club,

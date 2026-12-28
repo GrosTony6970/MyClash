@@ -78,11 +78,7 @@ export function MatchLiveView({
   const [match, setMatch] = useState<MatchRow>(initialMatch);
   const [named, setNamed] = useState<MatchSummary>(initialSummary);
   // Every part below reads this one: the names stand on the sides that the bout has now (ruling 1982).
-  const { redSideId, blueSideId } = match;
-  const summary = useMemo(
-    () => summaryOnSides(named, redSideId, blueSideId),
-    [named, redSideId, blueSideId],
-  );
+  const summary = useMemo(() => summaryOnSides(named, match), [named, match]);
   const [exchanges, setExchanges] = useState<ExchangeRow[]>(initialExchanges);
   const [penalties, setPenalties] = useState<MatchPenaltyRow[]>(initialPenalties);
   const [protests, setProtests] = useState<MatchProtest[]>(initialProtests);
