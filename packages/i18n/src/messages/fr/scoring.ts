@@ -568,8 +568,9 @@ export const scoring = {
     axisTime: 'Temps de match',
     axisExchange: 'Échange',
     start: 'Début',
-    leadChanges: '{count} changements de leader',
-    longestRun: 'plus longue série {points} pts ({name})',
+    // A no-break space before each colon: the line wraps, and none starts with one.
+    leadChanges: 'Changements de leader\u00a0: {count}',
+    longestRun: 'plus longue série\u00a0: {points} pts ({name})',
     doublesCount: 'doubles {count}/{max}',
     doubleLoss: 'double défaite',
   },

@@ -82,12 +82,14 @@ export const budgets = [
   // Raised on 2026-12-27 (operator, 2026-12-27): 399,525 measured against 390 KiB (165 bytes over) when
   // the big screen presents the two Fighters of a final (ruling 1824). Two new words in two languages,
   // and which step a TV shows; the scenes are on the TV routes alone. 391 KiB.
+  // Raised on 2026-12-28 (operator, "yes up to 450KB"): 400,391 measured against 391 KiB (7 bytes over) when
+  // the hit that a replay lights took an outline, and the sentence under a bout's line lost its plural. 392 KiB.
   {
     name: 'web-public every page load',
     type: 'page-load',
     root: join('apps', 'web-public'),
     app: 'web-public',
-    budgetBytes: 391 * 1024,
+    budgetBytes: 392 * 1024,
     // The words of the recap's cards are on its own page alone, and those of a replay in the late part of a
     // finished bout's page (`packages/i18n/src/messages/{en,fr}/{recap,replay}.ts`).
     absent: [

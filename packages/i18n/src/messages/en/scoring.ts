@@ -601,8 +601,9 @@ export const scoring = {
     axisTime: 'Match time',
     axisExchange: 'Exchange',
     start: 'Start',
-    leadChanges: '{count} lead changes',
-    longestRun: 'longest run {points} pts ({name})',
+    // No plural: `t` has none.
+    leadChanges: 'Lead changes: {count}',
+    longestRun: 'longest run: {points} pts ({name})',
     doublesCount: 'doubles {count}/{max}',
     doubleLoss: 'double loss',
   },
