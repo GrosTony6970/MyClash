@@ -23,14 +23,18 @@ const LONGSWORD: Record<string, unknown> = {
   ...{ lock_config_json: { autoLock: true }, penalty_ruleset_id: 'pen-1' },
   ...{ penalty_ruleset_version: '2.0.0', forfeit_rules: { injury: { score: 'keep' } } },
 };
+const role = (id: string, name = id, is_system = true) => ({
+  referee_skills: { ...{ id, name, color: 'teal', description: null, is_system } },
+});
+const VIDEO = role('custom-2025-video', 'Video judge', false);
 const SLOTS = [
   {
     ...{ phase_type: 'pool', slot_index: 0, display_name: 'Head' },
-    tournament_slot_allowed_skills: [{ skill_id: 'referee' }, { skill_id: 'head' }],
+    tournament_slot_allowed_skills: [role('referee'), role('head')],
   },
   {
     ...{ phase_type: 'bracket', slot_index: 0, display_name: null },
-    tournament_slot_allowed_skills: [{ skill_id: 'referee' }],
+    tournament_slot_allowed_skills: [role('referee')],
   },
 ];
 
@@ -43,12 +47,18 @@ interface Call {
 }
 
 /** The database, by table: every request is written down, and `answers` replies to it. */
-function database(source: Record<string, unknown> | null, fails: string[] = []) {
+function database(
+  source: Record<string, unknown> | null,
+  fails: string[] = [],
+  /** What a read of these tables answers, in place of the usual. */
+  reads: Record<string, unknown[]> = {},
+) {
   const calls: Call[] = [];
   function reply({ table, verb, what, filters }: Call) {
     // The second page of a paged read.
     if (filters.some(([filter]) => filter === 'gt')) return { data: [], error: null };
     if (fails.includes(`${verb} ${table}`)) return { data: null, error: { message: 'down' } };
+    if (verb === 'select' && reads[table]) return { data: reads[table], error: null };
     if (table === 'events' && what === 'id, name, start_date') return { data: EVENTS, error: null };
     if (table === 'events') return { data: { id: 'e1', organization_id: 'org-1' }, error: null };
     if (table === 'tournament_slot_config' && verb === 'select')
@@ -115,6 +125,11 @@ const create = (db: { from: unknown }, over: object = {}) =>
 const inserted = (calls: Call[], table = 'tournaments') =>
   calls.find((call) => call.table === table && call.verb === 'insert')?.what;
 
+const rolesWritten = (calls: Call[]) =>
+  (inserted(calls, 'tournament_slot_allowed_skills') as Array<{ skill_id: string }>).map(
+    (row) => row.skill_id,
+  );
+
 beforeEach(() => {
   vi.clearAllMocks();
   assertOrgRole.mockResolvedValue(undefined);
@@ -146,7 +161,7 @@ describe('a Tournament that starts from another', () => {
     await create(db);
     const read = calls.find((c) => c.table === 'tournament_slot_config' && c.verb === 'select')!;
     expect(read.what).toBe(
-      'phase_type, slot_index, display_name, tournament_slot_allowed_skills(skill_id)',
+      'phase_type, slot_index, display_name, tournament_slot_allowed_skills(referee_skills(id, name, color, description, is_system))',
     );
     expect(read.filters).toEqual([['eq', 'tournament_id', SOURCE_ID]]);
     expect(inserted(calls, 'tournament_slot_config')).toEqual([
@@ -158,6 +173,74 @@ describe('a Tournament that starts from another', () => {
       { slot_config_id: 'slot-pool', skill_id: 'head' },
       { slot_config_id: 'slot-bracket', skill_id: 'referee' },
     ]);
+  });
+
+  it("gives the places that hold another Event's own role this Event's role of that name", async () => {
+    const slots = [{ ...SLOTS[1]!, tournament_slot_allowed_skills: [role('referee'), VIDEO] }];
+    const has = [{ id: 'custom-e1-1', name: 'video JUDGE' }];
+    const reads = { tournament_slot_config: slots, referee_skills: has };
+    const known = database(LONGSWORD, [], reads);
+    await create(known);
+    expect(inserted(known.calls, 'referee_skills')).toBeUndefined();
+    expect(rolesWritten(known.calls)).toEqual(['referee', 'custom-e1-1']);
+    const asked = known.calls.find((c) => c.table === 'referee_skills')!;
+    expect(asked.filters).toEqual([['eq', 'event_id', 'e1']]);
+
+    const none = database(LONGSWORD, [], { ...reads, referee_skills: [] });
+    await create(none);
+    const [made, ...others] = inserted(none.calls, 'referee_skills') as Array<{ id: string }>;
+    expect(others).toEqual([]);
+    expect(made).toMatchObject({
+      ...{ event_id: 'e1', name: 'Video judge', color: 'teal', is_system: false, description: '' },
+    });
+    expect(made!.id).toMatch(/^custom-e1-[0-9a-f]{6}$/);
+    expect(rolesWritten(none.calls)).toEqual(['referee', made!.id]);
+  });
+
+  it("writes the places of the source's Event when the source has none and is of another Event", async () => {
+    const shared = [
+      {
+        ...{ phase_type: 'pool', slot_index: 0, display_name: 'Four' },
+        event_slot_config_default_skills: [role('head')],
+      },
+    ];
+    const { calls, ...db } = database(LONGSWORD, [], {
+      ...{ tournament_slot_config: [], event_slot_config_default: shared },
+    });
+    await create(db);
+    const read = calls.find((c) => c.table === 'event_slot_config_default')!;
+    expect(read.what).toBe(
+      'phase_type, slot_index, display_name, event_slot_config_default_skills(referee_skills(id, name, color, description, is_system))',
+    );
+    expect(read.filters).toEqual([['eq', 'event_id', 'e-old']]);
+    expect(inserted(calls, 'tournament_slot_config')).toEqual([
+      { tournament_id: 't-new', phase_type: 'pool', slot_index: 0, display_name: 'Four' },
+    ]);
+    expect(rolesWritten(calls)).toEqual(['head']);
+  });
+
+  it('writes the three usual places when that Event stores none either, and nothing inside one Event', async () => {
+    const empty = { tournament_slot_config: [], event_slot_config_default: [] };
+    const other = database(LONGSWORD, [], empty);
+    await create(other);
+    const rows = inserted(other.calls, 'tournament_slot_config') as Array<{ phase_type: string }>;
+    expect(rows.filter((row) => row.phase_type === 'pool')).toHaveLength(3);
+    expect(new Set(rolesWritten(other.calls))).toEqual(
+      new Set(['arbitre_declarant', 'arbitre_assesseur', 'arbitre_table']),
+    );
+
+    const same = database({ ...LONGSWORD, event_id: 'e1' }, [], empty);
+    await create(same);
+    expect(inserted(same.calls, 'tournament_slot_config')).toBeUndefined();
+  });
+
+  it('changes the kind as a save of the source would: teams have no waitlist and no Swiss', async () => {
+    const swiss = { ...LONGSWORD, format_json: { start: 'swiss' } };
+    const { calls, ...db } = database(swiss);
+    await create(db, { entrantKind: 'team', teamDefaultSize: 3 });
+    expect(inserted(calls)).toMatchObject({
+      ...{ entrant_kind: 'team', team_default_size: 3, max_waitlist: null, format_json: null },
+    });
   });
 
   it('takes what the first step sends over the source, a cleared cap included', async () => {

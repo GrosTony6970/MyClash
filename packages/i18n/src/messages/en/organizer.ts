@@ -32,7 +32,7 @@ export const organizer = {
     sectionBracketHint: 'Every bracket bout, grouped by round.',
     print: 'Print',
     nothingSelected: 'Select at least one kind of sheet.',
-    noData: 'This tournament has no pools or bracket yet — there is nothing to print.',
+    noData: 'This tournament has no bout yet — there is nothing to print.',
     loadError: 'Could not load the tournament data.',
     sheet: {
       poolSheet: 'Pool sheet',
@@ -1173,8 +1173,10 @@ export const organizer = {
       label: 'Start from',
       nothing: 'Nothing',
       help: 'Pick a tournament of your club to fill the three steps with its settings.',
-      copied:
-        'The format, the bout rules, the card rules and the referee places come from {name}. Its fighters, pools and bouts do not.',
+      copied: 'The format, the bout rules, the caps and the referee places come from {name}.',
+      cardsToo: 'So do its card rules.',
+      cardsHere: 'The card rules are those of this event.',
+      notCopied: 'Its venues, fighters, pools and bouts do not.',
       unread: 'The tournaments of your club could not be loaded.',
       pickUnread: 'Could not read that tournament.',
     },

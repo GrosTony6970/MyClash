@@ -29,7 +29,7 @@ export const organizer = {
     sectionBracketHint: 'Tous les combats du tableau, groupés par tour.',
     print: 'Imprimer',
     nothingSelected: 'Sélectionnez au moins un type de feuille.',
-    noData: "Ce tournoi n'a ni poules ni tableau pour l'instant — il n'y a rien à imprimer.",
+    noData: "Ce tournoi n'a pas encore de combat — il n'y a rien à imprimer.",
     loadError: 'Impossible de charger les données du tournoi.',
     sheet: {
       poolSheet: 'Feuille de poule',
@@ -1172,7 +1172,10 @@ export const organizer = {
       nothing: 'Rien',
       help: 'Choisissez un tournoi de votre club pour remplir les trois étapes avec ses réglages.',
       copied:
-        "Le format, les règles des combats, les règles des cartons et les places d'arbitre viennent de {name}. Ses combattants, ses poules et ses combats, non.",
+        "Le format, les règles des combats, les limites et les places d'arbitre viennent de {name}.",
+      cardsToo: 'Ses règles de cartons aussi.',
+      cardsHere: 'Les règles de cartons sont celles de cet événement.',
+      notCopied: 'Ses lieux, ses combattants, ses poules et ses combats, non.',
       unread: 'Impossible de charger les tournois de votre club.',
       pickUnread: 'Impossible de lire ce tournoi.',
     },

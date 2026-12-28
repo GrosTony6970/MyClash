@@ -46,7 +46,7 @@ export function Step1Tournament({
 }) {
   const { t } = useI18n();
   const draft = useDraftForm(tournamentId, report.onDirtyChange);
-  const start = useStartFrom(draft.fill);
+  const start = useStartFrom(draft.form, draft.fill);
   const { saving, send } = useSendStep(eventId, tournamentId, onSaved, start.source);
   useDirtyReport(saving, report.onBusyChange);
   const { form } = draft;
@@ -56,13 +56,7 @@ export function Step1Tournament({
       <StepTitle>{t('organizer.tournaments.settings.tabs.tournament')}</StepTitle>
       {form ? (
         <fieldset disabled={saving} className="min-w-0 space-y-4">
-          {!tournamentId && (
-            <StartFrom
-              eventId={eventId}
-              value={start.picked}
-              onPick={(id) => void start.pick(id)}
-            />
-          )}
+          {!tournamentId && <StartFrom eventId={eventId} {...start.list} />}
           <TournamentFields
             value={form}
             onChange={draft.change}

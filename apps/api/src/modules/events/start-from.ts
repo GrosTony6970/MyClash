@@ -6,6 +6,7 @@ import { assertTeamRulesFit } from '../teams/composition/rules-fit';
 import { resolveCatalogWeapon } from '../fighters/weapon-catalog.util';
 import type { CreateTournamentDto } from './dto/events.dto';
 import { assertKindSwitchPlayable } from './duels-rule';
+import { readPlaces, writePlaces } from './start-from-staffing';
 import { assertFitsKind, kindColumnsOfSave, kindInForce, storedKind } from './tournament-kind';
 
 /**
@@ -108,49 +109,8 @@ export function columnsFromSource(
   return { ...copied, ...kindColumnsOfSave(source['entrant_kind'], dto, source['format_json']) };
 }
 
-interface SlotRow {
-  phase_type: string;
-  slot_index: number;
-  display_name: string | null;
-  tournament_slot_allowed_skills: Array<{ skill_id: string }>;
-}
-
-/** The referee places of each phase. None stored: the Event's own default applies, as for the source. */
-async function readStaffing(db: SupabaseClient, tournamentId: string): Promise<SlotRow[]> {
-  const { data, error } = await db
-    .from('tournament_slot_config')
-    .select('phase_type, slot_index, display_name, tournament_slot_allowed_skills(skill_id)')
-    .eq('tournament_id', tournamentId);
-  if (error) throw databaseFailed('the read of tournament_slot_config', error);
-  return (data ?? []) as SlotRow[];
-}
-
-async function writeStaffing(db: SupabaseClient, tournamentId: string, slots: SlotRow[]) {
-  if (slots.length === 0) return;
-  const rows = slots.map(({ phase_type, slot_index, display_name }) => ({
-    ...{ tournament_id: tournamentId, phase_type, slot_index, display_name },
-  }));
-  const { data, error } = await db
-    .from('tournament_slot_config')
-    .insert(rows)
-    .select('id, phase_type, slot_index');
-  if (error) throw databaseFailed('the write of tournament_slot_config', error);
-  const skills = slots.flatMap((slot) => {
-    const made = data.find(
-      (row) => row.phase_type === slot.phase_type && row.slot_index === slot.slot_index,
-    );
-    return slot.tournament_slot_allowed_skills.map(({ skill_id }) => ({
-      ...{ slot_config_id: made?.id, skill_id },
-    }));
-  });
-  if (skills.length === 0) return;
-  const written = await db.from('tournament_slot_allowed_skills').insert(skills);
-  if (written.error)
-    throw databaseFailed('the write of tournament_slot_allowed_skills', written.error);
-}
-
 /**
- * Makes the Tournament. The staffing is read before the row is written, and a staffing that cannot be
+ * Makes the Tournament. The referee places are read before the row is written, and places that cannot be
  * written takes the row back: a draft left behind without it would look whole, and hold the link name.
  */
 export async function insertFromAnother(
@@ -165,7 +125,8 @@ export async function insertFromAnother(
   const source = await readSource(db, dto.startFrom, event.organization_id);
   const weapon = dto.weapon?.trim() ? await resolveCatalogWeapon(db, dto.weapon) : null;
   const columns = columnsFromSource(source, dto, weapon);
-  const staffing = await readStaffing(db, dto.startFrom);
+  const from = { id: dto.startFrom, eventId: String(source['event_id']) };
+  const places = await readPlaces(db, from, event.id);
   const { data, error } = await db
     .from('tournaments')
     .insert({
@@ -182,7 +143,7 @@ export async function insertFromAnother(
     .single();
   if (error) throw databaseFailed('the write of tournaments', error);
   try {
-    await writeStaffing(db, data.id, staffing);
+    await writePlaces(db, { tournamentId: data.id, eventId: event.id }, places);
   } catch (failure) {
     const back = await db.from('tournaments').delete().eq('id', data.id);
     if (back.error)

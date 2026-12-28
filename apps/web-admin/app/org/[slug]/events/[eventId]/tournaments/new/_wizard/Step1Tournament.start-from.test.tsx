@@ -35,10 +35,11 @@ const SOURCES = `/api/v1/events/${EVENT_ID}/tournament-sources`;
 const row = (name: string, over: object) => ({
   ...{ name, slug: name.toLowerCase(), weapon: name, color: 'red', entrant_count: 40 },
   ...{ entrant_kind: 'individual', team_default_size: null, max_participants: 48 },
-  ...{ max_waitlist: 10, ...over },
+  ...{ max_waitlist: 10, penalty_ruleset_id: 'pen-1', ...over },
 });
 const TEAMS = row('Teams', {
   ...{ entrant_kind: 'team', team_default_size: 3, max_participants: 12, max_waitlist: null },
+  penalty_ruleset_id: null,
 });
 const READS = {
   '/api/v1/weapons?active=true': [{ id: 'w', slug: 'sabre', name: 'Sabre', active: true }],
@@ -98,7 +99,9 @@ it('fills the caps, keeps what was typed, and makes the new one from the one pic
 
   expect(nameField().value).toBe('Sabre');
   expect(numbers()).toEqual(['48', '10']);
-  expect(document.body.textContent).toContain('come from Longsword. Its fighters');
+  expect(document.body.textContent).toContain(
+    'come from Longsword. So do its card rules. Its venues, fighters, pools and bouts do not.',
+  );
   expect(await sent()).toEqual({
     ...{ name: 'Sabre', slug: 'sabre', weapon: 'Sabre', wizardStep: 1 },
     ...{ maxParticipants: 48, maxWaitlist: 10, startFrom: 't-long' },
@@ -117,18 +120,24 @@ it('takes the kind of a team Tournament, and sends none: the source has it', asy
   await open();
   await put(nameField(), 'Relay');
   await put(select(), 't-team');
+  // It names no card rules: it follows its Event's, and the new one will follow this Event's.
+  expect(document.body.textContent).toContain('The card rules are those of this event.');
   const body = await sent();
   expect(body).toMatchObject({ teamDefaultSize: 3, startFrom: 't-team' });
   expect(body).not.toHaveProperty('entrantKind');
 });
 
-it('is empty again on "Nothing", and then starts from nothing', async () => {
+it('is as it was typed again on "Nothing", after two picks, and then starts from nothing', async () => {
   await open();
   await put(nameField(), 'Sabre');
+  await put(document.querySelector<HTMLInputElement>('input[type="number"]')!, '40');
   await put(select(), 't-long');
+  await put(select(), 't-team');
   await put(select(), '');
-  expect(numbers()).toEqual(['', '']);
-  expect(await sent()).toEqual({ name: 'Sabre', slug: 'sabre', weapon: 'Sabre', wizardStep: 1 });
+  expect(numbers()).toEqual(['40', '']);
+  expect(await sent()).toEqual({
+    ...{ name: 'Sabre', slug: 'sabre', weapon: 'Sabre', maxParticipants: 40, wizardStep: 1 },
+  });
 });
 
 it('holds Next while the pick is read, and keeps the last of two picks', async () => {
@@ -149,7 +158,9 @@ it('holds Next while the pick is read, and keeps the last of two picks', async (
 it('goes back to "Nothing" when the pick cannot be read', async () => {
   await open({ ...READS, '/api/v1/tournaments/t-long': FAILED_READ });
   await put(nameField(), 'Sabre');
+  await put(document.querySelector<HTMLInputElement>('input[type="number"]')!, '40');
   await put(select(), 't-long');
+  expect(numbers()).toEqual(['40', '']);
   expect(select().value).toBe('');
   expect(document.body.textContent).toContain('Could not read that tournament.');
   expect(await sent()).not.toHaveProperty('startFrom');

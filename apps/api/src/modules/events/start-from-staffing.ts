@@ -1,0 +1,142 @@
+import { randomUUID } from 'node:crypto';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { databaseFailed } from '../../common/database-failed';
+import { HARD_CODED_DEFAULT_SLOTS, PHASE_TYPES } from '../referees/staffing.service';
+
+/**
+ * The referee places a new Tournament takes from the one it starts from (`start-from.ts`, ruling 1886),
+ * with the roles that may fill each.
+ *
+ * Inside one Event, a Tournament with no places of its own follows the Event's, and so does its copy:
+ * nothing is written. From another Event the copy would follow another default, so the places the source
+ * really has are written: its own, else its Event's, else the floor. A custom role belongs to its Event:
+ * the new one gets this Event's role of that name, made here when it has none. The old one could not be
+ * given to anybody here, and its Event could no longer be deleted.
+ */
+
+interface Role {
+  id: string;
+  name: string;
+  color: string;
+  description: string | null;
+  is_system: boolean;
+}
+
+interface Place {
+  phase_type: string;
+  slot_index: number;
+  display_name: string | null;
+  roles: Role[];
+}
+
+const systemRole = (id: string): Role => ({
+  ...{ id, name: id, color: 'slate', description: null, is_system: true },
+});
+
+/** What a source with no places stored anywhere runs on. */
+const floor = (): Place[] =>
+  PHASE_TYPES.flatMap((phase_type) =>
+    HARD_CODED_DEFAULT_SLOTS.map((slot) => ({
+      ...{ phase_type, slot_index: slot.index, display_name: slot.displayName },
+      roles: slot.allowedSkillIds.map(systemRole),
+    })),
+  );
+
+const placesOf = (rows: unknown, link: string): Place[] =>
+  ((rows ?? []) as Array<Omit<Place, 'roles'> & Record<string, unknown>>).map((row) => ({
+    ...{ phase_type: row.phase_type, slot_index: row.slot_index, display_name: row.display_name },
+    roles: (row[link] as Array<{ referee_skills: Role }>).map((held) => held.referee_skills),
+  }));
+
+/** The places the source runs on, as they must be written for the copy. */
+export async function readPlaces(
+  db: SupabaseClient,
+  source: { id: string; eventId: string },
+  eventId: string,
+): Promise<Place[]> {
+  const own = await db
+    .from('tournament_slot_config')
+    .select(
+      'phase_type, slot_index, display_name, tournament_slot_allowed_skills(referee_skills(id, name, color, description, is_system))',
+    )
+    .eq('tournament_id', source.id);
+  if (own.error) throw databaseFailed('the read of tournament_slot_config', own.error);
+  const places = placesOf(own.data, 'tournament_slot_allowed_skills');
+  if (places.length > 0 || source.eventId === eventId) return places;
+
+  const shared = await db
+    .from('event_slot_config_default')
+    .select(
+      'phase_type, slot_index, display_name, event_slot_config_default_skills(referee_skills(id, name, color, description, is_system))',
+    )
+    .eq('event_id', source.eventId);
+  if (shared.error) throw databaseFailed('the read of event_slot_config_default', shared.error);
+  const inherited = placesOf(shared.data, 'event_slot_config_default_skills');
+  return inherited.length > 0 ? inherited : floor();
+}
+
+const sameName = (a: string, b: string) =>
+  a.trim().toLocaleLowerCase() === b.trim().toLocaleLowerCase();
+
+/** The role of `eventId` that stands for each custom role of the source's Event, by its old id. */
+async function rolesHere(
+  db: SupabaseClient,
+  eventId: string,
+  places: Place[],
+): Promise<Map<string, string>> {
+  const custom = new Map(
+    places.flatMap((place) => place.roles.filter((r) => !r.is_system).map((r) => [r.id, r])),
+  );
+  const here = new Map<string, string>();
+  if (custom.size === 0) return here;
+  const { data, error } = await db
+    .from('referee_skills')
+    .select('id, name')
+    .eq('event_id', eventId);
+  if (error) throw databaseFailed('the read of referee_skills', error);
+  const made: object[] = [];
+  for (const { id, name, color, description } of custom.values()) {
+    const known = data.find((role) => role.id === id || sameName(role.name, name));
+    // As `createCustomSkill` names one.
+    const hex = (uuid: string, length: number) => uuid.replace(/-/g, '').slice(0, length);
+    const roleId: string = known?.id ?? `custom-${hex(eventId, 8)}-${hex(randomUUID(), 6)}`;
+    here.set(id, roleId);
+    if (known) continue;
+    made.push({
+      ...{ id: roleId, event_id: eventId, name, color, is_system: false, sort_order: 0 },
+      description: description ?? '',
+    });
+  }
+  if (made.length === 0) return here;
+  const written = await db.from('referee_skills').insert(made);
+  if (written.error) throw databaseFailed('the write of referee_skills', written.error);
+  return here;
+}
+
+export async function writePlaces(
+  db: SupabaseClient,
+  to: { tournamentId: string; eventId: string },
+  places: Place[],
+): Promise<void> {
+  if (places.length === 0) return;
+  const here = await rolesHere(db, to.eventId, places);
+  const rows = places.map(({ phase_type, slot_index, display_name }) => ({
+    ...{ tournament_id: to.tournamentId, phase_type, slot_index, display_name },
+  }));
+  const { data, error } = await db
+    .from('tournament_slot_config')
+    .insert(rows)
+    .select('id, phase_type, slot_index');
+  if (error) throw databaseFailed('the write of tournament_slot_config', error);
+  const idOf = new Map(data.map((row) => [`${row.phase_type}:${row.slot_index}`, row.id]));
+  const roles = places.flatMap((place) =>
+    place.roles.map((role) => ({
+      slot_config_id: idOf.get(`${place.phase_type}:${place.slot_index}`),
+      skill_id: here.get(role.id) ?? role.id,
+    })),
+  );
+  if (roles.length === 0) return;
+  const written = await db.from('tournament_slot_allowed_skills').insert(roles);
+  if (written.error)
+    throw databaseFailed('the write of tournament_slot_allowed_skills', written.error);
+}

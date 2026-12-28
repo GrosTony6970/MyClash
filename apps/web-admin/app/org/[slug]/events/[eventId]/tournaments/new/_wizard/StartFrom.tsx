@@ -1,10 +1,11 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useI18n } from '@myclash/next-i18n/client';
+import { useI18n, type Translator } from '@myclash/next-i18n/client';
 import { apiRequest } from '@myclash/api-client';
 import { ReadFailed } from '@/components/ReadFailed';
 import { getPublicApiUrl } from '@/lib/api-url';
+import type { StartedFrom } from '../../_shared/tournament-form';
 
 /** A Tournament of the club, as `GET /events/:id/tournament-sources` lists it. */
 interface Source {
@@ -40,6 +41,17 @@ function byEvent(sources: Source[]): Array<[string, Source[]]> {
   return [...events];
 }
 
+/** What comes from the picked Tournament, and what does not. */
+function whatCame(name: string, source: StartedFrom, t: Translator): string {
+  return [
+    t('organizer.tournaments.startFrom.copied', { name }),
+    source.ownCards
+      ? t('organizer.tournaments.startFrom.cardsToo')
+      : t('organizer.tournaments.startFrom.cardsHere'),
+    t('organizer.tournaments.startFrom.notCopied'),
+  ].join(' ');
+}
+
 /**
  * "Start from another Tournament" (ruling 1886): its settings fill the new one. Nothing for a club that
  * has no Tournament yet.
@@ -47,11 +59,14 @@ function byEvent(sources: Source[]): Array<[string, Source[]]> {
 export function StartFrom({
   eventId,
   value,
+  source,
   onPick,
 }: {
   eventId: string;
   /** The Tournament picked, or null for none. */
   value: string | null;
+  /** The same one, once it is read. */
+  source: StartedFrom | null;
   onPick: (id: string | null) => void;
 }) {
   const { t } = useI18n();
@@ -83,8 +98,8 @@ export function StartFrom({
         ))}
       </select>
       <span className="mt-1 block text-xs text-muted">
-        {picked
-          ? t('organizer.tournaments.startFrom.copied', { name: picked.name })
+        {picked && source
+          ? whatCame(picked.name, source, t)
           : t('organizer.tournaments.startFrom.help')}
       </span>
     </label>

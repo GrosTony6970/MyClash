@@ -67,6 +67,10 @@ The gear rules (armoury) are copied only when the weapon is the same: a sabre ha
 ## As built
 
 - The kind may be changed over the source, through the checks of a save of the source.
-- Card rules the source does not name stay unnamed: the new Tournament then follows its own Event's.
+- Card rules the source does not name stay unnamed: the new Tournament then follows its own Event's, and
+  the first step says so.
+- Referee places from another Event are written as the source has them, its Event's default included
+  (`start-from-staffing.ts`). A custom role of that Event becomes this Event's role of the same name.
+- The venue of each phase is not copied (it belongs with the times and the pistes). Step 2 asks for it.
 - The ruleset of the source is not asked for again, even when the club no longer offers that version.
 - The API route is `GET /events/:id/tournament-sources`, for the club's admins.

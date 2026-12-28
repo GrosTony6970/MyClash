@@ -60,10 +60,13 @@ export function tournamentSaveBody(
   return bodyForKind(fields, form.entrantKind, teamOf(form), storedKind);
 }
 
-/** The Tournament a new one starts from (ruling 1886), and its kind: the server's default then. */
+/** The Tournament a new one starts from (ruling 1886). */
 export interface StartedFrom {
   id: string;
+  /** Its kind: the server's default then. */
   kind: EntrantKind;
+  /** It names its card rules. Else it follows its Event's, and the new one its own Event's. */
+  ownCards: boolean;
 }
 
 /**
