@@ -1,6 +1,6 @@
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
-import { SLUG_PATTERN } from '@myclash/types';
+import { LEAGUE_RANKING_DIMENSIONS, SLUG_PATTERN } from '@myclash/types';
 
 // NOTE: these used to be `z.custom<LeagueScoringConfig>()` etc. (straight
 // @IsObject/@IsArray migrations). z.custom cannot be represented in JSON
@@ -21,7 +21,7 @@ const customPointsByRankSchema = z.record(z.string().regex(/^\d+$/u), z.number()
 const leagueScoringConfigSchema = z.object({
   // Open string: 'ffamhe_tf_2026' | 'custom' | any registry code (mig 0068).
   scoringSystem: z.string(),
-  rankingDimensions: z.enum(['weapon', 'weapon_category', 'group']),
+  rankingDimensions: z.enum(LEAGUE_RANKING_DIMENSIONS),
   customPointsByRank: customPointsByRankSchema.optional(),
   tieBreakers: z.array(leagueTieBreakerSchema),
 });
@@ -35,7 +35,7 @@ const createLeagueSchema = z
     logoUrl: z.string().optional(),
     ownerOrganizationId: z.uuid().optional(),
     scoringSystem: z.enum(['ffamhe_tf_2026', 'custom']).optional(),
-    rankingDimensions: z.enum(['weapon', 'weapon_category', 'group']).optional(),
+    rankingDimensions: z.enum(LEAGUE_RANKING_DIMENSIONS).optional(),
     // Object keyed by rank → points (JSON keys are digit strings).
     customPointsByRank: customPointsByRankSchema.optional(),
     tieBreakers: z.array(leagueTieBreakerSchema).optional(),

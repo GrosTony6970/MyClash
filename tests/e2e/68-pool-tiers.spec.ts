@@ -4,6 +4,7 @@ import { generateBracket, readBracket, withPoolRounds } from './_bracket';
 import { seatedCount, seats } from './_bracket-fill';
 import { hideOwnEvents } from './_blind';
 import { runContext } from './_context';
+import { publicBase } from './_public-base';
 import {
   aRoundsCup,
   boutsOf,
@@ -27,7 +28,6 @@ import {
  */
 const POOL_TIERS = ['1', 'true', 'yes'].includes((process.env.E2E_POOL_TIERS ?? '').toLowerCase());
 const title = POOL_TIERS ? 'pool levels' : 'pool levels (set E2E_POOL_TIERS=1 to run)';
-const publicBase = (process.env.E2E_PUBLIC_URL ?? '').replace(/\/$/, '');
 
 const CLEANUP = ['1', 'true', 'yes'].includes((process.env.E2E_CLEANUP ?? '').toLowerCase());
 

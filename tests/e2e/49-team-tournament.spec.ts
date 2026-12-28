@@ -11,6 +11,7 @@ import {
   readTeamPoolBouts,
   type TeamTournament,
 } from './_team';
+import { publicBase } from './_public-base';
 
 /**
  * A team Tournament from its Pools to its champion, and on to the public final ranking
@@ -40,9 +41,6 @@ const TEAM_TOURNAMENT = ['1', 'true', 'yes'].includes(
   (process.env.E2E_TEAM_TOURNAMENT ?? '').toLowerCase(),
 );
 const CLEANUP = ['1', 'true', 'yes'].includes((process.env.E2E_CLEANUP ?? '').toLowerCase());
-
-/** The deployed web-public host, as in `15-public-site.spec.ts`. */
-const publicBase = (process.env.E2E_PUBLIC_URL ?? 'https://app.myclash.fr').replace(/\/$/, '');
 
 let createdEventId: string | null = null;
 let createdLeagueId: string | null = null;

@@ -24,7 +24,7 @@ test('event wizard: step 1 basics renders and accepts input', async ({ page }) =
 });
 
 test('event wizard: full happy path creates and cleans up an event', async ({ page, request }) => {
-  const { orgSlug } = runContext();
+  const { orgId, orgSlug } = runContext();
 
   // Robust against both the current and future deploys: prefer the data-testid
   // added in this change; fall back to the live build's controls (English text
@@ -79,6 +79,13 @@ test('event wizard: full happy path creates and cleans up an event', async ({ pa
   if (['1', 'true', 'yes'].includes((process.env.E2E_CLEANUP ?? '').toLowerCase())) {
     const del = await request.delete(`/api/v1/events/${eventId}?mode=hard`);
     expect(del.ok()).toBeTruthy();
+    // The venue belongs to the club and stays when its Event goes.
+    const venues = await request.get(`/api/v1/organizations/${orgId}/venues`);
+    const made = ((await venues.json()) as Array<{ id: string; name: string }>).find(
+      (venue) => venue.name === `E2E Venue ${tok}`,
+    );
+    expect(made).toBeDefined();
+    expect((await request.delete(`/api/v1/venues/${made!.id}`)).ok()).toBeTruthy();
   } else {
     console.log(`[e2e] wizard event preserved: ${eventUrl}`);
   }

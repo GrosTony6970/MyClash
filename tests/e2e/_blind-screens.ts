@@ -1,13 +1,11 @@
 import { expect, type Browser, type Page } from '@playwright/test';
+import { publicBase } from './_public-base';
 
 /**
  * What a blind line-up (slice 5) shows and sends, for `57-team-blind-lineup.spec.ts`: the hall TV
  * and the public bout page, opened with no login, the pad's own requests, and what the pad's page
  * and store hold. Deliberately free of workspace-package imports, like its siblings.
  */
-
-/** The deployed web-public host, as in `52`, `55` and `56`: it serves the TV's display page too. */
-const publicBase = (process.env.E2E_PUBLIC_URL ?? 'https://app.myclash.fr').replace(/\/$/, '');
 
 /** Well above the TV's 10-second fallback poll. */
 export const LIVE = { timeout: 20_000 };

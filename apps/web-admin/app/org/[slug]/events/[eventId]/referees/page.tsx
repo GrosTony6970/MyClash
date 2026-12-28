@@ -566,6 +566,7 @@ function AssignmentsTab({
       nameKind?: StoredBlockName['nameKind'];
       startTime: string;
       endTime: string;
+      colorHex: string | null;
     }>
   >([]);
   // The event's own date span. The day filter's chip list is derived from it
@@ -675,6 +676,7 @@ function AssignmentsTab({
             // Named here, in the reader's language (S4, ruling 85): the API may send no label.
             label: `${displayName(b as StoredBlockName, t)} (${b.startTime}–${b.endTime})`,
             kind: b.blockType,
+            colorHex: b.colorHex,
           },
         ];
       })
@@ -682,7 +684,13 @@ function AssignmentsTab({
       .sort((a, b) => a.startMs - b.startMs);
   }, [programmeBlocks, eventStartDateIso, eventTz, selectedDayIso, t]);
   const timelineBreaks = useMemo<TimelineBreak[]>(
-    () => breakItems.map((b) => ({ startIso: b.startIso, label: b.label, kind: b.kind })),
+    () =>
+      breakItems.map((b) => ({
+        startIso: b.startIso,
+        label: b.label,
+        kind: b.kind,
+        colorHex: b.colorHex,
+      })),
     [breakItems],
   );
   const expandedPool = useMemo(
@@ -868,6 +876,7 @@ function AssignmentsTab({
         nameKind?: StoredBlockName['nameKind'];
         startTime: string;
         endTime: string;
+        colorHex: string | null;
       }>
     >(apiUrl, `/api/v1/events/${eventId}/programme`, { signal: controller.signal }).then((r) => {
       if (!r.ok) return;
@@ -1127,9 +1136,7 @@ function AssignmentsTab({
           row.kind === 'break' ? (
             <div
               key={`break-${row.brk.id}`}
-              // breakItems carries no colorHex, so these bars always show the
-              // kind's default accent — same resolution as the schedule board.
-              style={blockTint(resolveBlockAccent(row.brk.kind, null))}
+              style={blockTint(resolveBlockAccent(row.brk.kind, row.brk.colorHex))}
               className="flex items-center justify-center rounded-md border-y px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-foreground-secondary"
             >
               {row.brk.label}

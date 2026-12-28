@@ -2,6 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { runContext } from './_context';
 import { apiFor, type Api } from './_bracket';
 import { buildSwissTournament, playSwiss, readSwissStandings } from './_swiss';
+import { publicBase } from './_public-base';
 
 /**
  * The Swiss admin route and public tab, RENDERED (run with E2E_SWISS=1).
@@ -32,9 +33,6 @@ import { buildSwissTournament, playSwiss, readSwissStandings } from './_swiss';
  * **Never put a claimed person in this fixture.**
  */
 const SWISS = ['1', 'true', 'yes'].includes((process.env.E2E_SWISS ?? '').toLowerCase());
-
-/** The deployed web-public host. Sibling of `E2E_PUBLIC_URL` in `15`. */
-const publicBase = (process.env.E2E_PUBLIC_URL ?? 'https://app.myclash.fr').replace(/\/$/, '');
 
 /** Odd, so the bye renders too — it is a distinct row the public tab draws. */
 const FIELD = 9;

@@ -1,6 +1,7 @@
 import { expect, type Browser, type BrowserContext } from '@playwright/test';
 import { runContext } from './_context';
 import { apiFor, type Api } from './_api';
+import { publicBase } from './_public-base';
 
 /**
  * The two personal accounts the fighter-side specs sign in as (`46`, `47`,
@@ -91,8 +92,4 @@ export async function signInFighter(browser: Browser, login: FighterLogin): Prom
   };
 }
 
-/** The public site's host. The login cookie is scoped to the parent domain, so it rides along. */
-export const publicBase = (process.env.E2E_PUBLIC_URL ?? 'https://app.myclash.fr').replace(
-  /\/$/,
-  '',
-);
+export { publicBase };

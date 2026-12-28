@@ -539,7 +539,8 @@ recorded. Teardown deletes it under `E2E_CLEANUP`, and otherwise flips it to
 `event_kind: 'test'` — the public resolver gates on KIND, not status, so merely
 unpublishing would leave it reachable by slug.
 
-Set `E2E_PUBLIC_URL` if web-public is not at `https://app.myclash.fr`.
+The public site is the `app.` sibling of the `admin.` host in `E2E_BASE_URL`
+(`_public-base.ts`). Set `E2E_PUBLIC_URL` when it is somewhere else.
 
 ## The pad's other buttons (opt-in)
 

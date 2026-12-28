@@ -4,6 +4,7 @@ import { generateBracket, readBracket, withPoolRounds } from './_bracket';
 import { seatedCount } from './_bracket-fill';
 import { hideOwnEvents } from './_blind';
 import { runContext } from './_context';
+import { publicBase } from './_public-base';
 import {
   aRoundsCup,
   EVENT_DAY,
@@ -43,7 +44,6 @@ const POOL_ROUNDS = ['1', 'true', 'yes'].includes(
   (process.env.E2E_POOL_ROUNDS ?? '').toLowerCase(),
 );
 const title = POOL_ROUNDS ? 'pool rounds' : 'pool rounds (set E2E_POOL_ROUNDS=1 to run)';
-const publicBase = (process.env.E2E_PUBLIC_URL ?? '').replace(/\/$/, '');
 
 const CLEANUP = ['1', 'true', 'yes'].includes((process.env.E2E_CLEANUP ?? '').toLowerCase());
 

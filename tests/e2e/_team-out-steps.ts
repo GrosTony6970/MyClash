@@ -5,6 +5,7 @@ import { runContext } from './_context';
 import { poll, readOverallStandings, readPoolStandings, resetMatch } from './_pool';
 import { readTeamBracket } from './_team';
 import * as out from './_team-out';
+import { publicBase } from './_public-base';
 
 /**
  * Steps 0-7 of `62-team-out.spec.ts` (slice 8), on one team Tournament of Lyon, Paris, Nice and
@@ -13,10 +14,7 @@ import * as out from './_team-out';
  * by its accessible name. Deliberately free of workspace-package imports, like its siblings.
  */
 
-export const publicBase = (process.env.E2E_PUBLIC_URL ?? 'https://app.myclash.fr').replace(
-  /\/$/,
-  '',
-);
+export { publicBase };
 
 export type Event = { id: string; slug: string };
 

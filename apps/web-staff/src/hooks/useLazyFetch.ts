@@ -18,8 +18,7 @@ export interface LazyFetchState<T> {
  * operator opens on purpose, and attaching them to that tick would multiply a
  * tablet's request rate for information that changes on the scale of a pool.
  *
- * Shares `useLiceMatches`' two refusals: a failed fetch keeps the last-good
- * payload, and only 401/403 count as signed out.
+ * A failed fetch keeps the last payload that came, and says so in `error`.
  */
 export function useLazyFetch<T>(
   apiUrl: string,
