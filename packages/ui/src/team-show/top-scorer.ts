@@ -5,9 +5,8 @@
  *
  * The re-read rule is the bout page's (`scorersBoard`, web-public `match/[matchId]/who-scored-read.ts`,
  * its twin): read once when the bout is completed, and once more each time a completed bout's
- * board changes. Twins, not one owner: the TV's payload carries the closed rounds' snapshots
- * (`roundsJson`, since slice 6) but not the team ids the page's key reads. In their place this key counts
- * every Exchange row, voided ones too: an edit of a hit in an earlier closed round adds a row
+ * board changes. Twins, not one owner: where the page reads the closed rounds' snapshots, this key
+ * counts every Exchange row, voided ones too: an edit of a hit in an earlier closed round adds a row
  * where the page sees the round's snapshot move. A refresh of an unchanged board reads nothing.
  */
 import { useEffect, useRef, useState } from 'react';
@@ -19,9 +18,10 @@ const liveCount = (rows: readonly { voided: boolean }[]) =>
   rows.filter((row) => !row.voided).length;
 
 /**
- * The board of a completed bout between two teams, as one key: the bout, its two scores, the
- * rounds won, the live Exchanges and cards (a void moves them, also in a round the doubles limit
- * left 0-0) and every Exchange row (an edit adds one). Null otherwise: no read, no line.
+ * The board of a completed bout between two teams, as one key: the bout, the team on red (a colour
+ * swap of a level board moves nothing else, ruling 1982), its two scores, the rounds won, the live
+ * Exchanges and cards (a void moves them, also in a round the doubles limit left 0-0) and every
+ * Exchange row (an edit adds one). Null otherwise: no read, no line.
  */
 export function scorersKey({
   match,
@@ -31,6 +31,7 @@ export function scorersKey({
   if (match.status !== 'completed' || !bothTeams(match)) return null;
   return [
     match.id,
+    match.redSideId,
     match.redScore,
     match.blueScore,
     match.redRoundWins ?? 0,

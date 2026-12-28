@@ -38,8 +38,8 @@ export function liveSheet(
  * in the key as well (closing review 2, M1). A colour swap of a level board moves none of these, and
  * the answer is by colour, so the team on red is in the key too (ruling 1982). Null unless
  * `hasScorers`: then no table, and no read.
- * Its twin is the TV's `scorersKey` (`packages/ui/src/team-show/top-scorer.ts`): the TV's payload
- * has no team ids, so it counts every Exchange row instead; change both together.
+ * Its twin is the TV's `scorersKey` (`packages/ui/src/team-show/top-scorer.ts`), which counts every
+ * Exchange row where this one reads the closed rounds; change both together.
  */
 export function scorersBoard(
   match: Pick<

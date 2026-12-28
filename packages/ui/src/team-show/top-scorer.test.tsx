@@ -233,6 +233,17 @@ describe('the top scorer under the verdict: when it is read', () => {
     expect(reads()).toBe(2);
   });
 
+  // The answer is by colour, and a level board has the same scores after the swap (ruling 1982).
+  it('a colour swap of a level board: one more read, and the line follows its team', async () => {
+    answers = { m1: answer(ANNA_6, { scored: 4, names: ['Xavier'] }) };
+    const level = { redScore: 12, blueScore: 12, winnerSideId: null };
+    await show(bout(level));
+    answers = { m1: answer({ scored: 4, names: ['Xavier'] }, ANNA_6) };
+    await show(bout({ ...level, redSideId: 'paris', blueSideId: 'lyon' }));
+    expect(reads()).toBe(2);
+    expect(lines()).toEqual(['tv.topScorer(Xavier,4)', 'tv.topScorer(Anna,6)']);
+  });
+
   it('a bout reopened into play hides the line; completed again, it is read again', async () => {
     answers = { m1: answer(ANNA_6) };
     await show(bout());
