@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { filtersFor, mockSupabase, scopedTo, writesTo } from '../../common/testing/supabase-chain';
-import { amountOf, assertTiersApart, replacePlanRows } from './plan-rows';
+import { amountOf, assertTiersApart, replacePlanRates, replacePlanTiers } from './plan-rows';
 
 /**
  * An organiser presses "Add row" on the tiers and saves. The new row started at 0 points, as the first
@@ -8,23 +8,69 @@ import { amountOf, assertTiersApart, replacePlanRows } from './plan-rows';
  * every referee was owed 0.
  */
 const PLAN = 'plan-1';
-const TABLE = 'referee_compensation_tiers';
+const TABLE = 'referee_compensation_role_rates';
 const tier = (minTokens: number, amount: number, maxTokens: number | null = null) => ({
   minTokens,
   maxTokens,
   amount,
 });
 
-describe('replacePlanRows', () => {
+/**
+ * Two organisers save the tiers of one plan at once: two calls each, and the plan kept some tiers of
+ * both. One database function replaces them (migration 0366, `replace-compensation-tiers.test.ts`).
+ */
+describe('replacePlanTiers', () => {
+  const NAME = 'replace_compensation_tiers';
+
+  it('replaces the tiers of this plan in one call, and touches no table itself', async () => {
+    const db = mockSupabase({}, { [NAME]: () => ({ data: true, error: null }) });
+
+    await replacePlanTiers(db.service as never, PLAN, [
+      tier(0, 0, 9),
+      { minTokens: 10, amount: 10 },
+    ]);
+
+    expect(db.rpc.mock.calls).toEqual([
+      [
+        NAME,
+        {
+          p_plan_id: PLAN,
+          p_tiers: [
+            { min_tokens: 0, max_tokens: 9, amount: 0 },
+            { min_tokens: 10, max_tokens: null, amount: 10 },
+          ],
+        },
+      ],
+    ]);
+    expect(db.from).not.toHaveBeenCalled();
+  });
+
+  it('says that the plan is gone when somebody deleted it meanwhile', async () => {
+    const db = mockSupabase({}, { [NAME]: () => ({ data: false, error: null }) });
+    await expect(replacePlanTiers(db.service as never, PLAN, [])).rejects.toThrow(
+      'Compensation plan not found',
+    );
+  });
+
+  it('is a refusal, not a save, when the database refuses a tier', async () => {
+    const refused = { data: null, error: { code: '22003', message: 'numeric field overflow' } };
+    const db = mockSupabase({}, { [NAME]: () => refused });
+    await expect(replacePlanTiers(db.service as never, PLAN, [])).rejects.toThrow(
+      'The database refused this request.',
+    );
+  });
+});
+
+describe('replacePlanRates', () => {
   const rows = [
-    { min_tokens: 0, max_tokens: 9, amount: 0 },
-    { min_tokens: 10, max_tokens: null, amount: 10 },
+    { referee_role: 'arbitre_table', compensation_phase: 'pool', tokens_per_match: 1 },
+    { referee_role: 'arbitre_table', compensation_phase: 'finals', tokens_per_match: 2 },
   ];
 
   it('writes the new rows first, then deletes the others of this plan alone', async () => {
     const db = mockSupabase({ [TABLE]: { data: [{ id: 'a' }, { id: 'b' }], error: null } });
 
-    await replacePlanRows(db.service as never, TABLE, PLAN, rows);
+    await replacePlanRates(db.service as never, PLAN, rows);
 
     const [write, gone] = writesTo(db, TABLE);
     expect(write).toMatchObject({
@@ -32,7 +78,9 @@ describe('replacePlanRows', () => {
       row: rows.map((row) => ({ plan_id: PLAN, ...row })),
     });
     const upsert = db.from.mock.results[0]!.value.upsert;
-    expect(upsert.mock.calls[0][1]).toEqual({ onConflict: 'plan_id,min_tokens' });
+    expect(upsert.mock.calls[0][1]).toEqual({
+      onConflict: 'plan_id,referee_role,compensation_phase',
+    });
     expect(gone).toMatchObject({ op: 'delete' });
     expect(scopedTo(gone, 'plan_id')).toBe(PLAN);
     expect(filtersFor(db.from, TABLE, 'not')).toEqual([['id', 'in', '(a,b)']]);
@@ -41,14 +89,14 @@ describe('replacePlanRows', () => {
   it('deletes nothing when the write is refused', async () => {
     const db = mockSupabase({ [TABLE]: { data: null, error: { code: '23514', message: 'no' } } });
 
-    await expect(replacePlanRows(db.service as never, TABLE, PLAN, rows)).rejects.toThrow();
+    await expect(replacePlanRates(db.service as never, PLAN, rows)).rejects.toThrow();
 
     expect(writesTo(db, TABLE).map((write) => write.op)).toEqual(['upsert']);
   });
 
   it('empties a plan saved with no row', async () => {
     const db = mockSupabase({ [TABLE]: { data: [], error: null } });
-    await replacePlanRows(db.service as never, TABLE, PLAN, []);
+    await replacePlanRates(db.service as never, PLAN, []);
     expect(writesTo(db, TABLE).map((write) => write.op)).toEqual(['delete']);
   });
 });

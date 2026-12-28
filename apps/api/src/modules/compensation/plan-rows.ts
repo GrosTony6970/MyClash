@@ -1,35 +1,49 @@
 /**
  * The rates and the tiers of a pay plan: how a save replaces them, and what a total earns.
  */
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { databaseFailed } from '../../common/database-failed';
 
-type PlanTable = 'referee_compensation_role_rates' | 'referee_compensation_tiers';
-/** The unique key of each table. */
-const KEY_OF: Record<PlanTable, string> = {
-  referee_compensation_role_rates: 'plan_id,referee_role,compensation_phase',
-  referee_compensation_tiers: 'plan_id,min_tokens',
-};
+/**
+ * The plan's tiers are `tiers` and no other, in one transaction that holds the plan (migration 0366): a
+ * refused tier leaves the plan as it was, and of two saves at once the last one stands alone. In two calls,
+ * the plan kept some tiers of both.
+ */
+export async function replacePlanTiers(
+  db: SupabaseClient,
+  planId: string,
+  tiers: readonly PayTier[],
+): Promise<void> {
+  const { data, error } = await db.rpc('replace_compensation_tiers', {
+    p_plan_id: planId,
+    p_tiers: tiers.map((tier) => ({
+      min_tokens: tier.minTokens,
+      max_tokens: tier.maxTokens ?? null,
+      amount: tier.amount,
+    })),
+  });
+  if (error) throw databaseFailed('the call of replace_compensation_tiers', error);
+  if (data !== true) throw new NotFoundException('Compensation plan not found');
+}
 
 /**
- * The plan's rows are `rows` and no other. Written first, and only then the others deleted: a refused
- * write leaves the plan as it was. Deleted first, a refusal left a plan with no tier, and every
- * referee of every Event that uses it was owed 0.
+ * The plan's rates are `rows` and no other. Written first, and only then the others deleted: a refused
+ * write leaves the plan as it was.
  */
-export async function replacePlanRows(
+export async function replacePlanRates(
   db: SupabaseClient,
-  table: PlanTable,
   planId: string,
   rows: ReadonlyArray<Record<string, unknown>>,
 ): Promise<void> {
+  const table = 'referee_compensation_role_rates';
   let kept: string[] = [];
   if (rows.length > 0) {
     const { data, error } = await db
       .from(table)
       .upsert(
         rows.map((row) => ({ plan_id: planId, ...row })),
-        { onConflict: KEY_OF[table] },
+        { onConflict: 'plan_id,referee_role,compensation_phase' },
       )
       .select('id');
     if (error) throw databaseFailed(`the write of ${table}`, error);

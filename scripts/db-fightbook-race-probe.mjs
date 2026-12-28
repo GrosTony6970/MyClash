@@ -26,8 +26,9 @@
  * pick's FOR SHARE on the answer (Decision 10): a take-back during a pick waits, then loses. And
  * the pick's KEY SHARE on the profiles: a pick during a merge waits, then sees it.
  *
- * And one race that is not FightBook's (lib/saved-lists-race.mjs): two Saves of one Fighter's medals
- * (0343). The second waits on the person's row, and its list stands alone.
+ * And two races that are not FightBook's (lib/saved-lists-race.mjs): two Saves of one Fighter's medals
+ * (0343), and of one pay plan's tiers (0366). The second waits on the row of the person, or of the
+ * plan, and its list stands alone.
  *
  * Not a race, but committed for the same reason (lib/fightbook-race-refusals.mjs): a refused scan
  * (`already_asked`, `bad_event`, `not_on_fightbook`) in a transaction of its own leaves its code,
@@ -47,7 +48,7 @@ import postgres from 'postgres';
 
 import { pickAgainstBlock, scanAgainstBlock } from './lib/fightbook-race-blocks.mjs';
 import { refusedScansLeaveTheCode } from './lib/fightbook-race-refusals.mjs';
-import { twoSavesOfOneFighter } from './lib/saved-lists-race.mjs';
+import { twoSavesOfOneFighter, twoSavesOfOnePlan } from './lib/saved-lists-race.mjs';
 
 const databaseUrl = process.env['DATABASE_URL'];
 if (!databaseUrl) {
@@ -68,7 +69,7 @@ const connA = postgres(databaseUrl, options);
 const connB = postgres(databaseUrl, options);
 const watch = postgres(databaseUrl, options);
 const gate = postgres(databaseUrl, options);
-const EXPECTED_CHECKS = 27;
+const EXPECTED_CHECKS = 31;
 const WAIT_MS = 500;
 
 const fixture = (n) => `fb5a0000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -357,6 +358,7 @@ try {
     await scanAgainstBlock(committedKit());
     await pickDuringMerge();
     await twoSavesOfOneFighter(committedKit());
+    await twoSavesOfOnePlan({ ...committedKit(), club: CLUB });
   } finally {
     await fixtureDeleted();
   }
@@ -372,7 +374,7 @@ try {
     process.exitCode = 1;
   } else {
     console.log(
-      `FightBook race probe passed: ${checks} checks; two picks of one call make one spar, two scans of one code make one request, a scan refused after its claim leaves the code to the scan waiting on it, a refused scan leaves its code, a take-back during a pick waits and loses, a pick or a scan waiting on a block sees it, a pick during a merge sees it, and of two Saves of one Fighter the second list stands alone.`,
+      `FightBook race probe passed: ${checks} checks; two picks of one call make one spar, two scans of one code make one request, a scan refused after its claim leaves the code to the scan waiting on it, a refused scan leaves its code, a take-back during a pick waits and loses, a pick or a scan waiting on a block sees it, a pick during a merge sees it, and of two Saves of one Fighter, or of one pay plan, the second list stands alone.`,
     );
   }
 } catch (error) {

@@ -21,7 +21,7 @@ import type {
   UpdatePlanDto,
   UpsertEventSettingsDto,
 } from './dto/compensation.dto';
-import { amountOf, assertTiersApart, replacePlanRows } from './plan-rows';
+import { amountOf, assertTiersApart, replacePlanRates, replacePlanTiers } from './plan-rows';
 import { databaseFailed } from '../../common/database-failed';
 import { type PlacedBout, refereesOfBouts } from '../matches/referees-of-bouts';
 
@@ -170,9 +170,8 @@ export class CompensationService {
     if (plan.builtIn) throw new ForbiddenException('Built-in plans cannot be modified');
     if (plan.organizationId) await this.requireOrgAdmin(userId, plan.organizationId);
 
-    await replacePlanRows(
+    await replacePlanRates(
       this.supabase.service,
-      'referee_compensation_role_rates',
       planId,
       rates.map((r) => ({
         referee_role: r.refereeRole,
@@ -194,16 +193,7 @@ export class CompensationService {
     if (plan.organizationId) await this.requireOrgAdmin(userId, plan.organizationId);
 
     assertTiersApart(tiers);
-    await replacePlanRows(
-      this.supabase.service,
-      'referee_compensation_tiers',
-      planId,
-      tiers.map((t) => ({
-        min_tokens: t.minTokens,
-        max_tokens: t.maxTokens ?? null,
-        amount: t.amount,
-      })),
-    );
+    await replacePlanTiers(this.supabase.service, planId, tiers);
 
     return this.getPlanWithDetails(planId);
   }

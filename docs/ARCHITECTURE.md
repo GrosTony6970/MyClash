@@ -8559,7 +8559,7 @@ These are intentionally **not** in scope for v1.0 but are tracked here:
 
 ### 23.1 Overview
 
-Organisations can compensate referees using a token-based system. Referees earn points per completed match based on their role and the competition phase. Tokens are converted to a monetary amount via configurable tiered brackets: the highest tier whose minimum is reached (`compensation/plan-rows.ts`), so a total between two tiers earns the lower one. A save writes the new rates or tiers first and deletes the others after, so a refused save leaves the plan as it was.
+Organisations can compensate referees using a token-based system. Referees earn points per completed match based on their role and the competition phase. Tokens are converted to a monetary amount via configurable tiered brackets: the highest tier whose minimum is reached (`compensation/plan-rows.ts`), so a total between two tiers earns the lower one. A save of the rates writes the new ones first and deletes the others after; a save of the tiers is one database function that holds the plan (0366), so of two saves at once the last one stands alone. A refused save leaves the plan as it was.
 
 ### 23.2 Database (migration `0027_referee_compensation.sql`)
 
