@@ -27,7 +27,7 @@ import { useI18n } from '@myclash/next-i18n/client';
 import { MatchesTab } from './_tabs/MatchesTab';
 import { StandingsTab } from './_tabs/StandingsTab';
 import { RefereesTab } from './_tabs/RefereesTab';
-import { parseHashTab } from './parse-hash-tab';
+import { TABS, usePoolsTab } from './usePoolsTab';
 import { RegenerateConfirms } from './RegenerateConfirms';
 import { codeOf, namedRefusal, refusalSentence } from './_rounds/round-actions';
 import { namesOf } from './_rounds/round-names';
@@ -108,31 +108,6 @@ function asConflictResult(data: unknown): ConflictResult | null {
   return Array.isArray(conflicts) ? { conflicts: conflicts as RefereeConflictEntry[] } : null;
 }
 
-// ── Tab shell ─────────────────────────────────────────────────────────────────
-
-type TabKey = 'configure' | 'matches' | 'standings' | 'referees';
-
-const TABS: Array<{ key: TabKey; labelKey: string }> = [
-  { key: 'configure', labelKey: 'organizer.pools.tabs.configure' },
-  { key: 'matches', labelKey: 'organizer.pools.tabs.matches' },
-  { key: 'standings', labelKey: 'organizer.pools.tabs.standings' },
-  { key: 'referees', labelKey: 'organizer.pools.tabs.referees' },
-];
-
-function readHashTab(): TabKey {
-  if (typeof window === 'undefined') return 'configure';
-  // Inner tabs (e.g. StandingsTab) layer their own state into the
-  // hash as `<tab>-<inner-state>` — read just the leading segment so
-  // `#standings-by-pool` stays on the Standings tab instead of
-  // falling through to the default and yanking the operator back.
-  return (
-    parseHashTab(
-      window.location.hash,
-      TABS.map((t) => t.key),
-    ) ?? 'configure'
-  );
-}
-
 // ── Component ─────────────────────────────────────────────────────────────────
 
 export default function PoolsPage() {
@@ -186,6 +161,7 @@ export default function PoolsPage() {
   });
   const laterRound = round > 1;
   const laterRoundUndrawn = laterRound && rounds.state?.state !== 'drawn';
+  const { activeTab, openView, selectTab } = usePoolsTab(view.key);
   // Null until read: "no Pools yet", and Generate, need an answer that says so.
   const [pools, setPools] = useState<Pool[] | null>(null);
   const [poolsError, setPoolsError] = useState<string | null>(null);
@@ -248,24 +224,6 @@ export default function PoolsPage() {
   const [pendingDeleteAll, setPendingDeleteAll] = useState(false);
   const [lifecycleBusy, setLifecycleBusy] = useState(false);
   const toast = useToast();
-
-  // ── Tab state ───────────────────────────────────────────────────────────────
-  const [activeTab, setActiveTab] = useState<TabKey>('configure');
-
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- syncs the active tab from the URL hash on mount and on hashchange
-    setActiveTab(readHashTab());
-    function onHash() {
-      setActiveTab(readHashTab());
-    }
-    window.addEventListener('hashchange', onHash);
-    return () => window.removeEventListener('hashchange', onHash);
-  }, []);
-
-  function selectTab(key: TabKey) {
-    // eslint-disable-next-line react-hooks/immutability -- intentional navigation side-effect: hashchange listener drives the tab state
-    window.location.hash = `#${key}`;
-  }
 
   // Drag state. fromPoolId === UNASSIGNED_DROP_ID means the entrant is dragged
   // from the unassigned bucket (no source pool delete needed).
@@ -342,6 +300,8 @@ export default function PoolsPage() {
       }
       setPools(nextPools);
       setExistingPhase(nextPools.length > 0);
+      // A Pool of two has a bout.
+      openView(nextPools.some((pool) => pool.members.length > 1));
     }
 
     if (unassignedRes.ok) {
@@ -741,37 +701,6 @@ export default function PoolsPage() {
 
   return (
     <main className="mx-auto w-full max-w-[110rem] px-6 py-8 lg:px-8">
-      <nav
-        aria-label={t('organizer.pools.page.sectionsAria')}
-        className="mb-6 flex gap-1 border-b border-border"
-      >
-        {TABS.map((tab) => {
-          const disabled =
-            (tab.key === 'matches' && !poolPhaseId) ||
-            (tab.key === 'standings' && !poolPhaseId) ||
-            (tab.key === 'referees' && !selectedTournament);
-          return (
-            <button
-              key={tab.key}
-              type="button"
-              onClick={() => !disabled && selectTab(tab.key)}
-              disabled={disabled}
-              title={disabled ? t('organizer.pools.tabs.disabledHint') : undefined}
-              className={[
-                'border-b-2 px-4 py-2 text-sm font-medium transition-colors',
-                activeTab === tab.key
-                  ? 'border-accent text-accent'
-                  : disabled
-                    ? 'border-transparent text-muted cursor-not-allowed'
-                    : 'border-transparent text-foreground-secondary hover:text-foreground',
-              ].join(' ')}
-            >
-              {t(tab.labelKey)}
-            </button>
-          );
-        })}
-      </nav>
-
       {/* Header */}
       <div className="flex items-center justify-between mb-6">
         <div>
@@ -815,6 +744,37 @@ export default function PoolsPage() {
           {t('organizer.pools.page.toBracket')}
         </Link>
       </div>
+
+      <nav
+        aria-label={t('organizer.pools.page.sectionsAria')}
+        className="mb-6 flex gap-1 border-b border-border"
+      >
+        {TABS.map((tab) => {
+          const disabled =
+            (tab.key === 'matches' && !poolPhaseId) ||
+            (tab.key === 'standings' && !poolPhaseId) ||
+            (tab.key === 'referees' && !selectedTournament);
+          return (
+            <button
+              key={tab.key}
+              type="button"
+              onClick={() => !disabled && selectTab(tab.key)}
+              disabled={disabled}
+              title={disabled ? t('organizer.pools.tabs.disabledHint') : undefined}
+              className={[
+                'border-b-2 px-4 py-2 text-sm font-medium transition-colors',
+                activeTab === tab.key
+                  ? 'border-accent text-accent'
+                  : disabled
+                    ? 'border-transparent text-muted cursor-not-allowed'
+                    : 'border-transparent text-foreground-secondary hover:text-foreground',
+              ].join(' ')}
+            >
+              {t(tab.labelKey)}
+            </button>
+          );
+        })}
+      </nav>
 
       {/* Tournament selector — visible on every subtab so the operator
           always knows which tournament their actions apply to. */}
@@ -1310,14 +1270,23 @@ export default function PoolsPage() {
                   >
                     {t('organizer.pools.page.deleteAllButton')}
                   </button>
-                  {existingPhase && (
-                    <Link
-                      href={`/org/${slug}/events/${eventId}/referees#assignments`}
-                      className="block w-full rounded-lg border border-border bg-surface px-4 py-2 text-center text-sm font-semibold text-foreground-secondary hover:bg-background transition-colors"
-                    >
-                      {t('organizer.pools.page.assignReferees')}
-                    </Link>
-                  )}
+                  {/* The times come before the crew (UX U23): with no time, nobody can be checked for
+                      two places at once. */}
+                  {existingPhase &&
+                    (
+                      [
+                        ['schedule', 'organizer.pools.page.schedulePools'],
+                        ['referees#assignments', 'organizer.pools.page.assignReferees'],
+                      ] as const
+                    ).map(([to, label]) => (
+                      <Link
+                        key={to}
+                        href={`/org/${slug}/events/${eventId}/${to}`}
+                        className="block w-full rounded-lg border border-border bg-surface px-4 py-2 text-center text-sm font-semibold text-foreground-secondary hover:bg-background transition-colors"
+                      >
+                        {t(label)}
+                      </Link>
+                    ))}
                 </div>
               </>
             )}

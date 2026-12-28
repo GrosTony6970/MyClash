@@ -77,7 +77,7 @@ async function aTeamCup(api: Api, token: string): Promise<Cup> {
     eventSlug: event.slug,
     tournament,
     seeds: (...n) => n.map((seed) => ids[seed - 1]!).sort(),
-    poolsPage: `/org/${orgSlug}/events/${event.id}/pools?tournamentId=${tournament.id}`,
+    poolsPage: `/org/${orgSlug}/events/${event.id}/pools?tournamentId=${tournament.id}#configure`,
   };
 }
 

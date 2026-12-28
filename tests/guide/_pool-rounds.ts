@@ -37,7 +37,9 @@ export async function shootPoolRounds(
   );
   await playPoolPhase(api, cup);
   const at = `/org/${runContext().orgSlug}/events/${o.eventId}`;
-  await page.goto(`${at}/pools?tournamentId=${cup.id}`, { waitUntil: 'domcontentloaded' });
+  await page.goto(`${at}/pools?tournamentId=${cup.id}#configure`, {
+    waitUntil: 'domcontentloaded',
+  });
   const rounds = page.getByRole('navigation', { name: 'Pool rounds' });
   await rounds.getByRole('button', { name: 'Round 2' }).click();
   const draw = page.getByRole('button', { name: 'Draw round 2' });
@@ -78,7 +80,9 @@ async function shootPoolLevels(
   );
   await playPoolPhase(api, cup);
   const at = `/org/${runContext().orgSlug}/events/${o.eventId}`;
-  await page.goto(`${at}/pools?tournamentId=${cup.id}`, { waitUntil: 'domcontentloaded' });
+  await page.goto(`${at}/pools?tournamentId=${cup.id}#configure`, {
+    waitUntil: 'domcontentloaded',
+  });
   await page
     .getByRole('navigation', { name: 'Pool rounds' })
     .getByRole('button', { name: 'Round 2' })

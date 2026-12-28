@@ -107,7 +107,7 @@ beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   vi.mocked(apiRequest).mockReset();
   // A generation that lands opens the matches tab by the hash, and the hash outlives a test.
-  window.location.hash = '';
+  window.location.hash = '#configure';
   container = document.createElement('div');
   document.body.appendChild(container);
   root = createRoot(container);

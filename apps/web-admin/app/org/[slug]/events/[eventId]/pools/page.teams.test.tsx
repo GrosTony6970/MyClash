@@ -110,7 +110,7 @@ let root: Root;
 beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   vi.mocked(apiRequest).mockReset();
-  window.location.hash = '';
+  window.location.hash = '#configure';
   standingsTab.teams = undefined;
   container = document.createElement('div');
   document.body.appendChild(container);

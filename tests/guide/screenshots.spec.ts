@@ -263,7 +263,7 @@ test('the organiser guide screenshots', async ({ page, browser, request }) => {
     await shot(page, '02-tournament-settings', `${at}/tournaments/${tournament.id}/settings`);
 
     // ── Pages 4 and 5: pools, laid on two pistes ────────────────────────────
-    await shot(page, '04-pools', `${at}/pools`);
+    await shot(page, '04-pools', `${at}/pools#configure`);
     await api.ok(
       await api.post(`events/${eventId}/programme/blocks`, {
         data: {

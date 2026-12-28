@@ -104,7 +104,9 @@ test.describe('team pool rounds', () => {
     await playTeamPools(api, tournament);
 
     // ── Round 2, drawn at random on the Pools page ─────────────────────────
-    await page.goto(`/org/${orgSlug}/events/${event.id}/pools?tournamentId=${tournament.id}`);
+    await page.goto(
+      `/org/${orgSlug}/events/${event.id}/pools?tournamentId=${tournament.id}#configure`,
+    );
     const rounds = page.getByRole('navigation', { name: 'Pool rounds' });
     await rounds.getByRole('button', { name: 'Round 2' }).click();
     await expect(page.getByText('Teams going on: 4 · Pools: 0')).toBeVisible();

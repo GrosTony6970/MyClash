@@ -175,7 +175,7 @@ export async function playBracket(api: Api, cup: RoundsCup): Promise<void> {
 /** The Pools page of the Tournament, on the round asked. */
 export async function poolsPage(page: Page, cup: RoundsCup, round: number): Promise<void> {
   const { orgSlug } = runContext();
-  await page.goto(`/org/${orgSlug}/events/${cup.eventId}/pools?tournamentId=${cup.id}`);
+  await page.goto(`/org/${orgSlug}/events/${cup.eventId}/pools?tournamentId=${cup.id}#configure`);
   const rounds = page.getByRole('navigation', { name: 'Pool rounds' });
   await rounds.getByRole('button', { name: `Round ${round}` }).click();
   await expect(rounds.getByRole('button', { name: `Round ${round}` })).toHaveAttribute(

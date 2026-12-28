@@ -12,8 +12,8 @@ peut régler chacun, et ce que MyClash refuse. Les rôles sont expliqués dans
 ## Où sont les corrections
 
 La plupart des corrections se font sur la page du combat. Pour l'ouvrir, allez dans **Poules**,
-onglet **Matchs**, et cliquez sur la loupe au bout de la ligne du combat (**Ouvrir l'historique
-d'audit**) ; un clic sur la ligne elle-même ouvre la tablette de score. Ou ouvrez **En direct**,
+onglet **Matchs**, et cliquez sur la ligne du combat (**Marquer**, sur la même ligne, ouvre la
+tablette de score). Ou ouvrez **En direct**,
 dépliez la ligne d'une lice, et cliquez sur **Détail**.
 
 ## Un score est faux après la fin du combat

@@ -11,8 +11,7 @@ what MyClash refuses. The roles are explained in [Staff access](/en/guide/staff-
 ## Where the fixes are
 
 Most fixes are on the bout's own page. To open it, go to **Pools**, tab **Matches**, and click the
-magnifying glass at the end of the bout's row (**Open audit history**); clicking the row itself
-opens the scoring pad instead. Or open **Live**, open a piste's row, and click **Audit**.
+bout's row (**Score**, on the same row, opens the scoring pad instead). Or open **Live**, open a piste's row, and click **Audit**.
 
 ## A score is wrong after the bout ended
 

@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useRealtimeWithFallback } from '@/lib/supabase-browser';
 import { useI18n } from '@myclash/next-i18n/client';
 import type { PoolTier } from '@myclash/types/tournament-format';
@@ -150,6 +150,7 @@ export function MatchesTab({
   isReadOnly,
 }: MatchesTabProps) {
   const { t } = useI18n();
+  const router = useRouter();
 
   const [pools, setPools] = useState<PoolWithMatches[]>([]);
   const [poolsError, setPoolsError] = useState<string | null>(null);
@@ -454,7 +455,7 @@ export function MatchesTab({
                     <thead className="sticky top-0 z-sticky bg-background text-left text-xs uppercase tracking-wide text-muted">
                       <tr className="bg-surface text-xs normal-case tracking-normal text-muted">
                         <th
-                          colSpan={6}
+                          colSpan={7}
                           className={`px-4 py-2 text-right font-semibold uppercase tracking-wide text-muted ${APPLY_ROW_TH}`}
                         >
                           {t('organizer.pools.matches.applyToAll')}
@@ -502,7 +503,6 @@ export function MatchesTab({
                             />
                           </th>
                         ))}
-                        <th className={`w-10 px-4 py-2 ${APPLY_ROW_TH}`} />
                       </tr>
                       <tr>
                         <th className={`w-16 px-4 py-2 ${HEAD_ROW_TH}`}>
@@ -523,6 +523,7 @@ export function MatchesTab({
                         <th className={`w-32 px-4 py-2 ${HEAD_ROW_TH}`}>
                           {t('organizer.pools.matches.status')}
                         </th>
+                        <th className={`w-20 px-4 py-2 ${HEAD_ROW_TH}`} />
                         <th className={`w-32 px-4 py-2 ${HEAD_ROW_TH}`}>
                           {t('organizer.pools.matches.lice')}
                         </th>
@@ -535,17 +536,14 @@ export function MatchesTab({
                             {roleName(role)}
                           </th>
                         ))}
-                        <th className={`w-10 px-4 py-2 ${HEAD_ROW_TH}`} />
                       </tr>
                     </thead>
                     <tbody>
                       {shown.map((m) => {
-                        // Always-clickable: lice-scoped scoring URL when
-                        // a lice is assigned, per-match URL otherwise.
-                        // The previous "Assign a lice first" disabled
-                        // treatment is gone — the web-staff
-                        // /matches/:matchId route renders the same UI
-                        // without needing a lice context.
+                        // The row opens the bout's page, where a hit is voided or
+                        // a result corrected; the pad has its own button (UX
+                        // U11). The pad needs no lice: its /matches/:matchId
+                        // route renders the same UI without one.
                         // Same-origin proxy at `/scoring/*` (Traefik) serves
                         // the scoring PWA. The bundle reads its apiUrl as ''
                         // in browsers, so all fetches resolve to
@@ -554,19 +552,14 @@ export function MatchesTab({
                         // `externalDisplay` query carries the read-only
                         // admin scoreboard URL so the operator can throw
                         // the projection on a second monitor in one click.
-                        const scoreboardHref = m.id ? `/display/${m.id}` : null;
-                        const scoringHref = m.id
-                          ? buildMatchScoringHref(
-                              STAFF_APP_PREFIX,
-                              m.id,
-                              typeof window !== 'undefined' ? window.location.href : null,
-                              scoreboardHref,
-                            )
-                          : null;
-                        function openScoring() {
-                          if (scoringHref) window.location.href = scoringHref;
-                        }
-                        const auditHref = `/org/${slug}/events/${eventId}/matches/${m.id}`;
+                        const scoringHref = buildMatchScoringHref(
+                          STAFF_APP_PREFIX,
+                          m.id,
+                          typeof window !== 'undefined' ? window.location.href : null,
+                          `/display/${m.id}`,
+                        );
+                        const openBout = () =>
+                          router.push(`/org/${slug}/events/${eventId}/matches/${m.id}`);
                         // Winner-bold rule: the RECORDED winner, never the
                         // higher score. A forfeit or a `referee_decision`
                         // override can award the bout to the fighter behind on
@@ -588,14 +581,14 @@ export function MatchesTab({
                             key={m.id}
                             role="link"
                             tabIndex={0}
-                            aria-label={t('organizer.pool.match.openScoreboard')}
-                            onClick={() => {
-                              if (scoringHref) openScoring();
-                            }}
+                            aria-label={t('organizer.pool.match.openBout', { bout: m.roundCode })}
+                            onClick={openBout}
                             onKeyDown={(e) => {
-                              if ((e.key === 'Enter' || e.key === ' ') && scoringHref) {
+                              // A key pressed on a picker or a button of the row is its own.
+                              if (e.target !== e.currentTarget) return;
+                              if (e.key === 'Enter' || e.key === ' ') {
                                 e.preventDefault();
-                                openScoring();
+                                openBout();
                               }
                             }}
                             className={[
@@ -694,6 +687,15 @@ export function MatchesTab({
                               <StatusPill status={m.status} />
                             </td>
                             <td className="px-4 py-2" onClick={(e) => e.stopPropagation()}>
+                              <a
+                                href={scoringHref ?? undefined}
+                                title={t('organizer.pool.match.openScoreboard')}
+                                className="inline-block rounded-md border border-border px-2.5 py-1 text-xs font-semibold text-foreground-secondary hover:bg-border"
+                              >
+                                {t('organizer.pool.match.score')}
+                              </a>
+                            </td>
+                            <td className="px-4 py-2" onClick={(e) => e.stopPropagation()}>
                               <select
                                 value={m.lice_id ?? ''}
                                 onChange={(e) => void updateMatchLice(m.id, e.target.value || null)}
@@ -728,33 +730,6 @@ export function MatchesTab({
                                 />
                               </td>
                             ))}
-                            <td className="px-4 py-2" onClick={(e) => e.stopPropagation()}>
-                              <Link
-                                href={auditHref}
-                                className="inline-flex items-center justify-center rounded p-1 text-foreground-secondary hover:bg-border"
-                                title={t('organizer.pool.match.openAudit')}
-                                aria-label={t('organizer.pool.match.openAudit')}
-                              >
-                                {/* Inline SVG: magnifying glass over a document (audit / file-search) */}
-                                <svg
-                                  xmlns="http://www.w3.org/2000/svg"
-                                  width="14"
-                                  height="14"
-                                  viewBox="0 0 24 24"
-                                  fill="none"
-                                  stroke="currentColor"
-                                  strokeWidth="2"
-                                  strokeLinecap="round"
-                                  strokeLinejoin="round"
-                                  aria-hidden="true"
-                                >
-                                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-                                  <polyline points="14 2 14 8 20 8" />
-                                  <circle cx="11.5" cy="14.5" r="2.5" />
-                                  <line x1="13.5" y1="16.5" x2="16" y2="19" />
-                                </svg>
-                              </Link>
-                            </td>
                           </tr>
                         );
                       })}

@@ -4699,6 +4699,7 @@ export const organizer = {
       generateButton: 'Generate pools',
       addEmptyPool: '+ Add empty pool',
       deleteAllButton: 'Delete all pools',
+      schedulePools: 'Schedule these pools',
       assignReferees: 'Assign referees',
       unassignedTitle: 'Unassigned',
       unassignedEmpty:
@@ -5495,7 +5496,8 @@ export const organizer = {
   pool: {
     match: {
       openScoreboard: 'Open scoring pad',
-      openAudit: 'Open audit history',
+      score: 'Score',
+      openBout: 'Open bout {bout}',
     },
   },
   // The column headers of every CSV a page builds (O20): one place, so a file says what the

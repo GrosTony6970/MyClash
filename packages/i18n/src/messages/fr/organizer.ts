@@ -4655,6 +4655,7 @@ export const organizer = {
       generateButton: 'Générer les poules',
       addEmptyPool: '+ Ajouter une poule vide',
       deleteAllButton: 'Supprimer toutes les poules',
+      schedulePools: 'Planifier ces poules',
       assignReferees: 'Affecter les arbitres',
       unassignedTitle: 'Non assignés',
       unassignedEmpty:
@@ -5464,7 +5465,8 @@ export const organizer = {
   pool: {
     match: {
       openScoreboard: "Ouvrir le pad d'arbitrage",
-      openAudit: "Ouvrir l'historique d'audit",
+      score: 'Marquer',
+      openBout: 'Ouvrir le combat {bout}',
     },
   },
   csvColumns: {

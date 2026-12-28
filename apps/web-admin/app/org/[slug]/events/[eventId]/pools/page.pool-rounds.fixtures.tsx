@@ -157,7 +157,7 @@ beforeEach(() => {
   vi.mocked(apiRequest).mockReset();
   ADDRESS.query = '';
   ADDRESS.replaced = [];
-  window.location.hash = '';
+  window.location.hash = '#configure';
   container = document.createElement('div');
   document.body.appendChild(container);
   root = createRoot(container);

@@ -166,7 +166,7 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   container.remove();
-  window.location.hash = '';
+  window.location.hash = '#configure';
 });
 
 async function render() {

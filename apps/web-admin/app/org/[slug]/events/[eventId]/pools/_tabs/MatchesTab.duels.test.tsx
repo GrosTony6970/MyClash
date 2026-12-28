@@ -11,8 +11,9 @@ import { MatchesTab } from './MatchesTab';
  * own `red_round_wins` as the realtime row brings it, and keeps the duel flag of its full read (a
  * raw row has none). An individual best-of keeps its last round's points (the anti-goal).
  */
+const opened = vi.hoisted(() => ({ push: vi.fn() }));
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ replace: () => undefined, push: () => undefined }),
+  useRouter: () => ({ replace: () => undefined, push: opened.push }),
   useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock('next/link', () => ({
@@ -121,5 +122,36 @@ describe('the bouts tab of a Pool of duels', () => {
   it('an individual best-of keeps its last round (the anti-goal)', async () => {
     await open({ ...DUEL_BOUT, duels: false, status: 'completed', red_score: 5, blue_score: 3 });
     expect(scores()).toEqual(['5', '3']);
+  });
+});
+
+/** UX U11: the row opens the bout's page, where a hit is voided; the pad has its own button. */
+describe('a row of the bouts tab', () => {
+  const row = () => document.body.querySelector<HTMLElement>('tbody tr')!;
+  const key = (target: Element, name: string) =>
+    act(
+      () => void target.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true })),
+    );
+
+  it('opens the bout by a click and by Enter, and "Score" opens the pad', async () => {
+    opened.push.mockClear();
+    await open(DUEL_BOUT);
+    act(() => row().click());
+    key(row(), 'Enter');
+    expect(opened.push.mock.calls).toEqual([
+      ['/org/org/events/ev1/matches/M1'],
+      ['/org/org/events/ev1/matches/M1'],
+    ]);
+    const score = [...row().querySelectorAll('a')].find((a) => a.textContent === 'Score')!;
+    expect(score.getAttribute('href')).toBe('#scoring');
+    act(() => score.click());
+    expect(opened.push).toHaveBeenCalledTimes(2);
+  });
+
+  it('leaves a key pressed on a picker of the row to the picker', async () => {
+    opened.push.mockClear();
+    await open(DUEL_BOUT);
+    key(row().querySelector('select')!, 'Enter');
+    expect(opened.push).not.toHaveBeenCalled();
   });
 });

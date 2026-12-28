@@ -1,5 +1,5 @@
 import { act, type ReactNode } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as ApiClient from '@myclash/api-client';
 import { openArchivedPage, openEventPage, type OpenedPage } from '../archived-page.fixtures';
 import PoolsPage from './page';
@@ -103,6 +103,9 @@ async function dragEveryWay(page: OpenedPage) {
 }
 
 let page: OpenedPage;
+beforeEach(() => {
+  window.location.hash = '#configure';
+});
 afterEach(() => page.unmount());
 
 describe('the Pools page of an archived Event', () => {
