@@ -28,6 +28,7 @@ import { queryAnswers } from './queryAnswers.js';
 import { chatNotes } from './chatNotes.js';
 import { test } from './test.js';
 import { tv } from './tv.js';
+import { recap } from './recap.js';
 
 // Typed by name, as in en/index.ts.
 export const fr: {
@@ -51,6 +52,7 @@ export const fr: {
   readonly chatNotes: typeof chatNotes;
   readonly test: typeof test;
   readonly tv: typeof tv;
+  readonly recap: typeof recap;
 } = {
   app,
   publicApp,
@@ -73,4 +75,5 @@ export const fr: {
   chatNotes,
   test,
   tv,
+  recap,
 };

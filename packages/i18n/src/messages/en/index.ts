@@ -28,6 +28,7 @@ import { queryAnswers } from './queryAnswers.js';
 import { chatNotes } from './chatNotes.js';
 import { test } from './test.js';
 import { tv } from './tv.js';
+import { recap } from './recap.js';
 
 // Typed by name, not inferred: the inferred type would spell out every namespace in the emitted
 // declaration (~650 KB); the annotation writes one reference per namespace. A namespace in the
@@ -53,6 +54,7 @@ export const en: {
   readonly chatNotes: typeof chatNotes;
   readonly test: typeof test;
   readonly tv: typeof tv;
+  readonly recap: typeof recap;
 } = {
   app,
   publicApp,
@@ -76,4 +78,5 @@ export const en: {
   chatNotes,
   test,
   tv,
+  recap,
 };

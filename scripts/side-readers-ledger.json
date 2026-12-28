@@ -760,6 +760,11 @@
       "hits": 11,
       "why": "Swiss is a non-goal: team Tournaments run Pools and single elimination only"
     },
+    "apps/web-public/src/lib/recap/card-words.ts": {
+      "verdict": "side-key",
+      "hits": 1,
+      "why": "a card on the line of the best win: the server says whose it is by colour, hers red, for a Fighter and for a team alike, and no id of a side is in the answer (rulings 1902, 1917); the row names the side 'hers' or 'other'"
+    },
     "apps/web-staff/src/components/MatchView.tsx": {
       "verdict": "side-key",
       "hits": 3,
@@ -1314,6 +1319,10 @@
     "apps/api/src/modules/matches/named-side.ts": {
       "count": 2,
       "why": "`sides.red` / `sides.blue` come from `sidesOf` (bout-sides.ts), which builds each with `sideKey` (`:49`-`:50`)"
+    },
+    "apps/web-public/src/lib/recap/card-words.ts": {
+      "count": 2,
+      "why": "the two sides of a recap's line are the words 'hers' and 'other' for `buildBoutFlow`: no id of an opponent leaves the server (rulings 1902, 1917), so there is none to key"
     }
   }
 }
