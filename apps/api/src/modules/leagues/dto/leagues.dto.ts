@@ -5,7 +5,7 @@ import { SLUG_PATTERN } from '@myclash/types';
 // NOTE: these used to be `z.custom<LeagueScoringConfig>()` etc. (straight
 // @IsObject/@IsArray migrations). z.custom cannot be represented in JSON
 // Schema, so `cleanupOpenApiDoc()` threw at bootstrap and broke OpenAPI
-// emission (dev Swagger + `pnpm gen:api-client`). Modeled for real instead —
+// emission (dev Swagger + `pnpm openapi:client`). Modeled for real instead —
 // same accepted payloads, now serializable.
 
 const leagueTieBreakerSchema = z.enum([

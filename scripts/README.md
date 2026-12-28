@@ -9,18 +9,16 @@ Distinct from [`infra/scripts/`](../infra/scripts/README.md) which runs **on the
 | `deploy.ts`                  | SSHes to the VPS and invokes `infra/scripts/deploy.sh`                                | `pnpm deploy:prod`           |
 | `rollback.ts`                | SSHes to the VPS and invokes `infra/scripts/rollback.sh` (needs an interactive TTY)   | `pnpm rollback:prod`         |
 | `seed-min.ts`                | Seeds minimum data (super admin + one org)                                            | `pnpm seed:min`              |
-| `gen-api-client.ts`          | Regenerates `@myclash/api-client` from a **running** API                              | `pnpm gen:api-client`        |
 | `gen-ffamhe-penalty-seed.ts` | Emits the FFAMHE penalty-ruleset seed SQL                                             | run when the catalogue moves |
 | `trust-staging-ca.mjs`       | Installs the LE **staging** root so a Windows device can use prod under `--dev-certs` | run per device               |
 
-The five `.ts` scripts above run via `tsx` (TypeScript executor with no separate compile step). The
+The four `.ts` scripts above run via `tsx` (TypeScript executor with no separate compile step). The
 rest of this directory is `.mjs` run through `node` — 49 of them, plus their tests — and three
 shell scripts that only CI runs (below).
 
-`gen-api-client.ts` is not the gated way to refresh the API client: it needs a running API. The
-committed client is checked by `pnpm quality:openapi-drift` (`check-openapi-drift.mjs`), which
-emits the spec from a built `apps/api/dist`, and `pnpm openapi:client` is the same script with
-`--write`. Use that one after an API change.
+The committed API client is checked by `pnpm quality:openapi-drift` (`check-openapi-drift.mjs`),
+which emits the spec from a built `apps/api/dist`. After an API change, build the API and run
+`pnpm openapi:client`: the same script with `--write`.
 
 ## The gate harness
 

@@ -8396,7 +8396,6 @@ myclash/
 ├── scripts/                        # cross-platform scripts (Node) for the dev machine
 │   ├── deploy.ts                   # `pnpm deploy:prod` — SSH wrapper for infra/scripts/deploy.sh
 │   ├── rollback.ts                 # `pnpm rollback:prod` — its sibling for rollback.sh
-│   ├── gen-api-client.ts           # regenerate the @myclash/api-client from OpenAPI
 │   ├── gen-ffamhe-penalty-seed.ts  # generate the FFAMHE penalty seed data
 │   ├── seed-min.ts                 # seed a minimal dev dataset
 │   ├── check-*.sh                  # three CI-only checks on the prod compose file: the API
