@@ -104,7 +104,7 @@ function build(tournaments: Seed[string], rulesetTables: Seed = {}) {
   controller = new EventsController(
     {} as never,
     supabase as never,
-    new EventThemesService(supabase as never, orgs, {} as never),
+    new EventThemesService(supabase as never, orgs),
     {} as never,
     orgs,
     new RulesetResolver(supabase as never, createRulesetRegistry()),

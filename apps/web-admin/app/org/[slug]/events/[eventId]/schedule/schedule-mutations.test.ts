@@ -1,10 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import {
-  mutateSchedule,
-  refusalText,
-  NETWORK_FAILURE_STATUS,
-  ScheduleMutationError,
-} from './schedule-mutations';
+import { mutateSchedule, refusalText, ScheduleMutationError } from './schedule-mutations';
 
 /**
  * Minimal Response stand-in — jsdom has no fetch, so we own both sides.
@@ -114,9 +109,7 @@ describe('mutateSchedule', () => {
 
     expect(err).toBeInstanceOf(ScheduleMutationError);
     expect(err.message).toBe('Event is archived');
-    expect(err.status).toBe(403);
-    expect(err.url).toBe('/api/v1/matches/m1/schedule');
-    expect(err.failure.kind).toBe('unauthenticated');
+    expect(err.failure).toMatchObject({ kind: 'unauthenticated', status: 403 });
   });
 
   // Was: "surfaces a class-validator refusal as the one sentence the API
@@ -162,7 +155,6 @@ describe('mutateSchedule', () => {
       (e: unknown) => e,
     )) as ScheduleMutationError;
 
-    expect(err.status).toBe(502);
     expect(err.failure).toMatchObject({ kind: 'http', status: 502, detail: null });
   });
 
@@ -173,11 +165,10 @@ describe('mutateSchedule', () => {
       (e: unknown) => e,
     )) as ScheduleMutationError;
 
-    expect(err.status).toBe(500);
     expect(err.failure).toMatchObject({ kind: 'http', status: 500, detail: null });
   });
 
-  it('turns a network failure into the same error type, with status 0', async () => {
+  it('turns a network failure into the same error type', async () => {
     stubFetch(() => Promise.reject(new TypeError('Failed to fetch')));
 
     const err = (await mutateSchedule('/x', { method: 'POST', body: {} }).catch(
@@ -185,7 +176,6 @@ describe('mutateSchedule', () => {
     )) as ScheduleMutationError;
 
     expect(err).toBeInstanceOf(ScheduleMutationError);
-    expect(err.status).toBe(NETWORK_FAILURE_STATUS);
     expect(err.failure.kind).toBe('network');
   });
 
@@ -199,7 +189,6 @@ describe('mutateSchedule', () => {
     )) as ScheduleMutationError;
 
     expect(err.failure.kind).toBe('aborted');
-    expect(err.status).toBe(NETWORK_FAILURE_STATUS);
   });
 
   // The API's own sentence is English, with the ids of the bar and of the Event in it.

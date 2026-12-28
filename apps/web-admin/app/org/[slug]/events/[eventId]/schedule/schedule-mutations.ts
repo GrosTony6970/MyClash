@@ -53,7 +53,7 @@ export interface MutateInit {
 }
 
 /** Status used when the request never reached the server at all. */
-export const NETWORK_FAILURE_STATUS = 0;
+const NETWORK_FAILURE_STATUS = 0;
 
 /** The HTTP status behind a failure, or zero when there was no response. */
 function statusOf(failure: ApiFailure): number {
@@ -63,9 +63,6 @@ function statusOf(failure: ApiFailure): number {
 }
 
 export class ScheduleMutationError extends Error {
-  /** HTTP status, or `NETWORK_FAILURE_STATUS` when there was no response. */
-  readonly status: number;
-  readonly url: string;
   /**
    * The refusal, structured. This is what a caller renders — `failureMessage`
    * turns it into the operator's language, picks every rejected field over the
@@ -74,11 +71,9 @@ export class ScheduleMutationError extends Error {
    */
   readonly failure: ApiFailure;
 
-  constructor(message: string, url: string, failure: ApiFailure) {
+  constructor(message: string, failure: ApiFailure) {
     super(message);
     this.name = 'ScheduleMutationError';
-    this.status = statusOf(failure);
-    this.url = url;
     this.failure = failure;
   }
 }
@@ -109,7 +104,7 @@ export async function mutateSchedule<T = unknown>(
     ...(init.body === undefined ? {} : { body: init.body }),
     ...(init.signal ? { signal: init.signal } : {}),
   });
-  if (!r.ok) throw new ScheduleMutationError(diagnosis(r), url, r);
+  if (!r.ok) throw new ScheduleMutationError(diagnosis(r), r);
   // A 204 and an empty body both parse to undefined; the callers that read a
   // result test for null.
   return r.data ?? null;

@@ -143,7 +143,7 @@ export interface MatchFormatConfig {
     pool: number | null;
     /**
      * Optional on purpose: every ruleset config persisted before the Swiss
-     * format exists without this key, and `getEffectiveMatchTimeLimitSeconds`
+     * format exists without this key, and `effectiveTimeLimitSeconds`
      * falls back to `pool` when it is absent. Giving it a default would rewrite
      * those stored configs on the next round-trip.
      */
@@ -238,8 +238,7 @@ export function isMedalMatchLabel(label: string | null | undefined): boolean {
  *
  * Takes the phase and the label rather than a {@link Match}, because every
  * scoreboard has those two and none of them has a whole match: the projector
- * renders a row, the pad renders its own fetched summary. The Match-shaped
- * entry point is {@link getEffectiveMatchTimeLimitSeconds}.
+ * renders a row, the pad renders its own fetched summary.
  */
 export function effectiveTimeLimitSeconds(
   config: MatchFormatConfig,
@@ -247,13 +246,6 @@ export function effectiveTimeLimitSeconds(
   matchNumberLabel: string | null | undefined,
 ): number | null {
   return forPhase(config.timeLimitsSeconds, phaseType, matchNumberLabel);
-}
-
-export function getEffectiveMatchTimeLimitSeconds(
-  match: Match,
-  config: MatchFormatConfig,
-): number | null {
-  return effectiveTimeLimitSeconds(config, match.phaseType, match.matchNumberLabel);
 }
 
 /**
@@ -793,22 +785,6 @@ export function timeIsFinished(
   const limitSeconds = effectiveTimeLimitSeconds(config, phaseType, matchNumberLabel);
   if (limitSeconds === null) return true;
   return elapsedMs >= limitSeconds * 1000;
-}
-
-export function isSoftClockLocked(
-  match: Match,
-  elapsedMs: number,
-  clockRunning: boolean,
-  config: MatchFormatConfig,
-): boolean {
-  if (clockRunning || config.timerMode !== 'countdown' || config.softClockLimitSeconds <= 0) {
-    return false;
-  }
-
-  const limitSeconds = getEffectiveMatchTimeLimitSeconds(match, config);
-  if (limitSeconds === null) return false;
-  const remainingMs = Math.max(0, limitSeconds * 1000 - elapsedMs);
-  return remainingMs < config.softClockLimitSeconds * 1000;
 }
 
 /**

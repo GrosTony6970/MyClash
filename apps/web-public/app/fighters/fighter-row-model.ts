@@ -36,8 +36,6 @@ export interface FighterRowModel {
   /** Where the whole row links. */
   href: string;
   name: string;
-  /** Feeds the avatar's initials fallback; the API may send an empty name. */
-  initialsSource: string;
   photoUrl: string | null;
   clubName: string | null;
   /** Present only when the club has a public page to link to. */
@@ -67,7 +65,6 @@ export function toFighterRowModel(fighter: DirectoryApiFighter): FighterRowModel
     slug: fighter.slug,
     href: `/fighters/${fighter.slug}`,
     name,
-    initialsSource: name,
     photoUrl: orNull(fighter.photoUrl),
     clubName: orNull(fighter.clubName),
     // No slug means no public club page; linking to `/clubs/` would 404.

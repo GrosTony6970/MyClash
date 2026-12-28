@@ -26,7 +26,6 @@ import { organizer } from './organizer.js';
 import { notices } from './notices.js';
 import { queryAnswers } from './queryAnswers.js';
 import { chatNotes } from './chatNotes.js';
-import { test } from './test.js';
 import { tv } from './tv.js';
 
 // Typed by name, not inferred: the inferred type would spell out every namespace in the emitted
@@ -51,7 +50,6 @@ export const en: {
   readonly notices: typeof notices;
   readonly queryAnswers: typeof queryAnswers;
   readonly chatNotes: typeof chatNotes;
-  readonly test: typeof test;
   readonly tv: typeof tv;
 } = {
   app,
@@ -74,6 +72,5 @@ export const en: {
   notices,
   queryAnswers,
   chatNotes,
-  test,
   tv,
 };

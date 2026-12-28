@@ -12,25 +12,6 @@
 export const STAFF_APP_PREFIX = '/staff';
 
 /**
- * Build the cross-app URL into the web-staff app's lice-queue
- * page (`/lices/{liceId}`). The lice page shows the lice's current
- * top-of-queue match plus its upcoming queue — the right surface
- * for an operator stationed at a strip all day.
- *
- * NOT used for "I clicked a specific match" navigation — that goes
- * through `buildMatchScoringHref` so the operator lands on the
- * exact match they clicked, regardless of which match the lice
- * happens to have at the top of its queue.
- *
- * Returns `null` when no liceId is provided.
- */
-export function buildScoringHref(scoringBaseUrl: string, liceId: string | null): string | null {
-  if (!liceId) return null;
-  const trimmed = scoringBaseUrl.replace(/\/+$/, '');
-  return `${trimmed}/lices/${liceId}`;
-}
-
-/**
  * Build the URL into the web-staff app's per-match ScoringPad.
  * **Primary** deep-link from any specific match click in the admin
  * (bracket, pools, schedule grid) — lands on `/matches/{matchId}`

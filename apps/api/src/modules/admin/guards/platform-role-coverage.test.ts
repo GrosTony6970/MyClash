@@ -182,7 +182,6 @@ const EXPECTED = new Map<string, PlatformRole>([
   ['PATCH /admin/league-scoring-systems/:id', 'platform_admin'],
   ['PATCH /admin/league-scoring-systems/:id/set-default', 'platform_admin'],
   ['PATCH /admin/organizations/:id', 'platform_admin'],
-  ['PATCH /admin/organizations/:id/approve', 'platform_admin'],
   ['PATCH /admin/organizations/:id/reactivate', 'platform_admin'],
   ['PATCH /admin/organizations/:id/suspend', 'platform_admin'],
   ['PATCH /admin/users/:id', 'super_admin'],

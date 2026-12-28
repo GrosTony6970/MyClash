@@ -21,7 +21,7 @@ import { TEAM_BOUT } from '../hooks/who-starts.fixtures';
 import { swapCountsOf, swapExchanges } from '../lib/swap-cue';
 import { db, type OutboxEntry } from './db';
 import { forgetBout } from './kept-bout';
-import { clearMatch, discardRejected, getPendingForMatch, markSynced } from './outbox';
+import { discardRejected, getPendingForMatch, markSynced } from './outbox';
 import { padSeries, type ServerRounds } from './pad-series';
 import { ROUND_1, bout, closedRound } from './pad-series.fixtures';
 import { pendingRowsForMatch } from './pending-events';
@@ -347,7 +347,7 @@ describe('a hit the server took counts in the round the server put it in', () =>
   });
 });
 
-describe('a hit kept by a send, then its bout forgotten, cleared or reset', () => {
+describe('a hit kept by a send, then its bout forgotten or reset', () => {
   /** The screen mounted again: it opens now, and no list has landed yet. */
   const mountedAgain = (sent: readonly SentRow[]) =>
     sentHitsOnScreen(sent, {
@@ -356,13 +356,12 @@ describe('a hit kept by a send, then its bout forgotten, cleared or reset', () =
       counted: new Set(),
     });
 
-  it('counts nowhere once the bout is forgotten and its queue cleared', async () => {
+  it('counts nowhere once the bout is forgotten', async () => {
     await addHit('m1', 'hit-1');
     await drained();
     expect(uuidsOf(await keptOf())).toEqual(['hit-1']);
 
     await forgetBout('m1');
-    await clearMatch('m1');
 
     expect(mountedAgain(await keptOf())).toEqual([]);
   });

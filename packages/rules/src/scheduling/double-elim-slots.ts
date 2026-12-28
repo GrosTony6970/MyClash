@@ -6,6 +6,8 @@
  * validation, and assembly. Pure — no DB, no I/O.
  */
 
+import { buildSeedingOrder } from './single-elim';
+
 export type SlotSourceType = 'seed' | 'winner_of' | 'loser_of' | 'bye';
 
 export interface DoubleElimSlot {
@@ -30,31 +32,6 @@ export interface DoubleElimSlot {
   homeSeed: number | null;
   /** Seed number for away slot (seed-sourced slots only) */
   awaySeed: number | null;
-}
-
-/**
- * Standard seeding order — same algorithm as single-elim.
- * Returns [homeSeed, awaySeed] pairs for WB round 1.
- */
-function buildSeedingOrder(size: number): Array<[number, number]> {
-  if (size === 2) return [[1, 2]];
-
-  let seeds = [1];
-  while (seeds.length < size) {
-    const complement = seeds.length * 2 + 1;
-    const newSeeds: number[] = [];
-    for (const s of seeds) {
-      newSeeds.push(s);
-      newSeeds.push(complement - s);
-    }
-    seeds = newSeeds;
-  }
-
-  const pairs: Array<[number, number]> = [];
-  for (let i = 0; i < seeds.length; i += 2) {
-    pairs.push([seeds[i]!, seeds[i + 1]!]);
-  }
-  return pairs;
 }
 
 /** Shared defaults so each section builder only states what differs. */

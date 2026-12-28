@@ -23,7 +23,6 @@ type Translator = (key: string, values?: Record<string, string | number>) => str
 // The podium model the bracket generator actually reads. Declared here as its
 // own union until now, which meant three copies across the repo and nothing
 // pairing them.
-export type { SecondChanceTarget } from '@myclash/rules';
 import type { SecondChanceTarget } from '@myclash/rules';
 export type RepechageEntrySize = 8 | 16 | 32 | null;
 

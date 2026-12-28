@@ -2,7 +2,7 @@
 export { Button } from './components/Button';
 export type { ButtonProps, ButtonVariant, ButtonSize } from './components/Button';
 
-export { Card, CardHeader, CardTitle, CardBody } from './components/Card';
+export { Card } from './components/Card';
 export type { CardProps } from './components/Card';
 
 export { Pill } from './components/Pill';
@@ -246,7 +246,7 @@ export {
 export type { SideColorToken, SideColorStyle } from './utils/side-color';
 
 export { formatMatchClock } from './utils/format-match-clock';
-export { blowCount, blowValueColumns, blowValuesPresent } from './utils/blow-value-columns';
+export { blowCount, blowValueColumns } from './utils/blow-value-columns';
 export type {
   AfterblowRule,
   BlowColumn,

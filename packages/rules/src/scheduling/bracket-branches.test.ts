@@ -19,7 +19,6 @@ function allIds(units: ReturnType<typeof groupBracketBranches>['units']): string
 describe('groupBracketBranches', () => {
   it('groups a 32-bracket on 4 lices into 4 anchor sub-trees + a converge unit', () => {
     const res = groupBracketBranches(slotsForBracket(32), 4);
-    expect(res.spreadRound).toBe(3);
     const anchors = res.units.filter((u) => u.kind === 'anchor');
     const converge = res.units.filter((u) => u.kind === 'converge');
     expect(anchors).toHaveLength(4);
@@ -30,13 +29,12 @@ describe('groupBracketBranches', () => {
 
   it('orders each anchor sub-tree earliest round first', () => {
     const res = groupBracketBranches(slotsForBracket(32), 4);
-    const a1 = res.units.find((u) => u.anchor?.position === 1)!;
+    const a1 = res.units[0]!;
     expect(a1.matchIds).toEqual(['R1P1', 'R1P2', 'R1P3', 'R1P4', 'R2P1', 'R2P2', 'R3P1']);
   });
 
   it('spreads an 8-bracket at round 1 on 4 lices', () => {
     const res = groupBracketBranches(slotsForBracket(8), 4);
-    expect(res.spreadRound).toBe(1);
     expect(res.units.filter((u) => u.kind === 'anchor')).toHaveLength(4);
     const converge = res.units.find((u) => u.kind === 'converge')!;
     expect(converge.matchIds).toEqual(['R2P1', 'R2P2', 'R3P1']);
@@ -44,7 +42,6 @@ describe('groupBracketBranches', () => {
 
   it('spreads a 16-bracket at the semi-finals on 2 lices', () => {
     const res = groupBracketBranches(slotsForBracket(16), 2);
-    expect(res.spreadRound).toBe(3);
     const anchors = res.units.filter((u) => u.kind === 'anchor');
     expect(anchors).toHaveLength(2);
     for (const a of anchors) expect(a.matchIds).toHaveLength(7);
@@ -53,9 +50,7 @@ describe('groupBracketBranches', () => {
 
   it('uses only as many anchors as the bracket has when lices exceed it', () => {
     const res = groupBracketBranches(slotsForBracket(4), 8);
-    expect(res.spreadRound).toBe(1);
     expect(res.units.filter((u) => u.kind === 'anchor')).toHaveLength(2);
-    expect(res.orphans).toEqual([]);
   });
 
   it('collapses everything onto one unit when there is a single lice', () => {
@@ -106,7 +101,7 @@ describe('groupBracketBranches', () => {
       { matchId: 'final', round: 3, position: 1 },
       { matchId: 'bronze', round: 3, position: 2 },
     ];
-    const together = [{ kind: 'converge', anchor: null, matchIds: ['final', 'bronze'] }];
+    const together = [{ kind: 'converge', matchIds: ['final', 'bronze'] }];
     expect(groupBracketBranches(last, 1).units).toEqual(together);
   });
 
@@ -115,8 +110,7 @@ describe('groupBracketBranches', () => {
       (s) => s.matchId !== 'R1P1' && s.matchId !== 'R1P3',
     );
     const res = groupBracketBranches(survivors, 2);
-    expect(res.spreadRound).toBe(2);
-    expect(res.orphans).toEqual([]);
+    expect(res.units.filter((u) => u.kind === 'anchor')).toHaveLength(2);
     const placed = allIds(res.units).sort();
     expect(placed).toEqual(survivors.map((s) => s.matchId).sort());
   });
@@ -128,14 +122,13 @@ describe('groupBracketBranches', () => {
       ...slotsForBracket(16),
     ];
     const res = groupBracketBranches(slots, 4);
-    expect(res.spreadRound).toBe(2);
+    expect(res.units.filter((u) => u.kind === 'anchor')).toHaveLength(4);
     expect(allIds(res.units)).toContain('PI1');
     expect(allIds(res.units)).toContain('PI2');
-    expect(res.orphans).toEqual([]);
   });
 
   it('returns an empty result for no slots', () => {
-    expect(groupBracketBranches([], 4)).toEqual({ units: [], spreadRound: 0, orphans: [] });
+    expect(groupBracketBranches([], 4)).toEqual({ units: [] });
   });
 });
 
@@ -190,9 +183,8 @@ describe('groupBracketBranches — double elimination', () => {
   });
 
   it('assigns every match to exactly one unit', () => {
-    const { units, orphans } = groupBracketBranches(slots, 3, de);
+    const { units } = groupBracketBranches(slots, 3, de);
     const all = units.flatMap((u) => u.matchIds);
-    expect(orphans).toEqual([]);
     expect(all.length).toBe(slots.length);
     expect(new Set(all).size).toBe(slots.length);
   });

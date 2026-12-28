@@ -82,8 +82,7 @@ export interface paths {
     /** List all organizations (super admin) */
     get: operations['OrganizationsController_list'];
     put?: never;
-    /** Create organization (pending approval) */
-    post: operations['OrganizationsController_create'];
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -826,23 +825,6 @@ export interface paths {
     head?: never;
     /** Reactivate organization (super admin) */
     patch: operations['OrganizationsAdminController_reactivate'];
-    trace?: never;
-  };
-  '/api/v1/admin/organizations/{id}/approve': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    /** Approve/reactivate organization (super admin) */
-    patch: operations['OrganizationsAdminController_approve'];
     trace?: never;
   };
   '/api/v1/admin/organizations/{id}/reassign-owner': {
@@ -11867,15 +11849,6 @@ export interface components {
        */
       uptime: number;
     };
-    CreateOrganizationDto: {
-      name: string;
-      slug: string;
-      /** Format: email */
-      ownerEmail?: string;
-      ownerDisplayName?: string;
-      /** Format: uuid */
-      ownerUserId?: string;
-    };
     UpdateOrganizationDto: {
       name?: string;
       slug?: string;
@@ -12048,6 +12021,15 @@ export interface components {
       currentPassword: string;
       /** @enum {string} */
       confirmation: 'DELETE';
+    };
+    CreateOrganizationDto: {
+      name: string;
+      slug: string;
+      /** Format: email */
+      ownerEmail?: string;
+      ownerDisplayName?: string;
+      /** Format: uuid */
+      ownerUserId?: string;
     };
     ReassignOwnerDto: {
       /** Format: uuid */
@@ -14942,27 +14924,6 @@ export interface operations {
       };
     };
   };
-  OrganizationsController_create: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['CreateOrganizationDto'];
-      };
-    };
-    responses: {
-      201: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-    };
-  };
   OrganizationsController_listPublic: {
     parameters: {
       query?: {
@@ -16223,25 +16184,6 @@ export interface operations {
     };
   };
   OrganizationsAdminController_reactivate: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        id: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      204: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-    };
-  };
-  OrganizationsAdminController_approve: {
     parameters: {
       query?: never;
       header?: never;

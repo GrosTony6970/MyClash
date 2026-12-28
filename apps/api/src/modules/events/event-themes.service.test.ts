@@ -3,13 +3,10 @@ import { EventThemesService } from './event-themes.service';
 
 const fromMock = vi.fn();
 const assertOrgRole = vi.fn();
-const uploadLogoOnEvents = vi.fn();
 
 const supabase = {
   service: { from: fromMock },
 };
-
-const eventsService = { uploadLogo: uploadLogoOnEvents };
 
 function chain(result: unknown) {
   const state = {
@@ -29,12 +26,7 @@ describe('EventThemesService', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    uploadLogoOnEvents.mockResolvedValue({ url: 'https://app.example/storage/v1/logo.png' });
-    service = new EventThemesService(
-      supabase as never,
-      { assertOrgRole } as never,
-      eventsService as never,
-    );
+    service = new EventThemesService(supabase as never, { assertOrgRole } as never);
   });
 
   // ── Theme upsert ───────────────────────────────────────────────────────────

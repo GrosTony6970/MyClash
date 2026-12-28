@@ -153,12 +153,6 @@ describe('buildLiceBracketFocus', () => {
     );
   });
 
-  it('highlights only this licess slots', () => {
-    const focus = buildLiceBracketFocus(slots, 'lice-4');
-    expect(focus.highlightedSlotIds).toEqual(['s-r2-p1', 's-r1-p2']);
-    expect(focus.count).toBe(2);
-  });
-
   it('scrolls to the earliest bout — lowest round, then lowest position', () => {
     expect(buildLiceBracketFocus(slots, 'lice-4').scrollTargetSlotId).toBe('s-r1-p2');
   });
@@ -173,6 +167,6 @@ describe('buildLiceBracketFocus', () => {
 
   it('has no scroll target when the lice hosts nothing in this bracket', () => {
     const focus = buildLiceBracketFocus(slots, 'lice-99');
-    expect(focus).toEqual({ highlightedSlotIds: [], scrollTargetSlotId: null, count: 0 });
+    expect(focus).toEqual({ scrollTargetSlotId: null });
   });
 });

@@ -33,12 +33,6 @@ _ask() {
   fi
 }
 
-_confirm() {
-  local prompt="${1:-Proceed?}"
-  read -r -p "  ${prompt} [y/N] " _reply
-  [[ "$_reply" =~ ^[Yy]$ ]]
-}
-
 # ── Must run as root ─────────────────────────────────────────────
 if [[ "$EUID" -ne 0 ]]; then
   _err "This script must be run as root (or with sudo)"

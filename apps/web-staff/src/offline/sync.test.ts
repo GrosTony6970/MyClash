@@ -369,12 +369,14 @@ describe('drain — a refused exchange (400)', () => {
       serverRows: [{ sequence: 9 }],
       post: () => ({ status: 201, body: { id: 'srv-9' } }),
     });
+    const held: number[] = [];
+    engine.subscribe((s) => held.push(s.rejectedCount));
     const requeued = await engine.retryRejected();
 
     expect(requeued).toBe(1);
     expect(await db.rejected.count()).toBe(0);
     expect(await db.synced.count()).toBe(1);
-    expect(await engine.getRejectedCount()).toBe(0);
+    expect(held.at(-1)).toBe(0);
   });
 });
 

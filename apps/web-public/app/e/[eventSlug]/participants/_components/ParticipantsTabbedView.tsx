@@ -22,7 +22,6 @@ import type { ParticipantLike } from './filter-participants';
 import { useI18n } from '@myclash/next-i18n/client';
 
 interface WaitlistTab {
-  tournamentId: string;
   tournamentSlug: string;
   tournamentName: string;
   /** Rows for this tournament's waitlist, sorted by position ASC. */
@@ -30,7 +29,6 @@ interface WaitlistTab {
     globalPersonId: string;
     displayName: string;
     clubName: string | null;
-    clubAbbrev: string | null;
     waitlistPosition: number | null;
   }>;
 }
@@ -59,7 +57,6 @@ export function ParticipantsTabbedView({ eventSlug, participants }: Props) {
       let tab = byTournament.get(t.id);
       if (!tab) {
         tab = {
-          tournamentId: t.id,
           tournamentSlug: t.slug,
           tournamentName: t.name,
           entries: [],
@@ -70,7 +67,6 @@ export function ParticipantsTabbedView({ eventSlug, participants }: Props) {
         globalPersonId: person.globalPersonId,
         displayName: person.displayName,
         clubName: person.clubName,
-        clubAbbrev: person.clubAbbrev,
         waitlistPosition: t.waitlistPosition ?? null,
       });
     }

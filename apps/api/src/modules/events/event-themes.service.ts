@@ -3,7 +3,6 @@ import { canReadEvent, type PublicReader } from '../../common/auth/competition-v
 import { OrganizationsService } from '../organizations/organizations.service';
 import { SupabaseService } from '../supabase/supabase.service';
 import type { UpsertEventThemeDto } from './dto/events.dto';
-import { EventsService } from './events.service';
 import { databaseFailed } from '../../common/database-failed';
 
 interface EventRow {
@@ -21,10 +20,6 @@ export class EventThemesService {
   constructor(
     private readonly supabase: SupabaseService,
     private readonly organizations: OrganizationsService,
-    // Logo writes delegate here so events.logo_url stays the
-    // canonical column. EventsService doesn't depend on this
-    // service back, so no forwardRef needed.
-    private readonly events: EventsService,
   ) {}
 
   async getTheme(eventId: string, reader: PublicReader) {

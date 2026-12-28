@@ -2294,8 +2294,7 @@ bell leaves four kinds out; only a safety report sends an alert. The dashboard a
    of decisions beside it, that sentence would be false.
 7. The plan of slice 7 also named the HEMA Ratings `health` read. It asks hemaratings.com whether it
    answers now. That is no decision, so it is left out.
-8. `POST /organizations` writes the status `pending_approval`, which the table's check refuses, and no
-   screen calls it. No organization can wait for approval.
+8. No organization can wait for approval: the table's check allows `active` and `suspended` alone.
 
 ### Approaches (slice 7)
 

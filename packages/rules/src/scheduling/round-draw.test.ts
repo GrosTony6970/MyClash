@@ -5,8 +5,9 @@
 import { describe, expect, it } from 'vitest';
 import { pairKey } from './pair-key';
 import { computeCost } from './local-search';
-import { drawRound, roundPoolSizes, searchRound, type RoundDrawInput } from './round-draw';
+import { drawRound, searchRound, type RoundDrawInput } from './round-draw';
 import { shuffledWith } from './shuffled-with';
+import { computePoolSizes } from './snake-seeding';
 
 const field = (count: number, clubOf: (i: number) => string | null = () => null) =>
   Array.from({ length: count }, (_, i) => ({ entrantId: `f${i + 1}`, clubId: clubOf(i) }));
@@ -14,7 +15,7 @@ const field = (count: number, clubOf: (i: number) => string | null = () => null)
 const input = (
   over: Partial<RoundDrawInput> & Pick<RoundDrawInput, 'entrants'>,
 ): RoundDrawInput => ({
-  sizes: roundPoolSizes(over.entrants.length, 2),
+  sizes: computePoolSizes(over.entrants.length, 2),
   how: 'balanced',
   met: null,
   keepClubsApart: false,
@@ -31,15 +32,15 @@ const ranks = (pool: readonly string[]) => pool.map((id) => Number(id.slice(1)))
  */
 const SEEDS = [1, 2, 3, 23];
 
-describe('roundPoolSizes', () => {
+describe('computePoolSizes', () => {
   it('14 in 4: 4, 4, 3, 3', () => {
-    expect(roundPoolSizes(14, 4)).toEqual([4, 4, 3, 3]);
+    expect(computePoolSizes(14, 4)).toEqual([4, 4, 3, 3]);
   });
 
   it('every count from 4 to 60 in every number of Pools: one apart at most, the short ones last', () => {
     for (let count = 4; count <= 60; count++) {
       for (let pools = 1; pools <= Math.floor(count / 2); pools++) {
-        const sizes = roundPoolSizes(count, pools);
+        const sizes = computePoolSizes(count, pools);
         const name = `${count} in ${pools}`;
         expect(
           sizes.reduce((a, b) => a + b, 0),
@@ -59,7 +60,7 @@ describe('drawRound', () => {
   it('seats each Fighter once, and loses none', () => {
     const entrants = field(23, (i) => `club-${i % 5}`);
     const { pools } = drawRound(
-      input({ entrants, sizes: roundPoolSizes(23, 4), keepClubsApart: true }),
+      input({ entrants, sizes: computePoolSizes(23, 4), keepClubsApart: true }),
     );
     expect(pools.map((pool) => pool.length)).toEqual([6, 6, 6, 5]);
     expect(pools.flat().sort()).toEqual(entrants.map((e) => e.entrantId).sort());
@@ -74,7 +75,7 @@ describe('drawRound', () => {
   });
 
   it('balanced, 14 in 4: the last, short row goes to the first Pools', () => {
-    const { pools } = drawRound(input({ entrants: field(14), sizes: roundPoolSizes(14, 4) }));
+    const { pools } = drawRound(input({ entrants: field(14), sizes: computePoolSizes(14, 4) }));
     expect(pools.map(ranks)).toEqual([
       [1, 8, 9, 13],
       [2, 7, 10, 14],
@@ -84,13 +85,13 @@ describe('drawRound', () => {
   });
 
   it('balanced, 24 in 4: the four best in four Pools', () => {
-    const { pools } = drawRound(input({ entrants: field(24), sizes: roundPoolSizes(24, 4) }));
+    const { pools } = drawRound(input({ entrants: field(24), sizes: computePoolSizes(24, 4) }));
     expect(pools.map((pool) => ranks(pool)[0])).toEqual([1, 2, 3, 4]);
   });
 
   it('by strength, 14 in 3: Pool 3 holds the short four, ranks 11 to 14', () => {
     const { pools } = drawRound(
-      input({ entrants: field(14), sizes: roundPoolSizes(14, 3), how: 'by-strength' }),
+      input({ entrants: field(14), sizes: computePoolSizes(14, 3), how: 'by-strength' }),
     );
     expect(pools.map(ranks)).toEqual([
       [1, 2, 3, 4, 5],
@@ -149,7 +150,7 @@ describe('drawRound', () => {
     const entrants = field(40, (i) => `club-${i % 8}`);
     const stopsShort = (seed: number) => {
       const search = searchRound(
-        input({ entrants, sizes: roundPoolSizes(40, 6), keepClubsApart: true, seed }),
+        input({ entrants, sizes: computePoolSizes(40, 6), keepClubsApart: true, seed }),
       );
       const cost = (slots: typeof search.slots) =>
         computeCost(slots, search.fighters, search.poolCount, search.settings, search.costs);
@@ -170,7 +171,7 @@ describe('drawRound', () => {
 
   it('the same seed draws the same Pools', () => {
     const entrants = field(30, (i) => `club-${i % 4}`);
-    const ask = input({ entrants, sizes: roundPoolSizes(30, 5), keepClubsApart: true, seed: 11 });
+    const ask = input({ entrants, sizes: computePoolSizes(30, 5), keepClubsApart: true, seed: 11 });
     expect(drawRound(ask)).toEqual(drawRound(ask));
   });
 });
@@ -178,7 +179,7 @@ describe('drawRound', () => {
 /** "At random" (rulings 1428, 1429, 1436): the field placed by a seeded shuffle, not by rank. */
 describe('drawRound at random', () => {
   const twelve = field(12);
-  const sizes = roundPoolSizes(12, 3);
+  const sizes = computePoolSizes(12, 3);
   const random = (over: Partial<RoundDrawInput> = {}) =>
     drawRound(input({ entrants: twelve, sizes, how: 'random', ...over }));
   const members = (pools: string[][]) => pools.map((pool) => [...pool].sort());
@@ -210,7 +211,7 @@ describe('drawRound at random', () => {
       clubId: null,
     }));
     const after = before.map((e) => (e.entrantId === 't04' ? { ...e, entrantId: 't99' } : e));
-    const sizes8 = roundPoolSizes(8, 2);
+    const sizes8 = computePoolSizes(8, 2);
     const first = drawRound(input({ entrants: before, sizes: sizes8, how: 'random', seed: 42 }));
     const again = drawRound(
       input({

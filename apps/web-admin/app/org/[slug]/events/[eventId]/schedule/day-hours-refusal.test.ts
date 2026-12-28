@@ -15,7 +15,7 @@ const refused = (details: Record<string, unknown>, code = 'day_hours_not_empty')
     details,
     validationErrors: null,
   };
-  return new ScheduleMutationError('409', '/programme/config', failure);
+  return new ScheduleMutationError('409', failure);
 };
 
 describe('new hours that would leave something outside (ruling 1876)', () => {

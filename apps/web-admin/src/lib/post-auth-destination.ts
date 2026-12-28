@@ -23,7 +23,7 @@ import { getPublicApiUrl } from './api-url';
 
 const apiUrl = getPublicApiUrl();
 
-type OrgRole = 'owner' | 'admin' | 'scorekeeper' | 'viewer' | string;
+type OrgRole = 'owner' | 'admin' | 'scorekeeper' | string;
 
 interface EventRow {
   id: string;

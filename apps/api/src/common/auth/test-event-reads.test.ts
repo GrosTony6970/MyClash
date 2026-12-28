@@ -141,7 +141,7 @@ beforeEach(() => {
       {} as never,
     ),
     venues: new VenuesService(supabase as never, orgs),
-    themes: new EventThemesService(supabase as never, orgs, {} as never),
+    themes: new EventThemesService(supabase as never, orgs),
     leagues: new LeaguesService(supabase as never, orgs, {} as never),
   };
 });

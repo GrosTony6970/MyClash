@@ -107,9 +107,6 @@ export interface TournamentStatsOverview {
 }
 
 /** One (fighter, point-value) CLEAN-hit count row from tournament_target_value_stats. */
-export { aggregateTargetValues };
-export type { TargetValueRow, TargetValueStats };
-
 @Injectable()
 export class StatsService {
   constructor(

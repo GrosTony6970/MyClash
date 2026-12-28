@@ -12,7 +12,7 @@ import { rankAcrossRounds, type RoundTable, type RoundTie } from '@myclash/rules
 import {
   drawRound,
   mulberry32,
-  roundPoolSizes,
+  computePoolSizes,
   type RoundDrawInput,
 } from '@myclash/rules/scheduling';
 import type { PoolStandingsRow } from '@myclash/types/pool-standings';
@@ -77,7 +77,7 @@ function drawLevel(ids: string[], pools: number, met: Set<string> | null, seed: 
   if (ids.length === 0) return { pools: [], repeatedBouts: 0, draw: null };
   const draw: RoundDrawInput = {
     entrants: ids.map((id) => ({ entrantId: id, clubId: CLUB.get(id)! })),
-    sizes: roundPoolSizes(ids.length, pools),
+    sizes: computePoolSizes(ids.length, pools),
     how: 'balanced',
     met,
     keepClubsApart: true,

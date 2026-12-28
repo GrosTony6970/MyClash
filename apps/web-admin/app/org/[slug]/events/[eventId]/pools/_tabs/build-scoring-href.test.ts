@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildScoringHref, buildMatchScoringHref, STAFF_APP_PREFIX } from './build-scoring-href';
+import { buildMatchScoringHref, STAFF_APP_PREFIX } from './build-scoring-href';
 
 describe('STAFF_APP_PREFIX', () => {
   it('is the path the staff app is actually mounted at', () => {
@@ -9,29 +9,6 @@ describe('STAFF_APP_PREFIX', () => {
     // this match" action sent an organiser to a 404, in production, for a day.
     // Every caller now reads this constant, so this line is the whole guard.
     expect(STAFF_APP_PREFIX).toBe('/staff');
-  });
-});
-
-describe('buildScoringHref', () => {
-  it('joins the scoring base URL with the lice path when both args are present', () => {
-    expect(buildScoringHref('https://staff.myclash.fr', 'lice-1')).toBe(
-      'https://staff.myclash.fr/lices/lice-1',
-    );
-  });
-
-  it('returns null when the match has no lice assigned', () => {
-    expect(buildScoringHref('https://staff.myclash.fr', null)).toBeNull();
-  });
-
-  it('strips a trailing slash from the base URL', () => {
-    // Operator-set envs and CI configs disagree on whether the base URL
-    // ends in a slash; the helper normalises so we never emit `//lices/...`.
-    expect(buildScoringHref('https://staff.myclash.fr/', 'lice-1')).toBe(
-      'https://staff.myclash.fr/lices/lice-1',
-    );
-    expect(buildScoringHref('http://localhost:3002///', 'lice-2')).toBe(
-      'http://localhost:3002/lices/lice-2',
-    );
   });
 });
 

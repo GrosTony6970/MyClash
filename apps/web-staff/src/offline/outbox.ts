@@ -91,11 +91,6 @@ export async function getAllPending(): Promise<OutboxEntry[]> {
   return db.outbox.orderBy('id').toArray();
 }
 
-/** Count of pending entries for a match. */
-export async function pendingCount(matchId: string): Promise<number> {
-  return db.outbox.where('matchId').equals(matchId).count();
-}
-
 /** Total pending count across all matches. */
 export async function totalPendingCount(): Promise<number> {
   return db.outbox.count();
@@ -145,11 +140,6 @@ export async function markSynced(
       ...(hit && { sent: hit, sentAt: { page, origin } }),
     });
   });
-}
-
-/** Remove all outbox entries for a match (e.g. match voided). */
-export async function clearMatch(matchId: string): Promise<void> {
-  await db.outbox.where('matchId').equals(matchId).delete();
 }
 
 /**

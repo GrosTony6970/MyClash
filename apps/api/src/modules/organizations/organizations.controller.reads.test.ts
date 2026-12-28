@@ -37,7 +37,7 @@ beforeEach(() => {
           id: ORG_B,
           name: 'Club B',
           slug: 'club-b',
-          status: 'pending_approval',
+          status: 'suspended',
           logo_url: null,
           brand_color: null,
           contact_email: 'contact@club-b.test',

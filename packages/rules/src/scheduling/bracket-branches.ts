@@ -38,17 +38,12 @@ export interface BracketSlotInput {
 
 export interface BranchUnit {
   kind: 'anchor' | 'converge';
-  /** The spread-round node this sub-tree converges to; null for the converge unit. */
-  anchor: { round: number; position: number } | null;
   /** Match ids ordered round ASC, then position ASC (earliest rounds first). */
   matchIds: string[];
 }
 
 export interface GroupBracketBranchesResult {
   units: BranchUnit[];
-  spreadRound: number;
-  /** Defensive — slots that couldn't be assigned (expected empty). */
-  orphans: string[];
 }
 
 function ordered(slots: BracketSlotInput[]): string[] {
@@ -94,23 +89,21 @@ export function groupBracketBranches(
 
   const units = wb.units.filter((u) => u.kind === 'anchor');
   if (convergeIds.length > 0) {
-    units.push({ kind: 'converge', anchor: null, matchIds: convergeIds });
+    units.push({ kind: 'converge', matchIds: convergeIds });
   }
-  return { units, spreadRound: wb.spreadRound, orphans: [] };
+  return { units };
 }
 
 const isOneRound = (slots: BracketSlotInput[]) => new Set(slots.map((s) => s.round)).size === 1;
 
 function spreadOneRound(slots: BracketSlotInput[]): GroupBracketBranchesResult {
-  const round = slots[0]!.round;
   const units = [...slots]
     .sort((a, b) => a.position - b.position)
     .map((s): BranchUnit => ({
       kind: 'anchor',
-      anchor: { round, position: s.position },
       matchIds: [s.matchId],
     }));
-  return { units, spreadRound: round, orphans: [] };
+  return { units };
 }
 
 function spreadBranches(
@@ -118,18 +111,14 @@ function spreadBranches(
   liceCount: number,
   lastRound: number | null | undefined,
 ): GroupBracketBranchesResult {
-  if (slots.length === 0) return { units: [], spreadRound: 0, orphans: [] };
+  if (slots.length === 0) return { units: [] };
 
   const rounds = slots.map((s) => s.round);
   const top = lastRound ?? Math.max(...rounds);
   const firstRound = Math.min(...rounds.filter((r) => r >= 1), top);
 
   if (liceCount <= 1) {
-    return {
-      units: [{ kind: 'converge', anchor: null, matchIds: ordered(slots) }],
-      spreadRound: Math.max(1, firstRound),
-      orphans: [],
-    };
+    return { units: [{ kind: 'converge', matchIds: ordered(slots) }] };
   }
   if (isOneRound(slots)) return spreadOneRound(slots);
 
@@ -153,13 +142,12 @@ function spreadBranches(
   for (const p of [...anchorBuckets.keys()].sort((a, b) => a - b)) {
     units.push({
       kind: 'anchor',
-      anchor: { round: spreadRound, position: p },
       matchIds: ordered(anchorBuckets.get(p)!),
     });
   }
   if (convergeSlots.length > 0) {
-    units.push({ kind: 'converge', anchor: null, matchIds: ordered(convergeSlots) });
+    units.push({ kind: 'converge', matchIds: ordered(convergeSlots) });
   }
 
-  return { units, spreadRound, orphans: [] };
+  return { units };
 }

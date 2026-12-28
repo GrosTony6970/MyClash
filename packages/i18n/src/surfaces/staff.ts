@@ -19,7 +19,6 @@ import { metadata as enMetadata } from '../messages/en/metadata.js';
 import { offline as enOffline } from '../messages/en/offline.js';
 import { scoring as enScoring } from '../messages/en/scoring.js';
 import { pad as enPad } from '../messages/en/pad.js';
-import { test as enTest } from '../messages/en/test.js';
 import { statusHelp as enStatusHelp } from '../messages/en/statusHelp.js';
 import { app as frApp } from '../messages/fr/app.js';
 import { common as frCommon } from '../messages/fr/common.js';
@@ -28,7 +27,6 @@ import { metadata as frMetadata } from '../messages/fr/metadata.js';
 import { offline as frOffline } from '../messages/fr/offline.js';
 import { scoring as frScoring } from '../messages/fr/scoring.js';
 import { pad as frPad } from '../messages/fr/pad.js';
-import { test as frTest } from '../messages/fr/test.js';
 import { statusHelp as frStatusHelp } from '../messages/fr/statusHelp.js';
 
 export const messages: {
@@ -44,7 +42,6 @@ export const messages: {
     readonly offline: typeof enOffline;
     readonly scoring: typeof enScoring;
     readonly pad: typeof enPad;
-    readonly test: typeof enTest;
     readonly statusHelp: typeof enStatusHelp;
   };
   readonly fr: {
@@ -55,7 +52,6 @@ export const messages: {
     readonly offline: typeof frOffline;
     readonly scoring: typeof frScoring;
     readonly pad: typeof frPad;
-    readonly test: typeof frTest;
     readonly statusHelp: typeof frStatusHelp;
   };
 } = {
@@ -67,7 +63,6 @@ export const messages: {
     offline: enOffline,
     scoring: enScoring,
     pad: enPad,
-    test: enTest,
     statusHelp: enStatusHelp,
   },
   fr: {
@@ -78,7 +73,6 @@ export const messages: {
     offline: frOffline,
     scoring: frScoring,
     pad: frPad,
-    test: frTest,
     statusHelp: frStatusHelp,
   },
 };

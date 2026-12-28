@@ -14,9 +14,9 @@ import { db } from './db';
 import {
   claimForSend,
   enqueue,
+  getPendingForMatch,
   markSynced,
   nextSequence,
-  pendingCount,
   quarantine,
   requeueRejected,
   takeOffTablet,
@@ -54,7 +54,7 @@ describe('takeOffTablet', () => {
 
     expect(await takeOffTablet(entry, nobody)).toBe('removed');
 
-    expect(await pendingCount('match-1')).toBe(1);
+    expect((await getPendingForMatch('match-1')).length).toBe(1);
     expect(await db.undone.toArray()).toEqual([
       { clientUuid: 'uuid-match-1-1', matchId: 'match-1', undoneAt: expect.any(Number) },
     ]);
@@ -70,7 +70,7 @@ describe('takeOffTablet', () => {
 
     expect(await takeOffTablet(await row(id), nobody)).toBe('removed');
 
-    expect(await pendingCount('match-1')).toBe(0);
+    expect((await getPendingForMatch('match-1')).length).toBe(0);
     expect(await db.undone.toArray()).toMatchObject([{ matchId: 'match-1' }]);
   });
 
@@ -79,7 +79,7 @@ describe('takeOffTablet', () => {
 
     expect(await takeOffTablet(await row(id), (out) => out === id)).toBe('on-its-way');
 
-    expect(await pendingCount('match-1')).toBe(1);
+    expect((await getPendingForMatch('match-1')).length).toBe(1);
     expect(await undone()).toEqual([]);
   });
 
@@ -99,7 +99,7 @@ describe('takeOffTablet', () => {
     await requeueRejected();
 
     expect(await takeOffTablet(entry, nobody)).toBe('removed');
-    expect(await pendingCount('match-1')).toBe(0);
+    expect((await getPendingForMatch('match-1')).length).toBe(0);
   });
 
   it('discards the held copy of an entry the server refused, and no other', async () => {
@@ -181,7 +181,7 @@ describe('requeueRejected', () => {
     await takeOffTablet(entry, nobody);
     await requeued;
 
-    expect(await pendingCount('match-1')).toBe(0);
+    expect((await getPendingForMatch('match-1')).length).toBe(0);
   });
 });
 

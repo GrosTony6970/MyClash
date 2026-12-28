@@ -2339,7 +2339,6 @@ Named, not fixed (each read in code):
 - English words left outside JSX, which the lint cannot see: the ruleset form's option labels and
   the formula editor's error messages.
 - The workshop CSV writes a venue's id when the venue is gone.
-- `scripts/gen-i18n-baseline.mjs` does not scan `packages/ui` (its baseline is empty anyway).
 
 ## Fixed on 2026-10-15: three unstable browser stories, and one not found
 
@@ -2755,8 +2754,7 @@ Other:
 - The AI-keys panel takes any answer as a list (`ui/src/components/AiKeysManager.tsx:112,129,292`).
 - The CSV menu opens to the left and can run off a narrow screen (`ui/src/components/CsvExportMenu.tsx:171`).
 - Lint gaps: words in object props, default params and all-caps words (`eslint-rules/no-literal-string.mjs:55`);
-  the field rule matches `id` by text and passes any spread (`eslint-rules/require-field-name.mjs:61,66,74`);
-  `gen-i18n-baseline.mjs` does not scan `packages/ui` (`scripts/gen-i18n-baseline.mjs:22`).
+  the field rule matches `id` by text and passes any spread (`eslint-rules/require-field-name.mjs:61,66,74`).
 
 ### Behaviours no test holds
 

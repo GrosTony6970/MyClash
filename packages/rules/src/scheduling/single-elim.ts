@@ -108,7 +108,7 @@ function isPowerOf2(n: number): boolean {
  * This ensures seed 1 and seed 2 are in opposite halves, and top seeds
  * are protected from meeting early.
  */
-function buildSeedingOrder(size: number): Array<[number, number]> {
+export function buildSeedingOrder(size: number): Array<[number, number]> {
   if (size === 2) return [[1, 2]];
 
   // Recursively build the bracket

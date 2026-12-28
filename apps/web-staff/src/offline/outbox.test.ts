@@ -12,7 +12,6 @@ import 'fake-indexeddb/auto';
 import { db } from './db';
 import {
   bulkEnqueue,
-  clearMatch,
   discardRejected,
   enqueue,
   getAllPending,
@@ -21,7 +20,6 @@ import {
   markFailed,
   markSynced,
   nextSequence,
-  pendingCount,
   quarantine,
   requeueRejected,
   requeueRejectedEntry,
@@ -88,14 +86,12 @@ describe('getPendingForMatch', () => {
   });
 });
 
-describe('pendingCount / totalPendingCount', () => {
+describe('totalPendingCount', () => {
   it('counts correctly', async () => {
     await enqueue({ clientUuid: 'a', matchId: 'm1', sequence: 1, type: 'clean', occurredAt: '' });
     await enqueue({ clientUuid: 'b', matchId: 'm1', sequence: 2, type: 'clean', occurredAt: '' });
     await enqueue({ clientUuid: 'c', matchId: 'm2', sequence: 1, type: 'clean', occurredAt: '' });
 
-    expect(await pendingCount('m1')).toBe(2);
-    expect(await pendingCount('m2')).toBe(1);
     expect(await totalPendingCount()).toBe(3);
   });
 });
@@ -139,19 +135,6 @@ describe('markSynced', () => {
     const synced = await db.synced.get('uuid-sync');
     expect(synced?.serverId).toBe('server-id-abc');
     expect(synced?.matchId).toBe('m1');
-  });
-});
-
-describe('clearMatch', () => {
-  it('removes all outbox entries for a match', async () => {
-    await enqueue({ clientUuid: 'a', matchId: 'm1', sequence: 1, type: 'clean', occurredAt: '' });
-    await enqueue({ clientUuid: 'b', matchId: 'm1', sequence: 2, type: 'clean', occurredAt: '' });
-    await enqueue({ clientUuid: 'c', matchId: 'm2', sequence: 1, type: 'clean', occurredAt: '' });
-
-    await clearMatch('m1');
-
-    expect(await pendingCount('m1')).toBe(0);
-    expect(await pendingCount('m2')).toBe(1);
   });
 });
 
@@ -206,7 +189,7 @@ describe('requeueRejectedEntry', () => {
 
     expect(await requeueRejectedEntry(first.id as number)).toBe(true);
 
-    expect(await pendingCount('match-q')).toBe(1);
+    expect((await getPendingForMatch('match-q')).length).toBe(1);
     const stillHeld = await getRejected();
     expect(stillHeld).toHaveLength(1);
     expect(stillHeld[0]?.rejectedReason).toBe('match locked');
@@ -237,7 +220,7 @@ describe('requeueRejectedEntry', () => {
     await discardRejected(held.id as number);
 
     expect(await requeueRejectedEntry(held.id as number)).toBe(false);
-    expect(await pendingCount('match-gone')).toBe(0);
+    expect((await getPendingForMatch('match-gone')).length).toBe(0);
   });
 
   // Discard only is the store's rule, not the inbox's alone (ruling 291; slice 5, Call 17).
@@ -257,7 +240,7 @@ describe('requeueRejectedEntry', () => {
 
     const [held] = await getRejected();
     expect(await requeueRejectedEntry(held!.id as number)).toBe(false);
-    expect(await pendingCount('match-never')).toBe(0);
+    expect((await getPendingForMatch('match-never')).length).toBe(0);
     expect(await getRejected()).toHaveLength(1);
   });
 });
@@ -309,7 +292,7 @@ describe('discardRejected', () => {
     await discardRejected(held[0]?.id as number);
 
     expect(await getRejected()).toHaveLength(0);
-    expect(await pendingCount('match-d')).toBe(0);
+    expect((await getPendingForMatch('match-d')).length).toBe(0);
   });
 });
 
@@ -332,6 +315,6 @@ describe('performance', () => {
     const elapsed = Date.now() - start;
 
     expect(elapsed).toBeLessThan(500);
-    expect(await pendingCount('perf-match')).toBe(1000);
+    expect((await getPendingForMatch('perf-match')).length).toBe(1000);
   });
 });

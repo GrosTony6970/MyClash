@@ -28,7 +28,6 @@ import { PlatformRoleGuard } from '../admin/guards/platform-role.guard';
 import { SupabaseService } from '../supabase/supabase.service';
 import {
   AddMemberDto,
-  CreateOrganizationDto,
   PublicOrganizationQueryDto,
   UpdateOrganizationDto,
 } from './dto/organizations.dto';
@@ -121,18 +120,6 @@ export class OrganizationsController {
     return this.orgs.getById(id, userId);
   }
 
-  /**
-   * POST /api/v1/organizations
-   * Creates with status='pending_approval'. Requires authenticated user.
-   */
-  @Post()
-  @HttpCode(HttpStatus.CREATED)
-  @ApiOperation({ summary: 'Create organization (pending approval)' })
-  async create(@Body() dto: CreateOrganizationDto, @Req() req: FastifyRequest) {
-    const userId = await getUserId(req, this.supabase);
-    return this.orgs.create(dto, userId);
-  }
-
   /** PATCH /api/v1/organizations/:id — owner only */
   @Patch(':id')
   @ApiOperation({ summary: 'Update organization (owner)' })
@@ -160,9 +147,6 @@ export class OrganizationsController {
     const upload = (await readUpload(req, ORG_LOGO_UPLOAD)) ?? NO_UPLOAD;
     return this.orgs.uploadLogo(id, userId, upload);
   }
-
-  // (`POST :id/approve` was removed — it duplicated the consumed
-  // `PATCH admin/organizations/:id/approve` super-admin route.)
 
   /** GET /api/v1/organizations/:id/members — org admin+ */
   @Get(':id/members')

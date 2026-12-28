@@ -21,9 +21,7 @@ export const acceptedLegalShape = {
   acceptedPrivacy: versionField,
 } as const;
 
-export const acceptedLegalSchema = z.object(acceptedLegalShape);
-
-export type AcceptedLegalInput = z.infer<typeof acceptedLegalSchema>;
+export type AcceptedLegalInput = z.infer<z.ZodObject<typeof acceptedLegalShape>>;
 
 /** Reshape a DTO's flat fields into what `assertCurrent` expects. */
 export function acceptedVersionsOf(input: Partial<AcceptedLegalInput>): {

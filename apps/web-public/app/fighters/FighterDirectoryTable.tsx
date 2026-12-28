@@ -178,7 +178,7 @@ function BodyRow({ row, locale }: { row: FighterRowModel; locale: string }) {
           transitionTypes={OPENING}
           className="inline-flex items-center gap-2 font-semibold text-foreground hover:text-accent hover:underline"
         >
-          <Avatar name={row.initialsSource} src={row.photoUrl ?? undefined} size="sm" />
+          <Avatar name={row.name} src={row.photoUrl ?? undefined} size="sm" />
           <span className="min-w-0 truncate">{row.name}</span>
         </Link>
       </DataTableCell>
@@ -262,7 +262,7 @@ function FighterCard({ row, locale, t }: { row: FighterRowModel; locale: string;
       transitionTypes={OPENING}
       className="flex items-center gap-3 rounded-lg border border-border bg-surface p-3 transition-colors hover:border-accent/60"
     >
-      <Avatar name={row.initialsSource} src={row.photoUrl ?? undefined} size="md" />
+      <Avatar name={row.name} src={row.photoUrl ?? undefined} size="md" />
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="truncate font-semibold text-foreground">{row.name}</span>
         <span className="truncate text-xs text-foreground-secondary">

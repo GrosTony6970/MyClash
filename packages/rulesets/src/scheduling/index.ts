@@ -13,7 +13,7 @@
  * can therefore reach offline.
  */
 
-export { assignReferees, assignRefereesWithPools } from './referee-assigner';
+export { assignReferees } from './referee-assigner';
 export type {
   RefereeRole,
   RefereeCandidate,

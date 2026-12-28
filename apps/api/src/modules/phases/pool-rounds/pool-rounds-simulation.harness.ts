@@ -23,7 +23,7 @@ import {
   drawRound,
   mulberry32,
   pairKey,
-  roundPoolSizes,
+  computePoolSizes,
   singleElimBracket,
   type BracketSlot,
   type RoundDrawInput,
@@ -235,7 +235,7 @@ export function simulateTournament(settings: SimSettings): SimTournament {
     const round = r as PoolRound;
     const draw: RoundDrawInput = {
       entrants: wentOn.map((id) => ({ entrantId: id, clubId: BY_ID.get(id)!.clubId })),
-      sizes: roundPoolSizes(wentOn.length, PLAN[r - 1]!.pools),
+      sizes: computePoolSizes(wentOn.length, PLAN[r - 1]!.pools),
       how: r === 1 ? 'balanced' : settings.how,
       met: r === 1 ? null : metIn(rounds),
       keepClubsApart: true,

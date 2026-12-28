@@ -4,14 +4,11 @@ import {
   DEFAULT_MATCH_FORMAT_CONFIG,
   computeAfterblowDeltas,
   computeMatchFormatScore,
-  displayClockMs,
   evaluateRound,
   getEffectiveBestOf,
-  getEffectiveMatchTimeLimitSeconds,
   getEffectiveMaxDoubles,
   isMedalMatchLabel,
   getPointCapWinnerSideId,
-  isSoftClockLocked,
   MatchFormatConfigSchema,
   formatInForce,
   normalizeMatchFormatConfig,
@@ -175,29 +172,6 @@ describe('match format config', () => {
     expect(getEffectiveMaxDoubles(medalByLabelOnly, cfg)).toBeNull();
   });
 
-  it('uses pool, bracket, and medal-match final time limits', () => {
-    const config = {
-      ...DEFAULT_MATCH_FORMAT_CONFIG,
-      timeLimitsSeconds: { pool: 90, bracket: 120, finals: 180 },
-    };
-
-    expect(getEffectiveMatchTimeLimitSeconds({ ...BASE_MATCH, phaseType: 'pool' }, config)).toBe(
-      90,
-    );
-    expect(
-      getEffectiveMatchTimeLimitSeconds(
-        { ...BASE_MATCH, phaseType: 'single_elim', matchNumberLabel: 'QF1' },
-        config,
-      ),
-    ).toBe(120);
-    expect(
-      getEffectiveMatchTimeLimitSeconds(
-        { ...BASE_MATCH, phaseType: 'single_elim', matchNumberLabel: '3rd' },
-        config,
-      ),
-    ).toBe(180);
-  });
-
   it.each(['F', 'final', ' Gold ', 'GOLD MEDAL MATCH', '3rd', 'Bronze', 'BRONZE MEDAL MATCH'])(
     'reads %s as a medal match',
     (label) => expect(isMedalMatchLabel(label)).toBe(true),
@@ -206,23 +180,6 @@ describe('match format config', () => {
   it.each([null, undefined, '', 'SF', 'QF-M1', 'FINALE'])('does not read %s as one', (label) =>
     expect(isMedalMatchLabel(label)).toBe(false),
   );
-
-  it('detects soft clock lockout for stopped countdown clocks under the configured limit', () => {
-    const config = {
-      ...DEFAULT_MATCH_FORMAT_CONFIG,
-      timerMode: 'countdown' as const,
-      timeLimitsSeconds: { pool: 180, bracket: 180, finals: 180 },
-      softClockLimitSeconds: 5,
-    };
-
-    expect(isSoftClockLocked({ ...BASE_MATCH, phaseType: 'pool' }, 176_000, false, config)).toBe(
-      true,
-    );
-    expect(isSoftClockLocked({ ...BASE_MATCH, phaseType: 'pool' }, 176_000, true, config)).toBe(
-      false,
-    );
-    expect(displayClockMs(176_000, config, 'pool', null)).toBe(4_000);
-  });
 
   it('nets afterblows per mode — full awards both, deductive subtracts from the attacker', () => {
     // A "2-1" afterblow: red strikes first (raw 2), blue lands the afterblow (raw 1).

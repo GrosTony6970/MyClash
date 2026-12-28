@@ -132,14 +132,12 @@ export interface FocusSlot {
 }
 
 export interface LiceBracketFocus {
-  highlightedSlotIds: string[];
   /**
    * Slot to scroll into view: this lice's EARLIEST bout that is not over (lowest round, then
    * lowest position) — the operator's next duty; its last one when all are over. A fighter's bracket scrolls to
    * their furthest round; a piste is not a fighter, it works forwards.
    */
   scrollTargetSlotId: string | null;
-  count: number;
 }
 
 export function buildLiceBracketFocus(
@@ -152,8 +150,6 @@ export function buildLiceBracketFocus(
     inOrder.find((slot) => slot.status !== 'completed' && slot.status !== 'voided') ??
     inOrder.at(-1);
   return {
-    highlightedSlotIds: mine.map((slot) => slot.id),
     scrollTargetSlotId: target?.id ?? null,
-    count: mine.length,
   };
 }

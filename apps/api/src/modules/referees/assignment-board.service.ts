@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import {
-  assignRefereesWithPools,
+  assignReferees,
   type AssignmentResult,
   type RefereeAssignment,
   type RefereeCandidate,
@@ -2240,7 +2240,7 @@ export class AssignmentBoardService {
       ...(pool.kind === 'finals' ? { isFinals: true } : {}),
     }));
 
-    return assignRefereesWithPools(
+    return assignReferees(
       poolSlots,
       engineCandidates(context.candidates),
       {

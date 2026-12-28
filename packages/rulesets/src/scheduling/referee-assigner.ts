@@ -290,21 +290,3 @@ function assignSlot(
     rejectionReasons: [],
   };
 }
-
-/**
- * Alias of {@link assignReferees}, kept because every caller uses this name.
- *
- * It used to do something: it parked its pool list in a module-level variable
- * for `assignSlot` to read. That made the engine non-re-entrant, so the list is
- * threaded through as an argument now and the two entry points are the same
- * function. Nothing here holds state between runs.
- */
-export function assignRefereesWithPools(
-  pools: PoolSlot[],
-  candidates: RefereeCandidate[],
-  settings: AssignmentSettings,
-  rules: EngineRules,
-  priorAssignments: PriorAssignment[] = [],
-): AssignmentResult {
-  return assignReferees(pools, candidates, settings, rules, priorAssignments);
-}

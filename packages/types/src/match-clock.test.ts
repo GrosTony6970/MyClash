@@ -39,8 +39,7 @@ describe('effectiveTimeLimitSeconds', () => {
   });
 
   it('falls back to the POOL limit for Swiss when the config predates Swiss', () => {
-    // Not `bracket`: a Swiss round is a group stage. This is the exact rule
-    // getEffectiveMatchTimeLimitSeconds applies in @myclash/rulesets.
+    // Not `bracket`: a Swiss round is a group stage. This is the engine's rule.
     expect(effectiveTimeLimitSeconds(PRE_SWISS, 'swiss', 'S1-M1')).toBe(90);
   });
 
