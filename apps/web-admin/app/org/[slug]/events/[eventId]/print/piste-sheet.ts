@@ -53,6 +53,7 @@ export function pisteNames(rows: readonly PisteRow[]): Map<string, string> {
 export function groupByPiste(
   matches: readonly PrintMatch[],
   unassignedLabel: string,
+  order: readonly string[] = [],
 ): PrintPiste[] {
   const byPiste = new Map<string, PrintMatch[]>();
   for (const match of matches) {
@@ -61,10 +62,18 @@ export function groupByPiste(
     if (bucket) bucket.push(match);
     else byPiste.set(key, [match]);
   }
-  return [...byPiste.entries()].map(([liceName, pisteMatches]) => ({
-    liceName,
-    matches: [...pisteMatches].sort(byClockThenGiven),
-  }));
+  // The Event's order of pistes, and the bouts on none at the end.
+  const place = (name: string) => {
+    if (name === unassignedLabel) return Infinity;
+    const at = order.indexOf(name);
+    return at < 0 ? order.length : at;
+  };
+  return [...byPiste.entries()]
+    .sort(([a], [b]) => (place(a) === place(b) ? 0 : place(a) - place(b)))
+    .map(([liceName, pisteMatches]) => ({
+      liceName,
+      matches: [...pisteMatches].sort(byClockThenGiven),
+    }));
 }
 
 /**
@@ -95,17 +104,21 @@ function dayOf(match: PrintMatch, meta: PrintTournamentMeta): string | null {
   return formatInZone(match.scheduledAt, meta.timeZone, words, meta.bcp47);
 }
 
-/** A line with the day above its first bout, on a piste used on several days: "09:00" twice is not an order. */
+/**
+ * A line with the day above its first bout, on a piste used on several days: "09:00" twice is not an
+ * order. The bouts with no time come last, under a line of their own, or they read as the last day's.
+ */
 function dayLine(
   matches: readonly PrintMatch[],
   index: number,
   meta: PrintTournamentMeta,
+  labels: PrintLabels,
   columns: number,
 ): string {
-  const day = dayOf(matches[index]!, meta);
+  const day = dayOf(matches[index]!, meta) ?? labels.noTime;
   const several = new Set(matches.map((m) => dayOf(m, meta)).filter(Boolean)).size > 1;
-  if (!several || !day) return '';
-  const before = index > 0 ? dayOf(matches[index - 1]!, meta) : null;
+  if (!several) return '';
+  const before = index > 0 ? (dayOf(matches[index - 1]!, meta) ?? labels.noTime) : null;
   return day === before ? '' : `<tr><th colspan="${columns}">${escapeHtml(day)}</th></tr>`;
 }
 
@@ -120,7 +133,7 @@ export function pisteSheetHtml(
     .map((match, index) => {
       const own = tournamentOf?.get(match) ?? meta;
       return (
-        dayLine(piste.matches, index, meta, tournamentOf ? 7 : 6) +
+        dayLine(piste.matches, index, meta, labels, tournamentOf ? 7 : 6) +
         `<tr><td>${escapeHtml(clockCell(match.scheduledAt, meta.timeZone))}</td>` +
         (tournamentOf ? `<td>${escapeHtml(own.tournamentName)}</td>` : '') +
         `<td>${escapeHtml(match.roundCode)}</td>` +
@@ -157,6 +170,7 @@ export function joinedPisteSheets(
     meta: PrintTournamentMeta;
     labels: PrintLabels;
     allMatches: readonly PrintMatch[];
+    pisteOrder?: readonly string[];
   }[],
 ): string[] {
   const [first] = packs;
@@ -164,9 +178,11 @@ export function joinedPisteSheets(
   const tournamentOf = new Map(
     packs.flatMap(({ meta, allMatches }) => allMatches.map((match) => [match, meta] as const)),
   );
-  return groupByPiste([...tournamentOf.keys()], first.labels.unassigned).map((piste) => {
-    const names = new Set(piste.matches.map((match) => tournamentOf.get(match)!.tournamentName));
-    const meta = { ...first.meta, tournamentName: [...names].join(', '), rulesetLabel: '' };
-    return pisteSheetHtml(piste, meta, first.labels, tournamentOf);
-  });
+  return groupByPiste([...tournamentOf.keys()], first.labels.unassigned, first.pisteOrder).map(
+    (piste) => {
+      const names = new Set(piste.matches.map((match) => tournamentOf.get(match)!.tournamentName));
+      const meta = { ...first.meta, tournamentName: [...names].join(', '), rulesetLabel: '' };
+      return pisteSheetHtml(piste, meta, first.labels, tournamentOf);
+    },
+  );
 }

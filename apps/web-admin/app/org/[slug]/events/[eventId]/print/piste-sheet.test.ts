@@ -30,6 +30,7 @@ const LABELS: PrintLabels = {
   round: 'Combat',
   tournament: 'Tournoi',
   time: 'Heure',
+  noTime: 'Sans horaire',
   generatedAt: 'Généré le',
   red: 'Rouge',
   blue: 'Bleu',
@@ -76,7 +77,7 @@ describe('the days on a piste sheet', () => {
     // 02:00Z on the 7th is still the evening of the 6th in New York.
     expect(
       days('2026-06-06T13:00:00Z', '2026-06-07T02:00:00Z', '2026-06-07T13:00:00Z', null),
-    ).toEqual(['Saturday 6 June', 'Sunday 7 June']);
+    ).toEqual(['Saturday 6 June', 'Sunday 7 June', 'Sans horaire']);
   });
 
   it('are not written for one day', () => {
@@ -162,6 +163,18 @@ describe('groupByPiste', () => {
     const groups = groupByPiste(matches, LABELS.unassigned);
     expect(groups.map((g) => g.liceName)).toEqual(['Piste 1', 'Non attribué']);
     expect(groups[0]?.matches.map((m) => m.roundCode)).toEqual(['A', 'C']);
+  });
+
+  it("puts the sheets in the Event's order of pistes, the bouts on none last", () => {
+    const given = [null, 'Piste 10', 'Piste 2', 'Piste 1'];
+    const groups = groupByPiste(
+      given.map((liceName) => placed('A', liceName, null)),
+      LABELS.unassigned,
+      ['Piste 1', 'Piste 2', 'Piste 10'],
+    );
+    expect(groups.map((g) => g.liceName)).toEqual([
+      ...['Piste 1', 'Piste 2', 'Piste 10', 'Non attribué'],
+    ]);
   });
 
   /** A bout on a piste, at a time. The only two fields this suite sorts on. */

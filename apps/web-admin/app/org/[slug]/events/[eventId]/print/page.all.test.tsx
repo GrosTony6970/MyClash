@@ -53,11 +53,32 @@ const pool = (poolName: string, red: string, blue: string) => ({
   ],
 });
 
-const tournamentReads = (id: string, name: string, pools: unknown[]) => ({
+/** One Swiss round with one bout, or no Swiss phase. */
+const swiss = (code?: string) => ({
+  entrants: [
+    { registrationId: 'r-1', personName: 'Eve Noir', clubLabel: null },
+    { registrationId: 'r-2', personName: 'Fay Blanc', clubLabel: 'LYA' },
+  ],
+  rounds: code
+    ? [
+        {
+          matches: [
+            {
+              ...{ roundCode: code, scheduledAt: '2026-06-06T11:00:00Z', liceId: 'l-1' },
+              ...{ redRegistrationId: 'r-1', blueRegistrationId: 'r-2', referees: ['Gil Roy'] },
+            },
+          ],
+        },
+      ]
+    : [],
+});
+
+const tournamentReads = (id: string, name: string, pools: unknown[], swissCode?: string) => ({
   [`/api/v1/tournaments/${id}`]: { name, ruleset_code: 'TF_v1', ruleset_version: '1.0.0' },
   [`/api/v1/tournaments/${id}/pools-with-matches`]: pools,
   // No bracket phase: the server answers null, "pools only".
   [`/api/v1/tournaments/${id}/bracket`]: null,
+  [`/api/v1/tournaments/${id}/swiss-admin`]: swiss(swissCode),
 });
 
 const READS = {
@@ -122,6 +143,22 @@ describe('the print pack of every Tournament', () => {
     // One list for the bouts of the two, not one per Tournament (ruling 1884).
     expect(html.match(/Piste sheet — /g)).toHaveLength(1);
     expect(html).toContain('<th>Tournament</th>');
+  });
+
+  it('has the bouts of a Swiss Tournament on the sheet of their piste', async () => {
+    NAVIGATION.search = new URLSearchParams('tournamentId=all');
+    page = await openEventPage(<PrintPackPage />, {
+      ...READS,
+      '/api/v1/events/ev1/lices': [{ id: 'l-1', name: 'Piste 1' }],
+      ...tournamentReads('t-3', 'Rapier', [], 'RAP-S1-M1'),
+    });
+    const written = printWindowCatches();
+
+    await pressPrint();
+
+    const row = /<tr><td>13:00<.*?<\/tr>/.exec(written[0]!)![0];
+    for (const word of ['Rapier', 'RAP-S1-M1', 'Eve Noir', 'Fay Blanc', 'Gil Roy'])
+      expect(row).toContain(word);
   });
 
   it('prints nothing, and says why, when one Tournament could not be read', async () => {

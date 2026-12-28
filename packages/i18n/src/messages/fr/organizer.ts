@@ -36,6 +36,7 @@ export const organizer = {
       scoresheet: 'Feuille de match',
       pisteSheet: 'Feuille de piste',
       tournament: 'Tournoi',
+      noTime: 'Sans horaire',
       bracketSheet: 'Tableau',
       fighter: 'Combattant',
       club: 'Club',

@@ -100,6 +100,7 @@ function sheetLabels(t: (key: string) => string): PrintLabels {
     round: t('organizer.printPack.sheet.round'),
     tournament: t('organizer.printPack.sheet.tournament'),
     time: t('organizer.printPack.sheet.time'),
+    noTime: t('organizer.printPack.sheet.noTime'),
     generatedAt: t('organizer.printPack.sheet.generatedAt'),
     red: t('organizer.printPack.sheet.red'),
     blue: t('organizer.printPack.sheet.blue'),

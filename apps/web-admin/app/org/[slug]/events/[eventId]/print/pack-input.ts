@@ -3,6 +3,7 @@ import {
   allMatchesOf,
   bracketToPrint,
   poolsToPrint,
+  swissToPrint,
   type PoolTitle,
   type RoundNamer,
 } from './build-print-data';
@@ -60,7 +61,12 @@ export function packInput(pack: TournamentPack, context: PackContext): PrintPack
     labels: context.labels,
     pools,
     bracketRounds,
-    allMatches: allMatchesOf(pools, bracketRounds),
+    allMatches: allMatchesOf(
+      pools,
+      bracketRounds,
+      swissToPrint(pack.swiss, context.lices, context.labels),
+    ),
+    pisteOrder: [...context.lices.values()],
     sections: context.sections,
   };
 }

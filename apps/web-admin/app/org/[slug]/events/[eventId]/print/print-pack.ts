@@ -27,6 +27,8 @@ export interface PrintPackInput {
   /** Every bout in the tournament, in the order it will be fought. */
   allMatches: readonly PrintMatch[];
   sections: readonly PrintSectionKey[];
+  /** The Event's pistes by name, in its order: the order of their sheets. */
+  pisteOrder?: readonly string[];
 }
 
 export function printPackHtml(input: PrintPackInput): string {
@@ -64,7 +66,7 @@ export function printPackSheets(input: PrintPackInput): string[] {
 
   if (selected.has('pistes')) {
     sheets.push(
-      ...groupByPiste(allMatches, labels.unassigned).map((piste) =>
+      ...groupByPiste(allMatches, labels.unassigned, input.pisteOrder).map((piste) =>
         pisteSheetHtml(piste, meta, labels),
       ),
     );

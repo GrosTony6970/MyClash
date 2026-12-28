@@ -39,6 +39,7 @@ export const organizer = {
       scoresheet: 'Scoresheet',
       pisteSheet: 'Piste sheet',
       tournament: 'Tournament',
+      noTime: 'No time yet',
       bracketSheet: 'Bracket',
       fighter: 'Fighter',
       club: 'Club',

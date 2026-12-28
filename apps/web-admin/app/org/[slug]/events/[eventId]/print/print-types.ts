@@ -100,6 +100,8 @@ export interface PrintLabels {
   /** The column of a piste sheet that holds several Tournaments (ruling 1884). */
   tournament: string;
   time: string;
+  /** The heading over the bouts with no time, on a sheet of several days. */
+  noTime: string;
   generatedAt: string;
   red: string;
   blue: string;

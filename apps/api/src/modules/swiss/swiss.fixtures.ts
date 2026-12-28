@@ -255,6 +255,7 @@ export const viewBout = (id: string, label: string, over: SupabaseRow = {}): Sup
   red_score: null,
   blue_score: null,
   winner_registration_id: null,
+  lice_id: 'l1',
   lices: { name: 'Piste 1', color_hex: '#ff0000' },
   phases: { config_json: null, tournaments: { weapon: 'longsword' } },
   swiss_rounds: { round_number: 1 },
@@ -321,9 +322,11 @@ export const swissViewState = (over: Record<string, unknown> = {}) => ({
   swiss_entrants: { rows: ADMIN_ENTRANTS },
   swiss_rounds: { rows: ADMIN_ROUNDS },
   matches: { rows: ADMIN_MATCHES },
+  referee_assignments: { rows: [] },
+  referee_skills: { rows: [] },
   tournaments: {
     rows: [
-      { id: 't1', weapon: 'longsword', scoring_config_json: null },
+      { id: 't1', event_id: 'e1', weapon: 'longsword', scoring_config_json: null },
       { id: 't2', weapon: 'rapier', scoring_config_json: null },
     ],
   },

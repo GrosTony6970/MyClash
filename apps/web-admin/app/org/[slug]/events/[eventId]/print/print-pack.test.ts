@@ -29,6 +29,7 @@ const LABELS: PrintLabels = {
   round: 'Combat',
   tournament: 'Tournoi',
   time: 'Heure',
+  noTime: 'Sans horaire',
   generatedAt: 'Généré le',
   red: 'Rouge',
   blue: 'Bleu',

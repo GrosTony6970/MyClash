@@ -30,7 +30,8 @@ Every member of your organisation can print the pack.
 ## The sheets
 
 All sheets are A4, one per page. Each header names the event, the tournament, the ruleset and the
-time it was printed, on the event's clock.
+time it was printed, on the event's clock. With **All Tournaments**, each piste has one day-sheet
+for the whole event, and each of its rows names the tournament.
 
 | Sheet                 | Ticked at first | What it holds                                                                                                  |
 | --------------------- | --------------- | -------------------------------------------------------------------------------------------------------------- |
@@ -41,7 +42,7 @@ time it was printed, on the event's clock.
 
 ## What it leaves out
 
-- **Swiss bouts:** the pack holds pools and brackets only.
-- **A tournament with no pools and no bracket yet:** there is nothing to print. With **All
+- **A sheet for a Swiss round:** its bouts are on the piste day-sheets and the match scoresheets.
+- **A tournament with no bout yet:** there is nothing to print. With **All
   Tournaments**, such a tournament is left out of the job.
 - **Two fighters with the same name** in one pool show as one line in the pool's fighter list.

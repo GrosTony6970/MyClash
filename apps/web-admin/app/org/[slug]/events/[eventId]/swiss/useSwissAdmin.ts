@@ -65,7 +65,10 @@ export interface SwissAdminMatch {
   roundCode: string;
   status: string;
   scheduledAt: string | null;
+  liceId: string | null;
   liceName: string | null;
+  /** Who referees it, by name. */
+  referees: string[];
   redRegistrationId: string | null;
   blueRegistrationId: string | null;
   redScore: number | null;
