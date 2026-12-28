@@ -15,7 +15,9 @@
 
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { getServerApiUrl } from '@/lib/api-url';
+import { cache } from 'react';
+import { PartsNotLoaded } from '@/components/PartsNotLoaded';
+import { readOrNone, readPart } from '@/lib/public-read';
 import { getServerT, resolveServerLocale } from '@myclash/next-i18n/server';
 import type { Locale } from '@myclash/i18n';
 import { formatDateRange } from '../../_components/format-date-range';
@@ -51,31 +53,10 @@ interface OrganizerEvent {
 /** Past events are capped — the point is "they run events", not an archive. */
 const PAST_LIMIT = 10;
 
-async function fetchOrganizer(slug: string, apiUrl: string): Promise<PublicOrganizer | null> {
-  try {
-    const res = await fetch(`${apiUrl}/api/v1/organizations/public/${encodeURIComponent(slug)}`, {
-      cache: 'no-store',
-    });
-    if (!res.ok) return null;
-    return (await res.json()) as PublicOrganizer;
-  } catch {
-    return null;
-  }
-}
-
-async function fetchOrganizerEvents(orgId: string, apiUrl: string): Promise<OrganizerEvent[]> {
-  try {
-    const res = await fetch(
-      `${apiUrl}/api/v1/events?organizationId=${encodeURIComponent(orgId)}&limit=100`,
-      { cache: 'no-store' },
-    );
-    if (!res.ok) return [];
-    return (await res.json()) as OrganizerEvent[];
-  } catch {
-    // Soft-fail: an events outage should still leave the organiser findable.
-    return [];
-  }
-}
+/** `cache`: the page and its title ask in the same request, and that is one read. */
+const fetchOrganizer = cache((slug: string) =>
+  readOrNone<PublicOrganizer>(`/api/v1/organizations/public/${encodeURIComponent(slug)}`),
+);
 
 // Operators publish from the admin app and expect the change to show here
 // within seconds, same reasoning as the landing page.
@@ -85,7 +66,7 @@ export const revalidate = 0;
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const t = await getServerT();
-  const org = await fetchOrganizer(slug, getServerApiUrl());
+  const org = await fetchOrganizer(slug);
   if (!org) return { title: t('publicApp.organizer.notFoundTitle') };
 
   return {
@@ -103,9 +84,8 @@ export default async function OrganizerPage({ params }: Props) {
   const t = await getServerT();
   const locale = await resolveServerLocale();
   const { slug } = await params;
-  const apiUrl = getServerApiUrl();
 
-  const org = await fetchOrganizer(slug, apiUrl);
+  const org = await fetchOrganizer(slug);
   if (!org) {
     return (
       <main
@@ -125,7 +105,11 @@ export default async function OrganizerPage({ params }: Props) {
     );
   }
 
-  const events = await fetchOrganizerEvents(org.id, apiUrl);
+  // Not read: the organiser stays findable, and the page says that a part is missing.
+  const read = await readPart<OrganizerEvent[]>(
+    `/api/v1/events?organizationId=${encodeURIComponent(org.id)}&limit=100`,
+  );
+  const events = read ?? [];
   const { live, published, past } = partitionEvents(events);
   const upcoming = [...live, ...published];
 
@@ -156,9 +140,11 @@ export default async function OrganizerPage({ params }: Props) {
           <h1 className="font-display text-2xl font-bold text-foreground sm:text-3xl">
             {org.name}
           </h1>
-          <p className="mt-1 text-sm text-muted">
-            {t('publicApp.organizer.eventCount', { count: events.length })}
-          </p>
+          {read && (
+            <p className="mt-1 text-sm text-muted">
+              {t('publicApp.organizer.eventCount', { count: events.length })}
+            </p>
+          )}
           <div className="mt-2">
             <FollowOrganizerButton
               organizationId={org.id}
@@ -177,6 +163,8 @@ export default async function OrganizerPage({ params }: Props) {
           />
         )}
       </header>
+
+      <PartsNotLoaded />
 
       {leagues.size > 0 && (
         <section className="mb-8">
@@ -198,12 +186,14 @@ export default async function OrganizerPage({ params }: Props) {
         </section>
       )}
 
-      <EventSection
-        title={t('publicApp.organizer.sectionUpcoming')}
-        events={upcoming}
-        locale={locale}
-        emptyLabel={t('publicApp.organizer.noUpcoming')}
-      />
+      {read && (
+        <EventSection
+          title={t('publicApp.organizer.sectionUpcoming')}
+          events={upcoming}
+          locale={locale}
+          emptyLabel={t('publicApp.organizer.noUpcoming')}
+        />
+      )}
 
       {past.length > 0 && (
         <EventSection

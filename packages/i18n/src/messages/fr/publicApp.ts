@@ -167,6 +167,8 @@ export const publicApp = {
     unavailableDescription:
       'Réessayez dans un instant, ou ouvrez un lien événement partagé par un organisateur.',
   },
+  partsNotLoaded:
+    "Une partie de cette page n'a pas pu être chargée. Rechargez la page pour la voir.",
   login: {
     eyebrow: 'Espace personnel',
     title: 'Votre journée MyClash, sur tous les événements.',

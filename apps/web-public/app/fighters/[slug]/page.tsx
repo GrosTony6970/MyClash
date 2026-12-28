@@ -18,8 +18,10 @@ import { ProfileAskToSpar } from '@/components/fightbook/ProfileAskToSpar';
 import { SparredLine } from '@/components/fightbook/SparredLine';
 import { ShareProfile } from '@/components/fighter/ShareProfile';
 import { OpensInto } from '@/components/OpensInto';
+import { PartsNotLoaded } from '@/components/PartsNotLoaded';
 import { ShareButton } from '@/components/ShareButton';
 import { historyBoutHref } from '@/lib/fighter-history';
+import { readPart } from '@/lib/public-read';
 import type { FighterMedal, FighterPlacement, HemaRatings } from '@/lib/weapon-stats';
 import { isLiveStatus, type PublicSparLine } from '@myclash/types';
 
@@ -303,46 +305,12 @@ async function fetchFighter(slug: string, apiUrl: string): Promise<FighterResult
   }
 }
 
-async function fetchCareer(slug: string, apiUrl: string): Promise<FighterCareer | null> {
-  try {
-    const res = await fetch(`${apiUrl}/api/v1/fighters/${slug}/career`, {
-      cache: 'no-store',
-    });
-    if (!res.ok) return null;
-    return (await res.json()) as FighterCareer;
-  } catch {
-    return null;
-  }
-}
-
 /** Published AI insight for this fighter (null unless they published one). */
-async function fetchPublishedInsight(
-  globalPersonId: string,
-  apiUrl: string,
-): Promise<string | null> {
-  try {
-    const res = await fetch(
-      `${apiUrl}/api/v1/public/generated-content/fighter_insight/${globalPersonId}?locale=en`,
-      { cache: 'no-store' },
-    );
-    if (!res.ok) return null;
-    const data = (await res.json()) as { content?: string } | null;
-    return data?.content ?? null;
-  } catch {
-    return null;
-  }
-}
-
-async function fetchRefereeStats(slug: string, apiUrl: string): Promise<RefereeStats | null> {
-  try {
-    const res = await fetch(`${apiUrl}/api/v1/fighters/${slug}/referee-stats`, {
-      cache: 'no-store',
-    });
-    if (!res.ok) return null;
-    return (await res.json()) as RefereeStats;
-  } catch {
-    return null;
-  }
+async function fetchPublishedInsight(globalPersonId: string): Promise<string | null> {
+  const insight = await readPart<{ content?: string }>(
+    `/api/v1/public/generated-content/fighter_insight/${globalPersonId}?locale=en`,
+  );
+  return insight?.content ?? null;
 }
 
 function formatDate(date: string | null, locale: Locale): string {
@@ -394,8 +362,8 @@ export default async function FighterPage({ params }: Props) {
   const t = createTranslator(getMessages(locale));
   const [result, career, refereeStats] = await Promise.all([
     fetchFighter(slug, apiUrl),
-    fetchCareer(slug, apiUrl),
-    fetchRefereeStats(slug, apiUrl),
+    readPart<FighterCareer>(`/api/v1/fighters/${encodeURIComponent(slug)}/career`),
+    readPart<RefereeStats>(`/api/v1/fighters/${encodeURIComponent(slug)}/referee-stats`),
   ]);
 
   // An outage must not read as "this fighter does not exist". Throwing gives a
@@ -425,7 +393,7 @@ export default async function FighterPage({ params }: Props) {
   const mainClubs = fighter.clubs.filter((club) => club.role === 'main');
   const secondaryClubs = fighter.clubs.filter((club) => club.role === 'secondary');
   const previousClubs = fighter.clubs.filter((club) => club.role === 'previous');
-  const insight = fighter.id ? await fetchPublishedInsight(fighter.id, apiUrl) : null;
+  const insight = fighter.id ? await fetchPublishedInsight(fighter.id) : null;
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-6">
@@ -541,6 +509,8 @@ export default async function FighterPage({ params }: Props) {
           )}
         </div>
       </OpensInto>
+
+      <PartsNotLoaded />
 
       {fighter.bio && (
         <p className="mb-6 text-sm leading-relaxed text-foreground-secondary">{fighter.bio}</p>

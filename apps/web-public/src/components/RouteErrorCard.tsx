@@ -14,8 +14,8 @@ export interface RouteErrorProps {
 
 /**
  * The card a page of the public site shows when it failed: the ONE body of the
- * three segment error pages (the Event's pages, a bout's page, the personal
- * space). Without a segment error page an uncaught server error is the default
+ * four error pages (the Event's pages, a bout's page, the personal space, and
+ * every other page). Without a segment error page an uncaught server error is the default
  * Next crash screen; with one, the failure stays inside the page's shell.
  *
  * It offers the retry AND a way home: when the second try fails too, "Try

@@ -6,7 +6,7 @@
  */
 
 import type { Metadata } from 'next';
-import { getServerApiUrl } from '@/lib/api-url';
+import { readOrNone } from '@/lib/public-read';
 import Link from 'next/link';
 import { cache } from 'react';
 import { getServerT } from '@myclash/next-i18n/server';
@@ -45,30 +45,21 @@ interface Club {
 }
 
 /** `cache`: the page and its title ask in the same request, and that is one read. */
-const fetchClub = cache(async (slug: string, apiUrl: string): Promise<Club | null> => {
-  try {
-    const res = await fetch(`${apiUrl}/api/v1/clubs/${slug}`, {
-      cache: 'no-store',
-    });
-    if (!res.ok) return null;
-    return (await res.json()) as Club;
-  } catch {
-    return null;
-  }
-});
+const fetchClub = cache((slug: string) =>
+  readOrNone<Club>(`/api/v1/clubs/${encodeURIComponent(slug)}`),
+);
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
-  const club = await fetchClub(slug, getServerApiUrl());
-  // No name to give (not found, or the read failed): the address.
+  const club = await fetchClub(slug);
+  // No name to give: the address.
   return { title: club?.name ?? slug };
 }
 
 export default async function ClubPage({ params }: Props) {
   const t = await getServerT();
   const { slug } = await params;
-  const apiUrl = getServerApiUrl();
-  const club = await fetchClub(slug, apiUrl);
+  const club = await fetchClub(slug);
 
   if (!club) {
     return (

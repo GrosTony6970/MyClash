@@ -168,6 +168,7 @@ export const publicApp = {
     unavailableTitle: 'Events are temporarily unavailable',
     unavailableDescription: 'Try again in a moment, or open an event link shared by an organizer.',
   },
+  partsNotLoaded: 'A part of this page could not be loaded. Reload the page to see it.',
   login: {
     eyebrow: 'Personal space',
     title: 'Your MyClash day, across every event.',
