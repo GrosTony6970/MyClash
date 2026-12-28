@@ -9,100 +9,18 @@
  * later, no bout changes, and the badge must name it.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { filtersFor, queriedTables, selectsFor } from '../../common/testing/supabase-chain';
 import {
-  filtersFor,
-  mockSupabase,
-  queriedTables,
-  selectsFor,
-  writesTo,
-  type TableSeed,
-} from '../../common/testing/supabase-chain';
-import { LeaguesService } from './leagues.service';
-
-const BEGAN = '2026-08-01T12:00:00.000Z';
-const config = { scoringSystem: 'ffamhe_tf_2026', rankingDimensions: 'weapon', tieBreakers: [] };
-const LEAGUE = { id: 'L1', scoring_config: {}, finalized_at: null };
-
-/** An approved link of L1. */
-const link = (tournamentId: string, name: string, computedAt: string | null, leagueId = 'L1') => ({
-  ...{ id: `link-${tournamentId}`, league_id: leagueId, tournament_id: tournamentId },
-  ...{ status: 'approved', league_groups: null, computed_at: computedAt },
-  leagues: { ...LEAGUE, id: leagueId },
-  tournaments: {
-    ...{ id: tournamentId, name, event_id: 'e1', status: 'running' },
-    events: { organization_id: 'org-1', event_kind: 'standard', status: 'published' },
-  },
-});
-
-const EVENT = { organization_id: 'org-1', event_kind: 'standard', status: 'published' };
-
-const tournament = (id: string, eventId: string) => ({
-  ...{ id, event_id: eventId, weapon: 'Longsword', status: 'running', entrant_kind: 'individual' },
-  events: EVENT,
-});
-
-/** What feeds no League: `[what, its own fields, its Event's]`. */
-const FEEDS_NOTHING = [
-  ['a draft Tournament', { status: 'draft' }, {}],
-  ['a Tournament of a draft Event', {}, { status: 'draft' }],
-  ['a Tournament of a test Event', {}, { event_kind: 'test' }],
-  ['a Tournament of a club Event', {}, { event_kind: 'club' }],
-] as const;
-
-/** T1 of Event A (`e1`) and T2 of Event B (`e2`), both linked; their last bouts moved on 30 July. */
-const tables = (links: Array<ReturnType<typeof link>>): Record<string, TableSeed> => ({
-  leagues: { rows: [LEAGUE] },
-  league_tournament_links: { rows: links },
-  tournaments: { rows: [tournament('t1', 'e1'), tournament('t2', 'e2')] },
-  league_tournament_results: { rows: [] },
-  league_organization_roles: { rows: [] },
-  matches: {
-    rows: ['t1', 't2'].map((id) => ({
-      updated_at: '2026-07-30T09:00:00Z',
-      phases: { tournament_id: id },
-    })),
-  },
-});
-
-const BOTH = [link('t1', 'Longsword', null), link('t2', 'Rapier', null)];
-
-function world(
-  links: Array<ReturnType<typeof link>> = BOTH,
-  over: Record<string, TableSeed> = {},
-  ranked: { error: unknown } = { error: null },
-) {
-  const db = mockSupabase(
-    { ...tables(links), ...over },
-    {
-      replace_league_tournament_results: () => ({ data: null, error: null }),
-      replace_league_rankings: () => ({ data: null, error: ranked.error as never }),
-    },
-  );
-  const placement = {
-    // Not decided, and the read takes a minute.
-    getTournamentPlacements: vi.fn(async () => {
-      vi.advanceTimersByTime(60_000);
-      return { decided: false, byEntrantId: new Map(), ordered: [] };
-    }),
-  };
-  const scoring = { resolveConfig: async () => config, computeRankingsFromContributions: () => [] };
-  const orgs = { assertOrgRole: async () => undefined };
-  const service = new LeaguesService(
-    db as never,
-    orgs as never,
-    scoring as never,
-    placement as never,
-  );
-  // Who may do it is another test's story.
-  Object.assign(service, { assertCanManageLeague: async () => undefined });
-  /** Each write of a date: what, and the rows it is held to. */
-  const dates = () =>
-    writesTo(db, 'league_tournament_links').map(({ row, filters }) => [
-      row,
-      filters.map(({ method, args }) => [method, ...args]),
-    ]);
-  return { db, service, dates };
-}
+  BEGAN,
+  BOTH,
+  EVENT,
+  FEEDS_NOTHING,
+  KEY,
+  link,
+  tournament,
+  world,
+} from './leagues.computed-at.fixtures';
+import type { LeaguesService } from './leagues.service';
 
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date(BEGAN) });
@@ -114,7 +32,7 @@ afterEach(() => {
 describe('a recompute dates the links it counted, by when it began', () => {
   /** A link that left while the recompute ran is not dated: its results went with it. */
   const write = (computedAt: string | null, leagueId: string, tournamentIds: string[]) => [
-    { computed_at: computedAt },
+    computedAt === null ? { computed_at: null } : { computed_at: computedAt, settings_key: KEY },
     [
       ['eq', 'league_id', leagueId],
       ['in', 'tournament_id', tournamentIds],
@@ -205,10 +123,11 @@ describe('the badge', () => {
     const { db, service } = world([link('t1', 'Longsword', BEGAN), link('t2', 'Rapier', null)]);
     expect(await service.getFreshness('L1', 'marie')).toEqual({
       ...{ state: 'stale', computedAt: BEGAN, staleTournamentNames: ['Rapier'] },
+      settingsChanged: false,
     });
     // The double answers every column it holds: the select says which are asked for.
     expect(selectsFor(db.from, 'league_tournament_links')).toEqual([
-      'tournament_id, computed_at, tournaments(name, status, events(status, event_kind))',
+      'tournament_id, computed_at, settings_key, tournaments(name, status, events(status, event_kind))',
     ]);
     expect(filtersFor(db.from, 'league_tournament_links', 'eq')).toEqual([
       ['league_id', 'L1'],
@@ -221,6 +140,7 @@ describe('the badge', () => {
     const { service } = world([link('t1', 'Longsword', BEGAN), link('t2', 'Rapier', BEGAN)]);
     expect(await service.getFreshness('L1', 'marie')).toEqual({
       ...{ state: 'fresh', computedAt: BEGAN, staleTournamentNames: [] },
+      settingsChanged: false,
     });
   });
 
@@ -242,6 +162,7 @@ describe('the badge', () => {
     const alone = world([hidden as typeof rapier]);
     expect(await alone.service.getFreshness('L1', 'marie')).toEqual({
       ...{ state: 'fresh', computedAt: null, staleTournamentNames: [] },
+      settingsChanged: false,
     });
   });
 

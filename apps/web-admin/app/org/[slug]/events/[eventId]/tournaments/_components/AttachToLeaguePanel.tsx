@@ -158,6 +158,8 @@ export function AttachToLeaguePanel({ eventId }: Props) {
         // sentence — the API says which league or tournament refused, and why.
         const message = kindRefusal(r, t) ?? failureMessage(r, t, t('admin.leagues.requestError'));
         if (message) setOutcome(errorOutcome(message));
+        // The list this page was read with offered it: it is out of date.
+        void loadAttachments();
         return;
       }
       setOutcome(successOutcome(t('admin.leagues.requestSent')));

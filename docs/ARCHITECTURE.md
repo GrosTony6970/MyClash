@@ -3374,6 +3374,7 @@ report rather than a stored flag.
 | `never_computed` | No linked Tournament that can count ever was counted.           |
 | `fresh`          | Each linked Tournament was counted, and has not changed since.  |
 | `stale`          | A linked Tournament changed since it was counted, or never was. |
+|                  | Or the scoring settings are not those it was counted by.        |
 
 `league_tournament_links.computed_at` (0367) is the moment the last recompute that counted that
 Tournament began: one date per link, since an Event that completes counts its own Tournaments
@@ -3387,6 +3388,13 @@ recompute, and the badge names it until then. A ranking made again without scori
 group renamed, another link removed) leaves the dates alone, and a link that leaves loses its own
 with its points. The badge names the Tournaments that are behind. The date beside it is the newest
 of the links' dates, the last recompute of any kind.
+
+`league_tournament_links.settings_key` (0367) is a hash of the settings a link was scored by: the
+points of each place, the cut of the tables, the tie-breakers (`leagueSettingsKey`, on the RESOLVED
+config). The badge compares it with the settings as they are resolved now, so it sees the League's own
+page and a change of a scoring system no version pins, and a change taken back leaves it up to date.
+A ranking made again by other settings than its points empties the key of those links, so they match
+none until a recompute.
 
 Finalizing a season freezes it; reopening it resumes recompute.
 

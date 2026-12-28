@@ -151,6 +151,8 @@ export function LeagueAttachmentsSection({ orgId, leagueId }: Props) {
         const message =
           kindRefusal(r, t) ?? failureMessage(r, t, t('organizer.leagues.attach.error'));
         if (message) setMessage(message);
+        // The list this page was read with offered it: it is out of date.
+        await loadAttachments();
         return;
       }
       setMessage(t('organizer.leagues.attach.sent'));

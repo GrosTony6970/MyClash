@@ -8,7 +8,7 @@ const AFTER = '2026-08-02T18:30:00.000Z';
 function linked(overrides: Partial<LinkedTournamentChange> = {}): LinkedTournamentChange {
   return {
     ...{ tournamentId: 't-1', name: 'Longsword', canCount: true },
-    ...{ computedAt: COMPUTED, lastChangedAt: BEFORE },
+    ...{ computedAt: COMPUTED, settingsKey: 'now', lastChangedAt: BEFORE },
     ...overrides,
   };
 }
@@ -16,7 +16,7 @@ function linked(overrides: Partial<LinkedTournamentChange> = {}): LinkedTourname
 const freshness = (
   linkedTournaments: LinkedTournamentChange[],
   finalizedAt: string | null = null,
-) => computeLeagueFreshness({ finalizedAt, linkedTournaments });
+) => computeLeagueFreshness({ finalizedAt, settingsKey: 'now', linkedTournaments });
 
 describe('computeLeagueFreshness', () => {
   it('is fresh when every linked tournament last changed before its recompute', () => {
@@ -44,6 +44,7 @@ describe('computeLeagueFreshness', () => {
     ]);
     expect(report).toEqual({
       ...{ state: 'stale', computedAt: COMPUTED, staleTournamentNames: ['Rapier'] },
+      settingsChanged: false,
     });
   });
 
@@ -72,6 +73,7 @@ describe('computeLeagueFreshness', () => {
     const report = freshness([linked({ lastChangedAt: AFTER })], '2026-08-03T00:00:00.000Z');
     expect(report).toEqual({
       ...{ state: 'frozen', computedAt: COMPUTED, staleTournamentNames: [] },
+      settingsChanged: false,
     });
   });
 
@@ -82,6 +84,7 @@ describe('computeLeagueFreshness', () => {
     ]);
     expect(report).toEqual({
       ...{ state: 'never_computed', computedAt: null, staleTournamentNames: [] },
+      settingsChanged: false,
     });
   });
 
@@ -104,6 +107,35 @@ describe('computeLeagueFreshness', () => {
     it('is named while it has a date: its points are in the table until a recompute', () => {
       expect(freshness([linked(), draft])).toMatchObject({
         ...{ state: 'stale', staleTournamentNames: ['Rapier'] },
+      });
+    });
+  });
+
+  describe('the scoring settings', () => {
+    it('is stale when they changed since a tournament was counted, naming none', () => {
+      const report = freshness([linked(), linked({ tournamentId: 't-2', settingsKey: 'before' })]);
+      expect(report).toMatchObject({
+        ...{ state: 'stale', settingsChanged: true, staleTournamentNames: [] },
+      });
+    });
+
+    it('says both when a tournament moved as well', () => {
+      const report = freshness([linked({ settingsKey: 'before', lastChangedAt: AFTER })]);
+      expect(report).toMatchObject({
+        ...{ state: 'stale', settingsChanged: true, staleTournamentNames: ['Longsword'] },
+      });
+    });
+
+    it('says nothing of them on a frozen season, or for a tournament never counted', () => {
+      const before = linked({ settingsKey: 'before' });
+      expect(freshness([before], AFTER)).toMatchObject({ state: 'frozen', settingsChanged: false });
+      const never = linked({ tournamentId: 't-2', computedAt: null, settingsKey: 'before' });
+      expect(freshness([linked(), never]).settingsChanged).toBe(false);
+    });
+
+    it('names a tournament counted by settings nobody wrote down', () => {
+      expect(freshness([linked({ settingsKey: null })])).toMatchObject({
+        ...{ state: 'stale', settingsChanged: false, staleTournamentNames: ['Longsword'] },
       });
     });
   });

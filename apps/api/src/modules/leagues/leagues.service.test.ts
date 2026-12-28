@@ -8,7 +8,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { mockSupabase, queriedTables, selectsFor } from '../../common/testing/supabase-chain';
 import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { UpdateLeagueDto } from './dto/leagues.dto';
-import { LeaguesService, RECOMPUTE_LINK_CONCURRENCY } from './leagues.service';
+import { normalizeScoringConfig } from '@myclash/rules/results';
+import { LeaguesService, RECOMPUTE_LINK_CONCURRENCY, settingsKeyOf } from './leagues.service';
 
 type QueryResult = { data: unknown; error: { message: string; code?: string } | null };
 
@@ -1347,6 +1348,8 @@ describe('LeaguesService.recomputeLeagueRankings — fighter names reach the tie
         return {
           select: vi.fn().mockReturnThis(),
           eq: vi.fn().mockReturnThis(),
+          neq: vi.fn().mockReturnThis(),
+          update: vi.fn().mockReturnThis(),
           delete: vi.fn().mockReturnThis(),
           insert: vi.fn().mockResolvedValue({ data: null, error: null }),
           maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
@@ -2588,6 +2591,7 @@ describe('LeaguesService.getFreshness gathering', () => {
       {
         tournament_id: 'T1',
         computed_at: '2026-08-01T12:00:00Z',
+        settings_key: settingsKeyOf(normalizeScoringConfig({})),
         tournaments: {
           name: 'Longsword',
           status: 'completed',
@@ -2619,7 +2623,7 @@ describe('LeaguesService.getFreshness gathering', () => {
     const service = new LeaguesService(
       { service: supabaseService } as never,
       {} as never,
-      {} as never,
+      { resolveConfig: async (config: unknown) => config } as never,
     );
     // getFreshness is manage-gated; the authorization path is covered elsewhere.
     vi.spyOn(

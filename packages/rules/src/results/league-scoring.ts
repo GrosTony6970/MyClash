@@ -56,6 +56,20 @@ export function pointsForRank(config: LeagueScoringConfig, finalRank: number): n
   return 0;
 }
 
+/**
+ * Everything of a RESOLVED config that moves a point or a rank, as one string: the points of each place,
+ * the cut of the tables, the tie-breakers in their order. Two configs that rank alike have one key,
+ * whatever they are called: pinning the version already in use changes nothing.
+ */
+export function leagueSettingsKey(config: LeagueScoringConfig): string {
+  const places = Object.keys(config.customPointsByRank ?? FALLBACK_FFAMHE_2026).map(Number);
+  const points = places
+    .map((place) => [place, pointsForRank(config, place)] as const)
+    .filter(([, worth]) => worth > 0)
+    .sort(([a], [b]) => a - b);
+  return JSON.stringify([points, config.rankingDimensions, config.tieBreakers]);
+}
+
 export function groupKey(
   config: LeagueScoringConfig,
   contribution: Pick<TournamentContributionInput, 'weapon' | 'groupName'>,

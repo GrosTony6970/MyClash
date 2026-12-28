@@ -21,7 +21,10 @@ export type LeagueFreshnessState =
   | 'never_computed'
   /** Every linked tournament was counted, and none has changed since. */
   | 'fresh'
-  /** At least one linked tournament changed since it was counted, or never was. */
+  /**
+   * At least one linked tournament changed since it was counted, or never was; or the scoring
+   * settings did.
+   */
   | 'stale';
 
 /** One approved-linked tournament: when it was last counted, and when its matches last changed. */
@@ -38,6 +41,11 @@ export interface LinkedTournamentChange {
    * tournament began, whatever it found; null when none did.
    */
   computedAt: string | null;
+  /**
+   * `league_tournament_links.settings_key` (0367): the settings it was scored by. Null when nobody
+   * wrote them down. Empty when the table was ranked by others since: it matches no settings.
+   */
+  settingsKey: string | null;
   /** MAX(matches.updated_at) across the tournament's phases; null with no matches. */
   lastChangedAt: string | null;
 }
@@ -45,6 +53,8 @@ export interface LinkedTournamentChange {
 export interface LeagueFreshnessInput {
   /** `leagues.finalized_at` — non-null means the season is frozen. */
   finalizedAt: string | null;
+  /** The key of the scoring settings as they are read now (`leagueSettingsKey`). */
+  settingsKey: string;
   linkedTournaments: LinkedTournamentChange[];
 }
 
@@ -57,21 +67,32 @@ export interface LeagueFreshnessReport {
   computedAt: string | null;
   /** The tournaments that changed since they were counted, or never were, for the badge. */
   staleTournamentNames: string[];
+  /** The points or the ranks are of other scoring settings than the League's own now. */
+  settingsChanged: boolean;
 }
 
 /**
  * A tournament never counted is stale: its points are missing, however old its
  * last match. So is one that cannot count any more and still has a date: its
- * points are in the table until the next recompute. Else it is stale when its last
+ * points are in the table until the next recompute. So is one whose settings nobody
+ * wrote down: no one can say they are today's. Else it is stale when its last
  * match write is strictly AFTER its recompute. Equal timestamps are treated as
  * unchanged: a recompute reads the results it is computing from, so a tie means the
  * same state, and reporting it as stale would leave a badge nobody can ever clear.
  */
-function isStale({ canCount, computedAt, lastChangedAt }: LinkedTournamentChange): boolean {
-  if (!computedAt || !canCount) return true;
+function isStale(tournament: LinkedTournamentChange): boolean {
+  const { canCount, computedAt, settingsKey, lastChangedAt } = tournament;
+  if (!computedAt || !canCount || settingsKey === null) return true;
   if (!lastChangedAt) return false;
   return Date.parse(lastChangedAt) > Date.parse(computedAt);
 }
+
+/** Counted by other settings than `now`: its points, or the ranks beside them, are of those. */
+const scoredByOthers = (now: string) => (tournament: LinkedTournamentChange) =>
+  tournament.canCount &&
+  tournament.computedAt !== null &&
+  tournament.settingsKey !== null &&
+  tournament.settingsKey !== now;
 
 /** The newest date, compared as instants: two may be written in different formats. */
 function newestComputedAt(tournaments: readonly LinkedTournamentChange[]): string | null {
@@ -92,24 +113,28 @@ export function computeLeagueFreshness(input: LeagueFreshnessInput): LeagueFresh
   // `recomputeLeagueRankings` refuses it), so "stale" would be a lie: there is
   // no action to take and the organiser reopens the season or does nothing.
   if (input.finalizedAt) {
-    return { state: 'frozen', computedAt, staleTournamentNames: [] };
+    return { state: 'frozen', computedAt, staleTournamentNames: [], settingsChanged: false };
   }
 
   // No linked tournament left means nothing can contribute, so there is nothing to
   // be stale about — an empty league reads fresh rather than never-computed,
   // which would nag an organiser to run a recompute that would do nothing.
   if (linked.length === 0) {
-    return { state: 'fresh', computedAt, staleTournamentNames: [] };
+    return { state: 'fresh', computedAt, staleTournamentNames: [], settingsChanged: false };
   }
 
   if (!computedAt) {
-    return { state: 'never_computed', computedAt, staleTournamentNames: [] };
+    return {
+      ...{ state: 'never_computed', computedAt, staleTournamentNames: [], settingsChanged: false },
+    };
   }
 
   const stale = linked.filter(isStale);
+  const settingsChanged = linked.some(scoredByOthers(input.settingsKey));
   return {
-    state: stale.length > 0 ? 'stale' : 'fresh',
+    state: stale.length > 0 || settingsChanged ? 'stale' : 'fresh',
     computedAt,
     staleTournamentNames: stale.map((t) => t.name),
+    settingsChanged,
   };
 }

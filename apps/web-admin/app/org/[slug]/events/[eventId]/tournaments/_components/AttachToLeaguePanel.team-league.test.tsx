@@ -37,7 +37,12 @@ const TEAM_LEAGUE = {
   details: { reason: 'team_tournament_league' },
   validationErrors: null,
 };
+const ALREADY_IN = {
+  ...TEAM_LEAGUE,
+  details: { reason: 'already_in_league' },
+};
 
+let refusal: typeof TEAM_LEAGUE = TEAM_LEAGUE;
 const sent: string[] = [];
 let container: HTMLDivElement;
 let root: Root;
@@ -45,11 +50,12 @@ let root: Root;
 beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   sent.length = 0;
+  refusal = TEAM_LEAGUE;
   vi.mocked(apiRequest).mockReset();
   vi.mocked(apiRequest).mockImplementation(async (_base, path, init) => {
     if (init?.method) {
       sent.push(`${init.method} ${path}`);
-      return TEAM_LEAGUE as never;
+      return refusal as never;
     }
     if (path in READS) return { ok: true, data: READS[path] } as never;
     throw new Error(`unexpected request ${path}`);
@@ -118,4 +124,26 @@ describe('a team Tournament in the League request panel', () => {
       'Les points de ligue appartiennent aux personnes.',
     );
   });
+
+  it.each([
+    ['en', 'Request league attachment', 'Submit request', 'already in the league. Nothing was'],
+    [
+      ...['fr', 'Demander le rattachement à une ligue', 'Envoyer la demande'],
+      "déjà dans la ligue. Rien n'a été modifié",
+    ],
+  ])(
+    'a Tournament the League took since: said in %s, and the list is read again',
+    async (...row) => {
+      const [locale, openLabel, sendLabel, words] = row as ['en' | 'fr', string, string, string];
+      refusal = ALREADY_IN;
+      await open(locale);
+      await press(openLabel);
+      const reads = () =>
+        vi.mocked(apiRequest).mock.calls.filter(([, path]) => path.endsWith('/league-attachments'));
+      expect(reads()).toHaveLength(1);
+      await press(sendLabel);
+      expect(container.querySelector('[role="alert"]')?.textContent).toContain(words);
+      expect(reads()).toHaveLength(2);
+    },
+  );
 });

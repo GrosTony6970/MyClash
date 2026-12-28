@@ -51,6 +51,7 @@ function tablesOf(finalized: boolean, selects: string[], writeError?: WriteError
       insert: () => ((writing = true), chain),
       delete: () => chain,
       eq: () => chain,
+      neq: () => chain,
       order: () => chain,
       maybeSingle: async () => one(),
       single: async () => one(),

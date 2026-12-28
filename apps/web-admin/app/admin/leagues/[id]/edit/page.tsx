@@ -533,6 +533,8 @@ export default function EditLeaguePage() {
         return;
       }
       flashSaved(t('admin.leagues.editPage.savedFlash'));
+      // Other scoring settings make the table out of date.
+      setFreshnessToken((n) => n + 1);
       await loadLeague();
     } finally {
       setBusy(false);

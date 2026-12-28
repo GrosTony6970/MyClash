@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import {
   BadRequestException,
   ConflictException,
@@ -41,6 +42,7 @@ import {
   attachDecidingTiebreaks,
   computeLeagueFreshness,
   groupKey,
+  leagueSettingsKey,
   type LeagueFreshnessReport,
   type LinkedTournamentChange,
 } from '@myclash/rules/results';
@@ -109,6 +111,19 @@ function feedsLeague(tournament: unknown): boolean {
   return (
     countsTowardStats(asEventKind(event?.['event_kind'])) && isPublicTournamentEmbed(tournament)
   );
+}
+
+/** `league_tournament_links.settings_key` (0367): a short name for the settings of a RESOLVED config. */
+export function settingsKeyOf(config: LeagueScoringConfig): string {
+  return createHash('sha256').update(leagueSettingsKey(config)).digest('hex');
+}
+
+/** The 409 of a request for a Tournament the League already holds: nothing changed. */
+function alreadyInLeague(): ConflictException {
+  return new ConflictException({
+    reason: 'already_in_league',
+    message: 'This tournament is already in the league. Nothing was changed.',
+  });
 }
 
 /** Published and visible: a league the public pages show (ruling 88). */
@@ -957,28 +972,59 @@ export class LeaguesService {
     if (storedKind(tournament['entrant_kind']) === 'team') throw teamTournamentLeague();
     if (groupId) await this.assertGroupBelongsToLeague(groupId, leagueId);
     const askedAt = new Date().toISOString();
+    const row = {
+      league_id: leagueId,
+      tournament_id: tournamentId,
+      status: 'requested',
+      requested_by_user_id: userId,
+      group_id: groupId ?? null,
+      // Asked again, the row is the first request's: without this it would wait since then.
+      created_at: askedAt,
+      updated_at: askedAt,
+    };
+    // A row nobody can insert, and nobody could ask again before that, is approved, or was made in
+    // between: by an approval (still refused), or by another request (asked again).
+    const asked =
+      (await this.askAgain(row)) ?? (await this.askFirst(row)) ?? (await this.askAgain(row));
+    if (!asked) throw alreadyInLeague();
+    return asked;
+  }
+
+  /**
+   * A request over the link there is; null when there is none, or it is approved. An approved link is
+   * never put back to "requested": it left the League's list, and its points stayed in the table. The
+   * race is an approval landing meanwhile: the write itself holds the status, so nothing read before
+   * it can be out of date.
+   */
+  private async askAgain(row: { league_id: string; tournament_id: string }): Promise<Row | null> {
     const { data, error } = await this.supabase.service
       .from('league_tournament_links')
-      .upsert(
-        {
-          league_id: leagueId,
-          tournament_id: tournamentId,
-          status: 'requested',
-          requested_by_user_id: userId,
-          group_id: groupId ?? null,
-          // Asked again, the row is the first request's: without this it would wait since then.
-          created_at: askedAt,
-          updated_at: askedAt,
-        },
-        { onConflict: 'league_id,tournament_id' },
-      )
+      .update(row)
+      .eq('league_id', row.league_id)
+      .eq('tournament_id', row.tournament_id)
+      .neq('status', 'approved')
       .select('*')
-      .single();
+      .maybeSingle();
     if (error)
       throw (
         entrantKindRefusal(error) ?? databaseFailed('the write of league_tournament_links', error)
       );
-    return data;
+    return data as Row | null;
+  }
+
+  /** The first request for a Tournament; null when the League has a link to it already. */
+  private async askFirst(row: object): Promise<Row | null> {
+    const { data, error } = await this.supabase.service
+      .from('league_tournament_links')
+      .insert(row)
+      .select('*')
+      .single();
+    if (error && isUniqueViolation(error)) return null;
+    if (error)
+      throw (
+        entrantKindRefusal(error) ?? databaseFailed('the write of league_tournament_links', error)
+      );
+    return data as Row;
   }
 
   async listTournamentLinks(leagueId: string, userId: string) {
@@ -1643,7 +1689,7 @@ export class LeaguesService {
       await this.rankLeagueFromResults(leagueId, config);
       const read = work.filter((item) => item.leagueId === leagueId);
       const tournaments = read.map((item) => item.tournament);
-      await this.markComputed(leagueId, tournaments, began);
+      await this.markComputed(leagueId, tournaments, began, config);
     }
 
     return { eventId, recomputedLeagues: [...affected.keys()] };
@@ -1758,7 +1804,9 @@ export class LeaguesService {
 
     const { data: links, error: linksError } = await this.supabase.service
       .from('league_tournament_links')
-      .select('tournament_id, computed_at, tournaments(name, status, events(status, event_kind))')
+      .select(
+        'tournament_id, computed_at, settings_key, tournaments(name, status, events(status, event_kind))',
+      )
       .eq('league_id', leagueId)
       .eq('status', 'approved');
     if (linksError) throw databaseFailed('the read of league_tournament_links', linksError);
@@ -1782,12 +1830,19 @@ export class LeaguesService {
         name: String((link['tournaments'] as { name?: string } | null)?.name ?? ''),
         canCount: feedsLeague(link['tournaments']),
         computedAt: (link['computed_at'] as string | null) ?? null,
+        settingsKey: (link['settings_key'] as string | null) ?? null,
         lastChangedAt: (latestMatch as { updated_at?: string } | null)?.updated_at ?? null,
       });
     }
 
+    // Resolved as a recompute would, so any door that changes them is seen: the League's own page,
+    // or the platform's list of scoring systems.
+    const settings = await this.scoring.resolveConfig(
+      normalizeScoringConfig(league['scoring_config']),
+    );
     return computeLeagueFreshness({
       finalizedAt: (league['finalized_at'] as string | null) ?? null,
+      settingsKey: settingsKeyOf(settings),
       linkedTournaments,
     });
   }
@@ -1948,7 +2003,7 @@ export class LeaguesService {
       tournaments.push(tournament);
     }
     const rankings = await this.rankLeagueFromResults(leagueId, config);
-    await this.markComputed(leagueId, tournaments, began);
+    await this.markComputed(leagueId, tournaments, began, config);
     return rankings;
   }
 
@@ -1956,22 +2011,30 @@ export class LeaguesService {
    * Dates the links a recompute counted, for the freshness badge (0367), once the table is ranked
    * with them: whatever they gave, since a Tournament not decided yet leaves no row to tell by. One
    * that feeds no League lost its points in the recompute, so its date goes: published later, with no
-   * bout changed, it has none, and the badge names it.
+   * bout changed, it has none, and the badge names it. `config` is the one the recompute scored by:
+   * settings saved while it ran are other settings, and the badge says so.
    *
    * The races. `tournaments` are the very rows the recompute scored by, so one published meanwhile is
    * told as it was read. `began`, not the end: a bout corrected while the recompute ran may have been read
    * before the correction, so it counts as changed since. And a link that left meanwhile took its
-   * points and its date with it: it is no longer approved, so it gets none here.
+   * points and its date with it: it is no longer approved, so it gets none here. Not held: two recomputes
+   * at once over a save of the settings can leave the new key on points of the old ones; the next clears it.
    */
-  private async markComputed(leagueId: string, tournaments: Row[], began: string): Promise<void> {
-    for (const [computedAt, rows] of [
-      [began, tournaments.filter((row) => feedsLeague(row))],
-      [null, tournaments.filter((row) => !feedsLeague(row))],
+  private async markComputed(
+    leagueId: string,
+    tournaments: Row[],
+    began: string,
+    config: LeagueScoringConfig,
+  ): Promise<void> {
+    const counted = { computed_at: began, settings_key: settingsKeyOf(config) };
+    for (const [date, rows] of [
+      [counted, tournaments.filter((row) => feedsLeague(row))],
+      [{ computed_at: null }, tournaments.filter((row) => !feedsLeague(row))],
     ] as const) {
       if (rows.length === 0) continue;
       const { error } = await this.supabase.service
         .from('league_tournament_links')
-        .update({ computed_at: computedAt })
+        .update(date)
         .eq('league_id', leagueId)
         .in(
           'tournament_id',
@@ -2036,7 +2099,22 @@ export class LeaguesService {
     }));
     const rankings = this.scoring.computeRankingsFromContributions(config, contributions);
     await this.replaceRankings(leagueId, rankings);
+    if (rows.length > 0) await this.markRankedByOthers(leagueId, config);
     return rankings;
+  }
+
+  /**
+   * A table ranked by other settings than some of its points: those links match no settings until a
+   * recompute. A group renamed after a change of the tie-breakers ranks by the new ones; put back, the
+   * links would match again, over a table ranked by the others. A recompute writes the real key after.
+   */
+  private async markRankedByOthers(leagueId: string, config: LeagueScoringConfig): Promise<void> {
+    const { error } = await this.supabase.service
+      .from('league_tournament_links')
+      .update({ settings_key: '' })
+      .eq('league_id', leagueId)
+      .neq('settings_key', settingsKeyOf(config));
+    if (error) throw databaseFailed('the write of league_tournament_links', error);
   }
 
   /**

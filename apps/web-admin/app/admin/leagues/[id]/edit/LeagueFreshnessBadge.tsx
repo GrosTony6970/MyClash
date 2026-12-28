@@ -14,6 +14,7 @@ interface FreshnessReport {
   state: FreshnessState;
   computedAt: string | null;
   staleTournamentNames: string[];
+  settingsChanged: boolean;
 }
 
 /**
@@ -96,6 +97,11 @@ export function LeagueFreshnessBadge({
           {t('admin.adminLeagues.freshness.computedAt', {
             date: formatWhen(report.computedAt, locale),
           })}
+        </span>
+      )}
+      {report.settingsChanged && (
+        <span className="text-xs text-foreground-secondary">
+          {t('admin.adminLeagues.freshness.settingsChanged')}
         </span>
       )}
       {stale.length > 0 && (

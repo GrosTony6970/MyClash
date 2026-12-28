@@ -73,6 +73,7 @@ export {
   FALLBACK_FFAMHE_2026,
   computeRankingsFromContributions,
   groupKey,
+  leagueSettingsKey,
   medalFor,
   pointsForRank,
 } from './league-scoring';
