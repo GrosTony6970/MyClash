@@ -54,6 +54,7 @@ import { gzipSync } from 'node:zlib';
 
 import { builtRoutes, weighWords } from './lib/admin-words-budget.mjs';
 import { entryJsFiles } from './lib/client-reference-manifest.mjs';
+import { weighPadWords } from './lib/pad-words-budget.mjs';
 import { walkAllFiles } from './lib/repo-scan.mjs';
 
 export { entryJsFiles };
@@ -101,6 +102,8 @@ export const budgets = [
     root: join('apps', 'web-staff'),
     app: 'web-staff',
     budgetBytes: 355 * 1024,
+    // The words of one language, a file no manifest names: `scripts/lib/pad-words-budget.mjs`.
+    padWords: true,
   },
   // Every page of web-admin carried the whole dictionary, in English and in French. New sentences,
   // never a library, raised this ceiling five times between 2026-10-20 and 2026-12-23: 460, 470,
@@ -317,16 +320,24 @@ export function checkPageLoadBudget(budget, { includeNext = false, requireBuild 
   return pageLoadVerdict(budget, parts, [...weighed]);
 }
 
-/** The weight of a page load, with the words every page loads when the app splits them by page. */
+/** The words every page loads, in an app that loads them apart from its code. */
+function wordsOf(budget, files) {
+  const statics = join(budget.root, '.next', 'static');
+  if (budget.padWords) {
+    return weighPadWords({ name: budget.name, mediaDir: join(statics, 'media') });
+  }
+  if (!budget.words) return { failures: [], logs: [], core: null };
+  return weighWords({
+    name: budget.name,
+    chunksDir: join(statics, 'chunks'),
+    everyPage: new Set(files),
+    words: budget.words,
+  });
+}
+
+/** The weight of a page load, with the words every page loads when the app loads them apart. */
 function pageLoadVerdict(budget, parts, files) {
-  const words = budget.words
-    ? weighWords({
-        name: budget.name,
-        chunksDir: join(budget.root, '.next', 'static', 'chunks'),
-        everyPage: new Set(files),
-        words: budget.words,
-      })
-    : { failures: [], logs: [], core: null };
+  const words = wordsOf(budget, files);
   if (!words.logs) return { failures: words.failures };
 
   const total = gzipSize(files) + (words.core?.bytes ?? 0);

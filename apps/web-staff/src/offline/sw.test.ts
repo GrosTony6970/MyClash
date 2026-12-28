@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { SHELL_ID } from '../lib/nav';
 import { offlineResponse } from './failure-kind';
-import { CACHE, SOURCE, file, online, page, worker, type Worker } from './sw.fixtures';
+import { CACHE, SOURCE, WORDS, file, online, page, worker, type Worker } from './sw.fixtures';
 
 /**
  * The service worker itself: `public/sw.js`, run as the browser runs it, over a
@@ -117,7 +117,9 @@ describe('the install', () => {
       '/_next/static/chunks/lazy-1.js',
       '/_next/static/chunks/main.js',
       '/_next/static/css/pad.css',
+      '/_next/static/media/en.2p7n-k_5.json',
       '/_next/static/media/font.woff2',
+      '/_next/static/media/fr.2sxygz66.json',
       '/desk',
       '/gear',
       '/lices',
@@ -127,6 +129,18 @@ describe('the install', () => {
       '/offline',
     ]);
     expect(sw.took).toEqual(['skipWaiting']);
+  });
+
+  // The tablet was installed in English and its wifi is gone: a change of language finds the French.
+  it('holds the words of both languages, and gives either with no network', async () => {
+    online(sw);
+    await sw.install();
+    sw.network.clear();
+
+    for (const name of WORDS) {
+      const answer = await sw.ask(`/_next/static/${name}`, 'cors')!;
+      expect(answer.ok, name).toBe(true);
+    }
   });
 
   // `addAll` dropped the whole list when one address failed.
@@ -164,6 +178,15 @@ describe('the install', () => {
     it('fails when a file got no answer, and does not take over', async () => {
       const next = upgrade();
       next.network.delete('/_next/static/chunks/bout.js');
+
+      await expect(next.install()).rejects.toThrow(/cut the install short/);
+      expect(next.took).toEqual([]);
+    });
+
+    // The tablet would have pages with no words in the language it is changed to.
+    it('fails when a file of words got no answer', async () => {
+      const next = upgrade();
+      next.network.delete(`/_next/static/${WORDS[1]}`);
 
       await expect(next.install()).rejects.toThrow(/cut the install short/);
       expect(next.took).toEqual([]);

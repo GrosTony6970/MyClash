@@ -97,7 +97,9 @@ function shellFor(pathname) {
 }
 
 /**
- * The static files a page's HTML names: its scripts, its styles, its fonts.
+ * The static files a page's HTML names: its scripts, its styles, its fonts, and its words in BOTH
+ * languages (`src/i18n/I18nProvider.tsx`): a page loads one, and the tablet must have the other when
+ * its language is changed with no network.
  *
  * The public app's worker holds a copy of this function (`apps/web-public/public/sw.js`): correct both.
  *

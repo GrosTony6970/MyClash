@@ -12,7 +12,9 @@
  * namespace (`/messages/*`), would put back what that took away, so the scan refuses them there.
  * It refuses a word file taken by a fixed name too: `/words/fr/organizer.swiss` gives an English
  * reader French words. `src/i18n/load-words.ts` names them by a template that starts at the
- * language; `/words/error-page` is English on purpose.
+ * language; `/words/error-page` is English on purpose. The pad has the same rule: a page loads the
+ * file of one language (`apps/web-staff/src/i18n/pad-words.ts`), and the surface `/staff` is for the
+ * server. That one module names it, in an `import()` the browser never reaches; `serverWords` is it.
  *
  * "Browser module" is not a directive. Three web-public modules with no `'use client'` read the
  * root too: each renders on the server, and a client page also imports it, so it ships. So the
@@ -36,8 +38,10 @@ import { toRepoPath, walkRepoFiles } from './repo-scan.mjs';
 
 const ROOT = '@myclash/i18n';
 const PIECES = ['/public', '/staff', '/messages/', '/words/'].map((path) => ROOT + path);
-/** What an app that loads its words per page may take: the head of its template, and one file. */
-const WORDS_PER_PAGE = [`${ROOT}/words/`, `${ROOT}/words/error-page`];
+/** What an app that loads its words per page may take: the head of its template, and two small files. */
+const WORDS_PER_PAGE = ['', 'error-page', 'clear-last-reason'].map(
+  (file) => `${ROOT}/words/${file}`,
+);
 // A block comment is matched unrolled (`[^*]*\*+(?:[^*/][^*]*\*+)*\/`): its body cannot hold a
 // `*/`, so a header splits into comments one way only. The lazy `[\s\S]*?\*\/` could run across
 // a `*/` into the next comment, and `'/*' + '*//*'.repeat(n)` then took 2^n tries (CodeQL js/redos).
@@ -78,8 +82,8 @@ function dynamicSpecifier(argument) {
   return argument.head.text.startsWith('@myclash/') ? argument.head.text : null;
 }
 
-/** The specifiers a module loads at run time: static imports, re-exports, `import()`. */
-export function valueImportsOf(source, fileName = 'module.tsx') {
+/** The specifiers a module loads at run time: static imports, re-exports, and `import()` unless told. */
+export function valueImportsOf(source, fileName = 'module.tsx', withDynamic = true) {
   const file = ts.createSourceFile(fileName, source, ts.ScriptTarget.Latest, false);
   const specifiers = [];
   const visit = (node) => {
@@ -87,7 +91,11 @@ export function valueImportsOf(source, fileName = 'module.tsx') {
       specifiers.push(node.moduleSpecifier.text);
     } else if (ts.isExportDeclaration(node) && node.moduleSpecifier && !isTypeOnlyExport(node)) {
       specifiers.push(node.moduleSpecifier.text);
-    } else if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
+    } else if (
+      withDynamic &&
+      ts.isCallExpression(node) &&
+      node.expression.kind === ts.SyntaxKind.ImportKeyword
+    ) {
       const specifier = dynamicSpecifier(node.arguments[0]);
       if (specifier !== null) specifiers.push(specifier);
     }
@@ -125,12 +133,14 @@ function bringsWords(specifier, wordsPerPage) {
 
 /**
  * The app's browser modules (`reached`), and those among them that import the root, or with
- * `wordsPerPage` any whole piece of the dictionary (`findings`), as repo paths.
+ * `wordsPerPage` any whole piece of the dictionary (`findings`), as repo paths. `serverWords` is the
+ * one module, from the app's root, whose `import()` runs on the server alone: its static imports are
+ * judged as any other's.
  *
  * `reached` is returned so a test can prove the walk found something: a scan that reaches no
  * module finds no root import and passes, and that must never read as a clean bill.
  */
-export function i18nRootInClient(appRoot, { wordsPerPage = false } = {}) {
+export function i18nRootInClient(appRoot, { wordsPerPage = false, serverWords } = {}) {
   const sources = walkRepoFiles(appRoot, { extensions: ['.ts', '.tsx'] }).filter(
     (file) => !/\.(test|spec)\.tsx?$/.test(file) && !file.endsWith('.d.ts'),
   );
@@ -142,7 +152,8 @@ export function i18nRootInClient(appRoot, { wordsPerPage = false } = {}) {
   const findings = [];
   while (queue.length > 0) {
     const file = queue.shift();
-    for (const specifier of valueImportsOf(readFileSync(file, 'utf8'), file)) {
+    const withDynamic = !serverWords || file !== join(appRoot, serverWords);
+    for (const specifier of valueImportsOf(readFileSync(file, 'utf8'), file, withDynamic)) {
       if (bringsWords(specifier, wordsPerPage)) {
         findings.push(toRepoPath(file));
         continue;

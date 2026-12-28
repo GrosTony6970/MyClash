@@ -69,6 +69,8 @@ const EXPECTED: Record<string, string> = {
   'src/components/MatchCorrectionsDrawer.tsx': 'padRequest 2',
   // drill: Reopen and Reset, and Unlock.
   'src/components/MatchView.tsx': 'padRequest 2',
+  // open: the page's own words, a static file the worker keeps. Nothing of a bout.
+  'src/i18n/pad-words.ts': 'fetch 1',
   // open: who is signed in.
   'src/components/StaffScreen.tsx': 'apiRequest 1',
   // open: the heartbeat goes during a drill, and reports the waiting entries.

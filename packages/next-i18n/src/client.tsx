@@ -48,10 +48,11 @@ const I18nContext = createContext<I18nContextValue>({
 
 /**
  * `messages` is a prop because only the app knows its surface. It must be
- * supplied by a CLIENT module that imports `@myclash/i18n/<surface>` directly —
- * never passed down from a server component, which would serialise the whole
- * surface into the RSC payload on every navigation (26KB for the pad, ~480KB
- * for the organiser workspace, uncacheable).
+ * supplied by a CLIENT module that loads them: web-public imports its surface
+ * (`@myclash/i18n/public`), and web-staff and web-admin load files of one
+ * language (`src/i18n` of each). Never passed down from a server component, which
+ * would serialise the words into the RSC payload on every navigation, where no
+ * cache keeps them.
  */
 export function I18nProvider({
   children,

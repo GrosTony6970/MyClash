@@ -4633,6 +4633,23 @@ bouts is where an official sees that entries still wait.
   its own cache, pages and static files alike (the root worker may hold a
   `/staff/` page it was in charge of before the `/staff/` worker existed, and
   every `/staff/_next/static/…` file a root page asked for).
+- **The tablet holds the words of both languages; a page loads one.** They are
+  two JSON files, `dist/pad-words/{en,fr}.json` of `packages/i18n`, and the
+  build puts them in `/_next/static/media/` under the hash of their content.
+  Every page NAMES both (`<meta name="pad-words">`, `src/i18n/I18nProvider.tsx`),
+  so the worker keeps both with each shell, at its install and at the install
+  of each deploy, where one that is missed fails the install as any file does. A
+  FIRST install takes what it got, so a page that is up asks for both once more
+  through the worker (`keepBothFiles`). An `import()` would not do: no HTML names
+  its file. A page waits for its words under the server's HTML, which holds them
+  already. A file that is refused, or not answered in 15 seconds, is asked for
+  again every two seconds (`src/i18n/pad-words.ts`). Meanwhile the page keeps
+  what it shows: the server's HTML at a first load, the language it was in, alive,
+  at a change. A referee never reads a raw key. A kept page is in the language of the day it was kept, so a page
+  that is up reads the tablet's own choice (the `mc_locale` cookie) and changes
+  its words when the two differ (`src/i18n/tablet-locale.ts`): a language
+  changed with no network holds on every page. The page's title and its "skip to
+  content" link are the server's, and stay in the kept language.
 - The Service Worker **resolves a synthetic `503 { error: 'offline', code:
 'offline' }`** for every `/api/` call rather than throwing, and caches no API
   response. Any client code branching on `!res.ok` is therefore on the OFFLINE
@@ -4745,7 +4762,8 @@ bouts is where an official sees that entries still wait.
   same; a piste page never opened is the piste page; the start page and the
   list of pistes open the last piste, with the list the tablet kept and its
   date, and the start page goes to sign-in when no piste is remembered; every
-  script comes from the cache (38 entries at install); and after
+  script comes from the cache (38 entries at install, before the two files of
+  words); and after
   a deploy (the same build served as another commit) the tablet has one cache,
   named after the new commit, and a bout opens from it with no network.
   `tests/e2e/41-next-bout-no-network.spec.ts` is the same story against a
@@ -7920,11 +7938,12 @@ Custom `@myclash/i18n` package (`packages/i18n/`) — not `next-intl` or `i18nex
 
 - `packages/i18n/src/messages/{en,fr}/<namespace>.ts` — **the data**, one module per namespace per locale (fr is a **full French translation**, not an `fr = en` alias). Each `fr` module is `satisfies DeepString<typeof en<Ns>>`, so a missing or extra key is a tsc error.
 - `packages/i18n/src/runtime.ts` — **the implementation, with none of the data**: `createTranslator`, `negotiateLocale`, `defaultLocale`, `LOCALE_COOKIE`, `SUPPORTED_LOCALES`. Anything that ships to a browser imports `@myclash/i18n/runtime`, because importing them from the package root drags every namespace along behind them.
-- `packages/i18n/src/surfaces/{staff,public}.ts` — **per-surface bundles**, exported as `@myclash/i18n/staff` / `/public`. The pad and the public site each load their own, in both languages, on every page. The pad must hold all its words offline.
+- `packages/i18n/src/surfaces/{staff,public}.ts` — **per-surface bundles**, exported as `@myclash/i18n/staff` / `/public`. The public site loads its own, in both languages, on every page.
+- `packages/i18n/dist/pad-words/{en,fr}.json` — **the pad's words, whole, one file per language**, written from the `staff` surface by the same script. A page of the pad loads one, and the tablet keeps both offline (§10.4). In the browser nothing of the pad imports `@myclash/i18n/staff`: the server draws with it. The one sentence the pad writes in both languages (the reason of an undo) is a file of its own, `words/clear-last-reason`.
 - `packages/i18n/dist/words/{en,fr}/<group>.js` — **the organiser site's words, per page and in one language** (ruling 1085), exported as `@myclash/i18n/words/*`. A **group** is the second level of the dictionary: `organizer.swiss.title` is in `organizer.swiss` (`src/word-groups.ts`, the one owner of the cut). The build writes the files (`packages/i18n/scripts/write-words.mjs`); `core.js` holds the groups every page needs.
 - `packages/i18n/src/surfaces/admin-routes.ts` — **which page needs which groups**, written by `pnpm i18n:routes` from the import graph of every page of web-admin (`scripts/lib/admin-word-routes.mjs`). `pnpm test:scripts` is red when it is out of date.
 - `apps/web-admin/src/i18n/RouteWords.tsx` — sits under the root layout, reads the page from the address, and waits for `core` and the groups of the page before it draws. `loaded-words.ts` holds what the tab has loaded. A word whose group the map gives to another page, and not to this one, shows `…`, is loaded, and is reported once to Sentry with its key and route. A group that no page has shows `[key]`, with no load and no report. A refused file shows `app/global-error.tsx`, whose button reloads the page.
-- `packages/i18n/src/index.ts` — composes the lot and re-exports the runtime, so the package's public API is unchanged. Importing **this** pulls every namespace: correct on the server and in tests, wrong in a client module. The check `scripts/lib/i18n-root-in-client.mjs` (run by `pnpm test:scripts`) refuses a value import of the root in every module that a `'use client'` module of the three apps reaches, and in every module that `instrumentation-client.ts` reaches. `app/global-error.tsx` is included (it builds its English from the app's surface, and in web-admin from `words/error-page`). In web-admin the check also refuses the surfaces and `@myclash/i18n/messages/*`.
+- `packages/i18n/src/index.ts` — composes the lot and re-exports the runtime, so the package's public API is unchanged. Importing **this** pulls every namespace: correct on the server and in tests, wrong in a client module. The check `scripts/lib/i18n-root-in-client.mjs` (run by `pnpm test:scripts`) refuses a value import of the root in every module that a `'use client'` module of the three apps reaches, and in every module that `instrumentation-client.ts` reaches. `app/global-error.tsx` is included (it builds its English from the app's surface, and in web-admin and the pad from `words/error-page`). In web-admin the check also refuses the surfaces and `@myclash/i18n/messages/*`.
 - `apps/{web-public,web-admin,web-staff}/src/i18n/I18nProvider.tsx` — the React context provider is **per-app** (one copy in each Next.js app), not in the package.
 
 ### ESLint enforcement

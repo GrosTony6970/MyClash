@@ -148,12 +148,30 @@ test('an app that loads its words per page names no word file and no namespace, 
   );
 });
 
+test('the module that draws on the server names the surface in an import() alone', () => {
+  const serverWords = 'src/i18n/pad-words.ts';
+  const findings = (loader, other = '') =>
+    i18nRootInClient(
+      fixtureApp({
+        'app/A.tsx': `'use client';\nimport '../src/i18n/pad-words';\n${other}\n`,
+        [serverWords]: loader,
+      }),
+      { wordsPerPage: true, serverWords },
+    ).findings.map((path) => path.split('/').pop());
+  const lazy = "export const words = () => import('@myclash/i18n/staff');\n";
+  assert.deepEqual(findings(lazy), []);
+  assert.deepEqual(findings("import { messages } from '@myclash/i18n/staff';\n"), ['pad-words.ts']);
+  assert.deepEqual(findings(lazy, "import { messages } from '@myclash/i18n/staff';"), ['A.tsx']);
+  assert.deepEqual(findings(lazy, "const all = () => import('@myclash/i18n/staff');"), ['A.tsx']);
+});
+
 test('no browser module of the three apps imports the @myclash/i18n root', () => {
   const apps = ['web-admin', 'web-public', 'web-staff'];
   const found = {};
   for (const app of apps) {
     const { reached, findings } = i18nRootInClient(join(process.cwd(), 'apps', app), {
-      wordsPerPage: app === 'web-admin',
+      wordsPerPage: app !== 'web-public',
+      serverWords: app === 'web-staff' ? 'src/i18n/pad-words.ts' : undefined,
     });
     // Anti-vacuity: the walk reached the page every route of the app ships.
     assert.ok(
@@ -166,6 +184,7 @@ test('no browser module of the three apps imports the @myclash/i18n root', () =>
     );
     // The one reader of web-admin's word files is a browser module, and passes.
     if (app === 'web-admin') assert.ok(reached.includes(`apps/${app}/src/i18n/load-words.ts`));
+    if (app === 'web-staff') assert.ok(reached.includes(`apps/${app}/src/i18n/pad-words.ts`));
     found[app] = findings;
   }
   assert.deepEqual(found, Object.fromEntries(apps.map((app) => [app, []])));

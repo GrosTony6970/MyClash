@@ -1,6 +1,6 @@
 import { failureCode, type ApiResult } from '@myclash/api-client';
 import { createTranslator } from '@myclash/i18n/runtime';
-import { messages } from '@myclash/i18n/staff';
+import { words } from '@myclash/i18n/words/clear-last-reason';
 import { ALREADY_VOIDED_CODE } from '@myclash/types/already-voided';
 import { padRequest } from '../offline/drill-request';
 
@@ -8,11 +8,12 @@ import { padRequest } from '../offline/drill-request';
  * Saved on the hit or the card, and on the request for review when the Event
  * is over. The reviewer may read either language, so it is one sentence in
  * both, French first, as a notice is (ruling 258). Not the referee's language:
- * `t` is.
+ * `t` is, and a page loads the words of that one alone (`i18n/pad-words.ts`). So
+ * this sentence is a file of its own, `scoring.corrections.clearLastReason` in
+ * both (`packages/i18n/scripts/write-words.mjs`).
  */
-const CLEAR_LAST_REASON = [messages.fr, messages.en]
-  .map((tree) => createTranslator(tree)('scoring.corrections.clearLastReason'))
-  .join(' / ');
+const said = createTranslator(words);
+const CLEAR_LAST_REASON = [said('fr'), said('en')].join(' / ');
 
 /** One entry the server holds: a hit, a card or a protest, each voided by its own route. */
 export interface ServerEntry {
