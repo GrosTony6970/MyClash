@@ -71,7 +71,7 @@ const SCREENS: UnreadScreen[] = [
     none: 'Create your first event',
     answer: [EVENT],
     shows: 'Lyon Open',
-    others: { [VENUES]: [], [DELETIONS]: [] },
+    others: { [DELETIONS]: [] },
   },
   {
     name: 'the venues of a club',
@@ -140,7 +140,7 @@ describe('the deletion requests of a club, not read', () => {
   it('no Event may be deleted, or asked to be, before they are', async () => {
     let down = true;
     await openScreen(
-      { page: <EventsPage />, others: { [EVENTS_READ]: [played], [VENUES]: [] } },
+      { page: <EventsPage />, others: { [EVENTS_READ]: [played] } },
       {
         [DELETIONS]: () =>
           down ? FAILED_READ : [{ id: 'd-1', targetType: 'event', targetId: 'ev1' }],
@@ -155,17 +155,15 @@ describe('the deletion requests of a club, not read', () => {
   });
 });
 
-describe('the venues of the club, not read, in the edit window of an Event', () => {
-  it('are said not to be: the window hid their part, as for a club with none', async () => {
-    let down = true;
-    await openScreen(
-      { page: <EventsPage />, others: { [EVENTS_READ]: [EVENT], [DELETIONS]: [] }, open: ['Edit'] },
-      { [VENUES]: () => (down ? FAILED_READ : [HALL]), '/api/v1/events/ev1/venues': [] },
-    );
-    expect(text()).toContain('The venues of this event could not be loaded.');
-    down = false;
-    await press('Retry');
-    expect(text()).toContain('Grande halle');
+describe('"Edit" in the list of Events', () => {
+  it("leads to the settings of the Event's page, the page its name opens (ruling 1882)", async () => {
+    await openScreen({ page: <EventsPage /> }, { [EVENTS_READ]: [EVENT], [DELETIONS]: [] });
+    const link = (label: string) =>
+      [...document.querySelectorAll('a')]
+        .find((a) => a.textContent === label)
+        ?.getAttribute('href');
+    expect(link('Lyon Open')).toBe('/org/club/events/ev1');
+    expect(link('Edit')).toBe('/org/club/events/ev1#settings');
   });
 });
 

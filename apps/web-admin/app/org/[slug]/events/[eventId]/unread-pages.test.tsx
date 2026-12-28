@@ -77,8 +77,7 @@ const STATS = {
   ],
 };
 const HUB = {
-  [EV]: { ...EVENT, timezone: 'Asia/Tokyo' },
-  [EVENTS_READ]: [EVENT],
+  [EVENTS_READ]: [{ ...EVENT, timezone: 'Asia/Tokyo' }],
   ...LIST,
   [`${EV}/dashboard-stats`]: STATS,
   [`${EV}/readiness`]: {
@@ -147,8 +146,9 @@ const SCREENS: Screen[] = [
     truth: 'Tournaments (1)',
   },
   {
-    name: 'the time zone of the Event',
-    ...{ page: <EventDetailPage />, read: EV, answer: HUB[EV], others: HUB },
+    name: 'the settings of the Event',
+    others: HUB,
+    ...{ page: <EventDetailPage />, read: EVENTS_READ, answer: HUB[EVENTS_READ] },
     lies: ['Europe/Paris'],
     truth: 'Asia/Tokyo',
   },

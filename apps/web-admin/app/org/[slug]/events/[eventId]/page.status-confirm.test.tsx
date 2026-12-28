@@ -192,24 +192,6 @@ describe('closing the Event from its dashboard (UX U10)', () => {
   });
 });
 
-describe("the Event's zone on the Event dashboard", () => {
-  it('shows the zone the Event is on, and saves the one picked', async () => {
-    const onTokyo = {
-      ...READS,
-      [`/api/v1/events/${EVENT_ID}`]: { ...EVENT, timezone: 'Asia/Tokyo' },
-    };
-    page = await openEventPage(<EventDetailPage />, onTokyo, {
-      [`PATCH /api/v1/events/${EVENT_ID}`]: {},
-    });
-    const zone = document.getElementById('eventTimezone') as HTMLSelectElement;
-    expect(zone.value).toBe('Asia/Tokyo');
-    await act(async () => type(zone, 'America/New_York'));
-    await page.settle();
-    expect(page.writes()).toEqual([`PATCH /api/v1/events/${EVENT_ID}`]);
-    expect(saved()).toEqual({ timezone: 'America/New_York' });
-  });
-});
-
 describe("the club's sidebar profile on the Event dashboard", () => {
   const cardLabels = () =>
     [...document.body.querySelectorAll('p.uppercase')].map((p) => p.textContent);

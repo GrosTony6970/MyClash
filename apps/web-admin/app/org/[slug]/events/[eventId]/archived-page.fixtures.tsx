@@ -344,6 +344,9 @@ export async function openEventPage(
     [ORG_READ]: { id: ORG_ID, name: 'Club' },
     [EVENTS_READ]: EVENT_READ in reads ? [reads[EVENT_READ]] : [],
     [SHEET_READ]: sheetOf(),
+    // The settings section of the Event's page.
+    [`/api/v1/organizations/${ORG_ID}/venues`]: [],
+    [`${EVENT_READ}/venues`]: [],
     ...reads,
   };
   standInServer(answers, taken, sent);

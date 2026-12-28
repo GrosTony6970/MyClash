@@ -18,7 +18,6 @@
 
 import {
   Button,
-  CountryCombobox,
   DataTable,
   DataTableCell,
   DataTableHead,
@@ -29,27 +28,24 @@ import {
   formatCountryName,
   statusPillTone,
   tournamentStatusSemantic,
-  useConfirm,
   useSortableList,
   type SortableHeaderProps,
   statusLabel,
   statusLabelKey,
 } from '@myclash/ui';
-import { allowsDirectHardDelete, asEventKind, EVENT_KINDS, type EventKind } from '@myclash/types';
+import { allowsDirectHardDelete, asEventKind, type EventKind } from '@myclash/types';
 import { localeToBcp47, type AppLocale } from '@myclash/time';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { type ChangeEvent, type FormEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { type ChangeEvent, useEffect, useRef, useState } from 'react';
 import { useI18n } from '@myclash/next-i18n/client';
 import { validateLogoFile } from '../../../../src/lib/validate-logo-file';
 import { RequestDeletionModal } from './_components/RequestDeletionModal';
 import { apiRequest, failureMessage, type ApiFailure } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
-import { errorOutcome, PageAlert } from '@/components/PageAlert';
 import { ReadFailed } from '@/components/ReadFailed';
 import { visibilityFailureMessage } from '@/lib/event-status-refusal';
-import { closeEventQuestion } from '@/lib/close-event';
-import { useOrganizerSelectedEvent } from '@/components/organizer-event-context';
+import { SETTINGS_HASH } from './[eventId]/_settings/event-settings-form';
 
 interface OrgEvent {
   id: string;
@@ -60,7 +56,6 @@ interface OrgEvent {
   startDate: string;
   endDate: string;
   status: string;
-  publicLandingMd: string;
   createdAt: string;
   createdByUserId: string | null;
   createdByUserName: string | null;
@@ -76,17 +71,6 @@ interface OrgEvent {
   eventKind: EventKind;
 }
 
-interface EventForm {
-  name: string;
-  startDate: string;
-  endDate: string;
-  city: string;
-  country: string | null;
-  status: string;
-  publicLandingMd: string;
-  eventKind: EventKind;
-}
-
 function normalizeEvent(row: Record<string, unknown>): OrgEvent {
   return {
     id: String(row['id']),
@@ -97,10 +81,6 @@ function normalizeEvent(row: Record<string, unknown>): OrgEvent {
     startDate: String(row['startDate'] ?? row['start_date'] ?? ''),
     endDate: String(row['endDate'] ?? row['end_date'] ?? ''),
     status: String(row['status'] ?? 'draft'),
-    publicLandingMd:
-      typeof (row['publicLandingMd'] ?? row['public_landing_md']) === 'string'
-        ? String(row['publicLandingMd'] ?? row['public_landing_md'])
-        : '',
     createdAt: String(row['createdAt'] ?? row['created_at'] ?? ''),
     createdByUserId:
       typeof (row['createdByUserId'] ?? row['created_by_user_id']) === 'string'
@@ -118,19 +98,6 @@ function normalizeEvent(row: Record<string, unknown>): OrgEvent {
     participantCount: Number(row['participantCount'] ?? row['participant_count'] ?? 0),
     hasRecordedResults: (row['hasRecordedResults'] ?? row['has_recorded_results']) === true,
     eventKind: asEventKind(row['eventKind'] ?? row['event_kind']),
-  };
-}
-
-function toForm(event: OrgEvent): EventForm {
-  return {
-    name: event.name,
-    startDate: event.startDate,
-    endDate: event.endDate,
-    city: event.city ?? '',
-    country: event.country,
-    status: event.status,
-    publicLandingMd: event.publicLandingMd,
-    eventKind: event.eventKind,
   };
 }
 
@@ -172,24 +139,11 @@ export default function OrgEventsListPage() {
   const { slug } = params;
   const apiUrl = getPublicApiUrl();
   const { t, locale } = useI18n();
-  const { refetchEvents } = useOrganizerSelectedEvent();
 
   const [events, setEvents] = useState<OrgEvent[]>([]);
   const [orgName, setOrgName] = useState<string>(slug);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [editing, setEditing] = useState<OrgEvent | null>(null);
-  const [form, setForm] = useState<EventForm | null>(null);
-  // Staged logo edits live next to the modal's `form` state but are not
-  // part of the JSON PATCH body — uploads use the multipart endpoint
-  // first, and the remove path becomes `logoUrl: null` in the same
-  // PATCH. Reset on every openEdit / close to avoid leaking between
-  // sessions.
-  const [logoPendingFile, setLogoPendingFile] = useState<File | null>(null);
-  const [logoRemove, setLogoRemove] = useState(false);
-  const [draftingDesc, setDraftingDesc] = useState(false);
-  const [draftDescError, setDraftDescError] = useState<string | null>(null);
-  const editLogoInput = useRef<HTMLInputElement | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<OrgEvent | null>(null);
   // Event targeted by the "Request deletion" modal (archive + submit request).
   const [deletionTarget, setDeletionTarget] = useState<OrgEvent | null>(null);
@@ -201,17 +155,6 @@ export default function OrgEventsListPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  // Venue editing: the org's venue catalogue (options) + the venues the event
-  // currently spreads on (checked set), reconciled on save.
-  const [orgVenues, setOrgVenues] = useState<
-    Array<{ id: string; name: string; hosts_tournament: boolean; hosts_workshop: boolean }>
-  >([]);
-  const [orgVenuesUnread, setOrgVenuesUnread] = useState(false);
-  // Null until read, and a Save then leaves the venues as they are: the list is saved whole.
-  const [eventVenueIds, setEventVenueIds] = useState<string[] | null>(null);
-  const [venuesUnread, setVenuesUnread] = useState(false);
-  const [venuesAttempt, setVenuesAttempt] = useState(0);
-
   // One ref per row, keyed by event id, so the per-row "Upload logo" button
   // can trigger its own hidden <input type="file">.
   const logoInputs = useRef<Record<string, HTMLInputElement | null>>({});
@@ -235,13 +178,6 @@ export default function OrgEventsListPage() {
     );
     if (!eventsRes.ok) return { failure: eventsRes as ApiFailure };
 
-    // Org venue catalogue — options for the per-event venue multi-select.
-    const venuesRes = await apiRequest<unknown[]>(
-      apiUrl,
-      `/api/v1/organizations/${org.id}/venues`,
-      { signal },
-    );
-
     // Pending deletion requests for the org — one read, mapped by event id so
     // rows can show "under review" inline rather than the delete control.
     const pendingRes = await apiRequest<Array<Record<string, unknown>>>(
@@ -264,7 +200,6 @@ export default function OrgEventsListPage() {
       failure: undefined,
       orgName: org.name,
       events: eventsRes.data.map(normalizeEvent),
-      venues: venuesRes.ok ? venuesRes.data : null,
       pending: pendingRes.ok ? pending : null,
     };
   };
@@ -284,17 +219,6 @@ export default function OrgEventsListPage() {
         setEvents(result.events);
         if (result.pending) setPendingDeletions(result.pending);
         setDeletionsUnread(!result.pending);
-        if (result.venues) {
-          setOrgVenues(
-            result.venues as Array<{
-              id: string;
-              name: string;
-              hosts_tournament: boolean;
-              hosts_workshop: boolean;
-            }>,
-          );
-        }
-        setOrgVenuesUnread(!result.venues);
         setLoadError(null);
         setError(null);
       })
@@ -327,174 +251,6 @@ export default function OrgEventsListPage() {
     ariaSortAsc: t('admin.common.sortAscLabel'),
     ariaSortDesc: t('admin.common.sortDescLabel'),
   });
-
-  function openEdit(event: OrgEvent) {
-    setEditing(event);
-    setForm(toForm(event));
-    setLogoPendingFile(null);
-    setLogoRemove(false);
-    setEventVenueIds(null);
-    setVenuesUnread(false);
-    setError(null);
-    setNotice(null);
-  }
-
-  async function generateDescription() {
-    if (!editing) return;
-    setDraftingDesc(true);
-    setDraftDescError(null);
-    try {
-      const r = await apiRequest<{ content: string }>(
-        apiUrl,
-        `/api/v1/generated-content/organizer_content/${editing.id}/generate?locale=${locale}`,
-        { method: 'POST' },
-      );
-      if (!r.ok) {
-        // A refused generation says whether it was the budget, the key or the
-        // provider. This is the one on this screen that costs money.
-        const message = failureMessage(r, t, t('organizer.events.aiDraftError'));
-        if (message) setDraftDescError(message);
-        return;
-      }
-      setForm((f) => (f ? { ...f, publicLandingMd: r.data.content } : f));
-    } finally {
-      setDraftingDesc(false);
-    }
-  }
-
-  function closeEdit() {
-    setEditing(null);
-    setForm(null);
-    setLogoPendingFile(null);
-    setLogoRemove(false);
-    setEventVenueIds(null);
-  }
-
-  // Load the venues the event currently spreads on when the modal opens.
-  // (The reset to null lives in openEdit/closeEdit — event handlers — so this
-  // effect stays side-effect-only and doesn't setState synchronously.)
-  useEffect(() => {
-    if (!editing) return;
-    const controller = new AbortController();
-    void apiRequest<Array<{ id: string }>>(apiUrl, `/api/v1/events/${editing.id}/venues`, {
-      signal: controller.signal,
-    }).then((r) => {
-      if (r.ok) setEventVenueIds(r.data.map((v) => v.id));
-      setVenuesUnread(!r.ok && r.kind !== 'aborted');
-    });
-    return () => controller.abort();
-  }, [editing, apiUrl, venuesAttempt]);
-
-  const { confirm, confirmDialog } = useConfirm();
-  const toggleVenue = (id: string) =>
-    setEventVenueIds(
-      (prev) => prev && (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]),
-    );
-
-  // Local preview URL for the staged file. Revoke when it changes so we
-  // don't leak the previous one.
-  const stagedLogoPreview = useMemo(
-    () => (logoPendingFile ? URL.createObjectURL(logoPendingFile) : null),
-    [logoPendingFile],
-  );
-  useEffect(() => {
-    if (!stagedLogoPreview) return;
-    return () => URL.revokeObjectURL(stagedLogoPreview);
-  }, [stagedLogoPreview]);
-
-  function handleEditLogoPick(file: File) {
-    const check = validateLogoFile(file);
-    if (!check.ok) {
-      setError(t(check.errorKey));
-      return;
-    }
-    setError(null);
-    setLogoPendingFile(file);
-    setLogoRemove(false);
-  }
-
-  async function saveEdit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!editing || !form) return;
-    if (form.status === 'completed' && editing.status !== 'completed') {
-      if (!(await confirm(await closeEventQuestion(editing.id, form.name, t)))) return;
-    }
-    setBusyId(editing.id);
-    setError(null);
-    setNotice(null);
-    try {
-      // Two-step save when a logo change is staged: upload first so the
-      // backend has the new asset, then PATCH the rest of the form.
-      // Remove takes a single PATCH with `logoUrl: null`. Picking a new
-      // file always wins over a prior Remove (Remove is cleared on pick).
-      if (logoPendingFile) {
-        const fd = new FormData();
-        fd.append('file', logoPendingFile);
-        const upload = await apiRequest(apiUrl, `/api/v1/events/${editing.id}/logo`, {
-          method: 'POST',
-          body: fd,
-        });
-        if (!upload.ok) {
-          const message = failureMessage(upload, t, t('organizer.events.logoUploadFailed'));
-          if (message) setError(message);
-          return;
-        }
-      }
-      const patchBody: Record<string, unknown> = {
-        name: form.name,
-        startDate: form.startDate,
-        endDate: form.endDate,
-        city: form.city || null,
-        country: form.country || null,
-        status: form.status,
-        publicLandingMd: form.publicLandingMd || null,
-        eventKind: form.eventKind,
-      };
-      if (logoRemove && !logoPendingFile) patchBody['logoUrl'] = null;
-      const r = await apiRequest<OrgEvent>(apiUrl, `/api/v1/events/${editing.id}`, {
-        method: 'PATCH',
-        body: patchBody,
-      });
-      if (!r.ok) {
-        const message = failureMessage(r, t, t('organizer.events.saveError'));
-        if (message) setError(message);
-        return;
-      }
-      // The form sends the status: every page of that Event reads it from the club's list.
-      void refetchEvents();
-      // Reconcile the event's venues (adds links + seeds tournament lices;
-      // safe-removes — venues with matches/sessions are reported as blocked).
-      let blockedNames: string[] = [];
-      if (eventVenueIds) {
-        const venuesRes = await apiRequest<{ blocked?: Array<{ venueId: string }> }>(
-          apiUrl,
-          `/api/v1/events/${editing.id}/venues`,
-          { method: 'PUT', body: { venueIds: eventVenueIds } },
-        );
-        if (!venuesRes.ok) {
-          // The rest is saved: the window stays open on the one part that is not. The list shows it,
-          // or a second Edit would start from the old values and save them back.
-          const saved = r.data;
-          setEvents((list) => list.map((e) => (e.id === saved.id ? { ...e, ...saved } : e)));
-          const reason = failureMessage(venuesRes, t, '');
-          setError([t('organizer.events.venuesNotSaved'), reason].filter(Boolean).join(' '));
-          return;
-        }
-        blockedNames = (venuesRes.data.blocked ?? []).map(
-          (b) => orgVenues.find((v) => v.id === b.venueId)?.name ?? b.venueId,
-        );
-      }
-      closeEdit();
-      setNotice(
-        blockedNames.length > 0
-          ? t('organizer.events.venuesBlocked', { venues: blockedNames.join(', ') })
-          : t('organizer.events.saved'),
-      );
-      load();
-    } finally {
-      setBusyId(null);
-    }
-  }
 
   async function toggleVisibility(event: OrgEvent) {
     // The visibility toggle flips between draft ↔ published only. Events at
@@ -615,7 +371,7 @@ export default function OrgEventsListPage() {
         </Link>
       </div>
 
-      {error && !editing && (
+      {error && (
         <div className="mb-6 rounded-md border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger">
           {error}
         </div>
@@ -837,13 +593,11 @@ export default function OrgEventsListPage() {
                           ev.target.value = '';
                         }}
                       />
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="back"
-                        onClick={() => openEdit(event)}
-                      >
-                        {t('organizer.events.edit')}
+                      {/* The Event's page, at its settings: the name leads to that page too (1882). */}
+                      <Button asChild size="sm" variant="back">
+                        <Link href={`/org/${slug}/events/${event.id}${SETTINGS_HASH}`}>
+                          {t('organizer.events.edit')}
+                        </Link>
                       </Button>
                       <Button
                         type="button"
@@ -902,255 +656,6 @@ export default function OrgEventsListPage() {
         )}
       </section>
 
-      {editing && form && (
-        <Modal
-          open
-          onClose={closeEdit}
-          busy={busyId === editing.id}
-          size="lg"
-          title={t('organizer.events.editTitle')}
-          description={t('organizer.events.slugReadOnly', { slug: editing.slug })}
-          footer={
-            <>
-              <Button type="button" variant="cancel" onClick={closeEdit}>
-                {t('common.cancel')}
-              </Button>
-              <Button
-                type="submit"
-                form="edit-event-form"
-                variant="primary"
-                loading={busyId === editing.id}
-              >
-                {t('organizer.events.save')}
-              </Button>
-            </>
-          }
-        >
-          <form id="edit-event-form" onSubmit={(event) => void saveEdit(event)}>
-            {/* In the window: on the page it stood behind it, unseen. */}
-            {error && <PageAlert outcome={errorOutcome(error)} className="mt-4" />}
-            {/* Logo edit block — staged. Picking a file shows a local
-                preview only; the actual upload runs from saveEdit
-                alongside the field PATCH. Remove flags the slot for
-                clearing on Save without touching anything until then. */}
-            <div className="mt-5 flex items-center gap-4 rounded-lg border border-border bg-background p-3">
-              <div className="h-16 w-16 flex-shrink-0 overflow-hidden rounded-md border border-border bg-surface">
-                {stagedLogoPreview ? (
-                  /* eslint-disable-next-line @next/next/no-img-element */
-                  <img src={stagedLogoPreview} alt="" className="h-full w-full object-cover" />
-                ) : logoRemove || !editing.logoUrl ? (
-                  <div className="flex h-full w-full items-center justify-center text-xs font-semibold uppercase tracking-wider text-muted">
-                    {editing.name.slice(0, 2)}
-                  </div>
-                ) : (
-                  /* eslint-disable-next-line @next/next/no-img-element */
-                  <img src={editing.logoUrl} alt="" className="h-full w-full object-cover" />
-                )}
-              </div>
-              <div className="flex flex-1 flex-wrap items-center gap-2">
-                <input
-                  ref={editLogoInput}
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp"
-                  className="hidden"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (file) handleEditLogoPick(file);
-                    if (editLogoInput.current) editLogoInput.current.value = '';
-                  }}
-                />
-                <button
-                  type="button"
-                  onClick={() => editLogoInput.current?.click()}
-                  disabled={busyId === editing.id}
-                  className="rounded-md border border-border bg-surface px-3 py-1.5 text-xs font-semibold text-foreground-secondary hover:bg-background disabled:opacity-50"
-                >
-                  {logoPendingFile || editing.logoUrl
-                    ? t('organizer.events.logoReplace')
-                    : t('organizer.events.uploadLogo')}
-                </button>
-                {(logoPendingFile || (editing.logoUrl && !logoRemove)) && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setLogoPendingFile(null);
-                      setLogoRemove(true);
-                    }}
-                    disabled={busyId === editing.id}
-                    className="rounded-md px-3 py-1.5 text-xs font-semibold text-danger hover:bg-danger/10 disabled:opacity-50"
-                  >
-                    {t('organizer.events.logoRemove')}
-                  </button>
-                )}
-                {logoPendingFile && (
-                  <span className="text-xs text-muted">{logoPendingFile.name}</span>
-                )}
-                {logoRemove && !logoPendingFile && (
-                  <span className="text-xs italic text-muted">
-                    {t('organizer.events.logoEmpty')}
-                  </span>
-                )}
-              </div>
-            </div>
-
-            <div className="mt-5 grid gap-4 sm:grid-cols-2">
-              <label className="grid gap-1 text-sm font-semibold text-foreground-secondary">
-                {t('organizer.newEvent.eventName')}
-                <input
-                  value={form.name}
-                  onChange={(event) => setForm({ ...form, name: event.target.value })}
-                  className="rounded-md border border-border px-3 py-2 text-sm"
-                />
-              </label>
-              <label className="grid gap-1 text-sm font-semibold text-foreground-secondary">
-                {t('organizer.events.visibility')}
-                <select
-                  value={form.status}
-                  onChange={(event) => setForm({ ...form, status: event.target.value })}
-                  className="rounded-md border border-border px-3 py-2 text-sm"
-                >
-                  {(['draft', 'published', 'running', 'completed', 'archived'] as const).map(
-                    (status) => (
-                      <option key={status} value={status}>
-                        {t(statusLabelKey('event', status))}
-                      </option>
-                    ),
-                  )}
-                </select>
-                <span className="text-xs font-normal text-muted">
-                  {t('organizer.events.statusHelp')}
-                </span>
-              </label>
-              <label className="grid gap-1 text-sm font-semibold text-foreground-secondary sm:col-span-2">
-                {t('organizer.events.eventKind')}
-                <select
-                  value={form.eventKind}
-                  onChange={(event) =>
-                    setForm({ ...form, eventKind: asEventKind(event.target.value) })
-                  }
-                  className="rounded-md border border-border px-3 py-2 text-sm"
-                >
-                  {EVENT_KINDS.map((kind) => (
-                    <option key={kind} value={kind}>
-                      {t(`organizer.events.kinds.${kind}`)}
-                    </option>
-                  ))}
-                </select>
-                <span className="text-xs font-normal text-muted">
-                  {t('organizer.events.eventKindHelp')}
-                </span>
-              </label>
-              <label className="grid gap-1 text-sm font-semibold text-foreground-secondary">
-                {t('organizer.newEvent.startDate')}
-                <input
-                  type="date"
-                  value={form.startDate}
-                  onChange={(event) => setForm({ ...form, startDate: event.target.value })}
-                  className="rounded-md border border-border px-3 py-2 text-sm"
-                />
-              </label>
-              <label className="grid gap-1 text-sm font-semibold text-foreground-secondary">
-                {t('organizer.newEvent.endDate')}
-                <input
-                  type="date"
-                  value={form.endDate}
-                  min={form.startDate}
-                  onChange={(event) => setForm({ ...form, endDate: event.target.value })}
-                  className="rounded-md border border-border px-3 py-2 text-sm"
-                />
-              </label>
-              <label className="grid gap-1 text-sm font-semibold text-foreground-secondary">
-                {t('organizer.newEvent.city')}
-                <input
-                  value={form.city}
-                  onChange={(event) => setForm({ ...form, city: event.target.value })}
-                  placeholder={t('organizer.newEvent.cityPlaceholder')}
-                  className="rounded-md border border-border px-3 py-2 text-sm"
-                />
-              </label>
-              <label className="grid gap-1 text-sm font-semibold text-foreground-secondary">
-                {t('organizer.newEvent.country')}
-                <CountryCombobox
-                  clearLabel={t('common.country.clear')}
-                  noMatchLabel={t('common.country.noMatch')}
-                  value={form.country}
-                  onChange={(code) => setForm({ ...form, country: code })}
-                  locale={locale}
-                  placeholder={t('organizer.newEvent.countryPlaceholder')}
-                />
-              </label>
-              <label className="grid gap-1 text-sm font-semibold text-foreground-secondary sm:col-span-2">
-                {t('organizer.events.publicLanding')}
-                <textarea
-                  rows={4}
-                  value={form.publicLandingMd}
-                  onChange={(event) => setForm({ ...form, publicLandingMd: event.target.value })}
-                  className="rounded-md border border-border px-3 py-2 text-sm"
-                />
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => void generateDescription()}
-                    disabled={draftingDesc}
-                    className="rounded-md border border-border px-3 py-1.5 text-xs font-medium text-foreground-secondary hover:bg-background disabled:opacity-50"
-                  >
-                    {draftingDesc
-                      ? t('organizer.events.aiDrafting')
-                      : t('organizer.events.aiDraft')}
-                  </button>
-                  {draftDescError && <span className="text-xs text-danger">{draftDescError}</span>}
-                </div>
-              </label>
-              {(orgVenues.length > 0 || orgVenuesUnread) && (
-                <div className="grid gap-1 text-sm font-semibold text-foreground-secondary sm:col-span-2">
-                  <span>{t('organizer.events.venuesSection')}</span>
-                  <p className="text-xs font-normal text-muted">
-                    {t('organizer.events.venuesHelp')}
-                  </p>
-                  {venuesUnread || orgVenuesUnread ? (
-                    <ReadFailed
-                      message={t('organizer.events.venuesUnread')}
-                      onRetry={() => {
-                        setVenuesAttempt((n) => n + 1);
-                        if (orgVenuesUnread) load();
-                      }}
-                    />
-                  ) : !eventVenueIds ? (
-                    <p className="text-xs font-normal text-muted">{t('common.loading')}</p>
-                  ) : (
-                    <div className="grid gap-1.5 sm:grid-cols-2">
-                      {orgVenues.map((v) => (
-                        <label
-                          key={v.id}
-                          className="flex items-center gap-2 rounded-md border border-border px-3 py-2 text-sm font-normal"
-                        >
-                          <input
-                            type="checkbox"
-                            checked={eventVenueIds.includes(v.id)}
-                            onChange={() => toggleVenue(v.id)}
-                          />
-                          <span className="min-w-0 flex-1 truncate">{v.name}</span>
-                          {v.hosts_tournament && (
-                            <span className="shrink-0 rounded-full bg-info/10 px-1.5 py-0.5 text-[10px] font-semibold text-info">
-                              {t('organizer.venues.tournamentBadge')}
-                            </span>
-                          )}
-                          {v.hosts_workshop && (
-                            <span className="shrink-0 rounded-full bg-success/10 px-1.5 py-0.5 text-[10px] font-semibold text-success">
-                              {t('organizer.venues.workshopBadge')}
-                            </span>
-                          )}
-                        </label>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-          </form>
-        </Modal>
-      )}
-
       {confirmDelete && (
         <Modal
           open
@@ -1193,7 +698,6 @@ export default function OrgEventsListPage() {
           onClose={() => setDeletionTarget(null)}
         />
       )}
-      {confirmDialog}
     </main>
   );
 }
