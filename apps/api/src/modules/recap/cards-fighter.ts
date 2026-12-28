@@ -260,11 +260,27 @@ function longestRunOf(bouts: readonly HerBout[]): number {
   return longest;
 }
 
+/**
+ * The hits up to the first one whose clock is lower than the one before: a Reset or extra time put it back, so the
+ * later ones are not "after the start". By their sequence: the read is paged by id.
+ */
+function beforeClockWentBack(hits: readonly PricedHit[]): PricedHit[] {
+  const inOrder = [...hits].sort((one, other) => one.row.sequence - other.row.sequence);
+  let last = 0;
+  const back = inOrder.findIndex(({ row }) => {
+    const time = row.clock_time_ms ?? last;
+    if (time < last) return true;
+    last = time;
+    return false;
+  });
+  return back === -1 ? inOrder : inOrder.slice(0, back);
+}
+
 /** Of a bout scored with the clock stopped, each hit holds the same time: nothing is said of it. */
 function fastestIn({ hits }: HerSheet): number[] {
   const times = new Set(hits.flatMap(({ row }) => row.clock_time_ms ?? []));
   if (times.size < 2) return [];
-  return hits.flatMap(({ row, striker, hers }) => {
+  return beforeClockWentBack(hits).flatMap(({ row, striker, hers }) => {
     const time = row.clock_time_ms;
     const counts = striker === 'hers' && hers > 0 && time !== null && time <= FASTEST_AT_MOST_MS;
     return counts ? [time] : [];
@@ -281,7 +297,11 @@ export function bestNumberOf(
   const read = [...(sheets?.values() ?? [])];
   const points = read.flatMap(({ hits }) => hits).reduce((sum, { hers }) => sum + hers, 0);
   if (points <= 0) return undefined;
-  const times = read.flatMap(fastestIn);
+  // The clock starts again at each round and each duel, so such a bout says none.
+  const times = bouts.flatMap(({ id, roundsRun }) => {
+    const sheet = roundsRun ? undefined : sheets?.get(id);
+    return sheet ? fastestIn(sheet) : [];
+  });
   const fastestMs = times.length > 0 ? Math.min(...times) : null;
   return { kind: 'points', points, bouts: bouts.length, fastestMs };
 }

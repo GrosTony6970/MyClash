@@ -193,7 +193,7 @@ describe('the best number', () => {
 
   const timed = (...times: number[]) => times.map((time, n) => hit(n + 1, { clock_time_ms: time }));
   it.each([
-    ['the least one', timed(9_000, 4_000), 4_000],
+    ['her first one', timed(4_000, 9_000), 4_000],
     ['a clock that stood still says nothing', timed(1_000, 1_000), null],
     ['ten seconds are the most', timed(10_000, 20_000), 10_000],
     ['later than ten seconds', timed(10_001, 20_000), null],
@@ -204,6 +204,50 @@ describe('the best number', () => {
     ],
   ])('the fastest hit: %s', (_, hits, fastestMs) => {
     expect(numberOf([pool], hits)).toMatchObject({ kind: 'points', fastestMs });
+  });
+
+  it('the least of her bouts is said', () => {
+    const later = timed(3_000, 9_000).map((row) => ({ ...row, match_id: 'm-e' }));
+    const hits = [...timed(6_000, 9_000), ...later];
+    expect(numberOf([pool, fought('m-e', [2, 5])], hits)).toMatchObject({ fastestMs: 3_000 });
+  });
+
+  it('a best-of says none: its clock starts again at each round', () => {
+    // Round 1: hits at 40 and 80 seconds. Round 2: she hits after 3.
+    const best = fought('m-best', [2, 5], { ...inRounds(1, 2), winner_registration_id: null });
+    const hits = timed(40_000, 80_000, 3_000).map((row) => ({ ...row, match_id: 'm-best' }));
+    expect(numberOf([best], hits)).toMatchObject({ points: 3, fastestMs: null });
+    // Not even of its first round, and another bout still says its own.
+    const early = timed(2_000, 9_000).map((row) => ({ ...row, match_id: 'm-best' }));
+    const own = timed(5_000, 9_000);
+    expect(numberOf([best, pool], [...early, ...own])).toMatchObject({ fastestMs: 5_000 });
+  });
+
+  it.each([
+    ['a Reset: the hits after it are not since the start', timed(30_000, 2_000, 12_000), null],
+    ['a hit before the Reset is still said', timed(8_000, 30_000, 2_000), 8_000],
+    // 90 seconds, then a minute and a half of extra time: the clock is back at zero.
+    ['extra time as long as the limit', timed(20_000, 85_000, 4_000), null],
+  ])('the clock put back: %s', (_, hits, fastestMs) => {
+    expect(numberOf([pool], hits)).toMatchObject({ points: 3, fastestMs });
+    // The read is paged by id, so the rows come in any order.
+    expect(numberOf([pool], [...hits].reverse())).toMatchObject({ points: 3, fastestMs });
+  });
+
+  it('a hit with no time is stepped over: the clock is compared with the last one known', () => {
+    const around = (first: number, last: number) => [
+      hit(1, { clock_time_ms: first, first_striker_color: 'blue' }),
+      hit(2, { clock_time_ms: null }),
+      hit(3, { clock_time_ms: last }),
+    ];
+    expect(numberOf([pool], around(30_000, 2_000))).toMatchObject({ fastestMs: null });
+    expect(numberOf([pool], around(3_000, 5_000))).toMatchObject({ fastestMs: 5_000 });
+  });
+
+  it('two hits at one time are no step back', () => {
+    const others = hit(1, { clock_time_ms: 6_000, first_striker_color: 'blue' });
+    const hits = [others, ...timed(0, 6_000, 7_000).slice(1)];
+    expect(numberOf([pool], hits)).toMatchObject({ fastestMs: 6_000 });
   });
 
   it('a hit that gained her nothing is not the fastest', () => {
