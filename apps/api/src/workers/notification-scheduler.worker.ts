@@ -127,7 +127,9 @@ export type ImmediateNotificationKind =
   | 'spar_call_picked'
   // FightBook (slice 4): a safety flag, to the club's admins or the super admins. Goes like any
   // notice, and passes the main switch: switched off, it still comes by email (ruling 698).
-  | 'spar_flag_raised';
+  | 'spar_flag_raised'
+  // "Your recap is ready", the morning after an Event (`recap-ready.worker.ts`, ruling 1906).
+  | 'recap_ready';
 
 export type FollowNotificationKind =
   'follow_match_starting' | 'follow_referee_starting' | 'follow_workshop_starting';
@@ -164,6 +166,7 @@ export const PREFERENCE_TOGGLE_COLUMNS = [
   'organizer_updates',
   'swiss_round_published',
   'fightbook',
+  'recap_ready',
 ] as const;
 
 export type NotificationPreferenceToggle = (typeof PREFERENCE_TOGGLE_COLUMNS)[number];
@@ -368,14 +371,17 @@ export class NotificationSchedulerService {
    * `told` something else: only the last one said counts. `replace` sends it again on purpose, removing
    * the held job first (ruling 186). One being sent at this instant cannot be removed: it throws.
    * `delayMs`: a little later than now, for a notice that is looked at again as it is sent.
+   * `retryFailed`: a held job that failed gives its place, one that waits or was sent keeps it (ruling 1928).
    */
   async sendImmediate(
     input: ScheduledNotificationJob,
-    { replace = false, delayMs = 0 } = {},
+    { replace = false, delayMs = 0, retryFailed = false } = {},
   ): Promise<void> {
     const jobId = jobIdOf(input);
     const existing = await this.queue.getJob(jobId);
-    if (existing && !replace && existing.data?.told === input.told) return;
+    if (existing && !replace && existing.data?.told === input.told) {
+      if (!retryFailed || !(await existing.isFailed())) return;
+    }
     await existing?.remove();
 
     await this.queue.add(NOTIFICATION_SEND_JOB, input, {

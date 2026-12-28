@@ -19,6 +19,7 @@ import { TournamentCompletionModule } from '../modules/tournament-completion/tou
 import { MailService } from '../modules/mail/mail.service';
 import { NotificationSchedulingModule } from '../modules/notifications/notification-scheduling.module';
 import { PrivacyModule } from '../modules/privacy/privacy.module';
+import { RecapPartsModule } from '../modules/recap/recap-parts.module';
 import { SupabaseModule } from '../modules/supabase/supabase.module';
 import { DATA_RETENTION_QUEUE, DataRetentionWorker } from './data-retention.worker';
 import {
@@ -31,6 +32,7 @@ import { HEMA_RATINGS_QUEUE_NAME } from '../modules/hema-ratings/hema-ratings.se
 import { HemaRatingsSyncWorker } from './hema-ratings-sync.worker';
 import { photoStoreProvider } from '../modules/photos/photo-store.provider';
 import { PHOTO_CLEANUP_QUEUE, PhotoCleanupWorker } from './photo-cleanup.worker';
+import { RECAP_READY_QUEUE, RecapReadyWorker } from './recap-ready.worker';
 import { SPAR_REQUEST_EXPIRY_QUEUE, SparRequestExpiryWorker } from './spar-request-expiry.worker';
 import {
   RUNTIME_HEALTH_MONITOR_QUEUE,
@@ -116,6 +118,11 @@ import { WatcherPing } from './watcher-ping';
       // Hourly: keep a day of failures at most, as photo-cleanup does.
       defaultJobOptions: { removeOnComplete: true, removeOnFail: { age: 86_400, count: 100 } },
     }),
+    BullModule.registerQueue({
+      name: RECAP_READY_QUEUE,
+      // Hourly: as the spar request expiry.
+      defaultJobOptions: { removeOnComplete: true, removeOnFail: { age: 86_400, count: 100 } },
+    }),
     SupabaseModule,
     // Leaf module (imports nothing), so this edge cannot form a cycle.
     PrivacyModule,
@@ -134,6 +141,8 @@ import { WatcherPing } from './watcher-ping';
     LeaguesModule,
     // Ruling 892: the ticker completes the open Tournaments of the Events it completes. A leaf.
     TournamentCompletionModule,
+    // Who has a recap to be told of. A leaf.
+    RecapPartsModule,
     // forwardRef breaks the WorkersModule → AdminModule → MatchesModule
     // → WorkersModule cycle. AdminModule's services (AIDataQualityService,
     // AdminFeatureFlagsService) are constructor-injected into workers, but
@@ -151,6 +160,7 @@ import { WatcherPing } from './watcher-ping';
     DataRetentionWorker,
     PhotoCleanupWorker,
     SparRequestExpiryWorker,
+    RecapReadyWorker,
     photoStoreProvider,
     {
       provide: RuntimeHealthMonitorWorker,

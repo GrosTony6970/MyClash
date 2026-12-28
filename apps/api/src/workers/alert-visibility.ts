@@ -172,6 +172,9 @@ const CHECKS: Record<NotificationKind, Check | null> = {
   spar_call_answered: null,
   spar_call_picked: null,
   spar_starting: null,
+  // Checked when queued: a standard, public Event (`recap-ready.worker.ts`, ruling 1913). Held here, a refused
+  // notice would keep its job id and swallow the next hour's.
+  recap_ready: null,
 };
 
 export async function isPublicAlert(

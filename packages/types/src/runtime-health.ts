@@ -14,6 +14,7 @@ export const RUNTIME_HEALTH_QUEUE_NAMES = [
   'runtime-health-monitor',
   'photo-cleanup',
   'spar-request-expiry',
+  'recap-ready',
 ] as const;
 
 export type RuntimeHealthQueueName = (typeof RUNTIME_HEALTH_QUEUE_NAMES)[number];

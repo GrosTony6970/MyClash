@@ -16,6 +16,7 @@ interface Prefs {
   organizerUpdates: boolean;
   swissRoundPublished: boolean;
   fightbook: boolean;
+  recapReady: boolean;
   enabled: boolean;
 }
 
@@ -224,6 +225,17 @@ export function NotificationPreferences({ apiUrl }: { apiUrl: string }) {
                   onChange={(v) => void patch({ fightbook: v })}
                   disabled={!prefs.enabled}
                   ariaLabel={t('publicApp.meSettings.notif.fightbook')}
+                />
+              }
+            />
+            <SettingRow
+              label={t('publicApp.meSettings.notif.recapReady')}
+              control={
+                <Switch
+                  checked={prefs.recapReady}
+                  onChange={(v) => void patch({ recapReady: v })}
+                  disabled={!prefs.enabled}
+                  ariaLabel={t('publicApp.meSettings.notif.recapReady')}
                 />
               }
             />

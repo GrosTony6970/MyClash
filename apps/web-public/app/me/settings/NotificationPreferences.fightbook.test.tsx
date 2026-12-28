@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '../../../src/i18n/I18nProvider';
 import { NotificationPreferences } from './NotificationPreferences';
 
-/** The three FightBook notices share one switch, as the others do (ARCHITECTURE §11ter.2). */
+/** The FightBook notices share one switch; the recap has its own (ruling 1914, ARCHITECTURE §11ter.2). */
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const PREFS = {
@@ -17,6 +17,7 @@ const PREFS = {
   organizerUpdates: true,
   swissRoundPublished: true,
   fightbook: true,
+  recapReady: true,
   enabled: true,
 };
 
@@ -43,21 +44,25 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('the FightBook notice switch', () => {
-  it('is on the settings page and saves { fightbook: false }', async () => {
+describe('a notice switch', () => {
+  it.each([
+    ['en', 'FightBook', { fightbook: false }],
+    ['en', 'Your recap', { recapReady: false }],
+    ['fr', 'Votre récap', { recapReady: false }],
+  ] as const)('is on the settings page (%s, "%s") and saves %o', async (locale, label, saved) => {
     await act(async () =>
       root.render(
-        <I18nProvider locale="en">
+        <I18nProvider locale={locale}>
           <NotificationPreferences apiUrl="http://api.test" />
         </I18nProvider>,
       ),
     );
     await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
-    const toggle = container.querySelector<HTMLButtonElement>('[aria-label="FightBook"]');
+    const toggle = container.querySelector<HTMLButtonElement>(`[aria-label="${label}"]`);
     expect(toggle?.getAttribute('aria-checked')).toBe('true');
     await act(async () => toggle!.click());
     await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
-    expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({ fightbook: false });
+    expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual(saved);
     expect(toggle?.getAttribute('aria-checked')).toBe('false');
   });
 });

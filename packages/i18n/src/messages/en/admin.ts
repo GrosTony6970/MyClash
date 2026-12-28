@@ -3194,6 +3194,7 @@ export const admin = {
           runtimeHealthMonitor: 'Health monitor',
           photoCleanup: 'Photo clean-up',
           sparRequestExpiry: 'Spar request expiry',
+          recapReady: 'Recap messages',
         },
       },
       timeout: 'Redis did not answer in time',

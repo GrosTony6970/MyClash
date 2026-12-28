@@ -318,6 +318,8 @@ const WANTED: Record<NotificationKind, Wanted | null> = {
   spar_call_picked: sparStillAgreed,
   // FightBook (slice 6): set when the spar became agreed; nothing removes it on a cancel.
   spar_starting: sparStillAgreedAndHeld,
+  // Sent at once, to the people decided as it is queued (`recap-ready.worker.ts`).
+  recap_ready: null,
 };
 
 export async function isStillWanted(

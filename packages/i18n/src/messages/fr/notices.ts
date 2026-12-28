@@ -32,6 +32,10 @@ export const notices = {
     title: 'Résultats publiés',
     body: '{tournament} : les résultats sont publiés.',
   },
+  recapReady: {
+    title: 'Votre récap est prêt',
+    body: '{event} en quelques cartes, à partager.',
+  },
   bracketNotFilled: {
     title: 'Tableau non rempli',
     body: "Le tableau de {tournament} n'a pas pu être rempli. Appuyez sur « Remplir le tableau » pour le terminer.",

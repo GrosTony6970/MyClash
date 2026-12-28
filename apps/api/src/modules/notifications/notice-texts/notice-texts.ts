@@ -143,6 +143,14 @@ export function resultsPublished(tournament: string): NoticeEmailText {
   });
 }
 
+/** To everybody who did something at the Event, the morning after it (ruling 1906). */
+export function recapReady(event: string): NoticeEmailText {
+  return withSubject({
+    title: bilingual('notices.recapReady.title'),
+    body: bilingual('notices.recapReady.body', { event }),
+  });
+}
+
 /** To the Event's organisers: the bracket the last Pool or Swiss bout should have filled is not (ruling 1176). */
 export function bracketNotFilled(tournament: string): NoticeEmailText {
   return withSubject({

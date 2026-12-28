@@ -65,6 +65,7 @@ const KINDS: NotificationKind[] = [
   'spar_call_answered',
   'spar_call_picked',
   'spar_starting',
+  'recap_ready',
 ];
 
 describe('BullMQ job ids', () => {

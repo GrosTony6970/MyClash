@@ -131,6 +131,8 @@ describe('NotificationsService', () => {
       swissRoundPublished: true,
       // FightBook is opt-in already (its own switch, off by default): switching it on is consent.
       fightbook: true,
+      // One message for each Event, and only when there is something to open (ruling 1914).
+      recapReady: true,
       enabled: true,
     });
   });
@@ -179,5 +181,27 @@ describe('NotificationsService', () => {
       },
       { onConflict: 'user_id' },
     );
+  });
+
+  // Ruling 1914. The double ignores a projection, so both selects are asserted.
+  it('saves the recap switch, and reads it back off', async () => {
+    const prefChain = makeChain({ data: { recap_ready: false, enabled: true }, error: null });
+    const service = new NotificationsService(
+      { service: { from: vi.fn().mockReturnValue(prefChain) } } as never,
+      { get: () => 'public-key' } as never,
+    );
+
+    expect((await service.updatePreferences('user-1', { recapReady: false })).recapReady).toBe(
+      false,
+    );
+    expect(prefChain.upsert).toHaveBeenCalledWith(
+      { user_id: 'user-1', recap_ready: false },
+      { onConflict: 'user_id' },
+    );
+    expect((await service.getPreferences('user-1')).recapReady).toBe(false);
+    expect(prefChain.select.mock.calls).toEqual([
+      [expect.stringMatching(/\brecap_ready\b/)],
+      [expect.stringMatching(/\brecap_ready\b/)],
+    ]);
   });
 });

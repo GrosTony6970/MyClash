@@ -129,6 +129,7 @@ const SWITCHED: Array<[string, NotificationKind, NotificationPreferenceToggle]> 
   ['someone in for her open call', 'spar_call_answered', 'fightbook'],
   ['being picked on an open call', 'spar_call_picked', 'fightbook'],
   ['the reminder of a spar', 'spar_starting', 'fightbook'],
+  ['her recap', 'recap_ready', 'recap_ready'],
 ];
 
 /** The notices with no switch of their own: only the main switch stops them. */
@@ -165,7 +166,7 @@ describe('a notice whose own switch Léa turned off', () => {
     await sent(notice('results_published', 'results_published'), tables({ enabled: true }));
     // The double ignores projections: a switch left out of the read would count as "on".
     expect(selectsFor(db.from, 'notification_preferences')).toEqual([
-      'user_id, enabled, schedule_changes, results_published, organizer_updates, swiss_round_published, fightbook',
+      'user_id, enabled, schedule_changes, results_published, organizer_updates, swiss_round_published, fightbook, recap_ready',
     ]);
   });
 });

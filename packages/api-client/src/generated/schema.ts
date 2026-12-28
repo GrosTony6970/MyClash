@@ -14483,6 +14483,7 @@ export interface components {
       organizerUpdates?: boolean;
       swissRoundPublished?: boolean;
       fightbook?: boolean;
+      recapReady?: boolean;
       enabled?: boolean;
     };
     PushAddressDto: {

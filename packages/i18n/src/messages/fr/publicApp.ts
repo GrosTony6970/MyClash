@@ -955,6 +955,7 @@ export const publicApp = {
         'Nouvelles demandes de spar, un oui à votre demande, les spars annulés et les spars marqués comme faits.',
       swissRoundPublishedDescription:
         'Être notifié dès que le tour suivant est tiré : une ronde suisse, avec votre adversaire et votre piste, ou un tour de poules, avec votre poule, votre piste et l’heure.',
+      recapReady: 'Votre récap',
       decrease: 'Réduire le délai',
       increase: 'Augmenter le délai',
       signInRequired: 'Connectez-vous pour gérer vos préférences de notification.',

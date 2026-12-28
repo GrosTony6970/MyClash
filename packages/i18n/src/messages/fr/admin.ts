@@ -3204,6 +3204,7 @@ export const admin = {
           runtimeHealthMonitor: "Surveillance de l'état du système",
           photoCleanup: 'Nettoyage des photos',
           sparRequestExpiry: 'Expiration des demandes de spar',
+          recapReady: 'Messages des récaps',
         },
       },
       timeout: "Redis n'a pas répondu à temps",

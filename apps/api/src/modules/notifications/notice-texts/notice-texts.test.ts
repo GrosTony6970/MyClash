@@ -39,6 +39,17 @@ describe('the notices of the Tournament day', () => {
     });
   });
 
+  it('the recap of an Event', () => {
+    const title = 'Votre récap est prêt / Your recap is ready';
+    expect(texts.recapReady('Open des Deux Rives')).toEqual({
+      title,
+      body:
+        'Open des Deux Rives en quelques cartes, à partager.' +
+        ' / Open des Deux Rives in a few cards, ready to share.',
+      emailSubject: title,
+    });
+  });
+
   // Ruling 1176: to the organisers. The button is named as each language's screen names it.
   it('the bracket that could not fill itself', () => {
     const title = 'Tableau non rempli / Bracket not filled';

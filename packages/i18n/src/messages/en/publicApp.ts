@@ -956,6 +956,7 @@ export const publicApp = {
         'New spar requests, a yes to your request, cancelled spars, and spars marked as done.',
       swissRoundPublishedDescription:
         'Get notified the moment the next round is drawn: a Swiss round, with your opponent and piste, or a pool round, with your pool, piste and time.',
+      recapReady: 'Your recap',
       decrease: 'Decrease lead time',
       increase: 'Increase lead time',
       signInRequired: 'Sign in to manage your notification preferences.',

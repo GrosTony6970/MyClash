@@ -35,6 +35,7 @@ const LABELS: Record<RuntimeHealthQueueName, KnownTranslationKey> = {
   'runtime-health-monitor': 'admin.systemVersions.runtimeHealth.queues.labels.runtimeHealthMonitor',
   'photo-cleanup': 'admin.systemVersions.runtimeHealth.queues.labels.photoCleanup',
   'spar-request-expiry': 'admin.systemVersions.runtimeHealth.queues.labels.sparRequestExpiry',
+  'recap-ready': 'admin.systemVersions.runtimeHealth.queues.labels.recapReady',
 };
 
 /**

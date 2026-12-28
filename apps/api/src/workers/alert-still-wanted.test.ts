@@ -333,6 +333,7 @@ describe('what the check reads', () => {
     ['spar_cancelled'],
     ['spar_marked_done'],
     ['spar_flag_raised'],
+    ['recap_ready'],
   ])('%s is not checked: nothing is read', async (kind) => {
     const { db, answer } = wanted(kind, 'x', 'u-lea');
 

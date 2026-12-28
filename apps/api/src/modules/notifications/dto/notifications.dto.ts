@@ -34,6 +34,8 @@ const updateNotificationPreferencesSchema = z
     /** Next round drawn: a Swiss round's opponent and piste, a pool round's Pool, piste and time. */
     swissRoundPublished: z.boolean().optional(),
     fightbook: z.boolean().optional(),
+    /** "Your recap is ready", the morning after an Event. */
+    recapReady: z.boolean().optional(),
     enabled: z.boolean().optional(),
   })
   .strict();

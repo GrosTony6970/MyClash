@@ -732,7 +732,7 @@
     "apps/web-public/app/me/security/page.tsx:87",
     "apps/web-public/app/me/settings/AccountSection.tsx:16",
     "apps/web-public/app/me/settings/LegalSection.tsx:31",
-    "apps/web-public/app/me/settings/NotificationPreferences.tsx:30",
+    "apps/web-public/app/me/settings/NotificationPreferences.tsx:31",
     "apps/web-public/app/me/settings/PrivacySettings.tsx:20",
     "apps/web-public/app/notifications/NotificationSettingsClient.tsx:130",
     "apps/web-public/app/notifications/NotificationSettingsClient.tsx:62",

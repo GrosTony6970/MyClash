@@ -35,6 +35,10 @@ export const notices = {
     title: 'Results published',
     body: '{tournament} results are now published.',
   },
+  recapReady: {
+    title: 'Your recap is ready',
+    body: '{event} in a few cards, ready to share.',
+  },
   // To the organisers: the bracket did not fill itself after the last Pool or Swiss bout.
   bracketNotFilled: {
     title: 'Bracket not filled',

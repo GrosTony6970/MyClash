@@ -119,6 +119,7 @@ async function answerSettingsReads(page: Page): Promise<void> {
         organizerUpdates: true,
         swissRoundPublished: true,
         fightbook: true,
+        recapReady: true,
         enabled: true,
       },
     }),
