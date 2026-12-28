@@ -214,7 +214,7 @@ describe('the seats', () => {
     expect(await followed('desk')).toBe(true);
   });
 
-  it('a tick taken back by hand is no tick', async () => {
+  it('a tick taken back by hand is no tick: the others need none', async () => {
     const cleared = { ...others('hand'), checked_in_at: null };
     const { partOf } = world((t) => t.workshop_enrollments.rows.push(cleared));
     expect((await partOf(LEA))?.did.followed).toBe(true);

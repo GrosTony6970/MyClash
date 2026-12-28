@@ -41,7 +41,10 @@ type TitleRow = {
   title: string;
   workshop_instructors: { global_person_id: string | null; display_name: string }[];
 };
-type BookingRow = Pick<SeatRow, 'id' | 'user_id' | 'workshop_session_id' | 'checked_in_at'>;
+type BookingRow = Pick<
+  SeatRow,
+  'id' | 'user_id' | 'workshop_session_id' | 'checked_in_at' | 'check_in_source'
+>;
 
 export async function readWorkshopPart(
   db: SupabaseClient,
@@ -131,7 +134,7 @@ async function readBookings(
       (piece) =>
         db
           .from('workshop_enrollments')
-          .select('id, user_id, workshop_session_id, checked_in_at')
+          .select('id, user_id, workshop_session_id, checked_in_at, check_in_source')
           .in('workshop_session_id', piece)
           .eq('status', 'confirmed'),
     ),

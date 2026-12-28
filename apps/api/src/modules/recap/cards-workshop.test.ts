@@ -186,6 +186,32 @@ describe('who was there, when somebody was ticked by hand (ruling 1912)', () => 
     expect(cardOf(wasThere, 'practice')?.others).toBe(others);
   });
 
+  /** The arrival desk ticked them, and an instructor took the tick away. */
+  const unticked = { checked_in_at: null, check_in_source: 'hand' };
+
+  it('one unticked by hand was not there; the others, whom nobody ticked, were', async () => {
+    const answer = await answerOf((tables) => {
+      followed(tables);
+      taught(tables);
+      tables.workshop_enrollments.rows.push(
+        bookedBy('p-hugo', 's-rapier', unticked),
+        bookedBy('p-hugo', 's-buckler', unticked),
+      );
+    });
+    // Tom; Tom and Zoé.
+    expect(cardOf(answer, 'practice')?.others).toBe(1);
+    expect(cardOf(answer, 'taught')?.people).toBe(2);
+  });
+
+  it('she was unticked by hand herself: the Workshop is in no card', async () => {
+    const answer = await answerOf((tables) => {
+      followed(tables, unticked);
+      taught(tables);
+    });
+    expect(kindsOf(answer)).toEqual(['taught']);
+    expect(readyOf(answer).did).toMatchObject({ followed: 0, taught: 1 });
+  });
+
   it('each session by itself; somebody in both counts once', async () => {
     const answer = await answerOf((tables) => {
       taught(tables, [session('s-buckler'), session('s-again')]);

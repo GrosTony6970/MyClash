@@ -148,12 +148,14 @@ const isHeld = (session: SessionRow | null): session is SessionRow =>
 /**
  * Was the holder of this confirmed seat there (ruling 1912)? Once somebody was ticked by hand in the session, a tick
  * is needed. The arrival desk's ticks are left out of `tickedByHand`: they prove nothing about a Workshop of the
- * next day.
+ * next day. A tick taken away by hand says "not there" of that person, and asks no tick of the others.
  */
 export const wasThere = (
-  seat: Pick<SeatRow, 'workshop_session_id' | 'checked_in_at'>,
+  seat: Pick<SeatRow, 'workshop_session_id' | 'checked_in_at' | 'check_in_source'>,
   tickedByHand: ReadonlySet<string>,
-): boolean => !tickedByHand.has(seat.workshop_session_id) || seat.checked_in_at !== null;
+): boolean =>
+  seat.checked_in_at !== null ||
+  (seat.check_in_source !== 'hand' && !tickedByHand.has(seat.workshop_session_id));
 
 export const wasFollowed = (seat: SeatRow, tickedByHand: ReadonlySet<string>): boolean =>
   isHeld(seat.workshop_sessions) && wasThere(seat, tickedByHand);

@@ -142,7 +142,7 @@ describe('the reads', () => {
       'id, title, workshop_instructors(id, global_person_id, display_name)',
     );
     expect(asked('workshop_enrollments')).toContain(
-      'id, user_id, workshop_session_id, checked_in_at',
+      'id, user_id, workshop_session_id, checked_in_at, check_in_source',
     );
   });
 
@@ -190,8 +190,17 @@ describe('a read that fails', () => {
       'the seats: how many were there is not said',
       followed,
       'workshop_enrollments',
-      'id, user_id, workshop_session_id, checked_in_at',
+      'id, user_id, workshop_session_id, checked_in_at, check_in_source',
       ['workshops'],
+    ],
+    [
+      'the ticks of the others’ seats: how many were there is not said',
+      followed,
+      'workshop_enrollments',
+      'id, workshop_session_id',
+      ['workshops'],
+      // The first two are of her own seats: for her part, then for her cards.
+      3,
     ],
     [
       'the instructors who hide: nobody is named by guess',

@@ -180,6 +180,12 @@ describe('a Workshop', () => {
     expect(other.did.followed).toBe(true);
   });
 
+  it('was not followed by one who was unticked by hand, after the arrival desk had ticked her', () => {
+    const unticked = { ...seat(session('s1')), check_in_source: 'hand' };
+    // Nobody else was ticked by hand in the session.
+    expect(part({ seats: [unticked] })).toMatchObject({ did: { followed: false }, over: true });
+  });
+
   it('cancelled holds nothing back, and nobody followed or taught it', () => {
     const cancelled = session('s1', { status: 'cancelled' });
     const none = part({ seats: [seat(cancelled)], taught: [teaches([cancelled])] }, at('09:00'));
