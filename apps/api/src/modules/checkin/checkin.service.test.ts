@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FastifyRequest } from 'fastify';
 import { CheckinService } from './checkin.service';
 import {
@@ -266,17 +266,25 @@ describe('CheckinService.listRoster', () => {
 });
 
 describe('CheckinService.markArrived', () => {
+  // Sunday 09:00 in Paris.
+  const NOW = '2026-08-09T07:00:00.000Z';
+  beforeEach(() => void vi.useFakeTimers({ now: Date.parse(NOW), toFake: ['Date'] }));
+  afterEach(() => void vi.useRealTimers());
+
   /** One arrival row of p1 on file, and the desk of staff-1 that marks p1. */
   function marking(row: Record<string, unknown> | null) {
     const stored = row && { event_id: 'event-1', person_id: 'p1', ...row };
     const supabase = mockSupabase({
       persons: { data: { id: 'p1' }, error: null },
+      events: { data: { timezone: 'Europe/Paris' }, error: null },
       workshop_enrollments: { data: [], error: null },
       event_arrivals: [
         // The insert that ignores a row already there answers no row for it.
         { data: stored ? null : { person_id: 'p1', state: 'present', via: 'search' }, error: null },
         { data: row?.['state'] === 'absent' ? { ...stored, state: 'present' } : null, error: null },
         { data: stored, error: null },
+        // The write over the arrival of an earlier day.
+        { data: { ...stored, state: 'present', marked_at: NOW }, error: null },
       ],
     });
     const service = new CheckinService(
@@ -288,8 +296,20 @@ describe('CheckinService.markArrived', () => {
     return { mark, written: () => writesTo(supabase, 'event_arrivals') };
   }
 
-  it('lets the first check-in stand: a second desk is answered with it', async () => {
-    const first = { state: 'present', via: 'qr', marked_at: '2026-08-08T07:58:00Z' };
+  it('writes over the arrival of the day before: she came back on Sunday (546, 547)', async () => {
+    // 23:30 on Saturday in Paris.
+    const saturday = { state: 'present', via: 'qr', marked_at: '2026-08-08T21:30:00.000Z' };
+    const { mark, written } = marking(saturday);
+    await expect(mark()).resolves.toMatchObject({ state: 'present', marked_at: NOW });
+    const over = written()[2];
+    expect(over).toMatchObject({ op: 'update', row: { marked_at: NOW, reversed_at: null } });
+    // Of two desks that do it at once, the second no longer finds Saturday's time.
+    expect(scopedTo(over, 'marked_at')).toBe(saturday.marked_at);
+  });
+
+  it('lets the first check-in of the day stand: a second desk is answered with it', async () => {
+    // 00:30 on Sunday in Paris, still Saturday in UTC.
+    const first = { state: 'present', via: 'qr', marked_at: '2026-08-08T22:30:00.000Z' };
     const { mark, written } = marking(first);
     await expect(mark()).resolves.toMatchObject(first);
     // The one write that could change the row names the state it replaces.
@@ -297,6 +317,7 @@ describe('CheckinService.markArrived', () => {
     expect(insert).toMatchObject({ op: 'upsert' });
     expect(again).toMatchObject({ op: 'update' });
     expect(scopedTo(again, 'state')).toBe('absent');
+    expect(written()).toHaveLength(2);
   });
 
   it('marks again an arrival that was undone', async () => {

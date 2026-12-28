@@ -137,12 +137,13 @@ export class CheckinService {
   }
 
   /**
-   * The ONE writer for an arrival. The first check-in stands: a second desk that marks the same
-   * person is answered with it, and its time, its method and its desk are not written over.
+   * The ONE writer for an arrival. The first check-in of a DAY stands: a second desk that marks the
+   * same person is answered with it, and its time, its method and its desk are not written over. One
+   * of an earlier day is written over ("Arrived today", 546 and 547).
    *
    * The race is two desks at the same moment. The UNIQUE index of 0174 lets one insert in; the
-   * other reads it. An arrival that was undone is marked again, by a write that names the state it
-   * replaces, so of two desks that do it one wins and the other reads.
+   * other reads it. An arrival that was undone, or of an earlier day, is marked again by a write that
+   * names what it replaces, so of two desks that do it one wins and the other reads.
    */
   private async upsertArrival(
     staff: { id: string; event_id: string },
@@ -156,6 +157,9 @@ export class CheckinService {
       marked_by_staff_account_id: staff.id,
       marked_at: now,
       updated_at: now,
+      // Marked again, it is no undone arrival any more.
+      reversed_at: null,
+      reversed_by_staff_account_id: null,
     };
     const { data: made, error } = await this.supabase.service
       .from('event_arrivals')
@@ -175,18 +179,45 @@ export class CheckinService {
     return data as unknown as ArrivalRow;
   }
 
-  /** A person who has a row already: marked again when it was undone, else read as it stands. */
+  /**
+   * A person who has a row already: marked again when it was undone or when it is of an earlier day on
+   * the Event's clock, else read as it stands. With no clock an arrival counts as today's, as on the
+   * list.
+   */
   private async markAgain(eventId: string, personId: string, arrival: object): Promise<unknown> {
-    const { data: again, error } = await this.supabase.service
+    const again = await this.writeOver(eventId, personId, arrival, ['state', 'absent']);
+    if (again) return again;
+    const stored = await this.arrivalOf(eventId, personId);
+    const today = await this.deskToday(eventId);
+    const day = today && zonedDay(stored.marked_at ?? null, today.zone);
+    if (!day || day >= today.day) return stored;
+    const moved = await this.writeOver(eventId, personId, arrival, [
+      'marked_at',
+      stored.marked_at as string,
+    ]);
+    return moved ?? this.arrivalOf(eventId, personId);
+  }
+
+  /** The arrival written over the row that still holds `expected`, or null: another desk was first. */
+  private async writeOver(
+    eventId: string,
+    personId: string,
+    arrival: object,
+    expected: [column: 'state' | 'marked_at', value: string],
+  ): Promise<ArrivalRow | null> {
+    const { data, error } = await this.supabase.service
       .from('event_arrivals')
       .update(arrival)
       .eq('event_id', eventId)
       .eq('person_id', personId)
-      .eq('state', 'absent')
+      .eq(...expected)
       .select(ARRIVAL_COLUMNS)
       .maybeSingle();
     if (error) throw databaseFailed('the write of event_arrivals', error);
-    if (again) return again;
+    return data as ArrivalRow | null;
+  }
+
+  private async arrivalOf(eventId: string, personId: string): Promise<ArrivalRow> {
     const { data, error: readError } = await this.supabase.service
       .from('event_arrivals')
       .select(ARRIVAL_COLUMNS)
@@ -194,7 +225,7 @@ export class CheckinService {
       .eq('person_id', personId)
       .single();
     if (readError) throw databaseFailed('the read of event_arrivals', readError);
-    return data;
+    return data as ArrivalRow;
   }
 
   /**
