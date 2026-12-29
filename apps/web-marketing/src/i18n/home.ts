@@ -143,7 +143,7 @@ const fr: HomeCopy = {
     },
     {
       title: 'Posez vos questions à Claude',
-      text: "Ajoutez MyClash comme connecteur à votre propre compte Claude et connectez-vous avec votre compte MyClash. Combattants, arbitres et instructeurs demandent leur programme, leurs combats et leurs statistiques ; les organisateurs interrogent classements, programme et arbitres. Un organisateur peut aussi faire préparer le travail : créer un événement ou un tournoi, ajouter des personnes, tirer les poules, affecter les arbitres. Rien ne change avant son oui dans la conversation, les règles d'arbitrage s'appliquent toujours, et vous pouvez déconnecter Claude à tout moment.",
+      text: "Ajoutez MyClash comme connecteur à votre propre compte Claude et connectez-vous avec votre compte MyClash. Combattants, arbitres et instructeurs demandent leur programme, leurs combats et leurs statistiques ; les organisateurs interrogent classements, programme et arbitres. Un organisateur peut aussi faire préparer le travail : créer un événement ou un tournoi, ajouter des personnes, tirer les poules, affecter les arbitres. Rien ne change avant son oui dans la conversation, les règles d'arbitrage s'appliquent toujours, et vous pouvez déconnecter Claude à tout moment.",
     },
     {
       title: 'Vos données restent les vôtres',
