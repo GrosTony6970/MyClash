@@ -22,6 +22,9 @@ interface Props {
   value: PenaltyEntryDraft[];
   disabled?: boolean;
   onChange: (entries: PenaltyEntryDraft[]) => void;
+  /** The names of the groups, by group number. */
+  groupNames: Record<string, string>;
+  onGroupNamesChange: (names: Record<string, string>) => void;
 }
 
 const CARD_ORDER: PenaltyCard[] = ['yellow', 'red', 'black'];
@@ -50,13 +53,16 @@ const CARD_CLASSES: Record<PenaltyCard, { active: string; inactive: string }> = 
  * of card colours — the first item is what gets recorded on the first
  * offense, the second on the second offense, etc.
  *
- * Group labels (the free-text input next to "Group N") are visual-only
- * client state for this pass; the schema has no per-group label column.
+ * The name typed beside "Group N" is saved with the ruleset, and the scoring pad shows it.
  */
-export function PenaltyEntriesEditor({ value, disabled, onChange }: Props) {
+export function PenaltyEntriesEditor({
+  value,
+  disabled,
+  onChange,
+  groupNames,
+  onGroupNamesChange,
+}: Props) {
   const { t } = useI18n();
-  // Visual-only labels, keyed by group number. Not persisted.
-  const [groupLabels, setGroupLabels] = useState<Record<number, string>>({});
   const dragIndex = useRef<number | null>(null);
   const [draggingIndex, setDraggingIndex] = useState<number | null>(null);
 
@@ -183,8 +189,8 @@ export function PenaltyEntriesEditor({ value, disabled, onChange }: Props) {
             groupNumber={groupNumber}
             rows={rows}
             disabled={disabled}
-            label={groupLabels[groupNumber] ?? ''}
-            onLabelChange={(label) => setGroupLabels((prev) => ({ ...prev, [groupNumber]: label }))}
+            label={groupNames[groupNumber] ?? ''}
+            onLabelChange={(label) => onGroupNamesChange({ ...groupNames, [groupNumber]: label })}
             onAddRow={() => addRow(groupNumber)}
             onUpdate={update}
             onRemoveRow={removeRow}
@@ -266,6 +272,7 @@ function GroupSection(props: GroupSectionProps) {
           aria-label={t('admin.penaltyRulesets.groupLabelPlaceholder')}
           type="text"
           value={label}
+          maxLength={60}
           disabled={disabled}
           onChange={(e) => onLabelChange(e.target.value)}
           placeholder={t('admin.penaltyRulesets.groupLabelPlaceholder')}

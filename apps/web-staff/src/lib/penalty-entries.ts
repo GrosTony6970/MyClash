@@ -15,6 +15,15 @@ export function sortedEntries(entries: readonly PenaltyRulesetEntry[]): PenaltyR
   return [...entries].sort(comparePenaltyEntries);
 }
 
+/** What the pad calls an entry's group: the name its ruleset gives it, else "Group N". */
+export function groupLabelOf(
+  names: Readonly<Record<string, string>> | null | undefined,
+  groupNumber: number,
+  groupWord: string,
+): string {
+  return names?.[groupNumber] ?? `${groupWord} ${groupNumber}`;
+}
+
 /** The entries whose ref the Tournament pinned (`display.quickPenalties`). */
 export function quickEntriesOf(
   entries: readonly PenaltyRulesetEntry[],

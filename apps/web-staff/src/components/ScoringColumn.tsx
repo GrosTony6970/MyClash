@@ -33,7 +33,12 @@ import type { MatchScoringData } from '../hooks/useMatchScoringData';
 import type { ExchangeSide, UseScoringSubmitResult } from '../hooks/useScoringSubmit';
 import { cardAsksFirst } from '../lib/card-asks-first';
 import { cardWord } from '../lib/card-word';
-import { quickEntriesOf, searchedEntries, sortedEntries } from '../lib/penalty-entries';
+import {
+  groupLabelOf,
+  quickEntriesOf,
+  searchedEntries,
+  sortedEntries,
+} from '../lib/penalty-entries';
 import { queueCard } from '../offline/card-queue';
 import type { QueuedSide } from '../offline/queued-side';
 import type { SyncEngine } from '../offline/sync';
@@ -572,7 +577,11 @@ export function ScoringColumn({
               <PenaltyEntryRow
                 key={entry.id}
                 entry={entry}
-                groupLabel={t('scoring.penalties.group')}
+                groupLabel={groupLabelOf(
+                  ruleset?.group_names,
+                  entry.group_number,
+                  t('scoring.penalties.group'),
+                )}
                 disabled={penaltyDisabled}
                 card={resolveCard(entry, sideId)}
                 onClick={() => pickPenalty(entry)}
@@ -638,7 +647,7 @@ function PenaltyEntryRow({
         </span>
         <span className="block text-[10px] text-muted truncate">
           <span className="mr-1.5 rounded bg-border px-1 py-0.5 font-semibold text-foreground-secondary">
-            {groupLabel} {entry.group_number}
+            {groupLabel}
           </span>
           {entry.description}
         </span>

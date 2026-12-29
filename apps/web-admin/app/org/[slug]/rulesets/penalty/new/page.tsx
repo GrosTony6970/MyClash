@@ -38,6 +38,7 @@ interface PenaltyRulesetDetail {
   first_black_card_forfeit?: BlackCardForfeitScope | null;
   second_black_card_forfeit?: BlackCardForfeitScope | null;
   forfeit_rules: ForfeitRules;
+  group_names?: Record<string, string> | null;
   penalty_ruleset_entries: Array<{
     group_number: number;
     ref_number: string;
@@ -79,6 +80,7 @@ function cloneInitial(data: PenaltyRulesetDetail): PenaltyRulesetFormValue {
       data.second_black_card_forfeit ?? DEFAULT_PENALTY_RULESET_FORM_VALUES.secondBlackCardForfeit,
     // A copy keeps its source's forfeit rules (ruling 75).
     forfeitRules: data.forfeit_rules,
+    groupNames: data.group_names ?? {},
   };
 }
 

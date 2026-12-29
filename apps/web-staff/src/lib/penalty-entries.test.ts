@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PenaltyRulesetEntry } from '../hooks/usePenalties';
-import { quickEntriesOf, searchedEntries, sortedEntries } from './penalty-entries';
+import { groupLabelOf, quickEntriesOf, searchedEntries, sortedEntries } from './penalty-entries';
 
 /** An entry as the API sends it: `ref_number` is TEXT since migration 0071. */
 const entry = (id: string, group: number, ref: string): PenaltyRulesetEntry => ({
@@ -10,6 +10,15 @@ const entry = (id: string, group: number, ref: string): PenaltyRulesetEntry => (
   short_name: id,
   description: `${id}, in full`,
   sanctions: ['yellow'],
+});
+
+describe('groupLabelOf', () => {
+  it('is the name the ruleset gives the group, else its number', () => {
+    expect(groupLabelOf({ '2': 'Safety' }, 2, 'Group')).toBe('Safety');
+    expect(groupLabelOf({ '2': 'Safety' }, 1, 'Group')).toBe('Group 1');
+    // A list the tablet kept before the names were sent.
+    expect(groupLabelOf(undefined, 2, 'Groupe')).toBe('Groupe 2');
+  });
 });
 
 describe('sortedEntries', () => {

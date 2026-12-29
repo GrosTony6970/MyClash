@@ -28,6 +28,8 @@ export interface PenaltyRulesetFormValue {
   secondBlackCardForfeit: BlackCardForfeitScope;
   /** What a forfeit does (rulings 63-76). A copy keeps its source's (ruling 75). */
   forfeitRules: ForfeitRules;
+  /** The names of the groups, by group number; the pad shows them. */
+  groupNames: Record<string, string>;
 }
 
 export const DEFAULT_PENALTY_RULESET_FORM_VALUES = {
@@ -38,6 +40,7 @@ export const DEFAULT_PENALTY_RULESET_FORM_VALUES = {
   secondBlackCardForfeit: 'tournament' as BlackCardForfeitScope,
   // A brand-new club ruleset's: "disqualify after" is off (ruling 67).
   forfeitRules: CLUB_START_FORFEIT_RULES,
+  groupNames: {} as Record<string, string>,
 } as const;
 
 interface Props {
@@ -88,6 +91,7 @@ export function PenaltyRulesetForm({
     initial.secondBlackCardForfeit,
   );
   const [forfeitRules, setForfeitRules] = useState<ForfeitRules>(initial.forfeitRules);
+  const [groupNames, setGroupNames] = useState(initial.groupNames);
   const [validationError, setValidationError] = useState<string | null>(null);
 
   function handleSubmit(e: React.FormEvent) {
@@ -116,6 +120,12 @@ export function PenaltyRulesetForm({
       firstBlackCardForfeit,
       secondBlackCardForfeit,
       forfeitRules,
+      // A group with no penalty left is gone, its name with it.
+      groupNames: Object.fromEntries(
+        Object.entries(groupNames).filter(([group]) =>
+          entries.some((entry) => String(entry.groupNumber) === group),
+        ),
+      ),
     });
   }
 
@@ -289,7 +299,13 @@ export function PenaltyRulesetForm({
           <HelpTooltip text={rulesetHelp('penaltyCosts', t)} />
         </h3>
         <p className="mb-2 text-xs text-muted">{t('admin.penaltyRulesets.entriesHelp')}</p>
-        <PenaltyEntriesEditor value={entries} disabled={disabled} onChange={setEntries} />
+        <PenaltyEntriesEditor
+          value={entries}
+          disabled={disabled}
+          onChange={setEntries}
+          groupNames={groupNames}
+          onGroupNamesChange={setGroupNames}
+        />
       </div>
 
       <div className="flex gap-2">

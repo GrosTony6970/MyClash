@@ -37,6 +37,7 @@ const ROW = {
   first_black_card_forfeit: 'match',
   second_black_card_forfeit: 'tournament',
   forfeit_rules: MARKER,
+  group_names: {},
   penalty_ruleset_entries: [],
 };
 
@@ -53,7 +54,10 @@ function penalties(more: Record<string, unknown>[] = []) {
       events: { rows: [] },
       platform_roles: { rows: [] },
     },
-    { card_ruleset_held_by_a_bout: () => ({ data: false, error: null }) },
+    {
+      card_ruleset_held_by_a_bout: () => ({ data: false, error: null }),
+      replace_penalty_ruleset_entries: () => ({ data: true, error: null }),
+    },
   );
   return {
     db,

@@ -6,6 +6,7 @@ import {
   editReads,
   MARKER,
   openPenaltyPage,
+  penaltyRow,
   press,
   save,
   typeInto,
@@ -40,6 +41,35 @@ let page: OpenedPenaltyPage;
 afterEach(() => page.unmount());
 
 const savedRules = () => page.saves[0]?.body['forfeitRules'];
+
+describe.each(EDITORS)('the group names of %s', (_editor, editor) => {
+  it('come back as they were saved, and a new one is sent; one of an empty group is not', async () => {
+    const row = {
+      ...penaltyRow(MARKER),
+      group_names: { '1': 'Conduct', '7': 'Gone' },
+      penalty_ruleset_entries: [1, 2].map((n) => ({
+        id: `e${n}`,
+        group_number: n,
+        ref_number: String(n),
+        short_name: `Penalty ${n}`,
+        description: '',
+        sanctions: ['yellow'],
+        sort_order: n,
+      })),
+    };
+    page = await openPenaltyPage(editor, {
+      ...editReads(MARKER),
+      '/api/v1/penalty-rulesets/pr-1': row,
+    });
+    const names = [...document.querySelectorAll<HTMLInputElement>('header input[type="text"]')];
+    expect(names.map((field) => field.value)).toEqual(['Conduct', '']);
+
+    await typeInto(names[1]!, 'Safety');
+    await save();
+
+    expect(page.saves[0]?.body['groupNames']).toEqual({ '1': 'Conduct', '2': 'Safety' });
+  });
+});
 
 describe.each(EDITORS)('the Forfeits section of %s', (_editor, editor) => {
   it('saves the rules it was opened on, untouched', async () => {

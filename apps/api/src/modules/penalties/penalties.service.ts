@@ -104,6 +104,7 @@ import {
   penaltyRowOfVersion,
   type PenaltyVersionEntry,
 } from './penalty-version.util';
+import { assertEntriesSavable, replaceRulesetEntries, storedGroupNames } from './ruleset-entries';
 import { databaseFailed, reportDatabaseFault, sequenceTaken } from '../../common/database-failed';
 
 type Row = Record<string, unknown>;
@@ -386,6 +387,9 @@ export class PenaltiesService {
     if (dto.secondBlackCardForfeit !== undefined)
       insertRow['second_black_card_forfeit'] = dto.secondBlackCardForfeit;
     if (dto.forfeitRules !== undefined) insertRow['forfeit_rules'] = dto.forfeitRules;
+    if (dto.groupNames !== undefined) insertRow['group_names'] = storedGroupNames(dto.groupNames);
+    // Asked before the ruleset is written: refused after it, an empty one kept the code taken.
+    assertEntriesSavable(dto.entries);
 
     const { data, error } = await this.supabase.service
       .from('penalty_rulesets')
@@ -394,7 +398,9 @@ export class PenaltiesService {
       .single();
     if (error) throw databaseFailed('the write of penalty_rulesets', error);
     const ruleset = data as Row;
-    await this.replaceEntries(ruleset['id'] as string, dto.entries);
+    if (dto.entries.length > 0) {
+      await replaceRulesetEntries(this.supabase.service, ruleset['id'] as string, dto.entries);
+    }
     return this.getRuleset(ruleset['id'] as string);
   }
 
@@ -466,6 +472,7 @@ export class PenaltiesService {
       firstBlackCardForfeit: row['first_black_card_forfeit'],
       secondBlackCardForfeit: row['second_black_card_forfeit'],
       forfeitRules: row['forfeit_rules'],
+      groupNames: row['group_names'] ?? {},
       entries,
     });
   }
@@ -510,6 +517,7 @@ export class PenaltiesService {
         firstBlackCardForfeit: def.firstBlackCardForfeit,
         secondBlackCardForfeit: def.secondBlackCardForfeit,
         forfeitRules: def.forfeitRules,
+        groupNames: def.groupNames,
       },
       userId,
     );
@@ -527,8 +535,9 @@ export class PenaltiesService {
    *     not rewrite the rules every running event scores by.
    *   - Custom rows: org-admin of the owning org (or platform staff).
    *
-   * Entries are replaced wholesale when `dto.entries` is provided: delete
-   * existing rows, then bulk-insert the new set. Skip when omitted.
+   * Entries are replaced wholesale when `dto.entries` is provided, in one
+   * transaction (`replaceRulesetEntries`). A list that cannot be saved is
+   * refused before the first write. Skip when omitted.
    */
   async updateRuleset(id: string, dto: UpdatePenaltyRulesetDto, userId?: string) {
     const { data: existing, error: readErr } = await this.supabase.service
@@ -561,9 +570,12 @@ export class PenaltiesService {
       );
     }
 
+    if (dto.entries !== undefined) assertEntriesSavable(dto.entries);
+
     const updates: Record<string, unknown> = { updated_at: new Date().toISOString() };
     if (dto.name !== undefined) updates['name'] = dto.name.trim();
     if (dto.description !== undefined) updates['description'] = dto.description ?? null;
+    if (dto.groupNames !== undefined) updates['group_names'] = storedGroupNames(dto.groupNames);
     if (dto.accumulationScope !== undefined) updates['accumulation_scope'] = dto.accumulationScope;
     if (dto.publicVisibility !== undefined) updates['public_visibility'] = dto.publicVisibility;
     if (dto.yellowCardPoints !== undefined) updates['yellow_card_points'] = dto.yellowCardPoints;
@@ -582,14 +594,7 @@ export class PenaltiesService {
     if (updateErr) throw databaseFailed('the write of penalty_rulesets', updateErr);
 
     if (dto.entries !== undefined) {
-      const { error: delErr } = await this.supabase.service
-        .from('penalty_ruleset_entries')
-        .delete()
-        .eq('ruleset_id', id);
-      if (delErr) throw databaseFailed('the write of penalty_ruleset_entries', delErr);
-      if (dto.entries.length > 0) {
-        await this.replaceEntries(id, dto.entries);
-      }
+      await replaceRulesetEntries(this.supabase.service, id, dto.entries);
     }
 
     return this.getRuleset(id);
@@ -1758,36 +1763,6 @@ export class PenaltiesService {
     return stored;
   }
 
-  private async replaceEntries(
-    rulesetId: string,
-    entries: CreatePenaltyRulesetDto['entries'],
-  ): Promise<void> {
-    // Validate refNumber shape at the API boundary. The DB column is plain
-    // TEXT (migration 0071) so without this guard a caller could push
-    // anything in. Keep the constraint loose enough for real rulebook
-    // codes (R7a, B-12) but tight enough to prevent free-form text.
-    const REF_RE = /^[\w-]{1,20}$/;
-    for (const entry of entries) {
-      const ref = String(entry.refNumber ?? '').trim();
-      if (!REF_RE.test(ref)) {
-        throw new BadRequestException(
-          `Invalid penalty REF "${entry.refNumber}" — must be 1–20 chars, letters/digits/underscore/hyphen only.`,
-        );
-      }
-    }
-    const rows = entries.map((entry, index) => ({
-      ruleset_id: rulesetId,
-      group_number: entry.groupNumber,
-      ref_number: String(entry.refNumber).trim(),
-      short_name: entry.shortName,
-      description: entry.description,
-      sanctions: entry.sanctions,
-      sort_order: index + 1,
-    }));
-    const { error } = await this.supabase.service.from('penalty_ruleset_entries').insert(rows);
-    if (error) throw databaseFailed('the write of penalty_ruleset_entries', error);
-  }
-
   // ── Versioning: publish / snapshot / validate ────────────────────────────
 
   /**
@@ -2030,7 +2005,7 @@ export class PenaltiesService {
 
   /**
    * Restore a prior snapshot onto the parent row — its definition columns plus
-   * a delete+reinsert of its entries. The parent's `version` is left unchanged;
+   * its entries. The parent's `version` is left unchanged;
    * the operator assigns the next version at the next publish (mirrors scoring's
    * rollback). Built-in cannot be rolled back, and a pinned ruleset is frozen —
    * rolling it back would change the definition under a running tournament.
@@ -2054,24 +2029,7 @@ export class PenaltiesService {
       .eq('id', id);
     if (updErr) throw databaseFailed('the write of penalty_rulesets', updErr);
 
-    // Replace entries from the snapshot (delete + reinsert, as updateRuleset does).
-    const { error: delErr } = await this.supabase.service
-      .from('penalty_ruleset_entries')
-      .delete()
-      .eq('ruleset_id', id);
-    if (delErr) throw databaseFailed('the write of penalty_ruleset_entries', delErr);
-    if (snapshot.entries.length > 0) {
-      await this.replaceEntries(
-        id,
-        snapshot.entries.map((entry) => ({
-          groupNumber: entry.groupNumber,
-          refNumber: entry.refNumber,
-          shortName: entry.shortName,
-          description: entry.description,
-          sanctions: entry.sanctions,
-        })),
-      );
-    }
+    await replaceRulesetEntries(this.supabase.service, id, snapshot.entries);
 
     return this.getRuleset(id);
   }
@@ -2125,6 +2083,7 @@ export interface PenaltyRulesetVersionRow {
   first_black_card_forfeit: string;
   second_black_card_forfeit: string;
   forfeit_rules: unknown;
+  group_names: Record<string, string>;
   entries: PenaltyVersionEntry[];
   published_at: string;
   published_by_user_id: string | null;

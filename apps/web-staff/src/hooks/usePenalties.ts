@@ -39,6 +39,8 @@ export interface PenaltyRuleset {
   red_card_points?: number | null;
   black_card_points?: number | null;
   penalty_ruleset_entries?: PenaltyRulesetEntry[];
+  /** The names of its groups, by group number; a group with none is "Group N". */
+  group_names?: Record<string, string> | null;
 }
 
 /** Prior cards the two fighters are accumulating against, from the API. */

@@ -47,6 +47,12 @@ export const scoringRulesetExportDefinitionSchema = z
   .strict();
 export type ScoringRulesetExportDefinition = z.infer<typeof scoringRulesetExportDefinitionSchema>;
 
+/** The names of a ruleset's groups, by group number: `{ "2": "Safety" }`. A blank one is not kept. */
+export const penaltyGroupNamesSchema = z.record(
+  z.string().regex(/^[1-9]\d{0,3}$/),
+  z.string().max(60),
+);
+
 export const penaltyRulesetExportDefinitionSchema = z
   .object({
     name: z.string().min(1).max(200),
@@ -60,6 +66,8 @@ export const penaltyRulesetExportDefinitionSchema = z
     secondBlackCardForfeit: BlackCardEffectSchema.optional(),
     /** A file made before the forfeit rules moved has none: the column's DEFAULT applies. */
     forfeitRules: ForfeitRulesSchema.optional(),
+    /** A file made before the names were kept has none. */
+    groupNames: penaltyGroupNamesSchema.optional(),
     entries: z.array(
       z.object({
         groupNumber: z.number(),
