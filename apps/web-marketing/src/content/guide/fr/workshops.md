@@ -32,9 +32,9 @@ et gérer les personnes qui réservent.
 
 Deux interrupteurs à la fin du formulaire :
 
-- **Garder une liste d'attente quand une séance est complète.** Désactivé, une séance complète affiche
+- **Garder une liste d'attente quand une séance est complète** : désactivé, une séance complète affiche
   « Complet » et ne prend plus d'inscription, même les vôtres.
-- **Cocher les participants quand l'accueil les marque arrivés.** Le pointage à l'accueil coche alors
+- **Cocher les participants quand l'accueil les marque arrivés** : le pointage à l'accueil coche alors
   aussi **Présent** pour les séances du jour.
 
 Les autres champs (arme, niveau, langue, logo, descriptions, prérequis) servent à la page

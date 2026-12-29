@@ -94,7 +94,7 @@ Seule la première ronde demande un choix. Ensuite, MyClash oppose des combattan
   tirage quand moins de 60 % ont une note. Elle démarre à 0, qui ne refuse rien.
 - **Par classement de poule** : après des poules. Tous les combats de poule doivent être finis.
 
-**Appariement dans un groupe** dit ensuite qui rencontre qui, à chaque ronde. Avec 8 combattants :
+**Appariement au sein d'un groupe** dit ensuite qui rencontre qui, à chaque ronde. Avec 8 combattants :
 
 - **Plié** : la moitié haute contre la moitié basse : 1 contre 5, 2 contre 6, 3 contre 7, 4 contre 8.
 - **Adjacent** : les voisins : 1 contre 2, 3 contre 4, 5 contre 6, 7 contre 8. Des combats serrés dès le début.

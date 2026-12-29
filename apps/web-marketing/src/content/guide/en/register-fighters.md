@@ -18,7 +18,7 @@ two steps at once.
    has a profile. If they are not there, fill in **Given name**, **Family name** and, if you can,
    **Email**, **Club** and **HEMA Ratings ID**.
 3. Under **Register in tournaments (optional)**, tick the tournaments they enter.
-4. Tick **Also register as referee** if they referee too.
+4. Tick **Also register as referee for this event** if they referee too.
 5. Click **Save**, or **Save and add another**.
 
 A person with no club, no email and no HEMA Ratings ID cannot be recognised at your next events.

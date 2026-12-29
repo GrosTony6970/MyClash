@@ -88,6 +88,8 @@ I18N_READ='^packages/(ui|types|next-i18n|feature-flags|api-client)/|^packages/ru
 I18N_READ="$I18N_READ|^apps/(web-public|web-staff|web-admin)/"
 I18N_READ="$I18N_READ|^apps/api/src/modules/(notifications/notice-texts|tournament-query|organizer-chat|teams/drawn-name)/"
 need "$I18N_READ" @myclash/i18n
+# packages/i18n/src/guide-labels.test.ts reads the guide's pages: their bold words are app labels.
+need '^apps/web-marketing/src/content/guide/' @myclash/i18n
 # The API's migration readers (migration-schema, the archive and export coverage, the league
 # parity, rpc-function-conformance, …) read packages/db/migrations; the API does not depend on db.
 need '^packages/db/' @myclash/api

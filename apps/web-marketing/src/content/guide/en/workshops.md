@@ -30,9 +30,9 @@ people who book.
 
 Two switches at the end of the form:
 
-- **Keep a waiting list when a session is full.** Off, a full session says "Full" and takes no more
+- **Keep a waiting list when a session is full**: off, a full session says "Full" and takes no more
   bookings, yours included.
-- **Tick people when the front desk marks them arrived.** The welcome desk's check-in then also ticks
+- **Tick people when the front desk marks them arrived**: the welcome desk's check-in then also ticks
   **Present** for that day's sessions.
 
 The other fields (weapon, level, language, logo, descriptions, prerequisites) are for the public

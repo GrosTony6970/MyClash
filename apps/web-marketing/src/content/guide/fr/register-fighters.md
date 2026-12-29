@@ -19,7 +19,7 @@ peuvent faire les deux étapes d'un coup.
    MyClash a déjà un profil. S'il n'y est pas, remplissez **Prénom**, **Nom de famille** et, si
    possible, **E-mail**, **Club** et **Identifiant HEMA Ratings**.
 3. Sous **Inscrire à des tournois (facultatif)**, cochez les tournois auxquels il participe.
-4. Cochez **Inscrire aussi comme arbitre** s'il arbitre aussi.
+4. Cochez **Inscrire aussi comme arbitre pour cet événement** s'il arbitre aussi.
 5. Cliquez sur **Enregistrer**, ou sur **Enregistrer et en ajouter un autre**.
 
 Une personne sans club, sans e-mail et sans identifiant HEMA Ratings ne pourra pas être reconnue

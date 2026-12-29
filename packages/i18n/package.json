@@ -43,7 +43,7 @@
     "build": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\" && tsc --project tsconfig.build.json && node scripts/write-words.mjs",
     "lint": "echo 'lint: no sources yet'",
     "typecheck": "tsc --noEmit",
-    "test": "tsc --project tsconfig.json --outDir dist-test && node dist-test/index.test.js && node dist-test/encoding.test.js && node dist-test/no-literal-string-rule.test.js && node dist-test/t-key-references.test.js && node dist-test/rules-change-readers.test.js"
+    "test": "tsc --project tsconfig.json --outDir dist-test && node dist-test/index.test.js && node dist-test/encoding.test.js && node dist-test/no-literal-string-rule.test.js && node dist-test/t-key-references.test.js && node dist-test/rules-change-readers.test.js && node dist-test/guide-labels.test.js"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
