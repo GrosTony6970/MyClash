@@ -112,10 +112,11 @@ function priorMeetings(
 
 /** Club per registration, for the same-club pairing warning. */
 async function clubsFor(supabase: SupabaseService, phaseId: string): Promise<Map<string, string>> {
-  const { data } = await supabase.service
+  const { data, error } = await supabase.service
     .from('swiss_entrants')
     .select('registration_id, registrations(persons(club_id))')
     .eq('phase_id', phaseId);
+  if (error) throw databaseFailed('the read of swiss_entrants', error);
   const out = new Map<string, string>();
   for (const row of (data ?? []) as unknown as Array<Record<string, unknown>>) {
     const reg = row['registrations'] as { persons?: { club_id?: string | null } } | null;

@@ -31,7 +31,8 @@ Chaque membre de votre organisation peut imprimer le dossier.
 ## Les feuilles
 
 Toutes les feuilles sont en A4, une par page. Chaque en-tête nomme l'événement, le tournoi, le
-règlement et l'heure d'impression, à l'heure de l'événement.
+règlement et l'heure d'impression, à l'heure de l'événement. Avec **Tous les tournois**, chaque lice
+a une seule feuille de piste pour tout l'événement, et chaque ligne nomme le tournoi.
 
 | Feuille                | Cochée au départ | Ce qu'elle contient                                                                                                                                 |
 | ---------------------- | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -42,8 +43,9 @@ règlement et l'heure d'impression, à l'heure de l'événement.
 
 ## Ce qu'il laisse de côté
 
-- **Les combats suisses :** le dossier ne contient que les poules et les tableaux.
-- **Un tournoi sans poules ni tableau :** il n'y a rien à imprimer. Avec **Tous les tournois**, ce
+- **Une feuille pour une ronde suisse :** ses combats sont sur les feuilles de piste et les feuilles
+  de match.
+- **Un tournoi qui n'a pas encore de combat :** il n'y a rien à imprimer. Avec **Tous les tournois**, ce
   tournoi est laissé de côté.
 - **Deux combattants du même nom** dans une poule apparaissent sur une seule ligne de la liste des
   combattants de la poule.

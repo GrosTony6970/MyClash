@@ -1,6 +1,7 @@
 'use client';
 
 import type * as React from 'react';
+import { tabArrows } from './tab-arrows';
 
 export interface SegmentedTab<T extends string = string> {
   value: T;
@@ -45,6 +46,7 @@ export function SegmentedTabs<T extends string = string>({
             key={tab.value}
             type="button"
             role="tab"
+            onKeyDown={tabArrows}
             aria-selected={active}
             onClick={() => onChange(tab.value)}
             className={[

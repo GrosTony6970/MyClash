@@ -2,11 +2,12 @@
 
 import { EventCrumb, OrgCrumb } from '@/components/Crumbs';
 import { useParams } from 'next/navigation';
-import { Fragment, useCallback, useEffect, useState } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { useI18n } from '@myclash/next-i18n/client';
 import { useEventStatus } from '../_hooks/useEventStatus';
 import { apiRequest, failureMessage } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
+import { ReadFailed } from '@/components/ReadFailed';
 
 interface EventClub {
   id: string;
@@ -82,6 +83,9 @@ function EventClubsSection({
   const [clubs, setClubs] = useState<EventClub[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  // The search the rows on screen answer: a failed one never leaves the rows of the last one.
+  const shownFor = useRef('');
   // Set of club ids whose fighter list is unfolded inline below their
   // row. Multiple clubs may stay open at once so the operator can
   // compare rosters without re-clicking.
@@ -112,11 +116,16 @@ function EventClubsSection({
         // the status code pasted into a sentence for the operator to read. The
         // seam's reason stands on its own.
         const message = failureMessage(r, t, t('organizer.eventHub.clubs.loadError'));
-        if (message) setError(message);
+        if (message) {
+          setLoadError(message);
+          setClubs((rows) => (shownFor.current === String(params) ? rows : []));
+        }
         setLoading(false);
         return;
       }
       setClubs(r.data);
+      shownFor.current = String(params);
+      setLoadError(null);
       setError(null);
       setLoading(false);
     },
@@ -229,6 +238,12 @@ function EventClubsSection({
         </div>
       )}
 
+      {loadError && !loading && (
+        <div className="mx-5 mt-4">
+          <ReadFailed message={loadError} onRetry={() => void loadClubs(scope, query)} />
+        </div>
+      )}
+
       <div className="overflow-x-auto px-5 py-4">
         <table className="w-full text-left text-sm">
           <thead className="text-xs uppercase tracking-[0.14em] text-muted">
@@ -241,7 +256,7 @@ function EventClubsSection({
             </tr>
           </thead>
           <tbody>
-            {clubs.length === 0 && (
+            {clubs.length === 0 && (loading || !loadError) && (
               <tr>
                 <td colSpan={5} className="py-8 text-center text-muted">
                   {loading ? t('common.loading') : t('organizer.eventHub.clubs.empty')}

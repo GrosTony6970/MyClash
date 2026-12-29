@@ -19,19 +19,19 @@
 export { byCodepoint } from './by-codepoint';
 
 export { applyRanking } from './standings';
-export type { DecidingTiebreak, StandingsRow } from './standings';
+export type { StandingsRow } from './standings';
 
 // One order over the pool rounds, by the Tournament's ranking card (S2 part 2).
-export { rankAcrossRounds, rankWithinPools, sharedRanks } from './pool-rounds-ranking';
+export { rankAcrossRounds, rankWithinPools } from './pool-rounds-ranking';
 export type { AcrossRow, PoolPlaceOf, RoundTable } from './pool-rounds-ranking';
 // Who goes on after a round, and the bracket's "By Pool place" last seats (decision 49).
 export { PickDoesNotFit, whoGoesOn } from './who-goes-on';
-export type { GoOn, GoOnInput, GoOnOrderRow, PoolPlaceRow, RoundTie } from './who-goes-on';
+export type { RoundTie } from './who-goes-on';
 export { stepField } from './step-field';
-export type { StepField, StepInput, StepPart } from './step-field';
+export type { StepField } from './step-field';
 
 export { buildSwissRankingChain, headToHeadWithin, opponentTiebreaks } from './swiss-tiebreaks';
-export type { OpponentTiebreaks, SwissOutcome, SwissResultRecord } from './swiss-tiebreaks';
+export type { SwissOutcome, SwissResultRecord } from './swiss-tiebreaks';
 
 export {
   buildCrossPoolSnakeRanking,
@@ -42,16 +42,7 @@ export {
   seedLayoutOf,
   seedingSourceKind,
 } from './bracket-r1-seeding';
-export type {
-  BracketR1Slot,
-  DrawHalf,
-  Placement,
-  PoolRanking,
-  RankedEntrant,
-  SeedLayout,
-  SeedLayoutSlot,
-  SlotSeedUpdate,
-} from './bracket-r1-seeding';
+export type { PoolRanking, RankedEntrant, SeedLayout } from './bracket-r1-seeding';
 
 export { rankByRating, rankBySeed, rankRandom } from './r1-ranking';
 export type { SeedableEntrant } from './r1-ranking';
@@ -60,30 +51,19 @@ export type { SeedableEntrant } from './r1-ranking';
 // A league table is stale by DEFAULT — recompute is never triggered by a match
 // completing — which is the inverse of what a reader assumes, and why the
 // freshness rules are a module rather than a flag.
-export { attachDecidingTiebreaks, decidingTiebreakBetween } from './league-standings-rows';
+export { attachDecidingTiebreaks } from './league-standings-rows';
 export type { LeagueDecidingTiebreak } from './league-standings-rows';
 
 export { aggregateClubStandings } from './league-club-standings';
-export type {
-  ClubStandingMember,
-  ClubStandingRow,
-  UnaffiliatedBucket,
-} from './league-club-standings';
+export type { ClubStandingRow, UnaffiliatedBucket } from './league-club-standings';
 
 export { computeLeagueFreshness } from './league-freshness';
-export type {
-  LeagueFreshnessInput,
-  LeagueFreshnessReport,
-  LeagueFreshnessState,
-  LinkedTournamentChange,
-} from './league-freshness';
+export type { LeagueFreshnessReport, LinkedTournamentChange } from './league-freshness';
 
 export { DEFAULT_LEAGUE_SCORING_CONFIG, normalizeScoringConfig } from './league-types';
 export type {
-  LeagueRankingDimensions,
   LeagueRankingRow,
   LeagueScoringConfig,
-  LeagueScoringSystem,
   LeagueTieBreaker,
   LeagueTournamentContribution,
   TournamentContributionInput,
@@ -91,9 +71,9 @@ export type {
 
 export {
   FALLBACK_FFAMHE_2026,
-  compareRankings,
   computeRankingsFromContributions,
   groupKey,
+  leagueSettingsKey,
   medalFor,
   pointsForRank,
 } from './league-scoring';
@@ -101,7 +81,6 @@ export {
 // A fighter's own record across every event they have entered.
 export { buildFighterCareer } from './fighter-career';
 export type {
-  BuildFighterCareerInput,
   CareerExchangeInput,
   CareerLeagueRankingInput,
   CareerMatchInput,
@@ -111,7 +90,6 @@ export type {
   FighterCareerStats,
   FighterEventStat,
   FighterPenalty,
-  FighterProtest,
   FighterScope,
   TournamentPlacement,
 } from './fighter-career';

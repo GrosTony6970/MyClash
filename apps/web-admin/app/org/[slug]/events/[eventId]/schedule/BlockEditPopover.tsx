@@ -43,9 +43,13 @@ interface Props {
    */
   defaultColorHex: string;
   busy?: boolean;
-  error?: string | null;
+  /** Why the last save was refused: said here when it was this window's. */
+  error: string | null;
+  /** A bar that exists: a new start moves what comes after it. */
+  movesTheRest?: boolean;
   onCancel: () => void;
-  onSave: (draft: BlockEditDraft) => void;
+  /** Answers whether it was saved. Refused, the window stays, with what was typed (UX U35). */
+  onSave: (draft: BlockEditDraft) => Promise<boolean>;
 }
 
 export function BlockEditPopover({
@@ -57,10 +61,20 @@ export function BlockEditPopover({
   defaultColorHex,
   busy,
   error,
+  movesTheRest = false,
   onCancel,
   onSave,
 }: Props) {
   const { t } = useI18n();
+  const [saving, setSaving] = useState(false);
+  const [refused, setRefused] = useState(false);
+  const waiting = busy || saving;
+  async function save(draft: BlockEditDraft) {
+    setSaving(true);
+    const saved = await onSave(draft);
+    setSaving(false);
+    setRefused(!saved);
+  }
   const [label, setLabel] = useState(initial.label);
   const [startHHMM, setStartHHMM] = useState(initial.startHHMM);
   const [endHHMM, setEndHHMM] = useState(initial.endHHMM);
@@ -88,7 +102,7 @@ export function BlockEditPopover({
     <Modal
       open={open}
       onClose={onCancel}
-      busy={busy}
+      busy={waiting}
       size="sm"
       title={title}
       footer={
@@ -102,9 +116,9 @@ export function BlockEditPopover({
           </button>
           <button
             type="button"
-            disabled={busy || boutLengthInvalid || windowInvalid}
+            disabled={waiting || boutLengthInvalid || windowInvalid}
             onClick={() =>
-              onSave({
+              void save({
                 label,
                 startHHMM: times.startHHMM,
                 endHHMM: times.endHHMM,
@@ -197,6 +211,11 @@ export function BlockEditPopover({
               : t('organizer.schedulePage.editPopover.timesUnreadable')}
           </p>
         ) : null}
+        {movesTheRest ? (
+          <p className="text-[11px] text-muted">
+            {t('organizer.schedulePage.editPopover.movesTheRest')}
+          </p>
+        ) : null}
         {mode === 'block' ? (
           <p
             id={boutLengthHintId}
@@ -256,7 +275,11 @@ export function BlockEditPopover({
           </fieldset>
         ) : null}
 
-        {error ? <p className="text-xs text-danger">{error}</p> : null}
+        {refused && error ? (
+          <p role="alert" className="text-xs text-danger">
+            {error}
+          </p>
+        ) : null}
       </div>
     </Modal>
   );

@@ -53,6 +53,8 @@ async function openBout(page: Page, first: Answer) {
     }
     if (path.endsWith('/clock')) return route.fulfill({ json: CLOCK });
     if (path.endsWith('/api/v1/me')) return route.fulfill({ json: { type: 'anonymous' } });
+    // A live PIN session: the pad asks it before a 404 reads as "gone" (ruling 1051).
+    if (path.endsWith('/staff-auth/me')) return route.fulfill({ json: { type: 'staff' } });
     return route.fulfill({ status: 404, json: {} });
   });
   await page.goto(`${PAD}/matches/${BOUT}`);
@@ -63,11 +65,11 @@ const notLoaded = (page: Page) => page.getByTestId('bout-not-loaded');
 const gone = (page: Page) => page.getByText(/match unavailable/i);
 const clock = (page: Page) => page.getByTestId('clock-primary-button');
 
-test('opened with no network, the bout says "no connection", not "deleted"', async ({ page }) => {
+test('opened with no network, the bout says "not loaded yet", not "deleted"', async ({ page }) => {
   await openBout(page, 'offline');
 
-  await expect(notLoaded(page)).toContainText(/no connection/i);
   await expect(notLoaded(page)).toContainText(/not loaded yet/i);
+  await expect(notLoaded(page)).toContainText(/opens by itself/i);
   await expect(gone(page)).toHaveCount(0);
 });
 

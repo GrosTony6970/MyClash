@@ -16,7 +16,7 @@ type Pending =
   | null;
 
 /** One tab: search, table, row actions, pagination. */
-export function AccountsPanel({ tab }: { tab: UsersTab }) {
+export function AccountsPanel({ tab, refreshKey }: { tab: UsersTab; refreshKey: number }) {
   const apiUrl = getPublicApiUrl();
   const { t } = useI18n();
   const toast = useToast();
@@ -32,6 +32,7 @@ export function AccountsPanel({ tab }: { tab: UsersTab }) {
     page,
     perPage,
     search,
+    refreshKey,
   );
 
   function changeSearch(next: string) {
@@ -135,7 +136,7 @@ export function AccountsPanel({ tab }: { tab: UsersTab }) {
       {loading ? (
         <p className="text-sm text-muted">{t('admin.users.loading')}</p>
       ) : users.length === 0 ? (
-        <p className="text-sm text-muted">{t('admin.users.empty')}</p>
+        !error && <p className="text-sm text-muted">{t('admin.users.empty')}</p>
       ) : (
         <AccountsTable
           tab={tab}

@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { chooseAutoPlacement, distributeGroups } from './auto-place';
+import { batchStart, chooseAutoPlacement, distributeGroups, slotsOfBouts } from './auto-place';
+
+it('counts a Pool by the time its bouts take, not by their number', () => {
+  const bouts = [
+    { id: 'a', durationMinutes: 15 },
+    { id: 'b', durationMinutes: 10 },
+    { id: 'c', durationMinutes: 60 },
+  ];
+  expect(slotsOfBouts(['a', 'b'], bouts)).toBe(5);
+  expect(slotsOfBouts([], bouts)).toBe(0);
+});
 
 describe('chooseAutoPlacement', () => {
   it('returns null when there are no lices', () => {
@@ -88,5 +98,22 @@ describe('distributeGroups', () => {
       dayStartSlot: 12,
     });
     expect(out.map((p) => p.key)).toEqual(['first', 'second']);
+  });
+});
+
+describe('batchStart', () => {
+  const bar = (startTime: string, endTime: string) => ({ startTime, endTime });
+
+  it('is the hour the day opens', () => {
+    expect(['07:00', '18:00'].map((start) => batchStart({ start }, []))).toEqual([
+      '07:00',
+      '18:00',
+    ]);
+  });
+
+  it('is after the bars that follow each other from there, and not after a later one', () => {
+    const morning = [bar('08:45', '09:00'), bar('08:00', '08:45'), bar('12:00', '13:00')];
+    expect(batchStart({ start: '08:00' }, morning)).toBe('09:00');
+    expect(batchStart({ start: '08:00' }, [bar('09:00', '10:00')])).toBe('08:00');
   });
 });

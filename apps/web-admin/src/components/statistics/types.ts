@@ -31,6 +31,8 @@ export interface TournamentSummary {
   completedMatchCount: number;
   completionPercent: number;
   exchangeCount: number;
+  cleanCount: number;
+  afterblowCount: number;
   doublesCount: number;
   doublesPercent: number;
   clubCount: number;

@@ -13,7 +13,7 @@ to you.
 | What                                                                                               | When                                                                                          |
 | -------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
 | Draw the pools, keeping clubs apart and spreading the strongest                                    | When you click **Generate pools**                                                             |
-| Propose time blocks for each phase, then place every bout on a piste and a time                    | When you click **Generate schedule**, then **Generate Grid**                                  |
+| Propose time blocks for each phase, then place every bout on a piste and a time                    | When you click **Plan the day**, then **Place the bouts**                                     |
 | Propose a referee for every role                                                                   | When you click **Preview auto assign**; nothing changes until you click **Apply auto assign** |
 | End a bout when a hit reaches the point cap (in pools and Swiss rounds, also at the doubles limit) | When that hit reaches MyClash (without network, the scorekeeper ends it)                      |
 | End a bout when a hit reaches the point cap (in pools and Swiss rounds, also at the doubles limit) | When that hit reaches MyClash (without network, the scorekeeper ends it)                      |
@@ -23,7 +23,7 @@ to you.
 | Pair the next Swiss round                                                                          | When the last bout of the round ends                                                          |
 | Keep every standing up to date                                                                     | All the time: standings are calculated each time they are shown                               |
 | Lock a finished pool or bracket against changes                                                    | 15 minutes after its last bout (on by default; see the tournament's **Auto-lock** tab)        |
-| Set a published event to running, then completed                                                   | At midnight on its first day, then at 6:00 the morning after its last day                     |
+| Set a published event to running, then completed                                                   | At midnight on its first day, then at 6:00 two mornings after its last day                    |
 | Complete a tournament, and tell its fighters the results are out                                   | When its bracket has a champion; any tournament still open, when its event completes          |
 | Remind fighters, referees and followers before their bout, duty or workshop                        | Before it starts                                                                              |
 | Tell fighters their Swiss pairing                                                                  | When a round is paired                                                                        |

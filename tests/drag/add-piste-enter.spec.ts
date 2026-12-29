@@ -8,8 +8,8 @@ import { openDetailedGrid } from './schedule-grid.harness';
  */
 test('Enter in the new piste field adds the piste', async ({ page }) => {
   const api = await openDetailedGrid(page);
-  await page.getByRole('button', { name: '+ Add lice', exact: true }).click();
-  const field = page.getByPlaceholder('Lice 4');
+  await page.getByRole('button', { name: '+ Add piste', exact: true }).click();
+  const field = page.getByPlaceholder('Piste 4');
   await field.fill('Lice 9');
   await field.press('Enter');
 

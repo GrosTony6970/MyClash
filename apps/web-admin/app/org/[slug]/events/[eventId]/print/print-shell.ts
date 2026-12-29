@@ -68,7 +68,7 @@ export function sheetHead(
     `<div class="sheet-head"><div><h1>${escapeHtml(title)}</h1>` +
     (subtitle ? `<div style="font-size:11px;color:#555">${escapeHtml(subtitle)}</div>` : '') +
     `</div><div class="meta">${escapeHtml(meta.eventName)}<br>` +
-    `${escapeHtml(meta.tournamentName)} · ${escapeHtml(meta.rulesetLabel)}<br>` +
+    `${[meta.tournamentName, meta.rulesetLabel].filter(Boolean).map(escapeHtml).join(' · ')}<br>` +
     `${escapeHtml(labels.generatedAt)} ${escapeHtml(meta.generatedAt)}</div></div>`
   );
 }

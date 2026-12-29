@@ -4,9 +4,10 @@ import { useParams, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useI18n } from '@myclash/next-i18n/client';
 import { useConfirm } from '@myclash/ui';
-import { apiRequest, failureMessage } from '@myclash/api-client';
+import { apiRequest, failureMessage, type ApiResult } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { BackLink } from '@/components/BackLink';
+import { ReadFailed } from '@/components/ReadFailed';
 import { PageAlert, errorOutcome, successOutcome, type Outcome } from '@/components/PageAlert';
 import { useEventStatus } from '../_hooks/useEventStatus';
 import { broadcastQuestion, narrowedToTournament } from './broadcast-question';
@@ -64,9 +65,13 @@ export default function EventNotificationsPage() {
   const [title, setTitle] = useState(searchParams.get('title') ?? '');
   const [body, setBody] = useState(searchParams.get('body') ?? '');
   const [tournamentId] = useState(searchParams.get('tournamentId'));
-  const [people, setPeople] = useState<Recipient[]>([]);
+  // Null until read, both lists.
+  const [people, setPeople] = useState<Recipient[] | null>(null);
+  const [peopleError, setPeopleError] = useState<string | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [history, setHistory] = useState<BroadcastHistory[]>([]);
+  const [history, setHistory] = useState<BroadcastHistory[] | null>(null);
+  const [historyError, setHistoryError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState(false);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
 
@@ -82,17 +87,14 @@ export default function EventNotificationsPage() {
     ]).then(([peopleResponse, historyResponse]) => {
       if (peopleResponse.ok) setPeople(peopleResponse.data);
       if (historyResponse.ok) setHistory(historyResponse.data);
-      // Both lists were tolerant and stay tolerant, but a refusal only ever
-      // reached the catch on a dropped connection — so a 403 on the recipient
-      // list left an empty picker with nothing to explain it.
-      const failed = [peopleResponse, historyResponse].find((r) => !r.ok);
-      if (failed && !failed.ok) {
-        const message = failureMessage(failed, t, t('organizer.broadcast.loadError'));
-        if (message) setOutcome(errorOutcome(message));
-      }
+      const lost = (r: ApiResult<unknown>) =>
+        r.ok ? null : failureMessage(r, t, t('organizer.broadcast.loadError'));
+      setPeopleError(lost(peopleResponse));
+      setHistoryError(lost(historyResponse));
     });
     return () => controller.abort();
-  }, [apiUrl, eventId, t]);
+  }, [apiUrl, eventId, t, attempt]);
+  const readAgain = () => setAttempt((n) => n + 1);
 
   // Above the server's limit the page says so in the picker, and sends nothing (O5). With
   // nobody picked it sends nothing either: the server refuses an empty list, and the
@@ -152,6 +154,11 @@ export default function EventNotificationsPage() {
         `/api/v1/events/${eventId}/notifications/broadcasts`,
       );
       if (historyResponse.ok) setHistory(historyResponse.data);
+      setHistoryError(
+        historyResponse.ok
+          ? null
+          : failureMessage(historyResponse, t, t('organizer.broadcast.loadError')),
+      );
     } finally {
       setBusy(false);
     }
@@ -218,9 +225,16 @@ export default function EventNotificationsPage() {
             </div>
           </div>
 
-          {targetType === 'specific_persons' && (
-            <RecipientPicker people={people} picked={selected} onPick={setSelected} />
-          )}
+          {targetType === 'specific_persons' &&
+            (people ? (
+              <RecipientPicker people={people} picked={selected} onPick={setSelected} />
+            ) : peopleError ? (
+              <div className="mb-5">
+                <ReadFailed message={peopleError} onRetry={readAgain} />
+              </div>
+            ) : (
+              <p className="mb-5 text-sm text-muted">{t('common.loading')}</p>
+            ))}
 
           <div className="mb-5">
             <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">
@@ -301,7 +315,10 @@ export default function EventNotificationsPage() {
         <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted">
           {t('organizer.broadcast.history')}
         </h2>
-        {history.length === 0 ? (
+        {historyError && <ReadFailed message={historyError} onRetry={readAgain} />}
+        {!history ? (
+          !historyError && <p className="text-sm text-muted">{t('common.loading')}</p>
+        ) : history.length === 0 ? (
           <p className="rounded-xl border border-dashed border-border p-6 text-sm text-muted">
             {t('organizer.broadcast.emptyHistory')}
           </p>

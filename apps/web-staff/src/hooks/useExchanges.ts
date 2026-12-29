@@ -17,7 +17,8 @@ interface UseExchangesResult {
   /** Non-voided exchanges only — what the operator typically wants. */
   active: ExchangeRow[];
   loading: boolean;
-  error: string | null;
+  /** The server refused the list, and none is on screen: "no exchange" would be a guess. */
+  unread: boolean;
   refresh: () => void;
   /** When the server's list on screen was asked for (`ShownList.askedAt`); null: none yet. */
   askedAt: number | null;
@@ -40,21 +41,19 @@ export function useExchanges(
 ): UseExchangesResult {
   const [list, setList] = useState<ShownList<ExchangeRow> | null>(null);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [refused, setRefused] = useState(false);
 
   const refresh = useCallback(() => {
     if (!matchId) return;
     const controller = new AbortController();
     setLoading(true);
-    setError(null);
     // With no network the read gives the rows the tablet kept (`bout-list-read.ts`).
     const askedAt = performance.now();
     void readBoutList<ExchangeRow>(apiUrl, matchId, 'exchanges', controller.signal).then((read) => {
       setLoading(false);
       if (controller.signal.aborted) return;
       setList((now) => listAfterRead(now, matchId, read, askedAt));
-      // The status alone: no screen shows this, and a sentence would need a key.
-      if (read.kind === 'failed') setError(String(read.status));
+      setRefused(read.kind === 'failed');
     });
     return () => controller.abort();
   }, [apiUrl, matchId]);
@@ -68,5 +67,7 @@ export function useExchanges(
   const exchanges = list?.rows ?? NO_ROWS;
   const active = exchanges.filter((row) => !row.voided);
 
-  return { exchanges, active, loading, error, refresh, askedAt: list?.askedAt ?? null };
+  const unread = refused && list?.matchId !== matchId;
+
+  return { exchanges, active, loading, unread, refresh, askedAt: list?.askedAt ?? null };
 }

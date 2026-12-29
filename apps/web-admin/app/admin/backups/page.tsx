@@ -6,6 +6,7 @@ import { Modal } from '@myclash/ui';
 import { useI18n } from '@myclash/next-i18n/client';
 import { apiRequest, failureMessage } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
+import { ReadFailed } from '@/components/ReadFailed';
 import { formatBytes } from '@/lib/format-bytes';
 import {
   backupRefusal,
@@ -401,7 +402,15 @@ export default function AdminBackupsPage() {
         </button>
       </div>
 
-      {error && <Alert tone="error">{error}</Alert>}
+      {/* Until the schedule is read there is no form: its defaults, saved, replaced the real ones. */}
+      {error &&
+        (schedule || loading ? (
+          <Alert tone="error">{error}</Alert>
+        ) : (
+          <div className="mb-6">
+            <ReadFailed message={error} onRetry={() => void load()} />
+          </div>
+        ))}
       {notice && <Alert tone="success">{notice}</Alert>}
       {finishedOp?.status === 'failed' && (
         <Alert tone="error">
@@ -418,24 +427,28 @@ export default function AdminBackupsPage() {
         <Alert tone="success">{t('admin.backups.restoreComplete')}</Alert>
       )}
 
-      <section className="mb-6 grid gap-4 md:grid-cols-4">
-        <StatusCard label={t('admin.backups.lastBackup')} value={statusLabel(status, t)} />
-        <StatusCard label={t('admin.backups.schedule')} value={scheduleLabel(schedule, t)} />
-        <StatusCard
-          label={t('admin.backups.cloud')}
-          value={
-            status?.cloudConfigured
-              ? t('admin.backups.configured')
-              : t('admin.backups.notConfigured')
-          }
-        />
-        <StatusCard
-          label={t('admin.backups.operation')}
-          value={
-            operation ? t(`admin.backups.operationStatuses.${operation.status}`) : t('common.none')
-          }
-        />
-      </section>
+      {schedule && (
+        <section className="mb-6 grid gap-4 md:grid-cols-4">
+          <StatusCard label={t('admin.backups.lastBackup')} value={statusLabel(status, t)} />
+          <StatusCard label={t('admin.backups.schedule')} value={scheduleLabel(schedule, t)} />
+          <StatusCard
+            label={t('admin.backups.cloud')}
+            value={
+              status?.cloudConfigured
+                ? t('admin.backups.configured')
+                : t('admin.backups.notConfigured')
+            }
+          />
+          <StatusCard
+            label={t('admin.backups.operation')}
+            value={
+              operation
+                ? t(`admin.backups.operationStatuses.${operation.status}`)
+                : t('common.none')
+            }
+          />
+        </section>
+      )}
 
       {status?.lastBackup?.status === 'failed' && (
         <Alert tone="error">
@@ -448,192 +461,194 @@ export default function AdminBackupsPage() {
         </Alert>
       )}
 
-      <form onSubmit={saveSchedule} className="mb-6 rounded-lg border border-border p-4">
-        <div className="flex flex-col gap-1">
-          <h2 className="font-display font-semibold text-lg sm:text-xl text-foreground">
-            {t('admin.backups.scheduleTitle')}
-          </h2>
-          <p className="text-sm text-muted">
-            {schedule?.nextRunAt
-              ? t('admin.backups.scheduleNextRun', {
-                  nextRun: formatTimestamp(schedule.nextRunAt),
-                })
-              : t('admin.backups.scheduleDisabled')}
-          </p>
-        </div>
+      {schedule && (
+        <form onSubmit={saveSchedule} className="mb-6 rounded-lg border border-border p-4">
+          <div className="flex flex-col gap-1">
+            <h2 className="font-display font-semibold text-lg sm:text-xl text-foreground">
+              {t('admin.backups.scheduleTitle')}
+            </h2>
+            <p className="text-sm text-muted">
+              {schedule?.nextRunAt
+                ? t('admin.backups.scheduleNextRun', {
+                    nextRun: formatTimestamp(schedule.nextRunAt),
+                  })
+                : t('admin.backups.scheduleDisabled')}
+            </p>
+          </div>
 
-        <div className="mt-4 grid gap-4 md:grid-cols-2">
-          <label className="flex items-center gap-2 text-sm font-semibold text-foreground-secondary">
-            <input
-              type="checkbox"
-              checked={scheduleForm.enabled}
-              onChange={(event) =>
-                setScheduleForm((current) => ({ ...current, enabled: event.target.checked }))
-              }
-              className="h-4 w-4 rounded border-border"
-            />
-            {t('admin.backups.scheduleEnabled')}
-          </label>
-
-          <label className="grid gap-1 text-sm font-semibold text-foreground-secondary">
-            {t('admin.backups.frequencyLabel')}
-            <select
-              value={scheduleForm.frequency}
-              onChange={(event) =>
-                setScheduleForm((current) => ({
-                  ...current,
-                  frequency: event.target.value as BackupFrequency,
-                }))
-              }
-              className="rounded-md border border-border px-3 py-2 text-sm"
-            >
-              {FREQUENCIES.map((freq) => (
-                <option key={freq} value={freq}>
-                  {t(`admin.backups.frequencies.${freq}`)}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          {/* Hour input hidden for hourly — every hourly slot uses :minuteUtc only. */}
-          {scheduleForm.frequency !== 'hourly' && (
-            <label className="grid gap-1 text-sm font-semibold text-foreground-secondary">
-              {t('admin.backups.scheduleHourUtc')}
+          <div className="mt-4 grid gap-4 md:grid-cols-2">
+            <label className="flex items-center gap-2 text-sm font-semibold text-foreground-secondary">
               <input
-                type="number"
-                min={0}
-                max={23}
-                value={scheduleForm.hourUtc}
+                type="checkbox"
+                checked={scheduleForm.enabled}
                 onChange={(event) =>
-                  setScheduleForm((current) => ({
-                    ...current,
-                    hourUtc: clamp(Number(event.target.value), 0, 23),
-                  }))
+                  setScheduleForm((current) => ({ ...current, enabled: event.target.checked }))
                 }
-                className="rounded-md border border-border px-3 py-2 text-sm"
+                className="h-4 w-4 rounded border-border"
               />
+              {t('admin.backups.scheduleEnabled')}
             </label>
-          )}
 
-          <label className="grid gap-1 text-sm font-semibold text-foreground-secondary">
-            {t('admin.backups.scheduleMinuteUtc')}
-            <input
-              type="number"
-              min={0}
-              max={59}
-              value={scheduleForm.minuteUtc}
-              onChange={(event) =>
-                setScheduleForm((current) => ({
-                  ...current,
-                  minuteUtc: clamp(Number(event.target.value), 0, 59),
-                }))
-              }
-              className="rounded-md border border-border px-3 py-2 text-sm"
-            />
-          </label>
-
-          {scheduleForm.frequency === 'weekly' && (
             <label className="grid gap-1 text-sm font-semibold text-foreground-secondary">
-              {t('admin.backups.dayOfWeek')}
+              {t('admin.backups.frequencyLabel')}
               <select
-                value={scheduleForm.dayOfWeek}
+                value={scheduleForm.frequency}
                 onChange={(event) =>
                   setScheduleForm((current) => ({
                     ...current,
-                    dayOfWeek: Number(event.target.value),
+                    frequency: event.target.value as BackupFrequency,
                   }))
                 }
                 className="rounded-md border border-border px-3 py-2 text-sm"
               >
-                {WEEKDAY_KEYS.map((day, index) => (
-                  <option key={day} value={index}>
-                    {t(`admin.backups.weekdays.${day}`)}
+                {FREQUENCIES.map((freq) => (
+                  <option key={freq} value={freq}>
+                    {t(`admin.backups.frequencies.${freq}`)}
                   </option>
                 ))}
               </select>
             </label>
-          )}
 
-          {scheduleForm.frequency === 'monthly' && (
-            <label className="grid gap-1 text-sm font-semibold text-foreground-secondary">
-              {t('admin.backups.dayOfMonth')}
-              <input
-                type="number"
-                min={1}
-                max={28}
-                value={scheduleForm.dayOfMonth}
-                onChange={(event) =>
-                  setScheduleForm((current) => ({
-                    ...current,
-                    dayOfMonth: clamp(Number(event.target.value), 1, 28),
-                  }))
-                }
-                className="rounded-md border border-border px-3 py-2 text-sm"
-              />
-              <span className="text-xs font-normal text-muted">
-                {t('admin.backups.dayOfMonthHint')}
-              </span>
-            </label>
-          )}
-
-          <label className="grid gap-1 text-sm font-semibold text-foreground-secondary">
-            {t('admin.backups.retentionLocal')}
-            <input
-              type="number"
-              min={1}
-              max={365}
-              value={scheduleForm.retentionCountLocal}
-              onChange={(event) =>
-                setScheduleForm((current) => ({
-                  ...current,
-                  retentionCountLocal: clamp(Number(event.target.value), 1, 365),
-                }))
-              }
-              className="rounded-md border border-border px-3 py-2 text-sm"
-            />
-            <span className="text-xs font-normal text-muted">
-              {t('admin.backups.retentionLocalHint')}
-            </span>
-            {scheduleForm.retentionCountLocal < LOW_RETENTION_THRESHOLD && (
-              <span className="text-xs font-normal text-danger">
-                {t('admin.backups.retentionLowWarning')}
-              </span>
+            {/* Hour input hidden for hourly — every hourly slot uses :minuteUtc only. */}
+            {scheduleForm.frequency !== 'hourly' && (
+              <label className="grid gap-1 text-sm font-semibold text-foreground-secondary">
+                {t('admin.backups.scheduleHourUtc')}
+                <input
+                  type="number"
+                  min={0}
+                  max={23}
+                  value={scheduleForm.hourUtc}
+                  onChange={(event) =>
+                    setScheduleForm((current) => ({
+                      ...current,
+                      hourUtc: clamp(Number(event.target.value), 0, 23),
+                    }))
+                  }
+                  className="rounded-md border border-border px-3 py-2 text-sm"
+                />
+              </label>
             )}
-          </label>
 
-          {status?.cloudConfigured && (
             <label className="grid gap-1 text-sm font-semibold text-foreground-secondary">
-              {t('admin.backups.retentionCloud')}
+              {t('admin.backups.scheduleMinuteUtc')}
               <input
                 type="number"
-                min={1}
-                max={3650}
-                value={scheduleForm.retentionCountCloud}
+                min={0}
+                max={59}
+                value={scheduleForm.minuteUtc}
                 onChange={(event) =>
                   setScheduleForm((current) => ({
                     ...current,
-                    retentionCountCloud: clamp(Number(event.target.value), 1, 3650),
+                    minuteUtc: clamp(Number(event.target.value), 0, 59),
+                  }))
+                }
+                className="rounded-md border border-border px-3 py-2 text-sm"
+              />
+            </label>
+
+            {scheduleForm.frequency === 'weekly' && (
+              <label className="grid gap-1 text-sm font-semibold text-foreground-secondary">
+                {t('admin.backups.dayOfWeek')}
+                <select
+                  value={scheduleForm.dayOfWeek}
+                  onChange={(event) =>
+                    setScheduleForm((current) => ({
+                      ...current,
+                      dayOfWeek: Number(event.target.value),
+                    }))
+                  }
+                  className="rounded-md border border-border px-3 py-2 text-sm"
+                >
+                  {WEEKDAY_KEYS.map((day, index) => (
+                    <option key={day} value={index}>
+                      {t(`admin.backups.weekdays.${day}`)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+
+            {scheduleForm.frequency === 'monthly' && (
+              <label className="grid gap-1 text-sm font-semibold text-foreground-secondary">
+                {t('admin.backups.dayOfMonth')}
+                <input
+                  type="number"
+                  min={1}
+                  max={28}
+                  value={scheduleForm.dayOfMonth}
+                  onChange={(event) =>
+                    setScheduleForm((current) => ({
+                      ...current,
+                      dayOfMonth: clamp(Number(event.target.value), 1, 28),
+                    }))
+                  }
+                  className="rounded-md border border-border px-3 py-2 text-sm"
+                />
+                <span className="text-xs font-normal text-muted">
+                  {t('admin.backups.dayOfMonthHint')}
+                </span>
+              </label>
+            )}
+
+            <label className="grid gap-1 text-sm font-semibold text-foreground-secondary">
+              {t('admin.backups.retentionLocal')}
+              <input
+                type="number"
+                min={1}
+                max={365}
+                value={scheduleForm.retentionCountLocal}
+                onChange={(event) =>
+                  setScheduleForm((current) => ({
+                    ...current,
+                    retentionCountLocal: clamp(Number(event.target.value), 1, 365),
                   }))
                 }
                 className="rounded-md border border-border px-3 py-2 text-sm"
               />
               <span className="text-xs font-normal text-muted">
-                {t('admin.backups.retentionCloudHint')}
+                {t('admin.backups.retentionLocalHint')}
               </span>
+              {scheduleForm.retentionCountLocal < LOW_RETENTION_THRESHOLD && (
+                <span className="text-xs font-normal text-danger">
+                  {t('admin.backups.retentionLowWarning')}
+                </span>
+              )}
             </label>
-          )}
-        </div>
 
-        <div className="mt-4 flex justify-end">
-          <button
-            type="submit"
-            disabled={busy}
-            className="rounded-md bg-strong px-4 py-2 text-sm font-semibold text-strong-foreground hover:opacity-90 disabled:opacity-50"
-          >
-            {t('admin.backups.scheduleSave')}
-          </button>
-        </div>
-      </form>
+            {status?.cloudConfigured && (
+              <label className="grid gap-1 text-sm font-semibold text-foreground-secondary">
+                {t('admin.backups.retentionCloud')}
+                <input
+                  type="number"
+                  min={1}
+                  max={3650}
+                  value={scheduleForm.retentionCountCloud}
+                  onChange={(event) =>
+                    setScheduleForm((current) => ({
+                      ...current,
+                      retentionCountCloud: clamp(Number(event.target.value), 1, 3650),
+                    }))
+                  }
+                  className="rounded-md border border-border px-3 py-2 text-sm"
+                />
+                <span className="text-xs font-normal text-muted">
+                  {t('admin.backups.retentionCloudHint')}
+                </span>
+              </label>
+            )}
+          </div>
+
+          <div className="mt-4 flex justify-end">
+            <button
+              type="submit"
+              disabled={busy}
+              className="rounded-md bg-strong px-4 py-2 text-sm font-semibold text-strong-foreground hover:opacity-90 disabled:opacity-50"
+            >
+              {t('admin.backups.scheduleSave')}
+            </button>
+          </div>
+        </form>
+      )}
 
       <section className="mb-6 rounded-lg border border-danger/30 bg-danger/10 p-4">
         <h2 className="font-display font-semibold text-lg sm:text-xl text-danger">
@@ -708,7 +723,7 @@ export default function AdminBackupsPage() {
         </div>
         {loading ? (
           <p className="p-4 text-sm text-muted">{t('admin.backups.loading')}</p>
-        ) : backups.length === 0 ? (
+        ) : !schedule ? null : backups.length === 0 ? (
           <p className="p-4 text-sm text-muted">{t('admin.backups.empty')}</p>
         ) : (
           <div className="overflow-x-auto">

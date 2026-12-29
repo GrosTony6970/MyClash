@@ -13,6 +13,7 @@ export * from './bracket-round-group';
 export * from './compute-grid-end';
 export * from './compute-grid-start';
 export * from './event-days';
+export * from './day-hours';
 export * from './workshop-board-geometry';
 export * from './bar-clock';
 export * from './busy-blocks';

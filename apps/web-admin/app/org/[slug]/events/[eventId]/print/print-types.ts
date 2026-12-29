@@ -71,6 +71,8 @@ export interface PrintTournamentMeta {
    * country, is the ordinary case rather than the odd one.
    */
   timeZone: string;
+  /** The reader's language, for the name of a day. */
+  bcp47: string;
 }
 
 /**
@@ -95,7 +97,11 @@ export interface PrintLabels {
   winner: string;
   signature: string;
   round: string;
+  /** The column of a piste sheet that holds several Tournaments (ruling 1884). */
+  tournament: string;
   time: string;
+  /** The heading over the bouts with no time, on a sheet of several days. */
+  noTime: string;
   generatedAt: string;
   red: string;
   blue: string;

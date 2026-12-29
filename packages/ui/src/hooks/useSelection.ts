@@ -12,6 +12,7 @@ export interface UseSelectionResult {
   selected: Set<string>;
   has: (id: string) => boolean;
   toggle: (id: string) => void;
+  /** Ticks these rows, or unticks them when all are ticked. A row not among them keeps its tick. */
   toggleAll: (ids: readonly string[]) => void;
   clear: () => void;
   count: number;
@@ -31,10 +32,13 @@ export function useSelection(): UseSelectionResult {
 
   const toggleAll = useCallback((ids: readonly string[]) => {
     setSelected((prev) => {
-      // If every id is already selected, clear; otherwise select all.
-      const allSelected = ids.length > 0 && ids.every((id) => prev.has(id));
-      if (allSelected) return new Set();
-      return new Set(ids);
+      const next = new Set(prev);
+      const allSelected = ids.every((id) => prev.has(id));
+      for (const id of ids) {
+        if (allSelected) next.delete(id);
+        else next.add(id);
+      }
+      return next;
     });
   }, []);
 

@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useI18n } from '@myclash/next-i18n/client';
-import { apiRequest } from '@myclash/api-client';
+import { apiRequest, type ApiResult } from '@myclash/api-client';
+import { ReadFailed } from '@/components/ReadFailed';
 import { queryFailureMessage } from '@/lib/tournament-query-refusal';
 
 interface Tournament {
@@ -80,11 +81,12 @@ export function TournamentQueryPanel(props: {
   const [question, setQuestion] = useState('');
   const [estimate, setEstimate] = useState<Estimate | null>(null);
   const [response, setResponse] = useState<QueryResponse | null>(null);
-  const [history, setHistory] = useState<QueryHistoryItem[]>([]);
-  const [settings, setSettings] = useState<Settings>({
-    accessPolicy: 'organizers_only',
-    rateLimitPerHour: 60,
-  });
+  // Null until read, both: the rule of access shown is the saved one, never a default.
+  const [history, setHistory] = useState<QueryHistoryItem[] | null>(null);
+  const [historyError, setHistoryError] = useState<string | null>(null);
+  const [settings, setSettings] = useState<Settings | null>(null);
+  const [settingsError, setSettingsError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [metadataOpen, setMetadataOpen] = useState(false);
@@ -124,10 +126,25 @@ export function TournamentQueryPanel(props: {
       }),
     ]).then(([historyRes, settingsRes]) => {
       if (historyRes.ok) setHistory(historyRes.data.queries.slice(0, 5));
-      if (settingsRes.ok) setSettings(settingsRes.data);
+      // A Retry of the history leaves an unsaved change of the rule as it is.
+      if (settingsRes.ok) setSettings((shown) => shown ?? settingsRes.data);
+      const lost = (r: ApiResult<unknown>, key: string) =>
+        r.ok ? null : queryFailureMessage(r, t, t(key));
+      setHistoryError(lost(historyRes, 'organizer.tournamentQuery.historyLoadError'));
+      setSettingsError(lost(settingsRes, 'organizer.tournamentQuery.settingsLoadError'));
     });
     return () => controller.abort();
-  }, [apiUrl, activeTournamentId]);
+  }, [apiUrl, activeTournamentId, t, attempt]);
+  const readAgain = () => setAttempt((n) => n + 1);
+
+  /** Another Tournament: what was read of the last one never stands in for it. */
+  function pickTournament(tournamentId: string) {
+    setSelectedTournamentId(tournamentId);
+    setHistory(null);
+    setHistoryError(null);
+    setSettings(null);
+    setSettingsError(null);
+  }
 
   const suggestions = useMemo(
     () => SUGGESTION_KEYS.map((key) => t(`organizer.tournamentQuery.suggestions.${key}`)),
@@ -164,11 +181,13 @@ export function TournamentQueryPanel(props: {
       apiUrl,
       `/api/v1/tournaments/${activeTournamentId}/query/history`,
     );
-    if (r.ok) setHistory(r.data.queries.slice(0, 5));
+    if (!r.ok) return;
+    setHistory(r.data.queries.slice(0, 5));
+    setHistoryError(null);
   }
 
   async function saveSettings() {
-    if (!activeTournamentId) return;
+    if (!activeTournamentId || !settings) return;
     setBusy(true);
     try {
       const r = await apiRequest<Settings>(
@@ -206,7 +225,7 @@ export function TournamentQueryPanel(props: {
           <select
             id="queryTournament"
             value={activeTournamentId}
-            onChange={(event) => setSelectedTournamentId(event.target.value)}
+            onChange={(event) => pickTournament(event.target.value)}
             className="ml-2 rounded-lg border border-border px-3 py-2"
           >
             {tournaments.map((tournament) => (
@@ -309,10 +328,11 @@ export function TournamentQueryPanel(props: {
             {t('organizer.tournamentQuery.history')}
           </h3>
           <div className="mt-2 space-y-2">
-            {history.length === 0 && (
+            {historyError && <ReadFailed message={historyError} onRetry={readAgain} />}
+            {history?.length === 0 && !historyError && (
               <p className="text-sm text-muted">{t('organizer.tournamentQuery.emptyHistory')}</p>
             )}
-            {history.map((item) => (
+            {history?.map((item) => (
               <button
                 key={`${item.created_at}-${item.question}`}
                 type="button"
@@ -334,55 +354,59 @@ export function TournamentQueryPanel(props: {
           <h3 className="text-sm font-semibold text-foreground">
             {t('organizer.tournamentQuery.settings')}
           </h3>
-          <div className="mt-2 grid gap-2 sm:grid-cols-[1fr_120px_auto]">
-            <label className="text-xs text-foreground-secondary" htmlFor="queryAccessPolicy">
-              {t('organizer.tournamentQuery.accessPolicy')}
-              <select
-                id="queryAccessPolicy"
-                value={settings.accessPolicy}
-                onChange={(event) =>
-                  setSettings((current) => ({ ...current, accessPolicy: event.target.value }))
-                }
-                className="mt-1 w-full rounded border border-border px-2 py-1 text-sm"
+          {settingsError && (
+            <div className="mt-2">
+              <ReadFailed message={settingsError} onRetry={readAgain} />
+            </div>
+          )}
+          {settings && (
+            <div className="mt-2 grid gap-2 sm:grid-cols-[1fr_120px_auto]">
+              <label className="text-xs text-foreground-secondary" htmlFor="queryAccessPolicy">
+                {t('organizer.tournamentQuery.accessPolicy')}
+                <select
+                  id="queryAccessPolicy"
+                  value={settings.accessPolicy}
+                  onChange={(event) =>
+                    setSettings({ ...settings, accessPolicy: event.target.value })
+                  }
+                  className="mt-1 w-full rounded border border-border px-2 py-1 text-sm"
+                >
+                  <option value="organizers_only">
+                    {t('organizer.tournamentQuery.access.organizersOnly')}
+                  </option>
+                  <option value="organizers_head_judges">
+                    {t('organizer.tournamentQuery.access.headJudges')}
+                  </option>
+                  <option value="anyone_with_tournament_access">
+                    {t('organizer.tournamentQuery.access.anyone')}
+                  </option>
+                </select>
+              </label>
+              <label className="text-xs text-foreground-secondary" htmlFor="queryRateLimit">
+                {t('organizer.tournamentQuery.rateLimit')}
+                <input
+                  id="queryRateLimit"
+                  aria-label={t('organizer.tournamentQuery.rateLimit')}
+                  type="number"
+                  min="1"
+                  max="500"
+                  value={settings.rateLimitPerHour}
+                  onChange={(event) =>
+                    setSettings({ ...settings, rateLimitPerHour: Number(event.target.value) })
+                  }
+                  className="mt-1 w-full rounded border border-border px-2 py-1 text-sm"
+                />
+              </label>
+              <button
+                type="button"
+                onClick={() => void saveSettings()}
+                disabled={busy || readOnly}
+                className="self-end rounded border border-border px-3 py-1 text-sm font-medium hover:bg-background disabled:opacity-50"
               >
-                <option value="organizers_only">
-                  {t('organizer.tournamentQuery.access.organizersOnly')}
-                </option>
-                <option value="organizers_head_judges">
-                  {t('organizer.tournamentQuery.access.headJudges')}
-                </option>
-                <option value="anyone_with_tournament_access">
-                  {t('organizer.tournamentQuery.access.anyone')}
-                </option>
-              </select>
-            </label>
-            <label className="text-xs text-foreground-secondary" htmlFor="queryRateLimit">
-              {t('organizer.tournamentQuery.rateLimit')}
-              <input
-                id="queryRateLimit"
-                aria-label={t('organizer.tournamentQuery.rateLimit')}
-                type="number"
-                min="1"
-                max="500"
-                value={settings.rateLimitPerHour}
-                onChange={(event) =>
-                  setSettings((current) => ({
-                    ...current,
-                    rateLimitPerHour: Number(event.target.value),
-                  }))
-                }
-                className="mt-1 w-full rounded border border-border px-2 py-1 text-sm"
-              />
-            </label>
-            <button
-              type="button"
-              onClick={() => void saveSettings()}
-              disabled={busy || readOnly}
-              className="self-end rounded border border-border px-3 py-1 text-sm font-medium hover:bg-background disabled:opacity-50"
-            >
-              {t('actions.save')}
-            </button>
-          </div>
+                {t('actions.save')}
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </section>

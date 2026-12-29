@@ -54,23 +54,25 @@ export class SwissPublicRoundsService {
   constructor(private readonly supabase: SupabaseService) {}
 
   async getRounds(tournamentId: string): Promise<PublicSwissRounds> {
-    const { data: tournament } = await this.supabase.service
+    const { data: tournament, error: tournamentError } = await this.supabase.service
       .from('tournaments')
       .select('scoring_config_json')
       .eq('id', tournamentId)
       .maybeSingle();
+    if (tournamentError) throw databaseFailed('the read of tournaments', tournamentError);
     // Per-ITEM side colours: each tournament configures its own, so this is
     // read here rather than assumed to be red/blue.
     const sideColors = sideColorsFromScoringConfig(
       (tournament as { scoring_config_json?: unknown } | null)?.scoring_config_json,
     );
 
-    const { data: phase } = await this.supabase.service
+    const { data: phase, error: phaseError } = await this.supabase.service
       .from('phases')
       .select('id, config_json')
       .eq('tournament_id', tournamentId)
       .eq('type', 'swiss')
       .maybeSingle();
+    if (phaseError) throw databaseFailed('the read of phases', phaseError);
     const phaseRow = phase as { id: string; config_json: unknown } | null;
     if (!phaseRow) return noSwissRounds(sideColors);
 

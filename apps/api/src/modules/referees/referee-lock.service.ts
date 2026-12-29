@@ -27,8 +27,19 @@ import { FollowNotificationSchedulerService } from '../../workers/follow-notific
 import { NotificationSchedulerService } from '../../workers/notification-scheduler.worker';
 import { NotificationEventsService } from '../notifications/event-handlers/notification-events.service';
 import { SupabaseService } from '../supabase/supabase.service';
-import { AssignmentBoardService, type RefereeConflictEntry } from './assignment-board.service';
-import { type DutyGroup, dutyMessage, groupDuties, type DutyOfUnit } from './duty-units';
+import {
+  AssignmentBoardService,
+  type AssignmentBoard,
+  type ManualAssignmentDto,
+  type RefereeConflictEntry,
+} from './assignment-board.service';
+import {
+  boardUnitOf,
+  type DutyGroup,
+  dutyMessage,
+  groupDuties,
+  type DutyOfUnit,
+} from './duty-units';
 import type { DutyStanding } from './unit-places';
 
 /**
@@ -205,6 +216,63 @@ export class RefereeLockService {
   }
 
   /**
+   * One assignment on a locked board (UX U4): a referee twists an ankle at 11:00. The lock stays and holds
+   * the new duty, in one database transaction (0365), so a failure leaves the board as it was. It asks
+   * nothing of the other duties: a red one the organiser sent anyway (ruling 138) stays sent, and the door
+   * of the new one refuses an Impossible duty itself.
+   *
+   * Who is told: each duty of the unit with a row that was not there before. That is the new referee, and
+   * one whose Pool duty is now some of its bouts.
+   *
+   * THE RACE. Tom may change another crew between the read and the write: his new duty is not in `before`
+   * either, and his own call tells it. So only this unit's, and in it only the person picked and those who
+   * were there.
+   */
+  async assignThroughLock(
+    eventId: string,
+    pick: ManualAssignmentDto,
+  ): Promise<AssignmentBoard & { notTold: number }> {
+    const read = await Promise.all([
+      this.rowsIn(eventId, 'confirmed'),
+      this.rowsIn(eventId, 'assigned'),
+    ]);
+    const rows = read.flat();
+    const before = new Set(rows.map((row) => row.id));
+    const ofUnit = (row: DutyRow) => boardUnitOf(row) === pick.poolId;
+    const people = new Set([pick.personId, ...rows.filter(ofUnit).map((row) => row.person_id)]);
+    await this.board.writeManual(eventId, pick, true);
+    const notTold = await this.tellNew(
+      eventId,
+      (row) => !before.has(row.id) && ofUnit(row) && people.has(row.person_id),
+    );
+    return { ...(await this.board.getBoard(eventId)), notTold };
+  }
+
+  /**
+   * Tells the locked duties that hold a row this change made; how many could not be told. The duty is
+   * saved and locked, so nothing is an error any more: what cannot be read is counted as not told, and a
+   * standing that cannot be read tells them.
+   */
+  private async tellNew(eventId: string, isNew: (row: DutyRow) => boolean): Promise<number> {
+    try {
+      const written = liveDuties(await this.rowsIn(eventId, 'confirmed')).filter(({ live }) =>
+        live.some(isNew),
+      );
+      if (written.length === 0) return 0;
+      const checked = await this.checkEvent(eventId).catch((error: unknown) => {
+        this.logger.warn(`Standing of the new duties not read: ${logReason(error)}`);
+        return null;
+      });
+      const toTell = written.filter(({ lead }) => checked?.standingOf(lead.id).toCome ?? true);
+      const told = await Promise.all(toTell.map((duty) => this.tell(duty)));
+      return told.filter((sent) => !sent).length;
+    } catch (error) {
+      this.logger.warn(`The new referee of event ${eventId} was not told: ${logReason(error)}`);
+      return 1;
+    }
+  }
+
+  /**
    * One duty's message and its two "starting soon". False when one failed; the log says why. Two failures
    * are only in the log, never in `notTold`: an alert whose own read of the duty or of its bouts failed
    * is left as it was by its scheduler, which answers nothing.
@@ -248,15 +316,30 @@ export class RefereeLockService {
    * "starting soon" waits in the queue and is dropped at its minute while its duty is unlocked
    * (`alert-still-wanted.ts`, ruling 220). The next lock sets the alerts again, and tells the moves made
    * meanwhile (`tell`).
+   *
+   * THE RACE. "Change a referee" on the Live board (0365) may be writing: this waits for the rows it holds,
+   * and does not see the one it makes, which alone would keep the board locked. So it asks until nothing is
+   * left, three times at most: each more takes another change in the same instant. A Lock pressed by
+   * somebody else between two turns, milliseconds apart, is opened too: the last word is this one's.
    */
   async unlock(eventId: string): Promise<{ reopened: number }> {
+    let reopened = 0;
+    for (let turn = 0; turn < 3; turn += 1) {
+      const opened = await this.openLocked(eventId);
+      reopened += opened;
+      if (opened === 0) break;
+    }
+    return { reopened };
+  }
+
+  private async openLocked(eventId: string): Promise<number> {
     const { count, error } = await this.supabase.service
       .from('referee_assignments')
       .update({ status: 'assigned' }, { count: 'exact' })
       .eq('event_id', eventId)
       .eq('status', 'confirmed');
     if (error) throw new Error(`Could not unlock the referee assignments: ${error.message}`);
-    return { reopened: count ?? 0 };
+    return count ?? 0;
   }
 
   /** The assigned duty rows of the Event, page after page, with what says whether each is public. */

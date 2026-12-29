@@ -11,15 +11,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MatchInfo } from '../components/MatchView';
 import { db } from '../offline/db';
 import { keepBout, keptBout } from '../offline/kept-bout';
-import {
-  boutOf,
-  nextShown,
-  withPressedStep,
-  type BoutRow,
-  type BoutSummary,
-  type ShownBout,
-} from './bout-read';
+import { boutOf, nextShown, type BoutRow, type BoutSummary, type ShownBout } from './bout-read';
 import { readBoutOntoScreen } from './bout-screen-read';
+import { withPressedStep } from './pressed-step';
 
 const row = (over: Partial<BoutRow> = {}): BoutRow => ({
   id: 'final',

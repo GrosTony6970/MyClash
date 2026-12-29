@@ -59,6 +59,7 @@ export function StandingsHeaderCell({
   ariaSortDesc,
   tooltipAnchor = 'center',
 }: StandingsHeaderCellProps) {
+  const helpId = React.useId();
   return (
     <span className="group relative flex w-full flex-col">
       <SortableHeader
@@ -71,10 +72,12 @@ export function StandingsHeaderCell({
         className={className}
         ariaSortAsc={ariaSortAsc}
         ariaSortDesc={ariaSortDesc}
+        describedBy={help ? helpId : undefined}
       />
       {help ? (
         <span
           role="tooltip"
+          id={helpId}
           className={`pointer-events-none absolute top-full z-20 mt-2 hidden w-64 rounded-md bg-strong px-3 py-2 text-left text-xs font-medium normal-case leading-5 tracking-normal text-strong-foreground shadow-lg group-hover:block group-focus-within:block ${ANCHOR_CLASS[tooltipAnchor]}`}
         >
           {help}

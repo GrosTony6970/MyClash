@@ -22,6 +22,7 @@ const HEADER_NAMES = {
   gender_category: ['gender_category', 'genre'],
   notes: ['notes', 'remarques'],
   weapons: ['weapons', 'armes'],
+  tournaments: ['tournaments', 'tournament', 'tournois', 'tournoi'],
   is_fighter: ['is_fighter', 'combattant'],
   is_referee: ['is_referee', 'arbitre'],
   is_workshop_participant: ['is_workshop_participant', 'participant_atelier'],
@@ -42,6 +43,7 @@ export const EVENT_IMPORT_COLUMNS: readonly CsvColumn[] = [
   'gender_category',
   'notes',
   'weapons',
+  'tournaments',
 ];
 
 /** What the super admin's Global Profiles import reads (`FightersService`): no notes. */

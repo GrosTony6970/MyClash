@@ -17,10 +17,13 @@ import {
   tournamentCreateBody,
   tournamentFormOf,
   tournamentSaveBody,
+  type StartedFrom,
 } from '../../_shared/tournament-form';
 import { TournamentFields, type TournamentFieldsValue } from '../../_shared/TournamentFields';
 import { StepNav, StepTitle, type StepProps } from './StepNav';
+import { StartFrom } from './StartFrom';
 import { slugify, typedForm } from './typed-form';
+import { useStartFrom } from './useStartFrom';
 
 const apiUrl = getPublicApiUrl();
 
@@ -43,7 +46,8 @@ export function Step1Tournament({
 }) {
   const { t } = useI18n();
   const draft = useDraftForm(tournamentId, report.onDirtyChange);
-  const { saving, send } = useSendStep(eventId, tournamentId, onSaved);
+  const start = useStartFrom(draft.form, draft.fill);
+  const { saving, send } = useSendStep(eventId, tournamentId, onSaved, start.source);
   useDirtyReport(saving, report.onBusyChange);
   const { form } = draft;
 
@@ -51,7 +55,8 @@ export function Step1Tournament({
     <div className="space-y-4">
       <StepTitle>{t('organizer.tournaments.settings.tabs.tournament')}</StepTitle>
       {form ? (
-        <fieldset disabled={saving} className="min-w-0">
+        <fieldset disabled={saving} className="min-w-0 space-y-4">
+          {!tournamentId && <StartFrom eventId={eventId} {...start.list} />}
           <TournamentFields
             value={form}
             onChange={draft.change}
@@ -71,7 +76,7 @@ export function Step1Tournament({
         nextLabel={t('actions.next')}
         nextTestId="tournament-create"
         busy={saving}
-        held={!form?.name.trim()}
+        held={!form?.name.trim() || start.reading}
         readOnly={readOnly}
       />
     </div>
@@ -79,7 +84,12 @@ export function Step1Tournament({
 }
 
 /** Next: the draft made or saved, or the refusal said in the reader's words. */
-function useSendStep(eventId: string, tournamentId: string | null, onSaved: (id: string) => void) {
+function useSendStep(
+  eventId: string,
+  tournamentId: string | null,
+  onSaved: (id: string) => void,
+  from: StartedFrom | null,
+) {
   const { t } = useI18n();
   const toast = useToast();
   const { refetchEvents } = useOrganizerSelectedEvent();
@@ -87,7 +97,7 @@ function useSendStep(eventId: string, tournamentId: string | null, onSaved: (id:
 
   async function send(form: TournamentFieldsValue, storedKind: EntrantKind) {
     setSaving(true);
-    const r = await sendStep(eventId, tournamentId, form, storedKind);
+    const r = await sendStep(eventId, tournamentId, form, storedKind, from);
     setSaving(false);
     if (r.ok) {
       // The menu's Teams entry follows the Event's kinds of Tournament: read the list again. The
@@ -111,6 +121,7 @@ function sendStep(
   tournamentId: string | null,
   form: TournamentFieldsValue,
   storedKind: EntrantKind,
+  from: StartedFrom | null,
 ): Promise<ApiResult<{ id: string }>> {
   return tournamentId
     ? apiRequest(apiUrl, `/api/v1/tournaments/${tournamentId}`, {
@@ -119,7 +130,7 @@ function sendStep(
       })
     : apiRequest(apiUrl, `/api/v1/events/${eventId}/tournaments`, {
         method: 'POST',
-        body: tournamentCreateBody(form, slugify(form.slug) || slugify(form.name)),
+        body: tournamentCreateBody(form, slugify(form.slug) || slugify(form.name), from),
       });
 }
 
@@ -170,5 +181,8 @@ function useDraftForm(tournamentId: string | null, onDirtyChange?: (dirty: boole
     setFailed(false);
     read();
   };
-  return { form, change, failed, reload, storedKind, entrantCount };
+  /** Fills the form of a new Tournament from another one: not typed, so it implies nothing else. */
+  const fill = (from: (form: TournamentFieldsValue) => TournamentFieldsValue) =>
+    setForm((before) => before && from(before));
+  return { form, change, fill, failed, reload, storedKind, entrantCount };
 }

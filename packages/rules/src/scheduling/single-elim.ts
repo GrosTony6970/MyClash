@@ -23,6 +23,7 @@
  * the bracket is the size you asked for, the shortfall becomes real byes in
  * round 1, and byes are placed to protect the top seeds.
  */
+import { BracketDoesNotFit } from './bracket-does-not-fit';
 
 export interface BracketSlot {
   /** Round number (1 = first round, log2(size) = final) */
@@ -70,8 +71,8 @@ export interface SingleElimOptions {
    * Override the bracket size (must be a power of 2 and ≥ fighterCount).
    *
    * Use cases:
-   *   - Cut to top N: bracketSize=16 with fighterCount=20 → only top 16 qualify
    *   - Larger bracket: bracketSize=32 with fighterCount=24 → 8 byes
+   * A size below fighterCount is refused: who qualifies is cut before, by the qualify count.
    *
    * If not provided, the bracket rounds DOWN to the largest power of two below
    * fighterCount and the surplus fighters meet in a play-in round.
@@ -108,7 +109,7 @@ function isPowerOf2(n: number): boolean {
  * This ensures seed 1 and seed 2 are in opposite halves, and top seeds
  * are protected from meeting early.
  */
-function buildSeedingOrder(size: number): Array<[number, number]> {
+export function buildSeedingOrder(size: number): Array<[number, number]> {
   if (size === 2) return [[1, 2]];
 
   // Recursively build the bracket
@@ -166,7 +167,11 @@ export function singleElimBracket(
   }
 
   if (bracketSize > MAX_SINGLE_ELIM_BRACKET_SIZE) {
-    throw new Error(`bracketSize must be <= ${MAX_SINGLE_ELIM_BRACKET_SIZE} (got ${bracketSize})`);
+    throw new BracketDoesNotFit(
+      'bracket_too_big',
+      { bracketSize, largestSize: MAX_SINGLE_ELIM_BRACKET_SIZE },
+      `bracketSize must be <= ${MAX_SINGLE_ELIM_BRACKET_SIZE} (got ${bracketSize})`,
+    );
   }
 
   const playInMatchCount =

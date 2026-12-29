@@ -43,9 +43,14 @@ export function PenaltyManageActions({
       {sharingBadge && (
         <span
           className={`rounded px-2 py-0.5 text-xs font-semibold uppercase tracking-wide ${sharingBadge.className}`}
-          title={row.public_visibility_request_reason ?? undefined}
         >
           {sharingBadge.label}
+        </span>
+      )}
+      {/* Written out: a hover text does not exist on a tablet, nor for the keyboard. */}
+      {sharingBadge && row.public_visibility_request_reason && (
+        <span className="basis-full text-xs text-muted">
+          {row.public_visibility_request_reason}
         </span>
       )}
       {actions.view && (

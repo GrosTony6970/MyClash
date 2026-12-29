@@ -24,6 +24,7 @@ import { TournamentCard } from './_components/TournamentCard';
 import { WorkshopCard } from './_components/WorkshopCard';
 import { LiveNowSection } from './_components/LiveNowSection';
 import { MyScheduleCard } from './_components/MyScheduleCard';
+import { FeedbackCard } from './_components/FeedbackCard';
 import { PhotosCard } from './_components/PhotosCard';
 import { liveBlockPlace } from './_lib/live-block-place';
 import {
@@ -127,6 +128,8 @@ export async function PublicHome({ eventSlug, personalShell = false }: Props) {
       <MyScheduleCard eventSlug={eventSlug} tr={tr} />
 
       {livePlace === 'top' && liveNow}
+
+      <FeedbackCard eventSlug={eventSlug} status={event.status} tr={tr} />
 
       <PhotosCard eventSlug={eventSlug} photoMode={event.photoMode} tr={tr} />
 

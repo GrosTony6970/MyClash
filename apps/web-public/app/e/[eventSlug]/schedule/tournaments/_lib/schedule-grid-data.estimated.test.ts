@@ -53,7 +53,9 @@ function serve(answers: Record<string, unknown>) {
     'fetch',
     vi.fn(async (url: string) => {
       const key = Object.keys(answers).find((path) => url.endsWith(path));
-      return { ok: true, json: async () => (key ? answers[key] : []) };
+      if (key) return Response.json(answers[key]);
+      // No sheet named: the hours are not read, and the timetable is drawn from 08:00 to 20:00.
+      return Response.json([], { status: url.endsWith('/programme/config') ? 503 : 200 });
     }),
   );
 }
@@ -135,28 +137,51 @@ describe('the first hour of the public timetable', () => {
 
   it('is the hour of the earliest bar, and every slot is counted from it', async () => {
     const data = await load([bout('a1', 'p1', 1, '09:00')], [registration]);
-    expect(data.startHour).toBe(7);
+    expect(data.startHourByDay[0]).toBe(7);
     expect(data.breaks.map((b) => [b.startSlot, b.span])).toEqual([[0, 6]]);
     // 07:00 to 20:00.
     expect(data.gridEndByDay).toEqual([156]);
   });
 
   it('is the hour of an early bout when no bar starts that early', async () => {
-    expect((await load([bout('a1', 'p1', 1, '06:40')], [])).startHour).toBe(6);
+    expect((await load([bout('a1', 'p1', 1, '06:40')], [])).startHourByDay[0]).toBe(6);
   });
 
   it('stays 08:00 for an ordinary day, or for a bout that is on no piste', async () => {
-    expect((await load([bout('a1', 'p1', 1, '09:00')], [])).startHour).toBe(8);
+    expect((await load([bout('a1', 'p1', 1, '09:00')], [])).startHourByDay[0]).toBe(8);
     const waiting = { ...bout('a1', 'p1', 1, '06:40'), liceId: null };
-    expect((await load([waiting], [])).startHour).toBe(8);
+    expect((await load([waiting], [])).startHourByDay[0]).toBe(8);
+  });
+
+  it('is the hour the day opens, and its last one the hour it closes (ruling 1878)', async () => {
+    serve({
+      '/schedule': [bout('a1', 'p1', 1, '12:00')],
+      '/lices': [{ id: 'l1', name: 'Piste 1', sort_order: 0, venues: null }],
+      '/programme': [{ ...registration, startTime: '11:00', endTime: '11:30' }],
+      '/programme/config': {
+        dayStartTime: '08:00',
+        dayEndTime: '19:00',
+        dayHours: [{ dayIndex: 0, start: '10:00', end: '16:00' }],
+      },
+    });
+    const data = await loadTournamentSchedule(
+      'open',
+      'http://api',
+      (token) => token,
+      (key) => key,
+    );
+    expect(data.startHourByDay).toEqual([10]);
+    // 10:00 to 16:00, and the 11:00 bar an hour down.
+    expect(data.gridEndByDay).toEqual([72]);
+    expect(data.breaks.map((b) => b.startSlot)).toEqual([12]);
   });
 
   it('counts nothing the timetable does not draw', async () => {
     const otherDay = { ...bout('a1', 'p1', 1, '06:40'), scheduledAt: '2026-12-26T06:40:00.000Z' };
     const drawn = block('bar-p', 'Pools', 1, false, '06:00');
     const late = { ...registration, dayIndex: 4 };
-    expect((await load([otherDay], [drawn, late])).startHour).toBe(8);
-    expect((await load([], [{ ...drawn, estimated: true }])).startHour).toBe(6);
+    expect((await load([otherDay], [drawn, late])).startHourByDay[0]).toBe(8);
+    expect((await load([], [{ ...drawn, estimated: true }])).startHourByDay[0]).toBe(6);
   });
 });
 

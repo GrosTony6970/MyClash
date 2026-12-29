@@ -4,6 +4,7 @@ import { databaseFailed } from '../../common/database-failed';
 
 /** A Registration as the counts read it. */
 export interface CountedRegistration {
+  id: string;
   tournament_id: string;
   person_id: string;
   status: string;
@@ -54,7 +55,7 @@ export async function readRegistrationsOf(
   if (tournamentIds.length === 0) return [];
   const { data, error } = await db
     .from('registrations')
-    .select('tournament_id, person_id, status')
+    .select('id, tournament_id, person_id, status')
     .in('tournament_id', [...tournamentIds]);
   if (error) throw databaseFailed('the read of registrations', error);
   return (data ?? []) as CountedRegistration[];

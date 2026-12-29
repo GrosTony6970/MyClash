@@ -7,6 +7,7 @@ import { extractBronzeMatch, type TournamentScoringConfig } from '@myclash/types
 import { useI18n } from '@myclash/next-i18n/client';
 import { useLazyFetch } from '../../../../src/hooks/useLazyFetch';
 import { useScrollToBracketSlot } from '../../../../src/hooks/useScrollToBracketSlot';
+import { padPath } from '../../../../src/lib/nav';
 import { buildLiceBracketFocus } from '../../../../src/components/lice-pool-focus';
 import type { TournamentBracketPayload } from '../../../../src/components/tournament-context-types';
 import { ContextStatus } from './ContextStatus';
@@ -23,7 +24,7 @@ import { ContextStatus } from './ContextStatus';
 function useOpenMatch(): (matchId: string | null) => void {
   const router = useRouter();
   return (matchId) => {
-    if (matchId) router.push(`/matches/${matchId}`);
+    if (matchId) router.push(padPath(`/matches/${matchId}`));
   };
 }
 
@@ -109,7 +110,8 @@ export function BracketDisclosure({
   const scrollerRef = useRef<HTMLDivElement | null>(null);
 
   const bracket = useLazyFetch<TournamentBracketPayload | null>(
-    `${apiUrl}/api/v1/staff/lices/${liceId}/tournaments/${tournamentId}/bracket`,
+    apiUrl,
+    `/api/v1/staff/lices/${liceId}/tournaments/${tournamentId}/bracket`,
     open,
   );
   const slots = bracket.data?.slots ?? [];

@@ -8,7 +8,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { mockSupabase, queriedTables, selectsFor } from '../../common/testing/supabase-chain';
 import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { UpdateLeagueDto } from './dto/leagues.dto';
-import { LeaguesService, RECOMPUTE_LINK_CONCURRENCY } from './leagues.service';
+import { normalizeScoringConfig } from '@myclash/rules/results';
+import { LeaguesService, RECOMPUTE_LINK_CONCURRENCY, settingsKeyOf } from './leagues.service';
 
 type QueryResult = { data: unknown; error: { message: string; code?: string } | null };
 
@@ -1347,6 +1348,8 @@ describe('LeaguesService.recomputeLeagueRankings — fighter names reach the tie
         return {
           select: vi.fn().mockReturnThis(),
           eq: vi.fn().mockReturnThis(),
+          neq: vi.fn().mockReturnThis(),
+          update: vi.fn().mockReturnThis(),
           delete: vi.fn().mockReturnThis(),
           insert: vi.fn().mockResolvedValue({ data: null, error: null }),
           maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
@@ -2021,7 +2024,11 @@ describe('LeaguesService placement-driven contributions', () => {
         }
       ).computeTournamentContributions(
         'L1',
-        { ...STANDARD_TOURNAMENT, event_kind: kind },
+        {
+          ...STANDARD_TOURNAMENT,
+          event_kind: kind,
+          events: { ...STANDARD_TOURNAMENT.events, event_kind: kind },
+        },
         null,
         config,
       );
@@ -2498,7 +2505,8 @@ describe('LeaguesService.recomputeForEvent gathering', () => {
 
     const tables = queriedTables(supabase.from);
     expect(tables.filter((t) => t === 'tournaments')).toHaveLength(1);
-    expect(tables.filter((t) => t === 'league_tournament_links')).toHaveLength(1);
+    // Its other call to the links writes their date.
+    expect(selectsFor(supabase.from, 'league_tournament_links')).toHaveLength(1);
   });
 
   it('carries the pool group down from the links query instead of re-reading it', async () => {
@@ -2579,7 +2587,18 @@ describe('LeaguesService.getFreshness gathering', () => {
     const matchSpy = { selects: [] as string[], filters: [] as Array<[string, unknown]> };
     // The links read resolves on the SECOND .eq() (league_id, then status)
     // rather than a terminal call, so it gets its own thenable chain.
-    const linksRows = [{ tournament_id: 'T1', tournaments: { name: 'Longsword' } }];
+    const linksRows = [
+      {
+        tournament_id: 'T1',
+        computed_at: '2026-08-01T12:00:00Z',
+        settings_key: settingsKeyOf(normalizeScoringConfig({})),
+        tournaments: {
+          name: 'Longsword',
+          status: 'completed',
+          events: { status: 'completed', event_kind: 'standard' },
+        },
+      },
+    ];
     const links: Record<string, unknown> = {
       select: vi.fn(() => links),
       eq: vi.fn((col: string) =>
@@ -2588,7 +2607,6 @@ describe('LeaguesService.getFreshness gathering', () => {
     };
     const tables: Record<string, unknown> = {
       leagues: readChain({ id: 'L1', finalized_at: null, scoring_config: {} }),
-      league_rankings: readChain({ computed_at: '2026-08-01T12:00:00Z' }),
       league_tournament_links: links,
       matches: readChain(
         latestMatchUpdatedAt ? { updated_at: latestMatchUpdatedAt } : null,
@@ -2605,7 +2623,7 @@ describe('LeaguesService.getFreshness gathering', () => {
     const service = new LeaguesService(
       { service: supabaseService } as never,
       {} as never,
-      {} as never,
+      { resolveConfig: async (config: unknown) => config } as never,
     );
     // getFreshness is manage-gated; the authorization path is covered elsewhere.
     vi.spyOn(
@@ -2631,7 +2649,7 @@ describe('LeaguesService.getFreshness gathering', () => {
     const report = await service.getFreshness('L1', 'user-1');
 
     expect(report.state).toBe('stale');
-    expect(report.changedTournamentNames).toEqual(['Longsword']);
+    expect(report.staleTournamentNames).toEqual(['Longsword']);
   });
 
   it('reports fresh when the linked tournament has no matches at all', async () => {

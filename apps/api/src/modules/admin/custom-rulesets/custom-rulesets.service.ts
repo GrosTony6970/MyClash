@@ -1,3 +1,4 @@
+import { slugFromName } from '@myclash/types';
 import {
   BadRequestException,
   ConflictException,
@@ -105,6 +106,9 @@ export interface CustomRulesetRow {
 /** The stateless validate/preview payload the authoring form calls before it
  *  saves or submits — the same checks the publish gates enforce, but reported
  *  rather than thrown, plus the sample scores for a live preview. */
+/** What is wrong with a ruleset being written; the form names each in the reader's language. */
+export type RulesetProblem = 'no_targets' | 'bad_target' | 'not_finite' | 'bad_formula';
+
 export interface RulesetValidationResult {
   ok: boolean;
   errors: string[];
@@ -385,16 +389,7 @@ export interface CustomRulesetRowHydrated extends CustomRulesetRow {
 // the FormulaConfigSchema's array shape via a manual length check below.
 const MAX_TIEBREAKERS = 16;
 
-function slugify(value: string): string {
-  return value
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 60);
-}
+const slugify = (name: string) => slugFromName(name, 60);
 
 /**
  * Map authored grammar onto its columns.
@@ -877,26 +872,6 @@ export class CustomRulesetsService {
       if ((count ?? 0) > 0) return true;
     }
     return false;
-  }
-
-  /**
-   * Mark all snapshots matching (code, version) as frozen. Called from
-   * EventsService.createTournament once a tournament insert succeeds.
-   * No-op for unknown (code, version) — system rulesets are never snapshotted.
-   */
-  async freezeVersion(code: string, version: string): Promise<void> {
-    const { data: ruleset } = await this.supabase.service
-      .from('custom_rulesets')
-      .select('id')
-      .eq('code', code)
-      .maybeSingle();
-    if (!ruleset) return;
-    const rulesetId = (ruleset as { id: string }).id;
-    await this.supabase.service
-      .from('custom_ruleset_versions')
-      .update({ is_frozen: true })
-      .eq('custom_ruleset_id', rulesetId)
-      .eq('version', version);
   }
 
   /** History of published snapshots, most recent first. */
@@ -1507,15 +1482,15 @@ export class CustomRulesetsService {
     doublePenaltyFormula?: unknown;
     targets?: Array<{ name: string; value: number }> | null;
   }): RulesetValidationResult {
-    const errors: string[] = [];
+    const errors: RulesetProblem[] = [];
     const targets = input.targets ?? [];
     if (targets.length === 0) {
-      errors.push('This ruleset has no scoring targets, so it cannot produce a scoring pad.');
+      errors.push('no_targets');
     } else if (!AuthoredTargetsSchema.safeParse(targets).success) {
       // Mirror the strict bound the create/update DTOs enforce, so the preview
       // never green-lights a target (blank name, out-of-range value) that Save
       // would then 400 on.
-      errors.push('Each scoring target needs a name and a value between 1 and 10.');
+      errors.push('bad_target');
     }
     let preview: FormulaScoringPreview | null = null;
     try {
@@ -1529,14 +1504,10 @@ export class CustomRulesetsService {
       }
       preview = previewFormulaScoring(config);
       if (preview.hasNonFinite) {
-        errors.push(
-          'The scoring formula can produce a non-finite score (e.g. overflow from a very large constant).',
-        );
+        errors.push('not_finite');
       }
-    } catch (err) {
-      errors.push(
-        err instanceof BadRequestException ? err.message : 'The scoring formula is invalid.',
-      );
+    } catch {
+      errors.push('bad_formula');
     }
     return { ok: errors.length === 0, errors, preview };
   }

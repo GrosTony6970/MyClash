@@ -19,13 +19,6 @@ import { pairKey } from './pair-key';
 import { shuffledWith } from './shuffled-with';
 import type { Fighter, PoolAssignment } from './snake-seeding';
 
-/** `count` Fighters in `pools` Pools: sizes one apart at most, the last Pools the short ones. */
-export function roundPoolSizes(count: number, pools: number): number[] {
-  const base = Math.floor(count / pools);
-  const extra = count % pools;
-  return Array.from({ length: pools }, (_, i) => base + (i < extra ? 1 : 0));
-}
-
 export interface RoundDrawInput {
   /** Who goes on, best first. */
   entrants: ReadonlyArray<{ entrantId: string; clubId: string | null }>;
@@ -178,7 +171,6 @@ function randomSearch(input: RoundDrawInput): RoundSearch {
   }));
   const settings: PoolAssignmentSettings = {
     enforceSchoolSeparation: input.keepClubsApart,
-    schoolSeparationStrictness: 'soft',
     enforceSkillBalance: false,
   };
   const iterations = Math.max(2000, 40 * entrants.length);

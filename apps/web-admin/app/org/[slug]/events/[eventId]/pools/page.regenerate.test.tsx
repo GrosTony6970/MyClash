@@ -34,6 +34,10 @@ vi.mock('next/link', () => ({
   ),
 }));
 vi.mock('@/lib/api-url', () => ({ getPublicApiUrl: () => 'http://api.test' }));
+vi.mock('@/components/WhatGoes', () => ({
+  WhatGoes: (of: { tournamentId: string; phaseId?: string | null }) =>
+    `numbers of ${of.tournamentId} ${of.phaseId}`,
+}));
 vi.mock('@/components/organizer-event-context', () => ({
   useOrganizerSelectedEvent: () => ({ events: [{ id: 'ev1', status: 'running' }] }),
 }));
@@ -75,6 +79,10 @@ function serve(answers: unknown[], poolsAfter: unknown = poolsRead('phase-1')) {
   poolReads = 0;
   vi.mocked(apiRequest).mockImplementation(
     async (_base: string, path: string, init?: { body?: unknown }) => {
+      // The instructors nobody can check (rule 8), on the bouts tab.
+      if (path.endsWith('/referee-crew-conflicts')) {
+        return { ok: true, data: { uncheckedInstructors: [] } } as never;
+      }
       if (path === '/api/v1/events/ev1/tournaments') {
         return { ok: true, data: [{ id: 't1', name: 'Longsword' }] };
       }
@@ -156,6 +164,7 @@ describe('Pools page: regenerate over fought bouts (ruling 280)', () => {
     await openPage();
 
     await tap('Generate empty pools');
+    expect(page()).toContain('numbers of t1 phase-1');
     await tap('Yes, regenerate');
     expect(page()).toContain(FOUGHT_SENTENCE);
 

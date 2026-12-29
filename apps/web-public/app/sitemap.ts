@@ -59,9 +59,28 @@ async function fetchJson<T>(url: string): Promise<T | null> {
   }
 }
 
-/** `GET /events` already returns published, running AND completed events. */
-async function fetchEvents(apiUrl: string): Promise<SitemapSources['events']> {
-  return (await fetchJson<SitemapSources['events']>(`${apiUrl}/api/v1/events`)) ?? [];
+/** The most `GET /events` answers at once. */
+const EVENT_PAGE_SIZE = 100;
+const MAX_EVENT_PAGES = 100;
+
+/**
+ * Every Event the public may see: `GET /events` answers published, running AND completed ones, the
+ * latest first and `EVENT_PAGE_SIZE` at most. The next page starts on the day the last one ended with, that
+ * day included: two Events may start on it. An Event read twice is one line (`buildSitemapEntries`).
+ */
+export async function fetchEvents(apiUrl: string): Promise<SitemapSources['events']> {
+  const all: SitemapSources['events'] = [];
+  let upTo = '';
+  for (let page = 0; page < MAX_EVENT_PAGES; page += 1) {
+    const events = await fetchJson<SitemapSources['events']>(
+      `${apiUrl}/api/v1/events?limit=${EVENT_PAGE_SIZE}${upTo && `&to=${upTo}`}`,
+    );
+    all.push(...(events ?? []));
+    const last = events?.at(-1)?.start_date ?? '';
+    if ((events?.length ?? 0) < EVENT_PAGE_SIZE || last === upTo) break;
+    upTo = last;
+  }
+  return all;
 }
 
 async function fetchLeagues(apiUrl: string): Promise<SitemapSources['leagues']> {

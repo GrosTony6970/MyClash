@@ -52,7 +52,10 @@ beforeEach(() => {
   // Every other read of the page (events, roles, links, groups, scoring systems) is empty.
   vi.mocked(apiRequest).mockImplementation(
     async (_base, path) =>
-      ({ ok: true, data: path === '/api/v1/admin/leagues' ? [LEAGUE] : [] }) as never,
+      ({
+        ok: true,
+        data: path === '/api/v1/admin/leagues?scope=platform' ? [LEAGUE] : [],
+      }) as never,
   );
   container = document.createElement('div');
   document.body.appendChild(container);

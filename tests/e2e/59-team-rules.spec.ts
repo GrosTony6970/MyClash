@@ -299,7 +299,9 @@ test.describe('team rules', () => {
           res.request().method() === 'GET' &&
           new URL(res.url()).pathname.endsWith(`/tournaments/${tournament.id}/teams`),
       );
-      await page.goto(`/org/${orgSlug}/events/${event.id}/pools?tournamentId=${tournament.id}`);
+      await page.goto(
+        `/org/${orgSlug}/events/${event.id}/pools?tournamentId=${tournament.id}#configure`,
+      );
       expect((await teamsRead).ok(), 'the Pools page read the teams').toBe(true);
       await expect(
         page.getByRole('status').filter({ hasText: 'These teams break a team rule' }),

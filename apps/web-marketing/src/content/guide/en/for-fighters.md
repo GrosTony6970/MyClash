@@ -62,8 +62,9 @@ On the event page, under **Taking part in this event?**, tap **Find my name**, t
 - **Claim my profile:** links you to your MyClash account (see below).
 
 **My schedule** lists your bouts with the piste, the opponent and the score, your refereeing
-duties and your workshops, and warns about clashes. **Focus on me** keeps only what is yours. The
-phone keeps a copy for when the signal drops.
+duties and your workshops, and warns about clashes. Your next one is marked **Next**, and what is
+over folds away under **Finished**. **Focus on me** keeps only what is yours. The phone keeps a copy
+for when the signal drops.
 
 ## Your pass for the welcome desk
 

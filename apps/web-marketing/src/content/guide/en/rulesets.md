@@ -23,7 +23,7 @@ Open **Rulesets** in your organisation menu to see them all.
 - **TF_v1**: a deep hit is worth 2, a shallow hit 1. The pool score is the wins (3 each) plus the
   points scored, divided by the hits received plus a penalty that grows with the doubles (never
   by less than 1). Pools are ranked by that score, then the wins, then the fewest doubles, then the fewest hits received.
-- **Points Cap (Premier à N points)**: the first fighter to reach the point cap wins. One target, worth 1.
+- **Points Cap**: the first fighter to reach the point cap wins. One target, worth 1.
   Pools are ranked by wins, then the difference of points, then the points scored.
 
 ## Create your own scoring ruleset

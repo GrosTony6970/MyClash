@@ -1,5 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import {
+  BracketDoesNotFit,
   doubleElimBracket,
   singleElimBracket,
   type DoubleElimBracket,
@@ -106,6 +107,7 @@ export function buildBracketShape(qualifyCount: number, dto: BracketShapeInput):
     }
     return { phaseType: 'single_elim', bracket: singleElimBracket(qualifyCount, bracketOptions) };
   } catch (error) {
+    if (error instanceof BracketDoesNotFit) throw new BadRequestException(error.body());
     throw new BadRequestException(error instanceof Error ? error.message : 'Invalid bracket');
   }
 }

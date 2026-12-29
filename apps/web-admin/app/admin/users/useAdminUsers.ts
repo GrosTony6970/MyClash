@@ -24,7 +24,14 @@ const EMPTY: State = { users: [], total: 0, truncated: false, loading: true, err
  * "search the first hundred accounts" — fine while every account was staff,
  * useless on the user tab.
  */
-export function useAdminUsers(scope: UsersTab, page: number, perPage: number, search: string) {
+export function useAdminUsers(
+  scope: UsersTab,
+  page: number,
+  perPage: number,
+  search: string,
+  /** The page's own Refresh, and an account created beside the list. */
+  outerKey: number,
+) {
   const apiUrl = getPublicApiUrl();
   const { t } = useI18n();
   const [state, setState] = useState<State>(EMPTY);
@@ -72,14 +79,15 @@ export function useAdminUsers(scope: UsersTab, page: number, perPage: number, se
       // No message is the unmount, or the search that replaced this read. The
       // 429 sentence used to be picked here; `failureMessage` owns it now.
       const message = failureMessage(r, t, t('admin.users.loadError'));
-      if (message) setState({ ...EMPTY, loading: false, error: message });
+      // The accounts already on screen stay under it.
+      if (message) setState((last) => ({ ...last, loading: false, error: message }));
     });
 
     return () => {
       cancelled = true;
       controller.abort();
     };
-  }, [apiUrl, scope, page, perPage, debouncedSearch, refreshKey, t]);
+  }, [apiUrl, scope, page, perPage, debouncedSearch, refreshKey, outerKey, t]);
 
   return { ...state, refresh };
 }

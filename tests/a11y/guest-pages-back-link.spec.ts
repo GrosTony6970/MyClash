@@ -55,7 +55,7 @@ test('one piste of the live board links back to all of them, with a real link', 
   page,
 }) => {
   await openLiveBoard(page, ONE_PISTE, '?lice=lice-1');
-  await expect(page.getByRole('link', { name: 'All lices' })).toHaveAttribute(
+  await expect(page.getByRole('link', { name: 'All pistes' })).toHaveAttribute(
     'href',
     '/e/test-event/live',
   );

@@ -1,7 +1,7 @@
-import type { ReactNode } from 'react';
+import { act, type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type * as ApiClient from '@myclash/api-client';
-import { openArchivedPage, type OpenedPage } from '../../archived-page.fixtures';
+import { openArchivedPage, type, type OpenedPage } from '../../archived-page.fixtures';
 import { MatchesTab } from './MatchesTab';
 
 /**
@@ -58,6 +58,7 @@ const READS = {
     { poolId: 'pool-1', poolName: 'Pool A', matches: [MATCH] },
   ],
   '/api/v1/tournaments/t-1': {},
+  '/api/v1/matches/m-1': { scheduled_at: null },
   '/api/v1/events/ev1/lices': [{ id: 'L1', name: 'Piste 1' }],
   '/api/v1/events/ev1/referees': [
     {
@@ -72,9 +73,9 @@ const READS = {
   },
 };
 
-/** The tab's four saves: the Pool strip's piste and referee, then a bout's. */
+/** The tab's four saves: a bout's piste and referee, then the Pool strip's. */
 const SAVES = [
-  'PATCH /api/v1/matches/m-1',
+  'POST /api/v1/events/ev1/schedule/placements',
   'PUT /api/v1/matches/m-1/referee-role-assignments',
   'PUT /api/v1/pools/pool-1/lice',
   'PUT /api/v1/pools/pool-1/referee-role-assignments',
@@ -111,6 +112,8 @@ describe('the bouts tab of the Pools page', () => {
     page = await openArchivedPage(tab(false), READS);
 
     await page.pressEverything(1);
+    // One piste is saved at a time: the bout's waited for the Pool's, so it is pressed again.
+    await act(async () => type(document.body.querySelector('tbody select')!, ''));
 
     expect([...new Set(page.writes())].sort()).toEqual(SAVES);
   });

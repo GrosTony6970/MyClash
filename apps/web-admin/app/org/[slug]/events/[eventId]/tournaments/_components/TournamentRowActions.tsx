@@ -7,6 +7,7 @@ import { useI18n } from '@myclash/next-i18n/client';
 import { apiRequest, failureMessage } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { useOrganizerSelectedEvent } from '@/components/organizer-event-context';
+import { WhatGoes } from '@/components/WhatGoes';
 import { RequestDeletionModal } from '../../../_components/RequestDeletionModal';
 import { statusChangeQuestion } from '../_lib/status-change-question';
 
@@ -148,6 +149,19 @@ export function TournamentRowActions({
               <Button type="button" variant="cancel" onClick={() => setConfirmDelete(false)}>
                 {t('common.cancel')}
               </Button>
+              {tournament.status !== 'archived' && !isReadOnly && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => {
+                    setConfirmDelete(false);
+                    void archive();
+                  }}
+                >
+                  {t('organizer.tournaments.archiveInstead')}
+                </Button>
+              )}
               <Button
                 type="button"
                 variant="danger"
@@ -162,6 +176,10 @@ export function TournamentRowActions({
           <p className="mt-2 text-sm text-foreground-secondary">
             {t('organizer.tournaments.deleteWarning', { name: tournament.name })}
           </p>
+          <WhatGoes tournamentId={tournament.id} />
+          {tournament.status !== 'archived' && !isReadOnly && (
+            <p className="mt-3 text-sm text-muted">{t('organizer.tournaments.archiveHint')}</p>
+          )}
         </Modal>
       )}
 

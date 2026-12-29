@@ -32,12 +32,15 @@ export const organizer = {
     sectionBracketHint: 'Every bracket bout, grouped by round.',
     print: 'Print',
     nothingSelected: 'Select at least one kind of sheet.',
-    noData: 'This tournament has no pools or bracket yet — there is nothing to print.',
+    emptySheets: 'The kinds of sheet you ticked have nothing to print here. Tick another kind.',
+    noData: 'This tournament has no bout yet — there is nothing to print.',
     loadError: 'Could not load the tournament data.',
     sheet: {
       poolSheet: 'Pool sheet',
       scoresheet: 'Scoresheet',
       pisteSheet: 'Piste sheet',
+      tournament: 'Tournament',
+      noTime: 'No time yet',
       bracketSheet: 'Bracket',
       fighter: 'Fighter',
       club: 'Club',
@@ -83,14 +86,16 @@ export const organizer = {
     newAreaPlaceholder: 'Mat 1',
     removeArea: 'Remove',
     // O25: removing an area asks first, naming what it holds.
+    renameLice: 'New name of the piste',
+    renameArea: 'New name of the area',
     removeAreaPrompt: 'Remove the area "{name}"?',
     areaLeavesIntro: 'These will no longer have an area:',
     areaLeavesNothing: 'No piste or workshop session uses it.',
     areaLeavesPiste: 'Piste {name} ({event})',
     areaLeavesSession: 'Workshop {name} ({event})',
-    licesSection: 'Lices (pistes)',
+    licesSection: 'Pistes',
     licesHelp:
-      'Define this venue’s lices once. New events at this venue pre-fill their lices from here.',
+      'Define this venue’s pistes once. New events at this venue pre-fill their pistes from here.',
     addLice: 'Add',
     newLicePlaceholder: 'Piste 1',
     removeLice: 'Remove',
@@ -99,6 +104,8 @@ export const organizer = {
     eventsHelp:
       'Attach this venue to one or more events. A venue cannot be detached from an event while it has matches or workshop sessions there.',
     eventsBlocked: 'Saved. Could not detach from these events (still in use): {events}.',
+    eventsUnread:
+      'Your events could not be loaded. If you save now, this venue stays in the events it is in.',
     noEvents: 'No events yet.',
     actions: 'Actions',
     edit: 'Edit',
@@ -111,7 +118,7 @@ export const organizer = {
     saveError: 'Could not save the venue.',
     deleteConfirm: 'Delete venue "{name}"?',
     deleteInUse:
-      'Cannot delete — the venue is still referenced by a lice or workshop session. Detach those first.',
+      'Cannot delete — the venue is still referenced by a piste or workshop session. Detach those first.',
     deleteError: 'Could not delete the venue.',
   },
   leagues: {
@@ -160,6 +167,7 @@ export const organizer = {
       leave: 'Leave',
       leaveConfirm: 'Remove this tournament from the league?',
       detachError: 'Could not update the attachment',
+      loadError: 'Could not load the tournaments attached to this league.',
     },
     attach: {
       heading: 'Attach a tournament',
@@ -182,6 +190,8 @@ export const organizer = {
       backToList: 'Back to leagues',
       loadingState: 'Loading…',
       loadError: 'Could not load this league',
+      listLoadError: 'This list could not be loaded.',
+      systemsLoadError: 'The scoring systems could not be loaded.',
       notFound: 'League not found, or you do not manage it.',
       saveButton: 'Save changes',
       saveError: 'Could not save',
@@ -256,10 +266,10 @@ export const organizer = {
     organizationSection: 'Organization',
     eventSection: 'Event',
     eventGroups: {
-      people: 'People',
-      competition: 'Competition',
-      programme: 'Programme',
-      admin: 'Admin',
+      prepare: 'Prepare',
+      day: 'Event day',
+      results: 'Results',
+      admin: 'Settings and tools',
     },
     openMenu: 'Open organizer menu',
     closeMenu: 'Close organizer menu',
@@ -752,6 +762,7 @@ export const organizer = {
       'The person must already have a MyClash account with this email. The owner role can only be reassigned by a super-admin.',
     unknownUser: 'Unknown user',
     loadFailed: 'Could not load the organization.',
+    membersLoadFailed: 'Could not load the members.',
   },
   dashboard: {
     manageEvents: 'Manage events',
@@ -849,7 +860,6 @@ export const organizer = {
     deleted: 'Event deleted.',
     deleteError: 'Could not delete event.',
     deletionPending: 'Deletion pending · under review',
-    editTitle: 'Edit event properties',
     slugReadOnly: 'Public slug stays /e/{slug}.',
     publicLanding: 'Public landing content',
     aiDraft: 'Draft with AI',
@@ -857,7 +867,12 @@ export const organizer = {
     aiDraftError: 'Could not draft the description.',
     venuesSection: 'Venues',
     venuesHelp:
-      'Pick the venue(s) this event spreads on. Tournament venues seed their lices into the event; a venue can’t be removed while it has scheduled matches or workshop sessions.',
+      'Pick the venue(s) this event spreads on. Tournament venues seed their pistes into the event; a venue can’t be removed while it has scheduled matches or workshop sessions.',
+    venuesUnread:
+      'The venues of this event could not be loaded. If you save now, they stay as they are.',
+    venuesNotSaved: 'The event is saved, but its venues could not be saved.',
+    deletionsUnread:
+      'The deletion requests of your organization could not be loaded. You can delete an event once they are read.',
     venuesBlocked: 'Saved. These venues are still in use and were kept: {venues}.',
     deleteTitle: 'Hard delete event',
     deleteWarning:
@@ -884,7 +899,7 @@ export const organizer = {
     visibilityCardTitle: 'Event visibility',
     visibilityPublicHint: 'Visible on the public site.',
     visibilityHiddenHint: 'Hidden from the public site.',
-    visibilityLocked: '{status} events can’t be toggled here.',
+    visibilityLocked: 'An Event marked “{status}” can’t be shown or hidden here.',
     uploadLogo: 'Upload logo',
     logoReplace: 'Replace logo',
     logoUploading: 'Uploading…',
@@ -929,13 +944,14 @@ export const organizer = {
       title: 'What people said',
       empty: 'Nobody has answered yet.',
       headline: '{average} out of 5 · responses: {count}',
+      headlineTooFew: 'Too few anonymous answers to show a rating · responses: {count}',
       anonymous: 'Anonymous',
       roles: {
         fighter: 'Fighters',
         referee: 'Referees',
         instructor: 'Instructors',
         attendee: 'Attendees',
-        other: 'Too few to break down',
+        other: 'Not broken down, to stay anonymous',
       },
     },
     sections: {
@@ -993,12 +1009,25 @@ export const organizer = {
       run: 'It can be run',
     },
   },
+  closeEvent: {
+    button: 'Close the event',
+    title: 'Close "{name}"?',
+    openBouts: '{count} bout(s) have no result yet.',
+    openReviews: '{count} disqualification(s) wait for your decision.',
+    nothingOpen: 'Every bout has a result.',
+    uncounted: 'We could not count the bouts that are still open.',
+    body: 'The tablets stop scoring, every open tournament is completed, its fighters are told that the results are out, and corrections stop here.',
+    yes: 'Close the event',
+    failed: 'Could not close the event.',
+  },
   readiness: {
     title: 'Readiness',
     loadError: 'Could not load the readiness checklist.',
     allClear: 'Nothing outstanding. This event is ready to run.',
     outstanding: '{count} item(s) still need attention.',
     eventLevel: 'Event',
+    next: 'Next: {step}',
+    goThere: 'Go there',
     fix: 'Fix',
     view: 'View',
     level: {
@@ -1058,13 +1087,27 @@ export const organizer = {
       },
       poolReferees: {
         label: 'Pool referees',
-        ok: 'Every pool has a referee.',
-        warn: '{missing} of {total} pool(s) have no referee assigned.',
+        ok: 'Every referee place of every pool is held.',
+        warn: '{places} referee place(s) are empty, in {missing} of {total} pool(s).',
+      },
+      pisteScorers: {
+        label: 'Scorekeepers',
+        ok: 'Every piste has a scorekeeper account.',
+        warn: '{missing} of {total} piste(s) have no scorekeeper account.',
+      },
+      penaltyReviews: {
+        label: 'Disqualifications',
+        warn: '{count} disqualification(s) wait for your decision. The fighter can fight on until then.',
+      },
+      pooledFighters: {
+        label: 'Fighters in a pool',
+        ok: 'Every registered fighter is in a pool.',
+        warn: '{missing} registered fighter(s) are in no pool, so they have no bout.',
       },
       schedule: {
         label: 'Schedule',
-        ok: 'Every pool fight has a piste and a time.',
-        warn: '{unscheduled} of {total} pool fight(s) are missing a piste or a time.',
+        ok: 'Every bout has a piste and a time.',
+        warn: '{unscheduled} of {total} bout(s) are missing a piste or a time.',
       },
       swissRounds: {
         label: 'Swiss rounds',
@@ -1110,6 +1153,8 @@ export const organizer = {
     deleteError: 'Could not delete tournament.',
     deleteTitle: 'Delete tournament',
     deleteWarning: 'This permanently deletes "{name}". This cannot be undone.',
+    archiveInstead: 'Archive it instead',
+    archiveHint: 'An archived tournament leaves the public pages, and nothing of it is lost.',
     confirmHardDelete: 'Delete permanently',
     statusConfirm: {
       completedTitle: 'Mark "{name}" as completed?',
@@ -1126,6 +1171,17 @@ export const organizer = {
       'A tournament is a competition inside this event - longsword, messer, sabre and so on. Add one to start managing pools, the bracket, and registrations.',
     loadError: 'Failed to load tournaments.',
     loading: 'Loading tournaments...',
+    startFrom: {
+      label: 'Start from',
+      nothing: 'Nothing',
+      help: 'Pick a tournament of your club to fill the three steps with its settings.',
+      copied: 'The format, the bout rules, the caps and the referee places come from {name}.',
+      cardsToo: 'So do its card rules.',
+      cardsHere: 'The card rules are those of this event.',
+      notCopied: 'Its venues, fighters, pools and bouts do not.',
+      unread: 'The tournaments of your club could not be loaded.',
+      pickUnread: 'Could not read that tournament.',
+    },
     kind: {
       legend: 'Entrants',
       individual: 'Individual fighters',
@@ -1322,6 +1378,8 @@ export const organizer = {
       title: 'Create a tournament',
       displayPreviewTitle: 'Sample',
       penaltyRuleset: 'Penalty ruleset',
+      penaltyRulesetInUse: 'The one in use (its name could not be loaded)',
+      rulesetsUnread: 'Could not load all the rulesets. One may be missing from the lists below.',
       penaltyRulesetHelp:
         "Sets the cards and forfeits. None: the Event's penalty ruleset applies, or the built-in one if the Event has none.",
       publishOnFinish: 'Publish on finish',
@@ -1400,6 +1458,7 @@ export const organizer = {
         "The end of this tournament's public address, made from its name. It cannot change once the tournament exists.",
       weapon: 'Weapon',
       weaponHelp: 'Ratings are read for this weapon. With none, no rating is read.',
+      weaponsUnread: 'Could not load the weapon list.',
       ruleset: 'Ruleset',
       rulesetHelp:
         'How hits count, how a bout ends and how the standings are ranked. A pick applies when you press "Change ruleset".',
@@ -1542,6 +1601,7 @@ export const organizer = {
       quickPenalties: 'Quick-pick penalties',
       quickPenaltiesHelp: 'Pinned penalties show as one-tap chips on the scoreboard.',
       quickPenaltiesEmpty: 'No penalty ruleset entries found for this tournament.',
+      quickPenaltiesUnread: 'Could not load the penalties of this tournament.',
       protestLimit: 'Protest limit',
       protestLimitHelp: 'Per fighter or team, per Match. Empty: no limit.',
       protestOfferPenalty: 'Penalty offered past the limit',
@@ -1703,11 +1763,11 @@ export const organizer = {
       test: 'A dry run. Hidden from public pages, personal spaces and statistics, and hard-deletable even after matches are recorded.',
       club: 'Internal club activity. Public, but results never count toward rankings, career statistics or HEMA Ratings, and it stays hard-deletable.',
     },
-    licesNames: 'Lice names',
-    liceName: 'Lice {number} name',
-    liceAdd: 'Add lice',
-    liceRemove: 'Remove lice',
-    licesEmptyHint: 'No lices yet. Add at least one for tournaments.',
+    licesNames: 'Piste names',
+    liceName: 'Piste {number} name',
+    liceAdd: 'Add piste',
+    liceRemove: 'Remove piste',
+    licesEmptyHint: 'No pistes yet. Add at least one for tournaments.',
     areaNames: 'Areas',
     areaName: 'Area {number} name',
     areaAdd: 'Add area',
@@ -1734,7 +1794,7 @@ export const organizer = {
     reviewTimezone: 'Time zone: {zone}',
     reviewVenueExisting: 'Venue (existing)',
     reviewVenueNew: 'Venue (new)',
-    reviewLices: 'Lices ({count})',
+    reviewLices: 'Pistes ({count})',
     reviewAreas: 'Areas ({count})',
     reviewTheme: 'Theme',
     cancel: 'Cancel',
@@ -1742,6 +1802,8 @@ export const organizer = {
     next: 'Next',
     create: 'Create event',
     creating: 'Creating...',
+    chooseDay: 'Choose a day',
+    notATime: '“{typed}” is not a time. Type it as 09:30.',
     previousMonth: 'Previous month',
     nextMonth: 'Next month',
     weekdays: 'Mon|Tue|Wed|Thu|Fri|Sat|Sun',
@@ -1751,8 +1813,8 @@ export const organizer = {
       startRequired: 'Start date is required',
       endRequired: 'End date is required',
       endBeforeStart: 'End date must be on or after start date',
-      licesRequired: 'At least 1 Lice is required',
-      licesNamesRequired: 'All Lice names must be filled',
+      licesRequired: 'At least 1 piste is required',
+      licesNamesRequired: 'All piste names must be filled',
       areaNamesRequired: 'All area names must be filled',
       venueRequired: 'Pick a venue from the catalogue or create one.',
       venueNameRequired: 'Venue name is required',
@@ -1774,16 +1836,21 @@ export const organizer = {
   },
   eventHub: {
     backToOrg: 'Organization',
+    // On the overview of a running event (UX U14).
+    hall: {
+      title: 'The hall now',
+      open: 'Open Live',
+      reviews: 'Disqualifications to decide: {count}',
+    },
     loadingEvent: 'Loading event…',
     untitledEvent: 'Untitled event',
-    aiBudget: 'AI Budget',
+    settings: {
+      title: 'Event settings',
+      unread: 'The settings of this event could not be loaded.',
+    },
     timezone: 'Event timezone',
     spendCap: 'Spend cap (EUR)',
     noCap: 'No cap',
-    save: 'Save',
-    saving: 'Saving...',
-    timezoneSaveError: 'Could not change the event timezone.',
-    spendCapSaveError: 'Could not change the AI spend cap.',
     budgetUsed: 'EUR {spent} used of EUR {cap} cap',
     budgetNoCap: 'No cap set - EUR {spent} spent ({calls} calls)',
     archiveTitle: 'Archive',
@@ -1899,11 +1966,24 @@ export const organizer = {
   },
   live: {
     forbidden: 'You do not have access to this event.',
+    unread: 'Could not load the board. It tries again every few seconds.',
     summary: '{pistes} pistes · {attention} need attention',
     sortPiste: 'By piste',
     sortWorst: 'Worst first',
     healthyFold: '{count} pistes synced',
-    staleRefresh: "Couldn't refresh — retrying",
+    staleRefresh:
+      'This board has not changed since {time}: the server does not answer. It tries again.',
+    updatedAt: 'Updated {time}',
+    noBout: 'No bout on this piste',
+    columns: {
+      state: 'State',
+      piste: 'Piste',
+      bout: 'Bout',
+      status: 'Status',
+      time: 'Time',
+      scorer: 'Scorer',
+      tablet: 'Tablet',
+    },
     // Compact health-cell text. Deliberately distinct from state.unknown
     // ('Health unknown'), which is the dot's fuller aria label. idle/
     // no_scorer/synced were byte-identical duplicates of state.* and were
@@ -1951,6 +2031,7 @@ export const organizer = {
       timeline: 'Exchanges',
       timelineEmpty: 'No exchanges scored yet',
       timelineError: 'Could not load the exchange feed',
+      moveTheRest: 'Move the rest of the day in the schedule',
       reconnecting: 'Reconnecting — this feed may lag',
     },
     reassign: {
@@ -2056,6 +2137,7 @@ export const organizer = {
   },
   recap: {
     title: 'AI recap',
+    loadFailed: 'Could not read whether there is a recap.',
     subtitle:
       'Generate a short recap of this tournament from its results, then publish it to the public page.',
     language: 'Language',
@@ -2071,6 +2153,7 @@ export const organizer = {
     error: 'Could not complete the request.',
   },
   chat: {
+    loadError: 'Could not load the chat.',
     title: 'Organizer chatbot',
     description:
       'Ask questions about your event and propose setup actions. Actions are applied only after you confirm.',
@@ -2104,6 +2187,7 @@ export const organizer = {
     },
   },
   aiAssistant: {
+    loadError: 'Could not load the assistant.',
     backToEvent: 'Back to event',
     title: 'AI tournament setup assistant',
     description:
@@ -2683,6 +2767,8 @@ export const organizer = {
     metric: 'Metric',
     history: 'Recent queries',
     emptyHistory: 'No queries yet.',
+    historyLoadError: 'Could not load the last questions.',
+    settingsLoadError: 'Could not load the settings.',
     settings: 'Query settings',
     accessPolicy: 'Who can use queries?',
     rateLimit: 'Per-user hourly limit',
@@ -2694,7 +2780,7 @@ export const organizer = {
     suggestions: {
       topWinRateEn: 'Top 5 fighters by win rate',
       topWinRateFr: 'Quels sont les 5 meilleurs combattants au taux de victoire ?',
-      licesBehindEn: 'Which lices are running behind?',
+      licesBehindEn: 'Which pistes are running behind?',
       licesBehindFr: 'Quelles pistes sont en retard ?',
       poolRemainingEn: 'How many matches are left in each pool?',
       poolRemainingFr: 'Combien de combats restent dans chaque poule ?',
@@ -2707,8 +2793,10 @@ export const organizer = {
   compensation: {
     tabPlan: 'Compensation plan',
     tabReferees: 'Referee compensation',
+    navLabel: 'Compensation pages',
   },
   compensationSettings: {
+    loadSkillsError: 'Could not load the referee roles of this event.',
     title: 'Compensation plans',
     deleteError: 'Could not delete the compensation plan.',
     description: 'Manage token rates and conversion tiers for referee compensation.',
@@ -2718,6 +2806,8 @@ export const organizer = {
     deleteConfirm: 'Delete this plan?',
     saveRatesError: 'Could not save rates.',
     saveTiersError: 'Could not save tiers.',
+    tierMinimumTwice:
+      'Two tiers start at the same number of points. Give each its own minimum; nothing was saved.',
     ratesSaved: 'Rates saved. This plan is your club’s: every Event that uses it pays these rates.',
     tiersSaved: 'Tiers saved. This plan is your club’s: every Event that uses it pays these tiers.',
     builtInPlans: 'Built-in plans',
@@ -2750,6 +2840,9 @@ export const organizer = {
     noMaximum: 'infinity',
     addRow: '+ Add row',
     saveRates: 'Save rates',
+    savePlan: 'Save the plan',
+    planSaved: 'Plan saved. It belongs to your club: every Event that uses it shows this.',
+    savePlanError: 'Could not save the plan.',
     saveTiers: 'Save tiers',
     saving: 'Saving...',
     rateInputLabel: '{role} {phase} tokens per match',
@@ -2867,7 +2960,8 @@ export const organizer = {
   },
   bracket: {
     overrideModal: {
-      title: 'Override slot',
+      title: 'Change this slot',
+      boutPage: "Open the bout's page",
       filterPlaceholder: 'Filter fighters by name…',
       filterPlaceholderTeam: 'Filter teams by name…',
       sideA: 'Side A (fighter 1)',
@@ -2877,14 +2971,21 @@ export const organizer = {
       clear: 'Clear this side',
       empty: 'No registered fighters.',
       emptyTeam: 'No teams in this tournament.',
-      liceLabel: 'Lice',
+      liceLabel: 'Piste',
       liceNone: 'Unassigned',
       refereeNone: 'Unassigned',
+      // A save stopped half-way: {parts} is one or more of the three below.
+      alreadySaved: 'Already saved: {parts}.',
+      savedSides: 'the two sides',
+      savedPiste: 'the piste',
+      savedReferees: 'some of the referees',
     },
     autoPopulateButton: 'Auto-populate bracket',
     autoPopulateModeOverall: 'Overall rank',
     autoPopulateModeByPoolPlace: 'By Pool place',
     autoPopulatePoolsNotFinished: 'Pools have not finished yet',
+    poolBoutsLeft: 'Bouts left: {count}.',
+    poolBoutsMore: '+{count} more on Pools',
     autoPopulatePoolsUnknown:
       'We could not check whether the Pools are finished. Reload the page before you fill the bracket.',
     autoPopulateNoPoolData: 'No pool has a result yet: generate the pools and fight them first.',
@@ -2904,10 +3005,16 @@ export const organizer = {
     autoPopulateSuccessFromRating: 'Bracket populated from HEMA ratings',
     autoPopulateSuccessFromRandom: 'Bracket populated from a random draw',
     autoPopulateSuccessFromSwiss: 'Bracket populated from the Swiss standings',
-    // Names the fighters, not their ranks: "extend the chain or run a barrage"
-    // is only actionable if the organiser knows who is tied.
-    seedingTiedAtCut:
-      'Tied on every configured tiebreak: {fighters}. Which of them qualified was arbitrary — extend the tiebreak chain or run a barrage if that matters.',
+    // Level on every tie-break at the last seat: the fill stops and asks who takes it.
+    levelSeats: {
+      title: 'Who takes the last places?',
+      description:
+        'They are exactly level, on every tie-break. Pick who goes into the bracket; you can let them fight for it first. MyClash then fills the bracket.',
+      save: 'Save and fill the bracket',
+      changed:
+        'A result changed meanwhile: they are not level any more. Close, and fill the bracket again.',
+      failed: 'The answer was not saved.',
+    },
     // The bracket read's count of first-round places a fill left empty (no plural form: the
     // count follows a colon).
     placesEmpty:
@@ -2920,6 +3027,14 @@ export const organizer = {
     autoPopulateNoPoolsConfirm: 'Seed in seed order',
     autoPopulateNoPoolsConfirmTeam: 'Seed in team seed order',
     autoPopulateNoPoolsCancel: 'Cancel',
+  },
+  // Under a question that deletes: what goes, in numbers (UX U20).
+  whatGoes: {
+    entries: 'Registrations: {count}',
+    pools: 'Pools: {count}',
+    bouts: 'Bouts: {count}, with a time: {timed}',
+    duties: 'Referee assignments: {count}',
+    unread: 'We could not count what goes with it.',
   },
   phaseVisibility: {
     breadcrumbEvent: 'Event',
@@ -3098,6 +3213,9 @@ export const organizer = {
       withdraw: 'Withdraw',
       withdrawn: 'Fighter withdrawn.',
       withdrawnAt: 'out from round {round}',
+      withdrawTitle: 'Withdraw {name} from the Swiss rounds?',
+      withdrawBody:
+        'They are not paired in the rounds to come. You can put them back in the pairings.',
       reinstate: 'Put back in the pairings',
       reinstated: 'Fighter put back in the pairings.',
       fighterOut:
@@ -3151,6 +3269,7 @@ export const organizer = {
     },
     standings: {
       empty: 'No standings yet.',
+      loadFailed: 'Could not load the standings.',
       after: 'After {done} of {total} rounds',
       rankedBy: {
         swissPts: 'ranked on Swiss points',
@@ -3181,7 +3300,7 @@ export const organizer = {
       buchholz:
         'Adds up the Swiss points of everybody this fighter met. Stronger opponents, higher place. A bye adds nothing.',
       buchholzCut1:
-        'The same sum as Buchholz, without the opponent who has the fewest points. One weak opponent then costs nothing.',
+        'The same sum as Buchholz, without the opponent who has the fewest points. One weak opponent then costs nothing. A bye counts as the weakest opponent.',
       sonnebornBerger:
         'Adds up the Swiss points of everybody this fighter beat, and half the points of everybody they drew with. A loss or a bye adds nothing.',
       opponentWinPct:
@@ -3336,25 +3455,35 @@ export const organizer = {
     },
     // Where a piste physically stands. Grouping the public display picker
     // by hall only works if someone can set the hall.
-    placement: {
-      title: 'Where is {lice}?',
-      help: 'The venue and area a Lice stands in. Spectators and screen operators see this on the display picker.',
+    liceEditor: {
+      title: 'Edit {lice}',
+      help: 'Spectators and the crew see the name and the colour. The venue and the area group the pistes on the display picker.',
+      name: 'Name',
+      color: 'Colour',
       venue: 'Venue',
       area: 'Area',
       noVenue: 'No venue',
       noArea: 'No area',
-      editLabel: 'Set venue',
+      editLabel: 'Edit the piste',
       loadFailed: 'Could not load the venues for this event.',
-      saveFailed: 'Could not save the placement.',
+      saveFailed: 'Could not save the piste.',
     },
     breadcrumbEvent: 'Event',
     breadcrumbSchedule: 'Schedule',
     title: 'Schedule',
-    generateScheduleAction: 'Generate schedule',
-    generateGridAction: 'Generate Grid',
+    generateScheduleAction: '1. Plan the day',
+    generateGridAction: '2. Place the bouts',
     configureAction: 'Configure schedule',
+    // After a delay is saved: a message ready to send (UX U12). {where}: a piste, or the whole day.
+    delayMessage: {
+      wholeDay: 'The rest of the day',
+      later: '{where}: {min} min later',
+      earlier: '{where}: {min} min earlier',
+      body: 'The times changed. Check yours on My schedule.',
+      write: 'Tell the fighters and the referees',
+    },
     generateToastSummary: 'Generated {matches} matches',
-    generateToastBlockLine: '{scheduled}/{fetched} scheduled on {lices} lice',
+    generateToastBlockLine: '{scheduled}/{fetched} scheduled on {lices} piste',
     generateToastShowDetails: 'Show per-block details',
     generateToastHideDetails: 'Hide per-block details',
     generateToastDismiss: 'Dismiss',
@@ -3373,9 +3502,10 @@ export const organizer = {
       colorLabel: 'Color',
       colorDefault: 'Default',
       colorAriaLabel: 'Block color',
-      licesLabel: 'Lices',
+      licesLabel: 'Pistes',
       boutLengthLabel: 'Match length (min)',
       boutLengthHint: "Whole minutes, 1 to {max}. Leave it blank to use the planner's length.",
+      movesTheRest: 'A new start moves the later bars and bouts of the day with it.',
       startUnreadable: 'The start time could not be read. Use HH:MM, for example 09:30.',
       timesUnreadable: 'Use HH:MM for the start and the end, for example 09:30.',
       endNotAfterStart: 'The end must be after the start.',
@@ -3384,14 +3514,16 @@ export const organizer = {
       save: 'Save',
     },
     blockGrid: {
-      noLices: 'No lices configured for this event.',
+      // The window of a run: all of its bouts move with it.
+      blockAndCount: '{label} — bouts: {count}',
+      noLices: 'No pistes configured for this event.',
       noVenue: 'No venue',
       timeAxis: 'Time',
-      utilizationTitle: "{pct}% of the day's grid scheduled on this lice",
+      utilizationTitle: "{pct}% of the day's grid scheduled on this piste",
       driftBasisTitle: 'Based on {basis}',
       driftLate: '▲ {min}m late',
       driftAhead: '▼ {min}m ahead',
-      pushLiceTitle: "Push this lice's upcoming matches by the delay",
+      pushLiceTitle: "Push this piste's upcoming matches by the delay",
       onTime: 'on time',
       editAria: 'Edit {label}',
       deleteAria: 'Delete {label}',
@@ -3403,7 +3535,7 @@ export const organizer = {
       unscheduleAria: 'Unschedule {label}',
       unscheduleTitle: 'Unschedule — return these matches to the Unscheduled list',
       resizeTimeAria: 'Resize time of {label}',
-      resizeLicesAria: 'Resize lices of {label}',
+      resizeLicesAria: 'Resize pistes of {label}',
     },
     planner: {
       configTitle: 'Configuration',
@@ -3415,6 +3547,14 @@ export const organizer = {
         },
         dayStart: 'Day start',
         dayEnd: 'Day end',
+        // The hours of each day (rulings 1875 to 1878).
+        dayHours: {
+          hint: 'Nothing can be placed outside these hours, and the schedule shows only them.',
+          blankMeansEvent: 'A day can have its own hours. Leave a box blank to use the ones above.',
+          startAria: 'Start of {day}',
+          endAria: 'End of {day}',
+          reversed: 'A day must end after it starts. Nothing is saved until it does.',
+        },
         poolMatchDuration: 'Pool Match duration (min)',
         swissMatchDuration: 'Swiss Match duration (min)',
         eliminationMatchDuration: 'Elimination Match duration (min)',
@@ -3442,11 +3582,20 @@ export const organizer = {
       },
       sheetLoadFailed:
         'The planner sheet could not be loaded. Reload the page before you change it.',
+      programmeUnread: 'Could not load the saved programme. You can save again once it is read.',
       sheetSaveFailed: 'The planner sheet was not saved.',
+      // New hours that would leave something outside, by the code `day_hours_not_empty` (ruling 1876).
+      hoursNotEmpty:
+        'These hours are not saved yet: something is planned outside them. {days}. Move these first, then try again.',
+      hoursLeftDay: 'Day {n}: {what}',
+      hoursLeftBouts: 'matches ({count})',
+      hoursLeftBars: 'programme bars ({count})',
+      hoursLeftSessions: 'Workshop sessions ({count})',
+      hoursLeftBreaks: 'Workshop breaks ({count})',
       generating: 'Generating…',
       resetConfirmTitle: 'Reset the schedule?',
       resetConfirmDescription:
-        'This clears every programme block AND removes from the lice grid every match not started yet. Matches started or finished keep their time and lice. The tournaments, pools, and brackets themselves stay — only their schedule is erased.',
+        'This clears every programme block AND removes from the piste grid every match not started yet. Matches started or finished keep their time and piste. The tournaments, pools, and brackets themselves stay — only their schedule is erased.',
       resetConfirmLabel: 'Reset everything',
       over: {
         title: "This does not fit in the Event's days: {time} too much.",
@@ -3478,16 +3627,16 @@ export const organizer = {
       reloadProgramme: 'Reload the programme',
       suggestConfirmTitle: 'Replace the programme?',
       suggestConfirmDescription:
-        'MyClash writes a new programme in the place of this one. Bars that go away: {count}, with their names, colours and times. Matches already on the lice grid do not move.',
+        'MyClash writes a new programme in the place of this one. Bars that go away: {count}, with their names, colours and times. Matches already on the piste grid do not move.',
       suggestConfirmLabel: 'Replace the programme',
-      generateConfirmTitle: 'Generate schedule?',
+      generateConfirmTitle: 'Place the bouts?',
       generateConfirmDescription:
-        'This will assign start times and lices to the matches not started yet, based on the saved programme. The times and lices they have now will be overwritten. Matches started, finished or placed by hand (📌) stay where they are.',
-      generateConfirmLabel: 'Generate',
+        'This will assign start times and pistes to the matches not started yet, based on the saved programme. The times and pistes they have now will be overwritten. Matches started, finished or placed by hand (📌) stay where they are.',
+      generateConfirmLabel: 'Place the bouts',
       generatedNothing:
         'Nothing landed on the grid. See the status of each block below, fix the flagged ones and try again.',
-      diagNoMatches: ' · no matches in this competition — has the draw run?',
-      diagNoLices: ' · block requested 0 lices',
+      diagNoMatches: ' · no bouts to place: the draw has not run, or every bout is voided',
+      diagNoLices: ' · block requested 0 pistes',
       diagStarted: ' · started or finished, left in place: {count}',
       diagPinned: ' · placed by hand, left in place: {count}',
       // What Generate has to say of a bar, by its code.
@@ -3495,9 +3644,10 @@ export const organizer = {
         barTooShort: 'Its bouts need {minutes} min more than this bar has.',
         tooShort:
           '{bar}: its bouts need {minutes} min more than this bar had. The bar is longer now, and the bars after it can start later.',
-        pastMidnight:
-          '{bar}: its bouts run past midnight, by {minutes} min. Start earlier, or move this bar to another day.',
-        pushedPastMidnight: '{bar}: the bars before it push it past midnight.',
+        pastDayEnd:
+          '{bar}: the day ends at {end}, so some of its matches have no place: {count}. They wait with the unscheduled ones. Start earlier, end the day later, or move this bar to another day.',
+        pushedPastDayEnd:
+          '{bar}: the bars before it would push it past the end of the day ({end}), so it stays where it was.',
         dayNotInEvent:
           '{bar}: this bar is on a day the Event does not have, so nothing was placed there.',
       },
@@ -3511,31 +3661,31 @@ export const organizer = {
           '{tournament}: its format cannot be read, so its time was not estimated. Repair it on its Format tab.',
       },
       dayTab: 'Day {n}',
-      noBlocksForDay: 'No blocks for this day. Use Generate schedule or add blocks manually.',
+      noBlocksForDay: 'No blocks for this day. Use "Plan the day" or add blocks by hand.',
       addBlock: '+ Add block',
-      generateDays: 'Generate days',
+      generateDays: 'Days to place',
       saveProgramme: 'Save programme',
       saving: 'Saving…',
       resetSchedule: 'Reset schedule',
       resetting: 'Resetting…',
       resetTitle: 'Wipe the programme + clear every match not started yet',
-      liceCountSingular: '{count} lice',
-      liceCountPlural: '{count} lices',
+      liceCountSingular: '{count} piste',
+      liceCountPlural: '{count} pistes',
       overflowBadge: '⚠ +{min} min',
       suggestFit: 'Suggest fit ({time})',
       override: 'Override',
       labelLabel: 'Label',
-      licesLabel: 'Lices',
+      licesLabel: 'Pistes',
     },
     grid: {
-      fetchLices: 'Lices: {message}',
+      fetchLices: 'Pistes: {message}',
       fetchSchedule: 'Schedule: {message}',
       fetchEvent: 'Event: {message}',
       fetchProgramme: 'Programme: {message}',
       breakDefaultLabel: 'Break',
       printTitle: 'Schedule',
       printColDay: 'Day',
-      printColLice: 'Lice',
+      printColLice: 'Piste',
       printColStart: 'Start',
       printColRound: 'Round',
       printColTournament: 'Tournament',
@@ -3554,7 +3704,7 @@ export const organizer = {
       redoOf: '↷ Redo: {what}',
       // What Undo and Redo are about (rulings 1860-1863), after "Undo:" and at the start of a sentence.
       change: {
-        generated: 'grid generated',
+        generated: 'bouts placed',
         reset: 'schedule reset',
         programmeSaved: 'programme saved',
         delayed: 'rest of the day moved',
@@ -3599,8 +3749,8 @@ export const organizer = {
       runningLateConfirm: 'Push the day back',
       runningLateCancel: 'Cancel',
       runningLateBusy: 'Pushing…',
-      addLice: '+ Add lice',
-      newLicePlaceholder: 'Lice 4',
+      addLice: '+ Add piste',
+      newLicePlaceholder: 'Piste 4',
       adding: 'Adding…',
       add: 'Add',
       loadFailedPrefix: 'Schedule failed to load:',
@@ -3613,7 +3763,7 @@ export const organizer = {
         'This bar was moved or deleted at the same moment. The board now shows the programme as it is: check it, then try again if you need to.',
       // The pin of a fight placed by hand (ruling 1852), on its card or on its block.
       pinFree: 'Free {label}',
-      pinTitle: 'Placed by hand: {count}. "Generate Grid" leaves it there. Click to free it.',
+      pinTitle: 'Placed by hand: {count}. "Place the bouts" leaves it there. Click to free it.',
       // A drag, a resize or a "clear" on fights that have all started: nothing was sent.
       startedStay: 'A fight that has started keeps its piste and its time. Nothing was moved.',
       // Who a side of a bracket bout waits for, while nobody is on it.
@@ -3630,6 +3780,12 @@ export const organizer = {
       // The same, when a fight started while the batch was saved.
       partlyPlacedStarted:
         '{applied} of {total} fights were saved in their place. A fight started meanwhile and stays where it is: check the schedule.',
+      // The way out of a drop outside the hours of its day (ruling 1877).
+      extendDayEnd: 'End {day} at {end}',
+      extendDayStart: 'Start {day} at {start}',
+      extendDayBoth: 'Open {day} from {start} to {end}',
+      extendThisDay: 'this day',
+      extendNamedDay: '{date}',
       // A shift refused whole: it would carry a bar or a fight past midnight.
       pastMidnightMove:
         'Moving "{bar}" by {delta} min would carry {what} past midnight ({from} becomes {to}). Nothing was moved.',
@@ -3662,14 +3818,14 @@ export const organizer = {
       // touching its clock is a real two-step workflow. The count these
       // replaced named no lice, no bout and no time, so there was nothing to
       // act on. Shown when there is a lice named, or a count for another day.
-      liceStackCountSingular: '⚠ {count} lice is running more than one bout at once.',
-      liceStackCountPlural: '⚠ {count} lices are running more than one bout at once.',
+      liceStackCountSingular: '⚠ {count} piste is running more than one bout at once.',
+      liceStackCountPlural: '⚠ {count} pistes are running more than one bout at once.',
       liceStackLine: '{lice} at {time} — {count} bouts: {matches}',
       liceStackLabelsMore: '+{count} more',
       liceStackRowsMore: '…and {count} more.',
       liceStackOtherDays: '{count} more on other days.',
       // Never a lice id — see the no-raw-ids rule.
-      unknownLice: 'Unnamed lice',
+      unknownLice: 'Unnamed piste',
       // A warning, not a block: an organiser running late does sometimes push
       // a bout through a nominal break to catch up.
       barCollisionSingular: '⚠ {count} fight is scheduled inside a break or admin block.',
@@ -3685,6 +3841,9 @@ export const organizer = {
       expandPanel: 'Expand panel',
       collapsePanel: 'Collapse panel',
       scheduleSelected: 'Schedule selected ({count})',
+      schedulingSelected: 'Scheduling…',
+      exportEveryDay: 'It holds the {days} days of the event.',
+      exportLeftOut: 'Bouts with no time or no piste, left out: {count}.',
       allPlaced: 'All matches placed on the grid.',
       groupChipTitle: 'Tick to select, or drag onto a cell — {count} matches',
       selectAria: 'Select {label}',
@@ -3699,8 +3858,8 @@ export const organizer = {
       zoomOut: 'Zoom out',
       zoomIn: 'Zoom in',
       ctrlClickHint: 'Ctrl/⌘-click to open scoring',
-      runHeaderHintSingular: '({count} match) — drag to move · click to clear',
-      runHeaderHintPlural: '({count} matches) — drag to move · click to clear',
+      runHeaderHintSingular: '({count} match) — drag to move · click its name to edit',
+      runHeaderHintPlural: '({count} matches) — drag to move · click its name to edit',
       poolRest: 'Rest · {minutes} min',
       blockBarTitle: '{start} – {end} · {label} · drag to move (cascade-shifts later matches)',
       addBreakTitle: 'Add break',
@@ -3736,6 +3895,13 @@ export const organizer = {
     saveError: 'Could not change whether people may join by themselves.',
   },
   workshopsPage: {
+    listUnread: 'Could not load the workshops.',
+    rosterUnread: 'Could not load the people booked on this session.',
+    instructorsUnread: 'Could not load the instructors of this event.',
+    venuesUnread: 'Could not load the venues of your organization.',
+    breaksUnread: 'Could not load the breaks of the workshop schedule.',
+    descriptionUnread:
+      'The description could not be loaded, so the box is empty. Leave it empty to keep the saved one; words typed here replace it.',
     breadcrumbEvent: 'Event',
     breadcrumbWorkshops: 'Workshops',
     title: 'Workshops',
@@ -3888,6 +4054,16 @@ export const organizer = {
     addSession: 'Add a session',
     sessionEndsTooEarly:
       'A session starts at {start} and ends at {end}: the end must come after the start.',
+    sessionChangeLost: 'It was cancelled while you were changing it. Your change cannot be saved.',
+    sessionNoLongerExists:
+      'Session {number} no longer exists. Remove it with ✕, then add a new session if you still need one.',
+    sessionIncomplete: {
+      day: 'Session {number} has no day. Choose a day, or remove the session with ✕.',
+      start: 'Session {number} has no start time. Type a start time, or remove the session with ✕.',
+      dayAndStart:
+        'Session {number} has no day and no start time. Fill in both, or remove the session with ✕.',
+      end: 'Session {number} would end after midnight. Type its end time.',
+    },
     removeSessionAria: 'Remove this session',
     startTimeAria: 'Start time',
     endTimeAria: 'End time',
@@ -3906,6 +4082,7 @@ export const organizer = {
     prerequisitesLabel: 'Prerequisites',
     prerequisitesHint: 'What people should know or bring. Leave empty if anyone can come.',
     create: 'Create',
+    editFromRoster: 'Edit the Workshop',
     rosterTitle: 'Session roster',
     noEnrollments: 'No enrollments yet.',
     unknownPerson: 'Unknown',
@@ -3951,7 +4128,14 @@ export const organizer = {
       hint: 'Square image, PNG/JPEG/WebP, up to 15 MB. Shown next to the workshop name on the public pages.',
       remove: 'Remove',
     },
+    removeSeat: {
+      title: 'Remove {name}?',
+      next: '{name} is first on the waitlist, and gets the seat when one is free.',
+    },
     board: {
+      changeStart: '{title}, {hours}: change the start',
+      startTitle: 'Start of {title}',
+      startUnreadable: 'Use HH:MM, by five minutes, from {opening}.',
       drawerTitle: 'Workshops',
       drawerHint: 'Drag a workshop onto the grid to add a session.',
       noWorkshops: 'No workshops yet.',
@@ -3959,7 +4143,6 @@ export const organizer = {
       unplacedSession: 'Session to place: {when}',
       unplacedSessionNoTime: 'Session to place: no time',
       minutesShort: '{min} min',
-      gridWindow: 'Grid window',
       noVenues: 'No workshop-capable venues for this event yet. Add one from the Venues tab.',
       overlapsTitle: '{title} — overlaps another workshop',
       teachesClash: '{name} also teaches {against} at this time',
@@ -3982,7 +4165,55 @@ export const organizer = {
       printColSlots: 'Slots',
     },
   },
+  changeReferee: {
+    button: 'Change a referee',
+    title: 'Referees · {unit}',
+    noCrew: 'The referee board does not hold this bout yet.',
+    locked:
+      'The referees are locked. Your change goes through the lock, which stays as it is. The new referee is told; tell the one who leaves yourself.',
+    empty: 'Nobody',
+    replace: 'Replace',
+    choose: 'Choose',
+    allStarted: 'Every bout has started: its referees stay.',
+    notTold: '{count} referee(s) could not be told.',
+  },
+  notHere: {
+    button: 'Fighter not here',
+    title: 'Fighter not here · {bout}',
+    who: 'Who is not here?',
+    what: 'What do you want to do?',
+    record: 'Record',
+    choice: {
+      later: 'Fight this bout later',
+      forfeit: 'Forfeit this bout',
+      out: 'Take them out of the tournament',
+    },
+    help: {
+      later: 'It changes places with {bout}, the next one on this piste, and is fought at {time}.',
+      forfeit:
+        'Reason: did not come. Their other bouts stay, unless the forfeit rules say otherwise.',
+      out: 'This bout is forfeited, and their other pool bouts too.',
+    },
+    done: {
+      later: 'The bout changed places with the next one.',
+      forfeit: '{name} forfeited this bout: did not come.',
+      out: '{name} is out of the tournament.',
+    },
+    notMoved: 'The bout could not be moved.',
+    stillIn:
+      'The bout is forfeited, but they are still in the tournament. Withdraw them from the Participants page.',
+  },
   matchDetail: {
+    forfeitWho: 'Who?',
+    forfeitWhy: 'Why?',
+    forfeitQuestion: '{name} forfeits {bout}?',
+    forfeitQuestionReason: 'Reason: {reason}.',
+    forfeitGoesOn: '{name} goes on: the other bouts stay.',
+    forfeitByRules: 'The forfeit rules of this tournament decide if {name} goes on.',
+    forfeitLeaves: '{name} leaves the tournament.',
+    forfeitLeavesPool: '{name} leaves the tournament: their other pool bouts are forfeited too.',
+    overrideQuestion: 'Record that {opponent} won {bout}?',
+    overrideQuestionBody: '{opponent} {won} – {lost} {name}. Reason: {reason}.',
     breadcrumbEvent: 'Event',
     breadcrumbMatch: 'Match',
     crumbPools: 'Pools · {tournament}',
@@ -3999,6 +4230,8 @@ export const organizer = {
     uncompleteAcknowledge: 'Yes, discard those bouts and put them back on the schedule',
     uncompleteConfirm: 'Undo the result',
     uncompleteBodyEmptiesNone: 'No later bout depends on this result.',
+    uncompleteBodyNotChecked:
+      'It is not known yet whether a later bout depends on this result. If one was fought, the server refuses.',
     uncompleteBodyEmptiesOne: 'The next bout is emptied and waits for this one again.',
     uncompleteBodyEmptiesMany: 'The {count} later bouts are emptied and wait for this one again.',
     uncompleteBodyDiscardsOne:
@@ -4020,6 +4253,7 @@ export const organizer = {
     uncompleteBodySwissRoundFought:
       'Round {round} has already been drawn from these standings and some of its bouts have been fought. It cannot be redrawn.',
     uncompleteBlockedTitle: 'Undoing this result would invalidate a later bout',
+    uncompleteHintTitle: 'Before you undo this result',
     uncompleteAffectedTitle: 'Bouts affected',
     correctionSubmitted: 'Correction request submitted for review.',
     red: 'Fighter 1',
@@ -4037,6 +4271,10 @@ export const organizer = {
     auditHeading: 'Audit log',
     noAudit: 'No audit entries yet.',
     auditLoadError: 'Could not load the audit log for this match.',
+    boutUnread: 'Could not load this match.',
+    exchangesUnread: 'Could not load the exchanges of this match.',
+    exchangesTitle: 'Exchanges',
+    forfeitUnread: 'Could not read whether this match has a forfeit.',
     byLabel: 'by',
     voidModalTitle: 'Void exchange #{seq}',
     voidReasonLabel: 'Reason * (required)',
@@ -4051,10 +4289,11 @@ export const organizer = {
     exNoExchangeWithReason: 'No exchange ({reason})',
   },
   finalRanking: {
+    loadFailed: 'Could not load the final ranking.',
     breadcrumbEvent: 'Event',
     title: 'Final ranking',
     subtitle:
-      'Bracket placement — fighters eliminated in the same round are separated by the Pool standings.',
+      'Bracket placement — fighters eliminated in the same round are separated by the standings of the phase before it (Pools or Swiss).',
     subtitleTeam:
       'Bracket placement — teams eliminated in the same round are separated by the Pool standings.',
     // The places of a Tournament with no bracket (S4): where they come from.
@@ -4064,6 +4303,24 @@ export const organizer = {
     loading: 'Loading…',
     emptyRanking:
       'The final ranking appears once the tournament is decided: its bracket played, or with no bracket, its last pool round over.',
+    // Entrants level on every tie-break: the organiser says who comes first, down to the last place.
+    level: {
+      title: 'Exactly level',
+      waits:
+        'Everything is fought, but these are level on every tie-break. Say who comes first, or that they share the place. Until you answered for all of them, nobody sees a final ranking, and a League counts nothing.',
+      adminOnly:
+        'Everything is fought, but some entrants are exactly level. An admin of the club must say who comes first; the final ranking shows then.',
+      loadFailed: 'We could not read who is level. Reload the page.',
+      fromPlace: 'Level for place {place}',
+      stateShared: 'they share the place',
+      stateOrdered: 'in the order you gave',
+      moveUp: 'Move {name} up',
+      saveOrder: 'Save this order',
+      share: 'They share place {place}',
+      change: 'Change the answer',
+      changed: 'A result changed meanwhile: they are not level any more. The list is read again.',
+      failed: 'The answer was not saved.',
+    },
     colRank: 'Rank',
     colFighter: 'Fighter',
     colTeam: 'Team',
@@ -4090,7 +4347,7 @@ export const organizer = {
     stepDone: 'Done',
     csvColumnsLabel: 'CSV columns (email optional):',
     csvColumns:
-      'given_name, family_name, email, date_of_birth, club, club_abv, club_city, hema_ratings_id, gender_category, weapons, notes',
+      'given_name, family_name, email, date_of_birth, club, club_abv, club_city, hema_ratings_id, gender_category, weapons, tournaments, notes',
     downloadTemplate: 'Download template',
     chooseFile: 'Choose CSV file',
     dropHint: 'or drop a .csv file on this box',
@@ -4151,7 +4408,21 @@ export const organizer = {
       profile_not_live:
         'The profile picked for this row is no longer available. Import the same file again and pick again.',
       hema_ratings_id_taken: 'This HEMA Ratings number is already on another profile: {value}',
+      tournament_unknown: 'On the roster, but this event has no tournament named "{value}".',
+      tournament_is_team: 'On the roster, but "{value}" is a team tournament: put them on a team.',
+      tournament_full:
+        'On the roster, but "{value}" is full. Add them to its waiting list from Participants.',
+      entry_not_active:
+        'In "{value}" already, but withdrawn, disqualified or on its waiting list: change that on Participants.',
+      not_entered: 'On the roster, but could not be entered in "{value}".',
     },
+    enterLabel: 'Enter them all in',
+    enterNone: 'No tournament yet',
+    enterByColumn: 'The tournaments column of the file says who enters which tournament.',
+    enterUnknown: 'This event has no individual tournament named: {names}',
+    doneEntered: '{count} entered in {tournament}',
+    doneNotEnteredTitle: 'Not entered in a tournament',
+    drawPools: 'Draw the pools',
     unmatchableTitle: '{count} imported without a way to recognise them again',
     unmatchableBody:
       'These people have no club, no HEMA Ratings ID and no email, so each event they attend creates a separate identity and their results never add up. Give them a club or an email on the roster to fix it.',
@@ -4221,6 +4492,11 @@ export const organizer = {
       needsTwo: 'A bracket needs at least 2 entrants. Still in: {count}.',
       belowEntrants:
         'A bracket of {size} cannot hold {count} entrants. Pick a bigger bracket size, or a qualify count of {size} or less.',
+      doubleNotFull:
+        'Double elimination has no byes: a bracket of {size} needs {size} entrants or more, and {count} are in. Pick a smaller bracket size.',
+      secondChanceSmall:
+        'A second chance for bronze needs {least} entrants or more in it, and it has {field}. Let more entrants into it, or have it lead to gold.',
+      tooBig: 'A bracket of {size} is too big: {largest} is the largest.',
     },
     sizeOverrideLabel: 'Bracket size override (power of 2, max {max})',
     autoOption: 'Auto',
@@ -4274,11 +4550,8 @@ export const organizer = {
     deleteConfirmTitle: 'Delete this bracket?',
     deleteConfirmBody: 'This will permanently remove:',
     deleteRowSlots: 'Bracket slots',
-    deleteRowMatches: 'Match records',
     deleteRowPlayed: 'Bouts already fought',
     deleteRowResults: 'Exchanges, cards & forfeits',
-    deleteRowSchedule: 'Piste & time placements',
-    deleteRowReferees: 'Referee assignments',
     deleteRowCascaded: 'cascaded',
     deleteConfirmHint: 'You can re-create the bracket later from the registered fighters.',
     deleteConfirmHintTeam: "You can re-create the bracket later from the tournament's teams.",
@@ -4293,6 +4566,7 @@ export const organizer = {
     forfeitRedTeam: 'Team 1 forfeits',
     forfeitBlueTeam: 'Team 2 forfeits',
     forfeitReasonVoluntary: 'Voluntary',
+    forfeitReasonNoShow: 'Did not come',
     forfeitReasonInjury: 'Injury',
     forfeitReasonBlackCard1: 'Black card (single)',
     forfeitReasonBlackCard2: 'Black card (two)',
@@ -4339,6 +4613,8 @@ export const organizer = {
     // fought in the bracket.
     seedingDriftPending:
       'A pool result has changed. The bracket re-seeds itself as soon as that pool is finished again — nothing to do here yet.',
+    seedingDriftLevel:
+      'Entrants are exactly level for the last places of the bracket. Press “Auto-populate bracket” and say who takes them.',
     seedingDriftStaleOne:
       'One first-round place no longer matches the standings this bracket was seeded from.',
     seedingDriftStaleMany:
@@ -4364,6 +4640,8 @@ export const organizer = {
       "Configure the bracket above (size and seeding), then click Generate to lock in the matchups for the tournament's teams.",
     refereesLoading: 'Loading referees...',
     refereesLoadFailed: 'Could not load bracket assignments.',
+    loadFailed: 'Could not load the bracket.',
+    entrantsLoadFailed: 'Could not load the entrants.',
     refereesAssignFailed: 'Could not save referee assignment.',
     refereesEmpty: 'No bracket matches yet. Generate a bracket and configure Staffing first.',
     refereesAssign: 'Assign',
@@ -4375,6 +4653,16 @@ export const organizer = {
     refereesFilterNoMatch: 'No bout has a referee matching "{query}".',
   },
   pools: {
+    empty: {
+      noTournament: 'No tournament of this event has pools yet.',
+      nobody: 'Nobody is entered in this tournament yet.',
+      noTeam: 'This tournament has no team yet.',
+      open: {
+        tournaments: 'Open Tournaments',
+        persons: 'Open Participants',
+        teams: 'Open Teams',
+      },
+    },
     rounds: {
       switchAria: 'Pool rounds',
       roundTab: 'Round {round}',
@@ -4551,6 +4839,9 @@ export const organizer = {
       dropFightersHere: 'Drop fighters here.',
       dropTeamsHere: 'Drop teams here.',
       emptyPools: 'No pools generated yet. Configure and click Generate.',
+      moveTo: 'Move {name} to another pool',
+      loadFailed: 'Could not load the pools.',
+      unassignedLoadFailed: 'Could not read who is not in a pool.',
       configTitle: 'Pool configuration',
       sizingLabel: 'Sizing',
       modeTargetSize: 'Auto · target size per pool',
@@ -4574,6 +4865,7 @@ export const organizer = {
       generateButton: 'Generate pools',
       addEmptyPool: '+ Add empty pool',
       deleteAllButton: 'Delete all pools',
+      schedulePools: 'Schedule these pools',
       assignReferees: 'Assign referees',
       unassignedTitle: 'Unassigned',
       unassignedEmpty:
@@ -4609,6 +4901,8 @@ export const organizer = {
       },
     },
     matches: {
+      showReferees: 'Show the referees',
+      hideReferees: 'Hide the referees',
       refereeRolesUnread:
         'The referee roles could not be read: the referee columns are hidden. Refresh to try again.',
       round: 'Round',
@@ -4617,10 +4911,11 @@ export const organizer = {
       scoreRed: 'Score F1',
       scoreBlue: 'Score F2',
       status: 'Status',
-      lice: 'Lice',
+      lice: 'Piste',
       summary: '{done} of {total} matches done',
       empty: 'No matches generated for this pool.',
       noPools: 'No pools yet. Generate pools first in the Configure tab.',
+      poolsLoadFailed: 'Could not load the bouts of the pools.',
       applyToAll: 'Apply to all:',
       mixed: '(mixed)',
       filterLabel: 'Find a match',
@@ -4629,6 +4924,7 @@ export const organizer = {
       noneShown: 'No match of this pool fits the filter.',
     },
     standings: {
+      loadFailed: 'Could not load the standings.',
       overall: 'Overall',
       byPool: 'By pool',
       rank: 'Rank',
@@ -4755,9 +5051,10 @@ export const organizer = {
       'That username belongs to a disabled staff account on this event. Re-enable it instead of creating a second one.',
     loading: 'Loading staff accounts...',
     loadError: 'Could not load staff accounts.',
+    licesUnread: 'Could not load the pistes, so the pistes of each account are not shown.',
     tabsLabel: 'Staff role',
     tabHint: {
-      scoring: 'Runs a piste with the scoring pad. Assign the Lices this account covers.',
+      scoring: 'Runs a piste with the scoring pad. Assign the pistes this account covers.',
       checkin: 'Runs the check-in desk, marking fighters as arrived. No piste assignment.',
       gear: 'Runs the gear-check table, recording equipment passes per weapon. No piste assignment.',
       photos:
@@ -4777,7 +5074,7 @@ export const organizer = {
     disable: 'Disable',
     enable: 'Enable',
     resetPin: 'Reset PIN',
-    assignments: 'Lice assignments',
+    assignments: 'Piste assignments',
     displayUrls: 'External display URLs',
     copyUrl: 'Copy URL',
     copied: 'Copied.',
@@ -4804,7 +5101,7 @@ export const organizer = {
     staffLoginUrl: 'Staff sign-in link for this event',
     staffLoginUrlFor: 'Sign-in link for {name}',
     scanQr: 'Scan from the tablet',
-    displayHubUrl: 'All displays (Lice picker)',
+    displayHubUrl: 'All displays (piste picker)',
     liceDisplayFor: 'Display for {lice}',
   },
   hemaRatings: {
@@ -4853,6 +5150,7 @@ export const organizer = {
   },
   archive: {
     navLabel: 'Archive',
+    tournamentsUnread: 'Could not load the tournaments of this event.',
     open: 'Open archive tools',
     backToEvent: 'Back to event',
     title: 'Archive & Restore',
@@ -4917,7 +5215,7 @@ export const organizer = {
     tables: {
       events: 'Event',
       themes: 'Theme',
-      lices: 'Lices',
+      lices: 'Pistes',
       persons: 'People',
       refereeSkills: 'Referee roles',
       refereeQualifications: 'Referee qualifications',
@@ -4939,6 +5237,7 @@ export const organizer = {
       teams: 'Teams',
       teamSlots: 'Team slots',
       teamMemberRatings: 'Team ratings when named',
+      levelPicks: 'Answers about level Fighters',
       phases: 'Phases',
       pools: 'Pools',
       poolMembers: 'Pool members',
@@ -5035,6 +5334,8 @@ export const organizer = {
       undo: 'Undo withdrawal',
       confirmTitle: 'Withdraw {name} from {tournament}?',
       confirmBody: 'Their remaining Pool bouts will be forfeited.',
+      confirmCount: 'Pool and Swiss bouts forfeited with it: {count}.',
+      confirmNone: 'They have no Pool or Swiss bout left to forfeit.',
       confirm: 'Withdraw',
       withdrawn: '{name} is withdrawn from {tournament}.',
       undone:
@@ -5097,6 +5398,7 @@ export const organizer = {
     reasonPresetCreatedForTest: 'Created for testing',
   },
   staffing: {
+    loadError: 'Could not load the staffing config.',
     tournamentLabel: 'Tournament',
     eventDefault: 'Event default',
     overrideToggle: 'Override per tournament',
@@ -5140,16 +5442,20 @@ export const organizer = {
       staffing: 'Staffing',
       assignments: 'Assignments',
     },
+    navLabel: 'Parts of the referees page',
     tabIntros: {
       referees:
         'The people registered to officiate at this event. Each row shows their qualifications, availability, and how many matches they referee at this event, the fought ones included.',
       qualifications:
         'Decide which skills exist for this event, and which referees have which skill — Déclarant, Assesseur, Table, or any custom skill you add.',
       staffing:
-        'Auto-assign referees based on their qualifications and availability, then tune the result by hand.',
+        'How many referee places a bout has, and who may take each: in Pools, Swiss rounds, the bracket and the finals.',
       assignments:
-        "Read-only view of everything scheduled, with its assigned Déclarant / Assesseur / Table. Lock once you're happy with the result; unlock if you need to redo it.",
+        'Who referees what. Let MyClash propose a plan, change it by hand, then lock it: locking tells every referee their duty.',
     },
+    noTimeYet:
+      '{count} Pool(s), round(s) or bout(s) have no time yet: clashes are not checked for them.',
+    openSchedule: 'Open the schedule',
     // Why auto-assign left a slot empty: a seat rule, or what the referee checker said about
     // the qualified referees (one line per reason that refused someone).
     unassignedReasons: {
@@ -5218,11 +5524,15 @@ export const organizer = {
       rosterShortBy: '{skill}: short by {count} ({open} open, {qualified} qualified)',
     },
     catalogEmpty: 'No skills yet. Add a custom skill to get started.',
+    skillsLoadFailed: 'Could not load the referee skills.',
+    refereesLoadFailed: 'Could not load the referees.',
+    searchFailed: 'Could not search the participants. Type again to try once more.',
     catalogColColor: 'Color',
     catalogColName: 'Skill',
     catalogColCount: 'Qualified referees',
     catalogColActions: 'Actions',
     catalogSystemPill: 'System',
+    catalogRateAction: 'Rate referees',
     catalogEditAction: 'Edit',
     catalogDeleteAction: 'Delete',
     catalogDrillEyebrow: 'Qualified referees for',
@@ -5289,7 +5599,7 @@ export const organizer = {
     },
     byTimeslotTitle: 'By time slot',
     idleLice: 'idle',
-    noLiceColumn: 'No lice',
+    noLiceColumn: 'No piste',
     collapseCard: 'Close',
     healthcheck: 'Healthcheck',
     dayFilterAll: 'All days',
@@ -5306,6 +5616,8 @@ export const organizer = {
     teamsSection: 'Teams',
     uncheckedFighters:
       'MyClash cannot check these Fighters: a seat may have no name, or a person no MyClash profile',
+    uncheckedInstructors:
+      'MyClash cannot tell when these Workshop instructors are busy, because they have no MyClash profile: {names}. Check their times before you make one of them referee.',
     previewAutoAssign: 'Preview auto assign',
     previewingState: 'Computing…',
     previewFailed: 'Could not compute auto-assign preview.',
@@ -5359,7 +5671,8 @@ export const organizer = {
   pool: {
     match: {
       openScoreboard: 'Open scoring pad',
-      openAudit: 'Open audit history',
+      score: 'Score',
+      openBout: 'Open bout {bout}',
     },
   },
   // The column headers of every CSV a page builds (O20): one place, so a file says what the

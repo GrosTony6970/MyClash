@@ -16,6 +16,7 @@
  */
 
 import { useEffect } from 'react';
+import { scrollTo } from '@/lib/scroll-to';
 
 export function PoolListSelfFocus({ targetPoolId }: { targetPoolId: string | null }) {
   useEffect(() => {
@@ -31,7 +32,7 @@ export function PoolListSelfFocus({ targetPoolId }: { targetPoolId: string | nul
       // scrolling then is a no-op, so wait for it to become visible.
       if (!el || el.offsetParent === null) return;
       done = true;
-      raf = requestAnimationFrame(() => el.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+      raf = requestAnimationFrame(() => scrollTo(el, { block: 'start' }));
     };
 
     focus(); // common case: Pools is the default/active tab on landing.

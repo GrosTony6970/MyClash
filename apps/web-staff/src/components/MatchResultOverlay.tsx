@@ -37,6 +37,7 @@ import { protestRulesOf } from '@myclash/types';
 import type { ClockState } from './MatchClock';
 import { isDoubleLoss } from './is-double-loss';
 import { CornerDot } from './CornerDot';
+import { HistoryNotLoaded } from './HistoryNotLoaded';
 import { ProtestPair } from './ProtestButton';
 import { resultWinner } from './result-winner';
 
@@ -244,6 +245,7 @@ function BoutReview({
   // that may yet be refused.
   const { activeExchanges: exchanges, activePenalties: penalties, activeProtests } = scoring;
 
+  if (scoring.historyUnread) return <HistoryNotLoaded scoring={scoring} />;
   const events = buildUnifiedTimeline({
     exchanges,
     penalties,

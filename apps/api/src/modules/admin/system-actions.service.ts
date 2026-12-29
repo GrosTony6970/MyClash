@@ -1,4 +1,10 @@
-import { BadRequestException, ForbiddenException, Injectable, Logger } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  HttpException,
+  Injectable,
+  Logger,
+} from '@nestjs/common';
 import { SupabaseService } from '../supabase/supabase.service';
 import { insertAuditLog } from '../../common/audit-log';
 import { OpsRunnerClient, type OpsRunnerClientOptions } from './ops-runner-client';
@@ -155,16 +161,28 @@ export class AdminSystemActionsService {
     if (!isValidAction(action)) {
       throw new BadRequestException('Invalid component action.');
     }
-    const composeService = RESTARTABLE_COMPONENTS[componentKey];
+    // Its own keys alone: `constructor` is a property of every object.
+    const composeService = this.isRestartable(componentKey)
+      ? RESTARTABLE_COMPONENTS[componentKey]
+      : undefined;
     if (!composeService) {
       throw new ForbiddenException('This component is not controllable from the admin UI.');
     }
 
-    const result = await this.ops.post<ComponentActionResult>(
-      `/containers/${composeService}/${action}`,
-      {},
-      composeService === 'worker' ? WORKER_ACTION_WAIT_MS : DEFAULT_OPS_TIMEOUT_MS,
-    );
+    const result = await this.ops
+      .post<ComponentActionResult>(
+        `/containers/${composeService}/${action}`,
+        {},
+        composeService === 'worker' ? WORKER_ACTION_WAIT_MS : DEFAULT_OPS_TIMEOUT_MS,
+      )
+      .catch(
+        this.unconfirmed(
+          actorUserId,
+          `system.component.${action}`,
+          'system_component',
+          composeService,
+        ),
+      );
 
     await this.writeAuditLog(
       actorUserId,
@@ -196,11 +214,9 @@ export class AdminSystemActionsService {
    * one sanctioned, restart-only path, so we call the purpose-built endpoint.
    */
   async renewCertificates(actorUserId: string): Promise<CertRenewalResult> {
-    const result = await this.ops.post<CertRenewalResult>(
-      '/operations/renew-certs',
-      {},
-      DEFAULT_OPS_TIMEOUT_MS,
-    );
+    const result = await this.ops
+      .post<CertRenewalResult>('/operations/renew-certs', {}, DEFAULT_OPS_TIMEOUT_MS)
+      .catch(this.unconfirmed(actorUserId, 'system.tls.renew', 'system_tls', 'traefik'));
 
     await this.writeAuditLog(actorUserId, 'system.tls.renew', 'system_tls', 'traefik', {
       ok: result.ok,
@@ -218,7 +234,9 @@ export class AdminSystemActionsService {
    * agent's door both come here, and the audit row says who freed how much.
    */
   async pruneDisk(actorUserId: string): Promise<DiskPruneResult> {
-    const result = await this.ops.post<DiskPruneResult>('/disk/prune', {}, PRUNE_WAIT_MS);
+    const result = await this.ops
+      .post<DiskPruneResult>('/disk/prune', {}, PRUNE_WAIT_MS)
+      .catch(this.unconfirmed(actorUserId, 'system.disk.prune', 'system_disk', 'docker'));
 
     await this.writeAuditLog(actorUserId, 'system.disk.prune', 'system_disk', 'docker', {
       ok: result.ok,
@@ -285,6 +303,24 @@ export class AdminSystemActionsService {
       cpuCount: body.cpuCount ?? null,
       memoryTotalBytes: body.memoryTotalBytes ?? null,
       dockerVersion: body.dockerVersion ?? null,
+    };
+  }
+
+  /**
+   * An action that failed with no clear answer (a time-out, a fault of the runner) may still have run:
+   * it is in the log, as failed and not confirmed. One the runner refused by its code, or that was
+   * never sent (no runner), did not run.
+   */
+  private unconfirmed(actorUserId: string, action: string, entityType: string, entityId: string) {
+    return async (err: unknown): Promise<never> => {
+      const refused = err instanceof HttpException && err.getStatus() < 500;
+      if (this.ops.available() && !refused) {
+        await this.writeAuditLog(actorUserId, action, entityType, entityId, {
+          ok: false,
+          confirmed: false,
+        });
+      }
+      throw err;
     };
   }
 

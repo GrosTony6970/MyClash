@@ -55,7 +55,7 @@ The chatbot's conversations are shared: every admin of your organisation can rea
 ## Limits
 
 - **Monthly budget** (in **AI settings**): what your organisation spends in a month.
-- **Spend cap (EUR)** (under **AI Budget** on the event's overview): what one event spends.
+- **Spend cap (EUR)** (in the **Event settings**, on the event's page): what one event spends.
 - The MyClash team can switch the AI off for everyone, and has a monthly limit of its own.
 
 The limits are checked before each call, so one call can go a little over.

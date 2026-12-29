@@ -41,6 +41,7 @@ import {
   CreateVenueAreaDto,
   CreateVenueDto,
   CreateVenueLiceDto,
+  UpdateVenueLiceDto,
   SetEventVenuesDto,
   SetTournamentPhaseVenuesDto,
   UpdateVenueAreaDto,
@@ -166,6 +167,19 @@ export class VenuesController {
   ) {
     const userId = await getUserId(req, this.supabase);
     return this.venues.createLice(venueId, dto, userId);
+  }
+
+  @Patch('venue-lices/:liceId')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Rename a venue lice (org admin+)' })
+  @ApiParam({ name: 'liceId', type: 'string', format: 'uuid' })
+  async updateLice(
+    @Param('liceId', ParseUUIDPipe) liceId: string,
+    @Body() dto: UpdateVenueLiceDto,
+    @Req() req: FastifyRequest,
+  ) {
+    const userId = await getUserId(req, this.supabase);
+    return this.venues.updateLice(liceId, dto, userId);
   }
 
   @Delete('venue-lices/:liceId')

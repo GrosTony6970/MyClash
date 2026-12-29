@@ -10,6 +10,6 @@ export const leagueWorkspace = {
     empty: 'Aucune ligue ne vous a encore été attribuée.',
     viaDirect: 'Accès direct',
     viaOrg: 'Via {organization}',
-    viaSuperAdmin: 'Super admin',
+    viaSuperAdmin: 'Équipe de la plateforme',
   },
 } as const satisfies DeepString<typeof enLeagueWorkspace>;

@@ -20,6 +20,11 @@
       "hits": 8,
       "why": "names a public Pool bout's sides through `sideLabel` and a public Pool seat through `poolSeatOf`; each side key and the winner's are built with `sideKey`; the Registration ids stay beside them for the public page's own-bout mark (null on a team side)"
     },
+    "apps/api/src/modules/events/event-readiness-reads.ts": {
+      "verdict": "individual-only",
+      "hits": 3,
+      "why": "the checklist asks whether the Fighters who go into the Pools are seated: it reads the Registrations the Pool seats hold, and a team's seat names none (it is left out, never counted as empty)"
+    },
     "apps/api/src/modules/events/settings-save-lock.ts": {
       "verdict": "individual-only",
       "hits": 1,
@@ -686,10 +691,15 @@
       "hits": 6,
       "why": "the Pool table's winner: `resolveMatchWinner` fed `sideKey` of each side and of the winner"
     },
+    "apps/web-admin/src/lib/fighter-not-here.ts": {
+      "verdict": "no-side-read",
+      "hits": 1,
+      "why": "acts on the `ForfeitingSide` its caller picked: a team is taken out through its own route, a Fighter through the Registration's status; the one hit is that Registration's id in the address"
+    },
     "apps/web-admin/app/org/[slug]/events/[eventId]/print/build-print-data.ts": {
       "verdict": "side-key",
-      "hits": 4,
-      "why": "a printed Pool's roster is deduped by `sideKey` over both sides of its bouts: Fighters or teams"
+      "hits": 8,
+      "why": "a printed Pool's roster is deduped by `sideKey` over both sides of its bouts: Fighters or teams. The Swiss bouts of a piste sheet name each side from the phase's entrants by Registration: a team Tournament runs no Swiss"
     },
     "apps/web-admin/app/org/[slug]/events/[eventId]/schedule/conflict-detection.ts": {
       "verdict": "side-key",
@@ -1067,7 +1077,7 @@
     },
     "packages/rules/src/results/fighter-career.ts": {
       "verdict": "individual-only",
-      "hits": 37,
+      "hits": 38,
       "why": "one person's career keeps its own names (design call 23); personal statistics and profile history from team Matches are a non-goal"
     },
     "packages/rules/src/results/index.ts": {
@@ -1263,6 +1273,11 @@
       "verdict": "side-key",
       "hits": 15,
       "why": "`write_pool_round` again (ruling 1089), its reads and writes of 0327 unchanged: each seat and each bout side in the column of the Tournament's kind (a team, or a Registration); a bout had names when any of its four side columns has one"
+    },
+    "packages/db/migrations/0361_stats_leave_voided_bouts_out.sql": {
+      "verdict": "individual-only",
+      "hits": 20,
+      "why": "the three statistics functions of 0189, 0285 and 0135 again, their reads of the sides unchanged: all three now leave a voided bout out; a team bout still gives no row"
     },
     "scripts/lib/generate-pools-probe.mjs": {
       "verdict": "side-key",

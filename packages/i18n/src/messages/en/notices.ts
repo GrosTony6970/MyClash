@@ -39,6 +39,11 @@ export const notices = {
     title: 'Your recap is ready',
     body: '{event} in a few cards, ready to share.',
   },
+  // To the organisers, after the last bout: the API shows no final ranking until they answer.
+  finalPlacesWait: {
+    title: 'Final ranking waits for you',
+    body: '{tournament} is over, but some entrants are exactly level. Say who comes first, or share the place.',
+  },
   // To the organisers: the bracket did not fill itself after the last Pool or Swiss bout.
   bracketNotFilled: {
     title: 'Bracket not filled',
@@ -187,7 +192,7 @@ export const notices = {
     aFighter: 'A followed fighter',
     anOpponent: 'an opponent',
     aMatch: 'Match',
-    theirPiste: 'their lice',
+    theirPiste: 'their piste',
   },
   followReferee: {
     title: 'Followed referee starting soon',

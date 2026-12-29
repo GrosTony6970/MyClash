@@ -25,6 +25,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mockSupabase, queriedTables, selectsFor } from '../../common/testing/supabase-chain';
 import { LeagueMembershipRequestsController } from './league-membership-requests.controller';
 import { LeagueMembershipRequestsService } from './league-membership-requests.service';
+import { LeagueScoringService } from './league-scoring.service';
 import { LeaguesController } from './leagues.controller';
 import { LeaguesService } from './leagues.service';
 
@@ -96,7 +97,7 @@ beforeEach(() => {
     service: db.service,
     getAuthUser: vi.fn(async (token: string) => ({ id: token })),
   };
-  const service = new LeaguesService(supabase as never, {} as never, {} as never);
+  const service = new LeaguesService(supabase as never, {} as never, new LeagueScoringService());
   leagues = new LeaguesController(service, supabase as never);
   requests = new LeagueMembershipRequestsController(
     new LeagueMembershipRequestsService(supabase as never, {} as never),

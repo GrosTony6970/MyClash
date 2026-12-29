@@ -89,8 +89,14 @@ const slot = (id: string, round: number, position: number, a?: string, b?: strin
   source_b_ref: b ?? null,
 });
 
-function tables(bouts: SupabaseRow[], bars: SupabaseRow[], minRestMinutes: number) {
+function tables(
+  bouts: SupabaseRow[],
+  bars: SupabaseRow[],
+  minRestMinutes: number,
+  sheet: Record<string, unknown>,
+) {
   const config_json = {
+    ...sheet,
     poolMatchDurationMinutes: 10,
     eliminationMatchDurationMinutes: 10,
     finalsMatchDurationMinutes: 10,
@@ -143,9 +149,28 @@ function barWritesIn(writes: readonly RecordedWrite[]) {
     });
 }
 
-export function world(bouts: SupabaseRow[], bars: SupabaseRow[] = [bar()], restMinutes = 0) {
+/** The service, for a caller who may write. */
+function writerOver(supabase: ReturnType<typeof mockSupabase>) {
+  const service = new ProgrammeService(
+    supabase as never,
+    { assertOrgRole: vi.fn().mockResolvedValue(undefined) } as never,
+    {} as never,
+  );
+  vi.spyOn(
+    service as unknown as { assertWriter: () => Promise<void> },
+    'assertWriter',
+  ).mockResolvedValue(undefined);
+  return service;
+}
+
+export function world(
+  bouts: SupabaseRow[],
+  bars: SupabaseRow[] = [bar()],
+  restMinutes = 0,
+  sheet: Record<string, unknown> = {},
+) {
   const rows = { bouts: bouts.map((row) => ({ ...row })), bars: bars.map((row) => ({ ...row })) };
-  const supabase = mockSupabase(tables(rows.bouts, rows.bars, restMinutes), {
+  const supabase = mockSupabase(tables(rows.bouts, rows.bars, restMinutes, sheet), {
     programme_place_bouts: (args) => {
       const placed = args['p_rows'] as SupabaseRow[];
       for (const { id, ...place } of placed) {
@@ -157,17 +182,10 @@ export function world(bouts: SupabaseRow[], bars: SupabaseRow[] = [bar()], restM
       return { data: placed.length, error: null };
     },
   });
-  const service = new ProgrammeService(
-    supabase as never,
-    { assertOrgRole: vi.fn().mockResolvedValue(undefined) } as never,
-    {} as never,
-  );
-  vi.spyOn(
-    service as unknown as { assertWriter: () => Promise<void> },
-    'assertWriter',
-  ).mockResolvedValue(undefined);
+  const service = writerOver(supabase);
 
-  /** One Generate. Each bout it was told to lay: "HH:MM piste", with the date when not `DAY`. */
+  /** One Generate. Each bout it was told to lay: "HH:MM piste", with the date when not `DAY`; "no
+   *  place" for one whose place it took away. */
   async function press() {
     const before = { rpc: supabase.rpc.mock.calls.length, writes: supabase.writes.length };
     const result = await service.generate(EVENT, {}, 'user-1');
@@ -182,6 +200,7 @@ export function world(bouts: SupabaseRow[], bars: SupabaseRow[] = [bar()], restM
       .slice(before.rpc)
       .flatMap(([, args]) => args!['p_rows'] as Array<Record<string, string>>)
       .map((row) => {
+        if (!row['scheduled_at']) return [row['id'], 'no place'];
         const [day, time] = row['scheduled_at']!.split('T') as [string, string];
         const date = day === DAY ? '' : `${day} `;
         return [row['id'], `${date}${time.slice(0, 5)} ${row['lice_id']}`];

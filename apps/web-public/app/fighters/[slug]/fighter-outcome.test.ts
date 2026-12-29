@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { classifyFighterResponse, isRenderable, shouldNotFound } from './fighter-outcome';
+import { classifyFighterResponse, shouldNotFound } from './fighter-outcome';
 
 describe('classifyFighterResponse', () => {
   it('renders only a 2xx', () => {
     expect(classifyFighterResponse(200)).toBe('ok');
-    expect(isRenderable(classifyFighterResponse(200))).toBe(true);
   });
 
   it('404s a slug that does not exist', () => {
@@ -12,7 +11,6 @@ describe('classifyFighterResponse', () => {
     // at a directory of profile links and every dead slug became an indexable
     // page saying nothing.
     expect(shouldNotFound(classifyFighterResponse(404))).toBe(true);
-    expect(isRenderable(classifyFighterResponse(404))).toBe(false);
   });
 
   it('404s an erased slug rather than rendering it', () => {
@@ -33,7 +31,6 @@ describe('classifyFighterResponse', () => {
       const outcome = classifyFighterResponse(status);
       expect(outcome).toBe('error');
       expect(shouldNotFound(outcome)).toBe(false);
-      expect(isRenderable(outcome)).toBe(false);
     }
   });
 

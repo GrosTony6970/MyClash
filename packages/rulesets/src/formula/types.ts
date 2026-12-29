@@ -19,7 +19,6 @@ import {
   FORMULA_VARIABLE_KEYS,
   MAX_FORMULA_DEPTH,
   exceedsMaxFormulaDepth,
-  isVariableKey,
   DEFAULT_FORMULA_CONSTANTS,
 } from '@myclash/rules';
 import type {
@@ -36,7 +35,6 @@ export {
   FORMULA_VARIABLE_KEYS,
   MAX_FORMULA_DEPTH,
   exceedsMaxFormulaDepth,
-  isVariableKey,
   DEFAULT_FORMULA_CONSTANTS,
 };
 export type {

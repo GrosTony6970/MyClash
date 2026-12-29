@@ -10,6 +10,7 @@ import { useOrganizerSelectedEvent } from '../../../../../src/components/organiz
 import { apiRequest, failureMessage } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { EventZoneSelect } from '@/components/EventZoneSelect';
+import { ReadFailed } from '@/components/ReadFailed';
 import {
   INITIAL,
   wizardDirty,
@@ -25,6 +26,7 @@ import {
   type UnsavedPart,
 } from './create-event';
 import { slugTakenMessage } from './slug-taken';
+import { MAX_LOGO_BYTES } from '@/lib/validate-logo-file';
 
 const UNSAVED_WORD: Record<UnsavedPart, string> = {
   details: 'organizer.newEvent.unsaved.details',
@@ -71,7 +73,6 @@ type Action =
   | { type: 'SUBMIT_START' }
   | { type: 'SUBMIT_ERROR'; error: string };
 
-const MAX_LOGO_BYTES = 10 * 1024 * 1024;
 const ALLOWED_LOGO_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
 
 function reducer(state: WizardState, action: Action): WizardState {
@@ -390,12 +391,16 @@ function Step2({
   t,
   catalogue,
   catalogueLoading,
+  catalogueError,
+  onRetryCatalogue,
 }: {
   state: WizardState;
   dispatch: React.Dispatch<Action>;
   t: Translator;
   catalogue: CatalogueVenue[];
   catalogueLoading: boolean;
+  catalogueError: string | null;
+  onRetryCatalogue: () => void;
 }) {
   const pickedVenue =
     state.venueMode === 'existing'
@@ -444,6 +449,8 @@ function Step2({
         </button>
       </div>
 
+      {catalogueError && <ReadFailed message={catalogueError} onRetry={onRetryCatalogue} />}
+
       {state.venueMode === 'existing' ? (
         <div className="flex flex-col gap-2">
           <label
@@ -454,7 +461,7 @@ function Step2({
           </label>
           {catalogueLoading ? (
             <p className="text-xs text-muted">{t('organizer.newEvent.venueLoading')}</p>
-          ) : catalogue.length === 0 ? (
+          ) : catalogueError ? null : catalogue.length === 0 ? (
             <div className="rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm text-warning">
               {t('organizer.newEvent.venueCatalogueEmpty')}
             </div>
@@ -872,6 +879,8 @@ export default function NewEventPage() {
   const [orgId, setOrgId] = useState<string | null>(null);
   const [catalogue, setCatalogue] = useState<CatalogueVenue[]>([]);
   const [catalogueLoading, setCatalogueLoading] = useState(true);
+  const [catalogueError, setCatalogueError] = useState<string | null>(null);
+  const [catalogueAttempt, setCatalogueAttempt] = useState(0);
   // What the server took in the tries before this one (O13).
   const [progress, setProgress] = useState<CreateProgress>(NO_PROGRESS);
   // O12 (ruled 2026-10-14): four steps of typing are not lost to a stray click. The wizard's
@@ -889,19 +898,27 @@ export default function NewEventPage() {
     let cancelled = false;
     void (async () => {
       try {
-        // Silent on a refusal, as before: `handleCreate` re-resolves the org
-        // defensively and reports there, where the operator is actually acting.
+        // Said on the venue step: "no venue yet" on a refusal made a second one of the same hall.
         const orgRes = await apiRequest<{ id: string }>(
           apiUrl,
           `/api/v1/organizations/slug/${encodeURIComponent(slug)}`,
         );
-        if (!orgRes.ok || cancelled) return;
+        if (cancelled) return;
+        if (!orgRes.ok) {
+          setCatalogueError(failureMessage(orgRes, t, t('organizer.venues.loadError')));
+          return;
+        }
         setOrgId(orgRes.data.id);
         const venuesRes = await apiRequest<CatalogueVenue[]>(
           apiUrl,
           `/api/v1/organizations/${orgRes.data.id}/venues`,
         );
-        if (!venuesRes.ok || cancelled) return;
+        if (cancelled) return;
+        if (!venuesRes.ok) {
+          setCatalogueError(failureMessage(venuesRes, t, t('organizer.venues.loadError')));
+          return;
+        }
+        setCatalogueError(null);
         setCatalogue(venuesRes.data);
         // If the org has no venues yet, force the operator into create-new
         // mode so the empty-state banner makes sense.
@@ -915,7 +932,7 @@ export default function NewEventPage() {
     return () => {
       cancelled = true;
     };
-  }, [apiUrl, slug]);
+  }, [apiUrl, slug, t, catalogueAttempt]);
   const stepLabels = [
     t('organizer.newEvent.steps.basics'),
     t('organizer.newEvent.steps.lices'),
@@ -1146,6 +1163,8 @@ export default function NewEventPage() {
             t={t}
             catalogue={catalogue}
             catalogueLoading={catalogueLoading}
+            catalogueError={catalogueError}
+            onRetryCatalogue={() => setCatalogueAttempt((n) => n + 1)}
           />
         )}
         {state.step === 3 && (

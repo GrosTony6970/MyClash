@@ -16,7 +16,8 @@
  *   pnpm tsx scripts/gen-ffamhe-penalty-seed.ts
  *
  * The script is committed for reproducibility but is not part of the
- * runtime build — re-run it only if the CSV changes.
+ * runtime build. Migration 0054 is applied and can no longer be edited: should
+ * the CSV change, its output goes into a new migration.
  */
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';

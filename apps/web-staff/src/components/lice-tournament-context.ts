@@ -4,8 +4,6 @@ import type { LiceMatch } from './lice-match-types';
 export interface LiceTournamentContext {
   tournamentId: string;
   tournamentName: string | null;
-  /** This lice's match ids for this tournament, in schedule order. */
-  matchIds: string[];
   /** Any of this lice's matches sits in a pool → offer the pool view. */
   hasPools: boolean;
   /** Any sits in an elimination phase → offer the bracket view. */
@@ -32,11 +30,9 @@ export function groupLiceMatchesByTournament(
     const entry: LiceTournamentContext = existing ?? {
       tournamentId: match.tournamentId,
       tournamentName: match.tournamentName,
-      matchIds: [],
       hasPools: false,
       hasBracket: false,
     };
-    entry.matchIds.push(match.id);
     if (match.poolId) entry.hasPools = true;
     if (match.phaseType && BRACKET_PHASES.has(match.phaseType)) entry.hasBracket = true;
     if (!existing) byId.set(match.tournamentId, entry);

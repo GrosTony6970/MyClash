@@ -49,9 +49,10 @@ are kept on the tablet and sent as soon as the network comes back. Only the corr
 
 ## Follow every piste
 
-Open **Live**. One line per piste: who is fighting, the bout's state, whether the tablet is in
-sync. **Worst first** puts the pistes that need you at the top. Click a piste to give it another
-scorer.
+Open **Live**. One line per piste: who is fighting, the bout's state, how late it is, whether the
+tablet is in sync. A delay is written from the first minute and turns amber after five.
+**Worst first** puts the pistes that need you at the top. Click a piste to give it another scorer.
+**Updated** says when the page last heard from the server.
 
 ![The live room: two pistes, one bout paused and one scheduled](../../../assets/guide/07-live.png)
 

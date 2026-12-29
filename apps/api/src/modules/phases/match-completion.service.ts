@@ -30,6 +30,7 @@ import {
   voidForfeitRecords,
   type ActiveForfeitRecord,
 } from '../matches/forfeit-void';
+import { databaseFailed } from '../../common/database-failed';
 
 /** Who is asking, and what they have already agreed to lose. */
 export interface UncompleteOptions {
@@ -460,7 +461,7 @@ export class MatchCompletionService {
 
     // The fighters' names from the view; each bout's code (`LSW-B-SF-M01`, never its
     // stored label) from the bout itself, which carries the code's inputs.
-    const [{ data }, { data: boutRows }] = await Promise.all([
+    const [{ data, error }, { data: boutRows, error: boutRowsError }] = await Promise.all([
       this.supabase.service
         .from('vw_tournament_query_matches')
         .select('match_id, red_name, blue_name')
@@ -470,6 +471,8 @@ export class MatchCompletionService {
         .select(`id, match_number_label, ${ROUND_CODE_INPUTS}`)
         .in('id', ids),
     ]);
+    if (error) throw databaseFailed('the read of vw_tournament_query_matches', error);
+    if (boutRowsError) throw databaseFailed('the read of matches', boutRowsError);
     const names = new Map(
       ((data ?? []) as Array<Record<string, string | null>>).map((row) => [
         row['match_id'] as string,

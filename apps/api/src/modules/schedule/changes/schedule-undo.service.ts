@@ -10,6 +10,8 @@ import { inListChunks } from '../../../common/postgrest-in-list';
 import { MatchPlacementService, type MatchPlacement } from '../../matches/match-placement.service';
 import { MatchAlertRefresherService } from '../../notifications/match-alert-refresher.service';
 import { OrganizationsService } from '../../organizations/organizations.service';
+import { blockOfRow } from '../../programme/block-row';
+import { assertBarsInHours } from '../../programme/day-hours-doors';
 import { SupabaseService } from '../../supabase/supabase.service';
 import {
   closedOnCompleted,
@@ -18,12 +20,24 @@ import {
   summaryOf,
   type StoredChange,
 } from './change-summary';
-import { differs, type RowChange } from './plan-change';
+import { differs, type PlanSide, type RowChange } from './plan-change';
 import { readPlan } from './read-plan';
 import { ScheduleChangesService } from './schedule-changes.service';
 
 /** Undo goes back 24 hours (ruling 1860): the list, and a press on a page left open. */
 const aDayAgo = () => new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+
+/** The bars the button puts on another day or at another time, or makes again. */
+function barsGoing(bars: readonly RowChange[], redo: boolean) {
+  const { here, there } = sidesOf(redo);
+  const timeOf = (bar: PlanSide) => [bar?.['day_index'], bar?.['start_time'], bar?.['end_time']];
+  return bars
+    .filter((bar) => bar[there] && String(timeOf(bar[here])) !== String(timeOf(bar[there])))
+    .map((bar) => {
+      const was = bar[here] ? blockOfRow({ id: bar.id, ...bar[here] }, false) : undefined;
+      return { ...blockOfRow({ id: bar.id, ...bar[there] }, false), was };
+    });
+}
 
 /** One press: whose, in which Event, on which change, and which of the two buttons. */
 export interface Press {
@@ -35,8 +49,9 @@ export interface Press {
 
 /**
  * The two buttons of the schedule board. `apply_schedule_change` (0357) decides and writes, whole, under
- * its locks. Two things are asked here first. The piste must be free, as for every placement: another
- * bout can have taken the old place. And only a person's own change is found, by its id.
+ * its locks. Three things are asked here first. The piste must be free, as for every placement: another
+ * bout can have taken the old place. The old times must be inside the hours of the day, which can have
+ * been cut since (ruling 1878). And only a person's own change is found, by its id.
  */
 @Injectable()
 export class ScheduleUndoService {
@@ -112,10 +127,11 @@ export class ScheduleUndoService {
       .maybeSingle();
     if (error) throw databaseFailed('the read of schedule_changes', error);
     if (!change) return { answer: 'none' };
-    const { kind, bouts } = change as unknown as StoredChange;
+    const { kind, bars, bouts } = change as unknown as StoredChange;
     if (closedOnCompleted(kind) && (await this.isCompleted(eventId))) {
       throw completedEventRefusal();
     }
+    await assertBarsInHours(this.supabase.service, eventId, barsGoing(bars, redo));
     try {
       await this.assertPistesFree(eventId, bouts, redo);
     } catch (refusal) {

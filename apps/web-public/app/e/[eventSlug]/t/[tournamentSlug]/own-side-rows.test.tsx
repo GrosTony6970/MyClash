@@ -160,6 +160,7 @@ describe("the reader's own row, by side key", () => {
           teams
           highlightSideId="team-paris"
           locale="en"
+          timezone="Europe/Paris"
         />,
       ),
     );
@@ -182,6 +183,31 @@ describe("the reader's own row, by side key", () => {
     expect(html).not.toMatch(/<tr class="[^"]*bg-accent\/5/);
     expect(html).not.toContain('You');
   });
+});
+
+it('writes the start of a Pool on the clock of the Event, whoever draws it', () => {
+  const pool = {
+    id: 'p-1',
+    name: 'Pool A',
+    members: [],
+    referees: [],
+    liceName: null,
+    liceColorHex: null,
+    // Saturday 23:30 in Montreal, Sunday in Paris.
+    startAt: '2027-03-07T04:30:00.000Z',
+  };
+  act(() =>
+    root.render(
+      <PoolsCompositionView
+        pools={[pool]}
+        accentColor="#000000"
+        teams={false}
+        locale="en"
+        timezone="America/Montreal"
+      />,
+    ),
+  );
+  expect(container.querySelector('h3')!.textContent).toBe('Saturday 6 March · 23:30');
 });
 
 it('the referees of a Pool: "You" is on the reader, never on who shares her role', () => {
@@ -217,6 +243,7 @@ it('the referees of a Pool: "You" is on the reader, never on who shares her role
           refereeRowKeys={self.refereeRowKeys}
           teams={false}
           locale="en"
+          timezone="Europe/Paris"
         />,
       ),
     );

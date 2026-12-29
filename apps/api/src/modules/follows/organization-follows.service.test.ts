@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { NotFoundException } from '@nestjs/common';
-import { OrganizationFollowsService, MAX_FOLLOWER_FANOUT } from './organization-follows.service';
+import { OrganizationFollowsService } from './organization-follows.service';
 
 const fromMock = vi.fn();
 const mockSupabase = { service: { from: fromMock }, anon: {} };
@@ -129,51 +129,6 @@ describe('OrganizationFollowsService', () => {
       fromMock.mockReturnValueOnce(chain);
 
       await expect(service.list('user-1')).resolves.toEqual([]);
-    });
-  });
-
-  describe('followerUserIds', () => {
-    it('asks only for followers who have not muted the organiser', async () => {
-      const chain = makeChain({ data: [{ follower_user_id: 'u1' }], error: null });
-      fromMock.mockReturnValueOnce(chain);
-
-      await expect(service.followerUserIds('org-1')).resolves.toEqual(['u1']);
-      expect(chain['eq']!).toHaveBeenCalledWith('notify_new_event', true);
-    });
-
-    it('truncates at the fan-out cap so one organisation cannot wedge a publish', async () => {
-      const rows = Array.from({ length: MAX_FOLLOWER_FANOUT + 1 }, (_, i) => ({
-        follower_user_id: `u${i}`,
-      }));
-      const chain = makeChain({ data: rows, error: null });
-      fromMock.mockReturnValueOnce(chain);
-
-      const ids = await service.followerUserIds('org-1');
-
-      expect(ids).toHaveLength(MAX_FOLLOWER_FANOUT);
-      // Over-fetch by one is how the truncation is detected at all.
-      expect(chain['limit']!).toHaveBeenCalledWith(MAX_FOLLOWER_FANOUT + 1);
-    });
-
-    it('returns every follower when under the cap', async () => {
-      const chain = makeChain({
-        data: [{ follower_user_id: 'u1' }, { follower_user_id: 'u2' }],
-        error: null,
-      });
-      fromMock.mockReturnValueOnce(chain);
-
-      await expect(service.followerUserIds('org-1')).resolves.toEqual(['u1', 'u2']);
-    });
-  });
-
-  describe('countFollowers', () => {
-    it('returns 0 rather than null when the org has no followers', async () => {
-      // The chain is already awaitable and resolves to {count, error}; do NOT
-      // override .select, which would break the .eq() that follows it.
-      const chain = makeChain({ count: null, error: null });
-      fromMock.mockReturnValueOnce(chain);
-
-      await expect(service.countFollowers('org-1')).resolves.toBe(0);
     });
   });
 });

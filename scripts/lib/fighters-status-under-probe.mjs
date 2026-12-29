@@ -29,7 +29,7 @@ const OFF = {
   disqualifyAfter: null,
   firstCardOut: false,
   secondCardOut: true,
-  countedReasons: ['injury', 'voluntary', 'conduct_violation'],
+  countedReasons: ['injury', 'voluntary', 'no_show', 'conduct_violation'],
 };
 const AFTER_2 = { ...OFF, disqualifyAfter: 2 };
 const CARD_OUT = { ...OFF, firstCardOut: true };

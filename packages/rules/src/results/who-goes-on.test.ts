@@ -276,3 +276,37 @@ describe('by Pool place: a tie inside a Pool, and between Pools', () => {
     expect(goOn.ties).toEqual([{ poolId: null, places: 2, entrantIds: ['a3', 'c4', 'a4'] }]);
   });
 });
+
+/**
+ * Pool 1: Ann 1st, Bob 2nd and withdrawn, Carl level with Bob. Pool 2: Eve, Fay. Two seats, by Pool
+ * place. Carl's "level with the one above" spoke of Bob; read as one about Ann, it asked who of Ann and
+ * Carl goes on, and no answer could settle it.
+ */
+it('by Pool place, a Fighter level with one who is out is not level with the one above both', () => {
+  const pool = (poolId: string, ...rows: Array<[string, boolean]>) => ({
+    poolId,
+    rows: rows.map(([entrantId, levelWithAbove]) => ({ entrantId, levelWithAbove })),
+  });
+  const order = ['ann', 'eve', 'bob', 'carl', 'fay'].map((entrantId, i) => ({
+    entrantId,
+    rank: i + 1,
+    levelWithAbove: entrantId === 'carl',
+  }));
+  const ask = {
+    order,
+    byPool: [
+      pool('p1', ['ann', false], ['bob', false], ['carl', true]),
+      pool('p2', ['eve', false], ['fay', false]),
+    ],
+    cut: { goOn: 2, by: 'by-pool-place' as const, tiers: null },
+  };
+
+  const answer = whoGoesOn({ ...ask, out: new Set(['bob']) });
+
+  expect(answer.ties).toEqual([]);
+  expect(answer.entrantIds).toEqual(['ann', 'eve']);
+  // Ann out instead: Bob is first, and Carl is level with him.
+  expect(whoGoesOn({ ...ask, out: new Set(['ann']) }).ties).toEqual([
+    { poolId: 'p1', places: 1, entrantIds: ['bob', 'carl'] },
+  ]);
+});

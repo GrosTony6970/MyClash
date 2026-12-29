@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { forfeitRuleReasonOf } from '@myclash/types/forfeit-rules';
 import {
   CLUB_START_FORFEIT_RULES,
   FFAMHE_FORFEIT_RULES,
@@ -130,7 +131,12 @@ describe('the stored forfeit rules', () => {
 
 describe('the forfeits "disqualify after N" counts (rulings 56, 80)', () => {
   it('are the ones the Fighter chose: no black card, no override', () => {
-    expect(COUNTED_FORFEIT_REASONS).toEqual(['injury', 'voluntary', 'conduct_violation']);
+    expect(COUNTED_FORFEIT_REASONS).toEqual([
+      'injury',
+      'voluntary',
+      'no_show',
+      'conduct_violation',
+    ]);
   });
 });
 
@@ -146,9 +152,10 @@ describe('forfeit vs override classification', () => {
   });
 
   it('names a rule for every forfeit reason that is not a black card', () => {
-    const ruled = FORFEIT_REASONS.filter(
+    const own = FORFEIT_REASONS.filter(
       (reason) => !(BLACK_CARD_REASONS as readonly string[]).includes(reason),
     );
+    const ruled = new Set(own.map((reason) => forfeitRuleReasonOf(reason)));
     expect(Object.keys(FFAMHE_FORFEIT_RULES.reasons).sort()).toEqual([...ruled].sort());
   });
 
@@ -158,6 +165,20 @@ describe('forfeit vs override classification', () => {
 
   it.each(OVERRIDE_REASONS)('treats %s as an override', (reason) => {
     expect(isOverrideReason(reason)).toBe(true);
+  });
+
+  // UX U5: "Did not come" is its own story in the records, and the voluntary rule's bout.
+  it('plays a no-show by the rule of a voluntary withdrawal, and counts it as a forfeit', () => {
+    const voluntary = { outcome: 'draw', opponentScore: 9, fighter: 'withdrawn' } as const;
+    const rules = {
+      ...FFAMHE_FORFEIT_RULES,
+      reasons: { ...FFAMHE_FORFEIT_RULES.reasons, voluntary },
+    };
+    for (const phase of ['pool', 'single_elim'])
+      expect(forfeitOutcomeOf(rules, 'no_show', phase)).toEqual(
+        forfeitOutcomeOf(rules, 'voluntary', phase),
+      );
+    expect(COUNTED_FORFEIT_REASONS).toContain('no_show');
   });
 
   it('reads an unknown reason as a forfeit, not an override', () => {

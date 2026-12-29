@@ -20,7 +20,6 @@ const ACTION_CLASS =
  *
  * Note what is absent: `/scoring/lices/{liceId}`. That route is behind the
  * `mc_staff` cookie only, so an org admin following it is bounced to /login.
- * `buildScoringHref` builds exactly that URL and is deliberately never called.
  */
 export function BoardRowActions({
   matchId,

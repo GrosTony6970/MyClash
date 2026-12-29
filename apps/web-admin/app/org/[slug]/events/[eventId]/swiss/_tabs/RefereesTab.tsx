@@ -27,8 +27,10 @@ import {
   type AssignmentBoardPool,
   type AssignmentBoardRoleSlot,
 } from '../../referees/_components/useAssignmentBoard';
+import { UncheckedInstructorsNotice } from '@/components/UncheckedFightersNotice';
 import { apiRequest } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
+import { ReadFailed } from '@/components/ReadFailed';
 import { assignFailureText, takenOffNote, type TakenOff } from '@/lib/referee-reasons';
 import { RoundBouts } from '../_components/RoundBouts';
 import type { UseSwissAdmin } from '../useSwissAdmin';
@@ -111,6 +113,7 @@ export function RefereesTab({
   if (loading && !board) {
     return <p className="text-sm text-muted">{t('organizer.swiss.referees.loading')}</p>;
   }
+  if (!board && error) return <ReadFailed message={error} onRetry={() => void reload()} />;
   if (!board || rounds.length === 0) {
     return (
       <div className="rounded-lg border-2 border-dashed border-border p-8 text-center">
@@ -128,6 +131,7 @@ export function RefereesTab({
           {error}
         </div>
       )}
+      <UncheckedInstructorsNotice names={board.uncheckedInstructors} />
       {note && (
         <p role="status" className="text-sm text-muted">
           {note}
@@ -154,6 +158,7 @@ export function RefereesTab({
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {group.units.map((unit) => (
               <PoolSlotCard
+                timeZone={board.timeZone}
                 key={unit.id}
                 pool={unit}
                 liceName={unit.liceId ? (liceNameById.get(unit.liceId) ?? null) : null}

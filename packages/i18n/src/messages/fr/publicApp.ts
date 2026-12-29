@@ -15,6 +15,10 @@ export const publicApp = {
     submit: 'Envoyer',
     sending: 'Envoi…',
     failed: "Impossible d'envoyer votre avis.",
+    notKnown:
+      'Nous ne vous trouvons pas parmi les participants de cet événement. Connectez-vous avec le compte de votre inscription, puis répondez.',
+    cardLine: "Vous y étiez ? Dites-le à l'organisateur",
+    eventUnread: 'Cet événement n’a pas pu être chargé : votre réponse ne peut pas encore partir.',
     thanksTitle: 'Merci',
     thanksBody: 'Votre réponse a été enregistrée.',
   },
@@ -162,11 +166,14 @@ export const publicApp = {
     emptyPast: 'Aucun événement passé à afficher.',
     emptyLiveNoMatch: 'Aucun événement en direct ne correspond à « {query} ».',
     emptyUpcomingNoMatch: 'Aucun événement à venir ne correspond à « {query} ».',
+    emptyFiltered: 'Aucun événement ne correspond aux filtres.',
     emptyPastNoMatch: 'Aucun événement passé ne correspond à « {query} ».',
     unavailableTitle: 'Les événements sont temporairement indisponibles',
     unavailableDescription:
       'Réessayez dans un instant, ou ouvrez un lien événement partagé par un organisateur.',
   },
+  partsNotLoaded:
+    "Une partie de cette page n'a pas pu être chargée. Rechargez la page pour la voir.",
   login: {
     eyebrow: 'Espace personnel',
     title: 'Votre journée MyClash, sur tous les événements.',
@@ -447,6 +454,7 @@ export const publicApp = {
       empty: "Vous n'êtes classé dans aucune ligue pour le moment.",
       emptyHint: 'Participez à un tournoi rattaché à une ligue et votre classement apparaîtra ici.',
       loadError: 'Impossible de charger vos ligues.',
+      standingsError: 'Impossible de charger ce classement.',
       season: 'Saison {year}',
       rankValue: '#{rank}',
       pointsValue: '{points} pts',
@@ -507,10 +515,6 @@ export const publicApp = {
       youChip: 'Vous',
       backToOverview: "Retour à l'aperçu",
       kindPool: 'Poule',
-      kindPlayIn: 'Barrage',
-      kindFinal: 'Finale',
-      kindSemiFinal: 'Demi-finale',
-      kindQuarterFinal: 'Quart de finale',
       kindSwiss: 'Suisse',
       kindSwissRound: 'Ronde suisse {round}',
       swissProgress: 'Suisse · ronde {done} sur {total}',
@@ -550,6 +554,16 @@ export const publicApp = {
       joinWaitlist: "Rejoindre la liste d'attente",
       onWaitlist: "Sur liste d'attente",
       leaveWaitlist: "Quitter la liste d'attente",
+      askCancel: {
+        title: 'Laisser votre place ?',
+        help: "Une personne de la liste d'attente peut la prendre. Vous ne la retrouverez peut-être pas.",
+        keep: 'Garder ma place',
+      },
+      askLeave: {
+        title: "Quitter la liste d'attente ?",
+        help: 'Vous perdez votre tour. Si vous revenez, vous serez en dernier.',
+        keep: 'Garder mon tour',
+      },
       refused: "L'instructeur vous a retiré de cet atelier.",
       registerAgain: "S'inscrire à nouveau",
       full: "Complet · liste d'attente",
@@ -569,6 +583,7 @@ export const publicApp = {
       rateSubmit: 'Envoyer l’évaluation',
       rateSaved: 'Merci pour votre retour !',
       rateError: 'Impossible d’envoyer votre évaluation.',
+      rateLoadError: 'Votre évaluation n’a pas pu être chargée.',
     },
     enableAlerts: {
       title: 'Activer les alertes',
@@ -702,6 +717,7 @@ export const publicApp = {
     visibilityPublic: 'Public',
     visibilityHidden: 'Masqué',
     ratingHistory: 'Historique du classement',
+    ratingHistoryFailed: "L'historique du classement n'a pas pu être chargé.",
     ratingHistoryWeapon: 'Arme',
     photoUpload: 'Importer une photo',
     photoChange: 'Changer la photo',
@@ -709,6 +725,7 @@ export const publicApp = {
     photoZoom: 'Zoom',
     photoCropTitle: 'Ajustez votre photo',
     photoCropSave: 'Enregistrer la photo',
+    photoCropFailed: 'Cette photo est inutilisable. Choisissez-en une autre.',
     photoCropCancel: 'Annuler',
     photoTooLarge: "L'image doit faire 15 Mo ou moins.",
     photoWrongType: 'L’image doit être un fichier PNG, JPEG ou WebP.',
@@ -716,6 +733,7 @@ export const publicApp = {
     clubSearchPlaceholder: 'Rechercher un club…',
     clubCreate: 'Créer « {name} »',
     clubNoMatch: 'Aucun club correspondant',
+    clubSearchFailed: 'La recherche de clubs n’a pas abouti. Changez une lettre pour réessayer.',
     clubClear: 'Effacer le club',
     clubMultiHelp: 'Choisissez des clubs existants ou tapez pour en ajouter un.',
     clubRowLabel: 'Club {index}',
@@ -882,6 +900,7 @@ export const publicApp = {
     liveNote:
       "Votre profil garde le bilan qu'il affiche tant que vous n'affichez pas ce nouveau texte.",
     error: 'Impossible de traiter la demande.',
+    loadError: 'Votre bilan n’a pas pu être chargé.',
   },
   meSettings: {
     title: 'Paramètres',
@@ -919,6 +938,9 @@ export const publicApp = {
         fieldModel: 'Modèle',
         fieldApiKey: 'Clé API',
         fieldApiKeyKeep: '•••••••• (laisser vide pour conserver la clé actuelle)',
+        newProviderHint: 'Un nouveau fournisseur demande sa propre clé API.',
+        providerMoved:
+          "Cette clé a changé de fournisseur depuis l'ouverture. Rien n'a été enregistré.",
         fieldApiKeyPlaceholder: 'Collez la clé API de votre fournisseur',
         fieldBudget: 'Budget mensuel (EUR)',
         fieldBudgetPlaceholder: 'Illimité',
@@ -999,6 +1021,7 @@ export const publicApp = {
     requestSuccess: 'Lien de confirmation envoyé.',
     cancelSuccess: 'Demande de changement annulée.',
     requestError: "Impossible de demander ce changement d'email.",
+    loadError: 'Impossible de vérifier si un changement d’email est en attente.',
     cancelError: "Impossible d'annuler la demande.",
     sameEmail: 'Saisissez une adresse email différente.',
     invalidEmail: 'Saisissez une adresse email valide.',
@@ -1118,6 +1141,7 @@ export const publicApp = {
       "Tapez votre nom pour retrouver un profil global existant. Si l'email correspond, nous enverrons un lien de confirmation pour vérifier que c'est bien vous.",
     searchPlaceholder: 'Tapez votre nom...',
     searching: 'Recherche en cours...',
+    searchFailed: 'La recherche n’a pas abouti.',
     noResults:
       'Aucun profil ne correspond. Essayez une autre orthographe ou utilisez Trouver des événements ci-dessous.',
     noClub: 'Aucun club enregistré',
@@ -1296,6 +1320,8 @@ export const publicApp = {
     },
     tablistLabel: 'Sections du tournoi',
     finalRankingPending: 'Le classement final apparaîtra ici une fois tous les combats terminés.',
+    finalRankingWaits:
+      "Tous les combats sont terminés, mais des participants sont exactement à égalité. Le classement final apparaîtra ici quand l'organisateur aura dit qui passe devant.",
     finalRankingComputing:
       'Le classement final est en cours de calcul. Actualisez dans un instant.',
     pools: {
@@ -1579,6 +1605,8 @@ export const publicApp = {
     deviceNote:
       'Ce pass appartient à cet appareil. L’ouvrir ailleurs en génère un nouveau et annule celui-ci.',
     linkExpired: 'Ce lien n’est plus valide. Adressez-vous à l’accueil.',
+    linkUnchecked:
+      'Impossible de vérifier ce pass pour le moment. Vous pouvez quand même présenter le code à l’accueil.',
   },
   photoSend: {
     title: 'Envoyer des photos',
@@ -1935,6 +1963,7 @@ export const publicApp = {
     title: 'Mon planning',
     showAll: 'Tout afficher',
     focusOnMe: 'Me concentrer sur moi',
+    finished: 'Terminé ({count})',
     yourMatch: 'Votre match',
     poolsLoading: 'Chargement des autres matchs de vos poules…',
     poolsFailed: "Nous n'avons pas pu lire tous les matchs de vos poules.",
@@ -1963,6 +1992,7 @@ export const publicApp = {
     notFoundDescription: "Aucun organisateur avec l'identifiant « {slug} ».",
     metaDescription: 'Événements organisés par {name} sur MyClash.',
     eventCount: '{count} événements',
+    eventCountOne: '{count} événement',
     sectionUpcoming: 'Événements à venir',
     sectionPast: 'Événements passés',
     sectionLeagues: 'Ligues',
@@ -1972,6 +2002,7 @@ export const publicApp = {
     following: 'Suivi',
     signInToFollow: 'Connectez-vous pour suivre',
     followerCount: '{count} abonnés',
+    followerCountOne: '{count} abonné',
   },
   fighters: {
     metaTitle: 'Annuaire des combattants',
@@ -1986,6 +2017,7 @@ export const publicApp = {
     clubPlaceholder: 'Filtrer par club',
     weaponAny: 'Toutes les armes',
     resultCount: '{count} combattants',
+    resultCountOne: '{count} combattant',
     colName: 'Nom',
     colClub: 'Club',
     colCountry: 'Pays',
@@ -2013,9 +2045,11 @@ export const publicApp = {
     searchPlaceholder: 'Rechercher par nom',
     clear: 'Effacer',
     resultCount: '{count} organisateurs',
+    resultCountOne: '{count} organisateur',
     empty: 'Aucun organisateur pour le moment.',
     emptyForQuery: 'Aucun organisateur ne correspond à « {query} ».',
     upcomingCount: '{count} événements à venir',
+    upcomingCountOne: '{count} événement à venir',
     noUpcoming: 'Aucun événement à venir',
     previous: 'Précédent',
     next: 'Suivant',

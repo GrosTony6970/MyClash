@@ -8,15 +8,85 @@ import { timingReadout } from '@/lib/live-board/board-timing-labels';
 import { healthCellText } from '@/lib/live-board/health-cell';
 import { BoardBoutLine } from '@/lib/live-board/board-bout-line';
 import { BoardRowDetail } from './BoardRowDetail';
+import { pisteInSchedule } from '../schedule/asked-piste';
 import { TabletsWarning } from './TabletsWarning';
 import { statusLabel } from '@myclash/ui';
 import type { BoardRow, LiveBoardAccount } from '@/lib/live-board/types';
 
 type T = ReturnType<typeof useI18n>['t'];
 
-// Desktop (>= md): one wide row per piste, rendered as an <li> inside the
-// board's <ul>. Column widths are fixed so every row's cells line up as a
-// table would, without the markup cost of one.
+/**
+ * The column widths, shared by the headings and every row, so the cells line up as a table would
+ * without the markup cost of one. They hold about 850 px: below 2xl the bout has a line of its own
+ * under them (UX U6), for beside them the two names were cut to nothing on a laptop.
+ */
+const COL = {
+  state: 'w-40 shrink-0',
+  piste: 'w-32 shrink-0',
+  bout: 'order-last min-w-0 basis-full pl-5 2xl:order-none 2xl:flex-1 2xl:basis-0 2xl:pl-0',
+  status: 'w-24 shrink-0',
+  time: 'w-40 shrink-0',
+  scorer: 'min-w-0 flex-1 basis-0 2xl:w-28 2xl:flex-none',
+  tablet: 'w-28 shrink-0',
+  next: 'w-20 shrink-0 text-right',
+};
+const LINE = 'flex flex-wrap items-center gap-x-3 gap-y-1 2xl:flex-nowrap';
+
+/** What each column holds. "Bout" is named only where it is a column. */
+export function BoardColumnHeadings({ t }: { t: T }) {
+  return (
+    <div
+      className={`${LINE} border-b border-border pb-1 text-xs font-semibold uppercase tracking-wide text-muted`}
+    >
+      <span className={COL.state}>{t('organizer.live.columns.state')}</span>
+      <span className={COL.piste}>{t('organizer.live.columns.piste')}</span>
+      <span className="hidden min-w-0 flex-1 2xl:inline">{t('organizer.live.columns.bout')}</span>
+      <span className={COL.status}>{t('organizer.live.columns.status')}</span>
+      <span className={COL.time}>{t('organizer.live.columns.time')}</span>
+      <span className={COL.scorer}>{t('organizer.live.columns.scorer')}</span>
+      <span className={COL.tablet}>{t('organizer.live.columns.tablet')}</span>
+      <span className={COL.next}>{t('organizer.live.nextLabel')}</span>
+    </div>
+  );
+}
+
+/** The dot with its word, or the call for help with the button that answers it. */
+function RowState({
+  row,
+  state,
+  onAck,
+  readOnly,
+  t,
+}: {
+  row: BoardRow;
+  state: HealthState;
+  onAck: (id: string) => void;
+  readOnly: boolean;
+  t: T;
+}) {
+  const { attention, scorer } = row;
+  return (
+    <span className={`flex items-center gap-2 ${COL.state}`}>
+      <span aria-hidden className={`h-3 w-3 shrink-0 rounded-full ${DOT[state]}`} />
+      {attention && scorer ? (
+        <button
+          type="button"
+          onClick={() => onAck(scorer.accountId)}
+          disabled={readOnly}
+          className="relative z-10 rounded-md bg-danger/10 px-2 py-1 text-danger disabled:opacity-50"
+        >
+          {t(`organizer.live.reason.${attention.reason}`)} · {t('organizer.live.ack')}
+        </button>
+      ) : (
+        <span className="min-w-0 text-foreground-secondary">
+          {t(`organizer.live.state.${state}`)}
+        </span>
+      )}
+    </span>
+  );
+}
+
+// Desktop (>= md): one wide row per piste, rendered as an <li> inside the board's <ul>.
 export function BoardRowView({
   row,
   state,
@@ -27,6 +97,7 @@ export function BoardRowView({
   eventSlug,
   accounts,
   onAssignScorer,
+  onBoutChanged,
   readOnly,
   slug,
   eventId,
@@ -44,6 +115,7 @@ export function BoardRowView({
   eventSlug: string | null;
   accounts: LiveBoardAccount[];
   onAssignScorer: (liceId: string, staffAccountId: string | null) => Promise<string[]>;
+  onBoutChanged: () => void;
   /** The Event is archived: the server refuses the board's two saves. */
   readOnly: boolean;
   slug: string;
@@ -63,7 +135,7 @@ export function BoardRowView({
         bout, the scorer) and a <button> may not contain an <a>. The links sit
         above it on z-10; everywhere else in the row toggles.
       */}
-      <div className="relative flex items-center gap-3">
+      <div className={`relative ${LINE}`}>
         <button
           type="button"
           onClick={onToggle}
@@ -72,14 +144,10 @@ export function BoardRowView({
           aria-label={t('organizer.live.detail.toggle', { lice: row.lice.name })}
           className="absolute inset-0 z-0 cursor-pointer rounded-sm hover:bg-foreground/5"
         />
-        <span
-          role="img"
-          className={`relative z-10 h-3 w-3 shrink-0 rounded-full ${DOT[state]}`}
-          aria-label={t(`organizer.live.state.${state}`)}
-        />
-        <span className="flex w-32 shrink-0 items-center gap-1">
+        <RowState row={row} state={state} onAck={onAck} readOnly={readOnly} t={t} />
+        <span className={`flex items-center gap-1 ${COL.piste}`}>
           <Link
-            href={`/org/${slug}/events/${eventId}/schedule`}
+            href={pisteInSchedule(slug, eventId, row.lice.id)}
             className="relative z-10 min-w-0 truncate font-semibold text-foreground hover:underline"
             title={row.lice.name}
           >
@@ -90,19 +158,17 @@ export function BoardRowView({
         {cm ? (
           <Link
             href={`/org/${slug}/events/${eventId}/matches/${cm.id}`}
-            className="relative z-10 min-w-0 flex-1 truncate text-foreground hover:underline"
+            className={`relative z-10 truncate text-foreground hover:underline ${COL.bout}`}
           >
             <BoardBoutLine match={cm} t={t} />
           </Link>
         ) : (
-          <span className="min-w-0 flex-1 truncate text-muted">
-            {t('organizer.live.state.idle')}
-          </span>
+          <span className={`truncate text-muted ${COL.bout}`}>{t('organizer.live.noBout')}</span>
         )}
-        <span className="w-24 shrink-0 truncate text-muted">
+        <span className={`truncate text-muted ${COL.status}`}>
           {cm ? `${cm.round ? `R${cm.round} · ` : ''}${statusLabel('match', cm.status, t)}` : ''}
         </span>
-        <span className="w-28 shrink-0 truncate tabular-nums">
+        <span className={`truncate tabular-nums ${COL.time}`}>
           {timing.clock && <span className="text-foreground">{timing.clock}</span>}
           {timing.behind && (
             <span className={timing.warn ? 'text-warning' : 'text-muted'}>
@@ -111,7 +177,7 @@ export function BoardRowView({
             </span>
           )}
         </span>
-        <span className="w-28 shrink-0 truncate text-muted">
+        <span className={`truncate text-muted ${COL.scorer}`}>
           {row.scorer ? (
             <Link
               href={`/org/${slug}/events/${eventId}/staff`}
@@ -123,24 +189,10 @@ export function BoardRowView({
             t('organizer.live.state.no_scorer')
           )}
         </span>
-        <span className="w-24 shrink-0 text-muted">
+        <span className={`text-muted ${COL.tablet}`}>
           {healthCellText(row, state, serverNowMs, locale, t)}
         </span>
-        <span className="w-32 shrink-0">
-          {row.attention && row.scorer ? (
-            <button
-              type="button"
-              onClick={() => onAck(row.scorer!.accountId)}
-              disabled={readOnly}
-              className="relative z-10 rounded-md bg-danger/10 px-2 py-1 text-danger disabled:opacity-50"
-            >
-              {t(`organizer.live.reason.${row.attention.reason}`)} · {t('organizer.live.ack')}
-            </button>
-          ) : (
-            '—'
-          )}
-        </span>
-        <span className="w-20 shrink-0 truncate text-right text-muted">
+        <span className={`truncate text-muted ${COL.next}`}>
           {row.nextUp ? (
             <Link
               href={`/org/${slug}/events/${eventId}/matches/${row.nextUp.matchId}`}
@@ -163,6 +215,7 @@ export function BoardRowView({
             eventSlug={eventSlug}
             accounts={accounts}
             onAssignScorer={onAssignScorer}
+            onBoutChanged={onBoutChanged}
             readOnly={readOnly}
             slug={slug}
             eventId={eventId}

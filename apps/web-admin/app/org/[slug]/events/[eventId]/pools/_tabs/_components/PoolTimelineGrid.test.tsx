@@ -37,7 +37,7 @@ const POOLS = [
   pool('Late bout', '2026-05-23T02:30:00.000Z'), // Fri 22:30 New York, Sat in UTC and Paris
 ];
 const BREAKS: TimelineBreak[] = [
-  { startIso: '2026-05-22T12:00:00.000Z', label: 'Registration', kind: 'admin' }, // Fri 08:00
+  { startIso: '2026-05-22T12:00:00.000Z', label: 'Registration', kind: 'admin', colorHex: null }, // Fri 08:00
 ];
 
 let container: HTMLDivElement;
@@ -78,6 +78,21 @@ const foldButton = () => container.querySelector<HTMLButtonElement>('button[aria
 const days = () => [...container.querySelectorAll('h4')];
 
 describe('PoolTimelineGrid', () => {
+  it('draws a bar in the colour the organiser gave it, on the rail and on the bar', () => {
+    render();
+    const own = container.innerHTML;
+    act(() => root.unmount());
+    root = createRoot(container);
+    BREAKS[0]!.colorHex = '#123456';
+    try {
+      render();
+      expect(container.innerHTML).not.toBe(own);
+      expect(container.innerHTML.match(/#123456|18, 52, 86/g)?.length ?? 0).toBeGreaterThan(1);
+    } finally {
+      BREAKS[0]!.colorHex = null;
+    }
+  });
+
   it("heads each Event day once, on the Event's clock", () => {
     render();
     expect(days().map((h) => h.textContent)).toEqual(['Friday 22/05', 'Saturday 23/05']);

@@ -203,6 +203,7 @@ describe('the archived-Event lock, API-wide', () => {
     // refused on a completed Event, as "New team".
     // 221: the pin of the schedule board `POST events/:eventId/schedule/free` (0355), placed by its
     // Event as the board's save beside it.
+    // 223: `PATCH matches/:id` is gone: the bracket page places a bout through the board's save.
     // 224: the step of a bout's presentation `POST matches/:id/presentation-step` (0368), placed by its
     // bout: nobody presents a bout of an archived Event.
     // 225: the organiser's text for the big screen `PUT persons/:id/presentation-text` (0369), placed by

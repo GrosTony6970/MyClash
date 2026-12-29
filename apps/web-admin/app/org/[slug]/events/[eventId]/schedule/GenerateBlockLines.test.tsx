@@ -76,6 +76,17 @@ describe('GenerateBlockLines', () => {
     expect(lineOf(bar({ scheduledMatches: 12 }))).not.toContain('left in place');
   });
 
+  // The server counts no voided bout, so a bar whose bouts are all voided reads like one not drawn yet.
+  it('names both reasons a bar has no bout to place', () => {
+    const none = bar({ fetchedMatches: 0 });
+    expect(lineOf(none)).toMatch(
+      / · no bouts to place: the draw has not run, or every bout is voided$/,
+    );
+    expect(lineOf(none, 'fr')).toMatch(
+      / · aucun combat à placer : le tirage n’est pas fait, ou tous sont annulés$/,
+    );
+  });
+
   it.each([
     [{ fetchedMatches: 0 }, '∅'],
     [{ licesAvailable: 0 }, '⚠'],

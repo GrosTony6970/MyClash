@@ -58,6 +58,15 @@ export function staffRoutePrefix(pathname: string): string {
 }
 
 /**
+ * The address of a page of the pad (`/lices`) under the mount this page has. For a press, an
+ * effect, or a link drawn once a read has answered: the server sees no mount, so a link of the
+ * first drawing asks `usePathname` (`app/offline/page.tsx`).
+ */
+export function padPath(path: string): string {
+  return typeof window === 'undefined' ? path : staffRoutePrefix(window.location.pathname) + path;
+}
+
+/**
  * The id in the address of a page that has one: `/matches/<id>`, `/lices/<id>`,
  * under either mount.
  *
@@ -86,9 +95,8 @@ export const SHELL_ID = '_';
 /**
  * The manifest that lets Android install the pad, or null: only on the staff
  * site's root mount. Under the organiser site's `/staff`, `/manifest.json` is
- * the organiser app's address (a 404), and an app installed there would leave
- * its folder at its first bare navigation (`/lices`, `/login`), so that mount
- * offers no install (operator ruling, 2026-11-18).
+ * the organiser app's address (a 404), and ours opens `/`, the organiser app
+ * itself, so that mount offers no install (operator ruling, 2026-11-18).
  */
 export function manifestHrefFor(pathname: string): string | null {
   return staffRoutePrefix(pathname) === '' ? '/manifest.json' : null;

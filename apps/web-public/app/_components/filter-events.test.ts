@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { partitionEvents, type PublicEventLike } from './filter-events';
 
 const ev = (overrides: Partial<PublicEventLike>): PublicEventLike => ({
@@ -27,12 +27,28 @@ describe('partitionEvents', () => {
     expect(out.past.map((e) => e.id)).toEqual(['c']);
   });
 
-  it('preserves the order the server returned within each section', () => {
+  it('files a running Event under what is over once its last day is', () => {
+    vi.useFakeTimers({ now: new Date('2026-07-13T05:00:00Z') });
+    const zone = { status: 'running', timezone: 'Europe/Paris' };
     const out = partitionEvents([
-      ev({ id: 'p2', status: 'published' }),
-      ev({ id: 'p1', status: 'published' }),
+      ev({ id: 'yesterday', end_date: '2026-07-12', ...zone }),
+      ev({ id: 'today', end_date: '2026-07-13', ...zone }),
     ]);
-    expect(out.published.map((e) => e.id)).toEqual(['p2', 'p1']);
+    vi.useRealTimers();
+    expect(out.live.map((e) => e.id)).toEqual(['today']);
+    expect(out.past.map((e) => e.id)).toEqual(['yesterday']);
+  });
+
+  it('lists the next Event first in what is to come, and the last one first in what is over', () => {
+    // As the server answers: the latest start first.
+    const out = partitionEvents([
+      ev({ id: 'far', status: 'published', start_date: '2027-09-04' }),
+      ev({ id: 'next', status: 'published', start_date: '2027-02-06' }),
+      ev({ id: 'recent', status: 'completed', start_date: '2026-11-07' }),
+      ev({ id: 'old', status: 'completed', start_date: '2025-11-08' }),
+    ]);
+    expect(out.published.map((e) => e.id)).toEqual(['next', 'far']);
+    expect(out.past.map((e) => e.id)).toEqual(['recent', 'old']);
   });
 
   it('drops statuses that belong to no section', () => {

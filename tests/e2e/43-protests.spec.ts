@@ -4,6 +4,7 @@ import { runContext } from './_context';
 import { apiFor } from './_api';
 import { openForScoring } from './_bracket';
 import { aMatch, nextSequence } from './_pad';
+import { publicBase } from './_public-base';
 
 /**
  * Protests, end to end (run with `E2E_PROTESTS=1`).
@@ -36,8 +37,6 @@ import { aMatch, nextSequence } from './_pad';
  */
 const PROTESTS = ['1', 'true', 'yes'].includes((process.env.E2E_PROTESTS ?? '').toLowerCase());
 const CLEANUP = ['1', 'true', 'yes'].includes((process.env.E2E_CLEANUP ?? '').toLowerCase());
-
-const publicBase = (process.env.E2E_PUBLIC_URL ?? 'https://app.myclash.fr').replace(/\/$/, '');
 
 /** Per fighter, per Match. The third protest is the first one past it. */
 const LIMIT = 2;

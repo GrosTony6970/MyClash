@@ -2,7 +2,7 @@
 import { performance } from 'node:perf_hooks';
 
 const defaults = {
-  baseUrl: process.env['PERF_BASE_URL'] ?? 'http://localhost:3000',
+  baseUrl: process.env['PERF_BASE_URL'] ?? 'http://localhost:4000',
   path: process.env['PERF_PATH'] ?? '/health',
   duration: Number(process.env['PERF_DURATION_SECONDS'] ?? 60),
   concurrency: Number(process.env['PERF_CONCURRENCY'] ?? 10),
@@ -29,6 +29,10 @@ if (!Number.isFinite(config.duration) || config.duration <= 0) {
 }
 if (!Number.isFinite(config.concurrency) || config.concurrency <= 0) {
   throw new Error('--concurrency must be a positive number.');
+}
+// Compared with NaN, every run passes.
+for (const name of ['maxErrorRate', 'maxP95Ms']) {
+  if (!Number.isFinite(config[name])) throw new Error(`${name} is not a number.`);
 }
 
 const target = new URL(config.path, config.baseUrl).toString();

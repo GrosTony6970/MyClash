@@ -107,7 +107,7 @@ export class NextOnPisteService {
   private async tellNextOn(piste: Piste, now: Date): Promise<void> {
     try {
       const queue = await readPisteQueue(this.supabase.service, piste, now.toISOString());
-      const next = nextUp(queue, now);
+      const next = nextUp(queue, now, piste.zone);
       if (!next) return;
       const at: Next = { ...next, piste, now };
       await this.bestEffort(piste, 'its Fighters', async () =>

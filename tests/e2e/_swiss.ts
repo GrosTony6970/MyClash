@@ -6,6 +6,7 @@ import {
   POINT_CAP,
   scoreMatch,
   type BracketTournament,
+  type E2EFormat,
   type Person,
 } from './_bracket';
 
@@ -165,6 +166,25 @@ export interface SwissPlayResult {
   swiss: SwissRounds;
   /** Set when the run stopped early; empty string on a clean finish. */
   stallReport: string;
+}
+
+/**
+ * Says who comes first in every run of exact ties, in the order listed, as an organiser does: until
+ * each is answered there is no final ranking, and the public page shows no podium (ruling 1870).
+ */
+export async function settleLevelRuns(api: Api, tournamentId: string): Promise<void> {
+  type Run = { state: string; sides: Array<{ entrantId: string }> };
+  const { runs } = await api.json<{ runs: Run[] }>(
+    await api.get(`tournaments/${tournamentId}/level-runs`),
+  );
+  for (const run of runs.filter(({ state }) => state === 'open')) {
+    const groups = run.sides.map(({ entrantId }) => [entrantId]);
+    await api.ok(
+      await api.post(`tournaments/${tournamentId}/level-picks`, {
+        data: { kind: 'places', groups },
+      }),
+    );
+  }
 }
 
 /**
@@ -340,7 +360,7 @@ export function positionOf(round: SwissRound): Map<string, string> {
 export async function buildSwissTournament(
   api: Api,
   eventId: string,
-  opts: { key: string; count: number; roundCount: number },
+  opts: { key: string; count: number; roundCount: number; format?: E2EFormat },
 ): Promise<{
   tournament: BracketTournament;
   generated: GeneratedSwiss;
@@ -351,7 +371,7 @@ export async function buildSwissTournament(
     name: `Swiss ${opts.key}`,
     slug: `swiss-${opts.key}-${Date.now().toString(36)}`,
     fighters: roster.slice(0, opts.count),
-    format: FORMAT.swissSingle,
+    format: opts.format ?? FORMAT.swissSingle,
   });
 
   const generated = await api.json<GeneratedSwiss>(

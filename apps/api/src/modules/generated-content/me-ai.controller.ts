@@ -20,6 +20,7 @@ import { requireRequestUserId } from '../../common/auth/request-user';
 import { QueryValue, queryText } from '../../common/query-value';
 import { SupabaseService } from '../supabase/supabase.service';
 import { GeneratedContentService } from './generated-content.service';
+import { databaseFailed } from '../../common/database-failed';
 
 const INSIGHT = 'fighter_insight';
 
@@ -146,11 +147,12 @@ export class MeAIController {
   }
 
   private async gpidForUser(userId: string): Promise<string | null> {
-    const { data } = await this.supabase.service
+    const { data, error } = await this.supabase.service
       .from('global_persons')
       .select('id')
       .eq('claimed_by_user_id', userId)
       .maybeSingle();
+    if (error) throw databaseFailed('the read of global_persons', error);
     return (data as { id: string } | null)?.id ?? null;
   }
 

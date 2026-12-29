@@ -1,3 +1,4 @@
+import { slugFromName } from '@myclash/types';
 import {
   BadRequestException,
   ConflictException,
@@ -10,6 +11,7 @@ import { PROFILE_NOT_LIVE_CODE } from '@myclash/types/profile-not-live';
 import type { GenderCategory } from '@myclash/types/gender';
 import type {
   ClubResolution,
+  CsvImportEntries,
   CsvImportReport,
   DraftReport,
   GlobalPersonCandidate,
@@ -47,7 +49,9 @@ import {
   type RowOutcome,
   type RowPick,
   type RowSource,
+  peopleOnRoster,
 } from './roster-rows';
+import type { ImportedPerson } from './import-entries.service';
 import type { CreatePersonDto, UpdatePersonDto } from './dto/persons.dto';
 import { databaseFailed } from '../../common/database-failed';
 import { readEveryRowOfListOrFault } from '../../common/read-every-row-in-chunks';
@@ -122,11 +126,12 @@ export class PersonsService {
    * (migration 0063), so the lookup is deterministic.
    */
   async resolvePersonIdFromUserId(userId: string): Promise<string | null> {
-    const { data } = await this.supabase.service
+    const { data, error } = await this.supabase.service
       .from('global_persons')
       .select('id')
       .eq('claimed_by_user_id', userId)
       .maybeSingle();
+    if (error) throw databaseFailed('the read of global_persons', error);
     return (data as { id: string } | null)?.id ?? null;
   }
 
@@ -341,8 +346,13 @@ export class PersonsService {
 
   // ── Import preview (dry run) ─────────────────────────────────────────────────
 
-  async previewImport(eventId: string, buffer: Buffer): Promise<ImportPreviewResponse> {
-    const { rows, invalid, unknownColumns } = this.csv.parse(buffer, EVENT_IMPORT_COLUMNS);
+  async previewImport(
+    eventId: string,
+    buffer: Buffer,
+    /** The names of the file's Tournament column that the Event has not (UX U21). */
+    unknownNames: (cells: Array<string | undefined>) => Promise<string[]> = async () => [],
+  ): Promise<ImportPreviewResponse> {
+    const { rows, invalid, unknownColumns, columns } = this.csv.parse(buffer, EVENT_IMPORT_COLUMNS);
 
     const existingPersons = await readEventRoster(this.supabase.service, eventId);
     const existingByEmail = this.indexByEmail(existingPersons);
@@ -430,6 +440,8 @@ export class PersonsService {
         .filter((r) => r.clubResolution?.confidence === 'new')
         .map((r) => r.clubResolution!.resolvedName),
       unknownColumns,
+      namesTournaments: columns.includes('tournaments'),
+      unknownTournaments: await unknownNames(rows.map((row) => row.tournaments)),
       rows: previewRows,
     };
   }
@@ -441,8 +453,10 @@ export class PersonsService {
     buffer: Buffer,
     createdByUserId: string,
     decisions: ImportDecision[] = [],
+    /** Enters the people of the file in Tournaments, once the roster is written (UX U21). */
+    enter?: (people: ImportedPerson[], byColumn: boolean) => Promise<CsvImportEntries>,
   ): Promise<CsvImportReport> {
-    const { rows, invalid } = this.csv.parse(buffer, EVENT_IMPORT_COLUMNS);
+    const { rows, invalid, columns } = this.csv.parse(buffer, EVENT_IMPORT_COLUMNS);
     // Index decisions by row index for O(1) lookup
     const decisionByIndex = new Map(decisions.map((d) => [d.rowIndex, d]));
     const newClubs: string[] = [];
@@ -454,7 +468,14 @@ export class PersonsService {
           ? this.resolveOrCreateClub(row.club, row.club_abv, row.club_city, newClubs)
           : null,
     });
-    return importReportOf(invalid, done, newClubs, (email) => this.csv.maskEmail(email));
+    const entries = await enter?.(peopleOnRoster(done), columns.includes('tournaments'));
+    return importReportOf(
+      invalid,
+      done,
+      newClubs,
+      (email) => this.csv.maskEmail(email),
+      entries ?? { entered: [], notEntered: [] },
+    );
   }
 
   /**
@@ -506,6 +527,8 @@ export class PersonsService {
     const roster = { emails: existingByEmail, names: existingByName };
     // The rows saved so far: a repeat of one is skipped too.
     const earlierRows = { emails: new Set<string>(), names: new Set<string>() };
+    /** Who each saved row became: a file may name somebody once per Tournament (UX U21). */
+    const savedAs = new Map<string, string>();
 
     const done: RowDone[] = [];
     for (const row of rows) {
@@ -515,7 +538,8 @@ export class PersonsService {
       if (reason) {
         const ep = emailKey ? existingByEmail.get(emailKey) : existingByName.get(nameKey);
         const existingEmail = ep?.email ?? null;
-        done.push({ row, outcome: { kind: 'duplicate', reason, existingEmail } });
+        const personId = ep?.id ?? savedAs.get(emailKey ?? nameKey) ?? null;
+        done.push({ row, outcome: { kind: 'duplicate', reason, existingEmail, personId } });
         continue;
       }
       const outcome = await this.saveRow(eventId, row, actorUserId, source).catch(
@@ -527,6 +551,8 @@ export class PersonsService {
       if (outcome.kind === 'saved') {
         if (emailKey) earlierRows.emails.add(emailKey);
         earlierRows.names.add(nameKey);
+        if (emailKey) savedAs.set(emailKey, outcome.personId);
+        savedAs.set(nameKey, outcome.personId);
       }
       done.push({ row, outcome });
     }
@@ -573,7 +599,8 @@ export class PersonsService {
     }
 
     const personId = (newPerson as { id: string }).id;
-    return { kind: 'saved', minted: await this.giveProfile(personId, row, pick, clubs, source) };
+    const minted = await this.giveProfile(personId, row, pick, clubs, source);
+    return { kind: 'saved', personId, minted };
   }
 
   // ── Private helpers ──────────────────────────────────────────────────────────
@@ -688,9 +715,10 @@ export class PersonsService {
     _clubCity?: string,
   ): Promise<ClubResolution> {
     const searchTerm = clubAbv ?? clubName ?? '';
-    const { data: matches } = await this.supabase.service
+    const { data: matches, error: matchesError } = await this.supabase.service
       .rpc('find_club_by_name', { search_name: searchTerm, threshold: 0.4 })
       .limit(1);
+    if (matchesError) throw databaseFailed('the call of find_club_by_name', matchesError);
 
     const first = (
       matches as Array<{
@@ -713,9 +741,10 @@ export class PersonsService {
 
     // If only abbreviation was provided and no match, fall back to full name search
     if (clubAbv && clubName) {
-      const { data: nameMatches } = await this.supabase.service
+      const { data: nameMatches, error: nameMatchesError } = await this.supabase.service
         .rpc('find_club_by_name', { search_name: clubName, threshold: 0.4 })
         .limit(1);
+      if (nameMatchesError) throw databaseFailed('the call of find_club_by_name', nameMatchesError);
       const nameFirst = (
         nameMatches as Array<{
           id: string;
@@ -793,13 +822,7 @@ export class PersonsService {
     }
 
     const name = clubName ?? clubAbv ?? '';
-    const slug = name
-      .toLowerCase()
-      .normalize('NFD')
-      .replace(/[̀-ͯ]/g, '')
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '')
-      .slice(0, 50);
+    const slug = slugFromName(name, 50);
 
     const uniqueSlug = `${slug}-${Date.now().toString(36)}`;
 
@@ -930,13 +953,14 @@ export class PersonsService {
     display_name: string;
     clubs: { name: string; abbreviation: string | null } | null;
   }): Promise<GlobalPersonCandidate> {
-    const { data: linkedPerson } = await this.supabase.service
+    const { data: linkedPerson, error: linkedPersonError } = await this.supabase.service
       .from('persons')
       .select('email')
       .eq('global_person_id', best.id)
       .not('email', 'is', null)
       .limit(1)
       .maybeSingle();
+    if (linkedPersonError) throw databaseFailed('the read of persons', linkedPersonError);
 
     return {
       id: best.id,

@@ -62,6 +62,17 @@ describe('the notices of the Tournament day', () => {
     });
   });
 
+  it('the final ranking that waits for the organiser', () => {
+    const title = 'Classement final en attente / Final ranking waits for you';
+    expect(texts.finalPlacesWait('Longsword')).toEqual({
+      title,
+      body:
+        'Longsword est terminé, mais des participants sont exactement à égalité. Dites qui passe devant, ou partagez la place.' +
+        ' / Longsword is over, but some entrants are exactly level. Say who comes first, or share the place.',
+      emailSubject: title,
+    });
+  });
+
   it('a referee change with no known name says "a referee", in each language', () => {
     const change = { unit: 'Pool 2', fightsInIt: false, outcome: 'replaced' as const };
     expect(refereesChanged([{ ...change, leaving: '', taking: '' }]).body).toBe(
@@ -256,7 +267,7 @@ describe('the notices about the people and organisations a reader follows', () =
       body: 'Léa Martin combat dans 10 min - Pool A contre Paul Petit sur Piste 2. / Léa Martin fights in 10 min - Pool A vs Paul Petit on Piste 2.',
     });
     expect(texts.followMatch({ ...bout, fighter: '', label: null, piste: null }).body).toBe(
-      'Un combattant suivi combat dans 10 min - Combat contre Paul Petit sur sa piste. / A followed fighter fights in 10 min - Match vs Paul Petit on their lice.',
+      'Un combattant suivi combat dans 10 min - Combat contre Paul Petit sur sa piste. / A followed fighter fights in 10 min - Match vs Paul Petit on their piste.',
     );
     expect(
       texts.followMatch({ ...bout, opponent: '', label: 'Pool A', piste: 'Piste 2' }).body,

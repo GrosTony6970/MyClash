@@ -10,6 +10,7 @@ import { QueueRow } from './_components/QueueRow';
 import { ApproveModal } from './_components/ApproveModal';
 import { RejectModal } from './_components/RejectModal';
 import { getPublicApiUrl } from '@/lib/api-url';
+import { ReadFailed } from '@/components/ReadFailed';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -64,6 +65,7 @@ export default function ReviewQueuePage() {
   const [pendingItems, setPendingItems] = useState<ReviewQueueItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [countsError, setCountsError] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
 
   const [approveTarget, setApproveTarget] = useState<ReviewQueueItem | null>(null);
@@ -132,19 +134,21 @@ export default function ReviewQueuePage() {
     let cancelled = false;
     const controller = new AbortController();
 
-    // Only feeds the per-tab counters, and the list above already reports the
-    // reason if the same read is refused. Silent, as before.
+    // Feeds the per-tab counters. A tab with no number says that nothing waits there, so a
+    // failure is said, unless the list below says one already.
     void apiRequest<ReviewQueueItem[]>(apiUrl, pendingEndpoint, {
       signal: controller.signal,
     }).then((r) => {
-      if (!cancelled && r.ok) setPendingItems(r.data);
+      if (cancelled) return;
+      if (r.ok) setPendingItems(r.data);
+      setCountsError(r.ok ? null : failureMessage(r, t, t('admin.reviewQueue.countsLoadError')));
     });
 
     return () => {
       cancelled = true;
       controller.abort();
     };
-  }, [apiUrl, pendingEndpoint, refreshKey]);
+  }, [apiUrl, pendingEndpoint, refreshKey, t]);
 
   // ── Pending counts per tab ───────────────────────────────────────────────────
 
@@ -162,6 +166,9 @@ export default function ReviewQueuePage() {
   }, [pendingItems]);
 
   const totalPending = pendingCounts['all'] ?? 0;
+
+  // A read that failed with nothing on screen: no "nothing waits", and no count of 0 either.
+  const unread = error !== null && items.length === 0;
 
   // ── Render ───────────────────────────────────────────────────────────────────
 
@@ -233,8 +240,14 @@ export default function ReviewQueuePage() {
         })}
       </div>
 
+      {countsError && !error && (
+        <div className="mb-4">
+          <ReadFailed message={countsError} onRetry={refresh} />
+        </div>
+      )}
+
       {/* Error */}
-      {error && (
+      {error && !unread && (
         <div className="bg-danger/10 border border-danger/30 text-danger rounded-md px-4 py-3 mb-4 text-sm">
           {error}
         </div>
@@ -242,12 +255,18 @@ export default function ReviewQueuePage() {
 
       {/* Count */}
       <div className="mb-3 text-sm text-muted">
-        {loading ? t('common.loading') : t('admin.reviewQueue.itemCount', { count: items.length })}
+        {loading
+          ? t('common.loading')
+          : !unread && t('admin.reviewQueue.itemCount', { count: items.length })}
       </div>
 
       {/* Table */}
       {!loading && items.length === 0 ? (
-        <p className="text-muted text-sm">{t('admin.reviewQueue.noPending')}</p>
+        error ? (
+          <ReadFailed message={error} onRetry={refresh} />
+        ) : (
+          <p className="text-muted text-sm">{t('admin.reviewQueue.noPending')}</p>
+        )
       ) : (
         <DataTable className="min-w-[900px]">
           <DataTableHead>

@@ -539,7 +539,8 @@ recorded. Teardown deletes it under `E2E_CLEANUP`, and otherwise flips it to
 `event_kind: 'test'` — the public resolver gates on KIND, not status, so merely
 unpublishing would leave it reachable by slug.
 
-Set `E2E_PUBLIC_URL` if web-public is not at `https://app.myclash.fr`.
+The public site is the `app.` sibling of the `admin.` host in `E2E_BASE_URL`
+(`_public-base.ts`). Set `E2E_PUBLIC_URL` when it is somewhere else.
 
 ## The pad's other buttons (opt-in)
 
@@ -565,12 +566,12 @@ clock (`GET matches/:id/clock`) after each press. The bodies with no id that `10
 sends are no longer the pad's for those doors; the pad's bodies, and a press sent
 twice with one id, are `39-late-presses.spec.ts` (same flag as `10`). A whole bout
 with no network, a reload on the tablet's copy included, is `40-offline-bout.spec.ts`.
-`39` and `40` were written by reading the code on 2026-10-12, when the deployed build
-was older than these doors: read their first run as a first run.
+`39` was written by reading the code on 2026-10-12, when the deployed build was older
+than these doors: read its first run as a first run. `40` and `41` ran green on a full
+stack on 2026-12-28.
 `41-next-bout-no-network.spec.ts` is "Next match" with no network for a bout the tablet
 never opened: a PIN session on a piste of three bouts, on the STAFF address
-(`E2E_STAFF_URL`; a PIN session's piste pages leave the admin mount, and the spec skips
-without it). Written by reading the code on 2026-10-13, as `39` and `40` were.
+(`E2E_STAFF_URL`: the piste stays for PIN sessions there, and the spec skips without it).
 
 Things worth knowing before touching it:
 

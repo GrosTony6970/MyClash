@@ -56,6 +56,8 @@ export interface TimelineBreak {
   label: string;
   /** 'break' | 'admin' | 'workshop' — drives the bar tint. */
   kind: string;
+  /** The colour the organiser gave the bar, or null: its kind's own. */
+  colorHex: string | null;
 }
 
 interface Props {
@@ -217,7 +219,9 @@ function rowKey(row: Row): string {
  *  dot level with its time — accent for a timeslot, the bar's tint for a bar. */
 function RailSegment({ row }: { row: Row }) {
   const dotStyle =
-    row.kind === 'break' ? { backgroundColor: resolveBlockAccent(row.brk.kind, null) } : undefined;
+    row.kind === 'break'
+      ? { backgroundColor: resolveBlockAccent(row.brk.kind, row.brk.colorHex) }
+      : undefined;
   return (
     <div className="relative flex w-3 shrink-0 justify-center" aria-hidden="true">
       <span className="absolute inset-y-0 w-0.5 bg-border" />
@@ -236,10 +240,7 @@ function RowBody({ row, onPoolClick }: { row: Row; onPoolClick?: (pool: Timeline
   if (row.kind === 'break') {
     return (
       <div
-        // This projection carries no colorHex, so a bar here always shows
-        // the kind's default accent — the same one every other board and
-        // the organiser's swatch picker resolve to.
-        style={blockTint(resolveBlockAccent(row.brk.kind, null))}
+        style={blockTint(resolveBlockAccent(row.brk.kind, row.brk.colorHex))}
         className="mt-1 rounded-md border px-3 py-1.5 text-center text-[11px] font-semibold uppercase tracking-wide text-foreground-secondary"
       >
         {row.brk.label}

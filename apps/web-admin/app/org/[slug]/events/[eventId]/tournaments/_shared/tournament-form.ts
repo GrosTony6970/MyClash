@@ -83,19 +83,31 @@ export function tournamentSaveBody(
   return bodyForKind(fields, form.entrantKind, teamOf(form), storedKind);
 }
 
+/** The Tournament a new one starts from (ruling 1886). */
+export interface StartedFrom {
+  id: string;
+  /** Its kind: the server's default then. */
+  kind: EntrantKind;
+  /** It names its card rules. Else it follows its Event's, and the new one its own Event's. */
+  ownCards: boolean;
+}
+
 /**
  * The wizard's create: what is set, its link name, and the step it completes. No ruleset and no
  * penalty list: the server gives the standard ruleset, and the Event's penalty list applies
- * (decisions 20, 21). The third step picks both.
+ * (decisions 20, 21). The third step picks both. With `from`, the server copies its settings under
+ * these: a cap the organiser cleared is sent as null, or the source's would come back.
  */
 export function tournamentCreateBody(
   form: TournamentFieldsValue,
   slug: string,
+  from: StartedFrom | null = null,
 ): Record<string, unknown> {
   const { weapon, color, maxParticipants, maxWaitlist } = form;
   const set = Object.fromEntries(
     Object.entries({ weapon, color, maxParticipants, maxWaitlist }).filter(([, v]) => v !== null),
   );
-  const fields = { name: form.name.trim(), slug, ...set, wizardStep: 1 };
-  return bodyForKind(fields, form.entrantKind, teamOf(form), 'individual');
+  const caps = from ? { maxParticipants, maxWaitlist, startFrom: from.id } : {};
+  const fields = { name: form.name.trim(), slug, ...set, ...caps, wizardStep: 1 };
+  return bodyForKind(fields, form.entrantKind, teamOf(form), from?.kind ?? 'individual');
 }

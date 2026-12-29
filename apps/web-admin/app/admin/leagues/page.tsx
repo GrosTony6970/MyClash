@@ -17,11 +17,13 @@ import {
   useSortableList,
   useToast,
   type SortableHeaderProps,
+  nameActionClass,
 } from '@myclash/ui';
 
 import type { LeagueRankingDimensions } from '@myclash/types';
 import { apiRequest, failureMessage } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
+import { ReadFailed } from '@/components/ReadFailed';
 
 interface League {
   id: string;
@@ -87,9 +89,11 @@ export default function AdminLeaguesPage() {
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [tab, setTab] = useState<AdminLeaguesTab>('list');
+  const [refreshKey, setRefreshKey] = useState(0);
 
   const fetchLeagues = useCallback(
-    (signal?: AbortSignal) => apiRequest<League[]>(apiUrl, '/api/v1/admin/leagues', { signal }),
+    (signal?: AbortSignal) =>
+      apiRequest<League[]>(apiUrl, '/api/v1/admin/leagues?scope=platform', { signal }),
     [],
   );
 
@@ -108,7 +112,7 @@ export default function AdminLeaguesPage() {
       })
       .finally(() => setLoading(false));
     return () => controller.abort();
-  }, [fetchLeagues, t]);
+  }, [fetchLeagues, refreshKey, t]);
 
   const toast = useToast();
   const [pendingDelete, setPendingDelete] = useState<League | null>(null);
@@ -267,6 +271,11 @@ export default function AdminLeaguesPage() {
     ariaSortDesc: t('admin.common.sortDescLabel'),
   });
 
+  /** What stands in either tab in the place of the Leagues that were not read. */
+  const unread = error ? (
+    <ReadFailed message={error} onRetry={() => setRefreshKey((k) => k + 1)} />
+  ) : null;
+
   return (
     <main className="mx-auto w-full max-w-[110rem] px-6 py-12 lg:px-8">
       <AdminPageHeader
@@ -283,7 +292,7 @@ export default function AdminLeaguesPage() {
         }
       />
 
-      {error && (
+      {error && leagues.length > 0 && (
         <div className="mb-4 rounded-md border border-danger/30 bg-danger/10 px-4 py-2 text-sm text-danger">
           {error}
         </div>
@@ -344,7 +353,7 @@ export default function AdminLeaguesPage() {
             {!loading && leagues.length === 0 && (
               <tr>
                 <td colSpan={7} className="py-12 text-center text-sm text-muted">
-                  {t('admin.adminLeagues.noLeaguesYet')}
+                  {unread ?? t('admin.adminLeagues.noLeaguesYet')}
                 </td>
               </tr>
             )}
@@ -433,9 +442,13 @@ export default function AdminLeaguesPage() {
             {!loading && leagues.length === 0 && (
               <tr>
                 <td colSpan={8} className="py-12 text-center text-sm text-muted">
-                  {t('admin.adminLeagues.emptyHintBefore')}{' '}
-                  <strong>{t('admin.adminLeagues.emptyHintAction')}</strong>{' '}
-                  {t('admin.adminLeagues.emptyHintAfter')}
+                  {unread ?? (
+                    <>
+                      {t('admin.adminLeagues.emptyHintBefore')}{' '}
+                      <strong>{t('admin.adminLeagues.emptyHintAction')}</strong>{' '}
+                      {t('admin.adminLeagues.emptyHintAfter')}
+                    </>
+                  )}
                 </td>
               </tr>
             )}
@@ -457,7 +470,9 @@ export default function AdminLeaguesPage() {
                 </DataTableCell>
                 <DataTableCell>
                   <p className="flex items-center gap-2 font-medium text-foreground">
-                    {league.name}
+                    <Link href={`/admin/leagues/${league.id}/edit`} className={nameActionClass}>
+                      {league.name}
+                    </Link>
                     {league.finalized_at && (
                       <span className="inline-flex items-center rounded-full bg-accent/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-accent">
                         {t('admin.adminLeagues.finalizedBadge')}

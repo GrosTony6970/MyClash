@@ -66,6 +66,10 @@ export interface MockOptions {
   /** A server with a memory (./piste-occupancy): a placement is refused when its
    *  piste is still held, and every `/schedule` read serves the moved state. */
   occupancy?: true;
+  /** Overrides `eventFixture`, an Event of one day. */
+  event?: unknown;
+  /** Overrides `sheetFixture`, the planner's sheet as it is read. */
+  sheet?: unknown;
   /** Overrides `refereeMatchAssignmentsFixture`: the person check serves its own sides. */
   personList?: unknown;
 }
@@ -84,7 +88,7 @@ export function readFixture(path: string, opts: MockOptions = {}): unknown | nul
   // The planner reads as the organiser (ruling 166b); `[]` is no sheet, it would say unloaded.
   if (path.endsWith(`/events/${EVENT_ID}/programme/planner/blocks`)) return programmeFixture;
   if (path.endsWith(`/events/${EVENT_ID}/programme/planner/sheet`)) {
-    return { sheet: sheetFixture, tournaments: [] };
+    return { sheet: opts.sheet ?? sheetFixture, tournaments: [] };
   }
   // Both halves of the referee check. Unmocked they fall through to the `?? []`
   // in mockApi, and an array is not a crew payload — the board would raise a
@@ -100,7 +104,7 @@ export function readFixture(path: string, opts: MockOptions = {}): unknown | nul
   if (path.endsWith(`/events/${EVENT_ID}/live-state`)) {
     return { currentBlock: null, lices: [], nextBlock: null };
   }
-  if (path.endsWith(`/events/${EVENT_ID}`)) return eventFixture;
+  if (path.endsWith(`/events/${EVENT_ID}`)) return opts.event ?? eventFixture;
   return null;
 }
 
@@ -120,6 +124,11 @@ export function writeFixture(path: string): unknown {
 const SCHEDULE_PATH = `/events/${EVENT_ID}/schedule`;
 
 export async function mockApi(page: Page, opts: MockOptions = {}): Promise<Harness> {
+  // These specs read and use the panel beside the board, which a complete plan folds (UX U46).
+  await page.addInitScript(() => {
+    const key = 'myclash.schedule.panelCollapsed';
+    if (window.localStorage.getItem(key) === null) window.localStorage.setItem(key, '0');
+  });
   const writes: Request[] = [];
   const reads: string[] = [];
   // Seeded from the schedule this spec serves; from then on the model is the

@@ -2,8 +2,6 @@ import { expect, type Page } from '@playwright/test';
 import type { Api } from './_api';
 import {
   nextExchangeSequence,
-  POINT_CAP,
-  scoreMatch,
   seedMap,
   seedOfRef,
   type Bracket,
@@ -12,6 +10,7 @@ import {
 import { higherSeedColor, readFilled, type FilledBracket } from './_bracket-fill';
 import { runContext } from './_context';
 import {
+  fightPoolBout,
   readPoolMatches,
   readPoolStandings,
   resetMatch,
@@ -51,7 +50,7 @@ export async function refightPoolBout(api: Api, cup: PoolTournament): Promise<vo
   const bout = (await readPoolMatches(api, cup.id)).find((m) => m.status === 'completed')!;
   await resetMatch(api, bout.id, 'e2e bracket seating: the same result again');
   const sequence = await nextExchangeSequence(api, bout.id);
-  await scoreMatch(api, bout.id, higherSeedColor(cup, bout), POINT_CAP, sequence);
+  await fightPoolBout(api, cup, bout, higherSeedColor(cup, bout), sequence);
 }
 
 /**

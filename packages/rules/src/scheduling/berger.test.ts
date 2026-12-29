@@ -3,9 +3,9 @@
  * Reference: https://en.wikipedia.org/wiki/Round-robin_tournament#Circle_method
  */
 import { describe, it, expect } from 'vitest';
-import { bergerSchedule, totalMatches, totalRounds } from './berger';
+import { bergerSchedule, totalMatches } from './berger';
 
-// ── totalMatches / totalRounds ────────────────────────────────────────────────
+// ── totalMatches ────────────────────────────────────────────────
 
 describe('totalMatches', () => {
   it('2 players → 1 match', () => expect(totalMatches(2)).toBe(1));
@@ -16,19 +16,6 @@ describe('totalMatches', () => {
     for (let n = 2; n <= 12; n++) {
       expect(totalMatches(n)).toBe((n * (n - 1)) / 2);
     }
-  });
-});
-
-describe('totalRounds', () => {
-  it('even N: N-1 rounds', () => {
-    expect(totalRounds(4)).toBe(3);
-    expect(totalRounds(6)).toBe(5);
-    expect(totalRounds(8)).toBe(7);
-  });
-  it('odd N: N rounds', () => {
-    expect(totalRounds(3)).toBe(3);
-    expect(totalRounds(5)).toBe(5);
-    expect(totalRounds(7)).toBe(7);
   });
 });
 

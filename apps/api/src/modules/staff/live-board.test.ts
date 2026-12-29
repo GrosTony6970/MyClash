@@ -91,6 +91,16 @@ describe('assembleBoardRows', () => {
     expect(JSON.stringify(row)).not.toMatch(/L1-PD/);
   });
 
+  it('puts the bouts with no time last: the one due next is next', () => {
+    const input = base();
+    input.matches = [
+      match({ id: 'm1', status: 'running' }),
+      match({ id: 'none', status: 'scheduled', scheduled_at: null }),
+      match({ id: 'due', status: 'scheduled', scheduled_at: '2027-05-22T07:06:00Z' }),
+    ];
+    expect(assembleBoardRows(input)[0]!.queue.map((q) => q.matchId)).toEqual(['due', 'none']);
+  });
+
   it('reads the round from swiss_rounds for a Swiss bout', () => {
     // staff.service.ts has selected swiss_rounds(round_number) since the Swiss
     // schema landed, but nothing read it — Swiss rows showed no round at all.
@@ -137,6 +147,30 @@ describe('assembleBoardRows', () => {
       otherCount: 1,
       others: [{ accountId: 'a2', name: 'Tom', lastSeenAt: '2026-07-21T09:00:00Z' }],
     });
+  });
+
+  it.each([{ status: 'disabled' }, { role: 'checkin' }])(
+    'names no scorer when the only account on the piste cannot score: %o',
+    (over) => {
+      const input = base();
+      input.accounts = [account({ id: 'a1', outbox_depth: 3, ...over })];
+      input.assignments = [{ staff_account_id: 'a1', lice_id: 'L1' }];
+      const [row] = assembleBoardRows(input);
+      expect(row!.scorer).toBeNull();
+      expect(row!.health).toBeNull();
+    },
+  );
+
+  it('names the scorer who can score, not a disabled one seen later', () => {
+    const input = base();
+    input.accounts = [
+      account({ id: 'gone', status: 'disabled', last_seen_at: '2026-07-21T10:00:02Z' }),
+      account({ id: 'here', last_seen_at: '2026-07-21T09:00:00Z' }),
+    ];
+    input.assignments = ['gone', 'here'].map((id) => ({ staff_account_id: id, lice_id: 'L1' }));
+    const [row] = assembleBoardRows(input);
+    expect(row!.scorer?.accountId).toBe('here');
+    expect(row!.scorer?.others).toEqual([]);
   });
 
   it('keeps otherCount equal to others.length', () => {

@@ -6,7 +6,8 @@
  * Two TF_v1 tournaments with different winBonus resolve to the identical coded
  * engine yet score differently, so the fingerprint folds in the effective config
  * (grammar + end-conditions + ranking + afterblowMode), paired with the penalty
- * definition (see canonicalizePenaltyDefinition).
+ * definition (see canonicalizePenaltyDefinition). The values of the pad's buttons
+ * are not in it: the rules lock compares them on its own.
  *
  * This module is PURE and dependency-free (no node:crypto, no @myclash/types) so
  * it can run in browser/offline contexts. It produces a canonical OBJECT; the

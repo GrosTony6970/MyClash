@@ -27,6 +27,11 @@ const statements = explainSql
   )
   .filter((statement) => statement.startsWith('EXPLAIN'));
 
+if (statements.length === 0) {
+  console.error('No EXPLAIN statement found in packages/db/fixtures/phase4_explain.sql.');
+  process.exit(1);
+}
+
 const sql = postgres(databaseUrl, { max: 1, idle_timeout: 5, connect_timeout: 10 });
 
 try {

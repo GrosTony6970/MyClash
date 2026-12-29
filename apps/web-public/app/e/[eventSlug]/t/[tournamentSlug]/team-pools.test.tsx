@@ -181,6 +181,7 @@ describe("a team Pool's composition card", () => {
           accentColor="#64748b"
           teams
           locale="en"
+          timezone="Europe/Paris"
         />,
       ),
     );
@@ -276,6 +277,7 @@ describe("a team Pool's words", () => {
           accentColor="#64748b"
           teams={teams}
           locale={locale}
+          timezone="Europe/Paris"
         />,
       ),
     );

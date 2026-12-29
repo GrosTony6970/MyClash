@@ -13,7 +13,9 @@
  * before their time, and they overtake nobody.
  */
 import { isLiveStatus } from '@myclash/types';
+import { isPastMidnight } from '../common/piste-day';
 import { wasAttended } from '../modules/matches/attended-bout';
+import { endedByForfeitRecord } from '../modules/matches/forfeit-end-reason';
 import { hasBeenFought } from '../modules/matches/fought-match';
 import { compareLiceMatchOrder } from '../modules/staff/lice-matches';
 
@@ -26,7 +28,7 @@ export interface PisteBout {
   match_number_label: string | null;
 }
 
-/** How a bout ended, for `atHand`. */
+/** How a bout ended, for `atHand` and `nextUp`. */
 interface Ended {
   ended_at: string | null;
   end_reason: string | null;
@@ -104,6 +106,23 @@ export interface NextUp<B> {
   held: boolean;
 }
 
+/** No bout lasts longer than this, its breaks and halts included. */
+const LONGEST_BOUT_MS = 60 * 60_000;
+
+/**
+ * Were people here in the last half hour? A Start says so. An End says so for a bout that was on until then,
+ * and `ended_at` alone does not tell: whoever closes at 00:31 a bout forgotten since 18:01, by a forfeit or by
+ * its clock, or opens and ends again one that was over, stamps it 00:31.
+ */
+const justFoughtOn = (queue: readonly (PisteBout & Ended)[], now: Date): boolean =>
+  queue.some((bout) => {
+    if (bout.started_at === null) return false;
+    const since = (at: string) => now.getTime() - Date.parse(at);
+    if (since(bout.started_at) <= PISTE_BREAK_MS) return true;
+    if (!bout.ended_at || endedByForfeitRecord(bout)) return false;
+    return since(bout.started_at) <= LONGEST_BOUT_MS && since(bout.ended_at) <= PISTE_BREAK_MS;
+  });
+
 /**
  * The first bout of the queue that waits. Null when none does, or when the piste has not begun its day: no
  * bout before that one was started, and the first planned start of the day has not come. A bout that is
@@ -112,8 +131,16 @@ export interface NextUp<B> {
  *
  * It is held after a planned break, and when nobody is on the piste and its time is far: at 12:30 a Fighter
  * goes out and forfeits the bout of 14:00, and the one of 14:08 is not called to an empty piste.
+ *
+ * Null too once the evening is over: past midnight, no bout was fought here in the last half hour, and this one
+ * is not due about now. At 00:30 the organiser moves a bout of 18:20 that was never fought to the next day: the
+ * Fighters of 18:10, never fought either, are asleep. `zone`: the Event's.
  */
-export function nextUp<B extends PisteBout>(queue: readonly B[], now: Date): NextUp<B> | null {
+export function nextUp<B extends PisteBout & Ended>(
+  queue: readonly B[],
+  now: Date,
+  zone: string,
+): NextUp<B> | null {
   const place = firstToWait(queue);
   const bout = queue[place];
   if (!bout) return null;
@@ -124,6 +151,9 @@ export function nextUp<B extends PisteBout>(queue: readonly B[], now: Date): Nex
     queue.slice(0, place).some(({ started_at }) => started_at !== null) ||
     startOf(queue[0]!) <= now.getTime();
   if (!begun) return null;
+  const dueNow = Math.abs(startOf(bout) - now.getTime()) <= PISTE_BREAK_MS;
+  const inTheNight = isPastMidnight(now.toISOString(), zone);
+  if (inTheNight && !dueNow && !justFoughtOn(queue, now)) return null;
   const afterBreak = before !== undefined && startOf(bout) - startOf(before) > PISTE_BREAK_MS;
   const farOff = inPlay(queue).length === 0 && startOf(bout) - now.getTime() > PISTE_BREAK_MS;
   return { bout, held: afterBreak || farOff };

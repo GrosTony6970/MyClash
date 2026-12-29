@@ -61,16 +61,8 @@ export function OrganizerAdminShell({ children }: { children: ReactNode }) {
 
   // Event context — provides selectedEventId (URL > localStorage > auto-pick),
   // the full event list for the switcher, and orgName for the brand block.
-  const {
-    orgName,
-    orgLogoUrl,
-    menuProfile,
-    events,
-    eventsError,
-    selectedEventId,
-    currentEvent,
-    selectEvent,
-  } = useOrganizerSelectedEvent();
+  const { orgName, orgLogoUrl, menuProfile, events, eventsError, selectedEventId, currentEvent } =
+    useOrganizerSelectedEvent();
 
   const [open, setOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
@@ -201,15 +193,8 @@ export function OrganizerAdminShell({ children }: { children: ReactNode }) {
     const shown = applyMemberRole(teamed, profiled.orgItems, memberRole);
     const overviewOpens =
       memberRole === null || roleAtLeast(memberRole, EVENT_NAV_OVERVIEW.minRole);
+    // The Event first (UX U45): under the club's entries, its menu began below the fold of a laptop.
     return [
-      {
-        key: 'org' as const,
-        title: t('organizer.shell.organizationSection'),
-        items: shown.orgItems.map((item) => ({
-          ...item,
-          href: joinPath(orgBase, item.href),
-        })),
-      },
       ...(selectedEventId
         ? [
             {
@@ -236,6 +221,14 @@ export function OrganizerAdminShell({ children }: { children: ReactNode }) {
             },
           ]
         : []),
+      {
+        key: 'org' as const,
+        title: t('organizer.shell.organizationSection'),
+        items: shown.orgItems.map((item) => ({
+          ...item,
+          href: joinPath(orgBase, item.href),
+        })),
+      },
     ];
   }, [eventBase, selectedEventId, orgBase, menuProfile, memberRole, hasTeams, phaseUses, t]);
 
@@ -247,15 +240,6 @@ export function OrganizerAdminShell({ children }: { children: ReactNode }) {
     // It always leaves for /login. With no network the login stays in the browser, and the next page opened
     // ends it first (`FinishSignOut`).
     await leaveLogin(apiUrl, 'account', '/login');
-  }
-
-  // Picking a new event from the switcher: update context AND navigate to
-  // that event's overview. Navigating ensures users on event-scoped routes
-  // don't stay pinned to the previous event's tab (e.g. /events/{old}/clubs).
-  function handlePickEvent(id: string) {
-    selectEvent(id);
-    setSwitcherOpen(false);
-    router.push(`/org/${slug}/events/${id}`);
   }
 
   // `inWorkshops` is required here too, so an entry built inline below must decide as well.
@@ -339,11 +323,13 @@ export function OrganizerAdminShell({ children }: { children: ReactNode }) {
                           </p>
                         )
                       : events.map((ev) => (
-                          <button
+                          // A link, so that a page with unsaved edits asks first (`useLeaveGuard`). The
+                          // address of the Event's page selects it.
+                          <Link
                             key={ev.id}
-                            type="button"
                             role="menuitem"
-                            onClick={() => handlePickEvent(ev.id)}
+                            href={`/org/${slug}/events/${ev.id}`}
+                            onClick={() => setSwitcherOpen(false)}
                             className={[
                               'flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm transition-colors',
                               ev.id === selectedEventId
@@ -357,7 +343,7 @@ export function OrganizerAdminShell({ children }: { children: ReactNode }) {
                                 {t('organizer.shell.eventSwitcher.liveBadge')}
                               </span>
                             )}
-                          </button>
+                          </Link>
                         ))}
                     <div className="my-1 border-t border-border" />
                     <Link

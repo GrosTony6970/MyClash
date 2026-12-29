@@ -7,6 +7,7 @@ import { apiRequest, failureMessage } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { kindRefusal } from '@/lib/named-refusal';
 import { PageAlert, errorOutcome, successOutcome, type Outcome } from '@/components/PageAlert';
+import { ReadFailed } from '@/components/ReadFailed';
 
 const apiUrl = getPublicApiUrl();
 
@@ -65,16 +66,19 @@ export function AttachToLeaguePanel({ eventId }: Props) {
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [busyDetach, setBusyDetach] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
+  // The requests were not read: one may already be out, so a new one waits.
+  const [attachmentsError, setAttachmentsError] = useState<string | null>(null);
 
   const loadAttachments = useCallback(async () => {
-    // The panel surfaces submit/detach errors inline; a silent list-load
-    // failure just leaves the list empty.
     const r = await apiRequest<Attachment[]>(
       apiUrl,
       `/api/v1/events/${eventId}/league-attachments`,
     );
     if (r.ok) setAttachments(r.data);
-  }, [eventId]);
+    setAttachmentsError(
+      r.ok ? null : failureMessage(r, t, t('admin.leagues.myRequests.loadFailed')),
+    );
+  }, [eventId, t]);
 
   const load = useCallback(() => {
     // The second read sent NO credentials, so on a cross-origin API base URL
@@ -154,6 +158,8 @@ export function AttachToLeaguePanel({ eventId }: Props) {
         // sentence — the API says which league or tournament refused, and why.
         const message = kindRefusal(r, t) ?? failureMessage(r, t, t('admin.leagues.requestError'));
         if (message) setOutcome(errorOutcome(message));
+        // The list this page was read with offered it: it is out of date.
+        void loadAttachments();
         return;
       }
       setOutcome(successOutcome(t('admin.leagues.requestSent')));
@@ -280,7 +286,7 @@ export function AttachToLeaguePanel({ eventId }: Props) {
               type="button"
               className="rounded-md bg-accent px-4 py-2 text-sm font-semibold text-accent-foreground hover:bg-accent-hover disabled:opacity-50"
               onClick={submit}
-              disabled={submitBlocked || !leagueId || !tournamentId}
+              disabled={submitBlocked || !leagueId || !tournamentId || attachmentsError !== null}
             >
               {t('admin.leagues.submitRequest')}
             </button>
@@ -298,7 +304,10 @@ export function AttachToLeaguePanel({ eventId }: Props) {
             <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">
               {t('admin.leagues.myRequests.existingTitle')}
             </h3>
-            {attachments.length === 0 ? (
+            {attachmentsError && (
+              <ReadFailed message={attachmentsError} onRetry={() => void loadAttachments()} />
+            )}
+            {attachments.length === 0 && attachmentsError ? null : attachments.length === 0 ? (
               <p className="text-sm text-muted">{t('admin.leagues.myRequests.empty')}</p>
             ) : (
               <ul className="space-y-2">

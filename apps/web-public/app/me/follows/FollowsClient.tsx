@@ -1,5 +1,6 @@
 'use client';
 
+import { fetchRenewingLogin } from '@myclash/api-client';
 import { useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import Link from 'next/link';
@@ -58,7 +59,7 @@ export default function FollowsClient({ embedded = false }: { embedded?: boolean
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch(`${apiUrl}/api/v1/me/following`, {
+    fetchRenewingLogin(apiUrl, '/api/v1/me/following', {
       credentials: 'include',
       signal: controller.signal,
     })
@@ -129,8 +130,9 @@ export default function FollowsClient({ embedded = false }: { embedded?: boolean
     setFollows((prev) => prev.filter((f) => f.globalPersonId !== follow.globalPersonId));
     let status: number | null = null;
     try {
-      const res = await fetch(
-        `${apiUrl}/api/v1/me/follows/by-global-person/${follow.globalPersonId}`,
+      const res = await fetchRenewingLogin(
+        apiUrl,
+        `/api/v1/me/follows/by-global-person/${follow.globalPersonId}`,
         { method: 'DELETE', credentials: 'include' },
       );
       status = res.status;

@@ -1,10 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  NotFoundException,
-} from '@nestjs/common';
+import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { OrganizationsService } from './organizations.service';
 
 // ── Mocks ──────────────────────────────────────────────────────────────────
@@ -133,7 +128,7 @@ describe('OrganizationsService', () => {
       await expect(service.getPublicBySlug('nope')).rejects.toThrow(NotFoundException);
     });
 
-    it.each(['pending_approval', 'suspended', 'rejected'])(
+    it.each(['suspended', 'rejected'])(
       '404s a %s organisation rather than giving it an indexable page',
       async (status) => {
         mockOrg({ ...active, status });
@@ -147,41 +142,6 @@ describe('OrganizationsService', () => {
       mockOrg({ ...active, slug: 'nope', status: 'suspended' });
       const inactive = await service.getPublicBySlug('nope').catch((e: Error) => e.message);
       expect(missing).toBe(inactive);
-    });
-  });
-
-  describe('create', () => {
-    it('creates with status=pending_approval', async () => {
-      // slug check: not taken
-      const slugChain = makeChain({ data: null, error: null });
-      slugChain.maybeSingle.mockResolvedValue({ data: null, error: null });
-
-      const insertChain = makeChain({ data: null, error: null });
-      insertChain.single.mockResolvedValue({
-        data: { id: 'org-1', status: 'pending_approval' },
-        error: null,
-      });
-
-      const memberChain = makeChain({ data: null, error: null });
-      memberChain.insert.mockResolvedValue({ data: null, error: null });
-
-      fromMock
-        .mockReturnValueOnce(slugChain)
-        .mockReturnValueOnce(insertChain)
-        .mockReturnValueOnce(memberChain);
-
-      const result = await service.create({ name: 'Test Org', slug: 'test-org' }, 'user-1');
-      expect((result as { status: string }).status).toBe('pending_approval');
-    });
-
-    it('throws ConflictException when slug is taken', async () => {
-      const chain = makeChain({ data: null, error: null });
-      chain.maybeSingle.mockResolvedValue({ data: { id: 'existing' }, error: null });
-      fromMock.mockReturnValue(chain);
-
-      await expect(service.create({ name: 'Test', slug: 'taken-slug' }, 'user-1')).rejects.toThrow(
-        ConflictException,
-      );
     });
   });
 

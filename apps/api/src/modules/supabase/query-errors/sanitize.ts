@@ -27,12 +27,28 @@ const REDACTED = '<redacted>';
  */
 const OPERATOR_PREFIX = /^(not\.)?([a-z]+)\./u;
 
-/** `column.op.value` inside an `or=(…)` / `and=(…)` compound. */
+/** Splits at the commas between members, never at one inside a list or a quoted value. */
+function compoundMembers(body: string): string[] {
+  const members = [''];
+  let depth = 0;
+  let quoted = false;
+  for (const char of body) {
+    if (char === '"') quoted = !quoted;
+    else if (!quoted && char === '(') depth++;
+    else if (!quoted && char === ')') depth--;
+    if (char === ',' && depth === 0 && !quoted) members.push('');
+    else members[members.length - 1] += char;
+  }
+  return members;
+}
+
+/** `column.op.value` inside an `or=(…)` / `and=(…)` compound, or a compound inside it. */
 function redactCompoundMember(member: string): string {
-  const parts = member.split('.');
-  if (parts.length <= 2) return member;
-  // column . op . value…  → keep the first two, drop the rest.
-  return `${parts[0]}.${parts[1]}.${REDACTED}`;
+  const nested = /^((?:not\.)?(?:and|or))(\(.*\))$/su.exec(member);
+  if (nested) return `${nested[1]}${redactCompound(nested[2]!)}`;
+  // column . op . value…  → keep the first two, drop the rest. Any other shape is all value.
+  const [column, operator, ...value] = member.split('.');
+  return value.length > 0 ? `${column}.${operator}.${REDACTED}` : REDACTED;
 }
 
 /**
@@ -44,7 +60,7 @@ function redactCompoundMember(member: string): string {
 function redactCompound(value: string): string {
   const wrapped = /^\((.*)\)$/su.exec(value);
   const body = wrapped ? wrapped[1]! : value;
-  const members = body.split(',').map(redactCompoundMember).join(',');
+  const members = compoundMembers(body).map(redactCompoundMember).join(',');
   return wrapped ? `(${members})` : members;
 }
 
@@ -113,8 +129,15 @@ export function sanitizeRequest(rawUrl: string): SanitizedRequest | null {
  * The column name is kept — it is the whole diagnostic — and only the
  * parenthesised group that FOLLOWS an `=` is treated as data, so
  * `Key (email)` survives while `(someone@example.com)` does not.
+ *
+ * Two more places hold one: after a colon in quotes (`invalid input syntax for type uuid: "marie"`),
+ * and the row of a failed check (`Failing row contains (…)`). A quoted name of the schema
+ * (`relation "persons"`) stands after a word, and is kept.
  */
 export function sanitizeMessage(message: string | null | undefined): string | null {
   if (!message) return null;
-  return message.replace(/=\([^)]*\)/gu, `=(${REDACTED})`);
+  return message
+    .replace(/=\([^)]*\)/gu, `=(${REDACTED})`)
+    .replace(/: "(?:[^"\\]|\\.)*"/gu, `: "${REDACTED}"`)
+    .replace(/(Failing row contains )\(.*\)/gsu, `$1(${REDACTED})`);
 }

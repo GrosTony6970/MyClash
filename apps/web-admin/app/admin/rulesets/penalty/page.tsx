@@ -13,6 +13,7 @@ import {
   RowActionButton,
   rowActionClasses,
   useToast,
+  nameActionClass,
 } from '@myclash/ui';
 import { useI18n } from '@myclash/next-i18n/client';
 import { apiRequest, failureMessage } from '@myclash/api-client';
@@ -21,6 +22,7 @@ import { CreateRulesetCta } from '../../../../src/components/rulesets/CreateRule
 import { RulesetBadge } from '../../../../src/components/rulesets/RulesetBadge';
 import { adminRulesetRowActions } from '../../../../src/components/rulesets/ruleset-row-actions';
 import { getPublicApiUrl } from '@/lib/api-url';
+import { ReadFailed } from '@/components/ReadFailed';
 
 interface PenaltyRulesetRow {
   id: string;
@@ -77,6 +79,7 @@ export default function AdminPenaltyRulesetsPage() {
       const r = await apiRequest(apiUrl, '/api/v1/penalty-rulesets/import-csv', {
         method: 'POST',
         body: {
+          ownerOrganizationId: null,
           code: importForm.code.trim(),
           version: importForm.version.trim() || '1',
           name: importForm.name.trim(),
@@ -117,6 +120,7 @@ export default function AdminPenaltyRulesetsPage() {
         if (cancelled) return;
         if (r.ok) {
           setRows(r.data);
+          setError(null);
           return;
         }
         // No message is the unmount, or the refresh that replaced this read.
@@ -210,7 +214,7 @@ export default function AdminPenaltyRulesetsPage() {
 
       <RulesetsTopNav active="penalty" />
 
-      {error && (
+      {error && rows.length > 0 && (
         <div className="mb-4 rounded-md border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger">
           {error}
         </div>
@@ -322,7 +326,11 @@ export default function AdminPenaltyRulesetsPage() {
       {loading ? (
         <p className="text-sm text-muted">{t('admin.rulesets.loading')}</p>
       ) : rows.length === 0 ? (
-        <p className="text-sm text-muted">{t('admin.penaltyRulesets.empty')}</p>
+        error ? (
+          <ReadFailed message={error} onRetry={refresh} />
+        ) : (
+          <p className="text-sm text-muted">{t('admin.penaltyRulesets.empty')}</p>
+        )
       ) : (
         <DataTable>
           <DataTableHead>
@@ -342,7 +350,14 @@ export default function AdminPenaltyRulesetsPage() {
               return (
                 <DataTableRow key={row.id}>
                   <DataTableCell>
-                    <div className="font-semibold text-foreground">{row.name}</div>
+                    <div className="font-semibold text-foreground">
+                      <Link
+                        href={`/admin/rulesets/penalty/${row.id}/edit`}
+                        className={nameActionClass}
+                      >
+                        {row.name}
+                      </Link>
+                    </div>
                     {row.description && (
                       <div className="mt-0.5 line-clamp-2 text-xs text-muted">
                         {row.description}

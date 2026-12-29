@@ -108,7 +108,7 @@ export interface RefereeAggregate {
   tournamentSlug: string | null;
   poolName: string | null;
   matchKind: string | null;
-  roundOfCount: number | null;
+  roundToken: string | null;
   /** Which Swiss round this card covers. Null for every other kind. */
   swissRound: number | null;
   liceName: string | null;
@@ -120,14 +120,6 @@ export interface RefereeAggregate {
   endMs: number | null;
 }
 
-export const BRACKET_KINDS = new Set([
-  'play_in',
-  'final',
-  'semi_final',
-  'quarter_final',
-  'round_of',
-]);
-
 /** Stable key grouping per-match referee slots into one assignment: pool matches
  *  by pool, bracket matches by tier (round), swiss by ROUND.
  *
@@ -137,9 +129,7 @@ export const BRACKET_KINDS = new Set([
  *  referee board assigns, so it is the unit the schedule shows. */
 export function refereeAssignmentKey(s: RefereeSlot): string {
   const tn = s.tournamentName ?? '';
-  if (BRACKET_KINDS.has(s.matchKind ?? '')) {
-    return `r|${tn}|round:${s.matchKind}:${s.roundOfCount ?? ''}`;
-  }
+  if (s.matchKind === 'bracket') return `r|${tn}|round:${s.roundToken ?? ''}`;
   if (s.matchKind === 'swiss') return `r|${tn}|swiss:${s.swissRound ?? ''}`;
   if (s.poolId) return `r|${tn}|pool:${s.poolId}`;
   return `r|${tn}|other:${s.poolName ?? s.matchId}`;
@@ -179,7 +169,7 @@ export function aggregateReferee(slots: RefereeSlot[]): RefereeAggregate[] {
       tournamentSlug: base.tournamentSlug,
       poolName: base.poolName,
       matchKind: base.matchKind,
-      roundOfCount: base.roundOfCount,
+      roundToken: base.roundToken,
       swissRound: base.swissRound,
       liceName: group.find((s) => s.liceName)?.liceName ?? null,
       skillName: base.skillName,

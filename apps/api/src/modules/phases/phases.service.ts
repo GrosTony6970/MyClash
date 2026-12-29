@@ -159,33 +159,23 @@ type R1RankingSource =
   'pool-standings' | 'swiss-standings' | 'registration-seed' | 'rating' | 'random';
 
 /**
- * Something the organiser should know about a draw that still succeeded.
- *
- * Not an exception: the bracket IS seeded and the tournament can run. But
- * `tied-at-cut` means the fighters either side of the qualification boundary
- * were level on EVERY configured tiebreak, so which of them qualified was
- * arbitrary — the organiser may want to extend the chain or run a barrage, and
- * they can only decide that if they are told.
- *
- * `fighters` carries names rather than ids for the same reason it is returned
- * rather than logged: this ends up in front of a human.
+ * Something the organiser should know about a draw that still succeeded: the bracket IS seeded and
+ * the Tournament can run. First-round places the fill left holding nobody (Call 12): no notice is
+ * sent (ruling 1395).
  */
-export type SeedingWarning =
-  | { code: 'tied-at-cut'; fighters: string[]; ranks: number[] }
-  // First-round places the fill left holding nobody (Call 12): no notice is sent (ruling 1395).
-  | { code: 'places-empty'; count: number };
+export type SeedingWarning = { code: 'places-empty'; count: number };
 
 /**
  * Where a bracket's seeding stands relative to the standings it was drawn from.
  *
- * FOUR states, not a boolean. `pending` is what an organiser sees the moment a
+ * Not a boolean. `level`: entrants exactly level at the last seat, who wait for the organiser. `pending` is what an organiser sees the moment a
  * pool bout goes back in play, and the transition out of it is the whole point:
  * `pending → fresh` means the bracket healed itself when the bout was replayed,
  * `pending → stale` means the re-seed was refused because an R1 bout had
  * already started. A boolean would show the same red flag for both.
  */
 export interface SeedingDrift {
-  state: 'fresh' | 'stale' | 'pending' | 'not-applicable';
+  state: 'fresh' | 'stale' | 'pending' | 'level' | 'not-applicable';
   /** The ranking source the diff ran against, or null when it did not run. */
   source: 'pool-standings' | 'swiss-standings' | null;
   /** R1/R0 slots whose seeded fighter no longer matches the standings. */
@@ -220,6 +210,9 @@ type StaticSeats = {
   madeAt: string;
 };
 
+/** The gates only the organiser opens. */
+const WAITS_FOR_ORGANISER: ReadonlySet<string> = new Set(['tiers_cannot_seed', 'level_at_cut']);
+
 /** Either the Round-1 rank order, or the gate that is not met yet. */
 type SeedingResolution =
   | {
@@ -233,10 +226,15 @@ type SeedingResolution =
     }
   | {
       ok: false;
-      reason: 'no_pool_data' | 'pools_not_finished' | 'swiss_not_finished' | 'tiers_cannot_seed';
+      reason:
+        | 'no_pool_data'
+        | 'pools_not_finished'
+        | 'swiss_not_finished'
+        | 'tiers_cannot_seed'
+        | 'level_at_cut';
       refusal: string;
       /** What an organiser's click is answered, when it is not the 409 of the Pool gates. */
-      click?: BadRequestException;
+      click?: BadRequestException | LevelAtCut;
     };
 
 /**
@@ -264,7 +262,13 @@ const swissIsOver = (standings: SwissStandingsResponse): boolean =>
 // computePoolGate vacuously "complete" and populateBracket fall back to
 // registration-seed instead of seeding from pool standings.
 import { PoolRoundsService, type RankingAfter } from '../pool-standings/pool-rounds.service';
-import { lastRoundGate, lastRoundSeating, tiersSeatingRefusal } from './last-round-seeding';
+import {
+  lastRoundGate,
+  lastRoundSeating,
+  tiersSeatingRefusal,
+  seatTies,
+} from './last-round-seeding';
+import { LevelAtCut, swissSeatTies } from './level-at-cut';
 import { assertLicesBelongToEvent } from '../lices/lices-in-event';
 import { SEED_ROUNDS, startedOf } from './bracket-fill-gate';
 import { seatSlotMatch } from './bracket-match-sync';
@@ -296,6 +300,13 @@ import {
 import { databaseFailed, reportDatabaseFault } from '../../common/database-failed';
 import { readEveryRowOfListOrFault } from '../../common/read-every-row-in-chunks';
 import { databaseReason, logReason } from '../../common/log-reason';
+
+const levelAtCut = (click: LevelAtCut): SeedingResolution => ({
+  ok: false,
+  reason: 'level_at_cut',
+  refusal: click.message,
+  click,
+});
 
 @Injectable()
 export class PhasesService {
@@ -494,7 +505,6 @@ export class PhasesService {
 
       const settings = {
         enforceSchoolSeparation: dto.enforceSchoolSeparation ?? true,
-        schoolSeparationStrictness: 'soft' as const,
         enforceSkillBalance: dto.enforceSkillBalance ?? true,
       };
 
@@ -798,6 +808,10 @@ export class PhasesService {
     if (wantsDoubleElimEdit && phaseType !== 'double_elim') {
       throw new BadRequestException('Podium options only apply to double-elim brackets');
     }
+    // The stored mode decides, which the request does not name: the DTO checks the pair it is sent.
+    if (dto.grandFinalReset === true && config['secondChanceTarget'] === 'bronze') {
+      throw new BadRequestException('A bracket with a bronze repechage has no grand final');
+    }
 
     // This endpoint updates config_json ONLY — it never rebuilds bracket_slots.
     // The podium model and the repechage cutoff change which slots exist, so
@@ -973,7 +987,7 @@ export class PhasesService {
     source: R1RankingSource;
     /**
      * Things the organiser should know about a draw that still succeeded —
-     * a tie at the qualification cut, or places left empty. Empty on the happy path.
+     * places left empty. Empty on the happy path.
      */
     warnings: SeedingWarning[];
   }> {
@@ -1111,9 +1125,10 @@ export class PhasesService {
       madeAt: phaseRow['created_at'] as string,
     });
     if (!resolved.ok) {
-      // A gate the next bouts open waits in silence; levels that can never seed are a setting no
-      // bout mends, so they throw: the fill after the last bout logs them and tells the organisers.
-      if (options.silentIfGateNotMet && resolved.reason !== 'tiers_cannot_seed') {
+      // A gate the next bouts open waits in silence. Levels that can never seed and entrants level
+      // at the last seat wait for the organiser, whom no bout replaces, so they throw: the fill after
+      // the last bout logs them and tells the organisers.
+      if (options.silentIfGateNotMet && !WAITS_FOR_ORGANISER.has(resolved.reason)) {
         return {
           phaseId,
           seedingMode,
@@ -1382,6 +1397,8 @@ export class PhasesService {
     }
     // After the gates: "not yet" reads nothing more (Call 90).
     const movable = await this.movableOut(tournamentId, input);
+    const ties = seatTies(lastRound, input, movable);
+    if (ties.length > 0) return levelAtCut(new LevelAtCut(ties));
     // The last round's Fighters only: one cut before it never takes a seat (spec, call 2).
     return {
       ok: true,
@@ -1420,6 +1437,7 @@ export class PhasesService {
       const ranking = await this.resolveRegistrationRanking(tournamentId, kind, strategy, input);
       return { ok: true, ...ranking };
     } catch (err) {
+      if (err instanceof LevelAtCut) return levelAtCut(err);
       if (!(err instanceof SwissNotFinished)) throw err;
       return { ok: false, reason: 'swiss_not_finished', refusal: err.message, click: err };
     }
@@ -1546,8 +1564,8 @@ export class PhasesService {
     });
     // The Swiss standings move nobody: no tiers, so the bracket time is never asked of them.
     if (strategy === 'by-swiss-rank') {
-      const { rankings, warnings } = await this.rankFromSwiss(tournamentId);
-      return { rankings, source: 'swiss-standings', warnings };
+      const rankings = await this.rankFromSwiss(tournamentId, opts.seatCount);
+      return { rankings, source: 'swiss-standings', warnings: [] };
     }
     const regs = skipAppliesTo(opts.phaseType) ? listed : listed.filter((reg) => !reg.out);
     const tiers = outTiersOf(
@@ -1627,11 +1645,10 @@ export class PhasesService {
    * ranked list. Rank K becomes seed K.
    *
    * Refuses an unfinished phase rather than seeding from a mid-event snapshot,
-   * which would look like a real seeding and be defended as one.
+   * which would look like a real seeding and be defended as one. Refuses Fighters level at the last
+   * seat too, until the organiser says who takes it.
    */
-  private async rankFromSwiss(
-    tournamentId: string,
-  ): Promise<{ rankings: RankedEntrant[]; warnings: SeedingWarning[] }> {
+  private async rankFromSwiss(tournamentId: string, seatCount: number): Promise<RankedEntrant[]> {
     if (!this.swissStandings) {
       throw new BadRequestException('Swiss standings are unavailable on this server');
     }
@@ -1654,46 +1671,9 @@ export class PhasesService {
       throw new BadRequestException('The Swiss phase has no ranked fighters to seed from.');
     }
 
-    const warnings = this.tiedAtCutWarnings(standings.rows);
-
-    return {
-      rankings: standings.rows.map((row) => ({
-        rank: row.rank,
-        entrantId: row.entrantId,
-      })),
-      warnings,
-    };
-  }
-
-  /**
-   * Fighters left level on EVERY configured tiebreak.
-   *
-   * `applyRanking` writes `decidingTiebreak: null` on a row it could not
-   * separate from the one above, which is exactly the condition: if such a row
-   * straddles the qualification cut, which of the two qualified was arbitrary.
-   *
-   * RETURNED, not just logged. A server log is not somewhere an organiser looks
-   * between rounds, and a rank is not something they can act on — so the
-   * warning names the fighters and can be read straight off a toast.
-   */
-  private tiedAtCutWarnings(
-    rows: Array<{ rank: number; displayName: string; decidingTiebreak?: unknown }>,
-  ): SeedingWarning[] {
-    const tied = rows.filter((row, index) => index > 0 && row.decidingTiebreak === null);
-    if (tied.length === 0) return [];
-
-    this.logger.warn(
-      `by-swiss-rank: ${tied.length} fighter(s) tied on every configured key — ` +
-        `${tied.map((row) => `${row.displayName} (rank ${row.rank})`).join(', ')}. ` +
-        `Seeding order between them is arbitrary.`,
-    );
-    return [
-      {
-        code: 'tied-at-cut',
-        fighters: tied.map((row) => row.displayName).filter(Boolean),
-        ranks: tied.map((row) => row.rank),
-      },
-    ];
+    const ties = swissSeatTies(standings.rows, seatCount);
+    if (ties.length > 0) throw new LevelAtCut(ties);
+    return standings.rows.map((row) => ({ rank: row.rank, entrantId: row.entrantId }));
   }
 
   /** The Tournament's weapon, to rate by; null with no ratings service or no weapon. */
@@ -2254,7 +2234,11 @@ export class PhasesService {
     // claim. This is the state an organiser sees the instant they reopen a
     // pool bout, and it must not read as an error: the bracket is about to
     // heal itself when the bout is replayed.
-    if (!resolved.ok) return pending;
+    if (!resolved.ok) {
+      // Level at the last seat: no bout heals it. Once a first-round bout started, nobody can be asked.
+      if (resolved.reason !== 'level_at_cut') return pending;
+      return blockingMatchIds.length > 0 ? notApplicable : { ...pending, state: 'level' };
+    }
 
     const changedSlotIds = diffR1SeedingPlan(
       buildR1SeedingPlan(resolved.rankings, seedSlots),
@@ -2512,9 +2496,9 @@ export class PhasesService {
   /**
    * Set (or clear) the lice for every match in a pool.
    *
-   * Mirrors the per-match `liceId` field on PATCH /matches/:id but applied
-   * to every match in the pool in one UPDATE — the matches-tab pool-header
-   * lets the operator pick once instead of N times.
+   * The matches-tab pool-header lets the operator pick once instead of N
+   * times: every match in the pool, in one UPDATE. The piste of ONE match goes
+   * through the schedule board's save, which looks for a clash.
    *
    * Deliberately NOT guarded against piste collisions, unlike every door that
    * picks a (piste, time) pair — those go through `MatchPlacementService`. This
@@ -2572,6 +2556,9 @@ export class PhasesService {
       .from('matches')
       .select('id, scheduled_at')
       .eq('pool_id', poolId)
+      // A voided bout keeps its old time beside the live ones: read here, it moved, and the whole
+      // Pool could be placed from it.
+      .neq('status', 'voided')
       .order('match_number_label', { ascending: true });
     if (matchesErr) throw databaseFailed('the read of matches', matchesErr);
     const matches = ((matchesData ?? []) as Array<{ id: string; scheduled_at: string | null }>).map(

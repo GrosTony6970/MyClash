@@ -49,6 +49,8 @@ const KIND_REFUSALS: RefusalKeys = {
     team_tournament_not_supported: 'organizer.tournaments.kind.teamNotSupported',
     entrant_kind_mismatch: 'organizer.tournaments.kind.mismatch',
     team_tournament_league: 'organizer.tournaments.kind.leagueIndividualOnly',
+    // A request for a Tournament the League took since the page was read (`requestTournamentLink`).
+    already_in_league: 'admin.leagues.myRequests.alreadyInLeague',
     league_link_blocks_team: 'organizer.tournaments.kind.leagueBlocksTeam',
     kind_locked_by_phase: 'organizer.tournaments.kind.lockedByPhase',
     entrant_kind_settled: 'organizer.tournaments.kind.settled',

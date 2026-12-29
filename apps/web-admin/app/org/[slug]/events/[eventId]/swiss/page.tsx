@@ -21,10 +21,11 @@ import { EventCrumb, OrgCrumb } from '@/components/Crumbs';
 import { TournamentColorDot } from '@myclash/ui';
 import { parseHashTab } from '../pools/parse-hash-tab';
 import { useEventStatus } from '../_hooks/useEventStatus';
-import { apiRequest } from '@myclash/api-client';
+import { apiRequest, failureMessage } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { phaseChoices } from '@/lib/tournaments-using';
 import { PhaseNotInFormat } from '@/components/PhaseNotInFormat';
+import { ReadFailed } from '@/components/ReadFailed';
 import { OverBlockNotice, type OverBlock } from '@/components/OverBlockNotice';
 import { useTournamentChoice } from '@/hooks/useTournamentChoice';
 import { useSwissAdmin } from './useSwissAdmin';
@@ -62,6 +63,8 @@ export default function SwissPage() {
   const [tournaments, setTournaments] = useState<
     Array<{ id: string; name: string; color?: string | null }>
   >([]);
+  const [listError, setListError] = useState<string | null>(null);
+  const [listAttempt, setListAttempt] = useState(0);
   // Ruling 67: the picker offers the Tournaments whose format has Swiss; one a link names
   // without it opens too, and the page says so instead of offering its buttons.
   const linked = useSearchParams().get('tournamentId');
@@ -88,17 +91,16 @@ export default function SwissPage() {
 
   useEffect(() => {
     const controller = new AbortController();
-    // Silent: the picker stays empty and every tab below reports its own
-    // refusal against the tournament it was asked for.
     void apiRequest<Array<{ id: string; name: string; format_json?: unknown }>>(
       apiUrl,
       `/api/v1/events/${eventId}/tournaments`,
       { signal: controller.signal },
     ).then((r) => {
+      setListError(r.ok ? null : failureMessage(r, t, t('organizer.tournaments.loadError')));
       if (r.ok) setTournaments(r.data);
     });
     return () => controller.abort();
-  }, [eventId, apiUrl]);
+  }, [eventId, apiUrl, t, listAttempt]);
 
   function selectTab(key: TabKey) {
     // eslint-disable-next-line react-hooks/immutability -- intentional navigation side-effect: the hashchange listener drives the tab state
@@ -107,6 +109,8 @@ export default function SwissPage() {
 
   const selected = tournaments.find((tour) => tour.id === selectedTournament) ?? null;
   const hasPhase = swiss.view?.phaseId != null;
+  // No phase is known to be missing before its read came.
+  const unread = selectedTournament !== '' && !swiss.view;
 
   return (
     <main className="mx-auto w-full max-w-[110rem] px-6 py-8 lg:px-8">
@@ -126,7 +130,7 @@ export default function SwissPage() {
               type="button"
               onClick={() => !disabled && selectTab(tab.key)}
               disabled={disabled}
-              title={disabled ? t('organizer.swiss.tabs.disabledHint') : undefined}
+              title={disabled && !unread ? t('organizer.swiss.tabs.disabledHint') : undefined}
               className={[
                 'border-b-2 px-4 py-2 text-sm font-medium transition-colors',
                 activeTab === tab.key
@@ -200,13 +204,19 @@ export default function SwissPage() {
         </div>
       )}
 
-      {swiss.error && (
+      {swiss.error && unread && (
+        <ReadFailed message={swiss.error} onRetry={() => void swiss.reload()} />
+      )}
+      {swiss.error && !unread && (
         <div className="mb-4 rounded-lg border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger">
           {swiss.error}
         </div>
       )}
 
-      {!selectedTournament && (
+      {listError && !selectedTournament && (
+        <ReadFailed message={listError} onRetry={() => setListAttempt((n) => n + 1)} />
+      )}
+      {!selectedTournament && !listError && (
         <p className="text-sm text-muted">{t('organizer.swiss.page.pickTournament')}</p>
       )}
 
@@ -222,7 +232,7 @@ export default function SwissPage() {
         <OverBlockNotice overBlock={overBlock.over} />
       )}
 
-      {selectedTournament && activeTab === 'configure' && !outside && (
+      {selectedTournament && activeTab === 'configure' && !outside && !(unread && swiss.error) && (
         <ConfigureTab
           tournamentId={selectedTournament}
           swiss={swiss}
@@ -236,7 +246,7 @@ export default function SwissPage() {
         <RoundsTab swiss={swiss} isReadOnly={isReadOnly} slug={slug} eventId={eventId} />
       )}
       {selectedTournament && activeTab === 'standings' && hasPhase && (
-        <StandingsTab tournamentId={selectedTournament} />
+        <StandingsTab key={selectedTournament} tournamentId={selectedTournament} />
       )}
       {selectedTournament && activeTab === 'referees' && hasPhase && (
         <RefereesTab

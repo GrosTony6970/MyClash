@@ -8,14 +8,13 @@
 
 import { Injectable } from '@nestjs/common';
 import { SupabaseService } from '../supabase/supabase.service';
-import { databaseFailed } from '../../common/database-failed';
+import { databaseFailed, isUniqueViolation } from '../../common/database-failed';
 
 export interface PoolAssignmentSettings {
   id: string;
   eventId: string;
   tournamentId: string | null;
   enforceSchoolSeparation: boolean;
-  schoolSeparationStrictness: 'hard' | 'soft';
   enforceSkillBalance: boolean;
   /** ADR-019 rest: the switch, and how many day slots apart two duties must be (0–5). */
   enforceRefereeNoBackToBack: boolean;
@@ -34,9 +33,11 @@ export interface PoolAssignmentSettings {
   enableCapacityRule: boolean;
 }
 
-const DEFAULTS: Omit<PoolAssignmentSettings, 'id' | 'eventId' | 'tournamentId'> = {
+export const REFEREE_RULE_DEFAULTS: Omit<
+  PoolAssignmentSettings,
+  'id' | 'eventId' | 'tournamentId'
+> = {
   enforceSchoolSeparation: true,
-  schoolSeparationStrictness: 'soft',
   enforceSkillBalance: true,
   enforceRefereeNoBackToBack: true,
   refereeRestMinSlots: 1,
@@ -57,17 +58,19 @@ export class SettingsService {
   // ── Get settings (the Event's row) ────────────────────────────────────────────
 
   async getSettings(eventId: string): Promise<PoolAssignmentSettings> {
-    const { data: eventSettings } = await this.supabase.service
+    return (await this.storedSettings(eventId)) ?? this.createDefaults(eventId);
+  }
+
+  /** The Event's row, or null when it has none yet. A read that failed is no "none yet": it throws. */
+  private async storedSettings(eventId: string): Promise<PoolAssignmentSettings | null> {
+    const { data, error } = await this.supabase.service
       .from('pool_assignment_settings')
       .select('*')
       .eq('event_id', eventId)
       .is('tournament_id', null)
       .maybeSingle();
-
-    if (eventSettings) return this.map(eventSettings as Record<string, unknown>);
-
-    // Auto-create defaults
-    return this.createDefaults(eventId);
+    if (error) throw databaseFailed('the read of pool_assignment_settings', error);
+    return data ? this.map(data as Record<string, unknown>) : null;
   }
 
   // ── Create or update settings ─────────────────────────────────────────────────
@@ -81,8 +84,6 @@ export class SettingsService {
     const updates: Record<string, unknown> = {};
     if (patch.enforceSchoolSeparation !== undefined)
       updates['enforce_school_separation'] = patch.enforceSchoolSeparation;
-    if (patch.schoolSeparationStrictness !== undefined)
-      updates['school_separation_strictness'] = patch.schoolSeparationStrictness;
     if (patch.enforceSkillBalance !== undefined)
       updates['enforce_skill_balance'] = patch.enforceSkillBalance;
     if (patch.enforceRefereeNoBackToBack !== undefined)
@@ -117,7 +118,7 @@ export class SettingsService {
     return this.map(data as Record<string, unknown>);
   }
 
-  // ── Create defaults (called on event creation) ────────────────────────────────
+  // ── Create defaults (called on the first read) ────────────────────────────────
 
   async createDefaults(eventId: string): Promise<PoolAssignmentSettings> {
     const { data, error } = await this.supabase.service
@@ -125,26 +126,27 @@ export class SettingsService {
       .insert({
         event_id: eventId,
         tournament_id: null,
-        enforce_school_separation: DEFAULTS.enforceSchoolSeparation,
-        school_separation_strictness: DEFAULTS.schoolSeparationStrictness,
-        enforce_skill_balance: DEFAULTS.enforceSkillBalance,
-        enforce_referee_no_back_to_back: DEFAULTS.enforceRefereeNoBackToBack,
-        referee_rest_min_slots: DEFAULTS.refereeRestMinSlots,
-        max_bouts_per_day: DEFAULTS.maxBoutsPerDay,
-        workshop_conflict_warning: DEFAULTS.workshopConflictWarning,
-        rating_based_ordering: DEFAULTS.ratingBasedOrdering,
-        workload_balance: DEFAULTS.workloadBalance,
-        enable_own_pool_rule: DEFAULTS.enableOwnPoolRule,
-        enable_own_pool_span_rule: DEFAULTS.enableOwnPoolSpanRule,
-        enable_two_roles_rule: DEFAULTS.enableTwoRolesRule,
-        enable_capacity_rule: DEFAULTS.enableCapacityRule,
+        enforce_school_separation: REFEREE_RULE_DEFAULTS.enforceSchoolSeparation,
+        enforce_skill_balance: REFEREE_RULE_DEFAULTS.enforceSkillBalance,
+        enforce_referee_no_back_to_back: REFEREE_RULE_DEFAULTS.enforceRefereeNoBackToBack,
+        referee_rest_min_slots: REFEREE_RULE_DEFAULTS.refereeRestMinSlots,
+        max_bouts_per_day: REFEREE_RULE_DEFAULTS.maxBoutsPerDay,
+        workshop_conflict_warning: REFEREE_RULE_DEFAULTS.workshopConflictWarning,
+        rating_based_ordering: REFEREE_RULE_DEFAULTS.ratingBasedOrdering,
+        workload_balance: REFEREE_RULE_DEFAULTS.workloadBalance,
+        enable_own_pool_rule: REFEREE_RULE_DEFAULTS.enableOwnPoolRule,
+        enable_own_pool_span_rule: REFEREE_RULE_DEFAULTS.enableOwnPoolSpanRule,
+        enable_two_roles_rule: REFEREE_RULE_DEFAULTS.enableTwoRolesRule,
+        enable_capacity_rule: REFEREE_RULE_DEFAULTS.enableCapacityRule,
       })
       .select('*')
       .single();
 
     if (error) {
-      // May already exist (race condition) — return existing
-      return this.getSettings(eventId);
+      // Another request made it between the read and this write: one row per Event (0363).
+      const made = isUniqueViolation(error) ? await this.storedSettings(eventId) : null;
+      if (made) return made;
+      throw databaseFailed('the write of pool_assignment_settings', error);
     }
 
     return this.map(data as Record<string, unknown>);
@@ -158,7 +160,6 @@ export class SettingsService {
       eventId: r['event_id'] as string,
       tournamentId: (r['tournament_id'] as string | null) ?? null,
       enforceSchoolSeparation: Boolean(r['enforce_school_separation'] ?? true),
-      schoolSeparationStrictness: (r['school_separation_strictness'] as 'hard' | 'soft') ?? 'soft',
       enforceSkillBalance: Boolean(r['enforce_skill_balance'] ?? true),
       enforceRefereeNoBackToBack: Boolean(r['enforce_referee_no_back_to_back'] ?? true),
       refereeRestMinSlots: (r['referee_rest_min_slots'] as number) ?? 1,

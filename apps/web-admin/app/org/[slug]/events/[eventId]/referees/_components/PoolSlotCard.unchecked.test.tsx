@@ -72,6 +72,7 @@ async function render(
     root.render(
       <I18nProvider locale="en">
         <PoolSlotCard
+          timeZone="America/New_York"
           pool={pool}
           liceName={null}
           isReadOnly={false}

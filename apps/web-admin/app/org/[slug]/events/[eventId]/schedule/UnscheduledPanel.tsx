@@ -37,6 +37,8 @@ interface Props {
   tickedKeys: Set<string>;
   onToggleTicked: (key: string) => void;
   onScheduleSelected: () => void;
+  /** "Schedule selected" runs: one group after the other. */
+  placing: boolean;
   /** The Event is archived: the server refuses what "Schedule selected" saves. */
   readOnly: boolean;
   /** The one match currently being written, so its chip dims. */
@@ -117,6 +119,7 @@ export function UnscheduledPanel({
   tickedKeys,
   onToggleTicked,
   onScheduleSelected,
+  placing,
   readOnly,
   savingMatchId,
   onUnscheduleDrop,
@@ -125,8 +128,22 @@ export function UnscheduledPanel({
   configurePanel,
 }: Props) {
   const { t } = useI18n();
+  const wholePools = unscheduledPools.filter((p) =>
+    p.matchIds.every((id) => matchIdsCoveredByPoolBlock.has(id)),
+  );
+  const wholeRounds = unscheduledBracketRounds.filter((r) =>
+    r.matchIds.every((id) => matchIdsCoveredByBracketRoundBlock.has(id)),
+  );
+  // Of the groups on screen: one placed by hand since it was ticked is not to schedule any more.
+  const ticked = [
+    ...wholePools.map((pool) => `pool:${pool.poolId}`),
+    ...wholeRounds.map((round) => `round:${round.key}`),
+  ].filter((key) => tickedKeys.has(key)).length;
   return (
     <div
+      // Folded, the whole rail takes the bout that is dragged off the board.
+      onDragOver={panelCollapsed ? (e) => e.preventDefault() : undefined}
+      onDrop={panelCollapsed ? onUnscheduleDrop : undefined}
       style={panelCollapsed ? undefined : ({ '--panel-w': `${panelWidth}px` } as CSSProperties)}
       className={
         panelCollapsed
@@ -165,14 +182,16 @@ export function UnscheduledPanel({
       </div>
       {!panelCollapsed && (
         <>
-          {tickedKeys.size > 0 && (
+          {(ticked > 0 || placing) && (
             <button
               type="button"
               onClick={onScheduleSelected}
-              disabled={readOnly}
+              disabled={readOnly || placing}
               className="mb-2 w-full rounded-md bg-accent px-2 py-1 text-xs font-semibold text-accent-foreground hover:bg-accent-hover disabled:opacity-50"
             >
-              {t('organizer.schedulePage.grid.scheduleSelected', { count: tickedKeys.size })}
+              {placing
+                ? t('organizer.schedulePage.grid.schedulingSelected')
+                : t('organizer.schedulePage.grid.scheduleSelected', { count: ticked })}
             </button>
           )}
           <div
@@ -190,69 +209,63 @@ export function UnscheduledPanel({
                     across lices. Only fully-unscheduled pools render as blocks —
                     the moment the operator places one fight manually, the rest
                     fall back to individual chips. */}
-                {unscheduledPools
-                  .filter((p) => p.matchIds.every((id) => matchIdsCoveredByPoolBlock.has(id)))
-                  .map((pool) => (
-                    <GroupChip
-                      key={pool.poolId}
-                      tone="pool"
-                      label={poolWithRound(pool.poolName, pool.poolRound, t, pool.poolTier)}
-                      sublabel={t('organizer.schedulePage.grid.groupChipSub', {
-                        tournament: pool.tournamentName ?? '',
-                        count: pool.matchIds.length,
-                      })}
-                      title={t('organizer.schedulePage.grid.groupChipTitle', {
-                        count: pool.matchIds.length,
-                      })}
-                      selectAria={t('organizer.schedulePage.grid.selectAria', {
-                        label: poolWithRound(pool.poolName, pool.poolRound, t, pool.poolTier),
-                      })}
-                      ticked={tickedKeys.has(`pool:${pool.poolId}`)}
-                      onToggleTicked={() => onToggleTicked(`pool:${pool.poolId}`)}
-                      onDragStart={() =>
-                        onDragStart({
-                          kind: 'pool',
-                          poolId: pool.poolId,
-                          matchIds: pool.matchIds,
-                        })
-                      }
-                      onDragEnd={onDragEnd}
-                    />
-                  ))}
+                {wholePools.map((pool) => (
+                  <GroupChip
+                    key={pool.poolId}
+                    tone="pool"
+                    label={poolWithRound(pool.poolName, pool.poolRound, t, pool.poolTier)}
+                    sublabel={t('organizer.schedulePage.grid.groupChipSub', {
+                      tournament: pool.tournamentName ?? '',
+                      count: pool.matchIds.length,
+                    })}
+                    title={t('organizer.schedulePage.grid.groupChipTitle', {
+                      count: pool.matchIds.length,
+                    })}
+                    selectAria={t('organizer.schedulePage.grid.selectAria', {
+                      label: poolWithRound(pool.poolName, pool.poolRound, t, pool.poolTier),
+                    })}
+                    ticked={tickedKeys.has(`pool:${pool.poolId}`)}
+                    onToggleTicked={() => onToggleTicked(`pool:${pool.poolId}`)}
+                    onDragStart={() =>
+                      onDragStart({
+                        kind: 'pool',
+                        poolId: pool.poolId,
+                        matchIds: pool.matchIds,
+                      })
+                    }
+                    onDragEnd={onDragEnd}
+                  />
+                ))}
                 {/* Bracket rounds group the same way pools do — drag a whole
                     round (Play-ins / Round of 16 / …) onto a cell to fan its
                     matches down a lice. */}
-                {unscheduledBracketRounds
-                  .filter((r) =>
-                    r.matchIds.every((id) => matchIdsCoveredByBracketRoundBlock.has(id)),
-                  )
-                  .map((round) => (
-                    <GroupChip
-                      key={round.key}
-                      tone="bracket"
-                      label={round.label}
-                      sublabel={t('organizer.schedulePage.grid.groupChipSub', {
-                        tournament: round.tournamentName ?? '',
-                        count: round.matchIds.length,
-                      })}
-                      title={t('organizer.schedulePage.grid.groupChipTitle', {
-                        count: round.matchIds.length,
-                      })}
-                      selectAria={t('organizer.schedulePage.grid.selectAria', {
-                        label: round.label,
-                      })}
-                      ticked={tickedKeys.has(`round:${round.key}`)}
-                      onToggleTicked={() => onToggleTicked(`round:${round.key}`)}
-                      onDragStart={() =>
-                        onDragStart({
-                          kind: 'bracketRound',
-                          key: round.key,
-                          matchIds: round.matchIds,
-                        })
-                      }
-                      onDragEnd={onDragEnd}
-                    />
-                  ))}
+                {wholeRounds.map((round) => (
+                  <GroupChip
+                    key={round.key}
+                    tone="bracket"
+                    label={round.label}
+                    sublabel={t('organizer.schedulePage.grid.groupChipSub', {
+                      tournament: round.tournamentName ?? '',
+                      count: round.matchIds.length,
+                    })}
+                    title={t('organizer.schedulePage.grid.groupChipTitle', {
+                      count: round.matchIds.length,
+                    })}
+                    selectAria={t('organizer.schedulePage.grid.selectAria', {
+                      label: round.label,
+                    })}
+                    ticked={tickedKeys.has(`round:${round.key}`)}
+                    onToggleTicked={() => onToggleTicked(`round:${round.key}`)}
+                    onDragStart={() =>
+                      onDragStart({
+                        kind: 'bracketRound',
+                        key: round.key,
+                        matchIds: round.matchIds,
+                      })
+                    }
+                    onDragEnd={onDragEnd}
+                  />
+                ))}
                 {unscheduled
                   .filter(
                     (m) =>

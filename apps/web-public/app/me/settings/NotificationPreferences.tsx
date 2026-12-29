@@ -1,5 +1,6 @@
 'use client';
 
+import { fetchRenewingLogin } from '@myclash/api-client';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { Switch } from '@myclash/ui';
@@ -36,7 +37,7 @@ export function NotificationPreferences({ apiUrl }: { apiUrl: string }) {
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch(`${apiUrl}/api/v1/notifications/preferences`, {
+    fetchRenewingLogin(apiUrl, '/api/v1/notifications/preferences', {
       credentials: 'include',
       signal: controller.signal,
     })
@@ -64,7 +65,7 @@ export function NotificationPreferences({ apiUrl }: { apiUrl: string }) {
     setPrefs({ ...prefs, ...partial });
     setSaveError(false);
     try {
-      const res = await fetch(`${apiUrl}/api/v1/notifications/preferences`, {
+      const res = await fetchRenewingLogin(apiUrl, '/api/v1/notifications/preferences', {
         method: 'PATCH',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },

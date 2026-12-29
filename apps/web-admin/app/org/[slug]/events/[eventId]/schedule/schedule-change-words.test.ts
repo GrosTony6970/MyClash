@@ -66,7 +66,7 @@ describe('changeText', () => {
     ],
     [{ kind: 'delay' }, 'rest of the day moved', 'décalage du reste de la journée'],
     [{ kind: 'save_programme' }, 'programme saved', 'enregistrement du programme'],
-    [{ kind: 'generate' }, 'grid generated', 'génération de la grille'],
+    [{ kind: 'generate' }, 'bouts placed', 'placement des combats'],
     [{ kind: 'reset' }, 'schedule reset', 'réinitialisation du planning'],
   ])('%j', (over, english, french) => {
     expect(changeText(change(over), BOUTS, en)).toBe(english);

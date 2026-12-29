@@ -1,5 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { liceNameSchema } from './dto/lices.dto';
 import { LicesService } from './lices.service';
+
+it('takes no piste name made of spaces', () => {
+  expect(liceNameSchema.safeParse('   ').success).toBe(false);
+  expect(liceNameSchema.parse(' Piste 5 ')).toBe('Piste 5');
+});
 
 /**
  * Table-name dispatch rather than an ordered `mockReturnValueOnce`

@@ -21,6 +21,10 @@ export interface AiKeyScopeConfig {
   setActiveFn: 'set_active_platform_ai_key' | 'set_active_org_ai_key' | 'set_active_fighter_ai_key';
 }
 
+/** The form that knows this code closes, and shows the list again (`AiKeysManager`). */
+const providerMoved = (message: string) =>
+  new BadRequestException({ code: 'ai_key_new_provider_needs_key', message });
+
 /** Masked list item — never carries the secret; only the last 4 chars. */
 export interface AiKeyListItem {
   id: string;
@@ -165,21 +169,24 @@ export class AiKeyStore {
   }
 
   async update(ownerId: string | null, id: string, input: UpdateKeyInput): Promise<AiKeyListItem> {
-    const provider = input.provider;
-    // If a model is supplied we validate against the effective provider (new one
-    // if changing, else the stored one).
-    if (input.model != null) {
-      const effectiveProvider = provider ?? (await this.getProvider(ownerId, id));
-      if (!isValidModelForProvider(effectiveProvider, input.model)) {
-        throw new BadRequestException(
-          `Unknown model "${input.model}" for provider "${effectiveProvider}"`,
-        );
-      }
+    // A provider, a model and a secret go together. A save that brings one of them is judged against
+    // the stored provider, and written only while the row still holds it: another admin can move the row
+    // to a new provider and key in between.
+    const leansOnStored = input.provider || input.model != null || input.apiKey;
+    const stored = leansOnStored ? await this.getProvider(ownerId, id) : null;
+    // A secret belongs to the company that issued it: without a new one the stored provider stays.
+    if (input.provider && !input.apiKey && input.provider !== stored) {
+      throw providerMoved('A new provider needs its own API key.');
+    }
+    const provider = input.provider ?? stored;
+    if (provider && input.model != null && !isValidModelForProvider(provider, input.model)) {
+      throw new BadRequestException(`Unknown model "${input.model}" for provider "${provider}"`);
     }
     const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
     if (input.label !== undefined) patch['label'] = input.label;
-    if (input.provider !== undefined) patch['provider'] = input.provider;
+    if (input.provider !== undefined && input.apiKey) patch['provider'] = input.provider;
     if (input.model !== undefined) patch['model'] = input.model;
+    else if (provider !== stored) patch['model'] = null; // the old provider's
     if (input.monthlyBudgetEur !== undefined) patch['monthly_budget_eur'] = input.monthlyBudgetEur;
     if (input.apiKey) {
       const { ciphertext, iv } = encryptAiKey(this.secretKey, input.apiKey);
@@ -190,8 +197,11 @@ export class AiKeyStore {
 
     let query = this.supabase.service.from(this.cfg.keyTable).update(patch).eq('id', id);
     query = this.ownerEq(query, ownerId);
-    const { error } = await query;
+    if (stored) query = query.eq('provider', stored);
+    const { data, error } = await query.select('id');
     if (error) throw databaseFailed(`the write of ${this.cfg.keyTable}`, error);
+    if (stored && (data ?? []).length === 0)
+      throw providerMoved('This key moved to another provider.');
 
     const found = (await this.list(ownerId)).find((k) => k.id === id);
     if (!found) throw new NotFoundException('Key not found');

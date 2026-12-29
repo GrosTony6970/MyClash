@@ -1,5 +1,6 @@
 'use client';
 
+import { fetchRenewingLogin } from '@myclash/api-client';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { EmptyState, useToast } from '@myclash/ui';
@@ -38,7 +39,7 @@ export function OrganizersTab({ apiUrl }: { apiUrl: string }) {
 
     async function load() {
       try {
-        const res = await fetch(`${apiUrl}/api/v1/me/follows/organizations`, {
+        const res = await fetchRenewingLogin(apiUrl, '/api/v1/me/follows/organizations', {
           credentials: 'include',
           signal: controller.signal,
         });
@@ -65,10 +66,14 @@ export function OrganizersTab({ apiUrl }: { apiUrl: string }) {
     if (busyId) return;
     setBusyId(organizationId);
     try {
-      const res = await fetch(`${apiUrl}/api/v1/me/follows/organizations/${organizationId}`, {
-        method: 'DELETE',
-        credentials: 'include',
-      });
+      const res = await fetchRenewingLogin(
+        apiUrl,
+        `/api/v1/me/follows/organizations/${organizationId}`,
+        {
+          method: 'DELETE',
+          credentials: 'include',
+        },
+      );
       // Drop it locally rather than refetching — the row is gone either way,
       // and a refetch would flash the whole list.
       if (res.ok) setOrgs((prev) => prev.filter((o) => o.organizationId !== organizationId));

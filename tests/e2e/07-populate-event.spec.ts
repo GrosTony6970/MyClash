@@ -487,7 +487,7 @@ test('populate: 2 tournaments + 25 referees + 6 workshops + publish', async ({
 
   // ── Venue find-or-create ─────────────────────────────────────────────────────
   // Venues are org-scoped and UNIQUE(organization_id, name); they persist across
-  // runs (and can't be deleted once their lices have scored matches). So the demo
+  // runs (and can't be deleted once their pistes have scored matches). So the demo
   // names stay clean (no per-run token) and uniqueness is met by REUSING an
   // existing venue / area by name rather than recreating it (which would 409).
   // Event lices have no unique constraint and are recreated for each fresh event,
@@ -566,6 +566,8 @@ test('populate: 2 tournaments + 25 referees + 6 workshops + publish', async ({
     reqOk(
       await put(`events/${eventId}/programme/config`, {
         data: {
+          // Nothing is placed after the end of the day: long Pools must still fit.
+          dayEndTime: '22:00',
           poolMatchDurationMinutes: 5,
           eliminationMatchDurationMinutes: 5,
           finalsMatchDurationMinutes: 5,
@@ -1426,7 +1428,9 @@ test('populate: 2 tournaments + 25 referees + 6 workshops + publish', async ({
       // Freshness: scored data is visible immediately, no refresh needed.
       expect(overview.exchangeCount).toBeGreaterThan(0);
       expect(overview.participantCount).toBeGreaterThan(0);
-      expect(fighters.length).toBe(overview.participantCount);
+      // The entries, where `fighters` holds those with an exchange: one who never fought has no row.
+      expect(fighters.length).toBeGreaterThan(0);
+      expect(fighters.length).toBeLessThanOrEqual(overview.participantCount);
 
       // Deductive sanity: netted points never go negative.
       for (const f of fighters) {

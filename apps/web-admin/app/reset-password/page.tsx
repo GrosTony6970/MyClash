@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { settleSignOut } from '@myclash/api-client';
+import { settleSignOut, fetchRenewingLogin } from '@myclash/api-client';
 import { Button } from '@myclash/ui';
 import { useI18n } from '@myclash/next-i18n/client';
 import { getPublicApiUrl } from '@/lib/api-url';
@@ -52,13 +52,17 @@ export default function AdminResetPasswordPage() {
     setPhase('submitting');
     setError(null);
     try {
-      const res = await fetch(`${getPublicApiUrl()}/api/v1/auth/public-password-reset-confirm`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token, password }),
-        signal: AbortSignal.timeout(15000),
-      });
+      const res = await fetchRenewingLogin(
+        getPublicApiUrl(),
+        '/api/v1/auth/public-password-reset-confirm',
+        {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token, password }),
+          signal: AbortSignal.timeout(15000),
+        },
+      );
       if (res.status === 401) {
         setError(t('auth.resetPassword.errors.expired'));
         setPhase('idle');

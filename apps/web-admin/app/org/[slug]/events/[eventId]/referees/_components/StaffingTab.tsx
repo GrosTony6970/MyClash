@@ -22,7 +22,8 @@
 
 import { useI18n } from '@myclash/next-i18n/client';
 import { apiRequest, failureMessage } from '@myclash/api-client';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ReadFailed } from '@/components/ReadFailed';
+import { useCallback, useEffect, useMemo, useState, useRef } from 'react';
 import { Modal, SkillBadge, useToast } from '@myclash/ui';
 
 const PHASE_TYPES = ['pool', 'swiss', 'bracket', 'finals'] as const;
@@ -89,6 +90,7 @@ export function StaffingTab({ eventId, apiUrl, skills, isReadOnly }: Props) {
   const [config, setConfig] = useState<PhaseSectionState | null>(null);
   const [resolved, setResolved] = useState<ResolvedConfigResponse | null>(null);
   const [loading, setLoading] = useState(true);
+  const [unread, setUnread] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [pendingDestructive, setPendingDestructive] = useState<{
     affected: AffectedAssignment[];
@@ -118,24 +120,37 @@ export function StaffingTab({ eventId, apiUrl, skills, isReadOnly }: Props) {
       : `/api/v1/tournaments/${selectedTournamentId}/slot-config`;
 
   // Load slot config whenever the target changes (tournament or event default).
+  // Every reader calls it (the effect, a save, a reset, Retry): a new read ends the one before, whose
+  // answer would fill the form with the crews of another Tournament.
+  const lastRead = useRef<AbortController | null>(null);
   const loadConfig = useCallback(() => {
+    lastRead.current?.abort();
     const controller = new AbortController();
+    lastRead.current = controller;
     setLoading(true);
-    // Silent: the form stays on its last resolved config, and the save below
-    // reports its own refusal.
     void apiRequest<ResolvedConfigResponse>(apiUrl, slotConfigPath, {
       signal: controller.signal,
     })
       .then((res) => {
-        if (!res.ok) return;
+        if (!res.ok) {
+          // Never the form of the target before: its Save would write that one's crews to this one.
+          const message = failureMessage(res, t, t('organizer.staffing.loadError'));
+          if (!message) return;
+          setConfig(null);
+          setUnread(message);
+          return;
+        }
+        setUnread(null);
         setResolved(res.data);
         setConfig(toFormState(res.data));
         // Default the override toggle to ON when tournament has its own rows.
         setOverrideMode(!res.data.inheritsEventDefault && selectedTournamentId !== 'event-default');
       })
-      .finally(() => setLoading(false));
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
     return () => controller.abort();
-  }, [apiUrl, slotConfigPath, selectedTournamentId]);
+  }, [apiUrl, slotConfigPath, selectedTournamentId, t]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- loadConfig sets state asynchronously in fetch callbacks, not synchronously
@@ -268,7 +283,9 @@ export function StaffingTab({ eventId, apiUrl, skills, isReadOnly }: Props) {
         )}
       </header>
 
-      {loading || !config ? (
+      {unread && !loading ? (
+        <ReadFailed message={unread} onRetry={() => void loadConfig()} />
+      ) : loading || !config ? (
         <p className="text-sm text-muted">{t('organizer.staffing.loading')}</p>
       ) : (
         <>

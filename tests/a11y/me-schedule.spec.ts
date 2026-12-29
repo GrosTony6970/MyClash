@@ -83,7 +83,7 @@ const SCHEDULE = {
       tournamentSlug: 'longsword-open',
       liceName: 'Lice 2',
       matchKind: 'pool',
-      roundOfCount: null,
+      roundToken: null,
       swissRound: null,
       bracketSlotId: null,
       skillName: 'Referee',

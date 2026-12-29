@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { createTranslator, getMessages } from '@myclash/i18n';
-import { overCapacityQuestion, tooFewSeatsQuestion } from './seat-questions';
+import {
+  nextOnWaitlist,
+  overCapacityQuestion,
+  removeQuestion,
+  tooFewSeatsQuestion,
+} from './seat-questions';
 
 const t = createTranslator(getMessages('en')) as never;
 const fr = createTranslator(getMessages('fr')) as never;
@@ -18,6 +23,31 @@ describe('tooFewSeatsQuestion', () => {
 
   it('does not count a cancelled session', () => {
     expect(tooFewSeatsQuestion(5, [{ confirmedCount: 12, status: 'cancelled' }], t)).toBeNull();
+  });
+});
+
+describe('removeQuestion (UX U38)', () => {
+  const entry = (id: string, status: string, waitlistPosition: number | null = null) => ({
+    ...{ id, status, waitlistPosition },
+  });
+  const roster = [
+    entry('tom', 'confirmed'),
+    entry('ana', 'waitlisted', 2),
+    entry('zoe', 'waitlisted', 1),
+  ];
+
+  it('names the person, and who gets the seat', () => {
+    expect(nextOnWaitlist(roster[0]!, roster)?.id).toBe('zoe');
+    expect(removeQuestion('Tom', 'Zoe', t)).toMatchObject({
+      title: 'Remove Tom?',
+      description: 'Zoe is first on the waitlist, and gets the seat when one is free.',
+    });
+  });
+
+  it('gives no seat away for somebody who waits, nor when nobody does', () => {
+    expect(nextOnWaitlist(roster[1]!, roster)).toBeNull();
+    expect(nextOnWaitlist(roster[0]!, [roster[0]!])).toBeNull();
+    expect(removeQuestion('Tom', null, t)).not.toHaveProperty('description');
   });
 });
 

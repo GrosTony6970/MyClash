@@ -19,7 +19,7 @@ export interface Thresholds {
   stuckAgeSec: number;
   /** A free piste with bouts waiting is a stall, not idleness, past this. */
   idleStalledSec: number;
-  /** How overdue a not-yet-started bout may be before the piste reads late. */
+  /** How overdue a not-yet-started bout may be before the piste reads late (UX U7: 5 minutes). */
   lateStartSec: number;
   /** Grace on top of the planned bout length before an overrun reads late. */
   overrunGraceSec: number;
@@ -37,7 +37,7 @@ export const DEFAULT_THRESHOLDS: Thresholds = {
   staleAgeSec: 60,
   stuckAgeSec: 300,
   idleStalledSec: 300,
-  lateStartSec: 600,
+  lateStartSec: 300,
   overrunGraceSec: 300,
   // A tablet checks in every 20 s while it has a network: three missed in a row.
   noNewsSec: 60,
@@ -136,12 +136,19 @@ export function silentForSec(row: BoardRow, serverNowMs: number): number | null 
   return Number.isNaN(seen) ? null : Math.max(0, (serverNowMs - seen) / 1000);
 }
 
-/** Overdue to start, or running well past its own planned length. */
-function isLate(row: BoardRow, nowMs: number, thresholds: Thresholds): boolean {
+/**
+ * Overdue to start, or running well past its own planned length. Exported for what is said beside
+ * the dot: a piste with no scorekeeper keeps its own dot (`no_scorer`) and is late all the same.
+ */
+export function isLate(
+  row: BoardRow,
+  nowMs: number,
+  thresholds: Thresholds = DEFAULT_THRESHOLDS,
+): boolean {
   const due = dueForSec(row, nowMs);
-  if (due !== null && due > thresholds.lateStartSec) return true;
+  if (due !== null && due >= thresholds.lateStartSec) return true;
   const over = runningOverSec(row, nowMs);
-  return over !== null && over > thresholds.overrunGraceSec;
+  return over !== null && over > 0 && over >= thresholds.overrunGraceSec;
 }
 
 /**

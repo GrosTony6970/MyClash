@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useI18n } from '@myclash/next-i18n/client';
 import { apiRequest, failureMessage } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
+import { ReadFailed } from '@/components/ReadFailed';
 import type { AuditLogEntry } from './audit-entry';
 import { AuditEntryPanel } from './AuditEntryPanel';
 import { AuditLogTable } from './AuditLogTable';
@@ -45,6 +46,10 @@ function buildParams(filters: AuditFilters, page?: number, perPage?: number): st
   appendFilter(params, 'entityType', filters.entityType);
   appendFilter(params, 'from', filters.from);
   appendFilter(params, 'to', filters.to);
+  // The days are the reader's own, as the times in the list are.
+  if (filters.from || filters.to) {
+    params.set('timezone', Intl.DateTimeFormat().resolvedOptions().timeZone);
+  }
   if (page) params.set('page', String(page));
   if (perPage) params.set('perPage', String(perPage));
   const query = params.toString();
@@ -68,6 +73,8 @@ export function AuditLogPanel() {
   const [perPage, setPerPage] = useState(50);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  /** Bumped by Retry, so the page is read again. */
+  const [reloadToken, setReloadToken] = useState(0);
   const selection = useEntrySelection(response.items);
 
   const queryString = useMemo(
@@ -116,7 +123,7 @@ export function AuditLogPanel() {
       cancelled = true;
       controller.abort();
     };
-  }, [apiUrl, queryString, t]);
+  }, [apiUrl, queryString, t, reloadToken]);
 
   function applyFilters() {
     setLoading(true);
@@ -131,6 +138,9 @@ export function AuditLogPanel() {
     setPage(1);
   }
 
+  // A read that failed with nothing on screen: no "no entry", and no total of 0 either.
+  const unread = error !== null && response.items.length === 0;
+
   return (
     <>
       <div className="mb-6 flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
@@ -143,7 +153,7 @@ export function AuditLogPanel() {
         </a>
       </div>
 
-      {error && (
+      {error && !unread && (
         <div className="bg-danger/10 border border-danger/30 text-danger rounded-md px-4 py-3 mb-4 text-sm">
           {error}
         </div>
@@ -221,7 +231,8 @@ export function AuditLogPanel() {
         <span>
           {loading
             ? t('admin.auditLog.pagination.loading')
-            : t('admin.auditLog.pagination.summary', {
+            : !unread &&
+              t('admin.auditLog.pagination.summary', {
                 total: response.total,
                 page: response.page,
                 totalPages: response.totalPages,
@@ -252,7 +263,11 @@ export function AuditLogPanel() {
       </div>
 
       {response.items.length === 0 && !loading ? (
-        <p className="text-muted text-sm">{t('admin.auditLog.empty')}</p>
+        error ? (
+          <ReadFailed message={error} onRetry={() => setReloadToken((n) => n + 1)} />
+        ) : (
+          <p className="text-muted text-sm">{t('admin.auditLog.empty')}</p>
+        )
       ) : (
         <AuditLogTable
           items={response.items}

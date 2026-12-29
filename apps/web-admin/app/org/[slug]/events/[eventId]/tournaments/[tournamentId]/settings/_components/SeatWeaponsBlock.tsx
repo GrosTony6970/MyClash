@@ -4,7 +4,8 @@ import { useI18n } from '@myclash/next-i18n/client';
 import { useState } from 'react';
 import { Button, FormField } from '@myclash/ui';
 import { SEAT_WEAPONS_MAX, seatWeaponOf, seatWeaponsOf } from '@myclash/types/seat-weapons';
-import { useWeaponOptions } from '@/hooks/useWeaponOptions';
+import { ReadFailed } from '@/components/ReadFailed';
+import { useWeaponCatalog } from '@/hooks/useWeaponOptions';
 import type { TeamDuels } from '@/lib/duel-seats';
 import { pickerCountOf, type SeatIssue, type SeatsRead } from './seat-weapons-form';
 
@@ -47,7 +48,7 @@ export function SeatWeaponsBlock({ read, issue, disabled }: BlockProps) {
 
 /**
  * One picker per number a bout can use (Call 74), and "Add a number" while under 10. A caller of
- * `useWeaponOptions` on the tab (Call 71), with the Armoury's rows: the two are never both open
+ * `useWeaponCatalog` on the tab (Call 71), with the Armoury's rows: the two are never both open
  * on a fresh read, as a Tournament holds one or the other. A change keeps the list in its one shape
  * (`seatWeaponsOf`): a label set, then put back to None, leaves the tab clean.
  */
@@ -58,7 +59,7 @@ function SeatWeaponPickers(props: {
 }) {
   const { seats, issue } = props;
   const { t } = useI18n();
-  const active = useWeaponOptions();
+  const { options: active, failed, retry } = useWeaponCatalog();
   const [asked, setAsked] = useState(0);
   const count = pickerCountOf(seats, props.teamDuels, asked);
   const pick = (n: number, name: string) => {
@@ -68,6 +69,9 @@ function SeatWeaponPickers(props: {
   };
   return (
     <>
+      {failed && (
+        <ReadFailed message={t('organizer.tournaments.settings.weaponsUnread')} onRetry={retry} />
+      )}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         {Array.from({ length: count }, (_, i) => i + 1).map((n) => {
           const value = seatWeaponOf(seats.list, n);

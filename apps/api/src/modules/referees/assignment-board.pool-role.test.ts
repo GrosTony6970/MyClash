@@ -25,6 +25,24 @@ import {
 // This file drives a failed call on purpose: its Database log line is not news.
 beforeEach(quietFailedCalls);
 
+describe('"Assign" on a locked board', () => {
+  const PICK = { poolId: 'pool-a', role: 'table', personId: 'ref' };
+
+  it('is refused, but for the door that goes through the lock (0365)', async () => {
+    const { service, db } = world({ locked: true });
+    await expect(refusal(service.applyManual('event-1', PICK))).resolves.toMatchObject({
+      code: 'referee_board_locked',
+    });
+    expect(db.rpc).not.toHaveBeenCalled();
+    await service.writeManual('event-1', PICK, true);
+    const [[name, sent]] = db.rpc.mock.calls as [[string, object]];
+    expect(name).toBe('write_referee_role_through_lock');
+    expect(Object.keys(sent).sort()).toEqual(
+      lastFunctionParams('write_referee_role_through_lock').sort(),
+    );
+  });
+});
+
 describe('setPoolRole', () => {
   it('writes the whole Pool in one call, with exactly the parameters the function declares', async () => {
     const { db, poolRole, sent } = world();

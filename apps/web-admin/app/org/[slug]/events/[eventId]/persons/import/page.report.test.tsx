@@ -35,6 +35,8 @@ const PREVIEW: ImportPreviewResponse = {
   summary: { toCreate: 1, toLink: 0, duplicates: 1, invalid: 1 },
   newClubs: [],
   unknownColumns: ['prenom2', 'Arbitre'],
+  namesTournaments: false,
+  unknownTournaments: [],
   rows: [
     {
       index: 2,
@@ -68,6 +70,8 @@ const PREVIEW: ImportPreviewResponse = {
 
 const REPORT: CsvImportReport = {
   created: 1,
+  entered: [],
+  notEntered: [],
   duplicates: [{ line: 2, name: 'Léa Martin', reason: 'already_on_roster', existingEmail: null }],
   invalid: [{ line: 6, reason: 'invalid_email', value: 'tom@', raw: 'Tom,Roux,tom@' }],
   withoutProfile: [],
@@ -83,11 +87,21 @@ const text = () => document.body.textContent ?? '';
 const button = (testId: string) =>
   document.querySelector<HTMLButtonElement>(`[data-testid="${testId}"]`)!;
 
-async function previewed(locale: 'en' | 'fr' = 'en', report = REPORT): Promise<void> {
+async function previewed(
+  locale: 'en' | 'fr' = 'en',
+  report = REPORT,
+  preview = PREVIEW,
+): Promise<void> {
   page = await openEventPage(
     <CsvImportPage />,
-    { [`/api/v1/events/${EVENT_ID}`]: { id: EVENT_ID, name: 'Open', status: 'published' } },
-    { [`POST ${BASE}/preview`]: PREVIEW, [`POST ${BASE}`]: report },
+    {
+      [`/api/v1/events/${EVENT_ID}`]: { id: EVENT_ID, name: 'Open', status: 'published' },
+      [`/api/v1/events/${EVENT_ID}/tournaments`]: [
+        { id: 't-ls', name: 'Longsword Open', entrant_kind: 'individual' },
+        { id: 't-team', name: 'Team Sabre', entrant_kind: 'team' },
+      ],
+    },
+    { [`POST ${BASE}/preview`]: preview, [`POST ${BASE}`]: report },
     { locale },
   );
   const input = document.querySelector<HTMLInputElement>('[data-testid="import-file-input"]')!;
@@ -97,6 +111,67 @@ async function previewed(locale: 'en' | 'fr' = 'en', report = REPORT): Promise<v
   await act(async () => button('import-validate').click());
   await page.settle();
 }
+
+/** UX U21: the import enters people in their Tournaments. */
+describe('the Tournaments of the people of the file', () => {
+  const choice = () =>
+    document.querySelector<HTMLSelectElement>('[data-testid="import-tournament"]');
+  const sent = () => {
+    const call = vi.mocked(apiRequest).mock.calls.find(([, path]) => path === BASE)!;
+    return (call[2]!.body as FormData).get('tournamentId');
+  };
+  const commit = async () => {
+    await act(async () => button('import-commit').click());
+    await page.settle();
+  };
+
+  it('are one choice for the whole file, with no team one, and none until it is made', async () => {
+    await previewed();
+    expect([...choice()!.options].map((o) => o.textContent)).toEqual([
+      'No tournament yet',
+      'Longsword Open',
+    ]);
+    await commit();
+    expect(sent()).toBeNull();
+  });
+
+  it('are sent with the file, and the last screen says who entered and who did not', async () => {
+    await previewed('en', {
+      ...REPORT,
+      entered: [{ tournamentId: 't-ls', tournament: 'Longsword Open', count: 59 }],
+      notEntered: [
+        { line: 61, name: 'Zoé Lund', reason: 'tournament_full', value: 'Longsword Open' },
+      ],
+    });
+    choice()!.value = 't-ls';
+    await act(async () => choice()!.dispatchEvent(new Event('change', { bubbles: true })));
+    await commit();
+    expect(sent()).toBe('t-ls');
+    expect(text()).toContain('59 entered in Longsword Open');
+    expect(text()).toContain('Line 61: Zoé Lund · On the roster, but "Longsword Open" is full.');
+    const pools = [...document.querySelectorAll('a')].find(
+      (a) => a.textContent === 'Draw the pools',
+    );
+    // Of the Tournament they entered, not of the one looked at last.
+    expect(pools?.getAttribute('href')).toMatch(/\/pools\?.*t-ls/);
+  });
+
+  it('are read from the file when it has the column: nothing is asked, unknown names are said', async () => {
+    const preview = { ...PREVIEW, namesTournaments: true, unknownTournaments: ['Messer'] };
+    await previewed('en', REPORT, preview);
+    expect(choice()).toBeNull();
+    expect(text()).toContain('no individual tournament named: Messer');
+  });
+
+  it('can be entered when everybody is on the roster already', async () => {
+    const rows = PREVIEW.rows.filter((row) => row.status !== 'ok');
+    await previewed('en', REPORT, { ...PREVIEW, rows });
+    expect(button('import-commit').disabled).toBe(true);
+    choice()!.value = 't-ls';
+    await act(async () => choice()!.dispatchEvent(new Event('change', { bubbles: true })));
+    expect(button('import-commit').disabled).toBe(false);
+  });
+});
 
 describe('the rows the roster import will not take', () => {
   it('shows each row at its line in the file, and lists the skipped ones with why', async () => {

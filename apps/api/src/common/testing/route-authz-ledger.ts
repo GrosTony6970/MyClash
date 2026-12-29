@@ -48,8 +48,6 @@ export const DECIDED_ELSEWHERE: Readonly<Record<string, string>> = {
     "the caller's own leagues",
   'modules/leagues/leagues.controller.ts#LeaguesController.listAttachable':
     'public leagues, plus each draft the caller manages or whose club is in it; 401 signed out',
-  'modules/organizations/organizations.controller.ts#OrganizationsController.create':
-    "a new organisation the caller owns; anonymous fails only on the uuid cast of 'anonymous'",
   // Signing in IS the bar (ruling 99), so no refuser has a name to count.
   'modules/fighters/fighters.controller.ts#FightersController.list':
     'any signed-in personal account; 401 signed out, 403 a staff login or a guest token',

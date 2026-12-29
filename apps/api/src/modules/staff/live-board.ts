@@ -15,8 +15,8 @@ import type {
   BoardQueueEntry,
   BoardRow,
   BoardScorer,
-  LiveBoardAccount,
 } from './live-board-payload';
+import { canScore } from './board-accounts';
 
 /**
  * The statuses that occupy a piste. Named because `assembleBoardRows` relies on
@@ -106,6 +106,7 @@ export interface BoardAccountInput {
   display_name: string;
   username: string | null;
   status: string | null;
+  role: string | null;
   last_seen_at: string | null;
   outbox_depth: number | null;
   oldest_pending_age_seconds: number | null;
@@ -228,16 +229,19 @@ function buildQueue(
   liceMatches: RawBoardMatch[],
   currentId: string | undefined,
 ): BoardQueueEntry[] {
-  return liceMatches
-    .filter((m) => m.status === 'scheduled' && m.id !== currentId)
-    .slice()
-    .sort((a, b) => (a.scheduled_at ?? '').localeCompare(b.scheduled_at ?? ''))
-    .slice(0, 3)
-    .map((m) => ({
-      matchId: m.id,
-      label: codeOf(m),
-      scheduledAt: m.scheduled_at,
-    }));
+  return (
+    liceMatches
+      .filter((m) => m.status === 'scheduled' && m.id !== currentId)
+      .slice()
+      // One with no time comes last: it was "next", ahead of the bout due in five minutes.
+      .sort((a, b) => (a.scheduled_at ?? '9').localeCompare(b.scheduled_at ?? '9'))
+      .slice(0, 3)
+      .map((m) => ({
+        matchId: m.id,
+        label: codeOf(m),
+        scheduledAt: m.scheduled_at,
+      }))
+  );
 }
 
 /**
@@ -296,7 +300,10 @@ function buildAttention(primary: BoardAccountInput | null): BoardAttention | nul
     : null;
 }
 
-/** The accounts covering one piste, most-recently-seen first. */
+/**
+ * The accounts that can score on one piste, most-recently-seen first. One that cannot is left out:
+ * the board would name a scorekeeper for a piste that has none.
+ */
 function assignedTo(
   lice: RawBoardLice,
   input: AssembleInput,
@@ -305,7 +312,7 @@ function assignedTo(
   return input.assignments
     .filter((a) => a.lice_id === lice.id)
     .map((a) => accountById.get(a.staff_account_id))
-    .filter((a): a is BoardAccountInput => Boolean(a))
+    .filter((a): a is BoardAccountInput => a !== undefined && canScore(a))
     .sort((a, b) => (b.last_seen_at ?? '').localeCompare(a.last_seen_at ?? ''));
 }
 
@@ -381,19 +388,4 @@ export function resolveBoardReferees(
     );
   }
   return byMatchId;
-}
-
-/** Flatten accounts + assignments into the reassign picker's option list. */
-export function buildBoardAccounts(
-  accounts: BoardAccountInput[],
-  assignments: Array<{ staff_account_id: string; lice_id: string }>,
-): LiveBoardAccount[] {
-  return accounts.map((a) => ({
-    accountId: a.id,
-    name: a.display_name,
-    username: a.username,
-    status: a.status,
-    lastSeenAt: a.last_seen_at,
-    liceIds: assignments.filter((x) => x.staff_account_id === a.id).map((x) => x.lice_id),
-  }));
 }

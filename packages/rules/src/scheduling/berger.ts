@@ -153,11 +153,3 @@ export function bergerSchedule(n: number, options: BergerScheduleOptions = {}): 
 export function totalMatches(n: number): number {
   return (n * (n - 1)) / 2;
 }
-
-/**
- * Number of rounds in a round-robin pool of N players.
- * Even N: N-1 rounds. Odd N: N rounds.
- */
-export function totalRounds(n: number): number {
-  return n % 2 === 0 ? n - 1 : n;
-}

@@ -11,6 +11,7 @@ import type { Metadata } from 'next';
 import { createTranslator, getMessages } from '@myclash/i18n';
 import { getServerApiUrl } from '@/lib/api-url';
 import { everyReadCame } from '@/lib/page-reads';
+import { PartsNotLoaded } from '@/components/PartsNotLoaded';
 import { WholePage } from '@/components/WholePage';
 import { BackLink } from '@/components/BackLink';
 import { EventHeader } from '../../_components/EventHeader';
@@ -45,7 +46,8 @@ export default async function WorkshopSchedulePage({ params }: Props) {
   ]);
   const entries = buildWorkshopEntries(workshops, eventSlug);
   const tz = event.timezone;
-  const emptyLabel = tr('publicApp.eventHome.schedule.notScheduled');
+  const notScheduled = tr('publicApp.eventHome.schedule.notScheduled');
+  const emptyLabel = everyReadCame() ? notScheduled : null;
 
   return (
     <main className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-6">
@@ -60,7 +62,7 @@ export default async function WorkshopSchedulePage({ params }: Props) {
         <h1 className="font-display text-2xl font-bold text-foreground sm:text-3xl">
           {tr('publicApp.eventHome.schedule.viewWorkshopSchedule')}
         </h1>
-
+        <PartsNotLoaded />
         <div className="hidden flex-col gap-6 md:flex">
           <WorkshopScheduleGrid data={schedule} emptyLabel={emptyLabel} />
           {/* Timed but in a room the grid has no column for — the agenda
@@ -72,13 +74,12 @@ export default async function WorkshopSchedulePage({ params }: Props) {
             t={tr}
           />
         </div>
-
         <div className="md:hidden">
           <ScheduleAgenda entries={entries} tz={tz} locale={locale} emptyLabel={emptyLabel} />
         </div>
 
         {/* Untimed workshops appear nowhere else on the site — both branches. */}
-        <UnlistedWorkshops heading={emptyLabel} workshops={schedule.undated} t={tr} />
+        <UnlistedWorkshops heading={notScheduled} workshops={schedule.undated} t={tr} />
       </section>
     </main>
   );

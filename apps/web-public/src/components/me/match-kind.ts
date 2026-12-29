@@ -1,33 +1,27 @@
 // Shared referee/match-kind helpers for the personal space (/me): the localized
-// label for a normalised match-kind token, and the tournament-tab hash a referee
+// label of what a duty covers, and the tournament-tab hash a referee
 // entry deep-links to. Used by the event Overview page and the Schedule view so
 // both read the kind identically.
 
 import type { Translator } from '@myclash/next-i18n/client';
 import { roundLabel } from '@myclash/ui';
+import type { RefereeSlot } from './types';
 
 type TFn = Translator;
 
-/** Normalised referee match-kind token → localized label. */
+/** What a duty covers: the fields of it that name it. */
+export type DutyKind = Pick<RefereeSlot, 'matchKind' | 'roundToken' | 'swissRound'>;
+
+/** The localized label of a duty's kind. A bracket round is named as the pad and the TV name it. */
 export function matchKindLabel(
   t: TFn,
-  kind: string | null,
-  roundOfCount: number | null,
-  swissRound: number | null = null,
+  { matchKind, roundToken, swissRound }: DutyKind,
 ): string | null {
-  switch (kind) {
+  switch (matchKind) {
     case 'pool':
       return t('publicApp.me.hub.kindPool');
-    case 'play_in':
-      return t('publicApp.me.hub.kindPlayIn');
-    case 'final':
-      return t('publicApp.me.hub.kindFinal');
-    case 'semi_final':
-      return t('publicApp.me.hub.kindSemiFinal');
-    case 'quarter_final':
-      return t('publicApp.me.hub.kindQuarterFinal');
-    case 'round_of':
-      return roundOfCount ? roundLabel(`R${roundOfCount}`, t) : null;
+    case 'bracket':
+      return roundLabel(roundToken, t);
     case 'swiss':
       return swissRound
         ? t('publicApp.me.hub.kindSwissRound', { round: swissRound })
@@ -51,11 +45,7 @@ export function matchKindHash(
       return '#pools';
     case 'swiss':
       return '#swiss';
-    case 'play_in':
-    case 'final':
-    case 'semi_final':
-    case 'quarter_final':
-    case 'round_of':
+    case 'bracket':
       return '#bracket';
     default:
       return '';

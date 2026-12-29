@@ -1,3 +1,4 @@
+import { slugFromName } from '@myclash/types';
 import {
   BadRequestException,
   ConflictException,
@@ -54,15 +55,7 @@ export interface ClubLogoUpload {
 
 type ClubReviewStatus = 'pending' | 'approved' | 'linked' | 'rejected' | 'all';
 
-function slugify(name: string): string {
-  return name
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 50);
-}
+const slugify = (name: string) => slugFromName(name, 50);
 
 @Injectable()
 export class ClubsService {

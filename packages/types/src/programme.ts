@@ -60,8 +60,8 @@ export type BarName = Pick<
  * What Suggest or Generate has to say of one bar, by its code. A screen words it, in the reader's
  * language, with the bar's name and `overflowMinutes`:
  *   - `too_short`: its bouts need that much more than it has;
- *   - `past_midnight`: its bouts run into the next day, that long after midnight;
- *   - `pushed_past_midnight`: the bars before it pushed it there;
+ *   - `past_day_end`: `bouts` of its bouts would end after the hours of the day, and have no place;
+ *   - `pushed_past_day_end`: the bars before it would push it there, so it stayed where it was;
  *   - `day_not_in_event`: a bar on a day the Event does not have, where nothing was placed;
  *   - `pool_round_overlaps`: a Pools bar that starts before the round before it ends (S2 part 2).
  */
@@ -70,13 +70,15 @@ export interface BlockWarning {
   bar: BarName;
   code:
     | 'too_short'
-    | 'past_midnight'
-    | 'pushed_past_midnight'
+    | 'past_day_end'
+    | 'pushed_past_day_end'
     | 'day_not_in_event'
     | 'pool_round_overlaps';
-  /** `too_short`: where the bar would end with all its bouts, 23:59 at the latest. */
+  /** `too_short`: where the bar would end with all its bouts. The two of the day's end: that end. */
   suggestedEndTime: string;
   overflowMinutes: number;
+  /** `past_day_end`: how many bouts have no place. */
+  bouts?: number;
 }
 
 /**
@@ -190,6 +192,11 @@ export interface SuggestConfig {
   // ── Day ──
   dayStartTime: string;
   dayEndTime: string;
+  /**
+   * The days whose hours are not the Event's two above (ruling 1875), one row per day at most. A blank
+   * start or end is the Event's. Nothing is placed outside the hours of its day: `hoursOfDay` (@myclash/schedule-core) reads them.
+   */
+  dayHours: Array<{ dayIndex: number; start?: string; end?: string }>;
   middayBreakStart: string;
   /** How long the midday break lasts, from `middayBreakStart`, in minutes. */
   middayBreakMinutes: number;

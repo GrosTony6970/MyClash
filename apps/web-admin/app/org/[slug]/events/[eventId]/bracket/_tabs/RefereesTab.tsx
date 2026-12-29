@@ -18,7 +18,11 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useI18n } from '@myclash/next-i18n/client';
-import { UncheckedFightersNotice } from '@/components/UncheckedFightersNotice';
+import { ReadFailed } from '@/components/ReadFailed';
+import {
+  UncheckedFightersNotice,
+  UncheckedInstructorsNotice,
+} from '@/components/UncheckedFightersNotice';
 import { slotRoleName } from '@/lib/referee-role-name';
 import { fuzzyMatch, nameOrUnknown, roundGroupName } from '@myclash/ui';
 import { BoardCandidatePicker } from '../../referees/_components/BoardCandidatePicker';
@@ -49,6 +53,7 @@ export function RefereesTab({ eventId, tournamentId, isReadOnly }: Props) {
     skillNameById,
     skillColorById,
     liceNameById,
+    reload,
     manualAssign,
     unassign,
   } = useAssignmentBoard(eventId, {
@@ -113,6 +118,7 @@ export function RefereesTab({ eventId, tournamentId, isReadOnly }: Props) {
   if (loading && !board) {
     return <p className="text-sm text-muted">{t('organizer.bracketPage.refereesLoading')}</p>;
   }
+  if (!board && error) return <ReadFailed message={error} onRetry={() => void reload()} />;
   if (!board || bracketPools.length === 0) {
     return (
       <div className="rounded-lg border-2 border-dashed border-border p-8 text-center">
@@ -128,6 +134,7 @@ export function RefereesTab({ eventId, tournamentId, isReadOnly }: Props) {
           {error}
         </div>
       )}
+      <UncheckedInstructorsNotice names={board.uncheckedInstructors} />
 
       {bracketTournaments.length > 1 && (
         <nav
@@ -181,6 +188,7 @@ export function RefereesTab({ eventId, tournamentId, isReadOnly }: Props) {
           skillNameById={skillNameById}
           skillColorById={skillColorById}
           liceNameById={liceNameById}
+          timeZone={board.timeZone}
           onAssignClick={(pool, slot) => setPicker({ pool, slot })}
           onUnassign={(id) => void unassign(id)}
         />
@@ -209,6 +217,7 @@ function BracketMatchSection({
   skillNameById,
   skillColorById,
   liceNameById,
+  timeZone,
   onAssignClick,
   onUnassign,
 }: {
@@ -219,6 +228,7 @@ function BracketMatchSection({
   skillNameById: Map<string, string>;
   skillColorById: Map<string, string>;
   liceNameById: Map<string, string>;
+  timeZone: string;
   onAssignClick: (pool: AssignmentBoardPool, slot: AssignmentBoardRoleSlot) => void;
   onUnassign: (assignmentId: string) => void;
 }) {
@@ -234,6 +244,7 @@ function BracketMatchSection({
           skillNameById={skillNameById}
           skillColorById={skillColorById}
           liceName={pool.liceId ? (liceNameById.get(pool.liceId) ?? null) : null}
+          timeZone={timeZone}
           onAssignClick={(slot) => onAssignClick(pool, slot)}
           onUnassign={onUnassign}
         />
@@ -249,6 +260,7 @@ function BracketMatchCard({
   skillNameById,
   skillColorById,
   liceName,
+  timeZone,
   onAssignClick,
   onUnassign,
 }: {
@@ -259,6 +271,7 @@ function BracketMatchCard({
   skillColorById: Map<string, string>;
   /** The bout's piste, or null before it is placed on one. */
   liceName: string | null;
+  timeZone: string;
   onAssignClick: (slot: AssignmentBoardRoleSlot) => void;
   onUnassign: (assignmentId: string) => void;
 }) {
@@ -272,7 +285,7 @@ function BracketMatchCard({
   // Where and when: "Piste 2 · 09:00", or whichever half is known.
   const whereWhen = [
     liceName && t('organizer.poolsPage.refereesLiceLabel').replace('{lice}', liceName),
-    pool.scheduledStart && formatHHMM(pool.scheduledStart, locale),
+    pool.scheduledStart && formatHHMM(pool.scheduledStart, locale, timeZone),
   ]
     .filter(Boolean)
     .join(' · ');

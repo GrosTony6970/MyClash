@@ -1,11 +1,15 @@
-import { Body, Controller, Get, Patch, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Patch, Post, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import type { FastifyRequest } from 'fastify';
+import { getActorId } from '../../common/auth/actor';
 import { UpdateBudgetDto } from '../ai-providers/dto/update-budget.dto';
 import { ModelSyncDto } from './dto/model-sync.dto';
 import { PlatformRoleGuard } from './guards/platform-role.guard';
 import { PlatformRole } from './guards/platform-role.decorator';
 import { ModelSyncService } from './model-sync.service';
 import { PlatformAISettingsService } from './platform-ai-settings.service';
+import { SupabaseService } from '../supabase/supabase.service';
+import { auditPlatformAction } from './platform-audit';
 
 /**
  * Platform-wide AI *config* (global monthly ceiling) + model-sync. The keys
@@ -20,6 +24,7 @@ export class PlatformAISettingsController {
   constructor(
     private readonly settings: PlatformAISettingsService,
     private readonly modelSync: ModelSyncService,
+    private readonly supabase: SupabaseService,
   ) {}
 
   @Get()
@@ -30,8 +35,16 @@ export class PlatformAISettingsController {
 
   @Patch('budget')
   @ApiOperation({ summary: 'Set the platform monthly AI ceiling' })
-  setBudget(@Body() dto: UpdateBudgetDto) {
-    return this.settings.saveBudget(dto.monthlyBudgetEur);
+  async setBudget(@Body() dto: UpdateBudgetDto, @Req() req: FastifyRequest) {
+    const saved = await this.settings.saveBudget(dto.monthlyBudgetEur);
+    await auditPlatformAction(this.supabase, {
+      actorUserId: getActorId(req),
+      action: 'platform_ai_budget.update',
+      entityType: 'platform_ai_settings',
+      entityId: 'budget',
+      payload: { monthlyBudgetEur: dto.monthlyBudgetEur },
+    });
+    return saved;
   }
 
   @Post('model-sync')

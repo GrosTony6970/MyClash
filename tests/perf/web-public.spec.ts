@@ -108,7 +108,8 @@ test.describe('web app performance budgets', () => {
   });
 
   test('web-admin unauthenticated shell Web Vitals stay under budget', async ({ page }) => {
-    const { lcp, cls } = await measureVitals(page, WEB_ADMIN_URL, '/');
+    // The sign-in page by its own address: `/` asks the API who is reading first, and none runs here.
+    const { lcp, cls } = await measureVitals(page, WEB_ADMIN_URL, '/login');
 
     expect(lcp).toBeGreaterThan(0);
     expect(lcp).toBeLessThan(LCP_BUDGET_MS);

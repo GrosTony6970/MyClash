@@ -1,6 +1,8 @@
+import { BadRequestException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AiKeyStore, type AiKeyScopeConfig } from './ai-key-store';
 import { encryptAiKey } from './ai-key-crypto';
+import { CreateAiKeyDto, UpdateAiKeyDto } from './dto/ai-key.dto';
 import { OwnWordsError } from '../../common/log-reason';
 import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { mockSupabase } from '../../common/testing/supabase-chain';
@@ -165,7 +167,8 @@ describe('AiKeyStore', () => {
   it('update encrypts a replacement key and refreshes last-4', async () => {
     setQueue({
       organization_ai_keys: [
-        { error: null },
+        { data: { provider: 'anthropic' }, error: null }, // the stored provider
+        { data: [{ id: 'k1' }], error: null }, // update
         { data: [{ id: 'k1', provider: 'anthropic', is_active: true }], error: null },
       ],
       ai_usage_log: [{ data: [], error: null }],
@@ -176,6 +179,57 @@ describe('AiKeyStore', () => {
     expect(patch['api_key_enc']).not.toContain('sk-rotated-key-5678');
     expect(patch['key_last4']).toBe('5678');
   });
+
+  it('a new provider with no new key is refused, and nothing is written', async () => {
+    setQueue({ organization_ai_keys: [{ data: { provider: 'openai' }, error: null }] });
+    const refused = await store()
+      .update('org-1', 'k1', { provider: 'anthropic', model: 'claude-sonnet-5' })
+      .catch((e: unknown) => e);
+    expect(refused).toBeInstanceOf(BadRequestException);
+    expect((refused as BadRequestException).getResponse()).toMatchObject({
+      code: 'ai_key_new_provider_needs_key',
+    });
+    expect(ops).toEqual([]);
+  });
+
+  it('a save that keeps the key compares the provider and never writes it', async () => {
+    // Another admin can move the row to a new provider and key between the read and this write.
+    setQueue({
+      organization_ai_keys: [
+        { data: { provider: 'openai' }, error: null }, // the stored provider
+        { data: [{ id: 'k1' }], error: null }, // update
+        { data: [{ id: 'k1', provider: 'openai', is_active: true }], error: null }, // list
+      ],
+      ai_usage_log: [{ data: [], error: null }],
+    });
+    await store().update('org-1', 'k1', { label: 'Renamed', provider: 'openai' });
+    const patch = ops.find((o) => o.op === 'update')?.arg as Record<string, unknown>;
+    expect(patch['label']).toBe('Renamed');
+    expect(patch).not.toHaveProperty('provider');
+  });
+
+  it('a new provider with its own key is written with it, in one write', async () => {
+    setQueue({
+      organization_ai_keys: [
+        { data: { provider: 'openai' }, error: null }, // the stored provider
+        { data: [{ id: 'k1' }], error: null }, // update
+        { data: [{ id: 'k1', provider: 'anthropic', is_active: true }], error: null },
+      ],
+      ai_usage_log: [{ data: [], error: null }],
+    });
+    await store().update('org-1', 'k1', { provider: 'anthropic', apiKey: 'sk-ant-new-key-9999' });
+    const patch = ops.find((o) => o.op === 'update')?.arg as Record<string, unknown>;
+    expect(patch).toMatchObject({ provider: 'anthropic', key_last4: '9999' });
+  });
+
+  it.each([CreateAiKeyDto, UpdateAiKeyDto])(
+    'a key pasted with spaces is taken without them',
+    (dto) => {
+      const sent = { label: 'Prod', provider: 'openai', apiKey: '  sk-abcdefghij\n' };
+      expect(dto.schema.parse(sent)).toMatchObject({ apiKey: 'sk-abcdefghij' });
+      expect(dto.schema.safeParse({ ...sent, apiKey: '            ' }).success).toBe(false);
+    },
+  );
 
   it('keyMonthlySpend sums the month rows in JS', async () => {
     // Rows, not a server-side aggregate: PostgREST rejects `cost_eur.sum()`

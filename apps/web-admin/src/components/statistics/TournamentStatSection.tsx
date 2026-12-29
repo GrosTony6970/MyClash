@@ -1,5 +1,6 @@
 'use client';
 
+import { fetchRenewingLogin } from '@myclash/api-client';
 import { useState } from 'react';
 import { blowCount, blowValueColumns, standingsColumnLabel, type AfterblowRule } from '@myclash/ui';
 import type { FighterStats, TournamentDetail, TournamentSummary } from './types';
@@ -19,29 +20,27 @@ function fmtRatio(n: number | null): string {
 }
 
 // ── Exchange distribution bar (clean / afterblow / double) ──────────────────
-function DistributionBar({
-  fighters,
-  exchangeCount,
-  doublesCount,
+/** Counted on the Tournament, not summed over its Fighters: a team's bout has no Fighter row. */
+export function DistributionBar({
+  summary,
   t,
 }: {
-  fighters: FighterStats[];
-  exchangeCount: number;
-  doublesCount: number;
+  summary: Pick<
+    TournamentSummary,
+    'exchangeCount' | 'cleanCount' | 'afterblowCount' | 'doublesCount'
+  >;
   t: Translate;
 }) {
-  // Each clean/afterblow blow is counted by both fighters → halve. Summed over
-  // EVERY point value: adding two named buckets undercounted any tournament
-  // that used a deeper target.
-  const sumBlows = (kind: 'hitsGiven' | 'afterblowGiven') =>
-    fighters.reduce((sum, f) => sum + f.byValue.reduce((s, v) => s + v[kind], 0), 0) / 2;
-  const clean = sumBlows('hitsGiven');
-  const afterblow = sumBlows('afterblowGiven');
+  const { exchangeCount, cleanCount, afterblowCount, doublesCount } = summary;
   const total = exchangeCount > 0 ? exchangeCount : 1;
   const pct = (n: number) => `${Math.round((n / total) * 100)}%`;
   const seg = [
-    { n: clean, cls: 'bg-success', label: t('organizer.eventStats.distribution.clean') },
-    { n: afterblow, cls: 'bg-warning', label: t('organizer.eventStats.distribution.afterblow') },
+    { n: cleanCount, cls: 'bg-success', label: t('organizer.eventStats.distribution.clean') },
+    {
+      n: afterblowCount,
+      cls: 'bg-warning',
+      label: t('organizer.eventStats.distribution.afterblow'),
+    },
     { n: doublesCount, cls: 'bg-danger', label: t('organizer.eventStats.distribution.double') },
   ];
   return (
@@ -292,8 +291,9 @@ export function TournamentStatSection({
       setLoading(true);
       setError(null);
       try {
-        const res = await fetch(
-          `${apiUrl}/api/v1/events/${eventId}/statistics/tournaments/${summary.id}`,
+        const res = await fetchRenewingLogin(
+          apiUrl,
+          `/api/v1/events/${eventId}/statistics/tournaments/${summary.id}`,
           { credentials: 'include' },
         );
         if (!res.ok) throw new Error(t('organizer.eventStats.tournament.detailError'));
@@ -344,13 +344,13 @@ export function TournamentStatSection({
                 {t('organizer.eventStats.tournament.podium')}
               </h4>
               <ol className="flex flex-wrap gap-3">
-                {summary.podium.map((p, i) => (
+                {summary.podium.map((p) => (
                   <li
-                    key={p.place}
+                    key={`${p.place}-${p.fighterName}-${p.club ?? ''}`}
                     className="flex items-center gap-2 rounded-md border border-border bg-background px-3 py-2"
                   >
                     <span className="text-lg" aria-hidden="true">
-                      {MEDALS[i] ?? `${p.place}.`}
+                      {MEDALS[p.place - 1] ?? `${p.place}.`}
                     </span>
                     <span>
                       <span className="block text-sm font-medium text-foreground">
@@ -417,14 +417,7 @@ export function TournamentStatSection({
               </p>
             ) : (
               <div className="space-y-6">
-                {detail.fighters.length > 0 ? (
-                  <DistributionBar
-                    fighters={detail.fighters}
-                    exchangeCount={summary.exchangeCount}
-                    doublesCount={summary.doublesCount}
-                    t={t}
-                  />
-                ) : null}
+                {summary.exchangeCount > 0 ? <DistributionBar summary={summary} t={t} /> : null}
                 <StandingsTable detail={detail} t={t} />
                 {detail.fighters.length > 0 ? (
                   <DetailTable fighters={detail.fighters} afterblow={detail.afterblow} t={t} />

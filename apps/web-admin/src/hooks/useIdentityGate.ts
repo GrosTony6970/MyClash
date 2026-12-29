@@ -47,10 +47,9 @@ export function useIdentityGate<T>(apiUrl: string): IdentityGate<T> {
   // Bumping this re-runs the effect from a clean attempt count. A boolean would
   // only work once.
   const [attemptId, setAttemptId] = useState(0);
-  const retry = useCallback(() => {
-    setState({ status: 'checking' });
-    setAttemptId((n) => n + 1);
-  }, []);
+  // The state stays until the new answer: back to 'checking', the League workspace took the open page
+  // off the screen, with what was typed in it.
+  const retry = useCallback(() => setAttemptId((n) => n + 1), []);
 
   useEffect(() => {
     const controller = new AbortController();

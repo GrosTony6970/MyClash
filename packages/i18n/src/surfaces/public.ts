@@ -12,7 +12,6 @@ import { navigation as enNavigation } from '../messages/en/navigation.js';
 import { metadata as enMetadata } from '../messages/en/metadata.js';
 import { offline as enOffline } from '../messages/en/offline.js';
 import { scoring as enScoring } from '../messages/en/scoring.js';
-import { test as enTest } from '../messages/en/test.js';
 import { statusHelp as enStatusHelp } from '../messages/en/statusHelp.js';
 import { actions as enActions } from '../messages/en/actions.js';
 import { auth as enAuth } from '../messages/en/auth.js';
@@ -25,7 +24,6 @@ import { navigation as frNavigation } from '../messages/fr/navigation.js';
 import { metadata as frMetadata } from '../messages/fr/metadata.js';
 import { offline as frOffline } from '../messages/fr/offline.js';
 import { scoring as frScoring } from '../messages/fr/scoring.js';
-import { test as frTest } from '../messages/fr/test.js';
 import { statusHelp as frStatusHelp } from '../messages/fr/statusHelp.js';
 import { actions as frActions } from '../messages/fr/actions.js';
 import { auth as frAuth } from '../messages/fr/auth.js';
@@ -42,7 +40,6 @@ export const messages: {
     readonly metadata: typeof enMetadata;
     readonly offline: typeof enOffline;
     readonly scoring: typeof enScoring;
-    readonly test: typeof enTest;
     readonly statusHelp: typeof enStatusHelp;
     readonly actions: typeof enActions;
     readonly auth: typeof enAuth;
@@ -57,7 +54,6 @@ export const messages: {
     readonly metadata: typeof frMetadata;
     readonly offline: typeof frOffline;
     readonly scoring: typeof frScoring;
-    readonly test: typeof frTest;
     readonly statusHelp: typeof frStatusHelp;
     readonly actions: typeof frActions;
     readonly auth: typeof frAuth;
@@ -73,7 +69,6 @@ export const messages: {
     metadata: enMetadata,
     offline: enOffline,
     scoring: enScoring,
-    test: enTest,
     statusHelp: enStatusHelp,
     actions: enActions,
     auth: enAuth,
@@ -88,7 +83,6 @@ export const messages: {
     metadata: frMetadata,
     offline: frOffline,
     scoring: frScoring,
-    test: frTest,
     statusHelp: frStatusHelp,
     actions: frActions,
     auth: frAuth,

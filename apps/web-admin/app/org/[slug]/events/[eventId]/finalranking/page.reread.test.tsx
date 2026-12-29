@@ -129,6 +129,7 @@ function serve() {
         ],
       };
     }
+    if (path.endsWith('/level-runs')) return { ok: true, data: { runs: [] } };
     const [, tournamentId = '', read] = TOURNAMENT_READ.exec(path) ?? [];
     const answer = answers[tournamentId];
     if (answer === undefined) throw new Error(`unexpected request ${path}`);

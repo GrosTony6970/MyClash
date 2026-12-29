@@ -2,12 +2,7 @@
 
 import Link from 'next/link';
 
-/**
- * CreateRulesetCta — the polished red "+" CTA used at the top of every
- * ruleset catalogue. Single class string lifted from the League tab's
- * pre-unification version (the only one with focus-visible ring +
- * shadow + transition). Scoring + Penalty migrate to it.
- */
+/** The "+" button at the top of the three ruleset lists of the platform console. */
 export function CreateRulesetCta({ href, label }: { href: string; label: string }) {
   return (
     <Link

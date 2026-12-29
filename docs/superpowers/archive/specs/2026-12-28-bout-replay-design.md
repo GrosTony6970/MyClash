@@ -255,9 +255,10 @@ What the build and its reviews changed, and why. The text above is as it was bef
 - **A bout from 1–5 to 7–6** takes nearly nine seconds, not eight: the start has a beat too.
 - **"Was it fought?"** moved to `@myclash/types/was-fought`, since the page asks it as the server does.
 - **Every page of the public app** is 269 bytes gzip heavier (400,102 to 400,371), nearly all of it the shared line. The corrections after the
-  whole review took 20 bytes more (400,391), so the limit went from 391 to 392 KiB, as the operator had allowed.
+  whole review took 20 bytes more (400,391), so the limit went from 391 to 392 KiB, as the operator had allowed. At the merge, main had it at 450 KiB (ruling 1887).
 
-- **Under the line** the sentence says "Lead changes: 1", for "1 lead changes". The pad's end screen and the TV say the same words.
+- **Under the line** the sentence said "Lead changes: 1", for "1 lead changes". Main had corrected the same fault with a word for one and a word for none
+  ("1 lead change", "no lead change"): the merge keeps those.
 - **The hit that the replay stands on** has an outline in the list. Its fill alone was hard to see.
 
 **Known and left.**

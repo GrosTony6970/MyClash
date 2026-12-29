@@ -41,6 +41,7 @@
  */
 
 export type { SecondChanceTarget } from '../ranking';
+import { BracketDoesNotFit } from './bracket-does-not-fit';
 import type { SecondChanceTarget } from '../ranking';
 
 export interface DoubleElimOptions {
@@ -130,14 +131,18 @@ function resolveBracketSize(fighterCount: number, options: DoubleElimOptions): n
     throw new Error(`bracketSize must be a power of 2 (got ${bracketSize})`);
   }
   if (bracketSize > fighterCount) {
-    throw new Error(
+    throw new BracketDoesNotFit(
+      'bracket_double_not_full',
+      { bracketSize, fighterCount },
       `bracketSize (${bracketSize}) must be <= fighterCount (${fighterCount}) — ` +
         'double elimination requires a full bracket, because byes in the winners ' +
         'bracket leave the losers bracket unfillable',
     );
   }
   if (fighterCount > bracketSize * 2) {
-    throw new Error(
+    throw new BracketDoesNotFit(
+      'bracket_below_entrants',
+      { bracketSize, fighterCount },
       `fighterCount (${fighterCount}) must be <= 2 x bracketSize (${bracketSize}) — ` +
         'the play-in round cannot absorb more than one extra fighter per seat',
     );
@@ -199,7 +204,9 @@ function resolveLbRounds(
 
   const lbRounds = full - (bronzeMatch ? 1 : 2);
   if (lbRounds < 1) {
-    throw new Error(
+    throw new BracketDoesNotFit(
+      'bracket_second_chance_small',
+      { least: bronzeMatch ? 4 : 8, field: repechageEntrySize },
       `secondChanceTarget "bronze"${bronzeMatch ? '' : ' without a bronze match'} needs a ` +
         `second-chance field of at least ${bronzeMatch ? 4 : 8} (got ${repechageEntrySize}) — ` +
         'below that the repechage has no rounds left to play',
@@ -221,7 +228,11 @@ export function resolveDoubleElimShape(
 
   const bracketSize = resolveBracketSize(fighterCount, options);
   if (bracketSize > MAX_DOUBLE_ELIM_BRACKET_SIZE) {
-    throw new Error(`bracketSize must be <= ${MAX_DOUBLE_ELIM_BRACKET_SIZE} (got ${bracketSize})`);
+    throw new BracketDoesNotFit(
+      'bracket_too_big',
+      { bracketSize, largestSize: MAX_DOUBLE_ELIM_BRACKET_SIZE },
+      `bracketSize must be <= ${MAX_DOUBLE_ELIM_BRACKET_SIZE} (got ${bracketSize})`,
+    );
   }
 
   const secondChanceTarget = options.secondChanceTarget ?? 'gold';

@@ -88,7 +88,10 @@ if [[ "$BACKUP_FILE" == "none" || ! -f "$BACKUP_FILE" ]]; then
 fi
 
 echo
-confirm "Proceed with rollback? This is destructive." || { warn "Aborted."; exit 0; }
+# Not 0: `pnpm rollback:prod` reads 0 as "rolled back", then checked the unchanged site and said
+# "Previous version restored and verified." And 75, a code no command below returns: psql ends with
+# 3 when the restore fails halfway (`ROLLBACK_ABORTED` in scripts/rollback.ts).
+confirm "Proceed with rollback? This is destructive." || { warn "Aborted. Nothing was changed."; exit 75; }
 
 # ── Load env ─────────────────────────────────────────────────────
 set -a

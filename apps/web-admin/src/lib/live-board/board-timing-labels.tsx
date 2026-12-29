@@ -2,6 +2,7 @@
 import { formatMinuteSpan } from '@myclash/time';
 import type { AppLocale } from '@myclash/time';
 import { formatMatchClock } from '@myclash/ui';
+import { isLate } from './live-board-state';
 import { dueForSec, elapsedSec, runningOverSec, startedLateSec } from './live-board-timing';
 import type { BoardRow } from './types';
 
@@ -12,6 +13,9 @@ import type { BoardRow } from './types';
  * wall can each place it themselves — they agree on WHAT is late, not on how
  * to lay it out.
  */
+/** A delay is said from its first whole minute; the warning colour waits for `isLate`. */
+const SAID_FROM_SEC = 60;
+
 export interface TimingReadout {
   /** Elapsed on a running bout, or how overdue a scheduled one is. */
   clock: string | null;
@@ -29,6 +33,7 @@ export function timingReadout(
 ): TimingReadout {
   if (!row.currentMatch) return { clock: null, behind: null, warn: false };
   const span = (sec: number) => formatMinuteSpan(sec * 1000, locale);
+  const warn = isLate(row, nowMs);
 
   const elapsed = elapsedSec(row, nowMs);
   if (elapsed !== null) {
@@ -40,18 +45,18 @@ export function timingReadout(
     return {
       clock: formatMatchClock(elapsed * 1000),
       behind:
-        over !== null && over > 0
+        over !== null && over >= SAID_FROM_SEC
           ? t('organizer.live.timing.over', { span: span(over) })
-          : late !== null && late > 0
+          : late !== null && late >= SAID_FROM_SEC
             ? t('organizer.live.timing.startedLate', { span: span(late) })
             : null,
-      warn: over !== null && over > 0,
+      warn,
     };
   }
 
   const due = dueForSec(row, nowMs);
-  if (due !== null && due > 0) {
-    return { clock: null, behind: t('organizer.live.timing.due', { span: span(due) }), warn: true };
+  if (due !== null && due >= SAID_FROM_SEC) {
+    return { clock: null, behind: t('organizer.live.timing.due', { span: span(due) }), warn };
   }
   return { clock: null, behind: null, warn: false };
 }

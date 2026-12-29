@@ -6,13 +6,14 @@ import { useI18n } from '@myclash/next-i18n/client';
 import { useScoringTheme } from '../../../src/theme/ThemeProvider';
 import { getApiUrl } from '../../../src/lib/api-url';
 import { rememberPiste } from '../../../src/lib/last-piste';
-import { idFromPath } from '../../../src/lib/nav';
+import { idFromPath, padPath } from '../../../src/lib/nav';
 import { useKeepPiste } from '../../../src/hooks/useKeepPiste';
 import { useLiceMatches } from '../../../src/hooks/useLiceMatches';
 import { usePisteQueue } from '../../../src/hooks/usePisteQueue';
 import { partitionLiceMatches } from '../../../src/components/partition-lice-matches';
 import type { LiceMatch } from '../../../src/components/lice-match-types';
 import { QuarantineInbox } from '../../../src/components/QuarantineInbox';
+import { ReadFailed } from '../../../src/components/ReadFailed';
 import { SyncBar } from '../../../src/components/SyncBar';
 import { OtherTabletBanner } from '../../../src/components/OtherTabletBanner';
 import { useOpenPiste } from '../../../src/offline/open-piste';
@@ -117,10 +118,8 @@ export default function LiceMatchListPage() {
   useOpenPiste(liceId);
 
   const apiUrl = getApiUrl();
-  const { data, readFromTabletAt, loading, sessionExpired, unreachable, refresh } = useLiceMatches(
-    apiUrl,
-    liceId,
-  );
+  const { data, readFromTabletAt, loading, sessionExpired, failed, unreachable, refresh } =
+    useLiceMatches(apiUrl, liceId);
   // The piste this tablet works on, however it got here: a card of the list,
   // the Back of a bout, a link (`last-piste.ts`). Only once the SERVER gave its
   // list to the person who is signed in: the Back of the browser after a
@@ -136,7 +135,7 @@ export default function LiceMatchListPage() {
   const [inboxOpen, setInboxOpen] = useState(false);
 
   useEffect(() => {
-    if (sessionExpired) router.replace('/login');
+    if (sessionExpired) router.replace(padPath('/login'));
   }, [sessionExpired, router]);
 
   // Defensive: a 200 carrying an unexpected body must render an empty piste,
@@ -198,6 +197,8 @@ export default function LiceMatchListPage() {
           >
             {t('scoring.lice.listUnreachable')}
           </p>
+        ) : !data && failed ? (
+          <ReadFailed message={t('scoring.lice.listFailed')} onRetry={() => void refresh()} />
         ) : (
           <>
             {/* The list came off the tablet: said with the DAY of the read, as a

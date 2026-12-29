@@ -87,6 +87,8 @@ export function buildService(
     /** The viewer may see the person's Workshops (`PrivacyService.canSeeWorkshops`). */
     showWorkshops?: boolean;
     instructorLines?: unknown[];
+    /** `bracket_slots` rows: the round of each bracket bout. */
+    slots?: unknown[];
   } = {},
 ) {
   const chains = new Map<string, Chain[]>();
@@ -107,7 +109,7 @@ export function buildService(
                     ? q({ data: opts.registrations ?? [], error: null })
                     : table === 'matches'
                       ? q({ data: opts.matches ?? [], error: null })
-                      : q({ data: [], error: null });
+                      : q({ data: (table === 'bracket_slots' && opts.slots) || [], error: null });
         chains.set(table, [...(chains.get(table) ?? []), chain]);
         return chain;
       }),

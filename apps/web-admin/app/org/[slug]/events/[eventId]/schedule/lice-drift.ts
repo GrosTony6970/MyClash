@@ -9,6 +9,8 @@
  *
  * Pure: no React, no I/O. A heuristic: `durationMinutes` is the planned slot.
  */
+import { isLiveStatus } from '@myclash/types';
+
 export interface DriftMatch {
   liceId: string | null;
   scheduledAt: string | null;
@@ -31,13 +33,18 @@ export interface LiceDrift {
 }
 
 const MINUTE_MS = 60_000;
+/**
+ * Past this, bouts are not late or ahead: they were fought on another day than the planned one. A
+ * rehearsal weeks before the Event read "▼ 212904m ahead" on every Lice (UX U47).
+ */
+const OTHER_DAY_MS = 12 * 60 * MINUTE_MS;
 const startOf = (m: DriftMatch) => Date.parse(m.scheduledAt!);
 const lengthOf = (m: DriftMatch) => m.durationMinutes * MINUTE_MS;
 
 /** The bout the delay is measured on, its delay, and when its Lice is free again. */
 function measure(list: DriftMatch[]) {
   const running = list
-    .filter((m) => m.status === 'running' && m.startedAt)
+    .filter((m) => isLiveStatus(m.status) && m.startedAt)
     .sort((a, b) => startOf(b) - startOf(a))[0];
   if (running) {
     const startedMs = Date.parse(running.startedAt!);
@@ -92,6 +99,7 @@ export function computeLiceDrift(matches: DriftMatch[], nowMs: number): Map<stri
     const measured = measure(list);
     if (!measured) continue;
     const { basis, delayMs, freeMs } = measured;
+    if (Math.abs(delayMs) > OTHER_DAY_MS) continue;
     const say = (ms: number, pushMs: number, reachesDay: boolean) =>
       out.set(liceId, {
         driftMin: Math.round(ms / MINUTE_MS),

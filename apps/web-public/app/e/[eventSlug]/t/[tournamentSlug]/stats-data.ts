@@ -54,6 +54,8 @@ export interface Overview {
   participantCount: number;
   matchCount: number;
   exchangeCount: number;
+  cleanCount: number;
+  afterblowCount: number;
   doublesCount: number;
   doublesPercent: number;
   clubCount: number;

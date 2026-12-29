@@ -87,7 +87,7 @@ export function snakeSeed(fighters: Fighter[], poolCount: number): PoolAssignmen
 
 /**
  * Compute pool sizes for N fighters into K pools.
- * Balanced within ±1 (hard constraint from ARCHITECTURE.md §11quater.1).
+ * Balanced within ±1 (hard constraint from ARCHITECTURE.md §11quater.1), the last Pools the short ones.
  */
 export function computePoolSizes(fighterCount: number, poolCount: number): number[] {
   const base = Math.floor(fighterCount / poolCount);

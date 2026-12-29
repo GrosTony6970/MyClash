@@ -33,14 +33,6 @@ export interface CompensationPlan {
   tiers: CompensationTier[];
 }
 
-export interface CompensationEventSettings {
-  eventId: string;
-  planId: string;
-  planName: string;
-  maxCompensationAmount: number | null;
-  minCompensationAmount: number | null;
-}
-
 export interface CompensationBreakdownLine {
   phase: CompensationPhase;
   role: RefereeRole;

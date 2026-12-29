@@ -20,7 +20,7 @@ test('scoring screen - axe clean and keyboard operable', async ({ page }) => {
   await expectNoCriticalAxeViolations(page);
 
   // The back control is a <Link>, so its role is `link` — not `button`.
-  const licesLink = page.getByRole('link', { name: /lices/i });
+  const licesLink = page.getByRole('link', { name: /pistes/i });
   await focusUntil(page, licesLink);
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/lices$/);

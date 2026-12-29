@@ -11,11 +11,13 @@ import { apiRequest, failureMessage } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { kindRefusal } from '@/lib/named-refusal';
 import { BackLink } from '@/components/BackLink';
+import { ReadFailed } from '@/components/ReadFailed';
 import {
   ACCOUNT_SEARCH_MIN_LENGTH,
   useAccountSearch,
   type AccountSearchResult,
 } from '@/hooks/useAccountSearch';
+import { MAX_LOGO_BYTES } from '@/lib/validate-logo-file';
 
 const apiUrl = getPublicApiUrl();
 
@@ -42,7 +44,6 @@ interface TournamentOption {
 }
 
 const ALLOWED_LOGO_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
-const MAX_LOGO_BYTES = 10 * 1024 * 1024;
 
 export default function NewLeaguePage() {
   const { t } = useI18n();
@@ -81,6 +82,8 @@ export default function NewLeaguePage() {
   const [tournamentsByEvent, setTournamentsByEvent] = useState<Record<string, TournamentOption[]>>(
     {},
   );
+  /** Why the Tournaments of an Event could not be read; null once they are. */
+  const [eventsUnread, setEventsUnread] = useState<Record<string, string | null>>({});
   const [selectedTournaments, setSelectedTournaments] = useState<
     Array<{
       tournamentId: string;
@@ -167,7 +170,12 @@ export default function NewLeaguePage() {
     setLogoPreviewUrl(URL.createObjectURL(file));
   }
 
-  const { accounts: accountMatches, loading: accountsLoading } = useAccountSearch(userSearch);
+  const {
+    accounts: accountMatches,
+    loading: accountsLoading,
+    failed: accountsFailed,
+    retry: retryAccounts,
+  } = useAccountSearch(userSearch);
 
   const filteredUsers = useMemo(() => {
     const taken = new Set(selectedAccounts.map((a) => a.id));
@@ -184,8 +192,9 @@ export default function NewLeaguePage() {
   async function loadEventTournaments(eventId: string) {
     if (tournamentsByEvent[eventId]) return;
     const r = await apiRequest<TournamentOption[]>(apiUrl, `/api/v1/events/${eventId}/tournaments`);
-    if (!r.ok) return;
-    setTournamentsByEvent((prev) => ({ ...prev, [eventId]: r.data }));
+    const unread = r.ok ? null : failureMessage(r, t, t('organizer.leagues.manage.listLoadError'));
+    setEventsUnread((prev) => ({ ...prev, [eventId]: unread }));
+    if (r.ok) setTournamentsByEvent((prev) => ({ ...prev, [eventId]: r.data }));
   }
 
   function pickTournament(t: TournamentOption, eventName: string) {
@@ -526,6 +535,13 @@ export default function NewLeaguePage() {
           <p className="mt-2 text-xs text-muted">{t('admin.adminLeagues.userSearchHint')}</p>
         ) : accountsLoading ? (
           <p className="mt-2 text-xs text-muted">{t('admin.adminLeagues.userSearchLoading')}</p>
+        ) : accountsFailed ? (
+          <div className="mt-2">
+            <ReadFailed
+              message={t('admin.organizations.detail.accountSearchFailed')}
+              onRetry={retryAccounts}
+            />
+          </div>
         ) : (
           filteredUsers.length === 0 && (
             <p className="mt-2 text-xs text-muted">{t('admin.adminLeagues.userSearchEmpty')}</p>
@@ -635,9 +651,18 @@ export default function NewLeaguePage() {
                 {expandedEventId === ev.id && (
                   <div className="border-t border-border bg-background px-3 py-2">
                     {(tournamentsByEvent[ev.id] ?? []).length === 0 ? (
-                      <p className="text-xs text-muted italic">
-                        {t('admin.adminLeagues.noTournaments')}
-                      </p>
+                      eventsUnread[ev.id] ? (
+                        <ReadFailed
+                          message={eventsUnread[ev.id]!}
+                          onRetry={() => void loadEventTournaments(ev.id)}
+                        />
+                      ) : (
+                        <p className="text-xs text-muted italic">
+                          {tournamentsByEvent[ev.id]
+                            ? t('admin.adminLeagues.noTournaments')
+                            : t('common.loading')}
+                        </p>
+                      )
                     ) : (
                       <ul className="space-y-1">
                         {(tournamentsByEvent[ev.id] ?? []).map((tour) => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { TIME_PATTERN, sheetValid } from './sheet-inputs';
+import { TIME_PATTERN, sheetValid } from './sheet-box';
 
 /** A sheet of two boxes, a time and a length, built as the planner builds them. */
 function sheet(time: string, length: string) {

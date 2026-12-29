@@ -9,19 +9,20 @@ import { BackLink } from './BackLink';
 
 export interface RouteErrorProps {
   error: Error & { digest?: string };
-  reset: () => void;
+  /** Asks the server for the page again, then draws it. `reset` alone drew the same failed answer. */
+  retry: () => void;
 }
 
 /**
  * The card a page of the public site shows when it failed: the ONE body of the
- * three segment error pages (the Event's pages, a bout's page, the personal
- * space). Without a segment error page an uncaught server error is the default
+ * four error pages (the Event's pages, a bout's page, the personal space, and
+ * every other page). Without a segment error page an uncaught server error is the default
  * Next crash screen; with one, the failure stays inside the page's shell.
  *
  * It offers the retry AND a way home: when the second try fails too, "Try
  * again" alone was a dead end (quick win F14).
  */
-export function RouteErrorCard({ error, reset }: RouteErrorProps) {
+export function RouteErrorCard({ error, retry }: RouteErrorProps) {
   const { t } = useI18n();
   const { eventSlug } = useParams<{ eventSlug?: string }>();
   const path = usePathname();
@@ -39,7 +40,7 @@ export function RouteErrorCard({ error, reset }: RouteErrorProps) {
         <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
           <button
             type="button"
-            onClick={reset}
+            onClick={retry}
             className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-foreground hover:bg-accent-hover"
           >
             {t('offline.tryAgain')}

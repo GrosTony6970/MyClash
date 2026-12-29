@@ -17,6 +17,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mockSupabase, selectsFor, type TableSeed } from '../../common/testing/supabase-chain';
 import { GuestJwtService } from '../auth/guest-jwt.service';
 import { ParticipantIdentityService } from '../auth/participant-identity.service';
+import { failCall } from '../../common/testing/failing-call';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { OrganizationsService } from '../organizations/organizations.service';
 import { WorkshopsController } from './workshops.controller';
 import { WorkshopsService } from './workshops.service';
@@ -181,8 +183,21 @@ describe('the public Workshop read tells the caller whether she teaches it (ruli
     // The hint is lost, not the page: the booking door still refuses a teacher's tap.
     await expect(teaches(guest('paul-row'))).resolves.toBe(false);
     expect(warn.mock.calls.map(([line]) => String(line))).toEqual([
-      "Workshop w-1: the caller's roster row could not be read, the register button stays live: Roster row paul-row unreadable: connection reset",
+      "Workshop w-1: the caller's profile could not be read, the register button stays live: Roster row paul-row unreadable: connection reset",
     ]);
+  });
+
+  it('keeps it up when the profile of the account cannot be read', async () => {
+    quietFailedCalls();
+    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const { teaches, from } = build();
+    const asked = failCall(from, { table: 'global_persons', verb: 'select' });
+
+    await expect(teaches(account('u-paul'))).resolves.toBe(false);
+    expect(asked()).toBe(true);
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining("Workshop w-1: the caller's profile could not be read"),
+    );
   });
 
   it('leaves no trace when nothing failed', async () => {

@@ -8,6 +8,7 @@ import type {
   StandingsColumn,
 } from '@myclash/rulesets';
 import { applyRanking, type StandingsRow } from '@myclash/rules/results';
+import { roundScore } from '@myclash/types/score-decimals';
 import { boutPoints } from '@myclash/types/series-board';
 import { sideKey } from '@myclash/types/side-key';
 import { sideLabel } from '../matches/side-label';
@@ -175,20 +176,20 @@ export function computeStandingsRows(input: ComputeRowsInput): StandingsRow[] {
 
   // Extended columns derived from exchanges + forfeits. Only assign keys the
   // active ruleset actually declares (Generic_PointsCap declares none of these
-  // and stays untouched). Score is rounded to 2 decimals for display; ranking
-  // uses the same rounded value with the ruleset's own tiebreaks after it.
+  // and stays untouched). The ranking reads the score at the decimals the tables
+  // print (ruling 1880), with the ruleset's own tiebreaks after it.
   for (const [regId, stats] of statsByReg) {
     const agg = aggByReg.get(regId) ?? { wins: 0, targetPoints: 0, timesHit: 0, doubles: 0 };
     if ('hitsGiven' in stats) stats['hitsGiven'] = agg.targetPoints;
     if ('hitsReceived' in stats) stats['hitsReceived'] = agg.timesHit;
     if ('doubles' in stats) stats['doubles'] = agg.doubles;
-    if ('score' in stats) stats['score'] = Math.round((scoreByReg.get(regId) ?? 0) * 100) / 100;
+    if ('score' in stats) stats['score'] = roundScore(scoreByReg.get(regId) ?? 0);
     if ('F' in stats) stats['F'] = forfeitCountByReg.get(regId) ?? 0;
     // forceScore with no declared column: carry the value so a caller that adds
     // its own `score` column can render it. Harmless for the pool path, which
     // never sets forceScore.
     if (forceScore && !('score' in stats)) {
-      stats['score'] = Math.round((scoreByReg.get(regId) ?? 0) * 100) / 100;
+      stats['score'] = roundScore(scoreByReg.get(regId) ?? 0);
     }
   }
 

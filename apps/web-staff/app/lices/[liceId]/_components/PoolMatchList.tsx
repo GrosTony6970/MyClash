@@ -8,6 +8,7 @@ import { boardOf } from '@myclash/types/screen-board';
 import { useI18n } from '@myclash/next-i18n/client';
 import { useScoringTheme } from '../../../../src/theme/ThemeProvider';
 import type { PoolMatchRow } from '../../../../src/components/tournament-context-types';
+import { padPath } from '../../../../src/lib/nav';
 import { poolRowWinner } from '../../../../src/lib/pool-row-winner';
 import { MatchStatusPill } from './MatchStatusPill';
 
@@ -164,7 +165,7 @@ function MatchRow({
   const router = useRouter();
   const winner = poolRowWinner(match);
   const played = match.status === 'completed';
-  const open = mine ? () => router.push(`/matches/${match.id}`) : undefined;
+  const open = mine ? () => router.push(padPath(`/matches/${match.id}`)) : undefined;
 
   return (
     <tr

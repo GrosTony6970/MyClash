@@ -35,6 +35,13 @@ export const ORG_READ = `/api/v1/organizations/slug/${SLUG}`;
 /** The club's own Event list: where a page takes its Event's status from (ruling 380). */
 export const EVENTS_READ = `/api/v1/organizations/${ORG_ID}/events`;
 const EVENT_READ = `/api/v1/events/${EVENT_ID}`;
+/** The planner's sheet: two calendars read the hours of the days from it. */
+export const SHEET_READ = `${EVENT_READ}/programme/planner/sheet`;
+/** An Event open from 08:00 to 20:00, as an organiser's page reads its sheet. */
+export const sheetOf = (hours: object = {}) => ({
+  sheet: { dayStartTime: '08:00', dayEndTime: '20:00', dayHours: [], tournaments: [], ...hours },
+  tournaments: [],
+});
 
 /** What the server answers a refused save on an archived Event. */
 const REFUSAL = {
@@ -103,6 +110,8 @@ const SERVER_FAULT = {
 };
 
 export interface OpenedPage {
+  /** What a read answers from now on: the page asks it again by itself. */
+  answer: (path: string, answer: unknown) => void;
   /** Every save the page sent, as `METHOD path`, in order. */
   writes: () => string[];
   /** Fills, ticks, changes and presses everything the page left live. */
@@ -237,6 +246,8 @@ function pathOf(url: string): string {
 }
 
 /** The API, for `apiRequest` and for a raw `fetch`: a read by its path, a save written down. */
+const NOTHING_GOES = { entries: 0, pools: 0, bouts: 0, timedBouts: 0, duties: 0 };
+
 function standInServer(
   answers: Record<string, unknown>,
   taken: Record<string, unknown>,
@@ -251,6 +262,9 @@ function standInServer(
       const answer = await answerOf(taken[save]);
       return refusalOf(answer) ?? { ok: true, data: answer };
     }
+    // What a delete takes with it: a page that asks it says nothing of it here, unless a test gives it.
+    if (path.includes('/removal-counts') && !(path in answers))
+      return { ok: true, data: NOTHING_GOES };
     if (path in answers) {
       const answer = await answerOf(answers[path]);
       // A read the page gave up on while it waited answers what `apiRequest` answers it.
@@ -326,9 +340,15 @@ export async function openEventPage(
 ): Promise<OpenedPage> {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   const sent: string[] = [];
-  const answers = {
+  const answers: Record<string, unknown> = {
     [ORG_READ]: { id: ORG_ID, name: 'Club' },
     [EVENTS_READ]: EVENT_READ in reads ? [reads[EVENT_READ]] : [],
+    [SHEET_READ]: sheetOf(),
+    // The settings section of the Event's page.
+    [`/api/v1/organizations/${ORG_ID}/venues`]: [],
+    [`${EVENT_READ}/venues`]: [],
+    // "Start from", in the wizard of a Tournament.
+    [`${EVENT_READ}/tournament-sources`]: [],
     ...reads,
   };
   standInServer(answers, taken, sent);
@@ -354,6 +374,7 @@ export async function openEventPage(
   await settle();
 
   return {
+    answer: (path, answer) => void (answers[path] = answer),
     writes: () => [...sent],
     pressEverything,
     settle,

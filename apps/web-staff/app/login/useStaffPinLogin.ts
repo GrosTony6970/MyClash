@@ -10,6 +10,7 @@ import { rememberEvent, useRememberedEvent } from '../../src/lib/last-event';
 import { whileSigningIn } from '../../src/lib/finish-sign-out';
 import { arrivalPathForRole } from '../../src/lib/landing';
 import { pisteHolder, signedInAs } from '../../src/lib/last-piste';
+import { padPath } from '../../src/lib/nav';
 import { missingBeforeSignIn, pinLoginFailureKey } from '../../src/lib/sign-in-failure';
 
 /**
@@ -61,7 +62,7 @@ export function useStaffPinLogin(linkedEvent: string, linkedUsername: string) {
       signedInAs(pisteHolder(me, null));
       // The role decides the destination, and it comes off the login response
       // because the mc_staff token carries none.
-      window.location.href = arrivalPathForRole(me?.account?.role);
+      window.location.href = padPath(arrivalPathForRole(me?.account?.role));
     } catch (err) {
       setError(t(pinLoginFailureKey(failureFromError(err))));
     } finally {
@@ -94,13 +95,20 @@ async function signIn(
   });
   // This session took the place of one whose sign-out is owed (`pin-sign-out.ts`).
   settleSignOut('staff');
-  if (selected) rememberEvent({ id: selected.id, slug: selected.slug, name: selected.name });
+  // The Event the server signed into, however it was named: by a code typed or a link, the tablet kept
+  // yesterday's, and its banner named that one with no network.
+  const event = me.account?.events;
+  if (event) rememberEvent({ id: event.id, slug: event.slug, name: event.name });
   return me;
 }
 
 /** The login response — the same payload `/staff-auth/me` returns. */
 interface StaffMe {
-  account?: { id?: string; role?: string };
+  account?: {
+    id?: string;
+    role?: string;
+    events?: { id: string; slug: string; name: string } | null;
+  };
 }
 
 /** Which event the volunteer is signing into, from the three possible sources. */

@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { failureMessage, fetchRenewingLogin, responseFailure } from '@myclash/api-client';
 import { Button, Card } from '@myclash/ui';
 import { useI18n } from '@myclash/next-i18n/client';
+import { ReadFailed } from '@/components/me/ReadFailed';
 
 interface Insight {
   content: string;
@@ -22,7 +23,8 @@ interface Insight {
 export function InsightCard({ apiUrl }: { apiUrl: string }) {
   const { t, locale } = useI18n();
   const [insight, setInsight] = useState<Insight | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [read, setRead] = useState<'loading' | 'read' | 'failed'>('loading');
+  const [asked, setAsked] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [needsKey, setNeedsKey] = useState(false);
@@ -33,12 +35,18 @@ export function InsightCard({ apiUrl }: { apiUrl: string }) {
       credentials: 'include',
       signal: controller.signal,
     })
-      .then((r) => (r.ok ? (r.json() as Promise<Insight | null>) : null))
-      .then((d) => setInsight(d))
-      .catch(() => undefined)
-      .finally(() => setLoading(false));
+      .then(async (r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        // No insight yet comes as an empty body.
+        const body = await r.text();
+        setInsight(body ? (JSON.parse(body) as Insight | null) : null);
+        setRead('read');
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setRead('failed');
+      });
     return () => controller.abort();
-  }, [apiUrl, locale]);
+  }, [apiUrl, locale, asked]);
 
   async function generate() {
     setBusy(true);
@@ -87,6 +95,24 @@ export function InsightCard({ apiUrl }: { apiUrl: string }) {
     }
   }
 
+  // Not read: "Generate" would say that there is none, and write a new one over it.
+  if (read === 'failed') {
+    return (
+      <Card>
+        <h2 className="mb-3 font-display text-lg font-semibold text-foreground">
+          {t('publicApp.meInsight.title')}
+        </h2>
+        <ReadFailed
+          title={t('publicApp.meInsight.loadError')}
+          onRetry={() => {
+            setRead('loading');
+            setAsked((n) => n + 1);
+          }}
+        />
+      </Card>
+    );
+  }
+
   return (
     <Card>
       <div className="flex items-center justify-between gap-3">
@@ -120,17 +146,23 @@ export function InsightCard({ apiUrl }: { apiUrl: string }) {
       )}
       {error && <p className="mt-3 text-sm text-danger">{error}</p>}
 
-      {!loading && insight?.status === 'draft' && insight.publishedAt && (
+      {read === 'read' && insight?.status === 'draft' && insight.publishedAt && (
         <p className="mt-3 text-sm text-muted">{t('publicApp.meInsight.liveNote')}</p>
       )}
-      {!loading && insight && (
+      {read === 'read' && insight && (
         <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-foreground">
           {insight.content}
         </p>
       )}
 
       <div className="mt-4 flex flex-wrap gap-2">
-        <Button variant="primary" size="sm" loading={busy} onClick={() => void generate()}>
+        <Button
+          variant="primary"
+          size="sm"
+          loading={busy}
+          disabled={busy || read !== 'read'}
+          onClick={() => void generate()}
+        >
           {insight ? t('publicApp.meInsight.regenerate') : t('publicApp.meInsight.generate')}
         </Button>
         {insight && insight.status !== 'published' && (

@@ -7,6 +7,8 @@ import {
   computeVenueGroups,
   venueColor,
 } from '@myclash/schedule-core';
+import { NameButton } from '@myclash/ui';
+import { pisteHeadId } from './asked-piste';
 import type { Lice } from './schedule-types';
 
 /**
@@ -25,10 +27,10 @@ interface Props {
   visibleLices: Lice[];
   /** Org slug — the venue cell links to the org's Venues tab. */
   slug: string;
-  onPlaceLice: (lice: Lice) => void;
+  onEditLice: (lice: Lice) => void;
 }
 
-export function DetailedHeaderBands({ visibleLices, slug, onPlaceLice }: Props) {
+export function DetailedHeaderBands({ visibleLices, slug, onEditLice }: Props) {
   const { t } = useI18n();
   return (
     <>
@@ -81,6 +83,7 @@ export function DetailedHeaderBands({ visibleLices, slug, onPlaceLice }: Props) 
       {visibleLices.map((lice, liceIndex) => (
         <div
           key={lice.id}
+          id={pisteHeadId(lice.id)}
           className="sticky bg-surface border-b border-border border-l border-l-border px-2 flex items-center justify-center gap-1"
           style={{
             gridColumn: liceIndex + 2,
@@ -90,17 +93,20 @@ export function DetailedHeaderBands({ visibleLices, slug, onPlaceLice }: Props) 
             height: LICE_HEADER_HEIGHT_PX,
           }}
         >
-          <span className="text-xs font-bold text-foreground-secondary truncate">{lice.name}</span>
-          {/* The only way to place a lice after the event wizard has run —
-              PATCH /lices/:id had no caller before this. */}
+          <NameButton
+            onClick={() => onEditLice(lice)}
+            className="text-xs font-bold text-foreground-secondary truncate"
+          >
+            {lice.name}
+          </NameButton>
           <button
             type="button"
-            onClick={() => onPlaceLice(lice)}
-            title={t('organizer.schedulePage.placement.editLabel')}
-            aria-label={t('organizer.schedulePage.placement.editLabel')}
+            onClick={() => onEditLice(lice)}
+            title={t('organizer.schedulePage.liceEditor.editLabel')}
+            aria-label={t('organizer.schedulePage.liceEditor.editLabel')}
             className="shrink-0 text-xs text-muted hover:text-accent focus:outline-none focus:ring-2 focus:ring-accent rounded"
           >
-            ⌖
+            ✎
           </button>
         </div>
       ))}

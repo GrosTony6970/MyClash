@@ -62,17 +62,18 @@ export interface ResolvedRuleset {
   runtimeConfig: unknown;
 }
 
-/** The Swiss phase and everything under it. Null when there is no Swiss phase. */
+/** The Swiss phase and everything under it. Null when there is no Swiss phase, never on a failed read. */
 export async function loadSwissContext(
   supabase: SupabaseService,
   tournamentId: string,
 ): Promise<SwissLoadContext | null> {
-  const { data: phase } = await supabase.service
+  const { data: phase, error: phaseError } = await supabase.service
     .from('phases')
     .select('id, config_json')
     .eq('tournament_id', tournamentId)
     .eq('type', 'swiss')
     .maybeSingle();
+  if (phaseError) throw databaseFailed('the read of phases', phaseError);
   const phaseRow = phase as { id: string; config_json: unknown } | null;
   if (!phaseRow) return null;
 

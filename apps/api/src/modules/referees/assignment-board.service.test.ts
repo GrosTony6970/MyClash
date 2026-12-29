@@ -343,6 +343,7 @@ describe('AssignmentBoardService', () => {
 
     expect(board.pools).toHaveLength(1);
     expect(board.unscheduledPools).toEqual([]);
+    expect(board.timeZone).toBe('Europe/Paris');
     expect(board.pools[0]!.scheduledStart).toBe('2026-05-21T10:00:00.000Z');
     // Refereeing one's own Pool is Discouraged (ADR-016): amber, assignable after confirming.
     const slot = board.pools[0]!.roleSlots[0]!;
@@ -1256,7 +1257,10 @@ describe('AssignmentBoardService', () => {
       expect(slim.conflicts).toEqual(board.conflicts);
       // The whole point of the endpoint. Spreading the board in here would
       // still satisfy the assertion above and undo the reason it exists.
-      expect(Object.keys(slim).sort()).toEqual(['asOf', 'conflicts', 'rules']);
+      expect(Object.keys(slim).sort()).toEqual([
+        ...['asOf', 'conflicts', 'rules', 'uncheckedInstructors'],
+      ]);
+      expect(slim.uncheckedInstructors).toEqual(board.uncheckedInstructors);
     });
 
     /**

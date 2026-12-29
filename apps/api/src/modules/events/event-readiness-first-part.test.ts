@@ -45,13 +45,17 @@ describe('the row of no phase generated carries it', () => {
     hasElimPhase: false,
     poolCount: 0,
     swissRoundCount: 0,
-    poolsWithoutReferee: 0,
-    poolMatchCount: 0,
-    unscheduledPoolMatchCount: 0,
+    poolsShortOfReferees: 0,
+    emptyRefereePlaces: 0,
+    fightersInNoPool: 0,
+    boutCount: 0,
+    unplacedBoutCount: 0,
   });
   const rowOf = (formatJson: unknown) =>
     computeEventReadiness({
       liceCount: 2,
+      licesWithoutScorer: 0,
+      pendingReviewCount: 0,
       tournaments: [nothingGenerated(formatJson)],
       roster: {
         activeFighterCount: 16,

@@ -617,7 +617,9 @@ export class PeopleContextService {
         // Final placement (best-effort), from the one owner of the final places: nothing until the
         // Tournament is decided, so finalRank stays null during the Pools and the bracket.
         try {
-          const { ordered } = await this.placement.getTournamentPlacements(tId);
+          const { ordered, waitsForOrganiser } = await this.placement.getTournamentPlacements(tId);
+          // Everything is fought and some are level: their Pool rank is the alphabet's, not a result.
+          if (waitsForOrganiser) for (const held of map.values()) held.poolRank = null;
           for (const { entrantId, ...finalRank } of ordered) {
             const existing = map.get(entrantId) ?? { poolRank: null, finalRank: null };
             existing.finalRank = finalRank;

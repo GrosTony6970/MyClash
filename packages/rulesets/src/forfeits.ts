@@ -1,7 +1,7 @@
 import {
+  forfeitRuleReasonOf,
   isPoolOrSwissPhase,
   type ForfeitPatch,
-  type ForfeitRuleReason,
   type ForfeitRules,
   type ForfeitRulesInForce,
 } from '@myclash/types/forfeit-rules';
@@ -16,6 +16,8 @@ import { z } from 'zod';
 export const FORFEIT_REASONS = [
   'injury',
   'voluntary',
+  // Called to the piste and not there. Its rule is the voluntary withdrawal's.
+  'no_show',
   'black_card_1',
   'black_card_2',
   'conduct_violation',
@@ -214,7 +216,9 @@ export function forfeitOutcomeOf(
       tournamentState: 'match_only',
     };
   }
-  const rule = rules.reasons[reason as ForfeitRuleReason];
+  const ruled = forfeitRuleReasonOf(reason);
+  if (!ruled) throw new Error(`No forfeit rule for the reason ${reason}`);
+  const rule = rules.reasons[ruled];
   const noDraw = rule.outcome === 'draw' && !isPoolOrSwissPhase(phaseType);
   return {
     scorePolicy: noDraw ? 'fixed_loss' : rule.outcome,

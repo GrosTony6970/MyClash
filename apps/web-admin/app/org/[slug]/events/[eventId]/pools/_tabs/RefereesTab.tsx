@@ -29,6 +29,7 @@ import { DEFAULT_EVENT_TIMEZONE, type AppLocale } from '@myclash/time';
 import { useI18n } from '@myclash/next-i18n/client';
 import { apiRequest } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
+import { ReadFailed } from '@/components/ReadFailed';
 import { nameOrUnknown } from '@myclash/ui';
 import { PoolTimelineGrid, type TimelinePool } from './_components/PoolTimelineGrid';
 import { PoolSlotCard } from '../../referees/_components/PoolSlotCard';
@@ -39,6 +40,7 @@ import {
   type AssignmentBoardPool,
   type AssignmentBoardRoleSlot,
 } from '../../referees/_components/useAssignmentBoard';
+import { UncheckedInstructorsNotice } from '@/components/UncheckedFightersNotice';
 import { countPlaces } from '../../referees/_components/place-holders';
 import { poolsOfRound } from './round-pools';
 import { poolWithRound } from '@/lib/pool-round-label';
@@ -71,6 +73,7 @@ export function RefereesTab({
     skillNameById,
     skillColorById,
     liceNameById,
+    reload,
     manualAssign,
     unassign,
   } = useAssignmentBoard(eventId, {
@@ -147,6 +150,7 @@ export function RefereesTab({
   if (loading && !board) {
     return <p className="text-sm text-muted">{t('organizer.poolsPage.refereesLoading')}</p>;
   }
+  if (!board && error) return <ReadFailed message={error} onRetry={() => void reload()} />;
   if (!board || tournamentPools.length === 0) {
     return (
       <div className="rounded-lg border-2 border-dashed border-border p-8 text-center">
@@ -162,6 +166,7 @@ export function RefereesTab({
           {error}
         </div>
       )}
+      <UncheckedInstructorsNotice names={board.uncheckedInstructors} />
       {note && (
         <p role="status" className="text-sm text-muted">
           {note}
@@ -179,7 +184,7 @@ export function RefereesTab({
       />
 
       {concurrentPools.length > 0 && (
-        <ConcurrentPoolsPanel pools={concurrentPools} locale={locale} />
+        <ConcurrentPoolsPanel pools={concurrentPools} locale={locale} timeZone={board.timeZone} />
       )}
 
       <section className="space-y-3">
@@ -192,6 +197,7 @@ export function RefereesTab({
               key={pool.id}
               pool={pool}
               liceName={pool.liceId ? (liceNameById.get(pool.liceId) ?? null) : null}
+              timeZone={board.timeZone}
               isReadOnly={isReadOnly || board.locked}
               showUncheckedNotice={!uncheckedSaidAbove}
               busy={busy}
@@ -224,9 +230,11 @@ export function RefereesTab({
 function ConcurrentPoolsPanel({
   pools,
   locale,
+  timeZone,
 }: {
   pools: AssignmentBoardPool[];
   locale: AppLocale;
+  timeZone: string;
 }) {
   const { t } = useI18n();
 
@@ -249,7 +257,7 @@ function ConcurrentPoolsPanel({
                 {pool.tournamentName} · {poolWithRound(pool.name, pool.poolRound, t, pool.poolTier)}
                 {pool.scheduledStart && (
                   <span className="ml-1 text-muted">
-                    ({formatHHMM(pool.scheduledStart, locale)})
+                    ({formatHHMM(pool.scheduledStart, locale, timeZone)})
                   </span>
                 )}
               </span>

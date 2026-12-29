@@ -49,6 +49,9 @@ const DAY_FIRST_MIN = 0;
  */
 export const DAY_LAST_MIN = 23 * 60 + 59;
 
+/** Midnight at the end of the day, where a bar may end: a `TIME` column holds it as `24:00`. */
+export const MIDNIGHT_MIN = DAY_LAST_MIN + 1;
+
 /**
  * `HH:MM` for a minute-of-day, CLAMPED into the day.
  *
@@ -65,16 +68,12 @@ export const DAY_LAST_MIN = 23 * 60 + 59;
  *     nothing; an over-long day shows its last bar pinned to 23:59, which is a
  *     fair way to say "this does not fit".
  *   - `moveBlock` and `applyDayShift` — cannot reach the clamp. `planTimeShift`
- *     refuses any shift that would carry a bar past `DAY_LAST_MIN` before
- *     either of them writes, which is exactly the property that refusal buys
- *     (see block-move-plan.ts, fault 2).
- *   - `generate` — CAN reach it, and this is the one that hurts. A clamped bar
- *     is written while the bouts inside it are placed by millisecond arithmetic
- *     and roll onto the next calendar day, so the bar and its fights disagree
- *     permanently. `generate` may not refuse the way a bar move does — it warns
- *     and continues on purpose, so one over-long block does not throw away a
- *     whole generated programme — so it warns about this instead. Silence was
- *     the actual defect; the clamp is the mechanism.
+ *     refuses any shift that would carry a bar past midnight before either
+ *     of them writes, which is exactly the property that refusal buys (see
+ *     block-move-plan.ts, fault 2). An end AT midnight is written `24:00`.
+ *   - `generate` — reaches it for a day that ends at midnight only, and there
+ *     23:59 IS midnight. It keeps every bar and every bout inside the hours of
+ *     its day (ruling 1878), and warns of what does not fit.
  */
 export function clampedMinToTime(min: number): string {
   const clamped = Math.max(0, Math.min(min, DAY_LAST_MIN));
@@ -223,7 +222,7 @@ function firstBarPastMidnight(input: {
     if (rawStart < DAY_FIRST_MIN) {
       return { thing, from: clockOfMin(bar.startMin), to: clockOfMin(rawStart) };
     }
-    if (rawEnd > DAY_LAST_MIN) {
+    if (rawEnd > MIDNIGHT_MIN) {
       return { thing, from: clockOfMin(bar.endMin), to: clockOfMin(rawEnd) };
     }
   }

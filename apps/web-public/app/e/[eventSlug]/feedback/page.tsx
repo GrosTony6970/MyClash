@@ -1,8 +1,12 @@
 'use client';
 
+import { fetchRenewingLogin } from '@myclash/api-client';
 import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { getPublicApiUrl } from '@/lib/api-url';
+import { loginHref } from '@/lib/sign-in-return';
+import { ReadFailed } from '@/components/me/ReadFailed';
 import { useI18n } from '@myclash/next-i18n/client';
 
 const RATINGS = [1, 2, 3, 4, 5] as const;
@@ -19,22 +23,28 @@ const RATINGS = [1, 2, 3, 4, 5] as const;
  * The respondent's ROLE is never sent from here — the server derives it from
  * the roster, so nobody can file as a referee to weight their opinion.
  */
-/** Resolve the slug in the URL to the id the feedback endpoint takes. */
-function useEventId(eventSlug: string): string | null {
+/**
+ * Resolve the slug in the URL to the id the feedback endpoint takes. `unread`: it could not be read,
+ * so nothing can be sent, and the page says it.
+ */
+function useEventId(eventSlug: string) {
   const [eventId, setEventId] = useState<string | null>(null);
+  const [unread, setUnread] = useState(false);
+  const [asked, setAsked] = useState(0);
 
   const loadEvent = useCallback(
     async (signal: AbortSignal) => {
       try {
-        const res = await fetch(
-          `${getPublicApiUrl()}/api/v1/events/${encodeURIComponent(eventSlug)}`,
+        const res = await fetchRenewingLogin(
+          getPublicApiUrl(),
+          `/api/v1/events/${encodeURIComponent(eventSlug)}`,
           { credentials: 'include', signal },
         );
-        if (!res.ok) return;
-        const body = (await res.json()) as { id?: string };
+        const body = res.ok ? ((await res.json()) as { id?: string }) : {};
         if (body.id) setEventId(body.id);
+        setUnread(!body.id);
       } catch {
-        // Leave it null — the form stays disabled rather than posting nowhere.
+        if (!signal.aborted) setUnread(true);
       }
     },
     [eventSlug],
@@ -48,9 +58,9 @@ function useEventId(eventSlug: string): string | null {
     return () => {
       controller.abort();
     };
-  }, [loadEvent]);
+  }, [loadEvent, asked]);
 
-  return eventId;
+  return { eventId, unread, retry: () => setAsked((n) => n + 1) };
 }
 
 function RatingPicker({
@@ -148,10 +158,13 @@ interface Answer {
   isAttributed: boolean;
 }
 
-function useSubmitFeedback(eventId: string | null, failedLabel: string) {
+/** `unknown`: the API knows nobody of this Event behind the request (401). */
+type Refused = 'unknown' | 'failed';
+
+function useSubmitFeedback(eventId: string | null) {
   const [saving, setSaving] = useState(false);
   const [done, setDone] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Refused | null>(null);
 
   const submit = useCallback(
     async (answer: Answer): Promise<void> => {
@@ -159,28 +172,49 @@ function useSubmitFeedback(eventId: string | null, failedLabel: string) {
       setSaving(true);
       setError(null);
       try {
-        const res = await fetch(`${getPublicApiUrl()}/api/v1/events/${eventId}/feedback`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          credentials: 'include',
-          body: JSON.stringify({
-            rating: answer.rating,
-            comment: answer.comment.trim() || null,
-            isAttributed: answer.isAttributed,
-          }),
-        });
-        if (!res.ok) throw new Error(failedLabel);
-        setDone(true);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : failedLabel);
+        const res = await fetchRenewingLogin(
+          getPublicApiUrl(),
+          `/api/v1/events/${eventId}/feedback`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'include',
+            body: JSON.stringify({
+              rating: answer.rating,
+              comment: answer.comment.trim() || null,
+              isAttributed: answer.isAttributed,
+            }),
+          },
+        );
+        if (res.ok) setDone(true);
+        else setError(res.status === 401 ? 'unknown' : 'failed');
+      } catch {
+        setError('failed');
       } finally {
         setSaving(false);
       }
     },
-    [eventId, failedLabel],
+    [eventId],
   );
 
   return { submit, saving, done, error };
+}
+
+function NotSent({ why, eventSlug }: { why: Refused; eventSlug: string }) {
+  const { t } = useI18n();
+  return (
+    <p role="alert" className="mt-4 text-sm text-danger">
+      {t(why === 'unknown' ? 'publicApp.eventFeedback.notKnown' : 'publicApp.eventFeedback.failed')}
+      {why === 'unknown' && (
+        <Link
+          href={loginHref(`/e/${eventSlug}/feedback`)}
+          className="mt-2 flex min-h-11 items-center font-semibold text-accent hover:underline"
+        >
+          {t('publicApp.home.signIn')}
+        </Link>
+      )}
+    </p>
+  );
 }
 
 function Thanks({ title, body }: { title: string; body: string }) {
@@ -195,15 +229,12 @@ function Thanks({ title, body }: { title: string; body: string }) {
 export default function EventFeedbackPage() {
   const { t } = useI18n();
   const params = useParams<{ eventSlug: string }>();
-  const eventId = useEventId(params.eventSlug);
+  const { eventId, unread, retry } = useEventId(params.eventSlug);
 
   const [rating, setRating] = useState<number | null>(null);
   const [comment, setComment] = useState('');
   const [isAttributed, setIsAttributed] = useState(false);
-  const { submit, saving, done, error } = useSubmitFeedback(
-    eventId,
-    t('publicApp.eventFeedback.failed'),
-  );
+  const { submit, saving, done, error } = useSubmitFeedback(eventId);
 
   if (done) {
     return (
@@ -236,7 +267,12 @@ export default function EventFeedbackPage() {
         t={t}
       />
 
-      {error && <p className="mt-4 text-sm text-danger">{error}</p>}
+      {error && <NotSent why={error} eventSlug={params.eventSlug} />}
+      {unread && (
+        <div className="mt-4">
+          <ReadFailed title={t('publicApp.eventFeedback.eventUnread')} onRetry={retry} />
+        </div>
+      )}
 
       <button
         type="button"

@@ -16,7 +16,7 @@ what to do when something goes wrong. To train a volunteer, start with the
 - Without the link, the tablet shows a list of events to pick from.
 - An organiser can sign in with their own account (the email form below the PIN form): with the
   **Scorekeeper** role or above, they can score any piste, without a PIN.
-- **Your Lices** lists the pistes of the account. **Practice going offline**, on that page, runs a
+- **Your pistes** lists the pistes of the account. **Practice going offline**, on that page, runs a
   two-minute drill without network; it is refused while the tablet still has something to send.
 - A piste's page shows the bout in progress, the next five bouts under **NEXT**, then all the
   bouts of the piste.

@@ -77,7 +77,6 @@ export function aggregateClubStandings(rows: Row[]): {
     const clubId = club ? String(club['id'] ?? '') : '';
     const displayName =
       person && typeof person['display_name'] === 'string' ? person['display_name'].trim() : '';
-    const fighterName = displayName || fighterId;
 
     if (!clubId) {
       unaffiliatedPoints += points;
@@ -98,7 +97,7 @@ export function aggregateClubStandings(rows: Row[]): {
     acc.totalPoints += points;
     acc.medalCount += medals;
     if (fighterId) {
-      const member = acc.members.get(fighterId) ?? { fighterId, name: fighterName, points: 0 };
+      const member = acc.members.get(fighterId) ?? { fighterId, name: displayName, points: 0 };
       member.points += points;
       acc.members.set(fighterId, member);
     }
@@ -113,7 +112,9 @@ export function aggregateClubStandings(rows: Row[]): {
       totalPoints: acc.totalPoints,
       memberCount: acc.members.size,
       medalCount: acc.medalCount,
+      // A member with no name to show is counted, and not named: an id is no name.
       topMembers: [...acc.members.values()]
+        .filter((member) => member.name !== '')
         .sort((a, b) => b.points - a.points || byCodepoint(a.name, b.name))
         .slice(0, TOP_MEMBERS_LIMIT),
     }))

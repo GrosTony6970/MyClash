@@ -9,6 +9,7 @@ import { apiRequest, failureCode } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { signInAgainHere } from '@/lib/sign-in-return';
 import { DashboardToday } from '@/components/me/DashboardToday';
+import { ReadFailed } from '@/components/me/ReadFailed';
 import { ClaimRefusedNotice } from '@/components/ClaimRefusedNotice';
 import { claimTapRefusalKey, type ClaimPersonsResult } from '@/lib/claim-refusal';
 
@@ -193,7 +194,7 @@ export function PersonalSpaceDashboard() {
               <StatCard
                 label={t('publicApp.personalSpace.stats.refereeAssignments')}
                 value={data.counts.refereeAssignments}
-                href="/me/referee"
+                href="/me/profile?tab=referee"
                 hint={t('publicApp.personalSpace.stats.emptyHint')}
               />
               <StatCard
@@ -215,13 +216,13 @@ export function PersonalSpaceDashboard() {
                         active={roleEnabled(globalPerson, 'is_fighter')}
                         label={t('publicApp.personalSpace.roles.fighter')}
                         linkedText={t('publicApp.personalSpace.roles.fighterLinked')}
-                        href="/me/fighter"
+                        href="/me/profile"
                       />
                       <RolePill
                         active={roleEnabled(globalPerson, 'is_referee')}
                         label={t('publicApp.personalSpace.roles.referee')}
                         linkedText={t('publicApp.personalSpace.roles.refereeLinked')}
-                        href="/me/referee"
+                        href="/me/profile?tab=referee"
                       />
                       <RolePill
                         active={roleEnabled(globalPerson, 'is_workshop_participant')}
@@ -285,6 +286,8 @@ function ClaimSearchSection({ apiUrl }: { apiUrl: string }) {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<GlobalPersonSearchResult[]>([]);
   const [searching, setSearching] = useState(false);
+  const [searchFailed, setSearchFailed] = useState(false);
+  const [asked, setAsked] = useState(0);
   const [claim, setClaim] = useState<ClaimUiState>({ kind: 'idle' });
 
   useEffect(() => {
@@ -309,6 +312,7 @@ function ClaimSearchSection({ apiUrl }: { apiUrl: string }) {
         if (result.ok) setResults(result.data);
         else if (result.kind === 'aborted') return;
         else setResults([]);
+        setSearchFailed(!result.ok);
         setSearching(false);
       });
     }, 250);
@@ -317,7 +321,7 @@ function ClaimSearchSection({ apiUrl }: { apiUrl: string }) {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [apiUrl, query]);
+  }, [apiUrl, query, asked]);
 
   const showResults = query.trim().length >= 2;
 
@@ -396,7 +400,15 @@ function ClaimSearchSection({ apiUrl }: { apiUrl: string }) {
         {showResults && searching && (
           <li className="text-sm text-muted">{t('publicApp.claim.searching')}</li>
         )}
-        {showResults && !searching && results.length === 0 && (
+        {showResults && !searching && searchFailed && (
+          <li>
+            <ReadFailed
+              title={t('publicApp.claim.searchFailed')}
+              onRetry={() => setAsked((n) => n + 1)}
+            />
+          </li>
+        )}
+        {showResults && !searching && !searchFailed && results.length === 0 && (
           <li className="text-sm text-muted">{t('publicApp.claim.noResults')}</li>
         )}
         {showResults &&

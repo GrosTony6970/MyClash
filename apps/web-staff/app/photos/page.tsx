@@ -63,10 +63,10 @@ export default function PhotosPage() {
   );
 }
 
-/** Waiting and Reported with their counts, then All. */
+/** Waiting and Reported with their counts ("–" until the counts are read), then All. */
 function QueueTabs({ queue }: { queue: Queue }) {
   const { t } = useI18n();
-  const count = (n: number | undefined) => ({ count: String(n ?? 0) });
+  const count = (n: number | undefined) => ({ count: String(n ?? '–') });
   return (
     <SegmentedTabs
       tabs={[
@@ -98,6 +98,7 @@ function PhotoList({
   if (!queue.summary) return null;
   const { timezone } = queue.summary;
   if (queue.photos.length === 0) {
+    if (queue.readFailed) return null;
     return (
       <p className="mt-3 rounded-lg border border-dashed border-border p-6 text-center text-sm text-muted">
         {t(EMPTY_KEYS[queue.filter])}

@@ -9,7 +9,8 @@ import { forfeitBody, forfeitQuestionFor } from '../lib/forfeit-body';
 import { refusalMessage } from '../lib/refusal-copy';
 import { forfeitQuestion, type ForfeitAsks } from '@myclash/types/forfeit-rules';
 
-type ForfeitReason = 'injury' | 'voluntary' | 'black_card_1' | 'black_card_2' | 'conduct_violation';
+type ForfeitReason =
+  'injury' | 'voluntary' | 'no_show' | 'black_card_1' | 'black_card_2' | 'conduct_violation';
 type FighterColor = 'red' | 'blue';
 
 export interface ForfeitPanelProps {
@@ -29,6 +30,7 @@ export interface ForfeitPanelProps {
 const REASONS: ForfeitReason[] = [
   'injury',
   'voluntary',
+  'no_show',
   'black_card_1',
   'black_card_2',
   'conduct_violation',

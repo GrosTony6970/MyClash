@@ -16,12 +16,12 @@
  */
 
 import { useEffect, useState } from 'react';
+import { tabArrows } from '@myclash/ui';
 import { ParticipantsList } from './ParticipantsList';
 import type { ParticipantLike } from './filter-participants';
 import { useI18n } from '@myclash/next-i18n/client';
 
 interface WaitlistTab {
-  tournamentId: string;
   tournamentSlug: string;
   tournamentName: string;
   /** Rows for this tournament's waitlist, sorted by position ASC. */
@@ -29,7 +29,6 @@ interface WaitlistTab {
     globalPersonId: string;
     displayName: string;
     clubName: string | null;
-    clubAbbrev: string | null;
     waitlistPosition: number | null;
   }>;
 }
@@ -58,7 +57,6 @@ export function ParticipantsTabbedView({ eventSlug, participants }: Props) {
       let tab = byTournament.get(t.id);
       if (!tab) {
         tab = {
-          tournamentId: t.id,
           tournamentSlug: t.slug,
           tournamentName: t.name,
           entries: [],
@@ -69,7 +67,6 @@ export function ParticipantsTabbedView({ eventSlug, participants }: Props) {
         globalPersonId: person.globalPersonId,
         displayName: person.displayName,
         clubName: person.clubName,
-        clubAbbrev: person.clubAbbrev,
         waitlistPosition: t.waitlistPosition ?? null,
       });
     }
@@ -113,10 +110,15 @@ export function ParticipantsTabbedView({ eventSlug, participants }: Props) {
 
   return (
     <div className="flex flex-col gap-4">
-      <div role="tablist" className="flex flex-wrap gap-1 border-b border-border">
+      <div
+        role="tablist"
+
+        className="flex flex-wrap gap-1 border-b border-border"
+      >
         <button
           type="button"
           role="tab"
+          onKeyDown={tabArrows}
           aria-selected={activeKey === 'main'}
           onClick={() => selectTab('main')}
           className={
@@ -137,6 +139,7 @@ export function ParticipantsTabbedView({ eventSlug, participants }: Props) {
               key={key}
               type="button"
               role="tab"
+              onKeyDown={tabArrows}
               aria-selected={selected}
               onClick={() => selectTab(key)}
               className={

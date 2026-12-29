@@ -9,8 +9,8 @@ import { type Lice, type StaffAccount } from './types';
 
 interface Props {
   account: StaffAccount;
-  /** Every Lice of the event — the assignment checkboxes. */
-  lices: Lice[];
+  /** Every Lice of the event — the assignment checkboxes. Null when not read: the page says so. */
+  lices: Lice[] | null;
   /** Public app origin, for the read-only display URLs. */
   publicAppUrl: string;
   /** Staff app origin, for the PIN sign-in link. */
@@ -56,7 +56,7 @@ function LiceAssignments({
   onSetLices,
 }: Pick<Props, 'account' | 'lices' | 'onSetLices'>) {
   const { t } = useI18n();
-  if (!staffRoleUsesLices(account.role)) return null;
+  if (!staffRoleUsesLices(account.role) || !lices) return null;
 
   return (
     <div className="mt-4">
@@ -90,7 +90,8 @@ function LiceDisplayLinks({
   eventSlug,
 }: Pick<Props, 'account' | 'lices' | 'publicAppUrl'> & { eventSlug: string }) {
   const { t } = useI18n();
-  if (account.liceIds.length === 0) return null;
+  // Without the pistes' names there is no address: one built on an id leads nowhere.
+  if (account.liceIds.length === 0 || !lices) return null;
   const liceMap = new Map(lices.map((lice) => [lice.id, lice.name]));
 
   return (

@@ -3,16 +3,18 @@
 import type { ReactNode } from 'react';
 import type { ProgrammePlannerSheet, SuggestConfig } from '@myclash/types';
 import { useI18n } from '@myclash/next-i18n/client';
-import { LENGTH_FIELDS, withTournamentField, type LengthField } from './sheet-rows';
+import { DayHoursRows } from './DayHoursRows';
+import { BOX_CLASS, sheetValid, TIME_PATTERN, type SheetEdit } from './sheet-box';
+import { daysInOrder, LENGTH_FIELDS, withTournamentField, type LengthField } from './sheet-rows';
 
 /** A Tournament of the Event, as the planner's sheet read returns it (ruling 166b). */
 export type TournamentOption = ProgrammePlannerSheet['tournaments'][number];
 
-/** The whole sheet after one box changed, and whether that box passes its own check. */
-export type SheetEdit = (next: SuggestConfig, valid: boolean) => void;
-
 type BoxKind = 'time' | 'length' | 'count';
-type RequiredField = Exclude<keyof SuggestConfig, 'swissMatchDurationMinutes' | 'tournaments'>;
+type RequiredField = Exclude<
+  keyof SuggestConfig,
+  'swissMatchDurationMinutes' | 'tournaments' | 'dayHours'
+>;
 
 // Label keys spelled out in full. The i18n reverse sweep matches literal keys,
 // and a key built from a shared prefix would mark every leaf under that prefix
@@ -60,20 +62,6 @@ const BLOCK_BOXES: ReadonlyArray<[RequiredField, BoxKind]> = [
   ['refereeMeetingDurationMinutes', 'count'],
   ['arrivalAndGearCheckMinutes', 'count'],
 ];
-
-/** HH:MM with a real hour and minute, as the API asks (which takes 24:00 too). */
-export const TIME_PATTERN = '^([01][0-9]|2[0-3]):[0-5][0-9]$';
-const BOX_CLASS =
-  'w-full min-w-0 border border-border rounded-md px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-accent invalid:border-danger';
-
-/**
- * Every box on the sheet passes its own check (pattern, min, step, required).
- * A save sends the whole sheet, so one half-typed box would have it refused.
- * Nothing saves until that box is fixed, and `invalid:` outlines it meanwhile.
- */
-export function sheetValid(box: HTMLInputElement): boolean {
-  return box.form?.checkValidity() === true;
-}
 
 /** One labelled box. `valid` is the whole sheet's check, not this box's. */
 function SheetBox(props: {
@@ -305,14 +293,26 @@ function BoutsGroup(props: {
 export function ProgrammeSheetInputs(props: {
   config: SuggestConfig;
   tournaments: TournamentOption[];
+  /** The Event's days, `YYYY-MM-DD`: none until they are read. */
+  days: readonly string[];
   onEdit: SheetEdit;
 }) {
   const { t } = useI18n();
-  const { config, onEdit } = props;
+  const { days } = props;
+  // The Event's dates can have been shortened: a day it no longer has shows no line to correct.
+  const config = {
+    ...props.config,
+    dayHours: props.config.dayHours.filter(
+      (row) => days.length === 0 || row.dayIndex < days.length,
+    ),
+  };
+  // A day that ends before it starts would have the whole sheet refused.
+  const onEdit: SheetEdit = (next, valid) => props.onEdit(next, valid && daysInOrder(next));
   return (
     <form className="space-y-3" noValidate onSubmit={(e) => e.preventDefault()}>
       <SheetGroup title={t('organizer.schedulePage.planner.config.groups.day')}>
         <RequiredBoxes boxes={DAY_BOXES} config={config} onEdit={onEdit} />
+        <DayHoursRows days={days} config={config} onEdit={onEdit} />
       </SheetGroup>
       <BoutsGroup tournaments={props.tournaments} config={config} onEdit={onEdit} />
       <SheetGroup title={t('organizer.schedulePage.planner.config.groups.blocks')}>

@@ -9,6 +9,8 @@ import 'reflect-metadata';
 import { describe, expect, it, vi } from 'vitest';
 import { createTranslator, en, fr } from '@myclash/i18n';
 import { rulesChangeLines, type RulesChangeNotice } from '@myclash/types/rules-change';
+import { failCall, lostOf } from '../../common/testing/failing-call';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { mockSupabase, selectsFor } from '../../common/testing/supabase-chain';
 import { OrganizationsService } from '../organizations/organizations.service';
 import { createRulesetRegistry } from '../rulesets/ruleset-registry';
@@ -86,6 +88,24 @@ function build(records: Row[], repins: Row = { rows: records }) {
   };
   return { db, notices, events };
 }
+
+describe('the public Tournament page over a read that failed', () => {
+  it('shows the code of a ruleset whose name was not read, and stays up', async () => {
+    quietFailedCalls();
+    const { notices, db } = build([record({ to_code: 'custom_house', to_version: '1' })]);
+    const asked = failCall(db.from, { table: 'custom_rulesets', verb: 'select', columns: 'name' });
+    expect((await notices()).map((n) => n.toLabel)).toEqual(['custom_house']);
+    expect(asked()).toBe(true);
+  });
+
+  it.each([1, 2])('never answers "0 participants" for count %i not read', async (nth) => {
+    quietFailedCalls();
+    const { notices, db } = build([]);
+    const asked = failCall(db.from, { table: 'registrations', verb: 'select', columns: 'id', nth });
+    await expect(notices()).rejects.toThrow(lostOf('the count of registrations'));
+    expect(asked()).toBe(true);
+  });
+});
 
 describe('the public notice of rules changes', () => {
   it('lists every change, newest first, by name and version, with nothing private', async () => {

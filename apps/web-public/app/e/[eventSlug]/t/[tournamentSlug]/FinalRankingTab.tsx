@@ -12,11 +12,13 @@
  * section exists; the content waits until the Tournament is decided.
  */
 
+import { fetchRenewingLogin } from '@myclash/api-client';
 import { useI18n, type Translator } from '@myclash/next-i18n/client';
 import { useEffect, useState } from 'react';
 
 import { isOwnSide, roundGroupName, TeamChip, type FinalRankingEntry } from '@myclash/ui';
 import type { FinalRankingAnswer } from '@myclash/types';
+import { scoreText } from '@myclash/types/score-decimals';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { ReadFailed } from '@/components/me/ReadFailed';
 import { SelfRowFocus } from './SelfRowFocus';
@@ -62,7 +64,7 @@ export function FinalRankingTab({
   useEffect(() => {
     const controller = new AbortController();
     const apiUrl = getPublicApiUrl();
-    void fetch(`${apiUrl}/api/v1/tournaments/${tournamentId}/final-ranking`, {
+    void fetchRenewingLogin(apiUrl, `/api/v1/tournaments/${tournamentId}/final-ranking`, {
       cache: 'no-store',
       credentials: 'include',
       signal: controller.signal,
@@ -96,7 +98,9 @@ export function FinalRankingTab({
   if (!answer.decided || ranking.length === 0) {
     return (
       <div className="rounded-xl border border-dashed border-border bg-surface p-8 text-center text-sm text-muted">
-        {t('publicApp.tournament.finalRankingPending')}
+        {answer.waitsForOrganiser
+          ? t('publicApp.tournament.finalRankingWaits')
+          : t('publicApp.tournament.finalRankingPending')}
       </div>
     );
   }
@@ -129,7 +133,7 @@ export function FinalRankingTab({
         </thead>
         <tbody>
           {ranking.map((entry) => {
-            const poolScoreText = entry.poolScore != null ? entry.poolScore.toFixed(2) : '—';
+            const poolScoreText = entry.poolScore != null ? scoreText(entry.poolScore) : '—';
             const isYou = isOwnSide(entry.entrantId, highlightSideId);
             return (
               <tr

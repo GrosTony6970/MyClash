@@ -1,31 +1,25 @@
-import { createTranslator, messages } from '@myclash/i18n';
+import { createTranslator } from '@myclash/i18n/runtime';
+import { messages } from '@myclash/i18n/staff';
 import { describe, expect, it } from 'vitest';
 import type { BoutFlowSeries } from '../utils/bout-flow';
 import { describeBoutFlow } from './bout-flow-caption';
 
-/** `t` has no plurals, so the words hold for one change of the lead as for many: no "1 lead changes". */
-const flow = (leadChanges: number): BoutFlowSeries => ({
-  points: [],
-  xAxis: 'index',
-  pauses: [],
-  leadChanges,
-  longestRun: { side: 'red', points: 3 },
-  doubles: 0,
-  maxDoubles: null,
-  doubleLoss: false,
-  pointCap: null,
-  reverse: false,
-});
+const said = (locale: 'en' | 'fr', leadChanges: number, points: number) =>
+  describeBoutFlow(
+    { leadChanges, longestRun: { side: 'red', points }, maxDoubles: null } as BoutFlowSeries,
+    'Ana',
+    'Zoe',
+    createTranslator(messages[locale]),
+  );
 
 describe('the bout in one line', () => {
   it.each([
-    ['en', 0, 'Lead changes: 0 · longest run: 3 pts (Léa Fontaine)'],
-    ['en', 1, 'Lead changes: 1 · longest run: 3 pts (Léa Fontaine)'],
-    // A no-break space before each colon: the line wraps on a phone, and none starts with one.
-    ['fr', 1, 'Changements de leader\u00a0: 1 · plus longue série\u00a0: 3 pts (Léa Fontaine)'],
-    ['fr', 4, 'Changements de leader\u00a0: 4 · plus longue série\u00a0: 3 pts (Léa Fontaine)'],
-  ] as const)('in %s, with %i', (locale, count, words) => {
-    const t = createTranslator(messages[locale]);
-    expect(describeBoutFlow(flow(count), 'Léa Fontaine', 'Marc Petit', t)).toBe(words);
+    ['en', 0, 1, 'no lead change · longest run 1 pt (Ana)'],
+    ['en', 1, 2, '1 lead change · longest run 2 pts (Ana)'],
+    ['en', 3, 4, '3 lead changes · longest run 4 pts (Ana)'],
+    ['fr', 0, 1, 'aucun changement de leader · plus longue série 1 pt (Ana)'],
+    ['fr', 1, 2, '1 changement de leader · plus longue série 2 pts (Ana)'],
+  ] as const)('%s, %i lead changes, a run of %i', (locale, changes, run, line) => {
+    expect(said(locale, changes, run)).toBe(line);
   });
 });

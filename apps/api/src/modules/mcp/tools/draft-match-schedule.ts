@@ -13,6 +13,7 @@ import { zonedToUtcIso } from '@myclash/time';
 import { ConflictException, Logger } from '@nestjs/common';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
+import { OUTSIDE_DAY_HOURS_CODE } from '@myclash/types/day-hours';
 import { isBoutStarted } from '../../matches/bout-started';
 import { eventZone, unknownZoneWarning } from '../../../common/event-clock';
 import { pisteByName, readEventPistes, type EventPiste } from '../../lices/lice-by-name';
@@ -147,6 +148,9 @@ async function busyPisteRefusal(
           'out of the draft.',
       };
     }
+    const facts = refused.getResponse() as { code?: string; message?: string };
+    // The owner's sentence says which day, its hours and the bout's: nothing in it is private.
+    if (facts.code === OUTSIDE_DAY_HOURS_CODE && facts.message) return { refusal: facts.message };
     return {
       refusal:
         'A piste in this draft is busy at that time: a bout overlaps another one on its piste, ' +

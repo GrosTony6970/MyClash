@@ -3,7 +3,8 @@
 import type { ReactNode } from 'react';
 import { useI18n } from '@myclash/next-i18n/client';
 import { statusLabel, TournamentColorDot } from '@myclash/ui';
-import { useWeaponOptions } from '@/hooks/useWeaponOptions';
+import { ReadFailed } from '@/components/ReadFailed';
+import { useWeaponCatalog } from '@/hooks/useWeaponOptions';
 import { TOURNAMENT_COLORS } from '@myclash/types/word-keys';
 import { CapacityFields } from './CapacityFields';
 import { EntrantKindField } from './EntrantKindField';
@@ -119,29 +120,34 @@ function WeaponField({
   onChange: (weapon: string | null) => void;
 }) {
   const { t } = useI18n();
-  const weaponOptions = useWeaponOptions();
+  const { options: weaponOptions, failed, retry } = useWeaponCatalog();
   // A stored weapon no longer in the catalogue stays offered until it is changed (the API takes
   // an unchanged legacy value).
   const weapons =
     value && !weaponOptions.includes(value) ? [value, ...weaponOptions] : weaponOptions;
   return (
-    <Field
-      label={t('organizer.tournaments.settings.weapon')}
-      help={t('organizer.tournaments.settings.weaponHelp')}
-    >
-      <select
-        value={value ?? ''}
-        onChange={(e) => onChange(e.target.value || null)}
-        className="w-full rounded-md border border-border px-3 py-2 text-sm"
+    <>
+      <Field
+        label={t('organizer.tournaments.settings.weapon')}
+        help={t('organizer.tournaments.settings.weaponHelp')}
       >
-        <option value="">{t('common.none')}</option>
-        {weapons.map((w) => (
-          <option key={w} value={w}>
-            {w}
-          </option>
-        ))}
-      </select>
-    </Field>
+        <select
+          value={value ?? ''}
+          onChange={(e) => onChange(e.target.value || null)}
+          className="w-full rounded-md border border-border px-3 py-2 text-sm"
+        >
+          <option value="">{t('common.none')}</option>
+          {weapons.map((w) => (
+            <option key={w} value={w}>
+              {w}
+            </option>
+          ))}
+        </select>
+      </Field>
+      {failed && (
+        <ReadFailed message={t('organizer.tournaments.settings.weaponsUnread')} onRetry={retry} />
+      )}
+    </>
   );
 }
 

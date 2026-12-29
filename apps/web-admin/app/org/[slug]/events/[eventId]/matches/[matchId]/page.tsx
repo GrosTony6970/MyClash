@@ -15,11 +15,12 @@
  * organiser-scoped `matches/:id/audit-log` and reports a real error.
  */
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { EventCrumb, OrgCrumb } from '@/components/Crumbs';
 import {
+  Button,
   DuelPill,
   Modal,
   sideColorsFor,
@@ -38,9 +39,10 @@ import { FORFEIT_REASONS, OVERRIDE_REASONS, isOverrideReason } from '@myclash/ru
 import { localeToBcp47 } from '@myclash/time';
 import { useI18n } from '@myclash/next-i18n/client';
 import { PayloadCell, type PayloadLabel } from '../../../../../../../src/components/PayloadCell';
-import { apiRequest, failureMessage } from '@myclash/api-client';
+import { apiRequest, failureMessage, isApiForbidden, type ApiResult } from '@myclash/api-client';
 import { correctionFailureMessage } from '@/lib/correction-refusal';
 import { getPublicApiUrl } from '@/lib/api-url';
+import { ReadFailed } from '@/components/ReadFailed';
 import { useEventStatus } from '../../_hooks/useEventStatus';
 import { voidConfirmCopy, type ForfeitCascade } from './void-confirm-copy';
 import { UncompleteDialog, UncompleteHint } from './UncompleteConfirm';
@@ -49,6 +51,11 @@ import { useForfeitAsks } from './useForfeitAsks';
 import { forfeitQuestion } from '@myclash/types/forfeit-rules';
 import { FORFEIT_REASON_LABEL_KEY as REASON_LABEL_KEY } from '@/lib/forfeit-reason-label';
 import { forfeitingSide, type BoutSideColumns } from './forfeiting-side';
+import { forfeitConfirm } from './forfeit-confirm';
+import { FighterNotHere } from '@/components/FighterNotHere';
+
+/** While the bout is not over, the page reads it again this often: a hit of the pad shows (UX U15). */
+const BOUT_REREAD_MS = 10_000;
 
 /**
  * The one live forfeit-or-override on a match (`match_forfeits` allows no second), or, with none,
@@ -238,8 +245,28 @@ export default function MatchDetailPage() {
   const [exchanges, setExchanges] = useState<Exchange[]>([]);
   const [auditLog, setAuditLog] = useState<AuditEntry[]>([]);
   const [auditError, setAuditError] = useState<string | null>(null);
+  // What the last read did not bring, each said where it would stand: 0–0, "no exchanges" and a
+  // free forfeit form are true only of a bout that was read.
+  const [boutError, setBoutError] = useState<string | null>(null);
+  const [exchangesError, setExchangesError] = useState<string | null>(null);
+  const [forfeitError, setForfeitError] = useState<string | null>(null);
+  // The forfeit record is an editor's to read: anybody below may record none, so nothing of it shows.
+  const [forfeitClosed, setForfeitClosed] = useState(false);
   const [loading, setLoading] = useState(true);
   const [refreshKey, setRefreshKey] = useState(0);
+  const reread = () => setRefreshKey((k) => k + 1);
+  // The next read is the page's own, on its clock: when it fails, what is on screen stays.
+  const quietRead = useRef(false);
+  const boutOn = match !== null && match.status !== 'completed' && match.status !== 'voided';
+  useEffect(() => {
+    if (!boutOn) return;
+    const timer = setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
+      quietRead.current = true;
+      setRefreshKey((k) => k + 1);
+    }, BOUT_REREAD_MS);
+    return () => clearInterval(timer);
+  }, [boutOn]);
   const [pendingNotice, setPendingNotice] = useState<string | null>(null);
 
   // The organiser's configured side colours. This page is light chrome, so a
@@ -253,8 +280,10 @@ export default function MatchDetailPage() {
   const [voidReason, setVoidReason] = useState('');
   const [voidSaving, setVoidSaving] = useState(false);
   const [voidError, setVoidError] = useState<string | null>(null);
-  const [forfeitReason, setForfeitReason] = useState<string>('injury');
-  const [forfeitSide, setForfeitSide] = useState<'red' | 'blue'>('red');
+  // Nothing is chosen in advance (UX U1): with red and "injury" preset, one press of an interrupted
+  // organiser forfeited the wrong Fighter.
+  const [forfeitReason, setForfeitReason] = useState<string>('');
+  const [forfeitSide, setForfeitSide] = useState<'red' | 'blue' | null>(null);
   const [forfeitCanContinue, setForfeitCanContinue] = useState(true);
   const [forfeitSaving, setForfeitSaving] = useState(false);
   // Two scores, not one: an override states the whole result. Kept as strings
@@ -296,22 +325,23 @@ export default function MatchDetailPage() {
   // The API hands the bout's row as the database holds it: `locked_at`.
   const lockedAt = match?.locked_at;
   const overrideLosingScore =
-    overrideLosingScoreEdit ?? String(forfeitSide === 'red' ? currentRedScore : currentBlueScore);
+    overrideLosingScoreEdit ?? String(forfeitSide === 'blue' ? currentBlueScore : currentRedScore);
   const overrideWinningScore =
-    overrideWinningScoreEdit ?? String(forfeitSide === 'red' ? currentBlueScore : currentRedScore);
+    overrideWinningScoreEdit ?? String(forfeitSide === 'blue' ? currentRedScore : currentBlueScore);
   const [activeForfeit, setActiveForfeit] = useState<ActiveForfeit | null>(null);
   const [voidingForfeit, setVoidingForfeit] = useState(false);
   // A finished bout takes an override, never a forfeit: the API refuses a forfeit
   // reason there ("Match is already closed"). Derived in render, not by an effect.
   const boutEnded = match?.status === 'completed';
-  const reason =
-    boutEnded && !isOverrideReason(forfeitReason) ? OVERRIDE_REASONS[0] : forfeitReason;
-  const isOverride = isOverrideReason(reason);
+  const reason = boutEnded && !isOverrideReason(forfeitReason) ? '' : forfeitReason;
+  // A finished bout takes nothing else, so its panel is an override's before a reason is chosen.
+  const isOverride = boutEnded || isOverrideReason(reason);
   const forfeitAsks = useForfeitAsks(apiUrl, summary?.tournamentId);
-  const side = match ? forfeitingSide(match, forfeitSide) : null;
+  const side = match && forfeitSide ? forfeitingSide(match, forfeitSide) : null;
+  const isTeamBout = match !== null && forfeitingSide(match, 'red')?.kind === 'team';
   // A team has no Fighter status: its forfeit asks nothing (call 4).
   const asksCanContinue =
-    side?.kind !== 'team' && forfeitQuestion(reason, forfeitAsks, summary?.phaseType).ask;
+    !isTeamBout && forfeitQuestion(reason, forfeitAsks, summary?.phaseType).ask;
   // Derived in render, not in an effect: what a void does is a pure function of
   // the record the API just returned.
   const replacedRecord = activeForfeit?.replaced_at != null;
@@ -327,6 +357,8 @@ export default function MatchDetailPage() {
 
   useEffect(() => {
     const controller = new AbortController();
+    const quiet = quietRead.current;
+    quietRead.current = false;
 
     const init = { signal: controller.signal };
     void Promise.all([
@@ -336,7 +368,19 @@ export default function MatchDetailPage() {
       apiRequest<AuditEntry[]>(apiUrl, `/api/v1/matches/${matchId}/audit-log?limit=50`, init),
       apiRequest<ActiveForfeit | null>(apiUrl, `/api/v1/matches/${matchId}/forfeit`, init),
     ]).then(([matchRes, summaryRes, exRes, auditRes, forfeitRes]) => {
+      // The bout and its hits: a scorekeeper may read no audit log, and their page must move too.
+      if (quiet && !(matchRes.ok && summaryRes.ok && exRes.ok)) return;
       setLoading(false);
+      const why = (r: ApiResult<unknown>, fallback: string) =>
+        r.ok ? null : failureMessage(r, t, fallback);
+      const boutUnread = t('organizer.matchDetail.boutUnread');
+      setBoutError(why(matchRes, boutUnread) ?? why(summaryRes, boutUnread));
+      setExchangesError(why(exRes, t('organizer.matchDetail.exchangesUnread')));
+      const closed = !forfeitRes.ok && isApiForbidden(forfeitRes);
+      if (!quiet || forfeitRes.ok) {
+        setForfeitClosed(closed);
+        setForfeitError(closed ? null : why(forfeitRes, t('organizer.matchDetail.forfeitUnread')));
+      }
       if (matchRes.ok) setMatch(matchRes.data);
       if (summaryRes.ok) setSummary(summaryRes.data);
       if (exRes.ok) setExchanges(exRes.data);
@@ -351,6 +395,7 @@ export default function MatchDetailPage() {
         setAuditError(null);
         return;
       }
+      if (quiet) return;
       const message = failureMessage(auditRes, t, t('organizer.matchDetail.auditLoadError'));
       if (message) setAuditError(message);
     });
@@ -475,10 +520,22 @@ export default function MatchDetailPage() {
 
   async function handleForfeit() {
     if (!match) return;
-    if (!side) {
+    if (!side || !forfeitSide) {
       toast.error(t('admin.common.missingRegistrationId'));
       return;
     }
+    const name = (corner: 'red' | 'blue') =>
+      summary?.[`${corner}Name`] || t(`organizer.matchDetail.${corner}`);
+    const question = forfeitConfirm(t, {
+      name: name(forfeitSide),
+      opponent: name(forfeitSide === 'red' ? 'blue' : 'red'),
+      bout: summary?.roundCode ?? '',
+      reason: t(REASON_LABEL_KEY[reason] as never),
+      override: isOverride ? [overrideLosingScore, overrideWinningScore] : null,
+      goesOn: isTeamBout ? 'team' : asksCanContinue ? forfeitCanContinue : null,
+      pool: summary?.phaseType === 'pool',
+    });
+    if (!(await confirm(question))) return;
     setForfeitSaving(true);
     const r = await apiRequest(apiUrl, `/api/v1/matches/${matchId}/forfeit`, {
       method: 'POST',
@@ -616,11 +673,13 @@ export default function MatchDetailPage() {
             )}
           </div>
           <div className="text-right">
-            <p className="text-3xl font-black tabular-nums">
-              <span style={{ color: sideColors.red }}>{board.red}</span>
-              <span className="text-muted mx-2">–</span>
-              <span style={{ color: sideColors.blue }}>{board.blue}</span>
-            </p>
+            {match && (
+              <p className="text-3xl font-black tabular-nums">
+                <span style={{ color: sideColors.red }}>{board.red}</span>
+                <span className="text-muted mx-2">–</span>
+                <span style={{ color: sideColors.blue }}>{board.blue}</span>
+              </p>
+            )}
             {board.pill && (
               <p className="mt-0.5 text-xs font-semibold text-muted tabular-nums">
                 <DuelPill
@@ -673,6 +732,12 @@ export default function MatchDetailPage() {
             </div>
             <UncompleteHint matchId={matchId} refreshToken={refreshKey} />
           </div>
+        </div>
+      )}
+
+      {boutError && (
+        <div className="mb-5">
+          <ReadFailed message={boutError} onRetry={reread} />
         </div>
       )}
 
@@ -732,7 +797,13 @@ export default function MatchDetailPage() {
         </section>
       )}
 
-      {match && (!activeForfeit || replacedRecord) && (
+      {/* No form over a record that could not be read: the bout may already have one. */}
+      {match && forfeitError && (
+        <div className="mb-6">
+          <ReadFailed message={forfeitError} onRetry={reread} />
+        </div>
+      )}
+      {match && !forfeitClosed && !forfeitError && (!activeForfeit || replacedRecord) && (
         <section className="mb-6 rounded-xl border border-danger/30 bg-danger/10 p-4">
           <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-danger">
             {isOverride
@@ -741,10 +812,14 @@ export default function MatchDetailPage() {
           </h2>
           <div className="grid gap-3 md:grid-cols-4">
             <select
-              value={forfeitSide}
+              value={forfeitSide ?? ''}
+              aria-label={t('organizer.matchDetail.forfeitWho')}
               onChange={(event) => setForfeitSide(event.target.value as 'red' | 'blue')}
               className="rounded-lg border border-danger/30 bg-surface px-3 py-2 text-sm"
             >
+              <option value="" disabled>
+                {t('organizer.matchDetail.forfeitWho')}
+              </option>
               <option value="red">{summary?.redName || t('organizer.matchDetail.red')}</option>
               <option value="blue">{summary?.blueName || t('organizer.matchDetail.blue')}</option>
             </select>
@@ -752,13 +827,17 @@ export default function MatchDetailPage() {
                 a reason added there appears here without a second edit. */}
             <select
               value={reason}
+              aria-label={t('organizer.matchDetail.forfeitWhy')}
               onChange={(event) => setForfeitReason(event.target.value)}
               className="rounded-lg border border-danger/30 bg-surface px-3 py-2 text-sm"
             >
+              <option value="" disabled>
+                {t('organizer.matchDetail.forfeitWhy')}
+              </option>
               {!boutEnded && (
                 <optgroup
                   label={t(
-                    side?.kind === 'team'
+                    isTeamBout
                       ? 'organizer.bracketPage.forfeitReasonGroupTeam'
                       : 'organizer.bracketPage.forfeitReasonGroup',
                   )}
@@ -816,7 +895,7 @@ export default function MatchDetailPage() {
             <button
               type="button"
               onClick={() => void handleForfeit()}
-              disabled={forfeitSaving || isReadOnly}
+              disabled={forfeitSaving || isReadOnly || !forfeitSide || !reason}
               title={isReadOnly ? t('organizer.deletionRequest.archivedReadOnly') : undefined}
               className="rounded-lg bg-danger px-4 py-2 text-sm font-semibold text-danger-foreground disabled:opacity-50"
             >
@@ -830,17 +909,31 @@ export default function MatchDetailPage() {
           {isOverride && (
             <p className="mt-3 text-xs text-muted">{t('organizer.bracketPage.overrideHint')}</p>
           )}
+          {match.status === 'scheduled' && (
+            <div className="mt-3">
+              <FighterNotHere
+                matchId={matchId}
+                eventId={eventId}
+                next={null}
+                readOnly={isReadOnly}
+                onDone={reread}
+              />
+            </div>
+          )}
         </section>
       )}
 
-      <div className="grid grid-cols-2 gap-8">
+      <div className="grid gap-8 lg:grid-cols-2">
         {/* ── Exchange list ── */}
         <section>
           <h2 className="text-xs font-semibold uppercase tracking-wider text-muted mb-3">
-            {t('organizer.matchDetail.exchangesHeading', { count: exchanges.length })}
+            {exchangesError
+              ? t('organizer.matchDetail.exchangesTitle')
+              : t('organizer.matchDetail.exchangesHeading', { count: exchanges.length })}
           </h2>
 
-          {exchanges.length === 0 ? (
+          {exchangesError && <ReadFailed message={exchangesError} onRetry={reread} />}
+          {exchanges.length === 0 && exchangesError ? null : exchanges.length === 0 ? (
             <p className="text-muted text-sm">{t('organizer.matchDetail.noExchanges')}</p>
           ) : (
             <div className="flex flex-col gap-2">
@@ -903,23 +996,28 @@ export default function MatchDetailPage() {
                     {/* Actions */}
                     <div className="flex gap-2 flex-shrink-0">
                       {!ex.voided ? (
-                        <button
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="text-danger"
                           onClick={() => {
                             setVoidTarget(ex);
                             setVoidReason('');
                             setVoidError(null);
                           }}
-                          className="text-xs text-danger hover:underline"
                         >
                           {t('organizer.matchDetail.voidAction')}
-                        </button>
+                        </Button>
                       ) : (
-                        <button
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
                           onClick={() => void handleRevert(ex.id)}
-                          className="text-xs text-success hover:underline"
                         >
                           {t('organizer.matchDetail.restoreAction')}
-                        </button>
+                        </Button>
                       )}
                     </div>
                   </div>

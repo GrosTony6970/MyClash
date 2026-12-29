@@ -10,7 +10,7 @@ import { SupabaseService } from '../supabase/supabase.service';
 import { insertAuditLog } from '../../common/audit-log';
 import { hasPlatformTier } from '../../common/auth/platform-role';
 import { OrganizationsService } from '../organizations/organizations.service';
-import { databaseFailed } from '../../common/database-failed';
+import { databaseFailed, reportDatabaseFault } from '../../common/database-failed';
 
 /**
  * Bundle 3 — org-side "request to join a league" workflow.
@@ -165,6 +165,24 @@ export class LeagueMembershipRequestsService {
 
     const now = new Date().toISOString();
 
+    // The race is two reviewers: the first answer stands. Written before the role, so a request
+    // rejected by one is never a role granted by the other.
+    const { data, error } = await this.supabase.service
+      .from('league_membership_requests')
+      .update({
+        status: dto.status,
+        reviewed_by_user_id: userId,
+        reviewed_at: now,
+        review_note: dto.reviewNote?.trim() || null,
+        updated_at: now,
+      })
+      .eq('id', requestId)
+      .eq('status', 'requested')
+      .select('*')
+      .maybeSingle();
+    if (error) throw databaseFailed('the write of league_membership_requests', error);
+    if (!data) throw new ConflictException('This request was already reviewed.');
+
     if (dto.status === 'approved') {
       // Promote the org into the league. Use upsert so a stale role row
       // doesn't block approval — last write wins for the role.
@@ -178,23 +196,28 @@ export class LeagueMembershipRequestsService {
           },
           { onConflict: 'league_id,organization_id' },
         );
-      if (roleErr) throw databaseFailed('the write of league_organization_roles', roleErr);
+      if (roleErr) {
+        await this.reopen(requestId);
+        throw databaseFailed('the write of league_organization_roles', roleErr);
+      }
     }
 
-    const { data, error } = await this.supabase.service
-      .from('league_membership_requests')
-      .update({
-        status: dto.status,
-        reviewed_by_user_id: userId,
-        reviewed_at: now,
-        review_note: dto.reviewNote?.trim() || null,
-        updated_at: now,
-      })
-      .eq('id', requestId)
-      .select('*')
-      .single();
-    if (error) throw databaseFailed('the write of league_membership_requests', error);
+    await this.writeAuditLog(userId, `league.membership_request.${dto.status}`, requestId, {
+      leagueId: existing.league_id,
+      organizationId: existing.organization_id,
+      role: existing.requested_role,
+    });
     return data as LeagueMembershipRequestRow;
+  }
+
+  /** An approval whose role was not written: back in the list, to be approved again. */
+  private async reopen(requestId: string): Promise<void> {
+    const { error } = await this.supabase.service
+      .from('league_membership_requests')
+      .update({ status: 'requested', reviewed_by_user_id: null, reviewed_at: null })
+      .eq('id', requestId);
+    if (error)
+      reportDatabaseFault('the write of league_membership_requests', error, 'leagues/join-review');
   }
 
   // ── Withdraw (org admin) ──────────────────────────────────────────────────
@@ -212,9 +235,12 @@ export class LeagueMembershipRequestsService {
       .from('league_membership_requests')
       .update({ status: 'withdrawn', updated_at: now })
       .eq('id', requestId)
+      // A reviewer may answer it between the read above and here.
+      .eq('status', 'requested')
       .select('*')
-      .single();
+      .maybeSingle();
     if (error) throw databaseFailed('the write of league_membership_requests', error);
+    if (!data) throw new ConflictException('This request was already reviewed.');
 
     await this.writeAuditLog(userId, 'league.membership_request.withdrawn', requestId, {
       leagueId: existing.league_id,

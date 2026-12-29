@@ -32,6 +32,8 @@ const noOverview = (tournamentId: string): TournamentStatsOverview => ({
   participantCount: 0,
   matchCount: 0,
   exchangeCount: 0,
+  cleanCount: 0,
+  afterblowCount: 0,
   doublesCount: 0,
   doublesPercent: 0,
   clubCount: 0,

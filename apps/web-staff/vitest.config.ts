@@ -9,6 +9,7 @@ export default defineConfig({
     // and a cache shared by every package is wiped by a dozen runs at once (ENOTEMPTY).
     fsModuleCachePath: 'node_modules/.vitest-cache',
     environment: 'node',
+    setupFiles: ['./vitest.setup.ts'],
     include: ['src/**/*.test.ts'],
     coverage: {
       provider: 'v8',

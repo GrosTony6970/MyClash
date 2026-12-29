@@ -345,6 +345,7 @@ describe('buildCommitments', () => {
         startsAt: at('12:00'),
         endsAt: at('13:00'),
         instructorIds: ['marc'],
+        uncheckedInstructors: [],
         attendeeIds: ['lea'],
       },
       {
@@ -353,6 +354,7 @@ describe('buildCommitments', () => {
         startsAt: null,
         endsAt: at('15:00'),
         instructorIds: ['paul'],
+        uncheckedInstructors: [],
         attendeeIds: [],
       },
     ];

@@ -18,6 +18,7 @@
 import type { DerivedFighterStats, FormulaConfig } from './types';
 import { buildFormulaScope } from './ruleset';
 import { evaluateFormula } from '@myclash/rules';
+import { roundScore } from '@myclash/types/score-decimals';
 
 export interface FormulaScoringSampleRow {
   stats: DerivedFighterStats;
@@ -75,9 +76,9 @@ export const DEFAULT_PREVIEW_SAMPLES: readonly DerivedFighterStats[] = [
   },
 ];
 
-/** Non-finite sinks to the bottom so ranking stays stable in the reject case. */
+/** As the standings compare it. Non-finite sinks to the bottom so ranking stays stable in the reject case. */
 const rankKey = (score: number): number =>
-  Number.isFinite(score) ? score : Number.NEGATIVE_INFINITY;
+  Number.isFinite(score) ? roundScore(score) : Number.NEGATIVE_INFINITY;
 
 /**
  * Dry-run `config.scoreFormula` over `samples` (default: {@link DEFAULT_PREVIEW_SAMPLES}).

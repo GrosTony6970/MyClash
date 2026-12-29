@@ -4,7 +4,6 @@ import Link from 'next/link';
 import { EmptyState } from '@myclash/ui';
 import { useI18n } from '@myclash/next-i18n/client';
 import { FighterDirectoryTable } from '../fighters/FighterDirectoryTable';
-import { DEFAULT_DIRECTORY_FILTERS } from '../fighters/directory-filters';
 import type { DirectoryApiFighter } from '../fighters/fighter-row-model';
 
 /**
@@ -19,8 +18,7 @@ import type { DirectoryApiFighter } from '../fighters/fighter-row-model';
  *
  * Sorting from here would be a lie: the preview is one unsorted page of a larger
  * set, so a header that reordered these rows would claim to have ordered the
- * whole directory. The table is handed the DEFAULT filters and the reader is
- * sent to /fighters to do anything more.
+ * whole directory. A header opens /fighters sorted by its column.
  */
 export function PublicFightersPreview({ fighters }: { fighters: DirectoryApiFighter[] }) {
   const { t } = useI18n();
@@ -45,7 +43,7 @@ export function PublicFightersPreview({ fighters }: { fighters: DirectoryApiFigh
           description={t('publicApp.fighters.emptyHint')}
         />
       ) : (
-        <FighterDirectoryTable fighters={fighters} filters={DEFAULT_DIRECTORY_FILTERS} />
+        <FighterDirectoryTable fighters={fighters} filters={null} />
       )}
     </section>
   );

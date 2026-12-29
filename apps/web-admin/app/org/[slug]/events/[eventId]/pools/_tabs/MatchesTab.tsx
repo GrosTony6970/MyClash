@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useRealtimeWithFallback } from '@/lib/supabase-browser';
 import { useI18n } from '@myclash/next-i18n/client';
 import type { PoolTier } from '@myclash/types/tournament-format';
@@ -14,15 +14,17 @@ import {
   StatusHelp,
   TournamentColorDot,
 } from '@myclash/ui';
-import { DEFAULT_SCORING_CONFIG } from '@myclash/types';
+import { DEFAULT_SCORING_CONFIG, hasStartedStatus } from '@myclash/types';
 import { boardOf } from '@myclash/types/screen-board';
 import { parseSideColors, type SideColors } from './parse-side-colors';
 import { mergeScores, type MatchScoreUpdate } from './match-scores-merge';
 import { countPoolFighters, isTeamPool } from './count-pool-fighters';
 import { poolBoutWinner } from './pool-bout-winner';
 import { buildMatchScoringHref, STAFF_APP_PREFIX } from './build-scoring-href';
-import { apiRequest, failureDetail } from '@myclash/api-client';
+import { apiRequest, failureMessage, type ApiFailure } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
+import { saveBoutPiste } from '@/lib/save-bout-piste';
+import { ReadFailed } from '@/components/ReadFailed';
 import { refereeRoleName } from '@/lib/referee-role-name';
 import { putBoutRole, useRefereeWrite } from '@/hooks/useRefereeWrite';
 import { RoleRefereeSelect } from '@/components/RoleRefereeSelect';
@@ -149,12 +151,18 @@ export function MatchesTab({
   isReadOnly,
 }: MatchesTabProps) {
   const { t } = useI18n();
+  const router = useRouter();
 
   const [pools, setPools] = useState<PoolWithMatches[]>([]);
+  const [poolsError, setPoolsError] = useState<string | null>(null);
+  const [pisteError, setPisteError] = useState<string | null>(null);
+  // One piste at a time: of two picks on their way, the first could land last.
+  const [pisteSaving, setPisteSaving] = useState(false);
   const [sideColors, setSideColors] = useState<SideColors>({ red: 'red', blue: 'blue' });
   const [lices, setLices] = useState<Lice[]>([]);
   const [referees, setReferees] = useState<Referee[]>([]);
   const [roleConfig, setRoleConfig] = useState<RoleConfig[]>([]);
+  const [crewChoice, setCrewChoice] = useState<boolean | null>(null);
   // The roles' read failed: the referee columns are hidden, and the tab says why.
   const [rolesUnread, setRolesUnread] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -172,8 +180,8 @@ export function MatchesTab({
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- async fetch lifecycle: loading flag toggled before the network call resolves
     setLoading(true);
-    // Every one of the five is tolerant, and stays that way: the grid renders
-    // whatever landed, and each empty picker below is its own visible answer.
+    // The four beside the Pools are tolerant: the grid renders whatever landed, and each empty
+    // picker below is its own visible answer. The Pools' own failure is said, over the last ones.
     void Promise.all([
       apiRequest<PoolWithMatches[]>(
         apiUrl,
@@ -192,7 +200,12 @@ export function MatchesTab({
         `/api/v1/tournaments/${tournamentId}/pool-match-role-config`,
       ),
     ]).then(([poolsRes, tournamentRes, licesRes, refereesRes, roleConfigRes]) => {
-      setPools(poolsRes.ok ? poolsRes.data.filter((pool) => (pool.round ?? 1) === round) : []);
+      if (poolsRes.ok) setPools(poolsRes.data.filter((pool) => (pool.round ?? 1) === round));
+      setPoolsError(
+        poolsRes.ok
+          ? null
+          : failureMessage(poolsRes, t, t('organizer.pools.matches.poolsLoadFailed')),
+      );
       setSideColors(parseSideColors(tournamentRes.ok ? tournamentRes.data : null));
       setLices(licesRes.ok ? licesRes.data : []);
       setReferees(refereesRes.ok ? refereesRes.data : []);
@@ -200,7 +213,7 @@ export function MatchesTab({
       setRolesUnread(!roleConfigRes.ok);
       setLoading(false);
     });
-  }, [tournamentId, eventId, poolPhaseId, round, refreshKey]);
+  }, [tournamentId, eventId, poolPhaseId, round, refreshKey, t]);
 
   // Surgical sync: pull (id, status, the scores, the round wins, the winner) only and
   // merge in place. Used by both the manual entry-point and the 30s
@@ -239,23 +252,34 @@ export function MatchesTab({
     fallbackPollMs: 30_000,
   });
 
-  async function updateMatchLice(matchId: string, liceId: string | null) {
+  /** Shows these bouts on the piste each is given; a bout not named keeps its own. */
+  function showPistes(pisteOf: ReadonlyMap<string, string | null>) {
     setPools((prev) =>
       prev.map((pool) => ({
         ...pool,
-        matches: pool.matches.map((m) => (m.id === matchId ? { ...m, lice_id: liceId } : m)),
+        matches: pool.matches.map((m) =>
+          pisteOf.has(m.id) ? { ...m, lice_id: pisteOf.get(m.id)! } : m,
+        ),
       })),
     );
-    const r = await apiRequest(apiUrl, `/api/v1/matches/${matchId}`, {
-      method: 'PATCH',
-      body: { liceId },
-    });
-    // Rollback IS a refetch here, as on the schedule board. The log carries the
-    // API's own reason rather than the fixed English this used to throw.
-    if (!r.ok) {
-      console.error('Match Lice update failed:', failureDetail(r) ?? r.kind);
-      refresh();
-    }
+  }
+
+  /** The new piste is shown at once. Refused: the words say why, and the bouts show the piste they had,
+   *  then the server's own answer: the list read again can fail too. */
+  async function savePiste(
+    bouts: readonly MatchRow[],
+    liceId: string | null,
+    save: () => Promise<ApiFailure | null>,
+  ) {
+    setPisteError(null);
+    showPistes(new Map(bouts.map((m) => [m.id, liceId])));
+    setPisteSaving(true);
+    const failure = await save();
+    setPisteSaving(false);
+    if (!failure) return;
+    setPisteError(failureMessage(failure, t, t('admin.common.liceUpdateFailed')));
+    showPistes(new Map(bouts.map((m) => [m.id, m.lice_id])));
+    refresh();
   }
 
   async function updateMatchRoleAssignment(
@@ -292,22 +316,12 @@ export function MatchesTab({
   // referee-per-role to every match in the pool in a single click. We
   // optimistically rewrite the row state, then PUT; on failure we refetch.
 
-  async function applyPoolLice(poolId: string, liceId: string | null) {
-    setPools((prev) =>
-      prev.map((pool) =>
-        pool.poolId === poolId
-          ? { ...pool, matches: pool.matches.map((m) => ({ ...m, lice_id: liceId })) }
-          : pool,
-      ),
-    );
+  async function savePoolPiste(poolId: string, liceId: string | null): Promise<ApiFailure | null> {
     const r = await apiRequest(apiUrl, `/api/v1/pools/${poolId}/lice`, {
       method: 'PUT',
       body: { liceId },
     });
-    if (!r.ok) {
-      console.error('Pool lice update failed:', failureDetail(r) ?? r.kind);
-      refresh();
-    }
+    return r.ok ? null : r;
   }
 
   async function applyPoolReferee(poolId: string, role: string, refereeId: string | null) {
@@ -359,9 +373,21 @@ export function MatchesTab({
     return <p className="text-sm text-muted">{t('common.loading')}</p>;
   }
 
+  // Before the first bout the list is for the crews; from then on for the results, and the referee
+  // pickers pushed those off a laptop's screen (UX U51). A search finds a referee's bouts too, so it
+  // shows them. The organiser's own choice wins.
+  const underWay = pools.some((pool) => pool.matches.some((m) => hasStartedStatus(m.status)));
+  const crewShown = crewChoice ?? (!underWay || filters.query !== '');
+  const crewColumns = crewShown ? roleConfig : [];
+
   return (
     <div className="space-y-6">
       <RefereeWriteNotice write={refereeWrite} />
+      {pisteError && (
+        <p role="alert" className="text-sm text-danger">
+          {pisteError}
+        </p>
+      )}
       {rolesUnread && (
         <p role="status" className="text-sm text-warning">
           {t('organizer.pools.matches.refereeRolesUnread')}
@@ -369,6 +395,18 @@ export function MatchesTab({
       )}
       <div className="flex items-center justify-end gap-3">
         <MatchListFilterBar {...filters} />
+        {roleConfig.length > 0 && (
+          <button
+            type="button"
+            aria-pressed={crewShown}
+            onClick={() => setCrewChoice(!crewShown)}
+            className="rounded-md border border-border bg-surface px-3 py-1.5 text-xs font-semibold text-foreground-secondary hover:bg-background"
+          >
+            {crewShown
+              ? t('organizer.pools.matches.hideReferees')
+              : t('organizer.pools.matches.showReferees')}
+          </button>
+        )}
         <button
           type="button"
           onClick={refresh}
@@ -378,7 +416,8 @@ export function MatchesTab({
         </button>
       </div>
 
-      {pools.length === 0 && (
+      {poolsError && <ReadFailed message={poolsError} onRetry={refresh} />}
+      {pools.length === 0 && !poolsError && (
         <p className="rounded-md border border-dashed border-border bg-background p-8 text-center text-sm text-muted">
           {t('organizer.pools.matches.noPools')}
         </p>
@@ -446,7 +485,7 @@ export function MatchesTab({
                     <thead className="sticky top-0 z-sticky bg-background text-left text-xs uppercase tracking-wide text-muted">
                       <tr className="bg-surface text-xs normal-case tracking-normal text-muted">
                         <th
-                          colSpan={6}
+                          colSpan={7}
                           className={`px-4 py-2 text-right font-semibold uppercase tracking-wide text-muted ${APPLY_ROW_TH}`}
                         >
                           {t('organizer.pools.matches.applyToAll')}
@@ -460,9 +499,11 @@ export function MatchesTab({
                             onChange={(e) => {
                               const raw = e.target.value;
                               if (raw === '__mixed__') return;
-                              void applyPoolLice(pool.poolId, raw || null);
+                              void savePiste(pool.matches, raw || null, () =>
+                                savePoolPiste(pool.poolId, raw || null),
+                              );
                             }}
-                            disabled={isReadOnly}
+                            disabled={isReadOnly || pisteSaving}
                             className="w-full rounded-md border border-border bg-surface px-2 py-1 text-xs"
                           >
                             {poolLiceCommonValue(pool) === 'mixed' && (
@@ -478,7 +519,7 @@ export function MatchesTab({
                             ))}
                           </select>
                         </th>
-                        {roleConfig.map((role) => (
+                        {crewColumns.map((role) => (
                           <th key={role.id} className={`w-32 px-4 py-2 ${APPLY_ROW_TH}`}>
                             <RoleRefereeSelect
                               label={t('organizer.refereeBoard.poolRoleLabel', {
@@ -494,7 +535,6 @@ export function MatchesTab({
                             />
                           </th>
                         ))}
-                        <th className={`w-10 px-4 py-2 ${APPLY_ROW_TH}`} />
                       </tr>
                       <tr>
                         <th className={`w-16 px-4 py-2 ${HEAD_ROW_TH}`}>
@@ -515,6 +555,7 @@ export function MatchesTab({
                         <th className={`w-32 px-4 py-2 ${HEAD_ROW_TH}`}>
                           {t('organizer.pools.matches.status')}
                         </th>
+                        <th className={`w-20 px-4 py-2 ${HEAD_ROW_TH}`} />
                         <th className={`w-32 px-4 py-2 ${HEAD_ROW_TH}`}>
                           {t('organizer.pools.matches.lice')}
                         </th>
@@ -522,22 +563,19 @@ export function MatchesTab({
                             custom — coming from the tournament's staffing
                             config. Each cell renders a dropdown of
                             referees QUALIFIED for that role. */}
-                        {roleConfig.map((role) => (
+                        {crewColumns.map((role) => (
                           <th key={role.id} className={`w-32 px-4 py-2 ${HEAD_ROW_TH}`}>
                             {roleName(role)}
                           </th>
                         ))}
-                        <th className={`w-10 px-4 py-2 ${HEAD_ROW_TH}`} />
                       </tr>
                     </thead>
                     <tbody>
                       {shown.map((m) => {
-                        // Always-clickable: lice-scoped scoring URL when
-                        // a lice is assigned, per-match URL otherwise.
-                        // The previous "Assign a lice first" disabled
-                        // treatment is gone — the web-staff
-                        // /matches/:matchId route renders the same UI
-                        // without needing a lice context.
+                        // The row opens the bout's page, where a hit is voided or
+                        // a result corrected; the pad has its own button (UX
+                        // U11). The pad needs no lice: its /matches/:matchId
+                        // route renders the same UI without one.
                         // Same-origin proxy at `/scoring/*` (Traefik) serves
                         // the scoring PWA. The bundle reads its apiUrl as ''
                         // in browsers, so all fetches resolve to
@@ -546,19 +584,14 @@ export function MatchesTab({
                         // `externalDisplay` query carries the read-only
                         // admin scoreboard URL so the operator can throw
                         // the projection on a second monitor in one click.
-                        const scoreboardHref = m.id ? `/display/${m.id}` : null;
-                        const scoringHref = m.id
-                          ? buildMatchScoringHref(
-                              STAFF_APP_PREFIX,
-                              m.id,
-                              typeof window !== 'undefined' ? window.location.href : null,
-                              scoreboardHref,
-                            )
-                          : null;
-                        function openScoring() {
-                          if (scoringHref) window.location.href = scoringHref;
-                        }
-                        const auditHref = `/org/${slug}/events/${eventId}/matches/${m.id}`;
+                        const scoringHref = buildMatchScoringHref(
+                          STAFF_APP_PREFIX,
+                          m.id,
+                          typeof window !== 'undefined' ? window.location.href : null,
+                          `/display/${m.id}`,
+                        );
+                        const openBout = () =>
+                          router.push(`/org/${slug}/events/${eventId}/matches/${m.id}`);
                         // Winner-bold rule: the RECORDED winner, never the
                         // higher score. A forfeit or a `referee_decision`
                         // override can award the bout to the fighter behind on
@@ -580,14 +613,14 @@ export function MatchesTab({
                             key={m.id}
                             role="link"
                             tabIndex={0}
-                            aria-label={t('organizer.pool.match.openScoreboard')}
-                            onClick={() => {
-                              if (scoringHref) openScoring();
-                            }}
+                            aria-label={t('organizer.pool.match.openBout', { bout: m.roundCode })}
+                            onClick={openBout}
                             onKeyDown={(e) => {
-                              if ((e.key === 'Enter' || e.key === ' ') && scoringHref) {
+                              // A key pressed on a picker or a button of the row is its own.
+                              if (e.target !== e.currentTarget) return;
+                              if (e.key === 'Enter' || e.key === ' ') {
                                 e.preventDefault();
-                                openScoring();
+                                openBout();
                               }
                             }}
                             className={[
@@ -686,10 +719,24 @@ export function MatchesTab({
                               <StatusPill status={m.status} />
                             </td>
                             <td className="px-4 py-2" onClick={(e) => e.stopPropagation()}>
+                              <a
+                                href={scoringHref ?? undefined}
+                                title={t('organizer.pool.match.openScoreboard')}
+                                className="inline-block rounded-md border border-border px-2.5 py-1 text-xs font-semibold text-foreground-secondary hover:bg-border"
+                              >
+                                {t('organizer.pool.match.score')}
+                              </a>
+                            </td>
+                            <td className="px-4 py-2" onClick={(e) => e.stopPropagation()}>
                               <select
                                 value={m.lice_id ?? ''}
-                                onChange={(e) => void updateMatchLice(m.id, e.target.value || null)}
-                                disabled={isReadOnly}
+                                onChange={(e) => {
+                                  const piste = e.target.value || null;
+                                  void savePiste([m], piste, () =>
+                                    saveBoutPiste(eventId, m.id, piste),
+                                  );
+                                }}
+                                disabled={isReadOnly || pisteSaving}
                                 className="w-full rounded-md border border-border bg-surface px-2 py-1 text-xs"
                               >
                                 <option value="">{t('common.none')}</option>
@@ -700,7 +747,7 @@ export function MatchesTab({
                                 ))}
                               </select>
                             </td>
-                            {roleConfig.map((role) => (
+                            {crewColumns.map((role) => (
                               <td
                                 key={role.id}
                                 className="px-4 py-2"
@@ -720,33 +767,6 @@ export function MatchesTab({
                                 />
                               </td>
                             ))}
-                            <td className="px-4 py-2" onClick={(e) => e.stopPropagation()}>
-                              <Link
-                                href={auditHref}
-                                className="inline-flex items-center justify-center rounded p-1 text-foreground-secondary hover:bg-border"
-                                title={t('organizer.pool.match.openAudit')}
-                                aria-label={t('organizer.pool.match.openAudit')}
-                              >
-                                {/* Inline SVG: magnifying glass over a document (audit / file-search) */}
-                                <svg
-                                  xmlns="http://www.w3.org/2000/svg"
-                                  width="14"
-                                  height="14"
-                                  viewBox="0 0 24 24"
-                                  fill="none"
-                                  stroke="currentColor"
-                                  strokeWidth="2"
-                                  strokeLinecap="round"
-                                  strokeLinejoin="round"
-                                  aria-hidden="true"
-                                >
-                                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-                                  <polyline points="14 2 14 8 20 8" />
-                                  <circle cx="11.5" cy="14.5" r="2.5" />
-                                  <line x1="13.5" y1="16.5" x2="16" y2="19" />
-                                </svg>
-                              </Link>
-                            </td>
                           </tr>
                         );
                       })}

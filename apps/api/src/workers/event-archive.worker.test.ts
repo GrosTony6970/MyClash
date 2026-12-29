@@ -12,6 +12,8 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Logger } from '@nestjs/common';
+import { failCall } from '../common/testing/failing-call';
+import { quietFailedCalls } from '../common/testing/quiet-failed-calls';
 import { EventArchiveWorker } from './event-archive.worker';
 import {
   mockSupabase,
@@ -250,6 +252,20 @@ describe('EventArchiveWorker: a completed Event only', () => {
     expect(writesTo(supabase, 'audit_log').map((write) => write.row)).toEqual([
       expect.objectContaining({ action: 'event.auto_archive', entity_id: 'done' }),
     ]);
+  });
+
+  it('leaves an Event whose Tournaments it could not read, and archives the others', async () => {
+    quietFailedCalls();
+    const supabase = seeded([
+      { id: 'unread', status: 'completed' },
+      { id: 'done', status: 'completed' },
+    ]);
+    const asked = failCall(supabase.from, { table: 'tournaments', verb: 'select' });
+
+    const result = await new EventArchiveWorker(makeQueue(), supabase as never).runAutoArchive();
+
+    expect(asked()).toBe(true);
+    expect(result.archived).toEqual(['done']);
   });
 
   it('does not archive an Event reopened between the read and the write', async () => {

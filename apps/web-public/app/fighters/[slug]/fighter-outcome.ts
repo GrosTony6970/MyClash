@@ -30,11 +30,6 @@ export function classifyFighterResponse(status: number): FighterOutcome {
   return 'error';
 }
 
-/** Whether the page may render a profile. */
-export function isRenderable(outcome: FighterOutcome): boolean {
-  return outcome === 'ok';
-}
-
 /** Whether the page must 404. Never true for a failure to reach the API. */
 export function shouldNotFound(outcome: FighterOutcome): boolean {
   return outcome === 'missing' || outcome === 'gone';

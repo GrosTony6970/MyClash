@@ -47,6 +47,10 @@
     "src/modules/exports/hema-ratings.fixtures.ts",
     // An invented HEMA Ratings fighter page. Imported by tests and nothing else.
     "src/modules/hema-ratings/hema-ratings-results.fixtures.ts",
+    // The rows of a ready Event, shared by the tests of its checklist.
+    "src/modules/events/event-readiness.fixtures.ts",
+    // The badge of a League's table (vitest).
+    "src/modules/leagues/leagues.computed-at.fixtures.ts",
     "src/modules/staff/live-board.fixtures.ts",
     // The final of the Longsword Open, shared by the test files of what the big screen says of its
     // sides. It imports vitest.

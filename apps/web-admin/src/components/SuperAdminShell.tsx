@@ -15,6 +15,7 @@ import { useIdentityGate } from '../hooks/useIdentityGate';
 import { visibleNavSections } from './admin-nav';
 import { IdentityUnverifiedBanner } from './IdentityUnverifiedBanner';
 import { NotificationBell } from './NotificationBell';
+import { PlatformRoleContext } from './platform-role-context';
 import { WorkspaceSwitcher } from './WorkspaceSwitcher';
 import { AppLegalFooter } from './AppLegalFooter';
 import { resolveWorkspaceOptions } from './workspace-options';
@@ -323,7 +324,7 @@ export function SuperAdminShell({ children }: { children: ReactNode }) {
         )}
 
         <div id="main-content" className="flex-1">
-          {children}
+          <PlatformRoleContext value={platformRole}>{children}</PlatformRoleContext>
         </div>
       </div>
     </div>

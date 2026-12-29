@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useRef, useState } from 'react';
-import { useParams } from 'next/navigation';
+import { useParams, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { EventCrumb, OrgCrumb } from '@/components/Crumbs';
 import type { GenerateResult } from '@myclash/types';
@@ -19,11 +19,12 @@ export default function SchedulePage() {
   const params = useParams<{ slug: string; eventId: string }>();
   const { slug, eventId } = params;
   const { t } = useI18n();
+  const askedPiste = useSearchParams().get('piste');
   // On an archived Event the server refuses every save of this page (ruling 377).
   const { isReadOnly } = useEventStatus(eventId);
 
   // Bumping these nonces tells the children to act:
-  //   - gridRefreshKey        → grid remounts after a Generate Grid run so it
+  //   - gridRefreshKey        → grid remounts after a "Place the bouts" run so it
   //                             re-fetches matches + programme blocks (drawer → grid).
   //   - programmeRefreshKey   → planner re-runs its mount fetch after the grid
   //                             mutates a block (inline ×, drag-move). Symmetric to
@@ -110,6 +111,10 @@ export default function SchedulePage() {
           onProgrammeMutated={() => setProgrammeRefreshKey((k) => k + 1)}
           sheetVersion={sheetVersion}
           planSheet={sheet.valid}
+          hoursSheet={sheet.stored}
+          onExtendDay={sheet.extendDay}
+          askedPiste={askedPiste}
+          firstDraw={gridRefreshKey === 0}
           keptDay={boardDay}
           onDayChange={setBoardDay}
           readOnly={isReadOnly}

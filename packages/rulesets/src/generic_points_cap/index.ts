@@ -243,7 +243,7 @@ const GENERIC_RANKING_CHAIN: RankingRule[] = [
 /** What every version shares; they differ in their end decision only. */
 const GENERIC_SHARED = {
   code: 'Generic_PointsCap',
-  displayName: 'Points Cap (Premier à N points)',
+  displayName: 'Points Cap',
 
   // This ruleset has no afterblow concept — `metadata.hasAfterblow` is false —
   // so the mode is accepted and ignored rather than threaded on.

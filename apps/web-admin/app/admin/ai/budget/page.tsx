@@ -5,6 +5,7 @@ import { AdminPageHeader } from '@myclash/ui';
 import { useI18n } from '@myclash/next-i18n/client';
 import { apiRequest, failureMessage } from '@myclash/api-client';
 import { AiBudgetView } from '@/components/ai/AiBudgetView';
+import { ReadFailed } from '@/components/ReadFailed';
 import { getPublicApiUrl } from '@/lib/api-url';
 
 interface PlatformAIConfig {
@@ -22,6 +23,7 @@ export default function AdminAIBudgetPage() {
   const { t } = useI18n();
   const [config, setConfig] = useState<PlatformAIConfig | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -30,6 +32,7 @@ export default function AdminAIBudgetPage() {
     }).then((cfg) => {
       if (cfg.ok) {
         setConfig(cfg.data);
+        setError(null);
         return;
       }
       // The read used to swallow a REFUSAL into `null` — so a 403 on this
@@ -38,7 +41,7 @@ export default function AdminAIBudgetPage() {
       if (message) setError(message);
     });
     return () => controller.abort();
-  }, [apiUrl, t]);
+  }, [apiUrl, t, attempt]);
 
   async function saveBudget(value: number | null) {
     const r = await apiRequest<
@@ -70,18 +73,21 @@ export default function AdminAIBudgetPage() {
         title={t('admin.aiSettings.budgetTitle')}
         subtitle={t('admin.aiSettings.budgetDescription')}
       />
-      {error && (
-        <div className="mb-6 rounded-md border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger">
-          {error}
-        </div>
-      )}
       <section className="rounded-xl border border-border bg-surface p-6">
-        <AiBudgetView
-          budgetEur={config?.monthlyBudgetEur ?? null}
-          spentEur={config?.spentMtdEur ?? 0}
-          onSave={saveBudget}
-          t={t}
-        />
+        {/* The box starts from the stored ceiling: drawn before the read it was empty, and a Save
+            removed the ceiling. */}
+        {config ? (
+          <AiBudgetView
+            budgetEur={config.monthlyBudgetEur}
+            spentEur={config.spentMtdEur}
+            onSave={saveBudget}
+            t={t}
+          />
+        ) : error ? (
+          <ReadFailed message={error} onRetry={() => setAttempt((n) => n + 1)} />
+        ) : (
+          <p className="text-sm text-muted">{t('common.loading')}</p>
+        )}
       </section>
     </main>
   );

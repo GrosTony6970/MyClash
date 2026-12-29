@@ -27,6 +27,8 @@ export interface CsvRow {
   notes?: string;
   /** Pipe-separated weapons, first = favorite, optional level: "Longsword:intermediate|Rapier". */
   weapons?: string;
+  /** The Event's roster import: the Tournaments to enter, by name: "Longsword|Rapier" (UX U21). */
+  tournaments?: string;
   is_fighter?: string;
   is_referee?: string;
   is_workshop_participant?: string;
@@ -69,6 +71,8 @@ export interface ParsedCsvResult {
   invalid: InvalidCsvRow[];
   /** The file's headers, as written, that name no column this import reads. */
   unknownColumns: string[];
+  /** The columns the file has, of those this import reads. */
+  columns: CsvColumn[];
 }
 
 /** csv-parse's code (`INVALID_OPENING_QUOTE`), else the error's kind: never its message. */
@@ -87,6 +91,7 @@ function unreadableFile(err: unknown, content: string): ParsedCsvResult {
   return {
     rows: [],
     unknownColumns: [],
+    columns: [],
     invalid: [
       { index: 0, line: typeof line === 'number' ? line : 1, reason: 'unreadable_file', raw: '' },
     ],
@@ -113,7 +118,7 @@ function headerReader(reads: readonly CsvColumn[]) {
       if (name && !unknownColumns.includes(name)) unknownColumns.push(name);
       return `unread ${i}`;
     });
-  return { toColumns, unknownColumns };
+  return { toColumns, unknownColumns, taken };
 }
 
 /** One record as csv-parse gives it with `info` and `raw`. */
@@ -166,6 +171,7 @@ function checkRecord(cells: Record<string, string>): CsvRow | ImportRowProblem {
     gender_category: gender,
     notes: optional('notes'),
     weapons: optional('weapons'),
+    tournaments: optional('tournaments'),
     is_fighter: optional('is_fighter'),
     is_referee: optional('is_referee'),
     is_workshop_participant: optional('is_workshop_participant'),
@@ -233,7 +239,7 @@ export class CsvImportService {
     // was named one line too low. A lone CR (an old Mac file) is a break too.
     content = content.replace(/\r\n?/g, '\n');
 
-    const { toColumns, unknownColumns } = headerReader(reads);
+    const { toColumns, unknownColumns, taken } = headerReader(reads);
     let records: ParsedRecord[];
     try {
       records = parse(content, {
@@ -264,7 +270,7 @@ export class CsvImportService {
       }
     });
 
-    return { rows, invalid, unknownColumns };
+    return { rows, invalid, unknownColumns, columns: [...taken] };
   }
 
   /**

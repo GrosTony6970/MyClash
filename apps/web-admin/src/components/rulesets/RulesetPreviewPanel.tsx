@@ -10,15 +10,18 @@ import type {
 } from '@myclash/rulesets';
 import { useI18n } from '@myclash/next-i18n/client';
 import { apiRequest } from '@myclash/api-client';
+import { scoreText } from '@myclash/types/score-decimals';
 
 interface PreviewRow {
   stats: { victories: number; ties: number; losses: number };
   score: number;
 }
 
+type RulesetProblem = 'no_targets' | 'bad_target' | 'not_finite' | 'bad_formula';
+
 interface ValidateResponse {
   ok: boolean;
-  errors: string[];
+  errors: RulesetProblem[];
   preview: { rows: PreviewRow[]; hasNonFinite: boolean } | null;
 }
 
@@ -64,9 +67,10 @@ export function RulesetPreviewPanel({
     const handle = setTimeout(() => {
       setLoading(true);
       // `validateUrl` arrives already absolute (the four authoring pages build it
-      // from their own org id), so the seam's base URL is the empty string here
-      // rather than a second resolver disagreeing with theirs.
-      void apiRequest<ValidateResponse>('', validateUrl, {
+      // from their own org id). Split again: an expired login is renewed at the API's
+      // own address, and with an empty base it was asked of this site.
+      const { origin, pathname } = new URL(validateUrl);
+      void apiRequest<ValidateResponse>(origin, pathname, {
         method: 'POST',
         // The one place in this app that sets the content type by hand, and it
         // has to: `body` is ALREADY a JSON string, because it doubles as this
@@ -109,9 +113,9 @@ export function RulesetPreviewPanel({
 
       {errors.length > 0 && (
         <ul className="mt-2 space-y-1">
-          {errors.map((error, i) => (
-            <li key={i} className="text-xs text-danger">
-              {error}
+          {errors.map((problem) => (
+            <li key={problem} className="text-xs text-danger">
+              {t(`admin.srcComponents.rulesetProblem.${problem}`)}
             </li>
           ))}
         </ul>
@@ -133,7 +137,7 @@ export function RulesetPreviewPanel({
                 })}
               </span>
               <span className="font-mono font-semibold text-foreground">
-                {Number.isFinite(row.score) ? row.score.toFixed(2) : '—'}
+                {Number.isFinite(row.score) ? scoreText(row.score) : '—'}
               </span>
             </li>
           ))}

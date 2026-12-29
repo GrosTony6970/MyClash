@@ -18,6 +18,13 @@ Les places apparaissent quand la dernière partie du format du tournoi est finie
 vainqueur, la phase suisse est terminée, ou le dernier tour de poules n'a plus de combat. À ce
 moment, le tournoi se termine de lui-même et ses combattants sont prévenus.
 
+**Exactement à égalité ?** Quand rien ne sépare deux combattants, pas un seul départage, MyClash vous
+le demande. **Classement final** les montre sur une carte : mettez-les dans l'ordre et cliquez sur
+**Enregistrer cet ordre**, ou cliquez sur **Ils partagent la place 1**. Ceux qui partagent une place ont
+la même médaille et les mêmes points de ligue. Tant que vous n'avez pas répondu pour tous, personne ne
+voit de classement final et une ligue ne compte rien. Vous recevez un message quand un tournoi vous
+attend.
+
 ![Le classement final : le podium, puis chaque combattant avec son résultat et son score de poule](../../../assets/guide/09-final-ranking.png)
 
 ## Le rendre public

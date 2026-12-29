@@ -5,7 +5,7 @@ import type { EventPhaseUses } from '@myclash/types/tournament-format';
 /**
  * The event-scoped section of the organiser sidebar (the organisation section is ./org-nav-items),
  * and the rule that decides what a club's menu profile shows. The event entries are split into four
- * collapsible themed groups; "Event overview" stays ungrouped at the top (rendered directly under
+ * collapsible groups; "Event overview" stays ungrouped at the top (rendered directly under
  * the event switcher in {@link OrganizerAdminShell}).
  *
  * The taxonomy lives here (not inline in the shell) so it can be unit-tested
@@ -59,11 +59,19 @@ export const EVENT_NAV_OVERVIEW: EventNavItem = {
   minRole: 'scorekeeper',
 };
 
+/** In the order of the work (UX U25): what is prepared, what the day needs, what it leaves. */
 export const EVENT_NAV_GROUPS: readonly EventNavGroup[] = [
   {
-    key: 'people',
-    headingKey: 'organizer.shell.eventGroups.people',
+    key: 'prepare',
+    headingKey: 'organizer.shell.eventGroups.prepare',
     items: [
+      {
+        href: 'tournaments',
+        labelKey: 'organizer.shell.nav.tournaments',
+        icon: 'tournaments',
+        inWorkshops: false,
+        minRole: 'read_only',
+      },
       {
         href: 'persons',
         labelKey: 'organizer.eventHub.sections.persons',
@@ -78,8 +86,7 @@ export const EVENT_NAV_GROUPS: readonly EventNavGroup[] = [
         inWorkshops: true,
         minRole: 'scorekeeper',
       },
-      // A team Tournament's entrants, beside the Persons and Clubs of the individual ones. Its
-      // read takes any member of the club, as the Persons read does.
+      // A team Tournament's entrants, beside the Persons and Clubs of the individual ones.
       {
         href: 'teams',
         labelKey: 'organizer.shell.nav.teams',
@@ -87,60 +94,6 @@ export const EVENT_NAV_GROUPS: readonly EventNavGroup[] = [
         inWorkshops: false,
         minRole: 'read_only',
         teamsOnly: true,
-      },
-      // A team Tournament's Armoury calls (spec "An Armoury call"). Its read takes any member of
-      // the club, as the Teams read does.
-      {
-        href: 'armoury',
-        labelKey: 'organizer.shell.nav.armoury',
-        icon: 'weapons',
-        inWorkshops: false,
-        minRole: 'read_only',
-        teamsOnly: true,
-      },
-      {
-        href: 'referees',
-        labelKey: 'organizer.eventHub.sections.referees',
-        icon: 'referees',
-        inWorkshops: false,
-        minRole: 'read_only',
-      },
-      {
-        href: 'staff',
-        labelKey: 'organizer.eventHub.sections.staff',
-        icon: 'staff',
-        inWorkshops: true,
-        minRole: 'editor',
-      },
-    ],
-  },
-  {
-    key: 'competition',
-    headingKey: 'organizer.shell.eventGroups.competition',
-    items: [
-      // Before Live because that is the order of the day: work the checklist
-      // down, then run the event. It is the readiness report re-read as a
-      // sequence, not a second source of truth.
-      {
-        href: 'day',
-        labelKey: 'organizer.startOfDay.navLabel',
-        icon: 'startOfDay',
-        inWorkshops: false,
-        minRole: 'scorekeeper',
-      },
-      {
-        href: 'live',
-        labelKey: 'organizer.eventHub.sections.live',
-        icon: 'live',
-        inWorkshops: false,
-        minRole: 'scorekeeper',
-      },
-      {
-        href: 'tournaments',
-        labelKey: 'organizer.shell.nav.tournaments',
-        icon: 'tournaments',
-        inWorkshops: false,
-        minRole: 'read_only',
       },
       {
         href: 'pools',
@@ -150,8 +103,6 @@ export const EVENT_NAV_GROUPS: readonly EventNavGroup[] = [
         minRole: 'read_only',
         phase: 'pools',
       },
-      // Between Pools and Bracket because that is where the phase runs:
-      // pools -> Swiss -> bracket is a valid three-stage tournament.
       {
         href: 'swiss',
         labelKey: 'organizer.eventHub.sections.swiss',
@@ -169,31 +120,13 @@ export const EVENT_NAV_GROUPS: readonly EventNavGroup[] = [
         phase: 'bracket',
       },
       {
-        href: 'finalranking',
-        labelKey: 'organizer.eventHub.sections.finalRanking',
-        icon: 'finalRanking',
-        inWorkshops: false,
+        href: 'workshops',
+        labelKey: 'organizer.eventHub.sections.workshops',
+        icon: 'workshops',
+        inWorkshops: true,
         minRole: 'read_only',
       },
-      // Sits with the results rather than with the exports on the archive page:
-      // organisers reach for it straight after the final ranking is settled.
-      {
-        href: 'hema-ratings',
-        labelKey: 'organizer.eventHub.sections.hemaRatings',
-        icon: 'ratings',
-        inWorkshops: false,
-        minRole: 'admin',
-      },
-      // Second-black-card disqualification review queue (write-only state
-      // machine before this page existed — the DQ rule never enforced).
-      {
-        href: 'penalties',
-        labelKey: 'organizer.eventHub.sections.penalties',
-        icon: 'penalties',
-        inWorkshops: false,
-        minRole: 'read_only',
-      },
-      // Kept in Workshops only, where it moves to Programme (WORKSHOPS_MOVES).
+      // Beside Workshops: the timetable sits next to what it times.
       {
         href: 'schedule',
         labelKey: 'organizer.eventHub.sections.schedule',
@@ -202,14 +135,92 @@ export const EVENT_NAV_GROUPS: readonly EventNavGroup[] = [
         minRole: 'read_only',
       },
       {
+        href: 'referees',
+        labelKey: 'organizer.eventHub.sections.referees',
+        icon: 'referees',
+        inWorkshops: false,
+        minRole: 'read_only',
+      },
+      {
+        href: 'staff',
+        labelKey: 'organizer.eventHub.sections.staff',
+        icon: 'staff',
+        inWorkshops: true,
+        minRole: 'editor',
+      },
+      // Its reads are the Pools' and the bracket's.
+      {
+        href: 'print',
+        labelKey: 'organizer.printPack.breadcrumb',
+        icon: 'print',
+        inWorkshops: false,
+        minRole: 'read_only',
+      },
+    ],
+  },
+  {
+    key: 'day',
+    headingKey: 'organizer.shell.eventGroups.day',
+    items: [
+      // Before Live: work the checklist down, then run the Event.
+      {
+        href: 'day',
+        labelKey: 'organizer.startOfDay.navLabel',
+        icon: 'startOfDay',
+        inWorkshops: false,
+        minRole: 'scorekeeper',
+      },
+      {
+        href: 'live',
+        labelKey: 'organizer.eventHub.sections.live',
+        icon: 'live',
+        inWorkshops: false,
+        minRole: 'scorekeeper',
+      },
+      // A team Tournament's Armoury calls (spec "An Armoury call"): it is staffed on the day.
+      {
+        href: 'armoury',
+        labelKey: 'organizer.shell.nav.armoury',
+        icon: 'weapons',
+        inWorkshops: false,
+        minRole: 'read_only',
+        teamsOnly: true,
+      },
+      // The second-black-card reviews: a Fighter waits for the decision, so it is work of the day.
+      {
+        href: 'penalties',
+        labelKey: 'organizer.eventHub.sections.penalties',
+        icon: 'penalties',
+        inWorkshops: false,
+        minRole: 'read_only',
+      },
+    ],
+  },
+  {
+    key: 'results',
+    headingKey: 'organizer.shell.eventGroups.results',
+    items: [
+      {
+        href: 'finalranking',
+        labelKey: 'organizer.eventHub.sections.finalRanking',
+        icon: 'finalRanking',
+        inWorkshops: false,
+        minRole: 'read_only',
+      },
+      {
+        href: 'hema-ratings',
+        labelKey: 'organizer.eventHub.sections.hemaRatings',
+        icon: 'ratings',
+        inWorkshops: false,
+        minRole: 'admin',
+      },
+      {
         href: 'statistics',
         labelKey: 'organizer.eventHub.sections.statistics',
         icon: 'statistics',
         inWorkshops: false,
         minRole: 'scorekeeper',
       },
-      // Beside the results it qualifies: the report says whether the timings
-      // attached to them can be trusted.
       {
         href: 'clock',
         labelKey: 'organizer.clockReport.navLabel',
@@ -217,27 +228,12 @@ export const EVENT_NAV_GROUPS: readonly EventNavGroup[] = [
         inWorkshops: false,
         minRole: 'scorekeeper',
       },
-      // Reads the same day from the other end: the clock report qualifies the
-      // results, this one says what never arrived to be qualified.
       {
         href: 'debrief',
         labelKey: 'organizer.debrief.navLabel',
         icon: 'auditLog',
         inWorkshops: false,
         minRole: 'scorekeeper',
-      },
-    ],
-  },
-  {
-    key: 'programme',
-    headingKey: 'organizer.shell.eventGroups.programme',
-    items: [
-      {
-        href: 'workshops',
-        labelKey: 'organizer.eventHub.sections.workshops',
-        icon: 'workshops',
-        inWorkshops: true,
-        minRole: 'read_only',
       },
     ],
   },
@@ -302,15 +298,9 @@ export const EVENT_NAV_GROUPS: readonly EventNavGroup[] = [
 // --- menu profile (pure) ------------------------------------------------------
 
 /**
- * Entries that change group in Workshops only, by href → the key of the group they join (at its
- * end). Schedule joins Programme, after Workshops, so the timetable sits next to what it times.
- */
-export const WORKSHOPS_MOVES: ReadonlyMap<string, string> = new Map([['schedule', 'programme']]);
-
-/**
  * The sidebar an organisation's profile shows. `everything` hands back the same arrays. `workshops`
- * keeps the entries marked `inWorkshops`, applies {@link WORKSHOPS_MOVES} and drops the groups left
- * empty. Only the menu changes: a hidden page still opens from a link.
+ * keeps the entries marked `inWorkshops` and drops the groups left empty. Only the menu changes: a
+ * hidden page still opens from a link.
  */
 export function applyMenuProfile<O extends { readonly inWorkshops: boolean }>(
   groups: readonly EventNavGroup[],
@@ -318,18 +308,8 @@ export function applyMenuProfile<O extends { readonly inWorkshops: boolean }>(
   profile: OrgMenuProfile,
 ): { groups: readonly EventNavGroup[]; orgItems: readonly O[] } {
   if (profile !== 'workshops') return { groups, orgItems };
-  const kept = (item: EventNavItem) => shownIn(item, profile);
-  const moved = groups.flatMap((g) =>
-    g.items.filter((i) => kept(i) && WORKSHOPS_MOVES.has(i.href)),
-  );
   const filtered = groups
-    .map((g) => ({
-      ...g,
-      items: [
-        ...g.items.filter((i) => kept(i) && !WORKSHOPS_MOVES.has(i.href)),
-        ...moved.filter((i) => WORKSHOPS_MOVES.get(i.href) === g.key),
-      ],
-    }))
+    .map((g) => ({ ...g, items: g.items.filter((i) => shownIn(i, profile)) }))
     .filter((g) => g.items.length > 0);
   return { groups: filtered, orgItems: orgItems.filter((i) => shownIn(i, profile)) };
 }
@@ -358,8 +338,8 @@ export function applyMemberRole<O extends { readonly minRole: OrgRole }>(
 
 /**
  * The sidebar of an Event with or without a team Tournament (`hasTeamTournament` on the club's
- * Event list): without one, the entries marked `teamsOnly` go. Teams sits in People beside
- * Persons, which needs no higher role, so no group is left empty. Only the menu changes: the Teams
+ * Event list): without one, the entries marked `teamsOnly` go. Both groups
+ * hold other entries, so none is left empty. Only the menu changes: the Teams
  * page still opens from a link, and says the Event has no team Tournament.
  */
 export function applyTeamTournaments(

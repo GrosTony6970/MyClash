@@ -6,14 +6,11 @@
  * dragging the top edge means "this bar gets shorter". Two gestures, two
  * intents, kept apart deliberately.
  *
- * The trap is that `/move` also carries the END along by the same delta to
- * preserve the duration — so editing only the start silently changed the end,
- * contradicting the end field the operator was looking at as they saved. A
- * start change is therefore always followed by an explicit end set: the
- * cascade still happens, and the bar lands exactly where the form promised.
- *
- * Order matters and is not a fan-out. `/move` cascades and `/resize` does not,
- * so running them out of order changes the result.
+ * The trap is that `/move` keeps the bar's length when it is sent a start
+ * alone: the end the operator was looking at as they saved would change. So a
+ * start change always sends the end of the form with it. One request, not a
+ * move and then a resize: the move alone would carry a bar 20:00-24:00 past
+ * midnight on its way to 21:00-24:00, and be refused.
  *
  * Pure: no React, no I/O — the caller turns each step into a request.
  */
@@ -38,7 +35,7 @@ export interface BarDraft {
 
 export type BreakEditStep =
   | { kind: 'label'; label: string | null; colorHex: string | null }
-  | { kind: 'move'; newStartTime: string }
+  | { kind: 'move'; newStartTime: string; newEndTime: string }
   | { kind: 'resize'; newEndTime: string };
 
 export function breakEditSteps(current: BarState, draft: BarDraft): BreakEditStep[] {
@@ -53,11 +50,9 @@ export function breakEditSteps(current: BarState, draft: BarDraft): BreakEditSte
     steps.push({ kind: 'label', label, colorHex: draftColor });
   }
 
-  const startChanged = draft.startHHMM !== current.startTime;
-  if (startChanged) steps.push({ kind: 'move', newStartTime: draft.startHHMM });
-
-  // Always after a move — see the note above.
-  if (startChanged || draft.endHHMM !== current.endTime) {
+  if (draft.startHHMM !== current.startTime) {
+    steps.push({ kind: 'move', newStartTime: draft.startHHMM, newEndTime: draft.endHHMM });
+  } else if (draft.endHHMM !== current.endTime) {
     steps.push({ kind: 'resize', newEndTime: draft.endHHMM });
   }
 

@@ -18,7 +18,7 @@ const at = (hhmm: string) => `2027-05-22T${hhmm}:00.000Z`;
 const WORDS: Record<string, string> = {
   'publicApp.me.schedule.referee': 'Referee',
   'publicApp.me.events.roleInstructor': 'Instructor',
-  'publicApp.me.hub.kindQuarterFinal': 'Quarter-final',
+  'common.round.quarterFinal': 'Quarter-final',
   'publicApp.me.schedule.eliminationBlock': 'Elimination',
 };
 const t = (key: string) => WORDS[key] ?? `[${key}]`;
@@ -114,7 +114,8 @@ describe('what the viewer already has to do', () => {
         matches: [bout('qf', '14:00', 10, null, { phase: 'bracket', phaseId: 'phase-b' })],
         refereeSlots: [
           duty('d1', '16:00', '16:10', {
-            matchKind: 'quarter_final',
+            matchKind: 'bracket',
+            roundToken: 'QF',
             poolName: null,
             tournamentName: 'Sabre',
             roundCode: 'SAB-QF-M2',

@@ -62,12 +62,15 @@ export function WorkspaceSwitcher({
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
 
-  // Escape closes the popover.
+  // Escape closes the popover, and the keyboard is back on the button that opened it.
   useEffect(() => {
     if (!open) return;
     function handleKey(event: KeyboardEvent) {
-      if (event.key === 'Escape') setOpen(false);
+      if (event.key !== 'Escape') return;
+      setOpen(false);
+      buttonRef.current?.focus();
     }
     document.addEventListener('keydown', handleKey);
     return () => document.removeEventListener('keydown', handleKey);
@@ -111,11 +114,12 @@ export function WorkspaceSwitcher({
     <div className="border-b border-border pb-5">
       <div className="relative" ref={rootRef}>
         <button
+          ref={buttonRef}
           type="button"
           onClick={() => setOpen((v) => !v)}
           aria-haspopup="menu"
           aria-expanded={open}
-          aria-label={t('admin.workspaceSwitcher.switchLabel')}
+          aria-label={`${label}. ${t('admin.workspaceSwitcher.switchLabel')}`}
           className="flex w-full items-center justify-between gap-2 rounded-md px-3 py-1.5 text-left text-gold transition-colors hover:bg-foreground/10"
         >
           <span className={`min-w-0 truncate ${LABEL_CLASS}`}>{label}</span>

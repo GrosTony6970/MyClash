@@ -21,6 +21,7 @@ import { dropRestoredPins } from './archive-pins';
 import { assertRestoredRulesetsUsable } from './archive-rulesets';
 import { assertOneBracketPerTournament } from './archive-brackets';
 import { readArchivedRows } from './archive-read';
+import { theEventsRules, theEventsTheme } from './one-row-per-event';
 import { danglingReferences, describeDangling } from './archive-references';
 import { ARCHIVE_DATA_MAX_BYTES, ARCHIVE_UPLOAD, readArchiveFile } from './archive-file';
 import { collectArchiveImages } from './archive-images';
@@ -349,6 +350,10 @@ export class ArchiveService {
       }),
     ];
 
+    // One row of referee rules and one theme per Event (0363): an older archive may hold more.
+    data.poolAssignmentSettings = theEventsRules(data.poolAssignmentSettings);
+    data.themes = theEventsTheme(data.themes);
+
     const crossOrg =
       (sourceEvent['organization_id'] as string | undefined) !== targetOrganizationId;
     await this.assertRestoredRulesets(data, targetOrganizationId, userId);
@@ -412,6 +417,8 @@ export class ArchiveService {
 
     data.events = [];
     data.themes = [];
+    // The referee rules are the Event's, one row (0363), and the target has its own.
+    data.poolAssignmentSettings = [];
     // Restoring back into the event the tournament came from: the people, the
     // custom referee skills and the Lices are ALREADY there. Self-map their ids so every
     // reference resolves to the existing rows, and carry none of them, or the
@@ -852,12 +859,13 @@ export class ArchiveService {
       .replace(/[^a-z0-9-]+/g, '-')
       .replace(/-+/g, '-');
     for (let attempt = 0; attempt < 20; attempt += 1) {
-      const { data } = await this.db()
+      const { data, error } = await this.db()
         .from(table)
         .select('id')
         .eq(scopeColumn, scopeId)
         .eq('slug', candidate)
         .maybeSingle();
+      if (error) throw databaseFailed(`the read of ${table}`, error);
       if (!data) return candidate;
       candidate = `${desired}-${attempt + 1}`;
     }

@@ -2,7 +2,8 @@
  * runtime-health-monitor.worker.ts
  *
  * Fixed 5-min BullMQ tick that reads the operator-configured alert settings
- * (RuntimeHealthAlertSettingsService), collects a runtime-health snapshot
+ * (RuntimeHealthAlertSettingsService; the last ones read when the database does not answer,
+ * `kept-alert-settings.ts`), collects a runtime-health snapshot
  * (AdminRuntimeHealthService.collect()), and emails the operator when any
  * metric is at/above the configured alert level. When the ops agent's wake-up is configured,
  * every tick also reads health and hands it to the wake-up (`ops-agent-wake.ts`, ruling 902).
@@ -20,9 +21,10 @@
  */
 
 import { Injectable, Logger, OnModuleInit, Optional } from '@nestjs/common';
-import { InjectQueue, Processor, WorkerHost } from '@nestjs/bullmq';
+import { InjectQueue, Processor } from '@nestjs/bullmq';
 import { Job, Queue } from 'bullmq';
 import { utcCron } from './cron-zone';
+import { SentryReportingWorkerHost } from './sentry-reporting-worker-host';
 import type { Redis } from 'ioredis';
 import { AdminRuntimeHealthService } from '../modules/admin/runtime-health.service';
 import { RuntimeHealthAlertSettingsService } from '../modules/admin/runtime-health-alert-settings.service';
@@ -33,10 +35,12 @@ import type {
   RuntimeHealthResponseDto,
 } from '../modules/admin/dto/runtime-health.dto';
 import { boundedCall } from '../common/bounded-call';
+import { databaseInTime } from '../modules/admin/runtime-health/database-in-time';
 import {
   REDIS_CHECK_TIMEOUT_MS,
   redisGaveUp,
 } from '../modules/admin/runtime-health/redis-connection';
+import { readAlertSettings } from './kept-alert-settings';
 import type { OpsAgentWake } from './ops-agent-wake';
 import type { WatcherPing } from './watcher-ping';
 import { detailOf, keysAtLeast, statusOf } from './runtime-health-keys';
@@ -63,7 +67,7 @@ const notRun = () => ({ ran: false, emailed: false, criticalKeys: [] as string[]
 
 @Processor(RUNTIME_HEALTH_MONITOR_QUEUE)
 @Injectable()
-export class RuntimeHealthMonitorWorker extends WorkerHost implements OnModuleInit {
+export class RuntimeHealthMonitorWorker extends SentryReportingWorkerHost implements OnModuleInit {
   private readonly logger = new Logger(RuntimeHealthMonitorWorker.name);
 
   constructor(
@@ -123,11 +127,11 @@ export class RuntimeHealthMonitorWorker extends WorkerHost implements OnModuleIn
       this.logger.log('Runtime health not read: the worker has just started');
       return notRun();
     }
-    const settings = await this.settingsService.getSettings();
+    const settings = await readAlertSettings(this.settingsService, this.redis, this.logger);
     const { state, ok: stateOk } = await this.readState();
     const due = settings.enabled && emailCheckDue(state, settings, now);
     const wakeOn = this.wake.config === 'configured';
-    const snapshot = due || wakeOn ? await this.runtimeHealth.collect() : null;
+    const snapshot = due || wakeOn ? await this.runtimeHealth.collect(settings) : null;
     // A draining worker reads its queues as unworked (ruling 830): every deploy would alarm.
     if (this.isStopping()) return notRun();
     if (wakeOn && snapshot) await this.wake.onSnapshot(snapshot, now);
@@ -151,13 +155,13 @@ export class RuntimeHealthMonitorWorker extends WorkerHost implements OnModuleIn
 
     const criticalKeys = keysAtLeast(snapshot, 'critical');
     const warningKeys = keysAtLeast(snapshot, 'warning');
-
     for (const key of warningKeys) {
       this.logger.warn(`Runtime health ${key} = ${statusOf(snapshot, key)}`);
     }
 
     const alertKeys = settings.emailLevel === 'warning' ? warningKeys : criticalKeys;
     let emailed = false;
+    let lastEmailedAt = alertKeys.length === 0 ? 0 : state.lastEmailedAt;
     if (!stateOk) {
       // Fail-closed: a de-dup-store read failure must never cause an email —
       // we can't tell whether this alert set was already emailed, and a flaky
@@ -170,6 +174,8 @@ export class RuntimeHealthMonitorWorker extends WorkerHost implements OnModuleIn
       const cooldownElapsed = now - state.lastEmailedAt >= settings.cooldownMinutes * 60_000;
       if (isNewSet || cooldownElapsed) {
         emailed = await this.sendEmail(alertKeys, snapshot, settings.recipientEmails);
+        // An alert that reached nobody is owed: 0 sends it at the next tick, not after the cooldown.
+        lastEmailedAt = emailed ? now : 0;
       }
     }
 
@@ -180,7 +186,7 @@ export class RuntimeHealthMonitorWorker extends WorkerHost implements OnModuleIn
       // down, so skipping it here just avoids writing a false "no prior alert".
       await this.writeState({
         lastCriticalKeys: alertKeys,
-        lastEmailedAt: emailed ? now : alertKeys.length === 0 ? 0 : state.lastEmailedAt,
+        lastEmailedAt,
         lastCheckedAt: now,
       });
     }
@@ -191,12 +197,14 @@ export class RuntimeHealthMonitorWorker extends WorkerHost implements OnModuleIn
   /**
    * Guarded here rather than trusting the service to stay non-throwing: history is worth strictly
    * less than the alert email this tick exists to send, and that must hold however the
-   * persistence layer fails later.
+   * persistence layer fails later, one that never answers included.
    */
   private async recordSample(snapshot: RuntimeHealthResponseDto, now: number): Promise<void> {
     try {
-      await this.samples.record(snapshot);
-      await this.samples.prune(new Date(now));
+      await databaseInTime('the write of the sample', async () => {
+        await this.samples.record(snapshot);
+        await this.samples.prune(new Date(now));
+      });
     } catch (err) {
       this.logger.warn(
         `Runtime health sample not retained: ${err instanceof Error ? err.message : String(err)}`,
@@ -204,16 +212,21 @@ export class RuntimeHealthMonitorWorker extends WorkerHost implements OnModuleIn
     }
   }
 
+  /** True when at least one recipient got it. One refused address does not cost the others theirs. */
   private async sendEmail(
     keys: string[],
     snapshot: RuntimeHealthResponseDto,
     recipients: string[],
   ): Promise<boolean> {
-    if (recipients.length === 0) return false;
+    if (recipients.length === 0) {
+      this.logger.warn(`No recipient for the runtime-health alert: ${keys.join(', ')}`);
+      return false;
+    }
     const domain = process.env['DOMAIN'] ?? 'myclash.fr';
     const details = keys.map((k) => `${k}: ${detailOf(snapshot, k)}`).join(' | ');
-    try {
-      for (const to of recipients) {
+    let sent = 0;
+    for (const to of recipients) {
+      try {
         await this.mail.sendNotification({
           to,
           subject: `[MyClash] Runtime health alert (${keys.length})`,
@@ -221,14 +234,14 @@ export class RuntimeHealthMonitorWorker extends WorkerHost implements OnModuleIn
           body: `${keys.length} metric(s) need attention: ${details}. Review https://admin.${domain}/admin/system-versions.`,
           actionUrl: `https://admin.${domain}/admin/system-versions`,
         });
+        sent += 1;
+      } catch (err) {
+        this.logger.warn(
+          `Could not send runtime-health alert email: ${err instanceof Error ? err.message : String(err)}`,
+        );
       }
-      return true;
-    } catch (err) {
-      this.logger.warn(
-        `Could not send runtime-health alert email: ${err instanceof Error ? err.message : String(err)}`,
-      );
-      return false;
     }
+    return sent > 0;
   }
 
   /**

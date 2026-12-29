@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { filtersFor, mockSupabase, selectsFor } from '../../common/testing/supabase-chain';
-import { loadWorkshopSessions } from './workshop-sessions';
+import { loadWorkshopSessions, uncheckedInstructorsOf } from './workshop-sessions';
 
 const EVENT = 'event-1';
+
+const MARC = { global_person_id: 'gp-marc', display_name: 'Marc Roy' };
+const INES = { global_person_id: null, display_name: 'Ines Vidal' };
 
 function seed(overrides: Partial<Record<string, unknown>> = {}) {
   return mockSupabase({
@@ -12,7 +15,7 @@ function seed(overrides: Partial<Record<string, unknown>> = {}) {
           id: 'w-cut',
           event_id: EVENT,
           title: 'Cutting 101',
-          workshop_instructors: [{ global_person_id: 'gp-marc' }, { global_person_id: null }],
+          workshop_instructors: [MARC, INES],
         },
         { id: 'w-other', event_id: 'event-2', title: 'Elsewhere', workshop_instructors: [] },
       ],
@@ -63,6 +66,8 @@ describe('loadWorkshopSessions', () => {
         startsAt: '2026-10-03T12:00:00Z',
         endsAt: '2026-10-03T13:00:00Z',
         instructorIds: ['gp-marc'],
+        // No MyClash profile: the checker cannot see her, and the board says so.
+        uncheckedInstructors: ['Ines Vidal'],
         // confirmed + intent (ruling 134), resolved from the event-scoped person;
         // a guest with no global person drops out.
         attendeeIds: ['gp-lea', 'gp-paul'],
@@ -74,7 +79,7 @@ describe('loadWorkshopSessions', () => {
     const db = seed();
     await loadWorkshopSessions(db.service as never, EVENT);
     expect(selectsFor(db.from, 'workshops')).toEqual([
-      'id, title, workshop_instructors(global_person_id)',
+      'id, title, workshop_instructors(global_person_id, display_name)',
     ]);
     expect(selectsFor(db.from, 'workshop_sessions')).toEqual([
       'id, workshop_id, starts_at, ends_at',
@@ -127,4 +132,17 @@ describe('loadWorkshopSessions', () => {
       await expect(failure).rejects.not.toHaveProperty('status');
     },
   );
+});
+
+it('names once each instructor nobody can check, and only of a session with a time', () => {
+  const session = (startsAt: string | null, ...uncheckedInstructors: string[]) =>
+    ({ startsAt, uncheckedInstructors }) as never;
+  const noon = '2026-10-03T12:00:00Z';
+  expect(
+    uncheckedInstructorsOf([
+      session(noon, 'Zed Lund', 'Ines Vidal'),
+      session(noon, 'Ines Vidal'),
+      session(null, 'Not Yet'),
+    ]),
+  ).toEqual(['Ines Vidal', 'Zed Lund']);
 });

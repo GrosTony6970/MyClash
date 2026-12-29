@@ -9,12 +9,12 @@ export const scoring = {
     exitFullscreen: 'Exit fullscreen',
     matchEnded: 'Match ended',
     nextMatchIn: 'Next match in {seconds}…',
-    lastMatchOnLice: 'Last match on this lice',
+    lastMatchOnLice: 'Last match on this piste',
   },
   login: {
     checkEmailTitle: 'Check your email',
     checkEmailPrefix: 'We sent a login link to',
-    checkEmailSuffix: 'Click it to access your Lice assignments.',
+    checkEmailSuffix: 'Click it to access your piste assignments.',
     linkExpires: 'The link expires in 1 hour.',
     title: 'MyClash Staff',
     staffAccess: 'Staff access',
@@ -109,6 +109,7 @@ export const scoring = {
     everyoneArrived: 'Everyone has arrived.',
     notScheduled: 'Not scheduled yet',
     actionError: 'That did not save. Try again.',
+    loadError: 'The list of people could not be loaded.',
   },
   drill: {
     start: 'Practice going offline',
@@ -137,6 +138,7 @@ export const scoring = {
     },
   },
   scan: {
+    undone: 'Undone',
     open: 'Scan QR',
     title: 'Scan pass',
     waiting: 'Point the camera at a pass. Scans stack up here.',
@@ -151,6 +153,7 @@ export const scoring = {
     errorFailed: 'That scan failed. Try again.',
   },
   gear: {
+    saving: 'Saving…',
     title: 'Gear check',
     tabAll: 'All',
     tabUnchecked: 'To check',
@@ -308,11 +311,11 @@ export const scoring = {
     loadingAssignments: 'Loading your assignments...',
     loadAssignmentsError: 'Failed to load assignments. Check your connection.',
     retry: 'Retry',
-    noAssignedTitle: 'No Lice assigned',
+    noAssignedTitle: 'No piste assigned',
     noAssignedDescription:
-      'You have no Lice assignments for today. Ask the organizer to assign you to a Lice.',
-    yourLices: 'Your Lices',
-    selectLice: 'Select a Lice to start scoring',
+      'You have no piste assignments for today. Ask the organizer to assign you to a piste.',
+    yourLices: 'Your pistes',
+    selectLice: 'Select a piste to start scoring',
     live: 'LIVE',
     online: 'ONLINE',
     offlineQueued: 'OFFLINE - exchanges queued locally',
@@ -356,25 +359,26 @@ export const scoring = {
     blue: 'Fighter 2',
     vs: 'vs',
     noMatchTitle: 'No match in progress',
-    noMatchDescription: 'Waiting for the organizer to assign a match to this Lice.',
+    noMatchDescription: 'Waiting for the organizer to assign a match to this piste.',
     externalDisplay: 'External display',
     matchActions: 'Match actions',
     nextMatchLabel: 'NEXT',
     previousMatchLabel: 'PREVIOUS',
     noNextMatch: 'No next match',
+    listFailed: 'The matches of this piste could not be loaded.',
     listUnreachable:
-      'No connection. The matches of this lice are not loaded yet. They load when the network is back.',
+      'No connection. The matches of this piste are not loaded yet. They load when the network is back.',
     // The server cannot be reached and the tablet holds the list of an earlier read.
     listFromTablet:
       'No connection. This is the list as this tablet read it on {when}. It may be behind.',
-    allMatches: 'All matches on this lice ({count})',
-    allMatchesEmpty: 'No match on this lice yet.',
+    allMatches: 'All matches on this piste ({count})',
+    allMatchesEmpty: 'No match on this piste yet.',
     refereeLabel: 'Referee',
     poolsSection: 'Pools',
     // The pad's Pool list, under each pool round's title (S2 part 2).
     poolRound: 'Round {round}',
     bracketSection: 'Bracket',
-    poolMatchesOnLice: '{onLice} of {total} matches on this lice',
+    poolMatchesOnLice: '{onLice} of {total} matches on this piste',
     poolReferees: 'Referees',
     // Heading for matches whose phase carries no tournament. They are kept
     // rather than hidden — a bout the operator must still score.
@@ -383,7 +387,7 @@ export const scoring = {
       round: 'Round',
       scoreRed: 'Score F1',
       scoreBlue: 'Score F2',
-      lice: 'Lice',
+      lice: 'Piste',
       status: 'Status',
     },
     poolsEmpty: 'No pools for this tournament.',
@@ -394,6 +398,7 @@ export const scoring = {
     contextLoading: 'Loading...',
     contextLoadError: 'Could not load. Tap to retry.',
     eventsHeader: 'Exchange history',
+    historyUnread: 'The history of this match could not be loaded.',
     exchangesCount: 'Exchanges: {count}',
     // A row the referee scored that is still queued on the tablet. Kept short:
     // it sits inline on a 380px column beside the fighter name and the delta.
@@ -421,6 +426,7 @@ export const scoring = {
     penaltiesHeader: 'Penalties',
     penaltySearch: 'Search penalties',
     penaltiesNone: 'No penalty entries configured.',
+    penaltiesUnread: 'The penalty list could not be loaded.',
     penaltiesNoMatch: 'No penalty matches "{query}".',
     directCardSection: 'Direct card',
     directCardReason: 'Reason for direct card',
@@ -451,8 +457,8 @@ export const scoring = {
     unavailableTitle: 'Match unavailable',
     unavailableBody: 'This match could not be loaded — it may have been deleted or rescheduled.',
     // No read reached the server: nothing is known of the match, so nothing is guessed.
-    notLoadedTitle: 'No connection',
-    notLoadedBody: 'This match is not loaded yet. It opens when the network is back.',
+    notLoadedTitle: 'Match not loaded yet',
+    notLoadedBody: 'The server does not answer. The match opens by itself as soon as it does.',
     // The server cannot be reached and the tablet holds a copy of the match.
     fromTablet:
       'No connection. This is the match as this tablet read it on {when}. The score, the hits and the cards are from that read, and may be behind. What you press now, the clock included, is kept and sent later.',
@@ -601,9 +607,11 @@ export const scoring = {
     axisTime: 'Match time',
     axisExchange: 'Exchange',
     start: 'Start',
-    // No plural: `t` has none.
-    leadChanges: 'Lead changes: {count}',
-    longestRun: 'longest run: {points} pts ({name})',
+    leadChanges: '{count} lead changes',
+    leadChangesOne: '1 lead change',
+    leadChangesNone: 'no lead change',
+    longestRun: 'longest run {points} pts ({name})',
+    longestRunOne: 'longest run 1 pt ({name})',
     doublesCount: 'doubles {count}/{max}',
     doubleLoss: 'double loss',
   },
@@ -685,7 +693,7 @@ export const scoring = {
     upNext: 'Up next',
     versus: 'vs',
     waitingForMatch: 'Waiting for next match...',
-    noQueue: 'No more matches scheduled on this lice today',
+    noQueue: 'No more matches scheduled on this piste today',
   },
   // Who is on the piste for a team (slice 2b, `onPisteLabel` in @myclash/ui/on-piste): the pad,
   // the TV and the public live page. The only words of slice 2b here: web-public loads `scoring`.
@@ -746,6 +754,7 @@ export const scoring = {
     reasons: {
       injury: 'Injury',
       voluntary: 'Voluntary',
+      no_show: 'Did not come',
       black_card_1: 'Black card',
       black_card_2: 'Second black card',
       conduct_violation: 'Conduct violation',

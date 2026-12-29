@@ -1,4 +1,5 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { announcesOnPublish, asEventKind } from '@myclash/types';
 import { isPublicTournamentEmbed } from '../../../common/auth/competition-visibility';
 import { logReason } from '../../../common/log-reason';
@@ -7,11 +8,13 @@ import { SupabaseService } from '../../supabase/supabase.service';
 import { isWorkshopNews, WORKSHOP_NEWS_EMBED } from '../../workshops/workshop-visibility';
 import { accountEmails } from '../account-emails';
 import * as texts from '../notice-texts/notice-texts';
+import { tellTournamentAdmins } from '../tournament-notice';
 import { dutyMessage, type DutyMessage, groupDuties } from '../../referees/duty-units';
 import { lockMessageOf } from './lock-message';
 import { lockedDuties } from './locked-duties';
 import { loadSwissRoundContext } from './swiss-round-context';
 import { workshopSessionWords } from './workshop-session-words';
+import { databaseFailed } from '../../../common/database-failed';
 
 interface ContactRow {
   id: string;
@@ -32,6 +35,7 @@ export class NotificationEventsService {
   constructor(
     private readonly supabase: SupabaseService,
     private readonly scheduler: NotificationSchedulerService,
+    @Optional() private readonly config?: ConfigService,
   ) {}
 
   /**
@@ -151,10 +155,11 @@ export class NotificationEventsService {
       return this.logger.log(`Dropped results_published for ${tournamentId}: hidden or gone`);
 
     const text = texts.resultsPublished((tournament as { name: string }).name);
-    const { data: registrations } = await this.supabase.service
+    const { data: registrations, error: registrationsError } = await this.supabase.service
       .from('registrations')
       .select('person_id')
       .eq('tournament_id', tournamentId);
+    if (registrationsError) throw databaseFailed('the read of registrations', registrationsError);
     const personIds = ((registrations ?? []) as Array<{ person_id: string | null }>)
       .map((registration) => registration.person_id)
       .filter((id): id is string => Boolean(id));
@@ -174,6 +179,27 @@ export class NotificationEventsService {
         });
       }),
     );
+  }
+
+  /**
+   * To the club's admins: the Tournament is over, and its final ranking waits for them (level Fighters).
+   * Not waited for: a send retries for minutes when Redis is down, and a scoring pad may wait on this.
+   * `waits` names who is level: another tie on the same day is another notice.
+   */
+  finalPlacesWait(tournamentId: string, waits: string): void {
+    const deps = {
+      supabase: this.supabase,
+      notifications: this.scheduler,
+      logger: this.logger,
+      domain: this.config?.get<string>('DOMAIN') ?? 'myclash.localhost',
+    };
+    void tellTournamentAdmins(deps, tournamentId, {
+      kind: 'final_places_wait',
+      name: 'The final ranking notice',
+      page: 'finalranking',
+      subject: `${tournamentId}-${waits}`,
+      text: texts.finalPlacesWait,
+    });
   }
 
   /**
@@ -233,10 +259,11 @@ export class NotificationEventsService {
     phaseId: string,
     roundNumber: number,
   ): Promise<Map<string, string>> {
-    const { data } = await this.supabase.service
+    const { data, error } = await this.supabase.service
       .from('swiss_entrants')
       .select('registration_id, withdrawn_at_round, registrations ( person_id )')
       .eq('phase_id', phaseId);
+    if (error) throw databaseFailed('the read of swiss_entrants', error);
 
     const byRegistration = new Map<string, string>();
     for (const entrant of (data ?? []) as Array<{
@@ -267,11 +294,12 @@ export class NotificationEventsService {
    * on FollowsModule for one select.
    */
   async organizerPublishedEvent(eventId: string): Promise<void> {
-    const { data: event } = await this.supabase.service
+    const { data: event, error: eventError } = await this.supabase.service
       .from('events')
       .select('id, name, slug, city, start_date, event_kind, organization_id')
       .eq('id', eventId)
       .maybeSingle();
+    if (eventError) throw databaseFailed('the read of events', eventError);
     const row = event as {
       id: string;
       name: string;
@@ -288,19 +316,21 @@ export class NotificationEventsService {
     // organisation reads as spam.
     if (!announcesOnPublish(asEventKind(row.event_kind))) return;
 
-    const { data: org } = await this.supabase.service
+    const { data: org, error: orgError } = await this.supabase.service
       .from('organizations')
       .select('name')
       .eq('id', row.organization_id)
       .maybeSingle();
+    if (orgError) throw databaseFailed('the read of organizations', orgError);
     const orgName = (org as { name?: string | null } | null)?.name;
 
-    const { data: follows } = await this.supabase.service
+    const { data: follows, error: followsError } = await this.supabase.service
       .from('organization_follows')
       .select('follower_user_id')
       .eq('followed_organization_id', row.organization_id)
       .eq('notify_new_event', true)
       .limit(MAX_PUBLISH_FANOUT + 1);
+    if (followsError) throw databaseFailed('the read of organization_follows', followsError);
     let followerIds = ((follows ?? []) as Array<{ follower_user_id: string }>).map(
       (f) => f.follower_user_id,
     );
@@ -338,11 +368,12 @@ export class NotificationEventsService {
   }
 
   private async getContact(personId: string): Promise<ContactRow | null> {
-    const { data } = await this.supabase.service
+    const { data, error } = await this.supabase.service
       .from('persons')
       .select('id, claimed_by_user_id, email')
       .eq('id', personId)
       .maybeSingle();
+    if (error) throw databaseFailed('the read of persons', error);
     return (data as ContactRow | null) ?? null;
   }
 

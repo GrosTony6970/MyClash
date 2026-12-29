@@ -39,12 +39,7 @@ describe('AdminDashboardStatsService', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-05-16T12:00:00Z'));
     fromMock.mockReturnValue(makeCountChain({ count: 0, error: null }));
-    countAuthAdminUsersMock.mockResolvedValue({
-      ok: true,
-      data: { total: 0 },
-      status: 200,
-      detail: {},
-    });
+    countAuthAdminUsersMock.mockResolvedValue(0);
     service = new AdminDashboardStatsService(mockSupabase as never);
   });
 
@@ -57,12 +52,7 @@ describe('AdminDashboardStatsService', () => {
       4, 3, 1, 8, 2, 3, 3, 12, 5, 4, 120, 90, 250, 42, 320, 900, 760, 5600, 1, 2, 3, 4, 55, 42, 3,
     ];
     fromMock.mockImplementation(() => makeCountChain({ count: counts.shift() ?? 0, error: null }));
-    countAuthAdminUsersMock.mockResolvedValue({
-      ok: true,
-      data: { total: 1234 },
-      status: 200,
-      detail: {},
-    });
+    countAuthAdminUsersMock.mockResolvedValue(1234);
 
     const stats = await service.getStats();
 
@@ -100,17 +90,38 @@ describe('AdminDashboardStatsService', () => {
     expect(stats.platformUsers).toEqual({ total: 1234 });
   });
 
-  it('returns zero for count failures without failing the whole dashboard', async () => {
+  it('gives no number of accounts when the sign-in service gave none', async () => {
+    fromMock.mockImplementation(() => makeCountChain({ count: 2, error: null }));
+    countAuthAdminUsersMock.mockResolvedValue(null);
+    expect((await service.getStats()).platformUsers).toEqual({ total: null });
+  });
+
+  it('gives no number for a count that failed, never zero, and the others stand', async () => {
     fromMock.mockImplementation((table: string) => {
-      if (table === 'events') return makeCountChain({ count: null, error: { message: 'missing' } });
+      if (table === 'events')
+        return makeCountChain({ count: null, error: { code: '57014', message: 'timeout' } });
       return makeCountChain({ count: 2, error: null });
     });
 
     const stats = await service.getStats();
 
-    expect(stats.events.total).toBe(0);
-    expect(stats.events.draft).toBe(0);
+    expect(stats.events.total).toBeNull();
+    expect(stats.events.draft).toBeNull();
     expect(stats.organizations.total).toBe(2);
+  });
+
+  it('works out no "active" number of Tournaments from a part it could not read', async () => {
+    fromMock.mockImplementation((table: string) =>
+      table === 'tournaments'
+        ? makeCountChain({ count: null, error: { code: '57014' } })
+        : makeCountChain({ count: 2, error: null }),
+    );
+    expect((await service.getStats()).tournaments).toEqual({
+      total: null,
+      draft: null,
+      active: null,
+      completed: null,
+    });
   });
 
   it('filters recent counts from the last 30 days', async () => {
@@ -167,6 +178,7 @@ describe('AdminDashboardStatsService', () => {
         expect.arrayContaining([
           ['event_kind', 'test'],
           ['events.event_kind', 'test'],
+          ['tournaments.events.event_kind', 'test'],
           ['phases.tournaments.events.event_kind', 'test'],
           ['matches.phases.tournaments.events.event_kind', 'test'],
         ]),
@@ -174,6 +186,23 @@ describe('AdminDashboardStatsService', () => {
       // Every kind filter is the same exclusion — no counter drifted to a
       // different value.
       expect(calls.every((call) => call[1] === 'test')).toBe(true);
+    });
+
+    it('leaves no table that hangs on an Event out of it, and asks for the embed it filters on', async () => {
+      fromMock.mockImplementation(() => makeCountChain({ count: 0, error: null }));
+      await service.getStats();
+      const reads = fromMock.mock.calls.map(([table], i) => {
+        const chain = fromMock.mock.results[i]!.value as Record<string, ReturnType<typeof vi.fn>>;
+        const kind = chain['neq']!.mock.calls.find(([c]) => String(c).endsWith('event_kind'));
+        return { table: String(table), select: String(chain['select']!.mock.calls[0]?.[0]), kind };
+      });
+      for (const { table, select, kind } of reads) {
+        if (['organizations', 'global_persons', 'clubs', 'leagues'].includes(table)) continue;
+        expect(kind, table).toBeDefined();
+        // Each step of the filter's path is an embed of the select: a filter alone is a 400.
+        for (const step of String(kind![0]).split('.').slice(0, -1))
+          expect(select, table).toContain(`${step}!inner(`);
+      }
     });
 
     it('never excludes club events, and never narrows to standard only', async () => {

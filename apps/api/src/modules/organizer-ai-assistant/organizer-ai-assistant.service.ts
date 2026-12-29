@@ -15,7 +15,7 @@ import { AssignmentsService } from '../registrations/assignments.service';
 import { RegistrationsService } from '../registrations/registrations.service';
 import { PhasesService } from '../phases/phases.service';
 import { MatchPlacementService } from '../matches/match-placement.service';
-import { isBoutStarted } from '../matches/bout-started';
+import { isPisteBusy } from '../matches/piste-busy';
 import { AssignmentBoardService } from '../referees/assignment-board.service';
 import { QualificationsService } from '../referees/qualifications.service';
 import { RefereeLockService } from '../referees/referee-lock.service';
@@ -889,8 +889,8 @@ export class OrganizerAIAssistantService {
     try {
       await this.placement.placeMatches(...args);
     } catch (err) {
-      // A bout that has started is refused by its own code, which the page words.
-      if (err instanceof ConflictException && !isBoutStarted(err)) throw scheduleCollision();
+      // The others (a bout that has started, the hours of the day) have a code the page words.
+      if (isPisteBusy(err)) throw scheduleCollision();
       throw err;
     }
   }

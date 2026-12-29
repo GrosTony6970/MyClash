@@ -16,7 +16,8 @@ import type {
   SuggestConfig,
 } from '@myclash/types';
 import { BAR_CHANGED_CODE, hasStartedStatus, PROGRAMME_CHANGED_CODE } from '@myclash/types';
-import { hhmmToMinutes, zonedDay } from '@myclash/time';
+import { hoursInMinutes, hoursOfDay } from '@myclash/schedule-core';
+import { dayIndexInZone, hhmmToMinutes, zonedDay } from '@myclash/time';
 import { SupabaseService } from '../supabase/supabase.service';
 import { readEntrantCounts } from '../events/entrant-counts';
 import { swissBoutCount } from './needed-minutes';
@@ -32,13 +33,19 @@ import { MatchPlacementService } from '../matches/match-placement.service';
 import { boutStarted } from '../matches/bout-started';
 import { MOVABLE_STATUSES } from '../matches/fought-match';
 import { assertCanManageEvent, assertEventMember } from '../../common/auth/event-authz';
-import { barDay, barInstant, readEventClock, readEventDays } from '../../common/event-clock';
+import {
+  barDay,
+  barInstant,
+  readEventClock,
+  readEventDays,
+  type EventClock,
+} from '../../common/event-clock';
 import {
   hiddenTournamentIds,
   readableEvent,
   type PublicReader,
 } from '../../common/auth/competition-visibility';
-import { scheduleMatches, schedulerSides } from '../schedule/match-scheduler';
+import { scheduleMatches, schedulerSides, type ScheduledMatch } from '../schedule/match-scheduler';
 import { splitByDay, type HeldWindow } from '../schedule/held-windows';
 import {
   feedersInBracket,
@@ -73,6 +80,7 @@ import { fitProposals } from './fit-proposals';
 import {
   clampedMinToTime,
   DAY_LAST_MIN,
+  MIDNIGHT_MIN,
   planBlockMove,
   planDayDelay,
   type MoveCandidateMatch,
@@ -95,6 +103,13 @@ import type {
 } from './dto/programme.dto';
 import { storedProgrammeConfigSchema } from './dto/programme.dto';
 import { readProgrammeSheet } from './programme-sheet';
+import { assertHoursLeaveNothingOut } from './day-hours-change';
+import {
+  assertBarsInHours,
+  assertShiftInHours,
+  splitByHours,
+  type ShiftCandidate,
+} from './day-hours-doors';
 import { assertLicesBelongToEvent } from '../lices/lices-in-event';
 import {
   assertMatchesBelongToEvent,
@@ -103,10 +118,13 @@ import {
 } from '../events/in-event';
 import { databaseFailed } from '../../common/database-failed';
 
-/** True when a minute-of-day has run off the end of the day and will be clamped. */
-function crossesDayEnd(min: number): boolean {
-  return min > DAY_LAST_MIN;
-}
+/** A bout as the scheduler laid it: its piste and its window. */
+const windowOfLaid = (sm: ScheduledMatch): HeldWindow => ({
+  matchId: sm.matchId,
+  liceId: sm.liceId,
+  startMs: Date.parse(sm.scheduledAt),
+  endMs: Date.parse(sm.estimatedEndAt),
+});
 
 /** A bracket (non-pool) match hydrated with its resolved bracket coordinates. */
 interface BracketMatchRow {
@@ -160,6 +178,16 @@ function assertBarStillThere(
     code: BAR_CHANGED_CODE,
   });
 }
+
+/** With a new end, the plan carries the new length: 20:00-24:00 moved to 21:00-24:00 is three hours,
+ *  and does not cross midnight. */
+const endingAt = (bars: readonly MoveDayBlock[], id: string, endMin: number): MoveDayBlock[] =>
+  bars.map((bar) => (bar.id === id ? { ...bar, endMin } : bar));
+
+const endNotAfterStart = (bar: ProgrammeBlock, start: string, end: string) =>
+  new BadRequestException(
+    `Block "${englishName(bar)}" end (${end}) must be after start (${start})`,
+  );
 
 function lengthInput(row: LengthRow): MatchLengthInput {
   return {
@@ -381,6 +409,8 @@ export class ProgrammeService {
     await this.assertWriter(eventId, userId);
     const tournamentIds = dto.tournaments.map((row) => row.tournamentId);
     await assertTournamentsBelongToEvent(this.supabase.service, eventId, tournamentIds);
+    const stored = await readProgrammeSheet(this.supabase.service, eventId);
+    await assertHoursLeaveNothingOut(this.supabase.service, eventId, stored, dto, this.logger);
     const { data, error } = await this.supabase.service
       .from('event_programme_configs')
       .upsert(
@@ -482,6 +512,9 @@ export class ProgrammeService {
     await this.assertWriter(eventId, userId);
     this.validateBlocks(dto.blocks);
     await this.assertBarsBelongToEvent(eventId, dto.blocks);
+    const seen = new Map((dto.seen ?? []).map((bar) => [bar.id, bar]));
+    const bars = dto.blocks.map((bar) => ({ ...bar, was: seen.get(bar.id) }));
+    await assertBarsInHours(this.supabase.service, eventId, bars);
 
     const stored = await this.storedBars(eventId, dto.blocks);
     const { data: answer, error } = await this.supabase.service.rpc('save_programme', {
@@ -743,7 +776,10 @@ export class ProgrammeService {
         continue;
       }
 
-      const storedStartMin = hhmmToMinutes(block.startTime);
+      const dayHours = hoursOfDay(sheet, block.dayIndex);
+      const { startMin: dayStartMin, endMin: dayEndMin } = hoursInMinutes(dayHours);
+      // A bar stored before the opening hour, as the race of two saves can leave one, starts with the day.
+      const storedStartMin = Math.max(hhmmToMinutes(block.startTime), dayStartMin);
       const storedDurationMin = Math.max(0, hhmmToMinutes(block.endTime) - storedStartMin);
       const prevEnd = cursorByDay[block.dayIndex];
       const effStartMin = prevEnd == null ? storedStartMin : Math.max(storedStartMin, prevEnd);
@@ -882,15 +918,21 @@ export class ProgrammeService {
           },
         );
 
-        const laid = result.scheduledMatches.map((sm) => ({
-          matchId: sm.matchId,
-          liceId: sm.liceId,
-          startMs: Date.parse(sm.scheduledAt),
-          endMs: Date.parse(sm.estimatedEndAt),
-        }));
-        for (const bout of laid) before.set(bout.matchId, bout);
+        const laid = result.scheduledMatches.map(windowOfLaid);
+        const { inside, outside } = splitByHours(laid, sheet, { firstDay, zone });
+        if (outside.size > 0) {
+          warnings.push({
+            blockId: block.id,
+            bar: barNameOf(block),
+            code: 'past_day_end',
+            suggestedEndTime: dayHours.end,
+            overflowMinutes: 0,
+            bouts: outside.size,
+          });
+        }
+        for (const bout of inside) before.set(bout.matchId, bout);
         const nextDayMs = Date.parse(barInstant(day, DAY_LAST_MIN + 1, zone)!);
-        const { ofBar, later } = splitByDay(laid, nextDayMs, [
+        const { ofBar, later } = splitByDay(inside, nextDayMs, [
           runStartMs,
           ...heldHere.map((bout) => bout.startMs),
         ]);
@@ -900,19 +942,10 @@ export class ProgrammeService {
           const lastEnd = Math.max(...ofBar.map((bout) => bout.endMs));
           const minutesAfter = (instantMs: number) => Math.ceil((lastEnd - instantMs) / 60_000);
           const overflowMin = minutesAfter(blockEndDt.getTime());
-          // Read off the bouts, never off the bar: its length is rounded up to the half hour. The
-          // bar itself ends at 23:59, and the bouts past midnight are on the next day: the two then
-          // disagree. `generate` does not refuse, so that one over-long bar does not throw away a
-          // whole programme, but it says so. The bar cannot get longer: `too_short` is not said too.
-          if (lastEnd > nextDayMs) {
-            warnings.push({
-              blockId: block.id,
-              bar: barNameOf(block),
-              code: 'past_midnight',
-              suggestedEndTime: clampedMinToTime(allocatedEndMin + overflowMin),
-              overflowMinutes: minutesAfter(nextDayMs),
-            });
-          } else if (overflowMin > 0 && allocatedEndMin < DAY_LAST_MIN) {
+          // Read off the bouts, never off the bar: its length is rounded up to the half hour. With
+          // bouts past the end of the day, the number would leave them out: that is said instead.
+          // A bar that ends at 23:59 cannot get longer.
+          if (overflowMin > 0 && outside.size === 0 && allocatedEndMin < DAY_LAST_MIN) {
             warnings.push({
               blockId: block.id,
               bar: barNameOf(block),
@@ -921,32 +954,25 @@ export class ProgrammeService {
               overflowMinutes: overflowMin,
             });
           }
-        } else if (crossesDayEnd(effStartMin)) {
-          // The bars before it end after midnight: its bouts are on the next day, and it is not.
-          warnings.push({
-            blockId: block.id,
-            bar: barNameOf(block),
-            code: 'pushed_past_midnight',
-            suggestedEndTime: block.endTime,
-            overflowMinutes: effStartMin - DAY_LAST_MIN,
-          });
         }
 
         // One round trip for the whole block, a write that only moves bouts that exist (0231): a
         // bout deleted since the read is not made again, and the count is what the database moved.
         // It also clears a typed override on every bout it re-places: the sheet wins when a day is
         // generated again (ADR-018).
-        const matchesPayload = result.scheduledMatches.map((sm) => ({
-          id: sm.matchId,
-          scheduled_at: sm.scheduledAt,
-          lice_id: sm.liceId,
-        }));
+        // One outside the hours of its day loses its place in the same write.
+        const matchesPayload = result.scheduledMatches.map((sm) =>
+          outside.has(sm.matchId)
+            ? { id: sm.matchId, scheduled_at: null, lice_id: null }
+            : { id: sm.matchId, scheduled_at: sm.scheduledAt, lice_id: sm.liceId },
+        );
         const { data: moved, error: matchesErr } = await this.supabase.service.rpc(
           'programme_place_bouts',
           { p_rows: matchesPayload },
         );
         if (matchesErr) throw databaseFailed('the call of programme_place_bouts', matchesErr);
-        const persistedCount = movedCount(moved, 'programme_place_bouts');
+        const written = movedCount(moved, 'programme_place_bouts');
+        const persistedCount = Math.max(0, written - outside.size);
         matchesScheduled += persistedCount;
         // Regenerating a block retimes every bout in it — several hundred on a
         // large phase. This is the write the bulk scheduler exists for.
@@ -972,7 +998,8 @@ export class ProgrammeService {
           const least = block.competitionPhase === 'swiss' ? Math.max(30, storedDurationMin) : 30;
           // Round up to the next 30 min, matching the grid's block geometry.
           const durationMin = Math.max(least, Math.ceil(rawDurationMin / 30) * 30);
-          const realizedEndMin = effStartMin + durationMin;
+          // Rounded up, never past the end of the day.
+          const realizedEndMin = Math.min(effStartMin + durationMin, dayEndMin);
 
           const { error: syncErr } = await this.supabase.service
             .from('event_programme_blocks')
@@ -987,7 +1014,8 @@ export class ProgrammeService {
             end: clampedMinToTime(realizedEndMin),
           });
 
-          cursorByDay[block.dayIndex] = realizedEndMin;
+          // Nothing of this day goes before the bouts that had no place: the bracket of these Pools.
+          cursorByDay[block.dayIndex] = outside.size > 0 ? dayEndMin : realizedEndMin;
         } else {
           cursorByDay[block.dayIndex] = allocatedEndMin;
         }
@@ -1010,7 +1038,10 @@ export class ProgrammeService {
         // cursor. This generalizes the old break-only shift to admin
         // (Referee Meeting) and breaks (Lunch) alike — blocks only move later.
         const effEndMin = effStartMin + storedDurationMin;
-        if (effStartMin !== storedStartMin) {
+        // The bars above it would push it past the end of the day: it stays where the organiser put
+        // it, and the warning says so.
+        const pushedOut = effEndMin > dayEndMin;
+        if (clampedMinToTime(effStartMin) !== block.startTime && !pushedOut) {
           const { error: shiftErr } = await this.supabase.service
             .from('event_programme_blocks')
             .update({
@@ -1020,20 +1051,16 @@ export class ProgrammeService {
             .eq('id', block.id);
           if (shiftErr) throw databaseFailed('the write of event_programme_blocks', shiftErr);
         }
-        // A fixed bar can be pushed past midnight too — by everything that
-        // packed above it, not by anything it did. It schedules no fights, so
-        // nothing disagrees with it; it simply stops being where the operator
-        // put it, and says nothing.
-        if (crossesDayEnd(effEndMin)) {
+        if (pushedOut) {
           warnings.push({
             blockId: block.id,
             bar: barNameOf(block),
-            code: 'pushed_past_midnight',
-            suggestedEndTime: clampedMinToTime(effEndMin),
-            overflowMinutes: effEndMin - DAY_LAST_MIN,
+            code: 'pushed_past_day_end',
+            suggestedEndTime: dayHours.end,
+            overflowMinutes: effEndMin - dayEndMin,
           });
         }
-        cursorByDay[block.dayIndex] = effEndMin;
+        cursorByDay[block.dayIndex] = pushedOut ? effStartMin : effEndMin;
       }
     }
 
@@ -1056,7 +1083,8 @@ export class ProgrammeService {
    * cascade-shift every match scheduled at or after the block's old
    * start by the same Δ. Keeps the visual order of the grid intact:
    * forward drags push later matches forward; backward drags pull
-   * them back. Other days are untouched.
+   * them back. Other days are untouched. The bar keeps its length, unless
+   * the window that moved it sends its new end too.
    *
    * Reads everything, then decides in `planBlockMove`, then writes. The order
    * matters: the plan can refuse the whole move (a shift that would carry a bar
@@ -1066,7 +1094,7 @@ export class ProgrammeService {
   async moveBlock(
     eventId: string,
     blockId: string,
-    dto: { newStartTime: string },
+    dto: { newStartTime: string; newEndTime?: string },
     userId: string,
   ): Promise<{
     block: ProgrammeBlock;
@@ -1079,13 +1107,18 @@ export class ProgrammeService {
     const block = blockOfRow(blockRow, false);
 
     const deltaMin = hhmmToMinutes(dto.newStartTime) - hhmmToMinutes(block.startTime);
+    const newEndMin = dto.newEndTime === undefined ? null : hhmmToMinutes(dto.newEndTime);
+    if (newEndMin !== null && newEndMin <= hhmmToMinutes(dto.newStartTime)) {
+      throw endNotAfterStart(block, dto.newStartTime, dto.newEndTime!);
+    }
     if (deltaMin === 0) {
-      const read = await blockReader(this.supabase.service, eventId);
-      return {
-        block: read(blockRow),
-        deltaMinutes: 0,
-        shiftedMatches: 0,
-      };
+      const still = await this.resizeBlock(
+        eventId,
+        blockId,
+        { newEndTime: dto.newEndTime },
+        userId,
+      );
+      return { ...still, deltaMinutes: 0, shiftedMatches: 0 };
     }
 
     // The bar's day, so the cascade shifts only that day's bouts, and the
@@ -1093,12 +1126,11 @@ export class ProgrammeService {
     // Never the server's clock (ruling 411), and never UTC: either one files the
     // bouts of an Event in another zone under another hour, and the bar moves
     // with not one bout following it.
-    const { firstDay, zone } = await readEventClock(this.supabase.service, eventId, this.logger);
-    const blockDateIso = this.dayOfBar(firstDay, block.dayIndex);
+    const clock = await readEventClock(this.supabase.service, eventId, this.logger);
+    const blockDateIso = this.dayOfBar(clock.firstDay, block.dayIndex);
 
     const { shiftedMatches, updatedRows } = await this.applyDayShift(
-      eventId,
-      block.dayIndex,
+      { eventId, dayIndex: block.dayIndex, clock },
       ({ dayBlocks, matches }) => {
         assertBarStillThere(dayBlocks, block, eventId);
         return planBlockMove({
@@ -1106,8 +1138,9 @@ export class ProgrammeService {
           deltaMin,
           oldStartMin: hhmmToMinutes(block.startTime),
           blockDateIso,
-          zone,
-          dayBlocks,
+          zone: clock.zone,
+          dayBlocks:
+            newEndMin === null ? dayBlocks : endingAt(dayBlocks, blockId, newEndMin - deltaMin),
           matches,
         });
       },
@@ -1147,18 +1180,17 @@ export class ProgrammeService {
 
     // The Event's clock — the same reasoning as `moveBlock`, which this shares
     // its writer with.
-    const { firstDay, zone } = await readEventClock(this.supabase.service, eventId, this.logger);
-    const blockDateIso = this.dayOfBar(firstDay, dto.dayIndex);
+    const clock = await readEventClock(this.supabase.service, eventId, this.logger);
+    const blockDateIso = this.dayOfBar(clock.firstDay, dto.dayIndex);
 
     const { shiftedMatches, updatedRows } = await this.applyDayShift(
-      eventId,
-      dto.dayIndex,
+      { eventId, dayIndex: dto.dayIndex, clock },
       ({ dayBlocks, matches }) =>
         planDayDelay({
           deltaMin: dto.deltaMinutes,
           fromMin: hhmmToMinutes(dto.fromTime),
           blockDateIso,
-          zone,
+          zone: clock.zone,
           dayBlocks,
           matches,
         }),
@@ -1180,7 +1212,7 @@ export class ProgrammeService {
    * one go is what makes the fan-out three round trips instead of one per
    * tournament.
    */
-  private async readShiftCandidates(eventId: string): Promise<MoveCandidateMatch[]> {
+  private async readShiftCandidates(eventId: string): Promise<ShiftCandidate[]> {
     const { data: tournamentsData, error: tournamentsErr } = await this.supabase.service
       .from('tournaments')
       .select('id')
@@ -1199,7 +1231,9 @@ export class ProgrammeService {
 
     const { data: matchesData, error: matchesErr } = await this.supabase.service
       .from('matches')
-      .select(`id, scheduled_at, status, match_number_label, ${ROUND_CODE_INPUTS}`)
+      .select(
+        `id, phase_id, planned_duration_override_minutes, scheduled_at, status, match_number_label, ${ROUND_CODE_INPUTS}`,
+      )
       .in('phase_id', phaseIds)
       // Explicit limit: PostgREST deployments with a `max-rows` cap silently
       // truncate otherwise, and a truncated read here does not fail — it
@@ -1210,11 +1244,15 @@ export class ProgrammeService {
     return (
       (matchesData ?? []) as unknown as Array<{
         id: string;
+        phase_id: string;
+        planned_duration_override_minutes: number | null;
         scheduled_at: string | null;
         status: string | null;
       }>
     ).map((m) => ({
       id: m.id,
+      phaseId: m.phase_id,
+      plannedDurationOverrideMinutes: m.planned_duration_override_minutes,
       scheduledAt: m.scheduled_at,
       status: m.status ?? '',
       // The bout's code (`LSW-P4-M01`), for the refusal to name it; none when unnumbered.
@@ -1281,19 +1319,18 @@ export class ProgrammeService {
    *
    * The order is load-bearing. Everything is read before anything is written,
    * because the plan can refuse the whole shift (a bar or a bout carried past
-   * midnight) and a refusal after the bouts had landed would be exactly the
+   * midnight, or outside the hours of the day) and a refusal after the bouts had landed would be exactly the
    * half-applied shift the refusal exists to prevent.
    */
   private async applyDayShift(
-    eventId: string,
-    dayIndex: number,
+    at: { eventId: string; dayIndex: number; clock: EventClock },
     decide: (ctx: {
       dayBlocks: MoveDayBlock[];
       matches: MoveCandidateMatch[];
     }) => ReturnType<typeof planBlockMove>,
   ): Promise<{ shiftedMatches: number; updatedRows: Map<string, Record<string, unknown>> }> {
-    const candidateMatches = await this.readShiftCandidates(eventId);
-    const dayBlocks = await this.readDayBars(eventId, dayIndex);
+    const candidateMatches = await this.readShiftCandidates(at.eventId);
+    const dayBlocks = await this.readDayBars(at.eventId, at.dayIndex);
 
     const plan = decide({ dayBlocks, matches: candidateMatches });
     // Coded, with its facts beside the English sentence: the schedule words it in the
@@ -1306,6 +1343,9 @@ export class ProgrammeService {
       });
     }
 
+    const read = { dayBlocks, candidateMatches };
+    await assertShiftInHours(this.supabase.service, at, plan, read);
+
     const shiftedMatches = await this.writeMatchShifts(plan.matchShifts);
 
     // Then the bars: every one at or after the cut moves by the same Δ, so the
@@ -1314,7 +1354,10 @@ export class ProgrammeService {
     for (const s of plan.blockShifts) {
       const { data: updatedRow, error: updatedErr } = await this.supabase.service
         .from('event_programme_blocks')
-        .update({ start_time: clampedMinToTime(s.startMin), end_time: clampedMinToTime(s.endMin) })
+        .update({
+          start_time: clampedMinToTime(s.startMin),
+          end_time: s.endMin === MIDNIGHT_MIN ? '24:00' : clampedMinToTime(s.endMin),
+        })
         .eq('id', s.id)
         .select(BLOCK_ROW_SELECT)
         // None for a bar somebody deleted meanwhile: there is nothing left to move.
@@ -1350,9 +1393,7 @@ export class ProgrammeService {
     const nextStart = dto.newStartTime ?? block.startTime;
     const nextEnd = dto.newEndTime ?? block.endTime;
     if (hhmmToMinutes(nextEnd) <= hhmmToMinutes(nextStart)) {
-      throw new BadRequestException(
-        `Block "${englishName(block)}" end (${nextEnd}) must be after start (${nextStart})`,
-      );
+      throw endNotAfterStart(block, nextStart, nextEnd);
     }
 
     const patch: Record<string, unknown> = {};
@@ -1361,6 +1402,9 @@ export class ProgrammeService {
     if (Object.keys(patch).length === 0) {
       return { block: (await blockReader(this.supabase.service, eventId))(blockRow) };
     }
+
+    const resized = { ...block, startTime: nextStart, endTime: nextEnd, was: block };
+    await assertBarsInHours(this.supabase.service, eventId, [resized]);
 
     const { data: updatedRow, error: updErr } = await this.supabase.service
       .from('event_programme_blocks')
@@ -1403,6 +1447,7 @@ export class ProgrammeService {
   async scheduleGroupUnchecked(
     eventId: string,
     dto: ScheduleGroupDto,
+    { whatFits = false }: { whatFits?: boolean } = {},
   ): Promise<{
     scheduled: Array<{ matchId: string; liceId: string; scheduledAt: string }>;
   }> {
@@ -1488,8 +1533,14 @@ export class ProgrammeService {
     // A Swiss round paired on Friday evening is laid from "now": the Event opens on Saturday, so its
     // bouts wait for the opening hour. No earlier day has a tab on the board.
     const asked = zonedDay(dto.startTime, zone) ?? firstDay;
-    const opening = barInstant(firstDay, hhmmToMinutes(sheet.dayStartTime), zone)!;
-    const startTime = asked < firstDay ? opening : dto.startTime;
+    const openingOf = (date: string) => {
+      const { start } = hoursOfDay(sheet, dayIndexInZone(dto.startTime, firstDay, zone) ?? 0);
+      return barInstant(date, hhmmToMinutes(start), zone)!;
+    };
+    const opening = openingOf(asked < firstDay ? firstDay : asked);
+    // A round nobody placed by hand waits for the opening of its own day too.
+    const waits = asked < firstDay || (whatFits && Date.parse(dto.startTime) < Date.parse(opening));
+    const startTime = waits ? opening : dto.startTime;
     // Those of the day the group is laid on, on the Event's clock: Sunday's bracket does not send
     // Saturday's Pool to Sunday evening.
     const day = zonedDay(startTime, zone);
@@ -1588,6 +1639,14 @@ export class ProgrammeService {
       },
     );
 
+    // Of a Swiss round, the bouts past the end of the day have no place; a hand's drop is refused whole.
+    const { outside: tooLate } = splitByHours(
+      whatFits ? result.scheduledMatches.map(windowOfLaid) : [],
+      sheet,
+      { firstDay, zone },
+    );
+    const laid = result.scheduledMatches.filter((sm) => !tooLate.has(sm.matchId));
+
     // One batch through the placement owner. It attempts every write, refreshes
     // the alerts of the rows that committed BEFORE it throws — a partly-applied
     // re-fan still moved those bouts, and their alerts are wrong whether or not
@@ -1599,7 +1658,7 @@ export class ProgrammeService {
     // `liceBusyUntil`; placement is what confirms it against the database.
     await this.placement.placeMatches(
       eventId,
-      result.scheduledMatches.map((sm) => ({
+      laid.map((sm) => ({
         matchId: sm.matchId,
         liceId: sm.liceId,
         scheduledAt: sm.scheduledAt,
@@ -1608,7 +1667,7 @@ export class ProgrammeService {
     );
 
     return {
-      scheduled: result.scheduledMatches.map((sm) => ({
+      scheduled: laid.map((sm) => ({
         matchId: sm.matchId,
         liceId: sm.liceId,
         scheduledAt: sm.scheduledAt,
@@ -1629,6 +1688,7 @@ export class ProgrammeService {
   ): Promise<{ block: ProgrammeBlock }> {
     await this.assertWriter(eventId, userId);
     await this.assertBarsBelongToEvent(eventId, [dto]);
+    await assertBarsInHours(this.supabase.service, eventId, [dto]);
     // Next sort_order on the day = max existing + 1 (computed in JS — PostgREST
     // has no MAX without an RPC). Ordered desc so the first row is the highest.
     const { data: existing, error: existingErr } = await this.supabase.service

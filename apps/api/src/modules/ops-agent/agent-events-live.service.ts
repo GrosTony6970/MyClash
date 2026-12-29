@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { canonicalZone, DEFAULT_EVENT_TIMEZONE, zonedDay } from '@myclash/time';
 import { asEventKind, holdsBackRepairs } from '@myclash/types';
+import { eventOpenWindow } from '../../common/event-open-window';
 import { isOver } from '../../common/live-status';
 import { OperationalUnavailableException } from '../../common/operational-exception';
 import { IN_PLAY } from '../matches/start-count';
@@ -51,7 +52,9 @@ export class AgentEventsLiveService {
       db.from('events').select(EVENT_COLUMNS).in('status', NOT_OVER),
     );
     for (const row of events) {
-      if (row.status === 'running') mark(row, 'status');
+      // The day after its last one is the organiser's, to check the results: nobody fights.
+      const closesAt = eventOpenWindow(row)?.closesAt;
+      if (row.status === 'running' && !(closesAt && now >= closesAt)) mark(row, 'status');
       const today = zonedDay(
         now.toISOString(),
         canonicalZone(row.timezone) ?? DEFAULT_EVENT_TIMEZONE,

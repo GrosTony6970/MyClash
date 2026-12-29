@@ -17,8 +17,9 @@ import { useRealtimeWithFallback } from '@/lib/supabase-browser';
 import { StandingsHeaderCell } from '@/components/standings/StandingsHeaderCell';
 import { useStandingsView } from '@/components/standings/useStandingsView';
 import { getColumnHelp } from '@/components/standings/columnHelp';
-import { apiRequest } from '@myclash/api-client';
+import { apiRequest, failureMessage } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
+import { ReadFailed } from '@/components/ReadFailed';
 import { downloadCsv } from '@/lib/csv-file';
 import { csvFile, type CsvFormat } from '@myclash/types';
 import type { PoolStandingsRow, StandingsCut } from '@myclash/types/pool-standings';
@@ -123,6 +124,7 @@ export function StandingsTab({ tournamentId, poolPhaseId, teams, round }: Standi
   const [mode, setMode] = useState<Mode>('overall');
   const [overall, setOverall] = useState<OverallResponse | null>(null);
   const [byPool, setByPool] = useState<ByPoolResponse | null>(null);
+  const [failure, setFailure] = useState<{ mode: Mode; message: string } | null>(null);
   // Stale-while-revalidate: keep showing the cached payload while
   // a refetch (poll / realtime event / manual button / mode switch)
   // runs in the background. The full-page "Loading…" placeholder
@@ -148,8 +150,7 @@ export function StandingsTab({ tournamentId, poolPhaseId, teams, round }: Standi
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- async fetch lifecycle: revalidating flag toggled before the network request resolves
     setRevalidating(true);
-    // Silent: the table keeps the last standings it drew, and the page-level
-    // banner owns a refusal the operator has to act on.
+    // A failed re-read keeps the last standings drawn; with none drawn, it is said in their place.
     void apiRequest<OverallResponse | ByPoolResponse>(
       apiUrl,
       round === undefined
@@ -157,12 +158,16 @@ export function StandingsTab({ tournamentId, poolPhaseId, teams, round }: Standi
         : `/api/v1/tournaments/${tournamentId}/pool-standings?mode=${mode}&round=${round}`,
     )
       .then((r) => {
-        const data = r.ok ? r.data : null;
-        if (mode === 'overall') setOverall(data as OverallResponse);
-        else setByPool(data as ByPoolResponse);
+        const message = r.ok
+          ? null
+          : failureMessage(r, t, t('organizer.pools.standings.loadFailed'));
+        setFailure(message ? { mode, message } : null);
+        if (!r.ok) return;
+        if (mode === 'overall') setOverall(r.data as OverallResponse);
+        else setByPool(r.data as ByPoolResponse);
       })
       .finally(() => setRevalidating(false));
-  }, [tournamentId, mode, round, refreshKey]);
+  }, [tournamentId, mode, round, refreshKey, t]);
 
   // Who the bracket seats. No bracket (`null`), nobody seated yet and a refused read all mark
   // nobody: no mark, never a wrong one. A fill between this read and the standings read shows
@@ -299,7 +304,12 @@ export function StandingsTab({ tournamentId, poolPhaseId, teams, round }: Standi
         </div>
       </div>
 
-      {!hasDataForMode && <p className="text-sm text-muted">{t('common.loading')}</p>}
+      {!hasDataForMode &&
+        (failure?.mode === mode ? (
+          <ReadFailed message={failure.message} onRetry={refresh} />
+        ) : (
+          <p className="text-sm text-muted">{t('common.loading')}</p>
+        ))}
 
       {hasDataForMode &&
         mode === 'overall' &&

@@ -1,8 +1,10 @@
 'use client';
 
+import { apiRequest, fetchRenewingLogin } from '@myclash/api-client';
 import { useEffect, useState } from 'react';
 import { Button } from '@myclash/ui';
 import { useI18n } from '@myclash/next-i18n/client';
+import { ReadFailed } from '@/components/me/ReadFailed';
 
 interface PendingEmailChange {
   newEmail: string;
@@ -30,6 +32,9 @@ export function EmailChangeSection({
 }) {
   const { t } = useI18n();
   const [pending, setPending] = useState<PendingEmailChange | null>(null);
+  // A change is offered only once we know that none is waiting.
+  const [read, setRead] = useState<'loading' | 'read' | 'failed'>('loading');
+  const [asked, setAsked] = useState(0);
   const [editing, setEditing] = useState(false);
   const [newEmail, setNewEmail] = useState('');
   const [saving, setSaving] = useState(false);
@@ -39,16 +44,15 @@ export function EmailChangeSection({
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch(`${apiUrl}/api/v1/persons/me/email-change`, {
-      credentials: 'include',
+    void apiRequest<PendingEmailChange | null>(apiUrl, '/api/v1/persons/me/email-change', {
       signal: controller.signal,
-    })
-      .then(async (res) => {
-        if (res.ok) setPending((await res.json()) as PendingEmailChange | null);
-      })
-      .catch(() => undefined);
+    }).then((res) => {
+      if (res.ok) setPending(res.data ?? null);
+      else if (res.kind === 'aborted') return;
+      setRead(res.ok ? 'read' : 'failed');
+    });
     return () => controller.abort();
-  }, [apiUrl]);
+  }, [apiUrl, asked]);
 
   async function requestChange() {
     const normalized = newEmail.trim().toLowerCase();
@@ -64,7 +68,7 @@ export function EmailChangeSection({
     }
     setSaving(true);
     try {
-      const res = await fetch(`${apiUrl}/api/v1/persons/me/email-change`, {
+      const res = await fetchRenewingLogin(apiUrl, '/api/v1/persons/me/email-change', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -87,7 +91,7 @@ export function EmailChangeSection({
     setError(null);
     setCancelling(true);
     try {
-      const res = await fetch(`${apiUrl}/api/v1/persons/me/email-change`, {
+      const res = await fetchRenewingLogin(apiUrl, '/api/v1/persons/me/email-change', {
         method: 'DELETE',
         credentials: 'include',
       });
@@ -115,7 +119,7 @@ export function EmailChangeSection({
             </p>
             <p className="mt-0.5 break-all text-sm text-muted">{email ?? t('common.unknown')}</p>
           </div>
-          {!pending && !editing && (
+          {read === 'read' && !pending && !editing && (
             <button
               type="button"
               onClick={() => {
@@ -140,6 +144,14 @@ export function EmailChangeSection({
         </div>
       </div>
 
+      {read === 'failed' && (
+        <div className="mt-4">
+          <ReadFailed
+            title={t('publicApp.emailChange.loadError')}
+            onRetry={() => setAsked((n) => n + 1)}
+          />
+        </div>
+      )}
       {pending ? (
         <div className="mt-4 rounded-md border border-warning/40 bg-warning/10 p-4">
           <p className="text-sm font-semibold text-warning">

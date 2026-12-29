@@ -9,6 +9,7 @@ import {
   playTeamPools,
   readTeamPoolBouts,
 } from './_team';
+import { publicBase } from './_public-base';
 
 /**
  * A team Tournament of two pool rounds, from round 1 to its champion (slice 6 part 1, rulings
@@ -32,8 +33,6 @@ const TEAM_TOURNAMENT = ['1', 'true', 'yes'].includes(
   (process.env.E2E_TEAM_TOURNAMENT ?? '').toLowerCase(),
 );
 const CLEANUP = ['1', 'true', 'yes'].includes((process.env.E2E_CLEANUP ?? '').toLowerCase());
-/** The deployed web-public host, as in `49-team-tournament.spec.ts`. */
-const publicBase = (process.env.E2E_PUBLIC_URL ?? 'https://app.myclash.fr').replace(/\/$/, '');
 const NAMES = ['Lyon', 'Paris', 'Nice', 'Metz', 'Caen', 'Brest', 'Lille', 'Tours'];
 const FOUR_GO_ON = {
   start: 'pools',
@@ -105,7 +104,9 @@ test.describe('team pool rounds', () => {
     await playTeamPools(api, tournament);
 
     // ── Round 2, drawn at random on the Pools page ─────────────────────────
-    await page.goto(`/org/${orgSlug}/events/${event.id}/pools?tournamentId=${tournament.id}`);
+    await page.goto(
+      `/org/${orgSlug}/events/${event.id}/pools?tournamentId=${tournament.id}#configure`,
+    );
     const rounds = page.getByRole('navigation', { name: 'Pool rounds' });
     await rounds.getByRole('button', { name: 'Round 2' }).click();
     await expect(page.getByText('Teams going on: 4 · Pools: 0')).toBeVisible();

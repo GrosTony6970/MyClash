@@ -47,7 +47,7 @@ const signupSchema = z
     // ── Step 1: Account ──────────────────────────────────────────────────────
     // No password, no method: the mailed link opens "choose your password", and the
     // password is chosen once the address is proven (ruling "Pre-takeover").
-    email: z.email(),
+    email: z.email().max(320),
     displayName: z.string().min(2).max(100),
 
     // ── Step 2: Organization ─────────────────────────────────────────────────

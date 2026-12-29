@@ -11,6 +11,7 @@ import {
   DataTableRow,
   SegmentedTabs,
   useToast,
+  nameActionClass,
 } from '@myclash/ui';
 import type { BucketStatus } from '@myclash/rulesets';
 import { useI18n } from '@myclash/next-i18n/client';
@@ -23,6 +24,7 @@ import { RulesetImportButton } from '../../../../../src/components/rulesets/Rule
 import { PenaltyManageActions } from './_components/PenaltyManageActions';
 import { toPenaltyDiscoverCards } from './_components/penalty-discover-cards';
 import { getPublicApiUrl } from '@/lib/api-url';
+import { ReadFailed } from '@/components/ReadFailed';
 
 type RulesetsTab = 'manage' | 'discover';
 
@@ -64,8 +66,7 @@ export default function OrgPenaltyRulesetsPage() {
   const toast = useToast();
 
   const [orgId, setOrgId] = useState<string | null>(null);
-  const [rows, setRows] = useState<PenaltyRulesetRow[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [rows, setRows] = useState<PenaltyRulesetRow[] | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
@@ -105,12 +106,11 @@ export default function OrgPenaltyRulesetsPage() {
       }
       const message = failureMessage(r, t, t('admin.penaltyRulesets.loadError'));
       if (message) setError(message);
-      setLoading(false);
     });
     return () => {
       cancelled = true;
     };
-  }, [params.slug, t]);
+  }, [params.slug, refreshKey, t]);
 
   // List rulesets visible to this org once the orgId is known.
   useEffect(() => {
@@ -123,20 +123,17 @@ export default function OrgPenaltyRulesetsPage() {
       {
         signal: controller.signal,
       },
-    )
-      .then((r) => {
-        if (cancelled) return;
-        if (r.ok) {
-          setRows(r.data);
-          return;
-        }
-        // No message is the unmount, or the refresh that replaced this read.
-        const message = failureMessage(r, t, t('admin.penaltyRulesets.loadError'));
-        if (message) setError(message);
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
+    ).then((r) => {
+      if (cancelled) return;
+      if (r.ok) {
+        setRows(r.data);
+        setError(null);
+        return;
+      }
+      // No message is the unmount, or the refresh that replaced this read.
+      const message = failureMessage(r, t, t('admin.penaltyRulesets.loadError'));
+      if (message) setError(message);
+    });
     return () => {
       cancelled = true;
       controller.abort();
@@ -215,7 +212,7 @@ export default function OrgPenaltyRulesetsPage() {
 
   // Manage shows only the org's own rulesets; the built-in and other orgs'
   // shared rows live in the Discover catalog tab.
-  const manageRows = rows.filter((row) => row.owner_organization_id === orgId);
+  const manageRows = (rows ?? []).filter((row) => row.owner_organization_id === orgId);
 
   return (
     <main className="mx-auto max-w-[110rem] px-6 py-8 lg:px-8">
@@ -240,8 +237,8 @@ export default function OrgPenaltyRulesetsPage() {
       />
 
       {error && (
-        <div className="mb-4 rounded-md border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger">
-          {error}
+        <div className="mb-4">
+          <ReadFailed message={error} onRetry={refresh} />
         </div>
       )}
 
@@ -274,8 +271,8 @@ export default function OrgPenaltyRulesetsPage() {
             </div>
           </div>
 
-          {loading ? (
-            <p className="text-sm text-muted">{t('admin.rulesets.loading')}</p>
+          {rows === null ? (
+            !error && <p className="text-sm text-muted">{t('admin.rulesets.loading')}</p>
           ) : manageRows.length === 0 ? (
             <p className="text-sm text-muted">{t('admin.rulesets.discover.manageEmpty')}</p>
           ) : (
@@ -297,7 +294,12 @@ export default function OrgPenaltyRulesetsPage() {
                   return (
                     <DataTableRow key={row.id}>
                       <DataTableCell>
-                        <div className="font-semibold text-foreground">{row.name}</div>
+                        <Link
+                          href={`/org/${slugForLink}/rulesets/penalty/${row.id}/edit`}
+                          className={`font-semibold text-foreground ${nameActionClass}`}
+                        >
+                          {row.name}
+                        </Link>
                         {row.description && (
                           <div className="mt-0.5 line-clamp-2 text-xs text-muted">
                             {row.description}

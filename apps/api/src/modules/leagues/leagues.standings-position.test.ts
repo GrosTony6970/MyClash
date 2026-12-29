@@ -12,6 +12,7 @@ import 'reflect-metadata';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as HiddenEntrants from '../../common/auth/hidden-entrants';
 import { filtersFor, mockSupabase, selectsFor } from '../../common/testing/supabase-chain';
+import { LeagueScoringService } from './league-scoring.service';
 import { LeaguesController } from './leagues.controller';
 import { LeaguesService } from './leagues.service';
 
@@ -54,7 +55,7 @@ const RANKINGS = [
   ranked('longsword', 2, 2, 'Adèle'),
 ];
 
-function build() {
+function build(scoring: Pick<LeagueScoringService, 'resolveConfig'> = new LeagueScoringService()) {
   const db = mockSupabase({
     leagues: {
       rows: [
@@ -73,7 +74,7 @@ function build() {
     league_rankings: { rows: RANKINGS },
   });
   const supabase = { service: db.service };
-  const service = new LeaguesService(supabase as never, {} as never, {} as never);
+  const service = new LeaguesService(supabase as never, {} as never, scoring as never);
   return { db, controller: new LeaguesController(service, supabase as never) };
 }
 
@@ -95,6 +96,21 @@ describe('the standings list each table in the stored order', () => {
       ['sabre', 1, 1],
       ['sabre', 1, 2],
     ]);
+  });
+
+  it('explains a place by the order of the scoring system that ranked it, not by the stored one', async () => {
+    const scoring = {
+      resolveConfig: vi.fn(async (config) => ({ ...config, tieBreakers: ['medal_count'] })),
+    } as unknown as LeagueScoringService;
+    const { rows } = (await build(scoring).controller.standings(LEAGUE, {})) as {
+      rows: Array<Record<string, unknown>>;
+    };
+    // Adèle has fewer points than Marc, and as many medals: the League's own order counts points first.
+    expect(rows[1]).toMatchObject({ rank: 2, position: 2, decidingTiebreak: null });
+    const own = (await build().controller.standings(LEAGUE, {})) as {
+      rows: Array<Record<string, unknown>>;
+    };
+    expect(own.rows[1]!['decidingTiebreak']).toMatchObject({ key: 'total_points' });
   });
 
   it('asks for the table, then the position, and nothing else', async () => {

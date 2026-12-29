@@ -111,10 +111,11 @@ describe('StaffService.getPublicMatchDisplay: the sides of the TV payload', () =
       blueColour: 'amber',
     });
     expect(selectsFor(from, 'matches')).toEqual([
-      '*,lices(id,name,events(id,slug,name,status)),red:registrations!matches_red_registration_id_fkey(id,persons(given_name,family_name,club_id,clubs(name,logo_url),global_persons(photo_url))),blue:registrations!matches_blue_registration_id_fkey(id,persons(given_name,family_name,club_id,clubs(name,logo_url),global_persons(photo_url))),phases(type,config_json,tournaments(id,name,weapon,scoring_config_json,seat_weapons,armoury,presentation_from,events(status))),pools(id,name,sort_order),bracket_slots(round,position),swiss_rounds(round_number),match_rules(ruleset_code,ruleset_version,ruleset_config),' +
+      '*,lices(id,name,events(id,slug,name,status,timezone)),red:registrations!matches_red_registration_id_fkey(id,persons(given_name,family_name,club_id,clubs(name,logo_url),global_persons(photo_url))),blue:registrations!matches_blue_registration_id_fkey(id,persons(given_name,family_name,club_id,clubs(name,logo_url),global_persons(photo_url))),phases(type,config_json,tournaments(id,name,weapon,scoring_config_json,seat_weapons,armoury,presentation_from,events(status))),pools(id,name,sort_order),bracket_slots(round,position),swiss_rounds(round_number),match_rules(ruleset_code,ruleset_version,ruleset_config),' +
         TEAM_EMBEDS,
-      'id,status,scheduled_at,match_number_label,red:registrations!matches_red_registration_id_fkey(id,persons(given_name,family_name)),blue:registrations!matches_blue_registration_id_fkey(id,persons(given_name,family_name)),phases!inner(config_json,tournaments!inner(weapon,status)),pools(sort_order),bracket_slots(round),swiss_rounds(round_number),' +
+      'id,status,scheduled_at,started_at,updated_at,match_number_label,red:registrations!matches_red_registration_id_fkey(id,persons(given_name,family_name)),blue:registrations!matches_blue_registration_id_fkey(id,persons(given_name,family_name)),phases!inner(config_json,tournaments!inner(weapon,status)),pools(sort_order),bracket_slots(round),swiss_rounds(round_number),' +
         TEAM_EMBEDS,
+      'id,lice_id,status,scheduled_at,started_at,match_number_label',
     ]);
   });
 });
@@ -164,6 +165,10 @@ describe('StaffService.getPublicLiceCurrent: the bout on a piste and its queue',
       blueColour: 'amber',
     });
     expect(board.queue[0]).toMatchObject({ redFighterName: null, redColour: null });
-    expect(selectsFor(supabase.from, 'matches')).toEqual([LICE_MATCH_SELECT]);
+    // The second read says which bouts of the day have started: it names nobody.
+    expect(selectsFor(supabase.from, 'matches')).toEqual([
+      LICE_MATCH_SELECT,
+      'id,lice_id,status,scheduled_at,started_at,match_number_label',
+    ]);
   });
 });

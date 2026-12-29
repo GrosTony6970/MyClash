@@ -40,6 +40,7 @@ import { postAssignment, type AssignAnswer, type AssignPick } from './_component
 import { useI18n } from '@myclash/next-i18n/client';
 import { displayName, type StoredBlockName } from '@/lib/block-name';
 import { useEventStatus } from '../_hooks/useEventStatus';
+import { ReadFailed } from '@/components/ReadFailed';
 import { SkillCatalog } from './_components/SkillCatalog';
 import { StaffingTab } from './_components/StaffingTab';
 import { AssignmentDiagnosticsPanel } from './_components/AssignmentDiagnosticsPanel';
@@ -48,6 +49,8 @@ import { PoolSlotCard } from './_components/PoolSlotCard';
 import { countPlaces, type PlaceHolder } from './_components/place-holders';
 import { LockRefusal } from './_components/LockRefusal';
 import { requestLock } from './_components/lock-assignments';
+import { NoTimeYet } from './_components/NoTimeYet';
+import { UncheckedInstructorsNotice } from '@/components/UncheckedFightersNotice';
 import { groupPoolsByTimeslot } from './_components/group-pools-by-timeslot';
 import { NO_LICE, liceColumnsFor } from './_components/timeslot-lice-columns';
 import {
@@ -188,6 +191,7 @@ interface AssignmentBoard {
   roles: AssignmentRole[];
   pools: AssignmentBoardPool[];
   unscheduledPools: AssignmentBoardPool[];
+  timeZone: string;
   candidates: AssignmentBoardCandidate[];
   missingSlots: Array<{
     poolId: string;
@@ -196,9 +200,12 @@ interface AssignmentBoard {
     reasons: string[];
   }>;
   locked: boolean;
+  /** After an assignment through the lock: how many could not be told. */
+  notTold?: number;
   conflicts: RefereeConflictEntry[];
   capacityWarnings: CapacityWarning[];
   deadEndSlots: Array<{ poolId: string; poolName: string; role: string }>;
+  uncheckedInstructors?: string[];
   /** A preview only: Apply writes the plan `key` names, or nothing. */
   plan?: { key: string; changes: boolean };
 }
@@ -564,6 +571,7 @@ function AssignmentsTab({
       nameKind?: StoredBlockName['nameKind'];
       startTime: string;
       endTime: string;
+      colorHex: string | null;
     }>
   >([]);
   // The event's own date span. The day filter's chip list is derived from it
@@ -673,6 +681,7 @@ function AssignmentsTab({
             // Named here, in the reader's language (S4, ruling 85): the API may send no label.
             label: `${displayName(b as StoredBlockName, t)} (${b.startTime}–${b.endTime})`,
             kind: b.blockType,
+            colorHex: b.colorHex,
           },
         ];
       })
@@ -680,7 +689,13 @@ function AssignmentsTab({
       .sort((a, b) => a.startMs - b.startMs);
   }, [programmeBlocks, eventStartDateIso, eventTz, selectedDayIso, t]);
   const timelineBreaks = useMemo<TimelineBreak[]>(
-    () => breakItems.map((b) => ({ startIso: b.startIso, label: b.label, kind: b.kind })),
+    () =>
+      breakItems.map((b) => ({
+        startIso: b.startIso,
+        label: b.label,
+        kind: b.kind,
+        colorHex: b.colorHex,
+      })),
     [breakItems],
   );
   const expandedPool = useMemo(
@@ -846,10 +861,11 @@ function AssignmentsTab({
       setEventEndDateIso(r.data.end_date ?? null);
       setEventTz(timeZone);
       // Today when the Event runs today (O6), else "All days". A day picked meanwhile, "All
-      // days" too, stays: null alone cannot tell it from "not picked yet".
+      // days" too, stays: null alone cannot tell it from "not picked yet". A one-day Event has no
+      // day chips: on "today", nothing would bring back its Pools with no time.
       const days = eachDay(r.data.start_date, r.data.end_date);
       const today = initialDay(days, timeZone, new Date().toISOString());
-      if (!dayPicked.current) setSelectedDayIso(today);
+      if (!dayPicked.current) setSelectedDayIso(days.length > 1 ? today : null);
     });
     return () => controller.abort();
   }, [eventId, apiUrl]);
@@ -865,6 +881,7 @@ function AssignmentsTab({
         nameKind?: StoredBlockName['nameKind'];
         startTime: string;
         endTime: string;
+        colorHex: string | null;
       }>
     >(apiUrl, `/api/v1/events/${eventId}/programme`, { signal: controller.signal }).then((r) => {
       if (!r.ok) return;
@@ -1078,6 +1095,7 @@ function AssignmentsTab({
         pool={pool}
         liceName={pool.liceId ? (liceNameById.get(pool.liceId) ?? null) : null}
         showLice={showLice}
+        timeZone={eventTz}
         isReadOnly={isReadOnly || !!board?.locked}
         busy={running}
         skillNameById={skillNameById}
@@ -1123,9 +1141,7 @@ function AssignmentsTab({
           row.kind === 'break' ? (
             <div
               key={`break-${row.brk.id}`}
-              // breakItems carries no colorHex, so these bars always show the
-              // kind's default accent — same resolution as the schedule board.
-              style={blockTint(resolveBlockAccent(row.brk.kind, null))}
+              style={blockTint(resolveBlockAccent(row.brk.kind, row.brk.colorHex))}
               className="flex items-center justify-center rounded-md border-y px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-foreground-secondary"
             >
               {row.brk.label}
@@ -1321,7 +1337,7 @@ function AssignmentsTab({
         )}
       </div>
 
-      {error && <p className="text-sm text-danger">{error}</p>}
+      {error && board && <p className="text-sm text-danger">{error}</p>}
       {note && (
         <p role="status" className="text-sm text-muted">
           {note}
@@ -1337,6 +1353,8 @@ function AssignmentsTab({
       )}
       {loading ? (
         <p className="text-sm text-muted">{t('organizer.refereesPage.loading')}</p>
+      ) : !board && error ? (
+        <ReadFailed message={error} onRetry={() => void loadBoard()} />
       ) : !board || (board.pools.length === 0 && board.unscheduledPools.length === 0) ? (
         <div className="text-center py-16 border-2 border-dashed border-border rounded-xl">
           <p className="text-muted text-sm">{t('organizer.refereesPage.noPoolsForAssignments')}</p>
@@ -1351,6 +1369,8 @@ function AssignmentsTab({
               them, undimmed: locking freezes assignments, not looking, and
               this tab calls itself a read-only view. Splitting it here keeps
               the order on screen — health, filters, timeline — unchanged. */}
+          <NoTimeYet count={board.unscheduledPools.length} />
+          <UncheckedInstructorsNotice names={board.uncheckedInstructors} />
           {board.locked && (
             <div className="flex items-center gap-2 rounded-lg border border-warning/30 bg-warning/10 px-4 py-2 text-sm text-warning">
               <span aria-hidden="true">🔒</span>
@@ -1484,6 +1504,13 @@ interface PersonResult {
   global_person_id: string | null;
 }
 
+/** The place of the roster and of the skills until both were read: each counts the other. */
+function RosterUnread({ error, onRetry }: { error: string | null; onRetry: () => void }) {
+  const { t } = useI18n();
+  if (error) return <ReadFailed message={error} onRetry={onRetry} />;
+  return <p className="text-muted text-sm">{t('organizer.refereesPage.loading')}</p>;
+}
+
 export default function RefereesPage() {
   const { t } = useI18n();
   const params = useParams<{ slug: string; eventId: string }>();
@@ -1524,7 +1551,12 @@ export default function RefereesPage() {
    *  availability column. Derived from event.start_date / end_date. */
   const [eventDates, setEventDates] = useState<string[]>([]);
   const [qualIdMap, setQualIdMap] = useState<QualIdMap>(new Map());
-  const [loading, setLoading] = useState(true);
+  // "No skills" and "No referees" need an answer that says so. A failed re-read keeps the last one.
+  const [skillsRead, setSkillsRead] = useState(false);
+  const [refereesRead, setRefereesRead] = useState(false);
+  const [skillsError, setSkillsError] = useState<string | null>(null);
+  const [refereesError, setRefereesError] = useState<string | null>(null);
+  const unread = !skillsRead || !refereesRead;
   // ConfirmDialog state for destructive skill delete (replaces native confirm).
   const [pendingDeleteSkill, setPendingDeleteSkill] = useState<{
     id: string;
@@ -1554,9 +1586,6 @@ export default function RefereesPage() {
     }
     return map;
   }, [visibleSkills]);
-  // Ref (not state) so it does not re-trigger the effect when it flips.
-  // Prevents full-table flash on subsequent refetches (refereesKey increments).
-  const hasLoadedOnceRef = useRef(false);
 
   // ── Refresh keys ────────────────────────────────────────────────────────────
   const [skillsKey, setSkillsKey] = useState(0);
@@ -1570,6 +1599,7 @@ export default function RefereesPage() {
   const [search, setSearch] = useState('');
   const [searchFocused, setSearchFocused] = useState(false);
   const [searchResults, setSearchResults] = useState<PersonResult[]>([]);
+  const [searchError, setSearchError] = useState<string | null>(null);
 
   // ── Saving state ────────────────────────────────────────────────────────────
   const [savingQual, setSavingQual] = useState<string | null>(null);
@@ -1592,15 +1622,18 @@ export default function RefereesPage() {
 
   useEffect(() => {
     const controller = new AbortController();
-    // Silent: an empty catalogue renders the "no skills yet" state, and every
-    // action on it below reports its own refusal.
     void apiRequest<RefereeSkill[]>(apiUrl, `/api/v1/events/${eventId}/referee-skills`, {
       signal: controller.signal,
     }).then((r) => {
-      if (r.ok) setSkills(r.data);
+      setSkillsError(
+        r.ok ? null : failureMessage(r, t, t('organizer.refereesPage.skillsLoadFailed')),
+      );
+      if (!r.ok) return;
+      setSkills(r.data);
+      setSkillsRead(true);
     });
     return () => controller.abort();
-  }, [eventId, apiUrl, skillsKey]);
+  }, [eventId, apiUrl, skillsKey, t]);
 
   // Slice 8: tournaments + event days for the availability chip columns.
   useEffect(() => {
@@ -1644,10 +1677,6 @@ export default function RefereesPage() {
 
   useEffect(() => {
     const controller = new AbortController();
-    // Only show the full-page loading skeleton on initial mount.
-    // Subsequent refetches (refereesKey increments) keep existing data visible.
-    if (!hasLoadedOnceRef.current) setLoading(true);
-
     void Promise.all([
       apiRequest<EventRefereeRow[]>(apiUrl, `/api/v1/events/${eventId}/referees`, {
         signal: controller.signal,
@@ -1660,11 +1689,16 @@ export default function RefereesPage() {
         { signal: controller.signal },
       ),
     ]).then(([refRes, qualRes]) => {
-      setLoading(false);
-      hasLoadedOnceRef.current = true;
+      const failed = [refRes, qualRes].find((r) => !r.ok);
+      setRefereesError(
+        failed && !failed.ok
+          ? failureMessage(failed, t, t('organizer.refereesPage.refereesLoadFailed'))
+          : null,
+      );
       if (!refRes.ok || !qualRes.ok) return;
 
       setReferees(refRes.data);
+      setRefereesRead(true);
 
       // Build qual id map: key = `${personId}:${skillId}` → qualId
       const map = new Map<string, string>();
@@ -1676,7 +1710,7 @@ export default function RefereesPage() {
     });
 
     return () => controller.abort();
-  }, [eventId, apiUrl, refereesKey]);
+  }, [eventId, apiUrl, refereesKey, t]);
 
   // ── Person search ───────────────────────────────────────────────────────────
   // Fires whenever the input has focus. Empty `search` returns all event
@@ -1687,6 +1721,7 @@ export default function RefereesPage() {
     if (!searchFocused) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- clear stale search results when the input loses focus
       setSearchResults([]);
+      setSearchError(null);
       return;
     }
     const trimmed = search.trim();
@@ -1698,17 +1733,20 @@ export default function RefereesPage() {
       const path = trimmed
         ? `/api/v1/events/${eventId}/persons/lookup?q=${encodeURIComponent(trimmed)}`
         : `/api/v1/events/${eventId}/persons/lookup`;
-      // Silent: a search that finds nothing and a search that was refused both
-      // render the same empty dropdown. The next keystroke retries.
+      // A refused search says so under the box; the next key, or a click in the box, asks again.
       void apiRequest<PersonResult[]>(apiUrl, path, { signal: controller.signal }).then((r) => {
-        if (r.ok) setSearchResults(r.data);
+        if (!r.ok && r.kind === 'aborted') return;
+        setSearchResults(r.ok ? r.data : []);
+        setSearchError(
+          r.ok ? null : failureMessage(r, t, t('organizer.refereesPage.searchFailed')),
+        );
       });
     }, delay);
     return () => {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [search, searchFocused, eventId, apiUrl]);
+  }, [search, searchFocused, eventId, apiUrl, t]);
 
   // ── Actions ─────────────────────────────────────────────────────────────────
 
@@ -1908,13 +1946,14 @@ export default function RefereesPage() {
       </div>
 
       <div className="mb-6 border-b border-border">
-        <nav className="-mb-px flex gap-6">
-          {(['referees', 'assignments', 'qualifications', 'staffing'] as RefereeWorkspaceTab[]).map(
+        <nav aria-label={t('organizer.refereesPage.navLabel')} className="-mb-px flex gap-6">
+          {(['referees', 'qualifications', 'staffing', 'assignments'] as RefereeWorkspaceTab[]).map(
             (tab) => (
               <button
                 key={tab}
                 type="button"
                 onClick={() => selectTab(tab)}
+                aria-current={activeTab === tab ? 'page' : undefined}
                 className={[
                   'border-b-2 px-1 py-3 text-sm font-medium transition-colors',
                   activeTab === tab
@@ -1940,6 +1979,14 @@ export default function RefereesPage() {
           isReadOnly={isReadOnly}
           skillNameById={skillNameById}
           skillColorById={skillColorById}
+        />
+      ) : (activeTab === 'referees' || activeTab === 'qualifications') && unread ? (
+        <RosterUnread
+          error={skillsError ?? refereesError}
+          onRetry={() => {
+            setSkillsKey((k) => k + 1);
+            setRefereesKey((k) => k + 1);
+          }}
         />
       ) : activeTab === 'qualifications' ? (
         <SkillCatalog
@@ -1994,6 +2041,11 @@ export default function RefereesPage() {
                   }
                   className="w-full border border-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 ring-accent disabled:opacity-50 disabled:cursor-not-allowed"
                 />
+                {searchError && (
+                  <p role="alert" className="mt-1 text-sm text-danger">
+                    {searchError}
+                  </p>
+                )}
                 {searchResults.length > 0 && (
                   <div className="absolute top-full left-0 right-0 mt-1 bg-surface border border-border rounded-lg shadow-lg z-10 max-h-48 overflow-y-auto">
                     {searchResults.map((p) => (
@@ -2034,9 +2086,7 @@ export default function RefereesPage() {
               default skill columns) even when no referees exist yet, so the
               operator can see what skills will be available. The body shows
               an empty-state row instead of hiding the whole table. */}
-          {loading ? (
-            <p className="text-muted text-sm">{t('organizer.refereesPage.loading')}</p>
-          ) : referees.length === 0 ? (
+          {referees.length === 0 ? (
             <div className="text-center py-16 border-2 border-dashed border-border rounded-xl">
               <p className="text-muted text-sm">{t('organizer.refereesPage.noReferees')}</p>
             </div>

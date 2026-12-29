@@ -77,7 +77,8 @@ describe('the piste screen', () => {
   it('keeps the list it has: only a good read, or the tablet’s kept list, writes it', () => {
     expect(hook.match(/setShown\(/g)).toHaveLength(2);
     expect(hook).toContain('setShown({ data: read.data, readAt: null });');
-    expect(hook).toContain("setUnreachable(read.kind === 'unreachable');");
+    expect(hook).toContain('setLast(read.kind);');
+    expect(hook).toContain("unreachable: last === 'unreachable',");
   });
 
   // A piste opened with no network shows the list of the tablet's last good read.

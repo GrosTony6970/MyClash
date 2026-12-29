@@ -153,6 +153,10 @@ export interface ScheduleData {
    *  operator retries, rather than showing something the server never took. */
   fetchError: string | null;
   setFetchError: (message: string | null) => void;
+  /** Why the board never loaded; null once it did. Nothing on it may then be read as "none". */
+  bootError: string | null;
+  /** Reads the whole board again. */
+  bootAgain: () => void;
   programmeBlocks: ProgrammeBlockRow[];
   /** Derived from `matches` — never stored: a side, then a person, in two places at once. */
   conflicts: Conflict[];
@@ -195,6 +199,9 @@ export function useScheduleData(args: {
   const [eventTz, setEventTz] = useState<string>(DEFAULT_EVENT_TIMEZONE);
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState<string | null>(null);
+  const [bootError, setBootError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const bootAgain = useCallback(() => setAttempt((n) => n + 1), []);
   const [programmeBlocks, setProgrammeBlocks] = useState<ProgrammeBlockRow[]>([]);
   const [poolBars, setPoolBars] = useState<PoolBarRow[]>([]);
   // null while the first read is out; re-read when stale (./usePersonSides). A refusal is kept
@@ -253,8 +260,10 @@ export function useScheduleData(args: {
     // writing "the user aborted a request" into it.
     void loadBootstrap(apiUrl, eventId, controller.signal).then((result) => {
       setLoading(false);
-      if (!result.ok) return setFetchError(readMessage(t, result.source, result.failure));
-      setFetchError(null);
+      const message = result.ok ? null : readMessage(t, result.source, result.failure);
+      setFetchError(message);
+      setBootError(message);
+      if (!result.ok) return;
       setLices(result.data.lices);
       setMatches(namedSides(result.data.matches, t));
       setEventTz(result.data.timezone);
@@ -266,7 +275,7 @@ export function useScheduleData(args: {
       setPoolBars(result.data.poolBars);
     });
     return () => controller.abort();
-  }, [eventId, apiUrl, t, keptDay]);
+  }, [eventId, apiUrl, t, keptDay, attempt]);
 
   // The lagging half. Keyed on `matches` because a moved card moves a pool's
   // window, which is what its answer is computed from.
@@ -297,6 +306,8 @@ export function useScheduleData(args: {
     loading,
     fetchError,
     setFetchError,
+    bootError,
+    bootAgain,
     programmeBlocks,
     conflicts,
     personCheckUnavailable,

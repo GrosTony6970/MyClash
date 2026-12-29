@@ -441,15 +441,25 @@ describe('PhasesService', () => {
       ];
 
       /**
-       * Two rows the scoped reads must each skip:
+       * Three rows the scoped reads must each skip:
        *  - `m-cancelled` sits on the target piste at the target minute and is
        *    voided, so only `.not('status', 'eq', 'voided')` keeps it out of the
        *    occupant list;
+       *  - `m-voided` is a voided bout of this very Pool, an hour before the others: moved with
+       *    them, it would take the Pool's start and send them an hour late;
        *  - `m-other-pool-done` is a fought bout in another pool on another
        *    piste, so only `.eq('pool_id', …)` on the scored-bout guard stops it
        *    locking this pool.
        */
       const DECOYS: SupabaseRow[] = [
+        {
+          id: 'm-voided',
+          pool_id: 'pool-1',
+          lice_id: 'lice-1',
+          status: 'voided',
+          match_number_label: 'A0',
+          scheduled_at: '2026-05-21T09:00:00.000Z',
+        },
         {
           id: 'm-cancelled',
           pool_id: 'pool-9',

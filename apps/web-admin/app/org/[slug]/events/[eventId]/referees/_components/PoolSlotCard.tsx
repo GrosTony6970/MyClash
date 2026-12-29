@@ -11,7 +11,6 @@
  * through `onAssignClick` unchanged.
  */
 
-import { localeToBcp47, type AppLocale } from '@myclash/time';
 import { useI18n } from '@myclash/next-i18n/client';
 import { poolWithRound } from '@/lib/pool-round-label';
 import { slotRoleName } from '@/lib/referee-role-name';
@@ -23,6 +22,7 @@ import type { PoolTier } from '@myclash/types/tournament-format';
 import { RefereeReasons } from '@/components/RefereeReasons';
 import { UncheckedFightersNotice } from '@/components/UncheckedFightersNotice';
 import { assignmentChipClasses } from './assignment-chip-classes';
+import { formatHHMM } from './format-hhmm';
 import { isIncomplete, isPlanned, type Place, type PlaceHolder } from './place-holders';
 
 export interface PoolCardRoleSlot extends Place {
@@ -87,6 +87,7 @@ export function PoolSlotCard<S extends PoolCardRoleSlot>({
   onUnassign,
   conflictFor,
   onClearPool,
+  timeZone,
   showLice = true,
   showUncheckedNotice = true,
 }: {
@@ -105,6 +106,8 @@ export function PoolSlotCard<S extends PoolCardRoleSlot>({
    *  this pool (behind the caller's confirm dialog). A real Pool only: the
    *  route takes a Pool's id, not a bracket bout's or a Swiss round's. */
   onClearPool?: () => void;
+  /** The Event's zone (`board.timeZone`): the card's times are on its clock. */
+  timeZone: string;
   /** The assignments timeslot grid hides the in-card lice line — the
    *  column header already carries it. */
   showLice?: boolean;
@@ -129,8 +132,8 @@ export function PoolSlotCard<S extends PoolCardRoleSlot>({
           </p>
           {pool.scheduledStart && (
             <p className="text-xs text-muted">
-              {formatHHMM(pool.scheduledStart, locale)}
-              {pool.scheduledEnd && `–${formatHHMM(pool.scheduledEnd, locale)}`}
+              {formatHHMM(pool.scheduledStart, locale, timeZone)}
+              {pool.scheduledEnd && `–${formatHHMM(pool.scheduledEnd, locale, timeZone)}`}
             </p>
           )}
           {showLice && liceName && (
@@ -355,10 +358,4 @@ function BoutsHeld({ holder, boutCount }: { holder: PlaceHolder; boutCount: numb
           })}
     </span>
   );
-}
-
-function formatHHMM(iso: string, locale: AppLocale): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '—';
-  return d.toLocaleTimeString(localeToBcp47(locale), { hour: '2-digit', minute: '2-digit' });
 }

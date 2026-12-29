@@ -73,7 +73,16 @@ export function usePhotoQueue() {
     },
     [clearError, showTab],
   );
-  return { ...reads, ...writes, refresh, setFilter, error: writes.error ?? reads.error };
+  // `readFailed`: an empty list then says nothing about the tab.
+  const readFailed = reads.error !== null;
+  return {
+    ...reads,
+    ...writes,
+    refresh,
+    setFilter,
+    readFailed,
+    error: writes.error ?? reads.error,
+  };
 }
 
 function useQueueReads() {

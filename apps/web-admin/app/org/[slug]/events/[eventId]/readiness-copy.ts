@@ -29,6 +29,8 @@ export interface ReadinessReport {
   tournaments: Array<{ id: string; name: string }>;
   checks: ReadinessCheck[];
   worst: ReadinessLevel;
+  /** Bouts with no result yet: what closing the Event would leave (UX U10). */
+  openBouts?: number;
   counts: Record<ReadinessLevel, number>;
 }
 
@@ -112,7 +114,11 @@ const FIX_ROUTE: Record<string, string> = {
   teams: 'teams',
   // The teams that break a team rule or miss data are judged, and accepted, on the Teams page.
   teamRules: 'teams',
+  pisteScorers: 'staff',
+  penaltyReviews: 'penalties',
   pools: 'pools',
+  // Where the seats are given: with Pools drawn, the page opens on its bouts.
+  pooledFighters: 'pools#configure',
   poolReferees: 'referees',
   schedule: 'schedule',
   bracket: 'bracket',

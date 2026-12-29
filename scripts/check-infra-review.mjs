@@ -2535,7 +2535,8 @@ requireContains(
 for (const expected of [
   '/dashboard-stats',
   'organizer.eventHub.dashboard.title',
-  'organizer.eventHub.aiBudget',
+  // The Event's settings, the AI spend limit among them, in one section (ruling 1882).
+  '<EventSettings',
 ]) {
   requireContains(
     organizerEventPageText,
@@ -2848,7 +2849,8 @@ for (const expected of [
   'admin.clubs.createTitle',
   'admin.clubs.logoUpload',
   '/api/v1/clubs/${clubId}/logo',
-  'MAX_LOGO_BYTES = 10 * 1024 * 1024',
+  // The one limit, of `src/lib/validate-logo-file.ts`.
+  'file.size > MAX_LOGO_BYTES',
   '/api/v1/clubs/review-requests',
   'admin.clubs.requestsTitle',
   'approve',
@@ -2910,7 +2912,8 @@ for (const expected of [
   'admin.clubs.cleanupDelete',
   // `common.tooManyRequests` dropped here for the same reason as the fighters
   // console above: the 429 branch moved into `failureMessage`.
-  'actions.retry',
+  // The Retry of a list that was not read is `ReadFailed`'s own.
+  '<ReadFailed message={listError}',
 ]) {
   requireContains(superAdminClubsPageText, 'apps/web-admin/app/admin/clubs/page.tsx', expected);
 }

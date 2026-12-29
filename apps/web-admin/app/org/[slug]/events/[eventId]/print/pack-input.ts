@@ -3,6 +3,7 @@ import {
   allMatchesOf,
   bracketToPrint,
   poolsToPrint,
+  swissToPrint,
   type PoolTitle,
   type RoundNamer,
 } from './build-print-data';
@@ -14,6 +15,8 @@ export interface PackContext {
   eventName: string;
   /** The EVENT's zone: every clock the pack prints belongs to the hall. */
   timeZone: string;
+  /** The reader's language, for the name of a day. */
+  bcp47: string;
   generatedAt: string;
   lices: ReadonlyMap<string, string>;
   roundName: RoundNamer;
@@ -53,11 +56,17 @@ export function packInput(pack: TournamentPack, context: PackContext): PrintPack
       sideColors: sideColorsFor(detail.scoring_config_json ?? null, 'light'),
       generatedAt: context.generatedAt,
       timeZone: context.timeZone,
+      bcp47: context.bcp47,
     },
     labels: context.labels,
     pools,
     bracketRounds,
-    allMatches: allMatchesOf(pools, bracketRounds),
+    allMatches: allMatchesOf(
+      pools,
+      bracketRounds,
+      swissToPrint(pack.swiss, context.lices, context.labels),
+    ),
+    pisteOrder: [...context.lices.values()],
     sections: context.sections,
   };
 }

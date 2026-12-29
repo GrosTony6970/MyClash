@@ -156,8 +156,9 @@ describe('a bracket size where two byes meet', () => {
     const { service, supabase } = makeService('individual', 'double_elim');
     // Base: "Pick a bracket size of 8 or less", and 8 is refused too.
     expect(await refusalOf(service.generateBracket(T, { bracketSize: 16 }, false, 'u-1'))).toEqual({
-      statusCode: 400,
-      error: 'Bad Request',
+      code: 'bracket_double_not_full',
+      bracketSize: 16,
+      fighterCount: 6,
       message:
         'bracketSize (16) must be <= fighterCount (6) — double elimination requires a full ' +
         'bracket, because byes in the winners bracket leave the losers bracket unfillable',

@@ -12,10 +12,10 @@ import type {
   ProgrammeSuggestion,
 } from '@myclash/types';
 import { blockTint, resolveBlockAccent } from '@myclash/types';
-import { useConfirm } from '@myclash/ui';
+import { useConfirm, NameButton } from '@myclash/ui';
 import { useI18n } from '@myclash/next-i18n/client';
 import { apiRequest } from '@myclash/api-client';
-import { eachDay, initialDay } from '@myclash/schedule-core';
+import { eachDay, initialDay, hoursOfDay } from '@myclash/schedule-core';
 import { DEFAULT_EVENT_TIMEZONE, hhmmToMinutes } from '@myclash/time';
 import { minToTime, nextBlockStartTime, plannerDay, resequenceDay } from './programme-timeline';
 import { loadPlannerBlocks } from './schedule-reads';
@@ -26,6 +26,7 @@ import { isProgrammeChanged, mutateSchedule, refusalText } from './schedule-muta
 import { ProgrammeSheetInputs } from './sheet-inputs';
 import type { ProgrammeSheet } from './useProgrammeSheet';
 import { ColorSwatchPicker } from '@/components/ColorSwatchPicker';
+import { ReadFailed } from '@/components/ReadFailed';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { SuggestNotes } from './SuggestNotes';
 import { SuggestOver } from './SuggestOver';
@@ -61,7 +62,7 @@ export function ProgrammePlanner({
 }: {
   eventId: string;
   /**
-   * Fired after a successful Generate Grid run. Receives the
+   * Fired after a successful "Place the bouts" run. Receives the
    * GenerateResult so the page can surface a toast above the grid
    * (replaces the inline result banner this component used to show).
    */
@@ -136,9 +137,12 @@ export function ProgrammePlanner({
   const [pickedDay, setActiveDay] = useState<number | null>(null);
   /** Today's place among the Event's days (O6); null when the Event does not run today. */
   const [todayIndex, setTodayIndex] = useState<number | null>(null);
+  /** The Event's days, for the line each one has among the hours. */
+  const [eventDays, setEventDays] = useState<readonly string[]>([]);
   const [loading, setLoading] = useState(true);
   /** Load failed → the board is not a trustworthy base for a replace-all save. */
   const [loadFailed, setLoadFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [suggesting, setSuggesting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [generating, setGenerating] = useState(false);
@@ -176,14 +180,11 @@ export function ProgrammePlanner({
     // the organiser's read, never the public one (ruling 166b).
     void loadPlannerBlocks(apiUrl, eventId)
       .then((r) => {
-        if (r.ok) {
-          reread(r.data);
-          return;
-        }
-        setLoadFailed(true);
+        if (r.ok) reread(r.data);
+        setLoadFailed(!r.ok);
       })
       .finally(() => setLoading(false));
-  }, [eventId, apiUrl, programmeRefreshKey, reread]);
+  }, [eventId, apiUrl, programmeRefreshKey, reread, attempt]);
 
   // Quiet: a failed read only leaves the planner on day 1, as before.
   useEffect(() => {
@@ -201,6 +202,7 @@ export function ProgrammePlanner({
         new Date().toISOString(),
       );
       setTodayIndex(today ? days.indexOf(today) : null);
+      setEventDays(days);
     });
     return () => controller.abort();
   }, [eventId, apiUrl]);
@@ -322,6 +324,8 @@ export function ProgrammePlanner({
       inGesture(`${apiUrl}/api/v1/events/${eventId}/programme`),
       { method: 'PUT', body },
     );
+    // New hours can have been refused for the bars this save has just replaced.
+    await sheet.flush();
     return saved ?? [];
   }
 
@@ -369,6 +373,8 @@ export function ProgrammePlanner({
           mutateSchedule(`${apiUrl}/api/v1/events/${eventId}/programme/full`, { method: 'DELETE' }),
         true,
       );
+      // Nothing stands outside new hours any more.
+      await sheet.flush();
       adopt([]);
       setWarnings([]);
       setTournamentWarnings([]);
@@ -409,6 +415,8 @@ export function ProgrammePlanner({
           inGesture(`${apiUrl}/api/v1/events/${eventId}/programme/generate`),
           { method: 'POST', ...(scoped ? { body: { dayIndices } } : {}) },
         );
+        // The bouts that stood outside new hours can be inside them now, or have no place.
+        await sheet.flush();
         // Generation packs the day sequentially, so it may have shifted
         // admin/break/competition block times to remove overlaps. Re-fetch the
         // programme so the drawer list mirrors the persisted times instead of the
@@ -450,7 +458,7 @@ export function ProgrammePlanner({
     const sortOrder = blocks.filter((b) => b.dayIndex === activeDay).length;
     // Continue right after the day's last block (30-min default span) rather
     // than always jumping back to the day start.
-    const startTime = nextBlockStartTime(blocks, activeDay, config.dayStartTime);
+    const startTime = nextBlockStartTime(blocks, activeDay, hoursOfDay(config, activeDay).start);
     const endTime = minToTime(hhmmToMinutes(startTime) + 30);
     const newBlock: ProgrammeBlock = {
       id,
@@ -523,7 +531,7 @@ export function ProgrammePlanner({
     // Reindex sortOrder, then re-flow the active day's times so the blocks
     // run back-to-back in the new order (durations preserved).
     const reordered = allBlocks.map((b, i) => ({ ...b, sortOrder: i }));
-    setBlocks(resequenceDay(reordered, activeDay, config.dayStartTime));
+    setBlocks(resequenceDay(reordered, activeDay, hoursOfDay(config, activeDay).start));
     dragIndex.current = idx;
     setDraggingIndex(idx);
   }
@@ -558,6 +566,7 @@ export function ProgrammePlanner({
             <ProgrammeSheetInputs
               config={config}
               tournaments={sheet.tournaments}
+              days={eventDays}
               onEdit={sheet.edit}
             />
           </fieldset>
@@ -565,6 +574,14 @@ export function ProgrammePlanner({
         {sheet.saveError && (
           <div className="rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-xs text-danger">
             {sheet.saveError}
+            <button
+              type="button"
+              disabled={readOnly}
+              onClick={() => void sheet.flush()}
+              className="mt-2 block rounded-md border border-danger/30 bg-surface px-2 py-1 text-xs font-semibold hover:bg-background disabled:opacity-50"
+            >
+              {t('actions.retry')}
+            </button>
           </div>
         )}
         <button
@@ -575,16 +592,17 @@ export function ProgrammePlanner({
         >
           {suggesting
             ? t('organizer.schedulePage.planner.generating')
-            : `✦ ${t('organizer.schedulePage.generateScheduleAction')}`}
+            : t('organizer.schedulePage.generateScheduleAction')}
         </button>
       </aside>
 
       {/* Preview / output column. */}
       <div className="min-w-0 space-y-4">
         {loadFailed && (
-          <div className="bg-danger/10 border border-danger/30 text-danger rounded-lg px-4 py-3 text-sm mb-4">
-            {t('admin.common.loadFailedNoSave')}
-          </div>
+          <ReadFailed
+            message={t('organizer.schedulePage.planner.programmeUnread')}
+            onRetry={() => setAttempt((n) => n + 1)}
+          />
         )}
 
         {error && (
@@ -633,9 +651,11 @@ export function ProgrammePlanner({
 
         {/* Block list */}
         {dayBlocks.length === 0 ? (
-          <div className="bg-info/10 border border-info/30 text-info rounded-lg px-4 py-3 text-sm mb-4">
-            {t('organizer.schedulePage.planner.noBlocksForDay')}
-          </div>
+          !loadFailed && (
+            <div className="bg-info/10 border border-info/30 text-info rounded-lg px-4 py-3 text-sm mb-4">
+              {t('organizer.schedulePage.planner.noBlocksForDay')}
+            </div>
+          )
         ) : (
           <div className="flex flex-col gap-1.5 mb-2">
             {dayBlocks.map((block, idx) => {
@@ -729,7 +749,7 @@ export function ProgrammePlanner({
           >
             {generating
               ? t('organizer.schedulePage.planner.generating')
-              : `${t('organizer.schedulePage.generateGridAction')} →`}
+              : t('organizer.schedulePage.generateGridAction')}
           </button>
           <button
             onClick={() => void confirmAndReset()}
@@ -828,8 +848,15 @@ export function BlockRow({
         </div>
 
         {/* Label */}
-        <span className="flex-1 text-sm font-medium text-foreground truncate">
-          {displayName(block, t)}
+        <span className="min-w-0 flex-1 truncate">
+          <NameButton
+            inDragged
+            expanded={expanded}
+            onClick={() => setExpanded((v) => !v)}
+            className="text-sm font-medium text-foreground"
+          >
+            {displayName(block, t)}
+          </NameButton>
         </span>
 
         {/* Its part is not drawn yet: its time is an estimate (S4, ruling 75). */}

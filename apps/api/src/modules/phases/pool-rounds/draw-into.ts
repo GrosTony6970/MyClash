@@ -1,6 +1,6 @@
 import { randomInt } from 'node:crypto';
 import { ConflictException } from '@nestjs/common';
-import { drawRound, roundPoolSizes } from '@myclash/rules/scheduling';
+import { computePoolSizes, drawRound } from '@myclash/rules/scheduling';
 import type { PoolRound, PoolTier } from '@myclash/types/tournament-format';
 import type { EntrantKind } from '../../events/tournament-kind';
 import {
@@ -106,7 +106,7 @@ export function drawnLevels<E>(
   assertPreparedForTiers(prepared, field);
   const level = (tier: PoolTier | null, entrants: E[], pools: number): DrawnLevel<E> => {
     const filled = Math.max(1, Math.min(pools, Math.floor(entrants.length / 2)));
-    return { tier, entrants, sizes: roundPoolSizes(entrants.length, filled) };
+    return { tier, entrants, sizes: computePoolSizes(entrants.length, filled) };
   };
   if (!field.tiered) return [level(null, field.upper, prepared.length)];
   const lower = prepared.filter((pool) => pool.tier === 'lower').length;

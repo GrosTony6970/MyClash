@@ -127,7 +127,7 @@ describe('buildSegments', () => {
     ];
     const d = buildSegments(flat, DOMAIN, { ...BOX, maxGapMs: 10 * QUARTER })[0]!;
     expect(d).not.toMatch(/NaN/);
-    expect(d).toContain('24.00'); // (7-7)/1 = 0 of the height, measured from the top
+    expect(d.match(/,(\d+\.\d+)/)?.[1]).toBe((BOX.height / 2).toFixed(2));
   });
 
   it('draws nothing from a single point, which has no direction', () => {

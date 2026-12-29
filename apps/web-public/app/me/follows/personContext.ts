@@ -2,6 +2,7 @@
  * Shared types + fetch helper for the People-hub live context
  * (`GET /api/v1/me/people/context` and `GET /api/v1/me/following`).
  */
+import { fetchRenewingLogin } from '@myclash/api-client';
 import type { PoolTier } from '@myclash/types/tournament-format';
 
 /** A live or upcoming commitment on a card — a bout the fighter is fighting, or
@@ -94,8 +95,9 @@ export async function fetchPeopleContext(
   const unique = [...new Set(ids.filter(Boolean))];
   if (unique.length === 0) return new Map();
   try {
-    const res = await fetch(
-      `${apiUrl}/api/v1/me/people/context?globalPersonIds=${unique.map(encodeURIComponent).join(',')}`,
+    const res = await fetchRenewingLogin(
+      apiUrl,
+      `/api/v1/me/people/context?globalPersonIds=${unique.map(encodeURIComponent).join(',')}`,
       { credentials: 'include', signal },
     );
     if (!res.ok) return new Map();

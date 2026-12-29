@@ -5,7 +5,7 @@
  *
  * The axis runs from `GRID_START_HOUR` in `SLOT_MINUTES` steps. The end of
  * the axis is dynamic (see `compute-grid-end.ts`); `DEFAULT_GRID_END_HOUR`
- * is the floor used when there's no later content.
+ * is the closing hour of a caller that names none.
  *
  * Pure: no React, no I/O. `slotToTime`/`isoToSlot` interpret the axis in the
  * EVENT's timezone (via @myclash/time), so the grid reads the same wall-clock

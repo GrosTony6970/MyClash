@@ -5,6 +5,7 @@ import { runContext } from './_context';
 import { poll, readOverallStandings, readPoolStandings, resetMatch } from './_pool';
 import { readTeamBracket } from './_team';
 import * as out from './_team-out';
+import { publicBase } from './_public-base';
 
 /**
  * Steps 0-7 of `62-team-out.spec.ts` (slice 8), on one team Tournament of Lyon, Paris, Nice and
@@ -13,10 +14,7 @@ import * as out from './_team-out';
  * by its accessible name. Deliberately free of workspace-package imports, like its siblings.
  */
 
-export const publicBase = (process.env.E2E_PUBLIC_URL ?? 'https://app.myclash.fr').replace(
-  /\/$/,
-  '',
-);
+export { publicBase };
 
 export type Event = { id: string; slug: string };
 
@@ -210,7 +208,8 @@ export async function stepFive(page: Page, api: Api, eventId: string, cup: out.T
 /** The Event page's count of a team Tournament's teams (ruling 1347). */
 async function expectTeamCount(page: Page, eventId: string, cup: out.TeamCup, text: string) {
   await page.goto(`/org/${runContext().orgSlug}/events/${eventId}`);
-  await expect(page.locator(`a[href*="teams?tournamentId=${cup.id}"]`)).toHaveText(text, {
+  // The row has two links to the teams: the count, then "View".
+  await expect(page.locator(`a[href*="teams?tournamentId=${cup.id}"]`).first()).toHaveText(text, {
     timeout: 30_000,
   });
 }

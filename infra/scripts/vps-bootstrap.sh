@@ -33,12 +33,6 @@ _ask() {
   fi
 }
 
-_confirm() {
-  local prompt="${1:-Proceed?}"
-  read -r -p "  ${prompt} [y/N] " _reply
-  [[ "$_reply" =~ ^[Yy]$ ]]
-}
-
 # ── Must run as root ─────────────────────────────────────────────
 if [[ "$EUID" -ne 0 ]]; then
   _err "This script must be run as root (or with sudo)"
@@ -92,10 +86,24 @@ step_system_update() {
     ca-certificates gnupg lsb-release \
     ufw fail2ban \
     unattended-upgrades apt-listchanges \
-    htop ncdu \
-    awscli \
-    2>/dev/null
-  _ok "System packages installed (includes awscli for S3 backups)"
+    htop ncdu
+  _ok "System packages installed"
+  _install_aws_cli
+}
+
+# aws-cli, for backup.sh and restore.sh run by hand here; the nightly backup runs in the ops-runner
+# container, which has its own. Ubuntu 24.04 has no `awscli` package: in the list above it failed the
+# whole step, with its message thrown away. Now a miss is said and the bootstrap goes on.
+_install_aws_cli() {
+  if command -v aws &>/dev/null; then
+    _ok "aws-cli already installed"
+  elif apt-get install -y -qq awscli || snap install aws-cli --classic; then
+    _ok "aws-cli installed"
+  else
+    _warn "aws-cli NOT installed: backup.sh and restore.sh run by hand here cannot reach the S3 bucket."
+    _warn "The nightly backup is not touched: it runs in the ops-runner container."
+    _warn "Install it by hand: https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html"
+  fi
 }
 
 step_docker() {
@@ -130,14 +138,15 @@ step_docker() {
 
 step_ufw() {
   _hdr "3 · UFW firewall"
-  ufw --force reset >/dev/null 2>&1
+  # No `ufw reset`: a second run deleted every rule added since the first, without asking. The lines
+  # below give the same result on a new server, and `ufw allow` skips a rule that is there.
   ufw default deny incoming >/dev/null
   ufw default allow outgoing >/dev/null
   ufw allow 22/tcp   comment 'SSH'                    >/dev/null
   ufw allow 80/tcp   comment 'HTTP (Traefik redirect)' >/dev/null
   ufw allow 443/tcp  comment 'HTTPS (Traefik)'         >/dev/null
   ufw --force enable >/dev/null
-  _ok "UFW enabled: 22, 80, 443 open; rest denied"
+  _ok "UFW enabled: 22, 80, 443 open; every other rule below was added by hand"
   ufw status numbered
 }
 

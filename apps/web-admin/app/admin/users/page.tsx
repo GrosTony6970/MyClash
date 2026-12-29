@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { AdminPageHeader, Button, SegmentedTabs } from '@myclash/ui';
 import { useI18n } from '@myclash/next-i18n/client';
+import { useHoldsPlatformRole } from '@/components/platform-role-context';
 import { AccountsPanel } from './AccountsPanel';
 import { CreatePlatformAccountForm } from './CreatePlatformAccountForm';
 import { isUsersTab, type UsersTab } from './types';
@@ -22,6 +23,7 @@ export default function AdminUsersPage() {
   const { t } = useI18n();
   const [tab, setTab] = useState<UsersTab>('platform');
   const [createdKey, setCreatedKey] = useState(0);
+  const mayCreate = useHoldsPlatformRole('super_admin');
 
   // Deep-link `?tab=` without next/navigation's useSearchParams — that hook
   // makes the React Compiler bail out of the component, which costs the
@@ -46,8 +48,7 @@ export default function AdminUsersPage() {
         title={t('admin.users.title')}
         subtitle={t('admin.users.description')}
         actions={
-          // Remounts the panel, which re-runs its fetch. Bumping the key rather
-          // than threading a ref down keeps the panel's paging state private.
+          // Read again, and not remounted: the search and the page stay.
           <Button variant="back" onClick={() => setCreatedKey((key) => key + 1)}>
             {t('admin.users.refresh')}
           </Button>
@@ -70,14 +71,14 @@ export default function AdminUsersPage() {
         Creating an account belongs to the Platform tab: a new account has no
         organisation, so it lands here and nowhere else.
       */}
-      {tab === 'platform' && (
+      {tab === 'platform' && mayCreate && (
         <CreatePlatformAccountForm onCreated={() => setCreatedKey((key) => key + 1)} />
       )}
 
       {/* `key` remounts the panel on a tab switch, so page and search reset
           with it — carrying page 4 of Organisers into Users would show an
           empty table and read as "no accounts". */}
-      <AccountsPanel key={`${tab}-${createdKey}`} tab={tab} />
+      <AccountsPanel key={tab} tab={tab} refreshKey={createdKey} />
     </main>
   );
 }

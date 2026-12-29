@@ -98,6 +98,7 @@ const READS: Record<string, unknown> = {
   '/api/v1/organizations/org-1/venues': [],
   '/api/v1/events/ev1/workshops': [WORKSHOP],
   '/api/v1/events/ev1/workshop-breaks': [],
+  '/api/v1/events/ev1/programme/planner/sheet': { sheet: null, tournaments: [] },
   '/api/v1/workshop-sessions/s-1/roster': [PAUL_BOOKING],
   '/api/v1/events/ev1/persons': PEOPLE,
 };

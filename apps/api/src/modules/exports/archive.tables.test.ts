@@ -187,7 +187,7 @@ describe('the collection graph', () => {
     // The `include` flag replaced an `if (include === 'scoring')` block, and
     // these six are exactly what that block guarded; the copies of a bout's
     // rules (0229) go with the bouts, and so do its protests (0276), line-ups (0296) and
-    // declared orders (0301).
+    // declared orders (0301), and the organiser's answers about level Fighters (0359).
     const scoringOnly = names().filter((table) =>
       rulesOf(table).some(([, rule]) => rule.include === 'scoring'),
     );
@@ -208,6 +208,7 @@ describe('the collection graph', () => {
         'match_weapons',
         'match_forfeits',
         'tournament_penalty_reviews',
+        'level_picks',
       ].sort(),
     );
   });

@@ -7,6 +7,7 @@ import type { TournamentStats } from './suggest-stats';
 const SHEET = {
   dayStartTime: '09:00',
   dayEndTime: '13:00',
+  dayHours: [],
   middayBreakStart: '23:00',
   middayBreakMinutes: 0,
   poolMatchDurationMinutes: 10,
@@ -55,6 +56,47 @@ describe("Suggest inside the Event's days (ruling 1855)", () => {
     ]);
   });
 
+  it('cuts a break at the end of the day, and lays no bar past it', () => {
+    // The Pools end at 12:50, and the break after them is 20 minutes.
+    const { blocks } = lay([tournament('sabre', 23), tournament('rapier', 2)], 2, {
+      breakBetweenSessionsMinutes: 20,
+    });
+    expect(bars(blocks)).toEqual([
+      '0 09:00-12:50 sabre',
+      '0 12:50-13:00 break',
+      '1 09:00-09:20 rapier',
+      '1 09:20-09:40 break',
+    ]);
+    // A gear check longer than the evening it is on.
+    const evening = lay([tournament('sabre', 2)], 2, {
+      dayHours: [{ dayIndex: 0, start: '18:00', end: '19:00' }],
+      arrivalAndGearCheckMinutes: 90,
+    });
+    expect(bars(evening.blocks)).toEqual(['0 18:00-19:00 registration', '1 09:00-09:20 sabre']);
+  });
+
+  it('gives no Lunch to a day that opens in the evening', () => {
+    const { blocks } = lay([tournament('sabre', 6), tournament('rapier', 6)], 2, {
+      dayHours: [{ dayIndex: 0, start: '18:00', end: '19:00' }],
+      middayBreakStart: '09:30',
+      middayBreakMinutes: 60,
+    });
+    expect(bars(blocks)).toEqual(['0 18:00-19:00 sabre', '1 09:00-10:00 rapier']);
+  });
+
+  it('lays each day inside its own hours (ruling 1875)', () => {
+    // Saturday closes at 11:00, Sunday opens at 10:00: 12 bouts on Saturday, then the Longsword.
+    const dayHours = [
+      { dayIndex: 0, start: '09:00', end: '11:00' },
+      { dayIndex: 1, start: '10:00', end: '12:00' },
+    ];
+    const { blocks, over } = lay([tournament('sabre', 12), tournament('longsword', 15)], 2, {
+      dayHours,
+    });
+    expect(bars(blocks)).toEqual(['0 09:00-11:00 sabre', '1 10:00-12:00 longsword']);
+    expect(over.map((p) => [p.competitionId, p.minutes])).toEqual([['longsword', 30]]);
+  });
+
   it('gives them the second day of an Event that has one', () => {
     const { blocks, over } = lay([tournament('sabre', 24), tournament('longsword', 6)], 2);
     expect(bars(blocks)).toEqual(['0 09:00-13:00 sabre', '1 09:00-10:00 longsword']);
@@ -73,14 +115,13 @@ describe("Suggest inside the Event's days (ruling 1855)", () => {
     ]);
   });
 
-  it('says nothing of a first day that fills up: the second has room', () => {
+  it('says what a first day that fills up cannot hold: its bar goes no further (1878)', () => {
     const { blocks, over, warnings } = lay(
       [tournament('sabre', 18), tournament('longsword', 10), tournament('rapier', 6)],
       2,
     );
     expect(bars(blocks).at(-1)).toBe('1 09:00-10:00 rapier');
-    expect(over).toEqual([]);
-    // Its bar alone says it is too short.
+    expect(over).toMatchObject([{ competitionId: 'longsword', minutes: 40, leftOut: false }]);
     expect(warnings).toMatchObject([{ blockId: 'new-1', overflowMinutes: 40 }]);
   });
 

@@ -150,6 +150,9 @@ export function worker(
   return { mount, stores, network, asked, took, warned, ...exposed, ...eventsOf(handlers) };
 }
 
+/** The two files of words a page names. */
+export const WORDS = ['media/en.2p7n-k_5.json', 'media/fr.2sxygz66.json'];
+
 export const page = (body: string) => () =>
   new Response(body, { status: 200, headers: { 'Content-Type': 'text/html' } });
 export const file = () => new Response('/* a chunk */', { status: 200 });
@@ -170,7 +173,16 @@ export function online(sw: Worker) {
     `/lices/${SHELL_ID}`,
   ]) {
     const url = sw.mount + path;
-    sw.network.set(url, page(`<script src="/_next/static/chunks/main.js"></script>${url}`));
+    // A page kept in English: it loads the words of one language and names the files of both.
+    sw.network.set(
+      url,
+      page(
+        '<meta name="pad-words" content="/_next/static/media/en.2p7n-k_5.json"/>' +
+          '<meta name="pad-words" content="/_next/static/media/fr.2sxygz66.json"/>' +
+          '<link rel="preload" href="/_next/static/media/en.2p7n-k_5.json" as="fetch"/>' +
+          `<script src="/_next/static/chunks/main.js"></script>${url}`,
+      ),
+    );
   }
   sw.network.set(
     `${sw.mount}/matches/${SHELL_ID}`,
@@ -186,6 +198,7 @@ export function online(sw: Worker) {
     'css/pad.css',
     'chunks/lazy-1.js',
     'media/font.woff2',
+    ...WORDS,
   ]) {
     sw.network.set(`/_next/static/${name}`, file);
   }

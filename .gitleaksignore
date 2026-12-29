@@ -9,3 +9,10 @@
 # another type and algorithm to prove they are refused; flagged as generic-api-key by the push scan
 # of 3a342936d (CI run 51012844070).
 3a342936d0baaf0b37cb57e66b350591f3890970:apps/api/src/modules/auth/guest-sessions.test.ts:generic-api-key:71
+
+# A made-up provider key ('sk-rotated-key-…') in the test of two crossing saves of an AI key: no
+# request leaves that test; flagged as generic-api-key by the push scan of deb952ce9 (CI run
+# 52386087305).
+9ce81d2521dff31e61ae832fb49626fe6edddc46:apps/api/src/modules/ai-providers/ai-key-store.crossing.test.ts:generic-api-key:37
+9ce81d2521dff31e61ae832fb49626fe6edddc46:apps/api/src/modules/ai-providers/ai-key-store.crossing.test.ts:generic-api-key:38
+9ce81d2521dff31e61ae832fb49626fe6edddc46:apps/api/src/modules/ai-providers/ai-key-store.crossing.test.ts:generic-api-key:72

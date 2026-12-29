@@ -3,6 +3,7 @@
  * add dialog's "+ Create new club X" row, and the people Claude adds (slice S6, ruling 1061.4). The
  * roster CSV import, where nobody chose, keeps its own fuzzy match (`resolveOrCreateClub`).
  */
+import { slugFromName } from '@myclash/types';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { databaseFailed } from '../../common/database-failed';
 
@@ -71,13 +72,7 @@ export async function resolveOrCreateClubByName(
   const { same } = await lookUpClub(db, trimmed);
   if (same) return { id: same.id, created: false };
 
-  const slug = trimmed
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '')
-    .slice(0, 50);
+  const slug = slugFromName(trimmed, 50);
 
   const uniqueSlug = `${slug}-${Date.now().toString(36)}`;
 

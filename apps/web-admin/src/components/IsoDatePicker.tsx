@@ -1,6 +1,7 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useI18n } from '@myclash/next-i18n/client';
 
 interface IsoDatePickerProps {
   id: string;
@@ -58,7 +59,10 @@ export function IsoDatePicker({
 }: IsoDatePickerProps) {
   const selectedDate = parseIsoDate(value);
   const minDate = min ? parseIsoDate(min) : null;
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
   const [visibleMonth, setVisibleMonth] = useState<Date>(() => {
     const basis = selectedDate ?? minDate ?? new Date();
     return new Date(Date.UTC(basis.getUTCFullYear(), basis.getUTCMonth(), 1));
@@ -77,18 +81,45 @@ export function IsoDatePicker({
     setOpen(true);
   }
 
+  // Escape, or a press outside, closes the calendar with no day picked.
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      setOpen(false);
+      button.current?.focus();
+    };
+    const onPress = (event: PointerEvent) => {
+      if (!box.current?.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('pointerdown', onPress);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('pointerdown', onPress);
+    };
+  }, [open]);
+
   return (
-    <div className="relative">
-      <label htmlFor={id} className="mb-1 block text-sm font-medium text-foreground-secondary">
+    <div ref={box} className="relative">
+      <label
+        id={`${id}-label`}
+        htmlFor={id}
+        className="mb-1 block text-sm font-medium text-foreground-secondary"
+      >
         {label}
       </label>
       <button
         id={id}
+        ref={button}
         type="button"
-        onClick={openCalendar}
+        // Its label, then its day: a label alone hides the day from a screen reader.
+        aria-labelledby={`${id}-label ${id}`}
+        aria-expanded={open}
+        onClick={() => (open ? setOpen(false) : openCalendar())}
         className="w-full rounded-lg border border-border px-3 py-2 text-left text-sm text-foreground transition-colors hover:bg-background focus:outline-none focus:ring-2 focus:ring-accent"
       >
-        {value || 'YYYY-MM-DD'}
+        {value || t('organizer.newEvent.chooseDay')}
       </button>
       {open && (
         <div className="absolute z-20 mt-2 w-72 rounded-lg border border-border bg-surface p-3 shadow-lg">
@@ -126,6 +157,7 @@ export function IsoDatePicker({
                   key={iso}
                   type="button"
                   disabled={disabled}
+                  aria-pressed={selected}
                   onClick={() => {
                     onChange(iso);
                     setOpen(false);

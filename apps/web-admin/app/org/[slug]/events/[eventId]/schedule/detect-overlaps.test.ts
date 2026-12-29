@@ -8,7 +8,7 @@ const NAMES = new Map([
   ['l2', 'Lice 2'],
   ['l3', 'Lice 3'],
 ]);
-const UNKNOWN = 'Unnamed lice';
+const UNKNOWN = 'Unnamed piste';
 
 let seq = 0;
 function bout(over: Partial<LiceStackMatch>): LiceStackMatch {

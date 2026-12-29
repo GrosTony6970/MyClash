@@ -177,6 +177,13 @@ function dispatchWithRulesetResolution(queue: unknown[]) {
   };
 }
 
+const SCORER = { status: 'active', role: 'scoring' };
+/** An Event whose Staffing gives a Pool and a bracket bout one place. */
+const ONE_REFEREE = ['pool', 'bracket'].map((phase_type) => ({
+  phase_type,
+  event_slot_config_default_skills: [{ skill_id: 'arbitre_declarant' }],
+}));
+
 describe('EventsService', () => {
   let service: EventsService;
 
@@ -1822,18 +1829,9 @@ describe('EventsService', () => {
       data: { id: 'event-1', organization_id: 'org-1' },
       error: null,
     });
-    // 2) themes existing-row check — returns null so we INSERT
-    const themesSelectChain = makeChain({ data: null, error: null });
-    themesSelectChain.maybeSingle.mockResolvedValue({ data: null, error: null });
-    // 3) themes insert — used to capture the payload
-    const themesInsertResult = Promise.resolve({ data: null, error: null });
-    const themesInsertChain = {
-      insert: vi.fn().mockReturnValue(themesInsertResult),
-    };
-    fromMock
-      .mockReturnValueOnce(eventChain)
-      .mockReturnValueOnce(themesSelectChain)
-      .mockReturnValueOnce(themesInsertChain);
+    // 2) the Event's one theme, made or changed (0363)
+    const themes = { upsert: vi.fn().mockResolvedValue({ data: null, error: null }) };
+    fromMock.mockReturnValueOnce(eventChain).mockReturnValueOnce(themes);
     assertOrgRole.mockResolvedValue(undefined);
 
     const storage = {
@@ -1871,11 +1869,9 @@ describe('EventsService', () => {
     expect(uploadedPath).toMatch(/^events\/event-1\/hero-\d+-hero\.png$/);
     // The themes upsert carries hero_image_url — NOT logo_url
     // (which migration 0084 moved to events.logo_url).
-    expect(themesInsertChain.insert).toHaveBeenCalledWith(
-      expect.objectContaining({
-        event_id: 'event-1',
-        hero_image_url: 'https://cdn.test/events/event-1/hero.png',
-      }),
+    expect(themes.upsert).toHaveBeenCalledWith(
+      { event_id: 'event-1', hero_image_url: 'https://cdn.test/events/event-1/hero.png' },
+      { onConflict: 'event_id' },
     );
   });
 
@@ -2785,6 +2781,8 @@ describe('EventsService', () => {
       }
       // Sanity: person_id is the canonical key post-0063.
       expect(String(selectCalls[0]![0])).toMatch(/\bperson_id\b/);
+      // The Pool's piste and start come from its live bouts: a voided one keeps its old time.
+      expect(poolMatchesChain.neq.mock.calls).toEqual([['status', 'voided']]);
     });
 
     it('attaches match-scoped referees to bracket slots (and [] when none)', async () => {
@@ -3480,7 +3478,7 @@ describe('EventsService', () => {
       return (table: string): unknown => {
         if (!(table in tables)) throw new Error(`unexpected table in readiness read: ${table}`);
         // Read page by page: the double must answer the page after the last one.
-        if (table === 'referee_assignments' || table === 'matches')
+        if (['referee_assignments', 'matches', 'pool_members'].includes(table))
           return supabaseFrom({ [table]: { rows: tables[table] as SupabaseRow[] } })(table);
         return makeFullChain({ data: tables[table], error: null });
       };
@@ -3494,29 +3492,30 @@ describe('EventsService', () => {
         events: EVENT,
         tournaments: [{ id: 't1', name: 'Longsword', ruleset_code: 'TF_v1' }],
         registrations: [
-          { tournament_id: 't1', person_id: 'p1', status: 'confirmed' },
-          { tournament_id: 't1', person_id: 'p2', status: 'confirmed' },
+          { id: 'r1', tournament_id: 't1', person_id: 'p1', status: 'confirmed' },
+          { id: 'r2', tournament_id: 't1', person_id: 'p2', status: 'confirmed' },
         ],
         phases: [{ id: 'ph1', tournament_id: 't1', type: 'pool', config_json: null }],
         lices: [{ id: 'l1' }],
+        event_staff_lice_assignments: [{ lice_id: 'l1', event_staff_accounts: SCORER }],
+        pool_members: ['r1', 'r2'].map((id) => ({
+          id: `pm-${id}`,
+          pool_id: 'pool1',
+          registration_id: id,
+        })),
+        // One place per Pool in this Event's Staffing; the Tournament has none of its own.
+        tournament_slot_config: [],
+        event_slot_config_default: ONE_REFEREE,
+        tournament_penalty_reviews: [],
         // Roster quality: both registered fighters fully resolved, so the three
         // roster rows report green and no test below has to account for them.
-        persons: [
-          {
-            id: 'p1',
-            club_id: 'c1',
-            hema_ratings_id: 'HR-1',
-            global_person_id: 'gp1',
-            global_persons: { hema_ratings_id: 'HR-1' },
-          },
-          {
-            id: 'p2',
-            club_id: 'c1',
-            hema_ratings_id: 'HR-2',
-            global_person_id: 'gp2',
-            global_persons: { hema_ratings_id: 'HR-2' },
-          },
-        ],
+        persons: ['1', '2'].map((n) => ({
+          id: `p${n}`,
+          club_id: 'c1',
+          hema_ratings_id: `HR-${n}`,
+          global_person_id: `gp${n}`,
+          global_persons: { hema_ratings_id: `HR-${n}` },
+        })),
         pools: [{ id: 'pool1', phase_id: 'ph1' }],
         swiss_rounds: [],
         matches: [{ ...BOUT, phase_id: 'ph1', pool_id: 'pool1', lice_id: 'l1' }],
@@ -3528,6 +3527,8 @@ describe('EventsService', () => {
             status: 'assigned',
             pool_id: 'pool1',
             match_id: null,
+            person_id: 'ref',
+            role: 'arbitre_declarant',
           },
         ],
         ...overrides,
@@ -3566,9 +3567,67 @@ describe('EventsService', () => {
       expect(check).toMatchObject({
         level: 'warn',
         tournamentId: 't1',
-        values: { missing: 1, total: 1 },
+        values: { places: 1, missing: 1, total: 1 },
       });
       expect(result.worst).toBe('warn');
+    });
+
+    it("counts the places of the Tournament's own Staffing, and the three roles with none", async () => {
+      const placesLeft = async (tables: Record<string, unknown>) => {
+        fromMock.mockImplementation(dispatchByTable(readyTables(tables)));
+        const { checks } = await service.getEventReadiness('event-1', 'user-1');
+        return checks.find((c) => c.key === 'poolReferees')?.values?.['places'];
+      };
+      const own = ['pool', 'pool', 'bracket'].map((phase_type) => ({
+        tournament_id: 't1',
+        phase_type,
+        tournament_slot_allowed_skills: [{ skill_id: 'arbitre_declarant' }],
+      }));
+      expect(await placesLeft({ tournament_slot_config: own })).toBe(1);
+      expect(await placesLeft({ event_slot_config_default: [] })).toBe(2);
+    });
+
+    it('says the piste with no scorekeeper and the Fighter in no Pool', async () => {
+      fromMock.mockImplementation(
+        dispatchByTable(readyTables({ event_staff_lice_assignments: [], pool_members: [] })),
+      );
+      const { checks } = await service.getEventReadiness('event-1', 'user-1');
+      expect(checks.find((c) => c.key === 'pisteScorers')?.values).toEqual({
+        missing: 1,
+        total: 1,
+      });
+      expect(checks.find((c) => c.key === 'pooledFighters')?.values).toEqual({ missing: 2 });
+    });
+
+    it('counts what closing the Event would leave open', async () => {
+      const bout = {
+        phase_id: 'ph1',
+        pool_id: 'pool1',
+        lice_id: 'l1',
+        scheduled_at: BOUT.scheduled_at,
+      };
+      const matches = ['scheduled', 'paused', 'completed', 'voided'].map((status, n) => ({
+        ...bout,
+        id: `m${n}`,
+        status,
+      }));
+      const reviews = [{ tournament_id: 't1' }];
+      fromMock.mockImplementation(
+        dispatchByTable(readyTables({ matches, tournament_penalty_reviews: reviews })),
+      );
+      const result = await service.getEventReadiness('event-1', 'user-1');
+      expect(result.openBouts).toBe(2);
+      expect(result.checks.find((c) => c.key === 'penaltyReviews')?.values).toEqual({ count: 1 });
+    });
+
+    it('asks for the waiting reviews alone', async () => {
+      const reviews = makeFullChain({ data: [], error: null });
+      fromMock.mockImplementation((table: string) =>
+        table === 'tournament_penalty_reviews' ? reviews : dispatchByTable(readyTables())(table),
+      );
+      await service.getEventReadiness('event-1', 'user-1');
+      expect(reviews['in']).toHaveBeenCalledWith('tournament_id', ['t1']);
+      expect(reviews['eq']).toHaveBeenCalledWith('status', 'pending');
     });
 
     it('turns a thin field into a critical', async () => {

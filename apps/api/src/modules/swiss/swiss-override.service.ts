@@ -114,11 +114,12 @@ export class SwissOverrideService {
       throw new BadRequestException('A fighter cannot be on both sides of a match');
     }
 
-    const { data: matchRow } = await this.supabase.service
+    const { data: matchRow, error: matchRowError } = await this.supabase.service
       .from('matches')
       .select('id, status, swiss_round_id, red_registration_id, blue_registration_id')
       .eq('id', matchId)
       .maybeSingle();
+    if (matchRowError) throw databaseFailed('the read of matches', matchRowError);
     const match = matchRow as MatchRow | null;
     if (!match?.swiss_round_id) throw new NotFoundException(`Swiss match ${matchId} not found`);
     if (match.status !== 'scheduled') {

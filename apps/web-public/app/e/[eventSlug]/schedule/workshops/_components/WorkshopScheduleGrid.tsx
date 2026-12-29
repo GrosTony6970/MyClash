@@ -43,18 +43,19 @@ const SLOTS_PER_HOUR = 12;
 
 interface Props {
   data: WorkshopScheduleData;
-  emptyLabel: string;
+  /** Null when a read of the page failed: "not scheduled" would be a guess, and the page says it. */
+  emptyLabel: string | null;
 }
 
 export function WorkshopScheduleGrid({ data, emptyLabel }: Props) {
   const { t, locale } = useI18n();
-  const { tz, startHour, days, columns, bands, blocks, breaks, initialDayIndex } = data;
+  const { tz, days, columns, bands, blocks, breaks, initialDayIndex } = data;
   // null until the viewer picks a tab themselves — their choice then wins.
   const [pickedDayIndex, setPickedDayIndex] = useState<number | null>(null);
   const { nowMs: clock, simulated } = useClientClock(getPublicApiUrl());
 
   if (columns.length === 0 || (blocks.length === 0 && breaks.length === 0)) {
-    return <p className="text-sm text-muted">{emptyLabel}</p>;
+    return emptyLabel && <p className="text-sm text-muted">{emptyLabel}</p>;
   }
 
   const nowIso = clock > 0 ? new Date(clock).toISOString() : null;
@@ -67,7 +68,7 @@ export function WorkshopScheduleGrid({ data, emptyLabel }: Props) {
   const activeIndex = pickedDayIndex ?? simulatedDay?.index ?? initialDayIndex;
   const activeDay = days[activeIndex] ?? days[0]!;
   const dayKey = activeDay.dayKey;
-  const endSlot = activeDay.endSlot;
+  const { startHour, endSlot } = activeDay;
 
   const dayBlocks = blocks.filter((b) => b.dayIndex === activeDay.index);
   const dayBreaks = breaks.filter((b) => b.dayIndex === activeDay.index);

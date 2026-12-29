@@ -55,7 +55,7 @@ const tournamentDb = mockSupabase({
 
 const events = () => new EventsController(any(), authAs(), any(), any(), any(), any());
 const persons = () =>
-  new PersonsController(any(), authAs(rosterDb.service), any(), orgsPass as never);
+  new PersonsController(any(), authAs(rosterDb.service), any(), orgsPass as never, any());
 const exportsDoor = () =>
   new ExportsController(any(), authAs(mockSupabase({}).service), any(), orgsPass as never);
 

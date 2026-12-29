@@ -304,6 +304,7 @@ const WANTED: Record<NotificationKind, Wanted | null> = {
   swiss_round_published: null,
   pool_round_drawn: null,
   bracket_not_filled: null,
+  final_places_wait: null,
   // The duty's row is gone once its referee is replaced: a check that reads it would drop both.
   referee_replaced: null,
   referee_duty_removed: null,

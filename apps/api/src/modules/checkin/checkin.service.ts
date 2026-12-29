@@ -40,6 +40,8 @@ const DESK_ROLES = ['checkin'] as const;
  * so there is no narrower scope available and none is wanted — a volunteer at
  * the door checks in anyone at the event.
  */
+const ARRIVAL_COLUMNS = 'person_id,state,via,marked_at,reversed_at';
+
 @Injectable()
 export class CheckinService {
   private readonly logger = new Logger(CheckinService.name);
@@ -135,12 +137,13 @@ export class CheckinService {
   }
 
   /**
-   * The ONE writer for an arrival.
+   * The ONE writer for an arrival. The first check-in of a DAY stands: a second desk that marks the
+   * same person is answered with it, and its time, its method and its desk are not written over. One
+   * of an earlier day is written over ("Arrived today", 546 and 547).
    *
-   * An upsert on (event_id, person_id), which the UNIQUE index in 0174 makes
-   * idempotent: two volunteers tapping the same name at the same moment produce
-   * one row, not a race. It also re-arms a previously undone arrival, which is
-   * the "marked by mistake, then they actually showed up" case.
+   * The race is two desks at the same moment. The UNIQUE index of 0174 lets one insert in; the
+   * other reads it. An arrival that was undone, or of an earlier day, is marked again by a write that
+   * names what it replaces, so of two desks that do it one wins and the other reads.
    */
   private async upsertArrival(
     staff: { id: string; event_id: string },
@@ -148,29 +151,81 @@ export class CheckinService {
     via: 'search' | 'qr',
   ): Promise<ArrivalRow> {
     const now = new Date().toISOString();
-    const { data, error } = await this.supabase.service
+    const arrival = {
+      state: 'present',
+      via,
+      marked_by_staff_account_id: staff.id,
+      marked_at: now,
+      updated_at: now,
+      // Marked again, it is no undone arrival any more.
+      reversed_at: null,
+      reversed_by_staff_account_id: null,
+    };
+    const { data: made, error } = await this.supabase.service
       .from('event_arrivals')
       .upsert(
-        {
-          event_id: staff.event_id,
-          person_id: personId,
-          state: 'present',
-          via,
-          marked_by_staff_account_id: staff.id,
-          marked_at: now,
-          updated_at: now,
-        },
-        { onConflict: 'event_id,person_id' },
+        { event_id: staff.event_id, person_id: personId, ...arrival },
+        { onConflict: 'event_id,person_id', ignoreDuplicates: true },
       )
-      .select('person_id,state,via,marked_at,reversed_at')
-      .single();
+      .select(ARRIVAL_COLUMNS)
+      .maybeSingle();
     if (error) throw databaseFailed('the write of event_arrivals', error);
+    const data = made ?? (await this.markAgain(staff.event_id, personId, arrival));
     // The Workshops whose switch is on tick the person in that day's sessions (rulings 540,
     // 543-547). Awaited before the answer, so an Undo the scan overlay offers runs after it.
     await this.workshopTicks('written', staff.event_id, personId, (warn) =>
       tickFromDesk(this.supabase.service, staff.event_id, personId, now, warn),
     );
     return data as unknown as ArrivalRow;
+  }
+
+  /**
+   * A person who has a row already: marked again when it was undone or when it is of an earlier day on
+   * the Event's clock, else read as it stands. With no clock an arrival counts as today's, as on the
+   * list.
+   */
+  private async markAgain(eventId: string, personId: string, arrival: object): Promise<unknown> {
+    const again = await this.writeOver(eventId, personId, arrival, ['state', 'absent']);
+    if (again) return again;
+    const stored = await this.arrivalOf(eventId, personId);
+    const today = await this.deskToday(eventId);
+    const day = today && zonedDay(stored.marked_at ?? null, today.zone);
+    if (!day || day >= today.day) return stored;
+    const moved = await this.writeOver(eventId, personId, arrival, [
+      'marked_at',
+      stored.marked_at as string,
+    ]);
+    return moved ?? this.arrivalOf(eventId, personId);
+  }
+
+  /** The arrival written over the row that still holds `expected`, or null: another desk was first. */
+  private async writeOver(
+    eventId: string,
+    personId: string,
+    arrival: object,
+    expected: [column: 'state' | 'marked_at', value: string],
+  ): Promise<ArrivalRow | null> {
+    const { data, error } = await this.supabase.service
+      .from('event_arrivals')
+      .update(arrival)
+      .eq('event_id', eventId)
+      .eq('person_id', personId)
+      .eq(...expected)
+      .select(ARRIVAL_COLUMNS)
+      .maybeSingle();
+    if (error) throw databaseFailed('the write of event_arrivals', error);
+    return data as ArrivalRow | null;
+  }
+
+  private async arrivalOf(eventId: string, personId: string): Promise<ArrivalRow> {
+    const { data, error: readError } = await this.supabase.service
+      .from('event_arrivals')
+      .select(ARRIVAL_COLUMNS)
+      .eq('event_id', eventId)
+      .eq('person_id', personId)
+      .single();
+    if (readError) throw databaseFailed('the read of event_arrivals', readError);
+    return data as ArrivalRow;
   }
 
   /**

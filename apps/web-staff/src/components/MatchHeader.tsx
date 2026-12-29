@@ -31,6 +31,7 @@ import {
   displayUrlForMatch,
   isExternalHref,
   openScoreboardPopup,
+  padPath,
   retargetScoreboardPopupIfOpen,
 } from '../lib/nav';
 import type { MatchGear } from '@myclash/types/match-gear';
@@ -142,7 +143,7 @@ export function MatchHeader({
     if (displayUrl) retargetScoreboardPopupIfOpen(displayUrl);
   }, [displayUrl]);
 
-  const resolvedBackHref = backHref ?? (liceId ? `/lices/${liceId}` : '/lices');
+  const resolvedBackHref = backHref ?? padPath(liceId ? `/lices/${liceId}` : '/lices');
   // An absolute `?return=` target is a different app behind the same origin
   // (admin), so it needs a real browser navigation — a Next <Link> would try
   // to client-route it inside web-staff and 404. The in-app /lices fallback

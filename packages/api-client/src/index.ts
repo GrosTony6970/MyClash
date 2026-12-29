@@ -2,8 +2,7 @@
  * @myclash/api-client
  *
  * Auto-generated TypeScript API client.
- * Re-generate with: pnpm gen:api-client (running API), or emit the spec
- * offline from a built API via `node apps/api/scripts/emit-openapi.cjs`.
+ * Its types come from the API's own spec: build the API, then `pnpm openapi:client`.
  *
  * Usage:
  *   import { createApiClient } from '@myclash/api-client';
@@ -28,6 +27,7 @@ export {
   isArchivedEventRefusal,
 } from './failure-message';
 export { fetchMe, ME_PATH } from './me';
+export { acceptLegal, onLegalAccepted, readPendingLegal } from './legal';
 export { fetchRenewingLogin, renewLogin } from './renew-login';
 export { finishSignOut, isSignOutHeard, leaveLogin, type SignOutEnd } from './sign-out';
 export { owedSignOut, oweSignOut, settleSignOut, type LoginKind } from './owed-note';

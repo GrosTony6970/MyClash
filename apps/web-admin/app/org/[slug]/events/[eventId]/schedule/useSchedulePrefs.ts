@@ -62,9 +62,10 @@ export interface PrefCodec<T> {
   serialize: (value: T) => string;
 }
 
-export const panelCollapsedCodec: PrefCodec<boolean> = {
+/** Null until the organiser folds or opens it: the board then decides (`grid.tsx`, UX U46). */
+export const panelCollapsedCodec: PrefCodec<boolean | null> = {
   key: PANEL_COLLAPSED_KEY,
-  fallback: false,
+  fallback: null,
   parse: (raw) => raw === '1',
   serialize: (value) => (value ? '1' : '0'),
 };
@@ -185,9 +186,9 @@ function usePersistedPref<T>(codec: PrefCodec<T>): [T, Dispatch<SetStateAction<T
 }
 
 export interface SchedulePrefs {
-  /** The Unscheduled + Configure side panel is retractable, visible by default. */
-  panelCollapsed: boolean;
-  setPanelCollapsed: Dispatch<SetStateAction<boolean>>;
+  /** The Unscheduled + Configure side panel is retractable; null while nobody chose. */
+  panelCollapsed: boolean | null;
+  setPanelCollapsed: Dispatch<SetStateAction<boolean | null>>;
   /** Sidebar width in px (drag-to-resize on lg+). */
   panelWidth: number;
   setPanelWidth: Dispatch<SetStateAction<number>>;

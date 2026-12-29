@@ -50,6 +50,7 @@ async function draw(
     root.render(
       <I18nProvider locale={locale}>
         <PoolSlotCard
+          timeZone="America/New_York"
           pool={{
             id: 'pool-3',
             name: 'Pool 3',

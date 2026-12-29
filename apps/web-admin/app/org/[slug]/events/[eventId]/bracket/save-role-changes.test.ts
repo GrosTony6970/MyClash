@@ -79,8 +79,17 @@ describe('saveRoleChanges', () => {
     vi.mocked(apiRequest).mockResolvedValueOnce(failure as never);
     await expect(saveRoleChanges('m-1', CHANGES, [])).resolves.toEqual({
       ok: false,
+      saved: 0,
       role: 'arbitre_declarant',
       failure,
     });
+  });
+
+  it('says how many roles were saved before the one that stopped', async () => {
+    vi.mocked(apiRequest)
+      .mockResolvedValueOnce({ ok: true, data: {} } as never)
+      .mockResolvedValueOnce(AMBER as never);
+    const outcome = await saveRoleChanges('m-1', CHANGES, []);
+    expect(outcome).toMatchObject({ ok: false, saved: 1, role: 'arbitre_table' });
   });
 });

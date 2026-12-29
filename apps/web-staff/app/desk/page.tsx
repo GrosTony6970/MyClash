@@ -8,6 +8,7 @@ import { useScoringTheme } from '../../src/theme/ThemeProvider';
 import { MarkArrivedButton } from '../../src/components/MarkArrivedButton';
 import { EventBanner } from '../../src/components/EventBanner';
 import { PersonRow } from '../../src/components/PersonRow';
+import { ReadFailed } from '../../src/components/ReadFailed';
 import { ScanOverlay } from '../../src/components/ScanOverlay';
 import { RosterNotice } from '../../src/components/RosterNotice';
 import type { NextMatch } from '@myclash/types/checkin-roster';
@@ -52,11 +53,13 @@ export default function DeskPage() {
   // refusal used to read "That did not save. Try again." — including a 403 from
   // the edge, which no amount of trying again would have cleared.
   const error = desk.error && failureMessage(desk.error, t, t('scoring.desk.actionError'));
+  // Said in the place of the list. After a good read the list stays, with the line above it.
+  const unread = desk.readError && failureMessage(desk.readError, t, t('scoring.desk.loadError'));
 
   if (showScan) return <ScanLane desk={desk} onClose={() => setShowScan(false)} />;
 
-  const counts = countsByTab(desk.roster);
-  const shown = visibleRoster(desk.roster, tab, desk.query);
+  const roster = desk.roster ?? [];
+  const shown = visibleRoster(roster, tab, desk.query);
 
   return (
     <main data-theme={chromeScope} className="min-h-screen bg-background text-foreground">
@@ -65,16 +68,21 @@ export default function DeskPage() {
         <DeskHeader onScan={() => setShowScan(true)} />
         <DeskSearch query={desk.query} onQueryChange={desk.setQuery} />
 
-        <DeskTabs counts={counts} value={tab} onChange={setTab} />
+        <DeskTabs counts={desk.roster && countsByTab(desk.roster)} value={tab} onChange={setTab} />
 
         {error && <p className="mt-3 text-sm text-danger">{error}</p>}
-        <RosterNotice truncated={desk.truncated} shown={desk.roster.length} />
+        {unread && (
+          <div className="mt-3">
+            <ReadFailed message={unread} onRetry={desk.readAgain} />
+          </div>
+        )}
+        <RosterNotice truncated={desk.truncated} shown={roster.length} />
 
         <RosterList
-          roster={shown}
-          loading={desk.loading}
+          roster={desk.roster && shown}
+          loading={!desk.roster && !unread}
           tab={tab}
-          elsewhere={countMatchingQuery(desk.roster, desk.query) - shown.length}
+          elsewhere={countMatchingQuery(roster, desk.query) - shown.length}
           onShowAll={() => setTab('all')}
           onMark={desk.markArrived}
           onUndo={desk.undoArrival}
@@ -95,10 +103,10 @@ function ScanLane({ desk, onClose }: { desk: ReturnType<typeof useDesk>; onClose
   return (
     <ScanOverlay
       onScan={desk.redeemPass}
-      onUndo={desk.undoArrival}
+      onUndo={desk.undoScan}
       onClose={() => {
         onClose();
-        void desk.reload();
+        desk.readAgain();
       }}
     />
   );
@@ -109,31 +117,29 @@ function ScanLane({ desk, onClose }: { desk: ReturnType<typeof useDesk>; onClose
  *
  * The count is on the label rather than beside it because a volunteer scanning
  * a tablet reads the pair as one thing: "Not arrived (63)" answers how many
- * before they have decided whether to tap.
+ * before they have decided whether to tap. No count before the roster is read: "(0)" would be a guess.
  */
 function DeskTabs({
   counts,
   value,
   onChange,
 }: {
-  counts: DeskCounts;
+  counts: DeskCounts | null;
   value: DeskTab;
   onChange: (next: DeskTab) => void;
 }) {
   const { t } = useI18n();
+  const label = (name: string, tab: DeskTab) => (counts ? `${name} (${counts[tab]})` : name);
 
   return (
     <SegmentedTabs
       className="mt-3"
       tabs={[
-        { value: 'all' as const, label: `${t('scoring.desk.tabAll')} (${counts.all})` },
-        {
-          value: 'arrived' as const,
-          label: `${t('scoring.desk.tabArrived')} (${counts.arrived})`,
-        },
+        { value: 'all' as const, label: label(t('scoring.desk.tabAll'), 'all') },
+        { value: 'arrived' as const, label: label(t('scoring.desk.tabArrived'), 'arrived') },
         {
           value: 'notArrived' as const,
-          label: `${t('scoring.desk.tabNotArrived')} (${counts.notArrived})`,
+          label: label(t('scoring.desk.tabNotArrived'), 'notArrived'),
         },
       ]}
       value={value}
@@ -207,7 +213,8 @@ function RosterList({
   onMark,
   onUndo,
 }: {
-  roster: RosterEntry[];
+  /** Null until the roster is read: only then does an empty list say that there is nobody. */
+  roster: RosterEntry[] | null;
   loading: boolean;
   tab: DeskTab;
   /** People the search matches that this tab is hiding. */
@@ -221,10 +228,8 @@ function RosterList({
   return (
     <div className="mt-3 flex-1 space-y-2">
       {loading && <p className="text-sm text-muted">{t('scoring.desk.loading')}</p>}
-      {!loading && roster.length === 0 && (
-        <EmptyState tab={tab} elsewhere={elsewhere} onShowAll={onShowAll} />
-      )}
-      {roster.map((person) => (
+      {roster?.length === 0 && <EmptyState tab={tab} elsewhere={elsewhere} onShowAll={onShowAll} />}
+      {roster?.map((person) => (
         <PersonRow
           key={person.personId}
           person={person}

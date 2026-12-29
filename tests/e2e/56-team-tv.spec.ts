@@ -6,6 +6,7 @@ import { aScheduledTeamBout } from './_team';
 import * as lineUp from './_line-up';
 import { bar, clock, halt, primary, staffBase, storedSwap, swapWindow } from './_swap';
 import { setSurvivor, tapHit } from './_survivor';
+import { publicBase } from './_public-base';
 
 /**
  * The hall TV's team lines (slice 4b), on the real pad and the real server, the TV opened with no
@@ -41,9 +42,6 @@ const CLEANUP = ['1', 'true', 'yes'].includes((process.env.E2E_CLEANUP ?? '').to
 
 /** The Events of the test's own: never left published, whatever ends the test. */
 const ownEventIds: string[] = [];
-
-/** The deployed web-public host, as in `49`, `52` and `55`. */
-const publicBase = (process.env.E2E_PUBLIC_URL ?? 'https://app.myclash.fr').replace(/\/$/, '');
 
 /** Well above the TV's 10-second fallback poll: its live channel usually brings a change sooner. */
 const LIVE = { timeout: 20_000 };

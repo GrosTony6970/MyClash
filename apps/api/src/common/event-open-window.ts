@@ -12,6 +12,11 @@ export interface EventOpenWindow {
   opensAt: Date;
   /** 06:00 on the day after `end_date`, in the Event's zone. */
   closesAt: Date;
+  /**
+   * One day after `closesAt`: when the Event completes by itself (UX U10). Its last pads are signed
+   * out at `closesAt`; the organiser has the day after to check the results, which completing freezes.
+   */
+  completesAt: Date;
   /** The stored zone is not an IANA zone, so the days were read in the default zone. */
   unknownZone: boolean;
 }
@@ -34,6 +39,19 @@ export function eventOpenWindow(event: {
   const opensAt = event.start_date ? dayStartUtcIso(event.start_date, zone) : null;
   const closingDay = addDays(event.end_date, 1);
   const closesAt = closingDay ? dayStartUtcIso(closingDay, zone, EVENT_CLOSING_HOUR) : null;
-  if (!opensAt || !closesAt) return null;
-  return { opensAt: new Date(opensAt), closesAt: new Date(closesAt), unknownZone };
+  const graceDay = addDays(event.end_date, 2);
+  const completesAt = graceDay ? dayStartUtcIso(graceDay, zone, EVENT_CLOSING_HOUR) : null;
+  if (!opensAt || !closesAt || !completesAt) return null;
+  return {
+    opensAt: new Date(opensAt),
+    closesAt: new Date(closesAt),
+    completesAt: new Date(completesAt),
+    unknownZone,
+  };
+}
+
+/** Is the last day over, by the Event's own clock? False when its dates cannot be read. */
+export function hasClosed(event: Parameters<typeof eventOpenWindow>[0], now = new Date()): boolean {
+  const closesAt = eventOpenWindow(event)?.closesAt;
+  return closesAt !== undefined && now >= closesAt;
 }

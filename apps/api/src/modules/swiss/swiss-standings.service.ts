@@ -3,6 +3,7 @@ import type { Exchange, RankingRule, StandingsColumn } from '@myclash/rulesets';
 import { SupabaseService } from '../supabase/supabase.service';
 // Value import ON PURPOSE — `import type` erases the DI metadata Nest needs.
 import { RulesetResolver } from '../matches/ruleset-resolver.service';
+import { levelPicksOf } from '../pool-standings/level-picks-store';
 import { computeStandingsRows, type StandingsMember } from '../pool-standings/compute-rows';
 import { applyRanking, type StandingsRow } from '@myclash/rules/results';
 import type { SwissConfig } from './dto/swiss-config.dto';
@@ -23,6 +24,7 @@ import {
   type SwissOutcome,
   type SwissResultRecord,
 } from '@myclash/rules/results';
+import { withLevels, withPicks } from '@myclash/types/level-picks';
 import type { SwissStandingsWireRow } from '@myclash/types/pool-standings';
 
 export interface SwissStandingsRow extends StandingsRow {
@@ -111,7 +113,7 @@ export class SwissStandingsService {
 
     // ── B + C: Swiss points and the opponent-derived keys built on them ──────
     const records = this.swissRecords(entrants, rounds, matches, config);
-    const rows = this.decorate(baseRows, records, entrants, this.byeCounts(rounds));
+    const rows = this.decorate(baseRows, records, entrants);
 
     // ── D: rank ──────────────────────────────────────────────────────────────
     const chain = buildSwissRankingChain(
@@ -130,7 +132,10 @@ export class SwissStandingsService {
       roundsCompleted: rounds.filter((r) => r.status === 'completed').length,
       roundCount: config.roundCount,
       finalized: config.finalized ?? null,
-      rows: this.rankWithHeadToHead(rows, chain, records),
+      rows: withPicks(
+        withLevels(this.rankWithHeadToHead(rows, chain, records)),
+        await levelPicksOf(this.supabase.service, context.tournamentId),
+      ),
     };
   }
 
@@ -208,7 +213,6 @@ export class SwissStandingsService {
     baseRows: StandingsRow[],
     records: SwissResultRecord[],
     entrants: EntrantRow[],
-    byeCount: Map<string, number>,
   ): SwissStandingsRow[] {
     const byId = new Map(records.map((r) => [r.registrationId, r]));
     const withdrawnAt = new Map(entrants.map((e) => [e.registration_id, e.withdrawn_at_round]));
@@ -228,7 +232,7 @@ export class SwissStandingsService {
           buchholzCut1: keys?.buchholzCut1 ?? 0,
           sonnebornBerger: keys?.sonnebornBerger ?? 0,
           opponentWinPct: keys?.opponentWinPct ?? 0,
-          byes: byeCount.get(row.entrantId) ?? 0,
+          byes: byId.get(row.entrantId)?.byes ?? 0,
           // Filled by the third pass, and only when the chain uses it.
           headToHead: 0,
         },
@@ -296,13 +300,15 @@ export class SwissStandingsService {
     const byId = new Map<string, SwissResultRecord>(
       entrants.map((e) => [
         e.registration_id,
-        { registrationId: e.registration_id, swissPts: 0, bouts: [] },
+        { registrationId: e.registration_id, swissPts: 0, bouts: [], byes: 0 },
       ]),
     );
 
     for (const round of rounds) {
       const record = round.bye_registration_id ? byId.get(round.bye_registration_id) : undefined;
-      if (record) record.swissPts += points.bye;
+      if (!record) continue;
+      record.swissPts += points.bye;
+      record.byes += 1;
     }
 
     for (const match of matches) {
@@ -324,15 +330,6 @@ export class SwissStandingsService {
       }
     }
     return [...byId.values()];
-  }
-
-  private byeCounts(rounds: RoundRow[]): Map<string, number> {
-    const out = new Map<string, number>();
-    for (const round of rounds) {
-      if (!round.bye_registration_id) continue;
-      out.set(round.bye_registration_id, (out.get(round.bye_registration_id) ?? 0) + 1);
-    }
-    return out;
   }
 
   private phaseStatus(rounds: RoundRow[], config: SwissConfig): 'in_progress' | 'completed' {

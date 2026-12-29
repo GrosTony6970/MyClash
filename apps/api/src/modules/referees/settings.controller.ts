@@ -26,7 +26,6 @@ import { SettingsService } from './settings.service';
 const updateSettingsSchema = z
   .object({
     enforceSchoolSeparation: z.boolean().optional(),
-    schoolSeparationStrictness: z.enum(['hard', 'soft']).optional(),
     enforceSkillBalance: z.boolean().optional(),
     // The Impossible rules (ADR-016, hard rule 8) have no setting: a body naming one is refused.
     enforceRefereeNoBackToBack: z.boolean().optional(),

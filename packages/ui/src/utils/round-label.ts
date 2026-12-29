@@ -2,8 +2,8 @@
  * Turn a round token into the phase name an audience can read.
  *
  * The tokens (`SF`, `R16`, `PI`, `GF`, `LB2`, `S3`) are load-bearing — they
- * live in the match codes operators announce over the PA, and `parseBracketRound`,
- * `computeMatchKind` and `groupBracketPoolsBySection` all parse them back out.
+ * live in the match codes operators announce over the PA, and `parseBracketRound`
+ * and `groupBracketPoolsBySection` parse them back out.
  * So the abbreviations stay in the data and only the PRESENTATION widens: this
  * is the single place a token becomes "Semi Final".
  *

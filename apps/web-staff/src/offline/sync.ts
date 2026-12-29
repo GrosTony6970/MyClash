@@ -194,7 +194,6 @@ export class SyncEngine {
   /** The row whose POST is out (`claimForSend`), and the filing of its answer: what the undo asks. */
   private sendingId: number | null = null;
   private filed: Promise<unknown> = Promise.resolve();
-  private aborted = false;
   /** A row of the pass that runs met a fault of the server, and not a dead network. */
   private metFault = false;
   /** A row of the pass that runs met a dead network. */
@@ -655,7 +654,6 @@ export class SyncEngine {
    */
   private async sendQueue(): Promise<void> {
     this.running = true;
-    this.aborted = false;
     try {
       do {
         this.askedAgain = false;
@@ -706,8 +704,6 @@ export class SyncEngine {
     const order = new BoutOrder(await boutsBehindHeldRow());
 
     for (const entry of pending) {
-      if (this.aborted) break;
-
       const waits = order.waits(entry);
       // It waits behind a row the inbox holds, or behind an earlier change of its turn: nothing
       // was tried.
@@ -1051,24 +1047,9 @@ export class SyncEngine {
     await this.emitResting();
   }
 
-  /** Abort an in-progress drain (e.g. user navigates away). */
-  abort(): void {
-    this.aborted = true;
-  }
-
   /** Is a send running right now? The undo no longer asks (`takeBack`): tests do. */
   isDraining(): boolean {
     return this.running;
-  }
-
-  /** Current pending count without triggering a drain. */
-  async getPendingCount(): Promise<number> {
-    return totalPendingCount();
-  }
-
-  /** Exchanges the server refused and nobody has retried yet. */
-  async getRejectedCount(): Promise<number> {
-    return rejectedCount();
   }
 }
 

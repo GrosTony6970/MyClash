@@ -11,10 +11,12 @@ import {
   PromptDialog,
   RowActionButton,
   useToast,
+  NameButton,
 } from '@myclash/ui';
 import { useI18n } from '@myclash/next-i18n/client';
 import { apiRequest, failureMessage } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
+import { ReadFailed } from '@/components/ReadFailed';
 
 interface WeaponRow {
   id: string;
@@ -179,7 +181,7 @@ export default function AdminWeaponsPage() {
         }
       />
 
-      {error ? (
+      {error && weapons.length > 0 ? (
         <p className="mb-4 rounded-md border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger">
           {error}
         </p>
@@ -188,7 +190,11 @@ export default function AdminWeaponsPage() {
       {loading ? (
         <p className="text-sm text-muted">{t('common.loading')}</p>
       ) : weapons.length === 0 ? (
-        <p className="text-sm text-muted">{t('admin.weapons.empty')}</p>
+        error ? (
+          <ReadFailed message={error} onRetry={refresh} />
+        ) : (
+          <p className="text-sm text-muted">{t('admin.weapons.empty')}</p>
+        )
       ) : (
         <DataTable>
           <DataTableHead>
@@ -204,7 +210,11 @@ export default function AdminWeaponsPage() {
           <tbody>
             {weapons.map((w) => (
               <DataTableRow key={w.id}>
-                <DataTableCell className="font-medium text-foreground">{w.name}</DataTableCell>
+                <DataTableCell className="font-medium text-foreground">
+                  <NameButton disabled={actionBusy} onClick={() => setRenameTarget(w)}>
+                    {w.name}
+                  </NameButton>
+                </DataTableCell>
                 <DataTableCell mono>{w.slug}</DataTableCell>
                 <DataTableCell>{(w.hema_ratings_names ?? []).join(', ') || '—'}</DataTableCell>
                 <DataTableCell>

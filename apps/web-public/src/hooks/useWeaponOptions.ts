@@ -1,5 +1,6 @@
 'use client';
 
+import { fetchRenewingLogin } from '@myclash/api-client';
 import { useEffect, useState } from 'react';
 import { getPublicApiUrl } from '@/lib/api-url';
 
@@ -27,7 +28,7 @@ export function useWeaponOptions(): string[] {
 
     async function load() {
       try {
-        const res = await fetch(`${apiUrl}/api/v1/weapons?active=true`, {
+        const res = await fetchRenewingLogin(apiUrl, '/api/v1/weapons?active=true', {
           credentials: 'include',
         });
         if (!cancelled && res.ok) {

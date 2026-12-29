@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { apiRequest } from '@myclash/api-client';
+import { apiRequest, fetchRenewingLogin } from '@myclash/api-client';
 import { formatInZone } from '@myclash/time';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { signInAgainHere } from '@/lib/sign-in-return';
@@ -122,7 +122,7 @@ export function InstructorDashboard() {
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch(`${apiUrl}/api/v1/me/instructor-workshops`, {
+    fetchRenewingLogin(apiUrl, '/api/v1/me/instructor-workshops', {
       credentials: 'include',
       signal: controller.signal,
     })
@@ -366,7 +366,7 @@ export function EditPanel({
     setBusy(true);
     setError(false);
     try {
-      const res = await fetch(`${apiUrl}/api/v1/workshops/${workshopId}/instructor`, {
+      const res = await fetchRenewingLogin(apiUrl, `/api/v1/workshops/${workshopId}/instructor`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -511,7 +511,7 @@ function NotifyPanel({ workshopId, apiUrl }: { workshopId: string; apiUrl: strin
     setError(false);
     setSentCount(null);
     try {
-      const res = await fetch(`${apiUrl}/api/v1/workshops/${workshopId}/notify`, {
+      const res = await fetchRenewingLogin(apiUrl, `/api/v1/workshops/${workshopId}/notify`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -600,7 +600,7 @@ function FeedbackPanel({ workshopId, apiUrl }: { workshopId: string; apiUrl: str
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch(`${apiUrl}/api/v1/workshops/${workshopId}/feedback`, {
+    fetchRenewingLogin(apiUrl, `/api/v1/workshops/${workshopId}/feedback`, {
       credentials: 'include',
       signal: controller.signal,
     })

@@ -241,6 +241,36 @@ describe('SupabaseService.getAuthAdminUser', () => {
   });
 });
 
+/** The console's "Platform users" card always said 0: the number was looked for in the body. */
+describe('SupabaseService.countAuthAdminUsers', () => {
+  const answer = (headers: Record<string, string>, ok = true) =>
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok,
+        status: ok ? 200 : 500,
+        headers: new Headers(headers),
+        text: async () => JSON.stringify({ users: [{ id: 'u-1' }], aud: 'authenticated' }),
+      }),
+    );
+  const count = () => new SupabaseService(makeConfig()).countAuthAdminUsers();
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("reads the total of GoTrue's header", async () => {
+    answer({ 'X-Total-Count': '1234' });
+    expect(await count()).toBe(1234);
+  });
+
+  it('gives no number without the header, on a refusal, and when nobody answers', async () => {
+    answer({});
+    expect(await count()).toBeNull();
+    answer({ 'X-Total-Count': '1234' }, false);
+    expect(await count()).toBeNull();
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('stalled')));
+    expect(await count()).toBeNull();
+  });
+});
+
 describe('SupabaseService.refreshSession', () => {
   let fetchMock: ReturnType<typeof vi.fn>;
 

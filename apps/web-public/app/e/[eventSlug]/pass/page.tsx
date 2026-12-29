@@ -1,10 +1,12 @@
 'use client';
 
+import { fetchRenewingLogin } from '@myclash/api-client';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { QRCodeSVG } from 'qrcode.react';
 import { BackLink } from '@/components/BackLink';
 import { WholePage } from '@/components/WholePage';
+import { ReadFailed } from '@/components/me/ReadFailed';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { departureMark, onDeparture } from '@/components/me/schedule-copy';
 import { readStoredPass, writeStoredPass, type StoredPass } from '@/lib/event-pass';
@@ -123,7 +125,7 @@ function resolveOwnPass(
   if (stored) return Promise.resolve({ state: 'ready', pass: stored });
 
   const since = departureMark();
-  return fetch(`${getPublicApiUrl()}/api/v1/events/${eventSlug}/pass`, {
+  return fetchRenewingLogin(getPublicApiUrl(), `/api/v1/events/${eventSlug}/pass`, {
     method: 'POST',
     credentials: 'include',
   })
@@ -181,10 +183,19 @@ interface PassPreview {
   eventName: string;
 }
 
-function previewPass(token: string): Promise<PassPreview | null> {
-  return fetch(`${getPublicApiUrl()}/api/v1/event-passes/${encodeURIComponent(token)}`)
-    .then((res) => (res.ok ? (res.json() as Promise<PassPreview>) : null))
-    .catch(() => null);
+/** Only a 404 says the pass is dead: an outage says nothing about it. */
+type PreviewRead = { kind: 'known'; pass: PassPreview } | { kind: 'dead' } | { kind: 'unread' };
+
+async function previewPass(token: string): Promise<PreviewRead> {
+  try {
+    const res = await fetch(
+      `${getPublicApiUrl()}/api/v1/event-passes/${encodeURIComponent(token)}`,
+    );
+    if (res.status === 404) return { kind: 'dead' };
+    return res.ok ? { kind: 'known', pass: (await res.json()) as PassPreview } : { kind: 'unread' };
+  } catch {
+    return { kind: 'unread' };
+  }
 }
 
 /**
@@ -198,20 +209,18 @@ function previewPass(token: string): Promise<PassPreview | null> {
 function EmailedPass({ eventSlug, token }: { eventSlug: string; token: string }) {
   const { t } = useI18n();
   const router = useRouter();
-  const [preview, setPreview] = useState<PassPreview | null>(null);
-  const [checked, setChecked] = useState(false);
+  const [preview, setPreview] = useState<PreviewRead | null>(null);
+  const [asked, setAsked] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
     void previewPass(token).then((result) => {
-      if (cancelled) return;
-      setPreview(result);
-      setChecked(true);
+      if (!cancelled) setPreview(result);
     });
     return () => {
       cancelled = true;
     };
-  }, [token]);
+  }, [token, asked]);
 
   // She left while her code was on screen: the page goes on without it.
   useEffect(() => onDeparture(() => router.replace(`/e/${eventSlug}/pass`)), [router, eventSlug]);
@@ -223,13 +232,21 @@ function EmailedPass({ eventSlug, token }: { eventSlug: string; token: string })
 
   return (
     <>
-      {preview && (
+      {preview?.kind === 'known' && (
         <p className="mb-3 text-center text-sm font-semibold text-foreground">
-          {preview.givenName} {preview.familyName} · {preview.eventName}
+          {preview.pass.givenName} {preview.pass.familyName} · {preview.pass.eventName}
         </p>
       )}
       <PassCode token={token} />
-      {checked && !preview && <Notice text={t('publicApp.pass.linkExpired')} />}
+      {preview?.kind === 'dead' && <Notice text={t('publicApp.pass.linkExpired')} />}
+      {preview?.kind === 'unread' && (
+        <div className="mt-4">
+          <ReadFailed
+            title={t('publicApp.pass.linkUnchecked')}
+            onRetry={() => setAsked((n) => n + 1)}
+          />
+        </div>
+      )}
     </>
   );
 }

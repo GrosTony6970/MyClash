@@ -91,6 +91,7 @@ export function displayRow(id: string, overrides: SupabaseRow = {}): SupabaseRow
     pool_id: null,
     lice_id: null,
     scheduled_at: null,
+    started_at: null,
     lices: { id: LICE, name: 'Lice 1', events: null },
     pools: null,
     red: side('reg-r', 'A'),

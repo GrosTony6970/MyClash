@@ -107,4 +107,8 @@ export interface AssignmentBoardMember extends SideSeat {
 export interface SwissStandingsWireRow extends StandingsWireRow {
   withdrawn: boolean;
   withdrawnAtRound: number | null;
+  /** Nothing parts it from the row above but its name, and the organiser did not say who is first. */
+  levelWithAbove?: boolean;
+  /** The rank before any answer of the organiser, one for all those level. */
+  levelRank?: number;
 }

@@ -51,7 +51,8 @@ import {
   type PublicInstructorLine,
   publicInstructors,
 } from './instructor-about';
-import { databaseFailed } from '../../common/database-failed';
+import { databaseFailed, reportDatabaseFault } from '../../common/database-failed';
+import { assertBreakInHours, assertSessionInHours } from '../schedule/day-hours-guard';
 
 /** Multipart file payload for the workshop logo upload endpoint. */
 export interface WorkshopLogoUpload {
@@ -229,6 +230,13 @@ export interface WorkshopBreakView {
 }
 
 // ── Raw row shapes (as returned by Supabase, snake_case) ───────────────────────
+
+interface StoredBreak {
+  event_id: string;
+  day_index: number;
+  start_time: string;
+  end_time: string;
+}
 
 interface RawSession {
   id: string;
@@ -438,8 +446,10 @@ export class WorkshopsService {
     // booking door refuses by the second (`EnrollmentService`), and a guest has only it
     // (operator ruling 272).
     const viewerGlobalIds = [
-      await this.resolveClaimedGlobalPersonId(userId),
-      await this.rosterProfileOfViewer(row.id, () => viewerRosterRow(event.id)),
+      await this.profileOfViewer(row.id, () => this.resolveClaimedGlobalPersonId(userId)),
+      await this.profileOfViewer(row.id, async () =>
+        this.globalPersonOfRosterRow(await viewerRosterRow(event.id)),
+      ),
     ];
     const viewerIsInstructor = (row.workshop_instructors ?? []).some(
       (i) => i.global_person_id !== null && viewerGlobalIds.includes(i.global_person_id),
@@ -527,12 +537,13 @@ export class WorkshopsService {
     await this.assertCanManageEvent(eventId, userId);
 
     // Check slug uniqueness within event
-    const { data: existing } = await this.supabase.service
+    const { data: existing, error: existingError } = await this.supabase.service
       .from('workshops')
       .select('id')
       .eq('event_id', eventId)
       .eq('slug', dto.slug)
       .maybeSingle();
+    if (existingError) throw databaseFailed('the read of workshops', existingError);
 
     if (existing) throw new ConflictException(`Workshop slug "${dto.slug}" already exists`);
 
@@ -577,27 +588,8 @@ export class WorkshopsService {
     if (dto.descriptionMd !== undefined) updates['description_md'] = dto.descriptionMd;
     if (dto.category !== undefined) updates['category'] = dto.category;
     if (dto.level !== undefined) updates['level'] = dto.level;
-    if (dto.weapon !== undefined) {
-      const submitted = dto.weapon?.trim() ?? '';
-      if (!submitted) {
-        updates['weapon'] = null;
-      } else {
-        // Legacy escape hatch: accept an unchanged value even if it's no longer
-        // an active catalog entry, so unrelated edits never 400.
-        const { data: cur } = await this.supabase.service
-          .from('workshops')
-          .select('weapon')
-          .eq('id', workshopId)
-          .maybeSingle();
-        const currentWeapon = String(
-          (cur as { weapon?: string | null } | null)?.weapon ?? '',
-        ).trim();
-        updates['weapon'] =
-          submitted === currentWeapon
-            ? currentWeapon
-            : await resolveCatalogWeapon(this.supabase.service, submitted);
-      }
-    }
+    if (dto.weapon !== undefined)
+      updates['weapon'] = await this.weaponToSave(workshopId, dto.weapon);
     if (dto.language !== undefined) updates['language'] = dto.language;
     if (dto.capacity !== undefined) updates['capacity'] = dto.capacity;
     if (dto.durationMinutes !== undefined) updates['duration_minutes'] = dto.durationMinutes;
@@ -686,25 +678,8 @@ export class WorkshopsService {
     if (dto.descriptionMd !== undefined) updates['description_md'] = dto.descriptionMd;
     if (dto.level !== undefined) updates['level'] = dto.level;
     if (dto.language !== undefined) updates['language'] = dto.language;
-    if (dto.weapon !== undefined) {
-      const submitted = dto.weapon?.trim() ?? '';
-      if (!submitted) {
-        updates['weapon'] = null;
-      } else {
-        const { data: cur } = await this.supabase.service
-          .from('workshops')
-          .select('weapon')
-          .eq('id', workshopId)
-          .maybeSingle();
-        const currentWeapon = String(
-          (cur as { weapon?: string | null } | null)?.weapon ?? '',
-        ).trim();
-        updates['weapon'] =
-          submitted === currentWeapon
-            ? currentWeapon
-            : await resolveCatalogWeapon(this.supabase.service, submitted);
-      }
-    }
+    if (dto.weapon !== undefined)
+      updates['weapon'] = await this.weaponToSave(workshopId, dto.weapon);
 
     const { data, error } = await this.supabase.service
       .from('workshops')
@@ -714,6 +689,25 @@ export class WorkshopsService {
       .single();
     if (error) throw databaseFailed('the write of workshops', error);
     return data;
+  }
+
+  /**
+   * The weapon a save writes: one of the catalogue, or none. The Workshop's own weapon is taken as
+   * it is, even when the catalogue no longer has it, so an unrelated edit never 400s.
+   */
+  private async weaponToSave(workshopId: string, weapon: string | null): Promise<string | null> {
+    const submitted = weapon?.trim() ?? '';
+    if (!submitted) return null;
+    const { data, error } = await this.supabase.service
+      .from('workshops')
+      .select('weapon')
+      .eq('id', workshopId)
+      .maybeSingle();
+    if (error) throw databaseFailed('the read of workshops', error);
+    const current = String((data as { weapon?: string | null } | null)?.weapon ?? '').trim();
+    return submitted === current
+      ? current
+      : await resolveCatalogWeapon(this.supabase.service, submitted);
   }
 
   // ── Upload workshop logo ────────────────────────────────────────────────────────
@@ -781,11 +775,12 @@ export class WorkshopsService {
   async addInstructor(workshopId: string, globalPersonId: string, userId: string) {
     await this.assertCanManageEvent(await this.resolveWorkshopEvent(workshopId), userId);
 
-    const { data: person } = await this.supabase.service
+    const { data: person, error: personError } = await this.supabase.service
       .from('global_persons')
       .select('display_name, given_name, family_name')
       .eq('id', globalPersonId)
       .maybeSingle();
+    if (personError) throw databaseFailed('the read of global_persons', personError);
     if (!person) throw new BadRequestException(`Global person ${globalPersonId} not found`);
     const p = person as { display_name?: string; given_name?: string; family_name?: string };
     const displayName =
@@ -889,19 +884,21 @@ export class WorkshopsService {
    * persons.global_person_id) — mirrors ensureEventReferee.
    */
   private async resolveGlobalPersonId(personId: string, eventId: string): Promise<string> {
-    const { data: gp } = await this.supabase.service
+    const { data: gp, error: gpError } = await this.supabase.service
       .from('global_persons')
       .select('id')
       .eq('id', personId)
       .maybeSingle();
+    if (gpError) throw databaseFailed('the read of global_persons', gpError);
     if (gp) return personId;
 
-    const { data: personsRow } = await this.supabase.service
+    const { data: personsRow, error: personsRowError } = await this.supabase.service
       .from('persons')
       .select('global_person_id')
       .eq('id', personId)
       .eq('event_id', eventId)
       .maybeSingle();
+    if (personsRowError) throw databaseFailed('the read of persons', personsRowError);
     const linked = (personsRow as { global_person_id: string | null } | null)?.global_person_id;
     if (linked) return linked;
     if (personsRow) {
@@ -919,11 +916,14 @@ export class WorkshopsService {
    * `.eq('is_instructor', false)` guard skips needless writes.
    */
   private async tickGlobalInstructor(globalPersonId: string): Promise<void> {
-    await this.supabase.service
+    const { error } = await this.supabase.service
       .from('global_persons')
       .update({ is_instructor: true, updated_at: new Date().toISOString() })
       .eq('id', globalPersonId)
       .eq('is_instructor', false);
+    // They teach by now: only the tick on their profile is missing.
+    if (error)
+      reportDatabaseFault('the write of global_persons', error, 'workshops/instructor-tick');
   }
 
   // ── Create session ────────────────────────────────────────────────────────────
@@ -932,6 +932,8 @@ export class WorkshopsService {
     const eventId = await this.resolveWorkshopEvent(workshopId);
     await this.assertCanManageEvent(eventId, userId);
     assertEndsAfterStart(dto.startTime, dto.endTime);
+    const times = { startsAt: dto.startTime, endsAt: dto.endTime };
+    await assertSessionInHours(this.supabase.service, eventId, times, null, this.logger);
 
     if (dto.venueId) {
       await this.assertVenueBelongsToEventsOrg(dto.venueId, eventId);
@@ -1006,8 +1008,14 @@ export class WorkshopsService {
     }
     await this.assertSessionPlace(sessionId, eventId, dto);
     const before = await this.sessionPlace(sessionId);
-    if (dto.startTime !== undefined || dto.endTime !== undefined) {
-      assertEndsAfterStart(dto.startTime ?? before?.startsAt, dto.endTime ?? before?.endsAt);
+    // One taken back from "cancelled" is placed again: the hours can have changed since.
+    const isBack = wasCancelled && dto.status !== undefined && dto.status !== 'cancelled';
+    if (dto.startTime !== undefined || dto.endTime !== undefined || isBack) {
+      const startsAt = dto.startTime ?? before?.startsAt;
+      const endsAt = dto.endTime ?? before?.endsAt;
+      assertEndsAfterStart(startsAt, endsAt);
+      const [db, times] = [this.supabase.service, { startsAt, endsAt }];
+      await assertSessionInHours(db, eventId, times, isBack ? null : before, this.logger);
     }
 
     const updates: Record<string, unknown> = {};
@@ -1131,10 +1139,11 @@ export class WorkshopsService {
       { givenName: string; familyName: string; club: Club | null; guest: boolean }
     >();
     if (enrolleeUserIds.length > 0) {
-      const { data: persons } = await this.supabase.service
+      const { data: persons, error: personsError } = await this.supabase.service
         .from('persons')
         .select('id, given_name, family_name, claimed_by_user_id, clubs ( id, name, abbreviation )')
         .in('id', enrolleeUserIds);
+      if (personsError) throw databaseFailed('the read of persons', personsError);
       for (const p of (persons ?? []) as unknown as Array<{
         id: string;
         given_name: string;
@@ -1352,6 +1361,8 @@ export class WorkshopsService {
     if (dto.endTime <= dto.startTime) {
       throw new BadRequestException('Break end time must be after the start time');
     }
+    const placed = { ...dto, dayIndex: dto.dayIndex ?? 0 };
+    await assertBreakInHours(this.supabase.service, eventId, placed);
     const { data, error } = await this.supabase.service
       .from('workshop_breaks')
       .insert({
@@ -1379,7 +1390,15 @@ export class WorkshopsService {
     },
     userId: string,
   ) {
-    await this.assertCanManageBreak(breakId, userId);
+    const stored = await this.assertCanManageBreak(breakId, userId);
+    const { event_id: eventId, day_index: dayIndex, start_time, end_time } = stored;
+    const now = { dayIndex, startTime: start_time, endTime: end_time };
+    const moved = {
+      dayIndex: dto.dayIndex ?? now.dayIndex,
+      startTime: dto.startTime ?? now.startTime,
+      endTime: dto.endTime ?? now.endTime,
+    };
+    await assertBreakInHours(this.supabase.service, eventId, moved, now);
     const updates: Record<string, unknown> = {};
     if (dto.dayIndex !== undefined) updates['day_index'] = dto.dayIndex;
     if (dto.startTime !== undefined) updates['start_time'] = dto.startTime;
@@ -1405,14 +1424,18 @@ export class WorkshopsService {
     if (error) throw databaseFailed('the write of workshop_breaks', error);
   }
 
-  private async assertCanManageBreak(breakId: string, userId: string): Promise<void> {
-    const { data } = await this.supabase.service
+  /** The break as stored, for one who may manage its Event. */
+  private async assertCanManageBreak(breakId: string, userId: string): Promise<StoredBreak> {
+    const { data, error } = await this.supabase.service
       .from('workshop_breaks')
-      .select('event_id')
+      .select('event_id, day_index, start_time, end_time')
       .eq('id', breakId)
       .maybeSingle();
+    if (error) throw databaseFailed('the read of workshop_breaks', error);
     if (!data) throw new NotFoundException(`Break ${breakId} not found`);
-    await this.assertCanManageEvent(String((data as { event_id: string }).event_id), userId);
+    const stored = data as StoredBreak;
+    await this.assertCanManageEvent(stored.event_id, userId);
+    return stored;
   }
 
   // ── Authorization helpers ───────────────────────────────────────────────────────
@@ -1442,11 +1465,12 @@ export class WorkshopsService {
     userId: string,
     role: Parameters<OrganizationsService['assertOrgRole']>[2],
   ): Promise<void> {
-    const { data: event } = await this.supabase.service
+    const { data: event, error: eventError } = await this.supabase.service
       .from('events')
       .select('organization_id')
       .eq('id', eventId)
       .maybeSingle();
+    if (eventError) throw databaseFailed('the read of events', eventError);
     if (!event) throw new NotFoundException(`Event ${eventId} not found`);
     await this.orgs.assertOrgRole(
       String((event as { organization_id: string }).organization_id),
@@ -1457,11 +1481,12 @@ export class WorkshopsService {
 
   /** The session's Event, once the caller may manage it. */
   private async assertCanManageSession(sessionId: string, userId: string): Promise<string> {
-    const { data: session } = await this.supabase.service
+    const { data: session, error: sessionError } = await this.supabase.service
       .from('workshop_sessions')
       .select('workshop_id')
       .eq('id', sessionId)
       .maybeSingle();
+    if (sessionError) throw databaseFailed('the read of workshop_sessions', sessionError);
     if (!session) throw new NotFoundException(`Session ${sessionId} not found`);
     const eventId = await this.resolveWorkshopEvent(
       String((session as { workshop_id: string }).workshop_id),
@@ -1478,28 +1503,29 @@ export class WorkshopsService {
   /** Global person id for a claimed auth user (null if unclaimed / anonymous). */
   private async resolveClaimedGlobalPersonId(userId: string): Promise<string | null> {
     if (!userId || userId === 'anonymous') return null;
-    const { data } = await this.supabase.service
+    const { data, error } = await this.supabase.service
       .from('global_persons')
       .select('id')
       .eq('claimed_by_user_id', userId)
       .maybeSingle();
+    if (error) throw databaseFailed('the read of global_persons', error);
     return (data as { id: string } | null)?.id ?? null;
   }
 
   /**
-   * The profile of the caller's roster row, for the greyed button only. A read that fails here
-   * (who the caller is, or her row) must not fail a public page over a hint: the button stays
-   * live, the booking door still refuses a teacher's tap, and the failure is logged.
+   * The caller's profile, their account's or their roster row's, for the greyed button only. A
+   * read that fails here (who the caller is, or their row) must not fail a public page over a hint:
+   * the button stays live, the booking door still refuses a teacher's tap, and the failure is logged.
    */
-  private async rosterProfileOfViewer(
+  private async profileOfViewer(
     workshopId: string,
-    viewerRosterRow: () => Promise<string | null>,
+    read: () => Promise<string | null>,
   ): Promise<string | null> {
     try {
-      return await this.globalPersonOfRosterRow(await viewerRosterRow());
+      return await read();
     } catch (cause) {
       this.logger.warn(
-        `Workshop ${workshopId}: the caller's roster row could not be read, the register button stays live: ${
+        `Workshop ${workshopId}: the caller's profile could not be read, the register button stays live: ${
           cause instanceof Error ? cause.message : String(cause)
         }`,
       );
@@ -1523,12 +1549,13 @@ export class WorkshopsService {
   private async isWorkshopInstructor(workshopId: string, userId: string): Promise<boolean> {
     const globalPersonId = await this.resolveClaimedGlobalPersonId(userId);
     if (!globalPersonId) return false;
-    const { data } = await this.supabase.service
+    const { data, error } = await this.supabase.service
       .from('workshop_instructors')
       .select('id')
       .eq('workshop_id', workshopId)
       .eq('global_person_id', globalPersonId)
       .maybeSingle();
+    if (error) throw databaseFailed('the read of workshop_instructors', error);
     return Boolean(data);
   }
 
@@ -1557,11 +1584,12 @@ export class WorkshopsService {
   }
 
   async assertCanManageSessionAsInstructorOrLead(sessionId: string, userId: string): Promise<void> {
-    const { data: session } = await this.supabase.service
+    const { data: session, error: sessionError } = await this.supabase.service
       .from('workshop_sessions')
       .select('workshop_id')
       .eq('id', sessionId)
       .maybeSingle();
+    if (sessionError) throw databaseFailed('the read of workshop_sessions', sessionError);
     if (!session) throw new NotFoundException(`Session ${sessionId} not found`);
     await this.assertCanManageWorkshopAsInstructorOrLead(
       String((session as { workshop_id: string }).workshop_id),
@@ -1572,17 +1600,19 @@ export class WorkshopsService {
   // ── Cross-org guards ─────────────────────────────────────────────────────────
 
   private async assertVenueBelongsToEventsOrg(venueId: string, eventId: string): Promise<void> {
-    const { data: venue } = await this.supabase.service
+    const { data: venue, error: venueError } = await this.supabase.service
       .from('venues')
       .select('organization_id')
       .eq('id', venueId)
       .maybeSingle();
+    if (venueError) throw databaseFailed('the read of venues', venueError);
     if (!venue) throw new BadRequestException(`Venue ${venueId} not found`);
-    const { data: event } = await this.supabase.service
+    const { data: event, error: eventError } = await this.supabase.service
       .from('events')
       .select('organization_id')
       .eq('id', eventId)
       .maybeSingle();
+    if (eventError) throw databaseFailed('the read of events', eventError);
     if (!event) throw new BadRequestException(`Event ${eventId} not found`);
     if (
       String((venue as Record<string, unknown>)['organization_id']) !==
@@ -1608,11 +1638,12 @@ export class WorkshopsService {
     if (!dto.areaId) return;
     let venueId = dto.venueId ?? null;
     if (dto.venueId === undefined) {
-      const { data } = await this.supabase.service
+      const { data, error } = await this.supabase.service
         .from('workshop_sessions')
         .select('venue_id')
         .eq('id', sessionId)
         .maybeSingle();
+      if (error) throw databaseFailed('the read of workshop_sessions', error);
       venueId = (data as { venue_id: string | null } | null)?.venue_id ?? null;
     }
     await this.assertAreaBelongsToVenue(dto.areaId, venueId, eventId);
@@ -1627,11 +1658,12 @@ export class WorkshopsService {
     venueId: string | null,
     eventId: string,
   ): Promise<void> {
-    const { data: area } = await this.supabase.service
+    const { data: area, error: areaError } = await this.supabase.service
       .from('venue_areas')
       .select('venue_id')
       .eq('id', areaId)
       .maybeSingle();
+    if (areaError) throw databaseFailed('the read of venue_areas', areaError);
     if (!area) throw new BadRequestException(`Area ${areaId} not found`);
     const areaVenueId = String((area as Record<string, unknown>)['venue_id']);
     if (!venueId) {

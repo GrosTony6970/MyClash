@@ -11,8 +11,7 @@ what MyClash refuses. The roles are explained in [Staff access](/en/guide/staff-
 ## Where the fixes are
 
 Most fixes are on the bout's own page. To open it, go to **Pools**, tab **Matches**, and click the
-magnifying glass at the end of the bout's row (**Open audit history**); clicking the row itself
-opens the scoring pad instead. Or open **Live**, open a piste's row, and click **Audit**.
+bout's row (**Score**, on the same row, opens the scoring pad instead). Or open **Live**, open a piste's row, and click **Audit**.
 
 ## A score is wrong after the bout ended
 
@@ -41,8 +40,9 @@ By default a bout locks 15 minutes after its pool or its bracket is complete. **
 <aside class="guide-warn">
   <p><strong>Hard to undo.</strong> Once the event is completed, its results are frozen. Re-open,
   forfeits and overrides are refused. A void becomes a request (<strong>Correction request
-  submitted for review.</strong>) that the MyClash team approves, not your organisation. Check the
-  results before you complete the event.</p>
+  submitted for review.</strong>) that the MyClash team approves, not your organisation. The event
+  completes by itself two mornings after its last day: check the results before. To end it sooner, press
+  <strong>Close the event</strong> on its page: it says first how many bouts have no result.</p>
 </aside>
 
 ## A fighter withdraws or is injured
@@ -69,18 +69,23 @@ By default a bout locks 15 minutes after its pool or its bracket is complete. **
 
 ## A fighter does not show up
 
-There is no "no-show" reason: record a forfeit with **Voluntary**, or withdraw the fighter. Check
-the welcome desk first: its **Not arrived** tab lists who has not been checked in. Some forfeit
-rules also disqualify a fighter who forfeits before their first bout.
+Open the piste's row in **Live** and press **Fighter not here**. Say who, then choose: fight this
+bout later (it changes places with the next one on the piste), forfeit this bout (**Did not come**),
+or take the fighter out of the tournament. Check the welcome desk first: its **Not arrived** tab
+lists who has not been checked in. Some forfeit rules also disqualify a fighter who forfeits before
+their first bout.
 
 ## A referee is missing
 
-- Change the referee of a pool on **Referees**, or of one bout in **Pools**, tab **Matches**.
+- Fastest: open the piste's row in **Live** and press **Change a referee**. The list says who is free
+  now. If the referees are locked, your change goes through the lock, which stays as it is. MyClash
+  tells the new referee. Tell the one who leaves yourself.
+- Or change the referee of a pool on **Referees**, or of one bout in **Pools**, tab **Matches**.
   _Editor_ or above.
 - The referee rules still apply. MyClash refuses a referee who would referee their own bout, who
   fights or teaches at that time, or who is outside their declared availability. A discouraged
   choice asks you to confirm.
-- If the assignments are locked ("Referee assignments are locked. Unlock them on the Referees page
+- On those two pages, if the assignments are locked ("Referee assignments are locked. Unlock them on the Referees page
   first."), click **Unlock assignments**, make the change, then **Lock assignments**: locking
   notifies the referees.
 
@@ -90,9 +95,9 @@ rules also disqualify a fighter who forfeits before their first bout.
   fills in the event and the username: only the PIN is left to type. _Editor_ or above.
 - To swap tablets, sign in on the new one with the same username and PIN. One account can be
   signed in on several tablets.
-- _A new PIN does not sign out a tablet that is already signed in._ For a lost tablet,
-  **Disable** the account (it stops working at once) and create a new one. Do not enable it again:
-  the lost tablet would work again too.
+- For a lost tablet, reset the PIN: it signs out every tablet of the account at once. The account
+  keeps its pistes. A tablet that comes back keeps the hits it had not sent, and asks for the new
+  PIN before it sends them.
 - In **Live**, **Assign scorer** gives a piste to another scorer. _Scorekeeper_ or above.
 
 ## Hits were refused after scoring offline
@@ -106,6 +111,7 @@ After the event, **Debrief** lists them under **Exchanges the server refused**.
 
 ## The day runs late
 
+In **Live**, open the row of the late piste and press **Move the rest of the day in the schedule**.
 On **Schedule**:
 
 - A piste that is behind shows **▲ 12m late** above its column, with a **+12** button that pushes
@@ -114,6 +120,8 @@ On **Schedule**:
   every bar and every bout not yet started move together. "Fights already fought, or on a piste
   now, stay where they are." Confirm with **Push the day back**. It is refused if anything would
   move past midnight. _Editor_ or above.
+- After either one, **Tell the fighters and the referees** opens a message already written. You read
+  it and send it.
 
 ## The wrong fighters, or the wrong piste
 

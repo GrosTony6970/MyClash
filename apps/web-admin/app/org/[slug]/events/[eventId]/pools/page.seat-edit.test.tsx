@@ -123,7 +123,7 @@ let root: Root;
 beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   vi.mocked(apiRequest).mockReset();
-  window.location.hash = '';
+  window.location.hash = '#configure';
   container = document.createElement('div');
   document.body.appendChild(container);
   root = createRoot(container);
@@ -168,7 +168,8 @@ async function press(button: Element) {
   await settle();
 }
 
-const takeOut = (name: string) => press(chip(name).querySelector('button')!);
+const takeOut = (name: string) =>
+  press(chip(name).querySelector('button[aria-label="Move to unassigned"]')!);
 
 const MOVE_ADA = ['POST', '/api/v1/pools/p2/members', { registrationId: 'side-Ada' }];
 const REMOVE_ADA = ['DELETE', '/api/v1/pools/p1/members/side-Ada', undefined];

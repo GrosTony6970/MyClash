@@ -6,7 +6,6 @@ export {
   FormulaNodeSchema,
   TIEBREAK_VARIABLES,
   TiebreakerSchema,
-  isVariableKey,
 } from './types';
 export type {
   BinaryOperator,

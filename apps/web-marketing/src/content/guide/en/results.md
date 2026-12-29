@@ -18,6 +18,12 @@ The places appear when the last part of the tournament's format is over: the bra
 champion, the Swiss phase is finished, or the last pool round has no bout left. At that moment the
 tournament ends by itself and its fighters are told.
 
+**Exactly level?** When nothing parts two fighters, not one tie-break, MyClash asks you. **Final
+ranking** shows them on a card: put them in order and click **Save this order**, or click **They share
+place 1**. Fighters who share a place have the same medal and the same league points. Until you have
+answered for all of them, nobody sees a final ranking and a league counts nothing. You get a message
+when a tournament waits for you.
+
 ![The final ranking: the podium, then every fighter with their result and pool score](../../../assets/guide/09-final-ranking.png)
 
 ## Make it public

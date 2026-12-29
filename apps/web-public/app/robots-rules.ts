@@ -40,7 +40,8 @@ export interface RobotsRules {
 
 /**
  * Paths kept out of the index. Prefixes, matched by the crawler as such — so
- * `/me` covers `/me/profile`, `/me/follows` and everything below.
+ * `/me` covers `/me/profile`, `/me/follows` and everything below. `*` is any
+ * run of characters.
  */
 const DISALLOWED = [
   '/me',
@@ -49,7 +50,7 @@ const DISALLOWED = [
   '/notifications',
   '/auth/',
   // TV / kiosk output. Chromeless by design and useless as a search result.
-  '/display',
+  '/e/*/display',
   // Next's own internals: never useful, and they burn crawl budget.
   '/api/',
   '/_next/',

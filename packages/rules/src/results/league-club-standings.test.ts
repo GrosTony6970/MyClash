@@ -166,6 +166,25 @@ describe('aggregateClubStandings', () => {
     expect(unaffiliated).toBeNull();
   });
 
+  it('counts a member with no name, and never shows an id in the place of one', () => {
+    const { clubs } = aggregateClubStandings([
+      rankingRow({
+        global_person_id: 'a',
+        total_points: 26,
+        display_name: '  ',
+        club: { id: 'lyon', name: 'Lyon' },
+      }),
+      rankingRow({
+        global_person_id: 'b',
+        total_points: 5,
+        display_name: 'Bob',
+        club: { id: 'lyon', name: 'Lyon' },
+      }),
+    ]);
+    expect(clubs[0]).toMatchObject({ memberCount: 2, totalPoints: 31 });
+    expect(clubs[0]!.topMembers.map((member) => member.name)).toEqual(['Bob']);
+  });
+
   it('limits topMembers to the three highest scorers, sorted by points', () => {
     const { clubs } = aggregateClubStandings([
       rankingRow({

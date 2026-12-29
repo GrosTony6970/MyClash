@@ -1,3 +1,4 @@
+import { titleBout } from '@myclash/types';
 import type { BracketSlotData, PodiumData } from '@myclash/ui';
 
 /**
@@ -5,11 +6,10 @@ import type { BracketSlotData, PodiumData } from '@myclash/ui';
  *
  * Which slots decide the podium depends entirely on the podium model:
  *
- *   GOLD    Gold/silver come from the last PLAYED grand final — the reset slot
- *           exists whenever the option is on but is only played when the
- *           losers-bracket entrant wins, so an enabled-but-unplayed reset must
- *           not blank the podium. Nobody plays for bronze: 3rd is whoever lost
- *           the losers final, 4th the LB semi's loser.
+ *   GOLD    Gold/silver come from the reset once it is over, else the grand
+ *           final, and stay empty while a reset is owed (`titleBout`). Nobody
+ *           plays for bronze: 3rd is whoever lost the losers final, 4th the LB
+ *           semi's loser.
  *
  *   BRONZE  There is no grand final at all. Gold/silver come from the WINNERS
  *           bracket final, and the repechage's last round IS a bronze match —
@@ -62,8 +62,7 @@ export function deriveDoubleElimPodium(
   }
 
   const gfRound = wbRounds + lbRounds + 1;
-  const reset = at(gfRound + 1);
-  const final = done(reset) ? reset : at(gfRound);
+  const final = titleBout(bracket.slots, { wbRounds, lbRounds });
   return {
     gold: won(final),
     silver: lost(final),

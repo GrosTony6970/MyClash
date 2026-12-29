@@ -53,7 +53,6 @@ const OTHER_GROUPS = [
   'scoring.resumeGuard',
   'scoring.scan',
   'scoring.theme',
-  'test',
 ];
 const isOther = (group) =>
   OTHER_NAMESPACES.includes(group.split('.')[0]) || OTHER_GROUPS.includes(group);

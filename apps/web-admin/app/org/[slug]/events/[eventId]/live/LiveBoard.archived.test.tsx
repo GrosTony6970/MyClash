@@ -34,6 +34,7 @@ const account = (accountId: string, name: string) => ({
   name,
   username: name.toLowerCase(),
   status: 'active',
+  canScore: true,
   lastSeenAt: null,
   liceIds: [],
 });

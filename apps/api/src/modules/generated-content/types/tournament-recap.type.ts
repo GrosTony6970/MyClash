@@ -86,7 +86,7 @@ export class TournamentRecapType implements ContentTypeDef {
     const ranking =
       'phaseType' in standings ? (await this.placement.getFinalRanking(t.id)).entries : [];
     const podium = ranking
-      .slice(0, 4)
+      .filter((e) => e.place <= 4)
       .map((e) => ({ place: e.place, fighter: e.fighterName, club: e.clubAbbrev ?? null }));
     return {
       tournament: t.name,

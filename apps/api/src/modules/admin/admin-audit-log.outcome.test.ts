@@ -8,7 +8,7 @@ import { AdminAuditLogService } from './admin-audit-log.service';
  */
 function listingOf(rows: unknown[]) {
   const chain = Promise.resolve({ data: rows, error: null, count: rows.length });
-  for (const method of ['select', 'eq', 'gte', 'lte', 'order', 'range']) {
+  for (const method of ['select', 'eq', 'gte', 'lt', 'order', 'range']) {
     Object.assign(chain, { [method]: vi.fn().mockReturnValue(chain) });
   }
   const supabase = { service: { from: vi.fn().mockReturnValue(chain) } };

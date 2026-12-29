@@ -15,6 +15,7 @@ import { readFailed } from '@/lib/page-reads';
 import { zonedDay } from '@myclash/time';
 import {
   buildScheduleBlocks,
+  calendarHours,
   computeGridEndSlot,
   eachDay,
   hhmmToSlot,
@@ -22,6 +23,7 @@ import {
   type BlockMatchInput,
 } from '@myclash/schedule-core';
 import { eventOrNotFound } from '../../../_lib/event-or-not-found';
+import { fetchDayHours } from '../../_lib/fetch-day-hours';
 import { breakEndSlot, firstHourOf } from './timetable-axis';
 import { blockName, type BlockNameKind } from '@myclash/types/programme-names';
 
@@ -143,8 +145,8 @@ export interface TournamentScheduleData {
   blocks: GridBlock[];
   breaks: GridBreak[];
   estimates: GridEstimate[];
-  /** The hour of slot 0, the same for every day. */
-  startHour: number;
+  /** The hour of slot 0 of each day, indexed by dayIndex. */
+  startHourByDay: number[];
   /** Vertical extent (slot index) per day, indexed by dayIndex. */
   gridEndByDay: number[];
   /** Distinct tournaments present in the schedule — for the color legend. */
@@ -179,10 +181,11 @@ export async function loadTournamentSchedule(
   const tz = event.timezone || 'Europe/Paris';
 
   const base = `${apiUrl}/api/v1/events/${event.id}`;
-  const [matches, licesRaw, programme] = await Promise.all([
+  const [matches, licesRaw, programme, hoursSheet] = await Promise.all([
     fetchJson<RawMatch[]>(`${base}/schedule`),
     fetchJson<RawLice[]>(`${base}/lices`),
     fetchJson<RawProgrammeBlock[]>(`${base}/programme`),
+    fetchDayHours(event.id, apiUrl),
   ]);
 
   const lices: GridLice[] = [...(licesRaw ?? [])]
@@ -194,7 +197,11 @@ export async function loadTournamentSchedule(
     event.endDate ? event.endDate.slice(0, 10) : null,
   ).map((dayKey, index) => ({ index, dayKey }));
 
-  const startHour = firstHourOf(matches ?? [], programme ?? [], days, tz);
+  // The hours of each day (ruling 1878): the timetable shows them, and more only for something outside.
+  const startHourByDay = days.map((day) => {
+    const opens = calendarHours(hoursSheet, day.index).firstHour;
+    return firstHourOf(day, opens, matches ?? [], programme ?? [], tz);
+  });
 
   // tournamentName → identity (color + slug) for block tint + linking. Names
   // are unique within an event; slug/color come off the match projection.
@@ -261,7 +268,8 @@ export async function loadTournamentSchedule(
   const breaks: GridBreak[] = [];
   for (const p of programme ?? []) {
     if (p.blockType !== 'admin' && p.blockType !== 'break') continue;
-    if (p.dayIndex < 0 || p.dayIndex >= days.length) continue;
+    const startHour = startHourByDay[p.dayIndex];
+    if (startHour === undefined) continue;
     const startSlot = hhmmToSlot(p.startTime, startHour);
     const endSlot = breakEndSlot(p.endTime, startSlot, startHour);
     breaks.push({
@@ -279,7 +287,7 @@ export async function loadTournamentSchedule(
 
   const estimates = estimateBars(
     programme ?? [],
-    { dayCount: days.length, startHour },
+    startHourByDay,
     matches ?? [],
     tournamentByName,
     t,
@@ -288,6 +296,7 @@ export async function loadTournamentSchedule(
   // Per-day vertical extent from that day's block + break ends and the latest
   // programme end time.
   const gridEndByDay = days.map((day) => {
+    const startHour = startHourByDay[day.index]!;
     const dayBlocks = blocks.filter((b) => b.dayIndex === day.index);
     const dayBreaks = breaks.filter((b) => b.dayIndex === day.index);
     const dayProgramme = (programme ?? []).filter((p) => p.dayIndex === day.index);
@@ -302,6 +311,7 @@ export async function loadTournamentSchedule(
       ),
       dayEndHHMM,
       startHour,
+      openUntil: calendarHours(hoursSheet, day.index).end,
     });
   });
 
@@ -317,7 +327,7 @@ export async function loadTournamentSchedule(
     blocks,
     breaks,
     estimates,
-    startHour,
+    startHourByDay,
     gridEndByDay,
     tournaments: [...tournamentByName.values()],
     initialDayIndex,
@@ -352,7 +362,7 @@ function partOfRun(
  */
 function estimateBars(
   programme: RawProgrammeBlock[],
-  { dayCount, startHour }: { dayCount: number; startHour: number },
+  startHourByDay: readonly number[],
   matches: RawMatch[],
   tournamentByName: ReadonlyMap<string, GridTournament>,
   t: (key: string, values?: Record<string, string | number>) => string,
@@ -364,13 +374,14 @@ function estimateBars(
   );
   return programme
     .filter((p) => p.blockType === 'competition' && p.estimated && p.competitionId)
-    .filter((p) => p.dayIndex >= 0 && p.dayIndex < dayCount)
+    .filter((p) => startHourByDay[p.dayIndex] !== undefined)
     .filter(
       (p) =>
         p.competitionPhase !== 'pool' ||
         !placed.has(poolPart(p.competitionId!, p.competitionRound ?? 1)),
     )
     .map((p) => {
+      const startHour = startHourByDay[p.dayIndex]!;
       const startSlot = hhmmToSlot(p.startTime, startHour);
       const endSlot = breakEndSlot(p.endTime, startSlot, startHour);
       const name = p.competitionName ?? null;

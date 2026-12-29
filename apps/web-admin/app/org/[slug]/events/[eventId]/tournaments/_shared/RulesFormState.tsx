@@ -1,6 +1,7 @@
 'use client';
 
 import { useI18n } from '@myclash/next-i18n/client';
+import { ReadFailed } from '@/components/ReadFailed';
 import type { RulesStatus } from './useEffectiveRules';
 
 /**
@@ -28,18 +29,6 @@ export function RulesFormState({
     );
   }
   return (
-    <div
-      role="alert"
-      className="flex flex-col gap-3 rounded-md border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger sm:flex-row sm:items-center sm:justify-between"
-    >
-      <span>{failed ?? t('admin.orgTournaments.rulesReadFailed')}</span>
-      <button
-        type="button"
-        onClick={onRetry}
-        className="w-fit rounded-md border border-danger/30 bg-surface px-3 py-1.5 text-xs font-semibold text-danger hover:bg-danger/10"
-      >
-        {t('actions.retry')}
-      </button>
-    </div>
+    <ReadFailed message={failed ?? t('admin.orgTournaments.rulesReadFailed')} onRetry={onRetry} />
   );
 }

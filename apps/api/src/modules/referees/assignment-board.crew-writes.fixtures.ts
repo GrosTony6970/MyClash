@@ -116,7 +116,11 @@ export function world({
       // Seeded so a write of the service's own is recorded, not thrown: there must be none.
       referee_assignments: { rows: [] },
     },
-    { write_referee_role: answer, replace_auto_referees: answer },
+    {
+      write_referee_role: answer,
+      write_referee_role_through_lock: answer,
+      replace_auto_referees: answer,
+    },
   );
   const service = new AssignmentBoardService(db as never, {} as never, {} as never);
   vi.spyOn(

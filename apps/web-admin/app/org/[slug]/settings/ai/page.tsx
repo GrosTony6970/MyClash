@@ -9,6 +9,8 @@ import { apiRequest, failureMessage } from '@myclash/api-client';
 import { AiUsageView, type UsageRollup } from '../../../../../src/components/ai/AiUsageView';
 import { AiBudgetView } from '../../../../../src/components/ai/AiBudgetView';
 import { getPublicApiUrl } from '@/lib/api-url';
+import { errorOutcome, PageAlert } from '@/components/PageAlert';
+import { ReadFailed } from '@/components/ReadFailed';
 
 interface OrgAIConfig {
   hasKey: boolean;
@@ -25,10 +27,12 @@ export default function OrgAISettingsPage() {
   const { t } = useI18n();
 
   const [orgId, setOrgId] = useState<string | null>(null);
-  const [config, setConfig] = useState<OrgAIConfig | null>(null);
+  // `undefined`: not read. A club that saved nothing yet reads as null.
+  const [config, setConfig] = useState<OrgAIConfig | null | undefined>(undefined);
   const [rollup, setRollup] = useState<UsageRollup | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   // Both refreshers stay silent on a refusal, as before: they run after a
   // change the operator already saw land, and the panel they fill keeps its
@@ -77,10 +81,18 @@ export default function OrgAISettingsPage() {
       ]);
       if (cfg.ok) setConfig(cfg.data);
       if (usage.ok) setRollup(usage.data);
+      const failed = [cfg, usage].find((r) => !r.ok);
+      if (failed?.ok === false) {
+        const message = failureMessage(failed, t, t('admin.common.loadAiSettingsFailed'));
+        if (message) setError(message);
+      } else setError(null);
       setLoading(false);
     })();
     return () => controller.abort();
-  }, [slug, apiUrl, t]);
+  }, [slug, apiUrl, t, attempt]);
+
+  const unread = config === undefined || !rollup;
+  const retry = () => setAttempt((n) => n + 1);
 
   async function saveFlags(patch: {
     aiFeaturesDisabled?: boolean;
@@ -149,8 +161,12 @@ export default function OrgAISettingsPage() {
       <p className="text-muted text-sm mb-6">{t('admin.aiSettings.org.description')}</p>
 
       {error && (
-        <div className="bg-danger/10 border border-danger/30 text-danger rounded-lg px-4 py-3 mb-6 text-sm">
-          {error}
+        <div className="mb-6">
+          {unread ? (
+            <ReadFailed message={error} onRetry={retry} />
+          ) : (
+            <PageAlert outcome={errorOutcome(error)} />
+          )}
         </div>
       )}
 
@@ -168,50 +184,57 @@ export default function OrgAISettingsPage() {
           />
         )}
 
-        <section className="space-y-3 rounded-xl border border-border bg-surface p-6">
-          <p className="text-sm font-medium text-foreground-secondary">
-            {t('admin.aiSettings.org.availability')}
-          </p>
-          <label className="flex items-center gap-3 text-sm text-foreground">
-            <input
-              type="checkbox"
-              className="accent-accent"
-              checked={!config?.aiFeaturesDisabled}
-              onChange={(e) => void saveFlags({ aiFeaturesDisabled: !e.target.checked })}
-            />
-            {t('admin.aiSettings.org.enableAi')}
-          </label>
-          <label className="flex items-center gap-3 text-sm text-foreground">
-            <input
-              type="checkbox"
-              className="accent-accent"
-              checked={!config?.organizerChatDisabled}
-              disabled={config?.aiFeaturesDisabled}
-              onChange={(e) => void saveFlags({ organizerChatDisabled: !e.target.checked })}
-            />
-            {t('admin.aiSettings.org.enableChat')}
-          </label>
-          <p className="text-xs text-muted">{t('admin.aiSettings.org.availabilityHint')}</p>
-        </section>
+        {/* Not read: no box. Drawn with defaults, a Save removed the ceiling. */}
+        {config !== undefined && (
+          <>
+            <section className="space-y-3 rounded-xl border border-border bg-surface p-6">
+              <p className="text-sm font-medium text-foreground-secondary">
+                {t('admin.aiSettings.org.availability')}
+              </p>
+              <label className="flex items-center gap-3 text-sm text-foreground">
+                <input
+                  type="checkbox"
+                  className="accent-accent"
+                  checked={!config?.aiFeaturesDisabled}
+                  onChange={(e) => void saveFlags({ aiFeaturesDisabled: !e.target.checked })}
+                />
+                {t('admin.aiSettings.org.enableAi')}
+              </label>
+              <label className="flex items-center gap-3 text-sm text-foreground">
+                <input
+                  type="checkbox"
+                  className="accent-accent"
+                  checked={!config?.organizerChatDisabled}
+                  disabled={config?.aiFeaturesDisabled}
+                  onChange={(e) => void saveFlags({ organizerChatDisabled: !e.target.checked })}
+                />
+                {t('admin.aiSettings.org.enableChat')}
+              </label>
+              <p className="text-xs text-muted">{t('admin.aiSettings.org.availabilityHint')}</p>
+            </section>
 
-        <section className="rounded-xl border border-border bg-surface p-6">
-          <h2 className="mb-4 font-display text-lg font-semibold text-foreground">
-            {t('admin.aiSettings.budgetTitle')}
-          </h2>
-          <AiBudgetView
-            budgetEur={config?.monthlyBudgetEur ?? null}
-            spentEur={rollup?.total.costEur ?? 0}
-            onSave={saveBudget}
-            t={t}
-          />
-        </section>
+            <section className="rounded-xl border border-border bg-surface p-6">
+              <h2 className="mb-4 font-display text-lg font-semibold text-foreground">
+                {t('admin.aiSettings.budgetTitle')}
+              </h2>
+              <AiBudgetView
+                budgetEur={config?.monthlyBudgetEur ?? null}
+                spentEur={rollup?.total.costEur ?? null}
+                onSave={saveBudget}
+                t={t}
+              />
+            </section>
+          </>
+        )}
 
-        <section className="rounded-xl border border-border bg-surface p-6">
-          <h2 className="mb-4 font-display text-lg font-semibold text-foreground">
-            {t('admin.aiSettings.usageTitle')}
-          </h2>
-          <AiUsageView rollup={rollup} t={t} />
-        </section>
+        {rollup && (
+          <section className="rounded-xl border border-border bg-surface p-6">
+            <h2 className="mb-4 font-display text-lg font-semibold text-foreground">
+              {t('admin.aiSettings.usageTitle')}
+            </h2>
+            <AiUsageView rollup={rollup} t={t} />
+          </section>
+        )}
       </div>
     </main>
   );

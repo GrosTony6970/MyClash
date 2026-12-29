@@ -16,7 +16,7 @@
 
 /** `SeedingDrift` as it arrives on `GET /tournaments/:id/bracket`. */
 export interface SeedingDrift {
-  state: 'fresh' | 'stale' | 'pending' | 'not-applicable';
+  state: 'fresh' | 'stale' | 'pending' | 'level' | 'not-applicable';
   source: 'pool-standings' | 'swiss-standings' | null;
   /** R1/R0 slots whose seeded fighter no longer matches the standings. */
   changedSlotIds: string[];
@@ -66,6 +66,11 @@ export function seedingDriftBanner(
       headline: { key: 'organizer.bracketPage.seedingDriftPending' },
       remedies: [],
     };
+  }
+
+  // Nobody but the organiser ends this one: the fill asks who takes the last seat.
+  if (drift.state === 'level') {
+    return { headline: { key: 'organizer.bracketPage.seedingDriftLevel' }, remedies: [] };
   }
 
   const changed = drift.changedSlotIds.length;

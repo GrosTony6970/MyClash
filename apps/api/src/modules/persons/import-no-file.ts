@@ -9,6 +9,8 @@ export function noFilePreview(): ImportPreviewResponse {
     summary: { toCreate: 0, toLink: 0, duplicates: 0, invalid: 1 },
     newClubs: [],
     unknownColumns: [],
+    namesTournaments: false,
+    unknownTournaments: [],
     rows: [
       {
         index: 0,
@@ -26,6 +28,8 @@ export function noFilePreview(): ImportPreviewResponse {
 export function noFileReport(): CsvImportReport {
   return {
     created: 0,
+    entered: [],
+    notEntered: [],
     duplicates: [],
     invalid: [{ line: null, reason: 'no_file', raw: '' }],
     withoutProfile: [],

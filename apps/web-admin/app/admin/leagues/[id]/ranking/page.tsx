@@ -8,6 +8,7 @@ import { useI18n, type Translator } from '@myclash/next-i18n/client';
 import { apiRequest, failureMessage } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { BackLink } from '@/components/BackLink';
+import { leagueGroupName } from '@myclash/types';
 
 interface RankingRow {
   league_id: string;
@@ -199,7 +200,7 @@ export default function AdminLeagueRankingPage() {
             >
               {groupKeys.length > 1 && (
                 <header className="border-b border-border bg-background px-4 py-2 text-xs font-semibold uppercase tracking-wider text-foreground-secondary">
-                  {key}
+                  {leagueGroupName(key)}
                 </header>
               )}
               <table className="w-full min-w-[720px] text-sm border-collapse">

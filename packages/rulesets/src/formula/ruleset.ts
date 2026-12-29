@@ -18,6 +18,7 @@ import type { Ruleset, StandingsColumn, RankingRule } from '../types';
 import { deriveFighterStats } from '@myclash/rules';
 import { evaluateFormula, type FormulaScope } from '@myclash/rules';
 import { renderFormula } from '@myclash/rules';
+import { SCORE_DECIMALS } from '@myclash/types/score-decimals';
 import { doublePenalty, type DoublePenaltySpec } from '../tf_v1/double-penalty';
 import {
   FORMULA_VARIABLE_KEYS,
@@ -45,7 +46,7 @@ import {
  * exchanges and forfeits, so it is correct for any ruleset.
  */
 const FORMULA_STANDINGS_COLUMNS: StandingsColumn[] = [
-  { key: 'score', label: 'Score', type: 'number', sortDesc: true, decimals: 2 },
+  { key: 'score', label: 'Score', type: 'number', sortDesc: true, decimals: SCORE_DECIMALS },
   { key: 'W', label: 'Wins', type: 'number', sortDesc: true },
   { key: 'L', label: 'Losses', type: 'number', sortDesc: false },
   { key: 'D', label: 'Draws', type: 'number', sortDesc: true },

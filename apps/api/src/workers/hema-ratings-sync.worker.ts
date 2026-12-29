@@ -22,6 +22,7 @@ import { InjectQueue, Processor } from '@nestjs/bullmq';
 import { Job, Queue } from 'bullmq';
 import { utcCron } from './cron-zone';
 import { SentryReportingWorkerHost } from './sentry-reporting-worker-host';
+import { reportDatabaseFault } from '../common/database-failed';
 import { logReason } from '../common/log-reason';
 import { AdminFeatureFlagsService } from '../modules/admin/admin-feature-flags.service';
 import { SupabaseService } from '../modules/supabase/supabase.service';
@@ -329,12 +330,20 @@ export class HemaRatingsSyncWorker extends SentryReportingWorkerHost implements 
     const { count, error: countError } = await this.supabase.service
       .from('hema_rating_history')
       .select('id', { count: 'exact', head: true });
+    if (countError)
+      reportDatabaseFault(
+        'the count of hema_rating_history',
+        countError,
+        'worker:hema-ratings-sync',
+      );
     if (countError || (count ?? 0) > 0) return;
 
     const { data, error } = await this.supabase.service
       .from('hema_ratings_snapshots')
       .select('synced_at, fighters')
       .order('synced_at', { ascending: true });
+    if (error)
+      reportDatabaseFault('the read of hema_ratings_snapshots', error, 'worker:hema-ratings-sync');
     if (error || !data) return;
 
     const rows: Record<string, unknown>[] = [];

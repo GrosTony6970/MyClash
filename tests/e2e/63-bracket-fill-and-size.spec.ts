@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { apiFor } from './_api';
-import { nextExchangeSequence, scoreMatch, POINT_CAP } from './_bracket';
+import { nextExchangeSequence } from './_bracket';
 import {
   aCupOfSix,
   aPoolCup,
@@ -12,7 +12,7 @@ import {
 } from './_bracket-fill';
 import { bracketPage } from './_bracket-seating';
 import { runContext } from './_context';
-import { lowerSeedColor, readPoolMatches, resetMatch } from './_pool';
+import { fightPoolBout, lowerSeedColor, readPoolMatches, resetMatch } from './_pool';
 
 /**
  * The stored fill and the size refusals of slices 9 and 10 (rulings 1373, 1393), on the real
@@ -74,13 +74,8 @@ test.describe(title, () => {
     // automatic re-fill (which sends no mode) has run.
     const bout = (await readPoolMatches(api, cup.id)).find((m) => m.status === 'completed')!;
     await resetMatch(api, bout.id, 'e2e bracket fill: the same result again');
-    await scoreMatch(
-      api,
-      bout.id,
-      lowerSeedColor(cup, bout)!,
-      POINT_CAP,
-      await nextExchangeSequence(api, bout.id),
-    );
+    const sequence = await nextExchangeSequence(api, bout.id);
+    await fightPoolBout(api, cup, bout, lowerSeedColor(cup, bout)!, sequence);
     const refilled = await readFilled(api, cup.id);
     expect(refilled.populateSeedingMode, 'the re-fill keeps the stored mode').toBe('by-pool-place');
     expect(seatedCount(refilled), 'the re-fill seats eight, seeds 7 and 8 too').toBe(8);

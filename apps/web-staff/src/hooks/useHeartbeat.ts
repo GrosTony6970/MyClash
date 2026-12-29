@@ -1,4 +1,5 @@
 'use client';
+import { fetchRenewingLogin } from '@myclash/api-client';
 import { useEffect } from 'react';
 import { getApiUrl } from '../lib/api-url';
 import { getAllPending, getRejected } from '../offline/outbox';
@@ -46,7 +47,7 @@ async function checkIn(cancelled: () => boolean): Promise<boolean> {
   const liceId = openPisteId();
   const payload = await collectHeartbeatPayload(liceId);
   if (cancelled()) return true;
-  const res = await fetch(`${getApiUrl()}/api/v1/staff/heartbeat`, {
+  const res = await fetchRenewingLogin(getApiUrl(), '/api/v1/staff/heartbeat', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     credentials: 'include',

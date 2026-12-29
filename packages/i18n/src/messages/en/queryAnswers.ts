@@ -14,7 +14,7 @@ export const queryAnswers = {
     statsFor: 'Stats for {name}',
     matchingMatches: 'Matching matches',
     poolStandings: 'Pool standings',
-    liceStatus: 'Lice status',
+    liceStatus: 'Piste status',
     // One title per metric: a metric's title is not its column label ("matches played").
     topByWins: 'Top fighters by wins',
     topByWinRate: 'Top fighters by win rate',
@@ -48,7 +48,7 @@ export const queryAnswers = {
     fighterMatches: 'No matches found for this fighter',
     matches: 'No matching matches',
     pools: 'No pool matches found',
-    lices: 'No lices have scheduled matches',
+    lices: 'No pistes have scheduled matches',
     ranking: 'No fighters match the ranking criteria',
     judge: 'No judge assignments found',
     clubs: 'No matching clubs found',
@@ -82,15 +82,15 @@ export const queryAnswers = {
     askMore: 'Ask for more ({most} at most), or with a more precise name.',
     // find_matches shows fewer rows than it found. The noun follows {total}, which is 2 or more.
     cutMatches: 'The list is cut: {shown} of {total} matches.',
-    askMoreMatches: 'Ask for more ({most} at most), or for one pool, lice, status or name.',
-    askPreciseMatches: 'Ask again for one pool, lice, status or name.',
+    askMoreMatches: 'Ask for more ({most} at most), or for one pool, piste, status or name.',
+    askPreciseMatches: 'Ask again for one pool, piste, status or name.',
   },
   // A table's column, a card's line, an item's or a metric's label.
   column: {
     match: 'Match',
     pool: 'Pool',
     pools: 'Pools',
-    lice: 'Lice',
+    lice: 'Piste',
     fighter: 'Fighter',
     fighters: 'Fighters',
     team: 'Team',
@@ -160,7 +160,7 @@ export const queryAnswers = {
     unknownTool: 'Unknown tool: {name}',
     unknownWeapon: 'Unknown weapon: "{value}". Known weapons: {known}.',
     unknownPool: 'Unknown pool: "{value}". Known pools: {known}.',
-    unknownLice: 'Unknown lice: "{value}". Known lice: {known}.',
+    unknownLice: 'Unknown piste: "{value}". Known pistes: {known}.',
     unknownDivision: 'Unknown division: "{value}". Known divisions: {known}.',
     metricRequired: 'Ranking metric is required',
     fighterRequired: 'fighter is required',
@@ -168,5 +168,5 @@ export const queryAnswers = {
     poolOrWeapon: 'Choose a pool or weapon for standings',
     weaponRequired: 'weapon is required for bracket status',
   },
-  clarification: 'Please specify the pool, lice, fighter, or weapon.',
+  clarification: 'Please specify the pool, piste, fighter, or weapon.',
 } as const satisfies MessageTree;

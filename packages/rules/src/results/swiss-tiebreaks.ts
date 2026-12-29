@@ -13,7 +13,8 @@ import type { SwissTiebreakKey } from '../ranking';
  * and it is a real (documented) simplification: FIDE credits a virtual opponent
  * so a fighter is not punished for the field being odd. Implementing that is a
  * follow-up; until then a bye is simply not a bout and adds nothing to a
- * measure that sums over opponents.
+ * measure that sums over opponents. Cut-1 takes it for what it is, an opponent
+ * worth 0 and so the weakest: the cut drops the bye, never a real opponent too.
  */
 
 export type SwissOutcome = 'win' | 'draw' | 'loss';
@@ -23,6 +24,8 @@ export interface SwissResultRecord {
   swissPts: number;
   /** One entry per bout actually played. Byes are NOT bouts. */
   bouts: Array<{ opponentId: string; outcome: SwissOutcome }>;
+  /** The rounds this fighter sat out with a bye. */
+  byes: number;
 }
 
 export interface OpponentTiebreaks {
@@ -51,8 +54,11 @@ export function opponentTiebreaks(records: SwissResultRecord[]): Map<string, Opp
     const buchholz = opponentPoints.reduce((sum, p) => sum + p, 0);
 
     // Cut-1 drops the WEAKEST opponent, damping the one freak pairing that can
-    // otherwise decide a podium. With no bouts there is nothing to cut.
-    const buchholzCut1 = opponentPoints.length === 0 ? 0 : buchholz - Math.min(...opponentPoints);
+    // otherwise decide a podium. A bye is that opponent, at 0: without it the fighter who had
+    // one sums an opponent fewer, then loses a second one to the cut. With neither a bout nor a
+    // bye there is nothing to cut.
+    const cuttable = record.byes > 0 ? [0, ...opponentPoints] : opponentPoints;
+    const buchholzCut1 = cuttable.length === 0 ? 0 : buchholz - Math.min(...cuttable);
 
     // Sonneborn-Berger weights an opponent's strength by how you did against
     // them: all of it for a win, half for a draw, none for a loss.

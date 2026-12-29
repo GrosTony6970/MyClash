@@ -44,7 +44,7 @@ describe('schedule preference codecs', () => {
       expect(panelCollapsedCodec.parse('1')).toBe(true);
       expect(panelCollapsedCodec.parse('0')).toBe(false);
       expect(panelCollapsedCodec.parse('true')).toBe(false);
-      expect(panelCollapsedCodec.fallback).toBe(false);
+      expect(panelCollapsedCodec.fallback).toBeNull();
     });
 
     it('round-trips both states', () => {

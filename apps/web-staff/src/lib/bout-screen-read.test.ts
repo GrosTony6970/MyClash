@@ -25,7 +25,7 @@ import { ordersDraftKey } from '../offline/orders-draft';
 import { enqueue } from '../offline/outbox';
 import { lastRunKey } from '../offline/press-queue';
 import { SyncEngine } from '../offline/sync';
-import { readBout } from './bout-read';
+import { readBout, type ShownBout } from './bout-read';
 import { readBoutOntoScreen, type BoutScreen } from './bout-screen-read';
 
 const API_URL = 'http://api.test';
@@ -134,8 +134,8 @@ describe('the bout screen reads a 404 after the server refused the caller', () =
     await readBoutOntoScreen(API_URL, 'm1', screen);
 
     expect(await held()).toEqual(ALL_HELD);
-    // Nothing is known about the bout: shown as a failed read is.
-    expect(screen.setShown).toHaveBeenCalledWith(null);
+    // Nothing is known about the bout: the screen keeps the one it holds.
+    expect(screen.setShown).not.toHaveBeenCalledWith(null);
   });
 
   it.each([
@@ -161,6 +161,40 @@ describe('the bout screen reads a 404 after the server refused the caller', () =
     await readBoutOntoScreen(API_URL, 'm1', screenOf());
 
     expect(await held()).toEqual(NONE_HELD);
+  });
+});
+
+/** Ana scores a hit, the pad reads the bout again, and the API is restarting. */
+describe('the bout screen meets a server that fails', () => {
+  it.each([500, 502, 504, 429])(
+    'keeps the bout on screen on a %i, and asks again',
+    async (status) => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(() => Promise.resolve(new Response(JSON.stringify({ detail: 'x' }), { status }))),
+      );
+      const screen = screenOf();
+      await readBoutOntoScreen(API_URL, 'm1', screen);
+
+      const onScreen = { match: BOUT, readAt: null, rulesChanged: false } as unknown as ShownBout;
+      for (const [next] of screen.setShown.mock.calls)
+        expect(typeof next === 'function' ? next(onScreen) : next).toBe(onScreen);
+      // The page asks for the bout again while it is marked so.
+      expect(screen.setUnreachable).toHaveBeenLastCalledWith(true);
+      expect(screen.setLoading).toHaveBeenCalledWith(false);
+      expect(await held()).toEqual(ALL_HELD);
+    },
+  );
+
+  it('opens the tablet’s copy when the screen holds no bout yet', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(new Response('{}', { status: 500 }))),
+    );
+    const screen = screenOf();
+    await readBoutOntoScreen(API_URL, 'm1', screen);
+    const [next] = screen.setShown.mock.calls[0]!;
+    expect(next(null)).toMatchObject({ match: { id: 'm1', redScore: 3 } });
   });
 });
 
@@ -207,7 +241,7 @@ describe('an idle pad reads a 404', () => {
       [`${API_URL}/api/v1/staff-auth/me`, { credentials: 'include' }],
     ]);
     expect(await held()).toEqual(ALL_HELD);
-    expect(screen.setShown).toHaveBeenCalledWith(null);
+    expect(screen.setShown).not.toHaveBeenCalledWith(null);
     // Refused: the next 404 does not ask again.
     expect(isCallerRefused()).toBe(true);
   });

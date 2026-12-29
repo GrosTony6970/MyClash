@@ -7,6 +7,7 @@ import { Public } from '../../common/auth/public.decorator';
 import { resolveRequestUserId } from '../../common/auth/request-user';
 import { SelectableRulesetsService } from './selectable-rulesets.service';
 import type { RulesetSummary } from './ruleset-summary';
+import { databaseFailed } from '../../common/database-failed';
 
 @ApiTags('rulesets')
 @Controller('rulesets')
@@ -55,11 +56,12 @@ export class RulesetsController {
     @Param('eventId', ParseUUIDPipe) eventId: string,
     @Req() req: FastifyRequest,
   ): Promise<RulesetSummary[]> {
-    const { data } = await this.supabase.service
+    const { data, error } = await this.supabase.service
       .from('events')
       .select('organization_id')
       .eq('id', eventId)
       .maybeSingle();
+    if (error) throw databaseFailed('the read of events', error);
     if (!data) throw new NotFoundException(`Event ${eventId} not found`);
 
     const orgId = (data as { organization_id: string }).organization_id;

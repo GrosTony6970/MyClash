@@ -197,6 +197,41 @@ describe('notification scheduler jobs', () => {
     );
   });
 
+  // The Match is placed by now: a throw here would answer a saved move as an error.
+  it.each([
+    ['still sets the reminder when the switches were not read', 'notification_preferences', 1],
+    ['leaves the reminders as they were when the Match was not read', 'matches', 0],
+  ])('%s, and says so', async (_what, failing, set) => {
+    const queue = makeQueue();
+    const from = makeSupabaseFrom({
+      matches: {
+        data: [
+          {
+            id: 'match-1',
+            match_number_label: 'L1-PA-M1',
+            scheduled_at: '2026-05-02T10:30:00.000Z',
+            red_registration_id: 'reg-red',
+            blue_registration_id: null,
+          },
+        ],
+        error: null,
+      },
+      registrations: { data: [{ id: 'reg-red', person_id: 'person-red' }], error: null },
+      persons: { data: [{ id: 'person-red', claimed_by_user_id: 'user-red' }], error: null },
+      [failing]: { data: null, error: { code: '57014' } },
+    });
+    const service = new NotificationSchedulerService(
+      queue as never,
+      { service: { from } } as never,
+    );
+    const error = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+
+    await service.scheduleMatchStarting('match-1', new Date('2026-05-02T10:00:00.000Z'));
+
+    expect(queue.add).toHaveBeenCalledTimes(set);
+    expect(error).toHaveBeenCalledWith(expect.stringContaining(`the read of ${failing} failed`));
+  });
+
   it('uses each user match lead preference when scheduling a changed match', async () => {
     const queue = makeQueue();
     const from = makeSupabaseFrom({

@@ -1,5 +1,6 @@
 'use client';
 
+import { fetchRenewingLogin } from '@myclash/api-client';
 import { Suspense, useMemo, useState } from 'react';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -40,7 +41,7 @@ function ResetPassword() {
     setError(null);
     try {
       const apiUrl = getPublicApiUrl();
-      const res = await fetch(`${apiUrl}/api/v1/auth/public-password-reset-confirm`, {
+      const res = await fetchRenewingLogin(apiUrl, '/api/v1/auth/public-password-reset-confirm', {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },

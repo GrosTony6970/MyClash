@@ -17,7 +17,7 @@ import type { ListExchangeEditRequestsDto } from './dto/exchange-edit-requests.d
 import { ExchangeEditRequestsAdminService } from './exchange-edit-requests.service';
 import { UserDirectoryService } from '../user-directory/user-directory.service';
 import { deleteInstructorPhotosOf } from '../workshops/workshop-instructor-photo';
-import { databaseFailed } from '../../common/database-failed';
+import { databaseFailed, reportDatabaseFault } from '../../common/database-failed';
 
 // ── Public interface ──────────────────────────────────────────────────────────
 
@@ -585,7 +585,9 @@ export class ReviewQueueService {
       .from('deletion_requests')
       .update({ approved_executed_at: new Date().toISOString() })
       .eq('id', id);
-    if (updateErr) throw databaseFailed('the write of deletion_requests', updateErr);
+    // It is deleted: a failure here must not hide that, nor cost the line of the audit log.
+    if (updateErr)
+      reportDatabaseFault('the write of deletion_requests', updateErr, 'admin/review-queue');
 
     await this.writeAuditLog(actorUserId, 'deletion.approve', targetType, targetId, {
       requestId: id,

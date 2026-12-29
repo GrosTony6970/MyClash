@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
+import { isSingular } from '@myclash/i18n/runtime';
 import { useI18n } from '@myclash/next-i18n/client';
 
 /**
@@ -13,7 +14,7 @@ import { useI18n } from '@myclash/next-i18n/client';
  * component owns only the draft text.
  */
 export function OrganiserSearchBar({ q, resultCount }: { q: string; resultCount: number }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const router = useRouter();
   const pathname = usePathname();
   const [pending, startTransition] = useTransition();
@@ -82,7 +83,12 @@ export function OrganiserSearchBar({ q, resultCount }: { q: string; resultCount:
         </button>
       )}
       <span aria-live="polite" className="text-xs text-muted">
-        {t('publicApp.organisers.resultCount', { count: resultCount })}
+        {t(
+          isSingular(locale, resultCount)
+            ? 'publicApp.organisers.resultCountOne'
+            : 'publicApp.organisers.resultCount',
+          { count: resultCount },
+        )}
       </span>
     </form>
   );

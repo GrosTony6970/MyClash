@@ -28,36 +28,3 @@ export const Card = React.forwardRef<HTMLDivElement, CardProps>(
 );
 
 Card.displayName = 'Card';
-
-export const CardHeader = ({
-  className = '',
-  children,
-  ...props
-}: React.HTMLAttributes<HTMLDivElement>) => (
-  <div className={['mb-4', className].join(' ')} {...props}>
-    {children}
-  </div>
-);
-
-export const CardTitle = ({
-  className = '',
-  children,
-  ...props
-}: React.HTMLAttributes<HTMLHeadingElement>) => (
-  <h3
-    className={['font-display text-lg font-bold text-foreground', className].join(' ')}
-    {...props}
-  >
-    {children}
-  </h3>
-);
-
-export const CardBody = ({
-  className = '',
-  children,
-  ...props
-}: React.HTMLAttributes<HTMLDivElement>) => (
-  <div className={['text-foreground', className].join(' ')} {...props}>
-    {children}
-  </div>
-);

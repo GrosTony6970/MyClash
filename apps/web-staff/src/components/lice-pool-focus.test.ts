@@ -142,12 +142,15 @@ describe('buildLiceBracketFocus', () => {
     { id: 's-r1-p2', round: 1, position: 2, liceId: 'lice-4' },
     { id: 's-r1-p1', round: 1, position: 1, liceId: 'lice-2' },
     { id: 's-r3-p1', round: 3, position: 1, liceId: null },
-  ];
+  ].map((slot) => ({ ...slot, status: 'scheduled' }));
+  const over = (...ids: string[]) =>
+    slots.map((slot) => (ids.includes(slot.id) ? { ...slot, status: 'completed' } : slot));
 
-  it('highlights only this licess slots', () => {
-    const focus = buildLiceBracketFocus(slots, 'lice-4');
-    expect(focus.highlightedSlotIds).toEqual(['s-r2-p1', 's-r1-p2']);
-    expect(focus.count).toBe(2);
+  it('scrolls past the bouts that are over, and to the last when all are', () => {
+    expect(buildLiceBracketFocus(over('s-r1-p2'), 'lice-4').scrollTargetSlotId).toBe('s-r2-p1');
+    expect(buildLiceBracketFocus(over('s-r1-p2', 's-r2-p1'), 'lice-4').scrollTargetSlotId).toBe(
+      's-r2-p1',
+    );
   });
 
   it('scrolls to the earliest bout — lowest round, then lowest position', () => {
@@ -156,14 +159,14 @@ describe('buildLiceBracketFocus', () => {
 
   it('breaks a round tie on position', () => {
     const tied = [
-      { id: 'late', round: 1, position: 4, liceId: 'l1' },
-      { id: 'early', round: 1, position: 2, liceId: 'l1' },
+      { id: 'late', round: 1, position: 4, liceId: 'l1', status: 'scheduled' },
+      { id: 'early', round: 1, position: 2, liceId: 'l1', status: 'scheduled' },
     ];
     expect(buildLiceBracketFocus(tied, 'l1').scrollTargetSlotId).toBe('early');
   });
 
   it('has no scroll target when the lice hosts nothing in this bracket', () => {
     const focus = buildLiceBracketFocus(slots, 'lice-99');
-    expect(focus).toEqual({ highlightedSlotIds: [], scrollTargetSlotId: null, count: 0 });
+    expect(focus).toEqual({ scrollTargetSlotId: null });
   });
 });

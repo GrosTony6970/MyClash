@@ -93,6 +93,10 @@ INSERT INTO referee_duty_changes (id, event_id, leaving_person_id, outcome, caus
 INSERT INTO schedule_changes (id, event_id, user_id, kind) VALUES
   ('5c400000-0000-4000-8000-00000000000a', 'eeeeeeee-0000-4000-8000-00000000000a',
    '11111111-1111-4111-8111-111111111111', 'move');
+-- An answer about level Fighters of the published Tournament (0359): with RLS off, anon would see it.
+INSERT INTO level_picks (id, tournament_id, kind, groups) VALUES
+  ('1e7e0000-0000-4000-8000-00000000000a', (SELECT tournament_id FROM registrations
+   WHERE id = 'cccccccc-0000-4000-8000-00000000000a'), 'places', '[]'::jsonb);
 -- What is recorded on the published bout: an Exchange, a Match event, a card and a forfeit. Only
 -- the API writes them (0238), and the probe tries each write as the club's admin. The forfeit is
 -- VOIDED, so the one-active-forfeit index stays free for the forfeit checks. A second Fighter is

@@ -22,6 +22,11 @@ meilleurs de toutes les poules) ou **Par place en poule** (poule par poule : le 
 poule, puis le deuxième de chaque poule, et ainsi de suite). MyClash place les combattants au
 premier tour selon le classement des poules.
 
+**À égalité pour la dernière place ?** Deux combattants peuvent être à égalité sur tous les
+départages, avec une seule place à prendre. MyClash ne choisit jamais à votre place : le remplissage
+s'arrête et les nomme. Cochez qui entre (faites-les d'abord combattre, si vous voulez), puis cliquez
+sur **Enregistrer et remplir le tableau**.
+
 **Par place en poule** sépare au premier tour deux combattants d'une même poule, et met les deux
 meilleurs d'une poule dans des moitiés opposées du tableau, chaque fois que c'est possible. Si un
 combattant se retire, le suivant de sa poule monte : chaque poule garde sa part des places. Cela se

@@ -13,35 +13,30 @@ import { countWords, type Translate } from '../armoury-words';
  */
 export function CallPicker({
   bouts,
+  partial,
   weapons,
   inCall,
   onStart,
   t,
 }: {
   bouts: readonly PickerBout[];
+  /** Some bouts could not be read: an empty list is then not "none". */
+  partial: boolean;
   /** The weapons of the stock: the rack before any roll. */
   weapons: number;
   inCall: ReadonlySet<string>;
   onStart: (matchIds: string[], replace: boolean) => void;
   t: Translate;
 }) {
-  const [ticked, setTicked] = useState(
-    () => new Set(bouts.filter((b) => b.ticked).map((b) => b.matchId)),
-  );
+  const { ticked, toggle } = useTicked(bouts);
   const chosen = bouts.filter((b) => ticked.has(b.matchId));
-  const toggle = (matchId: string) =>
-    setTicked((now) => {
-      const next = new Set(now);
-      if (!next.delete(matchId)) next.add(matchId);
-      return next;
-    });
   return (
     <section className="rounded-lg border border-border bg-surface p-4">
       <h2 className="mb-1 text-lg font-semibold text-foreground">
         {t('organizer.armoury.picker.title')}
       </h2>
       <PickerCounts chosen={chosen} weapons={weapons} t={t} />
-      {bouts.length === 0 && (
+      {bouts.length === 0 && !partial && (
         <p className="mt-4 text-sm text-muted">{t('organizer.armoury.picker.none')}</p>
       )}
       <ul className="mt-4 flex flex-col gap-2">
@@ -59,6 +54,20 @@ export function CallPicker({
       <StartButton chosen={chosen} inCall={inCall} onStart={onStart} t={t} />
     </section>
   );
+}
+
+/** The ticked bouts: at first the ones the list proposes. */
+function useTicked(bouts: readonly PickerBout[]) {
+  const [ticked, setTicked] = useState(
+    () => new Set(bouts.filter((b) => b.ticked).map((b) => b.matchId)),
+  );
+  const toggle = (matchId: string) =>
+    setTicked((now) => {
+      const next = new Set(now);
+      if (!next.delete(matchId)) next.add(matchId);
+      return next;
+    });
+  return { ticked, toggle };
 }
 
 /** One bout: "LSW-P1-M1 · Lyon A – Dijon B", and "has weapons" when a call holds it. */

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { CountryCombobox } from '@myclash/ui';
+import { isSingular } from '@myclash/i18n/runtime';
 import { useI18n } from '@myclash/next-i18n/client';
 import { directoryHref, withFilter, type DirectoryFilters } from './directory-filters';
 
@@ -235,7 +236,12 @@ export function FighterDirectoryFilters({
       {/* Announced on change so a screen-reader user learns the list moved —
           the results themselves are re-rendered by the server, silently. */}
       <p role="status" className="text-xs text-muted">
-        {t('publicApp.fighters.resultCount', { count: resultCount })}
+        {t(
+          isSingular(locale, resultCount)
+            ? 'publicApp.fighters.resultCountOne'
+            : 'publicApp.fighters.resultCount',
+          { count: resultCount },
+        )}
       </p>
     </section>
   );

@@ -204,8 +204,11 @@ describe('a stopping worker sends no queue alarm (ruling 830)', () => {
     await expect(deps.worker.tick(Date.now())).resolves.toMatchObject({ ran: false });
     expect(deps.samples.record).not.toHaveBeenCalled();
     expect(deps.mail.sendNotification).not.toHaveBeenCalled();
-    // Only the ping, which runs before the read, left its trace (ruling 903).
-    expect([...deps.store.keys()]).toEqual(['ops-agent:watcher-trace']);
+    // Only what runs before the read left its trace: the ping (ruling 903) and the settings.
+    expect([...deps.store.keys()]).toEqual([
+      'ops-agent:watcher-trace',
+      'runtime-health:alert-settings',
+    ]);
   });
 
   it('the worker module gives the monitor the process stop state', () => {

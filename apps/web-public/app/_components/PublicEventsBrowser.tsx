@@ -1,5 +1,6 @@
 import { getServerApiUrl } from '@/lib/api-url';
 import { everyReadCame, readFailed } from '@/lib/page-reads';
+import { PartsNotLoaded } from '@/components/PartsNotLoaded';
 import { WholePage } from '@/components/WholePage';
 import { getServerT } from '@myclash/next-i18n/server';
 import { HomeTabs } from './HomeTabs';
@@ -205,6 +206,7 @@ export async function PublicEventsBrowser({
   return (
     <>
       {!toEventQueryString(filters) && everyReadCame() && <WholePage address={addressOf(tab)} />}
+      <PartsNotLoaded />
       <HomeTabs
         events={events}
         leagues={leagues}

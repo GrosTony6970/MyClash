@@ -37,7 +37,7 @@ describe('the public podium`s words', () => {
       'fetch',
       vi.fn(async () => ({
         ok: true,
-        json: async () => ({ rows: [{ displayName: 'Ada Lovelace' }] }),
+        json: async () => ({ decided: true, entries: [{ place: 1, fighterName: 'Ada Lovelace' }] }),
       })),
     );
     await act(async () => {
@@ -52,6 +52,38 @@ describe('the public podium`s words', () => {
     expect(container.textContent).toContain('Ada Lovelace');
     expect(container.textContent).toContain('À déterminer');
     expect(container.textContent).not.toContain('TBD');
+  });
+
+  // Alice and Zoe are exactly level: the podium crowned Alice, by her name.
+  it('name nobody while the ranking waits, and both on the step they share', async () => {
+    const answers = [
+      { decided: false, entries: [], waitsForOrganiser: true },
+      {
+        decided: true,
+        entries: [
+          { place: 1, fighterName: 'Alice' },
+          { place: 1, fighterName: 'Zoe' },
+          { place: 3, fighterName: 'Ben' },
+        ],
+      },
+    ];
+    for (const [i, answer] of answers.entries()) {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => ({ ok: true, json: async () => answer })),
+      );
+      await act(async () => {
+        root.render(
+          <I18nProvider locale="en">
+            <SwissPodiumPanel key={i} tournamentId="t-1" />
+          </I18nProvider>,
+        );
+      });
+      await act(async () => {});
+      if (i === 0) expect(container.textContent).toContain('once the organiser has said');
+    }
+    expect(container.textContent).toContain('Alice · Zoe');
+    expect(container.textContent).toContain('Ben');
   });
 
   it('come from the dictionary, in each language', () => {

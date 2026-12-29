@@ -6,12 +6,8 @@ import { getPublicApiUrl } from '@/lib/api-url';
 /**
  * Client wrapper around the shared MaintenanceBanner.
  *
- * The banner's feature-flags fetch runs in the BROWSER, so it must use the
- * public, browser-reachable API URL. The root layout is a Server Component —
- * calling `getPublicApiUrl()` there returns the SSR-only `API_URL_INTERNAL`
- * (`http://api:4000`, the in-Docker hostname), which the browser then blocks as
- * mixed content. Resolving `getPublicApiUrl()` here (a Client Component) returns
- * `NEXT_PUBLIC_API_URL` (same-origin `https://app.<domain>`) instead.
+ * The banner reads the feature flags in the BROWSER, so it is handed the address
+ * a browser can reach (`getPublicApiUrl`, see `src/lib/api-url.ts`).
  */
 export function RuntimeBanner() {
   return <MaintenanceBanner apiUrl={getPublicApiUrl()} />;

@@ -12,6 +12,7 @@ import { bout, POOL_A, refusal, unit, world } from './assignment-board.crew-writ
 import {
   conflict,
   duty,
+  inPool,
   LAST_BOUT,
   makeService,
   OVER,
@@ -19,6 +20,7 @@ import {
   UNDER_WAY,
 } from './referee-lock.fixtures';
 import { RefereeLockService } from './referee-lock.service';
+import type { DutyStanding } from './unit-places';
 
 let warn: MockInstance<Logger['warn']>;
 beforeEach(() => {
@@ -197,5 +199,113 @@ it('the unlock counts every row it reopened, past the page the server answers', 
     duty(`d-${1000 + n}`, 'zoe', { pool: `p-${n}` }, { status: 'confirmed' }),
   );
   const { service } = makeService(rows);
-  await expect(service.unlock('event-1')).resolves.toEqual({ reopened: 1001 });
+  // One turn of it: this double keeps its rows as they were, and the turns are the next test's.
+  await expect(service['openLocked']('event-1')).resolves.toBe(1001);
+});
+
+it('the unlock asks again, for a duty made while it waited (0365), and stops when none is left', async () => {
+  const { service } = makeService([]);
+  const counts = [9, 1, 0, 5];
+  const openLocked = vi.spyOn(service as never, 'openLocked') as unknown as {
+    mockImplementation: (answer: () => Promise<number>) => { mock: { calls: unknown[] } };
+  };
+  const asked = openLocked.mockImplementation(async () => counts.shift()!);
+  await expect(service.unlock('event-1')).resolves.toEqual({ reopened: 10 });
+  expect(asked.mock.calls).toHaveLength(3);
+});
+
+/** UX U4: one assignment on a locked board. The write is one database transaction (0365), given here. */
+describe('an assignment through the lock', () => {
+  const PICK = { poolId: 'pool-1', role: 'table', personId: 'marc' } as never;
+  const marcs = (status: string) => duty('new', 'marc', { pool: 'pool-1' }, { status });
+  /** The Event before, and Marc's duty once the write has run. */
+  function board(status: 'assigned' | 'confirmed', standing: Record<string, DutyStanding> = {}) {
+    const rows: SupabaseRow[] = [
+      duty('a', 'paul', { pool: 'pool-1' }, { status }),
+      duty('z', 'zoe', { pool: 'pool-3' }, { status }),
+    ];
+    const made = makeService(rows, [conflict('impossible', 'zoe')], standing);
+    made.writeManual.mockImplementation(async () => void rows.push(marcs(status)));
+    return { ...made, rows };
+  }
+  const told = ({ message }: ReturnType<typeof board>) => message.mock.calls.map(([id]) => id);
+
+  it('writes through the lock in one call, and tells the new referee alone', async () => {
+    const made = board('confirmed');
+    await expect(made.service.assignThroughLock('event-1', PICK)).resolves.toEqual({
+      ...{ locked: true, notTold: 0 },
+    });
+    expect(made.writeManual).toHaveBeenCalledWith('event-1', PICK, true);
+    // The service opens and locks nothing itself: a failure between two calls left the Event open.
+    expect(writesTo(made.supabase, 'referee_assignments')).toEqual([]);
+    expect(told(made)).toEqual(['new']);
+  });
+
+  it("leaves the new duty of another change at the same moment to that change's own message", async () => {
+    const made = board('confirmed');
+    made.writeManual.mockImplementation(async () => {
+      // Marie gives Pool 1 to Marc while Tom gives Pool 7 to Léa.
+      made.rows.push(marcs('confirmed'));
+      made.rows.push(duty('theirs', 'lea', { pool: 'pool-7' }, { status: 'confirmed' }));
+      made.rows.push(duty('same', 'lea', { pool: 'pool-1' }, { status: 'confirmed' }));
+    });
+    await made.service.assignThroughLock('event-1', PICK);
+    expect(told(made)).toEqual(['new']);
+  });
+
+  it('tells the one who leaves some bouts of the Pool: their duty is another one now', async () => {
+    const made = board('confirmed');
+    made.writeManual.mockImplementation(async () => {
+      made.rows.splice(0, 1);
+      made.rows.push(marcs('confirmed'));
+      made.rows.push(duty('left', 'paul', inPool('pool-1'), { status: 'confirmed' }));
+    });
+    await made.service.assignThroughLock('event-1', PICK);
+    expect(told(made).sort()).toEqual(['left', 'new']);
+  });
+
+  it('a refusal tells nobody, and says why', async () => {
+    const made = board('confirmed');
+    made.writeManual.mockRejectedValueOnce(new ConflictException('fights at that time'));
+    await expect(made.service.assignThroughLock('event-1', PICK)).rejects.toThrow(
+      'fights at that time',
+    );
+    expect(told(made)).toEqual([]);
+  });
+
+  it('tells the new referee when their standing cannot be read: the duty is saved', async () => {
+    const made = board('confirmed');
+    made.checkEvent.mockRejectedValueOnce(new Error('connection reset'));
+    await expect(made.service.assignThroughLock('event-1', PICK)).resolves.toMatchObject({
+      notTold: 0,
+    });
+    expect(told(made)).toEqual(['new']);
+  });
+
+  it('counts one not told when the message fails, or when the new duty cannot be read', async () => {
+    const queue = board('confirmed');
+    queue.message.mockRejectedValueOnce(new OwnWordsError('the queue is away'));
+    await expect(queue.service.assignThroughLock('event-1', PICK)).resolves.toMatchObject({
+      notTold: 1,
+    });
+    const read = board('confirmed');
+    read.writeManual.mockImplementation(async () =>
+      failCall(read.supabase.from, { table: 'referee_assignments', verb: 'select' }),
+    );
+    await expect(read.service.assignThroughLock('event-1', PICK)).resolves.toMatchObject({
+      notTold: 1,
+    });
+  });
+
+  it('tells nobody of a duty with no bout to come', async () => {
+    const made = board('confirmed', { new: OVER });
+    await made.service.assignThroughLock('event-1', PICK);
+    expect(told(made)).toEqual([]);
+  });
+
+  it('on a board nobody locked tells nobody: the next lock does', async () => {
+    const made = board('assigned');
+    await made.service.assignThroughLock('event-1', PICK);
+    expect(told(made)).toEqual([]);
+  });
 });

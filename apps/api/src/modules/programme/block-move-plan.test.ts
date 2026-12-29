@@ -304,4 +304,19 @@ describe('planBlockMove — what the refusal buys', () => {
       { id: 'finals', startMin: 22 * 60 + 29, endMin: 23 * 60 + 59 },
     ]);
   });
+
+  it('allows a bar that ends at midnight, and refuses one minute more', () => {
+    const later = (deltaMin: number) =>
+      planBlockMove({
+        movedBar: named('Finals'),
+        deltaMin,
+        oldStartMin: 20 * 60,
+        blockDateIso: DAY,
+        zone: ZONE,
+        dayBlocks: [bar('finals', 'Finals', 20 * 60, 23 * 60)],
+        matches: [],
+      });
+    expect(later(60).blockShifts).toEqual([{ id: 'finals', startMin: 21 * 60, endMin: 24 * 60 }]);
+    expect(later(61).refusalFacts).toMatchObject({ from: '23:00', to: '00:01' });
+  });
 });

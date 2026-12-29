@@ -21,7 +21,6 @@ export interface BoardGroup {
  * (piste order, or worst-first) still holds inside each section.
  */
 export function groupBoardRows(rows: BoardRow[]): BoardGroup[] {
-  const byLiceId = new Map(rows.map((r) => [r.lice.id, r]));
   const hubLices: HubLice[] = rows.map((r) => ({
     id: r.lice.id,
     name: r.lice.name,
@@ -41,6 +40,6 @@ export function groupBoardRows(rows: BoardRow[]): BoardGroup[] {
     // Re-read from the caller's array rather than from the grouped HubLice, so
     // the caller's sort survives: groupLicesByPlacement orders by sortOrder,
     // which would silently undo worst-first.
-    rows: rows.filter((r) => g.lices.some((l) => l.id === r.lice.id && byLiceId.has(l.id))),
+    rows: rows.filter((r) => g.lices.some((l) => l.id === r.lice.id)),
   }));
 }

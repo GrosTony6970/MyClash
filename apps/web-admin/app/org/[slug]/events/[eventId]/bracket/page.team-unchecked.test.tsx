@@ -63,7 +63,10 @@ const FAILED = {
 type TeamsRead =
   'alpha-missing' | 'alpha-unchecked' | 'bravo-unchecked' | 'checked' | 'failed' | 'pending';
 
-function serve(teams: TeamsRead) {
+/** The referee board, with the unit of the bout `m1` flagged by the server. */
+const FLAGGED = { pools: [{ matchIds: ['m1'], uncheckedFighters: true, roleSlots: [] }] };
+
+function serve(teams: TeamsRead, board: unknown = null) {
   const team = (id: string, name: string, unchecked: boolean) => ({
     id,
     name,
@@ -91,7 +94,7 @@ function serve(teams: TeamsRead) {
       '/api/v1/tournaments/t1/bracket': BRACKET,
       '/api/v1/events/ev1/lices': [],
       '/api/v1/events/ev1/referee-skills': [],
-      '/api/v1/events/ev1/referee-assignment-board': null,
+      '/api/v1/events/ev1/referee-assignment-board': board,
     };
     if (!(path in answers)) throw new Error(`unexpected request ${path}`);
     return { ok: true, data: answers[path] } as never;
@@ -124,8 +127,8 @@ afterEach(() => {
 });
 
 /** Opens the crew editor of the team bout, and answers its notice text (null: no notice). */
-async function noticeOfCrewEditor(teams: TeamsRead) {
-  serve(teams);
+async function noticeOfCrewEditor(teams: TeamsRead, board?: unknown) {
+  serve(teams, board);
   await act(async () => {
     root.render(
       <I18nProvider locale="en">
@@ -156,6 +159,17 @@ describe('the crew editor of a team bout', () => {
 
   it('says nothing when both teams are checked', async () => {
     expect(await noticeOfCrewEditor('checked')).toBeNull();
+  });
+
+  // The one flag that knows a Fighter with no MyClash profile (CLAUDE.md rule 8): of a bout between
+  // two Fighters the team list knows nothing.
+  it('says it when the referee board says so', async () => {
+    expect(await noticeOfCrewEditor('checked', FLAGGED)).toBe(NOTICE);
+  });
+
+  it('names the Workshop instructors nobody can check', async () => {
+    const board = { pools: [], uncheckedInstructors: ['Ines Vidal'] };
+    expect(await noticeOfCrewEditor('checked', board)).toContain('Ines Vidal');
   });
 
   it('says it when the team list read failed', async () => {

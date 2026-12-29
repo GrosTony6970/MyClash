@@ -39,10 +39,11 @@ describe('AdminSystemActionsService', () => {
     vi.clearAllMocks();
   });
 
-  it('rejects a non-allowlisted component key with 403', async () => {
+  // `constructor` is a property of every object, and passed the look-up.
+  it.each(['postgres', 'constructor'])('rejects the component key %s with 403', async (key) => {
     const fetchImpl = vi.fn();
     const service = makeService(fetchImpl as unknown as typeof fetch);
-    await expect(service.runComponentAction('postgres', 'restart', 'actor')).rejects.toThrow(
+    await expect(service.runComponentAction(key, 'restart', 'actor')).rejects.toThrow(
       ForbiddenException,
     );
     expect(fetchImpl).not.toHaveBeenCalled();
@@ -66,6 +67,8 @@ describe('AdminSystemActionsService', () => {
     await expect(service.runComponentAction('web-admin', 'restart', 'actor')).rejects.toThrow(
       ServiceUnavailableException,
     );
+    // Nothing was sent: there is nothing to log.
+    expect(audits).toHaveLength(0);
   });
 
   it('calls ops-runner with the correct path + bearer and writes an audit-log row', async () => {
@@ -117,12 +120,23 @@ describe('AdminSystemActionsService', () => {
     expect(calls[0]!.url).toBe('http://ops-runner:4075/containers/supabase-rest/restart');
   });
 
-  it('surfaces ops-runner failures as ServiceUnavailableException', async () => {
-    const fetchImpl = vi.fn(async () => new Response('boom', { status: 500 }));
+  // A restart whose answer was lost may still have run: nobody could see who pressed the button.
+  it.each([
+    ['the runner fails', async () => new Response('boom', { status: 500 })],
+    ['the runner does not answer', () => Promise.reject(new Error('timeout'))],
+  ])('answers 503 when %s, and the log says who tried', async (_what, fetchImpl) => {
     const service = makeService(fetchImpl as unknown as typeof fetch);
     await expect(service.runComponentAction('web-admin', 'restart', 'actor')).rejects.toThrow(
       ServiceUnavailableException,
     );
+    expect(audits).toEqual([
+      expect.objectContaining({
+        actor_user_id: 'actor',
+        action: 'system.component.restart',
+        entity_id: 'web-admin',
+        payload_json: { ok: false, confirmed: false },
+      }),
+    ]);
   });
 
   describe('renewCertificates', () => {
@@ -164,11 +178,16 @@ describe('AdminSystemActionsService', () => {
       await expect(service.renewCertificates('actor')).rejects.toThrow(ServiceUnavailableException);
     });
 
-    it('surfaces ops-runner failures as ServiceUnavailableException and does not audit', async () => {
+    it('surfaces ops-runner failures as ServiceUnavailableException, and logs the try', async () => {
       const fetchImpl = vi.fn(async () => new Response('nope', { status: 500 }));
       const service = makeService(fetchImpl as unknown as typeof fetch);
       await expect(service.renewCertificates('actor')).rejects.toThrow(ServiceUnavailableException);
-      expect(audits).toHaveLength(0);
+      expect(audits).toEqual([
+        expect.objectContaining({
+          action: 'system.tls.renew',
+          payload_json: { ok: false, confirmed: false },
+        }),
+      ]);
     });
   });
 

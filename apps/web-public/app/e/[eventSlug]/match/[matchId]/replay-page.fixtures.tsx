@@ -4,7 +4,12 @@ import { afterEach, beforeEach, vi } from 'vitest';
 import { DEFAULT_MATCH_FORMAT_CONFIG } from '@myclash/types';
 import { I18nProvider } from '../../../../../src/i18n/I18nProvider';
 import { MatchLiveView } from './match-live-view';
-import { mapMatchRow, type ExchangeRow, type MatchSummary } from './match-row';
+import {
+  mapMatchRow,
+  type ExchangeRow,
+  type MatchPenaltyRow,
+  type MatchSummary,
+} from './match-row';
 
 /** The real page of a finished bout, for the tests of its replay. Each test file mocks the network itself. */
 export const BEAT = 800;
@@ -99,7 +104,8 @@ export const DUELS: MatchSummary = {
 };
 
 /** What the server answers to the next read. */
-export const world = { row: ROW, exchanges: HITS };
+/** `cards`: null when the server page could not read them. */
+export const world = { row: ROW, exchanges: HITS, cards: [] as MatchPenaltyRow[] | null };
 
 let host: HTMLDivElement;
 let root: Root;
@@ -108,6 +114,7 @@ export const page = () => host;
 export const markup = () => host.innerHTML.replaceAll(' style=""', '');
 beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  world.cards = [];
   vi.useFakeTimers();
   host = document.body.appendChild(document.createElement('div'));
   root = createRoot(host);
@@ -142,7 +149,7 @@ export async function open(
         initialScorers={null}
         initialSummary={summary}
         initialExchanges={exchanges}
-        initialPenalties={[]}
+        initialPenalties={world.cards}
         initialProtests={[]}
         initialLineups={[]}
         initialHeadToHead={null}

@@ -11,6 +11,7 @@
 import { Injectable } from '@nestjs/common';
 import { normalizeRulesetVersion } from '../events/ruleset-row-projection';
 import { SupabaseService } from '../supabase/supabase.service';
+import { databaseFailed } from '../../common/database-failed';
 import {
   aggregateTargetValues,
   type TargetValueRow,
@@ -93,6 +94,8 @@ export interface TournamentStatsOverview {
   participantCount: number;
   matchCount: number;
   exchangeCount: number;
+  cleanCount: number;
+  afterblowCount: number;
   doublesCount: number;
   doublesPercent: number;
   clubCount: number;
@@ -104,9 +107,6 @@ export interface TournamentStatsOverview {
 }
 
 /** One (fighter, point-value) CLEAN-hit count row from tournament_target_value_stats. */
-export { aggregateTargetValues };
-export type { TargetValueRow, TargetValueStats };
-
 @Injectable()
 export class StatsService {
   constructor(
@@ -135,10 +135,7 @@ export class StatsService {
       p_tournament_id: tournamentId,
     });
 
-    if (error) {
-      // Function may not exist yet (pre-migration) — return empty
-      return [];
-    }
+    if (error) throw databaseFailed('the call of fighter_exchange_stats', error);
 
     return ((data as Array<Record<string, unknown>> | null) ?? []).map((r) => this.mapStats(r));
   }
@@ -146,13 +143,13 @@ export class StatsService {
   /**
    * Per-(fighter, point value) blow counts (migration 0189). A value with no
    * blows produces no row, so this is also how the caller learns which point
-   * values the tournament used. Returns [] on error, mirroring the above.
+   * values the tournament used.
    */
   async blowValueRows(tournamentId: string): Promise<BlowValueRow[]> {
     const { data, error } = await this.supabase.service.rpc('fighter_blow_value_stats', {
       p_tournament_id: tournamentId,
     });
-    if (error) return [];
+    if (error) throw databaseFailed('the call of fighter_blow_value_stats', error);
     return ((data as Array<Record<string, unknown>> | null) ?? []).map((r) => ({
       registrationId: r['registration_id'] as string,
       value: Number(r['point_value'] ?? 0),
@@ -196,11 +193,12 @@ export class StatsService {
    * so.
    */
   private async afterblowLabelRule(tournamentId: string): Promise<AfterblowLabelRule> {
-    const { data } = await this.supabase.service
+    const { data, error } = await this.supabase.service
       .from('tournaments')
       .select('ruleset_code, ruleset_version')
       .eq('id', tournamentId)
       .maybeSingle();
+    if (error) throw databaseFailed('the read of tournaments', error);
     const row = data as { ruleset_code?: string; ruleset_version?: string } | null;
     if (!row?.ruleset_code) return { valuation: null, fixedValue: null };
 
@@ -221,14 +219,12 @@ export class StatsService {
   /**
    * Per-(fighter, point-value) CLEAN-hit counts (migration 0135). Point-value
    * generic — supports 1/2/3+ so the "deep target" can be derived dynamically.
-   * Returns [] on error (function may not exist yet pre-migration), mirroring
-   * getFighterStats.
    */
   async getTargetValueRows(tournamentId: string): Promise<TargetValueRow[]> {
     const { data, error } = await this.supabase.service.rpc('tournament_target_value_stats', {
       p_tournament_id: tournamentId,
     });
-    if (error) return [];
+    if (error) throw databaseFailed('the call of tournament_target_value_stats', error);
     return ((data as Array<Record<string, unknown>> | null) ?? []).map((r) => ({
       registrationId: r['registration_id'] as string,
       personId: r['person_id'] as string,
@@ -249,20 +245,27 @@ export class StatsService {
   // ── Tournament overview ───────────────────────────────────────────────────────
 
   async getTournamentOverview(tournamentId: string): Promise<TournamentStatsOverview> {
-    const [statsRows, matchCount, exchangeCount] = await Promise.all([
-      // The per-fighter rows only. This overview reads doubles, club,
-      // both ratios and the blow totals -- all value-independent -- so it
-      // needs neither the point-value buckets nor the afterblow label, and
-      // skipping them saves two round trips per tournament.
+    // The figures of the Tournament are counted on the Tournament. The per-Fighter rows know
+    // neither a team's bout nor a Fighter without an exchange, so they feed the top five only.
+    const [
+      statsRows,
+      clubIds,
+      matchCount,
+      exchangeCount,
+      cleanCount,
+      afterblowCount,
+      doublesCount,
+    ] = await Promise.all([
       this.fighterRows(tournamentId),
+      this.participantClubs(tournamentId),
       this.countMatches(tournamentId),
       this.countExchanges(tournamentId),
+      this.countExchanges(tournamentId, 'clean'),
+      this.countExchanges(tournamentId, 'afterblow'),
+      this.countExchanges(tournamentId, 'double'),
     ]);
 
-    const doublesCount = statsRows.reduce((s, r) => s + r.doubles, 0) / 2; // each double counted twice
     const doublesPercent = exchangeCount > 0 ? Math.round((doublesCount / exchangeCount) * 100) : 0;
-
-    const clubs = new Set(statsRows.map((r) => r.clubName).filter(Boolean));
 
     const topFighters = statsRows
       .filter((r) => r.hitRatio !== null)
@@ -278,17 +281,31 @@ export class StatsService {
 
     return {
       tournamentId,
-      participantCount: statsRows.length,
+      participantCount: clubIds.length,
       matchCount,
       exchangeCount,
-      doublesCount: Math.round(doublesCount),
+      cleanCount,
+      afterblowCount,
+      doublesCount,
       doublesPercent,
-      clubCount: clubs.size,
+      clubCount: new Set(clubIds.filter(Boolean)).size,
       topFighters,
     };
   }
 
   // ── Private ───────────────────────────────────────────────────────────────────
+
+  /** One club id (or null) per entry of the Tournament: the entries its public card counts. */
+  private async participantClubs(tournamentId: string): Promise<Array<string | null>> {
+    const { data, error } = await this.supabase.service
+      .from('registrations')
+      .select('id, persons(club_id)')
+      .eq('tournament_id', tournamentId)
+      .in('status', ['registered', 'checked_in']);
+    if (error) throw databaseFailed('the read of registrations', error);
+    const rows = (data ?? []) as unknown as Array<{ persons: { club_id: string | null } | null }>;
+    return rows.map((row) => row.persons?.club_id ?? null);
+  }
 
   // matches/exchanges have NO tournament_id column — they reach a tournament only
   // via phase_id → phases.tournament_id (exchanges via match → phase). Filtering a
@@ -304,12 +321,18 @@ export class StatsService {
     return count ?? 0;
   }
 
-  private async countExchanges(tournamentId: string): Promise<number> {
-    const { count, error } = await this.supabase.service
+  private async countExchanges(
+    tournamentId: string,
+    type?: 'clean' | 'afterblow' | 'double',
+  ): Promise<number> {
+    let query = this.supabase.service
       .from('exchanges')
       .select('id, matches!inner(phases!inner(tournament_id))', { count: 'exact', head: true })
       .eq('matches.phases.tournament_id', tournamentId)
+      .neq('matches.status', 'voided')
       .eq('voided', false);
+    if (type) query = query.eq('type', type);
+    const { count, error } = await query;
     if (error) throw new Error(`countExchanges failed: ${error.message}`);
     return count ?? 0;
   }

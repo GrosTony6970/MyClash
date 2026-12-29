@@ -79,6 +79,9 @@ const TABLES = {
       'phases.tournament_id': id,
     })),
   },
+  registrations: {
+    rows: [...KNOWN].map((id) => ({ id: `r-${id}`, tournament_id: id, status: 'registered' })),
+  },
   exchanges: {
     rows: [...KNOWN].map((id) => ({
       id: `x-${id}`,
@@ -247,6 +250,8 @@ const UNKNOWN_ANSWER: Record<keyof typeof ROUTES, unknown> = {
       participantCount: 0,
       matchCount: 0,
       exchangeCount: 0,
+      cleanCount: 0,
+      afterblowCount: 0,
       doublesCount: 0,
       doublesPercent: 0,
       clubCount: 0,

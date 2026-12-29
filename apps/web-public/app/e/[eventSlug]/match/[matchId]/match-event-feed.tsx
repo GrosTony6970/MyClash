@@ -5,6 +5,7 @@ import { BoutFlowChart, MatchTimeline, buildUnifiedTimeline } from '@myclash/ui'
 import { DEFAULT_MATCH_FORMAT_CONFIG, DEFAULT_SCORING_CONFIG, runsRounds } from '@myclash/types';
 import { inTheirPlace } from '@myclash/types/corrected-hits';
 import { useI18n } from '@myclash/next-i18n/client';
+import { ReadFailed } from '@/components/me/ReadFailed';
 import {
   summaryPlanOf,
   type ExchangeRow,
@@ -26,6 +27,8 @@ const STILL = '[&>p:last-child]:min-h-8';
 export function MatchEventFeed({
   exchanges,
   penalties,
+  unread,
+  onRetry,
   protests,
   match,
   summary,
@@ -37,6 +40,9 @@ export function MatchEventFeed({
 }: {
   exchanges: ExchangeRow[];
   penalties: MatchPenaltyRow[];
+  /** The hits, or the cards, were never read: said with a Retry. Without the hits there is no history. */
+  unread: { hits: boolean; cards: boolean };
+  onRetry: () => void;
   protests: MatchProtest[];
   match: MatchRow;
   summary: MatchSummary;
@@ -117,62 +123,72 @@ export function MatchEventFeed({
 
   return (
     <div className="mt-4">
-      <RoundChoice
-        rounds={line.rounds}
-        chosen={line.chosen}
-        choose={line.choose}
-        won={shown?.wins ?? [match.redRoundWins, match.blueRoundWins]}
-        summary={summary}
-      />
-      <BoutFlowChart
-        series={line.line}
-        config={config}
-        redName={redName}
-        blueName={blueName}
-        redColour={summary.redColour}
-        blueColour={summary.blueColour}
-        surface="light"
-        scale="page"
-        highlightNumber={line.highlight}
-        onHighlightChange={line.setHighlight}
-        onPick={line.pick}
-        drawnUpTo={shown?.number}
-        quiet={quiet}
-        t={t}
-        className={contentKey === null ? 'mb-4' : `mb-4 ${STILL}`}
-      />
-      {(contentKey !== null || line.empty) && (
-        <LatePart
-          match={match}
-          summary={summary}
-          rounds={line.rounds}
-          empty={line.empty}
-          redName={redName}
-          blueName={blueName}
-          contentKey={contentKey}
-          onShow={onShow}
-          controls={controls}
-        />
+      {!unread.hits && (
+        <>
+          <RoundChoice
+            rounds={line.rounds}
+            chosen={line.chosen}
+            choose={line.choose}
+            won={shown?.wins ?? [match.redRoundWins, match.blueRoundWins]}
+            summary={summary}
+          />
+          <BoutFlowChart
+            series={line.line}
+            config={config}
+            redName={redName}
+            blueName={blueName}
+            redColour={summary.redColour}
+            blueColour={summary.blueColour}
+            surface="light"
+            scale="page"
+            highlightNumber={line.highlight}
+            onHighlightChange={line.setHighlight}
+            onPick={line.pick}
+            drawnUpTo={shown?.number}
+            quiet={quiet}
+            t={t}
+            className={contentKey === null ? 'mb-4' : `mb-4 ${STILL}`}
+          />
+          {/* Without its cards a bout has another line and another story: nothing is played or sent. */}
+          {!unread.cards && (contentKey !== null || line.empty) && (
+            <LatePart
+              match={match}
+              summary={summary}
+              rounds={line.rounds}
+              empty={line.empty}
+              redName={redName}
+              blueName={blueName}
+              contentKey={contentKey}
+              onShow={onShow}
+              controls={controls}
+            />
+          )}
+        </>
       )}
 
       {children}
 
       <h2 className="mb-2 text-sm font-semibold tracking-wide text-muted uppercase">{header}</h2>
 
-      <MatchTimeline
-        events={events}
-        identity={match.id}
-        armed={armed}
-        scale="page"
-        emptyLabel={t('scoring.liveMatch.noExchanges')}
-        ariaLabel={header}
-        highlightNumber={line.highlight}
-        onHighlightChange={line.setHighlight}
-        onPick={line.pick}
-        redColour={summary.redColour}
-        blueColour={summary.blueColour}
-        t={t}
-      />
+      {(unread.hits || unread.cards) && (
+        <ReadFailed title={t('publicApp.tournament.partFailed')} onRetry={onRetry} />
+      )}
+      {!unread.hits && (
+        <MatchTimeline
+          events={events}
+          identity={match.id}
+          armed={armed}
+          scale="page"
+          emptyLabel={t('scoring.liveMatch.noExchanges')}
+          ariaLabel={header}
+          highlightNumber={line.highlight}
+          onHighlightChange={line.setHighlight}
+          onPick={line.pick}
+          redColour={summary.redColour}
+          blueColour={summary.blueColour}
+          t={t}
+        />
+      )}
 
       {voidedExchanges > 0 && (
         <p className="mt-3 text-center text-xs text-muted">

@@ -19,7 +19,8 @@ import {
 import { useI18n } from '@myclash/next-i18n/client';
 import { getApiUrl } from '../../../src/lib/api-url';
 import type { PresentationStep } from '@myclash/types/presentation';
-import { withPressedStep, type ShownBout } from '../../../src/lib/bout-read';
+import type { ShownBout } from '../../../src/lib/bout-read';
+import { withPressedStep } from '../../../src/lib/pressed-step';
 import { readBoutOntoScreen } from '../../../src/lib/bout-screen-read';
 import { getSyncEngine } from '../../../src/offline/sync';
 import { idFromPath, safeReturnHref, staffRoutePrefix } from '../../../src/lib/nav';
@@ -141,8 +142,10 @@ export default function MatchScoringPage() {
   // event alone does not keep that word: a tablet that kept its access point
   // while the uplink dropped gets none. So a bout not loaded is asked for
   // again until it is. A bout opened from the tablet's copy is not loaded
-  // either: the server has not said it.
-  const awaitsServer = unreachable && (shown === null || fromTablet);
+  // either: the server has not said it. One on screen whose last read got no
+  // answer is asked for too: with an empty queue no send ends, and no other
+  // read would come.
+  const awaitsServer = unreachable;
   useEffect(() => {
     if (!awaitsServer) return;
     const timer = window.setInterval(readBoutAgain, BOUT_NOT_LOADED_RETRY_MS);

@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { apiRequest, failureMessage, type ApiResult } from '@myclash/api-client';
 import type { TournamentScoringConfig } from '@myclash/types';
 import { getPublicApiUrl } from '@/lib/api-url';
-import type { ApiBracket, ApiPoolWithMatches } from './build-print-data';
+import type { ApiBracket, ApiPoolWithMatches, ApiSwiss } from './build-print-data';
 
 export interface TournamentDetail {
   name: string;
@@ -18,6 +18,7 @@ export interface TournamentPack {
   detail: TournamentDetail;
   pools: ApiPoolWithMatches[];
   bracket: ApiBracket | null;
+  swiss: ApiSwiss;
 }
 
 type Translator = (key: string, values?: Record<string, string | number>) => string;
@@ -29,7 +30,7 @@ async function readPack(
   signal: AbortSignal,
 ): Promise<ApiResult<TournamentPack>> {
   const options = { signal };
-  const [detail, pools, bracket] = await Promise.all([
+  const [detail, pools, bracket, swiss] = await Promise.all([
     apiRequest<TournamentDetail>(apiUrl, `/api/v1/tournaments/${tournamentId}`, options),
     apiRequest<ApiPoolWithMatches[]>(
       apiUrl,
@@ -38,6 +39,8 @@ async function readPack(
     ),
     // A Tournament with no bracket phase answers null (pools only).
     apiRequest<ApiBracket | null>(apiUrl, `/api/v1/tournaments/${tournamentId}/bracket`, options),
+    // A Tournament with no Swiss phase answers no round.
+    apiRequest<ApiSwiss>(apiUrl, `/api/v1/tournaments/${tournamentId}/swiss-admin`, options),
   ]);
   // A refused read is no "nothing to print": a Tournament with no Pool phase answers an
   // empty list, one with no bracket phase answers null. Read as empty, a refusal left that
@@ -45,9 +48,15 @@ async function readPack(
   if (!detail.ok) return detail;
   if (!pools.ok) return pools;
   if (!bracket.ok) return bracket;
+  if (!swiss.ok) return swiss;
   return {
     ok: true,
-    data: { detail: detail.data, pools: pools.data ?? [], bracket: bracket.data },
+    data: {
+      detail: detail.data,
+      pools: pools.data ?? [],
+      bracket: bracket.data,
+      swiss: swiss.data,
+    },
   };
 }
 

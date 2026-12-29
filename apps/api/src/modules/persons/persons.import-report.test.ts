@@ -93,6 +93,8 @@ describe('the import of a roster file', () => {
     const report = await service(ROSTER).importCsv(EVENT, FILE, 'u-claire');
     expect(report).toEqual({
       created: 1,
+      entered: [],
+      notEntered: [],
       duplicates: [
         {
           line: 2,
@@ -107,6 +109,38 @@ describe('the import of a roster file', () => {
       newClubsForReview: [],
       unmatchableIdentities: [],
     });
+  });
+
+  // UX U21: the list of the Sabre holds people the list of the Longsword brought in.
+  it('hands on everybody of the file who is on the roster now, with the cell of each', async () => {
+    const file = Buffer.from(
+      [
+        'given_name,family_name,email,Tournoi',
+        'Léa,Martin,lea@example.com,Sabre',
+        'Paul,Petit,paul@example.com,Sabre|Rapier',
+        'Paul,Petit,paul@example.com,Messer',
+        'Tom,Roux,tom@,Sabre',
+      ].join('\n'),
+    );
+    const enter = vi.fn(async () => ({
+      entered: [{ tournamentId: 't-sabre', tournament: 'Sabre', count: 2 }],
+      notEntered: [],
+    }));
+    const report = await service(ROSTER).importCsv(EVENT, file, 'u-claire', [], enter);
+    expect(enter).toHaveBeenCalledWith(
+      [
+        { line: 2, name: 'Léa Martin', personId: 'p-lea', tournaments: 'Sabre' },
+        { line: 3, name: 'Paul Petit', personId: 'p-paul', tournaments: 'Sabre|Rapier' },
+        // One line per Tournament: the second one is a repeat, and enters its Tournament too.
+        { line: 4, name: 'Paul Petit', personId: 'p-paul', tournaments: 'Messer' },
+      ],
+      true,
+    );
+    expect(report.entered).toEqual([{ tournamentId: 't-sabre', tournament: 'Sabre', count: 2 }]);
+    const preview = await service(ROSTER).previewImport(EVENT, file, async (cells) =>
+      cells.flatMap((cell) => (cell === 'Messer' ? [cell] : [])),
+    );
+    expect(preview).toMatchObject({ namesTournaments: true, unknownTournaments: ['Messer'] });
   });
 
   it("says a row was not saved, and keeps the database's words off the page", async () => {

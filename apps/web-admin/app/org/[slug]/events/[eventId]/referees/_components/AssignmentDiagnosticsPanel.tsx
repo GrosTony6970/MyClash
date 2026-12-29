@@ -1,6 +1,5 @@
 'use client';
 
-import { localeToBcp47, type AppLocale } from '@myclash/time';
 import { emptyPlaceText } from '@myclash/rulesets/scheduling/referee-reason-text';
 import type { CapacityWarning } from '@myclash/types';
 import { useI18n } from '@myclash/next-i18n/client';
@@ -10,9 +9,12 @@ import type { RefereeConflictEntry } from '@/lib/referee-reasons';
 import { refereeRoleName } from '@/lib/referee-role-name';
 import { boardHealthStatus, summariseBoard, summariseRosterHealth } from './board-diagnostics';
 import type { BoardLike, HealthStatus } from './board-diagnostics';
+import { formatHHMM } from './format-hhmm';
 import { RefereeRulesFooter, type RuleChange, type RuleSettings } from './RefereeRulesFooter';
 
 interface DiagnosticsBoard extends BoardLike {
+  /** The Event's zone: the board's times are on its clock. */
+  timeZone: string;
   candidates: Array<{
     personId: string;
     qualifications: Array<{ role: string; rating: number | null }>;
@@ -59,15 +61,6 @@ function pickTheme(status: HealthStatus) {
         badge: 'bg-border text-foreground-secondary',
       };
   }
-}
-
-function hhmm(iso: string | null, locale: AppLocale): string {
-  if (!iso) return '';
-  return new Date(iso).toLocaleTimeString(localeToBcp47(locale), {
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  });
 }
 
 export function AssignmentDiagnosticsPanel({
@@ -135,7 +128,7 @@ export function AssignmentDiagnosticsPanel({
               <li key={`${c.assignmentId}:${c.role}`} className={`text-sm ${theme.item}`}>
                 <span className="font-medium">{nameOrUnknown(c.personName, 'referee', t)}</span> —{' '}
                 {label(c.role)} · {c.unitName}
-                {c.start && ` (${hhmm(c.start, locale)})`}
+                {c.start && ` (${formatHHMM(c.start, locale, board.timeZone)})`}
                 <span className="block text-xs">
                   ↳ <RefereeReasons reasons={c.reasons} />
                 </span>
@@ -171,7 +164,8 @@ export function AssignmentDiagnosticsPanel({
           <ul className="space-y-1">
             {capacityWarnings.map((w, i) => (
               <li key={`${w.start}:${i}`} className={`text-sm ${theme.item}`}>
-                {hhmm(w.start, locale)}–{hhmm(w.end, locale)}:{' '}
+                {formatHHMM(w.start, locale, board.timeZone)}–
+                {formatHHMM(w.end, locale, board.timeZone)}:{' '}
                 {t('organizer.refereesPage.conflict.capacityLine')
                   .replace('{lices}', String(w.liceCount))
                   .replace('{needed}', String(w.needed))

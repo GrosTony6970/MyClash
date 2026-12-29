@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import {
-  assignRefereesWithPools,
+  assignReferees,
   type AssignmentResult,
   type RefereeAssignment,
   type RefereeCandidate,
@@ -77,7 +77,11 @@ import {
   readEveryRowInChunks,
   readEveryRowOfListOrFault,
 } from '../../common/read-every-row-in-chunks';
-import { loadInstructorIds, loadWorkshopSessions } from './workshop-sessions';
+import {
+  loadInstructorIds,
+  loadWorkshopSessions,
+  uncheckedInstructorsOf,
+} from './workshop-sessions';
 import { instructorBusy } from './instructor-busy';
 import {
   crewBouts,
@@ -374,6 +378,8 @@ export interface RefereeCrewConflicts {
   rules: RefereeSwitches;
   /** When the server computed these. The banner is the LAGGING half and says so. */
   asOf: string;
+  /** As the board's: for the screen that picks referees without it. */
+  uncheckedInstructors: string[];
 }
 
 export interface AssignmentBoard {
@@ -381,6 +387,8 @@ export interface AssignmentBoard {
   roles: string[];
   pools: AssignmentBoardPool[];
   unscheduledPools: AssignmentBoardPool[];
+  /** The Event's zone: every time of the board is read on it, never on the viewer's clock. */
+  timeZone: string;
   candidates: AssignmentBoardCandidate[];
   missingSlots: Array<{ poolId: string; poolName: string; role: string; reasons: string[] }>;
   locked: boolean;
@@ -391,6 +399,8 @@ export interface AssignmentBoard {
   capacityWarnings: CapacityWarning[];
   /** Slots no qualified+available referee can fill (all blocked). */
   deadEndSlots: Array<{ poolId: string; poolName: string; role: string }>;
+  /** Workshop instructors with no MyClash profile: rule 8 cannot see them, and the screens say so. */
+  uncheckedInstructors: string[];
   /**
    * Preview only: the plan on the screen. `key` names it, so that Apply writes this one or nothing;
    * `changes` is false when it leaves every place as it is.
@@ -499,6 +509,8 @@ export interface PoolRoleWrite {
   only?: ReadonlySet<string>;
   /** The duties read on the unit: one that came since refuses the write (`p_seen_row_ids`, 0336). */
   seenRowIds?: readonly string[];
+  /** As `RefereeRoleWrite.throughLock`. */
+  throughLock?: boolean;
   /**
    * The write is about the place that accepts `role`, not the role alone: whoever holds it in another role
    * it accepts leaves too. As `checkPoolCrew` asked it.
@@ -709,6 +721,7 @@ export class AssignmentBoardService {
       conflicts: this.judgeExisting(context),
       rules: switchesOf(context.ruleSettings),
       asOf: new Date().toISOString(),
+      uncheckedInstructors: uncheckedInstructorsOf(context.sessions),
     };
   }
 
@@ -1260,14 +1273,21 @@ export class AssignmentBoardService {
       otherRoles: write.otherRoles ?? [],
       seenRowIds: write.seenRowIds ?? null,
       stored,
+      throughLock: write.throughLock === true,
     });
     return { skippedMatchIds: bouts.own, startedMatchIds: bouts.started };
   }
 
   async applyManual(eventId: string, dto: ManualAssignmentDto) {
+    await this.writeManual(eventId, dto);
+    return this.getBoard(eventId);
+  }
+
+  /** The write of "Assign", with its refusals. `throughLock`: `RefereeLockService.assignThroughLock`'s. */
+  async writeManual(eventId: string, dto: ManualAssignmentDto, throughLock = false): Promise<void> {
     const context = await this.loadContext(eventId);
     // `locked` is `referee-lock.ts`'s rule over the rows the board already read.
-    if (context.locked) throw refereeBoardLocked();
+    if (context.locked && !throughLock) throw refereeBoardLocked();
     const pool = context.pools.find((p) => p.id === dto.poolId);
     if (!pool) throw new NotFoundException(`Pool ${dto.poolId} not found for event ${eventId}`);
 
@@ -1296,12 +1316,11 @@ export class AssignmentBoardService {
       role,
       personId: dto.personId,
       confirm: dto.confirm === true,
+      throughLock,
       ...(dto.onlyEmptyBouts
         ? emptyBoutsAsked(context, pool, dto)
         : placeAsked(context, pool, dto)),
     });
-
-    return this.getBoard(eventId);
   }
 
   /** The verdict on `personId` taking `target`, over the whole Event (ADR-016). */
@@ -2238,7 +2257,7 @@ export class AssignmentBoardService {
       ...(pool.kind === 'finals' ? { isFinals: true } : {}),
     }));
 
-    return assignRefereesWithPools(
+    return assignReferees(
       poolSlots,
       engineCandidates(context.candidates),
       {
@@ -2522,6 +2541,7 @@ export class AssignmentBoardService {
       roles: Array.from(allRolesSet),
       pools: pools.filter((pool) => pool.scheduledStart !== null),
       unscheduledPools: pools.filter((pool) => pool.scheduledStart === null),
+      timeZone: context.eventTimezone,
       candidates: context.candidates,
       missingSlots: (preview?.missing ?? []).map((missing) => ({
         poolId: missing.poolId,
@@ -2533,6 +2553,7 @@ export class AssignmentBoardService {
       conflicts,
       capacityWarnings,
       deadEndSlots,
+      uncheckedInstructors: uncheckedInstructorsOf(context.sessions),
       ...(preview
         ? { plan: { key: preview.changes.key, changes: writesSomething(preview.changes) } }
         : {}),

@@ -17,6 +17,7 @@ import {
   useRulesetOptions,
   type RulesetPair,
 } from '../../_shared/ruleset-move';
+import { RulesetsUnread } from '../../_shared/RulesetsUnread';
 import { RulesFormState } from '../../_shared/RulesFormState';
 import { useEffectiveRules, type RulesForm, type RulesRow } from '../../_shared/useEffectiveRules';
 import { useDirtyReport } from '../../_shared/useSavedSnapshot';
@@ -149,7 +150,7 @@ function StepFields({
   onMoving: (moving: boolean) => void;
 }) {
   const { slug, eventId } = useParams<{ slug: string; eventId: string }>();
-  const { rulesets, penaltyRulesets } = useRulesetChoices(slug, eventId);
+  const choices = useRulesetChoices(slug, eventId);
   const [elsewhere, setElsewhere] = useState(false);
   const move = useRulesetMove({
     tournamentId,
@@ -161,9 +162,10 @@ function StepFields({
   const { form, setForm } = rules;
   return (
     <fieldset disabled={busy} className="min-w-0 space-y-4">
+      <RulesetsUnread choices={choices} />
       <RulesetAtOnce
         row={row}
-        rulesets={rulesets}
+        rulesets={choices.rulesets}
         onPick={(to) => void move.change(to)}
         disabled={readOnly}
       />
@@ -171,7 +173,7 @@ function StepFields({
       {form && (
         <PenaltyPickField
           value={form.penaltyRulesetId ?? ''}
-          options={penaltyRulesets}
+          options={choices.penaltyRulesets}
           onChange={(id) => setForm({ ...form, penaltyRulesetId: id || null })}
         />
       )}

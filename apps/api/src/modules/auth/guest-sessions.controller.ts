@@ -26,6 +26,7 @@ import { Public } from '../../common/auth/public.decorator';
 import { OrganizationsService } from '../organizations/organizations.service';
 import { LegalAcceptanceService } from '../privacy/legal-acceptance.service';
 import { GuestJwtService } from './guest-jwt.service';
+import { reportDatabaseFault } from '../../common/database-failed';
 
 const createGuestSessionSchema = z
   .object({
@@ -175,10 +176,13 @@ export class GuestSessionsController {
     if (token) {
       try {
         const payload = this.guestJwt.verify(token);
-        await this.supabase.service
+        const { error } = await this.supabase.service
           .from('guest_sessions')
           .update({ revoked_at: new Date().toISOString() })
           .eq('id', payload.sub);
+        // This device forgets its cookie all the same; the session stays open until it expires.
+        if (error)
+          reportDatabaseFault('the write of guest_sessions', error, 'guest-sessions/revoke');
       } catch {
         // Token invalid — still clear the cookie
       }

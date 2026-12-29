@@ -7,7 +7,9 @@ import { type ReactNode } from 'react';
 // and line breaks. No raw HTML is ever injected (no dangerouslySetInnerHTML),
 // and links are restricted to http(s) URLs — so this needs no markdown dependency.
 
-const INLINE = /(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\(https?:\/\/[^)\s]+\)|\*[^*\n]+\*|_[^_\n]+_)/g;
+// An underscore inside a word is a name (`my_file_name`), never italics.
+const INLINE =
+  /(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\(https?:\/\/[^)\s]+\)|\*[^*\n]+\*|(?<!\w)_[^_\n]+_(?!\w))/g;
 
 function parseInline(text: string): ReactNode[] {
   const nodes: ReactNode[] = [];

@@ -5,9 +5,10 @@
 import { describe, expect, it } from 'vitest';
 import { at, boutRow } from './alert-at-piste.fixtures';
 import { boutsBefore, inPisteOrder, lateBy, nextUp, type PisteBout } from './piste-queue';
+import type { QueueBout } from './read-piste-queue';
 
 const HERS = boutRow('m9', '11:00');
-type Before = [status: string, time: string, startedAt?: string | null];
+type Before = [status: string, time: string, startedAt?: string | null, endedAt?: string];
 /** The bouts before hers, in order; `startedAt` null: over with no Start (a forfeit, a result by hand). */
 const queueOf = (...before: Before[]) =>
   inPisteOrder([
@@ -168,14 +169,15 @@ describe('the next bout of a piste (rulings 1701, 1705, 1708)', () => {
   /** The bouts of a piste, in order: `m1`, `m2`, … What is asked, and what comes out. */
   const next = (time: string, ...bouts: Before[]) => {
     const queue = inPisteOrder(
-      bouts.map(([status, start, startedAt], index) =>
+      bouts.map(([status, start, startedAt, endedAt], index) =>
         boutRow(`m${index + 1}`, start, {
           status,
+          ...(endedAt ? { ended_at: at(endedAt) } : {}),
           ...(startedAt === null ? { started_at: null } : {}),
         }),
-      ) as unknown as PisteBout[],
+      ) as unknown as QueueBout[],
     );
-    const found = nextUp(queue, new Date(at(time)));
+    const found = nextUp(queue, new Date(at(time)), 'Europe/Paris');
     return found && [found.bout.id, found.held ? 'held' : 'told'];
   };
 
@@ -317,6 +319,70 @@ describe('the next bout of a piste (rulings 1701, 1705, 1708)', () => {
         ['scheduled', '10:40'],
       ],
       ['m4', 'told'],
+    ],
+    // Past midnight (24:20 is 00:20), on the piste of the evening.
+    [
+      'the final has just ended, 40 minutes late',
+      '24:20',
+      [
+        ['scheduled', '23:40'],
+        ['completed', '24:15'],
+      ],
+      ['m1', 'told'],
+    ],
+    [
+      'nobody has fought for an hour, and the one that waits is due about now',
+      '24:20',
+      [
+        ['completed', '23:20'],
+        ['scheduled', '23:50'],
+      ],
+      ['m2', 'told'],
+    ],
+    [
+      'nobody has fought for an hour, and the one that waits was due before that',
+      '24:20',
+      [
+        ['completed', '23:20'],
+        ['scheduled', '23:40'],
+      ],
+      null,
+    ],
+    [
+      'nobody is called when a result is typed in the night',
+      '24:20',
+      [
+        ['scheduled', '23:40'],
+        ['completed', '24:15', null],
+      ],
+      null,
+    ],
+    [
+      'a bout of 50 minutes has just ended',
+      '24:20',
+      [
+        ['scheduled', '23:20'],
+        ['completed', '23:25', undefined, '24:15'],
+      ],
+      ['m1', 'told'],
+    ],
+    [
+      'one started an hour and a half ago was forgotten: its end is no sign of life',
+      '24:20',
+      [
+        ['completed', '22:50', undefined, '24:15'],
+        ['scheduled', '23:20'],
+      ],
+      null,
+    ],
+    [
+      'the same bouts, twenty minutes before midnight',
+      '23:59',
+      [
+        ['completed', '23:00'],
+        ['scheduled', '23:20'],
+      ],
+      ['m2', 'told'],
     ],
   ])('%s', (_, time, bouts, answer) => {
     expect(next(time, ...bouts)).toEqual(answer);

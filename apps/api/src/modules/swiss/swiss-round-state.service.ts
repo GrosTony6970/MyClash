@@ -68,11 +68,12 @@ export class SwissRoundStateService {
 
   /** True when the round is still `pending`, i.e. open to pairing edits. */
   async isEditable(roundId: string): Promise<boolean> {
-    const { data } = await this.supabase.service
+    const { data, error } = await this.supabase.service
       .from('swiss_rounds')
       .select('status')
       .eq('id', roundId)
       .maybeSingle();
+    if (error) throw databaseFailed('the read of swiss_rounds', error);
     return (data as { status?: string } | null)?.status === 'pending';
   }
 }

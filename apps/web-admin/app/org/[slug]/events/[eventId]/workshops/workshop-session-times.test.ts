@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  durationFromStartEnd,
   endFromStartDuration,
   parseHhmm,
   sessionWrite,
@@ -75,22 +74,6 @@ describe('parseHhmm', () => {
     expect(parseHhmm('9h30')).toBeNull();
     expect(parseHhmm('24:00')).toBeNull();
     expect(parseHhmm('10:60')).toBeNull();
-  });
-});
-
-describe('durationFromStartEnd', () => {
-  it('computes minutes between start and end', () => {
-    expect(durationFromStartEnd('09:00', '10:30')).toBe(90);
-  });
-
-  it('returns null when end is not after start', () => {
-    expect(durationFromStartEnd('10:00', '10:00')).toBeNull();
-    expect(durationFromStartEnd('11:00', '10:00')).toBeNull();
-  });
-
-  it('returns null on missing/invalid input', () => {
-    expect(durationFromStartEnd('09:00', '')).toBeNull();
-    expect(durationFromStartEnd(null, '10:00')).toBeNull();
   });
 });
 

@@ -9,11 +9,8 @@
  * ── Order ────────────────────────────────────────────────────────────────────
  *
  *   1st / 2nd
- *     GOLD mode   the last PLAYED grand final. The reset slot exists whenever
- *                 the option is on but is only played when the losers-bracket
- *                 entrant wins the first grand final, so an unplayed reset must
- *                 fall back to the grand final rather than reading as an
- *                 undecided bracket.
+ *     GOLD mode   the reset once it is over, else the grand final (`titleBout`).
+ *                 Nobody while a reset is owed.
  *     BRONZE mode the winners-bracket FINAL. There is no grand final at all —
  *                 the WB final decides gold and silver on its own.
  *
@@ -22,8 +19,8 @@
  *                 3rd, LB semi loser is 4th) — no special-casing needed.
  *     BRONZE mode the bronze match's winner and loser. With `bronzeMatch:
  *                 false` the repechage stopped a round early, so it is the two
- *                 surviving winners of the last losers round, separated by pool
- *                 score. Never a shared third place.
+ *                 surviving winners of the last losers round, separated by the
+ *                 Pool standings. They share third only when the organiser says so.
  *
  *   then  eliminated by LOSING IN THE LOSERS BRACKET, deepest LB round first.
  *
@@ -46,6 +43,7 @@ import {
   type RankingSlot,
   type Side,
 } from './final-ranking-core';
+import { titleBout } from './title-bout';
 
 /** The derived round numbers this ordering needs, with legacy-safe defaults. */
 interface DoubleElimLayout {
@@ -86,12 +84,7 @@ function placeTitle(slots: RankingSlot[], layout: DoubleElimLayout, r: Ranking):
   if (layout.isBronze) {
     deciding = at(layout.wbRounds);
   } else {
-    const gfRound = layout.lastLbRound + 1;
-    // Reset first, but only if it was actually PLAYED: reading the highest
-    // round unconditionally would find an unplayed reset and report the whole
-    // tournament as undecided.
-    const reset = at(gfRound + 1);
-    deciding = reset && winnerLoser(reset) ? reset : at(gfRound);
+    deciding = titleBout(slots, layout);
   }
 
   const wl = deciding ? winnerLoser(deciding) : null;
@@ -126,9 +119,7 @@ function placeBronzePodium(slots: RankingSlot[], layout: DoubleElimLayout, r: Ra
     const wl = winnerLoser(slot);
     if (wl) survivors.push(wl.winner);
   }
-  for (const side of survivors.sort(r.byPoolOrder)) {
-    r.push(side, r.entries.length === 2 ? 'third' : 'fourth');
-  }
+  r.pushGroup(survivors, (place) => (place === 3 ? 'third' : 'fourth'));
 }
 
 /** Losers-bracket exits, deepest round first. */
@@ -179,8 +170,6 @@ export function orderDoubleElim(
     slots.filter((s) => s.round === 0),
     r,
   );
-  for (const side of (playIn.get(0) ?? []).sort(r.byPoolOrder)) {
-    r.push(side, 'round', { eliminationRound: 0, bracketSection: 'PLAYIN' });
-  }
+  r.pushRound(playIn.get(0) ?? [], { eliminationRound: 0, bracketSection: 'PLAYIN' });
   return true;
 }

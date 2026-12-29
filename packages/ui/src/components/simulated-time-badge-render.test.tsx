@@ -14,9 +14,14 @@ vi.mock('../hooks/useNow', () => ({ useClock: () => clock }));
 const NOW_MS = Date.parse('2027-05-22T08:15:30.000Z');
 const t = (key: string, values?: Record<string, unknown>) => `${key}|${String(values?.['time'])}`;
 
-function render(): string {
+function render(placement?: 'chip' | 'line'): string {
   return renderToStaticMarkup(
-    <SimulatedTimeBadge apiUrl="http://api.test" t={t} bcp47Locale="en-GB" />,
+    <SimulatedTimeBadge
+      apiUrl="http://api.test"
+      t={t}
+      bcp47Locale="en-GB"
+      {...(placement ? { placement } : {})}
+    />,
   );
 }
 
@@ -50,6 +55,14 @@ describe('SimulatedTimeBadge', () => {
     expect(html).toContain('pointer-events-none');
     expect(html).toContain('bottom-[calc(4rem+env(safe-area-inset-bottom))]');
     expect(html).toContain('lg:bottom-3');
+  });
+
+  it('is a line in the flow of a public page, over nothing (ruling 1885)', () => {
+    Object.assign(clock, { nowMs: NOW_MS, simulated: true, frozen: true });
+    const html = render('line');
+    expect(html).toContain('common.simulatedTime.paused|');
+    expect(html).toContain('w-full');
+    expect(html).not.toMatch(/\b(fixed|absolute|sticky)\b/);
   });
 
   it('says the clock is paused, and stops its pulse', () => {

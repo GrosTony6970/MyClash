@@ -1,3 +1,5 @@
+import type { ApiFailure } from '@myclash/api-client';
+import { NoAnswerInTime } from '../desk-call';
 import type { RosterEntry } from '../useDesk';
 
 /**
@@ -8,7 +10,14 @@ import type { RosterEntry } from '../useDesk';
  * dialog would stop the line for exactly the person who is already the problem.
  */
 export type ScanOutcome =
-  | { kind: 'ok'; id: number; person: RosterEntry }
+  | {
+      kind: 'ok';
+      id: number;
+      person: RosterEntry;
+      /** What Undo did on this row. The overlay covers the desk, so the row says it. */
+      undo: 'none' | 'sending' | 'done' | 'failed';
+      undoFailure: ApiFailure | null;
+    }
   | { kind: 'error'; id: number; reason: ScanFailure };
 
 export type ScanFailure =
@@ -51,11 +60,15 @@ interface ScanRejection {
  * the entire content of the message shown: one means "type their name instead",
  * the other means "this is last month's pass".
  *
+ * No answer in time is not "offline", which says that the scan was not saved: it may have been. The
+ * pass is scanned again, and an arrival already marked stands.
+ *
  * A 5xx is deliberately NOT read for a message — the exception filter flattens
  * every >=500 body to "Internal server error", so anything found there would be
  * a lie.
  */
 export function classifyScanFailure(err: unknown): ScanFailure {
+  if (err instanceof NoAnswerInTime) return 'failed';
   const failure = err as ScanRejection | null;
   const status = failure?.status;
 

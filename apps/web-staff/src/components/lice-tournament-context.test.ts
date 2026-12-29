@@ -34,7 +34,6 @@ describe('groupLiceMatchesByTournament', () => {
       match({ id: 'c', tournamentId: 't1' }),
     ]);
     expect(result.map((t) => t.tournamentId)).toEqual(['t1', 't2']);
-    expect(result[0]?.matchIds).toEqual(['a', 'c']);
     expect(result[1]?.tournamentName).toBe('Longsword');
   });
 
@@ -67,7 +66,7 @@ describe('groupLiceMatchesByTournament', () => {
       match({ id: 'b', tournamentId: 't1' }),
     ]);
     expect(result).toHaveLength(1);
-    expect(result[0]?.matchIds).toEqual(['b']);
+    expect(result[0]?.tournamentId).toBe('t1');
   });
 
   it('returns an empty list for no matches', () => {

@@ -2,6 +2,7 @@
 
 import { useCallback, useMemo, useState } from 'react';
 import { useI18n } from '@myclash/next-i18n/client';
+import { dayToExtend, type DayToExtend } from './day-hours-refusal';
 import { asItIs, type InGesture } from './one-gesture';
 import { mutateSchedule, refusalText, ScheduleMutationError } from './schedule-mutations';
 import { pisteBusyRefusal, type BoardNames } from './piste-busy-refusal';
@@ -59,6 +60,10 @@ export function unschedulePlacements(matchIds: readonly string[]): Placement[] {
   return matchIds.map((matchId) => ({ matchId, liceId: null, scheduledAt: null }));
 }
 
+/** The day to make longer, when a write was refused for its hours; null for any other refusal. */
+export const refusedDayOf = (err: unknown): DayToExtend | null =>
+  err instanceof ScheduleMutationError ? dayToExtend(err.failure) : null;
+
 export interface ScheduleWrites {
   /** The one bout a save is writing, or null. Dims that card. A save of several
    *  bouts dims none: no single card is the one being written. */
@@ -67,6 +72,8 @@ export interface ScheduleWrites {
    *  showing something the database never accepted until the refetch lands. */
   saveError: string | null;
   setSaveError: (message: string | null) => void;
+  /** The day to make longer, when the last write was refused for its hours (ruling 1877). */
+  refusedDay: DayToExtend | null;
   /** True while any write is in flight. Stable identity, safe in a dep array. */
   isBusy: () => boolean;
   /** Count a write that does not go through `commit` as in flight. For the two
@@ -102,7 +109,15 @@ export function useScheduleWrites(args: {
   const { apiUrl, eventId, refetch, names, onWrite } = args;
   const { t } = useI18n();
   const [saving, setSaving] = useState<string | null>(null);
-  const [saveError, setSaveError] = useState<string | null>(null);
+  const [saveError, setRefusal] = useState<string | null>(null);
+
+  const [refusedDay, setRefusedDay] = useState<DayToExtend | null>(null);
+
+  /** Another line, or none: the day of the last refusal goes with it. */
+  const setSaveError = useCallback((message: string | null) => {
+    setRefusal(message);
+    setRefusedDay(null);
+  }, []);
 
   const tracker = useMemo(() => createWriteTracker(), []);
   const isBusy = useCallback(() => tracker.isBusy(), [tracker]);
@@ -167,17 +182,19 @@ export function useScheduleWrites(args: {
       } catch (err) {
         ended(false);
         setSaveError(describeSaveError(err));
+        setRefusedDay(refusedDayOf(err));
         await refetch();
         return false;
       }
     },
-    [tracker, describeSaveError, refetch, onWrite],
+    [tracker, describeSaveError, setSaveError, refetch, onWrite],
   );
 
   return {
     saving,
     saveError,
     setSaveError,
+    refusedDay,
     isBusy,
     track: tracker.track,
     savePlacements,

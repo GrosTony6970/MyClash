@@ -380,7 +380,7 @@ describe('the wiring of the screens', () => {
     expect(source).toMatch(
       /await dropForeignAddress\(apiUrl\);\s+const registration = await workerReady\(\);/,
     );
-    expect(source).toContain('`${apiUrl}/api/v1/notifications/me/subscribe`');
+    expect(source).toContain("apiUrl, '/api/v1/notifications/me/subscribe'");
   });
 
   it('"Turn off" goes through the one owner, and says so when the browser kept its address', () => {

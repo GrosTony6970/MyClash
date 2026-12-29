@@ -1,45 +1,55 @@
-// @vitest-environment jsdom
-/**
- * "Our terms have been updated" asks a person to read and accept. On a hall's screen nobody does, and it
- * pushed the numbers of a final off the bottom (the organisers' popup, and the wall).
- */
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { I18nProvider } from '@/i18n/I18nProvider';
 import { LegalUpdateBanner } from './LegalUpdateBanner';
 
-const at = vi.hoisted(() => ({ path: '/' }));
-vi.mock('next/navigation', () => ({ usePathname: () => at.path }));
-vi.mock('@myclash/api-client', () => ({
-  fetchMe: async () => ({ ok: true, data: { pendingLegal: ['privacy'] } }),
-}));
-vi.mock('@myclash/next-i18n/client', () => ({
-  useI18n: () => ({ t: (key: string) => key, locale: 'en' }),
-}));
+/** The banner itself is tested in web-public; here, only where this app draws it. */
+let path = '/admin';
+vi.mock('next/navigation', () => ({ usePathname: () => path }));
+vi.mock('@/lib/api-url', () => ({ getPublicApiUrl: () => 'http://api.test' }));
 
-let root: Root;
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
 let host: HTMLDivElement;
+let root: Root;
+
 beforeEach(() => {
-  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-  host = document.body.appendChild(document.createElement('div'));
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(
+      async () =>
+        new Response(JSON.stringify({ type: 'claimed', pendingLegal: ['terms'] }), {
+          headers: { 'content-type': 'application/json' },
+        }),
+    ),
+  );
+  host = document.createElement('div');
+  document.body.append(host);
   root = createRoot(host);
 });
+
 afterEach(() => {
   act(() => root.unmount());
   host.remove();
+  vi.unstubAllGlobals();
 });
 
-async function open(path: string) {
-  at.path = path;
-  await act(async () => root.render(<LegalUpdateBanner />));
-}
-
-it.each(['/display/m-1', '/display/wall/e-1'])('is not on the big screen %s', async (path) => {
-  await open(path);
-  expect(host.innerHTML).toBe('');
-});
-
-it.each(['/', '/admin', '/org/lyon', '/display'])('is on %s', async (path) => {
-  await open(path);
-  expect(host.textContent).toContain('legal.banner.title');
+describe('where the banner of a changed policy is drawn', () => {
+  it.each([
+    ['/admin', true],
+    ['/org/lyon/events/e1/live', true],
+    ['/display/m1', false],
+    ['/display/wall/e1', false],
+  ])('%s: %s', async (at, isDrawn) => {
+    path = at;
+    await act(async () =>
+      root.render(
+        <I18nProvider locale="en">
+          <LegalUpdateBanner />
+        </I18nProvider>,
+      ),
+    );
+    expect(host.querySelector('[role="status"]') !== null).toBe(isDrawn);
+  });
 });

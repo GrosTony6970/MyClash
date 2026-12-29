@@ -15,9 +15,12 @@ export const LICE = 'lice-1';
 
 export const at = (hhmm: string) => `2026-05-21T${hhmm}:00.000Z`;
 
-/** The Event's sheet, defaults unless a case says otherwise. */
+/** The Event's sheet, open all day, defaults for the rest unless a case says otherwise. */
 export function sheet(over: Record<string, unknown> = {}) {
-  return { rows: [{ event_id: EVENT, config_json: { ...PROGRAMME_CONFIG_DEFAULTS, ...over } }] };
+  const allDay = { dayStartTime: '00:00', dayEndTime: '23:59' };
+  return {
+    rows: [{ event_id: EVENT, config_json: { ...PROGRAMME_CONFIG_DEFAULTS, ...allDay, ...over } }],
+  };
 }
 
 export function poolMatch(id: string, over: Record<string, unknown> = {}) {
@@ -35,6 +38,7 @@ export function poolMatch(id: string, over: Record<string, unknown> = {}) {
 export function seed(over: Record<string, TableSeed> = {}): Record<string, TableSeed> {
   return {
     event_programme_configs: sheet(),
+    events: { rows: [{ id: EVENT, start_date: '2026-05-21', timezone: 'UTC' }] },
     phases: { rows: [{ id: 'phase-pool', type: 'pool', tournament_id: TOURNAMENT }] },
     lices: {
       rows: [

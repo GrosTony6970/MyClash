@@ -1,4 +1,3 @@
-import { BadRequestException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { EntityLabelService } from '../entity-label/entity-label.service';
 import { AdminAuditLogService } from './admin-audit-log.service';
@@ -20,7 +19,7 @@ type AwaitableChain = Promise<{ data: unknown; error: unknown; count?: number | 
   select: ReturnType<typeof vi.fn>;
   eq: ReturnType<typeof vi.fn>;
   gte: ReturnType<typeof vi.fn>;
-  lte: ReturnType<typeof vi.fn>;
+  lt: ReturnType<typeof vi.fn>;
   in: ReturnType<typeof vi.fn>;
   order: ReturnType<typeof vi.fn>;
   range: ReturnType<typeof vi.fn>;
@@ -33,7 +32,7 @@ function makeAwaitableChain(result: {
   count?: number | null;
 }): AwaitableChain {
   const chain = Promise.resolve(result) as AwaitableChain;
-  for (const method of ['select', 'eq', 'gte', 'lte', 'in', 'order', 'range', 'limit'] as const) {
+  for (const method of ['select', 'eq', 'gte', 'lt', 'in', 'order', 'range', 'limit'] as const) {
     (chain as unknown as Record<string, unknown>)[method] = vi.fn().mockReturnValue(chain);
   }
   return chain;
@@ -100,8 +99,9 @@ describe('AdminAuditLogService', () => {
     expect(auditChain.eq).toHaveBeenCalledWith('actor_user_id', ACTOR);
     expect(auditChain.eq).toHaveBeenCalledWith('action', 'fighter.merge');
     expect(auditChain.eq).toHaveBeenCalledWith('entity_type', 'fighter');
-    expect(auditChain.gte).toHaveBeenCalledWith('created_at', '2026-05-01');
-    expect(auditChain.lte).toHaveBeenCalledWith('created_at', '2026-05-03');
+    expect(auditChain.gte).toHaveBeenCalledWith('created_at', '2026-05-01T00:00:00.000Z');
+    // The whole of 3 May: everything before the 4th.
+    expect(auditChain.lt).toHaveBeenCalledWith('created_at', '2026-05-04T00:00:00.000Z');
     expect(auditChain.order).toHaveBeenCalledWith('created_at', { ascending: false });
     expect(auditChain.range).toHaveBeenCalledWith(100, 199);
     expect(fighterChain.in).toHaveBeenCalledWith('id', [FIGHTER]);
@@ -353,46 +353,5 @@ describe('AdminAuditLogService', () => {
     expect(result.items[0]?.payloadLabels).toEqual({
       '/sourceId': { label: 'Longsword Open', kind: 'tournament' },
     });
-  });
-
-  // ── Export ─────────────────────────────────────────────────────────────────
-
-  it('exports filtered rows as escaped CSV capped at 5000 rows', async () => {
-    const chain = makeAwaitableChain({
-      data: [
-        {
-          created_at: '2026-05-03T10:00:00.000Z',
-          actor_user_id: 'actor,1',
-          action: 'feature_flag.upsert',
-          entity_type: 'feature_flag',
-          entity_id: 'flag"one',
-          payload_json: { text: 'line\nbreak' },
-        },
-      ],
-      error: null,
-    });
-    fromMock.mockReturnValue(chain);
-
-    const csv = await service.exportCsv({
-      action: 'feature_flag.upsert',
-      entityType: 'feature_flag',
-    });
-
-    expect(chain.eq).toHaveBeenCalledWith('action', 'feature_flag.upsert');
-    expect(chain.eq).toHaveBeenCalledWith('entity_type', 'feature_flag');
-    expect(chain.limit).toHaveBeenCalledWith(5000);
-    // Unchanged on purpose: the export stays id-only, so a downloaded file
-    // carries no more identity than it did before.
-    expect(csv).toBe(
-      [
-        'created_at,actor_user_id,action,entity_type,entity_id,payload_json',
-        '2026-05-03T10:00:00.000Z,"actor,1",feature_flag.upsert,feature_flag,"flag""one","{""text"":""line\\nbreak""}"',
-      ].join('\n'),
-    );
-  });
-
-  it('rejects invalid date filters', async () => {
-    await expect(service.list({ from: 'not-a-date' })).rejects.toThrow(BadRequestException);
-    expect(fromMock).not.toHaveBeenCalled();
   });
 });

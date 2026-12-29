@@ -76,6 +76,24 @@ export interface ApiBracket {
   slots: ApiBracketSlot[];
 }
 
+/** `GET tournaments/:id/swiss-admin`, as far as the pack reads it. No Swiss phase: no round. */
+export interface ApiSwiss {
+  /** Finalised after `atRound`: the bouts of the rounds after it are set aside, never fought (ruling 80). */
+  config?: { finalized?: { atRound: number } | null } | null;
+  entrants: Array<{ registrationId: string; personName: string; clubLabel: string | null }>;
+  rounds: Array<{
+    roundNumber: number;
+    matches: Array<{
+      roundCode: string;
+      scheduledAt: string | null;
+      liceId: string | null;
+      referees: string[];
+      redRegistrationId: string | null;
+      blueRegistrationId: string | null;
+    }>;
+  }>;
+}
+
 /** What names a bracket's rounds: its size, and its split when it is double elimination. */
 export type BracketShape = Pick<ApiBracket, 'bracketSize' | 'wbRounds' | 'lbRounds'>;
 
@@ -190,13 +208,42 @@ function sortBySlot(a: ApiBracketSlot, b: ApiBracketSlot): number {
   return a.round - b.round || a.position - b.position;
 }
 
-/** Pools first, then bracket rounds — the order the bouts are fought. */
+/** The bouts of the Swiss rounds, in their order. They have no sheet of their own: a piste's holds them. */
+export function swissToPrint(
+  swiss: ApiSwiss,
+  lices: ReadonlyMap<string, string>,
+  words: Pick<PrintLabels, 'unknownReferee' | 'toBeDecided'>,
+): PrintMatch[] {
+  const entrants = new Map(swiss.entrants.map((entrant) => [entrant.registrationId, entrant]));
+  const last = swiss.config?.finalized?.atRound ?? Infinity;
+  const fought = swiss.rounds.filter((round) => round.roundNumber <= last);
+  return fought.flatMap((round) =>
+    round.matches.map((match) => {
+      const red = entrants.get(match.redRegistrationId ?? '');
+      const blue = entrants.get(match.blueRegistrationId ?? '');
+      return {
+        roundCode: match.roundCode,
+        redName: red?.personName || words.toBeDecided,
+        blueName: blue?.personName || words.toBeDecided,
+        redClub: red?.clubLabel ?? null,
+        blueClub: blue?.clubLabel ?? null,
+        liceName: liceNameOf(match.liceId, lices),
+        scheduledAt: match.scheduledAt,
+        referees: match.referees.map((name) => name.trim() || words.unknownReferee),
+      };
+    }),
+  );
+}
+
+/** Pools first, then the Swiss rounds, then the bracket's: the order the bouts are fought. */
 export function allMatchesOf(
   pools: readonly PrintPool[],
   bracketRounds: readonly PrintBracketRound[],
+  swiss: readonly PrintMatch[] = [],
 ): PrintMatch[] {
   return [
     ...pools.flatMap((pool) => pool.matches),
+    ...swiss,
     ...bracketRounds.flatMap((round) => round.matches),
   ];
 }

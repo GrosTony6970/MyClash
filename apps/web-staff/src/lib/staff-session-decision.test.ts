@@ -134,13 +134,13 @@ describe('the pad’s two landing pages', () => {
   // Operator, 2026-10-13: with no network both pages open the last piste.
   it('the first page opens the last piste with no network', () => {
     expect(source('app/page.tsx')).toMatch(
-      /if \(decision\.kind === 'no_network'\) \{\s+router\.replace\(pisteWithNoNetwork\(rememberedPiste\(\)\)\);\s+return;\s+\}/,
+      /if \(decision\.kind === 'no_network'\) \{\s+router\.replace\(padPath\(pisteWithNoNetwork\(rememberedPiste\(\)\)\)\);\s+return;\s+\}/,
     );
   });
 
   it('the pistes page does the same, and does not flash its list', () => {
     expect(source('app/lices/page.tsx')).toMatch(
-      /if \(decision\.kind === 'no_network'\) \{\s+leaving = true;\s+router\.replace\(pisteWithNoNetwork\(rememberedPiste\(\)\)\);\s+return;\s+\}/,
+      /if \(decision\.kind === 'no_network'\) \{\s+leaving = true;\s+router\.replace\(padPath\(pisteWithNoNetwork\(rememberedPiste\(\)\)\)\);\s+return;\s+\}/,
     );
   });
 

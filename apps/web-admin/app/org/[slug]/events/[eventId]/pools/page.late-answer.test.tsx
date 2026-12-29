@@ -227,13 +227,14 @@ describe('two reads of one view that cross', () => {
     },
   });
 
-  /** The first read of the page and the one after a Generate, both still out. */
+  /** The first read of the page failed, and Retry was pressed twice: both reads still out. */
   async function twoReads() {
     serveTwo({}, (path) => path === POOLS);
     await openPage();
-    await press(button('Generate empty pools'));
-    await waiting.find(({ path }) => path.includes('generate-pools'))!.answer(FAULT);
-    const both = waiting.filter(({ path }) => path === POOLS);
+    await waiting.find(({ path }) => path === POOLS)!.answer(FAULT);
+    await press(button('Retry'));
+    await press(button('Retry'));
+    const both = waiting.filter(({ path }) => path === POOLS).slice(1);
     expect(both).toHaveLength(2);
     return both;
   }

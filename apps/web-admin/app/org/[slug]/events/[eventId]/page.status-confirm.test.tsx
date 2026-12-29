@@ -111,6 +111,13 @@ const pick = async (status: string) => {
   await page.settle();
 };
 
+it('a running Event opens with the hall: the way to Live comes first (UX U14)', async () => {
+  await open();
+  const live = [...document.body.querySelectorAll('a')].find((a) => a.textContent === 'Open Live');
+  expect(live?.getAttribute('href')).toBe('/org/club/events/ev1/live');
+  expect(headings()[0]).toBe('The hall now');
+});
+
 describe('the status menu of a Tournament on the Event dashboard', () => {
   it('sends "published" at once', async () => {
     await open();
@@ -145,21 +152,46 @@ describe('the status menu of a Tournament on the Event dashboard', () => {
   });
 });
 
-describe("the Event's zone on the Event dashboard", () => {
-  it('shows the zone the Event is on, and saves the one picked', async () => {
-    const onTokyo = {
-      ...READS,
-      [`/api/v1/events/${EVENT_ID}`]: { ...EVENT, timezone: 'Asia/Tokyo' },
-    };
-    page = await openEventPage(<EventDetailPage />, onTokyo, {
-      [`PATCH /api/v1/events/${EVENT_ID}`]: {},
-    });
-    const zone = document.getElementById('eventTimezone') as HTMLSelectElement;
-    expect(zone.value).toBe('Asia/Tokyo');
-    await act(async () => type(zone, 'America/New_York'));
+describe('closing the Event from its dashboard (UX U10)', () => {
+  const CLOSE = `PATCH /api/v1/events/${EVENT_ID}`;
+  const closeButton = () =>
+    [...document.body.querySelectorAll('button')].find((b) => b.textContent === 'Close the event');
+  const openWith = async (status: string) => {
+    const stats = READS[`/api/v1/events/${EVENT_ID}/dashboard-stats`] as { event: object };
+    // Its Tournament is as far as the Event: a completed one with an open Tournament is another case.
+    const tournaments = [{ ...TOURNAMENT, status }];
+    page = await openEventPage(
+      <EventDetailPage />,
+      {
+        ...READS,
+        [`/api/v1/events/${EVENT_ID}/tournaments`]: tournaments,
+        [`/api/v1/events/${EVENT_ID}/dashboard-stats`]: {
+          ...stats,
+          event: { ...stats.event, status },
+        },
+      },
+      { [CLOSE]: {} },
+    );
+  };
+
+  it('asks first, and closes on yes alone', async () => {
+    await openWith('running');
+    await act(async () => closeButton()!.click());
     await page.settle();
-    expect(page.writes()).toEqual([`PATCH /api/v1/events/${EVENT_ID}`]);
-    expect(saved()).toEqual({ timezone: 'America/New_York' });
+    expect(dialog()?.textContent).toContain('Close "Open 2026"?');
+    expect(dialog()?.textContent).toContain('corrections stop here');
+    await press('Cancel');
+    expect(page.writes()).toEqual([]);
+    await act(async () => closeButton()!.click());
+    await page.settle();
+    await press('Close the event');
+    expect(page.writes()).toEqual([CLOSE]);
+    expect(saved()).toEqual({ status: 'completed' });
+  });
+
+  it.each(['draft', 'published', 'completed'])('is not offered on a %s Event', async (status) => {
+    await openWith(status);
+    expect(closeButton()).toBeUndefined();
   });
 });
 

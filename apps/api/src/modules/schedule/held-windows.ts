@@ -130,7 +130,7 @@ export function placeUnits(
 /**
  * The bouts laid for a bar, in two: those of the bar, and those that go on on a later day. They do
  * from the first bout of the part started on a later day, or from the start of the run when it is on
- * one. A run that is only too long is all the bar's, past midnight too.
+ * one. A run that is only too long is all the bar's.
  */
 export function splitByDay(
   laid: readonly HeldWindow[],

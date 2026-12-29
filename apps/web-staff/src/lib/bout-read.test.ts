@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { offlineResponse } from '../offline/failure-kind';
 import type { MatchInfo } from '../components/MatchView';
 import { nextShown, readBout, withHeldMembers, withHeldRules, type ShownBout } from './bout-read';
@@ -55,6 +55,7 @@ function answering(row: () => Response | Promise<Response>, summary = () => json
   }) as typeof fetch;
   return { asked, fetchFn };
 }
+vi.stubGlobal('fetch', async () => json({ type: 'anonymous' })); // `/me`: no login to renew
 
 describe('readBout', () => {
   it('asks the row and the summary of that bout, with the session', async () => {
@@ -188,7 +189,6 @@ describe('readBout', () => {
     );
 
     const read = await readBout('https://api.test', 'bout-1', fetchFn);
-
     expect(read.kind === 'bout' && read.match.eventOver).toBe(true);
   });
 

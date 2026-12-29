@@ -32,7 +32,9 @@ describe('buildFighterCareer', () => {
           endReason: null,
           redScore: 5,
           blueScore: 2,
+          startedAt: null,
           scheduledAt: '2026-03-01T10:00:00Z',
+          createdAt: '2026-01-01T00:00:00Z',
           matchNumberLabel: 'P1-M1',
           opponentName: 'Blue Fighter',
         },
@@ -46,7 +48,9 @@ describe('buildFighterCareer', () => {
           endReason: null,
           redScore: 4,
           blueScore: 3,
+          startedAt: null,
           scheduledAt: '2026-03-01T11:00:00Z',
+          createdAt: '2026-01-01T00:00:00Z',
           matchNumberLabel: 'P1-M2',
           opponentName: 'Red Fighter',
         },
@@ -108,7 +112,9 @@ describe('buildFighterCareer', () => {
           endReason: null,
           redScore: 5,
           blueScore: 2,
+          startedAt: null,
           scheduledAt: '2026-03-01T10:00:00Z',
+          createdAt: '2026-01-01T00:00:00Z',
           matchNumberLabel: 'P1-M1',
           opponentName: 'Blue Fighter',
         },
@@ -122,7 +128,9 @@ describe('buildFighterCareer', () => {
           endReason: 'max_doubles',
           redScore: 0,
           blueScore: 0,
+          startedAt: null,
           scheduledAt: '2026-03-01T11:00:00Z',
+          createdAt: '2026-01-01T00:00:00Z',
           matchNumberLabel: 'P1-M2',
           opponentName: 'Red Fighter',
         },
@@ -176,7 +184,9 @@ describe('buildFighterCareer', () => {
           endReason: null,
           redScore: 5,
           blueScore: 2,
+          startedAt: null,
           scheduledAt: '2026-03-01T10:00:00Z',
+          createdAt: '2026-01-01T00:00:00Z',
           matchNumberLabel: 'P1-M1',
           opponentName: 'Blue Fighter',
         },
@@ -191,7 +201,9 @@ describe('buildFighterCareer', () => {
           endReason: 'time_limit',
           redScore: 3,
           blueScore: 1,
+          startedAt: null,
           scheduledAt: '2026-03-01T11:00:00Z',
+          createdAt: '2026-01-01T00:00:00Z',
           matchNumberLabel: 'P1-M2',
           opponentName: 'Red Fighter',
         },
@@ -247,7 +259,9 @@ describe('buildFighterCareer', () => {
           endReason: 'time_limit',
           redScore: 3,
           blueScore: 1,
+          startedAt: null,
           scheduledAt: '2026-03-01T10:00:00Z',
+          createdAt: '2026-01-01T00:00:00Z',
           matchNumberLabel: 'P1-M1',
           opponentName: 'Blue Fighter',
         },
@@ -297,7 +311,9 @@ describe('buildFighterCareer', () => {
           endReason: null,
           redScore: 5,
           blueScore: 1,
+          startedAt: null,
           scheduledAt: '2027-04-10T10:00:00Z',
+          createdAt: '2026-01-01T00:00:00Z',
           matchNumberLabel: 'P1-M1',
           opponentName: 'Blue Fighter',
         },
@@ -312,7 +328,9 @@ describe('buildFighterCareer', () => {
           endReason: null,
           redScore: 2,
           blueScore: 2,
+          startedAt: null,
           scheduledAt: '2027-04-10T11:00:00Z',
+          createdAt: '2026-01-01T00:00:00Z',
           matchNumberLabel: 'P1-M2',
           opponentName: 'Other Fighter',
         },
@@ -381,7 +399,9 @@ describe('buildFighterCareer', () => {
           endReason: null,
           redScore: 5,
           blueScore: 1,
+          startedAt: null,
           scheduledAt: '2027-04-10T10:00:00Z',
+          createdAt: '2026-01-01T00:00:00Z',
           matchNumberLabel: 'P1-M1',
           opponentName: 'Blue Fighter',
         },
@@ -589,7 +609,9 @@ describe('buildFighterCareer', () => {
           endReason: null,
           redScore: 2,
           blueScore: 5,
+          startedAt: null,
           scheduledAt: '2026-01-01T09:00:00Z',
+          createdAt: '2026-01-01T00:00:00Z',
           matchNumberLabel: null,
           opponentName: null,
         },
@@ -604,7 +626,9 @@ describe('buildFighterCareer', () => {
           endReason: null,
           redScore: 5,
           blueScore: 3,
+          startedAt: null,
           scheduledAt: '2026-01-01T10:00:00Z',
+          createdAt: '2026-01-01T00:00:00Z',
           matchNumberLabel: null,
           opponentName: null,
         },
@@ -618,7 +642,9 @@ describe('buildFighterCareer', () => {
           endReason: null,
           redScore: 5,
           blueScore: 1,
+          startedAt: null,
           scheduledAt: '2026-01-01T11:00:00Z',
+          createdAt: '2026-01-01T00:00:00Z',
           matchNumberLabel: null,
           opponentName: null,
         },
@@ -635,6 +661,83 @@ describe('buildFighterCareer', () => {
       opponentScore: 1,
     });
     expect(career.currentStreak).toEqual({ kind: 'win', count: 2 });
+  });
+
+  describe('the newest bout first', () => {
+    const registration = (id: string, eventStartDate: string | null) => ({
+      ...{ id, tournamentId: `t-${id}`, tournamentName: 'Open', tournamentSlug: 'open' },
+      ...{ tournamentStatus: 'completed', weapon: 'Longsword', eventId: `e-${id}` },
+      ...{ eventName: id, eventSlug: id, eventStatus: 'completed' },
+      ...{ eventStartDate, eventEndDate: eventStartDate },
+    });
+    const bout = (
+      id: string,
+      registrationId: string,
+      won: boolean,
+      times: { startedAt?: string; scheduledAt?: string; createdAt?: string; label?: string } = {},
+    ) => ({
+      ...{ id, tournamentId: `t-${registrationId}`, status: 'completed' },
+      ...{ redRegistrationId: registrationId, blueRegistrationId: 'opp' },
+      ...{ winnerRegistrationId: won ? registrationId : 'opp', endReason: null },
+      ...{ redScore: 0, blueScore: 0, opponentName: null },
+      startedAt: times.startedAt ?? null,
+      scheduledAt: times.scheduledAt ?? null,
+      createdAt: times.createdAt ?? '2026-01-01T00:00:00Z',
+      matchNumberLabel: times.label ?? null,
+    });
+    const careerOf = (
+      registrations: ReturnType<typeof registration>[],
+      matches: ReturnType<typeof bout>[],
+    ) =>
+      buildFighterCareer({
+        ...{ fighterId: 'f', registrations, matches, exchanges: [], leagueRankings: [] },
+      });
+    const ids = (career: ReturnType<typeof careerOf>) => career.recentForm.map((f) => f.matchId);
+
+    it('a win of June with no planned time comes before a loss of March', () => {
+      const career = careerOf(
+        [registration('march', '2026-03-01'), registration('june', '2026-06-01')],
+        [
+          bout('lost', 'march', false, { scheduledAt: '2026-03-01T10:00:00Z' }),
+          bout('won', 'june', true),
+        ],
+      );
+      expect(ids(career)).toEqual(['won', 'lost']);
+      expect(career.currentStreak).toEqual({ kind: 'win', count: 1 });
+      expect(career.recentForm[0]!.date).toBe('2026-06-01');
+    });
+
+    it('two bouts fought in the other order than planned: the clock says which was last', () => {
+      const career = careerOf(
+        [registration('march', '2026-03-01')],
+        [
+          bout('planned last', 'march', true, {
+            scheduledAt: '2026-03-01T12:00:00Z',
+            startedAt: '2026-03-01T09:30:00Z',
+          }),
+          // The same moment written with another offset still compares as a time.
+          bout('fought last', 'march', false, {
+            scheduledAt: '2026-03-01T09:00:00Z',
+            startedAt: '2026-03-01T13:00:00+01:00',
+          }),
+        ],
+      );
+      expect(ids(career)).toEqual(['fought last', 'planned last']);
+      expect(career.recentForm[0]!.date).toBe('2026-03-01T13:00:00+01:00');
+    });
+
+    it('bouts of one Event with no time at all: the last made, then the last number', () => {
+      const career = careerOf(
+        [registration('march', '2026-03-01')],
+        [
+          bout('pool 1', 'march', false, { label: 'L1-P1-M01' }),
+          bout('final', 'march', true, { createdAt: '2026-03-01T15:00:00Z', label: 'F' }),
+          bout('pool 2', 'march', true, { label: 'L1-P1-M02' }),
+        ],
+      );
+      expect(ids(career)).toEqual(['final', 'pool 2', 'pool 1']);
+      expect(career.currentStreak).toEqual({ kind: 'win', count: 2 });
+    });
   });
 
   it('buckets combat stats per event × weapon as raw (unfinalized) counts', () => {
@@ -681,7 +784,9 @@ describe('buildFighterCareer', () => {
           endReason: null,
           redScore: 5,
           blueScore: 1,
+          startedAt: null,
           scheduledAt: '2026-03-01T10:00:00Z',
+          createdAt: '2026-01-01T00:00:00Z',
           matchNumberLabel: null,
           opponentName: null,
         },
@@ -695,7 +800,9 @@ describe('buildFighterCareer', () => {
           endReason: null,
           redScore: 2,
           blueScore: 5,
+          startedAt: null,
           scheduledAt: '2026-01-05T10:00:00Z',
+          createdAt: '2026-01-01T00:00:00Z',
           matchNumberLabel: null,
           opponentName: null,
         },

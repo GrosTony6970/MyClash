@@ -24,12 +24,18 @@ import { getPublicApiUrl } from '@/lib/api-url';
 import { openPrintWindow } from '@/lib/print-window';
 import { ALL_TOURNAMENTS } from '@/lib/tournament-choice';
 import { useTournamentChoice } from '@/hooks/useTournamentChoice';
+import { pisteNames, type PisteRow } from './piste-sheet';
 import { useI18n } from '@myclash/next-i18n/client';
 import type { PoolTitle, RoundNamer } from './build-print-data';
 import { packInput } from './pack-input';
 import { poolWithRound } from '@/lib/pool-round-label';
 import { printRoundName } from './print-round-name';
-import { printJoinedPacksHtml, printPackHtml, type PrintSectionKey } from './print-pack';
+import {
+  printJoinedPacksHtml,
+  printPackHtml,
+  printPackSheets,
+  type PrintSectionKey,
+} from './print-pack';
 import { printedAt } from './print-shell';
 import type { PrintLabels } from './print-types';
 import { usePrintPackData } from './usePrintPackData';
@@ -97,7 +103,9 @@ function sheetLabels(t: (key: string) => string): PrintLabels {
     winner: t('organizer.printPack.sheet.winner'),
     signature: t('organizer.printPack.sheet.signature'),
     round: t('organizer.printPack.sheet.round'),
+    tournament: t('organizer.printPack.sheet.tournament'),
     time: t('organizer.printPack.sheet.time'),
+    noTime: t('organizer.printPack.sheet.noTime'),
     generatedAt: t('organizer.printPack.sheet.generatedAt'),
     red: t('organizer.printPack.sheet.red'),
     blue: t('organizer.printPack.sheet.blue'),
@@ -147,11 +155,7 @@ export default function PrintPackPage() {
         options,
       ),
       apiRequest<Tournament[]>(apiUrl, `/api/v1/events/${eventId}/tournaments`, options),
-      apiRequest<Array<{ id: string; name: string }>>(
-        apiUrl,
-        `/api/v1/events/${eventId}/lices`,
-        options,
-      ),
+      apiRequest<PisteRow[]>(apiUrl, `/api/v1/events/${eventId}/lices`, options),
     ])
       .then(([event, tournamentRows, liceRows]) => {
         // All three used to be read with a bare `.json()`, so a refusal came
@@ -167,7 +171,7 @@ export default function PrintPackPage() {
         setEventName(event.data.name ?? '');
         setEventTz(event.data.timezone || DEFAULT_EVENT_TIMEZONE);
         setTournaments(tournamentRows.data ?? []);
-        setLices(new Map(liceRows.data.map((l) => [l.id, l.name])));
+        setLices(pisteNames(liceRows.data));
       })
       .finally(() => setEventLoaded(true));
     return () => controller.abort();
@@ -195,6 +199,7 @@ export default function PrintPackPage() {
           packInput(pack, {
             eventName,
             timeZone: eventTz,
+            bcp47: localeToBcp47(locale),
             generatedAt: '',
             lices,
             roundName,
@@ -205,13 +210,28 @@ export default function PrintPackPage() {
           }),
         )
         .filter((input) => input.allMatches.length > 0),
-    [packs.packs, eventName, eventTz, lices, roundName, labels, sections, printRound, poolTitle],
+    [
+      locale,
+      packs.packs,
+      eventName,
+      eventTz,
+      lices,
+      roundName,
+      labels,
+      sections,
+      printRound,
+      poolTitle,
+    ],
   );
 
   // Derived, never stored: the event list has to have landed, and the packs on
   // screen have to belong to the choice currently made.
   const loading = !eventLoaded || packs.loading;
-  const canPrint = sections.length > 0 && printable.length > 0;
+  // The bouts of a Swiss Tournament have no Pool sheet and no bracket sheet: those alone print nothing.
+  const canPrint = useMemo(
+    () => printable.some((input) => printPackSheets(input).length > 0),
+    [printable],
+  );
 
   function toggleSection(key: PrintSectionKey) {
     setSections((current) =>
@@ -328,6 +348,9 @@ export default function PrintPackPage() {
       )}
       {sections.length === 0 && (
         <p className="mt-4 text-sm text-muted">{t('organizer.printPack.nothingSelected')}</p>
+      )}
+      {!loading && sections.length > 0 && printable.length > 0 && !canPrint && (
+        <p className="mt-4 text-sm text-muted">{t('organizer.printPack.emptySheets')}</p>
       )}
 
       <button

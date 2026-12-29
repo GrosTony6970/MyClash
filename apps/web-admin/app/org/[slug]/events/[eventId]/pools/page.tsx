@@ -27,7 +27,10 @@ import { useI18n } from '@myclash/next-i18n/client';
 import { MatchesTab } from './_tabs/MatchesTab';
 import { StandingsTab } from './_tabs/StandingsTab';
 import { RefereesTab } from './_tabs/RefereesTab';
-import { parseHashTab } from './parse-hash-tab';
+import { EmptyPools } from './EmptyPools';
+import { MoveTo } from './MoveTo';
+import { TABS, usePoolsTab } from './usePoolsTab';
+import { WhatGoes } from '@/components/WhatGoes';
 import { RegenerateConfirms } from './RegenerateConfirms';
 import { codeOf, namedRefusal, refusalSentence } from './_rounds/round-actions';
 import { namesOf } from './_rounds/round-names';
@@ -46,6 +49,7 @@ import { TeamSpreadChoice } from './TeamSpreadChoice';
 import { recordConflictCheck, type ConflictChecks } from './conflict-checks';
 import { RefereeVerdictBanner } from '@/components/RefereeVerdictBanner';
 import { UncheckedFightersNotice } from '@/components/UncheckedFightersNotice';
+import { UncheckedInstructorsOfEvent } from './UncheckedInstructorsOfEvent';
 import type { RefereeConflictEntry } from '@/lib/referee-reasons';
 import { useEventStatus } from '../_hooks/useEventStatus';
 import { apiRequest, failureMessage, type ApiFailure, type ApiResult } from '@myclash/api-client';
@@ -54,6 +58,7 @@ import { kindRefusal } from '@/lib/named-refusal';
 import { NOT_IN_FORMAT_KEYS, phaseNotInFormat } from '@/lib/phase-not-in-format';
 import { pageFormat, phaseChoices } from '@/lib/tournaments-using';
 import { PhaseNotInFormat } from '@/components/PhaseNotInFormat';
+import { ReadFailed } from '@/components/ReadFailed';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { withTournament } from '@/lib/tournament-choice';
 import { useTournamentChoice } from '@/hooks/useTournamentChoice';
@@ -107,31 +112,6 @@ function asConflictResult(data: unknown): ConflictResult | null {
   return Array.isArray(conflicts) ? { conflicts: conflicts as RefereeConflictEntry[] } : null;
 }
 
-// ── Tab shell ─────────────────────────────────────────────────────────────────
-
-type TabKey = 'configure' | 'matches' | 'standings' | 'referees';
-
-const TABS: Array<{ key: TabKey; labelKey: string }> = [
-  { key: 'configure', labelKey: 'organizer.pools.tabs.configure' },
-  { key: 'matches', labelKey: 'organizer.pools.tabs.matches' },
-  { key: 'standings', labelKey: 'organizer.pools.tabs.standings' },
-  { key: 'referees', labelKey: 'organizer.pools.tabs.referees' },
-];
-
-function readHashTab(): TabKey {
-  if (typeof window === 'undefined') return 'configure';
-  // Inner tabs (e.g. StandingsTab) layer their own state into the
-  // hash as `<tab>-<inner-state>` — read just the leading segment so
-  // `#standings-by-pool` stays on the Standings tab instead of
-  // falling through to the default and yanking the operator back.
-  return (
-    parseHashTab(
-      window.location.hash,
-      TABS.map((t) => t.key),
-    ) ?? 'configure'
-  );
-}
-
 // ── Component ─────────────────────────────────────────────────────────────────
 
 export default function PoolsPage() {
@@ -151,6 +131,9 @@ export default function PoolsPage() {
       format_json?: unknown;
     }>
   >([]);
+  const [listRead, setListRead] = useState(false);
+  const [listError, setListError] = useState<string | null>(null);
+  const [listAttempt, setListAttempt] = useState(0);
   // Ruling 67: the picker offers the Tournaments whose format has Pools; one a link names
   // without it opens too, and the page says so instead of offering its buttons.
   const linked = useSearchParams().get('tournamentId');
@@ -182,7 +165,10 @@ export default function PoolsPage() {
   });
   const laterRound = round > 1;
   const laterRoundUndrawn = laterRound && rounds.state?.state !== 'drawn';
+  const { activeTab, openView, selectTab } = usePoolsTab(view.key);
+  // Null until read: "no Pools yet", and Generate, need an answer that says so.
   const [pools, setPools] = useState<Pool[] | null>(null);
+  const [poolsError, setPoolsError] = useState<string | null>(null);
   const [poolPhaseId, setPoolPhaseId] = useState<string | null>(null);
   // Every round's phases and Pools, as the Pools read gave them: the names a tie or a notice says.
   const [poolsRead, setPoolsRead] = useState<PoolsResponse | null>(null);
@@ -243,24 +229,6 @@ export default function PoolsPage() {
   const [lifecycleBusy, setLifecycleBusy] = useState(false);
   const toast = useToast();
 
-  // ── Tab state ───────────────────────────────────────────────────────────────
-  const [activeTab, setActiveTab] = useState<TabKey>('configure');
-
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- syncs the active tab from the URL hash on mount and on hashchange
-    setActiveTab(readHashTab());
-    function onHash() {
-      setActiveTab(readHashTab());
-    }
-    window.addEventListener('hashchange', onHash);
-    return () => window.removeEventListener('hashchange', onHash);
-  }, []);
-
-  function selectTab(key: TabKey) {
-    // eslint-disable-next-line react-hooks/immutability -- intentional navigation side-effect: hashchange listener drives the tab state
-    window.location.hash = `#${key}`;
-  }
-
   // Drag state. fromPoolId === UNASSIGNED_DROP_ID means the entrant is dragged
   // from the unassigned bucket (no source pool delete needed).
   const [dragging, setDragging] = useState<{
@@ -270,6 +238,8 @@ export default function PoolsPage() {
 
   // Unassigned bucket + member editing state
   const [unassigned, setUnassigned] = useState<UnassignedSeat[]>([]);
+  // The last read of the bucket failed: what it holds may be old, and "0" is not known.
+  const [unassignedError, setUnassignedError] = useState<string | null>(null);
   const [editBusy, setEditBusy] = useState(false);
   const [lockBanner, setLockBanner] = useState<string | null>(null);
   const [renamingPoolId, setRenamingPoolId] = useState<string | null>(null);
@@ -280,17 +250,18 @@ export default function PoolsPage() {
 
   useEffect(() => {
     const controller = new AbortController();
-    // Silent: the picker stays empty and every action below reports its own
-    // refusal against the tournament it was asked for.
     void apiRequest<Array<{ id: string; name: string; format_json?: unknown }>>(
       apiUrl,
       `/api/v1/events/${eventId}/tournaments`,
       { signal: controller.signal },
     ).then((r) => {
-      if (r.ok) setTournaments(r.data);
+      setListError(r.ok ? null : failureMessage(r, t, t('organizer.tournaments.loadError')));
+      if (!r.ok) return;
+      setTournaments(r.data);
+      setListRead(true);
     });
     return () => controller.abort();
-  }, [eventId, apiUrl]);
+  }, [eventId, apiUrl, t, listAttempt]);
 
   // ── Load existing pools ─────────────────────────────────────────────────────
 
@@ -315,6 +286,14 @@ export default function PoolsPage() {
     ]);
     if (!keeps(poolsRes.ok)) return;
 
+    setPoolsError(
+      poolsRes.ok ? null : failureMessage(poolsRes, t, t('organizer.pools.page.loadFailed')),
+    );
+    setUnassignedError(
+      unassignedRes.ok
+        ? null
+        : failureMessage(unassignedRes, t, t('organizer.pools.page.unassignedLoadFailed')),
+    );
     if (poolsRes.ok) {
       const data = poolsRes.data;
       // The round shown (S2 part 2); every round's Pools are kept for the names they hold.
@@ -325,6 +304,8 @@ export default function PoolsPage() {
       }
       setPools(nextPools);
       setExistingPhase(nextPools.length > 0);
+      // A Pool of two has a bout.
+      openView(nextPools.some((pool) => pool.members.length > 1));
     }
 
     if (unassignedRes.ok) {
@@ -355,6 +336,9 @@ export default function PoolsPage() {
     // in for this one's until (or, on a failed read, after) the load lands.
     // eslint-disable-next-line react-hooks/set-state-in-effect -- resets the per-Tournament view on a switch, before the fetch below
     setPools(null);
+    setPoolsError(null);
+    setUnassigned([]);
+    setUnassignedError(null);
     setOutFollowFailed(false);
     // What was said or asked about the last view goes with it: a yes would go to this one.
     setError(null);
@@ -721,37 +705,6 @@ export default function PoolsPage() {
 
   return (
     <main className="mx-auto w-full max-w-[110rem] px-6 py-8 lg:px-8">
-      <nav
-        aria-label={t('organizer.pools.page.sectionsAria')}
-        className="mb-6 flex gap-1 border-b border-border"
-      >
-        {TABS.map((tab) => {
-          const disabled =
-            (tab.key === 'matches' && !poolPhaseId) ||
-            (tab.key === 'standings' && !poolPhaseId) ||
-            (tab.key === 'referees' && !selectedTournament);
-          return (
-            <button
-              key={tab.key}
-              type="button"
-              onClick={() => !disabled && selectTab(tab.key)}
-              disabled={disabled}
-              title={disabled ? t('organizer.pools.tabs.disabledHint') : undefined}
-              className={[
-                'border-b-2 px-4 py-2 text-sm font-medium transition-colors',
-                activeTab === tab.key
-                  ? 'border-accent text-accent'
-                  : disabled
-                    ? 'border-transparent text-muted cursor-not-allowed'
-                    : 'border-transparent text-foreground-secondary hover:text-foreground',
-              ].join(' ')}
-            >
-              {t(tab.labelKey)}
-            </button>
-          );
-        })}
-      </nav>
-
       {/* Header */}
       <div className="flex items-center justify-between mb-6">
         <div>
@@ -795,6 +748,37 @@ export default function PoolsPage() {
           {t('organizer.pools.page.toBracket')}
         </Link>
       </div>
+
+      <nav
+        aria-label={t('organizer.pools.page.sectionsAria')}
+        className="mb-6 flex gap-1 border-b border-border"
+      >
+        {TABS.map((tab) => {
+          const disabled =
+            (tab.key === 'matches' && !poolPhaseId) ||
+            (tab.key === 'standings' && !poolPhaseId) ||
+            (tab.key === 'referees' && !selectedTournament);
+          return (
+            <button
+              key={tab.key}
+              type="button"
+              onClick={() => !disabled && selectTab(tab.key)}
+              disabled={disabled}
+              title={disabled ? t('organizer.pools.tabs.disabledHint') : undefined}
+              className={[
+                'border-b-2 px-4 py-2 text-sm font-medium transition-colors',
+                activeTab === tab.key
+                  ? 'border-accent text-accent'
+                  : disabled
+                    ? 'border-transparent text-muted cursor-not-allowed'
+                    : 'border-transparent text-foreground-secondary hover:text-foreground',
+              ].join(' ')}
+            >
+              {t(tab.labelKey)}
+            </button>
+          );
+        })}
+      </nav>
 
       {/* Tournament selector — visible on every subtab so the operator
           always knows which tournament their actions apply to. */}
@@ -867,6 +851,16 @@ export default function PoolsPage() {
         <TeamRulesNotice rules={selectedTournamentObj?.team_rules} list={teamList} />
       )}
 
+      {listError && !listRead && (
+        <ReadFailed message={listError} onRetry={() => setListAttempt((n) => n + 1)} />
+      )}
+      {/* On the tabs that show Pools; the Referees tab reads its own board. */}
+      {activeTab !== 'referees' && !outside && !pools && poolsError && (
+        <div className="mb-4">
+          <ReadFailed message={poolsError} onRetry={() => void loadPools(selectedTournament)} />
+        </div>
+      )}
+
       {activeTab === 'configure' && !outside && (
         <div className="grid gap-6 lg:grid-cols-[1fr_280px]">
           {/* ── Left column: banners + pool grid ────────────────────────────── */}
@@ -931,6 +925,7 @@ export default function PoolsPage() {
               }}
               onOverwrite={() => void generate(true)}
               onDiscard={() => void generate(true, foughtAtStake ?? 0)}
+              numbers={<WhatGoes tournamentId={selectedTournament} phaseId={poolPhaseId} />}
             />
 
             {/* Pool cards with drag-drop — one pool per row, full width of
@@ -1026,7 +1021,7 @@ export default function PoolsPage() {
                           draggable={!isReadOnly && !editBusy}
                           onDragStart={() => setDragging({ seat: m, fromPoolId: pool.id })}
                           onDragEnd={() => setDragging(null)}
-                          className="group inline-flex items-center gap-1.5 max-w-full bg-surface border border-border rounded-lg px-2 py-1 text-sm cursor-grab active:cursor-grabbing hover:border-border transition-colors"
+                          className="inline-flex items-center gap-1.5 max-w-full bg-surface border border-border rounded-lg px-2 py-1 text-sm cursor-grab active:cursor-grabbing hover:border-border transition-colors"
                         >
                           <TournamentColorDot color={m.colour} />
                           <span className="font-medium text-foreground truncate max-w-[12rem]">
@@ -1048,12 +1043,19 @@ export default function PoolsPage() {
                           <span className="rounded-full bg-border px-2 py-0.5 text-[11px] font-semibold text-foreground-secondary">
                             #{m.seed}
                           </span>
+                          <MoveTo
+                            name={nameOrUnknown(m.name, 'fighter', t)}
+                            pools={pools.filter((other) => other.id !== pool.id)}
+                            disabled={editBusy || isReadOnly}
+                            onMove={(to) => void moveMemberToPool(m, to)}
+                          />
                           <button
                             type="button"
                             disabled={editBusy || isReadOnly}
                             onClick={() => void removeMemberFromPool(pool.id, m)}
                             title={t('organizer.pools.page.moveToUnassignedTitle')}
-                            className="opacity-0 group-hover:opacity-100 transition-opacity rounded p-0.5 text-muted hover:bg-danger/10 hover:text-danger disabled:opacity-30"
+                            aria-label={t('organizer.pools.page.moveToUnassignedTitle')}
+                            className="rounded p-0.5 text-muted hover:bg-danger/10 hover:text-danger disabled:opacity-30"
                           >
                             ×
                           </button>
@@ -1079,11 +1081,17 @@ export default function PoolsPage() {
               </div>
             )}
 
-            {!pools && !generating && (
-              <div className="text-center py-16 border-2 border-dashed border-border rounded-xl">
-                <p className="text-muted text-sm">{t('organizer.pools.page.emptyPools')}</p>
-              </div>
+            {selectedTournament && !pools && !poolsError && (
+              <p className="text-sm text-muted">{t('common.loading')}</p>
             )}
+            {(selectedTournament ? pools?.length === 0 && !laterRoundUndrawn : listRead) &&
+              !generating && (
+                <EmptyPools
+                  hasTournament={selectedTournament !== ''}
+                  nobody={unassigned.length === 0 && !unassignedError}
+                  team={seatKind === 'team'}
+                />
+              )}
           </div>
 
           {/* ── Right sidebar: config form + constraints + lifecycle ─────────── */}
@@ -1178,7 +1186,7 @@ export default function PoolsPage() {
                   </div>
 
                   {/* Preview line */}
-                  {selectedTournament && !existingPhase && (
+                  {selectedTournament && pools && !existingPhase && !unassignedError && (
                     <p className="mt-3 text-xs text-muted">
                       {(() => {
                         const fighters = unassigned.length;
@@ -1246,7 +1254,7 @@ export default function PoolsPage() {
                 <div className="space-y-2 border-t border-border pt-4">
                   <button
                     onClick={() => void generate(false)}
-                    disabled={generating || !selectedTournament || isReadOnly}
+                    disabled={generating || !selectedTournament || !pools || isReadOnly}
                     title={isReadOnly ? t('organizer.deletionRequest.archivedReadOnly') : undefined}
                     className="w-full bg-accent hover:bg-accent-hover disabled:opacity-50 text-accent-foreground font-semibold py-2 px-5 rounded-lg text-sm transition-colors"
                   >
@@ -1254,14 +1262,14 @@ export default function PoolsPage() {
                       ? t('organizer.pools.page.generating')
                       : existingPhase
                         ? t('organizer.pools.page.regenerate')
-                        : unassigned.length === 0
+                        : pools && unassigned.length === 0 && !unassignedError
                           ? t('organizer.pools.page.generateEmpty')
                           : t('organizer.pools.page.generateButton')}
                   </button>
                   <button
                     type="button"
                     onClick={() => void addEmptyPool()}
-                    disabled={lifecycleBusy || !selectedTournament || isReadOnly}
+                    disabled={lifecycleBusy || !selectedTournament || !pools || isReadOnly}
                     className="w-full rounded-lg border border-border bg-surface px-4 py-2 text-sm font-semibold text-foreground-secondary hover:bg-background disabled:opacity-50 transition-colors"
                   >
                     {t('organizer.pools.page.addEmptyPool')}
@@ -1269,19 +1277,30 @@ export default function PoolsPage() {
                   <button
                     type="button"
                     onClick={() => setPendingDeleteAll(true)}
-                    disabled={lifecycleBusy || !existingPhase || !selectedTournament || isReadOnly}
+                    disabled={
+                      lifecycleBusy || !existingPhase || !selectedTournament || !pools || isReadOnly
+                    }
                     className="w-full rounded-lg border border-danger/30 bg-danger/10 px-4 py-2 text-sm font-semibold text-danger hover:bg-danger/20 disabled:opacity-50 transition-colors"
                   >
                     {t('organizer.pools.page.deleteAllButton')}
                   </button>
-                  {existingPhase && (
-                    <Link
-                      href={`/org/${slug}/events/${eventId}/referees#assignments`}
-                      className="block w-full rounded-lg border border-border bg-surface px-4 py-2 text-center text-sm font-semibold text-foreground-secondary hover:bg-background transition-colors"
-                    >
-                      {t('organizer.pools.page.assignReferees')}
-                    </Link>
-                  )}
+                  {/* The times come before the crew (UX U23): with no time, nobody can be checked for
+                      two places at once. */}
+                  {existingPhase &&
+                    (
+                      [
+                        ['schedule', 'organizer.pools.page.schedulePools'],
+                        ['referees#assignments', 'organizer.pools.page.assignReferees'],
+                      ] as const
+                    ).map(([to, label]) => (
+                      <Link
+                        key={to}
+                        href={`/org/${slug}/events/${eventId}/${to}`}
+                        className="block w-full rounded-lg border border-border bg-surface px-4 py-2 text-center text-sm font-semibold text-foreground-secondary hover:bg-background transition-colors"
+                      >
+                        {t(label)}
+                      </Link>
+                    ))}
                 </div>
               </>
             )}
@@ -1306,9 +1325,17 @@ export default function PoolsPage() {
                   <h3 className="text-xs font-semibold uppercase tracking-wider text-muted">
                     {t('organizer.pools.page.unassignedTitle')}
                   </h3>
-                  <span className="text-xs text-muted">{unassigned.length}</span>
+                  {!unassignedError && (
+                    <span className="text-xs text-muted">{unassigned.length}</span>
+                  )}
                 </div>
-                {unassigned.length === 0 ? (
+                {unassignedError && (
+                  <ReadFailed
+                    message={unassignedError}
+                    onRetry={() => void loadPools(selectedTournament)}
+                  />
+                )}
+                {unassigned.length === 0 && unassignedError ? null : unassigned.length === 0 ? (
                   <p className="text-xs text-muted italic">{t(words.unassignedEmpty)}</p>
                 ) : (
                   <div className="flex max-h-[40vh] flex-col gap-1.5 overflow-y-auto">
@@ -1352,8 +1379,13 @@ export default function PoolsPage() {
         </div>
       )}
 
+      {activeTab === 'matches' && poolPhaseId && !isReadOnly && (
+        <UncheckedInstructorsOfEvent eventId={eventId} />
+      )}
       {activeTab === 'matches' && poolPhaseId && (
         <MatchesTab
+          // One view, one table: a failed read keeps the last rows of ITS Tournament only.
+          key={view.key}
           tournamentId={selectedTournament}
           poolPhaseId={poolPhaseId}
           round={round}
@@ -1365,6 +1397,7 @@ export default function PoolsPage() {
 
       {activeTab === 'standings' && poolPhaseId && (
         <StandingsTab
+          key={view.key}
           tournamentId={selectedTournament}
           poolPhaseId={poolPhaseId}
           teams={seatKind === 'team'}
@@ -1405,7 +1438,12 @@ export default function PoolsPage() {
         cancelLabel={t('actions.cancel')}
         open={pendingDeleteAll}
         title={t('organizer.pools.page.deleteAllButton')}
-        description={t('organizer.pools.page.deleteAllDesc')}
+        description={
+          <>
+            {t('organizer.pools.page.deleteAllDesc')}
+            <WhatGoes tournamentId={selectedTournament} phaseId={poolPhaseId} />
+          </>
+        }
         confirmLabel={t('organizer.pools.page.deleteAllConfirm')}
         danger
         busy={lifecycleBusy}

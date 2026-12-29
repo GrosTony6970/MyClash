@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { apiRequest } from '@myclash/api-client';
+import { apiRequest, fetchRenewingLogin } from '@myclash/api-client';
 import { formatInZone, localeToBcp47 } from '@myclash/time';
 import { Button, Skeleton } from '@myclash/ui';
 import { useI18n } from '@myclash/next-i18n/client';
@@ -117,7 +117,7 @@ export default function NotificationSettingsClient() {
         setBroadcasts(result.data);
         // Opening the inbox marks everything delivered so far as read and
         // clears the unread badge in the personal-shell nav.
-        markBroadcastsSeen();
+        markBroadcastsSeen(result.data);
       } else if (result.kind === 'unauthenticated' && result.status === 401) {
         signInAgainHere();
       } else if (result.kind !== 'aborted') {
@@ -144,9 +144,13 @@ export default function NotificationSettingsClient() {
         return;
       }
 
-      const keyResponse = await fetch(`${apiUrl}/api/v1/notifications/vapid-public-key`, {
-        credentials: 'include',
-      });
+      const keyResponse = await fetchRenewingLogin(
+        apiUrl,
+        '/api/v1/notifications/vapid-public-key',
+        {
+          credentials: 'include',
+        },
+      );
       if (!keyResponse.ok) throw new Error(t('publicApp.notifications.errKeysNotConfigured'));
 
       const { publicKey } = (await keyResponse.json()) as { publicKey: string };
@@ -166,7 +170,7 @@ export default function NotificationSettingsClient() {
         throw new Error(t('publicApp.notifications.errIncompleteSubscription'));
       }
 
-      const response = await fetch(`${apiUrl}/api/v1/notifications/me/subscribe`, {
+      const response = await fetchRenewingLogin(apiUrl, '/api/v1/notifications/me/subscribe', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',

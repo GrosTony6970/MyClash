@@ -21,8 +21,10 @@ export * from './event-slug';
 export * from './slug';
 export * from './status-toggle';
 export * from './final-ranking';
+export { titleBout } from './title-bout';
 export * from './html';
 export * from './event-photos';
+export * from './league-group-name';
 export * from './league-ranking';
 export * from './legal';
 export * from './lice-placement';
@@ -95,6 +97,7 @@ export type {
 } from './readable-teams';
 export * from './persons';
 export * from './platform-role';
+export * from './removal-counts';
 export * from './referee-availability';
 export * from './referee-capacity';
 export * from './workshop-instructor-busy';
@@ -117,7 +120,6 @@ export type { ForfeitRulesChangePath, RulesChangeStored } from './forfeit-rules-
 export * from './tournament-name';
 export * from './scoring-config';
 export * from './staff-role';
-export * from './venue';
 export * from './wrong-current-password';
 export * from './hema-ratings-id-taken';
 export * from './fightbook';

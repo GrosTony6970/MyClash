@@ -158,8 +158,6 @@ const MANUAL_PREFIXES = [
   // label off the API's LeagueFreshnessState union.
   'admin.adminLeagues.freshness.',
 ];
-// Deliberate non-UI fixtures kept in the tree on purpose.
-const KEEP_PREFIXES = ['test.'];
 
 function resolveKey(locale: Locale, path: string): unknown {
   let cursor: unknown = messages[locale];
@@ -209,7 +207,6 @@ for (const relRoot of ROOTS) {
 const allPrefixes = [...autoPrefixes, ...MANUAL_PREFIXES];
 function coveredByPrefix(key: string): boolean {
   for (const p of allPrefixes) if (key === p || key.startsWith(p)) return true;
-  for (const p of KEEP_PREFIXES) if (key === p || key.startsWith(p)) return true;
   return false;
 }
 

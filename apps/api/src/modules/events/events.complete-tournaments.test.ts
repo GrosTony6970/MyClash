@@ -4,7 +4,7 @@
  * nothing else would ever complete, completes with it, and its fighters get their results.
  */
 import { describe, expect, it, vi } from 'vitest';
-import { filtersFor, mockSupabase } from '../../common/testing/supabase-chain';
+import { filtersFor, mockSupabase, writesTo } from '../../common/testing/supabase-chain';
 import { EventsService } from './events.service';
 
 const EVENT = 'e-open';
@@ -47,7 +47,7 @@ function setup(status: string) {
     undefined,
     completion as never,
   );
-  return { db, service, completion, order };
+  return { service, completion, order, db };
 }
 
 describe('an Event saved as completed completes its open Tournaments (ruling 892)', () => {
@@ -76,6 +76,28 @@ describe('an Event saved as completed completes its open Tournaments (ruling 892
     await service.updateEvent(EVENT, { status: 'completed' }, 'u');
 
     expect(completion.completeOpenTournaments).toHaveBeenCalledWith(EVENT, { announce: false });
+  });
+
+  it('puts a draft Event back when a Tournament cannot complete: closed again, it still tells nobody', async () => {
+    const { service, completion, db } = setup('draft');
+    completion.completeOpenTournaments.mockRejectedValueOnce(new Error('connection reset'));
+
+    await expect(service.updateEvent(EVENT, { status: 'completed' }, 'u')).rejects.toThrow(
+      'connection reset',
+    );
+
+    expect(writesTo(db, 'events').at(-1)).toMatchObject({ row: { status: 'draft' } });
+    // Only while it is still the closed Event this save made.
+    expect(filtersFor(db.from, 'events', 'eq')).toContainEqual(['status', 'completed']);
+  });
+
+  it('leaves an Event that was public closed: closed again, it completes and announces the rest', async () => {
+    const { service, completion, db } = setup('running');
+    completion.completeOpenTournaments.mockRejectedValueOnce(new Error('connection reset'));
+
+    await expect(service.updateEvent(EVENT, { status: 'completed' }, 'u')).rejects.toThrow();
+
+    expect(writesTo(db, 'events').at(-1)).toMatchObject({ row: { status: 'completed' } });
   });
 
   it('runs again the unfinished ones when the Event is put back from completed', async () => {

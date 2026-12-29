@@ -240,12 +240,16 @@ describe('locking the referee board (ADR-019)', () => {
   it('the unlock reopens every locked row, sends nothing and touches no alert (ruling 220)', async () => {
     const { controller, supabase, notifications, follows, events } = makeController();
 
-    await expect(controller.unlockAssignments('event-1', REQ)).resolves.toEqual({ reopened: 1 });
+    // This double says "1 row" to each of the three turns of the unlock (`referee-lock.service.test.ts`).
+    await expect(controller.unlockAssignments('event-1', REQ)).resolves.toEqual({ reopened: 3 });
 
-    const [update] = writesTo(supabase, 'referee_assignments');
-    expect(update?.row).toEqual({ status: 'assigned' });
-    expect(scopedTo(update, 'event_id')).toBe('event-1');
-    expect(scopedTo(update, 'status')).toBe('confirmed');
+    const updates = writesTo(supabase, 'referee_assignments');
+    expect(updates).toHaveLength(3);
+    for (const update of updates) {
+      expect(update.row).toEqual({ status: 'assigned' });
+      expect(scopedTo(update, 'event_id')).toBe('event-1');
+      expect(scopedTo(update, 'status')).toBe('confirmed');
+    }
     // The alerts wait: the check asked when each one fires is what keeps them silent.
     expect(notifications.scheduleRefereeAssignmentStarting).not.toHaveBeenCalled();
     expect(follows.scheduleRefereeStarting).not.toHaveBeenCalled();

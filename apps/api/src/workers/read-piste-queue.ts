@@ -3,14 +3,15 @@
  * piste, the pistes of some bouts, and the bouts of a piste on one day of its Event.
  *
  * The day and the Tournament are part of the queue. A bout left unplayed yesterday, or one of a draft
- * Tournament, would make the piste read as late all day.
+ * Tournament, would make the piste read as late all day. The day is the piste's (`common/piste-day.ts`): a
+ * bout planned at 00:05 is in the queue of the final of 23:50.
  *
  * A read that fails throws: "the piste could not be read" is not "the piste is on time".
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { addDays, dayStartUtcIso, zonedDay } from '@myclash/time';
 import { eventZone } from '../common/event-clock';
 import { databaseReason, OwnWordsError } from '../common/log-reason';
+import { pisteDayAt, pisteDayWindow } from '../common/piste-day';
 import { inListChunks } from '../common/postgrest-in-list';
 import { ROUND_CODE_EMBEDS, ROUND_CODE_INPUTS } from '../modules/matches/round-code.helper';
 import { one, tournamentRings } from './alert-visibility';
@@ -91,13 +92,9 @@ export async function readPistesOf(db: Db, boutIds: readonly string[]): Promise<
   return [...pistes.values()];
 }
 
-/** The bouts of a piste on the Event's day of `at`, in the order they are fought. */
+/** The bouts of a piste on its day at `at`, in the order they are fought. */
 export async function readPisteQueue(db: Db, piste: Piste, at: string): Promise<QueueBout[]> {
-  const day = zonedDay(at, piste.zone);
-  // Each end on its own: a day has 23 or 25 hours when the clocks change.
-  const start = day && dayStartUtcIso(day, piste.zone);
-  const end = day && dayStartUtcIso(addDays(day, 1) ?? '', piste.zone);
-  if (!start || !end) throw new Error(`queue of piste ${piste.id}: no day at ${at}`);
+  const { start, end } = pisteDayWindow(pisteDayAt(at, piste.zone), piste.zone);
   const { data, error } = await db
     .from('matches')
     .select(PISTE_QUEUE_COLUMNS)

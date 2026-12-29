@@ -3,7 +3,6 @@ import { canReadEvent, type PublicReader } from '../../common/auth/competition-v
 import { OrganizationsService } from '../organizations/organizations.service';
 import { SupabaseService } from '../supabase/supabase.service';
 import type { UpsertEventThemeDto } from './dto/events.dto';
-import { EventsService } from './events.service';
 import { databaseFailed } from '../../common/database-failed';
 
 interface EventRow {
@@ -21,10 +20,6 @@ export class EventThemesService {
   constructor(
     private readonly supabase: SupabaseService,
     private readonly organizations: OrganizationsService,
-    // Logo writes delegate here so events.logo_url stays the
-    // canonical column. EventsService doesn't depend on this
-    // service back, so no forwardRef needed.
-    private readonly events: EventsService,
   ) {}
 
   async getTheme(eventId: string, reader: PublicReader) {
@@ -65,22 +60,12 @@ export class EventThemesService {
     }
 
     const values = this.toThemeRow(eventId, dto);
-    const { data: existing, error: existingError } = await this.supabase.service
+    // One statement: an Event has one theme (0363), whoever saves first.
+    const { data, error } = await this.supabase.service
       .from('themes')
-      .select('id')
-      .eq('event_id', eventId)
-      .maybeSingle();
-
-    if (existingError) throw databaseFailed('the read of themes', existingError);
-
-    const query = existing
-      ? this.supabase.service
-          .from('themes')
-          .update(values)
-          .eq('id', (existing as { id: string }).id)
-      : this.supabase.service.from('themes').insert(values);
-
-    const { data, error } = await query.select('*').single();
+      .upsert(values, { onConflict: 'event_id' })
+      .select('*')
+      .single();
     if (error) throw databaseFailed('the write of themes', error);
     return this.toThemeResponse(data, eventLogoUrl);
   }
@@ -104,7 +89,8 @@ export class EventThemesService {
     // unified MyClash design (packages/ui/src/theme.css) applies.
     return {
       event_id: eventId,
-      hero_image_url: dto.heroImageUrl ?? null,
+      // Not sent: the stored one stays. Null clears it.
+      ...(dto.heroImageUrl === undefined ? {} : { hero_image_url: dto.heroImageUrl }),
     };
   }
 

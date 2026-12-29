@@ -80,9 +80,9 @@ export interface RefereeSlot {
   tournamentName: string | null;
   tournamentSlug: string | null;
   liceName: string | null;
-  /** 'pool' | 'play_in' | 'final' | 'semi_final' | 'quarter_final' | 'round_of' | 'swiss' | null */
+  /** 'pool' | 'bracket' | 'swiss' | null */
   matchKind: string | null;
-  roundOfCount: number | null;
+  roundToken: string | null;
   /** Which Swiss round, for matchKind === 'swiss'. Keys the per-round referee
    *  card — without it five rounds of duty fold into one. */
   swissRound: number | null;
@@ -241,9 +241,9 @@ export interface MyEventRefereeOf {
   skillColor: string | null;
   liceName: string | null;
   venueName: string | null;
-  /** 'pool' | 'play_in' | 'final' | 'semi_final' | 'quarter_final' | 'round_of' | 'swiss' | null */
+  /** 'pool' | 'bracket' | 'swiss' | null */
   matchKind: string | null;
-  roundOfCount: number | null;
+  roundToken: string | null;
   /** Which Swiss round, for matchKind === 'swiss'. Null otherwise. */
   swissRound: number | null;
   /** Bracket slot id for match-scoped assignments (null otherwise) — used to

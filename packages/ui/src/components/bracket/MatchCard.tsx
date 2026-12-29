@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { resolveMatchWinner } from '@myclash/types';
+import { isLiveStatus, resolveMatchWinner } from '@myclash/types';
 import { knownBoardOf } from '@myclash/types/screen-board';
 import { accentClassFor, accentInkClassFor, tintBgClassFor } from '../../utils/color-token';
 import { SkillBadge } from '../SkillBadge';
@@ -64,6 +64,7 @@ function statusPill(status: string, t: RoundTranslator): { label: string; cls: s
     case 'completed':
       return { label, cls: 'bg-emerald-100 text-emerald-700' };
     case 'running':
+    case 'paused':
       return { label, cls: 'bg-amber-100 text-amber-800' };
     case 'ready':
       return { label, cls: 'bg-amber-100 text-amber-700' };
@@ -93,16 +94,17 @@ export function MatchCard({
 }: MatchCardProps) {
   const isTbd =
     (slot.redFighterName === null || slot.blueFighterName === null) && slot.status !== 'completed';
-  const isLive = slot.status === 'running';
-  const isReadyOrLive = slot.status === 'ready' || slot.status === 'running';
+  const isLive = isLiveStatus(slot.status);
+  const isReadyOrLive = slot.status === 'ready' || isLive;
   const isCompleted = slot.status === 'completed';
   const pill = statusPill(slot.status, t);
   const redWins = isCompleted && winsThisRow('red', slot);
   const blueWins = isCompleted && winsThisRow('blue', slot);
   const board = cardBoard(slot);
 
-  const { highlightSideId, youLabel, showReferees, refereeSelfKeys, highlightLiceId } =
+  const { highlightSideId, youLabel, showReferees, refereeSelfKeys, highlightLiceId, scoreHref } =
     React.useContext(BracketHighlightContext);
+  const padHref = slot.matchId ? scoreHref?.(slot.matchId) : null;
   const isOnHighlightedLice = !!highlightLiceId && slot.liceId === highlightLiceId;
   const referees = slot.referees ?? [];
   // The "you" mark is by side key: her Registration, or her team. No highlight, or an empty one,
@@ -198,7 +200,10 @@ export function MatchCard({
         onKeyDown={
           handleClick
             ? (e) => {
-                if (e.key === 'Enter' || e.key === ' ') handleClick();
+                if (e.key !== 'Enter' && e.key !== ' ') return;
+                // The window this opens takes the focus: the same press would go on into its first link.
+                e.preventDefault();
+                handleClick();
               }
             : undefined
         }
@@ -245,30 +250,43 @@ export function MatchCard({
           assigned-lice pill group on the left; the status pill stays right
           via justify-between. The left group (even when empty) keeps the
           status pill right-aligned when both code and lice are absent. */}
-      <div className="flex items-center justify-between px-1">
-        <div className="flex items-center gap-1">
+      <div className="flex items-center justify-between gap-1 px-1">
+        {/* One line at the narrowest card (256px): the piste's name is what gives way. */}
+        <div className="flex min-w-0 items-center gap-1">
           {roundCode && (
-            <span className="inline-flex items-center rounded-full bg-slate-900 px-2 py-0.5 font-mono text-[10px] font-medium tracking-wide text-slate-50">
+            <span className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full bg-slate-900 px-2 py-0.5 font-mono text-[10px] font-medium tracking-wide text-slate-50">
               {roundCode}
             </span>
           )}
           {slot.liceName && (
             <span
               title={t('common.bracket.lice', { name: slot.liceName })}
-              className="inline-flex items-center rounded-full border border-slate-300 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-600"
+              className="min-w-0 truncate rounded-full border border-slate-300 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-600"
             >
               {slot.liceName}
             </span>
           )}
         </div>
-        <span
-          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide ${pill.cls}`}
-        >
-          {isLive && (
-            <span className="h-1.5 w-1.5 motion-safe:animate-pulse rounded-full bg-amber-600" />
+        <div className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
+          <span
+            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide ${pill.cls}`}
+          >
+            {isLive && (
+              <span className="h-1.5 w-1.5 motion-safe:animate-pulse rounded-full bg-amber-600" />
+            )}
+            {pill.label}
+          </span>
+          {/* 24px to press, in a row of 19: the margins keep the card's height, and so the connectors. */}
+          {padHref && (
+            <a
+              href={padHref}
+              className="-my-1 inline-flex h-6 items-center rounded-md border border-slate-300 bg-white px-2 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
+            >
+              {t('common.bracket.score')}
+              {roundCode && <span className="sr-only"> {roundCode}</span>}
+            </a>
           )}
-          {pill.label}
-        </span>
+        </div>
       </div>
 
       {/* Referee band — hangs below the pill row when the bracket's fold/unfold

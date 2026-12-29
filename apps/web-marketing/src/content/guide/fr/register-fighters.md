@@ -43,13 +43,18 @@ Une personne sans club, sans e-mail et sans identifiant HEMA Ratings ne pourra p
 Les colonnes que l'import lit (séparées par une virgule ou un point-virgule) :
 `given_name`, `family_name` (obligatoires), `email`, `club`, `club_abv`, `club_city`,
 `hema_ratings_id`, `date_of_birth` (JJ/MM/AAAA ou AAAA-MM-JJ), `gender_category` (femme, homme
-ou autre ; F, H, M, woman, man, other sont lus aussi), `notes` et `weapons`. Les en-têtes en
+ou autre ; F, H, M, woman, man, other sont lus aussi), `notes`, `weapons` et `tournaments`. Les en-têtes en
 français marchent aussi (`prenom`, `nom`, `courriel`…). Un club que MyClash ne connaît pas encore
 est créé.
 
 ## Les inscrire à un tournoi
 
-L'import met les personnes sur la liste, mais dans aucun tournoi. Sur **Participants**, cochez
+L'import peut le faire. Un fichier avec une colonne `tournois` inscrit chaque personne dans les
+tournois qu'elle nomme (`Longsword Open|Rapier Open`). Sans cette colonne, choisissez un tournoi pour
+tout le fichier sous **Les inscrire tous dans**, avant d'importer. Les personnes déjà sur la liste
+sont inscrites aussi.
+
+À la main : sur **Participants**, cochez
 les combattants, choisissez **Inscrire au tournoi…**, choisissez le tournoi et cliquez sur
 **Inscrire**.
 

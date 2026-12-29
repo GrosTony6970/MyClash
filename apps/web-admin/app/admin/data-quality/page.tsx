@@ -7,6 +7,7 @@ import { useI18n } from '@myclash/next-i18n/client';
 import { statusLabel } from '@myclash/ui';
 import { apiRequest, failureMessage } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
+import { ReadFailed } from '@/components/ReadFailed';
 
 type FindingStatus = 'open' | 'dismissed' | 'resolved';
 
@@ -50,7 +51,8 @@ export default function AdminDataQualityPage() {
   const { locale, t } = useI18n();
   const apiUrl = getPublicApiUrl();
   const [scans, setScans] = useState<DataQualityScan[]>([]);
-  const [findings, setFindings] = useState<DataQualityFinding[]>([]);
+  /** Null until read. */
+  const [findings, setFindings] = useState<DataQualityFinding[] | null>(null);
   const [statusFilter, setStatusFilter] = useState<(typeof statusOptions)[number]>('open');
   const [severityFilter, setSeverityFilter] = useState<(typeof severityOptions)[number]>('all');
   const [typeFilter, setTypeFilter] = useState<(typeof typeOptions)[number]>('all');
@@ -60,7 +62,7 @@ export default function AdminDataQualityPage() {
 
   const filteredFindings = useMemo(
     () =>
-      findings.filter(
+      (findings ?? []).filter(
         (finding) =>
           (statusFilter === 'all' || finding.status === statusFilter) &&
           (severityFilter === 'all' || finding.severity === severityFilter) &&
@@ -147,7 +149,9 @@ export default function AdminDataQualityPage() {
       return;
     }
     const updated = r.data;
-    setFindings((current) => current.map((finding) => (finding.id === id ? updated : finding)));
+    setFindings(
+      (current) => current?.map((finding) => (finding.id === id ? updated : finding)) ?? null,
+    );
   }
 
   return (
@@ -188,7 +192,7 @@ export default function AdminDataQualityPage() {
         </div>
       </div>
 
-      {error && (
+      {error && findings && (
         <div className="bg-danger/10 border border-danger/30 text-danger rounded-md px-4 py-3 mb-4 text-sm">
           {error}
         </div>
@@ -248,8 +252,10 @@ export default function AdminDataQualityPage() {
 
       {loading ? (
         <p className="text-muted text-sm">{t('common.loading')}</p>
+      ) : !findings ? (
+        <ReadFailed message={error ?? t('admin.dataQuality.loadError')} onRetry={loadData} />
       ) : filteredFindings.length === 0 ? (
-        <p className="text-muted text-sm">{t('admin.dataQuality.empty')}</p>
+        !error && <p className="text-muted text-sm">{t('admin.dataQuality.empty')}</p>
       ) : (
         <div className="grid gap-4">
           {filteredFindings.map((finding) => (

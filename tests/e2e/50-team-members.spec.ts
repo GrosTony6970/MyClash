@@ -252,7 +252,9 @@ async function openPools(
       res.request().method() === 'GET' &&
       new URL(res.url()).pathname.endsWith(`/tournaments/${tournament.id}/teams`),
   );
-  await page.goto(`/org/${orgSlug}/events/${eventId}/pools?tournamentId=${tournament.id}`);
+  await page.goto(
+    `/org/${orgSlug}/events/${eventId}/pools?tournamentId=${tournament.id}#configure`,
+  );
   expect((await teamsRead).ok(), 'the Pools page read the teams').toBe(true);
   await expect(page.getByText(tournament.teams[0]!.name).first()).toBeVisible();
 }

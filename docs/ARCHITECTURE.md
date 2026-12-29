@@ -1739,6 +1739,11 @@ settings tabs, on the same fields.
   saved, 1 to 3, and null for a Tournament the wizard did not make: only the wizard sends it. The
   list offers "Resume setup" on the step after it; no step, or the last one, offers none. An Event
   archive older than `0310` may carry a 4, which its restore reads as 3 (`archive-wizard-step.ts`).
+- **"Start from"** (ruling 1886). The first step offers the club's Tournaments
+  (`GET events/:id/tournament-sources`, this Event's first). The create then sends `startFrom`, and the
+  server copies the settings (`start-from.ts`): the browser never sends them back, so a setting it does
+  not know is not lost. The file lists every column of `tournaments` as copied or never copied, and a
+  test fails for a column in neither list. The referee places of the phases come too.
 - **Cancel.** Before the draft exists it leaves. After, it asks: delete the draft (offered on a draft,
   to a reader who may edit it; `deleteTournament` is the judge), keep it for later, or stay.
 - **The venues of the phases** say where new bouts are scheduled and move none. A read that fails
@@ -1955,8 +1960,8 @@ stateDiagram-v2
   draft --> published: publish (becomes publicly visible)
   published --> draft: unpublish
   published --> running: 00:00 on its first day, in the Event's zone
-  running --> completed: 06:00 after its last day, in the Event's zone
-  published --> completed: its last day ended before it opened
+  running --> completed: by hand, or 06:00 two days after its last day, in the Event's zone
+  published --> completed: the same hour, for one that never opened
   completed --> archived: archive (by hand, or automatically once every Tournament is completed, 24 h after the later of its last day's start in UTC and the last Tournament change)
   draft --> archived: abandon
   published --> archived: cancel
@@ -2170,7 +2175,8 @@ SCORE(F)          = (wins(F) * WIN_BONUS + target_points(F))
 
 - The bottom is never less than 1 (operator, 2026-12-25). It is less only for a fighter never hit: 0 with no
   double or one, and 2/3 with two. Divided by 2/3, two doubles gave her more than none (16.5 against 11).
-- Score is rounded to 1 decimal for display, but stored as full precision.
+- The standings compare the score at 4 decimals and every table prints 4 (ruling 1880): `SCORE_DECIMALS`,
+  `packages/types/src/score-decimals.ts`. The formula itself rounds nothing.
 
 ### 6.3 Ranking & tiebreakers
 
@@ -2189,7 +2195,8 @@ Spot-checked against `https://lyonamhe.fr/resultat_fal2026.html` Pool ranking, e
 > First of the Longsword Pool ranking: V=4, Pts+=37, Pts−=10, Dbl=2, Score=4.6
 > SCORE = (4 × 3 + 37) / (10 + 2×1/3) = 49 / 10.67 = 4.59 ≈ **4.6** ✓
 
-Implementation must reproduce these scores byte-for-byte.
+Implementation must reproduce these scores byte-for-byte. The order of three pairs differs, accepted by
+ruling 1880: the page compared two decimals (longsword 24/25 and 44/45, sidesword 7/8).
 
 ### 6.5 Configurable parameters (in `events.ruleset_config`)
 
@@ -2212,7 +2219,7 @@ Implementation must reproduce these scores byte-for-byte.
 
 `double_penalty_formula` is a whitelisted expression key; the engine maps it to a server function (no `eval`).
 
-Forfeits are ruleset behavior, not fake exchanges. Every forfeit and disqualification rule lives in the **penalty ruleset** (`penalty_rulesets.forfeit_rules`, beside its first and second black card settings, migration `0235`); the scoring ruleset holds none (rulings 63, 68). Per reason (injury, voluntary withdrawal, conduct violation) it says what the bout counts as (the score it stood at, a 0-X loss, or a draw) and what happens to the fighter: continues, the official is asked whether they can continue, withdrawn, or disqualified. It also holds "disqualify after N forfeits" (1-10 or off; it counts the fighter's own forfeits, never a black card's or a bout under a withdrawal), "a forfeit before the first bout disqualifies", and the X of a black card forfeit's 0-X loss. The built-in FFAMHE penalty ruleset keeps what TF_v1 did before: injury keeps the score and asks; voluntary withdrawal is a 0-6 loss and asks; conduct is a 0-6 loss and disqualifies; disqualify after 2; a first black card ends its bout, a second disqualifies. A new club penalty ruleset starts with "disqualify after" off; a duplicate keeps its source's rules (rulings 67, 75). The types and the one merge live in `@myclash/types/forfeit-rules`, the schema in `@myclash/rulesets` (`ForfeitRulesSchema`). A Tournament may change these rules and its two black card settings over its penalty ruleset (`tournaments.forfeit_rules`, migration `0236`, holds only the changes; shown under the penalty ruleset pick on the Match rules tab); once the Tournament's rules lock (§7bis.3), a change goes through the audited settings save, and the Fighters it moves follow (rulings 65, 70, 73, 142, 143). A draw is 0-0 with no winner, on a Pool or Swiss bout; in a bracket the reason counts as its 0-X loss (`forfeitOutcomeOf`; migration `0239` ties a draw record to an empty winner; rulings 64, 72). "Can the fighter continue?" is asked on Pool and Swiss bouts only (ruling 76). A black card forfeit counts toward neither counter (ruling 56); one recorded by hand follows the card's rule, and a card set to 'none' ends that bout only (ruling 82). The second black card review opens only when the second card's rule does not disqualify (ruling 86). Active forfeits are stored in `match_forfeits`, drive `matches.status/winner_registration_id`, and may be voided only before downstream dependent matches start. A forfeit stores what it did to its fighter (`fighter_outcome`); the fighter's status is worked out from every live cause (see Registration above), so voiding one forfeit writes back no status. A fighter's Pool bouts follow their status after every settle (on an Event that is over, only a super admin's; migration `0241`, `fighter-reconcile.ts`): while they are out, whatever the cause (a forfeit, a black card, a confirmed review, "disqualify after N", the organiser's hand), every scheduled or paused bout of theirs in every Pool phase is forfeited, scored by the strongest live cause (a forfeit's reason, a draw when it draws, ruling 71; a black card's 0-X; the hand as voluntary); once nothing holds them out, the bouts forfeited because they were out come back (`voided_by_return`), unless in play or fought again, and so do forfeits recorded by hand under a withdrawal since voided (ruling 105) or under the out status (rulings 118, 120). A bout the organiser put back by hand stays back for the rest of that spell out. A bout put back follows its other fighter too. The last Pool bout ended by a forfeit fills the bracket (ruling 109). A Swiss fighter's bouts and pairings follow their status the same way (see "Swiss is a first-class format", §5.4bis). A forfeit recorded again on a bout forfeited because the fighter was out belongs to what held them out: the withdrawal it hangs off or, with no live root, whatever else holds them out (the hand, a black card, a confirmed review, "disqualify after N") (`match_forfeits.under_out_status`, migration `0242`). It does not count toward "disqualify after N", and it comes back with the fighter (rulings 89, 118, 120). The organiser withdraws a fighter by hand, and undoes it, from the participants page (rulings 110, 111). In brackets, play-ins and round 2+ become walkovers; main bracket round 1 can replace an unstarted forfeiting fighter with the next eligible pool-ranked non-qualifier.
+Forfeits are ruleset behavior, not fake exchanges. Every forfeit and disqualification rule lives in the **penalty ruleset** (`penalty_rulesets.forfeit_rules`, beside its first and second black card settings, migration `0235`); the scoring ruleset holds none (rulings 63, 68). A Fighter who did not come (`no_show`, migration `0364`) has no rule of its own: the voluntary withdrawal's plays it (`forfeitRuleReasonOf`). Per reason (injury, voluntary withdrawal, conduct violation) it says what the bout counts as (the score it stood at, a 0-X loss, or a draw) and what happens to the fighter: continues, the official is asked whether they can continue, withdrawn, or disqualified. It also holds "disqualify after N forfeits" (1-10 or off; it counts the fighter's own forfeits, never a black card's or a bout under a withdrawal), "a forfeit before the first bout disqualifies", and the X of a black card forfeit's 0-X loss. The built-in FFAMHE penalty ruleset keeps what TF_v1 did before: injury keeps the score and asks; voluntary withdrawal is a 0-6 loss and asks; conduct is a 0-6 loss and disqualifies; disqualify after 2; a first black card ends its bout, a second disqualifies. A new club penalty ruleset starts with "disqualify after" off; a duplicate keeps its source's rules (rulings 67, 75). The types and the one merge live in `@myclash/types/forfeit-rules`, the schema in `@myclash/rulesets` (`ForfeitRulesSchema`). A Tournament may change these rules and its two black card settings over its penalty ruleset (`tournaments.forfeit_rules`, migration `0236`, holds only the changes; shown under the penalty ruleset pick on the Match rules tab); once the Tournament's rules lock (§7bis.3), a change goes through the audited settings save, and the Fighters it moves follow (rulings 65, 70, 73, 142, 143). A draw is 0-0 with no winner, on a Pool or Swiss bout; in a bracket the reason counts as its 0-X loss (`forfeitOutcomeOf`; migration `0239` ties a draw record to an empty winner; rulings 64, 72). "Can the fighter continue?" is asked on Pool and Swiss bouts only (ruling 76). A black card forfeit counts toward neither counter (ruling 56); one recorded by hand follows the card's rule, and a card set to 'none' ends that bout only (ruling 82). The second black card review opens only when the second card's rule does not disqualify (ruling 86). Active forfeits are stored in `match_forfeits`, drive `matches.status/winner_registration_id`, and may be voided only before downstream dependent matches start. A forfeit stores what it did to its fighter (`fighter_outcome`); the fighter's status is worked out from every live cause (see Registration above), so voiding one forfeit writes back no status. A fighter's Pool bouts follow their status after every settle (on an Event that is over, only a super admin's; migration `0241`, `fighter-reconcile.ts`): while they are out, whatever the cause (a forfeit, a black card, a confirmed review, "disqualify after N", the organiser's hand), every scheduled or paused bout of theirs in every Pool phase is forfeited, scored by the strongest live cause (a forfeit's reason, a draw when it draws, ruling 71; a black card's 0-X; the hand as voluntary); once nothing holds them out, the bouts forfeited because they were out come back (`voided_by_return`), unless in play or fought again, and so do forfeits recorded by hand under a withdrawal since voided (ruling 105) or under the out status (rulings 118, 120). A bout the organiser put back by hand stays back for the rest of that spell out. A bout put back follows its other fighter too. The last Pool bout ended by a forfeit fills the bracket (ruling 109). A Swiss fighter's bouts and pairings follow their status the same way (see "Swiss is a first-class format", §5.4bis). A forfeit recorded again on a bout forfeited because the fighter was out belongs to what held them out: the withdrawal it hangs off or, with no live root, whatever else holds them out (the hand, a black card, a confirmed review, "disqualify after N") (`match_forfeits.under_out_status`, migration `0242`). It does not count toward "disqualify after N", and it comes back with the fighter (rulings 89, 118, 120). The organiser withdraws a fighter by hand, and undoes it, from the participants page (rulings 110, 111). In brackets, play-ins and round 2+ become walkovers; main bracket round 1 can replace an unstarted forfeiting fighter with the next eligible pool-ranked non-qualifier.
 
 Taking a black card back takes back what the card did (ruling 319, `penalties/black-card-undo.ts`). The void of a black card first voids the forfeit that card made on its bout, through `MatchForfeitsService.voidForfeit`: the bout returns to what it was, and the Fighter's status is settled again: if nothing else holds them out (a later forfeit, another black card under its rule, a confirmed review standing on two live cards, "disqualify after N", the organiser's hand), they are back in and their Pool bouts forfeited because they were out are back on; otherwise they stay out (rulings 106, 107). Whoever may score the bout may do it, a scoring pad included. It lands whole or not at all: where the forfeit cannot be taken back (a bout this one feeds was fought, the bout was fought again, a reserve took the Fighter's place, or the Event is over (ruling 337: the void would hand back bouts nobody can end there, and only a super admin reaches it)) the card stays and the answer is the coded refusal `black_card_undo_refused`. A pending second black card review goes with the card once fewer than two remain. The Reopen of such a bout is still refused (`forfeit_withdrew_fighter`): reopening a bout is not asking for the card back.
 
@@ -2910,6 +2917,35 @@ once any round has levels (decision 57), and each row says its level (`AcrossRow
 `rankingAfter` also gives `commonRows`, the same Fighters with the levels ignored: what the way back
 "one common table" reads, and the overall table the Standings tab shows for it.
 
+**Entrants exactly level wait for the organiser** (rulings 1868 to 1871). `level_picks` (0359) holds the
+organiser's answers: some entrants in groups, best group first. `seats`: these take the places left in the
+bracket, those do not. `places`: an order, or one group that shares the place. One rule reads them
+(`pickedParts`, `packages/types/src/level-picks.ts`): the newest answer that names everybody of a level run
+speaks for it. So a corrected result that puts somebody else in the run leaves the old answer without
+effect, and MyClash asks again. `rankingAfter`, `overallTable` and the Swiss standings give their rows in
+the answered order; a row nobody answered for is `levelWithAbove`.
+
+- **The bracket's fill** asks who is level at its last seat (`seatTies`, and `swissSeatTies` after a Swiss
+  phase) and refuses with 409 `level_at_cut` and the names. The automatic fill throws the same, so the
+  club's admins get "Bracket not filled". The bracket page asks (`LevelSeatsDialog.tsx`), stores the answer
+  and presses the fill again.
+- **The final places.** `finalPlaces` (`packages/types/src/final-ranking.ts`) finds the runs that neither
+  the bracket nor the Pools part. While one is open, `getFinalRanking` answers `decided: false` with
+  `waitsForOrganiser`, for every reader, the League included. `GET tournaments/:id/level-runs` lists the
+  runs, answered or not, and `POST tournaments/:id/level-picks` takes an answer for a run as the server
+  ranks it now (409 `level_run_changed`); both are for the club's admins, and open on a completed Event. A
+  shared place is one `place` for all, and the next one counts them (1, 1, 3).
+- **Who is told.** `TournamentCompletionService` asks "do the places wait?" when a Tournament ends or is
+  corrected (`askPlacesOf`: the placement service hands it the question, since its module reaches this one).
+  When they do, the club's admins get `final_places_wait`, and the results are held back
+  (`tournaments.results_withheld`): the Fighters get "Results published" once nobody is level without an
+  answer, by an answer or by a correction. A Tournament completed by hand asks the same (`announce`). A League of an Event that is over is scored again after an answer.
+- **Swiss, then a bracket, no Pools** (rulings 1873, 1874): the Swiss standings do what the Pools' do. They
+  part those who lost in one round, a level pair is asked about, and those who missed the bracket are listed
+  after it, with the League points of their place.
+- **Not asked:** under a bracket with nothing before it, those who lost in one round have no rank to part
+  them; their names order them. The draw of a pool round takes its picks in its own call (§11quater.1).
+
 Every reader takes this order from `PoolRoundsService.rankingAfter`: who goes on (`roundCut`), the
 bracket's seats (`lastRoundSeeds`, `lastRoundPools`; §11sexies), the final places
 (`TournamentPlacementService`, so both final ranking pages, the League, the careers, the
@@ -3350,12 +3386,33 @@ nothing has been fought since the last recompute — the inverse of what a reade
 assumes when they open a standings page, which is why freshness is a computed
 report rather than a stored flag.
 
-| State            | Meaning                                                          |
-| ---------------- | ---------------------------------------------------------------- |
-| `frozen`         | `finalized_at` is set. The table is frozen on purpose.           |
-| `never_computed` | Linked Tournaments exist but recompute has never run.            |
-| `fresh`          | Nothing has changed in any linked Tournament since the last run. |
-| `stale`          | At least one linked Tournament changed after the last run.       |
+| State            | Meaning                                                         |
+| ---------------- | --------------------------------------------------------------- |
+| `frozen`         | `finalized_at` is set. The table is frozen on purpose.          |
+| `never_computed` | No linked Tournament that can count ever was counted.           |
+| `fresh`          | Each linked Tournament was counted, and has not changed since.  |
+| `stale`          | A linked Tournament changed since it was counted, or never was. |
+|                  | Or the scoring settings are not those it was counted by.        |
+
+`league_tournament_links.computed_at` (0367) is the moment the last recompute that counted that
+Tournament began: one date per link, since an Event that completes counts its own Tournaments
+alone. The League's Recompute dates every approved link that can count, whatever each one gave: a
+Tournament not decided yet writes no result, and was counted all the same. A Tournament that feeds no
+League (a draft, one of a draft Event, or of a test or club Event: ruling 178, `feedsLeague`) gets
+nothing from a recompute, which takes its date off. The badge leaves it out while it has no date, so a
+League with only such links reads as one with none. Published later, it has no date and can count, so
+the badge names it. Hidden after it was counted, it keeps its date and its points until the next
+recompute, and the badge names it until then. A ranking made again without scoring (a
+group renamed, another link removed) leaves the dates alone, and a link that leaves loses its own
+with its points. The badge names the Tournaments that are behind. The date beside it is the newest
+of the links' dates, the last recompute of any kind.
+
+`league_tournament_links.settings_key` (0367) is a hash of the settings a link was scored by: the
+points of each place, the cut of the tables, the tie-breakers (`leagueSettingsKey`, on the RESOLVED
+config). The badge compares it with the settings as they are resolved now, so it sees the League's own
+page and a change of a scoring system no version pins, and a change taken back leaves it up to date.
+A ranking made again by other settings than its points empties the key of those links, so they match
+none until a recompute.
 
 Finalizing a season freezes it; reopening it resumes recompute.
 
@@ -4596,6 +4653,23 @@ bouts is where an official sees that entries still wait.
   its own cache, pages and static files alike (the root worker may hold a
   `/staff/` page it was in charge of before the `/staff/` worker existed, and
   every `/staff/_next/static/…` file a root page asked for).
+- **The tablet holds the words of both languages; a page loads one.** They are
+  two JSON files, `dist/pad-words/{en,fr}.json` of `packages/i18n`, and the
+  build puts them in `/_next/static/media/` under the hash of their content.
+  Every page NAMES both (`<meta name="pad-words">`, `src/i18n/I18nProvider.tsx`),
+  so the worker keeps both with each shell, at its install and at the install
+  of each deploy, where one that is missed fails the install as any file does. A
+  FIRST install takes what it got, so a page that is up asks for both once more
+  through the worker (`keepBothFiles`). An `import()` would not do: no HTML names
+  its file. A page waits for its words under the server's HTML, which holds them
+  already. A file that is refused, or not answered in 15 seconds, is asked for
+  again every two seconds (`src/i18n/pad-words.ts`). Meanwhile the page keeps
+  what it shows: the server's HTML at a first load, the language it was in, alive,
+  at a change. A referee never reads a raw key. A kept page is in the language of the day it was kept, so a page
+  that is up reads the tablet's own choice (the `mc_locale` cookie) and changes
+  its words when the two differ (`src/i18n/tablet-locale.ts`): a language
+  changed with no network holds on every page. The page's title and its "skip to
+  content" link are the server's, and stay in the kept language.
 - The Service Worker **resolves a synthetic `503 { error: 'offline', code:
 'offline' }`** for every `/api/` call rather than throwing, and caches no API
   response. Any client code branching on `!res.ok` is therefore on the OFFLINE
@@ -4708,7 +4782,8 @@ bouts is where an official sees that entries still wait.
   same; a piste page never opened is the piste page; the start page and the
   list of pistes open the last piste, with the list the tablet kept and its
   date, and the start page goes to sign-in when no piste is remembered; every
-  script comes from the cache (38 entries at install); and after
+  script comes from the cache (38 entries at install, before the two files of
+  words); and after
   a deploy (the same build served as another commit) the tablet has one cache,
   named after the new commit, and a bout opens from it with no network.
   `tests/e2e/41-next-bout-no-network.spec.ts` is the same story against a
@@ -4718,8 +4793,7 @@ bouts is where an official sees that entries still wait.
   orientation lock) is linked by `ManifestLink`, decided in the browser as the
   worker registration is: `manifestHrefFor` (`src/lib/nav.ts`) gives no link
   under the organiser site's `/staff`, where `/manifest.json` is the organiser
-  app's and the pad's bare navigations would leave its folder (operator ruling,
-  2026-11-18). The link exists only after hydration, so here Chrome's offer
+  app's (operator ruling, 2026-11-18). The link exists only after hydration, so here Chrome's offer
   cannot come before React runs; the shared capture (§2.1) keeps it all the
   same. The sign-in screen shows `InstallAppButton` while Chrome offers to
   install.
@@ -5050,7 +5124,8 @@ A Match's time for conflict detection is its planned window, `[scheduled_at, sch
 - Drag-drop session scheduler showing Lices + venue rooms in a single timeline. A Workshop may
   run several sessions (operator rulings 515, 524): the drawer lists every Workshop, and a drag
   of one adds a session; a card on the grid is one session, moved by its id; a session the board
-  cannot draw (its venue is not on the board) is listed under its Workshop and placed by a drag
+  cannot draw (its venue is not on the board, or its day is no longer one of the Event's) is listed
+  under its Workshop with its date; a drag places it, and a press opens its roster
   (`workshop-drawer.ts`).
 - The board turns a card red, as a warning that refuses nothing, when two Workshops share a room
   at the same time, or when an instructor of the session is somewhere else then (rulings
@@ -5232,7 +5307,8 @@ fighter, drops it (§11septies.10).
   to ring at 10:50. On a piste that is on time she reads the words that were queued. On a late one she
   reads "Piste 2 is running late: 3 bouts before yours. We will tell you when you are next.". When her
   bout is being fought or is over, nothing is sent. The rules are one pure module (`piste-queue.ts`), fed
-  by `read-piste-queue.ts`: the bouts of the piste on that day of the Event, in public Tournaments, voided
+  by `read-piste-queue.ts`: the bouts of the piste on that day of the Event (from 06:00 to 06:00, as on the
+  screens of the hall: `common/piste-day.ts`), in public Tournaments, voided
   ones and the ones a completed Tournament left unfought left out, in the order of `compareLiceMatchOrder`. Late = two or more bouts
   before hers are not over although their planned start is 3 minutes gone or more: one of them may be
   in play, so the other is overdue. A bout that was skipped, or left paused, stops counting once two later
@@ -5263,7 +5339,7 @@ fighter, drops it (§11septies.10).
   - Named, not closed. With two worker processes both alerts can ring in one minute. On a late piste where one bout is skipped, the Fighters of the two bouts fought next read that it is late, and
     no "next": the skipped bout still counts until both have started (ruling 1708). When the organiser shifts
     the plan by about 20 minutes or more, the bout in play keeps its old time, and the gap to the next one
-    reads as a planned break: that one bout gets its planned alert, and no "next". A pad that needs more than 15 seconds to send one bout again calls the next one's Fighters, though it was fought. A piste that runs past midnight reads the new day's bouts: one planned before midnight gets its planned alert, and no "next". An account with no phone set up counts as told. The piste a moved bout
+    reads as a planned break: that one bout gets its planned alert, and no "next". A pad that needs more than 15 seconds to send one bout again calls the next one's Fighters, though it was fought. Past midnight, a piste where no bout was on in the last half hour calls only a bout due within half an hour (`justFoughtOn`: a Start on the clock, or the End of a bout started within the hour and not given up; who closes an evening's forgotten bout at 00:31 wakes nobody): a late piste run on paper calls nobody else then, nor does a bout longer than an hour. A final whose Fighters become known then is told all the same: its planned alert, overdue, rings at once. An account with no phone set up counts as told. The piste a moved bout
     LEFT is not looked at: its next Start or End is. A planned alert that rang for nobody (the bout was over at its minute, and was put back since) is made up for by "You are next", but for the first bout of the day. Results of a piste run on
     paper, typed in one go afterwards, can call people to bouts already fought. A team's bout alerts nobody,
     as before.
@@ -5530,8 +5606,8 @@ drawn again.
   outside the part's set out. The Upper level first (by the way back of the round before: the
   Upper Fighters alone, both levels by their seats, or the common order), then the next round's
   Lower level from those left. Each part has its own tie line: `tiePicks` holds one pick per part,
-  and the 409 names the waiting part's ties, so Marie picks line by line. The cut lines and the
-  bracket take the order and never wait (`wait: false`). Prepare and Draw size and draw each
+  and the 409 names the waiting part's ties, so Marie picks line by line. The cut lines take the
+  order and never wait (`wait: false`); the bracket's fill asks first (§7.5, `seatTies`). Prepare and Draw size and draw each
   level apart (`lower` sizes, `drawTier`); a round with levels refuses Add Pool (`round_has_tiers`)
   and a draw on Pools prepared without levels (`round_tiers_not_prepared`). `write_pool_round`
   refuses a Pool or bout id that is not the round's own (0319).
@@ -5647,7 +5723,9 @@ use). So a bout given to somebody else changes one role of one bout.
 - **The writes** are database functions, one transaction each, under the Event's duties lock (0312):
   `write_referee_role` and `take_off_referees` (`0336`), `replace_auto_referees` (`0338`),
   `remove_event_referee` (`0339`). Each refuses while the board is locked (off the list, only for somebody
-  who holds a duty), and answers a word, never an error, for a refusal (`referee-role-writes.ts`, `off-the-list.ts`).
+  who holds a duty). One door goes through the lock, "Change a referee" on the Live board: its
+  `write_referee_role_through_lock` (`0365`) opens, writes and locks again in one transaction, so a failure
+  leaves no crew unlocked, and the new referee is told at once (`RefereeLockService.assignThroughLock`). Each answers a word, never an error, for a refusal (`referee-role-writes.ts`, `off-the-list.ts`).
 - **A bout that has started or ended keeps the referee it had** when a whole Pool or round is given to
   somebody else, cleared, or taken off with its person. When that is all there is, 409
   `referee_duty_started`. One bout is corrected on its own (`setBoutRole`), fought or not: on the Pools and
@@ -7578,6 +7656,7 @@ Marie,Lefèvre,,,Cercle PRMD,CPRMD,,,,,
 
 - Each column has an English and a French header name (`prenom`, `nom`, `courriel`, `date_de_naissance`, `sigle_club`, `ville_club`, `id_hema_ratings`, `genre`, `armes`, `remarques`, …), matched in any case, with accents removed and spaces, hyphens and apostrophes read as `_`: one map, `apps/api/src/modules/persons/csv-columns.ts`. The separator is `,` or `;` (sniffed from the header line).
 - Each import names the columns it reads (`EVENT_IMPORT_COLUMNS`, `GLOBAL_IMPORT_COLUMNS`). A header that names none of them is returned as `unknownColumns` and named on the preview ("Columns this import does not read"): the roster import names `is_referee` or `display_name`, which only the Global Profiles import reads. A second header naming a column an earlier one took ("Adresse e-mail" then "Email") is not read and is named the same way: csv-parse would let it overwrite the first in silence. There is no `event_codes` or `roles` column: no import ever read one.
+- An Event's roster import also enters people in individual Tournaments (`ImportEntriesService`, UX U21): by the file's `tournaments` column ("Longsword Open|Rapier Open", a name or an address) when it has one, else all of them in the one the organiser chose (`tournamentId`). Somebody already on the roster is entered too. Each goes through `RegistrationsService.create`; one that cannot is listed at its line (`notEntered`), and an Event that is over takes none.
 - The import page offers a template per language (`apps/web-admin/public/csv-samples/participants-en.csv` with `,`, `participants-fr.csv` with `;`, made-up people, a byte-order mark so a spreadsheet reads the accents), and takes a `.csv` dropped on its box.
 - The other way: a CSV downloaded from an organiser page (Pool and Swiss standings, final ranking, pay, bout and workshop schedules, roster) is made by one owner, `csvFile` (`packages/types/src/csv.ts`), and its button asks which file (`CsvExportMenu`, `packages/ui`; operator, 2026-10-15): **Excel (French)**, `;` between cells and a decimal written `12,50`, or **Excel (English), other apps**, `,` and `12.50`. The file of the page's language is offered first; nothing is remembered. A cell holding the file's separator is quoted (`packages/types/src/csv.ts`). Five of the server's own CSVs take the same choice (operator, 2026-10-15): the Archive page's Matches, Exchanges and Rankings of a Tournament and its Full event file, and the League final report (league edit page and public league page). The link names the file, `?csv=excel-fr` or `?csv=standard`, none meaning standard (`CsvDownloadQueryDto`, `apps/api/src/common/csv-download.ts`), and the server writes it with `csvFile`. Not covered: the archive zip's own copies of the reports (kept byte for byte), the audit log, a person's data export, and the HEMA Ratings feed.
 - `email` is **optional**; when absent, duplicate detection falls back to case-insensitive full-name match.
@@ -7749,6 +7828,13 @@ What belongs here, because none of it is derivable from a route list:
   data-quality scan, a broadcast's recipient) is a refusal's words or ours (`storedReason`). The places
   that throw a plain `Error` with the database's sentence inside answer a scrubbed 500 and are left
   (ruling 1151).
+- **Every database call's `error` is read.** The client never throws, so a call that takes `data` alone
+  reads a failure as "there is none". The lint rule `eslint-rules/no-dropped-db-error.mjs` refuses the
+  shape in the API, with no baseline; `// db-error-exempt: <reason>` is the one way out. The caller
+  throws `databaseFailed`, or calls `reportDatabaseFault` for work beside a save that landed and for a
+  decoration that a page or a list goes on without. A number the platform dashboard could not read is
+  `null`, shown as a dash, never 0. The rule does not follow a query held in a variable, nor a
+  `Promise.all` over a `map`.
 - **In the platform consoles, a failed call of the account server (GoTrue's admin API) is a refusal
   only when it judges the account**: no such account, an address or a password it refuses (`judgesTheAccount`,
   `modules/supabase/gotrue-failure.ts`). Down, throttled, or refusing our own service key, it is a
@@ -7874,18 +7960,19 @@ Custom `@myclash/i18n` package (`packages/i18n/`) — not `next-intl` or `i18nex
 
 - `packages/i18n/src/messages/{en,fr}/<namespace>.ts` — **the data**, one module per namespace per locale (fr is a **full French translation**, not an `fr = en` alias). Each `fr` module is `satisfies DeepString<typeof en<Ns>>`, so a missing or extra key is a tsc error.
 - `packages/i18n/src/runtime.ts` — **the implementation, with none of the data**: `createTranslator`, `negotiateLocale`, `defaultLocale`, `LOCALE_COOKIE`, `SUPPORTED_LOCALES`. Anything that ships to a browser imports `@myclash/i18n/runtime`, because importing them from the package root drags every namespace along behind them.
-- `packages/i18n/src/surfaces/{staff,public}.ts` — **per-surface bundles**, exported as `@myclash/i18n/staff` / `/public`. The pad and the public site each load their own, in both languages, on every page. The pad must hold all its words offline.
+- `packages/i18n/src/surfaces/{staff,public}.ts` — **per-surface bundles**, exported as `@myclash/i18n/staff` / `/public`. The public site loads its own, in both languages, on every page.
+- `packages/i18n/dist/pad-words/{en,fr}.json` — **the pad's words, whole, one file per language**, written from the `staff` surface by the same script. A page of the pad loads one, and the tablet keeps both offline (§10.4). In the browser nothing of the pad imports `@myclash/i18n/staff`: the server draws with it. The one sentence the pad writes in both languages (the reason of an undo) is a file of its own, `words/clear-last-reason`.
 - `packages/i18n/dist/words/{en,fr}/<group>.js` — **the organiser site's words, per page and in one language** (ruling 1085), exported as `@myclash/i18n/words/*`. A **group** is the second level of the dictionary: `organizer.swiss.title` is in `organizer.swiss` (`src/word-groups.ts`, the one owner of the cut). The build writes the files (`packages/i18n/scripts/write-words.mjs`); `core.js` holds the groups every page needs.
 - `packages/i18n/src/surfaces/admin-routes.ts` — **which page needs which groups**, written by `pnpm i18n:routes` from the import graph of every page of web-admin (`scripts/lib/admin-word-routes.mjs`). `pnpm test:scripts` is red when it is out of date.
 - `apps/web-admin/src/i18n/RouteWords.tsx` — sits under the root layout, reads the page from the address, and waits for `core` and the groups of the page before it draws. `loaded-words.ts` holds what the tab has loaded. A word whose group the map gives to another page, and not to this one, shows `…`, is loaded, and is reported once to Sentry with its key and route. A group that no page has shows `[key]`, with no load and no report. A refused file shows `app/global-error.tsx`, whose button reloads the page.
-- `packages/i18n/src/index.ts` — composes the lot and re-exports the runtime, so the package's public API is unchanged. Importing **this** pulls every namespace: correct on the server and in tests, wrong in a client module. The check `scripts/lib/i18n-root-in-client.mjs` (run by `pnpm test:scripts`) refuses a value import of the root in every module that a `'use client'` module of the three apps reaches, and in every module that `instrumentation-client.ts` reaches. `app/global-error.tsx` is included (it builds its English from the app's surface, and in web-admin from `words/error-page`). In web-admin the check also refuses the surfaces and `@myclash/i18n/messages/*`.
+- `packages/i18n/src/index.ts` — composes the lot and re-exports the runtime, so the package's public API is unchanged. Importing **this** pulls every namespace: correct on the server and in tests, wrong in a client module. The check `scripts/lib/i18n-root-in-client.mjs` (run by `pnpm test:scripts`) refuses a value import of the root in every module that a `'use client'` module of the three apps reaches, and in every module that `instrumentation-client.ts` reaches. `app/global-error.tsx` is included (it builds its English from the app's surface, and in web-admin and the pad from `words/error-page`). In web-admin the check also refuses the surfaces and `@myclash/i18n/messages/*`.
 - `apps/{web-public,web-admin,web-staff}/src/i18n/I18nProvider.tsx` — the React context provider is **per-app** (one copy in each Next.js app), not in the package.
 
 ### ESLint enforcement
 
 Custom `no-literal-string` rule in `eslint-rules/no-literal-string.mjs` — fails the build on any hardcoded user-facing string not routed through `t()`. A `// i18n-exempt` escape hatch exists for technical strings (error codes, test IDs).
 
-`eslint-rules/` holds five more rules registered per app, including `no-raw-api-fetch.mjs` — the ratchet that keeps new `fetch` calls inside the `@myclash/api-client` seam. The ~867 that predate it are listed in `eslint-rules/no-raw-api-fetch-baseline.json`, which only ever shrinks; `eslint-rules/no-raw-api-fetch.test.mjs` asserts the rule fires, is switched on in all three apps, and that the list did not grow.
+`eslint-rules/` holds six more rules registered per app, including `no-raw-api-fetch.mjs` — the ratchet that keeps new `fetch` calls inside the `@myclash/api-client` seam. The ~867 that predate it are listed in `eslint-rules/no-raw-api-fetch-baseline.json`, which only ever shrinks; `eslint-rules/no-raw-api-fetch.test.mjs` asserts the rule fires, is switched on in all three apps, and that the list did not grow.
 
 ### Locale routing
 
@@ -8303,7 +8390,7 @@ Claude reads the platform's health from Anthropic's cloud with one machine key, 
 
 - **The key.** `mca_` and 43 base64url characters. Only its sha256 is stored, in `agent_keys` (migration 0277: RLS on, no rule, service role only). The raw value lives in the VPS `.env` (`OPS_AGENT_KEY`, a server secret in `forbiddenEnvKeys`) and in the cloud task's settings.
 - **The door.** `@AgentDoor()` (`modules/ops-agent/agent-door.decorator.ts`) is `@Public()` plus `AgentKeyGuard`: the global AuthGuard lets the agent through, the guard asks for the key from the `Authorization` header only (never a cookie), refuses a missing, unknown or revoked one, and fails closed when the table cannot be read: a 503 with the code `AGENT_KEY_STORE_UNAVAILABLE`, not the 401 of a revoked key, so a database blip never reads as "access revoked" (ruling 876). There is no fifth identity kind and AuthGuard does not change. Every other reader of the bearer sends it to the local login check or to GoTrue, which refuse it, so on any other route the key is an expired login. `agent-door.wall.test.ts` holds that only the guard turns a key into a caller; `public-routes.test.ts` holds that every door route carries the guard; the route scanner gives them the verdict `agent-door`.
-- **The health reads.** `GET /ops-agent/{runtime-health,host,versions,backups,tls}` call the admin services. Versions leave out who deployed; backup state is copied field by field, without the shell's log lines and error texts; in runtime health, host facts and certificates every `error` text reads `withheld` (the API's own `timeout` code passes), since a Postgres or shell message can quote a row (ruling 870 keeps it so). `GET /ops-agent/health-history` (the ops dashboard's History, slice 4) gives the monitor's readings of the last 7 days (`RuntimeHealthSamplesService.getSeries(168)`, which reads in pages of 1,000 by id, not by offset: the monitor prunes on the tick that writes, and a prune between two offset pages would skip a row), copied field by field in `maskHealthHistory`. Of the alert settings only the eight limit numbers (warning and critical, for disk, connections, Redis and jobs waiting) cross the door, in that read; the settings also list who receives the alerts, and those email addresses never do (ruling 1043). `GET /ops-agent/backup-history` (the dashboard's Backups page, slice 5) passes on the runner's `GET /backup-history` (§17.4) through `maskBackupHistory`: the schedule, the last 50 recorded backups and restores, and per backup set whether each place holds its database and its images; no file name, path or error text. The ops run's script judges each due backup from it (`dashboard-backups.mjs`). `GET /ops-agent/activity` (the dashboard's Activity page, slice 6, rulings 1606-1613) gives how much MyClash is used, numbers and one date only: `AgentActivityService` calls `platform_activity(p_now)` (0349) once, so the answer is whole or a 503 `ACTIVITY_UNREADABLE`, never a false 0 (the console's `AdminDashboardStatsService` answers 0 for a count that fails). The function counts seven series over 12 weeks of 7 days that end at `p_now`, the accounts used in the last 7 days (the latest of GoTrue's `last_sign_in_at` and a session's `refreshed_at`), announcements, AI spending and totals. It leaves out test Events and what a deploy makes: `organizations.made_by_deploy`, set by `bootstrap-super-admin.mjs` and `create-demo-org.mjs`, with every Event under it, and each account that owns one, holds a platform role or holds an agent key. It is `plpgsql` because migrations run before GoTrue has made `auth.sessions`. `GET /ops-agent/waiting` (the Decisions page and the ops email's section of that name, slice 7, rulings 1614-1620) gives, for each of ten lists, how many wait, since when the first one does and how many waited 3 days: numbers and dates only. `WaitingWorkService` (`modules/admin/waiting-work.service.ts`) is the one owner of "which rows wait, and since when", for this route and for the console's bell (`GET /admin/notifications/summary`): the five lists of the Review queue, the profile claims, the penalty and scoring rulesets to share, the FightBook safety reports and the open data findings of high severity. Each list is read apart, with 10 seconds: one that fails is `null`, never 0, and the bell names it in `notRead`. The safety reports go through `fightbook_flags_waiting` (0350): the door names every super admin as a reader, the bell the person who asks, and only a super admin has that count at all. `GET /ops-agent/ci` (the CI page) gives the newest CI run of `main` that ended in success or failure, how many newer runs say nothing yet, the last green one, and the run of the commit production runs, or why it has none: a newer push cancels an older commit's run (`agent-ci.service.ts`, through the console's `GithubClient`). Facts only; the two halves fail apart, each with one reason word. The door's runtime health also carries `agentWatcher`, when the worker last pinged the outside watcher (ruling 904).
+- **The health reads.** `GET /ops-agent/{runtime-health,host,versions,backups,tls}` call the admin services. Versions leave out who deployed; backup state is copied field by field, without the shell's log lines and error texts; in runtime health, host facts and certificates every `error` text reads `withheld` (the API's own `timeout` code passes), since a Postgres or shell message can quote a row (ruling 870 keeps it so). `GET /ops-agent/health-history` (the ops dashboard's History, slice 4) gives the monitor's readings of the last 7 days (`RuntimeHealthSamplesService.getSeries(168)`, which reads in pages of 1,000 by id, not by offset: the monitor prunes on the tick that writes, and a prune between two offset pages would skip a row), copied field by field in `maskHealthHistory`. Of the alert settings only the eight limit numbers (warning and critical, for disk, connections, Redis and jobs waiting) cross the door, in that read; the settings also list who receives the alerts, and those email addresses never do (ruling 1043). `GET /ops-agent/backup-history` (the dashboard's Backups page, slice 5) passes on the runner's `GET /backup-history` (§17.4) through `maskBackupHistory`: the schedule, the last 50 recorded backups and restores, and per backup set whether each place holds its database and its images; no file name, path or error text. The ops run's script judges each due backup from it (`dashboard-backups.mjs`). `GET /ops-agent/activity` (the dashboard's Activity page, slice 6, rulings 1606-1613) gives how much MyClash is used, numbers and one date only: `AgentActivityService` calls `platform_activity(p_now)` (0349) once, so the answer is whole or a 503 `ACTIVITY_UNREADABLE`, never a false 0 (the console's `AdminDashboardStatsService` answers 0 for a count that fails (null, a dash on the card, for the number of accounts)). The function counts seven series over 12 weeks of 7 days that end at `p_now`, the accounts used in the last 7 days (the latest of GoTrue's `last_sign_in_at` and a session's `refreshed_at`), announcements, AI spending and totals. It leaves out test Events and what a deploy makes: `organizations.made_by_deploy`, set by `bootstrap-super-admin.mjs` and `create-demo-org.mjs`, with every Event under it, and each account that owns one, holds a platform role or holds an agent key. It is `plpgsql` because migrations run before GoTrue has made `auth.sessions`. `GET /ops-agent/waiting` (the Decisions page and the ops email's section of that name, slice 7, rulings 1614-1620) gives, for each of ten lists, how many wait, since when the first one does and how many waited 3 days: numbers and dates only. `WaitingWorkService` (`modules/admin/waiting-work.service.ts`) is the one owner of "which rows wait, and since when", for this route and for the console's bell (`GET /admin/notifications/summary`): the five lists of the Review queue, the profile claims, the penalty and scoring rulesets to share, the FightBook safety reports and the open data findings of high severity. Each list is read apart, with 10 seconds: one that fails is `null`, never 0, and the bell names it in `notRead`. The safety reports go through `fightbook_flags_waiting` (0350): the door names every super admin as a reader, the bell the person who asks, and only a super admin has that count at all. `GET /ops-agent/ci` (the CI page) gives the newest CI run of `main` that ended in success or failure, how many newer runs say nothing yet, the last green one, and the run of the commit production runs, or why it has none: a newer push cancels an older commit's run (`agent-ci.service.ts`, through the console's `GithubClient`). Facts only; the two halves fail apart, each with one reason word. The door's runtime health also carries `agentWatcher`, when the worker last pinged the outside watcher (ruling 904).
 - **The container reads.** `GET /ops-agent/containers` (every container's state, stopped ones included; `AdminSystemActionsService.getContainers`, which the containers metric of runtime health reads too) and `GET /ops-agent/logs/:service?lines=1..500&errors=1` go through the ops runner's `GET /containers` and `GET /logs/:service` (`infra/ops-runner/container-logs.mjs`). `GET /ops-agent/container-detail` (the ops dashboard's slice 3) goes through the runner's `GET /container-detail` (`infra/ops-runner/container-detail.mjs`): `docker compose ps`, then `docker stats --no-stream`, `docker network inspect` and `docker system df` at once, and `docker inspect` with one fixed template that names the name, the restart count and the start time only (ruling 1026: a bare `docker inspect` prints a container's environment); each container's addresses, published ports (a loopback one marked), CPU, memory, restarts and start, and Docker's disk by kind. Each of the four reads fails on its own (`reads`), its figures `null` (an `inspect` that exits 1 for a container a deploy just removed still reads the others); one read at a time, a second is refused 409 `container_detail_busy`; `infra:review` holds the runner's two bounds under the API's 35 s wait. The door copies it field by field (`maskContainerDetail`). The log list is every compose service but `db` and `supabase-meta` (ruling 869: the database's log can carry a statement's values, and meta logs a failed query's DETAIL, a whole row): `AGENT_LOG_SERVICES` in the API (a DTO enum, so anything else is a 400) and `LOG_SERVICES` in the runner (a 403), held equal and against the compose file by `container-logs.test.mjs`. The errors-only read scans 2,000 lines with `status.sh`'s filter. A line is cut at 2,000 characters, dropping its last partial word so no address is half kept; an answer is at most 262,144 characters, oldest lines dropped first.
 - **The server read** (ops dashboard slice 9, rulings 1621-1632). The runner has six windows on its host, all read-only, under `/host`: `/run` (without the mounts inside it), `/var/log/journal`, `/var/lib/fail2ban`, `/var/lib/apt`, `/var/lib/dpkg`, `/etc/apt`; `infra:review` holds the list (`HOST_WINDOWS`). `infra/ops-runner/host-*.mjs` reads them: the restart flag, `apt list --upgradable` over the host's folders, `journalctl` for sshd, fail2ban's database for the number of bans; load and memory come from `/proc`. A window that is missing or empty is `failed`, never "nothing": Docker creates an empty folder when the host has none. A sign-in counts only when journald's own fields (`_EXE`, `_UID`) say that sshd wrote the line as root, because any program can write a line that looks like sshd's. It is `known` when its account and key are one line of `HOST_KNOWN_LOGINS`. The first day each update was seen is in `data/server-seen.json`. `GET /ops-agent/server` answers the state and the sign-ins; the two fail apart (`mask-server.ts`: half an address, no name of a failed attempt, no log line). **The watch**: the worker's 5-minute tick reads `/server-logins/recent` (`workers/sign-in-watch.ts`) and wakes the ops agent with the text `alert sign-in`, once per account per day, three calls at most when they fail; it keeps when each account was told in Redis (`ops-agent:sign-ins`), by a hash of its name. The run then sends the email and the push; a sign-in the operator was told of is a line of the next email, not a second push.
 - **The web traffic read** (ops dashboard slice 8, rulings 1633-1640): how busy MyClash was, and whether the server coped. Requests are counted, never people: the privacy policy (§2.7) says that MyClash measures no audience. Traefik counts by itself (`--metrics.prometheus`, by router, with one limit at 1 second) on its internal entrypoint, which is never published (`infra:review`, `scripts/lib/traefik-metrics-review.mjs`); no Prometheus server reads it. The ops runner does, once a minute (`infra/ops-runner/traffic.mjs`), with the host's processor and memory from `/proc` and each container's use of its own processor limit from Docker's socket. `traffic-counts.mjs` places every router in one of six sites (a test holds the list to the compose file) and counts ordinary HTTP on `websecure` only: no websocket, no event stream, no redirect. A slow answer is a `GET` over 1 second, since a phone that sends a photo over a weak network is slow for its own reasons; an error is a 5xx. `traffic-book.mjs` keeps hours for 8 days, and days and strains for a year, in `data/traffic.json`, which a wipe leaves. A minute that was not read is unknown, never 0; one during a deploy or a restore counts its requests and leaves no load. **A strain** (`traffic-strain.mjs`, ruling 1639) is 10 minutes with the processor above 85 %, or the memory above 90 %, or more than 5 % slow answers, or more than 2 % errors; the last two need 500 requests, and each bears two unread minutes. **The watch**: the worker's 5-minute tick reads `/traffic/now` (`workers/traffic-watch.ts`) and wakes the ops agent with the text `alert traffic`, once per strain and at most once in 3 hours. It shares its memory and its three tries with the sign-in watch (`workers/wake-notices.ts`). `GET /ops-agent/traffic` passes numbers, times and words of our own lists (`mask-traffic.ts`), and whether he was told of each strain; `dashboard-traffic.mjs` writes every sentence, for the email and the page.
@@ -8382,7 +8469,6 @@ myclash/
 ├── scripts/                        # cross-platform scripts (Node) for the dev machine
 │   ├── deploy.ts                   # `pnpm deploy:prod` — SSH wrapper for infra/scripts/deploy.sh
 │   ├── rollback.ts                 # `pnpm rollback:prod` — its sibling for rollback.sh
-│   ├── gen-api-client.ts           # regenerate the @myclash/api-client from OpenAPI
 │   ├── gen-ffamhe-penalty-seed.ts  # generate the FFAMHE penalty seed data
 │   ├── seed-min.ts                 # seed a minimal dev dataset
 │   ├── check-*.sh                  # three CI-only checks on the prod compose file: the API
@@ -8527,7 +8613,7 @@ These are intentionally **not** in scope for v1.0 but are tracked here:
 
 ### 23.1 Overview
 
-Organisations can compensate referees using a token-based system. Referees earn points per completed match based on their role and the competition phase. Tokens are converted to a monetary amount via configurable tiered brackets.
+Organisations can compensate referees using a token-based system. Referees earn points per completed match based on their role and the competition phase. Tokens are converted to a monetary amount via configurable tiered brackets: the highest tier whose minimum is reached (`compensation/plan-rows.ts`), so a total between two tiers earns the lower one. A save of the rates writes the new ones first and deletes the others after; a save of the tiers is one database function that holds the plan (0366), so of two saves at once the last one stands alone. A refused save leaves the plan as it was.
 
 ### 23.2 Database (migration `0027_referee_compensation.sql`)
 
@@ -8553,7 +8639,7 @@ POST   /api/v1/organizations/:orgId/compensation-plans              create org p
 PATCH  /api/v1/compensation-plans/:planId                           update name/description/visibility
 DELETE /api/v1/compensation-plans/:planId                           delete own plan
 PUT    /api/v1/compensation-plans/:planId/role-rates                replace all role rates
-PUT    /api/v1/compensation-plans/:planId/tiers                     replace all tiers
+PUT    /api/v1/compensation-plans/:planId/tiers                     replace all tiers (400 tier_minimum_twice)
 
 GET    /api/v1/events/:eventId/compensation/settings                get plan + cap
 PUT    /api/v1/events/:eventId/compensation/settings                set plan + cap
@@ -8578,7 +8664,7 @@ A two-layer scheduling tool for tournament organisers.
 
 **Layer 1 — Programme** (`event_programme_blocks`): organisers build a high-level day plan as ordered blocks (Registration, Pool Session, Break, Workshop…). An auto-suggest algorithm builds the plan from event parameters. Blocks can be dragged to reorder.
 
-**Layer 2 — Grid** (existing T-706): after pressing "Generate schedule", matches get `scheduledAt` + `liceId` assigned within each block's time window. The organiser fine-tunes on the 5-minute drag-drop grid.
+**Layer 2 — Grid** (existing T-706): after pressing "2. Place the bouts", matches get `scheduledAt` + `liceId` assigned within each block's time window. The organiser fine-tunes on the 5-minute drag-drop grid.
 
 The grid is the workspace, and the programme planner is a panel inside its right sidebar, under
 the Unscheduled list — not a second tab. The Schedule tab used to split into a **Programme** and a
@@ -8591,6 +8677,8 @@ the Unscheduled list — not a second tab. The Schedule tab used to split into a
 `competition_round` (migration 0314, ADR-023): the pool round a Pools bar places, 1 for every other bar. Each pool round has its own bar, so round 2 runs in the afternoon after round 1's morning; every reader that finds a bar by its Tournament reads the round too (the programme, the schedule board and its save, the end of a Pool's block that hard rule 8 reads, and a Fighter's own schedule).
 
 `event_programme_configs` — the planner sheet, one row per Event (migration 0195, ADR-018). Columns: `event_id` (primary key), `config_json`, `updated_at`. `config_json` holds the day's bounds, the midday break, the four bout lengths (pool, swiss, elimination, finals), the gap, the rest, the admin block durations, and `tournaments`: an array of rows, each naming a Tournament and any of the four lengths it sets for itself. `programmeConfigSchema` in `apps/api/src/modules/programme/dto/programme.dto.ts` validates it and owns the defaults, so a missing row reads as the defaults. The archive remaps the Tournament id inside each row. RLS mirrors `event_programme_blocks`.
+
+**The hours of a day** (rulings 1875 to 1878). `dayStartTime` and `dayEndTime` of the sheet are the Event's hours, and `dayHours` holds the days that have their own, by day index (a blank start or end is the Event's). Nothing is placed outside them, and the END of a thing counts; a day that ends at 23:59 is open to midnight, and what starts on it may end after. `hoursOfDay` and `minutesOutside` (`packages/schedule-core/src/day-hours.ts`) are the one reading, and `assertInDayHours` (`modules/schedule/day-hours-guard.ts`) the one refusal: a 409 `outside_day_hours` with the day, its hours and the whole hour that would hold everything. Its callers are `MatchPlacementService.placeMatches` (every door that places a bout), the bars and the "running late" shift, Undo and Redo (`programme/day-hours-doors.ts`), and the writes of a Workshop session and of a break of the Workshops board. Suggest lays every bar inside, and a Swiss round starts at the opening at the earliest; its bouts that do not fit wait with the unscheduled ones. Generate does not refuse: a bout past the end loses its place, a bar that the ones above would push out stays where it is, and a warning says so. A save of the sheet with new hours that would leave a bout, a bar or a session outside is refused with the count by day (`day_hours_not_empty`). What is outside already, after two saves at one moment, may stay or come nearer (`was`), so it blocks no other change. Every calendar draws the hours of the day on screen (`calendarHours`), and more only for something outside them: the schedule board, the Workshops board, and the two public timetables. The Referees board has no axis: it lists the times that hold something. A refused drop offers "End this day at 20:00", which changes that day (the Event itself when it has one day). The planner keeps refused hours in their box with the reason, and sends them again after a Suggest, a save, a Generate or a Reset, or by "Retry". Meanwhile the sheet is saved with hours that hold the old ones and the new, so the rest of it is kept and a day made longer at one end is open there at once. Another organiser's new hours show on a board that is open after a reload; the button reads the sheet again before it changes one day of it. A time before the Event's first day is judged by the hours of day 1.
 
 `workshops.duration_minutes` — optional column added to hold workshop duration for planning purposes.
 
@@ -8620,7 +8708,7 @@ POST   /api/v1/events/:eventId/programme/suggest                  auto-suggest (
 POST   /api/v1/events/:eventId/programme/generate                 run the scheduler over saved blocks
 POST   /api/v1/events/:eventId/programme/blocks                   append one admin/break block
 PATCH  /api/v1/events/:eventId/programme/blocks/:blockId          rename one block
-PATCH  /api/v1/events/:eventId/programme/blocks/:blockId/move     move a block; cascade the day's matches
+PATCH  /api/v1/events/:eventId/programme/blocks/:blockId/move     move a block, with its new end or its length; cascade the day's matches
 PATCH  /api/v1/events/:eventId/programme/blocks/:blockId/resize   change a block's end time only
 DELETE /api/v1/events/:eventId/programme/blocks/:blockId          delete a block; its matches keep their places
 POST   /api/v1/events/:eventId/programme/delay                    push the rest of a day back by N minutes
@@ -8652,8 +8740,9 @@ that wait by as much as the run's start, or lays them at a typed length from the
 piste, around the started ones either way (`schedule/lay-begun-run.ts`); the re-fan does the same; "clear this Pool's day" and "Move now" to a venue skip them. On the board they
 are fixed: a drop lands after them, a pushed bout goes past them, and "Clear day" counts the others. A
 gesture on bouts that have all started sends nothing and says why. A bout fought with no piste or no
-time has no place to keep: it can be given one, which it then keeps. Not covered: the piste picked in a
-bout's own window (`PATCH /matches/:id`).
+time has no place to keep: it can be given one, which it then keeps. The piste picked in a bout's own
+window on the bracket page, or in the list of bouts of the Pools page, goes through the board's batch
+save too, at the time the bout has then (`save-bout-piste.ts`).
 
 **The board's batch save** sits beside it: `POST /api/v1/events/:eventId/schedule/placements`, on
 `schedule-placements.controller.ts`, also its own class and not `@Public()`. Every board gesture that
@@ -8706,7 +8795,7 @@ rest of the planner's sheet; so is one the run window sends to one Lice.
 ### 24.4 Frontend
 
 - **Schedule tab** — the grid, with the programme planner as a collapsible panel in its right sidebar, plus a Detailed grid.
-- **Programme planner** — collapsible config bar, day tabs, drag-drop block list, overflow warnings with "Suggest fit" / "Override" actions, "Generate schedule" with a confirmation modal.
+- **Programme planner** — collapsible config bar, day tabs, drag-drop block list, overflow warnings with "Suggest fit" / "Override" actions, "1. Plan the day" (Suggest) and "2. Place the bouts" (Generate), each with a confirmation modal.
 - **Workshop creation** — optional `Duration (min)` field used by the programme planner for block sizing.
 
 **This is the largest single subsystem in the repo**: 82 files under
@@ -8790,7 +8879,7 @@ Two surfaces:
 ### 25.2 API
 
 ```text
-GET /api/v1/events/:eventId/live-state   accepts UUID or human-readable slug; public; the next bout of a piste is its queue's (`piste-queue.ts`): the first that waits today, late or not, a skipped one apart
+GET /api/v1/events/:eventId/live-state   accepts UUID or human-readable slug; public; the next bout of a piste is its queue's (`piste-queue.ts`): the first that waits today, late or not, a skipped one apart. The piste TV (`/lices/:name/current`) and the next bout of a bout's TV (`/matches/:id/display`) read the same rule (`schedule/piste-next.ts`); the last one stays on the day of the bout it shows
 ```
 
 Response:
@@ -9051,7 +9140,7 @@ The tools take a Pool, a fighter or a referee by name, never by id (`pool`, `fig
 
 **Org AI settings** (`/org/[slug]/settings/ai`) — provider radio selector, password API key input, masked key-saved banner with date, Remove button, disabled-features amber banner when no key configured. Navigation tab added alongside "Compensation".
 
-**Event hub AI budget card** (`/org/[slug]/events/[eventId]`) — collapsible, shown only when org has AI key configured. Spend cap number input saved via `PATCH /events/:eventId`. Read-only spend meter with progress bar (cap set) or plain spend total (no cap).
+**Event settings** (`/org/[slug]/events/[eventId]#settings`, `_settings/`, ruling 1882) — every setting of the Event in one form with one Save, the AI spend cap among them when the org has an AI key, with the spend beside it. A Save sends the edited fields alone (`changesOf`), and the ticked venues as a difference over the Event's venues read at that moment. "Edit" in the Events list leads here.
 
 **Organizer AI assistant** (`/org/[slug]/events/[eventId]/ai-assistant`) - event setup assistant with persisted draft history, one draft opened by `?draft=` and shown in words, and Apply / Reject (§26.4). Existing tournament, pools, bracket, schedule, and referee pages link into it with prefilled draft type context.
 
@@ -11224,8 +11313,8 @@ too, so Play is in the page that it sends. The words are a namespace of their ow
 - **The tools that draw** are one more file, asked for with the first picture.
 - **The page of a live Match** asks for no file of it. Its own scripts are 2,859 bytes gzip heavier, for the door to that part (ruling 1981).
 - **The gates.** `absent`, in `scripts/check-bundle-budgets.mjs`, knows one sentence of `replay` in each language. `tests/a11y/bout-replay-live.spec.ts`
-  reads each script that a live Match asks for. The budget of every page went from 391 to 392 KiB (400,391 bytes measured), for the
-  outline of the lit hit and the sentence under the line.
+  reads each script that a live Match asks for. The whole review added 20 bytes to every page (400,391 measured), most of it for the
+  outline of the lit hit.
 
 ### 31.6 The picture
 

@@ -32,6 +32,7 @@ import { OrganizationsService } from '../organizations/organizations.service';
 import { AllowOnArchivedEvent } from '../../common/event-readonly/allow-on-archived.decorator';
 import { SupabaseService } from '../supabase/supabase.service';
 import { readUploadParts, type UploadLimit } from '../../common/read-upload';
+import { ImportEntriesService } from './import-entries.service';
 import { PersonsService } from './persons.service';
 import { noFilePreview, noFileReport } from './import-no-file';
 import { AssignmentsService } from '../registrations/assignments.service';
@@ -71,6 +72,7 @@ export class PersonsController {
     private readonly supabase: SupabaseService,
     private readonly assignments: AssignmentsService,
     private readonly organizations: OrganizationsService,
+    private readonly entries: ImportEntriesService,
   ) {}
 
   /** Deps in the shape `event-authz` takes. */
@@ -137,7 +139,9 @@ export class PersonsController {
     await assertCanManageEvent(this.authz, eventId, await requireRequestUserId(req, this.supabase));
     const { buffer } = await readUploadParts(req, ROSTER_IMPORT_UPLOAD);
     if (!buffer) return noFilePreview();
-    return this.persons.previewImport(eventId, buffer);
+    return this.persons.previewImport(eventId, buffer, (cells) =>
+      this.entries.unknownNames(eventId, cells),
+    );
   }
 
   /**
@@ -154,6 +158,12 @@ export class PersonsController {
       properties: {
         file: { type: 'string', format: 'binary' },
         decisions: { type: 'string', description: 'JSON array of ImportDecision' },
+        tournamentId: {
+          type: 'string',
+          format: 'uuid',
+          description:
+            'Enter everybody of the file there; read only when it has no Tournament column',
+        },
       },
     },
   })
@@ -168,7 +178,12 @@ export class PersonsController {
     if (!buffer) return noFileReport();
 
     const decisions = fields['decisions'] ? parseImportDecisions(fields['decisions']) : [];
-    return this.persons.importCsv(eventId, buffer, userId, decisions);
+    const chosen = fields['tournamentId'] || null;
+    // Refused before a row is written, not after the roster is.
+    if (chosen) await this.entries.assertMayEnter(eventId, chosen);
+    return this.persons.importCsv(eventId, buffer, userId, decisions, (people, byColumn) =>
+      this.entries.enter(eventId, people, byColumn ? null : chosen),
+    );
   }
 
   /**

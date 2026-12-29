@@ -24,7 +24,8 @@
  * the own-Pool rule switched off (ruling 140): that switch lets the organiser do it
  * by hand. Such a slot says `own_pool`.
  *
- * Among the Fine candidates: higher rating first, then the less loaded.
+ * Among the Fine candidates, the best sum: one point of rating weighs as much as two units already
+ * held, so a referee rated 5 takes about four before one rated 3 takes the first.
  *
  * Returns: { assignments, missing }
  */
@@ -289,22 +290,4 @@ function assignSlot(
     },
     rejectionReasons: [],
   };
-}
-
-/**
- * Alias of {@link assignReferees}, kept because every caller uses this name.
- *
- * It used to do something: it parked its pool list in a module-level variable
- * for `assignSlot` to read. That made the engine non-re-entrant, so the list is
- * threaded through as an argument now and the two entry points are the same
- * function. Nothing here holds state between runs.
- */
-export function assignRefereesWithPools(
-  pools: PoolSlot[],
-  candidates: RefereeCandidate[],
-  settings: AssignmentSettings,
-  rules: EngineRules,
-  priorAssignments: PriorAssignment[] = [],
-): AssignmentResult {
-  return assignReferees(pools, candidates, settings, rules, priorAssignments);
 }

@@ -1,5 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
-import { roundPoolSizes } from '@myclash/rules/scheduling';
+import { computePoolSizes } from '@myclash/rules/scheduling';
 import type { PoolRound, TournamentFormat } from '@myclash/types/tournament-format';
 import type { EntrantKind } from '../../events/tournament-kind';
 import type { RoundTarget } from './plan-round-writes';
@@ -82,7 +82,7 @@ const DEFAULT_TARGET_SIZE = 8;
 
 /**
  * The sizes of a round's Pools from a number of Pools or a Pool size (one apart at most, the
- * short ones last, `roundPoolSizes`). A Pool of fewer than 2 is refused: it would hold no bout.
+ * short ones last, `computePoolSizes`). A Pool of fewer than 2 is refused: it would hold no bout.
  */
 export function roundSizes(
   fighters: number,
@@ -91,7 +91,7 @@ export function roundSizes(
 ): number[] {
   const pools =
     ask.poolCount ?? Math.max(1, Math.ceil(fighters / (ask.targetSize ?? DEFAULT_TARGET_SIZE)));
-  const sizes = roundPoolSizes(fighters, pools);
+  const sizes = computePoolSizes(fighters, pools);
   if (sizes.length === 0 || Math.min(...sizes) < 2) {
     const who = kind === 'team' ? 'teams' : 'Fighters';
     throw new BadRequestException({

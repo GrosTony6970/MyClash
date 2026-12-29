@@ -49,7 +49,7 @@ const bout = (matchId: string, poolRound: number): RefereeHistoryEntry => ({
   poolNumber: poolRound === 1 ? 1 : 5,
   poolRound,
   bracketRound: null,
-  bracketSize: null,
+  roundToken: null,
   cards: { yellow: 0, red: 0, black: 0 },
   protests: 0,
   sideColors: null,

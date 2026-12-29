@@ -8,7 +8,9 @@
  *
  * Re-skinned in the public app's LIGHT design tokens and stripped of every
  * admin affordance (no drag/resize/edit/generate/sidebar). Blocks link to their
- * tournament; a subtle now-line marks the current time on today's tab. "Current"
+ * tournament; a subtle now-line marks the current time on today's tab. The board
+ * scrolls in its own box, so the piste names stay in view, and it opens at the
+ * now-line (UX U41). "Current"
  * comes from the shared `useClientClock`, so an active super-admin time
  * simulation moves both the now-line and the day tab it opens on.
  *
@@ -18,7 +20,7 @@
  */
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { formatInZone, zonedDay } from '@myclash/time';
 import { resolveBlockAccent } from '@myclash/types';
 import {
@@ -29,11 +31,10 @@ import {
   useClientClock,
 } from '@myclash/ui';
 import {
-  computeVenueGroups,
+  adjacentRuns,
   formatSlotTime,
   isoToSlot,
   nowSlotForDay,
-  venueColor,
   LICE_HEADER_HEIGHT_PX,
   MIN_LICE_COL_PX,
   SLOT_HEIGHT_PX,
@@ -45,11 +46,31 @@ import { useI18n } from '@myclash/next-i18n/client';
 import { getPublicApiUrl } from '@/lib/api-url';
 import type { TournamentScheduleData } from '../_lib/schedule-grid-data';
 import { EstimateBar, EstimatedChip } from './EstimatedParts';
+import { TimetableHeaders } from './TimetableHeaders';
+
+/** What a visitor sees above the now-line when the board opens: the half hour before. */
+const BEFORE_NOW_SLOTS = 6;
+
+/**
+ * Opens the board at "now", once: a later tick of the clock, or a day the visitor picks, never moves
+ * what they are reading. Null while there is no now-line on the day shown.
+ */
+function useOpenAtNow(nowSlot: number | null) {
+  const box = useRef<HTMLDivElement>(null);
+  const opened = useRef(false);
+  useEffect(() => {
+    if (opened.current || nowSlot === null || !box.current) return;
+    opened.current = true;
+    box.current.scrollTop = Math.max(0, nowSlot - BEFORE_NOW_SLOTS) * SLOT_HEIGHT_PX;
+  }, [nowSlot]);
+  return box;
+}
 
 interface Props {
   data: TournamentScheduleData;
   eventSlug: string;
-  emptyLabel: string;
+  /** Null when a read of the page failed: "not scheduled" would be a guess, and the page says it. */
+  emptyLabel: string | null;
 }
 
 export function TournamentScheduleGrid({ data, eventSlug, emptyLabel }: Props) {
@@ -61,7 +82,7 @@ export function TournamentScheduleGrid({ data, eventSlug, emptyLabel }: Props) {
     blocks,
     breaks,
     estimates,
-    startHour,
+    startHourByDay,
     gridEndByDay,
     tournaments,
     initialDayIndex,
@@ -69,10 +90,6 @@ export function TournamentScheduleGrid({ data, eventSlug, emptyLabel }: Props) {
   // null until the viewer picks a tab themselves — their choice then wins forever.
   const [pickedDayIndex, setPickedDayIndex] = useState<number | null>(null);
   const { nowMs: clock, simulated } = useClientClock(getPublicApiUrl());
-
-  if (lices.length === 0 || blocks.length + breaks.length + estimates.length === 0) {
-    return <p className="text-sm text-muted">{emptyLabel}</p>;
-  }
 
   const nowIso = clock > 0 ? new Date(clock).toISOString() : null;
 
@@ -86,20 +103,31 @@ export function TournamentScheduleGrid({ data, eventSlug, emptyLabel }: Props) {
 
   const activeDay = days[activeIndex] ?? days[0]!;
   const dayKey = activeDay.dayKey;
+  const startHour = startHourByDay[activeDay.index] ?? 8;
   const gridEndSlot = gridEndByDay[activeDay.index] ?? 144;
   const dayBlocks = blocks.filter((b) => b.dayIndex === activeDay.index);
   const dayBreaks = breaks.filter((b) => b.dayIndex === activeDay.index);
   const dayEstimates = estimates.filter((e) => e.dayIndex === activeDay.index);
   const liceIndexById = new Map(lices.map((l, i) => [l.id, i]));
-  const venueGroups = computeVenueGroups(lices);
-  const hasAnyVenue = lices.some((l) => Boolean(l.venues));
+  // One piece per group of a run's pistes that are side by side: a piste between them looks free.
+  const dayPieces = dayBlocks.flatMap((block) =>
+    adjacentRuns(block.liceIds.flatMap((id) => liceIndexById.get(id) ?? [])).map(
+      ([first, last]) => ({ block, colStart: first + 2, colEnd: last + 3 }),
+    ),
+  );
 
   // Body row for a slot: row 1 = venue band, row 2 = lice header, slot 0 → row 3.
   const rowFor = (slot: number): number => slot + 3;
   const lastRow = gridEndSlot + 3;
 
-  const nowSlot =
+  const todaySlot =
     nowIso && zonedDay(nowIso, tz) === dayKey ? nowSlotForDay(nowIso, dayKey, tz, startHour) : null;
+  const nowSlot = todaySlot !== null && todaySlot < gridEndSlot ? todaySlot : null;
+  const box = useOpenAtNow(nowSlot);
+
+  if (lices.length === 0 || blocks.length + breaks.length + estimates.length === 0) {
+    return emptyLabel && <p className="text-sm text-muted">{emptyLabel}</p>;
+  }
 
   const timeOpts: Intl.DateTimeFormatOptions = { hour: '2-digit', minute: '2-digit' };
 
@@ -166,7 +194,10 @@ export function TournamentScheduleGrid({ data, eventSlug, emptyLabel }: Props) {
       ) : null}
 
       {/* Grid */}
-      <div className="overflow-x-auto rounded-xl border border-border bg-surface pb-2">
+      <div
+        ref={box}
+        className="max-h-[80dvh] overflow-auto rounded-xl border border-border bg-surface pb-2"
+      >
         <div
           className="relative grid w-full"
           style={{
@@ -178,52 +209,7 @@ export function TournamentScheduleGrid({ data, eventSlug, emptyLabel }: Props) {
             gridAutoRows: `${SLOT_HEIGHT_PX}px`,
           }}
         >
-          {/* Row 1: corner + venue band */}
-          <div
-            className="sticky left-0 z-30 bg-surface"
-            style={{ gridColumn: 1, gridRow: 1, height: VENUE_HEADER_HEIGHT_PX }}
-          />
-          {hasAnyVenue
-            ? venueGroups.map((g, i) => {
-                const tint = venueColor(g.venueId);
-                return (
-                  <div
-                    key={`venue-${i}`}
-                    className="flex items-center justify-center truncate border-b border-border px-2 text-sm font-semibold text-foreground-secondary"
-                    style={{
-                      gridColumn: `${g.startIndex + 2} / span ${g.span}`,
-                      gridRow: 1,
-                      height: VENUE_HEADER_HEIGHT_PX,
-                      ...(tint ?? {}),
-                    }}
-                  >
-                    {g.venueName ?? ''}
-                  </div>
-                );
-              })
-            : null}
-
-          {/* Row 2: time-label corner + per-lice header */}
-          <div
-            className="sticky left-0 z-30 flex items-end justify-end bg-surface pb-0.5 pr-1 text-[11px] font-semibold uppercase tracking-wide text-muted"
-            style={{
-              gridColumn: 1,
-              gridRow: 2,
-              top: VENUE_HEADER_HEIGHT_PX,
-              height: LICE_HEADER_HEIGHT_PX,
-            }}
-          />
-          {lices.map((lice, idx) => (
-            <div
-              key={`head-${lice.id}`}
-              className="flex flex-col items-center justify-center border-b border-l border-border bg-surface px-1"
-              style={{ gridColumn: idx + 2, gridRow: 2, height: LICE_HEADER_HEIGHT_PX }}
-            >
-              <span className="truncate text-xs font-bold uppercase tracking-wider text-foreground-secondary">
-                {lice.name}
-              </span>
-            </div>
-          ))}
+          <TimetableHeaders lices={lices} />
 
           {/* Faint 15-min gridlines (skip the hour rows) */}
           {Array.from({ length: gridEndSlot }, (_, slot) =>
@@ -304,13 +290,8 @@ export function TournamentScheduleGrid({ data, eventSlug, emptyLabel }: Props) {
           ))}
 
           {/* Pool / bracket blocks — span their lice column(s) */}
-          {dayBlocks.map((block) => {
-            const indices = block.liceIds
-              .map((id) => liceIndexById.get(id))
-              .filter((i): i is number => i != null);
-            if (indices.length === 0) return null;
-            const colStart = Math.min(...indices) + 2;
-            const colEnd = Math.max(...indices) + 3;
+          {dayPieces.map(({ block, colStart, colEnd }) => {
+            const key = `${block.key}|${colStart}`;
             const startSlot = isoToSlot(block.startIso, dayKey, tz, startHour);
             const endSlot = isoToSlot(block.endIso, dayKey, tz, startHour);
             const blockHeightPx = Math.max(1, endSlot - startSlot) * SLOT_HEIGHT_PX;
@@ -361,7 +342,7 @@ export function TournamentScheduleGrid({ data, eventSlug, emptyLabel }: Props) {
 
             return block.tournamentSlug ? (
               <Link
-                key={block.key}
+                key={key}
                 href={`/e/${eventSlug}/t/${encodeURIComponent(block.tournamentSlug)}`}
                 title={title}
                 className={`${className} hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-accent/40`}
@@ -370,14 +351,14 @@ export function TournamentScheduleGrid({ data, eventSlug, emptyLabel }: Props) {
                 {body}
               </Link>
             ) : (
-              <div key={block.key} title={title} className={className} style={style}>
+              <div key={key} title={title} className={className} style={style}>
                 {body}
               </div>
             );
           })}
 
           {/* "Now" marker — full-width line on today's tab */}
-          {nowSlot !== null && nowSlot < gridEndSlot ? (
+          {nowSlot !== null ? (
             <div
               className="pointer-events-none relative"
               style={{ gridColumn: '2 / -1', gridRow: rowFor(nowSlot), zIndex: 15 }}

@@ -1,5 +1,6 @@
 'use client';
 
+import { fetchRenewingLogin } from '@myclash/api-client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { formatInZone } from '@myclash/time';
@@ -35,6 +36,7 @@ import { useMyEvents } from '@/components/me/hooks';
 import { useMySchedule } from '@/components/me/use-my-schedule';
 import { ReadFailed } from '@/components/me/ReadFailed';
 import type { MyEventInfo, MyEventWorkshopTeaching } from '@/components/me/types';
+import { MyWorkshopRating, type StoredRating } from './MyWorkshopRating';
 
 type WorkshopSession = WorkshopListItem['sessions'][number];
 
@@ -81,7 +83,7 @@ function WorkshopsContent({
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch(`${api}/api/v1/events/${event.slug}/public-workshops`, {
+    fetchRenewingLogin(api, `/api/v1/events/${event.slug}/public-workshops`, {
       credentials: 'include',
       signal: controller.signal,
     })
@@ -277,7 +279,13 @@ function WorkshopsContent({
                             </div>
                           );
                         })}
-                        {first && rates && <WorkshopRatingControl workshopId={w.id} api={api} />}
+                        {first && rates && (
+                          <MyWorkshopRating workshopId={w.id} api={api}>
+                            {(stored) => (
+                              <WorkshopRatingControl workshopId={w.id} api={api} stored={stored} />
+                            )}
+                          </MyWorkshopRating>
+                        )}
                       </div>
                     }
                   />
@@ -292,34 +300,22 @@ function WorkshopsContent({
 }
 
 // Participant rating for a workshop they attended (session already started).
-// One editable rating (1..5) + optional comment; prefilled from my-feedback.
-function WorkshopRatingControl({ workshopId, api }: { workshopId: string; api: string }) {
+// One editable rating (1..5) + optional comment; prefilled with the stored one.
+function WorkshopRatingControl({
+  workshopId,
+  api,
+  stored,
+}: {
+  workshopId: string;
+  api: string;
+  stored: StoredRating | null;
+}) {
   const { t } = useI18n();
-  const [rating, setRating] = useState(0);
-  const [comment, setComment] = useState('');
+  const [rating, setRating] = useState(stored?.rating ?? 0);
+  const [comment, setComment] = useState(stored?.comment ?? '');
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState(false);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    fetch(`${api}/api/v1/workshops/${workshopId}/my-feedback`, {
-      credentials: 'include',
-      signal: controller.signal,
-    })
-      .then(async (res) => {
-        if (!res.ok) return;
-        const data = (await res.json()) as { rating: number; comment: string | null } | null;
-        if (data) {
-          setRating(data.rating);
-          setComment(data.comment ?? '');
-        }
-      })
-      .catch(() => {
-        // prefill is best-effort
-      });
-    return () => controller.abort();
-  }, [api, workshopId]);
 
   async function submit() {
     if (rating < 1) return;
@@ -327,7 +323,7 @@ function WorkshopRatingControl({ workshopId, api }: { workshopId: string; api: s
     setError(false);
     setSaved(false);
     try {
-      const res = await fetch(`${api}/api/v1/workshops/${workshopId}/feedback`, {
+      const res = await fetchRenewingLogin(api, `/api/v1/workshops/${workshopId}/feedback`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',

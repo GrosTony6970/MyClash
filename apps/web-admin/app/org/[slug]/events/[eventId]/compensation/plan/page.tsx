@@ -1,6 +1,6 @@
 'use client';
 
-import { HelpTooltip, useConfirm, useToast } from '@myclash/ui';
+import { HelpTooltip, NameButton, useConfirm, useToast } from '@myclash/ui';
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import type { CompensationPlan, CompensationPhase } from '@myclash/types';
@@ -9,8 +9,10 @@ import { rulesetHelp } from '@/components/rulesets/rulesetHelp';
 import { useI18n } from '@myclash/next-i18n/client';
 import { apiRequest, failureMessage } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
+import { ReadFailed } from '@/components/ReadFailed';
 import { refereeRoleName } from '@/lib/referee-role-name';
 import { builtInDescription } from './built-in-description';
+import { PlanIdentity } from './PlanIdentity';
 
 /** A referee_skills catalog entry (the 3 system skills + this event's custom skills). */
 interface RefereeSkill {
@@ -64,6 +66,15 @@ function planToTierRows(plan: CompensationPlan): TierRow[] {
   }));
 }
 
+/** A new tier starts above the last one: two tiers from one number of points are refused. */
+function nextTier(rows: readonly TierRow[]): TierRow {
+  if (rows.length === 0) return { minTokens: '0', maxTokens: '', amount: '0' };
+  const last = Math.max(
+    ...rows.map((row) => Math.max(parseFloat(row.minTokens) || 0, parseFloat(row.maxTokens) || 0)),
+  );
+  return { minTokens: String(last + 1), maxTokens: '', amount: '0' };
+}
+
 export default function OrgCompensationPlansPage() {
   // Locale-aware `t` for the new help copy specifically: the module-level
   // `t` this page imports is bound to EN and would never translate.
@@ -83,6 +94,10 @@ export default function OrgCompensationPlansPage() {
     { minTokens: '0', maxTokens: '', amount: '0' },
   ]);
   const [loading, setLoading] = useState(true);
+  const [plansRead, setPlansRead] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [skillsError, setSkillsError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
   // New plan form
@@ -112,7 +127,7 @@ export default function OrgCompensationPlansPage() {
             t,
             t('organizer.compensationSettings.organizationLoadError'),
           );
-          if (message) setError(message);
+          if (message) setLoadError(message);
           return;
         }
         setOrgId(orgRes.data.id);
@@ -129,36 +144,46 @@ export default function OrgCompensationPlansPage() {
             t,
             t('organizer.compensationSettings.loadPlansError'),
           );
-          if (message) setError(message);
+          if (message) setLoadError(message);
           return;
         }
         setPlans(plansRes.data);
+        setPlansRead(true);
+        setLoadError(null);
       } finally {
         setLoading(false);
       }
     })();
     return () => controller.abort();
-  }, [slug, apiUrl, t]);
+  }, [slug, apiUrl, t, attempt]);
 
   // Referee-skills catalog for this event (3 system skills + custom ones) — the
   // source of the role rows, replacing the old hardcoded 3-role list.
   useEffect(() => {
     const controller = new AbortController();
-    // Silent: without it the rate grid falls back to the raw skill id, which
-    // the table already handles.
+    // Not read: a built-in plan shows the raw skill id, and the rate grid says it has no rows.
     void apiRequest<RefereeSkill[]>(apiUrl, `/api/v1/events/${eventId}/referee-skills`, {
       signal: controller.signal,
     }).then((r) => {
       if (r.ok) setSkills(r.data);
+      setSkillsError(
+        r.ok ? null : failureMessage(r, t, t('organizer.compensationSettings.loadSkillsError')),
+      );
     });
     return () => controller.abort();
-  }, [eventId, apiUrl]);
+  }, [eventId, apiUrl, t, attempt]);
 
   const skillNameById: Record<string, string> = {};
   const skillOrderById: Record<string, number> = {};
   for (const s of skills) {
     skillNameById[s.id] = s.name;
     skillOrderById[s.id] = s.sortOrder;
+  }
+
+  /** The name of a plan and its button do the same: open its numbers, or close them. */
+  function togglePlan(plan: CompensationPlan) {
+    if (expandedId === plan.id) setExpandedId(null);
+    else expandPlan(plan);
   }
 
   function expandPlan(plan: CompensationPlan) {
@@ -170,6 +195,11 @@ export default function OrgCompensationPlansPage() {
         : [{ minTokens: '0', maxTokens: '', amount: '0' }],
     );
     setSaveError(null);
+  }
+
+  /** A saved plan, in the place of the one shown. */
+  function keepPlan(saved: CompensationPlan) {
+    setPlans((prev) => prev.map((p) => (p.id === saved.id ? saved : p)));
   }
 
   async function createPlan() {
@@ -265,7 +295,7 @@ export default function OrgCompensationPlansPage() {
         if (message) setSaveError(message);
         return;
       }
-      setPlans((prev) => prev.map((p) => (p.id === planId ? r.data : p)));
+      keepPlan(r.data);
       toast.success(t('organizer.compensationSettings.ratesSaved'));
     } finally {
       setSavingRates(false);
@@ -287,13 +317,14 @@ export default function OrgCompensationPlansPage() {
         { method: 'PUT', body: { tiers } },
       );
       if (!r.ok) {
-        // Overlapping or non-contiguous tiers are refused by range. That
-        // sentence is the only thing that tells the operator which row to fix.
-        const message = failureMessage(r, t, t('organizer.compensationSettings.saveTiersError'));
+        const twice = r.kind === 'http' && r.code === 'tier_minimum_twice';
+        const message = twice
+          ? t('organizer.compensationSettings.tierMinimumTwice')
+          : failureMessage(r, t, t('organizer.compensationSettings.saveTiersError'));
         if (message) setSaveError(message);
         return;
       }
-      setPlans((prev) => prev.map((p) => (p.id === planId ? r.data : p)));
+      keepPlan(r.data);
       toast.success(t('organizer.compensationSettings.tiersSaved'));
     } finally {
       setSavingTiers(false);
@@ -319,6 +350,12 @@ export default function OrgCompensationPlansPage() {
 
       {loading && <p className="text-muted text-sm">{t('common.loading')}</p>}
 
+      {loadError && (
+        <div className="mb-4">
+          <ReadFailed message={loadError} onRetry={() => setAttempt((n) => n + 1)} />
+        </div>
+      )}
+
       {/* Built-in plans */}
       {builtInPlans.length > 0 && (
         <section className="mb-8">
@@ -330,7 +367,13 @@ export default function OrgCompensationPlansPage() {
               <div key={plan.id} className="border border-border rounded-xl">
                 <div className="flex items-center justify-between px-4 py-3">
                   <div>
-                    <span className="font-medium text-foreground">{plan.name}</span>
+                    <NameButton
+                      onClick={() => togglePlan(plan)}
+                      expanded={expandedId === plan.id}
+                      className="font-medium text-foreground"
+                    >
+                      {plan.name}
+                    </NameButton>
                     {builtInDescription(plan, t) && (
                       <span className="ml-2 text-xs text-muted">{builtInDescription(plan, t)}</span>
                     )}
@@ -339,9 +382,7 @@ export default function OrgCompensationPlansPage() {
                     </span>
                   </div>
                   <button
-                    onClick={() =>
-                      expandedId === plan.id ? setExpandedId(null) : expandPlan(plan)
-                    }
+                    onClick={() => togglePlan(plan)}
                     className="text-sm text-muted hover:text-foreground-secondary"
                   >
                     {expandedId === plan.id ? t('actions.close') : t('actions.view')}
@@ -368,7 +409,8 @@ export default function OrgCompensationPlansPage() {
           </h2>
           <button
             onClick={() => setShowNewForm(true)}
-            className="text-sm bg-accent hover:bg-accent-hover text-accent-foreground font-semibold py-1.5 px-3 rounded-md transition-colors"
+            disabled={!plansRead}
+            className="disabled:opacity-50 text-sm bg-accent hover:bg-accent-hover text-accent-foreground font-semibold py-1.5 px-3 rounded-md transition-colors"
           >
             {t('organizer.compensationSettings.newPlanAction')}
           </button>
@@ -429,7 +471,7 @@ export default function OrgCompensationPlansPage() {
           </div>
         )}
 
-        {orgPlans.length === 0 && !showNewForm && (
+        {plansRead && orgPlans.length === 0 && !showNewForm && (
           <p className="text-sm text-muted">
             {t('organizer.compensationSettings.emptyCustomPlans')}
           </p>
@@ -440,7 +482,13 @@ export default function OrgCompensationPlansPage() {
             <div key={plan.id} className="border border-border rounded-xl">
               <div className="flex items-center justify-between px-4 py-3">
                 <div>
-                  <span className="font-medium text-foreground">{plan.name}</span>
+                  <NameButton
+                    onClick={() => togglePlan(plan)}
+                    expanded={expandedId === plan.id}
+                    className="font-medium text-foreground"
+                  >
+                    {plan.name}
+                  </NameButton>
                   {plan.publicVisibility && (
                     <span className="ml-2 text-xs bg-success/10 text-success px-1.5 py-0.5 rounded">
                       {t('organizer.compensationSettings.public')}
@@ -449,9 +497,7 @@ export default function OrgCompensationPlansPage() {
                 </div>
                 <div className="flex gap-3 items-center">
                   <button
-                    onClick={() =>
-                      expandedId === plan.id ? setExpandedId(null) : expandPlan(plan)
-                    }
+                    onClick={() => togglePlan(plan)}
                     className="text-sm text-accent hover:underline"
                   >
                     {expandedId === plan.id ? t('actions.close') : t('actions.edit')}
@@ -468,11 +514,16 @@ export default function OrgCompensationPlansPage() {
                 <div className="border-t border-border px-4 py-4">
                   {saveError && <p className="text-xs text-danger mb-3">{saveError}</p>}
 
+                  <PlanIdentity apiUrl={apiUrl} plan={plan} onSaved={keepPlan} />
+
                   {/* Rates grid */}
                   <div className="mb-5">
                     <p className="text-xs font-semibold text-foreground-secondary uppercase tracking-wide mb-2">
                       {t('organizer.compensationSettings.tokenRates')}
                     </p>
+                    {skillsError && (
+                      <ReadFailed message={skillsError} onRetry={() => setAttempt((n) => n + 1)} />
+                    )}
                     <div className="overflow-x-auto">
                       <table className="text-sm border-collapse">
                         <thead>
@@ -616,12 +667,7 @@ export default function OrgCompensationPlansPage() {
                     </div>
                     <div className="flex gap-2 items-center">
                       <button
-                        onClick={() =>
-                          setTierRows((prev) => [
-                            ...prev,
-                            { minTokens: '0', maxTokens: '', amount: '0' },
-                          ])
-                        }
+                        onClick={() => setTierRows((prev) => [...prev, nextTier(prev)])}
                         className="text-xs text-muted hover:text-foreground-secondary border border-border rounded px-2 py-1"
                       >
                         {t('organizer.compensationSettings.addRow')}

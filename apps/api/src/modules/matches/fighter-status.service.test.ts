@@ -83,7 +83,7 @@ describe('what a settle asks the database', () => {
       disqualifyAfter: 2,
       firstCardOut: false,
       secondCardOut: true,
-      countedReasons: ['injury', 'voluntary', 'conduct_violation'],
+      countedReasons: ['injury', 'voluntary', 'no_show', 'conduct_violation'],
     });
   });
 

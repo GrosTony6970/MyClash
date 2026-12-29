@@ -198,6 +198,11 @@ export class MailService {
     this.logger.log(`${method}: sent to ${maskEmail(to)}`);
   }
 
+  /** The `disable_email` kill-switch: a caller that tells a person "sent" asks before it sends. */
+  isSwitchedOff(): Promise<boolean> {
+    return isFlagEnabledDirect(this.supabase, 'disable_email');
+  }
+
   /**
    * Honour the `disable_email` kill-switch.
    *
@@ -205,7 +210,7 @@ export class MailService {
    * traffic without breaking flows that treat a send as fire-and-forget.
    */
   private async shouldSkip(method: string): Promise<boolean> {
-    if (await isFlagEnabledDirect(this.supabase, 'disable_email')) {
+    if (await this.isSwitchedOff()) {
       this.logger.log(`mail.skipped flag=disable_email method=${method}`);
       return true;
     }

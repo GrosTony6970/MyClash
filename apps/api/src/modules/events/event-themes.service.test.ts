@@ -3,13 +3,10 @@ import { EventThemesService } from './event-themes.service';
 
 const fromMock = vi.fn();
 const assertOrgRole = vi.fn();
-const uploadLogoOnEvents = vi.fn();
 
 const supabase = {
   service: { from: fromMock },
 };
-
-const eventsService = { uploadLogo: uploadLogoOnEvents };
 
 function chain(result: unknown) {
   const state = {
@@ -19,6 +16,7 @@ function chain(result: unknown) {
     single: vi.fn().mockResolvedValue(result),
     insert: vi.fn(() => state),
     update: vi.fn(() => state),
+    upsert: vi.fn(() => state),
   };
   return state;
 }
@@ -28,12 +26,7 @@ describe('EventThemesService', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    uploadLogoOnEvents.mockResolvedValue({ url: 'https://app.example/storage/v1/logo.png' });
-    service = new EventThemesService(
-      supabase as never,
-      { assertOrgRole } as never,
-      eventsService as never,
-    );
+    service = new EventThemesService(supabase as never, { assertOrgRole } as never);
   });
 
   // ── Theme upsert ───────────────────────────────────────────────────────────
@@ -69,9 +62,14 @@ describe('EventThemesService', () => {
     // It also must NOT carry the retired color / font / custom_css fields
     // (0086): per-event color overrides are deprecated in favour of the
     // unified MyClash design.
-    expect(themeChain.update).toHaveBeenCalledTimes(1);
-    const calls = themeChain.update.mock.calls as unknown as Array<[Record<string, unknown>]>;
-    const themeUpdatePayload = calls[0]![0];
+    expect(themeChain.upsert).toHaveBeenCalledTimes(1);
+    const calls = themeChain.upsert.mock.calls as unknown as Array<
+      [Record<string, unknown>, unknown]
+    >;
+    const [themeUpdatePayload, options] = calls[0]!;
+    // One theme per Event (0363): made or changed in one statement.
+    expect(options).toEqual({ onConflict: 'event_id' });
+    expect(themeUpdatePayload['event_id']).toBe('event-1');
     expect(themeUpdatePayload).not.toHaveProperty('logo_url');
     expect(themeUpdatePayload).not.toHaveProperty('primary_color');
     expect(themeUpdatePayload).not.toHaveProperty('secondary_color');
@@ -80,6 +78,24 @@ describe('EventThemesService', () => {
     expect(themeUpdatePayload).not.toHaveProperty('font_body');
     expect(themeUpdatePayload).not.toHaveProperty('custom_css');
     expect(themeUpdatePayload['hero_image_url']).toBe('https://example.com/hero.jpg');
+  });
+
+  it.each([
+    ['keeps the stored picture when none is named', { logoUrl: null }, false],
+    ['clears it when it is sent as null', { heroImageUrl: null }, true],
+  ])('%s', async (_what, dto, sent) => {
+    const themes = chain({ data: { id: 'theme-1' }, error: null });
+    fromMock.mockImplementation((table: string) =>
+      table === 'themes'
+        ? themes
+        : chain({
+            data: { id: 'event-1', organization_id: 'org-1', logo_url: null },
+            error: null,
+          }),
+    );
+    await service.upsertTheme('event-1', dto, 'user-1');
+    const [row] = (themes.upsert.mock.calls as unknown as Array<[object]>)[0]!;
+    expect('hero_image_url' in row).toBe(sent);
   });
 
   // (uploadLogo shim tests removed with the shim — logo uploads go through

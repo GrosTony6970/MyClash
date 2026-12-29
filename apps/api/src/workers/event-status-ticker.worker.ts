@@ -4,7 +4,8 @@
  * Hourly cron that auto-advances event status on the Event's OWN clock
  * (`events.timezone`; rulings 152, 154), through `eventOpenWindow`:
  *   - status = 'published', 00:00 on start_date has passed            →  'running'
- *   - status = 'published' or 'running', 06:00 after end_date passed  →  'completed'
+ *   - status = 'published' or 'running', 06:00 two days after end_date →  'completed'
+ *     (the day after its last day is the organiser's, to check the results; UX U10)
  *
  * A published Event whose whole window has passed goes straight to
  * `completed`, in one write.
@@ -68,7 +69,7 @@ function decide(row: CandidateRow, now: Date): Decision {
   const window = eventOpenWindow(row);
   if (!window) return { target: null, problem: 'no-window' };
   const problem = window.unknownZone ? 'unknown-zone' : null;
-  if (now >= window.closesAt) return { target: 'completed', problem };
+  if (now >= window.completesAt) return { target: 'completed', problem };
   if (row.status === 'published' && now >= window.opensAt) return { target: 'running', problem };
   return { target: null, problem };
 }

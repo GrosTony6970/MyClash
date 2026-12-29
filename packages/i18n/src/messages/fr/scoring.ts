@@ -114,6 +114,7 @@ export const scoring = {
     everyoneArrived: 'Tout le monde est arrivé.',
     notScheduled: 'Pas encore programmé',
     actionError: "L'enregistrement a échoué. Réessayez.",
+    loadError: 'La liste des personnes n’a pas pu être chargée.',
   },
   drill: {
     start: "S'entraîner hors ligne",
@@ -143,6 +144,7 @@ export const scoring = {
     },
   },
   scan: {
+    undone: 'Annulé',
     open: 'Scanner un QR',
     title: 'Scanner un pass',
     waiting: 'Visez un pass avec la caméra. Les scans s’empilent ici.',
@@ -158,6 +160,7 @@ export const scoring = {
     errorFailed: 'Ce scan a échoué. Réessayez.',
   },
   gear: {
+    saving: 'Enregistrement…',
     title: 'Contrôle du matériel',
     tabAll: 'Tous',
     tabUnchecked: 'À contrôler',
@@ -354,6 +357,7 @@ export const scoring = {
     nextMatchLabel: 'SUIVANT',
     previousMatchLabel: 'PRÉCÉDENT',
     noNextMatch: 'Aucun assaut suivant',
+    listFailed: 'Les assauts de cette lice n’ont pas pu être chargés.',
     listUnreachable:
       'Pas de connexion. Les assauts de cette lice ne sont pas encore chargés. Ils se chargeront au retour du réseau.',
     listFromTablet:
@@ -382,6 +386,7 @@ export const scoring = {
     contextLoading: 'Chargement...',
     contextLoadError: 'Chargement impossible. Touchez pour réessayer.',
     eventsHeader: 'Historique des échanges',
+    historyUnread: 'L’historique de cet assaut n’a pas pu être chargé.',
     exchangesCount: 'Échanges : {count}',
     pending: 'en attente',
     pendingHint: 'Enregistré sur cette tablette — en attente d’envoi au serveur.',
@@ -397,6 +402,7 @@ export const scoring = {
     penaltiesHeader: 'Pénalités',
     penaltySearch: 'Rechercher une pénalité',
     penaltiesNone: 'Aucune entrée de pénalité configurée.',
+    penaltiesUnread: 'La liste des pénalités n’a pas pu être chargée.',
     penaltiesNoMatch: 'Aucune pénalité ne correspond à « {query} ».',
     directCardSection: 'Carton direct',
     directCardReason: 'Motif du carton direct',
@@ -428,8 +434,8 @@ export const scoring = {
     unavailableTitle: 'Assaut indisponible',
     unavailableBody:
       "Cet assaut n'a pas pu être chargé — il a peut-être été supprimé ou reprogrammé.",
-    notLoadedTitle: 'Pas de connexion',
-    notLoadedBody: "Cet assaut n'est pas encore chargé. Il s'ouvrira au retour du réseau.",
+    notLoadedTitle: 'Assaut pas encore chargé',
+    notLoadedBody: "Le serveur ne répond pas. L'assaut s'ouvrira de lui-même dès qu'il répondra.",
     fromTablet:
       'Pas de connexion. Voici l’assaut tel que cette tablette l’a lu {when}. Le score, les touches et les cartons datent de cette lecture, et peuvent ne plus être à jour. Ce que vous saisissez maintenant, chrono compris, est gardé et envoyé plus tard.',
     scoreUnconfirmed: 'non confirmé',
@@ -568,9 +574,11 @@ export const scoring = {
     axisTime: 'Temps de match',
     axisExchange: 'Échange',
     start: 'Début',
-    // A no-break space before each colon: the line wraps, and none starts with one.
-    leadChanges: 'Changements de leader\u00a0: {count}',
-    longestRun: 'plus longue série\u00a0: {points} pts ({name})',
+    leadChanges: '{count} changements de leader',
+    leadChangesOne: '1 changement de leader',
+    leadChangesNone: 'aucun changement de leader',
+    longestRun: 'plus longue série {points} pts ({name})',
+    longestRunOne: 'plus longue série 1 pt ({name})',
     doublesCount: 'doubles {count}/{max}',
     doubleLoss: 'double défaite',
   },
@@ -688,6 +696,7 @@ export const scoring = {
     reasons: {
       injury: 'Blessure',
       voluntary: 'Volontaire',
+      no_show: 'Absent',
       black_card_1: 'Carton noir',
       black_card_2: 'Deuxième carton noir',
       conduct_violation: 'Violence / comportement',

@@ -48,6 +48,7 @@ import { resolveMatchLengths, type MatchLengthInput } from '../schedule/match-le
 import { resolveNextBoutEnds, type BoutRef } from '../schedule/next-bout-end';
 import { plannedLengthOf } from '../schedule/planned-length';
 import type { PoolTier } from '@myclash/types/tournament-format';
+import { databaseFailed, reportDatabaseFault } from '../../common/database-failed';
 
 export interface ScheduleMatch {
   id: string;
@@ -139,10 +140,10 @@ export interface RefereeSlot {
   tournamentName: string | null;
   tournamentSlug: string | null;
   liceName: string | null;
-  /** 'pool' | 'play_in' | 'final' | 'semi_final' | 'quarter_final' | 'round_of' | 'swiss' | null */
+  /** 'pool' | 'bracket' | 'swiss' | null */
   matchKind: string | null;
-  /** fighter count for matchKind === 'round_of' (e.g. 16) */
-  roundOfCount: number | null;
+  /** Which round, for matchKind === 'bracket': `SF`, `GF`, `LB2` (`roundTokenLabel`). */
+  roundToken: string | null;
   /** Which Swiss round, for matchKind === 'swiss'. Null otherwise. Without it
    *  every Swiss duty of a tournament collapses into one card. */
   swissRound: number | null;
@@ -328,11 +329,12 @@ export class PublicScheduleService {
    * day heading is a better failure than an empty schedule.
    */
   private async fetchTimezone(eventId: string): Promise<string> {
-    const { data } = await this.supabase.service
+    const { data, error } = await this.supabase.service
       .from('events')
       .select('timezone')
       .eq('id', eventId)
       .maybeSingle();
+    if (error) reportDatabaseFault('the read of events', error, 'persons/schedule');
     return (data as { timezone?: string | null } | null)?.timezone ?? DEFAULT_EVENT_TIMEZONE;
   }
 
@@ -603,17 +605,17 @@ export class PublicScheduleService {
 
     type PhaseEmbed = {
       type?: string | null;
-      config_json?: { bracketSize?: number } | null;
+      config_json?: Record<string, unknown> | null;
       tournaments: { name?: string; slug?: string; status?: string } | null;
     } | null;
 
-    // Carry phaseType/bracketSize alongside each slot for the match-kind derivation
+    // Carry phaseType/phaseConfig alongside each slot for the match-kind derivation
     // below; they're stripped from the returned RefereeSlot.
     // `duty` is the row's OWN scope, not the merged pool below: a Match-scoped
     // duty whose Match sits in a Pool covers that Match, not the Pool.
     type RawSlot = RefereeSlot & {
       phaseType: string | null;
-      bracketSize: number | null;
+      phaseConfig: Record<string, unknown> | null;
       duty: { matchId: string | null; poolId: string | null };
     };
     const raw: RawSlot[] = (data as Array<Record<string, unknown>>).flatMap((a) => {
@@ -651,14 +653,14 @@ export class PublicScheduleService {
         tournamentSlug: phase?.tournaments?.slug ?? null,
         liceName: lice?.name ?? null,
         matchKind: null,
-        roundOfCount: null,
+        roundToken: null,
         swissRound: null,
         bracketSlotId: (match?.['bracket_slot_id'] as string | null) ?? null,
         skillName: null,
         skillColor: null,
         poolMatchCount: null,
         phaseType: (phase?.type as string | null) ?? null,
-        bracketSize: phase?.config_json?.bracketSize ?? null,
+        phaseConfig: phase?.config_json ?? null,
         duty: {
           matchId: (a['match_id'] as string | null) ?? null,
           poolId: (a['pool_id'] as string | null) ?? null,
@@ -685,14 +687,14 @@ export class PublicScheduleService {
     ]);
     for (const s of raw) {
       const round = s.bracketSlotId ? (roundBySlot.get(s.bracketSlotId) ?? null) : null;
-      const { kind, roundOfCount, swissRound } = computeMatchKind(
+      const { kind, roundToken, swissRound } = computeMatchKind(
         s.phaseType,
         round,
-        s.bracketSize,
+        s.phaseConfig,
         s.matchId ? (swissRoundByMatch.get(s.matchId) ?? null) : null,
       );
       s.matchKind = kind;
-      s.roundOfCount = roundOfCount;
+      s.roundToken = roundToken;
       s.swissRound = swissRound;
     }
 
@@ -703,10 +705,11 @@ export class PublicScheduleService {
       ...new Set(raw.filter((s) => !s.matchId && s.poolId).map((s) => s.poolId as string)),
     ];
     if (scopePools.length > 0) {
-      const { data: pm } = await this.supabase.service
+      const { data: pm, error: pmError } = await this.supabase.service
         .from('matches')
         .select('pool_id, lices ( name )')
         .in('pool_id', scopePools);
+      if (pmError) throw databaseFailed('the read of matches', pmError);
       const byPool = new Map<string, { liceName: string | null; count: number }>();
       for (const m of Array.isArray(pm) ? (pm as Array<Record<string, unknown>>) : []) {
         const pid = String(m['pool_id']);
@@ -730,10 +733,11 @@ export class PublicScheduleService {
     // Enrich with the referee skill name + colour (role holds referee_skills.id).
     const roleIds = [...new Set(raw.map((s) => s.role).filter((x): x is string => !!x))];
     if (roleIds.length > 0) {
-      const { data: skills } = await this.supabase.service
+      const { data: skills, error: skillsError } = await this.supabase.service
         .from('referee_skills')
         .select('id, name, color')
         .in('id', roleIds);
+      if (skillsError) throw databaseFailed('the read of referee_skills', skillsError);
       const byId = new Map<string, { name: string; color: string }>();
       for (const s of Array.isArray(skills) ? (skills as Array<Record<string, unknown>>) : []) {
         byId.set(String(s['id']), {
@@ -773,7 +777,7 @@ export class PublicScheduleService {
       tournamentSlug: s.tournamentSlug,
       liceName: s.liceName,
       matchKind: s.matchKind,
-      roundOfCount: s.roundOfCount,
+      roundToken: s.roundToken,
       swissRound: s.swissRound,
       bracketSlotId: s.bracketSlotId,
       skillName: s.skillName,

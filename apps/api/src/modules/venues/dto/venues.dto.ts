@@ -49,6 +49,9 @@ const createVenueLiceSchema = z
   .strict();
 export class CreateVenueLiceDto extends createZodDto(createVenueLiceSchema) {}
 
+const updateVenueLiceSchema = z.object({ name: z.string().trim().min(1).max(100) }).strict();
+export class UpdateVenueLiceDto extends createZodDto(updateVenueLiceSchema) {}
+
 const setEventVenuesSchema = z
   .object({
     venueIds: z.array(z.uuid()).max(100),

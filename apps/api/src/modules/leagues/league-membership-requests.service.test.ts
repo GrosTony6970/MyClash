@@ -26,6 +26,8 @@ function buildSupabase(state: {
   const inserted: unknown[] = [];
   const updates: unknown[] = [];
   const roleUpserts: unknown[] = [];
+  const updateChains: Array<{ eq: ReturnType<typeof vi.fn> }> = [];
+  const audits: unknown[] = [];
 
   const tableHandlers: Record<string, () => unknown> = {
     organizations: () => ({
@@ -84,8 +86,23 @@ function buildSupabase(state: {
               error: null,
             },
           ),
+          maybeSingle: vi.fn().mockResolvedValue(
+            state.updateRow ?? {
+              data: { id: 'req-1', ...(payload as object) },
+              error: null,
+            },
+          ),
+          // The reopen awaits the chain itself.
+          then: (done: (answer: unknown) => unknown) => done({ data: null, error: null }),
         };
+        updateChains.push(chain);
         return chain;
+      }),
+    }),
+    audit_log: () => ({
+      insert: vi.fn((row: unknown) => {
+        audits.push(row);
+        return Promise.resolve({ error: null });
       }),
     }),
     platform_roles: () => ({
@@ -111,7 +128,7 @@ function buildSupabase(state: {
       return handler ? handler() : ({} as never);
     }),
   };
-  return { service: { service }, inserted, updates, roleUpserts };
+  return { service: { service }, inserted, updates, updateChains, roleUpserts, audits };
 }
 
 function makeOrgsService(allowed: boolean) {
@@ -232,18 +249,17 @@ describe('LeagueMembershipRequestsService.review', () => {
     );
   });
 
+  const REQUESTED = {
+    data: {
+      ...{ id: 'req-1', league_id: 'league-1', organization_id: 'org-1' },
+      ...{ status: 'requested', requested_role: 'admin' },
+    },
+    error: null,
+  };
+
   it('approval upserts league_organization_roles and flips status to approved', async () => {
     const { service, roleUpserts, updates } = buildSupabase({
-      systemById: {
-        data: {
-          id: 'req-1',
-          league_id: 'league-1',
-          organization_id: 'org-1',
-          status: 'requested',
-          requested_role: 'admin',
-        },
-        error: null,
-      },
+      systemById: REQUESTED,
       platformRole: { data: { role: 'super_admin' }, error: null },
     });
     const svc = new LeagueMembershipRequestsService(
@@ -269,18 +285,17 @@ describe('LeagueMembershipRequestsService.review', () => {
     );
   });
 
+  const OF_ORG_9 = {
+    data: {
+      ...{ id: 'req-1', league_id: 'league-1', organization_id: 'org-9' },
+      ...{ status: 'requested', requested_role: 'member' },
+    },
+    error: null,
+  };
+
   it('allows an org owner via the org-role path (not super-admin, no direct league role)', async () => {
     const { service, updates } = buildSupabase({
-      systemById: {
-        data: {
-          id: 'req-1',
-          league_id: 'league-1',
-          organization_id: 'org-9',
-          status: 'requested',
-          requested_role: 'member',
-        },
-        error: null,
-      },
+      systemById: OF_ORG_9,
       platformRole: { data: null, error: null }, // not a super-admin
       leagueUserRole: { data: null, error: null }, // no direct league_user_roles row
       orgMembers: { data: [{ organization_id: 'org-1', role: 'owner' }], error: null },
@@ -300,16 +315,7 @@ describe('LeagueMembershipRequestsService.review', () => {
 
   it('rejects a user with no platform, league, or org role', async () => {
     const { service } = buildSupabase({
-      systemById: {
-        data: {
-          id: 'req-1',
-          league_id: 'league-1',
-          organization_id: 'org-9',
-          status: 'requested',
-          requested_role: 'member',
-        },
-        error: null,
-      },
+      systemById: OF_ORG_9,
       platformRole: { data: null, error: null },
       leagueUserRole: { data: null, error: null },
       orgMembers: { data: [], error: null },
@@ -324,18 +330,52 @@ describe('LeagueMembershipRequestsService.review', () => {
     );
   });
 
+  const reviewing = (over: object) => {
+    const db = buildSupabase({
+      systemById: REQUESTED,
+      platformRole: { data: { role: 'super_admin' }, error: null },
+      ...over,
+    });
+    const svc = new LeagueMembershipRequestsService(
+      db.service as never,
+      makeOrgsService(true) as never,
+    );
+    return { ...db, approve: () => svc.review('req-1', { status: 'approved' }, 'super-admin-1') };
+  };
+
+  // Read as "requested" by both, rejected by one: the other's approval still granted the role.
+  it('grants no role when another reviewer answered first', async () => {
+    const { approve, roleUpserts, updateChains, audits } = reviewing({
+      updateRow: { data: null, error: null },
+    });
+    await expect(approve()).rejects.toThrow('already reviewed');
+    expect(updateChains[0]?.eq).toHaveBeenCalledWith('status', 'requested');
+    expect(roleUpserts).toEqual([]);
+    expect(audits).toEqual([]);
+  });
+
+  it('puts the request back in the list when its role could not be written', async () => {
+    const { approve, updates, audits } = reviewing({ roleUpsertError: { code: '57014' } });
+    await expect(approve()).rejects.toThrow('the write of league_organization_roles');
+    expect(updates[1]).toMatchObject({ status: 'requested', reviewed_by_user_id: null });
+    expect(audits).toEqual([]);
+  });
+
+  it('leaves a line in the audit log', async () => {
+    const { approve, audits } = reviewing({});
+    await approve();
+    expect(audits).toEqual([
+      expect.objectContaining({
+        action: 'league.membership_request.approved',
+        actor_user_id: 'super-admin-1',
+        entity_id: 'req-1',
+      }),
+    ]);
+  });
+
   it('rejection does NOT upsert into league_organization_roles', async () => {
     const { service, roleUpserts, updates } = buildSupabase({
-      systemById: {
-        data: {
-          id: 'req-1',
-          league_id: 'league-1',
-          organization_id: 'org-1',
-          status: 'requested',
-          requested_role: 'member',
-        },
-        error: null,
-      },
+      systemById: REQUESTED,
       platformRole: { data: { role: 'super_admin' }, error: null },
     });
     const svc = new LeagueMembershipRequestsService(

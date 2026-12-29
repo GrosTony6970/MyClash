@@ -1,7 +1,8 @@
 import { act, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { apiRequest } from '@myclash/api-client';
 import type * as ApiClient from '@myclash/api-client';
-import { openEventPage, type OpenedPage } from '../archived-page.fixtures';
+import { openEventPage, type, type OpenedPage } from '../archived-page.fixtures';
 import WorkshopsAdminPage from './page';
 
 /**
@@ -143,5 +144,76 @@ describe('the workshop board opens on today', () => {
     const shown = await boardShows();
     expect(shown).toContain('Saturday longsword');
     expect(shown).not.toContain('Sunday dagger');
+  });
+});
+
+describe('a dragged card', () => {
+  it('stays under the hand: grabbed in its middle and moved a quarter of an hour, it moves as much', async () => {
+    vi.setSystemTime(new Date('2025-05-03T09:00:00Z'));
+    page = await openEventPage(<WorkshopsAdminPage />, READS);
+    await boardShows();
+    const card = document.querySelector<HTMLElement>('main [draggable][role="button"]')!;
+    const top = Number.parseFloat(card.style.top);
+    // An hour is twelve rows of the board.
+    const row = Number.parseFloat(card.style.height) / 12;
+    expect(row).toBeGreaterThan(0);
+    card.getBoundingClientRect = () => ({ top }) as DOMRect;
+    const data: Record<string, string> = {};
+    const dataTransfer = {
+      setData: (key: string, value: string) => void (data[key] = value),
+      getData: (key: string) => data[key] ?? '',
+    };
+    const send = (name: string, target: Element, clientY: number) => {
+      const event = new MouseEvent(name, { bubbles: true, cancelable: true, clientY });
+      Object.defineProperty(event, 'dataTransfer', { value: dataTransfer });
+      act(() => void target.dispatchEvent(event));
+    };
+    send('dragstart', card, top + 6 * row);
+    send('drop', card.parentElement!, top + 9 * row);
+    await page.settle();
+    const saved = vi.mocked(apiRequest).mock.calls.find(([, , init]) => init?.method === 'PATCH');
+    // It was at 10:00 in Paris, 08:00 UTC.
+    expect(JSON.stringify(saved?.[2]?.body)).toContain('2025-05-03T08:15:00');
+  });
+});
+
+describe('the hours of a card', () => {
+  const field = () => document.querySelector<HTMLInputElement>('[role="dialog"] input')!;
+  const press = async (label: RegExp, within: ParentNode = document) => {
+    const button = [...within.querySelectorAll('button')].find((b) =>
+      label.test(b.getAttribute('aria-label') ?? b.textContent ?? ''),
+    )!;
+    await act(async () => button.click());
+    await page.settle();
+  };
+
+  it('leave the rest of the card to its roster: a press beside them opens it', async () => {
+    vi.setSystemTime(new Date('2025-05-03T09:00:00Z'));
+    page = await openEventPage(<WorkshopsAdminPage />, READS);
+    await boardShows();
+    const hours = [...document.querySelectorAll('button')].find((b) =>
+      /change the start/.test(b.getAttribute('aria-label') ?? ''),
+    )!;
+    await act(async () => hours.parentElement!.click());
+    await page.settle();
+    expect(document.querySelector('[role="dialog"]')!.textContent).toContain('Session roster');
+    expect(document.querySelector('[role="dialog"] input[placeholder="HH:MM"]')).toBeNull();
+  });
+
+  it('take a start typed to five minutes, and nothing the board could not draw (UX U38)', async () => {
+    vi.setSystemTime(new Date('2025-05-03T09:00:00Z'));
+    page = await openEventPage(<WorkshopsAdminPage />, READS);
+    await boardShows();
+    await press(/change the start/);
+    for (const wrong of ['10:07', '25:00', '03:00']) {
+      await act(async () => type(field(), wrong));
+      expect(document.querySelector('[role="dialog"]')!.textContent).toContain('Use HH:MM');
+    }
+    await act(async () => type(field(), '10:20'));
+    await press(/^Save$/, document.querySelector('[role="dialog"]')!);
+    const saved = vi.mocked(apiRequest).mock.calls.find(([, , init]) => init?.method === 'PATCH');
+    // 10:20 in Paris: a drag lands on 10:15 or 10:30. The hour of the session is kept.
+    expect(JSON.stringify(saved?.[2]?.body)).toContain('2025-05-03T08:20:00');
+    expect(JSON.stringify(saved?.[2]?.body)).toContain('2025-05-03T09:20:00');
   });
 });

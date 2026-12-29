@@ -244,6 +244,8 @@ export default async function TournamentPage({ params }: Props) {
   // exchanges yet, so no need to gate on match data here.
   const statsTabVisible = !isDraft;
 
+  const timezone = eventRead.kind === 'found' ? eventRead.event.timezone : DEFAULT_EVENT_TIMEZONE;
+
   // Default tab adapts to status. Falls back to the first visible tab
   // when the preferred default isn't available yet.
   const visibleByKey: Record<TabKey, boolean> = {
@@ -313,7 +315,7 @@ export default async function TournamentPage({ params }: Props) {
         notices={tournament.rulesetRepins}
         t={t}
         locale={locale}
-        timezone={eventRead.kind === 'found' ? eventRead.event.timezone : DEFAULT_EVENT_TIMEZONE}
+        timezone={timezone}
       />
 
       {recap && (
@@ -377,6 +379,7 @@ export default async function TournamentPage({ params }: Props) {
                       colorToken={tournamentColor}
                       teams={teams}
                       locale={locale}
+                      timezone={timezone}
                     />
                   </section>
                 ))}

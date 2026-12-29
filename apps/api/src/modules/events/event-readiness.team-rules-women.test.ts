@@ -91,6 +91,7 @@ async function teamRulesRow(teams: ReturnType<typeof team>[]) {
     matches: { rows: [] },
     phases: { rows: [] },
     lices: { rows: [] },
+    event_staff_lice_assignments: { rows: [] },
   });
   const assertOrgRole = vi.fn(async () => undefined);
   const service = new EventsService(

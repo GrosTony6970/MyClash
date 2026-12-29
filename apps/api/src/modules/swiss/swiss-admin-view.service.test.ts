@@ -223,12 +223,42 @@ describe('SwissAdminViewService — the rounds', () => {
       roundCode: 'LSW-S1-M1',
       status: 'completed',
       scheduledAt: '2026-08-18T10:00:00.000Z',
+      liceId: 'l1',
       liceName: 'Piste 1',
+      referees: [],
       redRegistrationId: 'r1',
       blueRegistrationId: 'r2',
       redScore: 5,
       blueScore: 3,
     });
+  });
+
+  it('names who referees each bout: its own duty, or the one on its piste', async () => {
+    const duty = (id: string, given: string, over: object) => ({
+      ...{ id, event_id: 'e1', person_id: id, role: 'referee', status: 'confirmed' },
+      ...{ match_id: null, pool_id: null, lice_id: null },
+      global_persons: { given_name: given, family_name: 'Roy' },
+      ...over,
+    });
+    const { service, supabase } = build({
+      referee_assignments: {
+        rows: [
+          duty('d1', 'Gil', { scope_type: 'match', match_id: 'm1' }),
+          duty('d2', 'Hal', { scope_type: 'lice', lice_id: 'l1' }),
+        ],
+      },
+    });
+
+    const view = await service.getAdminView('t1');
+
+    expect(view.rounds[0]?.matches.map((m) => [m.id, m.referees])).toEqual([
+      ['m1', ['Gil Roy']],
+      ['m2', ['Hal Roy']],
+    ]);
+    // The mock answers whatever is asked: the projection itself must name the piste.
+    expect(selectsFor(supabase.from, 'matches').some((s) => /\blice_id\b/.test(String(s)))).toBe(
+      true,
+    );
   });
 
   it('badges a round an organiser has adjusted by hand', async () => {

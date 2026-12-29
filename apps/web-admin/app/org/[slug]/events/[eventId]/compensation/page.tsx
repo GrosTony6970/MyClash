@@ -15,6 +15,7 @@ import {
 import { downloadCsv } from '@/lib/csv-file';
 import { apiRequest, failureMessage } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
+import { ReadFailed } from '@/components/ReadFailed';
 import { refereeRoleName } from '@/lib/referee-role-name';
 import { openPrintWindow } from '@/lib/print-window';
 import { CsvExportMenu, nameOrUnknown, useToast } from '@myclash/ui';
@@ -68,6 +69,9 @@ export default function CompensationPage() {
   const [loadingReport, setLoadingReport] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [settingsError, setSettingsError] = useState<string | null>(null);
+  // No form until both are read: "select a plan" with empty limits, saved, replaced the stored ones.
+  const [formRead, setFormRead] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -87,9 +91,8 @@ export default function CompensationPage() {
         setMaxCap(data.maxCompensationAmount?.toString() ?? '');
         setMinCap(data.minCompensationAmount?.toString() ?? '');
       }
-      // Both reads were tolerant and stay tolerant — the plan picker and the
-      // caps render from whatever landed — but a refusal reached nothing at
-      // all, so an organiser saw an empty plan list with no reason for it.
+      setFormRead(plansRes.ok && settingsRes.ok);
+      if (plansRes.ok && settingsRes.ok) setSettingsError(null);
       const failed = [plansRes, settingsRes].find((r) => !r.ok);
       if (failed && !failed.ok) {
         const message = failureMessage(failed, t, t('organizer.eventCompensation.loadPlansError'));
@@ -97,7 +100,7 @@ export default function CompensationPage() {
       }
     });
     return () => controller.abort();
-  }, [eventId, apiUrl, t]);
+  }, [eventId, apiUrl, t, attempt]);
 
   // Referee-skills catalog for this event — labels breakdown rows by skill name
   // (a role is a referee_skills.id, incl. custom skills) instead of a raw ID.
@@ -289,71 +292,79 @@ export default function CompensationPage() {
         <h2 className="font-display font-semibold text-lg sm:text-xl text-foreground-secondary mb-3">
           {t('organizer.eventCompensation.settings')}
         </h2>
-        <div className="flex flex-wrap items-end gap-4">
-          <div>
-            <span className="block text-xs text-muted mb-1">
-              {t('organizer.eventCompensation.compensationPlan')}
-            </span>
-            <select
-              id="event-compensation-plan"
-              aria-label={t('organizer.eventCompensation.compensationPlan')}
-              value={selectedPlanId}
-              onChange={(e) => setSelectedPlanId(e.target.value)}
-              className="border border-border rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-accent bg-surface"
+        {!formRead &&
+          (settingsError ? (
+            <ReadFailed message={settingsError} onRetry={() => setAttempt((n) => n + 1)} />
+          ) : (
+            <p className="text-sm text-muted">{t('common.loading')}</p>
+          ))}
+        {formRead && (
+          <div className="flex flex-wrap items-end gap-4">
+            <div>
+              <span className="block text-xs text-muted mb-1">
+                {t('organizer.eventCompensation.compensationPlan')}
+              </span>
+              <select
+                id="event-compensation-plan"
+                aria-label={t('organizer.eventCompensation.compensationPlan')}
+                value={selectedPlanId}
+                onChange={(e) => setSelectedPlanId(e.target.value)}
+                className="border border-border rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-accent bg-surface"
+              >
+                <option value="">{t('organizer.eventCompensation.selectPlan')}</option>
+                {plans.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <span className="block text-xs text-muted mb-1">
+                {t('organizer.eventCompensation.minAmount')}
+              </span>
+              <input
+                id="event-compensation-min"
+                aria-label={t('organizer.eventCompensation.minAmount')}
+                type="number"
+                min="0"
+                step="0.01"
+                value={minCap}
+                onChange={(e) => setMinCap(e.target.value)}
+                placeholder={t('organizer.eventCompensation.noMinimum')}
+                className="border border-border rounded-md px-3 py-2 text-sm w-28 focus:outline-none focus:ring-2 focus:ring-accent"
+              />
+            </div>
+            <div>
+              <span className="block text-xs text-muted mb-1">
+                {t('organizer.eventCompensation.maxCap')}
+              </span>
+              <input
+                id="event-compensation-cap"
+                aria-label={t('organizer.eventCompensation.maxCap')}
+                type="number"
+                min="0"
+                step="0.01"
+                value={maxCap}
+                onChange={(e) => setMaxCap(e.target.value)}
+                placeholder={t('organizer.eventCompensation.noCap')}
+                className="border border-border rounded-md px-3 py-2 text-sm w-28 focus:outline-none focus:ring-2 focus:ring-accent"
+              />
+            </div>
+            <button
+              onClick={() => void saveSettings()}
+              disabled={!selectedPlanId || savingSettings || isReadOnly}
+              title={isReadOnly ? t('organizer.deletionRequest.archivedReadOnly') : undefined}
+              className="bg-accent hover:bg-accent-hover disabled:opacity-50 text-accent-foreground font-semibold py-2 px-4 rounded-md text-sm transition-colors"
             >
-              <option value="">{t('organizer.eventCompensation.selectPlan')}</option>
-              {plans.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
+              {savingSettings ? t('organizer.eventCompensation.saving') : t('actions.save')}
+            </button>
           </div>
-          <div>
-            <span className="block text-xs text-muted mb-1">
-              {t('organizer.eventCompensation.minAmount')}
-            </span>
-            <input
-              id="event-compensation-min"
-              aria-label={t('organizer.eventCompensation.minAmount')}
-              type="number"
-              min="0"
-              step="0.01"
-              value={minCap}
-              onChange={(e) => setMinCap(e.target.value)}
-              placeholder={t('organizer.eventCompensation.noMinimum')}
-              className="border border-border rounded-md px-3 py-2 text-sm w-28 focus:outline-none focus:ring-2 focus:ring-accent"
-            />
-          </div>
-          <div>
-            <span className="block text-xs text-muted mb-1">
-              {t('organizer.eventCompensation.maxCap')}
-            </span>
-            <input
-              id="event-compensation-cap"
-              aria-label={t('organizer.eventCompensation.maxCap')}
-              type="number"
-              min="0"
-              step="0.01"
-              value={maxCap}
-              onChange={(e) => setMaxCap(e.target.value)}
-              placeholder={t('organizer.eventCompensation.noCap')}
-              className="border border-border rounded-md px-3 py-2 text-sm w-28 focus:outline-none focus:ring-2 focus:ring-accent"
-            />
-          </div>
-          <button
-            onClick={() => void saveSettings()}
-            disabled={!selectedPlanId || savingSettings || isReadOnly}
-            title={isReadOnly ? t('organizer.deletionRequest.archivedReadOnly') : undefined}
-            className="bg-accent hover:bg-accent-hover disabled:opacity-50 text-accent-foreground font-semibold py-2 px-4 rounded-md text-sm transition-colors"
-          >
-            {savingSettings ? t('organizer.eventCompensation.saving') : t('actions.save')}
-          </button>
-        </div>
-        {settingsError && <p className="text-xs text-danger mt-2">{settingsError}</p>}
+        )}
+        {formRead && settingsError && <p className="text-xs text-danger mt-2">{settingsError}</p>}
       </div>
 
-      {!settings && (
+      {formRead && !settings && (
         <div className="bg-info/10 border border-info/30 text-info rounded-lg px-4 py-3 text-sm">
           {t('organizer.eventCompensation.selectPlanHelp')}
         </div>

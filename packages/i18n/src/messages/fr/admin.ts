@@ -161,7 +161,8 @@ export const admin = {
       never_computed: 'Jamais calculé',
       frozen: 'Saison finalisée',
       computedAt: 'Calculé le {date}',
-      changedSince: 'Modifiés depuis : {list}',
+      toRecompute: 'À recalculer : {list}',
+      settingsChanged: 'Les réglages de score ont changé depuis le dernier recalcul.',
     },
     pageTitle: 'Ligues',
     createButton: '+ Créer une ligue',
@@ -304,6 +305,9 @@ export const admin = {
     forceDeleteSome: 'Supprimer de force {clean} sur {total}',
     close: 'Fermer',
     loadError: 'Impossible de charger la liste des participants.',
+    profileSearchFailed:
+      "La recherche de profils n'a pas fonctionné. Cette personne a peut-être déjà un profil.",
+    clubSearchFailed: "La recherche de clubs n'a pas fonctionné. Ce club existe peut-être déjà.",
     loadingName: 'Chargement de {name}…',
     blocked: 'Bloqué',
     fightingMatch: 'Assaut en tant que combattant',
@@ -347,11 +351,14 @@ export const admin = {
       confirmSendTitle: 'Envoyer les pass par email ?',
       confirmResendTitle: 'Renvoyer à tout le monde ?',
       confirmSendBody:
-        "Chaque inscrit sans compte MyClash, et dont l'adresse email est connue, reçoit un lien de pass personnel. Ceux qui en ont déjà un sont ignorés.",
+        "Chaque inscrit sans compte MyClash, et dont l'adresse email est connue, reçoit un lien de pass personnel. Ceux qui l'ont déjà reçu sont ignorés ; si leur email a échoué, il repart.",
       confirmResendBody:
         'Cela génère un NOUVEAU pass pour tout le monde et rend inutilisables les liens déjà envoyés. À ne faire que si les anciens liens doivent être annulés.',
       result: '{sent} envoyés, {skipped} en avaient déjà un, {withoutEmail} sans adresse email.',
-      failed: 'Envoi impossible vers : {addresses}',
+      failed:
+        'Envoi impossible vers : {addresses}. Appuyez à nouveau sur « Envoyer les pass » pour réessayer.',
+      emailOff:
+        'Les emails sont coupés sur la plateforme : aucun pass envoyé. Demandez à l’administrateur de la plateforme.',
       error: "L'envoi a échoué. Rien n'a été envoyé.",
     },
     addParticipantButton: '+ Ajouter un participant',
@@ -386,6 +393,9 @@ export const admin = {
     colClaimStatus: 'Statut de revendication',
     colTournaments: 'Tournois',
     noParticipantsFound: 'Aucun participant trouvé.',
+    rosterEmpty:
+      "Personne n'est encore inscrit à cet événement. Ajoutez un participant, ou importez un fichier CSV.",
+    toastBulkEntered: '{count} inscrits dans {tournament}.',
     edit: 'Modifier',
     delete: 'Supprimer',
     claimStatusLegend: 'Statut de revendication :',
@@ -608,6 +618,14 @@ export const admin = {
     previewFormula: '{wins}V + {ties}N + {losses}D − {doubles} double =',
     previewPts: 'pts',
     rulesetPreviewTitle: 'Scores d’exemple',
+    rulesetProblem: {
+      no_targets: "Aucune cible pour l'instant : le pad de score serait vide.",
+      bad_target: "Chaque cible a besoin d'un nom et d'une valeur de 1 à 10.",
+      not_finite:
+        'La formule peut donner un score trop grand pour être compté. Baissez ses constantes.',
+      bad_formula:
+        "La formule, une constante ou un critère de départage contient une valeur qui n'est pas permise.",
+    },
     rulesetPreviewChecking: 'Vérification…',
     rulesetPreviewRow: 'Combattant {n} · {wins}V {ties}N {losses}D',
   },
@@ -621,7 +639,6 @@ export const admin = {
     searchPlaceholder: 'Rechercher...',
     colorCustom: 'Personnalisée',
     somethingWentWrong: 'Une erreur est survenue',
-    confirmRemoveEnrollment: 'Retirer cette inscription ?',
     poolDeletedToast: 'Poule supprimée.',
     allPoolsDeletedToast: 'Toutes les poules supprimées.',
     poolAddedToast: '{name} ajoutée.',
@@ -631,7 +648,6 @@ export const admin = {
     saveFailed: "Échec de l'enregistrement",
     deleteFailed: 'Échec de la suppression',
     createFailed: 'Échec de la création',
-    loadFailed: 'Échec du chargement',
     updateFailed: 'Échec de la mise à jour',
     removeFailed: 'Échec du retrait',
     importFailed: "Échec de l'import",
@@ -797,6 +813,7 @@ export const admin = {
     syncHistory: 'Historique',
     syncHistoryTitle: 'Derniers passages de sync',
     syncHistoryEmpty: 'Aucune sync exécutée pour le moment.',
+    syncHistoryLoadError: "Impossible de charger l'historique des syncs.",
     fightersLabel: 'combattants',
     searchPlaceholder: 'Rechercher par nom, club ou rating ID...',
     loading: 'Chargement...',
@@ -1486,6 +1503,7 @@ export const admin = {
     tfV1InternalsHelp:
       "Ces valeurs sont fusionnées par-dessus les défauts TF v1 à la création d'un tournoi. L'algorithme de scoring et la chaîne de classement restent définis dans le code.",
     tfV1WinBonus: 'Bonus de victoire',
+    navLabel: 'Types de ruleset',
     tabScoring: 'Rulesets de score',
     tabPenalty: 'Rulesets de pénalités',
     tabLeague: 'Rulesets de ligue',
@@ -1615,6 +1633,7 @@ export const admin = {
       builtinSource: 'Intégré à la plateforme',
       sharedBy: 'Partagé par {org}',
       anotherOrg: 'une autre organisation',
+      platform: 'la plateforme, pour tous les clubs',
       adopt: 'Adopter',
       loadError: 'Impossible de charger le catalogue.',
       empty: 'Aucun ruleset à découvrir pour le moment.',
@@ -1697,7 +1716,7 @@ export const admin = {
       help: 'Ce que fait un forfait dans les tournois qui suivent ces règles.',
       reason: {
         injury: 'Blessure',
-        voluntary: 'Abandon volontaire',
+        voluntary: 'Abandon volontaire, ou absent',
         conduct_violation: 'Faute de comportement',
       },
       outcome: 'Le combat compte comme',
@@ -1845,6 +1864,9 @@ export const admin = {
       fieldModel: 'Modèle',
       fieldApiKey: 'Clé API',
       fieldApiKeyKeep: '•••••••• (laisser vide pour conserver la clé actuelle)',
+      newProviderHint: 'Un nouveau fournisseur demande sa propre clé API.',
+      providerMoved:
+        "Cette clé a changé de fournisseur depuis l'ouverture. Rien n'a été enregistré.",
       fieldApiKeyPlaceholder: 'Coller la clé API du fournisseur',
       fieldBudget: 'Budget mensuel (EUR)',
       fieldBudgetPlaceholder: 'Illimité',
@@ -2031,6 +2053,7 @@ export const admin = {
     navTitle: 'File de revue',
     pageTitle: 'File de revue',
     pendingBadge: '{count} en attente',
+    countsLoadError: 'Impossible de compter les demandes en attente.',
     tabAll: 'Toutes',
     tabDeletions: 'Suppressions',
     tabExchangeEdits: "Edits d'échanges",
@@ -2314,7 +2337,9 @@ export const admin = {
       leaveConfirm: 'Retirer ce tournoi de la ligue ?',
       alreadyRequested: '(déjà demandée)',
       alreadyAttached: '(déjà rattachée)',
+      alreadyInLeague: "Ce tournoi est déjà dans la ligue. Rien n'a été modifié.",
       detachError: 'Impossible de quitter la ligue.',
+      loadFailed: 'Impossible de charger vos demandes.',
       empty: 'Aucune demande pour le moment.',
     },
     editPage: {
@@ -2417,6 +2442,10 @@ export const admin = {
         empty: 'Aucun groupe.',
         deleteButton: 'Supprimer',
         deleteConfirm: 'Supprimer ce groupe ? Les tournois deviendront non assignés.',
+        renameTitle: 'Nouveau nom du groupe',
+        renameHint:
+          'Le classement de ce groupe prend le nouveau nom tout de suite. Une saison clôturée garde l’ancien.',
+        renameError: 'Le groupe n’a pas pu être renommé.',
         newNamePlaceholder: 'Nom du nouveau groupe',
         addButton: 'Ajouter groupe',
         createError: 'Échec de la création du groupe',
@@ -3261,6 +3290,7 @@ export const admin = {
       },
       settings: {
         title: "Paramètres d'alerte",
+        loadError: "Impossible de charger les paramètres d'alerte.",
         enabled: 'Alertes activées',
         recipients: 'E-mails destinataires (séparés par des virgules)',
         emailLevel: 'E-mail sur',

@@ -116,7 +116,7 @@ describe('tournament query aliases and tool schemas', () => {
     expect(refused({ weapon: 'Rapier' })).toBe(
       'Unknown weapon: "Rapier". Known weapons: Longsword, Sabre.',
     );
-    expect(refused({ ring_number: 9 })).toBe('Unknown lice: "9". Known lice: 1, 2.');
+    expect(refused({ ring_number: 9 })).toBe('Unknown piste: "9". Known pistes: 1, 2.');
     expect(
       said(
         validateToolCall(

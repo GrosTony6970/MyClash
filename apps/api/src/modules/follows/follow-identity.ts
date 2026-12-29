@@ -1,5 +1,6 @@
 import type { FastifyRequest } from 'fastify';
-import type { GuestJwtService } from '../auth/guest-jwt.service';
+import type { GuestJwtPayload, GuestJwtService } from '../auth/guest-jwt.service';
+import { guestSessionIsOpen } from '../auth/guest-session-open';
 import type { SupabaseService } from '../supabase/supabase.service';
 import type { FollowIdentity } from './follows.service';
 
@@ -28,12 +29,14 @@ export async function resolveFollowIdentity(
   // Try guest session
   const guestToken = cookies?.['mc_guest'];
   if (guestToken) {
+    let payload: GuestJwtPayload;
     try {
-      const payload = guestJwt.verify(guestToken);
-      return { guestSessionId: payload.sub, guestEventId: payload.event_id };
+      payload = guestJwt.verify(guestToken);
     } catch {
-      // Invalid token — anonymous
+      return {}; // Invalid token: anonymous.
     }
+    if (await guestSessionIsOpen(supabase, payload.sub))
+      return { guestSessionId: payload.sub, guestEventId: payload.event_id };
   }
 
   return {};

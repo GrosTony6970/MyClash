@@ -40,6 +40,7 @@ import {
   type CustomRulesetGrammarRow,
 } from './ruleset-row-projection';
 import { Logger } from '@nestjs/common';
+import { reportDatabaseFault } from '../../common/database-failed';
 
 const lineageLogger = new Logger('RulesetLineage');
 
@@ -189,10 +190,12 @@ async function resolveBaseNames(
 ): Promise<Map<string, string>> {
   const names = new Map<string, string>();
   if (codes.length === 0) return names;
-  const { data } = await supabase.service
+  const { data, error } = await supabase.service
     .from('custom_rulesets')
     .select('code, name')
     .in('code', [...new Set(codes)]);
+  // No name, no lamps: the list they describe is not failed over them.
+  if (error) reportDatabaseFault('the read of custom_rulesets', error, 'rulesets/lineage');
   for (const row of (data ?? []) as Array<{ code: string; name: string }>) {
     names.set(row.code, row.name);
   }

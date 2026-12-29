@@ -22,6 +22,7 @@ import type {
   CreateVenueAreaDto,
   CreateVenueDto,
   CreateVenueLiceDto,
+  UpdateVenueLiceDto,
   UpdateVenueAreaDto,
   UpdateVenueDto,
 } from './dto/venues.dto';
@@ -90,10 +91,11 @@ export class VenuesService {
       eventIdsByVenue.set(venueId, set);
     };
 
-    const { data: liceRows } = await this.supabase.service
+    const { data: liceRows, error: liceRowsError } = await this.supabase.service
       .from('lices')
       .select('venue_id, event_id')
       .in('venue_id', venueIds);
+    if (liceRowsError) throw databaseFailed('the read of lices', liceRowsError);
     for (const r of (liceRows ?? []) as Array<{
       venue_id: string | null;
       event_id: string | null;
@@ -101,10 +103,11 @@ export class VenuesService {
       link(r.venue_id, r.event_id);
     }
 
-    const { data: sessionRows } = await this.supabase.service
+    const { data: sessionRows, error: sessionRowsError } = await this.supabase.service
       .from('workshop_sessions')
       .select('venue_id, workshops!inner(event_id)')
       .in('venue_id', venueIds);
+    if (sessionRowsError) throw databaseFailed('the read of workshop_sessions', sessionRowsError);
     for (const r of (sessionRows ?? []) as Array<{
       venue_id: string | null;
       workshops: { event_id: string | null } | Array<{ event_id: string | null }> | null;
@@ -113,10 +116,11 @@ export class VenuesService {
       link(r.venue_id, w?.event_id ?? null);
     }
 
-    const { data: linkRows } = await this.supabase.service
+    const { data: linkRows, error: linkRowsError } = await this.supabase.service
       .from('event_venues')
       .select('venue_id, event_id')
       .in('venue_id', venueIds);
+    if (linkRowsError) throw databaseFailed('the read of event_venues', linkRowsError);
     for (const r of (linkRows ?? []) as Array<{
       venue_id: string | null;
       event_id: string | null;
@@ -127,10 +131,11 @@ export class VenuesService {
     const allEventIds = [...new Set([...eventIdsByVenue.values()].flatMap((s) => [...s]))];
     const eventById = new Map<string, { id: string; name: string; slug: string }>();
     if (allEventIds.length > 0) {
-      const { data: eventRows } = await this.supabase.service
+      const { data: eventRows, error: eventRowsError } = await this.supabase.service
         .from('events')
         .select('id, name, slug')
         .in('id', allEventIds);
+      if (eventRowsError) throw databaseFailed('the read of events', eventRowsError);
       for (const e of (eventRows ?? []) as Array<{ id: string; name: string; slug: string }>) {
         eventById.set(e.id, e);
       }
@@ -286,6 +291,22 @@ export class VenuesService {
         name: dto.name.trim(),
         sort_order: dto.sortOrder ?? 0,
       })
+      .select('*')
+      .single();
+    if (error) {
+      if (isUniqueViolation(error))
+        throw new ConflictException(`Lice name "${dto.name}" already exists in this venue`);
+      throw databaseFailed('the write of venue_lices', error);
+    }
+    return data;
+  }
+
+  async updateLice(liceId: string, dto: UpdateVenueLiceDto, userId: string) {
+    await this.assertCanManageLice(liceId, userId);
+    const { data, error } = await this.supabase.service
+      .from('venue_lices')
+      .update({ name: dto.name })
+      .eq('id', liceId)
       .select('*')
       .single();
     if (error) {

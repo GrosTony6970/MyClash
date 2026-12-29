@@ -10,8 +10,9 @@ import { useLiveBoard } from '@/lib/live-board/useLiveBoard';
 import { groupBoardRows } from '@/lib/live-board/board-groups';
 import { partitionByHealth, sortBoardRows } from '@/lib/live-board/live-board-state';
 import { useBoardStates } from '@/lib/live-board/use-board-states';
-import { BoardRowView } from './BoardRowView';
+import { BoardColumnHeadings, BoardRowView } from './BoardRowView';
 import { BoardCard } from './BoardCard';
+import { ReadFailed } from '@/components/ReadFailed';
 import { BoardSummary } from './BoardSummary';
 import type { BoardRow, MatchChange } from '@/lib/live-board/types';
 import { useEventStatus } from '../_hooks/useEventStatus';
@@ -68,6 +69,8 @@ export function LiveBoard({ slug, eventId }: { slug: string; eventId: string }) 
     accounts,
     eventSlug,
     error,
+    freshness,
+    refetch,
     acknowledge,
     setLiceScorer,
     applyMatchChange,
@@ -99,6 +102,8 @@ export function LiveBoard({ slug, eventId }: { slug: string; eventId: string }) 
 
   if (error === 'forbidden')
     return <p className="p-6 text-muted">{t('organizer.live.forbidden')}</p>;
+  if (!rows && error)
+    return <ReadFailed message={t('organizer.live.unread')} onRetry={() => void refetch()} />;
   if (!rows) return <p className="p-6 text-muted">{t('common.loading')}</p>;
 
   const sorted = sortBoardRows(rows, mode, stateOf);
@@ -107,6 +112,9 @@ export function LiveBoard({ slug, eventId }: { slug: string; eventId: string }) 
 
   return (
     <div className="p-4">
+      <h1 className="mb-3 font-display text-2xl font-bold text-foreground sm:text-3xl">
+        {t('organizer.eventHub.sections.live')}
+      </h1>
       <SimulatedTimeBadge apiUrl={getPublicApiUrl()} t={t} bcp47Locale={localeToBcp47(locale)} />
       {/* per-lice realtime subscribers (render nothing) */}
       {rows.map((r) => (
@@ -121,7 +129,7 @@ export function LiveBoard({ slug, eventId }: { slug: string; eventId: string }) 
         nowMs={nowMs}
         mode={mode}
         onModeChange={setMode}
-        stale={error === 'refresh'}
+        freshness={freshness}
         t={t}
       />
 
@@ -134,6 +142,7 @@ export function LiveBoard({ slug, eventId }: { slug: string; eventId: string }) 
             {group.label && (
               <h2 className="mt-3 text-xs uppercase tracking-wide text-muted">{group.label}</h2>
             )}
+            <BoardColumnHeadings t={t} />
             <ul className="divide-y divide-border">
               {group.rows.map((row) => (
                 <BoardRowView
@@ -147,6 +156,7 @@ export function LiveBoard({ slug, eventId }: { slug: string; eventId: string }) 
                   eventSlug={eventSlug}
                   accounts={accounts}
                   onAssignScorer={setLiceScorer}
+                  onBoutChanged={() => void refetch()}
                   readOnly={isReadOnly}
                   slug={slug}
                   eventId={eventId}

@@ -13,6 +13,12 @@ import {
   type PublicMatchRow,
 } from './swiss-public-rounds.map';
 import type { SwissConfig } from './dto/swiss-config.dto';
+import { fetchRefereeAssignmentIndex } from '../matches/referee-assignment-index';
+import {
+  refereeNamesOnly,
+  resolveMatchReferees,
+  type RefereeAssignmentRow,
+} from '../matches/resolve-match-referees';
 import { databaseFailed } from '../../common/database-failed';
 
 /**
@@ -51,9 +57,10 @@ export class SwissAdminViewService {
     }
 
     const context = await this.pairing.requireContext(phaseId);
-    const [names, matches] = await Promise.all([
+    const [names, matches, duties] = await Promise.all([
       this.loadEntrantNames(phaseId),
       this.loadMatches(phaseId),
+      this.loadDuties(tournamentId),
     ]);
 
     const entrants: SwissAdminEntrant[] = context.entrants.map((entrant) => ({
@@ -73,15 +80,16 @@ export class SwissAdminViewService {
       // proposed at generation.
       recommendedRoundCount: recommendedRoundCount(context.entrants.length || registeredCount),
       entrants,
-      rounds: this.buildRounds(context, matches),
+      rounds: this.buildRounds(context, matches, duties),
     };
   }
 
   private buildRounds(
     context: Awaited<ReturnType<SwissPairingService['requireContext']>>,
-    matches: PublicMatchRow[],
+    matches: AdminMatchRow[],
+    duties: RefereeAssignmentRow[],
   ): SwissAdminRound[] {
-    const byRound = new Map<string, PublicMatchRow[]>();
+    const byRound = new Map<string, AdminMatchRow[]>();
     for (const match of matches) {
       if (!match.swiss_round_id) continue;
       const bucket = byRound.get(match.swiss_round_id);
@@ -109,17 +117,7 @@ export class SwissAdminViewService {
         ),
         matches: (byRound.get(round.id) ?? [])
           .sort((a, b) => boardNumber(a.match_number_label) - boardNumber(b.match_number_label))
-          .map((match) => ({
-            id: match.id,
-            roundCode: roundCodeFromMatchRow(match),
-            status: match.status,
-            scheduledAt: match.scheduled_at,
-            liceName: match.lices?.name ?? null,
-            redRegistrationId: match.red_registration_id,
-            blueRegistrationId: match.blue_registration_id,
-            redScore: match.red_score,
-            blueScore: match.blue_score,
-          })),
+          .map((match) => adminMatchOf(match, duties)),
       };
     });
   }
@@ -149,12 +147,13 @@ export class SwissAdminViewService {
   }
 
   private async findPhase(tournamentId: string): Promise<string | null> {
-    const { data } = await this.supabase.service
+    const { data, error } = await this.supabase.service
       .from('phases')
       .select('id')
       .eq('tournament_id', tournamentId)
       .eq('type', 'swiss')
       .maybeSingle();
+    if (error) throw databaseFailed('the read of phases', error);
     return (data as { id?: string } | null)?.id ?? null;
   }
 
@@ -181,19 +180,50 @@ export class SwissAdminViewService {
     return buildFighterIndex((data ?? []) as unknown as EntrantNameRow[]);
   }
 
-  private async loadMatches(phaseId: string): Promise<PublicMatchRow[]> {
+  private async loadDuties(tournamentId: string): Promise<RefereeAssignmentRow[]> {
+    const { data, error } = await this.supabase.service
+      .from('tournaments')
+      .select('event_id')
+      .eq('id', tournamentId)
+      .maybeSingle();
+    if (error) throw databaseFailed('the read of tournaments', error);
+    const eventId = (data as { event_id?: string } | null)?.event_id;
+    return eventId ? fetchRefereeAssignmentIndex(this.supabase.service, eventId) : [];
+  }
+
+  private async loadMatches(phaseId: string): Promise<AdminMatchRow[]> {
     const { data, error } = await this.supabase.service
       .from('matches')
       .select(
         'id, swiss_round_id, match_number_label, status, scheduled_at, ' +
           'red_registration_id, blue_registration_id, red_score, blue_score, ' +
-          'winner_registration_id, lices(name, color_hex), ' +
+          'winner_registration_id, lice_id, lices(name, color_hex), ' +
           ROUND_CODE_INPUTS,
       )
       .eq('phase_id', phaseId);
     if (error) throw databaseFailed('the read of matches', error);
-    return (data ?? []) as unknown as PublicMatchRow[];
+    return (data ?? []) as unknown as AdminMatchRow[];
   }
+}
+
+/** A bout as this view reads it: with its Lice's id, which a duty on a piste is found by. */
+type AdminMatchRow = PublicMatchRow & { lice_id: string | null };
+
+function adminMatchOf(match: AdminMatchRow, duties: RefereeAssignmentRow[]): SwissAdminMatch {
+  const at = { matchId: match.id, poolId: null, liceId: match.lice_id };
+  return {
+    id: match.id,
+    roundCode: roundCodeFromMatchRow(match),
+    status: match.status,
+    scheduledAt: match.scheduled_at,
+    liceId: match.lice_id,
+    liceName: match.lices?.name ?? null,
+    referees: refereeNamesOnly(resolveMatchReferees(duties, at)),
+    redRegistrationId: match.red_registration_id,
+    blueRegistrationId: match.blue_registration_id,
+    redScore: match.red_score,
+    blueScore: match.blue_score,
+  };
 }
 
 export interface SwissAdminEntrant {
@@ -209,7 +239,10 @@ export interface SwissAdminMatch {
   roundCode: string;
   status: string;
   scheduledAt: string | null;
+  liceId: string | null;
   liceName: string | null;
+  /** Who referees it, by name, each once. */
+  referees: string[];
   redRegistrationId: string | null;
   blueRegistrationId: string | null;
   redScore: number | null;

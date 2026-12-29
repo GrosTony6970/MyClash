@@ -19,6 +19,8 @@ import { apiRequest, failureMessage } from '@myclash/api-client';
 import { CreateRulesetCta } from '../../../../../src/components/rulesets/CreateRulesetCta';
 import { RulesetBadge } from '../../../../../src/components/rulesets/RulesetBadge';
 import { getPublicApiUrl } from '@/lib/api-url';
+import { ReadFailed } from '@/components/ReadFailed';
+import { LeagueScoringSystemName } from './LeagueScoringSystemName';
 
 const apiUrl = getPublicApiUrl();
 
@@ -194,7 +196,7 @@ export function LeagueScoringSystemsTable({ readOnly = false }: Props) {
         </div>
       )}
 
-      {error && (
+      {error && rows.length > 0 && (
         <div className="mb-4 rounded-md border border-danger/30 bg-danger/10 px-4 py-2 text-sm text-danger">
           {error}
         </div>
@@ -234,12 +236,17 @@ export function LeagueScoringSystemsTable({ readOnly = false }: Props) {
           {!loading && rows.length === 0 && (
             <tr>
               <td colSpan={colCount} className="py-12 text-center text-sm text-muted">
-                {t('admin.rulesets.league.emptyState')}
+                {error ? (
+                  <ReadFailed message={error} onRetry={() => void reload()} />
+                ) : (
+                  t('admin.rulesets.league.emptyState')
+                )}
               </td>
             </tr>
           )}
           {rows.map((row) => {
             const editable = !row.is_archived;
+            const editHref = `/admin/rulesets/league/${row.id}/edit`;
             return (
               <DataTableRow key={row.id}>
                 {showCheckboxCol && (
@@ -254,10 +261,10 @@ export function LeagueScoringSystemsTable({ readOnly = false }: Props) {
                   </DataTableCell>
                 )}
                 <DataTableCell>
-                  <p className="font-medium text-foreground">{row.name}</p>
-                  {row.description && (
-                    <p className="mt-0.5 text-xs text-muted">{row.description}</p>
-                  )}
+                  <LeagueScoringSystemName
+                    row={row}
+                    editHref={editable && showActionsCol ? editHref : null}
+                  />
                 </DataTableCell>
                 <DataTableCell mono>{row.code}</DataTableCell>
                 <DataTableCell>
@@ -298,10 +305,7 @@ export function LeagueScoringSystemsTable({ readOnly = false }: Props) {
                   <DataTableCell>
                     <div className="flex flex-wrap items-center gap-2">
                       {editable && (
-                        <Link
-                          href={`/admin/rulesets/league/${row.id}/edit`}
-                          className={rowActionClasses('edit')}
-                        >
+                        <Link href={editHref} className={rowActionClasses('edit')}>
                           {t('admin.rulesets.shared.actions.edit')}
                         </Link>
                       )}

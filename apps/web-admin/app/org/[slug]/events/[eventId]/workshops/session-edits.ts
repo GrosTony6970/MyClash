@@ -23,6 +23,10 @@ export interface SessionLine {
   venueId: string;
   /** A cancelled session: locked, struck through; only its ✕ acts, and deletes it (ruling 527). */
   cancelled?: boolean;
+  /** A colleague deleted the session, and the organiser had changed this line: no save takes it. */
+  gone?: boolean;
+  /** A colleague cancelled the session, and what the organiser had typed on this line is dropped. */
+  changeLost?: boolean;
 }
 
 export interface ExistingSession extends PlacedSession {
@@ -66,20 +70,84 @@ export const blankLine = (venueId: string): SessionLine => ({
   venueId,
 });
 
+const sameLine = (a: SessionLine, b: SessionLine | undefined) =>
+  b !== undefined &&
+  a.day === b.day &&
+  a.start === b.start &&
+  a.end === b.end &&
+  a.venueId === b.venueId &&
+  Boolean(a.cancelled) === Boolean(b.cancelled);
+
+/** What a line with no end or no venue of its own takes from its Workshop. */
+export interface WorkshopOfLines {
+  tz: string;
+  durationMinutes: number | null;
+  venueId: string;
+}
+
+/** The listed session is the one a save of this line, which has no id, makes. */
+function madeFrom(line: SessionLine, listed: SessionLine, workshop: WorkshopOfLines): boolean {
+  const { tz, durationMinutes, venueId } = workshop;
+  const sent = line.id === null ? timesOf(line, tz, durationMinutes) : null;
+  const stored = timesOf(listed, tz, durationMinutes);
+  return (
+    !listed.cancelled &&
+    sent !== null &&
+    sent.startTime === stored?.startTime &&
+    sent.endTime === stored.endTime &&
+    (line.venueId || venueId) === listed.venueId
+  );
+}
+
 /**
- * The sessions a save removes: an existing session whose line was removed, or whose day or start
- * was cleared. Each is asked about before anything is sent: its bookings go with it. A cancelled
- * line is locked, so only its ✕ removes it: one with no time is not read as cleared (ruling 527).
+ * The open form after its Workshop was read again. A session a colleague added gets a line: with
+ * none, the next save would read it as removed, and delete it. One they changed takes its new
+ * values, or the next save would send the old ones back; but a line the organiser changed since it
+ * was shown keeps what they typed, and is sent. One they deleted leaves the form; its line stays,
+ * `gone`, when the organiser had changed it. One they cancelled is locked, whatever was typed: the
+ * server moves no cancelled session (ruling 527). A new one made from a line with no id takes that
+ * line: the answer to its creation was lost, and the next save would make it twice.
+ *
+ * `shown`: the line of each session as last taken from the list, and of each one this form made.
+ * `wasListed`: the sessions of the list taken before this one: a session this form made is in neither until a later
+ * read, and is not deleted for that.
+ */
+export function takeList(
+  form: { sessions: SessionLine[]; shown: SessionLine[] },
+  wasListed: readonly string[],
+  listed: readonly SessionLine[],
+  workshop: WorkshopOfLines,
+): { sessions: SessionLine[]; shown: SessionLine[] } {
+  const before = new Map(form.shown.map((l) => [l.id, l]));
+  const news = listed.filter((l) => l.id !== null && !sameLine(l, before.get(l.id)));
+  const newOf = new Map(news.map((l) => [l.id, l]));
+  const added = news.filter((l) => !before.has(l.id));
+  const deleted = wasListed.filter((id) => !listed.some((l) => l.id === id));
+  const kept = form.sessions.flatMap((line) => {
+    const untouched = sameLine(line, before.get(line.id));
+    if (line.id && deleted.includes(line.id)) return untouched ? [] : [{ ...line, gone: true }];
+    const now = newOf.get(line.id);
+    if (now?.cancelled && !untouched) return [{ ...now, changeLost: true }];
+    const made = added.findIndex((l) => madeFrom(line, l, workshop));
+    if (made >= 0) return added.splice(made, 1);
+    return [(untouched && now) || line];
+  });
+  return {
+    sessions: [...kept, ...added],
+    shown: [...form.shown.filter((l) => !newOf.has(l.id)), ...news],
+  };
+}
+
+/**
+ * The sessions a save removes: an existing session whose line was removed by its ✕, and no other. A
+ * cleared day or start is refused (`incompleteLine`). Each is asked about before anything is sent:
+ * its bookings go with it.
  */
 export function removedSessions(
   lines: readonly SessionLine[],
   existing: readonly ExistingSession[],
-  tz: string,
-  durationMinutes: number | null,
 ): ExistingSession[] {
-  const kept = new Set(
-    lines.filter((l) => l.id && (l.cancelled || timesOf(l, tz, durationMinutes))).map((l) => l.id),
-  );
+  const kept = new Set(lines.map((l) => l.id));
   return existing.filter((s) => !kept.has(s.id));
 }
 
@@ -91,6 +159,40 @@ const timesOf = (line: SessionLine, tz: string, durationMinutes: number | null) 
     durationMinutes,
     tz,
   });
+
+/** A line that is no session yet: its place in the form's list, from 1, and what it lacks. */
+export interface IncompleteLine {
+  number: number;
+  missing: 'day' | 'start' | 'dayAndStart' | 'end';
+}
+
+/**
+ * The first line a save could not send, for it lacks its day or its start; or its end, when the
+ * Workshop's length from that start goes past midnight. Not one with nothing in it: a new line left
+ * empty is skipped (its venue is the Workshop's, not a choice), and an old session that never had a
+ * time stays as it is.
+ */
+export function incompleteLine(
+  lines: readonly SessionLine[],
+  existing: readonly ExistingSession[],
+  tz: string,
+  durationMinutes: number | null,
+): IncompleteLine | null {
+  const leftEmpty = (line: SessionLine) =>
+    !line.day &&
+    !line.start &&
+    !line.end &&
+    (line.id === null ||
+      existing.some((s) => s.id === line.id && !s.startsAt && (s.venueId ?? '') === line.venueId));
+  const index = lines.findIndex(
+    (line) => !line.cancelled && !timesOf(line, tz, durationMinutes) && !leftEmpty(line),
+  );
+  const line = lines[index];
+  if (!line) return null;
+  const lacksDay = line.start ? 'day' : 'dayAndStart';
+  const lacksTime = line.start ? 'end' : 'start';
+  return { number: index + 1, missing: line.day ? lacksTime : lacksDay };
+}
 
 /**
  * The first line whose session would end before it starts, or as it starts: "14:00 to 13:00" is a typing
@@ -110,8 +212,8 @@ export function lineEndingTooEarly(
 
 /**
  * The calls a save sends, in order: each line's update or creation, then the removals. A line with
- * no day or start is no session: a new one is skipped, an existing one is removed. An existing
- * line is sent only when its times or its venue changed (`sessionWrite`), keeping its room unless
+ * no day or start sends nothing (`incompleteLine` refuses it unless it is empty). An existing line
+ * is sent only when its times or its venue changed (`sessionWrite`), keeping its room unless
  * its venue changed.
  */
 export function sessionEdits(
@@ -142,7 +244,7 @@ export function sessionEdits(
     const body = sessionWrite(times, was, venueId, venueId !== (was.venueId ?? null));
     if (body) calls.push({ method: 'PATCH', line: index, sessionId: was.id, body });
   });
-  for (const s of removedSessions(lines, existing, tz, durationMinutes)) {
+  for (const s of removedSessions(lines, existing)) {
     calls.push({ method: 'DELETE', sessionId: s.id });
   }
   return calls;

@@ -24,6 +24,9 @@ import {
  * list and its current bout keep the read they had.
  */
 
+/** The piste's bouts started that day and over: they say which waiting bout was skipped (`readStartedAndOver`). */
+const STARTED = 'id,lice_id,status,scheduled_at,started_at,match_number_label';
+
 const MEMBER = { userId: 'u-member', staff: null };
 
 /** `hour`: the bout's time on the day. The final of a single elimination of 8, presented. */
@@ -71,7 +74,7 @@ describe("the piste's TV and the presented bout", () => {
       const inPlay = bout('in-play', status, at(12));
       const { answer, supabase } = await board([...planned(1), presented(9), inPlay]);
       expect(answer.current?.id).toBe('in-play');
-      expect(selectsFor(supabase.from, 'matches')).toEqual([LICE_MATCH_SELECT]);
+      expect(selectsFor(supabase.from, 'matches')).toEqual([LICE_MATCH_SELECT, STARTED]);
     }
   });
 
@@ -130,6 +133,7 @@ describe("the piste's TV and the presented bout", () => {
 
     expect(selectsFor(supabase.from, 'matches')).toEqual([
       LICE_MATCH_SELECT,
+      STARTED,
       PRESENTED_MATCH_SELECT,
     ]);
     expect(PRESENTED_MATCH_SELECT).toMatch(/^red_team_id,blue_team_id,/);
@@ -137,12 +141,14 @@ describe("the piste's TV and the presented bout", () => {
       'phases!inner(type,config_json,tournaments!inner(id,name,weapon,status,scoring_config_json,presentation_from,events(status)))',
     );
     expect(PRESENTED_MATCH_SELECT).toContain('bracket_slots(round,position)');
-    expect(filtersFor(supabase.from, 'matches', 'eq').slice(1)).toEqual([
+    expect(filtersFor(supabase.from, 'matches', 'eq').slice(2)).toEqual([
       ['lice_id', LICE],
       ['status', 'scheduled'],
     ]);
-    expect(filtersFor(supabase.from, 'matches', 'not')).toEqual([
-      ['presentation_step', 'is', null],
+    expect(filtersFor(supabase.from, 'matches', 'not').at(-1)).toEqual([
+      'presentation_step',
+      'is',
+      null,
     ]);
     expect(filtersFor(supabase.from, 'matches', 'order').at(-1)).toEqual([
       'scheduled_at',
@@ -180,11 +186,11 @@ describe("the staff app's reads of a piste, with a presented bout on it", () => 
     return { service, supabase };
   }
 
-  it("the piste's current bout is still the first planned one, by the same one read", async () => {
+  it("the piste's current bout is still the first planned one, by the same reads", async () => {
     const { service, supabase } = staffService();
     const answer = (await service.getAssignedLiceCurrent({} as never, LICE)) as LiceCurrent;
     expect(answer.current?.id).toBe('planned-0');
-    expect(selectsFor(supabase.from, 'matches')).toEqual([LICE_MATCH_SELECT]);
+    expect(selectsFor(supabase.from, 'matches')).toEqual([LICE_MATCH_SELECT, STARTED]);
   });
 
   it('and so is it in the list of the pistes', async () => {
@@ -193,6 +199,6 @@ describe("the staff app's reads of a piste, with a presented bout on it", () => 
       currentMatch: { id: string };
     }>;
     expect(lice?.currentMatch.id).toBe('planned-0');
-    expect(selectsFor(supabase.from, 'matches')).toEqual([LICE_MATCH_SELECT]);
+    expect(selectsFor(supabase.from, 'matches')).toEqual([LICE_MATCH_SELECT, STARTED]);
   });
 });

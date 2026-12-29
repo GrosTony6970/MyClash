@@ -4,7 +4,10 @@ import { defineGate } from './lib/gate.mjs';
 import { toRepoPath, walkRepoFiles } from './lib/repo-scan.mjs';
 
 const root = process.cwd();
-const extensions = ['.cjs', '.js', '.jsx', '.json', '.md', '.mjs', '.ts', '.tsx', '.yaml', '.yml'];
+export const extensions = [
+  ...['.cjs', '.js', '.jsx', '.json', '.md', '.mjs', '.mts', '.ts', '.tsx', '.yaml', '.yml'],
+  ...['.astro', '.css', '.sh', '.sql'],
+];
 // Same rationale as the tool-cache entries in REPO_IGNORED_DIRS, but these need
 // a PATH prefix rather than a directory name: `plans` / `specs` / `archive` are
 // far too generic to ignore as bare segment names. These hold session planning

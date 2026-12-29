@@ -52,6 +52,8 @@ import { diffRoleAssignments } from './diff-role-assignments';
 import { seedingDriftBanner, type SeedingDrift } from './seeding-drift-banner';
 import { countPlayedMatches } from './regenerate-impact';
 import { deriveDoubleElimPodium } from './derive-de-podium';
+import { LevelSeatsDialog, levelTiesOf, type LevelTie } from './LevelSeatsDialog';
+import { PoolBoutsLeft } from './PoolBoutsLeft';
 import { slotFromMatchRow, type IncomingMatchRow } from './slot-from-match-row';
 import {
   DoubleElimPodiumOptions,
@@ -70,13 +72,19 @@ import { kindRefusal } from '@/lib/named-refusal';
 import { phaseNotInFormat } from '@/lib/phase-not-in-format';
 import { pageFormat, phaseChoices } from '@/lib/tournaments-using';
 import { PhaseNotInFormat } from '@/components/PhaseNotInFormat';
+import { ReadFailed } from '@/components/ReadFailed';
 import { OverBlockNotice, type OverBlock } from '@/components/OverBlockNotice';
 import { fillGateRefusal } from '@/lib/fill-gate-refusal';
 import { FoughtBoutsConfirm, RegenerateConfirm, type FoughtAsk } from './DiscardConfirms';
 import { RefereeRefusalNotice } from '@/components/RefereeRefusalNotice';
+import { WhatGoes } from '@/components/WhatGoes';
 import { assignFailureText, type RefereeRefusal } from '@/lib/referee-reasons';
+import { saveBoutPiste } from '@/lib/save-bout-piste';
 import { saveRoleChanges } from './save-role-changes';
-import { UncheckedFightersNotice } from '@/components/UncheckedFightersNotice';
+import {
+  UncheckedFightersNotice,
+  UncheckedInstructorsNotice,
+} from '@/components/UncheckedFightersNotice';
 import { boutTeamsUnchecked, useTeamList } from '../teams/useTeams';
 import { TeamRulesNotice } from '../teams/_components/TeamRulesNotice';
 
@@ -143,14 +151,6 @@ interface BracketResult {
   emptySeats?: number;
 }
 
-/**
- * A fill's warnings (the API's `SeedingWarning`). The page draws the empty places from the bracket
- * read, which it re-reads after the fill, so the fill's own `places-empty` is not read.
- */
-type SeedingWarning =
-  | { code: 'tied-at-cut'; fighters: string[]; ranks: number[] }
-  | { code: 'places-empty'; count: number };
-
 interface OverrideModalState {
   slotId: string;
   /** The slot's scheduled match (null when fighters aren't placed yet) — gates
@@ -209,10 +209,13 @@ interface RefBoardRoleSlot {
 interface RefBoardPool {
   /** One entry for a bracket/finals unit; a whole (round × piste) for Swiss. */
   matchIds?: string[];
+  /** Rule 8 cannot see somebody who fights there. */
+  uncheckedFighters?: true;
   roleSlots: RefBoardRoleSlot[];
 }
 interface RefBoard {
   pools: RefBoardPool[];
+  uncheckedInstructors?: string[];
 }
 
 /** Event referee skills — id → operator-given name, used to label role slots
@@ -269,6 +272,9 @@ export default function BracketPage() {
   }
 
   const [tournaments, setTournaments] = useState<Tournament[]>([]);
+  const [listRead, setListRead] = useState(false);
+  const [listError, setListError] = useState<string | null>(null);
+  const [listAttempt, setListAttempt] = useState(0);
   // Nothing is read for a Tournament before the list says the Event holds it.
   // Ruling 67: the picker offers the Tournaments whose format has a bracket; one a link names
   // without it opens too, and the page says so instead of offering its buttons.
@@ -291,6 +297,10 @@ export default function BracketPage() {
   const [bracket, setBracket] = useState<BracketResult | null>(null);
   const [bracketPhaseId, setBracketPhaseId] = useState<string | null>(null);
   const [existingBracket, setExistingBracket] = useState(false);
+  // "No bracket yet", and Generate under it, need an answer that says so: one that did not come
+  // may hide a bracket, and a second one would be made.
+  const [bracketRead, setBracketRead] = useState(false);
+  const [bracketError, setBracketError] = useState<string | null>(null);
   const [redColor, setRedColor] = useState<ColorToken>('red');
   const [blueColor, setBlueColor] = useState<ColorToken>('blue');
   const [tournamentWeapon, setTournamentWeapon] = useState<string | null>(null);
@@ -341,7 +351,7 @@ export default function BracketPage() {
   // Posts to /matches/:id/forfeit so the operator doesn't have to leave
   // the bracket page for the common "Red couldn't make it" case.
   type ForfeitReason =
-    'voluntary' | 'injury' | 'black_card_1' | 'black_card_2' | 'conduct_violation';
+    'voluntary' | 'no_show' | 'injury' | 'black_card_1' | 'black_card_2' | 'conduct_violation';
   // Forfeit draft — lives inside the ✎ edit modal (no separate forfeit modal).
   const [forfeitSide, setForfeitSide] = useState<'red' | 'blue' | null>(null);
   const [forfeitReason, setForfeitReason] = useState<ForfeitReason>('voluntary');
@@ -406,6 +416,7 @@ export default function BracketPage() {
    * don't double-fetch when a row is reassigned.
    */
   const [pickerEntrants, setPickerEntrants] = useState<PickerEntrant[]>([]);
+  const [entrantsError, setEntrantsError] = useState<string | null>(null);
   // Event lices (drives the lice pill on each fight + the edit-modal dropdown)
   // and the referee assignment board (per-match role slots for the modal).
   const [lices, setLices] = useState<EventLice[]>([]);
@@ -446,13 +457,8 @@ export default function BracketPage() {
   const [populating, setPopulating] = useState(false);
   const [populateMode, setPopulateMode] = useState<'overall' | 'by-pool-place'>('overall');
   const [populateMessage, setPopulateMessage] = useState<string | null>(null);
-  /**
-   * A draw that SUCCEEDED but that the organiser should look at — currently
-   * only a tie at the qualification cut, where which of two level fighters
-   * qualified was arbitrary. Rendered beside the success line, not instead of
-   * it: the bracket is seeded either way.
-   */
-  const [populateWarning, setPopulateWarning] = useState<string | null>(null);
+  /** Entrants level at the last seat stopped a fill or a reseed; `again` presses it once answered. */
+  const [levelAsk, setLevelAsk] = useState<{ ties: LevelTie[]; again: () => void } | null>(null);
   // Confirm dialog state for the "no pool phase → registration seed
   // fallback" path. The BE happily seeds from registration order in
   // this case, but the operator might have expected pool standings to
@@ -478,15 +484,16 @@ export default function BracketPage() {
 
   useEffect(() => {
     const controller = new AbortController();
-    // Silent: the picker stays empty, and every action below reports its own
-    // refusal against the tournament it was asked for.
     void apiRequest<Tournament[]>(apiUrl, `/api/v1/events/${eventId}/tournaments`, {
       signal: controller.signal,
     }).then((r) => {
-      if (r.ok) setTournaments(r.data);
+      setListError(r.ok ? null : failureMessage(r, t, t('organizer.tournaments.loadError')));
+      if (!r.ok) return;
+      setTournaments(r.data);
+      setListRead(true);
     });
     return () => controller.abort();
-  }, [eventId, apiUrl]);
+  }, [eventId, apiUrl, t, listAttempt]);
 
   // ── Load tournament side colors ─────────────────────────────────────────────
 
@@ -526,6 +533,11 @@ export default function BracketPage() {
     setBracket(null);
     setBracketPhaseId(null);
     setExistingBracket(false);
+    setBracketRead(false);
+    setBracketError(null);
+    // The entrants of the last Tournament are not this one's.
+    setPickerEntrants([]);
+    setEntrantsError(null);
     setEditPodium(podiumFromBracket({}));
     savedPodiumRef.current = null;
     // So Tournament B takes its own stored fill choice, even one equal to A's.
@@ -542,15 +554,15 @@ export default function BracketPage() {
   useEffect(() => {
     if (!selectedTournament) return;
     const controller = new AbortController();
-    // Silent, and it has to be: no bracket yet is the normal case here, and it
-    // renders the "Configure your bracket" state — the same one a refused read
-    // has to leave in place.
+    // A re-read that fails keeps the bracket on screen: `bracketError` shows only before a first answer.
     void apiRequest<BracketResult | null>(
       apiUrl,
       `/api/v1/tournaments/${selectedTournament}/bracket`,
       { signal: controller.signal },
     ).then((r) => {
+      setBracketError(r.ok ? null : failureMessage(r, t, t('organizer.bracketPage.loadFailed')));
       if (!r.ok) return;
+      setBracketRead(true);
       const data = r.data;
       if (data && data.slots?.length > 0) {
         setBracket(data);
@@ -584,7 +596,7 @@ export default function BracketPage() {
       }
     });
     return () => controller.abort();
-  }, [selectedTournament, apiUrl, bracketRefreshKey]);
+  }, [selectedTournament, apiUrl, bracketRefreshKey, t]);
 
   // ── Load the entrants for the override picker ──────────────────────────────
   // Refetched whenever the bracket itself refreshes (manual save, reseed,
@@ -598,8 +610,7 @@ export default function BracketPage() {
       return;
     }
     const controller = new AbortController();
-    // Silent: the override picker keeps whatever it last held, and the save it
-    // feeds reports its own refusal.
+    // A failed re-read keeps the entrants of the last one; with none, the picker says it.
     void apiRequest<
       Array<{
         id: string;
@@ -610,6 +621,9 @@ export default function BracketPage() {
     >(apiUrl, `/api/v1/tournaments/${selectedTournament}/registrations`, {
       signal: controller.signal,
     }).then((r) => {
+      setEntrantsError(
+        r.ok ? null : failureMessage(r, t, t('organizer.bracketPage.entrantsLoadFailed')),
+      );
       if (!r.ok) return;
       const raw = r.data;
       const mapped: PickerEntrant[] = raw.map((row) => {
@@ -628,7 +642,7 @@ export default function BracketPage() {
       setPickerEntrants(mapped);
     });
     return () => controller.abort();
-  }, [selectedTournament, entrantKind, apiUrl, bracketRefreshKey]);
+  }, [selectedTournament, entrantKind, apiUrl, bracketRefreshKey, t]);
 
   const reloadTeams = teamList.reload;
   useEffect(() => {
@@ -643,6 +657,15 @@ export default function BracketPage() {
     }))
     .sort((x, y) => x.displayName.localeCompare(y.displayName));
   const entrants = entrantKind === 'team' ? teamEntrants : pickerEntrants;
+  const entrantsUnread =
+    entrants.length > 0
+      ? null
+      : entrantKind !== 'team'
+        ? entrantsError
+        : teamList.loadFailure &&
+          failureMessage(teamList.loadFailure, t, t('organizer.bracketPage.entrantsLoadFailed'));
+  /** No bracket exists, as the server said it; with no Tournament of this phase, there is none. */
+  const noBracket = selectedTournament ? bracketRead && !existingBracket : listRead;
   const filteredEntrants = useMemo(() => {
     const q = pickerFilter.trim();
     if (!q) return entrants;
@@ -704,10 +727,10 @@ export default function BracketPage() {
   // Role slots for the match being edited (from the board), for the modal.
   // Plain derived value — cheap, and the React Compiler handles memoization.
   const editMatchId = overrideModal?.matchId ?? null;
-  const editMatchRoleSlots: RefBoardRoleSlot[] =
-    editMatchId && refereeBoard
-      ? (refereeBoard.pools.find((p) => p.matchIds?.includes(editMatchId))?.roleSlots ?? [])
-      : [];
+  const editUnit = editMatchId
+    ? refereeBoard?.pools.find((p) => p.matchIds?.includes(editMatchId))
+    : undefined;
+  const editMatchRoleSlots: RefBoardRoleSlot[] = editUnit?.roleSlots ?? [];
 
   // The slot open in the edit modal + whether it can be forfeited (both sides
   // resolved, not yet completed) — gates the modal's Forfeit section, with `cutShort`.
@@ -825,12 +848,13 @@ export default function BracketPage() {
       // as "from pool standings".
       const r = await apiRequest<{
         source?: 'pool-standings' | 'swiss-standings' | 'registration-seed' | 'rating' | 'random';
-        warnings?: SeedingWarning[];
       }>(apiUrl, `/api/v1/tournaments/${selectedTournament}/populate-bracket`, {
         method: 'POST',
         body: { seedingMode: populateMode },
       });
       if (!r.ok) {
+        const ties = levelTiesOf(r);
+        if (ties) return setLevelAsk({ ties, again: () => void populateBracket() });
         // A strategy the Tournament's kind refuses (a team has no rating yet), the Pools gate's
         // two 409s (a Pool still running, no Pool result yet: the operator needs to know which one
         // fired), and the 400 codes of a seeding that cannot run yet (by Swiss rank with no Swiss
@@ -856,14 +880,6 @@ export default function BracketPage() {
                 ? 'organizer.bracket.autoPopulateSuccessFromSwiss'
                 : 'organizer.bracket.autoPopulateSuccess';
       setPopulateMessage(t(successKey));
-      // Named fighters, not ranks: "extend the tiebreak chain or run a barrage"
-      // is only actionable if the organiser knows who is tied.
-      const tied = (result.warnings ?? []).find((warning) => warning.code === 'tied-at-cut');
-      setPopulateWarning(
-        tied
-          ? t('organizer.bracket.seedingTiedAtCut', { fighters: tied.fighters.join(', ') })
-          : null,
-      );
       refreshBracket();
     } finally {
       setPopulating(false);
@@ -941,6 +957,14 @@ export default function BracketPage() {
     setOverriding(true);
     setOverrideError(null);
     setOverrideRefusal(null);
+    const saved: string[] = [];
+    // Stopped half-way: what went before is on the server, so the window says it.
+    const stop = (why: string | null = null) => {
+      const parts = saved.join(', ');
+      const before = parts && t('organizer.bracket.overrideModal.alreadySaved', { parts });
+      setOverrideError([why, before].filter(Boolean).join(' ') || null);
+      if (parts) refreshBracket();
+    };
     try {
       // 1. Fighters or teams (bracket slot) — only when the operator touched a side.
       if (overrideModal.sideAId !== undefined || overrideModal.sideBId !== undefined) {
@@ -949,27 +973,24 @@ export default function BracketPage() {
           body: slotOverrideBody(entrantKind, overrideModal.sideAId, overrideModal.sideBId),
         });
         if (!r.ok) {
-          setOverrideError(
-            kindRefusal(r, t) ?? failureMessage(r, t, t('admin.common.overrideFailed')),
-          );
+          stop(kindRefusal(r, t) ?? failureMessage(r, t, t('admin.common.overrideFailed')));
           return;
         }
+        saved.push(t('organizer.bracket.overrideModal.savedSides'));
       }
 
       const matchId = overrideModal.matchId;
       if (matchId) {
-        // 2. Lice — PATCH /matches/:id (preserves scheduled_at) when changed.
+        // 2. Lice, when changed.
         const slot = bracket?.slots.find((s) => s.id === overrideModal.slotId);
         const currentLiceId = slot?.liceId ?? null;
         if (overrideModal.liceId !== currentLiceId) {
-          const r = await apiRequest(apiUrl, `/api/v1/matches/${matchId}`, {
-            method: 'PATCH',
-            body: { liceId: overrideModal.liceId },
-          });
-          if (!r.ok) {
-            setOverrideError(failureMessage(r, t, t('admin.common.liceUpdateFailed')));
+          const failure = await saveBoutPiste(eventId, matchId, overrideModal.liceId);
+          if (failure) {
+            stop(failureMessage(failure, t, t('admin.common.liceUpdateFailed')));
             return;
           }
+          saved.push(t('organizer.bracket.overrideModal.savedPiste'));
         }
 
         // 3. Referees — diff the board's current assignments vs the draft and
@@ -986,22 +1007,22 @@ export default function BracketPage() {
             ? (overrideModal.roleChanges[c.role] ?? null)
             : c.refereeId,
         }));
-        const saved = await saveRoleChanges(
+        const roles = await saveRoleChanges(
           matchId,
           diffRoleAssignments(current, draft),
           confirmed,
         );
-        if (!saved.ok) {
-          if ('refusal' in saved) {
+        if (!roles.ok) {
+          if (roles.saved > 0) saved.push(t('organizer.bracket.overrideModal.savedReferees'));
+          if ('refusal' in roles) {
+            stop();
             setOverrideRefusal({
-              role: saved.role,
-              refusal: saved.refusal,
+              role: roles.role,
+              refusal: roles.refusal,
               confirmed: [...confirmed],
             });
           } else {
-            setOverrideError(
-              assignFailureText(t, saved.failure, t('admin.common.refereeUpdateFailed')),
-            );
+            stop(assignFailureText(t, roles.failure, t('admin.common.refereeUpdateFailed')));
           }
           return;
         }
@@ -1055,6 +1076,8 @@ export default function BracketPage() {
         body: { strategy: reseedStrategy },
       });
       if (!r.ok) {
+        const ties = levelTiesOf(r);
+        if (ties) return setLevelAsk({ ties, again: () => void submitReseed() });
         // A 409 names the state: a Round 1 bout has started, so a reseed would rewrite a played
         // draw. A strategy the Tournament's kind refuses, and the fill's Pools gate (the reseed is
         // a fill, ruling 1391), are 409s too, and not a started Round 1. The fill's 400 codes of a
@@ -1197,6 +1220,10 @@ export default function BracketPage() {
         })}
       </nav>
 
+      {listError && !listRead && (
+        <ReadFailed message={listError} onRetry={() => setListAttempt((n) => n + 1)} />
+      )}
+
       {/* R5: Referees tab — bracket + finals assignment + timeline. */}
       {activeTab === 'referees' && selectedTournament && (
         <BracketRefereesTab
@@ -1295,8 +1322,18 @@ export default function BracketPage() {
           </div>
         )}
 
+        {selectedTournament && !bracketRead && !outside && (
+          <div className="mb-6">
+            {bracketError ? (
+              <ReadFailed message={bracketError} onRetry={refreshBracket} />
+            ) : (
+              <p className="text-sm text-muted">{t('common.loading')}</p>
+            )}
+          </div>
+        )}
+
         {/* Generate config */}
-        {!existingBracket && !outside && (
+        {noBracket && !outside && (
           <div className="bg-background border border-border rounded-xl p-5 mb-6">
             <h2 className="font-display font-semibold text-lg sm:text-xl text-foreground-secondary mb-4">
               {t('organizer.bracketPage.configTitle')}
@@ -1473,7 +1510,11 @@ export default function BracketPage() {
                 <p className="text-xs text-muted">
                   {t('organizer.phaseVisibility.configPhaseType')}
                 </p>
-                <p className="font-mono text-foreground">{bracket.phaseType}</p>
+                <p className="text-foreground">
+                  {bracket.phaseType === 'double_elim'
+                    ? t('organizer.bracketPage.formatDouble')
+                    : t('organizer.bracketPage.formatSingle')}
+                </p>
               </div>
               {bracket.phaseType === 'double_elim' && (
                 <button
@@ -1511,9 +1552,17 @@ export default function BracketPage() {
                 before the click. */}
             <div className="mt-4 flex flex-col gap-2 border-t border-border pt-4 text-sm">
               {bracket.poolsCompleted === false && (
-                <p role="status" className="text-xs font-medium text-warning">
-                  ⚠ {t('organizer.bracket.autoPopulatePoolsNotFinished')}
-                </p>
+                <>
+                  <p role="status" className="text-xs font-medium text-warning">
+                    ⚠ {t('organizer.bracket.autoPopulatePoolsNotFinished')}
+                  </p>
+                  <PoolBoutsLeft
+                    tournamentId={selectedTournament}
+                    base={`/org/${slug}/events/${eventId}`}
+                    lices={lices}
+                    readAgain={bracket}
+                  />
+                </>
               )}
               {/* The standings could not be read: not known, never "finished" (0313). The fill
                   stays open; the API checks the Pools again when it is pressed. */}
@@ -1572,11 +1621,6 @@ export default function BracketPage() {
                 {populateMessage && (
                   <span role="status" className="text-xs text-success">
                     {populateMessage}
-                  </span>
-                )}
-                {populateWarning && (
-                  <span role="status" className="text-xs text-warning">
-                    {populateWarning}
                   </span>
                 )}
               </div>
@@ -1650,9 +1694,22 @@ export default function BracketPage() {
         <RegenerateConfirm
           open={showForceConfirm}
           playedMatchCount={playedMatchCount}
+          numbers={<WhatGoes tournamentId={selectedTournament} phaseId={bracketPhaseId} />}
           onCancel={() => setShowForceConfirm(false)}
           onYes={() => void generate(true)}
         />
+        {levelAsk && (
+          <LevelSeatsDialog
+            key={levelAsk.ties.map((tie) => tie.entrantIds.join()).join(' ')}
+            tournamentId={selectedTournament}
+            ties={levelAsk.ties}
+            onClose={() => setLevelAsk(null)}
+            onStored={() => {
+              setLevelAsk(null);
+              levelAsk.again();
+            }}
+          />
+        )}
         <FoughtBoutsConfirm
           ask={foughtAsk}
           onCancel={() => setFoughtAsk(null)}
@@ -1697,14 +1754,9 @@ export default function BracketPage() {
                 <span>{t('organizer.bracketPage.deleteRowSlots')}</span>
                 <span className="font-mono text-foreground">{bracket.slots?.length ?? 0}</span>
               </li>
-              <li className="flex justify-between">
-                <span>{t('organizer.bracketPage.deleteRowMatches')}</span>
-                <span className="font-mono text-foreground">{bracket.slots?.length ?? 0}</span>
-              </li>
-              {/* The three rows below were missing entirely: the bare
-                  `DELETE FROM phases` behind this cascades through `matches`
-                  to every exchange, card and forfeit record, and each match's
-                  piste and time die with its row. */}
+              {/* The bare `DELETE FROM phases` behind this cascades through
+                  `matches` to every exchange, card and forfeit record, and each
+                  match's piste, time and referees go with its row. */}
               {playedMatchCount > 0 && (
                 <li className="flex justify-between text-danger">
                   <span>{t('organizer.bracketPage.deleteRowPlayed')}</span>
@@ -1715,16 +1767,9 @@ export default function BracketPage() {
                 <span>{t('organizer.bracketPage.deleteRowResults')}</span>
                 <span className="font-mono">{t('organizer.bracketPage.deleteRowCascaded')}</span>
               </li>
-              <li className="flex justify-between text-muted">
-                <span>{t('organizer.bracketPage.deleteRowSchedule')}</span>
-                <span className="font-mono">{t('organizer.bracketPage.deleteRowCascaded')}</span>
-              </li>
-              <li className="flex justify-between text-muted">
-                <span>{t('organizer.bracketPage.deleteRowReferees')}</span>
-                <span className="font-mono">{t('organizer.bracketPage.deleteRowCascaded')}</span>
-              </li>
             </ul>
-            <p className="text-xs text-muted mb-5 text-center">{t(words.deleteConfirmHint)}</p>
+            <WhatGoes tournamentId={selectedTournament} phaseId={bracketPhaseId} />
+            <p className="mt-3 text-xs text-muted mb-5 text-center">{t(words.deleteConfirmHint)}</p>
           </Modal>
         )}
 
@@ -1766,6 +1811,14 @@ export default function BracketPage() {
               </>
             }
           >
+            {overrideModal.matchId && (
+              <Link
+                href={`/org/${slug}/events/${eventId}/matches/${overrideModal.matchId}`}
+                className="mb-3 inline-block text-sm font-semibold text-accent hover:underline"
+              >
+                {t('organizer.bracket.overrideModal.boutPage')}
+              </Link>
+            )}
             <input
               aria-label={t(words.filterPlaceholder)}
               type="text"
@@ -1774,6 +1827,11 @@ export default function BracketPage() {
               placeholder={t(words.filterPlaceholder)}
               className="w-full border border-border rounded-lg px-3 py-1.5 text-sm mb-3 focus:outline-none focus:ring-2 ring-accent"
             />
+            {entrantsUnread && (
+              <div className="mb-3">
+                <ReadFailed message={entrantsUnread} onRetry={refreshBracket} />
+              </div>
+            )}
             <div className="grid grid-cols-2 gap-3 mb-4">
               {(['A', 'B'] as const).map((side) => {
                 const currentId = side === 'A' ? overrideModal.sideAId : overrideModal.sideBId;
@@ -1792,7 +1850,7 @@ export default function BracketPage() {
                       {sideLabel}
                     </div>
                     <div className="max-h-48 overflow-y-auto">
-                      {filteredEntrants.length === 0 ? (
+                      {entrantsUnread ? null : filteredEntrants.length === 0 ? (
                         <p className="px-3 py-3 text-xs italic text-muted">{t(words.empty)}</p>
                       ) : (
                         filteredEntrants.map((reg) => {
@@ -1839,10 +1897,13 @@ export default function BracketPage() {
             </div>
             {overrideModal.matchId && (
               <div className="mb-4 space-y-2 border-t border-border pt-3">
-                {entrantKind === 'team' &&
-                  boutTeamsUnchecked(teamList, [editSlot?.red?.teamId, editSlot?.blue?.teamId]) && (
-                    <UncheckedFightersNotice compact />
-                  )}
+                {(editUnit?.uncheckedFighters ||
+                  (entrantKind === 'team' &&
+                    boutTeamsUnchecked(teamList, [
+                      editSlot?.red?.teamId,
+                      editSlot?.blue?.teamId,
+                    ]))) && <UncheckedFightersNotice compact />}
+                <UncheckedInstructorsNotice names={refereeBoard?.uncheckedInstructors} />
                 <label className="flex items-center justify-between gap-3 text-sm">
                   <span className="font-semibold text-foreground-secondary">
                     {t('organizer.bracket.overrideModal.liceLabel')}
@@ -1950,6 +2011,7 @@ export default function BracketPage() {
                   <option value="voluntary">
                     {t('organizer.bracketPage.forfeitReasonVoluntary')}
                   </option>
+                  <option value="no_show">{t('organizer.bracketPage.forfeitReasonNoShow')}</option>
                   <option value="injury">{t('organizer.bracketPage.forfeitReasonInjury')}</option>
                   <option value="black_card_1">
                     {t('organizer.bracketPage.forfeitReasonBlackCard1')}
@@ -2124,33 +2186,17 @@ export default function BracketPage() {
                 bracketSize={bracket.bracketSize}
                 // The board is drawn once its first read has landed, never before.
                 armed
-                onMatchClick={(matchId, slotId) => {
-                  // Empty slot → override modal so the operator can
-                  // place fighters. Match exists → jump straight into
-                  // the match-direct scoring pad. The match-direct route
-                  // works without a lice context, so no liceId branching
-                  // is needed — the operator always lands on the
-                  // specific match they clicked. The audit / forfeit
-                  // page is no longer the fallback — operators reach it
-                  // via the WO chip on each card.
-                  if (!matchId) {
-                    openOverride(slotId);
-                    return;
-                  }
-                  // Same-origin proxy at `/scoring/*` serves the scoring
-                  // PWA; externalDisplay carries the read-only admin
-                  // scoreboard URL so the operator can open the
-                  // projection screen in a new tab.
-                  const scoreboardHref = `/display/${matchId}`;
-                  const href = buildMatchScoringHref(
+                // The card and its pencil open the same window; the pad has its own link (ruling 1881).
+                onMatchClick={(_matchId, slotId) => openOverride(slotId)}
+                onOverrideSlot={(slotId) => openOverride(slotId)}
+                scoreHref={(matchId) =>
+                  buildMatchScoringHref(
                     STAFF_APP_PREFIX,
                     matchId,
                     window.location.href,
-                    scoreboardHref,
-                  );
-                  if (href) window.location.href = href;
-                }}
-                onOverrideSlot={(slotId) => openOverride(slotId)}
+                    `/display/${matchId}`,
+                  )
+                }
                 playInLabel={t('organizer.phaseVisibility.playIns')}
                 t={t}
               />
@@ -2158,7 +2204,7 @@ export default function BracketPage() {
           </div>
         )}
 
-        {!bracket && !generating && !outside && (
+        {noBracket && !bracket && !generating && !outside && (
           <div className="text-center py-14 px-8 bg-surface border border-border rounded-xl shadow-sm">
             <div className="mx-auto mb-4 w-12 h-12 rounded-full bg-gold/10 flex items-center justify-center text-2xl">
               🏆

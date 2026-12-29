@@ -11,7 +11,7 @@ import { ConfigureTab } from './ConfigureTab';
 
 /**
  * "Put back in the pairings" (rulings 108, 121, 122): beside every withdrawn entrant of the Swiss
- * Configure tab, whoever withdrew them. It asks nothing, as the Withdraw beside it; the API refuses
+ * Configure tab, whoever withdrew them. It asks nothing; the Withdraw beside it does. The API refuses
  * a Fighter out of the Tournament (`fighter_out`), in the reader's language.
  */
 
@@ -150,6 +150,26 @@ describe('the Swiss Configure tab: Put back in the pairings', () => {
     const row = rowOf('Paul Paired');
     expect(buttonIn(row, en.organizer.swiss.configure.withdraw)).toBeDefined();
     expect(buttonIn(row, en.organizer.swiss.configure.reinstate)).toBeUndefined();
+  });
+
+  // UX U13: one tap took a Fighter out of every round to come.
+  it('asks before a withdrawal, and sends it on yes alone', async () => {
+    await openTab();
+    const words = en.organizer.swiss.configure;
+    const dialog = () => document.body.querySelector('[role="dialog"]') ?? undefined;
+    const press = async (scope: ParentNode | undefined, label: string) => {
+      await act(async () => buttonIn(scope, label)!.click());
+      await settle();
+    };
+    await press(rowOf('Paul Paired'), words.withdraw);
+    expect(dialog()?.textContent).toContain('Withdraw Paul Paired from the Swiss rounds?');
+    await press(dialog(), 'Cancel');
+    expect(writes()).toEqual([]);
+    await press(rowOf('Paul Paired'), words.withdraw);
+    await press(dialog(), words.withdraw);
+    expect(writes()).toEqual([
+      ['/api/v1/swiss-phases/ph-1/withdraw', { registrationId: 'r-paired' }],
+    ]);
   });
 
   it('is locked on a read-only screen: nothing is sent', async () => {

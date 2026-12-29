@@ -12,6 +12,7 @@ import { localeToBcp47, type AppLocale } from '@myclash/time';
 import { useI18n } from '@myclash/next-i18n/client';
 import { apiRequest, failureMessage } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
+import { ReadFailed } from '@/components/ReadFailed';
 import { TimeSimulationControls } from './TimeSimulationControls';
 import {
   buildTimeSimPayload,
@@ -46,7 +47,8 @@ export default function AdminFeatureFlagsPage() {
   const { t, locale } = useI18n();
   const apiUrl = getPublicApiUrl();
 
-  const [rows, setRows] = useState<FlagRow[]>([]);
+  // Null until read: a switch drawn at its default is one tap from being saved over the real one.
+  const [rows, setRows] = useState<FlagRow[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -124,7 +126,7 @@ export default function AdminFeatureFlagsPage() {
         subtitle={t('admin.featureFlags.description')}
       />
 
-      {error && (
+      {error && rows && (
         <div className="mb-4 rounded-md border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger">
           {error}
         </div>
@@ -132,6 +134,8 @@ export default function AdminFeatureFlagsPage() {
 
       {loading ? (
         <p className="text-sm text-muted">{t('admin.featureFlags.loading')}</p>
+      ) : !rows ? (
+        <ReadFailed message={error ?? t('admin.featureFlags.loadError')} onRetry={refresh} />
       ) : (
         <div className="space-y-6">
           {GROUP_ORDER.map((group) => {

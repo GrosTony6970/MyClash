@@ -30,8 +30,8 @@ export const LEAGUE_RANKING_DIMENSIONS = ['weapon', 'weapon_category', 'group'] 
  * `readonly LeagueRankingDimensions[]` only checks one: it rejects a list entry
  * the union lacks, and says nothing when the union gains a value the list never
  * offers -- which is the direction that actually bites, because the list is
- * what a `<select>` renders. Widening the union alone would silently produce a
- * dimension no screen can pick.
+ * what the API accepts. Widening the union alone would silently produce a
+ * dimension no League can be saved with.
  *
  * `AssertNever` is the load-bearing part, and it is easy to get wrong. A
  * `const x: [Missing, Extra] = [null as never, null as never]` looks equivalent
@@ -46,10 +46,3 @@ export type LeagueRankingDimensionsAreExhaustive = [
   AssertNever<Exclude<LeagueRankingDimensions, (typeof LEAGUE_RANKING_DIMENSIONS)[number]>>,
   AssertNever<Exclude<(typeof LEAGUE_RANKING_DIMENSIONS)[number], LeagueRankingDimensions>>,
 ];
-
-/** Narrows an unknown string from a `<select>` or an API payload. */
-export function isLeagueRankingDimensions(value: unknown): value is LeagueRankingDimensions {
-  return (
-    typeof value === 'string' && (LEAGUE_RANKING_DIMENSIONS as readonly string[]).includes(value)
-  );
-}

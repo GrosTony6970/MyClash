@@ -16,6 +16,7 @@ describe('programmeConfigSchema, the planner sheet', () => {
     expect(PROGRAMME_CONFIG_DEFAULTS).toEqual({
       dayStartTime: '08:00',
       dayEndTime: '19:00',
+      dayHours: [],
       middayBreakStart: '12:00',
       middayBreakMinutes: 60,
       poolMatchDurationMinutes: 5,

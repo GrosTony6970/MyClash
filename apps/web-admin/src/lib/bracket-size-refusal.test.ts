@@ -51,6 +51,30 @@ describe('bracketSizeRefusal', () => {
     );
   });
 
+  it.each([
+    [
+      'bracket_double_not_full',
+      { bracketSize: 16, fighterCount: 12 },
+      'Double elimination has no byes: a bracket of 16 needs 16 entrants or more, and 12 are in. Pick a smaller bracket size.',
+      'La double élimination n’a pas d’exempts : un tableau de 16 demande au moins 16 participants, et il y en a 12. Choisissez un tableau plus petit.',
+    ],
+    [
+      'bracket_second_chance_small',
+      { least: 8, field: 4 },
+      'A second chance for bronze needs 8 entrants or more in it, and it has 4. Let more entrants into it, or have it lead to gold.',
+      'Une seconde chance pour le bronze demande au moins 8 participants, et elle en a 4. Ouvrez-la à plus de participants, ou faites-la mener à l’or.',
+    ],
+    [
+      'bracket_too_big',
+      { bracketSize: 256, largestSize: 128 },
+      'A bracket of 256 is too big: 128 is the largest.',
+      'Un tableau de 256 est trop grand : le maximum est de 128.',
+    ],
+  ])('%s: what the generator cannot build, in both languages', (code, numbers, inEn, inFr) => {
+    expect(bracketSizeRefusal(refused(400, code, numbers), en)).toBe(inEn);
+    expect(bracketSizeRefusal(refused(400, code, numbers), fr)).toBe(inFr);
+  });
+
   it('fewer than two to seat: the sentence with the count, for Fighters and teams alike', () => {
     const one = refused(400, 'bracket_needs_two', { fighterCount: 1 });
     expect(bracketSizeRefusal(one, en)).toBe('A bracket needs at least 2 entrants. Still in: 1.');

@@ -52,6 +52,8 @@ export const common = {
       'La base de données a refusé cette demande. Rechargez la page, puis réessayez.',
     pisteBusy:
       'Cette lice est occupée à cette heure : le match en chevaucherait un autre. Choisissez une autre heure, ou libérez d’abord la lice.',
+    outsideDayHours:
+      'Cette journée va de {start} à {end}, et ceci irait de {from} à {to}. Choisissez une autre heure, ou changez les heures de la journée dans le planificateur.',
     boutStarted:
       'Un combat commencé garde sa lice et son heure. Vérifiez le planning : il a peut-être changé.',
     storageRefused: 'Le stockage des fichiers a refusé ce fichier. Essayez un autre fichier.',
@@ -81,6 +83,8 @@ export const common = {
     lowercase: 'Au moins une minuscule',
     digit: 'Au moins un chiffre',
     special: 'Au moins un symbole (! ? # @ …)',
+    met: '(fait)',
+    notMet: '(manque)',
   },
   refreshing: 'Actualisation...',
   none: 'Aucun',
@@ -313,6 +317,7 @@ export const common = {
     lice: 'Lice : {name}',
     referee: 'Arbitre',
     overrideSlot: 'Modifier cette place',
+    score: 'Marquer',
   },
   simulatedTime: {
     running: 'Heure simulée : {time}',

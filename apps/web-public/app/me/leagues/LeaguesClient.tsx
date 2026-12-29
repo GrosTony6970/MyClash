@@ -1,11 +1,13 @@
 'use client';
 
+import { fetchRenewingLogin } from '@myclash/api-client';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { EmptyState } from '@myclash/ui';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { useI18n } from '@myclash/next-i18n/client';
-import { formatGroup, rankMedal } from './helpers';
+import { leagueGroupName } from '@myclash/types';
+import { rankMedal } from './helpers';
 
 interface MyLeagueGroup {
   groupKey: string;
@@ -39,7 +41,7 @@ export default function LeaguesClient() {
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch(`${apiUrl}/api/v1/me/leagues`, {
+    fetchRenewingLogin(apiUrl, '/api/v1/me/leagues', {
       credentials: 'include',
       signal: controller.signal,
     })
@@ -100,7 +102,9 @@ export default function LeaguesClient() {
                   key={group.groupKey}
                   className="flex items-center justify-between gap-3 text-sm"
                 >
-                  <span className="min-w-0 truncate text-muted">{formatGroup(group.groupKey)}</span>
+                  <span className="min-w-0 truncate text-muted">
+                    {leagueGroupName(group.groupKey)}
+                  </span>
                   <span className="flex shrink-0 items-center gap-2 font-semibold text-foreground">
                     {rankMedal(group.rank) && <span aria-hidden>{rankMedal(group.rank)}</span>}
                     <span>{t('publicApp.me.leagues.rankValue', { rank: group.rank })}</span>

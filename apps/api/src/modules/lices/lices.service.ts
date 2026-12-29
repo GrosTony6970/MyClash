@@ -156,11 +156,12 @@ export class LicesService {
     dto: UpdateLiceDto,
     updates: Row,
   ): Promise<void> {
-    const { data: liceRow } = await this.supabase.service
+    const { data: liceRow, error: liceRowError } = await this.supabase.service
       .from('lices')
       .select('event_id, venue_id')
       .eq('id', liceId)
       .maybeSingle();
+    if (liceRowError) throw databaseFailed('the read of lices', liceRowError);
     if (!liceRow) throw new NotFoundException(`Lice ${liceId} not found`);
 
     if (dto.venueId) {
@@ -206,17 +207,19 @@ export class LicesService {
    * event's organization — closes the cross-org reference loophole.
    */
   private async assertVenueBelongsToEventsOrg(venueId: string, eventId: string): Promise<void> {
-    const { data: venue } = await this.supabase.service
+    const { data: venue, error: venueError } = await this.supabase.service
       .from('venues')
       .select('organization_id')
       .eq('id', venueId)
       .maybeSingle();
+    if (venueError) throw databaseFailed('the read of venues', venueError);
     if (!venue) throw new BadRequestException(`Venue ${venueId} not found`);
-    const { data: event } = await this.supabase.service
+    const { data: event, error: eventError } = await this.supabase.service
       .from('events')
       .select('organization_id')
       .eq('id', eventId)
       .maybeSingle();
+    if (eventError) throw databaseFailed('the read of events', eventError);
     if (!event) throw new NotFoundException(`Event ${eventId} not found`);
     if (String((venue as Row)['organization_id']) !== String((event as Row)['organization_id'])) {
       throw new BadRequestException('Venue belongs to a different organization than the event');
@@ -234,11 +237,12 @@ export class LicesService {
     if (!venueId) {
       throw new BadRequestException('An area can only be set on a lice that has a venue');
     }
-    const { data: area } = await this.supabase.service
+    const { data: area, error: areaError } = await this.supabase.service
       .from('venue_areas')
       .select('venue_id')
       .eq('id', areaId)
       .maybeSingle();
+    if (areaError) throw databaseFailed('the read of venue_areas', areaError);
     if (!area) throw new BadRequestException(`Area ${areaId} not found`);
     if (String((area as Row)['venue_id']) !== venueId) {
       throw new BadRequestException('Area belongs to a different venue than the lice');

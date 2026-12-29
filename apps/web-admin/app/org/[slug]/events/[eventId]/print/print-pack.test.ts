@@ -27,7 +27,9 @@ const LABELS: PrintLabels = {
   winner: 'Vainqueur',
   signature: 'Signature',
   round: 'Combat',
+  tournament: 'Tournoi',
   time: 'Heure',
+  noTime: 'Sans horaire',
   generatedAt: 'Généré le',
   red: 'Rouge',
   blue: 'Bleu',
@@ -50,6 +52,7 @@ const META: PrintTournamentMeta = {
   // fixture are all Europe/Paris, so a Paris event asserted from a Paris box
   // cannot tell a correct conversion from no conversion at all.
   timeZone: 'America/New_York',
+  bcp47: 'en-GB',
 };
 
 const LICES = new Map([

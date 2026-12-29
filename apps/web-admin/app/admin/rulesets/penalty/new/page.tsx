@@ -14,16 +14,7 @@ import { BackLink } from '@/components/BackLink';
 
 const apiUrl = getPublicApiUrl();
 
-/**
- * Admin-side create page. The platform itself has no `owner_organization_id`,
- * but the existing `CreatePenaltyRulesetDto` requires one. As a pragmatic
- * shim we still send the current super-admin's primary org id — the
- * organizer-facing flow does the right thing for org-owned rulesets, and
- * platform-level penalty rulesets are currently driven by the migration seed
- * (FFAMHE) rather than this UI. A follow-up can add a nullable owner path.
- */
-const ADMIN_PLATFORM_OWNER_PLACEHOLDER = '00000000-0000-0000-0000-000000000000';
-
+/** A ruleset made here belongs to no club and is there for every club, so it starts shared. */
 export default function NewPenaltyRulesetPage() {
   const { t } = useI18n();
   const router = useRouter();
@@ -36,7 +27,7 @@ export default function NewPenaltyRulesetPage() {
     code: '',
     version: '1.0.0',
     accumulationScope: 'match',
-    publicVisibility: false,
+    publicVisibility: true,
     entries: [],
     ...DEFAULT_PENALTY_RULESET_FORM_VALUES,
   };
@@ -69,7 +60,7 @@ export default function NewPenaltyRulesetPage() {
             setError(null);
             const r = await apiRequest<{ id: string }>(apiUrl, '/api/v1/penalty-rulesets', {
               method: 'POST',
-              body: { ownerOrganizationId: ADMIN_PLATFORM_OWNER_PLACEHOLDER, ...data },
+              body: { ownerOrganizationId: null, ...data },
             });
             if (!r.ok) {
               const message = failureMessage(r, t, t('admin.rulesets.actionFailed'));

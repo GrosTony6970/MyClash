@@ -9,11 +9,14 @@ import {
   DataTableRow,
   Modal,
   useConfirm,
+  NameButton,
+  PromptDialog,
 } from '@myclash/ui';
 import { localeToBcp47, type AppLocale } from '@myclash/time';
 import { useI18n } from '@myclash/next-i18n/client';
 import { apiRequest, failureMessage, type ApiFailure, type ApiResult } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
+import { ReadFailed } from '@/components/ReadFailed';
 import { AreaLeavesList, type AreaLeaves } from './_components/AreaLeaves';
 
 interface VenueArea {
@@ -85,12 +88,20 @@ export default function OrgVenuesPage() {
   const { confirm, confirmDialog } = useConfirm();
 
   const [orgId, setOrgId] = useState<string | null>(null);
-  const [venues, setVenues] = useState<VenueRow[]>([]);
-  const [events, setEvents] = useState<OrgEventOption[]>([]);
+  // Null until read, both.
+  const [venues, setVenues] = useState<VenueRow[] | null>(null);
+  const [events, setEvents] = useState<OrgEventOption[] | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [editing, setEditing] = useState<VenueRow | null>(null);
+  /** What the name of a venue and its Edit button open. */
+  const openVenue = (venue: VenueRow) => {
+    setNotice(null);
+    setEditing(venue);
+  };
   const [creating, setCreating] = useState(false);
 
   // `apiRequest` never throws, so nothing here has a catch, and `failureMessage`
@@ -102,17 +113,17 @@ export default function OrgVenuesPage() {
       });
       if (r.ok) {
         setVenues(r.data);
+        setLoadError(null);
         return;
       }
       const message = failureMessage(r, t, t('organizer.venues.loadError'));
-      if (message) setMessage(message);
+      if (message) setLoadError(message);
     },
     [t],
   );
 
   // Org events power the modal's "attach to event" checklist. Non-fatal: if it
-  // fails the checklist just shows the empty state. Archived events are hidden;
-  // most recent first.
+  // fails, the checklist says so. Archived events are hidden; most recent first.
   const loadEvents = useCallback(async (id: string, signal?: AbortSignal) => {
     const r = await apiRequest<Array<Record<string, unknown>>>(
       apiUrl,
@@ -148,7 +159,7 @@ export default function OrgVenuesPage() {
         const message = failureMessage(r, t, t('organizer.venues.loadError'));
         // Aborted: the effect that replaced this one owns the loading flag now.
         if (!message) return;
-        setMessage(message);
+        setLoadError(message);
         setLoading(false);
         return;
       }
@@ -160,7 +171,7 @@ export default function OrgVenuesPage() {
       setLoading(false);
     })();
     return () => controller.abort();
-  }, [slug, loadVenues, loadEvents, t]);
+  }, [slug, loadVenues, loadEvents, t, attempt]);
 
   const onDelete = async (venue: VenueRow) => {
     if (
@@ -205,7 +216,8 @@ export default function OrgVenuesPage() {
             setNotice(null);
             setCreating(true);
           }}
-          className="rounded-lg bg-accent px-3 py-2 text-sm font-semibold text-accent-foreground hover:bg-accent-hover"
+          disabled={loading || !venues}
+          className="rounded-lg bg-accent px-3 py-2 text-sm font-semibold text-accent-foreground hover:bg-accent-hover disabled:opacity-50"
         >
           + {t('organizer.venues.newVenue')}
         </button>
@@ -223,9 +235,15 @@ export default function OrgVenuesPage() {
         </div>
       )}
 
+      {loadError && !loading && (
+        <div className="mb-4">
+          <ReadFailed message={loadError} onRetry={() => setAttempt((n) => n + 1)} />
+        </div>
+      )}
+
       {loading ? (
         <p className="text-sm text-muted">{t('admin.leagues.loading')}</p>
-      ) : venues.length === 0 ? (
+      ) : !venues ? null : venues.length === 0 ? (
         <p className="text-sm text-muted">{t('organizer.venues.empty')}</p>
       ) : (
         <DataTable>
@@ -244,7 +262,9 @@ export default function OrgVenuesPage() {
           <tbody>
             {venues.map((v) => (
               <DataTableRow key={v.id}>
-                <DataTableCell className="font-medium text-foreground">{v.name}</DataTableCell>
+                <DataTableCell className="font-medium text-foreground">
+                  <NameButton onClick={() => openVenue(v)}>{v.name}</NameButton>
+                </DataTableCell>
                 <DataTableCell className="text-foreground-secondary">
                   {v.address ?? '—'}
                 </DataTableCell>
@@ -284,10 +304,7 @@ export default function OrgVenuesPage() {
                 <DataTableCell className="text-right">
                   <button
                     type="button"
-                    onClick={() => {
-                      setNotice(null);
-                      setEditing(v);
-                    }}
+                    onClick={() => openVenue(v)}
                     className="text-xs rounded-md border border-border px-2.5 py-1 hover:bg-background mr-2"
                   >
                     {t('organizer.venues.edit')}
@@ -311,6 +328,7 @@ export default function OrgVenuesPage() {
           orgId={orgId}
           venue={null}
           events={events}
+          onRetryEvents={() => void loadEvents(orgId)}
           onClose={() => setCreating(false)}
           onSaved={async (msg) => {
             setCreating(false);
@@ -325,6 +343,7 @@ export default function OrgVenuesPage() {
           orgId={orgId}
           venue={editing}
           events={events}
+          onRetryEvents={() => void loadEvents(orgId)}
           onClose={() => setEditing(null)}
           onSaved={async (msg) => {
             setEditing(null);
@@ -361,12 +380,20 @@ function failureReason(failure: ApiFailure, t: (key: string) => string): string 
 interface VenueFormModalProps {
   orgId: string;
   venue: VenueRow | null;
-  events: OrgEventOption[];
+  events: OrgEventOption[] | null;
+  onRetryEvents: () => void;
   onClose: () => void;
   onSaved: (message?: string) => void | Promise<void>;
 }
 
-function VenueFormModal({ orgId, venue, events, onClose, onSaved }: VenueFormModalProps) {
+function VenueFormModal({
+  orgId,
+  venue,
+  events,
+  onRetryEvents,
+  onClose,
+  onSaved,
+}: VenueFormModalProps) {
   const { locale, t } = useI18n();
   const { confirm, confirmDialog } = useConfirm();
   const isEdit = venue !== null;
@@ -435,7 +462,7 @@ function VenueFormModal({ orgId, venue, events, onClose, onSaved }: VenueFormMod
 
     const blockedNames = blockedIds
       .filter((id): id is string => id !== null)
-      .map((id) => events.find((e) => e.id === id)?.name ?? id);
+      .map((id) => events?.find((e) => e.id === id)?.name ?? id);
     return blockedNames.length > 0
       ? t('organizer.venues.eventsBlocked').replace('{events}', blockedNames.join(', '))
       : undefined;
@@ -567,6 +594,36 @@ function VenueFormModal({ orgId, venue, events, onClose, onSaved }: VenueFormMod
     setNewLice(nextLiceName(lices.length + 1));
   };
 
+  /** The piste or the area being given a new name. */
+  const [renamed, setRenamed] = useState<{
+    kind: 'lice' | 'area';
+    id: string;
+    name: string;
+  } | null>(null);
+  const rename = async (name: string) => {
+    if (!renamed) return;
+    const { kind, id } = renamed;
+    // One the window has only buffered is sent with its venue.
+    const ok =
+      !isEdit ||
+      landed(
+        await apiRequest(
+          apiUrl,
+          kind === 'lice' ? `/api/v1/venue-lices/${id}` : `/api/v1/venue-areas/${id}`,
+          {
+            method: 'PATCH',
+            body: { name },
+          },
+        ),
+      );
+    setRenamed(null);
+    if (!ok) return;
+    const named = <T extends { id: string }>(items: T[]) =>
+      items.map((item) => (item.id === id ? { ...item, name } : item));
+    if (kind === 'lice') setLices(named(lices));
+    else setAreas(named(areas));
+  };
+
   const removeLice = async (liceId: string) => {
     if (!isEdit) {
       setLices(lices.filter((l) => l.id !== liceId));
@@ -673,7 +730,9 @@ function VenueFormModal({ orgId, venue, events, onClose, onSaved }: VenueFormMod
                   key={lice.id}
                   className="flex items-center justify-between rounded border border-border px-3 py-1 text-sm font-normal"
                 >
-                  <span>{lice.name}</span>
+                  <NameButton onClick={() => setRenamed({ kind: 'lice', ...lice })}>
+                    {lice.name}
+                  </NameButton>
                   <button
                     type="button"
                     onClick={() => void removeLice(lice.id)}
@@ -715,7 +774,9 @@ function VenueFormModal({ orgId, venue, events, onClose, onSaved }: VenueFormMod
                   key={area.id}
                   className="flex items-center justify-between rounded border border-border px-3 py-1 text-sm font-normal"
                 >
-                  <span>{area.name}</span>
+                  <NameButton onClick={() => setRenamed({ kind: 'area', ...area })}>
+                    {area.name}
+                  </NameButton>
                   <button
                     type="button"
                     onClick={() => void removeArea(area)}
@@ -747,10 +808,26 @@ function VenueFormModal({ orgId, venue, events, onClose, onSaved }: VenueFormMod
           </div>
         )}
 
+        <PromptDialog
+          open={renamed !== null}
+          title={t(
+            renamed?.kind === 'area'
+              ? 'organizer.venues.renameArea'
+              : 'organizer.venues.renameLice',
+          )}
+          initialValue={renamed?.name ?? ''}
+          confirmLabel={t('actions.save')}
+          cancelLabel={t('common.cancel')}
+          onConfirm={(name) => void rename(name.trim())}
+          onCancel={() => setRenamed(null)}
+        />
+
         <div className="grid gap-2 text-sm font-medium">
           <span>{t('organizer.venues.eventsSection')}</span>
           <p className="text-xs font-normal text-muted">{t('organizer.venues.eventsHelp')}</p>
-          {events.length === 0 ? (
+          {!events ? (
+            <ReadFailed message={t('organizer.venues.eventsUnread')} onRetry={onRetryEvents} />
+          ) : events.length === 0 ? (
             <p className="text-xs font-normal text-muted">{t('organizer.venues.noEvents')}</p>
           ) : (
             <ul className="max-h-40 space-y-1 overflow-y-auto">

@@ -9,6 +9,8 @@ export interface PublicLeague {
   name?: string | null;
   season_year?: number | null;
   status?: string | null;
+  /** Set once the season is closed. */
+  finalized_at?: string | null;
   logo_url?: string | null;
   // Projected by /api/v1/leagues (Slice 2).
   event_count?: number | null;
@@ -164,6 +166,13 @@ function LeaguesEmpty() {
   );
 }
 
+/**
+ * A season runs until its League is closed. The year alone sent every League to "Past" on 1 January,
+ * days before the last results; one that nobody closed stops counting a year later.
+ */
+const isActive = (league: PublicLeague, year: number) =>
+  !league.finalized_at && (league.season_year ?? 0) >= year - 1;
+
 export function PublicLeaguesSections({ leagues }: { leagues: PublicLeague[] }) {
   const { t } = useI18n();
 
@@ -172,18 +181,18 @@ export function PublicLeaguesSections({ leagues }: { leagues: PublicLeague[] }) 
   }
 
   const currentYear = new Date().getFullYear();
-  const active = leagues.filter((l) => (l.season_year ?? 0) >= currentYear);
-  const past = leagues.filter((l) => (l.season_year ?? 0) < currentYear);
+  const active = leagues.filter((l) => isActive(l, currentYear));
+  const past = leagues.filter((l) => !isActive(l, currentYear));
 
   return (
     <div className="flex flex-col gap-8">
-      <section aria-labelledby="public-leagues-active-title" className="flex flex-col gap-3">
-        <SectionHeader
-          id="public-leagues-active-title"
-          title={t('publicApp.home.sectionActiveLeagues')}
-          count={active.length}
-        />
-        {active.length > 0 ? (
+      {active.length > 0 && (
+        <section aria-labelledby="public-leagues-active-title" className="flex flex-col gap-3">
+          <SectionHeader
+            id="public-leagues-active-title"
+            title={t('publicApp.home.sectionActiveLeagues')}
+            count={active.length}
+          />
           <div role="table" aria-labelledby="public-leagues-active-title">
             <LeagueTableHeader />
             <div className="flex flex-col gap-2 md:gap-0 md:divide-y md:divide-border">
@@ -192,18 +201,16 @@ export function PublicLeaguesSections({ leagues }: { leagues: PublicLeague[] }) 
               ))}
             </div>
           </div>
-        ) : (
-          <LeaguesEmpty />
-        )}
-      </section>
+        </section>
+      )}
 
-      <section aria-labelledby="public-leagues-past-title" className="flex flex-col gap-3">
-        <SectionHeader
-          id="public-leagues-past-title"
-          title={t('publicApp.home.sectionPastLeagues')}
-          count={past.length}
-        />
-        {past.length > 0 ? (
+      {past.length > 0 && (
+        <section aria-labelledby="public-leagues-past-title" className="flex flex-col gap-3">
+          <SectionHeader
+            id="public-leagues-past-title"
+            title={t('publicApp.home.sectionPastLeagues')}
+            count={past.length}
+          />
           <div role="table" aria-labelledby="public-leagues-past-title">
             <LeagueTableHeader />
             <div className="flex flex-col gap-2 md:gap-0 md:divide-y md:divide-border">
@@ -212,10 +219,8 @@ export function PublicLeaguesSections({ leagues }: { leagues: PublicLeague[] }) 
               ))}
             </div>
           </div>
-        ) : (
-          <LeaguesEmpty />
-        )}
-      </section>
+        </section>
+      )}
 
       <div className="text-right">
         <Link

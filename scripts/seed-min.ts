@@ -19,7 +19,8 @@
  *   SUPABASE_URL          — Supabase/Kong URL
  *   SUPABASE_SERVICE_ROLE_KEY — Service role key (bypasses RLS)
  *   SEED_ADMIN_EMAIL      — Email for the super admin (default: admin@myclash.fr)
- *   SEED_ADMIN_PASSWORD   — Password for the super admin (default: ChangeMe123!)
+ *   SEED_ADMIN_PASSWORD   — Password for the super admin (required: this repo is public, so a
+ *                           default here is a password that everybody knows)
  *   SEED_ORG_NAME         — Org name (default: MyClash HQ)
  *   SEED_ORG_SLUG         — Org slug (default: myclash-hq)
  *
@@ -41,7 +42,7 @@ const SUPABASE_SERVICE_ROLE_KEY = process.env['SUPABASE_SERVICE_ROLE_KEY'] ?? ''
 
 const ADMIN_EMAIL = process.env['SEED_ADMIN_EMAIL'] ?? 'admin@myclash.fr';
 
-const ADMIN_PASSWORD = process.env['SEED_ADMIN_PASSWORD'] ?? 'ChangeMe123!';
+const ADMIN_PASSWORD = process.env['SEED_ADMIN_PASSWORD'] ?? '';
 
 const ORG_NAME = process.env['SEED_ORG_NAME'] ?? 'MyClash HQ';
 
@@ -60,6 +61,10 @@ async function main() {
 
   if (!SUPABASE_SERVICE_ROLE_KEY) {
     console.error('✗ SUPABASE_SERVICE_ROLE_KEY is required');
+    process.exit(1);
+  }
+  if (!ADMIN_PASSWORD) {
+    console.error('✗ SEED_ADMIN_PASSWORD is required: choose one, and keep it');
     process.exit(1);
   }
 
@@ -159,7 +164,7 @@ async function main() {
     console.log();
     console.log('  Super admin:');
     console.log(`    Email:    ${ADMIN_EMAIL}`);
-    console.log(`    Password: ${ADMIN_PASSWORD}`);
+    console.log('    Password: the one in SEED_ADMIN_PASSWORD');
     console.log(`    User ID:  ${adminUserId}`);
     console.log();
     console.log('  Organization:');
@@ -167,8 +172,6 @@ async function main() {
     console.log(`    Slug:  ${ORG_SLUG}`);
     console.log(`    ID:    ${orgId}`);
     console.log('    Owner: none — assign one from /admin/organizations');
-    console.log();
-    warn('Change the admin password before going to production!');
     console.log();
   } finally {
     await sql.end();

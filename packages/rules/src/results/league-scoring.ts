@@ -56,9 +56,23 @@ export function pointsForRank(config: LeagueScoringConfig, finalRank: number): n
   return 0;
 }
 
+/**
+ * Everything of a RESOLVED config that moves a point or a rank, as one string: the points of each place,
+ * the cut of the tables, the tie-breakers in their order. Two configs that rank alike have one key,
+ * whatever they are called: pinning the version already in use changes nothing.
+ */
+export function leagueSettingsKey(config: LeagueScoringConfig): string {
+  const places = Object.keys(config.customPointsByRank ?? FALLBACK_FFAMHE_2026).map(Number);
+  const points = places
+    .map((place) => [place, pointsForRank(config, place)] as const)
+    .filter(([, worth]) => worth > 0)
+    .sort(([a], [b]) => a - b);
+  return JSON.stringify([points, config.rankingDimensions, config.tieBreakers]);
+}
+
 export function groupKey(
   config: LeagueScoringConfig,
-  contribution: TournamentContributionInput,
+  contribution: Pick<TournamentContributionInput, 'weapon' | 'groupName'>,
 ): string {
   const weapon = normalizeDimension(contribution.weapon);
   const group = normalizeDimension(contribution.groupName);
@@ -209,14 +223,32 @@ export function compareRankings(
   return byCodepoint(a.fighterName, b.fighterName) || byCodepoint(a.fighterId, b.fighterId);
 }
 
+/**
+ * A weapon or a League group as a key: accents, case and punctuation folded, so one division typed two
+ * ways is one table. A sign before a number stays a word: "-80 kg" and "+80 kg" are two divisions, and
+ * they shared one table. Letters of every script stay: a name in Greek or Cyrillic was "unknown".
+ */
 function normalizeDimension(value: string | null | undefined): string {
   return (
     (value ?? 'unknown')
       .trim()
       .toLowerCase()
+      // An accent goes from a Latin letter only: "й" and the vowels of Hindi are letters, not accents.
       .normalize('NFKD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/(\p{Script=Latin})\p{M}+/gu, '$1')
+      .normalize('NFC')
+      // "80 kg+", "80+ kg", "> 80 kg" and "≥ 80 kg" say what "+80 kg" says; "80 kg-", "< 80 kg" the other.
+      .replace(/(\d+\s*(?:kg|lbs?)?)\s*\+(?!\s*\d)/g, ' plus $1')
+      .replace(/(\d+)\s*[-\u2212\u2013](?=\s*(?:kg|lbs?)?\s*$)/g, ' minus $1')
+      .replace(/(\d+\s*(?:kg|lbs?))\s*[-\u2212\u2013](?=\s*$)/g, ' minus $1')
+      .replace(/[>\u2265](?=\s*\d)/g, ' plus ')
+      .replace(/[<\u2264](?=\s*\d)/g, ' minus ')
+      .replace(/\+(?=\s*\d)/g, ' plus ')
+      .replace(
+        /(^|[^\p{L}\p{N}\s])[-\u2212\u2013](?=\s*\d)|(\s)[-\u2212\u2013](?=\d)/gu,
+        '$1$2 minus ',
+      )
+      .replace(/[^\p{L}\p{N}\p{M}]+/gu, '-')
       .replace(/^-|-$/g, '') || 'unknown'
   );
 }

@@ -17,11 +17,14 @@ export interface FoughtAsk {
 export function RegenerateConfirm({
   open,
   playedMatchCount,
+  numbers,
   onCancel,
   onYes,
 }: {
   open: boolean;
   playedMatchCount: number;
+  /** What goes, in numbers (`WhatGoes`). */
+  numbers: ReactNode;
   onCancel: () => void;
   onYes: () => void;
 }) {
@@ -37,6 +40,7 @@ export function RegenerateConfirm({
       <p className="text-muted text-sm mb-3">{t('organizer.bracketPage.regenerateConfirmBody')}</p>
       {/* The number that turns an abstract warning into a decision. A
           bracket with nothing fought in it costs nothing to redraw. */}
+      {numbers}
       {playedMatchCount > 0 && <FoughtSentence count={playedMatchCount} />}
     </Confirm>
   );

@@ -1,11 +1,8 @@
 /**
  * Pure helpers for the workshop scheduling fields.
  *
- * The create/edit form has three optional inputs — Start (HH:MM),
- * End (HH:MM) and Duration (minutes) — that auto-complete each other:
- *   - Start + End      → Duration   (end − start)
- *   - Start + Duration → End        (start + duration)
- * Plus a builder that turns Day + Start + (End | Duration) into the
+ * A start and a duration give the end (Start + Duration → End), and a builder
+ * turns Day + Start + (End | Duration) into the
  * ISO-ish local datetime strings the session endpoint expects.
  *
  * All functions are pure and total: invalid/missing input yields null
@@ -30,18 +27,6 @@ export function formatHhmm(minutes: number): string | null {
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
-}
-
-/** Duration in minutes between two HH:MM times; null if invalid or end ≤ start. */
-export function durationFromStartEnd(
-  start: string | null | undefined,
-  end: string | null | undefined,
-): number | null {
-  const s = parseHhmm(start);
-  const e = parseHhmm(end);
-  if (s === null || e === null) return null;
-  const diff = e - s;
-  return diff > 0 ? diff : null;
 }
 
 /** End time (HH:MM) from a start time + a duration; null if invalid or it spills past midnight. */

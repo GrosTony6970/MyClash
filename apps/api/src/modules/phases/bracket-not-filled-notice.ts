@@ -12,64 +12,22 @@
  * an organiser who turned every notice off still gets it, by email. It names the Tournament, never
  * an id. Its link opens the bracket page.
  *
- * Never throws: it runs in the catch of a bout's completion, which a scoring pad waits on. A failed
- * read or send is logged in our words.
+ * Never throws (`tellTournamentAdmins`): it runs in the catch of a bout's completion, which a scoring
+ * pad waits on.
  */
-import type { Logger } from '@nestjs/common';
-import { OwnWordsError, logReason, unreadable } from '../../common/log-reason';
-import type { NotificationSchedulerService } from '../../workers/notification-scheduler.worker';
-import { tellClubAdmins } from '../notifications/event-admins';
 import { bracketNotFilled } from '../notifications/notice-texts/notice-texts';
-import type { SupabaseService } from '../supabase/supabase.service';
+import {
+  tellTournamentAdmins,
+  type TournamentNoticeDeps,
+} from '../notifications/tournament-notice';
 
-export interface BracketNoticeDeps {
-  supabase: SupabaseService;
-  notifications: NotificationSchedulerService;
-  logger: Pick<Logger, 'warn' | 'error'>;
-  /** The site's domain, from the same `DOMAIN` setting as every mailed link. */
-  domain: string;
-}
-
-/** The columns the notice reads: the name it says, and where its link goes. */
-const BRACKET_NOTICE_TOURNAMENT_COLUMNS =
-  'name, event_id, events!inner(organization_id, organizations!inner(slug))';
-
-interface TournamentRow {
-  name: string;
-  event_id: string;
-  events: { organization_id: string; organizations: { slug: string } | null } | null;
-}
-
-export async function tellBracketNotFilled(
-  d: BracketNoticeDeps,
+export const tellBracketNotFilled = (
+  d: TournamentNoticeDeps,
   tournamentId: string,
-): Promise<void> {
-  try {
-    const tournament = await readTournament(d, tournamentId);
-    const event = tournament.events;
-    if (!event?.organizations) throw new OwnWordsError('the Tournament came without its club');
-    const url = `https://admin.${d.domain}/org/${event.organizations.slug}/events/${tournament.event_id}/bracket?tournamentId=${tournamentId}`;
-    const what = `The bracket notice of Tournament ${tournamentId}`;
-    await tellClubAdmins(d, event.organization_id, what, {
-      kind: 'bracket_not_filled',
-      entityId: tournamentId,
-      ...bracketNotFilled(tournament.name),
-      url,
-    });
-  } catch (cause) {
-    d.logger.error(
-      `The bracket notice of Tournament ${tournamentId} was not sent: ${logReason(cause)}`,
-    );
-  }
-}
-
-async function readTournament(d: BracketNoticeDeps, tournamentId: string): Promise<TournamentRow> {
-  const { data, error } = await d.supabase.service
-    .from('tournaments')
-    .select(BRACKET_NOTICE_TOURNAMENT_COLUMNS)
-    .eq('id', tournamentId)
-    .maybeSingle();
-  if (error) throw unreadable('the read of tournaments', error);
-  if (!data) throw new OwnWordsError('the Tournament is gone');
-  return data as unknown as TournamentRow;
-}
+): Promise<void> =>
+  tellTournamentAdmins(d, tournamentId, {
+    kind: 'bracket_not_filled',
+    name: 'The bracket notice',
+    page: 'bracket',
+    text: bracketNotFilled,
+  });

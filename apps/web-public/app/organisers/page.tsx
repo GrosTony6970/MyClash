@@ -15,9 +15,9 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { EmptyState } from '@myclash/ui';
-import type { TranslationValues } from '@myclash/i18n';
+import { isSingular, type Locale, type TranslationValues } from '@myclash/i18n/runtime';
 import { getServerApiUrl } from '@/lib/api-url';
-import { getServerT } from '@myclash/next-i18n/server';
+import { getServerT, resolveServerLocale } from '@myclash/next-i18n/server';
 import { FollowOrganizerButton } from '../_components/FollowOrganizerButton';
 import { OrganiserSearchBar } from './OrganiserSearchBar';
 
@@ -78,6 +78,26 @@ function OrganiserLogo({ url }: { url: string | null }) {
   );
 }
 
+type Translate = (key: string, values?: TranslationValues) => string;
+
+function upcomingLine(count: number, locale: Locale, t: Translate): string {
+  return t(
+    isSingular(locale, count)
+      ? 'publicApp.organisers.upcomingCountOne'
+      : 'publicApp.organisers.upcomingCount',
+    { count },
+  );
+}
+
+function followersLine(count: number, locale: Locale, t: Translate): string {
+  return t(
+    isSingular(locale, count)
+      ? 'publicApp.organizer.followerCountOne'
+      : 'publicApp.organizer.followerCount',
+    { count },
+  );
+}
+
 /**
  * One organiser. Deliberately NOT wrapped in an anchor: it holds a follow
  * button, and a button inside a link is the same invalid nesting that stops the
@@ -85,9 +105,11 @@ function OrganiserLogo({ url }: { url: string | null }) {
  */
 function OrganiserCard({
   org,
+  locale,
   t,
 }: {
   org: PublicOrganizer;
+  locale: Locale;
   t: (key: string, values?: TranslationValues) => string;
 }) {
   return (
@@ -108,15 +130,13 @@ function OrganiserCard({
           </Link>
           <p className="mt-0.5 text-xs text-muted">
             {org.upcomingEventCount > 0
-              ? t('publicApp.organisers.upcomingCount', { count: org.upcomingEventCount })
+              ? upcomingLine(org.upcomingEventCount, locale, t)
               : t('publicApp.organisers.noUpcoming')}
           </p>
         </div>
       </div>
       <div className="flex items-center justify-between gap-3">
-        <span className="text-xs text-muted">
-          {t('publicApp.organizer.followerCount', { count: org.followerCount })}
-        </span>
+        <span className="text-xs text-muted">{followersLine(org.followerCount, locale, t)}</span>
         <FollowOrganizerButton organizationId={org.id} slug={org.slug} />
       </div>
     </li>
@@ -149,6 +169,7 @@ export default async function OrganisersPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const t = await getServerT();
+  const locale = await resolveServerLocale();
   const params = await searchParams;
   const q = first(params['q']).trim().slice(0, 100);
   // Clamped on the way IN, so a hand-edited URL can never forward junk to the
@@ -188,7 +209,7 @@ export default async function OrganisersPage({
           ) : (
             <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {page.items.map((org) => (
-                <OrganiserCard key={org.id} org={org} t={t} />
+                <OrganiserCard key={org.id} org={org} locale={locale} t={t} />
               ))}
             </ul>
           )}

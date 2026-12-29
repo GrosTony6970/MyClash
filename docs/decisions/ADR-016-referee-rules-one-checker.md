@@ -237,6 +237,12 @@ when its team has an empty Slot or a member with no Global Person. One owner sho
 every screen that assigns referees. The MCP referee tools (preview and apply) say it too, from the
 board's same flag (ruling 1126, 2026-11-28). The notice blocks nothing there either.
 
+**An instructor of a Workshop with no Global Person** is as invisible (2026-12-28). The referee board
+names those who teach at a known time (`uncheckedInstructors`), and every screen that picks a referee
+shows the names in the same kind of notice: the Referees page, the three referee tabs, the bouts of the
+Pools page, the window of a bracket bout, and "Change a referee" on Live. The crew editor of a bracket bout shows the
+notice for a Fighter with no Global Person too, not only for a team.
+
 ## 2026-11-29 — a Fighter's blocks are the person page's (ruling 1139)
 
 The span of a block a Fighter is busy for (a Pool, a Swiss phase, a bracket) now comes from the

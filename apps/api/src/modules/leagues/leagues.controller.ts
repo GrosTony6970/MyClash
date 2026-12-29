@@ -116,9 +116,12 @@ export class LeaguesController {
   @Get('admin/leagues')
   @ApiBearerAuth()
   @ApiOperation({ summary: 'List leagues manageable by the current user' })
-  async listManageable(@Req() req: FastifyRequest) {
+  async listManageable(
+    @Req() req: FastifyRequest,
+    @Query('scope', QueryValue(queryText(20))) scope?: string,
+  ) {
     const userId = await getUserId(req, this.supabase);
-    return this.leagues.listManageable(userId);
+    return this.leagues.listManageable(userId, { console: scope === 'platform' });
   }
 
   @Get('admin/leagues/:leagueId')

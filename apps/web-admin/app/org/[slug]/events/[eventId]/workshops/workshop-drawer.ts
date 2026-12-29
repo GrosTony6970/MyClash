@@ -1,8 +1,8 @@
 /**
  * The Workshop board's drawer (slice 2.1, operator rulings 515, 524). A Workshop may run several
  * sessions, so the drawer lists EVERY Workshop: a drag of it adds a session. Under it, each of its
- * sessions the board cannot draw (no time, or no column for its venue): a drag of one places THAT
- * session. Pure, so which session a drag names is tested without a browser.
+ * sessions the board cannot draw (no time, no column for its venue, or a day that is not one of the
+ * Event's): a drag of one places THAT session. Pure, so which session a drag names is tested without a browser.
  */
 import {
   SLOT_MINUTES,
@@ -23,8 +23,9 @@ export type DrawerEntry<W extends BoardWorkshop> =
 export function drawerEntries<W extends BoardWorkshop>(
   workshops: readonly W[],
   columns: readonly AreaColumn[],
+  shown?: { days: readonly string[]; tz: string },
 ): Array<DrawerEntry<W>> {
-  const unplaced = unplacedSessions(workshops, columns);
+  const unplaced = unplacedSessions(workshops, columns, shown);
   return workshops.flatMap((workshop) => [
     {
       kind: 'workshop' as const,

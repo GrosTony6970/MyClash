@@ -3,6 +3,7 @@ import { runContext } from './_context';
 import { apiFor } from './_api';
 import { ensureRoster, personName, type Person } from './_bracket';
 import { playTournamentToChampion, type FinishedTournament } from './_tournament';
+import { publicBase } from './_public-base';
 
 /**
  * The public site, rendering data this run actually produced
@@ -32,9 +33,6 @@ import { playTournamentToChampion, type FinishedTournament } from './_tournament
 const PUBLIC_SITE = ['1', 'true', 'yes'].includes(
   (process.env.E2E_PUBLIC_SITE ?? '').toLowerCase(),
 );
-
-/** The deployed web-public host. Sibling of `E2E_SCORING_URL` in `06`. */
-const publicBase = (process.env.E2E_PUBLIC_URL ?? 'https://app.myclash.fr').replace(/\/$/, '');
 
 const ROSTER_SIZE = 8;
 

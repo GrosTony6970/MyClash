@@ -4,8 +4,9 @@ import { useEffect, useState } from 'react';
 import { localeToBcp47 } from '@myclash/time';
 import { Button } from '@myclash/ui';
 import { useI18n } from '@myclash/next-i18n/client';
-import { apiRequest, failureMessage } from '@myclash/api-client';
+import { apiRequest, failureMessage, isApiForbidden } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
+import { ReadFailed } from '@/components/ReadFailed';
 
 interface RecapContent {
   content: string;
@@ -41,14 +42,23 @@ export function RecapTab({
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The recap was not read: one may exist, on the public page even, so Generate waits.
+  const [readError, setReadError] = useState<string | null>(null);
+  // Read by admins alone: the tab says so to anybody else, and offers no Retry.
+  const [adminsOnly, setAdminsOnly] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
-    // Silent: no recap yet and a refused read both render the empty state, and
-    // Generate below reports what the API said.
     void apiRequest<RecapContent | null>(apiUrl, `${base}?locale=${locale}`)
       .then((r) => {
-        if (!cancelled) setContent(r.ok ? r.data : null);
+        if (cancelled) return;
+        setContent(r.ok ? r.data : null);
+        const refused = !r.ok && isApiForbidden(r);
+        setAdminsOnly(refused);
+        setReadError(
+          r.ok || refused ? null : failureMessage(r, t, t('organizer.recap.loadFailed')),
+        );
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -56,7 +66,7 @@ export function RecapTab({
     return () => {
       cancelled = true;
     };
-  }, [apiUrl, base, locale]);
+  }, [apiUrl, base, locale, attempt, t]);
 
   async function generate() {
     setBusy(true);
@@ -159,8 +169,12 @@ export function RecapTab({
           )}
           <p className="whitespace-pre-wrap text-sm text-foreground">{content.content}</p>
         </div>
+      ) : readError ? (
+        <ReadFailed message={readError} onRetry={() => setAttempt((n) => n + 1)} />
       ) : (
-        <p className="text-sm text-muted">{t('organizer.recap.empty')}</p>
+        <p className="text-sm text-muted">
+          {adminsOnly && closedWhy ? closedWhy : t('organizer.recap.empty')}
+        </p>
       )}
 
       <div className="flex flex-wrap gap-2">
@@ -168,7 +182,7 @@ export function RecapTab({
           variant="primary"
           size="sm"
           loading={busy}
-          disabled={busy || !!closedWhy}
+          disabled={busy || loading || !!readError || !!closedWhy}
           title={closedWhy}
           onClick={() => void generate()}
         >

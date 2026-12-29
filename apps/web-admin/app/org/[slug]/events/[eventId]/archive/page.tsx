@@ -5,11 +5,12 @@ import { useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useI18n } from '@myclash/next-i18n/client';
-import { apiRequest } from '@myclash/api-client';
+import { apiRequest, failureMessage } from '@myclash/api-client';
 import { CsvExportMenu, downloadServerCsv } from '@myclash/ui';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { useTournamentChoice } from '@/hooks/useTournamentChoice';
 import { BackLink } from '@/components/BackLink';
+import { ReadFailed } from '@/components/ReadFailed';
 import { useEventStatus } from '../_hooks/useEventStatus';
 import { RestoreArchiveForm } from './RestoreArchiveForm';
 
@@ -51,6 +52,8 @@ export default function OrganizerArchivePage() {
 
   const [event, setEvent] = useState<EventInfo | null>(null);
   const [tournaments, setTournaments] = useState<Tournament[]>([]);
+  const [tournamentsError, setTournamentsError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [scope, setScope] = useState<ArchiveScope>('event');
   const [include, setInclude] = useState<ArchiveInclude>('scoring');
   const [format, setFormat] = useState<ArchiveFormat>('zip');
@@ -65,8 +68,7 @@ export default function OrganizerArchivePage() {
 
   useEffect(() => {
     const controller = new AbortController();
-    // Tolerant, as before: the export links draw from whatever landed and the
-    // restore half below reports its own failures.
+    // The Event's own links need no read. The restore half below reports its own failures.
     void Promise.all([
       apiRequest<EventInfo>(apiUrl, `/api/v1/events/${eventId}`, { signal: controller.signal }),
       apiRequest<Tournament[]>(apiUrl, `/api/v1/events/${eventId}/tournaments`, {
@@ -75,9 +77,14 @@ export default function OrganizerArchivePage() {
     ]).then(([eventRes, tournamentsRes]) => {
       if (eventRes.ok) setEvent(eventRes.data);
       if (tournamentsRes.ok) setTournaments(tournamentsRes.data);
+      setTournamentsError(
+        tournamentsRes.ok
+          ? null
+          : failureMessage(tournamentsRes, t, t('organizer.archive.tournamentsUnread')),
+      );
     });
     return () => controller.abort();
-  }, [apiUrl, eventId]);
+  }, [apiUrl, eventId, t, attempt]);
 
   const exportHref =
     scope === 'event'
@@ -141,7 +148,13 @@ export default function OrganizerArchivePage() {
           </Field>
         </div>
 
-        {scope === 'tournament' && (
+        {tournamentsError && (
+          <div className="mt-4">
+            <ReadFailed message={tournamentsError} onRetry={() => setAttempt((n) => n + 1)} />
+          </div>
+        )}
+
+        {scope === 'tournament' && !tournamentsError && (
           <div className="mt-4">
             <Field label={t('organizer.archive.tournament')}>
               <select
@@ -161,12 +174,14 @@ export default function OrganizerArchivePage() {
         )}
 
         <div className="mt-4 flex flex-wrap gap-3">
-          <a
-            href={exportHref}
-            className="rounded-md bg-accent px-4 py-2 text-sm font-semibold text-accent-foreground"
-          >
-            {t('organizer.archive.downloadArchive')}
-          </a>
+          {(scope === 'event' || selectedTournamentId) && (
+            <a
+              href={exportHref}
+              className="rounded-md bg-accent px-4 py-2 text-sm font-semibold text-accent-foreground"
+            >
+              {t('organizer.archive.downloadArchive')}
+            </a>
+          )}
           {selectedTournamentId &&
             TOURNAMENT_CSVS.map(({ file, labelKey }) => (
               <CsvExportMenu

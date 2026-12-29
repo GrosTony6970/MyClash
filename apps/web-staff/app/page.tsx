@@ -8,6 +8,7 @@ import { apiRequest, fetchMe } from '@myclash/api-client';
 import { getApiUrl } from '../src/lib/api-url';
 import { arrivalPathForRole } from '../src/lib/landing';
 import { pisteWithNoNetwork, rememberedPiste } from '../src/lib/last-piste';
+import { padPath } from '../src/lib/nav';
 import { answeredFault, neverLanded, resolveStaffSession } from '../src/lib/staff-session-decision';
 
 /**
@@ -50,12 +51,12 @@ export default function RootPage() {
         return;
       }
       if (decision.kind === 'no_network') {
-        router.replace(pisteWithNoNetwork(rememberedPiste()));
+        router.replace(padPath(pisteWithNoNetwork(rememberedPiste())));
         return;
       }
       // A PIN session lands on its job's screen, as the PIN sign-in does; an account has no job.
       const job = staff.ok ? staff.data.account?.role : undefined;
-      router.replace(decision.kind === 'allow' ? arrivalPathForRole(job) : '/login');
+      router.replace(padPath(decision.kind === 'allow' ? arrivalPathForRole(job) : '/login'));
     })();
     return () => page.abort();
   }, [apiUrl, router]);

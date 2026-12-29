@@ -23,7 +23,7 @@ import {
 } from './post-event-report';
 import { OrganizationsService } from '../organizations/organizations.service';
 import { EventsService } from '../events/events.service';
-import { StatsService } from '../stats/stats.service';
+import { StatsService, type TournamentStatsOverview } from '../stats/stats.service';
 import { aggregateTargetValues, type TargetValueRow } from '../stats/target-value-stats';
 import type { PoolStandingsRow } from '@myclash/types/pool-standings';
 import { PoolStandingsService } from '../pool-standings/pool-standings.service';
@@ -78,7 +78,7 @@ function roundPct(part: number, whole: number): number {
 }
 
 /**
- * Top three of the final ranking (`TournamentPlacementService`, the one owner of the final places).
+ * Places 1 to 3 of the final ranking, more than three names when some share a place (`TournamentPlacementService`, the one owner of the final places).
  * Before, the podium was made here from the bracket alone, with no Pool standings: two semi-final
  * losers with no bronze bout were parted by their names, and a Tournament with no bracket had none.
  */
@@ -89,9 +89,20 @@ function topThreeFrom(
   // A Tournament not published yet sends no bracket and no shape: no podium.
   if (!standings || !('phaseType' in standings)) return [];
   return ranking.entries
-    .slice(0, 3)
+    .filter((e) => e.place <= 3)
     .map((e) => ({ place: e.place, fighterName: e.fighterName, club: e.clubAbbrev ?? null }));
 }
+
+/** The figures a Tournament's card takes as they are from its overview. */
+const figuresOf = (o: TournamentStatsOverview) => ({
+  matchCount: o.matchCount,
+  exchangeCount: o.exchangeCount,
+  cleanCount: o.cleanCount,
+  afterblowCount: o.afterblowCount,
+  doublesCount: o.doublesCount,
+  doublesPercent: o.doublesPercent,
+  clubCount: o.clubCount,
+});
 
 @Injectable()
 export class EventStatsService {
@@ -282,18 +293,14 @@ export class EventStatsService {
       color: tournament.color,
       status: tournament.status,
       participantCount,
-      matchCount: overview.matchCount,
       completedMatchCount,
       completionPercent: roundPct(completedMatchCount, overview.matchCount),
-      exchangeCount: overview.exchangeCount,
-      doublesCount: overview.doublesCount,
-      doublesPercent: overview.doublesPercent,
-      clubCount: overview.clubCount,
+      ...figuresOf(overview),
       podium,
-      topFighters: overview.topFighters.map((f) => ({
-        name: f.name,
-        club: f.club,
-        hitRatio: f.hitRatio,
+      topFighters: overview.topFighters.map(({ name, club, hitRatio }) => ({
+        name,
+        club,
+        hitRatio,
       })),
     };
   }

@@ -61,6 +61,36 @@ describe('SwissStandingsService — the points a result is worth', () => {
     expect(standings.rows.find((r) => r.entrantId === 'r2')?.stats['byes']).toBe(1);
   });
 
+  it('hands the bye to the tiebreaks: "Buchholz -1" cuts it, not a real opponent', async () => {
+    // r1 met r2 (0 points) and r3 (3 points, for its bye in round 1), then sat round 3 out.
+    const { service } = build({
+      swiss_entrants: {
+        rows: [
+          standingsEntrant('r1', 'Ada'),
+          standingsEntrant('r2', 'Grace'),
+          standingsEntrant('r3', 'Edith'),
+        ],
+      },
+      swiss_rounds: {
+        rows: [
+          round('sr1', 1, { bye_registration_id: 'r3' }),
+          round('sr2', 2, { bye_registration_id: 'r2' }),
+          round('sr3', 3, { bye_registration_id: 'r1' }),
+        ],
+      },
+      matches: { rows: [bout('m1', 'sr1', 'r1', 'r2'), bout('m2', 'sr2', 'r1', 'r3')] },
+    });
+
+    const { rows } = await service.getSwissStandings('t1');
+
+    // r2 and r3 hold 3 points each, for their byes.
+    expect(rows.find((r) => r.entrantId === 'r1')?.stats).toMatchObject({
+      byes: 1,
+      buchholz: 6,
+      buchholzCut1: 6,
+    });
+  });
+
   it('ignores a bout that has not been fought to a result', async () => {
     const { service } = build({
       matches: { rows: [bout('m1', 'sr1', 'r1', 'r2', { status: 'running' })] },

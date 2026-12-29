@@ -92,6 +92,12 @@ const tournamentRow = (id: string, kind: string) => ({
   team_rules: [],
 });
 
+/** The two entrants of a Pool, of this kind. */
+const membersOf = (k: 'team' | 'individual') =>
+  k === 'team'
+    ? [seat('team', 'team-lyon', 'Lyon Blades'), seat('team', 'team-paris', 'Paris Rapiers')]
+    : [seat('individual', 'reg-anna', 'Anna Roux'), seat('individual', 'reg-ben', 'Ben Morel')];
+
 /**
  * Serves t1 (Longsword, of `kind`) and, when `second` is given, t2 of that kind. Each
  * Tournament's Pools seat entrants of its own kind; `reads` says how each `/pools` read answers.
@@ -112,11 +118,11 @@ function serve(
     t1: kind,
     ...(second ? { t2: second } : {}),
   };
-  const membersOf = (k: 'team' | 'individual') =>
-    k === 'team'
-      ? [seat('team', 'team-lyon', 'Lyon Blades'), seat('team', 'team-paris', 'Paris Rapiers')]
-      : [seat('individual', 'reg-anna', 'Anna Roux'), seat('individual', 'reg-ben', 'Ben Morel')];
   vi.mocked(apiRequest).mockImplementation(async (_base: string, path: string) => {
+    // The instructors nobody can check (rule 8), on the bouts tab.
+    if (path.endsWith('/referee-crew-conflicts')) {
+      return { ok: true, data: { uncheckedInstructors: [] } } as never;
+    }
     if (path === '/api/v1/events/ev1/tournaments') {
       return {
         ok: true,
@@ -166,7 +172,7 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   container.remove();
-  window.location.hash = '';
+  window.location.hash = '#configure';
 });
 
 async function render() {

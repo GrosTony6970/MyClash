@@ -1,5 +1,29 @@
 import { describe, expect, it } from 'vitest';
-import { buildScheduleBlocks, type BlockMatchInput } from './schedule-blocks';
+import { adjacentRuns, buildScheduleBlocks, type BlockMatchInput } from './schedule-blocks';
+
+describe('adjacentRuns', () => {
+  it.each([
+    [
+      [0, 2],
+      [
+        [0, 0],
+        [2, 2],
+      ],
+    ],
+    [
+      [3, 0, 1],
+      [
+        [0, 1],
+        [3, 3],
+      ],
+    ],
+    [[0, 1, 2], [[0, 2]]],
+    [[4], [[4, 4]]],
+    [[], []],
+  ])('cuts the columns %j where one is missing', (columns, runs) => {
+    expect(adjacentRuns(columns)).toEqual(runs);
+  });
+});
 
 /** The caller names a round; here, a marker that shows the token reached it. */
 const build = (matches: BlockMatchInput[]) =>

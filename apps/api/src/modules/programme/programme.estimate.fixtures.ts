@@ -88,6 +88,7 @@ export async function suggest(
     {
       dayStartTime: '08:00',
       dayEndTime: '23:00',
+      dayHours: [],
       middayBreakStart: '23:30',
       middayBreakMinutes: 0,
       poolMatchDurationMinutes: 10,

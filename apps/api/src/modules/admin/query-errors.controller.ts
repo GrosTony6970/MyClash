@@ -1,5 +1,7 @@
-import { Controller, Param, ParseUUIDPipe, Patch, UseGuards } from '@nestjs/common';
+import { Controller, Param, ParseUUIDPipe, Patch, Req, UseGuards } from '@nestjs/common';
 import { ApiCookieAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import type { FastifyRequest } from 'fastify';
+import { getActorId } from '../../common/auth/actor';
 import { PlatformRoleGuard } from './guards/platform-role.guard';
 import { AdminQueryErrorsService } from './query-errors.service';
 
@@ -19,7 +21,8 @@ export class QueryErrorsAdminController {
   @ApiOperation({ summary: 'Silence a tripped query until it happens again' })
   resolve(
     @Param('id', new ParseUUIDPipe()) id: string,
+    @Req() req: FastifyRequest,
   ): Promise<{ id: string; resolvedAt: string }> {
-    return this.queryErrors.resolve(id);
+    return this.queryErrors.resolve(id, getActorId(req));
   }
 }

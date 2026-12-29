@@ -130,6 +130,8 @@ describe("the Workshop form's description", () => {
         'PATCH /api/v1/workshops/w-1': {},
       });
       await press('Edit');
+      // An empty box over a stored text: the form says so.
+      expect(document.body.textContent!.includes('could not be loaded')).toBe(reads === unread);
       await press('Save');
       expect(patchBody()).toEqual({});
       if (reads === DESCRIBED) page.unmount();

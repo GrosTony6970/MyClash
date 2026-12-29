@@ -12,8 +12,10 @@
 
 import type { Metadata } from 'next';
 import { getServerApiUrl } from '@/lib/api-url';
+import { PartsNotLoaded } from '@/components/PartsNotLoaded';
 import { WholePage } from '@/components/WholePage';
 import { requestLoginHeader } from '@/lib/login-cookie';
+import { readFailed } from '@/lib/page-reads';
 import { getServerT } from '@myclash/next-i18n/server';
 import Link from 'next/link';
 import { cache } from 'react';
@@ -107,6 +109,7 @@ export default async function StatsPage({ params }: Props) {
     headers: await requestLoginHeader(),
   });
   const { overview, fighters, afterblow, targets } = stats;
+  if (stats.failed) readFailed();
 
   return (
     <main className="px-4 py-6 max-w-6xl mx-auto">
@@ -132,14 +135,19 @@ export default async function StatsPage({ params }: Props) {
         </div>
       </div>
 
-      <StatsView
-        overview={overview}
-        fighters={fighters}
-        afterblow={afterblow}
-        targets={targets}
-        colorToken={header.colorToken}
-        t={t}
-      />
+      <PartsNotLoaded />
+      {/* A part that did not come is said above, and the rest shows. With no Fighter, the view would
+          say "no stats yet". */}
+      {(fighters.length > 0 || !stats.failed) && (
+        <StatsView
+          overview={overview}
+          fighters={fighters}
+          afterblow={afterblow}
+          targets={targets}
+          colorToken={header.colorToken}
+          t={t}
+        />
+      )}
     </main>
   );
 }

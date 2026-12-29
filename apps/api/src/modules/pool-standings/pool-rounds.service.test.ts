@@ -29,6 +29,40 @@ describe('rankingAfter', () => {
     expect(after.format.ranking).toBe('last-round');
   });
 
+  // Ben and Dan are level for 3rd. The organiser answered: Dan first (0359).
+  it('level Fighters stand in the order the organiser picked, and are level no more', async () => {
+    const pick = {
+      tournament_id: 't-1',
+      kind: 'places',
+      groups: [{ registrationIds: ['dan'] }, { registrationIds: ['ben'] }],
+      picked_at: DRAWN,
+    };
+    const { rounds, supabase } = roundsWorld(
+      DRAWN,
+      format('last-round'),
+      false,
+      true,
+      false,
+      'individual',
+      [pick, { ...pick, tournament_id: 't-other', groups: [] }],
+    );
+
+    const after = await rounds.rankingAfter('t-1', 2);
+
+    expect(after.rows.map((row) => [row.rank, row.entrantId, row.levelWithAbove])).toEqual([
+      [1, 'chloe', false],
+      [2, 'anna', false],
+      [3, 'dan', false],
+      [4, 'ben', false],
+    ]);
+    expect(names(after.commonRows)).toEqual(['chloe', 'anna', 'dan', 'ben']);
+    expect(selectsFor(supabase.from, 'level_picks')).toEqual(['kind, groups']);
+    // The Standings tab shows the same order.
+    const table = await rounds.overallTable('t-1', 1);
+    expect('rows' in table && names(table.rows)).toEqual(['anna', 'chloe', 'dan', 'ben']);
+    expect('rows' in table && table.rows[0]).not.toHaveProperty('levelWithAbove');
+  });
+
   it("a row keeps the standings' side fields", async () => {
     const { rounds } = roundsWorld(DRAWN, format('last-round'));
     const [chloe] = (await rounds.rankingAfter('t-1', 2)).rows;

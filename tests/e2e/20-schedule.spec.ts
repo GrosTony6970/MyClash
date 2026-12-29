@@ -309,16 +309,14 @@ test.describe('schedule', () => {
       );
     }
 
-    // ── Deleting the block unschedules what was inside it ─────────────────────
-    // Documented: matches inside the window return to the Unscheduled sidebar
-    // rather than being orphaned at a time no block covers.
+    // ── Deleting the block moves no bout ──────────────────────────────────────
+    // A bar owns no bout: each keeps its piste and its time (ruling 1853).
     await api.ok(await api.delete(`events/${eventId}/programme/blocks/${block.id}`));
-    const after = await api.json<GridMatch[]>(await api.get(`events/${eventId}/schedule`));
-    const stillPlaced = after.filter((m) => m.scheduledAt !== null || m.liceId !== null);
+    const where = (rows: Placed[]) => rows.map((m) => [m.id, m.liceId, m.start]).sort();
     expect(
-      stillPlaced.map((m) => m.id),
-      'deleting the block must return its matches to the unscheduled pile',
-    ).toEqual([]);
+      where(await readPlaced(api, eventId)),
+      'every bout under the deleted block keeps its piste and its time',
+    ).toEqual(where(shifted));
 
     // ── Clean up: this event is disposable by construction ────────────────────
     if (process.env.E2E_CLEANUP) {

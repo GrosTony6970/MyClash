@@ -1067,6 +1067,22 @@ describe('AuthService', () => {
      * tier still get one so somebody can turn it back off. Nothing tested
      * either half — `assertNotLockedOut` had no test at all.
      */
+    it('takes a lockdown switch it could not read as off, and the log says so', async () => {
+      const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+      vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+      const from = vi.fn(() =>
+        supabaseChain({ data: null, error: { code: '57014', message: 'timeout' } }),
+      );
+      const reader = Object.assign(Object.create(AuthService.prototype), {
+        supabase: { service: { from } },
+        logger: new Logger('AuthService'),
+      }) as AuthService;
+      expect(await reader.isAdminLockdownEnabled()).toBe(false);
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining('the lockdown switch was not read'),
+      );
+    });
+
     it('refuses an organizer while admin lockdown is on, but not platform staff', async () => {
       const flags = [OTHER_FLAG, { key: 'admin_lockdown', enabled: true }];
       const session = {

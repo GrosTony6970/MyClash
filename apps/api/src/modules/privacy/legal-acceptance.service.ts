@@ -26,6 +26,7 @@ import {
   isLegalVersionCurrent,
   type LegalDocumentKind,
 } from '@myclash/types';
+import { databaseFailed } from '../../common/database-failed';
 import { SupabaseService } from '../supabase/supabase.service';
 
 /** The versions a client echoes back when it accepts. */
@@ -96,21 +97,39 @@ export class LegalAcceptanceService {
     };
   }
 
-  /** Record acceptance of every document for an account. */
+  /** Record acceptance of every document for an account, beside a signup: a failure is logged. */
   async recordForUser(
     userId: string,
     versions: AcceptedLegalVersions,
     context: AcceptanceContext = {},
   ): Promise<void> {
-    await this.insert(
-      LEGAL_DOCUMENT_KINDS.map((kind) => ({
-        user_id: userId,
-        guest_session_id: null,
-        document_kind: kind,
-        version: versions[kind],
-        ...this.contextColumns(context),
-      })),
-    );
+    await this.insert(this.userRows(userId, versions, context));
+  }
+
+  /** The same record when the acceptance IS the request: a failure is thrown, or it reads as done. */
+  async acceptForUser(
+    userId: string,
+    versions: AcceptedLegalVersions,
+    context: AcceptanceContext = {},
+  ): Promise<void> {
+    const { error } = await this.supabase.service
+      .from('legal_acceptances')
+      .insert(this.userRows(userId, versions, context));
+    if (error) throw databaseFailed('the write of legal_acceptances', error);
+  }
+
+  private userRows(
+    userId: string,
+    versions: AcceptedLegalVersions,
+    context: AcceptanceContext,
+  ): Record<string, unknown>[] {
+    return LEGAL_DOCUMENT_KINDS.map((kind) => ({
+      user_id: userId,
+      guest_session_id: null,
+      document_kind: kind,
+      version: versions[kind],
+      ...this.contextColumns(context),
+    }));
   }
 
   /**

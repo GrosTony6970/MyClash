@@ -183,6 +183,26 @@ describe('a round drawn and not started yet (the operator, 2026-12-15)', () => {
     },
   );
 
+  it('one round only: those level with a Fighter who is out are not level with each other', () => {
+    // Round 1: Zed first, then Abe and Bea level. Abe stays home; round 2: Bea and Zed level.
+    const first = table(1, [
+      ['Zed', 3, 9],
+      ['Abe', 2, 5],
+      ['Bea', 2, 5],
+    ]);
+    const second = table(2, [
+      ['Bea', 1, 4],
+      ['Zed', 1, 4],
+    ]);
+    const only = new Set(['id-Bea', 'id-Zed']);
+    const ranked = rankAcrossRounds([first, second], 'last-round', WINS_FIRST, { only });
+    // Zed was above Bea in round 1. With Abe taken out first, Bea read as level with Zed there too.
+    expect(ranked.map((r) => [r.displayName, r.levelWithAbove])).toEqual([
+      ['Zed', false],
+      ['Bea', false],
+    ]);
+  });
+
   it('with no round started at all, a Fighter reads her own row', () => {
     const [ada] = rankAcrossRounds([notStarted(1, ['Ada'])], 'score-first', WINS_FIRST);
     expect(ada!.stats).toEqual({ W: 0, score: 0 });
@@ -228,6 +248,130 @@ describe('rankWithinPools: a Pool of round 2, level Fighters parted by round 1',
     const [pool] = rankWithinPools([{ poolId: 'pool-1', rows: first.rows }], [], WINS_FIRST);
     expect(names(pool!.rows)).toEqual(['Zoe', 'Amy', 'Cleo', 'Dan']);
     expect(pool!.rows.map((r) => r.levelWithAbove)).toEqual([false, false, false, true]);
+  });
+});
+
+describe('a Fighter who missed a round: three can run in a circle', () => {
+  // Every order of the names over the same Fighters: the alphabet decides nothing.
+  const NAMES = ['Ada', 'Ben', 'Cleo', 'Dan'];
+  const orders = (names: string[]): string[][] =>
+    names.length < 2
+      ? [names]
+      : names.flatMap((name) =>
+          orders(names.filter((other) => other !== name)).map((rest) => [name, ...rest]),
+        );
+  /** The level groups of a ranking, best first. */
+  const groupsOf = (rows: ReadonlyArray<{ displayName: string; levelWithAbove: boolean }>) =>
+    rows.reduce<string[][]>((groups, row) => {
+      if (row.levelWithAbove) groups.at(-1)!.push(row.displayName);
+      else groups.push([row.displayName]);
+      return groups;
+    }, []);
+  const sorted = (...groups: string[][]) => groups.map((group) => [...group].sort());
+
+  // Round 1: `one` before `two`, `last` behind. The reserve was not in it. Round 2: the first three
+  // level on everything. By round 1 one is before two, and the reserve is level with each of them.
+  it('one before two, and a reserve level with both: all three are level', () => {
+    for (const [one, two, reserve, last] of orders(NAMES) as [string, string, string, string][]) {
+      const round1 = table(1, [
+        [one, 2, 9],
+        [two, 2, 8],
+        [last, 0, 1],
+      ]);
+      const round2 = table(2, [
+        [one, 1, 5],
+        [two, 1, 5],
+        [reserve, 1, 5],
+        [last, 0, 1],
+      ]);
+      const ranked = rankAcrossRounds([round1, round2], 'last-round', WINS_FIRST);
+      expect(groupsOf(ranked)).toEqual(sorted([one, two, reserve], [last]));
+    }
+  });
+
+  it('two Fighters the round before parts stay parted when nobody missed it', () => {
+    for (const [one, two, three, last] of orders(NAMES) as [string, string, string, string][]) {
+      const round1 = table(1, [
+        [one, 3, 9],
+        [two, 2, 9],
+        [three, 2, 9],
+        [last, 0, 1],
+      ]);
+      const round2 = table(
+        2,
+        [one, two, three, last].map((name) => [name, 1, 5] as [string, number, number]),
+      );
+      const ranked = rankAcrossRounds([round1, round2], 'last-round', WINS_FIRST);
+      expect(groupsOf(ranked)).toEqual(sorted([one], [two, three], [last]));
+    }
+  });
+
+  it('a reserve whom an earlier round places keeps that place: no circle, nobody asked', () => {
+    // The reserve won round 1 and missed round 2, where one was before two.
+    for (const [one, two, reserve, last] of orders(NAMES) as [string, string, string, string][]) {
+      const tables = [
+        table(1, [
+          [reserve, 3, 9],
+          [two, 2, 9],
+          [one, 1, 9],
+          [last, 0, 1],
+        ]),
+        table(2, [
+          [one, 2, 9],
+          [two, 1, 9],
+          [last, 0, 1],
+        ]),
+        table(
+          3,
+          [one, two, reserve, last].map((name) => [name, 1, 5] as [string, number, number]),
+        ),
+      ];
+      const ranked = rankAcrossRounds(tables, 'last-round', WINS_FIRST);
+      expect(groupsOf(ranked)).toEqual([[reserve], [one], [two], [last]]);
+    }
+  });
+
+  it('a reserve of round 3 who missed round 2: a circle where nobody is level by pairs', () => {
+    // Round 2: one before two. Round 1: two before the reserve, the reserve before one.
+    for (const [one, two, reserve, last] of orders(NAMES) as [string, string, string, string][]) {
+      const tables = [
+        table(1, [
+          [two, 3, 9],
+          [reserve, 2, 9],
+          [one, 1, 9],
+          [last, 0, 1],
+        ]),
+        table(2, [
+          [one, 2, 9],
+          [two, 1, 9],
+          [last, 0, 1],
+        ]),
+        table(
+          3,
+          [one, two, reserve, last].map((name) => [name, 1, 5] as [string, number, number]),
+        ),
+      ];
+      const ranked = rankAcrossRounds(tables, 'last-round', WINS_FIRST);
+      expect(groupsOf(ranked)).toEqual(sorted([one, two, reserve], [last]));
+    }
+  });
+
+  it('by Pool place: the same three are level in their Pool', () => {
+    for (const [one, two, reserve, last] of orders(NAMES) as [string, string, string, string][]) {
+      const round1 = table(1, [
+        [one, 2, 9],
+        [two, 1, 9],
+        [last, 0, 1],
+      ]);
+      const { rows } = table(2, [
+        [one, 1, 5],
+        [two, 1, 5],
+        [reserve, 1, 5],
+        [last, 0, 1],
+      ]);
+      const [pool] = rankWithinPools([{ poolId: 'pool-5', rows }], [round1], WINS_FIRST);
+      expect(groupsOf(pool!.rows)).toEqual(sorted([one, two, reserve], [last]));
+    }
   });
 });
 

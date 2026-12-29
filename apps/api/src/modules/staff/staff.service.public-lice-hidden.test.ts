@@ -104,7 +104,9 @@ describe('the public piste board hides what is not public (rulings 81-83, 89)', 
       ANON,
     )) as LiceCurrent & { queue: Array<{ id: string }> };
     expect(projector.current?.id).toBe('match-next');
-    expect(projector.queue.map((row) => row.id)).toEqual(['match-done-t']);
+    // A bout left in a Tournament its organiser completed is public, and will not be fought: it is
+    // not next, here as on the live board.
+    expect(projector.queue).toEqual([]);
 
     const member = (await build(matches).service.getPublicLiceCurrent(
       `slug-${EVENT}`,
@@ -114,9 +116,9 @@ describe('the public piste board hides what is not public (rulings 81-83, 89)', 
     expect(member.current?.id).toBe('match-draft-t');
   });
 
-  it('decides what is public before it keeps the first eight bouts', async () => {
+  it('names the public bout whatever the number of hidden ones before it', async () => {
     // Organisers schedule a Tournament before they publish it: eight of its bouts
-    // sort ahead of the one public bout, and the board reads eight at a time.
+    // sort ahead of the one public bout.
     const hidden = Array.from({ length: 8 }, (_, i) =>
       bout(`match-hidden-${i}`, 'scheduled', `2026-08-08T0${i}:00:00Z`, 'draft'),
     );

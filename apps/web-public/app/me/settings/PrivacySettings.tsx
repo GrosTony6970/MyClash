@@ -1,5 +1,6 @@
 'use client';
 
+import { fetchRenewingLogin } from '@myclash/api-client';
 import { useEffect, useState } from 'react';
 import { Switch } from '@myclash/ui';
 import { useI18n } from '@myclash/next-i18n/client';
@@ -25,7 +26,7 @@ export function PrivacySettings({ apiUrl }: { apiUrl: string }) {
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch(`${apiUrl}/api/v1/persons/me/privacy`, {
+    fetchRenewingLogin(apiUrl, '/api/v1/persons/me/privacy', {
       credentials: 'include',
       signal: controller.signal,
     })
@@ -45,22 +46,22 @@ export function PrivacySettings({ apiUrl }: { apiUrl: string }) {
     return () => controller.abort();
   }, [apiUrl]);
 
-  async function patch(partial: Partial<Privacy>) {
-    if (!privacy) return;
-    const previous = privacy;
-    setPrivacy({ ...privacy, ...partial });
+  /** One switch at a time: an answer, or a failure, moves its own switch and never the other one. */
+  async function patch(key: keyof Privacy, on: boolean) {
+    const show = (value: boolean) => setPrivacy((now) => now && { ...now, [key]: value });
+    show(on);
     setSaveError(false);
     try {
-      const res = await fetch(`${apiUrl}/api/v1/persons/me/privacy`, {
+      const res = await fetchRenewingLogin(apiUrl, '/api/v1/persons/me/privacy', {
         method: 'PATCH',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(partial),
+        body: JSON.stringify({ [key]: on }),
       });
       if (!res.ok) throw new Error('save');
-      setPrivacy((await res.json()) as Privacy);
+      show(((await res.json()) as Privacy)[key]);
     } catch {
-      setPrivacy(previous);
+      show(!on);
       setSaveError(true);
     }
   }
@@ -95,7 +96,7 @@ export function PrivacySettings({ apiUrl }: { apiUrl: string }) {
               control={
                 <Switch
                   checked={privacy.hideWorkshopsPublicly}
-                  onChange={(v) => void patch({ hideWorkshopsPublicly: v })}
+                  onChange={(v) => void patch('hideWorkshopsPublicly', v)}
                   ariaLabel={t('publicApp.meSettings.privacy.hideWorkshops')}
                 />
               }
@@ -106,7 +107,7 @@ export function PrivacySettings({ apiUrl }: { apiUrl: string }) {
               control={
                 <Switch
                   checked={privacy.allowBeingFollowed}
-                  onChange={(v) => void patch({ allowBeingFollowed: v })}
+                  onChange={(v) => void patch('allowBeingFollowed', v)}
                   ariaLabel={t('publicApp.meSettings.privacy.allowFollows')}
                 />
               }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { groupByPiste, pisteSheetHtml } from './piste-sheet';
+import { groupByPiste, joinedPisteSheets, pisteNames, pisteSheetHtml } from './piste-sheet';
 import type { PrintLabels, PrintMatch, PrintTournamentMeta } from './print-types';
 
 /**
@@ -28,7 +28,9 @@ const LABELS: PrintLabels = {
   winner: 'Vainqueur',
   signature: 'Signature',
   round: 'Combat',
+  tournament: 'Tournoi',
   time: 'Heure',
+  noTime: 'Sans horaire',
   generatedAt: 'Généré le',
   red: 'Rouge',
   blue: 'Bleu',
@@ -47,7 +49,82 @@ const META: PrintTournamentMeta = {
   // fixture are all Europe/Paris, so a Paris event asserted from a Paris box
   // cannot tell a correct conversion from no conversion at all.
   timeZone: 'America/New_York',
+  bcp47: 'en-GB',
 };
+
+describe('the name of a piste on its sheet', () => {
+  it('has its venue when two halls have a piste of that name', () => {
+    const names = pisteNames([
+      { id: 'a', name: 'Piste 1', venues: { name: 'Grande halle' } },
+      { id: 'b', name: 'Piste 1', venues: { name: 'Gymnase' } },
+      { id: 'c', name: 'Piste 2', venues: { name: 'Gymnase' } },
+    ]);
+    expect([...names.values()]).toEqual(['Piste 1 (Grande halle)', 'Piste 1 (Gymnase)', 'Piste 2']);
+  });
+});
+
+describe('the days on a piste sheet', () => {
+  const bout = (scheduledAt: string | null) => ({
+    ...{ roundCode: 'LSW-P1-M1', redName: 'a', blueName: 'b', redClub: null, blueClub: null },
+    ...{ liceName: 'Piste 1', scheduledAt, referees: [] },
+  });
+  const days = (...times: (string | null)[]) => {
+    const html = pisteSheetHtml({ liceName: 'Piste 1', matches: times.map(bout) }, META, LABELS);
+    return [...html.matchAll(/colspan="6">([^<]*)</g)].map(([, day]) => day);
+  };
+
+  it('head their bouts when there are several, on the clock of the Event', () => {
+    // 02:00Z on the 7th is still the evening of the 6th in New York.
+    expect(
+      days('2026-06-06T13:00:00Z', '2026-06-07T02:00:00Z', '2026-06-07T13:00:00Z', null),
+    ).toEqual(['Saturday 6 June', 'Sunday 7 June', 'Sans horaire']);
+  });
+
+  it('are not written for one day', () => {
+    expect(days('2026-06-06T13:00:00Z', '2026-06-06T14:00:00Z', null)).toEqual([]);
+  });
+});
+
+describe('a piste that several Tournaments share (ruling 1884)', () => {
+  const bout = (roundCode: string, liceName: string, time: string): PrintMatch => ({
+    ...{ roundCode, liceName, redName: `${roundCode} red`, blueName: 'b', redClub: null },
+    ...{ blueClub: null, scheduledAt: `2026-06-06T${time}:00Z`, referees: [] },
+  });
+  const pack = (tournamentName: string, red: string, allMatches: PrintMatch[]) => ({
+    meta: { ...META, tournamentName, sideColors: { red, blue: '#7e22ce' } },
+    labels: LABELS,
+    allMatches,
+  });
+
+  it('has one sheet, in clock order, where each bout names its Tournament in its own colours', () => {
+    const sheets = joinedPisteSheets([
+      pack('Longsword', '#15803d', [
+        bout('LSW', 'Piste 2', '14:00'),
+        bout('LSW-1', 'Piste 1', '14:00'),
+      ]),
+      pack('Sabre', '#b45309', [bout('SAB', 'Piste 2', '13:00')]),
+    ]);
+
+    expect(sheets).toHaveLength(2);
+    const [piste2] = sheets;
+    expect(piste2).toContain('Feuille de piste — Piste 2');
+    expect(piste2).toContain('Sabre, Longsword<br>');
+    const rows = [...piste2!.matchAll(/<tr><td>(.*?)<\/tr>/g)].map(([, row]) => row!);
+    expect(rows.map((row) => row.split('</td><td>').slice(0, 3))).toEqual([
+      ['09:00', 'Sabre', 'SAB'],
+      ['10:00', 'Longsword', 'LSW'],
+    ]);
+    expect(rows[0]).toContain('#b45309');
+    expect(rows[1]).toContain('#15803d');
+    expect(piste2).toContain('<th>Tournoi</th>');
+    expect(sheets[1]).not.toContain('Sabre');
+  });
+
+  it('keeps the sheet of one Tournament alone as it was, with no such column', () => {
+    const alone = { liceName: 'Piste 1', matches: [bout('LSW', 'Piste 1', '14:00')] };
+    expect(pisteSheetHtml(alone, META, LABELS)).not.toContain('<th>Tournoi</th>');
+  });
+});
 
 describe('groupByPiste', () => {
   it('keeps generation order when nothing on the piste has a time yet', () => {
@@ -86,6 +163,18 @@ describe('groupByPiste', () => {
     const groups = groupByPiste(matches, LABELS.unassigned);
     expect(groups.map((g) => g.liceName)).toEqual(['Piste 1', 'Non attribué']);
     expect(groups[0]?.matches.map((m) => m.roundCode)).toEqual(['A', 'C']);
+  });
+
+  it("puts the sheets in the Event's order of pistes, the bouts on none last", () => {
+    const given = [null, 'Piste 10', 'Piste 2', 'Piste 1'];
+    const groups = groupByPiste(
+      given.map((liceName) => placed('A', liceName, null)),
+      LABELS.unassigned,
+      ['Piste 1', 'Piste 2', 'Piste 10'],
+    );
+    expect(groups.map((g) => g.liceName)).toEqual([
+      ...['Piste 1', 'Piste 2', 'Piste 10', 'Non attribué'],
+    ]);
   });
 
   /** A bout on a piste, at a time. The only two fields this suite sorts on. */

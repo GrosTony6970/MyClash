@@ -460,12 +460,13 @@ export class AdminUsersService {
     // Super-admins are platform-scoped; they must not belong to any org.
     // Mirror check in OrganizationsService.addMember.
     await this.assertNotSuperAdmin(userId);
-    const { data: existing } = await this.supabase.service
+    const { data: existing, error: existingError } = await this.supabase.service
       .from('organization_members')
       .select('id')
       .eq('user_id', userId)
       .eq('organization_id', organizationId)
       .maybeSingle();
+    if (existingError) throw databaseFailed('the read of organization_members', existingError);
     if (existing) {
       throw new ConflictException('User already belongs to this organization');
     }
@@ -479,11 +480,14 @@ export class AdminUsersService {
       role,
     });
 
-    const { data: org } = await this.supabase.service
+    const { data: org, error: orgError } = await this.supabase.service
       .from('organizations')
       .select('id, name, slug')
       .eq('id', organizationId)
       .maybeSingle();
+    // They belong to it by now: only the club's name is missing from the answer.
+    if (orgError)
+      reportDatabaseFault('the read of organizations', orgError, 'admin/user-memberships');
     return {
       id: organizationId,
       name: (org as { name?: string } | null)?.name ?? '',

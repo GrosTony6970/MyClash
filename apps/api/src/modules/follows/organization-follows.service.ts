@@ -1,4 +1,4 @@
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { SupabaseService } from '../supabase/supabase.service';
 import { databaseFailed } from '../../common/database-failed';
 
@@ -25,13 +25,8 @@ export interface FollowedOrganization {
   followedAt: string;
 }
 
-/** Cap on a single publish fan-out. See followerUserIds. */
-export const MAX_FOLLOWER_FANOUT = 5000;
-
 @Injectable()
 export class OrganizationFollowsService {
-  private readonly logger = new Logger(OrganizationFollowsService.name);
-
   constructor(private readonly supabase: SupabaseService) {}
 
   async list(userId: string): Promise<FollowedOrganization[]> {
@@ -79,11 +74,12 @@ export class OrganizationFollowsService {
    * twice on a double tap and neither press should error.
    */
   async follow(userId: string, organizationId: string): Promise<{ following: true }> {
-    const { data: org } = await this.supabase.service
+    const { data: org, error: orgError } = await this.supabase.service
       .from('organizations')
       .select('id, status')
       .eq('id', organizationId)
       .maybeSingle();
+    if (orgError) throw databaseFailed('the read of organizations', orgError);
     const row = org as { id: string; status: string | null } | null;
     // Mirrors the public page's rule: you can only follow an organisation that
     // is publicly visible in the first place.
@@ -110,53 +106,5 @@ export class OrganizationFollowsService {
       .eq('followed_organization_id', organizationId);
     if (error) throw databaseFailed('the write of organization_follows', error);
     return { following: false };
-  }
-
-  async isFollowing(userId: string, organizationId: string): Promise<boolean> {
-    const { data } = await this.supabase.service
-      .from('organization_follows')
-      .select('id')
-      .eq('follower_user_id', userId)
-      .eq('followed_organization_id', organizationId)
-      .limit(1);
-    return ((data ?? []) as unknown[]).length > 0;
-  }
-
-  async countFollowers(organizationId: string): Promise<number> {
-    const { count, error } = await this.supabase.service
-      .from('organization_follows')
-      .select('id', { count: 'exact', head: true })
-      .eq('followed_organization_id', organizationId);
-    if (error) throw databaseFailed('the read of organization_follows', error);
-    return count ?? 0;
-  }
-
-  /**
-   * Recipients for a publish announcement: followers who have not muted this
-   * organiser.
-   *
-   * Hard-capped so one pathological organisation cannot wedge a publish
-   * request. Truncation is logged rather than silent — a warn in the log beats
-   * followers quietly not being told.
-   */
-  async followerUserIds(organizationId: string): Promise<string[]> {
-    const { data, error } = await this.supabase.service
-      .from('organization_follows')
-      .select('follower_user_id')
-      .eq('followed_organization_id', organizationId)
-      .eq('notify_new_event', true)
-      .limit(MAX_FOLLOWER_FANOUT + 1);
-    if (error) throw databaseFailed('the read of organization_follows', error);
-
-    const ids = ((data ?? []) as Array<{ follower_user_id: string }>).map(
-      (row) => row.follower_user_id,
-    );
-    if (ids.length > MAX_FOLLOWER_FANOUT) {
-      this.logger.warn(
-        `Organisation ${organizationId} has more than ${MAX_FOLLOWER_FANOUT} followers; truncating the publish fan-out.`,
-      );
-      return ids.slice(0, MAX_FOLLOWER_FANOUT);
-    }
-    return ids;
   }
 }

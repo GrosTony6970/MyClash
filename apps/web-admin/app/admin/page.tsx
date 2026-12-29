@@ -1,46 +1,45 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AdminPageHeader, FoilMark, MetricCard, StatsGrid } from '@myclash/ui';
 import { localeToBcp47 } from '@myclash/time';
 import { useI18n } from '@myclash/next-i18n/client';
 import { apiRequest, failureMessage } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
 
+/** Null: the server could not read this number. The card shows a dash. */
+type Total = number | null;
+
 type DashboardStats = {
   generatedAt: string;
-  organizations: { total: number; active: number; suspended: number };
-  events: { total: number; draft: number; publishedOrRunning: number; completed: number };
-  tournaments: { total: number; draft: number; active: number; completed: number };
+  organizations: { total: Total; active: Total; suspended: Total };
+  events: { total: Total; draft: Total; publishedOrRunning: Total; completed: Total };
+  tournaments: { total: Total; draft: Total; active: Total; completed: Total };
   people: {
-    globalPersons: number;
-    fighters: number;
-    eventPersons: number;
-    claimedProfiles: number;
+    globalPersons: Total;
+    fighters: Total;
+    eventPersons: Total;
+    claimedProfiles: Total;
   };
   activity: {
-    registrations: number;
-    matches: number;
-    completedMatches: number;
-    exchanges: number;
+    registrations: Total;
+    matches: Total;
+    completedMatches: Total;
+    exchanges: Total;
   };
   recent: {
     days: number;
-    newOrganizations: number;
-    newEvents: number;
-    newTournaments: number;
-    newGlobalPersons: number;
-    completedMatches: number;
+    newOrganizations: Total;
+    newEvents: Total;
+    newTournaments: Total;
+    newGlobalPersons: Total;
+    completedMatches: Total;
   };
-  clubs: { total: number };
-  leagues: { total: number };
-  platformUsers: { total: number };
+  clubs: { total: Total };
+  leagues: { total: Total };
+  platformUsers: { total: Total };
 };
-
-function formatNumber(value: number) {
-  return new Intl.NumberFormat('fr-FR').format(value);
-}
 
 export default function SuperAdminDashboardPage() {
   const { t, locale } = useI18n();
@@ -100,6 +99,12 @@ export default function SuperAdminDashboardPage() {
     return () => controller.abort();
   }, [apiUrl]);
 
+  const formatNumber = useCallback(
+    (value: Total) =>
+      value === null ? '—' : new Intl.NumberFormat(localeToBcp47(locale)).format(value),
+    [locale],
+  );
+
   const metricSections = useMemo(() => {
     if (!stats) return [];
     return [
@@ -110,8 +115,8 @@ export default function SuperAdminDashboardPage() {
             label: t('admin.dashboard.stats.organizations'),
             value: stats.organizations.total,
             detail: t('admin.dashboard.stats.organizationsDetail', {
-              active: stats.organizations.active,
-              suspended: stats.organizations.suspended,
+              active: formatNumber(stats.organizations.active),
+              suspended: formatNumber(stats.organizations.suspended),
             }),
           },
           {
@@ -137,32 +142,36 @@ export default function SuperAdminDashboardPage() {
           {
             label: t('admin.dashboard.stats.eventsLive'),
             value: stats.events.publishedOrRunning,
-            detail: t('admin.dashboard.stats.eventsLiveDetail', { total: stats.events.total }),
+            detail: t('admin.dashboard.stats.eventsLiveDetail', {
+              total: formatNumber(stats.events.total),
+            }),
           },
           {
             label: t('admin.dashboard.stats.eventsCompleted'),
             value: stats.events.completed,
-            detail: t('admin.dashboard.stats.eventsCompletedDetail', { draft: stats.events.draft }),
+            detail: t('admin.dashboard.stats.eventsCompletedDetail', {
+              draft: formatNumber(stats.events.draft),
+            }),
           },
           {
             label: t('admin.dashboard.stats.tournamentsCreated'),
             value: stats.tournaments.total,
             detail: t('admin.dashboard.stats.tournamentsCreatedDetail', {
-              active: stats.tournaments.active,
+              active: formatNumber(stats.tournaments.active),
             }),
           },
           {
             label: t('admin.dashboard.stats.tournamentsCompleted'),
             value: stats.tournaments.completed,
             detail: t('admin.dashboard.stats.tournamentsCompletedDetail', {
-              draft: stats.tournaments.draft,
+              draft: formatNumber(stats.tournaments.draft),
             }),
           },
           {
             label: t('admin.dashboard.stats.fighters'),
             value: stats.people.fighters,
             detail: t('admin.dashboard.stats.fightersDetail', {
-              global: stats.people.globalPersons,
+              global: formatNumber(stats.people.globalPersons),
             }),
           },
         ],
@@ -174,27 +183,27 @@ export default function SuperAdminDashboardPage() {
             label: t('admin.dashboard.stats.registrations'),
             value: stats.activity.registrations,
             detail: t('admin.dashboard.stats.registrationsDetail', {
-              persons: stats.people.eventPersons,
+              persons: formatNumber(stats.people.eventPersons),
             }),
           },
           {
             label: t('admin.dashboard.stats.completedMatches'),
             value: stats.activity.completedMatches,
             detail: t('admin.dashboard.stats.completedMatchesDetail', {
-              total: stats.activity.matches,
+              total: formatNumber(stats.activity.matches),
             }),
           },
           {
             label: t('admin.dashboard.stats.exchanges'),
             value: stats.activity.exchanges,
             detail: t('admin.dashboard.stats.exchangesDetail', {
-              claimed: stats.people.claimedProfiles,
+              claimed: formatNumber(stats.people.claimedProfiles),
             }),
           },
         ],
       },
     ];
-  }, [stats, t]);
+  }, [stats, t, formatNumber]);
 
   return (
     <main className="mx-auto max-w-[110rem] px-6 py-12 lg:px-8">
@@ -249,11 +258,11 @@ export default function SuperAdminDashboardPage() {
             <div className="mt-10 rounded-md border border-warning/30 bg-warning/10 px-4 py-3 text-sm text-warning">
               {t('admin.dashboard.statsRecent', {
                 days: stats.recent.days,
-                organizations: stats.recent.newOrganizations,
-                events: stats.recent.newEvents,
-                tournaments: stats.recent.newTournaments,
-                persons: stats.recent.newGlobalPersons,
-                matches: stats.recent.completedMatches,
+                organizations: formatNumber(stats.recent.newOrganizations),
+                events: formatNumber(stats.recent.newEvents),
+                tournaments: formatNumber(stats.recent.newTournaments),
+                persons: formatNumber(stats.recent.newGlobalPersons),
+                matches: formatNumber(stats.recent.completedMatches),
               })}
             </div>
           </>

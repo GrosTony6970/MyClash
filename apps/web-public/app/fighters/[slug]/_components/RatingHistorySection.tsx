@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { ReadFailed } from '@/components/me/ReadFailed';
 import { RatingHistoryChart } from '@myclash/ui';
 import { useI18n } from '@myclash/next-i18n/client';
 
@@ -18,28 +19,46 @@ interface Props {
 /**
  * Ranking-history chart for the public fighter profile. Fetches the per-weapon
  * rating time-series and lets the viewer switch weapons. Renders nothing until
- * there is at least one series with 2+ points (a single point can't draw a line).
+ * there is at least one series with 2+ points (a single point can't draw a line);
+ * a history that could not be read is said.
  */
 export function RatingHistorySection({ slug, apiUrl }: Props) {
   const { t } = useI18n();
   const [series, setSeries] = useState<Series[] | null>(null);
   const [selected, setSelected] = useState(0);
+  const [unread, setUnread] = useState(false);
+  const [asked, setAsked] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
     fetch(`${apiUrl}/api/v1/fighters/${slug}/rating-history`, { cache: 'no-store' })
-      .then((res) => (res.ok ? res.json() : { series: [] }))
+      .then((res) => {
+        if (!res.ok) throw new Error(String(res.status));
+        return res.json();
+      })
       .then((data: { series?: Series[] }) => {
-        if (!cancelled) setSeries(data.series ?? []);
+        if (cancelled) return;
+        setSeries(data.series ?? []);
+        setUnread(false);
       })
       .catch(() => {
-        if (!cancelled) setSeries([]);
+        if (!cancelled) setUnread(true);
       });
     return () => {
       cancelled = true;
     };
-  }, [slug, apiUrl]);
+  }, [slug, apiUrl, asked]);
 
+  if (unread) {
+    return (
+      <div className="mb-6">
+        <ReadFailed
+          title={t('publicApp.fighterProfile.ratingHistoryFailed')}
+          onRetry={() => setAsked((n) => n + 1)}
+        />
+      </div>
+    );
+  }
   if (series === null) return null;
   const withData = series.filter((s) => s.points.length >= 2);
   if (withData.length === 0) return null;

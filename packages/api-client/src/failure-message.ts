@@ -85,7 +85,10 @@ import type { ApiFailure } from './request';
  * person's delete from the Event), and the delete window words a refusal
  * through here. And the refusal of a bout on a busy piste (`piste_busy`): one check
  * (`MatchPlacementService`) answers it to every screen that places a bout, and only
- * the schedule board can name the two. These are the exception, not a pattern: each is answered by one
+ * the schedule board can name the two. And the refusal of anything placed outside the
+ * hours of its day (`outside_day_hours`, ruling 1877): one check (the API's
+ * `day-hours-guard.ts`) answers it to every screen that places a bout, a bar or a
+ * Workshop session. These are the exception, not a pattern: each is answered by one
  * check to many screens or doors. Another coded refusal belongs in its own
  * screens' mapper.
  *
@@ -251,6 +254,10 @@ function codedRefusalMessage(
   if (failure.code === 'piste_busy') {
     return t('common.apiFailure.pisteBusy');
   }
+  // Outside the hours of its day, on any screen that places something — see the header.
+  if (failure.code === 'outside_day_hours') {
+    return outsideDayHoursMessage(failure.details, t);
+  }
   // The file store refused this file, by its code — see the header.
   if (failure.code === 'storage_refused') {
     return t('common.apiFailure.storageRefused');
@@ -267,6 +274,18 @@ function codedRefusalMessage(
     return t('common.apiFailure.registrationHasBouts');
   }
   return null;
+}
+
+/** The hours of that day and the time asked for; `null` when they do not read, which keeps `detail`. */
+function outsideDayHoursMessage(
+  details: Record<string, unknown> | null,
+  t: Translate,
+): string | null {
+  const { hours, from, to } = details ?? {};
+  const { start, end } = (hours ?? {}) as { start?: unknown; end?: unknown };
+  const values = { start, end, from, to };
+  if (Object.values(values).some((value) => typeof value !== 'string')) return null;
+  return t('common.apiFailure.outsideDayHours', values as Record<string, string>);
 }
 
 /** One sentence per limit, whole literal keys (the i18n sweep reads them as text). */

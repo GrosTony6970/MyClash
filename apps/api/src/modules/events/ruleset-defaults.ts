@@ -21,7 +21,6 @@ import { DEFAULT_TARGETS, type RulesetMetadata, type RulesetRegistry } from '@my
 import { buildScoringButtons } from '@myclash/types';
 import { isCodedRuleset } from '@myclash/types/effective-rules';
 import type { SupabaseService } from '../supabase/supabase.service';
-import { reportDatabaseFault } from '../../common/database-failed';
 import { deepMergeJson } from '../../common/deep-merge';
 import {
   codedConfigFromRow,
@@ -36,6 +35,7 @@ import {
   type CustomRulesetGrammarRow,
   type ResolvedRulesetGrammar,
 } from './ruleset-row-projection';
+import { reportDatabaseFault } from '../../common/database-failed';
 
 // The pure projections live in a leaf module (see its docblock: a list read
 // needs them without a per-row query). Re-exported here so the many existing
@@ -306,11 +306,13 @@ export async function resolveRulesetLabel(
 ): Promise<string> {
   const v = normalizeRulesetVersion(version);
   if (registry.has(code, v)) return registry.get(code, v).displayName;
-  const { data } = await supabase.service
+  const { data, error } = await supabase.service
     .from('custom_rulesets')
     .select('name')
     .eq('code', code)
     .maybeSingle();
+  // A label: the code stands in for it, and a public page does not go down over a name.
+  if (error) reportDatabaseFault('the read of custom_rulesets', error, 'events/ruleset-label');
   return (data as { name: string } | null)?.name ?? code;
 }
 

@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { runContext } from './_context';
 import { COPY, LOCALE_COOKIE, collectCrashes, expectStayedOn, problemJson } from './_seam';
+import { publicBase as PUBLIC_BASE } from './_public-base';
 
 /**
  * The `apiRequest` seam in a browser, on every screen that does NOT need a
@@ -46,9 +47,6 @@ import { COPY, LOCALE_COOKIE, collectCrashes, expectStayedOn, problemJson } from
  */
 
 const ctx = runContext();
-
-/** The deployed web-public host. Sibling of `E2E_PUBLIC_URL` in `15` and `24`. */
-const PUBLIC_BASE = (process.env.E2E_PUBLIC_URL ?? 'https://app.myclash.fr').replace(/\/$/, '');
 
 /** The claim form's one request. */
 const MAGIC_LINK = '**/api/v1/auth/magic-link';

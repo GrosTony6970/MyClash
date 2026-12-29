@@ -1,58 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import { buildReadinessSnapshot } from './event-readiness-snapshot';
-import type { ReadinessRows, ReadinessTournamentSnapshot } from './event-readiness';
-
-/** A roster row with nothing missing, so each test varies one gap. */
-function readyPerson(
-  id: string,
-  overrides: Partial<ReadinessRows['persons'][number]> = {},
-): ReadinessRows['persons'][number] {
-  return {
-    id,
-    club_id: 'club-1',
-    hema_ratings_id: 'HR-1',
-    global_person_id: 'gp-1',
-    global_persons: { hema_ratings_id: 'HR-1' },
-    ...overrides,
-  };
-}
-
-/** One tournament, one pool phase, one pool, two matches — the smallest real event. */
-function baseRows(overrides: Partial<ReadinessRows> = {}): ReadinessRows {
-  return {
-    liceCount: 1,
-    tournaments: [
-      { id: 't1', name: 'Longsword', ruleset_code: 'TF_v1', entrant_kind: 'individual' },
-    ],
-    teams: [],
-    teamRules: new Map(),
-    registrations: [
-      { tournament_id: 't1', person_id: 'per1', status: 'confirmed' },
-      { tournament_id: 't1', person_id: 'per2', status: 'confirmed' },
-    ],
-    persons: [readyPerson('per1'), readyPerson('per2')],
-    phases: [{ id: 'ph-pool', tournament_id: 't1', type: 'pool' }],
-    pools: [{ id: 'p1', phase_id: 'ph-pool' }],
-    swissRounds: [],
-    matches: [
-      { id: 'm1', pool_id: 'p1', lice_id: 'l1', scheduled_at: '2026-08-01T09:00:00Z' },
-      { id: 'm2', pool_id: 'p1', lice_id: 'l1', scheduled_at: '2026-08-01T09:20:00Z' },
-    ],
-    refereeAssignments: [{ pool_id: 'p1', match_id: null }],
-    ...overrides,
-  };
-}
-
-function onlyTournament(rows: ReadinessRows): ReadinessTournamentSnapshot {
-  const [tournament] = buildReadinessSnapshot(rows).tournaments;
-  if (!tournament) throw new Error('expected one tournament in the snapshot');
-  return tournament;
-}
+import { baseRows, onlyTournament, readyPerson } from './event-readiness.fixtures';
 
 describe('buildReadinessSnapshot — folding rows into the snapshot', () => {
   it('carries the event lice count and tournament identity through', () => {
-    const snapshot = buildReadinessSnapshot(baseRows({ liceCount: 3 }));
+    const snapshot = buildReadinessSnapshot(baseRows({ liceIds: ['l1', 'l2', 'l3'] }));
     expect(snapshot.liceCount).toBe(3);
+    expect(snapshot.licesWithoutScorer).toBe(2);
     expect(snapshot.tournaments).toHaveLength(1);
     expect(snapshot.tournaments[0]).toMatchObject({
       id: 't1',
@@ -90,10 +44,10 @@ describe('buildReadinessSnapshot — active registrations', () => {
     const tournament = onlyTournament(
       baseRows({
         registrations: [
-          { tournament_id: 't1', person_id: 'reg1', status: 'confirmed' },
-          { tournament_id: 't1', person_id: 'reg2', status: 'waitlist' },
-          { tournament_id: 't1', person_id: 'reg3', status: 'withdrawn' },
-          { tournament_id: 't1', person_id: 'reg4', status: 'disqualified' },
+          { id: 'r-reg1', tournament_id: 't1', person_id: 'reg1', status: 'confirmed' },
+          { id: 'r-reg2', tournament_id: 't1', person_id: 'reg2', status: 'waitlist' },
+          { id: 'r-reg3', tournament_id: 't1', person_id: 'reg3', status: 'withdrawn' },
+          { id: 'r-reg4', tournament_id: 't1', person_id: 'reg4', status: 'disqualified' },
         ],
       }),
     );
@@ -102,7 +56,9 @@ describe('buildReadinessSnapshot — active registrations', () => {
 
   it('counts a null status as active rather than dropping the fighter', () => {
     const tournament = onlyTournament(
-      baseRows({ registrations: [{ tournament_id: 't1', person_id: 'reg5', status: null }] }),
+      baseRows({
+        registrations: [{ id: 'r-reg5', tournament_id: 't1', person_id: 'reg5', status: null }],
+      }),
     );
     expect(tournament.activeFighterCount).toBe(1);
   });
@@ -111,9 +67,9 @@ describe('buildReadinessSnapshot — active registrations', () => {
     const tournament = onlyTournament(
       baseRows({
         registrations: [
-          { tournament_id: 't1', person_id: 'reg6', status: 'confirmed' },
-          { tournament_id: 'other', person_id: 'reg7', status: 'confirmed' },
-          { tournament_id: 'other', person_id: 'reg8', status: 'confirmed' },
+          { id: 'r-reg6', tournament_id: 't1', person_id: 'reg6', status: 'confirmed' },
+          { id: 'r-reg7', tournament_id: 'other', person_id: 'reg7', status: 'confirmed' },
+          { id: 'r-reg8', tournament_id: 'other', person_id: 'reg8', status: 'confirmed' },
         ],
       }),
     );
@@ -136,81 +92,17 @@ describe('buildReadinessSnapshot — teams', () => {
   });
 });
 
-describe('buildReadinessSnapshot — pool referee coverage', () => {
-  it('counts a pool-scoped assignment', () => {
-    expect(onlyTournament(baseRows()).poolsWithoutReferee).toBe(0);
-  });
-
-  it('counts a MATCH-scoped assignment as covering its pool', () => {
-    const tournament = onlyTournament(
-      baseRows({ refereeAssignments: [{ pool_id: null, match_id: 'm2' }] }),
-    );
-    expect(tournament.poolsWithoutReferee).toBe(0);
-  });
-
-  it('reports an unstaffed pool', () => {
-    const tournament = onlyTournament(baseRows({ refereeAssignments: [] }));
-    expect(tournament.poolCount).toBe(1);
-    expect(tournament.poolsWithoutReferee).toBe(1);
-  });
-
-  it('counts only the pools left uncovered when several exist', () => {
-    const tournament = onlyTournament(
-      baseRows({
-        pools: [
-          { id: 'p1', phase_id: 'ph-pool' },
-          { id: 'p2', phase_id: 'ph-pool' },
-          { id: 'p3', phase_id: 'ph-pool' },
-        ],
-        refereeAssignments: [{ pool_id: 'p2', match_id: null }],
-      }),
-    );
-    expect(tournament.poolCount).toBe(3);
-    expect(tournament.poolsWithoutReferee).toBe(2);
-  });
-
-  it('ignores an assignment pointing at a match outside the event’s pools', () => {
-    const tournament = onlyTournament(
-      baseRows({ refereeAssignments: [{ pool_id: null, match_id: 'stranger' }] }),
-    );
-    expect(tournament.poolsWithoutReferee).toBe(1);
-  });
-});
-
-describe('buildReadinessSnapshot — pool match scheduling', () => {
-  it('treats a match as scheduled only with BOTH a piste and a time', () => {
-    const tournament = onlyTournament(
-      baseRows({
-        matches: [
-          { id: 'm1', pool_id: 'p1', lice_id: 'l1', scheduled_at: '2026-08-01T09:00:00Z' },
-          { id: 'm2', pool_id: 'p1', lice_id: null, scheduled_at: '2026-08-01T09:20:00Z' },
-          { id: 'm3', pool_id: 'p1', lice_id: 'l1', scheduled_at: null },
-          { id: 'm4', pool_id: 'p1', lice_id: null, scheduled_at: null },
-        ],
-      }),
-    );
-    expect(tournament.poolMatchCount).toBe(4);
-    expect(tournament.unscheduledPoolMatchCount).toBe(3);
-  });
-
-  it('ignores bracket matches, which carry no pool', () => {
-    const tournament = onlyTournament(
-      baseRows({
-        matches: [
-          { id: 'm1', pool_id: 'p1', lice_id: 'l1', scheduled_at: '2026-08-01T09:00:00Z' },
-          { id: 'b1', pool_id: null, lice_id: null, scheduled_at: null },
-        ],
-      }),
-    );
-    expect(tournament.poolMatchCount).toBe(1);
-    expect(tournament.unscheduledPoolMatchCount).toBe(0);
-  });
-});
-
 describe('buildReadinessSnapshot — several tournaments', () => {
   it('attributes pools, matches and assignments to the right tournament', () => {
     const snapshot = buildReadinessSnapshot({
-      liceCount: 2,
+      liceIds: ['l1', 'l2'],
+      scoredLiceIds: [],
+      pendingReviews: [],
+      poolPlaces: new Map([
+        ['t1', [['arbitre_declarant']]],
+        ['t2', [['arbitre_declarant']]],
+      ]),
+      pooledRegistrationIds: ['r-per1'],
       tournaments: [
         { id: 't1', name: 'Longsword', ruleset_code: 'TF_v1', entrant_kind: 'individual' },
         { id: 't2', name: 'Rapier', ruleset_code: null, entrant_kind: 'individual' },
@@ -218,9 +110,9 @@ describe('buildReadinessSnapshot — several tournaments', () => {
       teams: [],
       teamRules: new Map(),
       registrations: [
-        { tournament_id: 't1', person_id: 'per1', status: 'confirmed' },
-        { tournament_id: 't1', person_id: 'per2', status: 'confirmed' },
-        { tournament_id: 't2', person_id: 'per3', status: 'confirmed' },
+        { id: 'r-per1', tournament_id: 't1', person_id: 'per1', status: 'confirmed' },
+        { id: 'r-per2', tournament_id: 't1', person_id: 'per2', status: 'confirmed' },
+        { id: 'r-per3', tournament_id: 't2', person_id: 'per3', status: 'confirmed' },
       ],
       persons: [readyPerson('per1'), readyPerson('per2'), readyPerson('per3')],
       phases: [
@@ -234,10 +126,26 @@ describe('buildReadinessSnapshot — several tournaments', () => {
       ],
       swissRounds: [],
       matches: [
-        { id: 'm1', pool_id: 'p1', lice_id: 'l1', scheduled_at: '2026-08-01T09:00:00Z' },
-        { id: 'm2', pool_id: 'p2', lice_id: null, scheduled_at: null },
+        {
+          id: 'm1',
+          phase_id: 'ph1',
+          status: 'scheduled',
+          pool_id: 'p1',
+          lice_id: 'l1',
+          scheduled_at: '2026-08-01T09:00:00Z',
+        },
+        {
+          id: 'm2',
+          phase_id: 'ph2',
+          status: 'scheduled',
+          pool_id: 'p2',
+          lice_id: null,
+          scheduled_at: null,
+        },
       ],
-      refereeAssignments: [{ pool_id: 'p1', match_id: null }],
+      refereeAssignments: [
+        { pool_id: 'p1', match_id: null, person_id: 'ref', role: 'arbitre_declarant' },
+      ],
     });
 
     expect(snapshot.tournaments[0]).toMatchObject({
@@ -245,9 +153,9 @@ describe('buildReadinessSnapshot — several tournaments', () => {
       activeFighterCount: 2,
       hasElimPhase: false,
       poolCount: 1,
-      poolsWithoutReferee: 0,
-      poolMatchCount: 1,
-      unscheduledPoolMatchCount: 0,
+      poolsShortOfReferees: 0,
+      boutCount: 1,
+      unplacedBoutCount: 0,
     });
     expect(snapshot.tournaments[1]).toMatchObject({
       id: 't2',
@@ -256,9 +164,9 @@ describe('buildReadinessSnapshot — several tournaments', () => {
       hasPoolPhase: true,
       hasElimPhase: true,
       poolCount: 1,
-      poolsWithoutReferee: 1,
-      poolMatchCount: 1,
-      unscheduledPoolMatchCount: 1,
+      poolsShortOfReferees: 1,
+      boutCount: 1,
+      unplacedBoutCount: 1,
     });
   });
 
@@ -281,7 +189,9 @@ describe('buildReadinessSnapshot — roster quality', () => {
     // no club" is a lie if four of them are volunteers.
     const snapshot = buildReadinessSnapshot(
       baseRows({
-        registrations: [{ tournament_id: 't1', person_id: 'per1', status: 'confirmed' }],
+        registrations: [
+          { id: 'r-per1', tournament_id: 't1', person_id: 'per1', status: 'confirmed' },
+        ],
         persons: [readyPerson('per1'), readyPerson('volunteer', { club_id: null })],
       }),
     );
@@ -293,8 +203,8 @@ describe('buildReadinessSnapshot — roster quality', () => {
     const snapshot = buildReadinessSnapshot(
       baseRows({
         registrations: [
-          { tournament_id: 't1', person_id: 'per1', status: 'confirmed' },
-          { tournament_id: 't1', person_id: 'per2', status: 'waitlist' },
+          { id: 'r-per1', tournament_id: 't1', person_id: 'per1', status: 'confirmed' },
+          { id: 'r-per2', tournament_id: 't1', person_id: 'per2', status: 'waitlist' },
         ],
         persons: [readyPerson('per1'), readyPerson('per2', { club_id: null })],
       }),
@@ -309,8 +219,8 @@ describe('buildReadinessSnapshot — roster quality', () => {
     const snapshot = buildReadinessSnapshot(
       baseRows({
         registrations: [
-          { tournament_id: 't1', person_id: 'per1', status: 'confirmed' },
-          { tournament_id: 't2', person_id: 'per1', status: 'confirmed' },
+          { id: 'r-per1', tournament_id: 't1', person_id: 'per1', status: 'confirmed' },
+          { id: 'r-per1', tournament_id: 't2', person_id: 'per1', status: 'confirmed' },
         ],
         persons: [readyPerson('per1', { club_id: null })],
       }),
@@ -322,7 +232,9 @@ describe('buildReadinessSnapshot — roster quality', () => {
   it('accepts a rating held on the LOCAL row', () => {
     const snapshot = buildReadinessSnapshot(
       baseRows({
-        registrations: [{ tournament_id: 't1', person_id: 'per1', status: 'confirmed' }],
+        registrations: [
+          { id: 'r-per1', tournament_id: 't1', person_id: 'per1', status: 'confirmed' },
+        ],
         persons: [readyPerson('per1', { hema_ratings_id: 'HR-9', global_persons: null })],
       }),
     );
@@ -335,7 +247,9 @@ describe('buildReadinessSnapshot — roster quality', () => {
     // fighter as unrated.
     const snapshot = buildReadinessSnapshot(
       baseRows({
-        registrations: [{ tournament_id: 't1', person_id: 'per1', status: 'confirmed' }],
+        registrations: [
+          { id: 'r-per1', tournament_id: 't1', person_id: 'per1', status: 'confirmed' },
+        ],
         persons: [
           readyPerson('per1', {
             hema_ratings_id: null,
@@ -350,7 +264,9 @@ describe('buildReadinessSnapshot — roster quality', () => {
   it('treats a blank rating id as missing, not as present', () => {
     const snapshot = buildReadinessSnapshot(
       baseRows({
-        registrations: [{ tournament_id: 't1', person_id: 'per1', status: 'confirmed' }],
+        registrations: [
+          { id: 'r-per1', tournament_id: 't1', person_id: 'per1', status: 'confirmed' },
+        ],
         persons: [
           readyPerson('per1', { hema_ratings_id: '  ', global_persons: { hema_ratings_id: '' } }),
         ],
@@ -362,7 +278,9 @@ describe('buildReadinessSnapshot — roster quality', () => {
   it('counts a person with no global identity', () => {
     const snapshot = buildReadinessSnapshot(
       baseRows({
-        registrations: [{ tournament_id: 't1', person_id: 'per1', status: 'confirmed' }],
+        registrations: [
+          { id: 'r-per1', tournament_id: 't1', person_id: 'per1', status: 'confirmed' },
+        ],
         persons: [readyPerson('per1', { global_person_id: null, global_persons: null })],
       }),
     );

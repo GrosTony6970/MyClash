@@ -13,17 +13,18 @@ import type { RoleAssignment } from './diff-role-assignments';
 
 const apiUrl = getPublicApiUrl();
 
+/** `saved`: how many roles are on the server already, before the one that stopped. */
 export type RoleSaveOutcome =
   | { ok: true }
-  | { ok: false; role: string; refusal: RefereeRefusal }
-  | { ok: false; role: string; failure: ApiFailure };
+  | { ok: false; saved: number; role: string; refusal: RefereeRefusal }
+  | { ok: false; saved: number; role: string; failure: ApiFailure };
 
 export async function saveRoleChanges(
   matchId: string,
   changes: readonly RoleAssignment[],
   confirmed: readonly string[],
 ): Promise<RoleSaveOutcome> {
-  for (const change of changes) {
+  for (const [saved, change] of changes.entries()) {
     const r = await apiRequest(apiUrl, `/api/v1/matches/${matchId}/referee-role-assignments`, {
       method: 'PUT',
       body: {
@@ -35,8 +36,8 @@ export async function saveRoleChanges(
     if (r.ok) continue;
     const refusal = refereeRefusal(r);
     return refusal
-      ? { ok: false, role: change.role, refusal }
-      : { ok: false, role: change.role, failure: r };
+      ? { ok: false, saved, role: change.role, refusal }
+      : { ok: false, saved, role: change.role, failure: r };
   }
   return { ok: true };
 }

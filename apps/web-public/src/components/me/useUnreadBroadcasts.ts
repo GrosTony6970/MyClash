@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 
 // Broadcasts carry no server-side read-state, so "unread" is tracked client-side:
 // a single last-seen timestamp in localStorage, compared against each broadcast's
-// createdAt. Viewing the inbox stamps "now" and clears the nav badge.
+// createdAt. Viewing the inbox stamps the newest one and clears the nav badge.
 const LAST_SEEN_KEY = 'myclash:notifications:lastSeenAt';
 const SEEN_EVENT = 'myclash:notifications-seen';
 
@@ -23,12 +23,15 @@ function readLastSeen(): number {
   }
 }
 
-/** Mark every currently-delivered broadcast as read and clear the nav badge.
- *  Call this when the user opens the notifications inbox. */
-export function markBroadcastsSeen(): void {
+/**
+ * Mark the messages the inbox shows as read and clear the nav badge. The mark is the date of the newest
+ * one, the server's: with the phone's own clock, one that runs ahead hid the next messages.
+ */
+export function markBroadcastsSeen(shown: ReadonlyArray<{ createdAt: string }>): void {
   if (typeof window === 'undefined') return;
   try {
-    window.localStorage.setItem(LAST_SEEN_KEY, String(Date.now()));
+    const newest = Math.max(0, ...shown.map((b) => Date.parse(b.createdAt) || 0));
+    window.localStorage.setItem(LAST_SEEN_KEY, String(newest));
   } catch {
     // ignore — private mode / storage disabled; badge just won't persist
   }

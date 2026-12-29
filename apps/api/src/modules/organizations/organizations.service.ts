@@ -1,6 +1,5 @@
 import {
   BadRequestException,
-  ConflictException,
   ForbiddenException,
   Injectable,
   NotFoundException,
@@ -16,18 +15,9 @@ import { SupabaseService } from '../supabase/supabase.service';
 // Value import ON PURPOSE — `import type` erases DI metadata and @Optional()
 // silently injects undefined (see matches/di-wiring.regression.test.ts).
 import { UserDirectoryService } from '../user-directory/user-directory.service';
-import type {
-  AddMemberDto,
-  CreateOrganizationDto,
-  UpdateOrganizationDto,
-} from './dto/organizations.dto';
+import type { AddMemberDto, UpdateOrganizationDto } from './dto/organizations.dto';
 import { roleAtLeast, rolesAtLeast, type OrgRole } from '@myclash/types';
-import {
-  databaseFailed,
-  isPastTheEnd,
-  isUniqueViolation,
-  reportDatabaseFault,
-} from '../../common/database-failed';
+import { databaseFailed, isPastTheEnd, isUniqueViolation } from '../../common/database-failed';
 import { OwnWordsError } from '../../common/log-reason';
 
 /** Page size for the public organiser directory, and its hard cap. */
@@ -127,7 +117,7 @@ export class OrganizationsService {
    * contact_email and status, and neither belongs on an anonymous surface.
    * This projects only what the public page renders.
    *
-   * 404s unless the org is active — a pending_approval or suspended
+   * 404s unless the org is active — a suspended
    * organisation must not get an indexable public page.
    */
   async getPublicBySlug(slug: string) {
@@ -155,10 +145,12 @@ export class OrganizationsService {
     // Aggregate only. Read through the service key precisely so the count can
     // be public while the follower LIST stays owner-only under RLS — who
     // follows an organiser is nobody else's business.
-    const { count } = await this.supabase.service
+    const { count, error: organizationFollowsError } = await this.supabase.service
       .from('organization_follows')
       .select('id', { count: 'exact', head: true })
       .eq('followed_organization_id', org.id);
+    if (organizationFollowsError)
+      throw databaseFailed('the read of organization_follows', organizationFollowsError);
 
     return {
       id: org.id,
@@ -277,10 +269,6 @@ export class OrganizationsService {
     return counts;
   }
 
-  // ── Create ───────────────────────────────────────────────────────────────────
-  // Creates with status='pending_approval' per T-105 AC.
-  // (T-009b creates with status='active' for self-service signup — different path)
-
   async dashboardStats(orgId: string, userId: string) {
     await this.assertOrgRole(orgId, userId, 'scorekeeper');
 
@@ -337,52 +325,6 @@ export class OrganizationsService {
       fighterParticipations,
       refereeParticipations,
     };
-  }
-
-  async create(dto: CreateOrganizationDto, createdByUserId: string) {
-    // Check slug uniqueness
-    const { data: existing, error: slugError } = await this.supabase.service
-      .from('organizations')
-      .select('id')
-      .eq('slug', dto.slug)
-      .maybeSingle();
-
-    if (slugError) throw databaseFailed('the read of organizations', slugError);
-    if (existing) throw new ConflictException(`Slug "${dto.slug}" is already taken`);
-
-    const { data, error } = await this.supabase.service
-      .from('organizations')
-      .insert({
-        name: dto.name.trim(),
-        slug: dto.slug,
-        contact_email: dto.contactEmail ?? null,
-        status: 'pending_approval',
-        created_by_user_id: createdByUserId,
-      })
-      .select('*')
-      .single();
-
-    if (error) throw databaseFailed('the write of organizations', error);
-
-    // Auto-add creator as owner
-    const orgId = (data as { id: string }).id;
-    const { error: ownerError } = await this.supabase.service.from('organization_members').insert({
-      organization_id: orgId,
-      user_id: createdByUserId,
-      role: 'owner',
-    });
-    if (ownerError) {
-      // A club with no owner holds its slug for good and nobody can open it: remove it, so a second
-      // try finds the slug free (as `OnboardingService` does).
-      const { error: undoError } = await this.supabase.service
-        .from('organizations')
-        .delete()
-        .eq('id', orgId);
-      if (undoError) reportDatabaseFault('the write of organizations', undoError, 'organizations');
-      throw databaseFailed('the write of organization_members', ownerError);
-    }
-
-    return data;
   }
 
   // ── Update ───────────────────────────────────────────────────────────────────

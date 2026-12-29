@@ -8,7 +8,7 @@ import type {
   LiveBoardProgress,
   MatchChange,
 } from './types';
-import { apiRequest, type ApiFailure } from '@myclash/api-client';
+import { apiRequest, type ApiFailure, fetchRenewingLogin } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
 
 const API = getPublicApiUrl();
@@ -29,30 +29,37 @@ export function useLiveBoard(eventId: string, onRefused?: (refusal: ApiFailure) 
   const [accounts, setAccounts] = useState<LiveBoardAccount[]>([]);
   const [eventSlug, setEventSlug] = useState<string | null>(null);
   const [error, setError] = useState<'refresh' | 'forbidden' | null>(null);
+  /** When the rows on screen were read, and how many reads have failed since (UX U7). */
+  const [freshness, setFreshness] = useState<{ readAt: number | null; failed: number }>({
+    readAt: null,
+    failed: 0,
+  });
+  const readFailed = useCallback(() => {
+    setError('refresh'); // keep last-known rows, never blank
+    setFreshness((f) => ({ ...f, failed: f.failed + 1 }));
+  }, []);
 
   const refetch = useCallback(async () => {
     try {
-      const res = await fetch(`${API}/api/v1/events/${eventId}/live-board`, {
+      const res = await fetchRenewingLogin(API, `/api/v1/events/${eventId}/live-board`, {
         credentials: 'include',
       });
       if (res.status === 403) {
         setError('forbidden');
         return;
       }
-      if (!res.ok) {
-        setError('refresh');
-        return;
-      }
+      if (!res.ok) return readFailed();
       const data = (await res.json()) as Partial<LiveBoardPayload>;
       setRows(data.rows ?? []);
       setProgress(data.progress ?? null);
       setAccounts(data.accounts ?? []);
       setEventSlug(data.eventSlug ?? null);
       setError(null);
+      setFreshness({ readAt: Date.now(), failed: 0 });
     } catch {
-      setError('refresh'); // keep last-known rows, never blank
+      readFailed();
     }
-  }, [eventId]);
+  }, [eventId, readFailed]);
 
   // Always-on structural poll (rollover, health, attention, scores fallback).
   // The initial fetch is deferred to a 0ms timer rather than called inline so
@@ -159,6 +166,7 @@ export function useLiveBoard(eventId: string, onRefused?: (refusal: ApiFailure) 
     accounts,
     eventSlug,
     error,
+    freshness,
     refetch,
     acknowledge,
     setLiceScorer,

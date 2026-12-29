@@ -108,6 +108,8 @@ const show = (row: object = {}, summary = SUMMARY, exchanges = HITS) =>
           <MatchEventFeed
             exchanges={exchanges}
             penalties={[]}
+            unread={{ hits: false, cards: false }}
+            onRetry={() => undefined}
             protests={[]}
             match={mapMatchRow({ ...ROW, ...row })}
             summary={summary}

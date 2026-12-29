@@ -134,6 +134,11 @@ test.describe('a bout that has started keeps its place', () => {
     const api = await openRunBlocks(page, begun());
 
     await page.getByRole('button', { name: 'Unschedule Pool A', exact: true }).click();
+    // It asks first, as the Detailed view does (UX U32).
+    await page
+      .getByRole('dialog', { name: 'Clear Pool A?' })
+      .getByRole('button', { name: 'Clear', exact: true })
+      .click();
 
     await expect.poll(() => api.placementWrites().length).toBe(1);
     expect(ids(api.placementRows(0))).toEqual([...WAITING].sort());
@@ -144,7 +149,7 @@ test.describe('a bout that has started keeps its place', () => {
   }) => {
     const { api } = await openRunGrid(page, begun());
 
-    await page.getByRole('button', { name: new RegExp(`^${STRIP}`) }).click();
+    await page.getByRole('button', { name: 'Unschedule Pool A', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Clear Pool A?' });
     await expect(dialog).toContainText('unschedule 4 matches');
     await dialog.getByRole('button', { name: 'Clear', exact: true }).click();

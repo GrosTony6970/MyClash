@@ -28,11 +28,17 @@ const POOLS: ApiPoolWithMatches[] = [
   { poolId: 'p1', poolName: 'Pool 1', round: 1, matches: [bout('Ann', 'Ben')] },
   { poolId: 'p2', poolName: 'Pool 2', round: 2, matches: [bout('', '')] },
 ];
-const PACK = { detail: { name: 'Longsword' }, pools: POOLS, bracket: null } as TournamentPack;
+const PACK = {
+  detail: { name: 'Longsword' },
+  pools: POOLS,
+  bracket: null,
+  swiss: { entrants: [], rounds: [] },
+} as TournamentPack;
 
 const context = (round: number | null): PackContext => ({
   eventName: 'Winter Games',
   timeZone: 'Europe/Paris',
+  bcp47: 'en-GB',
   generatedAt: '',
   lices: new Map(),
   roundName: () => '',

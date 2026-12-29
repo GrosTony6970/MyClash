@@ -13,7 +13,6 @@ const infrastructureServiceKeys = {
   'supabase-auth': 'supabaseAuth',
   'supabase-realtime': 'supabaseRealtime',
   'supabase-storage': 'supabaseStorage',
-  kong: 'kong',
   'supabase-rest': 'postgrest',
   'supabase-meta': 'supabaseMeta',
   'supabase-studio': 'supabaseStudio',

@@ -17,6 +17,16 @@ export const FORFEIT_RULE_REASONS: readonly ForfeitRuleReason[] = [
   'conduct_violation',
 ];
 
+/**
+ * The rule a forfeit's reason is played by, or null when it has none (a black card, an override). A
+ * Fighter who did not come (`no_show`, 0364) is a voluntary withdrawal to the rules, and its own
+ * story in the records.
+ */
+export function forfeitRuleReasonOf(reason: string): ForfeitRuleReason | null {
+  if (reason === 'no_show') return 'voluntary';
+  return FORFEIT_RULE_REASONS.find((ruled) => ruled === reason) ?? null;
+}
+
 export interface ForfeitReasonRule {
   /**
    * What the bout counts as: the score it stood at, a loss of 0 to `opponentScore`, or a draw,
@@ -212,9 +222,9 @@ export function forfeitQuestion(
   asks: ForfeitAsks | null | undefined,
   phaseType: string | null | undefined,
 ): ForfeitQuestion {
-  const ruled = (FORFEIT_RULE_REASONS as readonly string[]).includes(reason);
+  const ruled = forfeitRuleReasonOf(reason);
   if (!ruled || !asksInPhase(phaseType)) return { ask: false, unconfirmed: false };
   if (asks === undefined) return { ask: true, unconfirmed: false };
   if (asks === null) return { ask: true, unconfirmed: true };
-  return { ask: asks[reason as ForfeitRuleReason], unconfirmed: false };
+  return { ask: asks[ruled], unconfirmed: false };
 }

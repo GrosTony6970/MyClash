@@ -13,8 +13,7 @@
  *     public projector always counted up, whatever the organiser configured.
  *
  * ── It used to be duplicated with the engine, and is not any more ────────────
- * `effectiveTimeLimitSeconds` mirrored `getEffectiveMatchTimeLimitSeconds` and
- * `displayClockMs` mirrored `computeMatchClockMs`, both in `@myclash/rulesets`.
+ * `effectiveTimeLimitSeconds` mirrored the engine's own and `displayClockMs` mirrored `computeMatchClockMs`, both in `@myclash/rulesets`.
  * The reason was a PACKAGE constraint: the engine sat beside zod, so
  * `@myclash/types` could not import it without dragging zod into every app's
  * Docker build via `@myclash/ui`. `apps/api/src/match-clock-parity.test.ts` was

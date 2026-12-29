@@ -12,8 +12,8 @@ peut régler chacun, et ce que MyClash refuse. Les rôles sont expliqués dans
 ## Où sont les corrections
 
 La plupart des corrections se font sur la page du combat. Pour l'ouvrir, allez dans **Poules**,
-onglet **Matchs**, et cliquez sur la loupe au bout de la ligne du combat (**Ouvrir l'historique
-d'audit**) ; un clic sur la ligne elle-même ouvre la tablette de score. Ou ouvrez **En direct**,
+onglet **Matchs**, et cliquez sur la ligne du combat (**Marquer**, sur la même ligne, ouvre la
+tablette de score). Ou ouvrez **En direct**,
 dépliez la ligne d'une lice, et cliquez sur **Détail**.
 
 ## Un score est faux après la fin du combat
@@ -46,7 +46,10 @@ Par défaut, un combat se verrouille 15 minutes après la fin de sa poule ou de 
   <p><strong>Difficile à défaire.</strong> Une fois l'événement terminé, ses résultats sont figés.
   Rouvrir, les forfaits et les corrections sont refusés. Une invalidation devient une demande
   (<strong>Demande de correction soumise pour validation.</strong>) que l'équipe MyClash valide,
-  pas votre organisation. Vérifiez les résultats avant de terminer l'événement.</p>
+  pas votre organisation. L'événement se
+  termine tout seul le surlendemain matin de son dernier jour : vérifiez les résultats avant. Pour le
+  terminer plus tôt, cliquez sur <strong>Clôturer l'événement</strong> sur sa page : elle dit d'abord
+  combien de combats n'ont pas de résultat.</p>
 </aside>
 
 ## Un combattant abandonne ou se blesse
@@ -74,19 +77,24 @@ Par défaut, un combat se verrouille 15 minutes après la fin de sa poule ou de 
 
 ## Un combattant ne se présente pas
 
-Il n'y a pas de raison « absent » : enregistrez un forfait **Volontaire**, ou retirez le
-combattant. Regardez d'abord l'accueil : son onglet **Pas arrivés** liste ceux qui n'ont pas été
-pointés. Certaines règles de forfait disqualifient aussi un combattant qui déclare forfait avant
+Dépliez la ligne de la lice dans **En direct** et cliquez sur **Combattant absent**. Dites qui, puis
+choisissez : faire ce combat plus tard (il change de place avec le suivant sur la lice), le perdre par
+forfait (raison **Absent**), ou sortir le combattant du tournoi. Regardez d'abord l'accueil : son
+onglet **Pas arrivés** liste ceux qui n'ont pas été pointés. Certaines règles de forfait disqualifient aussi un combattant qui déclare forfait avant
 son premier combat.
 
 ## Un arbitre manque
 
-- Changez l'arbitre d'une poule sur **Arbitres**, ou d'un combat dans **Poules**, onglet
+- Le plus rapide : dépliez la ligne de la lice dans **En direct** et cliquez sur **Changer un
+  arbitre**. La liste dit qui est libre. Si les arbitres sont verrouillés, votre changement passe à
+  travers le verrou, qui reste en place. MyClash prévient le nouvel arbitre. Prévenez vous-même celui
+  qui part.
+- Ou changez l'arbitre d'une poule sur **Arbitres**, ou d'un combat dans **Poules**, onglet
   **Matchs**. _Éditeur_ ou plus.
 - Les règles d'arbitrage s'appliquent toujours. MyClash refuse un arbitre qui arbitrerait son
   propre combat, qui combat ou enseigne à ce moment-là, ou qui est hors de ses disponibilités
   déclarées. Un choix déconseillé demande confirmation.
-- Si les affectations sont verrouillées (« Les affectations d’arbitres sont verrouillées.
+- Sur ces deux pages, si les affectations sont verrouillées (« Les affectations d’arbitres sont verrouillées.
   Déverrouillez-les d’abord sur la page Arbitres. »), cliquez sur **Déverrouiller les
   affectations**, faites le changement, puis **Verrouiller les affectations** : le verrouillage
   prévient les arbitres.
@@ -98,9 +106,9 @@ son premier combat.
   saisir. _Éditeur_ ou plus.
 - Pour changer de tablette, connectez la nouvelle avec le même identifiant et le même PIN. Un
   compte peut être connecté sur plusieurs tablettes.
-- _Un nouveau PIN ne déconnecte pas une tablette déjà connectée._ Pour une tablette perdue,
-  **Désactiver** le compte (il cesse de marcher tout de suite) et créez-en un nouveau. Ne le
-  réactivez pas : la tablette perdue remarcherait aussi.
+- Pour une tablette perdue, réinitialisez le PIN : toutes les tablettes du compte sont déconnectées
+  tout de suite. Le compte garde ses lices. Une tablette retrouvée garde les touches qu'elle n'avait
+  pas envoyées, et demande le nouveau PIN avant de les envoyer.
 - Dans **En direct**, **Affecter un marqueur** confie une lice à un autre marqueur. _Teneur de
   score_ ou plus.
 
@@ -116,7 +124,8 @@ par le serveur**.
 
 ## La journée prend du retard
 
-Sur **Planning** :
+Dans **En direct**, dépliez la ligne de la lice en retard et cliquez sur **Décaler la suite dans le
+planning**. Sur **Planning** :
 
 - Une lice en retard affiche **▲ 12 min de retard** au-dessus de sa colonne, avec un bouton
   **+12** qui décale les prochains combats de cette lice du retard. Les barres du programme ne
@@ -125,6 +134,8 @@ Sur **Planning** :
   toutes les barres et tous les combats pas encore commencés bougent ensemble. « Les combats déjà
   disputés, ou en cours sur une lice, ne bougent pas. » Confirmez avec **Décaler la journée**.
   C'est refusé si quelque chose passait minuit. _Éditeur_ ou plus.
+- Après l'un ou l'autre, **Prévenir les combattants et les arbitres** ouvre un message déjà rédigé.
+  Vous le lisez et vous l'envoyez.
 
 ## Les mauvais combattants, ou la mauvaise lice
 

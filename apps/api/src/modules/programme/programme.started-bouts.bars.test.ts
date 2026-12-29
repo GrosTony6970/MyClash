@@ -87,49 +87,102 @@ describe('The bars around the bouts that have started', () => {
     });
   });
 
-  it('keeps a run that is only too long in its bar, past midnight too, and says so', async () => {
+  it('gives no place to a bout that would end after the day, and says how many (1878)', async () => {
+    // The day ends at 19:00. Before, the last bouts went on past midnight.
     const { press } = world(
-      [bout('a1'), bout('a2')],
-      [bar({ start_time: '23:50', end_time: '23:59' })],
+      [bout('a1'), bout('a2', { lice_id: 'l1', scheduled_at: at('19:00') }), bout('a3')],
+      [bar({ start_time: '18:50', end_time: '19:00' })],
     );
     const { laid, barWrites, result } = await press();
-    expect(laid).toEqual({ a1: '23:50 l1', a2: `${NEXT_DAY} 00:00 l1` });
-    expect(barWrites).toMatchObject([{ id: 'bar-1', row: { end_time: '23:59' } }]);
-    // The run ends at 00:10. The bar cannot get longer: "too short" is not said beside it.
-    const past = { blockId: 'bar-1', code: 'past_midnight', overflowMinutes: 10 };
-    expect(result.warnings).toMatchObject([past]);
+    expect(laid).toEqual({ a1: '18:50 l1', a2: 'no place', a3: 'no place' });
+    expect(barWrites).toMatchObject([{ id: 'bar-1', row: { end_time: '19:00' } }]);
+    // "Too short" is not said beside it: its number would leave the two bouts out.
     expect(result.warnings).toHaveLength(1);
-    // The same on the next press.
-    expect((await press()).result.warnings).toMatchObject([past]);
+    expect(result.warnings).toMatchObject([{ blockId: 'bar-1', code: 'past_day_end', bouts: 2 }]);
+    expect(result.matchesScheduled).toBe(1);
+    expect((await press()).laid).toEqual(laid);
   });
 
-  it('says nothing of midnight when the last bout ends before it', async () => {
-    // Ten bouts from 22:00 end at 23:40. The bar is written to the half hour, 24:00, as 23:59.
+  it('starts a bar stored before the opening hour with the day', async () => {
+    const { press } = world([bout('a1')], [bar({ start_time: '07:30', end_time: '09:00' })]);
+    expect((await press()).laid).toEqual({ a1: '08:00 l1' });
+  });
+
+  it('says nothing of the end of the day when the last bout ends before it', async () => {
+    // Ten bouts from 17:10 end at 18:50. The bar is written to the half hour, 19:10, as 19:00.
     const ten = Array.from({ length: 10 }, (_, i) => bout(`a${i}`));
-    const late = bar({ start_time: '22:00', end_time: '23:40', lice_count: 1 });
-    const { press } = world(ten, [late]);
-    expect((await press()).result.warnings).toEqual([]);
-    expect((await press()).result.warnings).toEqual([]);
+    const { press } = world(ten, [bar({ start_time: '17:10', end_time: '18:50', lice_count: 1 })]);
+    const { barWrites, result } = await press();
+    expect(barWrites).toMatchObject([{ id: 'bar-1', row: { end_time: '19:00' } }]);
+    expect(result.warnings).toEqual([]);
   });
 
-  it('names the bracket bar that the Pools push past midnight', async () => {
+  it('gives no place to the bracket that the Pools push past the end of the day', async () => {
     const pools = Array.from({ length: 15 }, (_, i) => bout(`a${i}`));
     const { press } = world(
       [...pools, bout('sf', { phase_id: 'phase-br', pool_id: null, bracket_slot_id: 's1' })],
       [
-        bar({ start_time: '22:00', end_time: '23:00', lice_count: 1 }),
+        bar({ start_time: '17:00', end_time: '18:00', lice_count: 1 }),
         bar({
           id: 'bar-2',
           sort_order: 1,
           competition_phase: 'bracket',
-          start_time: '23:00',
-          end_time: '23:30',
+          start_time: '18:00',
+          end_time: '18:30',
         }),
       ],
     );
     expect((await press()).result.warnings).toMatchObject([
-      { blockId: 'bar-1', code: 'past_midnight', overflowMinutes: 30 },
-      { blockId: 'bar-2', code: 'pushed_past_midnight' },
+      { blockId: 'bar-1', code: 'past_day_end', bouts: 3 },
+      { blockId: 'bar-2', code: 'past_day_end', bouts: 1 },
+    ]);
+  });
+
+  it('lays no bracket before the bouts of its Pools that have no place', async () => {
+    // Four bouts to 17:40, then the rest: the others have no place, and the bar ends at 18:00.
+    const pools = [...Array(9)].map((_, i) => bout(`a${i}`));
+    const { press } = world(
+      [...pools, bout('sf', { phase_id: 'phase-br', pool_id: null, bracket_slot_id: 's1' })],
+      [
+        bar({ start_time: '17:00', end_time: '18:00', lice_count: 1 }),
+        bar({ id: 'bar-2', sort_order: 1, competition_phase: 'bracket', start_time: '18:00' }),
+      ],
+      // A long rest in the middle of the Pool pushes its second half out.
+      100,
+    );
+    const { laid } = await press();
+    expect(laid['a8']).toBe('no place');
+    expect(laid['sf']).toBe('no place');
+  });
+
+  it('does not call a bar that ends at midnight too short by a minute', async () => {
+    const { press } = world([bout('a1')], [bar({ start_time: '23:50', end_time: '23:59' })], 0, {
+      dayEndTime: '23:59',
+    });
+    expect((await press()).result.warnings).toEqual([]);
+  });
+
+  it('leaves a break where it is when the bars above would push it past the end of the day', async () => {
+    const twelve = Array.from({ length: 12 }, (_, i) => bout(`a${i}`));
+    const { press } = world(twelve, [
+      bar({ start_time: '16:45', end_time: '17:00', lice_count: 1 }),
+      { ...lunch, start_time: '17:30', end_time: '18:30' },
+      bar({
+        id: 'talk',
+        sort_order: 2,
+        block_type: 'admin',
+        competition_id: null,
+        start_time: '18:30',
+        end_time: '18:45',
+      }),
+    ]);
+    // The Pools end at 18:45: an hour's break ends at 19:45, a quarter of an hour's talk at 19:00.
+    const { barWrites, result } = await press();
+    expect(barWrites.map(({ id }) => id)).toEqual(['bar-1', 'talk']);
+    expect(barWrites[1]).toMatchObject({ row: { start_time: '18:45', end_time: '19:00' } });
+    expect(result.warnings).toMatchObject([
+      { blockId: 'bar-1', code: 'too_short' },
+      { blockId: 'lunch', code: 'pushed_past_day_end', overflowMinutes: 45 },
     ]);
   });
 

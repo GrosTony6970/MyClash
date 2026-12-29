@@ -60,7 +60,7 @@ test.describe('the schedule board of an archived Event', () => {
     await page.getByRole('button', { name: 'Detailed grid' }).click();
     await expect(page.locator('[data-lice-id][data-slot]').first()).toBeAttached();
     await expect(page.getByRole('button', { name: 'Clear day (2)', exact: true })).toBeDisabled();
-    await expect(page.getByRole('button', { name: '+ Add lice', exact: true })).toBeDisabled();
+    await expect(page.getByRole('button', { name: '+ Add piste', exact: true })).toBeDisabled();
     await expect(page.getByLabel('Pool Match duration (min)', { exact: true })).toBeDisabled();
     await expect(page.getByRole('button', { name: 'Save programme' })).toBeDisabled();
     await expect(page.getByRole('button', { name: 'Delete Lunch' }).first()).toBeDisabled();
@@ -80,6 +80,10 @@ test.describe('the schedule board of an archived Event', () => {
     await expect(
       page.getByRole('button', { name: 'Unschedule Pool A', exact: true }),
     ).toBeDisabled();
+    // The name does what the pencil does, so it is plain text here (ruling 1879).
+    await expect(page.getByRole('button', { name: 'Pool A', exact: true })).toHaveCount(0);
+    await page.getByText('Pool A', { exact: true }).first().click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
 
     // A double click on an empty cell of the block view opens the "add a break" box. The
     // view's piste columns carry no name of their own: each one spans the grid from row 3.
@@ -115,16 +119,17 @@ test.describe('the schedule board of an archived Event', () => {
     expect(api.writes.map((r) => `${r.method()} ${new URL(r.url()).pathname}`)).toEqual([]);
   });
 
-  // The strip is a `div` with the role of a button: a click or Enter on it asks to clear the run.
-  test('the header strip of a run in the Detailed grid clears nothing', async ({ page }) => {
+  test('the header strip of a run in the Detailed grid opens and clears nothing', async ({
+    page,
+  }) => {
     const api = await openArchivedBoard(page, { schedule: runScheduleFixture() });
     await page.getByRole('button', { name: 'Detailed grid' }).click();
-    const strip = page.locator('div[role="button"][draggable="true"]').first();
+    const strip = page.getByText(/^Pool A - Longsword Open/).first();
     await expect(strip).toBeVisible();
+    await expect(page.getByRole('button', { name: /Pool A - Longsword Open/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Unschedule Pool A' })).toHaveCount(0);
 
     await strip.click();
-    await expect(page.getByRole('dialog')).toHaveCount(0);
-    await strip.press('Enter');
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await settledReadCount(api, SCHEDULE_PATH);
 

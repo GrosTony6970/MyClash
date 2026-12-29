@@ -1,7 +1,6 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { useToast } from '@myclash/ui';
 import { localeToBcp47, type AppLocale } from '@myclash/time';
 import { useI18n } from '@myclash/next-i18n/client';
 import { apiRequest, failureMessage } from '@myclash/api-client';
@@ -19,6 +18,7 @@ import {
 import { containerRows, type ContainersTile } from './container-rows';
 import { photoStorageRows, type PhotoStorageTile } from './photo-storage-rows';
 import { metricErrorText, queueTileRows, type TileRow } from './queue-rows';
+import { useAlertSettings, type AlertSettings } from './use-alert-settings';
 
 type MetricStatus = 'healthy' | 'warning' | 'critical' | 'unavailable';
 /** A tile's pill. `not_configured` (photo bucket, containers) never reaches `overall`. */
@@ -63,23 +63,6 @@ interface RuntimeHealth {
   containers: ContainersTile;
   agentWake: AgentWakeReading;
   agentWatcher: AgentWatcherReading;
-}
-
-interface AlertSettings {
-  enabled: boolean;
-  recipientEmails: string[];
-  emailLevel: 'warning' | 'critical';
-  checkIntervalMinutes: number;
-  cooldownMinutes: number;
-  connWarnPct: number;
-  connCritPct: number;
-  redisWarnPct: number;
-  redisCritPct: number;
-  diskWarnPct: number;
-  diskCritPct: number;
-  queueBacklogWarn: number;
-  queueBacklogCrit: number;
-  updatedAt: string | null;
 }
 
 // Both switches are exhaustive with no `default:`, so a new status fails the typecheck here
@@ -154,13 +137,11 @@ const API = getPublicApiUrl();
 
 export function RuntimeHealthCard() {
   const { t, locale } = useI18n();
-  const toast = useToast();
   const [health, setHealth] = useState<RuntimeHealth | null>(null);
-  const [settings, setSettings] = useState<AlertSettings | null>(null);
+  const alerts = useAlertSettings();
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
 
   const load = useCallback(
@@ -188,43 +169,8 @@ export function RuntimeHealthCard() {
   useEffect(() => {
     const controller = new AbortController();
     void Promise.resolve().then(() => load({ signal: controller.signal }));
-    // Silent by design: the card renders without alert settings, so a refusal
-    // here is not worth a banner over the health it did load.
-    void apiRequest<AlertSettings>(API, '/api/v1/admin/system/runtime-health/alert-settings', {
-      signal: controller.signal,
-    }).then((r) => {
-      if (r.ok) setSettings(r.data);
-    });
     return () => controller.abort();
   }, [load]);
-
-  async function saveSettings() {
-    if (!settings) return;
-    setSaving(true);
-    try {
-      // UpdateAlertSettingsDto is a .strict() Zod schema — the ZodValidationPipe
-      // rejects unknown keys, so the read-only `updatedAt` must never be sent.
-      const { updatedAt: _omit, ...body } = settings;
-      const r = await apiRequest<AlertSettings>(
-        API,
-        '/api/v1/admin/system/runtime-health/alert-settings',
-        { method: 'PUT', body },
-      );
-      if (!r.ok) {
-        const reason = failureMessage(
-          r,
-          t,
-          t('admin.systemVersions.runtimeHealth.settings.saveError'),
-        );
-        if (reason) toast.error(reason);
-        return;
-      }
-      setSettings(r.data);
-      toast.success(t('admin.systemVersions.runtimeHealth.settings.saved'));
-    } finally {
-      setSaving(false);
-    }
-  }
 
   return (
     <section className="border border-border rounded-lg overflow-hidden">
@@ -413,14 +359,25 @@ export function RuntimeHealthCard() {
         </>
       ) : null}
 
-      {showSettings && settings && (
+      {showSettings && alerts.settings && (
         <SettingsForm
           t={t}
-          settings={settings}
-          setSettings={setSettings}
-          saving={saving}
-          onSave={() => void saveSettings()}
+          settings={alerts.settings}
+          setSettings={alerts.setSettings}
+          saving={alerts.saving}
+          onSave={() => void alerts.save()}
         />
+      )}
+      {showSettings && !alerts.settings && alerts.loadError && (
+        <div
+          role="alert"
+          className="border-t border-border bg-background p-4 text-sm text-danger flex flex-wrap items-center gap-3"
+        >
+          {alerts.loadError}
+          <button type="button" onClick={alerts.reload} className="font-semibold underline">
+            {t('actions.retry')}
+          </button>
+        </div>
       )}
     </section>
   );

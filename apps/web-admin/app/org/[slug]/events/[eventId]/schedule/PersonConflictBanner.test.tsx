@@ -136,6 +136,26 @@ describe('PersonConflictBanner over useBoardConflicts', () => {
     expect(container.textContent).toBe(SENTENCE);
   });
 
+  it('says the day of a line on an Event of several days (UX U37)', () => {
+    const line = {
+      ...{ matchA: 'P1', matchB: 'P2', matchIds: ['b1'], personName: 'Anna', time: '10:00' },
+    };
+    act(() => {
+      root.render(
+        <I18nProvider locale="en">
+          <PersonConflictBanner
+            conflicts={[line]}
+            unavailable={false}
+            dayOf={({ matchIds }) => (matchIds[0] === 'b1' ? 'Sun 23 May' : null)}
+          />
+        </I18nProvider>,
+      );
+    });
+    expect(container.querySelector('li')!.textContent).toBe(
+      'Anna is in both P1 and P2 at 10:00 · Sun 23 May',
+    );
+  });
+
   it('shows nothing when nothing clashes and the check ran', () => {
     act(() => {
       root.render(

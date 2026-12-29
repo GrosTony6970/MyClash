@@ -10,8 +10,8 @@ import WorkshopsAdminPage from './page';
  * Deleting a Workshop's session deletes every booking of it, and nothing brings
  * them back. The page has two doors to that delete: the × of a placed card (and
  * the drag back to the drawer, which calls the same handler), and a save of the
- * Workshop's form with no day. Both ask first when somebody is booked (quick
- * win O2).
+ * Workshop's form after the ✕ of its line. Both ask first when somebody is booked
+ * (quick win O2).
  *
  * Who is booked is read from the roster at that moment. The page's own list
  * says "0 booked" for every Workshop here, as a list loaded before the first
@@ -78,7 +78,6 @@ const workshop = (id: string, title: string) => ({
   sessions: [
     {
       id: `s-${id}`,
-      // No time: the form opens with no day, so its save deletes the session.
       startsAt: null,
       endsAt: null,
       locationLabel: null,
@@ -174,6 +173,12 @@ const press = async (label: string, within: ParentNode = document.body, nth = 0)
   await page.settle();
 };
 
+/** The ✕ of the session's line, in the form. */
+const removeSession = () =>
+  act(async () =>
+    form()!.querySelector<HTMLButtonElement>('[aria-label="Remove this session"]')!.click(),
+  );
+
 describe('the × of a placed Workshop', () => {
   it('deletes the session at once while nobody is booked', async () => {
     await open();
@@ -219,10 +224,11 @@ describe('the × of a placed Workshop', () => {
   });
 });
 
-describe('a save of the form of a Workshop, with no day', () => {
+describe('a save of the form of a Workshop, its session removed', () => {
   it('asks first when somebody is booked, and saves nothing on no', async () => {
     await open();
     await press('Edit', document.body, 0);
+    await removeSession();
     await press('Save');
     expect(question()?.textContent).toContain('Remove "Saturday longsword" from the schedule?');
     expect(page.writes()).toEqual([]);
@@ -233,6 +239,7 @@ describe('a save of the form of a Workshop, with no day', () => {
   it('keeps the form open when Escape answers the question', async () => {
     await open();
     await press('Edit', document.body, 0);
+    await removeSession();
     await press('Save');
     await act(async () => {
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
@@ -246,14 +253,24 @@ describe('a save of the form of a Workshop, with no day', () => {
   it('saves and deletes the session on yes', async () => {
     await open();
     await press('Edit', document.body, 0);
+    await removeSession();
     await press('Save');
     await press('Remove and delete the bookings', question());
     expect(page.writes()).toEqual(['PATCH /api/v1/workshops/full', DELETE_FULL]);
   });
 
+  it('keeps a session nobody removed, though it has no time', async () => {
+    await open();
+    await press('Edit', document.body, 0);
+    await press('Save');
+    expect(question()).toBeUndefined();
+    expect(page.writes()).toEqual(['PATCH /api/v1/workshops/full']);
+  });
+
   it('saves at once while nobody is booked', async () => {
     await open();
     await press('Edit', document.body, 2);
+    await removeSession();
     await press('Save');
     expect(question()).toBeUndefined();
     expect(page.writes()).toEqual(['PATCH /api/v1/workshops/empty', DELETE_EMPTY]);

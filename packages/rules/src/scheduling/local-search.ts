@@ -14,7 +14,6 @@ import type { Fighter, PoolAssignment } from './snake-seeding';
 
 export interface PoolAssignmentSettings {
   enforceSchoolSeparation: boolean;
-  schoolSeparationStrictness: 'soft' | 'strict';
   enforceSkillBalance: boolean;
 }
 
@@ -34,7 +33,6 @@ export interface CostReport {
   sameClubPairsPerPool: Array<{ poolIndex: number; count: number; pairs: string[][] }>;
   skillVariance: number;
   schoolSeparationSatisfied: boolean;
-  skillBalanceSatisfied: boolean;
 }
 
 // ── Cost function ─────────────────────────────────────────────────────────────
@@ -245,6 +243,5 @@ export function buildCostReport(
     sameClubPairsPerPool,
     skillVariance,
     schoolSeparationSatisfied: totalSameClubPairs === 0,
-    skillBalanceSatisfied: skillVariance < 1.0, // threshold: variance < 1 rating point²
   };
 }

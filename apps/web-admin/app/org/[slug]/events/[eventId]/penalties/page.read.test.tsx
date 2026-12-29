@@ -56,7 +56,7 @@ let page: OpenedPage;
 afterEach(() => page.unmount());
 
 const alerts = () =>
-  [...document.body.querySelectorAll('[role="alert"]')].map((a) => a.textContent);
+  [...document.body.querySelectorAll('[role="alert"] > span')].map((a) => a.textContent);
 const pendingNames = () =>
   [...document.body.querySelectorAll('li p.font-semibold')].map((p) => p.textContent);
 

@@ -57,6 +57,8 @@ function setup(over: Setup = {}) {
         rows: [{ id: 'event-1', organization_id: 'org-1', status: over.status ?? 'running' }],
       },
       event_programme_blocks: { rows: [] },
+      // Open from 08:00 to 19:00, the sheet's own defaults.
+      event_programme_configs: { rows: [] },
       lices: { rows: [{ id: 'lice-1', event_id: 'event-1' }] },
       matches: {
         rows: bouts.map((bout) => ({ ...bout, 'phases.tournaments.event_id': 'event-1' })),
@@ -129,6 +131,27 @@ describe('Undo and Redo', () => {
     await expect(press()).rejects.toBeInstanceOf(ConflictException);
     expect(db.rpc).not.toHaveBeenCalled();
     expect(db.writes).toEqual([]);
+  });
+
+  it('put no bar back outside the hours of its day, which were cut since (ruling 1878)', async () => {
+    const at = (start_time: string, end_time: string) => ({ ...lunch, start_time, end_time });
+    const [noon, evening] = [at('12:00:00', '13:00:00'), at('19:00:00', '20:00:00')];
+    const undoOf = (from: SupabaseRow | null, to: SupabaseRow | null) =>
+      setup({ changes: [change({ kind: 'move_bar', bouts: [], bars: [{ id: 'l', from, to }] })] });
+    const response = {
+      code: 'outside_day_hours',
+      dayIndex: 1,
+      thing: { name: { nameKind: 'lunch' } },
+    };
+    for (const to of [noon, null]) {
+      const { db, press } = undoOf(evening, to);
+      await expect(press()).rejects.toMatchObject({ response });
+      expect(db.rpc).not.toHaveBeenCalled();
+    }
+    // Back inside, taken away, or given its old name where it stands: nothing new is outside.
+    for (const from of [noon, null, { ...evening, label: 'Dinner' }]) {
+      await expect(undoOf(from, evening).press()).resolves.toMatchObject({ answer: 'done' });
+    }
   });
 
   // The bout in the way never moves again, so neither can the change: it would stand before every older one.

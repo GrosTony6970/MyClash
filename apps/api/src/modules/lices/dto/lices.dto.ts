@@ -4,7 +4,7 @@ import { z } from 'zod';
 const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
 
 /** A piste's name and its colour, as every door that writes one takes them (one owner). */
-export const liceNameSchema = z.string().min(1).max(100);
+export const liceNameSchema = z.string().trim().min(1).max(100);
 export const liceColorSchema = z
   .string()
   .regex(HEX_COLOR, 'colorHex must be a valid hex color (#rrggbb)');

@@ -29,6 +29,9 @@
  *     gate counting FILES while the rule that reads them has collapsed. The
  *     total is asserted by this rule's test, so the list can only shrink where
  *     a reviewer sees it.
+ *     It does not cover a call that sends the login (`credentials: 'include'`): sixty of them answered
+ *     "sign in again" or "could not load" an hour after the sign-in, because a raw fetch does not renew
+ *     it. Those are refused in every file (`loginFetch`).
  *  2. `// raw-fetch-exempt` on the line above — for the call that genuinely is
  *     not an API read, with the reason next to it. An exempted call does not
  *     spend the file's allowance.
@@ -78,6 +81,13 @@ function hasEscapeComment(sourceCode, node) {
     );
 }
 
+/** `credentials: 'include'` written in the call. One handed over in a variable is not followed. */
+const sendsLogin = (init) =>
+  init?.type === 'ObjectExpression' &&
+  init.properties.some(
+    (p) => p.type === 'Property' && p.key.name === 'credentials' && p.value.value === 'include',
+  );
+
 export default {
   meta: {
     type: 'problem',
@@ -87,6 +97,8 @@ export default {
     messages: {
       rawFetch:
         "Don't hand-roll a fetch. Use `apiRequest` from '@myclash/api-client': it owns the session cookie, the problem+json `detail` read and the one abort classification, and it never throws, so this call site needs no catch. Map the failure with `failureMessage`, from '@myclash/api-client' as well. A deliberate non-API fetch takes a leading `// raw-fetch-exempt` comment with the reason.",
+      loginFetch:
+        "This fetch sends the login and does not renew it: an hour after the sign-in it answers 401. Use `apiRequest` from '@myclash/api-client', or `fetchRenewingLogin` from '@myclash/api-client' where the call needs the Response itself.",
       overBaseline:
         "This file is down to {{allowed}} hand-rolled fetch call(s) in eslint-rules/no-raw-api-fetch-baseline.json and this is number {{seen}}. The list only shrinks: move this call onto `apiRequest` from '@myclash/api-client' rather than raising the number.",
     },
@@ -112,6 +124,10 @@ export default {
             (callee.object.name === 'window' || callee.object.name === 'globalThis'));
         if (!isFetch) return;
         if (hasEscapeComment(sourceCode, node)) return;
+        if (sendsLogin(node.arguments[1])) {
+          context.report({ node, messageId: 'loginFetch' });
+          return;
+        }
         seen += 1;
         // Source order, so the calls a file already had stay quiet and the one
         // it just grew is the one named.

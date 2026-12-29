@@ -29,12 +29,15 @@ export const organizer = {
     sectionBracketHint: 'Tous les combats du tableau, groupés par tour.',
     print: 'Imprimer',
     nothingSelected: 'Sélectionnez au moins un type de feuille.',
-    noData: "Ce tournoi n'a ni poules ni tableau pour l'instant — il n'y a rien à imprimer.",
+    emptySheets: "Les types de feuille cochés n'ont rien à imprimer ici. Cochez un autre type.",
+    noData: "Ce tournoi n'a pas encore de combat — il n'y a rien à imprimer.",
     loadError: 'Impossible de charger les données du tournoi.',
     sheet: {
       poolSheet: 'Feuille de poule',
       scoresheet: 'Feuille de match',
       pisteSheet: 'Feuille de piste',
+      tournament: 'Tournoi',
+      noTime: 'Sans horaire',
       bracketSheet: 'Tableau',
       fighter: 'Combattant',
       club: 'Club',
@@ -78,6 +81,8 @@ export const organizer = {
     addArea: 'Ajouter',
     newAreaPlaceholder: 'Tapis 1',
     removeArea: 'Retirer',
+    renameLice: 'Nouveau nom de la piste',
+    renameArea: 'Nouveau nom de la zone',
     removeAreaPrompt: 'Retirer la zone « {name} » ?',
     areaLeavesIntro: "Ceux-ci n'auront plus de zone :",
     areaLeavesNothing: "Aucune piste ni séance d'atelier ne l'utilise.",
@@ -95,6 +100,8 @@ export const organizer = {
       "Rattachez ce lieu à un ou plusieurs événements. Un lieu ne peut pas être détaché d'un événement tant qu'il y a des matchs ou des sessions d'atelier.",
     eventsBlocked:
       'Enregistré. Impossible de détacher de ces événements (toujours utilisés) : {events}.',
+    eventsUnread:
+      "Vos événements n'ont pas pu être chargés. Si vous enregistrez maintenant, ce lieu reste dans les événements où il est.",
     noEvents: 'Aucun événement pour le moment.',
     actions: 'Actions',
     edit: 'Modifier',
@@ -156,6 +163,7 @@ export const organizer = {
       leave: 'Quitter',
       leaveConfirm: 'Retirer ce tournoi de la ligue ?',
       detachError: 'Impossible de mettre à jour le rattachement',
+      loadError: 'Impossible de charger les tournois rattachés à cette ligue.',
     },
     attach: {
       heading: 'Rattacher un tournoi',
@@ -178,6 +186,8 @@ export const organizer = {
       backToList: 'Retour aux ligues',
       loadingState: 'Chargement…',
       loadError: 'Impossible de charger cette ligue',
+      listLoadError: "Cette liste n'a pas pu être chargée.",
+      systemsLoadError: "Les systèmes de pointage n'ont pas pu être chargés.",
       notFound: 'Ligue introuvable, ou vous ne la gérez pas.',
       saveButton: 'Enregistrer',
       saveError: "Impossible d'enregistrer",
@@ -253,10 +263,10 @@ export const organizer = {
     organizationSection: 'Organisation',
     eventSection: 'Événement',
     eventGroups: {
-      people: 'Personnes',
-      competition: 'Compétition',
-      programme: 'Programme',
-      admin: 'Administration',
+      prepare: 'Préparer',
+      day: 'Jour J',
+      results: 'Résultats',
+      admin: 'Réglages et outils',
     },
     openMenu: 'Ouvrir le menu organisateur',
     closeMenu: 'Fermer le menu organisateur',
@@ -751,6 +761,7 @@ export const organizer = {
       'La personne doit déjà avoir un compte MyClash avec cet email. Le rôle owner ne peut être réattribué que par un super-admin.',
     unknownUser: 'Utilisateur inconnu',
     loadFailed: "Impossible de charger l'organisation.",
+    membersLoadFailed: 'Impossible de charger les membres.',
   },
   dashboard: {
     manageEvents: 'Gérer les événements',
@@ -850,7 +861,6 @@ export const organizer = {
     deleted: 'Événement supprimé.',
     deleteError: "Impossible de supprimer l'événement.",
     deletionPending: 'Suppression en attente · en revue',
-    editTitle: "Modifier les propriétés de l'événement",
     slugReadOnly: 'Le slug public reste /e/{slug}.',
     publicLanding: 'Contenu de la page publique',
     aiDraft: "Rédiger avec l'IA",
@@ -859,6 +869,11 @@ export const organizer = {
     venuesSection: 'Lieux',
     venuesHelp:
       'Choisissez le ou les lieux de cet événement. Les lieux de tournoi y injectent leurs pistes ; un lieu ne peut pas être retiré tant qu’il a des assauts programmés ou des sessions d’atelier.',
+    venuesUnread:
+      "Les lieux de cet événement n'ont pas pu être chargés. Si vous enregistrez maintenant, ils restent tels quels.",
+    venuesNotSaved: "L'événement est enregistré, mais ses lieux n'ont pas pu l'être.",
+    deletionsUnread:
+      "Les demandes de suppression de votre organisation n'ont pas pu être chargées. Vous pourrez supprimer un événement une fois qu'elles sont lues.",
     venuesBlocked: 'Enregistré. Ces lieux sont encore utilisés et ont été conservés : {venues}.',
     deleteTitle: 'Suppression définitive',
     deleteWarning:
@@ -885,7 +900,7 @@ export const organizer = {
     visibilityCardTitle: "Visibilité de l'événement",
     visibilityPublicHint: 'Visible sur le site public.',
     visibilityHiddenHint: 'Masqué du site public.',
-    visibilityLocked: 'Les événements {status} ne peuvent pas être basculés ici.',
+    visibilityLocked: 'Un événement « {status} » ne peut pas être montré ni caché ici.',
     uploadLogo: 'Téléverser un logo',
     logoReplace: 'Remplacer le logo',
     logoUploading: 'Envoi en cours…',
@@ -930,13 +945,14 @@ export const organizer = {
       title: 'Ce que les gens ont dit',
       empty: "Personne n'a encore répondu.",
       headline: '{average} sur 5 · réponses : {count}',
+      headlineTooFew: 'Trop peu de réponses anonymes pour afficher une note · réponses : {count}',
       anonymous: 'Anonyme',
       roles: {
         fighter: 'Combattants',
         referee: 'Arbitres',
         instructor: 'Instructeurs',
         attendee: 'Participants',
-        other: 'Trop peu pour détailler',
+        other: 'Non détaillé, pour rester anonyme',
       },
     },
     sections: {
@@ -994,12 +1010,25 @@ export const organizer = {
       run: 'Tout est prêt pour lancer',
     },
   },
+  closeEvent: {
+    button: "Clôturer l'événement",
+    title: 'Clôturer « {name} » ?',
+    openBouts: "{count} combat(s) n'ont pas encore de résultat.",
+    openReviews: '{count} disqualification(s) attendent votre décision.',
+    nothingOpen: 'Chaque combat a un résultat.',
+    uncounted: 'Impossible de compter les combats encore ouverts.',
+    body: "Les tablettes ne marquent plus, chaque tournoi encore ouvert est terminé, ses combattants sont prévenus que les résultats sont publiés, et les corrections s'arrêtent là.",
+    yes: "Clôturer l'événement",
+    failed: "Impossible de clôturer l'événement.",
+  },
   readiness: {
     title: 'État de préparation',
     loadError: 'Impossible de charger la liste de contrôle.',
     allClear: 'Rien en attente. Cet événement est prêt à tourner.',
     outstanding: '{count} point(s) demandent encore votre attention.',
     eventLevel: 'Événement',
+    next: 'À faire maintenant : {step}',
+    goThere: 'Y aller',
     fix: 'Corriger',
     view: 'Voir',
     level: {
@@ -1059,13 +1088,27 @@ export const organizer = {
       },
       poolReferees: {
         label: 'Arbitres de poule',
-        ok: 'Chaque poule a un arbitre.',
-        warn: '{missing} poule(s) sur {total} sans arbitre assigné.',
+        ok: "Chaque place d'arbitre de chaque poule est tenue.",
+        warn: "{places} place(s) d'arbitre vides, dans {missing} poule(s) sur {total}.",
+      },
+      pisteScorers: {
+        label: 'Marqueurs',
+        ok: 'Chaque piste a un compte de marqueur.',
+        warn: '{missing} piste(s) sur {total} sans compte de marqueur.',
+      },
+      penaltyReviews: {
+        label: 'Disqualifications',
+        warn: "{count} disqualification(s) attendent votre décision. D'ici là, le combattant peut combattre.",
+      },
+      pooledFighters: {
+        label: 'Combattants en poule',
+        ok: 'Chaque combattant inscrit est dans une poule.',
+        warn: '{missing} combattant(s) inscrits ne sont dans aucune poule, donc sans combat.',
       },
       schedule: {
         label: 'Planning',
-        ok: 'Chaque combat de poule a une piste et un horaire.',
-        warn: '{unscheduled} combat(s) de poule sur {total} sans piste ou sans horaire.',
+        ok: 'Chaque combat a une piste et un horaire.',
+        warn: '{unscheduled} combat(s) sur {total} sans piste ou sans horaire.',
       },
       swissRounds: {
         label: 'Rondes suisses',
@@ -1108,6 +1151,8 @@ export const organizer = {
     deleteError: 'Impossible de supprimer le tournoi.',
     deleteTitle: 'Supprimer le tournoi',
     deleteWarning: 'Cette action supprime définitivement "{name}". Elle est irréversible.',
+    archiveInstead: "L'archiver plutôt",
+    archiveHint: "Un tournoi archivé quitte les pages publiques, et rien n'en est perdu.",
     confirmHardDelete: 'Supprimer définitivement',
     statusConfirm: {
       completedTitle: 'Marquer « {name} » comme terminé ?',
@@ -1124,6 +1169,18 @@ export const organizer = {
       'Un tournoi est une compétition au sein de cet événement - épée longue, messer, sabre, etc. Ajoutez-en un pour commencer à gérer les poules, le tableau et les inscriptions.',
     loadError: 'Échec du chargement des tournois.',
     loading: 'Chargement des tournois...',
+    startFrom: {
+      label: 'Partir de',
+      nothing: 'Rien',
+      help: 'Choisissez un tournoi de votre club pour remplir les trois étapes avec ses réglages.',
+      copied:
+        "Le format, les règles des combats, les limites et les places d'arbitre viennent de {name}.",
+      cardsToo: 'Ses règles de cartons aussi.',
+      cardsHere: 'Les règles de cartons sont celles de cet événement.',
+      notCopied: 'Ses lieux, ses combattants, ses poules et ses combats, non.',
+      unread: 'Impossible de charger les tournois de votre club.',
+      pickUnread: 'Impossible de lire ce tournoi.',
+    },
     kind: {
       legend: 'Participants',
       individual: 'Combattants individuels',
@@ -1317,6 +1374,9 @@ export const organizer = {
       title: 'Créer un tournoi',
       displayPreviewTitle: 'Aperçu',
       penaltyRuleset: 'Règlement de pénalités',
+      penaltyRulesetInUse: "Celui en place (son nom n'a pas pu être chargé)",
+      rulesetsUnread:
+        'Impossible de charger tous les règlements. Il en manque peut-être un dans les listes ci-dessous.',
       penaltyRulesetHelp:
         "Fixe les cartons et les forfaits. Aucun : le règlement de pénalités de l'événement s'applique, ou celui intégré si l'événement n'en a pas.",
       publishOnFinish: 'Publier à la fin',
@@ -1392,6 +1452,7 @@ export const organizer = {
         "La fin de l'adresse publique du tournoi, tirée de son nom. Elle ne change plus une fois le tournoi créé.",
       weapon: 'Arme',
       weaponHelp: "Les notes sont lues pour cette arme. Sans arme, aucune note n'est lue.",
+      weaponsUnread: 'Impossible de charger la liste des armes.',
       ruleset: 'Règlement',
       rulesetHelp:
         "Comment les touches comptent, comment un match se termine et comment le classement est établi. Un choix s'applique quand vous appuyez sur « Changer le règlement ».",
@@ -1537,6 +1598,7 @@ export const organizer = {
       quickPenaltiesHelp:
         'Les pénalités épinglées apparaissent en accès rapide sur le tableau de score.',
       quickPenaltiesEmpty: 'Aucune entrée de barème de pénalités pour ce tournoi.',
+      quickPenaltiesUnread: 'Impossible de charger les pénalités de ce tournoi.',
       protestLimit: 'Limite de réclamations',
       protestLimitHelp: 'Par combattant ou équipe, par match. Vide : pas de limite.',
       protestOfferPenalty: 'Pénalité proposée au-delà de la limite',
@@ -1733,6 +1795,8 @@ export const organizer = {
     next: 'Suivant',
     create: "Créer l'événement",
     creating: 'Création...',
+    chooseDay: 'Choisir un jour',
+    notATime: '« {typed} » n’est pas une heure. Écrivez 09:30.',
     previousMonth: 'Mois précédent',
     nextMonth: 'Mois suivant',
     weekdays: 'Lun|Mar|Mer|Jeu|Ven|Sam|Dim',
@@ -1765,16 +1829,20 @@ export const organizer = {
   },
   eventHub: {
     backToOrg: 'Organisation',
+    hall: {
+      title: 'La salle maintenant',
+      open: 'Ouvrir En direct',
+      reviews: 'Disqualifications à décider : {count}',
+    },
     loadingEvent: "Chargement de l'événement...",
     untitledEvent: 'Événement sans nom',
-    aiBudget: 'Budget IA',
+    settings: {
+      title: "Réglages de l'événement",
+      unread: "Impossible de charger les réglages de l'événement.",
+    },
     timezone: "Fuseau horaire de l'événement",
     spendCap: 'Plafond de dépense (EUR)',
     noCap: 'Aucun plafond',
-    save: 'Enregistrer',
-    saving: 'Enregistrement...',
-    timezoneSaveError: "Impossible de changer le fuseau horaire de l'événement.",
-    spendCapSaveError: 'Impossible de changer le plafond de dépense IA.',
     budgetUsed: '{spent} EUR utilisés sur {cap} EUR',
     budgetNoCap: 'Aucun plafond - {spent} EUR dépensés ({calls} appels)',
     archiveTitle: 'Archive',
@@ -1891,11 +1959,24 @@ export const organizer = {
   },
   live: {
     forbidden: "Vous n'avez pas accès à cet événement.",
+    unread: 'Impossible de charger le tableau. Nouvel essai automatique dans quelques secondes.',
     summary: '{pistes} pistes · {attention} à surveiller',
     sortPiste: 'Par piste',
     sortWorst: 'Problèmes en premier',
     healthyFold: '{count} pistes synchronisées',
-    staleRefresh: 'Actualisation impossible — nouvelle tentative',
+    staleRefresh:
+      'Ce tableau date de {time} : le serveur ne répond pas. Un nouvel essai est en cours.',
+    updatedAt: 'Mis à jour à {time}',
+    noBout: 'Aucun assaut sur cette lice',
+    columns: {
+      state: 'État',
+      piste: 'Lice',
+      bout: 'Assaut',
+      status: 'Statut',
+      time: 'Temps',
+      scorer: 'Marqueur',
+      tablet: 'Tablette',
+    },
     unknown: 'Inconnu',
     nextLabel: 'Suivant',
     ack: 'OK',
@@ -1938,6 +2019,7 @@ export const organizer = {
       timeline: 'Échanges',
       timelineEmpty: 'Aucun échange marqué pour l’instant',
       timelineError: 'Impossible de charger les échanges',
+      moveTheRest: 'Décaler la suite dans le planning',
       reconnecting: 'Reconnexion — ce flux peut être en retard',
     },
     reassign: {
@@ -2044,6 +2126,7 @@ export const organizer = {
   },
   recap: {
     title: 'Récap IA',
+    loadFailed: "Impossible de lire s'il existe déjà un récap.",
     subtitle:
       'Générez un court récap de ce tournoi à partir des résultats, puis publiez-le sur la page publique.',
     language: 'Langue',
@@ -2060,6 +2143,7 @@ export const organizer = {
     error: 'Impossible de traiter la demande.',
   },
   chat: {
+    loadError: 'Impossible de charger le chat.',
     title: 'Chatbot organisateur',
     description:
       "Posez des questions sur votre événement et proposez des actions de configuration. Les actions ne sont appliquées qu'après votre confirmation.",
@@ -2093,6 +2177,7 @@ export const organizer = {
     },
   },
   aiAssistant: {
+    loadError: "Impossible de charger l'assistant.",
     backToEvent: "Retour à l'événement",
     title: 'Assistant IA de préparation tournoi',
     description:
@@ -2681,6 +2766,8 @@ export const organizer = {
     metric: 'Mesure',
     history: 'Questions récentes',
     emptyHistory: 'Aucune question pour le moment.',
+    historyLoadError: 'Impossible de charger les dernières questions.',
+    settingsLoadError: 'Impossible de charger les réglages.',
     settings: 'Paramètres des questions',
     accessPolicy: 'Qui peut utiliser les questions ?',
     rateLimit: 'Limite horaire par utilisateur',
@@ -2705,8 +2792,10 @@ export const organizer = {
   compensation: {
     tabPlan: 'Plan de compensation',
     tabReferees: 'Compensation des arbitres',
+    navLabel: 'Pages de la compensation',
   },
   compensationSettings: {
+    loadSkillsError: "Impossible de charger les rôles d'arbitrage de cet événement.",
     title: 'Plans de compensation',
     deleteError: 'Impossible de supprimer le plan de compensation.',
     description: 'Gérer les taux de jetons et les paliers de conversion pour les arbitres.',
@@ -2716,6 +2805,8 @@ export const organizer = {
     deleteConfirm: 'Supprimer ce plan ?',
     saveRatesError: 'Impossible de sauvegarder les taux.',
     saveTiersError: 'Impossible de sauvegarder les paliers.',
+    tierMinimumTwice:
+      'Deux paliers commencent au même nombre de points. Donnez à chacun son minimum ; rien n’a été enregistré.',
     ratesSaved:
       'Taux enregistrés. Ce barème est celui de votre club : chaque événement qui l’utilise paie ces taux.',
     tiersSaved:
@@ -2749,6 +2840,10 @@ export const organizer = {
     noMaximum: 'infini',
     addRow: '+ Ajouter une ligne',
     saveRates: 'Sauvegarder les taux',
+    savePlan: 'Enregistrer le barème',
+    planSaved:
+      'Barème enregistré. C’est celui de votre club : chaque événement qui l’utilise affiche ceci.',
+    savePlanError: "Impossible d'enregistrer le barème.",
     saveTiers: 'Sauvegarder les paliers',
     saving: 'Sauvegarde...',
     rateInputLabel: '{role} {phase} jetons par match',
@@ -2865,7 +2960,8 @@ export const organizer = {
   },
   bracket: {
     overrideModal: {
-      title: 'Modifier le slot',
+      title: 'Modifier cette place',
+      boutPage: 'Ouvrir la page du combat',
       filterPlaceholder: 'Filtrer les combattants par nom…',
       filterPlaceholderTeam: 'Filtrer les équipes par nom…',
       sideA: 'Côté A (combattant 1)',
@@ -2878,11 +2974,17 @@ export const organizer = {
       liceLabel: 'Lice',
       liceNone: 'Non assignée',
       refereeNone: 'Non assigné',
+      alreadySaved: 'Déjà enregistré : {parts}.',
+      savedSides: 'les deux côtés',
+      savedPiste: 'la lice',
+      savedReferees: 'une partie des arbitres',
     },
     autoPopulateButton: 'Remplir le tableau',
     autoPopulateModeOverall: 'Rang général',
     autoPopulateModeByPoolPlace: 'Par place en poule',
     autoPopulatePoolsNotFinished: 'Les poules ne sont pas encore terminées',
+    poolBoutsLeft: 'Combats restants : {count}.',
+    poolBoutsMore: '+{count} autres dans Poules',
     autoPopulatePoolsUnknown:
       "Nous n'avons pas pu vérifier si les poules sont terminées. Rechargez la page avant de remplir le tableau.",
     autoPopulateNoPoolData:
@@ -2905,8 +3007,15 @@ export const organizer = {
     autoPopulateSuccessFromRating: 'Tableau rempli à partir du classement HEMA',
     autoPopulateSuccessFromRandom: 'Tableau rempli par tirage aléatoire',
     autoPopulateSuccessFromSwiss: 'Tableau rempli depuis le classement suisse',
-    seedingTiedAtCut:
-      'À égalité sur tous les départages configurés : {fighters}. Le choix entre eux était arbitraire — allongez la chaîne de départages ou organisez un barrage si cela compte.',
+    levelSeats: {
+      title: 'Qui prend les dernières places ?',
+      description:
+        'Ils sont exactement à égalité, sur tous les départages. Choisissez qui entre dans le tableau ; vous pouvez d’abord les faire combattre pour la place. MyClash remplit ensuite le tableau.',
+      save: 'Enregistrer et remplir le tableau',
+      changed:
+        'Un résultat a changé entre-temps : ils ne sont plus à égalité. Fermez, puis remplissez à nouveau le tableau.',
+      failed: 'La réponse n’a pas été enregistrée.',
+    },
     placesEmpty:
       "Places du 1er tour sans personne : {count}. Leurs matchs attendent que quelqu'un y soit placé à la main.",
     autoPopulateNoPoolsTitle: 'Remplir le tableau sans données de poule ?',
@@ -2917,6 +3026,13 @@ export const organizer = {
     autoPopulateNoPoolsConfirm: 'Classer par têtes de série',
     autoPopulateNoPoolsConfirmTeam: 'Classer par têtes de série des équipes',
     autoPopulateNoPoolsCancel: 'Annuler',
+  },
+  whatGoes: {
+    entries: 'Inscriptions : {count}',
+    pools: 'Poules : {count}',
+    bouts: 'Combats : {count}, avec un horaire : {timed}',
+    duties: "Affectations d'arbitres : {count}",
+    unread: "Nous n'avons pas pu compter ce qui partirait avec.",
   },
   phaseVisibility: {
     breadcrumbEvent: 'Événement',
@@ -3089,6 +3205,9 @@ export const organizer = {
       withdraw: 'Forfait',
       withdrawn: 'Combattant déclaré forfait.',
       withdrawnAt: 'sorti à la ronde {round}',
+      withdrawTitle: 'Déclarer {name} forfait des rondes suisses ?',
+      withdrawBody:
+        "Il ou elle n'est plus apparié dans les rondes suivantes. Vous pourrez le remettre dans les appariements.",
       reinstate: 'Remettre dans les appariements',
       reinstated: 'Combattant remis dans les appariements.',
       fighterOut:
@@ -3140,6 +3259,7 @@ export const organizer = {
     },
     standings: {
       empty: 'Pas encore de classement.',
+      loadFailed: 'Impossible de charger le classement.',
       after: 'Après {done} rondes sur {total}',
       rankedBy: {
         swissPts: 'classé sur les points suisses',
@@ -3168,7 +3288,7 @@ export const organizer = {
       buchholz:
         'Additionne les points suisses de tous les adversaires rencontrés. Plus ils sont forts, meilleure est la place. Une ronde d’exempt n’ajoute rien.',
       buchholzCut1:
-        'La même somme que le Buchholz, sans l’adversaire qui a le moins de points. Un seul adversaire faible ne coûte alors plus rien.',
+        'La même somme que le Buchholz, sans l’adversaire qui a le moins de points. Un seul adversaire faible ne coûte alors plus rien. Une ronde d’exempt compte comme l’adversaire le plus faible.',
       sonnebornBerger:
         'Additionne les points suisses des adversaires battus, et la moitié des points de ceux avec qui il y a eu un nul. Une défaite ou une ronde d’exempt n’ajoute rien.',
       opponentWinPct:
@@ -3304,23 +3424,32 @@ export const organizer = {
       line: 'Ces combats demandent {min} minutes de plus que leur bloc du programme.',
       link: 'Ouvrir le programme',
     },
-    placement: {
-      title: 'Où se trouve {lice} ?',
-      help: "Le lieu et l'espace où se trouve la lice. Les spectateurs et les régisseurs le voient sur le choix des affichages.",
+    liceEditor: {
+      title: 'Modifier {lice}',
+      help: "Les spectateurs et l'équipe voient le nom et la couleur. Le lieu et l'espace regroupent les lices sur le choix des affichages.",
+      name: 'Nom',
+      color: 'Couleur',
       venue: 'Lieu',
       area: 'Espace',
       noVenue: 'Aucun lieu',
       noArea: 'Aucun espace',
-      editLabel: 'Définir le lieu',
+      editLabel: 'Modifier la lice',
       loadFailed: 'Impossible de charger les lieux de cet événement.',
-      saveFailed: "Impossible d'enregistrer l'emplacement.",
+      saveFailed: "Impossible d'enregistrer la lice.",
     },
     breadcrumbEvent: 'Événement',
     breadcrumbSchedule: 'Programme',
     title: 'Programme',
-    generateScheduleAction: 'Générer le programme',
-    generateGridAction: 'Générer la grille',
+    generateScheduleAction: '1. Planifier la journée',
+    generateGridAction: '2. Placer les combats',
     configureAction: 'Configurer le programme',
+    delayMessage: {
+      wholeDay: 'La suite de la journée',
+      later: '{where} : {min} min plus tard',
+      earlier: '{where} : {min} min plus tôt',
+      body: 'Les horaires ont changé. Vérifiez les vôtres dans Mon planning.',
+      write: 'Prévenir les combattants et les arbitres',
+    },
     generateToastSummary: 'Généré : {matches} matchs',
     generateToastBlockLine: '{scheduled}/{fetched} programmés sur {lices} lices',
     generateToastShowDetails: 'Voir le détail par bloc',
@@ -3345,6 +3474,8 @@ export const organizer = {
       boutLengthLabel: 'Durée de match (min)',
       boutLengthHint:
         'Minutes entières, de 1 à {max}. Laissez vide pour reprendre la durée du planificateur.',
+      movesTheRest:
+        'Un nouveau début décale aussi les barres et les combats qui suivent ce jour-là.',
       startUnreadable: "L'heure de début n'a pas pu être lue. Utilisez HH:MM, par exemple 09:30.",
       timesUnreadable: 'Utilisez HH:MM pour le début et la fin, par exemple 09:30.',
       endNotAfterStart: 'La fin doit être après le début.',
@@ -3353,6 +3484,8 @@ export const organizer = {
       save: 'Enregistrer',
     },
     blockGrid: {
+      // The window of a run: all of its bouts move with it.
+      blockAndCount: '{label} — combats : {count}',
       noLices: 'Aucune lice configurée pour cet événement.',
       noVenue: 'Sans site',
       timeAxis: 'Heure',
@@ -3384,6 +3517,14 @@ export const organizer = {
         },
         dayStart: 'Début de journée',
         dayEnd: 'Fin de journée',
+        dayHours: {
+          hint: 'Rien ne peut être placé en dehors de ces heures, et le planning ne montre qu’elles.',
+          blankMeansEvent:
+            'Un jour peut avoir ses propres heures. Laissez une case vide pour prendre celles du dessus.',
+          startAria: 'Début du {day}',
+          endAria: 'Fin du {day}',
+          reversed: 'Une journée doit finir après son début. Rien n’est enregistré avant.',
+        },
         poolMatchDuration: 'Durée de match de poule (min)',
         swissMatchDuration: 'Durée de match suisse (min)',
         eliminationMatchDuration: "Durée de match d'élimination (min)",
@@ -3411,7 +3552,16 @@ export const organizer = {
       },
       sheetLoadFailed:
         "La feuille du planificateur n'a pas pu être chargée. Rechargez la page avant de la modifier.",
+      programmeUnread:
+        "Impossible de charger le programme enregistré. Vous pourrez de nouveau l'enregistrer une fois qu'il est lu.",
       sheetSaveFailed: "La feuille du planificateur n'a pas été enregistrée.",
+      hoursNotEmpty:
+        'Ces heures ne sont pas encore enregistrées : quelque chose est prévu en dehors. {days}. Déplacez-les d’abord, puis réessayez.',
+      hoursLeftDay: 'Jour {n} : {what}',
+      hoursLeftBouts: 'matchs ({count})',
+      hoursLeftBars: 'blocs du programme ({count})',
+      hoursLeftSessions: 'sessions d’atelier ({count})',
+      hoursLeftBreaks: 'pauses des ateliers ({count})',
       generating: 'Génération…',
       resetConfirmTitle: 'Réinitialiser le programme ?',
       resetConfirmDescription:
@@ -3449,13 +3599,13 @@ export const organizer = {
       suggestConfirmDescription:
         'MyClash écrit un nouveau programme à la place de celui-ci. Blocs qui disparaissent : {count}, avec leurs noms, couleurs et horaires. Les matchs déjà placés sur la grille des lices ne bougent pas.',
       suggestConfirmLabel: 'Remplacer le programme',
-      generateConfirmTitle: 'Générer le programme ?',
+      generateConfirmTitle: 'Placer les combats ?',
       generateConfirmDescription:
         "Les matchs qui n'ont pas encore commencé recevront une heure de début et une lice d'après le programme enregistré. Leur heure et leur lice actuelles seront écrasées. Les matchs commencés, terminés ou placés à la main (📌) restent où ils sont.",
-      generateConfirmLabel: 'Générer',
+      generateConfirmLabel: 'Placer les combats',
       generatedNothing:
         "Rien n'a été placé sur la grille. Statut par bloc ci-dessous — corrigez les blocs signalés et réessayez.",
-      diagNoMatches: ' · aucun match dans cette compétition — le tirage a-t-il été effectué ?',
+      diagNoMatches: ' · aucun combat à placer : le tirage n’est pas fait, ou tous sont annulés',
       diagNoLices: ' · le bloc demande 0 lice',
       diagStarted: ' · commencés ou terminés, laissés en place : {count}',
       diagPinned: ' · placés à la main, laissés en place : {count}',
@@ -3464,9 +3614,10 @@ export const organizer = {
         barTooShort: 'Ses combats demandent {minutes} min de plus que ce bloc.',
         tooShort:
           '{bar} : ses combats demandent {minutes} min de plus que ce bloc. Le bloc est plus long maintenant, et les blocs suivants peuvent commencer plus tard.',
-        pastMidnight:
-          '{bar} : ses combats dépassent minuit, de {minutes} min. Commencez plus tôt, ou déplacez ce bloc à un autre jour.',
-        pushedPastMidnight: '{bar} : les blocs précédents le poussent après minuit.',
+        pastDayEnd:
+          '{bar} : la journée finit à {end}, donc certains de ses matchs n’ont pas de place : {count}. Ils attendent avec les matchs non planifiés. Commencez plus tôt, finissez la journée plus tard, ou déplacez ce bloc à un autre jour.',
+        pushedPastDayEnd:
+          '{bar} : les blocs précédents le pousseraient après la fin de la journée ({end}), donc il reste où il était.',
         dayNotInEvent:
           "{bar} : ce bloc est sur un jour que l'événement n'a pas, donc rien n'y a été placé.",
       },
@@ -3480,9 +3631,9 @@ export const organizer = {
       },
       dayTab: 'Jour {n}',
       noBlocksForDay:
-        'Aucun bloc pour ce jour. Utilisez « Générer le programme » ou ajoutez des blocs manuellement.',
+        'Aucun bloc pour ce jour. Utilisez « Planifier la journée » ou ajoutez des blocs à la main.',
       addBlock: '+ Ajouter un bloc',
-      generateDays: 'Jours à générer',
+      generateDays: 'Jours à placer',
       saveProgramme: 'Enregistrer le programme',
       saving: 'Enregistrement…',
       resetSchedule: 'Réinitialiser le programme',
@@ -3519,7 +3670,7 @@ export const organizer = {
       undoOf: '↶ Annuler : {what}',
       redoOf: '↷ Rétablir : {what}',
       change: {
-        generated: 'génération de la grille',
+        generated: 'placement des combats',
         reset: 'réinitialisation du planning',
         programmeSaved: 'enregistrement du programme',
         delayed: 'décalage du reste de la journée',
@@ -3569,7 +3720,7 @@ export const organizer = {
         "Cette barre a été déplacée ou supprimée au même moment. Le planning affiche maintenant le programme tel qu'il est : vérifiez-le, puis réessayez si besoin.",
       pinFree: 'Libérer {label}',
       pinTitle:
-        'Placé à la main : {count}. « Générer la grille » le laisse là. Cliquez pour le libérer.',
+        'Placé à la main : {count}. « Placer les combats » le laisse là. Cliquez pour le libérer.',
       startedStay: "Un combat commencé garde sa lice et son heure. Rien n'a été déplacé.",
       partlyPlacedStarted:
         'Combats enregistrés à leur place : {applied} sur {total}. Un combat a commencé entre-temps et reste où il est : vérifiez le planning.',
@@ -3581,6 +3732,11 @@ export const organizer = {
         '{piste} est occupée à cette heure : {bout} chevaucherait {other}. Autres chevauchements dans le même déplacement : {more}.',
       partlyPlaced:
         '{applied} combat(s) sur {total} enregistré(s) à leur place. La base de données a refusé le reste : vérifiez le planning, puis replacez-les.',
+      extendDayEnd: 'Finir {day} à {end}',
+      extendDayStart: 'Commencer {day} à {start}',
+      extendDayBoth: 'Ouvrir {day} de {start} à {end}',
+      extendThisDay: 'cette journée',
+      extendNamedDay: 'le {date}',
       pastMidnightMove:
         'Déplacer « {bar} » de {delta} min ferait passer {what} après minuit ({from} deviendrait {to}). Rien n’a été déplacé.',
       pastMidnightDelay:
@@ -3624,6 +3780,9 @@ export const organizer = {
       expandPanel: 'Déplier le panneau',
       collapsePanel: 'Replier le panneau',
       scheduleSelected: 'Programmer la sélection ({count})',
+      schedulingSelected: 'Placement en cours…',
+      exportEveryDay: "Il contient les {days} jours de l'événement.",
+      exportLeftOut: 'Combats sans horaire ou sans lice, laissés de côté : {count}.',
       allPlaced: 'Tous les matchs sont placés sur la grille.',
       groupChipTitle: 'Cochez pour sélectionner, ou glissez sur une case — {count} matchs',
       selectAria: 'Sélectionner {label}',
@@ -3638,8 +3797,10 @@ export const organizer = {
       zoomOut: 'Zoom arrière',
       zoomIn: 'Zoom avant',
       ctrlClickHint: 'Ctrl/⌘-clic pour ouvrir la saisie des scores',
-      runHeaderHintSingular: '({count} match) — glisser pour déplacer · cliquer pour vider',
-      runHeaderHintPlural: '({count} matchs) — glisser pour déplacer · cliquer pour vider',
+      runHeaderHintSingular:
+        '({count} match) — glisser pour déplacer · cliquer sur son nom pour le modifier',
+      runHeaderHintPlural:
+        '({count} matchs) — glisser pour déplacer · cliquer sur son nom pour le modifier',
       poolRest: 'Pause · {minutes} min',
       blockBarTitle:
         '{start} – {end} · {label} · glisser pour déplacer (décale les matchs suivants)',
@@ -3676,6 +3837,13 @@ export const organizer = {
     saveError: "Impossible de modifier l'inscription par soi-même.",
   },
   workshopsPage: {
+    listUnread: 'Impossible de charger les ateliers.',
+    rosterUnread: 'Impossible de charger les inscrits de cette session.',
+    instructorsUnread: 'Impossible de charger les instructeurs de cet événement.',
+    venuesUnread: 'Impossible de charger les lieux de votre organisation.',
+    breaksUnread: 'Impossible de charger les pauses du programme des ateliers.',
+    descriptionUnread:
+      "La description n'a pas pu être chargée : le champ est vide. Laissez-le vide pour garder celle qui est enregistrée ; un texte saisi ici la remplace.",
     breadcrumbEvent: 'Événement',
     breadcrumbWorkshops: 'Ateliers',
     title: 'Ateliers',
@@ -3830,6 +3998,18 @@ export const organizer = {
     addSession: 'Ajouter une séance',
     sessionEndsTooEarly:
       'Une séance commence à {start} et finit à {end} : la fin doit venir après le début.',
+    sessionChangeLost:
+      'Elle a été annulée pendant votre modification. Votre changement ne peut pas être enregistré.',
+    sessionNoLongerExists:
+      "La séance {number} n'existe plus. Retirez-la avec ✕, puis ajoutez une nouvelle séance si besoin.",
+    sessionIncomplete: {
+      day: "La séance {number} n'a pas de jour. Choisissez un jour, ou retirez la séance avec ✕.",
+      start:
+        "La séance {number} n'a pas d'heure de début. Saisissez-la, ou retirez la séance avec ✕.",
+      dayAndStart:
+        "La séance {number} n'a ni jour ni heure de début. Remplissez les deux, ou retirez la séance avec ✕.",
+      end: 'La séance {number} finirait après minuit. Saisissez son heure de fin.',
+    },
     removeSessionAria: 'Retirer cette séance',
     startTimeAria: 'Heure de début',
     endTimeAria: 'Heure de fin',
@@ -3850,6 +4030,7 @@ export const organizer = {
     prerequisitesHint:
       'Ce que les participants doivent savoir ou apporter. Laisser vide si tout le monde peut venir.',
     create: 'Créer',
+    editFromRoster: 'Modifier l’atelier',
     rosterTitle: 'Inscrits à la session',
     noEnrollments: 'Aucune inscription pour le moment.',
     unknownPerson: 'Inconnu',
@@ -3895,7 +4076,14 @@ export const organizer = {
       hint: "Image carrée, PNG/JPEG/WebP, jusqu'à 15 Mo. Affichée à côté du nom de l'atelier sur les pages publiques.",
       remove: 'Retirer',
     },
+    removeSeat: {
+      title: 'Retirer {name} ?',
+      next: "{name} est en tête de la liste d'attente, et prend la place dès qu'elle est libre.",
+    },
     board: {
+      changeStart: '{title}, {hours} : changer le début',
+      startTitle: 'Début de {title}',
+      startUnreadable: 'Utilisez HH:MM, par cinq minutes, à partir de {opening}.',
       drawerTitle: 'Ateliers',
       drawerHint: 'Glissez un atelier sur la grille pour ajouter une séance.',
       noWorkshops: "Aucun atelier pour l'instant.",
@@ -3903,7 +4091,6 @@ export const organizer = {
       unplacedSession: 'Séance à placer : {when}',
       unplacedSessionNoTime: 'Séance à placer : sans horaire',
       minutesShort: '{min} min',
-      gridWindow: 'Fenêtre de la grille',
       noVenues:
         "Aucun site compatible ateliers pour cet événement. Ajoutez-en un depuis l'onglet Sites.",
       overlapsTitle: '{title} — chevauche un autre atelier',
@@ -3927,7 +4114,56 @@ export const organizer = {
       printColSlots: 'Places',
     },
   },
+  changeReferee: {
+    button: 'Changer un arbitre',
+    title: 'Arbitres · {unit}',
+    noCrew: 'Le tableau des arbitres ne contient pas encore ce combat.',
+    locked:
+      'Les arbitres sont verrouillés. Votre changement passe à travers le verrou, qui reste en place. Le nouvel arbitre est prévenu ; prévenez vous-même celui qui quitte le poste.',
+    empty: 'Personne',
+    replace: 'Remplacer',
+    choose: 'Choisir',
+    allStarted: 'Tous les combats ont commencé : leurs arbitres restent.',
+    notTold: "{count} arbitre(s) n'ont pas pu être prévenus.",
+  },
+  notHere: {
+    button: 'Combattant absent',
+    title: 'Combattant absent · {bout}',
+    who: "Qui n'est pas là ?",
+    what: 'Que voulez-vous faire ?',
+    record: 'Enregistrer',
+    choice: {
+      later: 'Faire ce combat plus tard',
+      forfeit: 'Déclarer forfait pour ce combat',
+      out: 'Sortir ce combattant du tournoi',
+    },
+    help: {
+      later: 'Il change de place avec {bout}, le suivant sur cette lice, et se fait à {time}.',
+      forfeit:
+        'Raison : absent. Ses autres combats restent, sauf si les règles de forfait en décident autrement.',
+      out: 'Ce combat est perdu par forfait, et ses autres combats de poule aussi.',
+    },
+    done: {
+      later: 'Le combat a changé de place avec le suivant.',
+      forfeit: '{name} est forfait pour ce combat : absent.',
+      out: '{name} est sorti du tournoi.',
+    },
+    notMoved: "Le combat n'a pas pu être déplacé.",
+    stillIn:
+      'Le combat est perdu par forfait, mais ce combattant est encore dans le tournoi. Retirez-le depuis la page Participants.',
+  },
   matchDetail: {
+    forfeitWho: 'Qui ?',
+    forfeitWhy: 'Pourquoi ?',
+    forfeitQuestion: '{name} déclare forfait pour {bout} ?',
+    forfeitQuestionReason: 'Raison : {reason}.',
+    forfeitGoesOn: '{name} continue : les autres combats restent.',
+    forfeitByRules: 'Les règles de forfait de ce tournoi décident si {name} continue.',
+    forfeitLeaves: '{name} quitte le tournoi.',
+    forfeitLeavesPool:
+      '{name} quitte le tournoi : ses autres combats de poule sont aussi perdus par forfait.',
+    overrideQuestion: 'Enregistrer la victoire de {opponent} dans {bout} ?',
+    overrideQuestionBody: '{opponent} {won} – {lost} {name}. Raison : {reason}.',
     breadcrumbEvent: 'Événement',
     breadcrumbMatch: 'Match',
     crumbPools: 'Poules · {tournament}',
@@ -3943,6 +4179,8 @@ export const organizer = {
     uncompleteAcknowledge: 'Oui, supprimer ces assauts et les remettre au programme',
     uncompleteConfirm: 'Annuler le résultat',
     uncompleteBodyEmptiesNone: 'Aucun assaut suivant ne dépend de ce résultat.',
+    uncompleteBodyNotChecked:
+      "On ne sait pas encore si un assaut suivant dépend de ce résultat. S'il y en a un déjà tiré, le serveur refusera.",
     uncompleteBodyEmptiesOne: "L'assaut suivant est vidé et attend de nouveau celui-ci.",
     uncompleteBodyEmptiesMany:
       'Les {count} assauts suivants sont vidés et attendent de nouveau celui-ci.',
@@ -3965,6 +4203,7 @@ export const organizer = {
     uncompleteBodySwissRoundFought:
       'La ronde {round} a déjà été tirée à partir de ce classement et certains de ses assauts ont été combattus. Elle ne peut pas être retirée.',
     uncompleteBlockedTitle: 'Annuler ce résultat invaliderait un assaut suivant',
+    uncompleteHintTitle: "Avant d'annuler ce résultat",
     uncompleteAffectedTitle: 'Assauts concernés',
     correctionSubmitted: 'Demande de correction soumise pour validation.',
     red: 'Combattant 1',
@@ -3982,6 +4221,10 @@ export const organizer = {
     auditHeading: "Journal d'audit",
     noAudit: "Aucune entrée d'audit pour le moment.",
     auditLoadError: "Impossible de charger le journal d'audit de ce match.",
+    boutUnread: 'Impossible de charger ce match.',
+    exchangesUnread: 'Impossible de charger les échanges de ce match.',
+    exchangesTitle: 'Échanges',
+    forfeitUnread: 'Impossible de lire si ce match a un forfait.',
     byLabel: 'par',
     voidModalTitle: "Invalider l'échange n°{seq}",
     voidReasonLabel: 'Motif * (obligatoire)',
@@ -3996,10 +4239,11 @@ export const organizer = {
     exNoExchangeWithReason: "Pas d'échange ({reason})",
   },
   finalRanking: {
+    loadFailed: 'Impossible de charger le classement final.',
     breadcrumbEvent: 'Événement',
     title: 'Classement final',
     subtitle:
-      'Placement au tableau — les combattants éliminés au même tour sont départagés par le classement des poules.',
+      'Placement au tableau — les combattants éliminés au même tour sont départagés par le classement de la phase qui le précède (poules ou système suisse).',
     subtitleTeam:
       'Placement au tableau — les équipes éliminées au même tour sont départagées par le classement des poules.',
     // The places of a Tournament with no bracket (S4): where they come from.
@@ -4009,6 +4253,23 @@ export const organizer = {
     loading: 'Chargement…',
     emptyRanking:
       'Le classement final apparaît une fois le tournoi décidé : son tableau joué, ou sans tableau, son dernier tour de poules terminé.',
+    level: {
+      title: 'Exactement à égalité',
+      waits:
+        'Tout est combattu, mais ceux-ci sont à égalité sur tous les départages. Dites qui passe devant, ou qu’ils partagent la place. Tant que vous n’avez pas répondu pour tous, personne ne voit de classement final, et une ligue ne compte rien.',
+      adminOnly:
+        'Tout est combattu, mais des participants sont exactement à égalité. Un administrateur du club doit dire qui passe devant ; le classement final s’affiche ensuite.',
+      loadFailed: 'Impossible de lire qui est à égalité. Rechargez la page.',
+      fromPlace: 'À égalité pour la place {place}',
+      stateShared: 'ils partagent la place',
+      stateOrdered: 'dans l’ordre que vous avez donné',
+      moveUp: 'Monter {name}',
+      saveOrder: 'Enregistrer cet ordre',
+      share: 'Ils partagent la place {place}',
+      change: 'Changer la réponse',
+      changed: 'Un résultat a changé entre-temps : ils ne sont plus à égalité. La liste est relue.',
+      failed: 'La réponse n’a pas été enregistrée.',
+    },
     colRank: 'Rang',
     colFighter: 'Combattant',
     colTeam: 'Équipe',
@@ -4035,7 +4296,7 @@ export const organizer = {
     stepDone: 'Terminé',
     csvColumnsLabel: 'Colonnes CSV (e-mail optionnel) :',
     csvColumns:
-      'prenom, nom, courriel, date_de_naissance, club, sigle_club, ville_club, id_hema_ratings, genre, armes, remarques',
+      'prenom, nom, courriel, date_de_naissance, club, sigle_club, ville_club, id_hema_ratings, genre, armes, tournois, remarques',
     downloadTemplate: 'Télécharger le modèle',
     chooseFile: 'Choisir un fichier CSV',
     dropHint: 'ou déposez un fichier .csv sur ce cadre',
@@ -4098,7 +4359,22 @@ export const organizer = {
       profile_not_live:
         'Le profil choisi pour cette ligne n’est plus disponible. Réimportez le même fichier et choisissez à nouveau.',
       hema_ratings_id_taken: 'Ce numéro HEMA Ratings est déjà sur un autre profil : {value}',
+      tournament_unknown: 'Sur la liste, mais cet événement n’a pas de tournoi nommé « {value} ».',
+      tournament_is_team:
+        'Sur la liste, mais « {value} » est un tournoi par équipes : ajoutez cette personne à une équipe.',
+      tournament_full:
+        'Sur la liste, mais « {value} » est complet. Ajoutez cette personne à sa liste d’attente depuis Participants.',
+      entry_not_active:
+        'Déjà dans « {value} », mais retirée, disqualifiée ou en liste d’attente : changez-le depuis Participants.',
+      not_entered: 'Sur la liste, mais n’a pas pu être inscrite dans « {value} ».',
     },
+    enterLabel: 'Les inscrire tous dans',
+    enterNone: 'Aucun tournoi pour l’instant',
+    enterByColumn: 'La colonne tournois du fichier dit qui s’inscrit dans quel tournoi.',
+    enterUnknown: 'Cet événement n’a pas de tournoi individuel nommé : {names}',
+    doneEntered: '{count} inscrits dans {tournament}',
+    doneNotEnteredTitle: 'Non inscrits dans un tournoi',
+    drawPools: 'Tirer les poules',
     unmatchableTitle: '{count} importés sans moyen de les reconnaître ensuite',
     unmatchableBody:
       "Ces personnes n'ont ni club, ni identifiant HEMA Ratings, ni e-mail : chaque événement auquel elles participent crée une identité distincte et leurs résultats ne se cumulent jamais. Ajoutez-leur un club ou un e-mail sur la liste pour corriger cela.",
@@ -4168,6 +4444,11 @@ export const organizer = {
       needsTwo: 'Un tableau demande au moins 2 participants. Encore en lice : {count}.',
       belowEntrants:
         'Un tableau de {size} ne peut pas accueillir {count} participants. Choisissez un tableau plus grand, ou {size} qualifiés au plus.',
+      doubleNotFull:
+        'La double élimination n’a pas d’exempts : un tableau de {size} demande au moins {size} participants, et il y en a {count}. Choisissez un tableau plus petit.',
+      secondChanceSmall:
+        'Une seconde chance pour le bronze demande au moins {least} participants, et elle en a {field}. Ouvrez-la à plus de participants, ou faites-la mener à l’or.',
+      tooBig: 'Un tableau de {size} est trop grand : le maximum est de {largest}.',
     },
     sizeOverrideLabel: 'Taille du tableau forcée (puissance de 2, max {max})',
     autoOption: 'Auto',
@@ -4219,11 +4500,8 @@ export const organizer = {
     deleteConfirmTitle: 'Supprimer ce tableau ?',
     deleteConfirmBody: 'Cela supprimera définitivement :',
     deleteRowSlots: 'Emplacements du tableau',
-    deleteRowMatches: 'Fiches de match',
     deleteRowPlayed: 'Assauts déjà disputés',
     deleteRowResults: 'Échanges, cartons et forfaits',
-    deleteRowSchedule: 'Pistes et horaires',
-    deleteRowReferees: 'Affectations des arbitres',
     deleteRowCascaded: 'en cascade',
     deleteConfirmHint:
       'Vous pourrez recréer le tableau plus tard à partir des combattants inscrits.',
@@ -4241,6 +4519,7 @@ export const organizer = {
     forfeitRedTeam: "Forfait de l'équipe 1",
     forfeitBlueTeam: "Forfait de l'équipe 2",
     forfeitReasonVoluntary: 'Volontaire',
+    forfeitReasonNoShow: 'Absent',
     forfeitReasonInjury: 'Blessure',
     forfeitReasonBlackCard1: 'Carton noir (simple)',
     forfeitReasonBlackCard2: 'Carton noir (double)',
@@ -4280,6 +4559,8 @@ export const organizer = {
     voidRecordFailed: 'Impossible d’annuler cet enregistrement.',
     seedingDriftPending:
       'Un résultat de poule a changé. Le tableau se réamorce tout seul dès que cette poule est de nouveau terminée — rien à faire ici pour l’instant.',
+    seedingDriftLevel:
+      'Des participants sont exactement à égalité pour les dernières places du tableau. Appuyez sur « Remplir le tableau » et dites qui les prend.',
     seedingDriftStaleOne:
       'Une place du premier tour ne correspond plus au classement d’où ce tableau a été tiré.',
     seedingDriftStaleMany:
@@ -4303,6 +4584,8 @@ export const organizer = {
       'Configurez le tableau ci-dessus (taille, tirage), puis cliquez sur Générer pour figer les rencontres des combattants inscrits.',
     emptyBodyTeam:
       'Configurez le tableau ci-dessus (taille, tirage), puis cliquez sur Générer pour figer les rencontres des équipes du tournoi.',
+    loadFailed: 'Impossible de charger le tableau.',
+    entrantsLoadFailed: 'Impossible de charger les inscrits.',
     refereesLoading: 'Chargement des arbitres...',
     refereesLoadFailed: 'Impossible de charger les affectations.',
     refereesAssignFailed: "Impossible d'enregistrer l'affectation.",
@@ -4316,6 +4599,16 @@ export const organizer = {
     refereesFilterNoMatch: "Aucun combat n'a d'arbitre correspondant à « {query} ».",
   },
   pools: {
+    empty: {
+      noTournament: "Aucun tournoi de cet événement n'a encore de poules.",
+      nobody: "Personne n'est encore inscrit à ce tournoi.",
+      noTeam: "Ce tournoi n'a pas encore d'équipe.",
+      open: {
+        tournaments: 'Ouvrir Tournois',
+        persons: 'Ouvrir Participants',
+        teams: 'Ouvrir Équipes',
+      },
+    },
     rounds: {
       switchAria: 'Tours de poules',
       roundTab: 'Tour {round}',
@@ -4500,6 +4793,9 @@ export const organizer = {
       dropFightersHere: 'Déposez des combattants ici.',
       dropTeamsHere: 'Déposez des équipes ici.',
       emptyPools: 'Aucune poule générée pour le moment. Configurez puis cliquez sur Générer.',
+      moveTo: 'Déplacer {name} vers une autre poule',
+      loadFailed: 'Impossible de charger les poules.',
+      unassignedLoadFailed: "Impossible de lire qui n'est pas dans une poule.",
       configTitle: 'Configuration des poules',
       sizingLabel: 'Répartition',
       modeTargetSize: 'Auto · taille cible par poule',
@@ -4525,6 +4821,7 @@ export const organizer = {
       generateButton: 'Générer les poules',
       addEmptyPool: '+ Ajouter une poule vide',
       deleteAllButton: 'Supprimer toutes les poules',
+      schedulePools: 'Planifier ces poules',
       assignReferees: 'Affecter les arbitres',
       unassignedTitle: 'Non assignés',
       unassignedEmpty:
@@ -4561,6 +4858,8 @@ export const organizer = {
       },
     },
     matches: {
+      showReferees: 'Afficher les arbitres',
+      hideReferees: 'Masquer les arbitres',
       refereeRolesUnread:
         "Les rôles d'arbitre n'ont pas pu être lus : les colonnes d'arbitrage sont masquées. Actualisez pour réessayer.",
       round: 'Manche',
@@ -4573,6 +4872,7 @@ export const organizer = {
       summary: '{done} sur {total} combats terminés',
       empty: 'Aucun combat généré pour cette poule.',
       noPools: "Aucune poule générée. Générez les poules dans l'onglet Configurer.",
+      poolsLoadFailed: 'Impossible de charger les combats des poules.',
       applyToAll: 'Appliquer à tous :',
       mixed: '(mixte)',
       filterLabel: 'Trouver un combat',
@@ -4581,6 +4881,7 @@ export const organizer = {
       noneShown: 'Aucun combat de cette poule ne correspond au filtre.',
     },
     standings: {
+      loadFailed: 'Impossible de charger le classement.',
       overall: 'Global',
       byPool: 'Par poule',
       rank: 'Rang',
@@ -4709,6 +5010,8 @@ export const organizer = {
       'Cet identifiant appartient à un compte staff désactivé de cet événement. Réactivez-le au lieu d’en créer un second.',
     loading: 'Chargement des comptes staff...',
     loadError: 'Impossible de charger les comptes staff.',
+    licesUnread:
+      'Impossible de charger les pistes : celles de chaque compte ne sont pas affichées.',
     tabsLabel: 'Rôle du staff',
     tabHint: {
       scoring:
@@ -4810,6 +5113,7 @@ export const organizer = {
   },
   archive: {
     navLabel: 'Archive',
+    tournamentsUnread: 'Impossible de charger les tournois de cet événement.',
     open: "Ouvrir les outils d'archive",
     backToEvent: "Retour à l'événement",
     title: 'Archive et restauration',
@@ -4899,6 +5203,7 @@ export const organizer = {
       teams: 'Équipes',
       teamSlots: 'Places des équipes',
       teamMemberRatings: 'Notes des équipes à la nomination',
+      levelPicks: 'Réponses sur les égalités',
       phases: 'Phases',
       pools: 'Poules',
       poolMembers: 'Membres des poules',
@@ -4998,6 +5303,8 @@ export const organizer = {
       undo: 'Annuler le retrait',
       confirmTitle: 'Retirer {name} de {tournament} ?',
       confirmBody: 'Ses combats de poule restants seront déclarés forfaits.',
+      confirmCount: 'Combats de poule et de suisse déclarés forfaits avec ce retrait : {count}.',
+      confirmNone: 'Il ne lui reste aucun combat de poule ou de suisse à déclarer forfait.',
       confirm: 'Retirer',
       withdrawn: '{name} est retiré(e) de {tournament}.',
       undone:
@@ -5060,6 +5367,7 @@ export const organizer = {
     reasonPresetCreatedForTest: 'Créé pour un test',
   },
   staffing: {
+    loadError: "Impossible de charger la configuration de l'équipe d'arbitrage.",
     tournamentLabel: 'Tournoi',
     eventDefault: "Défaut de l'événement",
     overrideToggle: 'Surcharger pour ce tournoi',
@@ -5103,16 +5411,20 @@ export const organizer = {
       staffing: 'Effectif',
       assignments: 'Affectations',
     },
+    navLabel: 'Parties de la page des arbitres',
     tabIntros: {
       referees:
         'Les personnes inscrites pour arbitrer cet événement. Chaque ligne montre leurs qualifications, leurs disponibilités et le nombre de matchs qu’elles arbitrent dans cet événement, ceux déjà disputés compris.',
       qualifications:
         'Définissez les compétences disponibles pour cet événement et qui possède chaque compétence — Déclarant, Assesseur, Table, ou toute compétence personnalisée.',
       staffing:
-        'Affectez automatiquement les arbitres selon leurs qualifications et disponibilités, puis ajustez le résultat à la main.',
+        "Combien de places d'arbitre a un combat, et qui peut tenir chacune : en poules, en rondes suisses, au tableau et en finales.",
       assignments:
-        'Vue lecture seule de tout ce qui est planifié, avec ses Déclarant / Assesseur / Table affectés. Verrouillez quand le résultat vous convient ; déverrouillez pour le retoucher.',
+        'Qui arbitre quoi. Laissez MyClash proposer un plan, modifiez-le à la main, puis verrouillez : le verrouillage annonce à chaque arbitre son poste.',
     },
+    noTimeYet:
+      "{count} poule(s), ronde(s) ou combat(s) n'ont pas encore d'horaire : leurs conflits ne sont pas vérifiés.",
+    openSchedule: 'Ouvrir le programme',
     unassignedReasons: {
       no_qualified_users: "Personne ayant cette qualification n'est inscrit.",
       all_qualified_already_seated: 'Tous les arbitres qualifiés tiennent déjà ce rôle ici.',
@@ -5180,6 +5492,9 @@ export const organizer = {
       rosterOk: 'Toutes les compétences sont couvertes.',
       rosterShortBy: '{skill} : il manque {count} ({open} postes ouverts, {qualified} qualifiés)',
     },
+    skillsLoadFailed: "Impossible de charger les compétences d'arbitrage.",
+    refereesLoadFailed: 'Impossible de charger les arbitres.',
+    searchFailed: 'La recherche de participants a échoué. Tapez à nouveau pour réessayer.',
     catalogEmpty:
       'Aucune compétence pour le moment. Ajoutez une compétence personnalisée pour commencer.',
     catalogColColor: 'Couleur',
@@ -5187,6 +5502,7 @@ export const organizer = {
     catalogColCount: 'Arbitres qualifiés',
     catalogColActions: 'Actions',
     catalogSystemPill: 'Système',
+    catalogRateAction: 'Noter les arbitres',
     catalogEditAction: 'Modifier',
     catalogDeleteAction: 'Supprimer',
     catalogDrillEyebrow: 'Arbitres qualifiés pour',
@@ -5269,6 +5585,8 @@ export const organizer = {
     teamsSection: 'Équipes',
     uncheckedFighters:
       'MyClash ne peut pas vérifier ces combattants : une place peut être sans nom, ou une personne sans profil MyClash',
+    uncheckedInstructors:
+      "MyClash ne peut pas savoir quand ces instructeurs d'atelier sont occupés, car ils n'ont pas de profil MyClash : {names}. Vérifiez leurs horaires avant d'en désigner un comme arbitre.",
     previewAutoAssign: 'Lancer le calcul',
     previewingState: 'Calcul…',
     previewFailed: "Impossible de calculer la proposition d'affectation.",
@@ -5322,7 +5640,8 @@ export const organizer = {
   pool: {
     match: {
       openScoreboard: "Ouvrir le pad d'arbitrage",
-      openAudit: "Ouvrir l'historique d'audit",
+      score: 'Marquer',
+      openBout: 'Ouvrir le combat {bout}',
     },
   },
   csvColumns: {

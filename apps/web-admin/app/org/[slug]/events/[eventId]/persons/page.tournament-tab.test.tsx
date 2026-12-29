@@ -179,7 +179,9 @@ describe('the roster’s Tournament tab', () => {
       throw new Error(`unexpected request ${path}`);
     });
     await openRoster('tournamentId=t-2');
-    expect(pressedTab()).toBe('All Participants');
+    // No tab and no roster: the page says what it could not read.
+    expect(pressedTab()).toBe('');
+    expect(document.body.querySelector('[role="alert"]')).not.toBeNull();
     expect(NAVIGATION.replaced).toEqual([]);
   });
 

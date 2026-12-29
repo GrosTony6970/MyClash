@@ -11,10 +11,11 @@ import {
   useConfirm,
   useSortableList,
   type SortableHeaderProps,
+  NameButton,
 } from '@myclash/ui';
 import { localeToBcp47 } from '@myclash/time';
 import Link from 'next/link';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '@myclash/next-i18n/client';
 import {
   apiRequest,
@@ -29,6 +30,8 @@ import { MERGE_TARGET_GONE_CODE } from '@myclash/types/merge-target-gone';
 import type { GenderCategory } from '@myclash/types/gender';
 import { PROFILE_NOT_LIVE_CODE } from '@myclash/types/profile-not-live';
 import { getPublicApiUrl } from '@/lib/api-url';
+import { errorOutcome, PageAlert } from '@/components/PageAlert';
+import { ReadFailed } from '@/components/ReadFailed';
 import { GENDER_WORD } from '@/lib/gender-words';
 
 // ── Types ──────────────────────────────────────────────────────────────────────
@@ -207,7 +210,7 @@ export default function AdminFightersPage() {
   // ── Global persons list ──────────────────────────────────────────────────────
   const [personQuery, setPersonQuery] = useState('');
   const [persons, setPersons] = useState<FighterRow[]>([]);
-  const [personsLoading, setPersonsLoading] = useState(false);
+  const [personsLoading, setPersonsLoading] = useState(true);
   const [personsError, setPersonsError] = useState<string | null>(null);
 
   async function searchPersons(q: string, signal?: AbortSignal) {
@@ -251,6 +254,9 @@ export default function AdminFightersPage() {
   const [editingProfile, setEditingProfile] = useState<FighterRow | null>(null);
   const [clubResults, setClubResults] = useState<ClubSearchResult[]>([]);
   const [activeClubIndex, setActiveClubIndex] = useState(0);
+  const [clubSearchError, setClubSearchError] = useState<string | null>(null);
+  /** The club name last searched: the answer to an earlier one is dropped. */
+  const clubSearched = useRef('');
   const [creating, setCreating] = useState(false);
   const [creatingClub, setCreatingClub] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
@@ -261,6 +267,7 @@ export default function AdminFightersPage() {
     setEditingProfile(null);
     setClubResults([]);
     setActiveClubIndex(0);
+    setClubSearchError(null);
   }
 
   function startEditProfile(profile: FighterRow) {
@@ -283,27 +290,34 @@ export default function AdminFightersPage() {
       isInstructor: Boolean(profile.is_instructor),
     });
     setCreateError(null);
+    setClubSearchError(null);
     setCreateSuccess(null);
     setTab('create');
   }
 
   async function searchClubs(q: string) {
+    clubSearched.current = q;
     if (!q.trim()) {
       setClubResults([]);
+      setClubSearchError(null);
       return;
     }
     const r = await apiRequest<ClubSearchResult[]>(
       apiUrl,
       `/api/v1/clubs?q=${encodeURIComponent(q.trim())}&searchAbv=true`,
     );
+    if (clubSearched.current !== q) return;
     if (r.ok) {
       setClubResults(r.data);
       setActiveClubIndex(0);
       setCreateError(null);
+      setClubSearchError(null);
       return;
     }
     const message = failureMessage(r, t, t('admin.globalProfiles.clubSearchError'));
-    if (message) setCreateError(message);
+    if (!message) return;
+    setClubResults([]);
+    setClubSearchError(message);
   }
 
   async function createClubFromProfileForm() {
@@ -437,7 +451,9 @@ export default function AdminFightersPage() {
   const [target, setTarget] = useState<FighterRow | null>(null);
   const [reason, setReason] = useState('');
   const [confirmName, setConfirmName] = useState('');
-  const [audits, setAudits] = useState<MergeAuditEntry[]>([]);
+  /** Null until read. */
+  const [audits, setAudits] = useState<MergeAuditEntry[] | null>(null);
+  const [auditsError, setAuditsError] = useState<string | null>(null);
   const [mergeError, setMergeError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -457,11 +473,12 @@ export default function AdminFightersPage() {
     }).then((r) => {
       if (r.ok) {
         setAudits(r.data);
+        setAuditsError(null);
         return;
       }
       // No message is the unmount, or the refresh that replaced this read.
       const message = failureMessage(r, t, t('admin.globalProfiles.merge.auditLoadError'));
-      if (message) setMergeError(message);
+      if (message) setAuditsError(message);
     });
     return () => controller.abort();
   }, [apiUrl, refreshKey, t]);
@@ -681,7 +698,7 @@ export default function AdminFightersPage() {
               <DataTableCell as="th">{t('admin.globalProfiles.colActions')}</DataTableCell>
             </DataTableHead>
             <tbody>
-              {sortedPersons.length === 0 && (
+              {sortedPersons.length === 0 && !personsError && (
                 <tr>
                   <td colSpan={5} className="py-8 text-center text-muted text-sm">
                     {personsLoading
@@ -693,7 +710,9 @@ export default function AdminFightersPage() {
               {sortedPersons.map((p) => (
                 <DataTableRow key={p.id}>
                   <DataTableCell>
-                    <p className="font-medium text-foreground">{p.display_name}</p>
+                    <p className="font-medium text-foreground">
+                      <NameButton onClick={() => startEditProfile(p)}>{p.display_name}</NameButton>
+                    </p>
                     <p className="text-xs text-muted">
                       {p.given_name} {p.family_name}
                     </p>
@@ -935,7 +954,16 @@ export default function AdminFightersPage() {
                   </div>
                 )}
               </div>
-              {!form.clubId && form.clubQuery.trim() && (
+              {/* Not searched is not "no such club": no "create it" until the search answers. */}
+              {!form.clubId && clubSearchError && (
+                <div className="mt-3">
+                  <ReadFailed
+                    message={clubSearchError}
+                    onRetry={() => void searchClubs(form.clubQuery)}
+                  />
+                </div>
+              )}
+              {!form.clubId && !clubSearchError && form.clubQuery.trim() && (
                 <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
                   <input
                     aria-label={t('admin.globalProfiles.clubAbbreviation')}
@@ -1028,18 +1056,7 @@ export default function AdminFightersPage() {
       {/* ── Tab: Merge ── */}
       {tab === 'merge' && (
         <div>
-          {mergeError && (
-            <div className="mb-4 flex flex-col gap-3 rounded-md border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger sm:flex-row sm:items-center sm:justify-between">
-              <span>{mergeError}</span>
-              <button
-                type="button"
-                onClick={refreshAudits}
-                className="w-fit rounded-md border border-danger/30 bg-surface px-3 py-1.5 text-xs font-semibold text-danger hover:bg-danger/10"
-              >
-                {t('actions.retry')}
-              </button>
-            </div>
-          )}
+          {mergeError && <PageAlert className="mb-4" outcome={errorOutcome(mergeError)} />}
 
           <section className="border border-border rounded-lg p-4 mb-6">
             <div className="flex gap-2">
@@ -1151,8 +1168,17 @@ export default function AdminFightersPage() {
             <h2 className="font-display font-semibold text-lg sm:text-xl mb-3">
               {t('admin.globalProfiles.merge.recentTitle')}
             </h2>
-            {audits.length === 0 ? (
-              <p className="text-muted text-sm">{t('admin.globalProfiles.merge.noMerges')}</p>
+            {auditsError && (
+              <div className="mb-3">
+                <ReadFailed message={auditsError} onRetry={refreshAudits} />
+              </div>
+            )}
+            {audits === null ? (
+              !auditsError && <p className="text-muted text-sm">{t('common.loading')}</p>
+            ) : audits.length === 0 ? (
+              !auditsError && (
+                <p className="text-muted text-sm">{t('admin.globalProfiles.merge.noMerges')}</p>
+              )
             ) : (
               <DataTable>
                 <DataTableHead>

@@ -11,14 +11,18 @@
  * The partition itself stays client-side on purpose: it is presentation
  * derived from `status`, and splitting one response beats three round trips.
  *
- * Kept dependency-free (no React, no imports) so the helper can be
- * unit-tested in isolation and reused if the layout ever changes.
+ * Kept free of React so the helper can be unit-tested in isolation and reused if the layout ever
+ * changes.
  */
+import { eventIsOn } from '../../src/lib/event-is-on';
 
 export interface PublicEventLike {
   id?: string | null;
   name?: string | null;
   status?: string | null;
+  start_date?: string | null;
+  end_date?: string | null;
+  timezone?: string | null;
   city?: string | null;
   country?: string | null;
   organizations?: { name?: string | null; slug?: string | null; logo_url?: string | null } | null;
@@ -32,8 +36,13 @@ export interface PartitionedEvents<T extends PublicEventLike> {
 
 export function partitionEvents<T extends PublicEventLike>(events: T[]): PartitionedEvents<T> {
   return {
-    live: events.filter((e) => e.status === 'running'),
-    published: events.filter((e) => e.status === 'published'),
-    past: events.filter((e) => e.status === 'completed'),
+    live: events.filter((e) => eventIsOn(e)),
+    // The server lists the furthest Event first. In what is to come, the next one comes first.
+    published: events
+      .filter((e) => e.status === 'published')
+      .sort((a, b) => (a.start_date ?? '').localeCompare(b.start_date ?? '')),
+    past: events.filter(
+      (e) => e.status === 'completed' || (e.status === 'running' && !eventIsOn(e)),
+    ),
   };
 }

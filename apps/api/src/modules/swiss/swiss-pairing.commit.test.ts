@@ -93,6 +93,7 @@ describe('SwissPairingService — committing a round', () => {
         liceIds: ['lice-a', 'lice-b'],
         mode: 'pool',
       }),
+      { whatFits: true },
     );
     // Announced last, so the message can name the piste.
     expect(notifications.swissRoundPublished).toHaveBeenCalledWith('sr1');

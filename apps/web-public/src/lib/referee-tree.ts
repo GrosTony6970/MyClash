@@ -1,5 +1,3 @@
-import { bracketRoundLabel } from '@myclash/types';
-
 /**
  * A referee's history as a tree: Event → Tournament → match-type tier → bout.
  *
@@ -27,7 +25,8 @@ export interface RefereeHistoryEntry {
   /** The pool round of a Pool bout (1 to 3); null for any other bout. */
   poolRound?: number | null;
   bracketRound: number | null;
-  bracketSize: number | null;
+  /** The round's name: `SF`, `GF`, `LB2`. A double elimination has three rounds a size alone calls "F". */
+  roundToken: string | null;
   cards: { yellow: number; red: number; black: number };
   /** Protests faced in this match (declarant only, as cards). The private history alone has it. */
   protests: number;
@@ -65,8 +64,7 @@ export function roundTier(entry: RefereeHistoryEntry): { key: string; order: num
   }
   if (entry.bracketRound === 0) return { key: 'playin', order: 1 };
   if (entry.bracketRound != null) {
-    const code = bracketRoundLabel(entry.bracketRound, entry.bracketSize) || 'other';
-    return { key: code, order: 10 + entry.bracketRound };
+    return { key: entry.roundToken ?? 'other', order: 10 + entry.bracketRound };
   }
   return { key: 'other', order: 999 };
 }

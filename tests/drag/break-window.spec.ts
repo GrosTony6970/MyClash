@@ -32,5 +32,5 @@ test('a break that would end before it starts sends nothing, and says why', asyn
   await save.click();
   await expect
     .poll(() => api.writes.map((r) => r.postDataJSON() as unknown))
-    .toEqual([{ newStartTime: '15:00' }, { newEndTime: '15:30' }]);
+    .toEqual([{ newStartTime: '15:00', newEndTime: '15:30' }]);
 });

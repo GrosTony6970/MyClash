@@ -92,3 +92,18 @@ describe('previewFormulaScoring', () => {
     expect(rows[0]!.score).toBe(3); // 5 - 2
   });
 });
+
+/** Two samples the table prints alike keep their order: the standings read them as level (ruling 1880). */
+describe('previewFormulaScoring: two scores level at four decimals', () => {
+  it('are not parted by the fifth', () => {
+    const [first] = DEFAULT_PREVIEW_SAMPLES;
+    const samples = [
+      { ...first!, victories: 100_001 },
+      { ...first!, victories: 100_002 },
+    ];
+    const config = { ...LINEAR, constants: { ...LINEAR.constants, pointsPerVictory: 0.00001 } };
+    expect(previewFormulaScoring(config, samples).rows.map((r) => r.stats.victories)).toEqual([
+      100_001, 100_002,
+    ]);
+  });
+});

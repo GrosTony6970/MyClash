@@ -5,6 +5,9 @@
  *
  * It writes only the groups the map names. The other groups belong to the pad, the public site or
  * the API.
+ *
+ * And the words of the pad, whole, one JSON file per language, in `dist/pad-words/`
+ * (`apps/web-staff/src/i18n/pad-words.ts`).
  */
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -15,6 +18,9 @@ import { join } from 'node:path';
  * for no file: these two words are in its own chunk.
  */
 const ERROR_PAGE_KEYS = ['common.error', 'offline.tryAgain'];
+
+/** What the pad writes on an entry it undoes, in both languages (`apps/web-staff/src/lib/void-entry.ts`). */
+const CLEAR_LAST_REASON = ['scoring', 'corrections', 'clearLastReason'];
 
 function leaves(tree, path = []) {
   return Object.entries(tree).flatMap(([key, child]) =>
@@ -98,7 +104,21 @@ function writeAll(dist) {
     if (ERROR_PAGE_KEYS.includes(path.join('.'))) plant(errorPage, path, text);
   }
   writeFileSync(join(out, 'error-page.js'), moduleOf(errorPage));
+  const clearLast = Object.entries(messages).map(([locale, tree]) => [
+    locale,
+    CLEAR_LAST_REASON.reduce((branch, part) => branch[part], tree),
+  ]);
+  writeFileSync(join(out, 'clear-last-reason.js'), moduleOf(Object.fromEntries(clearLast)));
   writeFileSync(join(out, 'word-file.d.ts'), TYPES);
+  writePadWords(dist, require(join(dist, 'surfaces', 'staff.js')).messages);
+}
+
+function writePadWords(dist, messages) {
+  const out = join(dist, 'pad-words');
+  mkdirSync(out, { recursive: true });
+  for (const [locale, words] of Object.entries(messages)) {
+    writeFileSync(join(out, `${locale}.json`), JSON.stringify(words));
+  }
 }
 
 if (process.argv[1]?.endsWith('write-words.mjs')) writeAll(join(import.meta.dirname, '..', 'dist'));

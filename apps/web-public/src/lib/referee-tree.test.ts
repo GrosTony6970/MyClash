@@ -27,7 +27,7 @@ function bout(patch: Partial<RefereeHistoryEntry>): RefereeHistoryEntry {
     phaseType: 'pool',
     poolNumber: 1,
     bracketRound: null,
-    bracketSize: null,
+    roundToken: null,
     cards: { yellow: 0, red: 0, black: 0 },
     protests: 0,
     sideColors: null,
@@ -125,7 +125,7 @@ describe('pool round tiers', () => {
 
   it('one tier per pool round, in round order, before the bracket', () => {
     const tiers = tiersOf([
-      bout({ phaseType: 'single_elim', poolNumber: null, bracketRound: 1, bracketSize: 8 }),
+      bout({ phaseType: 'single_elim', poolNumber: null, bracketRound: 1, roundToken: 'QF' }),
       bout({ poolRound: 2 }),
       bout({ poolRound: 1 }),
       bout({ poolRound: 3 }),
@@ -138,6 +138,12 @@ describe('pool round tiers', () => {
       ['pool-3', 1],
       ['QF', 1],
     ]);
+  });
+
+  it('the final of the winners bracket and the grand final are two tiers', () => {
+    const at = (bracketRound: number, roundToken: string) =>
+      bout({ phaseType: 'double_elim', poolNumber: null, bracketRound, roundToken });
+    expect([...tiersOf([at(3, 'WBF'), at(8, 'GF')]).keys()]).toEqual(['WBF', 'GF']);
   });
 
   it('a Tournament of one pool round keeps its one Pool tier', () => {

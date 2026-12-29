@@ -49,11 +49,13 @@
  * a smaller number, and both are exported so their shape is asserted in a test.
  */
 import { existsSync, readFileSync } from 'node:fs';
-import { basename, join, relative, sep } from 'node:path';
+import { join, relative, sep } from 'node:path';
 import { gzipSync } from 'node:zlib';
 
 import { builtRoutes, weighWords } from './lib/admin-words-budget.mjs';
 import { entryJsFiles } from './lib/client-reference-manifest.mjs';
+import { sentencesThatLeaked } from './lib/leaked-words.mjs';
+import { weighPadWords } from './lib/pad-words-budget.mjs';
 import { walkAllFiles } from './lib/repo-scan.mjs';
 
 export { entryJsFiles };
@@ -79,17 +81,15 @@ export const budgets = [
   // Raised on 2026-12-23 (operator): Sentry 11.12 → 11.29 measured 391,449 against 370 KiB. It adds
   // 15 KB to every page of the three apps: it ships as a few flat files now, and Turbopack cannot
   // leave out the parts nobody calls. 390 KiB.
-  // Raised on 2026-12-27 (operator, 2026-12-27): 399,525 measured against 390 KiB (165 bytes over) when
-  // the big screen presents the two Fighters of a final (ruling 1824). Two new words in two languages,
-  // and which step a TV shows; the scenes are on the TV routes alone. 391 KiB.
-  // Raised on 2026-12-28 (operator, "yes up to 450KB"): 400,391 measured against 391 KiB (7 bytes over) when
-  // the hit that a replay lights took an outline, and the sentence under a bout's line lost its plural. 392 KiB.
+  // Raised on 2026-12-28 (operator, ruling 1887): 402,536 measured against 390 KiB. The new sentences of
+  // the review of 2026-12-25 are part of it; every page here still loads the whole public dictionary in
+  // both languages (web-admin does not, below). 450 KiB, the operator's figure.
   {
     name: 'web-public every page load',
     type: 'page-load',
     root: join('apps', 'web-public'),
     app: 'web-public',
-    budgetBytes: 392 * 1024,
+    budgetBytes: 450 * 1024,
     // The words of the recap's cards are on its own page alone, and those of a replay in the late part of a
     // finished bout's page (`packages/i18n/src/messages/{en,fr}/{recap,replay}.ts`).
     absent: [
@@ -111,6 +111,8 @@ export const budgets = [
     root: join('apps', 'web-staff'),
     app: 'web-staff',
     budgetBytes: 355 * 1024,
+    // The words of one language, a file no manifest names: `scripts/lib/pad-words-budget.mjs`.
+    padWords: true,
   },
   // Every page of web-admin carried the whole dictionary, in English and in French. New sentences,
   // never a library, raised this ceiling five times between 2026-10-20 and 2026-12-23: 460, 470,
@@ -327,16 +329,24 @@ export function checkPageLoadBudget(budget, { includeNext = false, requireBuild 
   return pageLoadVerdict(budget, parts, [...weighed]);
 }
 
-/** The weight of a page load, with the words every page loads when the app splits them by page. */
+/** The words every page loads, in an app that loads them apart from its code. */
+function wordsOf(budget, files) {
+  const statics = join(budget.root, '.next', 'static');
+  if (budget.padWords) {
+    return weighPadWords({ name: budget.name, mediaDir: join(statics, 'media') });
+  }
+  if (!budget.words) return { failures: [], logs: [], core: null };
+  return weighWords({
+    name: budget.name,
+    chunksDir: join(statics, 'chunks'),
+    everyPage: new Set(files),
+    words: budget.words,
+  });
+}
+
+/** The weight of a page load, with the words every page loads when the app loads them apart. */
 function pageLoadVerdict(budget, parts, files) {
-  const words = budget.words
-    ? weighWords({
-        name: budget.name,
-        chunksDir: join(budget.root, '.next', 'static', 'chunks'),
-        everyPage: new Set(files),
-        words: budget.words,
-      })
-    : { failures: [], logs: [], core: null };
+  const words = wordsOf(budget, files);
   if (!words.logs) return { failures: words.failures };
 
   const total = gzipSize(files) + (words.core?.bytes ?? 0);
@@ -352,18 +362,6 @@ function pageLoadVerdict(budget, parts, files) {
     failures.push(`${budget.name} is ${total} bytes gzip, above ${budget.budgetBytes}.`);
   }
   return failures.length > 0 ? { failures, logs } : { logs };
-}
-
-/** `absent`: a sentence of each page that loads its words by itself, and that no other page may load. */
-function sentencesThatLeaked({ name, absent = [] }, files) {
-  return files.flatMap((file) => {
-    const text = readFileSync(file, 'utf8');
-    return absent
-      .filter((sentence) => text.includes(sentence))
-      .map(
-        (sentence) => `${name}: ${basename(file)} holds "${sentence}", a word of one page alone.`,
-      );
-  });
 }
 
 // ── CLI ──────────────────────────────────────────────────────────────────────

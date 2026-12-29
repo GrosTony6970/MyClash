@@ -52,7 +52,7 @@ describe('a batch of placements that landed in part', () => {
   });
 
   it('is said by the planner too', () => {
-    const err = new ScheduleMutationError('refused', '/x', PARTLY);
+    const err = new ScheduleMutationError('refused', PARTLY);
     expect(refusalText(err, en, 'fallback')).toContain('1 of 3 fights');
   });
 

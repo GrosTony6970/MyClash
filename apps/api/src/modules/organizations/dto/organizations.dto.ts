@@ -1,19 +1,6 @@
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
-import { ORG_MENU_PROFILES, SLUG_PATTERN } from '@myclash/types';
-
-const createOrganizationSchema = z
-  .object({
-    name: z.string().min(2).max(100),
-    slug: z
-      .string()
-      .min(3)
-      .max(50)
-      .regex(SLUG_PATTERN, 'Slug must be lowercase letters, digits, and hyphens'),
-    contactEmail: z.email().optional(),
-  })
-  .strict();
-export class CreateOrganizationDto extends createZodDto(createOrganizationSchema) {}
+import { ORG_MENU_PROFILES } from '@myclash/types';
 
 const updateOrganizationSchema = z
   .object({

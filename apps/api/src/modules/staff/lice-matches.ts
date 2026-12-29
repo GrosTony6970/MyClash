@@ -40,7 +40,7 @@ export const LICE_MATCH_SELECT = liceMatchSelect();
  */
 export function liceMatchSelect({ tournament = '', slot = '' } = {}): string {
   return (
-    'id,status,scheduled_at,match_number_label,pool_id,red_score,blue_score,' +
+    'id,status,scheduled_at,started_at,updated_at,match_number_label,pool_id,red_score,blue_score,' +
     'red_registration_id,blue_registration_id,side_order,locked_at,' +
     // Each bout's board (slice 6, call 44): its round wins, current duel and copy.
     `${LIST_BOARD_ROUNDS},${LIST_BOARD_RULES},` +

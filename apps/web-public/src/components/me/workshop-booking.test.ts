@@ -107,9 +107,8 @@ describe('the screens that show a booking', () => {
     expect(controls).toContain(
       "const booked = booking === 'confirmed' || booking === 'waitlisted';",
     );
-    expect(controls).toMatch(
-      /\{booked \? \(\s+<Button[^>]*onClick=\{onCancel\}>\s+\{booking === 'waitlisted' \? labels\.leaveWaitlist : labels\.cancel\}/,
-    );
+    // What it asks before it does: `WorkshopRegisterControls.full.test.tsx`.
+    expect(controls).toContain('const giveUp = waitlisted ? labels.leaveWaitlist : labels.cancel;');
     expect(controls).toMatch(
       /booking === 'refused' \? \(\s+<Button[^>]*onClick=\{onRegister\}>\s+\{labels\.registerAgain\}/,
     );

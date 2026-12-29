@@ -32,6 +32,7 @@ const BOARD = {
     },
   ],
   candidates: [],
+  timeZone: 'America/New_York',
 };
 
 let container: HTMLDivElement;
@@ -49,6 +50,30 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   container.remove();
+});
+
+it("gives the hour of a shortage on the Event's clock", () => {
+  act(() => {
+    root.render(
+      <I18nProvider locale="en">
+        <AssignmentDiagnosticsPanel
+          board={{
+            ...BOARD,
+            capacityWarnings: [
+              {
+                start: '2026-12-12T09:00:00.000Z',
+                end: '2026-12-12T10:30:00.000Z',
+                needed: 4,
+                available: 2,
+              } as never,
+            ],
+          }}
+          skillNameById={new Map()}
+        />
+      </I18nProvider>,
+    );
+  });
+  expect(container.textContent?.replace(/\s+/g, '')).toContain('04:00–05:30:');
 });
 
 function render(settings: RuleSettings = SETTINGS) {

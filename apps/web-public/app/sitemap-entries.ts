@@ -70,6 +70,7 @@ const STATIC_ROUTES: ReadonlyArray<{
 }> = [
   { path: '/', priority: 1, changeFrequency: 'hourly' },
   { path: '/organisers', priority: 0.6, changeFrequency: 'weekly' },
+  { path: '/leagues', priority: 0.6, changeFrequency: 'weekly' },
   { path: '/fighters', priority: 0.6, changeFrequency: 'daily' },
 ];
 
@@ -103,7 +104,8 @@ export function buildSitemapEntries(origin: string, sources: SitemapSources): Si
 
   for (const event of sources.events) {
     if (!event.slug) continue;
-    push(`/e/${event.slug}`, {
+    // The Event's own page: `/e/<slug>` alone only sends there.
+    push(`/e/${event.slug}/home`, {
       // An event's page changes constantly while it runs and never afterwards,
       // but `lastModified` already carries that signal; a single honest value
       // beats guessing per row.

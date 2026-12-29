@@ -3,8 +3,8 @@ import type { ArgumentMetadata, ValidationPipeOptions } from '@nestjs/common';
 import { ZodValidationPipe } from 'nestjs-zod';
 
 /**
- * Global validation pipe that routes by DTO type during the incremental
- * class-validator → Zod migration (adopted standard #1):
+ * Global validation pipe that routes by DTO type. Every DTO of the API is a Zod one; the second branch
+ * keeps a plain class, should one come back, from passing unchecked:
  *
  *  - Parameters typed with a `nestjs-zod` DTO (`createZodDto(...)`, which sets a
  *    static `isZodDto`) are validated by Zod. `.strict()` schemas reject unknown

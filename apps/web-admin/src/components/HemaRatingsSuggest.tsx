@@ -1,5 +1,6 @@
 'use client';
 
+import { fetchRenewingLogin } from '@myclash/api-client';
 import { useI18n } from '@myclash/next-i18n/client';
 import { useEffect, useState } from 'react';
 import { DataTable, DataTableCell, DataTableHead, DataTableRow } from '@myclash/ui';
@@ -57,7 +58,7 @@ export function HemaRatingsSuggest({
     const timer = setTimeout(() => {
       setLoading(true);
       setError(null);
-      fetch(`${apiUrl}/api/v1/hema-ratings/search?q=${encodeURIComponent(q)}&limit=5`, {
+      fetchRenewingLogin(apiUrl, `/api/v1/hema-ratings/search?q=${encodeURIComponent(q)}&limit=5`, {
         credentials: 'include',
         signal: controller.signal,
       })
@@ -89,11 +90,15 @@ export function HemaRatingsSuggest({
    * participant.
    */
   function handleSelect(suggestion: HemaRatingsSuggestion) {
-    fetch(`${apiUrl}/api/v1/events/${eventId}/hema-ratings/fighters/${suggestion.id}/sync`, {
-      method: 'POST',
-      credentials: 'include',
-      keepalive: true,
-    }).catch(() => {});
+    fetchRenewingLogin(
+      apiUrl,
+      `/api/v1/events/${eventId}/hema-ratings/fighters/${suggestion.id}/sync`,
+      {
+        method: 'POST',
+        credentials: 'include',
+        keepalive: true,
+      },
+    ).catch(() => {});
     onSelect(suggestion);
   }
 

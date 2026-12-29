@@ -1,9 +1,14 @@
 import Link from 'next/link';
-import { getServerApiUrl } from '@/lib/api-url';
 import { getServerT } from '@myclash/next-i18n/server';
 import { titled } from '@/lib/page-metadata';
+import { readOrNone } from '@/lib/public-read';
 
 export const generateMetadata = titled('publicApp.titles.leagues');
+
+// No address of its own to make it dynamic, so the build drew it once, with no API to answer: an empty
+// list for everybody, then, since a failed read throws, a build that stops.
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
 
 interface League {
   id: string;
@@ -13,20 +18,9 @@ interface League {
   description: string | null;
 }
 
-async function fetchLeagues(apiUrl: string): Promise<League[]> {
-  try {
-    const res = await fetch(`${apiUrl}/api/v1/leagues`, { cache: 'no-store' });
-    if (!res.ok) return [];
-    return (await res.json()) as League[];
-  } catch {
-    return [];
-  }
-}
-
 export default async function PublicLeaguesPage() {
   const t = await getServerT();
-  const apiUrl = getServerApiUrl();
-  const leagues = await fetchLeagues(apiUrl);
+  const leagues = (await readOrNone<League[]>('/api/v1/leagues')) ?? [];
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-8">

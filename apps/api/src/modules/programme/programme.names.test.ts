@@ -16,6 +16,7 @@ const BAR = '00000000-0000-4000-8000-000000000001';
 function service(bar: Record<string, unknown> = {}) {
   const db = mockSupabase(
     {
+      event_programme_configs: { rows: [] },
       tournaments: { rows: [] },
       workshops: { rows: [] },
       event_programme_blocks: {

@@ -62,6 +62,11 @@ const BOUT_AGAINST_R2 = {
 };
 
 describe('PublicScheduleService.getSchedule — a failed read fails the schedule (ruling 1138)', () => {
+  it('keeps the schedule when only the time zone of the Event was not read', async () => {
+    const schedule = await serviceWith('events').getSchedule('e-1', 'p-1', null);
+    expect(schedule.matches).toEqual([]);
+  });
+
   it.each([
     ['registrations', 'The entries of person p-1 could not be read: boom'],
     ['matches', 'The bouts of person p-1 could not be read: boom'],

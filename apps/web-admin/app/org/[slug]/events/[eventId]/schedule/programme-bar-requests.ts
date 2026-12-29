@@ -70,17 +70,18 @@ export function deleteBarRequest(target: ProgrammeTarget, blockId: string): BarR
 }
 
 /**
- * Retime a bar. CASCADES: every later bar on the day moves with it, and the
- * bar's own end is carried along to preserve its duration.
+ * Retime a bar. CASCADES: every later bar on the day moves with it. The bar's
+ * own end is carried along to preserve its duration, unless the new one is sent.
  */
 export function moveBarRequest(
   target: ProgrammeTarget,
   blockId: string,
   newStartTime: string,
+  newEndTime?: string,
 ): BarRequest {
   return {
     url: `${barUrl(target, blockId)}/move`,
-    init: { method: 'PATCH', body: { newStartTime } },
+    init: { method: 'PATCH', body: { newStartTime, ...(newEndTime && { newEndTime }) } },
   };
 }
 
@@ -148,7 +149,7 @@ export function barEditRequest(
         init: { method: 'PATCH', body: { label: step.label, colorHex: step.colorHex } },
       };
     case 'move':
-      return moveBarRequest(target, blockId, step.newStartTime);
+      return moveBarRequest(target, blockId, step.newStartTime, step.newEndTime);
     case 'resize':
       return resizeBarEndRequest(target, blockId, step.newEndTime);
   }

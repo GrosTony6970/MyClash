@@ -9,6 +9,7 @@ import {
   type Team,
 } from './_team';
 import * as lineUp from './_line-up';
+import { publicBase } from './_public-base';
 
 /**
  * Who is on the piste in a team bout (slice 2b), on the real pad against the real server (run
@@ -44,8 +45,6 @@ const ownEventIds: string[] = [];
 
 const staffBase = () =>
   (process.env.E2E_STAFF_URL ?? `${runContext().baseURL}/staff`).replace(/\/$/, '');
-/** The deployed web-public host. Sibling of `E2E_PUBLIC_URL` in `15` and `49`. */
-const publicBase = (process.env.E2E_PUBLIC_URL ?? 'https://app.myclash.fr').replace(/\/$/, '');
 
 const primary = (page: Page) => page.getByTestId('clock-primary-button');
 const clock = (page: Page) => page.getByTestId('clock-status');

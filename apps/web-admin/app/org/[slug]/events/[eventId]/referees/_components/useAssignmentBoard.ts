@@ -126,8 +126,14 @@ export interface AssignmentBoardPool {
 export interface AssignmentBoard {
   pools: AssignmentBoardPool[];
   unscheduledPools: AssignmentBoardPool[];
+  /** The Event's zone: the board's times are read on its clock. */
+  timeZone: string;
   candidates: AssignmentBoardCandidate[];
   locked: boolean;
+  /** Workshop instructors with no MyClash profile (`UncheckedInstructorsNotice`). */
+  uncheckedInstructors?: string[];
+  /** Only in the answer to an assignment through the lock. */
+  notTold?: number;
 }
 
 interface RefereeSkill {

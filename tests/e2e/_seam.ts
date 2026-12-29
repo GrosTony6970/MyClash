@@ -56,7 +56,7 @@ export const COPY = {
   refereeBoardLoadError: 'Could not load referee assignments.',
   /** The prefix the schedule board reports its first bootstrap read under
    *  — `organizer.schedulePage.grid.fetchLices` is `'Lices: {message}'`. */
-  scheduleFetchLicesPrefix: 'Lices:',
+  scheduleFetchLicesPrefix: 'Pistes:',
   /** The site's one not-found card (`publicApp.notFound.title`): an unknown Tournament calls
    *  `notFound()` since quick win F13, so it has no words of its own any more. */
   pageNotFound: 'Page not found',

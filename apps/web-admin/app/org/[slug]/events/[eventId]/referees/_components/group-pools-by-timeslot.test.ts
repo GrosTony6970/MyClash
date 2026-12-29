@@ -40,4 +40,21 @@ describe('groupPoolsByTimeslot', () => {
     expect(blocks).toHaveLength(1);
     expect(unscheduled.map((p) => p.id)).toEqual(['u2', 'u1']);
   });
+
+  it('groups by the minute: 5 minutes apart is one block, 6 is two, and ties keep their order', () => {
+    const at = (name: string, minute: string) => ({
+      name,
+      scheduledStart: `2027-05-22T10:${minute}:00.000Z`,
+    });
+    const { blocks } = groupPoolsByTimeslot([
+      at('b', '00'),
+      at('a', '00'),
+      at('c', '05'),
+      at('d', '06'),
+    ]);
+    expect(blocks.map((block) => block.pools.map((pool) => pool.name))).toEqual([
+      ['b', 'a', 'c'],
+      ['d'],
+    ]);
+  });
 });

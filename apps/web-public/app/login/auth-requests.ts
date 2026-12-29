@@ -1,3 +1,4 @@
+import { fetchRenewingLogin } from '@myclash/api-client';
 import { READ_ONLY_MODE_CODE, SIGNUPS_DISABLED_CODE } from '@myclash/types';
 import { currentLegalVersionFields } from '../../src/lib/legal-url';
 import { createOAuthSupabaseClient } from '../../src/lib/oauth-supabase';
@@ -36,7 +37,7 @@ export async function requestPasswordSignIn(
   password: string,
 ): Promise<SignInCode> {
   try {
-    const res = await fetch(`${apiUrl}/api/v1/auth/public-login`, {
+    const res = await fetchRenewingLogin(apiUrl, '/api/v1/auth/public-login', {
       method: 'POST',
       credentials: 'include',
       headers: JSON_HEADERS,
@@ -65,7 +66,7 @@ export async function requestSignUp(
   landing: string,
 ): Promise<SignUpCode> {
   try {
-    const res = await fetch(`${apiUrl}/api/v1/auth/public-signup`, {
+    const res = await fetchRenewingLogin(apiUrl, '/api/v1/auth/public-signup', {
       method: 'POST',
       credentials: 'include',
       headers: JSON_HEADERS,
@@ -96,7 +97,7 @@ export async function requestMagicLink(
   landing: string,
 ): Promise<boolean> {
   try {
-    const res = await fetch(`${apiUrl}/api/v1/auth/magic-link`, {
+    const res = await fetchRenewingLogin(apiUrl, '/api/v1/auth/magic-link', {
       method: 'POST',
       credentials: 'include',
       headers: JSON_HEADERS,
@@ -117,7 +118,7 @@ export async function requestMagicLink(
  */
 export async function requestPasswordReset(apiUrl: string, email: string): Promise<void> {
   try {
-    await fetch(`${apiUrl}/api/v1/auth/public-password-reset`, {
+    await fetchRenewingLogin(apiUrl, '/api/v1/auth/public-password-reset', {
       method: 'POST',
       credentials: 'include',
       headers: JSON_HEADERS,

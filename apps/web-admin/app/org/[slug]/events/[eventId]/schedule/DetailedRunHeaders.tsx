@@ -2,7 +2,13 @@
 
 import { Fragment } from 'react';
 import { useI18n } from '@myclash/next-i18n/client';
-import { accentClassFor, accentInkClassFor, tintBgClassFor, tintBorderClassFor } from '@myclash/ui';
+import {
+  accentClassFor,
+  accentInkClassFor,
+  tintBgClassFor,
+  tintBorderClassFor,
+  NameButton,
+} from '@myclash/ui';
 import { POOL_HEADER_SPAN } from './pool-header-layout';
 import type { DragPayload } from './drag-payload';
 import type { HeaderRunGroup } from './schedule-types';
@@ -26,12 +32,33 @@ import type { HeaderRunGroup } from './schedule-types';
 interface Props {
   groups: HeaderRunGroup[];
   rowFor: (slot: number) => number;
+  /** Opens the run's window, as its pencil in the Blocks view. Null: the board is read only. */
+  onEditRun: ((group: HeaderRunGroup) => void) | null;
   onClearRun: (group: HeaderRunGroup) => void;
   onDragStart: (payload: DragPayload) => void;
   onDragEnd: () => void;
 }
 
-export function DetailedRunHeaders({ groups, rowFor, onClearRun, onDragStart, onDragEnd }: Props) {
+type Translate = ReturnType<typeof useI18n>['t'];
+
+/** What the strip is, and what can be done with it. */
+const hintOf = (group: HeaderRunGroup, t: Translate): string => {
+  const key =
+    group.matchCount === 1
+      ? 'organizer.schedulePage.grid.runHeaderHintSingular'
+      : 'organizer.schedulePage.grid.runHeaderHintPlural';
+  const name = [group.label, group.tournamentName].filter(Boolean).join(' - ');
+  return `${name} ${t(key, { count: group.matchCount })}`;
+};
+
+export function DetailedRunHeaders({
+  groups,
+  rowFor,
+  onEditRun,
+  onClearRun,
+  onDragStart,
+  onDragEnd,
+}: Props) {
   const { t } = useI18n();
   return (
     <>
@@ -81,28 +108,11 @@ export function DetailedRunHeaders({ groups, rowFor, onClearRun, onDragStart, on
                 alike. */}
             <div
               draggable
-              role="button"
-              tabIndex={0}
               onDragStart={() =>
                 onDragStart({ kind: 'bracketRound', key: group.key, matchIds: group.matchIds })
               }
               onDragEnd={onDragEnd}
-              onClick={() => onClearRun(group)}
-              onKeyDown={(ev) => {
-                if (ev.key === 'Enter' || ev.key === ' ') {
-                  ev.preventDefault();
-                  onClearRun(group);
-                }
-              }}
-              title={`${group.label}${group.tournamentName ? ` - ${group.tournamentName}` : ''} ${
-                group.matchCount === 1
-                  ? t('organizer.schedulePage.grid.runHeaderHintSingular', {
-                      count: group.matchCount,
-                    })
-                  : t('organizer.schedulePage.grid.runHeaderHintPlural', {
-                      count: group.matchCount,
-                    })
-              }`}
+              title={onEditRun === null ? undefined : hintOf(group, t)}
               className={[
                 'flex items-center justify-between gap-1 rounded-t-md border border-b-0 px-3 py-2 text-sm font-bold shadow-sm cursor-grab active:cursor-grabbing hover:shadow-md transition-shadow',
                 accentClassFor(group.tournamentColor),
@@ -118,11 +128,30 @@ export function DetailedRunHeaders({ groups, rowFor, onClearRun, onDragStart, on
                 pointerEvents: 'auto',
               }}
             >
-              <span className="truncate">
+              {/* hover:text-accent would vanish on the solid strip: the ink stays the strip's own. */}
+              <NameButton
+                inDragged
+                disabled={onEditRun === null}
+                onClick={() => onEditRun?.(group)}
+                className="truncate hover:text-inherit"
+              >
                 {group.label}
                 {group.tournamentName ? ` - ${group.tournamentName}` : ''}
-              </span>
+              </NameButton>
               <span className="text-xs opacity-90">· {group.matchCount}</span>
+              {onEditRun !== null && (
+                <button
+                  type="button"
+                  aria-label={t('organizer.schedulePage.blockGrid.unscheduleAria', {
+                    label: group.label,
+                  })}
+                  title={t('organizer.schedulePage.blockGrid.unscheduleTitle')}
+                  onClick={() => onClearRun(group)}
+                  className="rounded px-1 text-xs leading-none hover:bg-foreground/20"
+                >
+                  ✕
+                </button>
+              )}
             </div>
           </Fragment>
         );

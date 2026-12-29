@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { failureFromError, type ApiFailure } from '@myclash/api-client';
 import type { NextMatch } from '@myclash/types/checkin-roster';
 import { api } from './api';
+import { inTime, LIST_LIMIT_MS } from './desk-call';
 
 export interface RosterEntry {
   personId: string;
@@ -37,8 +38,25 @@ export interface RosterList {
  * written around the rule.
  */
 function fetchRoster(): Promise<RosterList> {
-  return api.get<RosterList>('/api/v1/staff/checkin/roster');
+  return inTime((init) => api.get<RosterList>('/api/v1/staff/checkin/roster', init), LIST_LIMIT_MS);
 }
+
+/**
+ * The QR lane's write. Unlike the desk's own two this RETURNS its promise rather
+ * than swallowing it: the scan overlay needs both the resolved person (to show
+ * the face it just admitted) and the failure (to say WHY a pass bounced), and
+ * a void-returning handler could give it neither.
+ *
+ * It deliberately does not `reload()`. A queue of ten scans would be ten
+ * roster refetches on venue wifi, and the overlay is not showing the roster —
+ * the desk reloads once when the overlay closes.
+ */
+const redeemPass = (token: string): Promise<RosterEntry> =>
+  inTime((init) => api.post<RosterEntry>('/api/v1/staff/checkin/scan', { token }, init));
+
+/** Takes an arrival back. The lane calls it as it is, for the same reason: the row says what happened. */
+const undoScan = (personId: string): Promise<void> =>
+  inTime((init) => api.post<void>(`/api/v1/staff/checkin/${personId}/undo`, {}, init));
 
 /**
  * The check-in desk's data.
@@ -51,8 +69,8 @@ function fetchRoster(): Promise<RosterList> {
  */
 export function useDesk() {
   const reads = useDeskReads();
-  const writes = useDeskWrites(reads.reload);
-  return { ...reads, ...writes, error: reads.error ?? writes.error };
+  const writes = useDeskWrites(reads);
+  return { ...reads, ...writes, readError: reads.error, error: writes.error };
 }
 
 /**
@@ -69,9 +87,9 @@ export function useDesk() {
  */
 function useDeskReads() {
   const [query, setQuery] = useState('');
-  const [roster, setRoster] = useState<RosterEntry[]>([]);
+  // Null until a read has come: an empty list would say "everyone has arrived".
+  const [roster, setRoster] = useState<RosterEntry[] | null>(null);
   const [truncated, setTruncated] = useState(false);
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<ApiFailure | null>(null);
 
   useEffect(() => {
@@ -84,9 +102,6 @@ function useDeskReads() {
       })
       .catch((err: unknown) => {
         if (!cancelled) setError(failureFromError(err));
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
       });
     return () => {
       cancelled = true;
@@ -97,9 +112,19 @@ function useDeskReads() {
     const page = await fetchRoster();
     setRoster(page.entries);
     setTruncated(page.truncated);
+    setError(null);
   }, []);
 
-  return { query, setQuery, roster, truncated, loading, error, reload };
+  /** The same read for a caller that waits for nothing: a failure is said, and the list stays. */
+  const readAgain = useCallback((): void => {
+    setError(null);
+    reload().catch((err: unknown) => setError(failureFromError(err)));
+  }, [reload]);
+
+  /** A list that could not be read again after a write: said as a read, for the write is recorded. */
+  const unread = useCallback((err: unknown): void => setError(failureFromError(err)), []);
+
+  return { query, setQuery, roster, truncated, error, reload, readAgain, unread };
 }
 
 /**
@@ -111,7 +136,10 @@ function useDeskReads() {
  * someone else" has to be visible, and an optimistic UI would hide exactly
  * that.
  */
-function useDeskWrites(reload: () => Promise<void>) {
+function useDeskWrites({
+  reload,
+  unread,
+}: Pick<ReturnType<typeof useDeskReads>, 'reload' | 'unread'>) {
   const [error, setError] = useState<ApiFailure | null>(null);
 
   // Void-returning on purpose: these are wired straight to onClick, and a
@@ -121,40 +149,22 @@ function useDeskWrites(reload: () => Promise<void>) {
   const markArrived = useCallback(
     (personId: string, via: 'search' | 'qr' = 'search'): void => {
       setError(null);
-      void api
-        .post(`/api/v1/staff/checkin/${personId}/arrive`, { via })
-        .then(() => reload())
+      void inTime((init) => api.post(`/api/v1/staff/checkin/${personId}/arrive`, { via }, init))
+        .then(() => reload().catch(unread))
         .catch((err: unknown) => setError(failureFromError(err)));
     },
-    [reload],
+    [reload, unread],
   );
 
   const undoArrival = useCallback(
     (personId: string): void => {
       setError(null);
-      void api
-        .post(`/api/v1/staff/checkin/${personId}/undo`, {})
-        .then(() => reload())
+      void undoScan(personId)
+        .then(() => reload().catch(unread))
         .catch((err: unknown) => setError(failureFromError(err)));
     },
-    [reload],
+    [reload, unread],
   );
 
-  /**
-   * The QR lane's write. Unlike the other two this RETURNS its promise rather
-   * than swallowing it: the scan overlay needs both the resolved person (to show
-   * the face it just admitted) and the failure (to say WHY a pass bounced), and
-   * a void-returning handler could give it neither.
-   *
-   * It deliberately does not `reload()`. A queue of ten scans would be ten
-   * roster refetches on venue wifi, and the overlay is not showing the roster —
-   * the desk reloads once when the overlay closes.
-   */
-  const redeemPass = useCallback(
-    (token: string): Promise<RosterEntry> =>
-      api.post<RosterEntry>('/api/v1/staff/checkin/scan', { token }),
-    [],
-  );
-
-  return { error, markArrived, undoArrival, redeemPass };
+  return { error, markArrived, undoArrival, redeemPass, undoScan };
 }

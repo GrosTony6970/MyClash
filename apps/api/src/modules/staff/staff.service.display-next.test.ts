@@ -9,8 +9,8 @@ import { ANON, LICE, at, displayRow, serviceOn } from './staff.service.display.f
  * The NEXT tile names the next bout's fighters, and the rollover opens it. A
  * projector with no login must not be handed a bout of an unpublished
  * Tournament (rulings 82, 89); a laptop signed in as a club member is. What is
- * public is decided before the query keeps its first eight bouts: organisers
- * schedule a Tournament before they publish it.
+ * public is decided in the query, whatever the number of hidden bouts before it:
+ * organisers schedule a Tournament before they publish it.
  */
 describe('StaffService.getPublicMatchDisplay: the next bout a projector may see', () => {
   const inDraftTournament = (row: SupabaseRow): SupabaseRow => {

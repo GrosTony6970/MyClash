@@ -55,15 +55,17 @@ export class OrganizerContentType implements ContentTypeDef {
 
   async buildContext(entityId: string): Promise<Record<string, unknown>> {
     const e = await this.loadEvent(entityId);
-    const { data: tData } = await this.supabase.service
+    const { data: tData, error: tDataError } = await this.supabase.service
       .from('tournaments')
       .select('name, weapon')
       .eq('event_id', entityId);
-    const { data: wData } = await this.supabase.service
+    if (tDataError) throw databaseFailed('the read of tournaments', tDataError);
+    const { data: wData, error: wDataError } = await this.supabase.service
       .from('workshops')
       .select('title')
       .eq('event_id', entityId)
       .limit(20);
+    if (wDataError) throw databaseFailed('the read of workshops', wDataError);
     return {
       event: e.name,
       // The prompt's own vocabulary stays `location`; only the column moved.

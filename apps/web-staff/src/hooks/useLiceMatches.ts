@@ -26,6 +26,8 @@ export interface LiceMatchesState {
   sessionExpired: boolean;
   /** True when the last read found no network. With `data` null: nothing to show yet. */
   unreachable: boolean;
+  /** True when the server answered the last read, and not with the list. Never for no network. */
+  failed: boolean;
   refresh: () => Promise<void>;
 }
 
@@ -55,7 +57,7 @@ export function useLiceMatches(apiUrl: string, liceId: string | null): LiceMatch
   } | null>(null);
   const [loading, setLoading] = useState(true);
   const [sessionExpired, setSessionExpired] = useState(false);
-  const [unreachable, setUnreachable] = useState(false);
+  const [last, setLast] = useState<LiceRead['kind'] | null>(null);
 
   const refresh = useCallback(async () => {
     if (!liceId) return;
@@ -72,7 +74,7 @@ export function useLiceMatches(apiUrl: string, liceId: string | null): LiceMatch
       const kept = await keptPisteList(liceId).catch(() => null);
       if (kept) setShown((now) => now ?? kept);
     }
-    setUnreachable(read.kind === 'unreachable');
+    setLast(read.kind);
     // After EVERY read. It sat in a `finally` whose `try` the offline return
     // never entered, so a piste opened with no network said "Loading" for ever.
     setLoading(false);
@@ -93,7 +95,8 @@ export function useLiceMatches(apiUrl: string, liceId: string | null): LiceMatch
     readFromTabletAt: shown?.readAt ?? null,
     loading,
     sessionExpired,
-    unreachable,
+    unreachable: last === 'unreachable',
+    failed: last === 'failed',
     refresh,
   };
 }

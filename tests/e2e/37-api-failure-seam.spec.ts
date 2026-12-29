@@ -59,7 +59,8 @@ const LEAGUES_PATH = '/admin/leagues';
  * everything else from it; `*` stops at a slash, so the per-league roles,
  * groups and link routes underneath stay unstubbed.
  */
-const LEAGUES_LOAD = '**/api/v1/admin/leagues';
+/** The list, whatever its query (`?scope=platform`), and none of a League's own addresses. */
+const LEAGUES_LOAD = /\/api\/v1\/admin\/leagues(\?|$)/;
 const CLUBS_PATH = '/admin/clubs';
 /**
  * The club list carries a query string even when empty (`?`), so this one IS a

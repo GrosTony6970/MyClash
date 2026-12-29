@@ -4,9 +4,6 @@
  * Every page of an Event takes its status from that list. A list read once, when
  * the shell opened, would leave the Event's pages live after it was archived.
  */
-import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type * as ApiClient from '@myclash/api-client';
@@ -86,15 +83,5 @@ describe('the deletion dialog and the club list', () => {
     const page = await submit(false, { [REQUEST]: {} });
     expect(page.writes()).toEqual([REQUEST]);
     expect(listReads()).toBe(1);
-  });
-});
-
-describe('the Events list page', () => {
-  it('reads the list again after its edit form saved, which sends the status', () => {
-    const here = dirname(fileURLToPath(import.meta.url));
-    const page = readFileSync(join(here, '..', 'page.tsx'), 'utf8');
-    const save = page.slice(page.indexOf('status: form.status,'), page.indexOf('closeEdit();'));
-    expect(save).toContain("method: 'PATCH'");
-    expect(save).toMatch(/if \(!r\.ok\) \{[^}]*return;\s*\}[^}]*void refetchEvents\(\);/);
   });
 });

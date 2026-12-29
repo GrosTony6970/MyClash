@@ -15,6 +15,7 @@
  * max-warnings 0, so the fetch-then-setState alternative would not lint.
  */
 
+import { fetchRenewingLogin } from '@myclash/api-client';
 import { getPublicApiUrl } from '../../src/lib/api-url';
 
 export type FollowsStatus = 'loading' | 'ready' | 'anonymous';
@@ -48,7 +49,7 @@ interface FollowedOrganizationRow {
 
 async function load(): Promise<void> {
   try {
-    const res = await fetch(`${getPublicApiUrl()}/api/v1/me/follows/organizations`, {
+    const res = await fetchRenewingLogin(getPublicApiUrl(), '/api/v1/me/follows/organizations', {
       credentials: 'include',
     });
     // 401 is the expected logged-out path, not an error worth surfacing: the
@@ -106,31 +107,37 @@ function withId(ids: ReadonlySet<string>, id: string, present: boolean): Readonl
 
 /**
  * Optimistic toggle: the set moves first so every button flips at once, and
- * reverts if the request fails. Returns the state actually in effect.
+ * reverts if the request fails: this organiser alone, for another one may have
+ * been tapped meanwhile. Returns the status of a refusal, `null` when no answer
+ * came, and nothing once it is saved.
  */
-export async function setFollowing(organizationId: string, following: boolean): Promise<boolean> {
-  const before = snapshot;
-  publish({ status: 'ready', ids: withId(before.ids, organizationId, following) });
+export async function setFollowing(
+  organizationId: string,
+  following: boolean,
+): Promise<{ refused: number | null } | undefined> {
+  publish({ status: 'ready', ids: withId(snapshot.ids, organizationId, following) });
+  let refused: number | null = null;
 
   const apiUrl = getPublicApiUrl();
   try {
     const res = following
-      ? await fetch(`${apiUrl}/api/v1/me/follows/organizations`, {
+      ? await fetchRenewingLogin(apiUrl, '/api/v1/me/follows/organizations', {
           method: 'POST',
           credentials: 'include',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ organizationId }),
         })
-      : await fetch(`${apiUrl}/api/v1/me/follows/organizations/${organizationId}`, {
+      : await fetchRenewingLogin(apiUrl, `/api/v1/me/follows/organizations/${organizationId}`, {
           method: 'DELETE',
           credentials: 'include',
         });
-    if (res.ok) return following;
+    if (res.ok) return undefined;
+    refused = res.status;
   } catch {
-    // fall through to the revert
+    // No answer: `refused` stays null, and the caller says it.
   }
-  publish(before);
-  return before.ids.has(organizationId);
+  publish({ status: 'ready', ids: withId(snapshot.ids, organizationId, !following) });
+  return { refused };
 }
 
 /** Test seam — module state outlives a single test otherwise. */

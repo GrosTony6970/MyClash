@@ -17,7 +17,7 @@ On your event, open **Event Staff**.
 2. On the **Scoring** tab, fill in **Display name** (for example "Piste 1 tablet"), **Username**
    and **PIN**, then click **Create scoring account**. The PIN has 6 to 16 digits; MyClash refuses
    easy ones such as 123456 or 111111.
-3. Under **Lice assignments**, give the account the pistes it scores. An account scores only the
+3. Under **Piste assignments**, give the account the pistes it scores. An account scores only the
    pistes it is assigned to.
 
 The other tabs (**Check-in**, **Gear check**, **Photos**) make accounts for your welcome desk,

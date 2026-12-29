@@ -36,7 +36,7 @@ import { isSessionCancelled, sessionCancelledRefusal } from './session-cancelled
 import { assertNoOtherBooking, assertNoOtherBookingFor } from './workshop-one-booking';
 import { assertPersonOnEvent } from './workshop-person-on-event';
 import { tickOnBooking } from './workshop-check-in';
-import { databaseFailed } from '../../common/database-failed';
+import { databaseFailed, reportDatabaseFault } from '../../common/database-failed';
 import { IN_LIST_MAX } from '../../common/postgrest-in-list';
 
 export interface EnrollmentResult {
@@ -201,12 +201,13 @@ export class EnrollmentService {
     }
 
     // Idempotent: already enrolled? Return the current row.
-    const { data: existing } = await this.supabase.service
+    const { data: existing, error: existingError } = await this.supabase.service
       .from('workshop_enrollments')
       .select('id, status, position')
       .eq('workshop_session_id', sessionId)
       .eq('user_id', personId)
       .maybeSingle();
+    if (existingError) throw databaseFailed('the read of workshop_enrollments', existingError);
 
     if (existing) {
       const e = existing as { id: string; status: string; position: number | null };
@@ -336,17 +337,18 @@ export class EnrollmentService {
     const globalPersonId = await this.resolveGlobalPersonId(personId);
     if (!globalPersonId) return false;
 
-    const { data } = await this.supabase.service
+    const { data, error } = await this.supabase.service
       .from('workshop_instructors')
       .select('id')
       .eq('workshop_id', workshopId)
       .eq('global_person_id', globalPersonId)
       .maybeSingle(); // UNIQUE(workshop_id, global_person_id) — migration 0103
+    if (error) throw databaseFailed('the read of workshop_instructors', error);
 
     return Boolean(data);
   }
 
-  /** `persons.id` → `global_persons.id`; null when unlinked or on lookup error. */
+  /** `persons.id` → `global_persons.id`; null when unlinked. A failed read throws: it is not "unlinked". */
   private async resolveGlobalPersonId(personId: string): Promise<string | null> {
     const { data, error } = await this.supabase.service
       .from('persons')
@@ -354,10 +356,7 @@ export class EnrollmentService {
       .eq('id', personId)
       .maybeSingle();
 
-    if (error) {
-      this.logger.warn(`persons lookup failed for ${personId}: ${error.message}`);
-      return null;
-    }
+    if (error) throw databaseFailed('the read of persons', error);
     return (data as { global_person_id: string | null } | null)?.global_person_id ?? null;
   }
 
@@ -486,12 +485,13 @@ export class EnrollmentService {
     if (await isSessionCancelled(this.supabase.service, sessionId)) {
       throw sessionCancelledRefusal();
     }
-    const { data: enrollment } = await this.supabase.service
+    const { data: enrollment, error: enrollmentError } = await this.supabase.service
       .from('workshop_enrollments')
       .select('id, status')
       .eq('workshop_session_id', sessionId)
       .eq('user_id', personId)
       .maybeSingle();
+    if (enrollmentError) throw databaseFailed('the read of workshop_enrollments', enrollmentError);
 
     if (!enrollment) throw new NotFoundException('Enrollment not found');
     const e = enrollment as { id: string; status: string };
@@ -506,12 +506,11 @@ export class EnrollmentService {
       .update({ status: 'confirmed', position: null })
       .eq('id', e.id);
     if (error) throw new Error(`Booking ${e.id} not accepted: ${error.message}`);
-    await this.bookingAlert(sessionId, personId);
 
-    if (wasWaitlisted) {
-      await this.recompactWaitlist(sessionId);
-      await this.notificationEvents.waitlistPromoted(sessionId, personId);
-    }
+    if (!wasWaitlisted) return this.bookingAlert(sessionId, personId);
+    await this.recompactWaitlist(sessionId);
+    // Never a refusal of a seat that is given: a second tap would answer "done" and tell nobody.
+    await this.tellSeated(sessionId, personId);
   }
 
   /**
@@ -522,22 +521,24 @@ export class EnrollmentService {
    * enrolled or already refused.
    */
   async refuse(sessionId: string, personId: string): Promise<void> {
-    const { data: enrollment } = await this.supabase.service
+    const { data: enrollment, error: enrollmentError } = await this.supabase.service
       .from('workshop_enrollments')
       .select('id, status')
       .eq('workshop_session_id', sessionId)
       .eq('user_id', personId)
       .maybeSingle();
+    if (enrollmentError) throw databaseFailed('the read of workshop_enrollments', enrollmentError);
 
     if (!enrollment) return;
     const e = enrollment as { id: string; status: string };
     if (e.status === 'refused') return;
     const wasConfirmed = e.status === 'confirmed';
 
-    await this.supabase.service
+    const { error } = await this.supabase.service
       .from('workshop_enrollments')
       .update({ status: 'refused', position: null })
       .eq('id', e.id);
+    if (error) throw databaseFailed('the write of workshop_enrollments', error);
     await this.bookingAlert(sessionId, personId);
 
     if (wasConfirmed) {
@@ -667,18 +668,24 @@ export class EnrollmentService {
     }
   }
 
+  /**
+   * Re-numbers the waitlist 1, 2, 3… The booking write has landed, and the promoted person is told
+   * after this: a failure is reported and the order stays, with a gap in its numbers.
+   */
   private async recompactWaitlist(sessionId: string): Promise<void> {
-    // Re-number waitlist positions 1, 2, 3…
-    const { data: waitlisted } = await this.supabase.service
+    const door = 'workshops/waitlist-order';
+    const { data: waitlisted, error: waitlistedError } = await this.supabase.service
       .from('workshop_enrollments')
       .select('id')
       .eq('workshop_session_id', sessionId)
       .eq('status', 'waitlisted')
       .order('position', { ascending: true });
+    if (waitlistedError)
+      reportDatabaseFault('the read of workshop_enrollments', waitlistedError, door);
 
     if (!waitlisted || waitlisted.length === 0) return;
 
-    await Promise.all(
+    const moves = await Promise.all(
       (waitlisted as Array<{ id: string }>).map((e, i) =>
         this.supabase.service
           .from('workshop_enrollments')
@@ -687,6 +694,8 @@ export class EnrollmentService {
           .eq('status', 'waitlisted'),
       ),
     );
+    const failed = moves.find((move) => move.error)?.error;
+    if (failed) reportDatabaseFault('the write of workshop_enrollments', failed, door);
   }
 }
 

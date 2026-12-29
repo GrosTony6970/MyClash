@@ -32,6 +32,18 @@ export function describeBoutFlowPoint(
     .join(' · ');
 }
 
+function leadChanges(count: number, t: Translate): string {
+  if (count === 0) return t('scoring.boutFlow.leadChangesNone');
+  if (count === 1) return t('scoring.boutFlow.leadChangesOne');
+  return t('scoring.boutFlow.leadChanges', { count: String(count) });
+}
+
+function longestRun(run: NonNullable<BoutFlowSeries['longestRun']>, name: string, t: Translate) {
+  return run.points === 1
+    ? t('scoring.boutFlow.longestRunOne', { name })
+    : t('scoring.boutFlow.longestRun', { points: String(run.points), name });
+}
+
 /** The bout in one line: how often it turned, and the best run in it. */
 export function describeBoutFlow(
   series: BoutFlowSeries,
@@ -40,12 +52,9 @@ export function describeBoutFlow(
   t: Translate,
 ): string {
   return [
-    t('scoring.boutFlow.leadChanges', { count: String(series.leadChanges) }),
+    leadChanges(series.leadChanges, t),
     series.longestRun
-      ? t('scoring.boutFlow.longestRun', {
-          points: String(series.longestRun.points),
-          name: series.longestRun.side === 'red' ? redName : blueName,
-        })
+      ? longestRun(series.longestRun, series.longestRun.side === 'red' ? redName : blueName, t)
       : null,
     // Doubles are FLAT steps on the chart — invisible, yet in a pool they are
     // what ends the bout at the cap. Say the count out loud.

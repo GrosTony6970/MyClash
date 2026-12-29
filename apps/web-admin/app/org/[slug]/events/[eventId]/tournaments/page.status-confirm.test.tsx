@@ -186,6 +186,23 @@ describe('the Delete button of a Tournament', () => {
     expect(document.body.textContent).toContain('Tournament deleted.');
   });
 
+  it('says in numbers what goes, and offers to archive it instead (UX U20)', async () => {
+    const counts = { entries: 48, pools: 6, bouts: 120, timedBouts: 80, duties: 0 };
+    page = await openEventPage(
+      <TournamentsPage />,
+      { ...READS, '/api/v1/tournaments/t-1/removal-counts': counts },
+      { [SAVE]: {} },
+    );
+    await press('Delete');
+    const lines = [...dialog()!.querySelectorAll('li')].map((li) => li.textContent);
+    expect(lines).toEqual(['Registrations: 48', 'Pools: 6', 'Bouts: 120, with a time: 80']);
+    await press('Archive it instead', dialog()!);
+    // Archiving asks its own question on a Tournament under way.
+    if (dialog()) await press('Archive', dialog()!);
+    expect(page.writes()).toEqual([SAVE]);
+    expect(saved()).toEqual({ status: 'archived' });
+  });
+
   it("closes the dialog on a refusal, so the server's reason shows", async () => {
     page = await openEventPage(<TournamentsPage />, READS);
     await press('Delete');

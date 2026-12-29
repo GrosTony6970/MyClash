@@ -269,19 +269,25 @@ export interface UnplacedSession<T extends BoardWorkshop> {
 
 /**
  * Sessions that exist but cannot be drawn on any board day: no start time (a legacy row; both
- * session routes require one), or no column for their venue (none set, or not on this board).
- * Each is placed by dragging it. A Workshop with NO session is not here: it is in the drawer as
+ * session routes require one), no column for their venue (none set, or not on this board), or a
+ * start on none of the days `shown` (the Event's dates changed since). The public grid adds a tab
+ * for such a day, so it gives no `shown`. Each is placed by dragging it. A Workshop with NO session is not here: it is in the drawer as
  * every Workshop is, and a drag of it adds a session.
  */
 export function unplacedSessions<T extends BoardWorkshop>(
   workshops: ReadonlyArray<T>,
   columns: ReadonlyArray<AreaColumn>,
+  shown?: { days: ReadonlyArray<string>; tz: string },
 ): Array<UnplacedSession<T>> {
+  const onNoTab = (startsAt: string) =>
+    shown !== undefined && !shown.days.includes(zonedDay(startsAt, shown.tz) ?? '');
   return workshops.flatMap((workshop) =>
     workshop.sessions
       .filter(
         (session) =>
-          !session.startsAt || matchColumn(columns, session.venueId, session.areaId) === null,
+          !session.startsAt ||
+          onNoTab(session.startsAt) ||
+          matchColumn(columns, session.venueId, session.areaId) === null,
       )
       .map((session) => ({ workshop, session })),
   );

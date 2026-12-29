@@ -14,6 +14,10 @@ describe('liceColumnsFor', () => {
     expect(liceColumnsFor([block('A')], ['A', 'B', 'C'])).toEqual(['A']);
   });
 
+  it('gives a column to a piste the list does not hold, before the Pools with none', () => {
+    expect(liceColumnsFor([block('gone', 'A', null)], ['A'])).toEqual(['A', 'gone', NO_LICE]);
+  });
+
   it('appends the NO_LICE pseudo-column only when a pool has no lice', () => {
     expect(liceColumnsFor([block('A', null)], ['A'])).toEqual(['A', NO_LICE]);
     expect(liceColumnsFor([block('A')], ['A'])).toEqual(['A']);

@@ -23,6 +23,7 @@ import {
   type ReadinessRows,
 } from './event-readiness';
 import { buildReadinessSnapshot } from './event-readiness-snapshot';
+import { readyTournament } from './event-readiness.fixtures';
 import { teamRulesCheck } from './event-readiness-team-rules';
 import { createRulesetRegistry } from '../rulesets/ruleset-registry';
 import { rosterKeyOf, ruleKeyOf } from '../teams/composition/keys';
@@ -170,6 +171,7 @@ function seeded(tables: Record<string, TableSeed> = {}) {
     matches: { rows: [] },
     phases: { rows: [] },
     lices: { rows: [] },
+    event_staff_lice_assignments: { rows: [] },
     ...tables,
   });
   const service = new EventsService(
@@ -303,20 +305,11 @@ describe('the readiness row "Team rules" of an Event', () => {
 const snapshot = (
   overrides: Partial<ReadinessTournamentSnapshot> = {},
 ): ReadinessTournamentSnapshot => ({
-  id: T,
-  name: 'Team Longsword',
-  rulesetCode: 'TF_v1',
-  activeFighterCount: 0,
-  entrantKind: 'team',
-  teamCount: 3,
+  ...readyTournament({ id: T, name: 'Team Longsword', entrantKind: 'team', teamCount: 3 }),
   hasPoolPhase: false,
-  hasSwissPhase: false,
   hasElimPhase: false,
   poolCount: 0,
-  swissRoundCount: 0,
-  poolsWithoutReferee: 0,
-  poolMatchCount: 0,
-  unscheduledPoolMatchCount: 0,
+  boutCount: 0,
   ...overrides,
 });
 
@@ -353,6 +346,8 @@ describe('teamRulesCheck', () => {
   it('is checked before the Tournament has a format, and warns without blocking', () => {
     const report = computeEventReadiness({
       liceCount: 1,
+      licesWithoutScorer: 0,
+      pendingReviewCount: 0,
       tournaments: [snapshot({ teamRules: { broken: 1, missing: 0 } })],
       roster: {
         activeFighterCount: 0,
@@ -371,7 +366,11 @@ describe('teamRulesCheck', () => {
 
 describe('the fold of the counts into the snapshot', () => {
   const rows = (teamRules: ReadinessRows['teamRules']): ReadinessRows => ({
-    liceCount: 1,
+    liceIds: ['l1'],
+    scoredLiceIds: [],
+    pendingReviews: [],
+    pooledRegistrationIds: [],
+    poolPlaces: new Map(),
     tournaments: [
       { id: T, name: 'Team Longsword', ruleset_code: 'TF_v1', entrant_kind: 'team' },
       { id: SABRE, name: 'Team Sabre', ruleset_code: 'TF_v1', entrant_kind: 'team' },

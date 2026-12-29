@@ -21,7 +21,7 @@ what, and where a score comes from.
 - **Match** (a bout on screen): two fighters, one red and one blue.
 - **Exchange**: one action the scorekeeper enters: a clean hit, an afterblow, a double hit, or no
   exchange. Everything else is calculated from the exchanges.
-- **Piste** (a "lice" in the app): where a bout is fought.
+- **Piste**: where a bout is fought.
 - **Venue**: a place you saved, with its pistes, that new events can reuse.
 
 A fighter has one **profile** on MyClash that follows them from event to event. At your event they

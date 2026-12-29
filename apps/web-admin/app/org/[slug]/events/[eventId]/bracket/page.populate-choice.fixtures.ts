@@ -49,16 +49,19 @@ export const server = {
   saved: {} as Record<string, ReturnType<typeof bracket> | null>,
   /** The bodies "Auto-populate bracket" sent, in order. */
   fills: [] as unknown[],
+  /** The Pools with their bouts, for the ones a bracket waits for. */
+  pools: [] as unknown[],
   /** How many of the next bracket reads fail. */
   failingReads: 0,
 };
 
 const TOURNAMENT_PATH =
-  /^\/api\/v1\/tournaments\/(t\d)(\/bracket|\/bracket-entrants|\/registrations)?$/;
+  /^\/api\/v1\/tournaments\/(t\d)(\/bracket|\/bracket-entrants|\/registrations|\/pools-with-matches)?$/;
 
 export function serve() {
   server.saved = {};
   server.fills = [];
+  server.pools = [];
   server.failingReads = 0;
   vi.mocked(apiRequest).mockImplementation(
     async (_base: string, path: string, init?: { method?: string; body?: unknown }) => {
@@ -90,6 +93,7 @@ export function serve() {
       if (read === '/registrations') return { ok: true, data: [] };
       // No bracket: the page reads the entrants still in (ruling 1373).
       if (read === '/bracket-entrants') return { ok: true, data: { entrantsIn: 4 } };
+      if (read === '/pools-with-matches') return { ok: true, data: server.pools };
       if (path === '/api/v1/events/ev1/lices') return { ok: true, data: [] };
       if (path === '/api/v1/events/ev1/referee-skills') return { ok: true, data: [] };
       if (path === '/api/v1/events/ev1/referee-assignment-board') return { ok: true, data: null };

@@ -10,8 +10,8 @@ import type { Exchange, Match } from './types';
 import {
   DEFAULT_MATCH_FORMAT_CONFIG,
   computeMatchFormatScore,
+  effectiveTimeLimitSeconds,
   getEffectiveBestOf,
-  getEffectiveMatchTimeLimitSeconds,
   getEffectiveMaxDoubles,
   normalizeMatchFormatConfig,
 } from './match-format';
@@ -71,9 +71,7 @@ describe('Swiss match format', () => {
       timeLimitsSeconds: { pool: 90, bracket: 120, finals: 180 },
       bestOf: { pool: 1, bracket: 3, finals: 5 },
     };
-    expect(getEffectiveMatchTimeLimitSeconds({ ...BASE_MATCH, phaseType: 'swiss' }, legacy)).toBe(
-      90,
-    );
+    expect(effectiveTimeLimitSeconds(legacy, 'swiss', null)).toBe(90);
     expect(getEffectiveBestOf({ ...BASE_MATCH, phaseType: 'swiss' }, legacy)).toBe(1);
   });
 
@@ -83,9 +81,7 @@ describe('Swiss match format', () => {
       timeLimitsSeconds: { pool: 90, swiss: 150, bracket: 120, finals: 180 },
       bestOf: { pool: 1, swiss: 3, bracket: 3, finals: 5 },
     };
-    expect(getEffectiveMatchTimeLimitSeconds({ ...BASE_MATCH, phaseType: 'swiss' }, explicit)).toBe(
-      150,
-    );
+    expect(effectiveTimeLimitSeconds(explicit, 'swiss', null)).toBe(150);
     expect(getEffectiveBestOf({ ...BASE_MATCH, phaseType: 'swiss' }, explicit)).toBe(3);
   });
 

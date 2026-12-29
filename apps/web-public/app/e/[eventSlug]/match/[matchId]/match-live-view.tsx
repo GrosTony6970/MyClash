@@ -2,7 +2,7 @@
 
 import { useCallback, useMemo, useState } from 'react';
 import { FreshnessChip } from '@myclash/ui';
-import { apiRequest } from '@myclash/api-client';
+import { apiRequest, fetchRenewingLogin } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { useRealtimeDisabled } from '@/lib/supabase-browser';
 import { BackLink } from '@/components/BackLink';
@@ -14,6 +14,7 @@ import type { BoutScorers } from '@myclash/types/public-team';
 import type { HeadToHead } from '@myclash/types/head-to-head';
 import { useMatchLiveChannel } from './use-match-live-channel';
 import { useMatchOrders } from './use-match-orders';
+import { useReadUntilCome, useUnreadFeed } from './use-unread-feed';
 import { OrdersReveal } from './orders-reveal';
 import { MatchWeaponsLines } from './match-weapons';
 import { MatchEventFeed } from './match-event-feed';
@@ -40,8 +41,9 @@ interface Props {
   /** "Who scored", as the server read it for a completed team bout (`WhoScored`); else null. */
   initialScorers: BoutScorers | null;
   initialSummary: MatchSummary;
-  initialExchanges: ExchangeRow[];
-  initialPenalties: MatchPenaltyRow[];
+  /** Null, here and for the cards: the server could not read them. */
+  initialExchanges: ExchangeRow[] | null;
+  initialPenalties: MatchPenaltyRow[] | null;
   initialProtests: MatchProtest[];
   /** A team bout's line-ups, read with the protests; `[]` on a Fighter's bout. */
   initialLineups: LineupRow[];
@@ -79,8 +81,9 @@ export function MatchLiveView({
   const [named, setNamed] = useState<MatchSummary>(initialSummary);
   // Every part below reads this one: the names stand on the sides that the bout has now (ruling 1982).
   const summary = useMemo(() => summaryOnSides(named, match), [named, match]);
-  const [exchanges, setExchanges] = useState<ExchangeRow[]>(initialExchanges);
-  const [penalties, setPenalties] = useState<MatchPenaltyRow[]>(initialPenalties);
+  const [exchanges, setExchanges] = useState<ExchangeRow[]>(initialExchanges ?? []);
+  const [penalties, setPenalties] = useState<MatchPenaltyRow[]>(initialPenalties ?? []);
+  const { unread, came } = useUnreadFeed({ hits: initialExchanges, cards: initialPenalties });
   const [protests, setProtests] = useState<MatchProtest[]>(initialProtests);
   const [lineups, setLineups] = useState<LineupRow[]>(initialLineups);
   const replay = useShownStep(match, exchanges, penalties, summary);
@@ -117,9 +120,13 @@ export function MatchLiveView({
   const refreshLive = useCallback(async () => {
     try {
       const [matchRes, exRes, penaltyRes, protestRes] = await Promise.all([
-        fetch(`${apiUrl}/api/v1/matches/${matchId}`, { credentials: 'include' }),
-        fetch(`${apiUrl}/api/v1/matches/${matchId}/exchanges`, { credentials: 'include' }),
-        fetch(`${apiUrl}/api/v1/matches/${matchId}/penalties`, { credentials: 'include' }),
+        fetchRenewingLogin(apiUrl, `/api/v1/matches/${matchId}`, { credentials: 'include' }),
+        fetchRenewingLogin(apiUrl, `/api/v1/matches/${matchId}/exchanges`, {
+          credentials: 'include',
+        }),
+        fetchRenewingLogin(apiUrl, `/api/v1/matches/${matchId}/penalties`, {
+          credentials: 'include',
+        }),
         apiRequest<MatchProtest[]>(apiUrl, `/api/v1/matches/${matchId}/protests`),
         teamBout && refreshLineups(),
       ]);
@@ -127,11 +134,12 @@ export function MatchLiveView({
       if (exRes.ok) setExchanges((await exRes.json()) as ExchangeRow[]);
       if (penaltyRes.ok) setPenalties((await penaltyRes.json()) as MatchPenaltyRow[]);
       if (protestRes.ok) setProtests(protestRes.data);
+      came(exRes.ok, penaltyRes.ok);
       return matchRes.ok && exRes.ok;
     } catch {
       return false; // network failure — stay with current state
     }
-  }, [matchId, apiUrl, teamBout, refreshLineups]);
+  }, [matchId, apiUrl, teamBout, refreshLineups, came]);
 
   /** Everything, summary included — the reconnect backfill, where a referee or
    *  config change made during the outage also has to land. Says what `refreshLive` says. */
@@ -140,7 +148,7 @@ export function MatchLiveView({
       refreshLive(),
       (async () => {
         try {
-          const res = await fetch(`${apiUrl}/api/v1/matches/${matchId}/summary`, {
+          const res = await fetchRenewingLogin(apiUrl, `/api/v1/matches/${matchId}/summary`, {
             credentials: 'include',
           });
           if (res.ok) setNamed((await res.json()) as MatchSummary);
@@ -151,6 +159,8 @@ export function MatchLiveView({
     ]);
     return read;
   }, [refreshLive, matchId, apiUrl]);
+
+  useReadUntilCome({ unread, off: isFinal }, refreshLive);
 
   const { freshness, landed } = useMatchLiveChannel({
     matchId,
@@ -203,6 +213,8 @@ export function MatchLiveView({
       <MatchEventFeed
         exchanges={exchanges}
         penalties={penalties}
+        unread={unread}
+        onRetry={() => void refreshLive()}
         protests={protests}
         match={match}
         summary={summary}

@@ -186,6 +186,35 @@ describe('LeagueScoringService', () => {
       expect(resolved).toBe(cfg);
     });
 
+    it.each([
+      ['the table of the system', 'league_scoring_systems', 'custom_2027'],
+      ['the system of a pinned version', 'league_scoring_systems', 'custom_2027@1.0.0'],
+      ['a pinned version', 'league_scoring_system_versions', 'custom_2027@1.0.0'],
+    ])(
+      'fails when %s was not read: other points would be saved',
+      async (_what, failing, scoringSystem) => {
+        const from = vi.fn((table: string) => ({
+          select: vi.fn().mockReturnThis(),
+          eq: vi.fn().mockReturnThis(),
+          maybeSingle: vi.fn().mockResolvedValue(
+            table === failing
+              ? { data: null, error: { code: '57014' } }
+              : {
+                  data: { id: 'sys', points_by_rank: { '1': 30 }, tie_breakers: [] },
+                  error: null,
+                },
+          ),
+        }));
+        await expect(
+          new LeagueScoringService({ service: { from } } as never).resolveConfig({
+            scoringSystem,
+            rankingDimensions: 'weapon',
+            tieBreakers: ['total_points'],
+          }),
+        ).rejects.toThrow(`the read of ${failing}`);
+      },
+    );
+
     it('falls back silently when the registry row is missing', async () => {
       const svc = makeServiceWithRegistry(null);
       const cfg: LeagueScoringConfig = {

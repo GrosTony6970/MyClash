@@ -3,7 +3,8 @@
 /**
  * BlockGridView — the unified, editable schedule board. Pool / bracket-round
  * blocks are placed by start time on a lice-column time grid; a run fanned
- * across several lices is ONE block spanning those columns. Admin/break blocks
+ * across several lices is ONE block on those columns, in one piece where they are
+ * side by side; each piece is the whole block for a drag or a click. Admin/break blocks
  * are full-width bars. A time ruler runs down the left to the day's end.
  *
  * Each block carries an edit affordance (✎), a bottom edge to resize TIME, and
@@ -15,11 +16,18 @@
  */
 
 import { useRef, useState } from 'react';
-import { blockTint, hasStartedStatus, resolveBlockAccent } from '@myclash/types';
-import { accentClassFor, tintBgClassFor, tintBorderClassFor, tintTextClassFor } from '@myclash/ui';
+import { blockTint, hasStartedStatus, isLiveStatus, resolveBlockAccent } from '@myclash/types';
+import {
+  accentClassFor,
+  tintBgClassFor,
+  tintBorderClassFor,
+  tintTextClassFor,
+  NameButton,
+} from '@myclash/ui';
 import { useI18n } from '@myclash/next-i18n/client';
 import type { LiceDrift } from './lice-drift';
 import { PinButton } from './PinButton';
+import { pisteHeadId } from './asked-piste';
 import { DRIFT_NOTICE_MIN } from './day-delay';
 import { liceSpanFromDelta } from './lice-span';
 import { landingPistes } from './plan-group-drop';
@@ -31,6 +39,7 @@ import {
   SNAP_SLOTS,
   TIME_LABEL_COL_PX,
   VENUE_HEADER_HEIGHT_PX,
+  adjacentRuns,
   computeVenueGroups,
   formatSlotTime,
   isoToSlot,
@@ -69,7 +78,7 @@ interface Props {
   baseDate: string;
   /** Event IANA timezone — the time axis is resolved in it. */
   timezone: string;
-  /** Axis origin hour, the same for every day of the Event — see `deriveStartHour`. */
+  /** Axis origin hour of the day on screen — see `deriveStartHour`. */
   gridStartHour: number;
   gridEndSlot: number;
   drift: Map<string, LiceDrift>;
@@ -108,6 +117,8 @@ interface Props {
   /** Drop on a lice column at a 15-min-snapped slot (vertical position). */
   onDropOnLice: (liceId: string, slot: number) => void;
   /** Double-click an empty cell → start a new break at that 15-min slot. */
+  /** The name of a piste was clicked: its window opens. */
+  onEditLice: (liceId: string) => void;
   onCreateAtCell: (slot: number) => void;
   dragOverLiceId: string | null;
   onDragOverLice: (liceId: string | null) => void;
@@ -150,6 +161,7 @@ export function BlockGridView({
   onBreakDragStart,
   onBreakDragEnd,
   onDropOnLice,
+  onEditLice,
   onCreateAtCell,
   dragOverLiceId,
   onDragOverLice,
@@ -172,6 +184,8 @@ export function BlockGridView({
   } | null>(null);
   const dragSpanRef = useRef<number | null>(null);
   const dragKeyRef = useRef<string | null>(null);
+  /** How far below its top the dragged block was grabbed, in rows: it lands under the hand (UX U33). */
+  const dragGrabRef = useRef(0);
   /** The column under the pointer when a run was grabbed. */
   const dragColumnRef = useRef<number | null>(null);
   // While a block/bar is being dragged, blocks/bars go pointer-events:none so
@@ -193,6 +207,11 @@ export function BlockGridView({
     if (!grid) return 0;
     const top = grid.getBoundingClientRect().top + VENUE_HEADER_HEIGHT_PX + LICE_HEADER_HEIGHT_PX;
     return Math.max(0, Math.floor((clientY - top) / slotHeightPx));
+  }
+
+  /** The row the TOP of what is dragged lands on. From the sidebar nothing was grabbed: the pointer's. */
+  function landingSlot(clientY: number): number {
+    return snapSlot(Math.max(0, slotFromClientY(clientY) - dragGrabRef.current));
   }
 
   // Slot ranges already occupied (other runs + every full-width break bar),
@@ -243,6 +262,20 @@ export function BlockGridView({
     startSlot: isoToSlot(b.startIso, baseDate, timezone, gridStartHour),
     endSlot: isoToSlot(b.endIso, baseDate, timezone, gridStartHour),
   }));
+
+  /** What is drawn of each run: one piece per group of its lices that are side by side. */
+  const pieces = blocks.flatMap((block) => {
+    const columns =
+      liceResize?.key === block.key
+        ? liceResize.previewIndices
+        : block.liceIds.flatMap((id) => liceIndexById.get(id) ?? []);
+    return adjacentRuns(columns).map(([first, last], i, runs) => ({
+      block,
+      colStart: first + 2,
+      colEnd: last + 3,
+      isLast: i === runs.length - 1,
+    }));
+  });
 
   const venueGroups = computeVenueGroups(lices);
   // Body row for a slot: row 1 = venue band, row 2 = lice header, slot 0 → row 3.
@@ -449,6 +482,7 @@ export function BlockGridView({
           return (
             <div
               key={`head-${lice.id}`}
+              id={pisteHeadId(lice.id)}
               className="sticky z-20 flex flex-col items-center justify-center border-b border-border bg-surface px-1 relative"
               style={{
                 gridColumn: idx + 2,
@@ -465,9 +499,13 @@ export function BlockGridView({
                   {util}%
                 </span>
               ) : null}
-              <span className="text-xs font-bold uppercase tracking-wider text-foreground-secondary truncate">
+              <NameButton
+                onClick={() => onEditLice(lice.id)}
+                title={t('organizer.schedulePage.liceEditor.editLabel')}
+                className="max-w-full truncate text-xs font-bold uppercase tracking-wider text-foreground-secondary"
+              >
                 {lice.name}
-              </span>
+              </NameButton>
               {d && Math.abs(d.driftMin) >= DRIFT_NOTICE_MIN ? (
                 <span className="flex items-center gap-1">
                   <span
@@ -549,7 +587,7 @@ export function BlockGridView({
               onDragOver={(e) => {
                 e.preventDefault();
                 if (!isOver) onDragOverLice(lice.id);
-                const slot = snapSlot(slotFromClientY(e.clientY));
+                const slot = landingSlot(e.clientY);
                 const span = dragSpanRef.current ?? SNAP_SLOTS;
                 const liceIds = landsOn(idx);
                 const conflict = wouldOverlap(
@@ -566,13 +604,14 @@ export function BlockGridView({
                 setGhost((g) => (g?.liceId === lice.id ? null : g));
               }}
               onDrop={(e) => {
-                const slot = snapSlot(slotFromClientY(e.clientY));
+                const slot = landingSlot(e.clientY);
                 onDragOverLice(null);
                 setGhost(null);
                 const target = dropTarget(idx);
                 dragSpanRef.current = null;
                 dragKeyRef.current = null;
                 dragColumnRef.current = null;
+                dragGrabRef.current = 0;
                 onDropOnLice(target, slot);
               }}
               onDoubleClick={(e) => onCreateAtCell(snapSlot(slotFromClientY(e.clientY)))}
@@ -603,13 +642,15 @@ export function BlockGridView({
             <div
               key={`brk-${brk.id}`}
               draggable
-              onDragStart={() => {
+              onDragStart={(e) => {
+                dragGrabRef.current = slotFromClientY(e.clientY) - brk.startSlot;
                 dragSpanRef.current = Math.max(1, brk.span);
                 dragKeyRef.current = brkKey;
                 setDragging(true);
                 onBreakDragStart(brk);
               }}
               onDragEnd={() => {
+                dragGrabRef.current = 0;
                 dragSpanRef.current = null;
                 dragKeyRef.current = null;
                 setDragging(false);
@@ -627,9 +668,14 @@ export function BlockGridView({
                 ...tint,
               }}
             >
-              <span className="truncate">
+              <NameButton
+                inDragged
+                disabled={readOnly}
+                onClick={() => onEditBreak(brk)}
+                className="truncate"
+              >
                 {brk.label} ({brk.startTime}–{brk.endTime})
-              </span>
+              </NameButton>
               <div className="absolute right-1 top-0.5 flex gap-0.5 opacity-0 group-hover:opacity-100">
                 <button
                   type="button"
@@ -686,14 +732,7 @@ export function BlockGridView({
         })}
 
         {/* Pool / bracket blocks — span their lice column(s) */}
-        {blocks.map((block) => {
-          const indices = block.liceIds
-            .map((id) => liceIndexById.get(id))
-            .filter((i): i is number => i != null);
-          if (indices.length === 0) return null;
-          const previewIdx = liceResize?.key === block.key ? liceResize.previewIndices : indices;
-          const colStart = Math.min(...previewIdx) + 2;
-          const colEnd = Math.max(...previewIdx) + 3;
+        {pieces.map(({ block, colStart, colEnd, isLast }) => {
           const startSlot = isoToSlot(block.startIso, baseDate, timezone, gridStartHour);
           const baseEndSlot = isoToSlot(block.endIso, baseDate, timezone, gridStartHour);
           const endSlot = timeResize?.key === block.key ? timeResize.previewEndSlot : baseEndSlot;
@@ -710,7 +749,7 @@ export function BlockGridView({
           const pinnedHere = block.matches.map((m) => m.id).filter((id) => pinnedIds.has(id));
           const allDone =
             block.matches.length > 0 && block.matches.every((m) => m.status === 'completed');
-          const anyRunning = block.matches.some((m) => m.status === 'running');
+          const anyRunning = block.matches.some((m) => isLiveStatus(m.status));
           // A completed run turns neutral grey at full ink; the Tournament's colour stays on the
           // stripe. It was faded to 60%, which took its text under 3:1 (known-deviations D29).
           const tone = hasConflict
@@ -725,10 +764,13 @@ export function BlockGridView({
           const opacityClass = dimmed ? 'opacity-30' : '';
           return (
             <div
-              key={block.key}
+              // The last piece holds the right edge: its key stays while that edge is dragged and
+              // the pieces join, or the drag would lose its handle.
+              key={isLast ? block.key : `${block.key}|${colStart}`}
               draggable
               onDragStart={(e) => {
                 const { left, width } = e.currentTarget.getBoundingClientRect();
+                dragGrabRef.current = slotFromClientY(e.clientY) - startSlot;
                 dragColumnRef.current =
                   colStart - 2 + Math.floor(((e.clientX - left) / width) * (colEnd - colStart));
                 dragSpanRef.current = Math.max(1, baseEndSlot - startSlot);
@@ -737,6 +779,7 @@ export function BlockGridView({
                 onBlockDragStart(block);
               }}
               onDragEnd={() => {
+                dragGrabRef.current = 0;
                 dragSpanRef.current = null;
                 dragKeyRef.current = null;
                 dragColumnRef.current = null;
@@ -774,7 +817,14 @@ export function BlockGridView({
                 </span>
               ) : null}
               <span className="flex items-center gap-1 text-sm font-bold leading-tight">
-                <span className="truncate">{block.label}</span>
+                <NameButton
+                  inDragged
+                  disabled={readOnly}
+                  onClick={() => onEditBlock(block)}
+                  className="truncate"
+                >
+                  {block.label}
+                </NameButton>
                 {pinnedHere.length > 0 && (
                   <PinButton
                     label={block.label}
@@ -853,40 +903,44 @@ export function BlockGridView({
                 className="absolute inset-x-0 bottom-0 z-20 h-1.5 cursor-row-resize bg-transparent hover:bg-black/20"
               />
               {/* right edge — resize LICE span */}
-              <div
-                role="separator"
-                aria-label={t('organizer.schedulePage.blockGrid.resizeLicesAria', {
-                  label: block.label,
-                })}
-                onPointerDown={(ev) => beginLiceResize(ev, block)}
-                className="absolute inset-y-0 right-0 z-20 w-1.5 cursor-col-resize bg-transparent hover:bg-black/20"
-              />
+              {isLast && (
+                <div
+                  role="separator"
+                  aria-label={t('organizer.schedulePage.blockGrid.resizeLicesAria', {
+                    label: block.label,
+                  })}
+                  onPointerDown={(ev) => beginLiceResize(ev, block)}
+                  className="absolute inset-y-0 right-0 z-20 w-1.5 cursor-col-resize bg-transparent hover:bg-black/20"
+                />
+              )}
             </div>
           );
         })}
 
         {/* Drag ghost — where the block/bar would land, with a live time
             readout, on every lice it would take; red when it would clash. */}
-        {ghost && (
-          <div
-            aria-hidden="true"
-            data-testid="drag-ghost"
-            className={[
-              'pointer-events-none m-px flex items-center justify-center rounded-md border-2 border-dashed text-[11px] font-semibold',
-              ghost.conflict
-                ? 'border-red-500 bg-red-300/40 text-red-700'
-                : 'border-blue-500 bg-blue-300/40 text-blue-700',
-            ].join(' ')}
-            style={{
-              gridColumn: `${Math.min(...ghost.columns) + 2} / ${Math.max(...ghost.columns) + 3}`,
-              gridRow: `${rowFor(ghost.slot)} / ${rowFor(ghost.slot + Math.max(1, ghost.span))}`,
-              zIndex: 13,
-            }}
-          >
-            {formatSlotTime(ghost.slot, gridStartHour)}–
-            {formatSlotTime(ghost.slot + Math.max(1, ghost.span), gridStartHour)}
-          </div>
-        )}
+        {ghost &&
+          adjacentRuns(ghost.columns).map(([first, last]) => (
+            <div
+              key={`ghost-${first}`}
+              aria-hidden="true"
+              data-testid="drag-ghost"
+              className={[
+                'pointer-events-none m-px flex items-center justify-center rounded-md border-2 border-dashed text-[11px] font-semibold',
+                ghost.conflict
+                  ? 'border-red-500 bg-red-300/40 text-red-700'
+                  : 'border-blue-500 bg-blue-300/40 text-blue-700',
+              ].join(' ')}
+              style={{
+                gridColumn: `${first + 2} / ${last + 3}`,
+                gridRow: `${rowFor(ghost.slot)} / ${rowFor(ghost.slot + Math.max(1, ghost.span))}`,
+                zIndex: 13,
+              }}
+            >
+              {formatSlotTime(ghost.slot, gridStartHour)}–
+              {formatSlotTime(ghost.slot + Math.max(1, ghost.span), gridStartHour)}
+            </div>
+          ))}
 
         {/* "Now" marker — full-width line on the active day */}
         {nowSlot !== null && nowSlot < gridEndSlot ? (

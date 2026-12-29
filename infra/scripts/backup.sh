@@ -219,7 +219,7 @@ if [[ "$S3_CONFIGURED" -eq 1 ]]; then
   hdr "Upload to Scaleway S3"
 
   if ! command -v aws &>/dev/null; then
-    log_err "aws-cli not installed — cannot upload. Install with: apt-get install -y awscli"
+    log_err "aws-cli not installed — cannot upload. Install with: snap install aws-cli --classic"
     BACKUP_OK=0
   else
     # Configure aws-cli for Scaleway (env-based, no ~/.aws/credentials needed)

@@ -63,3 +63,51 @@ describe('a full session', () => {
     expect(button.disabled).toBe(false);
   });
 });
+
+describe('a place given up', () => {
+  const press = (label: string) =>
+    act(() => {
+      [...document.querySelectorAll('button')]
+        .filter((b) => b.textContent === label)
+        .pop()!
+        .click();
+    });
+  function booked(booking: 'confirmed' | 'waitlisted') {
+    const onCancel = vi.fn();
+    act(() =>
+      root.render(
+        <WorkshopRegisterControls
+          workshopId="w-5"
+          booking={booking}
+          full
+          waitlistEnabled
+          labels={registerLabels(t)}
+          onCancel={onCancel}
+        />,
+      ),
+    );
+    return onCancel;
+  }
+
+  it('asks first: the next on the waitlist may get it', () => {
+    const onCancel = booked('confirmed');
+    press('publicApp.me.workshops.cancel');
+    expect(onCancel).not.toHaveBeenCalled();
+    expect(document.body.textContent).toContain('publicApp.me.workshops.askCancel.help');
+    press('publicApp.me.workshops.askCancel.keep');
+    expect(onCancel).not.toHaveBeenCalled();
+    expect(document.querySelector('[role="dialog"], [role="alertdialog"]')).toBeNull();
+
+    press('publicApp.me.workshops.cancel');
+    press('publicApp.me.workshops.cancel');
+    expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks about the turn on the waitlist in its own words', () => {
+    const onCancel = booked('waitlisted');
+    press('publicApp.me.workshops.leaveWaitlist');
+    expect(document.body.textContent).toContain('publicApp.me.workshops.askLeave.help');
+    press('publicApp.me.workshops.leaveWaitlist');
+    expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+});

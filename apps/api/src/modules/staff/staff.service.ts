@@ -42,6 +42,7 @@ import {
   isWeakPin,
   parseStaffRole,
   roleAtLeast,
+  isLiveStatus,
 } from '@myclash/types';
 import type { PhaseType, StaffRole } from '@myclash/types';
 import { getEffectiveBestOf } from '@myclash/rulesets';
@@ -60,9 +61,10 @@ import {
 import { isPublicEvent } from '../../common/auth/event-read-gate';
 import { getStaffSession, staffSessionVerdict } from '../../common/auth/identity';
 import { readPlatformTier } from '../../common/auth/platform-role';
-import { unknownZoneWarning } from '../../common/event-clock';
-import { eventOpenWindow } from '../../common/event-open-window';
+import { eventZone, unknownZoneWarning } from '../../common/event-clock';
+import { eventOpenWindow, hasClosed } from '../../common/event-open-window';
 import { isOver } from '../../common/live-status';
+import { pisteDayAt } from '../../common/piste-day';
 import { OrganizationsService } from '../organizations/organizations.service';
 import { PhasesService } from '../phases/phases.service';
 import { RulesetResolver } from '../matches/ruleset-resolver.service';
@@ -71,7 +73,6 @@ import { StaffJwtService } from './staff-jwt.service';
 import {
   assembleBoardRows,
   boardLengthInput,
-  buildBoardAccounts,
   countTabletsByLice,
   resolveBoardReferees,
   TABLET_PRESENCE_MS,
@@ -81,8 +82,16 @@ import {
   type RawBoardMatch,
   type RawCompletedMatch,
 } from './live-board';
+import { buildBoardAccounts, canScore } from './board-accounts';
 import type { LiveBoardPayload, LiveBoardProgress } from './live-board-payload';
 import { resolveMatchLengths } from '../schedule/match-lengths';
+import {
+  boardPresenting,
+  dayOfBout,
+  nextAfter,
+  pisteBoard,
+  readStartedAndOver,
+} from '../schedule/piste-next';
 import { normalizeTournamentLockConfig } from '../events/tournament-config';
 import type {
   CreateStaffAccountDto,
@@ -105,7 +114,11 @@ import {
   staffAccountDisabled,
   staffRoleNotAllowed,
 } from './scoring-refusals';
-import { databaseFailed, isUniqueViolation } from '../../common/database-failed';
+import {
+  databaseFailed,
+  isUniqueViolation,
+  reportDatabaseFault,
+} from '../../common/database-failed';
 
 const scrypt = promisify(scryptCallback);
 export const STAFF_COOKIE_NAME = 'mc_staff';
@@ -350,12 +363,14 @@ export class StaffService {
     // A lookup that fails or finds nothing must not mask the refusal: the
     // conflict is already proven by the constraint, and only the extra detail
     // is missing.
-    const { data } = await this.supabase.service
+    const { data, error: readError } = await this.supabase.service
       .from('event_staff_accounts')
       .select('status')
       .eq('event_id', eventId)
       .eq('username', normalizeStaffUsername(username))
       .maybeSingle();
+    if (readError)
+      reportDatabaseFault('the read of event_staff_accounts', readError, 'staff/username-taken');
 
     return new ConflictException({
       code: 'staff_username_taken',
@@ -498,8 +513,8 @@ export class StaffService {
     const accountId = dto.staffAccountId;
     if (accountId) {
       const account = await this.getAccountForEvent(eventId, accountId);
-      if (account.status !== 'active') {
-        throw new BadRequestException('Staff account is disabled');
+      if (!canScore(account)) {
+        throw new BadRequestException('This staff account cannot score: disabled, or another job');
       }
     }
 
@@ -555,6 +570,7 @@ export class StaffService {
       event,
       account ? parseStaffRole((account as StaffAccountRow).role) : null,
     );
+    this.assertPadsNotDone(event, parseStaffRole((account as StaffAccountRow | null)?.role));
     if (!account) throw new UnauthorizedException('Invalid staff credentials');
 
     const staff = account as StaffAccountRow & { pin_changed_at: string };
@@ -562,10 +578,13 @@ export class StaffService {
     const valid = await this.verifyPin(dto.pin, staff.pin_hash);
     if (!valid) throw new UnauthorizedException('Invalid staff credentials');
 
-    await this.supabase.service
+    const { error: loginError } = await this.supabase.service
       .from('event_staff_accounts')
       .update({ last_login_at: new Date().toISOString() })
       .eq('id', staff.id);
+    // A date on the staff list never keeps a scorekeeper out.
+    if (loginError)
+      reportDatabaseFault('the write of event_staff_accounts', loginError, 'staff/login');
 
     const expiresAt = this.getStaffSessionExpiry(event);
     const token = this.jwt.sign(
@@ -573,6 +592,20 @@ export class StaffService {
       expiresAt,
     );
     return { token, expiresAt, me: await this.getMeForStaff(staff.id) };
+  }
+
+  /**
+   * The Event completes by itself a day after its last one (UX U10); its pads are done at the hour they
+   * always were, or a volunteer would sign in again and score while the results are checked. A draft
+   * never completes by itself: a rehearsal keeps its pads whatever its dates.
+   */
+  private assertPadsNotDone(
+    event: Parameters<typeof hasClosed>[0] & { status: string },
+    job: StaffRole,
+  ) {
+    if (event.status !== 'draft' && job !== 'photos' && hasClosed(event)) {
+      throw eventNotOpenForStaff();
+    }
   }
 
   async getMe(req: FastifyRequest) {
@@ -885,7 +918,7 @@ export class StaffService {
     return this.supabase.service
       .from('event_staff_accounts')
       .select(
-        'id,display_name,username,status,last_seen_at,outbox_depth,oldest_pending_age_seconds,rejected_count,clock_skew_ms,needs_attention,needs_attention_reason',
+        'id,display_name,username,status,role,last_seen_at,outbox_depth,oldest_pending_age_seconds,rejected_count,clock_skew_ms,needs_attention,needs_attention_reason',
       )
       .eq('event_id', eventId);
   }
@@ -973,6 +1006,8 @@ export class StaffService {
         .eq('phases.tournaments.event_id', eventId)
         .neq('status', 'voided'),
     ]);
+    const uncounted = done.error ?? total.error;
+    if (uncounted) throw databaseFailed('the count of matches', uncounted);
     return { completed: done.count ?? 0, total: total.count ?? 0 };
   }
 
@@ -1361,53 +1396,57 @@ export class StaffService {
     );
   }
 
+  /**
+   * `current` is the bout of TODAY, on the Event's clock (`piste-next.ts`): one left
+   * unfought yesterday does not come before it.
+   *
+   * Falls back to the next SCHEDULED bout when nothing is running — the
+   * /lices picker and the public lice display both need something to
+   * point at, and the TV would flip to its waiting screen without it.
+   *
+   * So `current != null` does NOT mean "a bout is in progress". Read
+   * `current.status` before showing any liveness cue; inferring liveness
+   * from presence is what made three surfaces render a scheduled match
+   * under a "LIVE" banner.
+   */
   private async getCurrentForLiceId(liceId: string, { publicOnly, presentedFirst }: BoardReader) {
     const { data: lice, error: liceError } = await this.supabase.service
       .from('lices')
-      .select('id,name,event_id,events(id,slug,name,status)')
+      .select('id,name,event_id,events(id,slug,name,status,timezone)')
       .eq('id', liceId)
       .maybeSingle();
     if (liceError) throw databaseFailed('the read of lices', liceError);
     if (!lice) throw new NotFoundException('Lice not found');
 
+    const { zone } = eventZone((lice.events as { timezone?: unknown } | null)?.timezone);
+    const nowIso = new Date().toISOString();
+    const today = { day: pisteDayAt(nowIso, zone), zone, nowIso };
     const onLice = this.supabase.service
       .from('matches')
       .select(LICE_MATCH_SELECT)
       .eq('lice_id', liceId)
       .in('status', ['running', 'paused', 'scheduled']);
-    const { data: matches, error } = await (publicOnly ? onlyPublicTournaments(onLice) : onLice)
-      .order('status', { ascending: true })
-      .order('scheduled_at', { ascending: true, nullsFirst: false })
-      .limit(8);
+    const [{ data: matches, error }, started] = await Promise.all([
+      publicOnly ? onlyPublicTournaments(onLice) : onLice,
+      readStartedAndOver(this.supabase.service, [liceId], today),
+    ]);
     if (error) throw databaseFailed('the read of matches', error);
 
     // `LICE_MATCH_SELECT` is a concatenated const, so supabase-js cannot infer
     // a row type from it the way it does from an inline literal.
-    const mapped = ((matches ?? []) as unknown as Array<Record<string, unknown>>).map((match) =>
-      this.mapCurrentMatch(match),
-    );
-    const inPlay = mapped.find((match) => match.status === 'running' || match.status === 'paused');
+    const rows = (matches ?? []) as unknown as Array<Record<string, unknown>>;
+    const board = pisteBoard(rows, started, today);
     const presented =
-      presentedFirst && !inPlay
+      presentedFirst && !isLiveStatus(board.current?.['status'] as string)
         ? await presentedBoutOnLice(this.supabase.service, liceId, publicOnly)
         : null;
-    const current = inPlay ?? (presented ? this.mapCurrentMatch(presented) : mapped[0]) ?? null;
+    const { current, queue } = presented ? boardPresenting(presented, rows, started, today) : board;
     return {
       liceId: (lice as { id: string }).id,
       liceName: (lice as { name: string }).name,
       event: (lice as { events: unknown }).events,
-      /**
-       * Falls back to the next SCHEDULED bout when nothing is running — the
-       * /lices picker and the public lice display both need something to
-       * point at, and the TV would flip to its waiting screen without it.
-       *
-       * So `current != null` does NOT mean "a bout is in progress". Read
-       * `current.status` before showing any liveness cue; inferring liveness
-       * from presence is what made three surfaces render a scheduled match
-       * under a "LIVE" banner.
-       */
-      current,
-      queue: mapped.filter((match) => match.id !== current?.id).slice(0, 5),
+      current: current && this.mapCurrentMatch(current),
+      queue: queue.map((match) => this.mapCurrentMatch(match)),
     };
   }
 
@@ -1552,7 +1591,7 @@ export class StaffService {
         //     (the Tournament's may be partial, and moves on after the bout starts).
         //   - the team sides: a team's name, colour and logo (call 6).
         //   - presentation_from, the Event's status, the slot's position: can the bout be presented (1823).
-        '*,lices(id,name,events(id,slug,name,status)),red:registrations!matches_red_registration_id_fkey(id,persons(given_name,family_name,club_id,clubs(name,logo_url),global_persons(photo_url))),blue:registrations!matches_blue_registration_id_fkey(id,persons(given_name,family_name,club_id,clubs(name,logo_url),global_persons(photo_url))),phases(type,config_json,tournaments(id,name,weapon,scoring_config_json,seat_weapons,armoury,presentation_from,events(status))),pools(id,name,sort_order),bracket_slots(round,position),swiss_rounds(round_number),match_rules(ruleset_code,ruleset_version,ruleset_config),' +
+        '*,lices(id,name,events(id,slug,name,status,timezone)),red:registrations!matches_red_registration_id_fkey(id,persons(given_name,family_name,club_id,clubs(name,logo_url),global_persons(photo_url))),blue:registrations!matches_blue_registration_id_fkey(id,persons(given_name,family_name,club_id,clubs(name,logo_url),global_persons(photo_url))),phases(type,config_json,tournaments(id,name,weapon,scoring_config_json,seat_weapons,armoury,presentation_from,events(status))),pools(id,name,sort_order),bracket_slots(round,position),swiss_rounds(round_number),match_rules(ruleset_code,ruleset_version,ruleset_config),' +
           TEAM_SIDE_EMBEDS,
       )
       .eq('id', matchId)
@@ -1580,17 +1619,12 @@ export class StaffService {
 
     // Next match on the same lice — used by the TV display's auto-
     // rollover (5s after a bout is over, the single-bout screens go to
-    // this id) and the corner NEXT tile. Same query shape the staff
-    // current-match endpoint uses. Public, so narrowed to what `reader`
+    // this id) and the corner NEXT tile. Public, so narrowed to what `reader`
     // may see: the tile names fighters, and the rollover opens the bout.
-    const nextMatch = await this.resolveNextMatchOnLice(
-      matchId,
-      (data as { lice_id?: string | null }).lice_id ?? null,
-      reader,
-    );
-
     // The select is built with a constant: supabase-js cannot type its row.
     const row = data as unknown as Record<string, unknown>;
+    const nextMatch = await this.resolveNextMatchOnLice(row, reader);
+
     // The format is shown as the bout is scored: its ruleset's strips applied.
     const ruleset = this.rulesets && (await shownRulesetOf(matchId, row, this.rulesets));
     const base = this.mapDisplayMatch(row, { fightIndex, totalFightsInPool, ruleset });
@@ -1603,13 +1637,12 @@ export class StaffService {
   }
 
   /**
-   * An outsider is not handed a bout of an unpublished Tournament, filtered
-   * before the limit (rulings 82, 89). The shown bout is visible to the reader,
-   * so the piste's Event is not a draft to them.
+   * The next bout of the shown bout's own day (`nextAfter`). An outsider is not
+   * handed a bout of an unpublished Tournament (rulings 82, 89). The shown bout
+   * is visible to the reader, so the piste's Event is not a draft to them.
    */
   private async resolveNextMatchOnLice(
-    currentMatchId: string,
-    liceId: string | null,
+    shown: Record<string, unknown>,
     reader: PublicReader,
   ): Promise<{
     id: string;
@@ -1620,26 +1653,30 @@ export class StaffService {
     redColour: string | null;
     blueColour: string | null;
   } | null> {
-    if (!liceId) return null;
+    const liceId = shown['lice_id'];
+    if (typeof liceId !== 'string') return null;
+    const lice = shown['lices'] as { events?: { timezone?: unknown } | null } | null;
+    const { zone } = eventZone(lice?.events?.timezone);
+    const today = dayOfBout(shown, zone, new Date().toISOString());
     const deps = { supabase: this.supabase, orgs: this.orgs };
     const publicOnly = !(await seesHiddenOnLice(deps, liceId, reader));
     const onLice = this.supabase.service
       .from('matches')
       .select(
         // `!inner` all the way to the Tournament, for `onlyPublicTournaments`.
-        'id,status,scheduled_at,match_number_label,red:registrations!matches_red_registration_id_fkey(id,persons(given_name,family_name)),blue:registrations!matches_blue_registration_id_fkey(id,persons(given_name,family_name)),phases!inner(config_json,tournaments!inner(weapon,status)),pools(sort_order),bracket_slots(round),swiss_rounds(round_number),' +
+        'id,status,scheduled_at,started_at,updated_at,match_number_label,red:registrations!matches_red_registration_id_fkey(id,persons(given_name,family_name)),blue:registrations!matches_blue_registration_id_fkey(id,persons(given_name,family_name)),phases!inner(config_json,tournaments!inner(weapon,status)),pools(sort_order),bracket_slots(round),swiss_rounds(round_number),' +
           TEAM_SIDE_EMBEDS,
       )
       .eq('lice_id', liceId)
       .in('status', ['running', 'paused', 'scheduled']);
-    const { data, error } = await (publicOnly ? onlyPublicTournaments(onLice) : onLice)
-      .order('status', { ascending: true })
-      .order('scheduled_at', { ascending: true, nullsFirst: false })
-      .limit(8);
+    const [{ data, error }, started] = await Promise.all([
+      publicOnly ? onlyPublicTournaments(onLice) : onLice,
+      readStartedAndOver(this.supabase.service, [liceId], today),
+    ]);
     if (error) throw databaseFailed('the read of matches', error);
-    const next = (data ?? []).find((row) => (row as { id?: string }).id !== currentMatchId);
-    if (!next) return null;
-    const row = next as unknown as Record<string, unknown>;
+    const open = (data ?? []) as unknown as Array<Record<string, unknown>>;
+    const row = nextAfter(shown, open, started, today);
+    if (!row) return null;
     return {
       id: row['id'] as string,
       matchNumberLabel: (row['match_number_label'] as string | null) ?? null,

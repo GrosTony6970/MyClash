@@ -36,7 +36,7 @@ describe('the search of the penalty list', () => {
   });
 
   it('says "nothing matches" only when the list has entries', () => {
-    expect(column).toContain('{entries.length === 0 && (');
+    expect(column).toContain("{scoring.catalogue === 'read' && entries.length === 0 && (");
     expect(column).toContain('{entries.length > 0 && filteredEntries.length === 0 && (');
     expect(en.scoring.lice.penaltiesNoMatch).toBe('No penalty matches "{query}".');
     expect(fr.scoring.lice.penaltiesNoMatch).toBe('Aucune pénalité ne correspond à « {query} ».');

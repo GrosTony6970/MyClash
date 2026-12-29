@@ -3,6 +3,7 @@
 import { Suspense, useEffect, useState } from 'react';
 import { apiRequest } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
+import { signInAgainHere } from '@/lib/sign-in-return';
 import { Button } from '@myclash/ui';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useI18n } from '@myclash/next-i18n/client';
@@ -91,6 +92,11 @@ function ClaimConfirm() {
           // than returned, unlike a caller that aborts on unmount.
           if (result.kind === 'aborted') throw new DOMException('timed out', 'TimeoutError');
           if (result.kind === 'network') throw new Error('network');
+          // The login ended between the page and this call: sign in, and come back with the token.
+          if (result.status === 401) {
+            signInAgainHere();
+            return;
+          }
           // `code` is the member the branches below match. This endpoint used
           // to throw its machine code AS the message, so the read was
           // `body.error ?? body.message` — `error` is not a member of the

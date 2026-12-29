@@ -17,8 +17,11 @@ export const legal = {
   guestNotice: 'En continuant, vous acceptez les {terms} et la {privacy}.',
   banner: {
     title: 'Nos conditions ont été mises à jour',
-    body: 'Merci de consulter et d’accepter la version en vigueur pour continuer à utiliser MyClash.',
-    review: 'Consulter et accepter',
+    body: 'Ouvrez chaque texte modifié pour le lire. Vous pourrez ensuite accepter.',
+    readTerms: "Lire les conditions d'utilisation",
+    readPrivacy: 'Lire la politique de confidentialité',
+    accept: "J'ai lu et j'accepte",
+    saveError: "Votre acceptation n'a pas été enregistrée. Réessayez.",
     accepting: 'Enregistrement…',
     dismiss: 'Plus tard',
   },

@@ -43,5 +43,15 @@ export function importProblemText(t: Translate, { reason, value = '' }: ImportRo
       return t('organizer.personsImport.reasons.profile_not_live');
     case 'hema_ratings_id_taken':
       return t('organizer.personsImport.reasons.hema_ratings_id_taken', v);
+    case 'tournament_unknown':
+      return t('organizer.personsImport.reasons.tournament_unknown', v);
+    case 'tournament_is_team':
+      return t('organizer.personsImport.reasons.tournament_is_team', v);
+    case 'tournament_full':
+      return t('organizer.personsImport.reasons.tournament_full', v);
+    case 'entry_not_active':
+      return t('organizer.personsImport.reasons.entry_not_active', v);
+    case 'not_entered':
+      return t('organizer.personsImport.reasons.not_entered', v);
   }
 }

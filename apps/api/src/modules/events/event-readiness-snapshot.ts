@@ -12,6 +12,7 @@
  */
 import { eventHemaRatingsId } from '../hema-ratings/event-hema-ratings-id';
 import type { ReadinessRosterSnapshot, ReadinessRows, ReadinessSnapshot } from './event-readiness';
+import { emptyPoolPlaces } from './event-readiness-places';
 
 /**
  * "Active" mirrors `countUniqueActiveFighters` and the dashboard's registered
@@ -26,11 +27,8 @@ const INACTIVE_REGISTRATION_STATUSES = new Set(['withdrawn', 'disqualified', 'wa
  * Pure, and separate from the query layer, because two of the foldings carry
  * real judgement worth testing without a Supabase mock:
  *
- * - **A pool counts as refereed via EITHER scope.** The assignment board
- *   writes `scope_type='pool'` for a whole pool and `scope_type='match'` for a
- *   single fight, and `clearPoolAssignments` treats both as belonging to the
- *   pool. Reading only pool-scoped rows would report an entirely match-refereed
- *   pool as unstaffed.
+ * - **A pool's referee places are held via EITHER scope** (`emptyPoolPlaces`): a
+ *   duty is written on a whole pool or on a single fight.
  *
  * - **A match is scheduled only with BOTH a piste and a time.** Either alone
  *   cannot be put on the board. Same predicate the organizer chat uses to list
@@ -38,21 +36,25 @@ const INACTIVE_REGISTRATION_STATUSES = new Set(['withdrawn', 'disqualified', 'wa
  */
 export function buildReadinessSnapshot(rows: ReadinessRows): ReadinessSnapshot {
   const { phaseTypesByTournament, tournamentByPhase } = indexPhases(rows.phases);
-  const { tournamentByPool, poolIdsByTournament } = indexPools(rows.pools, tournamentByPhase);
+  const poolIdsByTournament = indexPools(rows.pools, tournamentByPhase);
   const swissRoundsByTournament = countByTournament(rows.swissRounds, tournamentByPhase);
 
-  const refereedPoolIds = collectRefereedPoolIds(rows, tournamentByPool);
   const fighters = countActiveRegistrations(rows.registrations);
   const teams = countTeams(rows.teams);
-  const poolStats = summarisePoolMatches(rows.matches, tournamentByPool);
+  const boutStats = summariseBouts(rows.matches, tournamentByPhase);
+  const inNoPool = countFightersInNoPool(rows);
+  const scored = new Set(rows.scoredLiceIds);
 
   return {
-    liceCount: rows.liceCount,
+    liceCount: rows.liceIds.length,
+    pendingReviewCount: rows.pendingReviews.length,
+    licesWithoutScorer: rows.liceIds.filter((id) => !scored.has(id)).length,
     roster: summariseRosterQuality(rows),
     tournaments: rows.tournaments.map((tournament) => {
       const types = phaseTypesByTournament.get(tournament.id) ?? new Set<string>();
       const poolIds = poolIdsByTournament.get(tournament.id) ?? [];
-      const stats = poolStats.get(tournament.id);
+      const stats = boutStats.get(tournament.id);
+      const short = emptyPoolPlaces(poolIds, rows.poolPlaces.get(tournament.id) ?? [], rows);
       const teamRules = rows.teamRules.get(tournament.id);
       return {
         id: tournament.id,
@@ -67,9 +69,11 @@ export function buildReadinessSnapshot(rows: ReadinessRows): ReadinessSnapshot {
         hasElimPhase: types.has('single_elim') || types.has('double_elim'),
         poolCount: poolIds.length,
         swissRoundCount: swissRoundsByTournament.get(tournament.id) ?? 0,
-        poolsWithoutReferee: poolIds.filter((poolId) => !refereedPoolIds.has(poolId)).length,
-        poolMatchCount: stats?.total ?? 0,
-        unscheduledPoolMatchCount: stats?.unscheduled ?? 0,
+        poolsShortOfReferees: short.pools,
+        emptyRefereePlaces: short.places,
+        fightersInNoPool: inNoPool.get(tournament.id) ?? 0,
+        boutCount: stats?.total ?? 0,
+        unplacedBoutCount: stats?.unscheduled ?? 0,
         // Absent, not zeros, for a Tournament with no team rule: its row is omitted (Call 24).
         ...(teamRules && { teamRules }),
       };
@@ -109,40 +113,17 @@ function countByTournament(
 function indexPools(
   pools: ReadinessRows['pools'],
   tournamentByPhase: Map<string, string>,
-): { tournamentByPool: Map<string, string>; poolIdsByTournament: Map<string, string[]> } {
-  const tournamentByPool = new Map<string, string>();
+): Map<string, string[]> {
   const poolIdsByTournament = new Map<string, string[]>();
   for (const pool of pools) {
     const tournamentId = tournamentByPhase.get(pool.phase_id);
     if (!tournamentId) continue;
-    tournamentByPool.set(pool.id, tournamentId);
     poolIdsByTournament.set(tournamentId, [
       ...(poolIdsByTournament.get(tournamentId) ?? []),
       pool.id,
     ]);
   }
-  return { tournamentByPool, poolIdsByTournament };
-}
-
-/** Pools with at least one live assignment, whether pool- or match-scoped. */
-function collectRefereedPoolIds(
-  rows: ReadinessRows,
-  tournamentByPool: Map<string, string>,
-): Set<string> {
-  const poolByMatch = new Map<string, string>();
-  for (const match of rows.matches) {
-    if (match.pool_id && tournamentByPool.has(match.pool_id)) {
-      poolByMatch.set(match.id, match.pool_id);
-    }
-  }
-  const refereed = new Set<string>();
-  for (const assignment of rows.refereeAssignments) {
-    const poolId =
-      assignment.pool_id ??
-      (assignment.match_id ? poolByMatch.get(assignment.match_id) : undefined);
-    if (poolId) refereed.add(poolId);
-  }
-  return refereed;
+  return poolIdsByTournament;
 }
 
 /** Every team read counts: the read leaves an out team out (ruling 1347); a team has no waitlist. */
@@ -210,17 +191,25 @@ function summariseRosterQuality(rows: ReadinessRows): ReadinessRosterSnapshot {
   return snapshot;
 }
 
-function summarisePoolMatches(
+/** The active Fighters of each Tournament that none of the event's Pools holds. */
+function countFightersInNoPool(rows: ReadinessRows): Map<string, number> {
+  const pooled = new Set(rows.pooledRegistrationIds);
+  return countActiveRegistrations(rows.registrations.filter((r) => !pooled.has(r.id)));
+}
+
+/** The bouts of every phase; one already on or fought asks for no piste any more. */
+function summariseBouts(
   matches: ReadinessRows['matches'],
-  tournamentByPool: Map<string, string>,
+  tournamentByPhase: Map<string, string>,
 ): Map<string, { total: number; unscheduled: number }> {
   const stats = new Map<string, { total: number; unscheduled: number }>();
   for (const match of matches) {
-    const tournamentId = match.pool_id ? tournamentByPool.get(match.pool_id) : undefined;
-    if (!tournamentId) continue; // bracket match, or a pool outside this event
+    const tournamentId = tournamentByPhase.get(match.phase_id);
+    if (!tournamentId || match.status === 'voided') continue;
     const entry = stats.get(tournamentId) ?? { total: 0, unscheduled: 0 };
     entry.total += 1;
-    if (!match.lice_id || !match.scheduled_at) entry.unscheduled += 1;
+    const toCome = (match.status ?? 'scheduled') === 'scheduled';
+    if (toCome && (!match.lice_id || !match.scheduled_at)) entry.unscheduled += 1;
     stats.set(tournamentId, entry);
   }
   return stats;

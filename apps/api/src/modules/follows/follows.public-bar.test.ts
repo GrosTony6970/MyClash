@@ -217,12 +217,6 @@ describe('following someone at every upcoming Event skips the ones the public ca
     expect(writesTo(supabase, 'follows')).toEqual([]);
   });
 
-  it('the People hub card counts only the published, upcoming Event', async () => {
-    const { service } = build();
-    const state = await service.countFollowStateForGlobalPersons([GP_LEA], FAN);
-    expect(state.get(GP_LEA)?.upcomingEventCount).toBe(1);
-  });
-
   it('a follow left in a draft Event backs no switch: it answers as no follow (ruling 163)', async () => {
     const { service } = build({
       follows: {

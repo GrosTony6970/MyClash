@@ -7,10 +7,10 @@
  * follow-state (FollowsService) so the page renders in a couple of round-trips.
  */
 import { ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
-import { databaseFailed } from '../../common/database-failed';
+import { databaseFailed, isFailedRead } from '../../common/database-failed';
 import { applyReachable, isReachableEmbed } from '../fighters/directory-predicate';
 import { isFieldPublic } from '../fighters/public-visibility';
-import { type FollowState, FollowsService } from '../follows/follows.service';
+import { FollowsService } from '../follows/follows.service';
 import { SupabaseService } from '../supabase/supabase.service';
 import { type CompactStats, MemberStatsService } from './member-stats.service';
 
@@ -36,8 +36,8 @@ export interface DirectoryGroupMemberCard {
   losses: number;
   winRate: number | null;
   eventsAttended: number;
-  upcomingEventCount: number;
-  followingEventCount: number;
+  /** The lasting follow of the hub, the one the card's button gives and takes. */
+  isFollowing: boolean;
 }
 
 export interface DirectoryGroupWithMembers extends DirectoryGroup {
@@ -128,6 +128,8 @@ export class DirectoryGroupsService {
     patch: { name?: string; sortOrder?: number },
   ): Promise<DirectoryGroup> {
     await this.assertOwner(userId, groupId);
+    // Read BEFORE the write: a failed count never fails a saved name (ruling 122).
+    const memberCount = await this.countMembers(groupId);
     const updates: Record<string, unknown> = { updated_at: new Date().toISOString() };
     if (patch.name !== undefined) updates['name'] = patch.name;
     if (patch.sortOrder !== undefined) updates['sort_order'] = patch.sortOrder;
@@ -141,17 +143,17 @@ export class DirectoryGroupsService {
       .single();
     if (error) throw this.translateWriteError(error, 'directory_groups');
 
-    const memberCount = await this.countMembers(groupId);
     return this.mapGroup(data as Record<string, unknown>, memberCount);
   }
 
   async deleteGroup(userId: string, groupId: string): Promise<void> {
     await this.assertOwner(userId, groupId);
-    await this.supabase.service
+    const { error } = await this.supabase.service
       .from('directory_groups')
       .delete()
       .eq('id', groupId)
       .eq('owner_user_id', userId);
+    if (error) throw databaseFailed('the write of directory_groups', error);
   }
 
   // ── Member mutations ─────────────────────────────────────────────────────
@@ -185,7 +187,7 @@ export class DirectoryGroupsService {
       return {
         stats: new Map<string, CompactStats>(),
         weapons: new Map<string, string | null>(),
-        followState: new Map<string, FollowState>(),
+        followed: new Set<string>(),
       };
     });
     return this.toCard(fighter, ctx);
@@ -193,11 +195,12 @@ export class DirectoryGroupsService {
 
   async removeMember(userId: string, groupId: string, globalPersonId: string): Promise<void> {
     await this.assertOwner(userId, groupId);
-    await this.supabase.service
+    const { error } = await this.supabase.service
       .from('directory_group_members')
       .delete()
       .eq('group_id', groupId)
       .eq('global_person_id', globalPersonId);
+    if (error) throw databaseFailed('the write of directory_group_members', error);
   }
 
   // ── Helpers ───────────────────────────────────────────────────────────────
@@ -227,12 +230,16 @@ export class DirectoryGroupsService {
   }
 
   private async loadCardContext(personIds: string[], userId: string) {
-    const [stats, weapons, followState] = await Promise.all([
+    const [stats, weapons, followed] = await Promise.all([
       this.memberStats.getCompactStats(personIds),
-      this.memberStats.getFavoriteWeapons(personIds),
-      this.follows.countFollowStateForGlobalPersons(personIds, { userId }),
+      // A card goes on without its weapon, as without its figures (`getCompactStats`).
+      this.memberStats.getFavoriteWeapons(personIds).catch((err: unknown) => {
+        if (isFailedRead(err)) return new Map<string, string | null>();
+        throw err;
+      }),
+      this.follows.filterFollowedGlobalPersons(userId, personIds),
     ]);
-    return { stats, weapons, followState };
+    return { stats, weapons, followed };
   }
 
   private toCard(
@@ -241,7 +248,6 @@ export class DirectoryGroupsService {
   ): DirectoryGroupMemberCard {
     const id = gp['id'] as string;
     const stats = ctx.stats.get(id) ?? MemberStatsService.zero();
-    const follow = ctx.followState.get(id) ?? { upcomingEventCount: 0, followingEventCount: 0 };
     const club = gp['clubs'] as { name?: string } | null;
     return {
       globalPersonId: id,
@@ -259,26 +265,27 @@ export class DirectoryGroupsService {
       losses: stats.losses,
       winRate: stats.winRate,
       eventsAttended: stats.eventsAttended,
-      upcomingEventCount: follow.upcomingEventCount,
-      followingEventCount: follow.followingEventCount,
+      isFollowing: ctx.followed.has(id),
     };
   }
 
   private async assertOwner(userId: string, groupId: string): Promise<void> {
-    const { data } = await this.supabase.service
+    const { data, error } = await this.supabase.service
       .from('directory_groups')
       .select('id')
       .eq('id', groupId)
       .eq('owner_user_id', userId)
       .maybeSingle();
+    if (error) throw databaseFailed('the read of directory_groups', error);
     if (!data) throw new NotFoundException('Group not found');
   }
 
   private async countMembers(groupId: string): Promise<number> {
-    const { count } = await this.supabase.service
+    const { count, error } = await this.supabase.service
       .from('directory_group_members')
       .select('id', { count: 'exact', head: true })
       .eq('group_id', groupId);
+    if (error) throw databaseFailed('the read of directory_group_members', error);
     return count ?? 0;
   }
 

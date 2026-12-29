@@ -1,5 +1,6 @@
 'use client';
 
+import { fetchRenewingLogin } from '@myclash/api-client';
 import { useEffect, useState } from 'react';
 import { useToast } from '@myclash/ui';
 import { useI18n } from '@myclash/next-i18n/client';
@@ -24,8 +25,8 @@ export interface MemberCard {
   losses: number;
   winRate: number | null;
   eventsAttended: number;
-  upcomingEventCount: number;
-  followingEventCount: number;
+  /** The lasting follow of this person, the one the button gives and takes. */
+  isFollowing: boolean;
 }
 
 export interface DirectoryGroup {
@@ -71,8 +72,7 @@ function placeholderMember(person: SearchPerson): MemberCard {
     losses: 0,
     winRate: null,
     eventsAttended: 0,
-    upcomingEventCount: 0,
-    followingEventCount: 0,
+    isFollowing: false,
   };
 }
 
@@ -90,7 +90,7 @@ export function useDirectoryGroups(apiUrl: string) {
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch(`${apiUrl}${BASE}`, { credentials: 'include', signal: controller.signal })
+    fetchRenewingLogin(apiUrl, BASE, { credentials: 'include', signal: controller.signal })
       .then(async (res) => {
         if (res.status === 401) {
           setStatus('unauthorized');
@@ -114,7 +114,7 @@ export function useDirectoryGroups(apiUrl: string) {
     const previous = groups;
     setGroups((prev) => [optimistic, ...prev]);
     try {
-      const res = await fetch(`${apiUrl}${BASE}`, {
+      const res = await fetchRenewingLogin(apiUrl, BASE, {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
@@ -137,7 +137,7 @@ export function useDirectoryGroups(apiUrl: string) {
     const previous = groups;
     setGroups((prev) => prev.map((g) => (g.id === groupId ? { ...g, name } : g)));
     try {
-      const res = await fetch(`${apiUrl}${BASE}/${groupId}`, {
+      const res = await fetchRenewingLogin(apiUrl, `${BASE}/${groupId}`, {
         method: 'PATCH',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
@@ -155,7 +155,7 @@ export function useDirectoryGroups(apiUrl: string) {
     const previous = groups;
     setGroups((prev) => prev.filter((g) => g.id !== groupId));
     try {
-      const res = await fetch(`${apiUrl}${BASE}/${groupId}`, {
+      const res = await fetchRenewingLogin(apiUrl, `${BASE}/${groupId}`, {
         method: 'DELETE',
         credentials: 'include',
       });
@@ -179,7 +179,7 @@ export function useDirectoryGroups(apiUrl: string) {
       ),
     );
     try {
-      const res = await fetch(`${apiUrl}${BASE}/${groupId}/members`, {
+      const res = await fetchRenewingLogin(apiUrl, `${BASE}/${groupId}/members`, {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
@@ -214,7 +214,7 @@ export function useDirectoryGroups(apiUrl: string) {
       ),
     );
     try {
-      const res = await fetch(`${apiUrl}${BASE}/${groupId}/members/${globalPersonId}`, {
+      const res = await fetchRenewingLogin(apiUrl, `${BASE}/${groupId}/members/${globalPersonId}`, {
         method: 'DELETE',
         credentials: 'include',
       });
@@ -238,7 +238,7 @@ export function useDirectoryGroups(apiUrl: string) {
   /** Follow a person across all their current/upcoming events (hub shortcut). */
   async function followPerson(globalPersonId: string): Promise<FollowAllSummary | null> {
     try {
-      const res = await fetch(`${apiUrl}/api/v1/me/follows/by-global-person`, {
+      const res = await fetchRenewingLogin(apiUrl, '/api/v1/me/follows/by-global-person', {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
@@ -249,12 +249,7 @@ export function useDirectoryGroups(apiUrl: string) {
         throw new Error(followFailureOf(res.status, body?.code));
       }
       const summary = (await res.json()) as FollowAllSummary;
-      // The follow is now persistent, so reflect it on the group member card even
-      // when the person has no upcoming event (event count would be 0).
-      const followingEventCount = summary.following
-        ? Math.max(1, summary.followedCount + summary.alreadyFollowingCount)
-        : 0;
-      patchMemberFollowState(globalPersonId, summary.upcomingEventCount, followingEventCount);
+      markFollowing(globalPersonId, summary.following);
       return summary;
     } catch (err) {
       fail(caughtFailure(err, 'follow'));
@@ -264,12 +259,16 @@ export function useDirectoryGroups(apiUrl: string) {
 
   async function unfollowPerson(globalPersonId: string): Promise<boolean> {
     try {
-      const res = await fetch(`${apiUrl}/api/v1/me/follows/by-global-person/${globalPersonId}`, {
-        method: 'DELETE',
-        credentials: 'include',
-      });
+      const res = await fetchRenewingLogin(
+        apiUrl,
+        `/api/v1/me/follows/by-global-person/${globalPersonId}`,
+        {
+          method: 'DELETE',
+          credentials: 'include',
+        },
+      );
       if (!res.ok) throw new Error(failureOf(res.status, 'follow'));
-      patchMemberFollowState(globalPersonId, undefined, 0);
+      markFollowing(globalPersonId, false);
       return true;
     } catch (err) {
       fail(caughtFailure(err, 'follow'));
@@ -277,22 +276,12 @@ export function useDirectoryGroups(apiUrl: string) {
     }
   }
 
-  function patchMemberFollowState(
-    globalPersonId: string,
-    upcomingEventCount: number | undefined,
-    followingEventCount: number,
-  ): void {
+  function markFollowing(globalPersonId: string, isFollowing: boolean): void {
     setGroups((prev) =>
       prev.map((g) => ({
         ...g,
         members: g.members.map((m) =>
-          m.globalPersonId === globalPersonId
-            ? {
-                ...m,
-                followingEventCount,
-                upcomingEventCount: upcomingEventCount ?? m.upcomingEventCount,
-              }
-            : m,
+          m.globalPersonId === globalPersonId ? { ...m, isFollowing } : m,
         ),
       })),
     );

@@ -159,13 +159,21 @@ export function drillEndsAt(): number {
 
 function subscribe(callback: () => void): () => void {
   listeners.add(callback);
-  // `storage` fires only in OTHER tabs; the local set covers this one.
-  if (typeof window !== 'undefined') window.addEventListener('storage', callback);
   return () => {
     listeners.delete(callback);
-    if (typeof window !== 'undefined') window.removeEventListener('storage', callback);
   };
 }
+
+/**
+ * A drill started or ended in another tab of the tablet: `storage` fires only in the OTHER tabs. The
+ * mirror is read again first: told alone, the listeners read the value this tab held before.
+ */
+function followOtherTabs(event: StorageEvent): void {
+  if (event.key !== STORAGE_KEY && event.key !== null) return;
+  endsAt = readStored();
+  for (const listener of listeners) listener();
+}
+if (typeof window !== 'undefined') window.addEventListener('storage', followOtherTabs);
 
 function getSnapshot(): number {
   return endsAt;

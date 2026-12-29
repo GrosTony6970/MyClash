@@ -58,6 +58,23 @@ describe('isFlagEnabledDirect (ruling 109a)', () => {
     expect(warn).toHaveBeenCalledWith(expect.stringMatching(/disable_email.*timeout/u));
   });
 
+  it('answers OFF when the read never ends, leaves a trace, and no timer', async () => {
+    vi.useFakeTimers();
+    const never = {
+      select: () => never,
+      eq: () => never,
+      maybeSingle: () => new Promise(() => {}),
+    };
+    const value = isFlagEnabledDirect({ service: { from: () => never } } as never, 'disable_email');
+    await vi.advanceTimersByTimeAsync(5_000);
+    await expect(value).resolves.toBe(false);
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringMatching(/disable_email.*no answer in 5000 ms/u),
+    );
+    expect(vi.getTimerCount()).toBe(0);
+    vi.useRealTimers();
+  });
+
   it('answers OFF when the read throws, and leaves a trace', async () => {
     const db = {
       service: {

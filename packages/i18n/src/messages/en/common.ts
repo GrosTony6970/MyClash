@@ -82,11 +82,12 @@ export const common = {
     // A bout on a piste already busy, by its code `piste_busy`, on a screen that cannot name the two.
     pisteBusy:
       'That piste is busy at that time: the match would overlap another one. Choose another time, or clear the piste first.',
+    outsideDayHours:
+      'That day runs from {start} to {end}, and this would run from {from} to {to}. Choose another time, or change the hours of the day in the schedule planner.',
     // A move of a bout that has started, by its code `bout_started` (ruling 1851).
     boutStarted:
       'A bout that has started keeps its piste and its time. Check the schedule: it may have changed.',
-    // The file store refused an uploaded file (its size, its type, a name already taken), by its
-    // code `storage_refused`: one helper answers it on every image upload.
+    // The file store refused an upload (its size, its type, a name taken): `storage_refused`.
     storageRefused: 'The file store refused this file. Try another file.',
     // A Fighter's delete refused by a forfeit or a bout that names her, by its code
     // (`registration_in_forfeit`, `registration_has_bouts`, ruling 1051): the delete window says it.
@@ -119,15 +120,15 @@ export const common = {
   loading: 'Loading...',
   // A page held until a sign-out made with no network is done (FinishSignOut), on every page of web-admin.
   loggingOut: 'Logging out...',
-  // Rendered by the shared PasswordChecklist in packages/ui, on every
-  // surface where a password is chosen. Kept at the top level rather than
-  // under publicApp because web-admin's signup reads them too.
+  // The shared PasswordChecklist (packages/ui): read by web-admin and web-public.
   passwordRules: {
     length: 'At least 12 characters',
     uppercase: 'At least one uppercase letter',
     lowercase: 'At least one lowercase letter',
     digit: 'At least one digit',
     special: 'At least one symbol (! ? # @ …)',
+    met: '(done)',
+    notMet: '(missing)',
   },
   refreshing: 'Refreshing...',
   none: 'None',
@@ -381,12 +382,12 @@ export const common = {
     losersBracket: 'Losers Bracket',
     finals: 'Finals',
     playIns: 'Play-ins',
-    lice: 'Lice: {name}',
+    lice: 'Piste: {name}',
     referee: 'Referee',
     overrideSlot: 'Change this slot',
+    score: 'Score',
   },
-  // The badge shown while a super-admin simulates the clock. Here because the
-  // public app, the organiser live board and the display wall all show it.
+  // Said while a super-admin simulates the clock, on public, organiser and wall screens.
   simulatedTime: {
     running: 'Simulated time: {time}',
     paused: 'Simulated time, paused: {time}',

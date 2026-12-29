@@ -1,5 +1,6 @@
 'use client';
 
+import { fetchRenewingLogin } from '@myclash/api-client';
 import { useEffect, useMemo, useState } from 'react';
 import { EmptyState, Skeleton } from '@myclash/ui';
 import { useI18n } from '@myclash/next-i18n/client';
@@ -47,7 +48,7 @@ export function WorkshopProfileClient({ apiUrl }: { apiUrl: string }) {
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch(`${apiUrl}/api/v1/me/workshop-history`, {
+    fetchRenewingLogin(apiUrl, '/api/v1/me/workshop-history', {
       credentials: 'include',
       signal: controller.signal,
     })

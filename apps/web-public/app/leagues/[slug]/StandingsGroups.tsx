@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { accentClassFor, accentInkClassFor } from '@myclash/ui';
 import { getServerT } from '@myclash/next-i18n/server';
+import { leagueGroupName } from '@myclash/types';
 
 export interface LeagueDecidingTiebreak {
   key: 'total_points' | 'participation_count' | 'medal_count' | 'double_hit_average';
@@ -37,18 +38,6 @@ export interface LeagueStandingRow {
 export interface LeagueStandingsColumn {
   tournament_id: string;
   tournaments?: { name?: string | null; events?: { name?: string | null } | null } | null;
-}
-
-/** A ranking_group_key ('longsword' or 'longsword::open') as a readable header. */
-function formatGroupKey(key: string): string {
-  return key
-    .split('::')
-    .map((part) => {
-      const spaced = part.replace(/-/g, ' ').trim();
-      return spaced ? spaced.charAt(0).toUpperCase() + spaced.slice(1) : spaced;
-    })
-    .filter(Boolean)
-    .join(' · ');
 }
 
 export function rankBadge(rank: number): React.ReactNode {
@@ -125,7 +114,7 @@ export async function StandingsGroups({
           <section key={groupKey || 'default'} className="flex flex-col gap-3">
             {multiGroup && groupKey && (
               <h2 className="font-display font-semibold text-lg text-foreground">
-                {formatGroupKey(groupKey)}
+                {leagueGroupName(groupKey)}
               </h2>
             )}
 

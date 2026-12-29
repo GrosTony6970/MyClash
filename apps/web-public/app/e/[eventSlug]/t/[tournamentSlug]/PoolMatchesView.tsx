@@ -15,6 +15,7 @@
  */
 
 import { useCallback, useEffect, useState, Fragment } from 'react';
+import { scrollTo } from '@/lib/scroll-to';
 import { useRouter } from 'next/navigation';
 import {
   TournamentColorDot,
@@ -25,6 +26,7 @@ import {
 } from '@myclash/ui';
 import {
   DEFAULT_SCORING_CONFIG,
+  isLiveStatus,
   resolveMatchWinner,
   type TournamentSideColor,
 } from '@myclash/types';
@@ -239,9 +241,7 @@ export function PoolMatchesView({
     if (!focusPoolId || pools.length === 0) return;
     const el = document.getElementById(`pool-${focusPoolId}`);
     if (!el) return;
-    const raf = requestAnimationFrame(() =>
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' }),
-    );
+    const raf = requestAnimationFrame(() => scrollTo(el, { block: 'start' }));
     el.style.boxShadow = '0 0 0 2px #f59e0b, 0 0 0 6px rgba(245,158,11,0.25)';
     const timer = setTimeout(() => {
       el.style.boxShadow = '';
@@ -275,7 +275,8 @@ export function PoolMatchesView({
       ...pool,
       matches: [...pool.matches]
         .sort((a, b) => comparePoolBouts(a.roundCode, b.roundCode))
-        .filter((m) => matchesQuery(m, query)),
+        // By the state as the row says it, in the reader's language.
+        .filter((m) => matchesQuery({ ...m, status: statusLabel('match', m.status, t) }, query)),
     }))
     .filter((pool) => (q ? pool.matches.length > 0 : true));
 
@@ -523,7 +524,7 @@ function StatusPill({ status }: { status: string }) {
   const classes =
     status === 'completed'
       ? 'bg-success/10 text-success'
-      : status === 'running'
+      : isLiveStatus(status)
         ? 'bg-warning/10 text-warning'
         : 'bg-border text-foreground-secondary';
   return (

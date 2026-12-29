@@ -13,6 +13,7 @@
  * file/function caps are worth keeping green instead of baselining.
  */
 
+import { fetchRenewingLogin } from '@myclash/api-client';
 import { useState } from 'react';
 import { Button } from '@myclash/ui';
 import { saveFile } from '@/lib/save-file';
@@ -88,7 +89,9 @@ class UnauthorizedError extends Error {}
  * navigating the user to a broken page.
  */
 async function fetchAndSaveExport(apiUrl: string): Promise<void> {
-  const res = await fetch(`${apiUrl}/api/v1/me/data-export.zip`, { credentials: 'include' });
+  const res = await fetchRenewingLogin(apiUrl, '/api/v1/me/data-export.zip', {
+    credentials: 'include',
+  });
   if (res.status === 401) throw new UnauthorizedError();
   if (!res.ok) throw new Error('export');
 

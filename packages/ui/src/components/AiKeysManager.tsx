@@ -4,7 +4,9 @@ import { Fragment, useCallback, useEffect, useState } from 'react';
 import { useConfirm } from './useConfirm';
 import { Button } from './Button';
 import { DataTable, DataTableCell, DataTableHead, DataTableRow } from './DataTable';
+import { NameButton } from './NameButton';
 import { RowActionButton } from './RowActionButton';
+import { AiKeysUnread } from './AiKeysUnread';
 import {
   AiKeyFormDialog,
   type AiKeyFormValues,
@@ -82,7 +84,9 @@ export function AiKeysManager({
   onChanged,
   perKeyModelSync = false,
 }: AiKeysManagerProps) {
-  const [keys, setKeys] = useState<AiKeyItem[]>([]);
+  // Null until read: "no key yet" over keys that exist invites a second one.
+  const [keys, setKeys] = useState<AiKeyItem[] | null>(null);
+  const [refreshKey, setRefreshKey] = useState(0);
   const [models, setModels] = useState<ModelsMap>(EMPTY_MODELS);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -115,6 +119,7 @@ export function AiKeysManager({
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
+    setKeys(null);
     Promise.all([
       fetch(modelsUrl, { credentials: 'include' })
         .then((r) => (r.ok ? (r.json() as Promise<ModelsMap>) : null))
@@ -129,8 +134,8 @@ export function AiKeysManager({
         setKeys(keyData);
         setError(null);
       })
-      .catch((e: unknown) => {
-        if (!cancelled) setError(e instanceof Error ? e.message : key('loadError'));
+      .catch(() => {
+        // The keys stay null: the line below the title says so.
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -138,7 +143,7 @@ export function AiKeysManager({
     return () => {
       cancelled = true;
     };
-  }, [apiBase, modelsUrl, key]);
+  }, [apiBase, modelsUrl, key, refreshKey]);
 
   async function submitKey(values: AiKeyFormValues) {
     setBusy(true);
@@ -161,7 +166,14 @@ export function AiKeysManager({
         credentials: 'include',
         body: JSON.stringify(body),
       });
-      if (!res.ok) throw new Error(key('saveError'));
+      if (!res.ok) {
+        const refusal = (await res.json().catch(() => null)) as { code?: string } | null;
+        if (refusal?.code !== 'ai_key_new_provider_needs_key') throw new Error(key('saveError'));
+        // Somebody moved this key to another provider since the list was read: show the new list.
+        setDialog({ open: false, editing: null });
+        await loadKeys();
+        throw new Error(key('providerMoved'));
+      }
       setDialog({ open: false, editing: null });
       await loadKeys();
       onChanged?.();
@@ -255,7 +267,7 @@ export function AiKeysManager({
           type="button"
           variant="primary"
           size="sm"
-          disabled={busy}
+          disabled={busy || keys === null}
           onClick={() => setDialog({ open: true, editing: null })}
         >
           {key('addKey')}
@@ -270,6 +282,12 @@ export function AiKeysManager({
 
       {loading ? (
         <p className="text-sm text-muted">{t('common.loading')}</p>
+      ) : keys === null ? (
+        <AiKeysUnread
+          message={key('loadError')}
+          retryLabel={t('actions.retry')}
+          onRetry={() => setRefreshKey((n) => n + 1)}
+        />
       ) : keys.length === 0 ? (
         <p className="rounded-md border border-border bg-background px-4 py-6 text-center text-sm text-muted">
           {key('empty')}
@@ -296,7 +314,12 @@ export function AiKeysManager({
                 <Fragment key={item.id}>
                   <DataTableRow>
                     <DataTableCell className="font-medium text-foreground">
-                      {item.label}
+                      <NameButton
+                        disabled={busy}
+                        onClick={() => setDialog({ open: true, editing: item })}
+                      >
+                        {item.label}
+                      </NameButton>
                     </DataTableCell>
                     <DataTableCell>{PROVIDER_LABELS[item.provider]}</DataTableCell>
                     <DataTableCell>{modelLabel(item)}</DataTableCell>

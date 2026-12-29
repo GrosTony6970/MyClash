@@ -2,8 +2,8 @@
  * Final-ranking computation for an elimination bracket — shared by the admin
  * Final ranking page, the public tournament page, and the API (fighter career
  * placements, league standings) so every surface renders the exact same order.
- * Adds a pool-score tiebreak, and a tail of everyone who competed in the pools
- * but didn't reach the bracket.
+ * Adds a tiebreak by the standings of the phase before it (the Pools, or a Swiss phase with no
+ * Pools: rulings 1873, 1874), and a tail of everyone there who didn't reach the bracket.
  *
  * SINGLE ELIMINATION order:
  *   1. Champion  = winner of the Final
@@ -38,10 +38,12 @@ import {
   winnerLoser,
   type FinalRankingEntry,
   type FinalRankingResultKind,
+  type LevelRun,
   type PoolEntry,
   type RankingBracketShape,
   type RankingSlot,
 } from './final-ranking-core';
+import type { LevelPick } from './level-picks';
 import { extractBronzeMatch } from './bracket-bronze';
 import { orderDoubleElim } from './final-ranking-double-elim';
 
@@ -50,6 +52,7 @@ export type {
   FinalRankingBracketSection,
   FinalRankingEntry,
   FinalRankingResultKind,
+  LevelRun,
   PoolEntry,
   RankingBracketShape,
   RankingSlot,
@@ -134,13 +137,40 @@ export function rankingBracketShape(bracket: {
   };
 }
 
+/** The final places, and the runs of level sides the organiser is asked about. No entry: not decided. */
+export interface FinalPlaces {
+  entries: FinalRankingEntry[];
+  levelRuns: LevelRun[];
+}
+
+/** `finalPlaces` with no pick, its entries alone. */
 export function computeFinalRanking(
   slots: RankingSlot[],
   poolEntries: PoolEntry[],
   bronzeSlotId?: string | null,
   bracket?: RankingBracketShape | null,
 ): FinalRankingEntry[] {
-  const r = new Ranking(poolEntries);
+  return finalPlaces(slots, poolEntries, { bronzeSlotId, bracket }).entries;
+}
+
+/** `picks`: what the organiser answered about level sides, newest first. */
+export function finalPlaces(
+  slots: RankingSlot[],
+  poolEntries: PoolEntry[],
+  {
+    bronzeSlotId,
+    bracket,
+    picks,
+    before = 'pool',
+  }: {
+    bronzeSlotId?: string | null | undefined;
+    bracket?: RankingBracketShape | null | undefined;
+    picks?: readonly LevelPick[] | undefined;
+    /** What `poolEntries` are: the Pool standings, or those of a Swiss phase with no Pools (1873, 1874). */
+    before?: 'pool' | 'swiss' | undefined;
+  } = {},
+): FinalPlaces {
+  const r = new Ranking(poolEntries, picks);
 
   // Every side that appears anywhere in the bracket — used to keep the
   // non-bracket tail (pool-only entrants) strictly below all bracket entrants,
@@ -151,48 +181,36 @@ export function computeFinalRanking(
     if (s.blueSideId) bracketSideIds.add(s.blueSideId);
   }
 
-  // Swiss has no slots to read: the standings ARE the result.
-  if (bracket?.phaseType === 'swiss') return orderSwiss(poolEntries, r);
+  // Swiss and Pools alone have no slots to read: the standings ARE the result.
+  if (bracket?.phaseType === 'swiss') r.pushGroup(poolEntries, swissResultKind);
+  if (bracket?.phaseType === 'pools') r.pushGroup(poolEntries, () => 'pool');
+  if (bracket?.phaseType === 'swiss' || bracket?.phaseType === 'pools') return placesOf(r);
 
   const decided =
     bracket?.phaseType === 'double_elim'
       ? orderDoubleElim(slots, bracket, r)
       : orderSingleElim(slots, bronzeSlotId ?? null, r);
-  if (!decided) return [];
+  if (!decided) return { entries: [], levelRuns: [] };
 
-  // Tail: everyone who competed in the pools but never reached the bracket,
-  // ranked by the Pool standings. Kept strictly below all bracket entrants.
-  const nonBracket = poolEntries
-    .filter((e) => !bracketSideIds.has(e.entrantId) && !r.has(e.entrantId))
-    .sort(r.byPoolOrder);
-  for (const e of nonBracket) r.push(e, 'pool');
+  // Tail: everyone who competed in the pools (or the Swiss phase) but never reached the
+  // bracket, ranked by those standings. Kept strictly below all bracket entrants.
+  const nonBracket = poolEntries.filter((e) => !bracketSideIds.has(e.entrantId));
+  r.pushGroup(nonBracket, () => before);
 
-  return r.entries;
+  return placesOf(r);
 }
 
-/**
- * Swiss ordering: the standings order, taken as given.
- *
- * They arrive already ranked by the phase's configured tiebreak chain, so
- * there is nothing left to decide. Deliberately NOT the `pool` tail path — that
- * kind means "never reached the bracket" and sorts every entry beneath any
- * bracket entrant, which would place a Swiss champion below a fighter who lost
- * their first bout.
- */
-function orderSwiss(standings: PoolEntry[], r: Ranking): FinalRankingEntry[] {
-  for (const entry of standings) r.push(entry, swissResultKind(r.entries.length));
-  return r.entries;
-}
+const placesOf = ({ entries, levelRuns }: Ranking): FinalPlaces => ({ entries, levelRuns });
 
 /**
- * The podium kinds still apply to a Swiss phase that decides its own winner —
- * a medal is a medal however it was won — and everyone below fourth is 'swiss'
- * rather than 'round', since nobody was eliminated in a round.
+ * How somebody finished in a Swiss phase that decides its own winner. A medal is a medal however it
+ * was won, and everyone below fourth is 'swiss' rather than 'round': nobody was eliminated in a round.
+ * Never 'pool', which means "never reached the bracket".
  */
-function swissResultKind(placedSoFar: number): FinalRankingResultKind {
-  if (placedSoFar === 0) return 'champion';
-  if (placedSoFar === 1) return 'runnerUp';
-  if (placedSoFar === 2) return 'third';
-  if (placedSoFar === 3) return 'fourth';
+function swissResultKind(place: number): FinalRankingResultKind {
+  if (place === 1) return 'champion';
+  if (place === 2) return 'runnerUp';
+  if (place === 3) return 'third';
+  if (place === 4) return 'fourth';
   return 'swiss';
 }

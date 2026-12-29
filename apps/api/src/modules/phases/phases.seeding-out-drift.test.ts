@@ -24,6 +24,17 @@ async function driftOf(world: ReturnType<typeof seedingWorld>) {
 const outReads = (world: ReturnType<typeof seedingWorld>) =>
   selectsFor(world.db.from, 'registrations').filter((select) => select === 'id, out_since');
 
+// Hana and Ivan, 8th and 9th, are exactly level for the last seat. The page said that the bracket
+// "re-seeds itself": it waits for the organiser.
+describe('the drift check when Fighters are level for the last seat', () => {
+  it('says so while the bracket can still be filled, and nothing once a bout of it started', async () => {
+    const level = { size: 8, stored: FIELD, level: 'ivan' } as const;
+    expect(await driftOf(seedingWorld(level))).toMatchObject({ state: 'level' });
+    const running = seedingWorld({ ...level, running: ['slot-1'] });
+    expect(await driftOf(running)).toMatchObject({ state: 'not-applicable' });
+  });
+});
+
 describe('the drift check ranks a seated out Fighter as in (ruling 1349)', () => {
   it('(a) Anna withdrawn before the fill, replaced (Ben 1 … Ivan 8): fresh', async () => {
     const out = { anna: 'withdrawn' } as const;

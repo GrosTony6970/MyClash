@@ -82,8 +82,7 @@ export interface paths {
     /** List all organizations (super admin) */
     get: operations['OrganizationsController_list'];
     put?: never;
-    /** Create organization (pending approval) */
-    post: operations['OrganizationsController_create'];
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -826,23 +825,6 @@ export interface paths {
     head?: never;
     /** Reactivate organization (super admin) */
     patch: operations['OrganizationsAdminController_reactivate'];
-    trace?: never;
-  };
-  '/api/v1/admin/organizations/{id}/approve': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    /** Approve/reactivate organization (super admin) */
-    patch: operations['OrganizationsAdminController_approve'];
     trace?: never;
   };
   '/api/v1/admin/organizations/{id}/reassign-owner': {
@@ -2425,8 +2407,7 @@ export interface paths {
     delete?: never;
     options?: never;
     head?: never;
-    /** Update the lice of a match */
-    patch: operations['MatchesController_update'];
+    patch?: never;
     trace?: never;
   };
   '/api/v1/matches/{id}/summary': {
@@ -3818,6 +3799,40 @@ export interface paths {
     };
     /** Each pool round of the format: missing, prepared or drawn, its Fighters, Pools and bouts with no time (org member) */
     get: operations['PhaseReadsController_listPoolRounds'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/tournaments/{tournamentId}/registrations/{registrationId}/bouts-left': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** How many bouts a withdrawal would forfeit (org member) */
+    get: operations['PhaseReadsController_boutsLeft'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/tournaments/{tournamentId}/removal-counts': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** What goes with a phase, or with the whole tournament, when it is deleted (org member) */
+    get: operations['PhaseReadsController_removalCounts'];
     put?: never;
     post?: never;
     delete?: never;
@@ -6066,6 +6081,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/events/{eventId}/tournament-sources': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The club's Tournaments a new one may start from (org admin+) */
+    get: operations['EventsController_listTournamentSources'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/tournaments/{id}': {
     parameters: {
       query?: never;
@@ -7874,7 +7906,8 @@ export interface paths {
     delete: operations['VenuesController_deleteLice'];
     options?: never;
     head?: never;
-    patch?: never;
+    /** Rename a venue lice (org admin+) */
+    patch: operations['VenuesController_updateLice'];
     trace?: never;
   };
   '/api/v1/events/{eventId}/venues': {
@@ -11516,6 +11549,40 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/tournaments/{tournamentId}/level-runs': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Who is exactly level in the final ranking, answered or not (admin+) */
+    get: operations['LevelPicksController_runs'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/tournaments/{tournamentId}/level-picks': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Say who comes first among entrants exactly level (admin+) */
+    post: operations['LevelPicksController_pick'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/me/people/context': {
     parameters: {
       query?: never;
@@ -11918,15 +11985,6 @@ export interface components {
        */
       uptime: number;
     };
-    CreateOrganizationDto: {
-      name: string;
-      slug: string;
-      /** Format: email */
-      ownerEmail?: string;
-      ownerDisplayName?: string;
-      /** Format: uuid */
-      ownerUserId?: string;
-    };
     UpdateOrganizationDto: {
       name?: string;
       slug?: string;
@@ -12099,6 +12157,15 @@ export interface components {
       currentPassword: string;
       /** @enum {string} */
       confirmation: 'DELETE';
+    };
+    CreateOrganizationDto: {
+      name: string;
+      slug: string;
+      /** Format: email */
+      ownerEmail?: string;
+      ownerDisplayName?: string;
+      /** Format: uuid */
+      ownerUserId?: string;
     };
     ReassignOwnerDto: {
       /** Format: uuid */
@@ -12459,10 +12526,6 @@ export interface components {
       /** Format: date-time */
       scheduledAt?: string | null;
     };
-    UpdateMatchDto: {
-      /** Format: uuid */
-      liceId?: string | null;
-    };
     RefereeRoleAssignmentDto: {
       role: string;
       /** Format: uuid */
@@ -12482,6 +12545,7 @@ export interface components {
       reason:
         | 'injury'
         | 'voluntary'
+        | 'no_show'
         | 'black_card_1'
         | 'black_card_2'
         | 'conduct_violation'
@@ -12774,8 +12838,6 @@ export interface components {
     };
     UpdateSettingsDto: {
       enforceSchoolSeparation?: boolean;
-      /** @enum {string} */
-      schoolSeparationStrictness?: 'hard' | 'soft';
       enforceSkillBalance?: boolean;
       enforceRefereeNoBackToBack?: boolean;
       refereeRestMinSlots?: number;
@@ -12805,6 +12867,7 @@ export interface components {
       confirm?: boolean;
       replaces?: string[];
       onlyEmptyBouts?: boolean;
+      throughLock?: boolean;
     };
     LegacyManualAssignmentRequestDto: {
       poolId: string;
@@ -12815,6 +12878,7 @@ export interface components {
       confirm?: boolean;
       replaces?: string[];
       onlyEmptyBouts?: boolean;
+      throughLock?: boolean;
       /** Format: uuid */
       eventId: string;
     };
@@ -12890,6 +12954,12 @@ export interface components {
       dayStartTime: string;
       /** @default 19:00 */
       dayEndTime: string;
+      /** @default [] */
+      dayHours: {
+        dayIndex: number;
+        start?: string;
+        end?: string;
+      }[];
       /** @default 12:00 */
       middayBreakStart: string;
       /** @default 60 */
@@ -12947,6 +13017,7 @@ export interface components {
     };
     MoveBlockDto: {
       newStartTime: string;
+      newEndTime?: string;
     };
     DelayDayDto: {
       dayIndex: number;
@@ -13279,6 +13350,8 @@ export interface components {
       blindLineUp?: boolean;
       /** @enum {number} */
       wizardStep?: 1;
+      /** Format: uuid */
+      startFrom?: string;
     };
     UpdateTournamentDto: {
       name?: string;
@@ -14077,6 +14150,9 @@ export interface components {
       name: string;
       sortOrder?: number;
     };
+    UpdateVenueLiceDto: {
+      name: string;
+    };
     SetEventVenuesDto: {
       venueIds: string[];
     };
@@ -14157,7 +14233,7 @@ export interface components {
     };
     CreatePenaltyRulesetDto: {
       /** Format: uuid */
-      ownerOrganizationId: string;
+      ownerOrganizationId: string | null;
       code: string;
       version: string;
       name: string;
@@ -14210,7 +14286,7 @@ export interface components {
     };
     ImportPenaltyRulesetCsvDto: {
       /** Format: uuid */
-      ownerOrganizationId?: string;
+      ownerOrganizationId?: string | null;
       /** Format: uuid */
       eventId?: string;
       code: string;
@@ -14863,6 +14939,13 @@ export interface components {
       comment?: string | null;
       isAttributed?: boolean;
     };
+    LevelPickDto: {
+      /** @enum {string} */
+      kind: 'seats' | 'places';
+      groups: string[][];
+      /** Format: uuid */
+      poolId?: string | null;
+    };
     SiteStatsDto: {
       /**
        * @description Public events — status published/running/completed, excluding test events. Same predicate the public event list uses.
@@ -14986,27 +15069,6 @@ export interface operations {
     requestBody?: never;
     responses: {
       200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-    };
-  };
-  OrganizationsController_create: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['CreateOrganizationDto'];
-      };
-    };
-    responses: {
-      201: {
         headers: {
           [name: string]: unknown;
         };
@@ -16292,25 +16354,6 @@ export interface operations {
       };
     };
   };
-  OrganizationsAdminController_approve: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        id: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      204: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-    };
-  };
   OrganizationsAdminController_reassignOwner: {
     parameters: {
       query?: never;
@@ -17225,6 +17268,7 @@ export interface operations {
         entityType?: string;
         from?: string;
         to?: string;
+        timezone?: string;
         page?: string;
         perPage?: string;
       };
@@ -17250,6 +17294,7 @@ export interface operations {
         entityType?: string;
         from?: string;
         to?: string;
+        timezone?: string;
         page?: string;
         perPage?: string;
       };
@@ -17274,6 +17319,7 @@ export interface operations {
         severity?: string;
         from?: string;
         to?: string;
+        timezone?: string;
         page?: string;
         perPage?: string;
       };
@@ -18609,29 +18655,6 @@ export interface operations {
       };
     };
   };
-  MatchesController_update: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        id: string;
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['UpdateMatchDto'];
-      };
-    };
-    responses: {
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-    };
-  };
   MatchesController_getMatchSummary: {
     parameters: {
       query?: never;
@@ -19321,7 +19344,9 @@ export interface operations {
   };
   LeaguesController_listManageable: {
     parameters: {
-      query?: never;
+      query: {
+        scope: string;
+      };
       header?: never;
       path?: never;
       cookie?: never;
@@ -20634,6 +20659,47 @@ export interface operations {
   PhaseReadsController_listPoolRounds: {
     parameters: {
       query?: never;
+      header?: never;
+      path: {
+        tournamentId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  PhaseReadsController_boutsLeft: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tournamentId: string;
+        registrationId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  PhaseReadsController_removalCounts: {
+    parameters: {
+      query?: {
+        phaseId?: string;
+      };
       header?: never;
       path: {
         tournamentId: string;
@@ -23812,6 +23878,25 @@ export interface operations {
       };
     };
   };
+  EventsController_listTournamentSources: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        eventId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
   EventsController_getTournament: {
     parameters: {
       query?: never;
@@ -25269,6 +25354,11 @@ export interface operations {
           file?: string;
           /** @description JSON array of ImportDecision */
           decisions?: string;
+          /**
+           * Format: uuid
+           * @description Enter everybody of the file there; read only when it has no Tournament column
+           */
+          tournamentId?: string;
         };
       };
     };
@@ -26669,6 +26759,29 @@ export interface operations {
     requestBody?: never;
     responses: {
       204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  VenuesController_updateLice: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        liceId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UpdateVenueLiceDto'];
+      };
+    };
+    responses: {
+      200: {
         headers: {
           [name: string]: unknown;
         };
@@ -31917,6 +32030,56 @@ export interface operations {
     requestBody?: never;
     responses: {
       201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  LevelPicksController_runs: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tournamentId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  LevelPicksController_pick: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tournamentId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['LevelPickDto'];
+      };
+    };
+    responses: {
+      /** @description Saved */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description They are not that run any more (level_run_changed): nothing was saved */
+      409: {
         headers: {
           [name: string]: unknown;
         };

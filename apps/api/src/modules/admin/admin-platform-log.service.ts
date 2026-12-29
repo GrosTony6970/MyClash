@@ -21,11 +21,12 @@
  * so a partial deploy never 500s the endpoint (mirrors NotificationsSummaryService).
  */
 
-import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { PEOPLE_DRAFT_CLOSED_CODE } from '@myclash/types/people-draft-closed';
 import { SupabaseService } from '../supabase/supabase.service';
 import { UserDirectoryService } from '../user-directory/user-directory.service';
 import type { ListPlatformLogQueryDto } from './dto/admin-platform-log.dto';
+import { type LogWindow, logWindow } from './log-days';
 
 export type PlatformLogCategory =
   | 'ai_scan'
@@ -121,12 +122,6 @@ function positiveInt(value: string | undefined, fallback: number): number {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
 }
 
-function assertDate(value: string | undefined, name: string): void {
-  if (value && Number.isNaN(Date.parse(value))) {
-    throw new BadRequestException(`${name} must be a valid date`);
-  }
-}
-
 /** Normalise a PostgREST embed that may arrive as an object or a single-element array. */
 function firstOf<T>(embed: T | T[] | null | undefined): T | null {
   if (Array.isArray(embed)) return embed[0] ?? null;
@@ -143,9 +138,6 @@ export class AdminPlatformLogService {
   ) {}
 
   async list(query: ListPlatformLogQueryDto): Promise<PlatformLogListResponse> {
-    assertDate(query.from, 'from');
-    assertDate(query.to, 'to');
-
     const page = positiveInt(query.page, DEFAULT_PAGE);
     const perPage = Math.min(positiveInt(query.perPage, DEFAULT_PER_PAGE), MAX_PER_PAGE);
 
@@ -155,12 +147,11 @@ export class AdminPlatformLogService {
       ? ALL_CATEGORIES.filter((c) => c === query.category)
       : ALL_CATEGORIES;
 
-    const from = query.from;
-    const to = query.to;
+    const window = logWindow(query);
 
     const perSource = await Promise.all(
       activeCategories.map((category) =>
-        this.fetchSource(category, from, to).catch((err: unknown) => {
+        this.fetchSource(category, window).catch((err: unknown) => {
           this.logger.warn(`platform-log source ${category} failed — ${asMessage(err)}; skipping.`);
           return [] as RawEntry[];
         }),
@@ -196,32 +187,28 @@ export class AdminPlatformLogService {
     };
   }
 
-  private fetchSource(
-    category: PlatformLogCategory,
-    from: string | undefined,
-    to: string | undefined,
-  ): Promise<RawEntry[]> {
+  private fetchSource(category: PlatformLogCategory, window: LogWindow): Promise<RawEntry[]> {
     switch (category) {
       case 'ai_scan':
-        return this.fetchAiScans(from, to);
+        return this.fetchAiScans(window);
       case 'ai_finding':
-        return this.fetchAiFindings(from, to);
+        return this.fetchAiFindings(window);
       case 'broadcast_failure':
-        return this.fetchBroadcastFailures(from, to);
+        return this.fetchBroadcastFailures(window);
       case 'club_review':
-        return this.fetchClubReviews(from, to);
+        return this.fetchClubReviews(window);
       case 'ai_usage':
-        return this.fetchAiUsage(from, to);
+        return this.fetchAiUsage(window);
       case 'ai_draft':
-        return this.fetchAiDrafts(from, to);
+        return this.fetchAiDrafts(window);
       case 'deletion':
-        return this.fetchDeletions(from, to);
+        return this.fetchDeletions(window);
       case 'merge':
-        return this.fetchMerges(from, to);
+        return this.fetchMerges(window);
       case 'query_error':
-        return this.fetchQueryErrors(from, to);
+        return this.fetchQueryErrors(window);
       case 'club_archive':
-        return this.fetchClubArchives(from, to);
+        return this.fetchClubArchives(window);
     }
   }
 
@@ -238,18 +225,15 @@ export class AdminPlatformLogService {
    * table, and a burst of novel fingerprints must not crowd the other nine
    * sources out of the merged window.
    */
-  private async fetchQueryErrors(
-    fromDate: string | undefined,
-    toDate: string | undefined,
-  ): Promise<RawEntry[]> {
+  private async fetchQueryErrors({ since, before }: LogWindow): Promise<RawEntry[]> {
     let q = this.supabase.service
       .from('query_error_events')
       .select(
         'id, table_name, is_rpc, status, pg_code, severity, sanitized_path, sanitized_message, first_seen_at, last_seen_at, occurrence_count',
       )
       .is('resolved_at', null);
-    if (fromDate) q = q.gte('last_seen_at', fromDate) as typeof q;
-    if (toDate) q = q.lte('last_seen_at', toDate) as typeof q;
+    if (since) q = q.gte('last_seen_at', since) as typeof q;
+    if (before) q = q.lt('last_seen_at', before) as typeof q;
 
     const { data, error } = await q
       .order('last_seen_at', { ascending: false })
@@ -278,16 +262,13 @@ export class AdminPlatformLogService {
     }));
   }
 
-  private async fetchAiScans(
-    fromDate: string | undefined,
-    toDate: string | undefined,
-  ): Promise<RawEntry[]> {
+  private async fetchAiScans({ since, before }: LogWindow): Promise<RawEntry[]> {
     let q = this.supabase.service
       .from('ai_data_quality_scans')
       .select('id, actor_user_id, error_message, started_at, completed_at')
       .eq('status', 'failed');
-    if (fromDate) q = q.gte('started_at', fromDate) as typeof q;
-    if (toDate) q = q.lte('started_at', toDate) as typeof q;
+    if (since) q = q.gte('started_at', since) as typeof q;
+    if (before) q = q.lt('started_at', before) as typeof q;
 
     const { data, error } = await q.order('started_at', { ascending: false }).limit(PER_SOURCE_CAP);
     if (error) return this.warnEmpty('ai_data_quality_scans', error.message);
@@ -304,17 +285,14 @@ export class AdminPlatformLogService {
     }));
   }
 
-  private async fetchAiFindings(
-    fromDate: string | undefined,
-    toDate: string | undefined,
-  ): Promise<RawEntry[]> {
+  private async fetchAiFindings({ since, before }: LogWindow): Promise<RawEntry[]> {
     let q = this.supabase.service
       .from('ai_data_quality_findings')
       .select('id, finding_type, severity, ai_summary, created_at')
       .eq('status', 'open')
       .in('severity', ['critical', 'high']);
-    if (fromDate) q = q.gte('created_at', fromDate) as typeof q;
-    if (toDate) q = q.lte('created_at', toDate) as typeof q;
+    if (since) q = q.gte('created_at', since) as typeof q;
+    if (before) q = q.lt('created_at', before) as typeof q;
 
     const { data, error } = await q.order('created_at', { ascending: false }).limit(PER_SOURCE_CAP);
     if (error) return this.warnEmpty('ai_data_quality_findings', error.message);
@@ -331,16 +309,13 @@ export class AdminPlatformLogService {
     }));
   }
 
-  private async fetchBroadcastFailures(
-    fromDate: string | undefined,
-    toDate: string | undefined,
-  ): Promise<RawEntry[]> {
+  private async fetchBroadcastFailures({ since, before }: LogWindow): Promise<RawEntry[]> {
     let q = this.supabase.service
       .from('event_broadcast_recipients')
       .select('id, error, email, created_at, event_broadcast_notifications(title)')
       .eq('delivery_status', 'failed');
-    if (fromDate) q = q.gte('created_at', fromDate) as typeof q;
-    if (toDate) q = q.lte('created_at', toDate) as typeof q;
+    if (since) q = q.gte('created_at', since) as typeof q;
+    if (before) q = q.lt('created_at', before) as typeof q;
 
     const { data, error } = await q.order('created_at', { ascending: false }).limit(PER_SOURCE_CAP);
     if (error) return this.warnEmpty('event_broadcast_recipients', error.message);
@@ -363,10 +338,7 @@ export class AdminPlatformLogService {
     });
   }
 
-  private async fetchClubReviews(
-    fromDate: string | undefined,
-    toDate: string | undefined,
-  ): Promise<RawEntry[]> {
+  private async fetchClubReviews({ since, before }: LogWindow): Promise<RawEntry[]> {
     // club_review_requests has two FKs to clubs (proposed_club_id +
     // linked_existing_club_id) — the `!proposed_club_id` hint disambiguates the
     // embed. Result lands under the `clubs` key.
@@ -375,8 +347,8 @@ export class AdminPlatformLogService {
       .select(
         'id, status, review_notes, requester_user_id, created_at, clubs!proposed_club_id(name)',
       );
-    if (fromDate) q = q.gte('created_at', fromDate) as typeof q;
-    if (toDate) q = q.lte('created_at', toDate) as typeof q;
+    if (since) q = q.gte('created_at', since) as typeof q;
+    if (before) q = q.lt('created_at', before) as typeof q;
 
     const { data, error } = await q.order('created_at', { ascending: false }).limit(PER_SOURCE_CAP);
     if (error) return this.warnEmpty('club_review_requests', error.message);
@@ -396,15 +368,12 @@ export class AdminPlatformLogService {
     });
   }
 
-  private async fetchAiUsage(
-    fromDate: string | undefined,
-    toDate: string | undefined,
-  ): Promise<RawEntry[]> {
+  private async fetchAiUsage({ since, before }: LogWindow): Promise<RawEntry[]> {
     let q = this.supabase.service
       .from('ai_usage_log')
       .select('id, feature, model, provider, cost_eur, called_at, status');
-    if (fromDate) q = q.gte('called_at', fromDate) as typeof q;
-    if (toDate) q = q.lte('called_at', toDate) as typeof q;
+    if (since) q = q.gte('called_at', since) as typeof q;
+    if (before) q = q.lt('called_at', before) as typeof q;
 
     const { data, error } = await q.order('called_at', { ascending: false }).limit(PER_SOURCE_CAP);
     if (error) return this.warnEmpty('ai_usage_log', error.message);
@@ -429,18 +398,15 @@ export class AdminPlatformLogService {
     });
   }
 
-  private async fetchAiDrafts(
-    fromDate: string | undefined,
-    toDate: string | undefined,
-  ): Promise<RawEntry[]> {
+  private async fetchAiDrafts({ since, before }: LogWindow): Promise<RawEntry[]> {
     let q = this.supabase.service
       .from('organizer_ai_assistant_drafts')
       .select(
         'id, draft_type, status, error, actor_user_id, rejected_by_user_id, created_at, updated_at',
       )
       .in('status', ['failed', 'rejected']);
-    if (fromDate) q = q.gte('created_at', fromDate) as typeof q;
-    if (toDate) q = q.lte('created_at', toDate) as typeof q;
+    if (since) q = q.gte('created_at', since) as typeof q;
+    if (before) q = q.lt('created_at', before) as typeof q;
 
     const { data, error } = await q.order('created_at', { ascending: false }).limit(PER_SOURCE_CAP);
     if (error) return this.warnEmpty('organizer_ai_assistant_drafts', error.message);
@@ -468,17 +434,14 @@ export class AdminPlatformLogService {
     });
   }
 
-  private async fetchDeletions(
-    fromDate: string | undefined,
-    toDate: string | undefined,
-  ): Promise<RawEntry[]> {
+  private async fetchDeletions({ since, before }: LogWindow): Promise<RawEntry[]> {
     let q = this.supabase.service
       .from('deletion_requests')
       .select(
         'id, target_type, status, reason, rejection_reason, requester_user_id, reviewed_by_user_id, created_at, updated_at',
       );
-    if (fromDate) q = q.gte('created_at', fromDate) as typeof q;
-    if (toDate) q = q.lte('created_at', toDate) as typeof q;
+    if (since) q = q.gte('created_at', since) as typeof q;
+    if (before) q = q.lt('created_at', before) as typeof q;
 
     const { data, error } = await q.order('created_at', { ascending: false }).limit(PER_SOURCE_CAP);
     if (error) return this.warnEmpty('deletion_requests', error.message);
@@ -505,18 +468,15 @@ export class AdminPlatformLogService {
     });
   }
 
-  private async fetchMerges(
-    fromDate: string | undefined,
-    toDate: string | undefined,
-  ): Promise<RawEntry[]> {
+  private async fetchMerges({ since, before }: LogWindow): Promise<RawEntry[]> {
     // A revert implies a prior merge, so merged_at is set on every matched row;
     // occurredAt uses the revert time when present. Filter/order on merged_at.
     let q = this.supabase.service
       .from('global_persons')
       .select('id, display_name, given_name, family_name, merged_at, merge_reverted_at')
       .or('merged_at.not.is.null,merge_reverted_at.not.is.null');
-    if (fromDate) q = q.gte('merged_at', fromDate) as typeof q;
-    if (toDate) q = q.lte('merged_at', toDate) as typeof q;
+    if (since) q = q.gte('merged_at', since) as typeof q;
+    if (before) q = q.lt('merged_at', before) as typeof q;
 
     const { data, error } = await q.order('merged_at', { ascending: false }).limit(PER_SOURCE_CAP);
     if (error) return this.warnEmpty('global_persons', error.message);
@@ -538,16 +498,13 @@ export class AdminPlatformLogService {
     });
   }
 
-  private async fetchClubArchives(
-    fromDate: string | undefined,
-    toDate: string | undefined,
-  ): Promise<RawEntry[]> {
+  private async fetchClubArchives({ since, before }: LogWindow): Promise<RawEntry[]> {
     let q = this.supabase.service
       .from('clubs')
       .select('id, name, archived_at')
       .not('archived_at', 'is', null);
-    if (fromDate) q = q.gte('archived_at', fromDate) as typeof q;
-    if (toDate) q = q.lte('archived_at', toDate) as typeof q;
+    if (since) q = q.gte('archived_at', since) as typeof q;
+    if (before) q = q.lt('archived_at', before) as typeof q;
 
     const { data, error } = await q
       .order('archived_at', { ascending: false })

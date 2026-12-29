@@ -50,7 +50,7 @@ const entry = (over: Partial<RefereeHistoryEntry>): RefereeHistoryEntry => ({
   phaseType: 'pool',
   poolNumber: 1,
   bracketRound: null,
-  bracketSize: null,
+  roundToken: null,
   cards: { yellow: 0, red: 0, black: 0 },
   protests: 0,
   sideColors: null,

@@ -3,7 +3,7 @@ import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { apiRequest } from '@myclash/api-client';
 import type * as ApiClient from '@myclash/api-client';
-import { EVENT_ID, openEventPage, type, type OpenedPage } from '../archived-page.fixtures';
+import { EVENT_ID, openEventPage, refused, type, type OpenedPage } from '../archived-page.fixtures';
 import WorkshopsAdminPage from './page';
 
 /**
@@ -150,6 +150,37 @@ describe('the Workshop form, its sessions', () => {
     );
   });
 
+  it('sends nothing for a new session with a time and no day, and says which', async () => {
+    await open();
+    await press('Edit');
+    await press('Add a session');
+    await fill(fields('Start time')[1]!, '14:00');
+    await press('Save');
+    expect(page.writes()).toEqual([]);
+    expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain(
+      'Session 2 has no day. Choose a day, or remove the session with ✕.',
+    );
+  });
+
+  it('sends nothing, and deletes nothing, for a session whose start was cleared', async () => {
+    await open();
+    await press('Edit');
+    await fill(fields('Start time')[0]!, '');
+    await press('Save');
+    expect(page.writes()).toEqual([]);
+    expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain(
+      'Session 1 has no start time. Type a start time, or remove the session with ✕.',
+    );
+  });
+
+  it('skips a new line left empty', async () => {
+    await open();
+    await press('Edit');
+    await press('Add a session');
+    await press('Save');
+    expect(page.writes()).toEqual(['PATCH /api/v1/workshops/w-1']);
+  });
+
   it('removes a session whose line was removed', async () => {
     await open();
     await press('Edit');
@@ -159,6 +190,149 @@ describe('the Workshop form, its sessions', () => {
       'PATCH /api/v1/workshops/w-1',
       'DELETE /api/v1/workshop-sessions/s-saturday',
     ]);
+  });
+});
+
+// A refused save keeps the form open and reads the list again. A colleague added a session
+// meanwhile: the form did not show it, so the next Save read it as removed, and deleted it.
+describe('the Workshop form, a session added by a colleague while it is open', () => {
+  const LIST = `/api/v1/events/${EVENT_ID}/workshops`;
+  const [workshop] = READS[LIST] as Array<{ sessions: Array<Record<string, unknown>> }>;
+  const withColleague = [
+    {
+      ...workshop,
+      sessions: [
+        ...workshop!.sessions,
+        {
+          ...workshop!.sessions[0],
+          id: 's-colleague',
+          startsAt: '2026-05-03T14:00:00.000Z',
+          endsAt: '2026-05-03T15:00:00.000Z',
+        },
+      ],
+    },
+  ];
+  const starts = () => fields('Start time').map((f) => f.value);
+  /** The ✕ of a line. The refused session is taken off, for its refusal stops a save before a delete. */
+  const takeOff = (line: number) =>
+    act(async () => {
+      const removes = '[aria-label="Remove this session"]';
+      document.body.querySelectorAll<HTMLElement>(removes)[line]!.click();
+    });
+  const deletes = () => page.writes().filter((w) => w.startsWith('DELETE'));
+  /** The form with a new session on Sunday, which the server refuses. */
+  const openRefused = async (post: unknown) => {
+    page = await openEventPage(<WorkshopsAdminPage />, READS, {
+      'PATCH /api/v1/workshops/w-1': {},
+      'DELETE /api/v1/workshop-sessions/s-colleague': undefined,
+      'PATCH /api/v1/workshop-sessions/s-saturday': {},
+      'POST /api/v1/workshops/w-1/sessions': post,
+    });
+    page.answer('/api/v1/workshop-sessions/s-colleague/roster', []);
+    await press('Edit');
+    await press('Add a session');
+    await fill(fields('Day (optional)')[1]!, '2026-05-03');
+    await fill(fields('Start time')[1]!, '14:00');
+  };
+  const REFUSED = refused({
+    ok: false,
+    kind: 'http',
+    status: 409,
+    detail: 'Too late.',
+    validationErrors: null,
+    code: null,
+    details: null,
+  });
+
+  it('shows it, and the next Save leaves it alone', async () => {
+    await openRefused(REFUSED);
+    page.answer(LIST, withColleague);
+    await press('Save');
+    const shown = starts();
+    await takeOff(1);
+    await press('Save');
+    expect(deletes()).toEqual([]);
+    expect(shown).toEqual(['10:00', '14:00', '16:00']);
+  });
+
+  describe('and Saturday moved by the colleague from 10:00 to 11:00', () => {
+    const moved = [
+      {
+        ...workshop,
+        sessions: [
+          {
+            ...workshop!.sessions[0],
+            startsAt: '2026-05-02T09:00:00.000Z',
+            endsAt: '2026-05-02T10:00:00.000Z',
+          },
+        ],
+      },
+    ];
+    const SATURDAY = '/api/v1/workshop-sessions/s-saturday';
+    const saturdays = () => page.writes().filter((w) => w === `PATCH ${SATURDAY}`).length;
+
+    // The form still said 10:00, and the next Save sent it: the move was undone.
+    it('shows the new time, and does not send it back', async () => {
+      await openRefused(REFUSED);
+      page.answer(LIST, moved);
+      await press('Save');
+      const shown = starts();
+      await takeOff(1);
+      await press('Save');
+      expect(saturdays()).toBe(0);
+      expect(shown).toEqual(['11:00', '14:00']);
+    });
+
+    it('sends the time the organiser typed, when both changed it', async () => {
+      await openRefused(REFUSED);
+      await fill(fields('Start time')[0]!, '12:00');
+      page.answer(LIST, moved);
+      await press('Save');
+      expect(starts()).toEqual(['12:00', '14:00']);
+      await takeOff(1);
+      await press('Save');
+      expect(saturdays()).toBe(2);
+      // 12:00 in Paris.
+      const last = vi
+        .mocked(apiRequest)
+        .mock.calls.filter(([, path]) => path === SATURDAY)
+        .pop();
+      expect(last?.[2]?.body).toMatchObject({ startTime: '2026-05-02T10:00:00.000Z' });
+    });
+  });
+
+  it('deletes it by its ✕', async () => {
+    await openRefused(REFUSED);
+    page.answer(LIST, withColleague);
+    await press('Save');
+    await takeOff(2);
+    await takeOff(1);
+    await press('Save');
+    expect(deletes()).toEqual(['DELETE /api/v1/workshop-sessions/s-colleague']);
+  });
+
+  it('keeps it when the list lands in the middle of the next Save', async () => {
+    let land = () => {};
+    const list = new Promise((resolve) => (land = () => resolve(withColleague)));
+    let answer = () => {};
+    let sent = 0;
+    await openRefused(() =>
+      ++sent === 2 ? new Promise((resolve) => (answer = () => resolve(REFUSED))) : REFUSED,
+    );
+    page.answer(LIST, () => list);
+    await press('Save');
+    // The list is still on its way: the second Save goes out, and the list lands during it.
+    await press('Save');
+    await act(async () => land());
+    await page.settle();
+    await act(async () => answer());
+    await page.settle();
+    expect(sent).toBe(2);
+    const shown = starts();
+    await takeOff(1);
+    await press('Save');
+    expect(deletes()).toEqual([]);
+    expect(shown).toEqual(['10:00', '14:00', '16:00']);
   });
 });
 

@@ -51,12 +51,18 @@ async function pick(value: string) {
   await act(async () => select.dispatchEvent(new Event('change', { bubbles: true })));
 }
 
-/** Presses the form's own button: the one that says what it records. */
-async function record(label: string) {
-  const button = [...document.querySelectorAll('section button')].find(
+const formButton = (label: string) =>
+  [...document.querySelectorAll('section button')].find(
     (each) => each.textContent === label,
   ) as HTMLButtonElement;
-  await act(async () => button.click());
+const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]');
+
+/** Presses the form's own button, the one that says what it records, then answers its question. */
+async function record(label: string, answer = label) {
+  await act(async () => formButton(label).click());
+  await page.settle();
+  const yes = [...dialog()!.querySelectorAll('button')].find((b) => b.textContent === answer)!;
+  await act(async () => yes.click());
   await page.settle();
 }
 
@@ -100,6 +106,8 @@ describe('the bout page forfeits a team by side', () => {
       { [FORFEIT]: {} },
     );
 
+    await pick('red');
+    await pick('referee_decision');
     await record('Override result');
 
     const body = forfeitBody();
@@ -130,6 +138,49 @@ describe('the bout page forfeits a team by side', () => {
       canContinue: true,
     });
     expect(body).not.toHaveProperty('forfeitingTeamId');
+  });
+});
+
+describe('a forfeit asks first, and nothing is chosen in advance (UX U1)', () => {
+  const open = async () => {
+    page = await openEventPage(
+      <MatchDetailPage />,
+      { ...RUNNING_EVENT, ...boutReads(RUNNING_BOUT, null) },
+      { [FORFEIT]: {} },
+    );
+  };
+
+  it('takes no press before a side and a reason are chosen', async () => {
+    await open();
+    expect(formButton('Record forfeit').disabled).toBe(true);
+    await pick('injury');
+    expect(formButton('Record forfeit').disabled).toBe(true);
+    await pick('blue');
+    expect(formButton('Record forfeit').disabled).toBe(false);
+  });
+
+  it('names the Fighter, the bout and what follows, and sends nothing on no', async () => {
+    await open();
+    await pick('blue');
+    await pick('injury');
+    await act(async () => formButton('Record forfeit').click());
+    await page.settle();
+    expect(dialog()?.textContent).toContain('Bo Lund forfeits LSW-P1-M01?');
+    expect(dialog()?.textContent).toContain('Reason: Injury. Bo Lund goes on');
+    const no = [...dialog()!.querySelectorAll('button')].find((b) => b.textContent === 'Cancel')!;
+    await act(async () => no.click());
+    expect(page.writes()).toEqual([]);
+  });
+
+  it('says that a Fighter who cannot continue loses the other Pool bouts', async () => {
+    await open();
+    await pick('blue');
+    await pick('injury');
+    const goesOn = document.querySelector<HTMLInputElement>('section input[type="checkbox"]')!;
+    await act(async () => goesOn.click());
+    await act(async () => formButton('Record forfeit').click());
+    await page.settle();
+    expect(dialog()?.textContent).toContain('their other pool bouts are forfeited too');
   });
 });
 

@@ -14,6 +14,7 @@ import { useI18n } from '@myclash/next-i18n/client';
 import { OPENING, OpensInto } from '@/components/OpensInto';
 import { flagEmoji } from '@/lib/flag';
 import {
+  DEFAULT_DIRECTORY_FILTERS,
   directoryHref,
   toggleSort,
   type DirectoryFilters,
@@ -66,7 +67,8 @@ export function FighterDirectoryTable({
   filters,
 }: {
   fighters: DirectoryApiFighter[];
-  filters: DirectoryFilters;
+  /** `null`: the rows are a preview, in no order of the directory. */
+  filters: DirectoryFilters | null;
 }) {
   const { t, locale } = useI18n();
   const rows = toFighterRowModels(fighters);
@@ -109,16 +111,18 @@ function SortLink({
 }: {
   column: DirectorySort;
   label: string;
-  filters: DirectoryFilters;
+  filters: DirectoryFilters | null;
   t: Translate;
 }) {
-  const active = filters.sort === column;
+  const active = filters?.sort === column;
   const ariaSort = active ? (filters.dir === 'asc' ? 'ascending' : 'descending') : 'none';
 
   return (
     <th scope="col" aria-sort={ariaSort} className="px-3 py-2 text-left">
       <Link
-        href={directoryHref(toggleSort(filters, column))}
+        href={directoryHref(
+          filters ? toggleSort(filters, column) : { ...DEFAULT_DIRECTORY_FILTERS, sort: column },
+        )}
         scroll={false}
         className="inline-flex items-center gap-1 text-xs font-semibold uppercase tracking-wider text-muted transition-colors hover:text-foreground"
       >
@@ -174,7 +178,7 @@ function BodyRow({ row, locale }: { row: FighterRowModel; locale: string }) {
           transitionTypes={OPENING}
           className="inline-flex items-center gap-2 font-semibold text-foreground hover:text-accent hover:underline"
         >
-          <Avatar name={row.initialsSource} src={row.photoUrl ?? undefined} size="sm" />
+          <Avatar name={row.name} src={row.photoUrl ?? undefined} size="sm" />
           <span className="min-w-0 truncate">{row.name}</span>
         </Link>
       </DataTableCell>
@@ -200,7 +204,7 @@ function BodyRow({ row, locale }: { row: FighterRowModel; locale: string }) {
 }
 
 /** Name, Club and Country sort; Weapons does not (it is a list, not a key). */
-function HeaderRow({ filters, t }: { filters: DirectoryFilters; t: Translate }) {
+function HeaderRow({ filters, t }: { filters: DirectoryFilters | null; t: Translate }) {
   return (
     <DataTableHead>
       {(
@@ -230,7 +234,7 @@ function DesktopTable({
   t,
 }: {
   rows: FighterRowModel[];
-  filters: DirectoryFilters;
+  filters: DirectoryFilters | null;
   locale: string;
   openingId: (list: List, slug: string) => string;
   t: Translate;
@@ -258,7 +262,7 @@ function FighterCard({ row, locale, t }: { row: FighterRowModel; locale: string;
       transitionTypes={OPENING}
       className="flex items-center gap-3 rounded-lg border border-border bg-surface p-3 transition-colors hover:border-accent/60"
     >
-      <Avatar name={row.initialsSource} src={row.photoUrl ?? undefined} size="md" />
+      <Avatar name={row.name} src={row.photoUrl ?? undefined} size="md" />
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="truncate font-semibold text-foreground">{row.name}</span>
         <span className="truncate text-xs text-foreground-secondary">

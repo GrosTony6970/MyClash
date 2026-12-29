@@ -23,20 +23,23 @@ import { getPublicApiUrl } from './api-url';
 
 const apiUrl = getPublicApiUrl();
 
-type OrgRole = 'owner' | 'admin' | 'scorekeeper' | 'viewer' | string;
+type OrgRole = 'owner' | 'admin' | 'scorekeeper' | string;
 
 interface EventRow {
   id: string;
   name: string;
   status: string;
   start_date: string | null;
+  event_kind?: string | null;
 }
 
 function isManageableRole(role: OrgRole): boolean {
-  return role === 'owner' || role === 'admin' || role === 'scorekeeper';
+  return ['owner', 'admin', 'editor', 'scorekeeper'].includes(role);
 }
 
-function pickAutoEvent(events: readonly EventRow[]): EventRow | null {
+/** A dry run or an Event that is over is opened by hand, from the list. */
+export function pickAutoEvent(all: readonly EventRow[]): EventRow | null {
+  const events = all.filter((e) => e.event_kind !== 'test' && e.status !== 'archived');
   const live = events.find((e) => e.status === 'running');
   if (live) return live;
   const now = Date.now();

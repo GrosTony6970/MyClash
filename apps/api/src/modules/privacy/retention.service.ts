@@ -11,7 +11,7 @@
  */
 
 import { Injectable, Logger } from '@nestjs/common';
-import { isFailedRead } from '../../common/database-failed';
+import { isFailedRead, reportDatabaseFault } from '../../common/database-failed';
 import { databaseReason } from '../../common/log-reason';
 import { captureApiException } from '../../common/observability/sentry';
 import { SupabaseService } from '../supabase/supabase.service';
@@ -164,10 +164,13 @@ export class RetentionService {
     // What Undo offers on the schedule board (ruling 1860): a day, whatever the horizons say.
     removed['schedule_changes'] = await this.deleteOlderThan('schedule_changes', 'created_at', 1);
 
-    await this.supabase.service
+    const { error } = await this.supabase.service
       .from('data_retention_settings')
       .update({ last_run_at: new Date().toISOString(), last_run_removed: removed })
       .eq('setting_key', 'default');
+    // The sweep is done: only the page that says when it last ran is behind.
+    if (error)
+      reportDatabaseFault('the write of data_retention_settings', error, 'job/retention-sweep');
 
     this.logger.log(`retention sweep removed ${JSON.stringify(removed)}`);
     return removed;

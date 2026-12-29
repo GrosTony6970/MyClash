@@ -13,6 +13,7 @@ import {
   RowActionButton,
   rowActionClasses,
   useToast,
+  nameActionClass,
 } from '@myclash/ui';
 import { useI18n } from '@myclash/next-i18n/client';
 import { apiRequest, failureMessage } from '@myclash/api-client';
@@ -20,6 +21,7 @@ import { RulesetsTopNav } from '../../../../src/components/rulesets/RulesetsTopN
 import { CreateRulesetCta } from '../../../../src/components/rulesets/CreateRulesetCta';
 import { RulesetBadge } from '../../../../src/components/rulesets/RulesetBadge';
 import { getPublicApiUrl } from '@/lib/api-url';
+import { ReadFailed } from '@/components/ReadFailed';
 
 interface CustomRuleset {
   id: string;
@@ -74,6 +76,7 @@ export default function AdminRulesetsPage() {
         if (cancelled) return;
         if (r.ok) {
           setCurated(r.data);
+          setError(null);
           return;
         }
         // No message is the unmount, or the refresh that replaced this read.
@@ -180,7 +183,7 @@ export default function AdminRulesetsPage() {
 
       <RulesetsTopNav active="scoring" />
 
-      {error && (
+      {error && curated.length > 0 && (
         <div className="mb-4 rounded-md border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger">
           {error}
         </div>
@@ -204,7 +207,11 @@ export default function AdminRulesetsPage() {
         {curatedLoading ? (
           <p className="text-sm text-muted">{t('admin.rulesets.loading')}</p>
         ) : curated.length === 0 ? (
-          <p className="text-sm text-muted">{t('admin.rulesets.curatedEmpty')}</p>
+          error ? (
+            <ReadFailed message={error} onRetry={refreshCurated} />
+          ) : (
+            <p className="text-sm text-muted">{t('admin.rulesets.curatedEmpty')}</p>
+          )
         ) : (
           <DataTable>
             <DataTableHead>
@@ -220,7 +227,14 @@ export default function AdminRulesetsPage() {
               {curated.map((row) => (
                 <DataTableRow key={row.id}>
                   <DataTableCell>
-                    <p className="font-medium text-foreground">{row.name}</p>
+                    <p className="font-medium text-foreground">
+                      <Link
+                        href={`/admin/rulesets/scoring/${row.id}/edit`}
+                        className={nameActionClass}
+                      >
+                        {row.name}
+                      </Link>
+                    </p>
                     {row.description ? (
                       <p className="mt-0.5 max-w-md text-xs text-muted">{row.description}</p>
                     ) : null}

@@ -22,6 +22,9 @@ const MAX_TOURNAMENT_ROWS = 500;
  */
 export const lengthMinutes = z.number().int().positive().max(DAY_MINUTES);
 
+/** More days than any Event has. */
+const MAX_DAY_ROWS = 60;
+
 /** One Tournament's own lengths. A blank one reads the Event's number. */
 const tournamentLengthsSchema = z
   .object({
@@ -51,6 +54,21 @@ const programmeConfigFields = {
   // Day
   dayStartTime: z.string().regex(HH_MM).default('08:00'),
   dayEndTime: z.string().regex(HH_MM).default('19:00'),
+  dayHours: z
+    .array(
+      z
+        .object({
+          dayIndex: z.number().int().min(0).max(MAX_DAY_ROWS),
+          start: z.string().regex(HH_MM).optional(),
+          end: z.string().regex(HH_MM).optional(),
+        })
+        .strict(),
+    )
+    .max(MAX_DAY_ROWS)
+    .refine((rows) => new Set(rows.map((r) => r.dayIndex)).size === rows.length, {
+      message: 'A day has one pair of hours, not several',
+    })
+    .default([]),
   middayBreakStart: z.string().regex(HH_MM).default('12:00'),
   middayBreakMinutes: minutesOrNone.default(60),
   // Bouts
@@ -162,11 +180,13 @@ export class SaveProgrammeDto extends createZodDto(saveProgrammeSchema) {}
  * Move a single programme block to a new start time on the same day.
  * Cascade-shifts every match scheduled at or after the block's OLD
  * start by the same Δ — keeps the visual ordering of the grid intact
- * when the operator drags a fixed bar.
+ * when the operator drags a fixed bar. The bar keeps its length, unless
+ * `newEndTime` (the bar's window) says where it ends.
  */
 const moveBlockSchema = z
   .object({
     newStartTime: z.string().regex(HH_MM),
+    newEndTime: z.string().regex(HH_MM).optional(),
   })
   .strict();
 export class MoveBlockDto extends createZodDto(moveBlockSchema) {}

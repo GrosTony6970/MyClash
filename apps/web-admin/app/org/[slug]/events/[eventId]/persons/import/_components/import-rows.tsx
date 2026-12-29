@@ -5,6 +5,7 @@
  * each row shows its line in the file (the header is line 1), and why, in the reader's
  * language. The preview and the last screen list them the same way.
  */
+import Link from 'next/link';
 import type { CsvImportReport, ImportRowProblem } from '@myclash/types';
 import { useI18n } from '@myclash/next-i18n/client';
 import { importProblemText } from '@/lib/import-reasons';
@@ -68,6 +69,7 @@ export function reportRows(report: CsvImportReport) {
       name,
       reason,
     })),
+    notEntered: report.notEntered.map((row, i): ListedRow => ({ key: `t${i}`, ...row })),
     invalid: report.invalid.map(({ line, reason, value }, i): ListedRow => ({
       key: `i${i}`,
       line,
@@ -120,9 +122,17 @@ function DoneList({
 }
 
 /** The last screen: what was created, then each row with no profile, skipped or refused, by its line. */
-export function ImportDone({ report, onBack }: { report: CsvImportReport; onBack: () => void }) {
+export function ImportDone({
+  report,
+  poolsHref,
+  onBack,
+}: {
+  report: CsvImportReport;
+  poolsHref: string;
+  onBack: () => void;
+}) {
   const { t } = useI18n();
-  const { withoutProfile, skipped, invalid } = reportRows(report);
+  const { withoutProfile, skipped, invalid, notEntered } = reportRows(report);
   return (
     <div className="py-8">
       <div className="text-center">
@@ -138,6 +148,7 @@ export function ImportDone({ report, onBack }: { report: CsvImportReport; onBack
           })}
         </p>
       </div>
+      <DoneEntries entered={report.entered} notEntered={notEntered} />
       <UnmatchableNotice names={report.unmatchableIdentities} />
       <DoneList
         title={t('organizer.personsImport.doneWithoutProfileTitle')}
@@ -155,14 +166,55 @@ export function ImportDone({ report, onBack }: { report: CsvImportReport; onBack
         rows={invalid}
         tone="danger"
       />
-      <div className="mt-6 text-center">
-        <button
-          onClick={onBack}
-          className="bg-accent hover:bg-accent-hover text-accent-foreground font-semibold py-2 px-6 rounded-lg text-sm transition-colors"
+      <DoneActions poolsHref={report.entered.length > 0 ? poolsHref : null} onBack={onBack} />
+    </div>
+  );
+}
+
+/** How many entered each Tournament, then who is on the roster and in none, with why. */
+function DoneEntries({
+  entered,
+  notEntered,
+}: {
+  entered: CsvImportReport['entered'];
+  notEntered: ListedRow[];
+}) {
+  const { t } = useI18n();
+  return (
+    <>
+      {entered.map(({ tournament, count }) => (
+        <p key={tournament} className="mb-2 text-center text-sm font-medium text-success">
+          {t('organizer.personsImport.doneEntered', { count, tournament })}
+        </p>
+      ))}
+      <DoneList
+        title={t('organizer.personsImport.doneNotEnteredTitle')}
+        rows={notEntered}
+        tone="warning"
+      />
+    </>
+  );
+}
+
+/** What comes next: the Pools of those who entered, or the roster. */
+function DoneActions({ poolsHref, onBack }: { poolsHref: string | null; onBack: () => void }) {
+  const { t } = useI18n();
+  return (
+    <div className="mt-6 flex justify-center gap-3">
+      {poolsHref && (
+        <Link
+          href={poolsHref}
+          className="rounded-lg border border-border px-6 py-2 text-sm font-semibold text-foreground-secondary hover:bg-background"
         >
-          {t('organizer.personsImport.backToRoster')}
-        </button>
-      </div>
+          {t('organizer.personsImport.drawPools')}
+        </Link>
+      )}
+      <button
+        onClick={onBack}
+        className="bg-accent hover:bg-accent-hover text-accent-foreground font-semibold py-2 px-6 rounded-lg text-sm transition-colors"
+      >
+        {t('organizer.personsImport.backToRoster')}
+      </button>
     </div>
   );
 }

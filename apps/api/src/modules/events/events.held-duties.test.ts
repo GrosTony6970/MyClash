@@ -166,6 +166,17 @@ describe('a draft Tournament going live resends its lock messages', () => {
     expect(notificationEvents.lockedDutiesPublished).not.toHaveBeenCalled();
   });
 
+  // Two of its Fighters are exactly level: "results are published" opened a page with no ranking.
+  it('completing a Tournament by hand goes through the check of its places', async () => {
+    db = mockSupabase(tables('published', 'published'));
+    const announce = vi.fn(async () => undefined);
+    const held = service() as unknown as { tournamentCompletion: unknown };
+    held.tournamentCompletion = { announce };
+    await (held as unknown as EventsService).updateTournament(SECRET, { status: 'completed' }, 'u');
+    expect(announce.mock.calls).toEqual([[SECRET]]);
+    expect(notificationEvents.resultsPublished).not.toHaveBeenCalled();
+  });
+
   // Ruling 1059.7: Publish moves only a draft, so a second Publish is refused and sends nothing.
   it('not publishing it again: refused, and nothing is written', async () => {
     db = mockSupabase(tables('published', 'published'));

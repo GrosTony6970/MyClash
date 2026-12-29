@@ -3,7 +3,9 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
 import { accentClassFor, accentInkClassFor } from '@myclash/ui';
-import { getServerApiUrl, getPublicApiUrl } from '@/lib/api-url';
+import { PartsNotLoaded } from '@/components/PartsNotLoaded';
+import { getPublicApiUrl } from '@/lib/api-url';
+import { readOrNone, readPart } from '@/lib/public-read';
 import { getServerT } from '@myclash/next-i18n/server';
 import {
   StandingsGroups,
@@ -36,15 +38,9 @@ interface Standings {
 }
 
 /** `cache`: the page and its title ask in the same request, and that is one read. */
-const fetchLeague = cache(async (apiUrl: string, slug: string): Promise<League | null> => {
-  try {
-    const res = await fetch(`${apiUrl}/api/v1/leagues/${slug}`, { cache: 'no-store' });
-    if (!res.ok) return null;
-    return (await res.json()) as League;
-  } catch {
-    return null;
-  }
-});
+const fetchLeague = cache((slug: string) =>
+  readOrNone<League>(`/api/v1/leagues/${encodeURIComponent(slug)}`),
+);
 
 /** The league's name; with none to give, the page's own words of the league list. */
 export async function generateMetadata({
@@ -53,37 +49,13 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const league = await fetchLeague(getServerApiUrl(), slug);
+  const league = await fetchLeague(slug);
   return { title: league?.name ?? (await getServerT())('publicApp.titles.leagues') };
-}
-
-async function fetchStandings(apiUrl: string, leagueId: string): Promise<Standings | null> {
-  try {
-    const res = await fetch(`${apiUrl}/api/v1/leagues/${leagueId}/standings`, {
-      cache: 'no-store',
-    });
-    if (!res.ok) return null;
-    return (await res.json()) as Standings;
-  } catch {
-    return null;
-  }
 }
 
 interface ClubStandings {
   clubs: ClubStandingRow[];
   unaffiliated: UnaffiliatedBucket | null;
-}
-
-async function fetchClubStandings(apiUrl: string, leagueId: string): Promise<ClubStandings | null> {
-  try {
-    const res = await fetch(`${apiUrl}/api/v1/leagues/${leagueId}/club-standings`, {
-      cache: 'no-store',
-    });
-    if (!res.ok) return null;
-    return (await res.json()) as ClubStandings;
-  } catch {
-    return null;
-  }
 }
 
 interface MemberEvent {
@@ -93,18 +65,6 @@ interface MemberEvent {
   startDate: string;
   endDate: string | null;
   organization: { id: string; name: string };
-}
-
-async function fetchMemberEvents(apiUrl: string, leagueId: string): Promise<MemberEvent[]> {
-  try {
-    const res = await fetch(`${apiUrl}/api/v1/leagues/${leagueId}/member-events`, {
-      cache: 'no-store',
-    });
-    if (!res.ok) return [];
-    return (await res.json()) as MemberEvent[];
-  } catch {
-    return [];
-  }
 }
 
 function initialsFor(name: string | null | undefined): string {
@@ -122,13 +82,12 @@ export default async function PublicLeagueStandingsPage({
 }) {
   const { slug } = await params;
   const t = await getServerT();
-  const apiUrl = getServerApiUrl();
-  const league = await fetchLeague(apiUrl, slug);
+  const league = await fetchLeague(slug);
   if (!league) notFound();
   const [standings, clubStandings, memberEvents] = await Promise.all([
-    fetchStandings(apiUrl, league.id),
-    fetchClubStandings(apiUrl, league.id),
-    fetchMemberEvents(apiUrl, league.id),
+    readPart<Standings>(`/api/v1/leagues/${league.id}/standings`),
+    readPart<ClubStandings>(`/api/v1/leagues/${league.id}/club-standings`),
+    readPart<MemberEvent[]>(`/api/v1/leagues/${league.id}/member-events`),
   ]);
   const columns = standings?.columns ?? [];
   const rows = standings?.rows ?? [];
@@ -210,7 +169,9 @@ export default async function PublicLeagueStandingsPage({
         </div>
       </section>
 
-      {memberEvents.length > 0 && (
+      <PartsNotLoaded />
+
+      {memberEvents && memberEvents.length > 0 && (
         <section className="flex flex-col gap-3">
           <h2 className="font-display font-semibold text-lg sm:text-xl text-foreground">
             {t('publicApp.leagues.memberEventsTitle')}
@@ -237,7 +198,8 @@ export default async function PublicLeagueStandingsPage({
         </p>
       )}
 
-      {rows.length === 0 ? (
+      {/* Not read is not "no standings yet": the line above says it. */}
+      {!standings ? null : rows.length === 0 ? (
         <div className="rounded-lg border border-dashed border-border bg-background p-6 text-center text-sm text-muted">
           {t('publicApp.leagues.empty')}
         </div>

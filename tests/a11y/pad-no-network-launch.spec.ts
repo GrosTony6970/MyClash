@@ -78,7 +78,7 @@ test('a tablet that remembers no piste shows sign-in with no network', async ({ 
 test('after a sign-out, the app opened with no network shows sign-in', async ({ page }) => {
   await rememberEvent(page);
   const stub = await workOnPiste3(page);
-  await page.getByRole('link', { name: /your lices/i }).click();
+  await page.getByRole('link', { name: /your pistes/i }).click();
   await expect(cards(page)).toHaveCount(3);
   await logOut(page);
 
