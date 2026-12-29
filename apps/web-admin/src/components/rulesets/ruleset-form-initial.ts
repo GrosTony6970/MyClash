@@ -8,8 +8,8 @@
  * ruling 59): nothing is filled in, so a field the ruleset does not store stays
  * empty and follows the engine. What the box shows for it is
  * `ruleset-own-values`' business. For TF v1 and its copies the store is the
- * `tf_config` JSONB column (the PATCH writes `tfConfig`), and so for the built-in
- * Points cap's match format; for a club formula
+ * `tf_config` JSONB column (the PATCH writes `tfConfig`), and so for the match
+ * format of any other built-in; for a club formula
  * ruleset it is the flat `match_format_defaults` / `double_penalty_formula`
  * columns. Reading the wrong one is the bug where the org view of TF v1 showed
  * the editor's own fallbacks instead of the configured values.
@@ -76,7 +76,7 @@ export function rulesetFormInitial(row: RulesetRowLike): {
   const kind = rulesetEditorKind(row.code, row.base_code);
   const isCoded = kind === 'tf';
   const tfCfg = row.tf_config ?? {};
-  // Points cap keeps its match format in tf_config, where its Tournaments read it (ruling 139).
+  // A built-in keeps its match format in tf_config, where its Tournaments read it (ruling 139).
   const ownFormat = kind === 'formula' ? row.match_format_defaults : tfCfg.matchFormat;
 
   return {

@@ -9,16 +9,18 @@
  * so it stays off every page's bundle), which the API's `effectiveRules`
  * reads too.
  */
-import { isCodedRuleset } from '@myclash/types/effective-rules';
+import { isCodedRuleset, isWessexRuleset } from '@myclash/types/effective-rules';
 
 export { isCodedRuleset };
 
 /**
  * Which editor a ruleset opens in. `'tf'`: TF_v1 or a copy of it. `'pointsCap'`: the built-in
  * Points cap, whose scoring is code and whose only setting of its own is the match format it
- * keeps in `tf_config` (operator ruling 139). `'formula'`: a club's own formula ruleset.
+ * keeps in `tf_config` (operator ruling 139). `'wessex'`: a built-in Wessex League ruleset, whose
+ * match format is its only setting too, with a doubles limit and venues. `'formula'`: a club's own
+ * formula ruleset.
  */
-export type RulesetEditorKind = 'tf' | 'pointsCap' | 'formula';
+export type RulesetEditorKind = 'tf' | 'pointsCap' | 'wessex' | 'formula';
 
 export function rulesetEditorKind(
   code: string | null | undefined,
@@ -26,6 +28,7 @@ export function rulesetEditorKind(
 ): RulesetEditorKind {
   if (isCodedRuleset(code, baseCode)) return 'tf';
   if (code === 'Generic_PointsCap') return 'pointsCap';
+  if (isWessexRuleset(code)) return 'wessex';
   return 'formula';
 }
 
@@ -61,6 +64,14 @@ export const EDITOR_SECTIONS: Record<RulesetEditorKind, EditorSections> = {
     afterblow: false,
     maxDoubles: false,
     venues: false,
+  },
+  wessex: {
+    formula: false,
+    dials: false,
+    targets: false,
+    afterblow: false,
+    maxDoubles: true,
+    venues: true,
   },
   formula: {
     formula: true,

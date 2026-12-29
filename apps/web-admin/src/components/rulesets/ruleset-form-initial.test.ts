@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { rulesetFormInitial } from './ruleset-form-initial';
-import { isCodedRuleset, rulesetEditorKind } from './ruleset-kind';
+import { EDITOR_SECTIONS, isCodedRuleset, rulesetEditorKind } from './ruleset-kind';
 
 /** A stored match format no engine default holds (cap 7), with a key the box does not show. */
 const TF_MATCH_FORMAT = {
@@ -129,6 +129,45 @@ describe('rulesetFormInitial', () => {
     expect(out.ownMatchFormat).toEqual({ timeLimitsSeconds: { pool: 120 } });
     expect(out.ownCoded).toEqual({});
     expect(out.doublePenaltyFormula).toBeNull();
+  });
+});
+
+describe('a built-in Wessex League ruleset', () => {
+  it('has an editor of its own: its match format, with the doubles limit and the venues', () => {
+    for (const code of ['Wessex_League', 'Wessex_League_Doubles', 'Wessex_League_Wins']) {
+      expect(rulesetEditorKind(code)).toBe('wessex');
+    }
+    expect(EDITOR_SECTIONS.wessex).toEqual({
+      formula: false,
+      dials: false,
+      targets: false,
+      afterblow: false,
+      maxDoubles: true,
+      venues: true,
+    });
+  });
+
+  it('reads its match format from tf_config, and its targets and afterblow from the row', () => {
+    const targets = [{ name: 'Head', value: 3 }];
+    const out = rulesetFormInitial({
+      code: 'Wessex_League',
+      match_format_defaults: { pointCap: 12 },
+      double_penalty_formula: null,
+      targets,
+      has_afterblow: true,
+      afterblow_mode: 'deductive',
+      afterblow_valuation: 'fixed',
+      afterblow_fixed_value: 1,
+      tf_config: { matchFormat: { pointCap: 7 }, targets: [{ name: 'Not read', value: 9 }] },
+    });
+    expect(out.ownMatchFormat).toEqual({ pointCap: 7 });
+    expect(out.targets).toEqual(targets);
+    expect(out.afterblow).toEqual({
+      hasAfterblow: true,
+      afterblowMode: 'deductive',
+      afterblowValuation: 'fixed',
+      afterblowFixedValue: 1,
+    });
   });
 });
 

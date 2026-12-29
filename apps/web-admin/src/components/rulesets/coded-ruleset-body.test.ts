@@ -107,6 +107,12 @@ describe('rulesetUpdateBody', () => {
     });
   });
 
+  it('writes a Wessex League ruleset as it writes Points cap', () => {
+    expect(rulesetUpdateBody('wessex', start, data())).toEqual(
+      rulesetUpdateBody('pointsCap', start, data()),
+    );
+  });
+
   it('sends a formula ruleset’s form as it is', () => {
     const formula = data();
     expect(rulesetUpdateBody('formula', start, formula)).toBe(formula);

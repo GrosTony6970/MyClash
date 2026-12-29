@@ -55,9 +55,9 @@ export function codedRulesetTfConfig(
 
 /**
  * The PATCH body of an edit, for each editor kind. TF v1 and its copies write their name and
- * `tf_config` (and the flat targets when they changed); Points cap writes only its own match
- * format, to `tf_config`, where its Tournaments read it (operator ruling 139); a formula ruleset
- * sends the form's flat shape.
+ * `tf_config` (and the flat targets when they changed); any other built-in writes only its own
+ * match format, to `tf_config`, where its Tournaments read it (operator ruling 139); a formula
+ * ruleset sends the form's flat shape.
  */
 export function rulesetUpdateBody(
   kind: RulesetEditorKind,
@@ -73,6 +73,7 @@ export function rulesetUpdateBody(
         tfConfig: codedRulesetTfConfig(start.storedTfConfig, data, start.targets),
       };
     case 'pointsCap':
+    case 'wessex':
       return {
         ...head,
         tfConfig: data.matchFormatDefaults ? { matchFormat: data.matchFormatDefaults } : {},

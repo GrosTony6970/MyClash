@@ -48,7 +48,11 @@ import {
   type RulesetExportEnvelope,
 } from '../../../common/ruleset-export';
 import type { CreateCustomRulesetDto, UpdateCustomRulesetDto } from './dto/custom-rulesets.dto';
-import { validateMatchFormatDefaults, validatePointsCapTfConfig } from './match-format-defaults';
+import {
+  validateBuiltInFormatTfConfig,
+  validateMatchFormatDefaults,
+} from './match-format-defaults';
+import { isWessexRuleset } from '@myclash/types/effective-rules';
 import { databaseFailed, isUniqueViolation } from '../../../common/database-failed';
 
 export interface CustomRulesetRow {
@@ -607,11 +611,11 @@ export class CustomRulesetsService {
     Object.assign(updates, grammarColumns(dto));
     if (dto.tfConfig !== undefined) {
       // Validate against TFv1ConfigSchema.partial() — accept any subset of the
-      // schema's fields. Meaningful for TF v1 and its forks; Points cap keeps
-      // only its match format there (ruling 139).
+      // schema's fields. Meaningful for TF v1 and its forks; every other built-in
+      // keeps only its match format there (ruling 139).
       updates['tf_config'] =
-        existing.code === 'Generic_PointsCap'
-          ? validatePointsCapTfConfig(dto.tfConfig)
+        existing.code === 'Generic_PointsCap' || isWessexRuleset(existing.code)
+          ? validateBuiltInFormatTfConfig(dto.tfConfig)
           : validateTfConfigPatch(dto.tfConfig);
     }
 

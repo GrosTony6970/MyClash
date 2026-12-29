@@ -44,8 +44,13 @@ describe('SelectableRulesetsService', () => {
     );
 
     const result = await service.listForOrganization('org-1');
-    expect(result.find((r) => r.code === 'TF_v1')).toBeDefined();
-    expect(result.find((r) => r.code === 'Generic_PointsCap')).toBeDefined();
+    expect(result.map((r) => r.code).sort()).toEqual([
+      'Generic_PointsCap',
+      'TF_v1',
+      'Wessex_League',
+      'Wessex_League_Doubles',
+      'Wessex_League_Wins',
+    ]);
     expect(result.every((r) => r.custom === false)).toBe(true);
   });
 

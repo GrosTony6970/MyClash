@@ -9,6 +9,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CustomRulesetsService } from './custom-rulesets.service';
 import { supabaseRpc } from '../../../common/testing/supabase-chain';
 import { createRulesetRegistry } from '../../rulesets/ruleset-registry';
+import { WESSEX_RULESET_CODES } from '@myclash/types/effective-rules';
 
 const fromMock = vi.fn();
 const rpc = supabaseRpc({ ruleset_pair_held_by_a_bout: () => ({ data: false, error: null }) });
@@ -78,6 +79,24 @@ describe('a Points-cap tf_config that holds its match format only', () => {
     await service.update('r1', { tfConfig: {} }, 'actor');
 
     expect(written()['tf_config']).toEqual({});
+  });
+});
+
+describe.each(WESSEX_RULESET_CODES)('the built-in %s', (code) => {
+  beforeEach(() => openRow(code));
+
+  it('stores its own match format', async () => {
+    const tfConfig = { matchFormat: { pointCap: 7 } };
+
+    await service.update('r1', { tfConfig }, 'actor');
+
+    expect(written()['tf_config']).toEqual(tfConfig);
+  });
+
+  it('refuses a win bonus, which means nothing to it', async () => {
+    const answer = service.update('r1', { tfConfig: { winBonus: 5 } }, 'actor');
+    await expect(answer).rejects.toThrow('This built-in keeps only a match format, not: winBonus');
+    expect(rows['update']).not.toHaveBeenCalled();
   });
 });
 
