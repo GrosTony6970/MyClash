@@ -30,6 +30,12 @@ export async function shootBeyond(
   await soft('the workshops', () => shootWorkshops(page, at, o.out));
   await soft('the compensation', () => shootCompensation(page, api, o.eventId, at, o.out));
   await soft('the statistics', async () => {
+    // A draft Tournament counts nobody and no finished bout there. Nobody is told: the Event is a draft.
+    const tournaments = await api.json<Array<{ id: string }>>(
+      await api.get(`events/${o.eventId}/tournaments`),
+    );
+    for (const { id } of tournaments)
+      await api.ok(await api.patch(`tournaments/${id}`, { data: { status: 'published' } }));
     await page.goto(`${at}/statistics`, { waitUntil: 'domcontentloaded' });
     await expect(page.getByText('Longsword Open').first()).toBeVisible();
     await shootClean(page, `${o.out}/42-statistics.png`);

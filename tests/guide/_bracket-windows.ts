@@ -28,7 +28,8 @@ export async function shootBracketWindows(page: Page, out: string): Promise<void
 
   await page.getByRole('button', { name: 'Re-seed Round 1', exact: true }).first().click();
   const reseed = page.getByRole('dialog', { name: 'Re-seed Round 1' });
-  await expect(reseed.getByRole('combobox')).toBeVisible();
+  // The window opens with its help mark focused, whose bubble then covers the text.
+  await reseed.getByRole('combobox').focus();
   await settleAnimations(page);
   await shootClean(page, `${out}/08c-bracket-reseed.png`, reseed);
   await page.keyboard.press('Escape');

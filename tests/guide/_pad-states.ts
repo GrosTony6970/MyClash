@@ -61,8 +61,9 @@ async function shootScoring(page: Page, pad: Pad): Promise<void> {
   await pad.primaryClock.click(); // Pause
   await expect(pad.clockStatus).toHaveAttribute('data-status', 'halted');
   const penaltySearch = pad.column('red').getByPlaceholder('Search penalties');
-  await penaltySearch.scrollIntoViewIfNeeded();
   await penaltySearch.fill('e');
+  // In the middle of the screen, so that the penalties it found are in the picture.
+  await penaltySearch.evaluate((box) => box.scrollIntoView({ block: 'center' }));
   await pad.shot('13-pad-penalties');
   await penaltySearch.fill('');
   await page.evaluate(() => window.scrollTo(0, 0));

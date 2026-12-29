@@ -73,6 +73,8 @@ async function shootWizard(page: Page, at: string, shoot: (name: string) => Prom
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await expect(page).toHaveURL(/step=3/);
   await expect(page.getByRole('heading', { name: 'Match rules', level: 2 })).toBeVisible();
+  // "Finish" is held until the form is read: before that, the step only says "Loading…".
+  await expect(page.getByRole('button', { name: 'Finish', exact: true })).toBeEnabled();
   await page.mouse.move(0, 0);
   await shoot('02-tournament-match-rules');
 }
