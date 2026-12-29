@@ -58,6 +58,7 @@ const READS: Record<string, unknown> = {
 /** One page per area, with a sentence of its own in each language. */
 const PAGES: Array<[path: string, en: string, fr: string]> = [
   ['/login', 'Run your event, from the first entry', 'Menez votre événement, de la première'],
+  ['/signup', 'Open your organization on MyClash', 'Ouvrez votre organisation sur MyClash'],
   [`/org/${ORG_SLUG}`, 'All events in this organization', 'Tous les événements de cette organis'],
   [EVENT, 'Print pack', 'Dossier papier'],
   [`${EVENT}/referees`, 'Referee workspace', 'Espace arbitres'],

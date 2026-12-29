@@ -454,7 +454,7 @@
     "apps/web-admin/app/admin/users/useAdminUsers.ts:27",
     "apps/web-admin/app/admin/weapons/page.tsx:40",
     "apps/web-admin/app/leagues/page.tsx:34",
-    "apps/web-admin/app/login/AuthPage.tsx:68",
+    "apps/web-admin/app/login/AuthPage.tsx:69",
     "apps/web-admin/app/login/signin-forms.tsx:12",
     "apps/web-admin/app/login/signup-forms.tsx:74",
     "apps/web-admin/app/org/[slug]/_components/LogoCropperModal.tsx:30",

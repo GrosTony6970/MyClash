@@ -11,12 +11,12 @@ votre premier événement.
 ## Créer votre compte
 
 1. Ouvrez [admin.myclash.fr/signup](https://admin.myclash.fr/signup).
-2. **Étape 1 sur 2 — Votre compte** : saisissez votre **E-mail** et votre **Nom affiché**, acceptez
+2. **Étape 1 sur 3 — Votre compte** : saisissez votre **E-mail** et votre **Nom affiché**, acceptez
    les conditions, puis cliquez sur **Continuer →**.
 
    ![Le formulaire d'inscription, étape 1 : e-mail, nom affiché et la case des conditions](../../../assets/guide/00-signup-account.png)
 
-3. **Étape 2 sur 2 — Votre organisation** : saisissez le **Nom de l'organisation** (le nom public
+3. **Étape 2 sur 3 — Votre organisation** : saisissez le **Nom de l'organisation** (le nom public
    que les gens verront, par exemple celui de votre club). Le **Slug d'URL** se remplit tout seul.
    C'est l'adresse web de votre organisation : lettres minuscules, chiffres et tirets uniquement.
    Attendez la mention **✓ Disponible**.
@@ -24,7 +24,7 @@ votre premier événement.
    ![Le formulaire d'inscription, étape 2 : le nom de l'organisation et son slug d'URL disponible](../../../assets/guide/00-signup-club.png)
 
 4. Cliquez sur **Envoyer le lien d'inscription**.
-5. Ouvrez l'e-mail que vous recevez et cliquez sur le lien. Vous choisissez votre mot de passe, et
+5. **Étape 3 sur 3 — Ouvrez l'e-mail** : ouvrez l'e-mail que vous recevez et cliquez sur le lien. Vous choisissez votre mot de passe, et
    votre organisation s'ouvre : vous pouvez créer votre premier événement tout de suite.
 
 ## Choisir le type d'événement

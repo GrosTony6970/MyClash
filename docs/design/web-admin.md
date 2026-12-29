@@ -24,6 +24,8 @@ Desktop-first, and unapologetically so. A fixed `w-72` sidebar from `lg:` up; be
 
 Admin never sets `data-accent`. **The accent here is always red** — blue is the personal space's identity, not a theme. The sign-in pages are the same `AuthPanel` the public app uses, without its `accent="personal"`: dark and red here, dark and blue there.
 
+Its hero half follows the tab. Signing in shows the app: the Live page, the scoring pad and the seal (`OrganizerHeroArt`, also on the two password pages). Creating an account shows the three steps and, from the second, a card of the organization that fills in as its name is typed (`app/login/SignupSide.tsx`). Below `lg` that half is hidden, and the bar above the form says the step.
+
 ## Four shells, mutually exclusive on purpose
 
 | Route                                           | Shell                                             | Note                                                                                                             |

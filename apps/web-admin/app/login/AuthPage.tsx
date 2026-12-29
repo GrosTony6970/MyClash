@@ -28,6 +28,7 @@ import {
   type AccountDraft,
   type SlugStatus,
 } from './signup-forms';
+import { SignupProgress, SignupSide } from './SignupSide';
 
 export type AuthTab = 'signin' | 'signup' | 'reset';
 type LoginResponse = { next?: string };
@@ -313,10 +314,9 @@ export function AuthPage(props: { initialTab: AuthTab; refused?: string | null }
       ? { title: t('auth.login.formTitle'), description: t('auth.login.formDescription') }
       : tab === 'reset'
         ? { title: t('auth.login.resetTitle'), description: t('auth.login.resetDescription') }
-        : {
-            title: t('auth.signup.title'),
-            description: step === 1 ? t('auth.signup.step1Label') : t('auth.signup.step2Label'),
-          };
+        : { title: t('auth.signup.title'), description: null };
+  const signingUp = tab === 'signup';
+  const current = done ? 3 : step;
 
   return (
     <AuthPanel<AuthTab>
@@ -324,8 +324,8 @@ export function AuthPage(props: { initialTab: AuthTab; refused?: string | null }
       brandHref="/"
       brandName={t('app.name')}
       eyebrow={t('auth.login.eyebrow')}
-      title={t('auth.login.title')}
-      subtitle={t('auth.login.subtitle')}
+      title={signingUp ? t('auth.signup.sideTitle') : t('auth.login.title')}
+      subtitle={signingUp ? t('auth.signup.sideSubtitle') : t('auth.login.subtitle')}
       brandMark={
         <Image
           src="/brand/Logomini_nobackground.png"
@@ -336,7 +336,18 @@ export function AuthPage(props: { initialTab: AuthTab; refused?: string | null }
           className="h-11 w-11 lg:h-12 lg:w-12"
         />
       }
-      heroArt={<OrganizerHeroArt />}
+      heroArt={signingUp ? undefined : <OrganizerHeroArt />}
+      heroDetail={
+        signingUp ? (
+          <SignupSide
+            t={t}
+            current={current}
+            withGoogle={step === 2 && intent === 'google'}
+            orgName={orgName}
+            orgSlug={orgSlug}
+          />
+        ) : undefined
+      }
       tabs={tabs}
       activeTab={tab}
       onTabChange={switchTab}
@@ -353,12 +364,15 @@ export function AuthPage(props: { initialTab: AuthTab; refused?: string | null }
         ) : undefined
       }
     >
+      {signingUp && <SignupProgress t={t} current={current} />}
       {done ? (
-        <SignupDone t={t} email={email} />
+        <SignupDone t={t} email={email} onStartAgain={() => switchTab('signup')} />
       ) : (
         <>
           <h2 className="text-2xl font-black">{heading.title}</h2>
-          <p className="text-sm leading-6 text-muted">{heading.description}</p>
+          {heading.description && (
+            <p className="text-sm leading-6 text-muted">{heading.description}</p>
+          )}
 
           {/* `/login` on both tabs: the participant page's signup tab is
               useState, not a route, so there is nothing to deep-link to — and
