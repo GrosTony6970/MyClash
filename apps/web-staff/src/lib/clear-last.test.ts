@@ -115,10 +115,10 @@ describe('voidOnServer', () => {
 
 describe('the bout screen', () => {
   const read = (...path: string[]) => readFileSync(join(__dirname, '..', ...path), 'utf8');
-  const screen = read('components', 'ScoringCenterControls.tsx');
+  const screen = read('components', 'PadBottomBar.tsx');
   const view = read('components', 'MatchView.tsx');
   const dialogs = read('components', 'MatchPauseDialogs.tsx');
-  /** The one undo of the bout screen: the controls and the round-break screen offer it. */
+  /** The one undo of the bout screen: the bar and the round-break screen offer it. */
   const hook = read('hooks', 'useUndoLast.ts');
 
   it('has ONE undo, made by the bout screen and handed to both buttons', () => {
@@ -126,7 +126,7 @@ describe('the bout screen', () => {
     expect(view).toMatch(
       /const undo = useUndoLast\(\{\s+apiUrl,\s+matchId: match\.id,\s+syncEngine,\s+t,\s+refreshExchanges: scoring\.refreshExchanges,\s+onUndone: handleExchangeVoided,/,
     );
-    expect(view).toMatch(/<ScoringCenterControls[\s\S]*?\n {10}undo=\{undo\}/);
+    expect(view).toMatch(/<PadBottomBar[\s\S]*?\n {8}undo=\{undo\}/);
     expect(view).toMatch(/<RoundBreakDialog[\s\S]*?\n {8}undo=\{undo\}/);
     expect(screen).not.toMatch(/undoLastEntry|takeBack/);
     expect(dialogs).not.toMatch(/undoLastEntry|takeBack/);
@@ -204,7 +204,7 @@ describe('the bout screen', () => {
   // round-break screen says which entry was cancelled.
   it('words the entry an undo took before the lists are read again, from the lists of the tap', () => {
     expect(hook).toMatch(
-      /\n {6}setSaid\(\{ scope, took: \{ label: args\.describe\(outcome\.entry\) \} \}\);\s+setLandedIn\(scope\);\s+refreshExchanges\(\);/,
+      /\n {6}setSaid\(\{ scope, took: \{ label: args\.describe\(outcome\.entry\) \}, sequence: args\.sequence \}\);\s+setLandedIn\(scope\);\s+refreshExchanges\(\);/,
     );
     expect(hook).toContain('took: here?.took ?? null,');
     expect(view).toContain(
@@ -221,8 +221,15 @@ describe('the bout screen', () => {
     expect(dialogs).toMatch(
       /\{undone && \(\s+<p\s+role="status"\s+data-testid="round-break-undone"/,
     );
-    // A guard: drawn under the controls too, a screen reader would say it twice.
-    expect(screen).not.toMatch(/undo\.took|undone/);
+    // A guard: said by the bar under that screen too, a screen reader would say it twice.
+    expect(hook).toContain('tookIsNews: !once && here?.sequence === args.sequence,');
+    expect(screen).toContain("if (!undo.took || !undo.tookIsNews) return '';");
+  });
+
+  it('the bar names what the undo took until the bout gets a new entry', () => {
+    // Every entry written on this tablet moves the sequence on; an undo does not.
+    expect(view).toMatch(/useUndoLast\(\{[^;]*\n {4}sequence: nextSequence,\n/);
+    expect(screen).toContain('data-testid="took-back"');
   });
 
   it('hands the plan’s duels to the undo: a series of duels says "duel" (slice 6)', () => {

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { MatchHeader } from './MatchHeader';
 import { ScoringColumn } from './ScoringColumn';
 import { ScoringCenterControls } from './ScoringCenterControls';
+import { PadBottomBar } from './PadBottomBar';
 import { MatchCorrectionsDrawer } from './MatchCorrectionsDrawer';
 import { MatchResultOverlay } from './MatchResultOverlay';
 import { resultSides } from './result-winner';
@@ -29,6 +30,7 @@ import { lossOutcomeOf, useDuelLost } from '../hooks/useDuelLost';
 import { useBlindOrders } from '../hooks/useBlindOrders';
 import { usePadRounds } from '../hooks/usePadRounds';
 import { useScoringSubmit, writeHit } from '../hooks/useScoringSubmit';
+import { useBoutEvents } from '../hooks/useBoutEvents';
 import { useUndoLast } from '../hooks/useUndoLast';
 import { useProtestTap } from '../hooks/useProtestTap';
 import { protestButtonLive } from '../lib/protest-button';
@@ -804,6 +806,7 @@ export function MatchView({
     scope: `${series.round}/${String(series.awaitingStart)}`,
     once: series.awaitingStart,
     describe: (entry) => entryLine(entry, { scoring, match, config: scoringConfig, t }),
+    sequence: nextSequence,
   });
   // No press waits for the send (ruling 316): the lists are read again when it
   // has ended. The page reads the bout itself then.
@@ -878,6 +881,15 @@ export function MatchView({
 
   const redName = match.redFighterName ?? t('scoring.lice.red');
   const blueName = match.blueFighterName ?? t('scoring.lice.blue');
+  const events = useBoutEvents({
+    scoring,
+    redName,
+    blueName,
+    redSideId: sideIds.redSideId,
+    blueSideId: sideIds.blueSideId,
+    config: scoringConfig,
+  });
+  const pressesWaiting = padClock.pressesWaiting > 0 || padClock.heldPresses.length > 0;
   // "Change fighter" (call 8): a team with a named member, live at a halt of a bout in play.
   const changeLive = changeFighterLive(boutStatus, boutClock?.status, !!match.lockedAt);
   // The swap cue (slice 3a): the light at a halt here, the beep in the centre column.
@@ -1132,23 +1144,19 @@ export function MatchView({
           clockState={boutClock}
           clockLoading={clockLoading || whoStarts.pressing}
           clockError={clockError}
-          pressesWaiting={padClock.pressesWaiting > 0 || padClock.heldPresses.length > 0}
+          pressesWaiting={pressesWaiting}
           heldPressNotice={heldPressNotice}
           onClockAction={onControlsClockAction}
           submit={submit}
           scoring={scoring}
-          undo={undo}
+          events={events}
           isBestOf={isBestOf}
-          duels={plan.duels}
           currentRound={series.round}
           redRoundWins={series.redRoundWins}
           blueRoundWins={series.blueRoundWins}
           doubles={series.doubles}
           doublesLimit={series.doublesLimit}
-          onEndRound={rounds.endRound}
-          levelPending={levelPending}
           inSuddenDeath={inSuddenDeath}
-          onAdvanceLevelResolution={takeLevelStep}
           swapBout={swapCue.bout}
         />
 
@@ -1183,6 +1191,27 @@ export function MatchView({
           swapDone={swapDoneOf('blue')}
         />
       </div>
+
+      <PadBottomBar
+        events={events}
+        scoring={scoring}
+        redColour={match.redColour ?? null}
+        blueColour={match.blueColour ?? null}
+        undo={undo}
+        readOnly={!!match.lockedAt}
+        clockState={boutClock}
+        clockLoading={clockLoading || whoStarts.pressing}
+        pressesWaiting={pressesWaiting}
+        onClockAction={onControlsClockAction}
+        isBestOf={isBestOf}
+        duels={plan.duels}
+        onEndRound={rounds.endRound}
+        matchFormat={matchFormat}
+        phaseType={match.phaseType ?? undefined}
+        matchNumberLabel={match.matchNumberLabel}
+        levelPending={levelPending}
+        onAdvanceLevelResolution={takeLevelStep}
+      />
 
       <MatchCorrectionsDrawer
         open={drawerOpen}

@@ -13,7 +13,7 @@ const read = (name: string) => readFileSync(join(__dirname, name), 'utf8');
 const histories = (source: string) => source.match(/<MatchTimeline\b[\s\S]*?\/>/g) ?? [];
 
 describe('the history on the pad is not armed', () => {
-  it.each(['ScoringCenterControls.tsx', 'MatchResultOverlay.tsx'])('%s', (screen) => {
+  it.each(['BoutHistory.tsx', 'MatchResultOverlay.tsx'])('%s', (screen) => {
     const drawn = histories(read(screen));
     expect(drawn).toHaveLength(1);
     expect(drawn[0]).toContain('armed={false}');

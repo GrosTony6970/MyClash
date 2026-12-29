@@ -21,6 +21,7 @@ import {
   type ExchangeRow,
   type MatchProtest,
   type Penalty,
+  type UnifiedEvent,
 } from '@myclash/ui';
 import { sideIdOf, type BoutSides } from './bout-sides';
 import type { UndoneEntry } from './clear-last';
@@ -63,7 +64,11 @@ export function entryLine(entry: UndoneEntry, bout: BoutOnScreen): string | null
   });
   // A line of the server's is found by the server's id, a waiting one by the tablet's.
   const line = list.find((row) => row.rawId === entry.id || row.rawId === entry.clientUuid);
-  if (!line) return null;
+  return line ? eventLine(line, t) : null;
+}
+
+/** One line of the bout's list in words: the undo names what it took with it, the bar the last entry. */
+export function eventLine(line: UnifiedEvent, t: BuildTimelineArgs['t']): string {
   return line.kind === 'protest'
     ? t('scoring.lice.undoneProtest', { protest: line.typeLabel, fighter: line.fighterLabel })
     : exchangeOptionLabel(line);

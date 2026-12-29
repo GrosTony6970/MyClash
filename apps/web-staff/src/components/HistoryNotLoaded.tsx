@@ -10,10 +10,19 @@ import { ReadFailed } from './ReadFailed';
  */
 export function HistoryNotLoaded({
   scoring,
+  compact,
 }: {
   scoring: Pick<MatchScoringData, 'historyUnread' | 'readEventsAgain'>;
+  /** On one line, for the bar at the foot of the pad. */
+  compact?: boolean;
 }) {
   const { t } = useI18n();
   if (!scoring.historyUnread) return null;
-  return <ReadFailed message={t('scoring.lice.historyUnread')} onRetry={scoring.readEventsAgain} />;
+  return (
+    <ReadFailed
+      message={t('scoring.lice.historyUnread')}
+      onRetry={scoring.readEventsAgain}
+      compact={compact}
+    />
+  );
 }

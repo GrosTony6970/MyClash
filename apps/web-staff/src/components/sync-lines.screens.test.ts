@@ -38,11 +38,12 @@ describe('the messages under the clock', () => {
   });
 
   it('what the undo did, or could not do, is said in 14px', () => {
-    expect(controls).toMatch(
-      /\{undo\.error && \(\s+<p className="text-center text-sm text-danger" role="alert">/,
+    const bar = read('PadBottomBar.tsx');
+    expect(bar).toMatch(
+      /\{undo\.error && \(\s+<p className="pb-2 text-center text-sm text-danger" role="alert">/,
     );
-    expect(controls).toMatch(
-      /\{undo\.notice && \(\s+<p className="text-center text-sm text-info" role="status">/,
+    expect(bar).toMatch(
+      /\{undo\.notice && \(\s+<p className="pb-2 text-center text-sm text-info" role="status">/,
     );
   });
 });

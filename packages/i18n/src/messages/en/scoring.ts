@@ -357,7 +357,6 @@ export const scoring = {
     backToMatchList: 'Back to match list',
     red: 'Fighter 1',
     blue: 'Fighter 2',
-    vs: 'vs',
     noMatchTitle: 'No match in progress',
     noMatchDescription: 'Waiting for the organizer to assign a match to this piste.',
     externalDisplay: 'External display',
@@ -402,6 +401,12 @@ export const scoring = {
     eventsHeader: 'Exchange history',
     historyUnread: 'The history of this match could not be loaded.',
     exchangesCount: 'Exchanges: {count}',
+    // The bar at the foot of the pad: the newest entry, and what the last undo took back.
+    lastEntry: 'Last: {entry}',
+    noEntryYet: 'Nothing entered yet',
+    tookBack: 'Taken back: {entry}',
+    // Another tablet scored it a moment ago: this screen has no words for it.
+    tookBackUnnamed: 'One entry taken back',
     // A row the referee scored that is still queued on the tablet. Kept short:
     // it sits inline on a 380px column beside the fighter name and the delta.
     pending: 'queued',

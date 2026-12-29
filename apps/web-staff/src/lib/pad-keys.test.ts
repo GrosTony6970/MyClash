@@ -53,13 +53,14 @@ describe('the press of a letter key', () => {
 describe('the bout screen', () => {
   const view = component('MatchView.tsx');
   const controls = component('ScoringCenterControls.tsx');
+  const bar = component('PadBottomBar.tsx');
 
   it('gives each key to its button', () => {
     expect(controls).toMatch(
       /onClick=\{\(\) => submit\.submitDouble\(\)\}\s+data-pad-key=\{PAD_KEYS\.double\}/,
     );
-    expect(controls).toMatch(/onClick=\{undo\.undo\}\s+data-pad-key=\{PAD_KEYS\.undo\}/);
-    expect(controls.match(/data-pad-key=/g)).toHaveLength(2);
+    expect(bar).toMatch(/onClick=\{undo\.undo\}\s+data-pad-key=\{PAD_KEYS\.undo\}/);
+    expect((controls + bar).match(/data-pad-key=/g)).toHaveLength(2);
   });
 
   // The guards of Space come first: a repeat, a field, the drawer, a locked bout, a dialog.

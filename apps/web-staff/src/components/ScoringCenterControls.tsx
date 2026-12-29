@@ -8,51 +8,47 @@
  *   2. Big timer numeral
  *   3. TOTAL TIME caption
  *   4. Primary Play/Pause toggle (Start / Pause / Resume / Re-open)
- *   5. Secondary row: small End match + Reset
- *   6. Double-count X/Y chip
- *   7. Double button (single, not per-side)
- *   8. No exchange button (single, not per-side)
- *   9. Exchanges: N count + Undo last entry button
- *   10. Scrollable unified EVENTS list (exchanges + penalties)
- *   11. Spacebar hint (muted)
+ *   5. Double-count X/Y chip
+ *   6. Double button (single, not per-side)
+ *   7. No exchange button (single, not per-side)
+ *   8. Scrollable unified EVENTS list (exchanges + penalties)
+ *   9. Spacebar hint (muted)
+ *
+ * The undo and what closes the bout stand in the bar at the foot of the screen (`PadBottomBar`).
  */
 
-import { useEffect, useMemo, useState } from 'react';
-import type { LevelStep, MatchFormatConfig, TournamentScoringConfig } from '@myclash/types';
+import { useMemo, useState } from 'react';
+import type { MatchFormatConfig, TournamentScoringConfig } from '@myclash/types';
 import { useI18n } from '@myclash/next-i18n/client';
 import { useScoringTheme } from '../theme/ThemeProvider';
 import {
-  buildUnifiedTimeline,
   clockStatusSemantic,
-  ConfirmDialog,
-  MatchTimeline,
   sideStyle,
   StatusBadge,
   statusLabelKey,
+  type UnifiedEvent,
 } from '@myclash/ui';
 import {
-  clockShouldTick,
   displayClockMs,
   effectiveTimeLimitSeconds,
   elapsedActiveMs,
   formatClockMs,
-  remedyToOffer,
   shouldWarnClock,
   suddenDeathElapsedMs,
   type ClockState,
 } from './scoreboard-clock';
 import type { MatchScoringData } from '../hooks/useMatchScoringData';
 import type { UseScoringSubmitResult } from '../hooks/useScoringSubmit';
+import { useClockNow } from '../hooks/useClockNow';
 import { useTimeUpCue } from '../hooks/useTimeUpCue';
 import { useSwapBeep } from '../hooks/useSwapCue';
 import type { SwapBout } from '../lib/swap-cue';
-import type { UndoLast } from '../hooks/useUndoLast';
 import { PAD_KEYS } from '../lib/pad-keys';
 import { isDoubleLoss } from './is-double-loss';
 import { blackCardLoserName } from './black-card-loss';
 import { NoExchangeReasonDialog } from './NoExchangeReasonDialog';
 import { CornerDot } from './CornerDot';
-import { HistoryNotLoaded } from './HistoryNotLoaded';
+import { BoutHistory } from './BoutHistory';
 
 interface ScoringCenterControlsProps {
   /** Match status (DB enum) — drives the DOUBLE LOSS banner once completed. */
@@ -82,9 +78,9 @@ interface ScoringCenterControlsProps {
   clockLoading: boolean;
   clockError: string | null;
   /**
-   * This tablet still holds clock presses of the bout. Reopen and Reset need
-   * the server's answer, and the server does not know those presses yet: both
-   * wait until the queue has sent them.
+   * This tablet still holds clock presses of the bout. A Reopen needs the
+   * server's answer, and the server does not know those presses yet: it
+   * waits until the queue has sent them (as the bar's Reset does).
    */
   pressesWaiting: boolean;
   /** The server refused a clock press of this bout: what, why and the way out. */
@@ -98,38 +94,22 @@ interface ScoringCenterControlsProps {
   submit: UseScoringSubmitResult;
   /** The match's events, read once by `MatchView`. */
   scoring: MatchScoringData;
-  /** "Undo last entry" of this bout (`useUndoLast`): the round-break screen offers the same one. */
-  undo: UndoLast;
+  /** The bout's list (`useBoutEvents`), newest first. */
+  events: UnifiedEvent[];
   /** Locked match → read-only: hide clock/scoring controls, keep timer + timeline. */
   readOnly?: boolean;
   // ── Best-of-N rounds ──
-  /** True when bestOf > 1: the End button becomes "End round" + round pips show. */
+  /** True when bestOf > 1: the round pips show. */
   isBestOf?: boolean;
-  /** A series of duels (the plan's `duels`): the End button says "End duel". */
-  duels?: boolean;
   currentRound?: number;
   redRoundWins?: number;
   blueRoundWins?: number;
   /** The doubles of the open round, and the limit the server applies (null: none). */
   doubles: number;
   doublesLimit: number | null;
-  /**
-   * End the current round (best-of): a row of the tablet's queue, so it never
-   * waits for a press before it. The leader wins; a level round is refused on
-   * the tablet, in the server's words.
-   */
-  onEndRound?: () => void;
   // ── Level at time ──
-  /**
-   * The remedy this LEVEL bout is waiting on, or null when there is none to
-   * play — a pool bout whose chain is a draw, a bout with a leader, or a bout
-   * already in sudden death with nothing left to advance to.
-   */
-  levelPending?: LevelStep | null;
   /** Sudden death is live: the clock wears a skull and counts up. */
   inSuddenDeath?: boolean;
-  /** Take the bout one step down its chain: a row of the tablet's queue. */
-  onAdvanceLevelResolution?: () => void;
   /** What the swap cue reads of the bout (`useSwapCue`): the beep is rung here, where time ticks. */
   swapBout: SwapBout | null;
 }
@@ -173,19 +153,15 @@ export function ScoringCenterControls({
   onClockAction,
   submit,
   scoring,
-  undo,
+  events,
   readOnly,
   isBestOf = false,
-  duels = false,
   currentRound = 1,
   redRoundWins = 0,
   blueRoundWins = 0,
   doubles: doubleCount,
   doublesLimit: maxDoubles,
-  onEndRound,
-  levelPending = null,
   inSuddenDeath = false,
-  onAdvanceLevelResolution,
   swapBout,
 }: ScoringCenterControlsProps) {
   const { t } = useI18n();
@@ -194,26 +170,13 @@ export function ScoringCenterControls({
   // cannot follow the CSS scope the way a semantic token class does.
   const { padScope } = useScoringTheme();
   const status = clockState?.status ?? 'idle';
-  const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
   const [noExchangeOpen, setNoExchangeOpen] = useState(false);
-  const {
-    activeExchanges,
-    activePenalties,
-    activeProtests,
-    pendingExchanges,
-    pendingPenalties,
-    pendingProtests,
-  } = scoring;
+  const { activePenalties } = scoring;
 
   // Live ticker — runs while running AND while halted so the wall-clock
   // TOTAL TIME keeps flowing through pauses (the big clock is unaffected:
   // elapsedActiveMs is constant when not running). Frozen when idle/ended.
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (!clockShouldTick(status)) return;
-    const id = setInterval(() => setNow(Date.now()), 50);
-    return () => clearInterval(id);
-  }, [status]);
+  const now = useClockNow(status);
 
   // Raw accumulated active ms; the big clock counts DOWN from the phase limit
   // in countdown mode and UP otherwise (scoreboard-clock is the single source).
@@ -232,19 +195,6 @@ export function ScoringCenterControls({
   // limit whatever the clock counts: the bout ends there in both modes.
   useTimeUpCue(status, elapsedMs, limitSeconds === null ? null : limitSeconds * 1000);
   useSwapBeep(swapBout, clockState, elapsedMs);
-  // The remedy button, or nothing. Resolved HERE rather than where the chain is
-  // read, because this is the only place holding the LIVE elapsed time: the
-  // fetched clock is refreshed after a successful action, and a refused End is
-  // not one, so a bout crossing its limit would grow no button until something
-  // else happened to refetch.
-  const offeredRemedy = remedyToOffer(
-    levelPending,
-    elapsedMs,
-    matchFormat,
-    phaseType,
-    matchNumberLabel,
-  );
-
   // eslint-disable-next-line react-hooks/preserve-manual-memoization -- intentional manual memo the React Compiler cannot preserve.
   const totalMs = useMemo(() => {
     if (!clockState?.startedAt) return 0;
@@ -274,44 +224,6 @@ export function ScoringCenterControls({
     if (doubleCount >= maxDoubles - 1) return 'bg-warning/15 text-warning border border-warning';
     return 'bg-surface text-foreground-secondary';
   })();
-
-  const events = useMemo(
-    () =>
-      buildUnifiedTimeline({
-        // Server rows and queued rows in one list. `buildUnifiedTimeline`
-        // orders on `occurredAt` then `sequence` and numbers the result 1..N,
-        // so a queued hit lands where it belongs rather than being appended —
-        // and the `#` numbers stay the shared ones every other surface uses.
-        exchanges: [...activeExchanges, ...pendingExchanges],
-        penalties: [...activePenalties, ...pendingPenalties],
-        // The server's and the tablet's, as hits and cards are.
-        protests: [...activeProtests, ...pendingProtests],
-        redName,
-        blueName,
-        redSideId,
-        blueSideId,
-        t,
-        config,
-      }),
-    [
-      activeExchanges,
-      activePenalties,
-      activeProtests,
-      pendingExchanges,
-      pendingPenalties,
-      pendingProtests,
-      redName,
-      blueName,
-      redSideId,
-      blueSideId,
-      t,
-      config,
-    ],
-  );
-
-  // Hits and cards: a protest is a row of the list, not an exchange. The undo
-  // below keeps reading the whole list: a protest is an entry of the bout.
-  const entriesCounted = events.filter((e) => e.kind !== 'protest').length;
 
   const primary = primaryAction(status);
 
@@ -452,74 +364,6 @@ export function ScoringCenterControls({
             </button>
           )}
 
-          {/* Secondary row: End + Reset. In best-of, the End button ends the
-              current ROUND on time (leader wins; the server completes the match
-              only when the series clinches). */}
-          <div className="flex gap-2">
-            {status !== 'idle' && status !== 'ended' && (
-              <button
-                type="button"
-                data-testid="clock-end-button"
-                disabled={clockLoading}
-                onClick={() => (isBestOf && onEndRound ? onEndRound() : onClockAction('end'))}
-                className="min-h-[44px] rounded-lg border-2 border-danger bg-danger/15 px-4 py-1.5 text-sm font-bold text-danger hover:bg-danger/30 active:bg-danger/40 disabled:opacity-40"
-              >
-                {isBestOf
-                  ? t(duels ? 'scoring.rounds.endDuel' : 'scoring.rounds.endRound')
-                  : t('scoring.clock.endMatch')}
-              </button>
-            )}
-            {/* The remedy this LEVEL bout is waiting on. Shown only when the
-                phase's chain offers one AND the bout's time has run out — a pool
-                bout, whose chain is a single draw, keeps the two buttons it has
-                always had, and no bout offers its remedy early. The step is a
-                row of the tablet's queue, so it never waits for a press before
-                it. The SERVER still decides whether it applies. */}
-            {offeredRemedy && onAdvanceLevelResolution && (
-              <button
-                type="button"
-                data-testid="level-resolution-button"
-                data-remedy={offeredRemedy.kind}
-                disabled={clockLoading}
-                onClick={onAdvanceLevelResolution}
-                className="min-h-[44px] rounded-lg border-2 border-warning bg-warning/15 px-4 py-1.5 text-sm font-bold text-warning hover:bg-warning/30 active:bg-warning/40 disabled:opacity-40"
-              >
-                {offeredRemedy.kind === 'extra_time'
-                  ? t('scoring.level.playExtraTime', { seconds: offeredRemedy.seconds })
-                  : t('scoring.level.playSuddenDeath')}
-              </button>
-            )}
-            {/* Not once a level step is taken ("Reset + chain", 2026-10-16): the
-                server refuses it, as a Reset would put regulation time back
-                under a chain already at its next step. A Reopen keeps the chain. */}
-            {status === 'halted' && (clockState?.levelResolutionSteps ?? 0) === 0 && (
-              <button
-                type="button"
-                data-testid="clock-reset-button"
-                disabled={clockLoading || pressesWaiting}
-                onClick={() => setResetConfirmOpen(true)}
-                className="min-h-[44px] rounded-lg border-2 border-border bg-surface px-4 py-1.5 text-sm font-bold text-foreground-secondary hover:bg-border active:bg-muted/40 disabled:opacity-40"
-              >
-                {t('scoring.clock.reset')}
-              </button>
-            )}
-          </div>
-
-          {/* Reset clock confirmation — shared ConfirmDialog */}
-          <ConfirmDialog
-            open={resetConfirmOpen}
-            onConfirm={() => {
-              onClockAction('reset_clock');
-              setResetConfirmOpen(false);
-            }}
-            onCancel={() => setResetConfirmOpen(false)}
-            title={t('scoring.clock.resetConfirmTitle')}
-            description={t('scoring.clock.resetConfirmBody')}
-            confirmLabel={t('scoring.clock.resetConfirmAction')}
-            cancelLabel={t('scoring.clock.resetConfirmCancel')}
-            danger
-          />
-
           {/* Best-of round counter + round-win pips (Round N / R wins – B wins) */}
           {isBestOf && (
             <div className="mt-2 flex items-center justify-center gap-2 text-xs font-bold">
@@ -593,62 +437,14 @@ export function ScoringCenterControls({
             onChoose={(reason) => submit.submitNoExchange(reason)}
             busy={submit.submitting}
           />
-
-          {/* Exchanges count + Undo last entry */}
-          <div className="flex flex-col items-center gap-1 mt-3 w-full">
-            {!scoring.historyUnread && (
-              <p className="text-xs text-muted">
-                {t('scoring.lice.exchangesCount', { count: String(entriesCounted) })}
-              </p>
-            )}
-            <button
-              type="button"
-              // The bout's list: hits and cards, the server's and the ones that
-              // wait on the tablet. Offline the server's half is frozen at what
-              // last loaded, so on a fresh match it is empty while the outbox
-              // holds real entries: those count, or the undo is dead exactly
-              // when the referee needs it.
-              data-testid="undo-last-entry"
-              disabled={events.length === 0 || undo.busy}
-              onClick={undo.undo}
-              data-pad-key={PAD_KEYS.undo}
-              // `info`, not `danger`: undoing the last entry is a routine
-              // correction a referee makes constantly, and the cyan this
-              // replaces existed only to read as "not one of the red actions".
-              className="w-full max-w-[280px] min-h-[48px] rounded-xl border-2 border-info bg-info/15 px-4 py-2 text-sm font-bold text-info hover:bg-info/30 active:bg-info/40 disabled:opacity-40 touch-manipulation"
-            >
-              ↶ {t('scoring.corrections.clearLastExchange')}
-            </button>
-            {undo.error && (
-              <p className="text-center text-sm text-danger" role="alert">
-                {undo.error}
-              </p>
-            )}
-            {undo.notice && (
-              <p className="text-center text-sm text-info" role="status">
-                {undo.notice}
-              </p>
-            )}
-          </div>
         </>
       )}
 
-      {/* Events list — scrollable unified timeline */}
-      <div className="w-full mt-3">
-        <p className="text-xs font-bold uppercase tracking-wide text-muted mb-1.5 text-center">
+      <div className="mt-3 w-full">
+        <p className="mb-1.5 text-center text-xs font-bold uppercase tracking-wide text-muted">
           {t('scoring.lice.eventsHeader')}
         </p>
-        {/* What the tablet still holds stays listed under it. */}
-        <HistoryNotLoaded scoring={scoring} />
-        <MatchTimeline
-          events={events}
-          identity="pad" // Asked only when armed: the pad gets no movement (ruling 1805).
-          armed={false}
-          ariaLabel={t('scoring.lice.eventsHeader')}
-          redColour={redColour}
-          blueColour={blueColour}
-          t={t}
-        />
+        <BoutHistory events={events} redColour={redColour} blueColour={blueColour} />
       </div>
 
       {/* The keys of the bout screen: Space, D, U (when idle) */}

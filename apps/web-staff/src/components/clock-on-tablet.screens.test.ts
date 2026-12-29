@@ -14,6 +14,7 @@ import { describe, expect, it } from 'vitest';
 const read = (...path: string[]) => readFileSync(join(__dirname, '..', ...path), 'utf8');
 const view = read('components', 'MatchView.tsx');
 const controls = read('components', 'ScoringCenterControls.tsx');
+const bar = read('components', 'PadBottomBar.tsx');
 const overlay = read('components', 'MatchResultOverlay.tsx');
 const hook = read('hooks', 'usePadClock.ts');
 const rounds = read('hooks', 'usePadRounds.ts');
@@ -270,16 +271,17 @@ describe('what needs the network while presses wait', () => {
   it('Reopen and Reset wait until the queue has sent the bout’s presses', () => {
     // A press the inbox holds counts too: the rows of the bout wait behind it.
     expect(view).toContain(
-      'pressesWaiting={padClock.pressesWaiting > 0 || padClock.heldPresses.length > 0}',
+      'const pressesWaiting = padClock.pressesWaiting > 0 || padClock.heldPresses.length > 0;',
     );
+    expect(view.split('pressesWaiting={pressesWaiting}')).toHaveLength(3);
     expect(controls).toMatch(
       /disabled=\{\s*clockLoading \|\|\s*\(primary\.action === 'reopen' && pressesWaiting\) \|\|/,
     );
-    expect(controls).toContain('disabled={clockLoading || pressesWaiting}');
+    expect(bar).toContain('disabled={clockLoading || pressesWaiting}');
   });
 
   it('a level bout’s step does not: it is a row of the queue, behind the presses before it', () => {
-    expect(controls).toMatch(
+    expect(bar).toMatch(
       /data-remedy=\{offeredRemedy\.kind\}\s+disabled=\{clockLoading\}\s+onClick=\{onAdvanceLevelResolution\}/,
     );
     expect(view).toContain('onAdvanceLevelResolution={takeLevelStep}');
@@ -305,7 +307,7 @@ describe('what needs the network while presses wait', () => {
   });
 
   it('"End round" does not: it is a row of the queue, behind the presses before it', () => {
-    expect(controls).toMatch(/data-testid="clock-end-button"\s+disabled=\{clockLoading\}/);
+    expect(bar).toMatch(/data-testid="clock-end-button"\s+disabled=\{clockLoading\}/);
     // The screen asks for the bout when its memory of the rounds begins to
     // stand over the server's view: the memory goes when that read lands.
     expect(view).toContain('readBout: onRefresh,');

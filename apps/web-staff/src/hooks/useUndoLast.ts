@@ -31,6 +31,12 @@ export interface UndoLast {
    * the undo (a round "End round" closed) and must say what happened.
    */
   took: { label: string | null } | null;
+  /**
+   * `took` is still the bout's last news: no entry was written on this tablet since. For the bar at
+   * the foot of the pad, which stays up while the bout goes on. Never at a round break: that
+   * screen says it, and a screen reader would hear it twice.
+   */
+  tookIsNews: boolean;
   undo: () => void;
 }
 
@@ -65,6 +71,8 @@ interface UndoLastArgs {
   once: boolean;
   /** Words an entry as the bout's list words it, or null when the list does not hold it. */
   describe: (entry: UndoneEntry) => string | null;
+  /** The bout's next sequence: every entry written here moves it on, and an undo does not. */
+  sequence: number;
 }
 
 /** What the last undo said, and where the bout stood when it said it. */
@@ -73,6 +81,8 @@ interface Said {
   error?: string;
   notice?: string;
   took?: { label: string | null };
+  /** The bout's next sequence at the tap of the undo that took an entry. */
+  sequence?: number;
 }
 
 /**
@@ -124,7 +134,7 @@ export function useUndoLast(args: UndoLastArgs): UndoLast {
         return;
       }
       // Worded BEFORE the lists are read again: the lists of the tap still hold the entry.
-      setSaid({ scope, took: { label: args.describe(outcome.entry) } });
+      setSaid({ scope, took: { label: args.describe(outcome.entry) }, sequence: args.sequence });
       setLandedIn(scope);
       refreshExchanges();
       onUndone();
@@ -138,6 +148,7 @@ export function useUndoLast(args: UndoLastArgs): UndoLast {
     error: here?.error ?? null,
     notice: here?.notice ?? null,
     took: here?.took ?? null,
+    tookIsNews: !once && here?.sequence === args.sequence,
     undo: () => {
       if (!busy && !(once && landedIn === scope)) void run();
     },

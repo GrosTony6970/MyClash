@@ -3,7 +3,7 @@
  *
  * web-staff has no React test setup, so the screens are read as text. These
  * pins hold the WIRING: which list each screen hands to the shared history,
- * and what the centre's "Exchanges: N" counts. The history's own rules (a
+ * and what the bottom bar's "Exchanges: N" counts. The history's own rules (a
  * protest takes its place with no number) are held in `@myclash/ui`
  * (`exchange-timeline.test.ts`, `MatchTimeline.render.test.tsx`).
  */
@@ -14,6 +14,8 @@ import { describe, expect, it } from 'vitest';
 
 const read = (name: string) => readFileSync(join(__dirname, name), 'utf8');
 const centre = read('ScoringCenterControls.tsx');
+const bar = read('PadBottomBar.tsx');
+const history = read('BoutHistory.tsx');
 const result = read('MatchResultOverlay.tsx');
 const drawer = read('MatchCorrectionsDrawer.tsx');
 
@@ -24,18 +26,18 @@ function timelineArgs(source: string): string {
   return source.slice(start, source.indexOf('})', start));
 }
 
-describe('the centre of the pad', () => {
-  // What the centre hands the history (the server's protests and the waiting
+describe('the bottom bar of the pad', () => {
+  // What the pad hands the history (the server's protests and the waiting
   // ones) is pinned in `protest-chip.screens.test.ts`.
   it('counts hits and cards in "Exchanges: N", never a protest', () => {
-    expect(centre).toContain(
+    expect(bar).toContain(
       "const entriesCounted = events.filter((e) => e.kind !== 'protest').length;",
     );
-    expect(centre).toContain("t('scoring.lice.exchangesCount', { count: String(entriesCounted) })");
+    expect(bar).toContain("t('scoring.lice.exchangesCount', { count: String(entriesCounted) })");
   });
 
   it('keeps "Undo last entry" live while the list holds anything, a protest included', () => {
-    expect(centre).toContain('disabled={events.length === 0 || undo.busy}');
+    expect(bar).toContain('disabled={events.length === 0 || undo.busy}');
   });
 });
 
@@ -68,7 +70,7 @@ describe("a team bout's chip on the pad", () => {
   const coloursOfSides = ['redColour={redColour}', 'blueColour={blueColour}'];
 
   it('hands the bout’s team colours to the centre and to the end-of-Match screen', () => {
-    for (const open of ['<ScoringCenterControls', '<MatchResultOverlay']) {
+    for (const open of ['<ScoringCenterControls', '<PadBottomBar', '<MatchResultOverlay']) {
       expect(element(view, open)).toContain('redColour={match.redColour ?? null}');
       expect(element(view, open)).toContain('blueColour={match.blueColour ?? null}');
     }
@@ -90,7 +92,9 @@ describe("a team bout's chip on the pad", () => {
 
   it('hands them on to the history and the flow chart', () => {
     for (const [source, open] of [
-      [centre, '<MatchTimeline'],
+      [centre, '<BoutHistory'],
+      [bar, '<BoutHistory'],
+      [history, '<MatchTimeline'],
       [result, '<MatchTimeline'],
       [result, '<BoutFlowChart'],
     ] as const) {
@@ -110,11 +114,11 @@ describe('a series of duels', () => {
     source.slice(source.indexOf(open), source.indexOf('/>', source.indexOf(open)));
 
   it('words the End button "End duel", a best-of\'s "End round", a bout\'s "End match"', () => {
-    const end = centre.slice(centre.indexOf('data-testid="clock-end-button"'));
+    const end = bar.slice(bar.indexOf('data-testid="clock-end-button"'));
     expect(end).toMatch(
       /\{isBestOf\s+\? t\(duels \? 'scoring\.rounds\.endDuel' : 'scoring\.rounds\.endRound'\)\s+: t\('scoring\.clock\.endMatch'\)\}/,
     );
-    expect(element(view, '<ScoringCenterControls')).toContain('duels={plan.duels}');
+    expect(element(view, '<PadBottomBar')).toContain('duels={plan.duels}');
   });
 
   it('hands the plan to the result, which says "Points per duel" under the duels won', () => {

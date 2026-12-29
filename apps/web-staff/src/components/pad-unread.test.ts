@@ -12,13 +12,22 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useMatchScoringData } from '../hooks/useMatchScoringData';
 import { I18nProvider } from '../i18n/I18nProvider';
 import { db } from '../offline/db';
+import { useBoutEvents } from '../hooks/useBoutEvents';
+import { PadBottomBar } from './PadBottomBar';
 import { ScoringCenterControls } from './ScoringCenterControls';
 import { ScoringColumn } from './ScoringColumn';
 
 const API = 'http://api.test';
 const NO_TEAMS = { redTeamId: null, blueTeamId: null };
 const SUBMIT = { submitting: false };
-const UNDO = { busy: false, error: null, notice: null, undo: () => undefined };
+const UNDO = {
+  busy: false,
+  error: null,
+  notice: null,
+  took: null,
+  tookIsNews: false,
+  undo: () => undefined,
+};
 
 const HIT = {
   id: 'x-1',
@@ -58,7 +67,7 @@ let answers: Record<string, unknown>;
 let refused: string[];
 let network: boolean;
 
-type Props<T extends (props: never) => unknown> = Omit<Parameters<T>[0], 'scoring'>;
+type Props<T extends (props: never) => unknown> = Omit<Parameters<T>[0], 'scoring' | 'events'>;
 /** What the pad hands its column and its centre beside the bout's events: a running bout, 5 for red. */
 const COLUMN = {
   side: 'red',
@@ -96,13 +105,29 @@ const CENTRE = {
   heldPressNotice: null,
   onClockAction: () => undefined,
   submit: SUBMIT,
-  undo: UNDO,
   doubles: 0,
   doublesLimit: null,
   swapBout: null,
 } as unknown as Props<typeof ScoringCenterControls>;
 
-/** The pad's centre and one column, over its one reader. */
+const BAR = {
+  redColour: null,
+  blueColour: null,
+  undo: UNDO,
+  readOnly: false,
+  clockState: null,
+  clockLoading: false,
+  pressesWaiting: false,
+  onClockAction: () => undefined,
+  isBestOf: false,
+  duels: false,
+  onEndRound: () => undefined,
+  matchFormat: DEFAULT_MATCH_FORMAT_CONFIG,
+  levelPending: null,
+  onAdvanceLevelResolution: () => undefined,
+} as unknown as Props<typeof PadBottomBar>;
+
+/** The pad's centre, its bottom bar and one column, over its one reader. */
 function Pad() {
   const scoring = useMatchScoringData({
     apiUrl: API,
@@ -115,11 +140,20 @@ function Pad() {
     syncPendingCount: 0,
     syncRejectedCount: 0,
   });
+  const events = useBoutEvents({
+    scoring,
+    redName: 'Ada',
+    blueName: 'Mary',
+    redSideId: 'reg-red',
+    blueSideId: 'reg-blue',
+    config: DEFAULT_SCORING_CONFIG,
+  });
   return createElement(
     Fragment,
     null,
     createElement(ScoringColumn, { ...COLUMN, scoring }),
-    createElement(ScoringCenterControls, { ...CENTRE, scoring }),
+    createElement(ScoringCenterControls, { ...CENTRE, scoring, events }),
+    createElement(PadBottomBar, { ...BAR, scoring, events }),
   );
 }
 

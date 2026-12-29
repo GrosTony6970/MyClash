@@ -18,7 +18,6 @@ const column = read('ScoringColumn.tsx');
 const control = read('ProtestControl.tsx');
 const dialogs = read('MatchPauseDialogs.tsx');
 const result = read('MatchResultOverlay.tsx');
-const centre = read('ScoringCenterControls.tsx');
 const view = read('MatchView.tsx');
 
 /** One self-closing JSX element of a screen, from its tag to its `/>`. */
@@ -161,7 +160,9 @@ describe('the pad', () => {
   });
 
   it('hands the server’s protests and the waiting ones to the history', () => {
-    expect(timelineArgs(centre)).toContain('protests: [...activeProtests, ...pendingProtests],');
+    expect(timelineArgs(read('../hooks/useBoutEvents.ts'))).toContain(
+      'protests: [...activeProtests, ...pendingProtests],',
+    );
   });
 });
 
