@@ -29,6 +29,7 @@ const STANDINGS_COLUMN_HELP: Record<string, string> = {
   hitsFor: `${HELP_KEY_BASE}.hitsFor`,
   hitsAgainst: `${HELP_KEY_BASE}.hitsAgainst`,
   hitDiff: `${HELP_KEY_BASE}.hitDiff`,
+  winsPerBout: `${HELP_KEY_BASE}.winsPerBout`,
   status: `${HELP_KEY_BASE}.status`,
 };
 

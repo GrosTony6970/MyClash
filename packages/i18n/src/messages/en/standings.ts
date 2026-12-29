@@ -17,6 +17,7 @@ export const standings = {
   hitsFor: 'Hits for',
   hitsAgainst: 'Hits against',
   hitDiff: 'Hit difference',
+  winsPerBout: 'Wins per bout',
   swissPts: 'Swiss points',
   buchholz: 'Buchholz',
   buchholzCut1: 'Buchholz −1',

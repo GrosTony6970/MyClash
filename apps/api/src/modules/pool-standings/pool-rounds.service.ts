@@ -26,6 +26,7 @@ import {
 import { SupabaseService } from '../supabase/supabase.service';
 import { cutLine } from './cut-line';
 import { levelPicksOf } from './level-picks-store';
+import { poolRanking } from './per-bout';
 import { tiersOfRounds } from './pool-tiers';
 import { PoolStandingsService, type PoolStandingsResponse } from './pool-standings.service';
 
@@ -152,7 +153,8 @@ export class PoolRoundsService {
 
   /**
    * Each drawn round's overall table up to `round`, with each round's levels when the format has
-   * any (`tierOf`), and the ruleset's chain. A format without levels reads no level.
+   * any (`tierOf`), and the chain they are ranked by (`poolRanking`: the ruleset's, per bout when
+   * the Tournament says so). A format without levels reads no level.
    */
   private async tablesUpTo(
     tournamentId: string,
@@ -163,7 +165,7 @@ export class PoolRoundsService {
     const drawn = phases.filter((phase) => isDrawn(phase) && phase.round <= round);
     const db = this.supabase.service;
     const hasTiers = format.cuts.some((cut) => cut.tiers !== null);
-    const [answers, started, tiers] = await Promise.all([
+    const [answers, started, tiers, settings] = await Promise.all([
       Promise.all(
         drawn.map((phase) => this.standings.getPoolStandings(tournamentId, 'overall', phase.round)),
       ),
@@ -174,6 +176,7 @@ export class PoolRoundsService {
             drawn.map((phase) => phase.id),
           )
         : new Map(),
+      settingsOf(db, tournamentId),
     ]);
     const tables = drawn.map((phase, i) => {
       const answer = answers[i]!;
@@ -193,8 +196,19 @@ export class PoolRoundsService {
       normalizeRulesetVersion(first.rulesetVersion),
     );
     if (!ruleset) throw new Error(`Ruleset ${first.rulesetCode} v${first.rulesetVersion} is gone`);
-    return { tables, chain: ruleset.rankingChain };
+    return { tables, chain: poolRanking(ruleset, settings).rankingChain };
   }
+}
+
+/** The Tournament's own ruleset settings, raw: `poolRanking` reads its switch off them. */
+async function settingsOf(db: SupabaseClient, tournamentId: string): Promise<unknown> {
+  const { data, error } = await db
+    .from('tournaments')
+    .select('ruleset_config')
+    .eq('id', tournamentId)
+    .maybeSingle();
+  if (error) throw databaseFailed('the read of tournaments', error);
+  return (data as { ruleset_config: unknown } | null)?.ruleset_config ?? null;
 }
 
 /**

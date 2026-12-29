@@ -279,6 +279,7 @@ const STAT_WORD: Readonly<Record<string, string>> = {
   hitsFor: 'common.standings.hitsFor',
   hitsAgainst: 'common.standings.hitsAgainst',
   hitDiff: 'common.standings.hitDiff',
+  winsPerBout: 'common.standings.winsPerBout',
   swissPts: 'common.standings.swissPts',
   buchholz: 'common.standings.buchholz',
   buchholzCut1: 'common.standings.buchholzCut1',

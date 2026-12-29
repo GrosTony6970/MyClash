@@ -123,6 +123,34 @@ describe('rankingAfter', () => {
     expect((await rounds.rankingAfter('t-1', 2)).roundOver).toBe(false);
   });
 
+  // Pools of different sizes: the order over the rounds reads the number the tables lead with.
+  it.each([
+    ['on', { comparePerBout: true }, 'winsPerBout'],
+    ['off', {}, 'W'],
+  ])('ranks by the wins per bout when the switch is on: %s', async (_name, settings, key) => {
+    const rules = {
+      ruleset_code: 'Generic_PointsCap',
+      ruleset_version: '1.0.0',
+      ruleset_config: settings,
+    };
+    const { rounds, supabase } = roundsWorld(
+      DRAWN,
+      format('last-round'),
+      false,
+      true,
+      false,
+      'individual',
+      [],
+      rules,
+    );
+
+    const after = await rounds.rankingAfter('t-1', 2);
+
+    expect(names(after.rows)).toEqual(['chloe', 'anna', 'ben', 'dan']);
+    expect(after.rows[1]!.decidingTiebreak?.key).toBe(key);
+    expect(selectsFor(supabase.from, 'tournaments')).toContain('ruleset_config');
+  });
+
   it("reads the Tournament's format", async () => {
     const { rounds, supabase } = roundsWorld(DRAWN, format('last-round'));
     await rounds.rankingAfter('t-1', 2);

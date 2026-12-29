@@ -3,6 +3,28 @@ import { describe, expect, it } from 'vitest';
 import { swissConfig } from './swiss.fixtures';
 import { bout, build, points, round, standingsEntrant } from './swiss-standings.fixtures';
 
+// Pools of different sizes: the switch is for Pools, a Swiss phase does not read it.
+it('shows the plain total of a Wessex ruleset whose Pools are compared per bout', async () => {
+  const tournament = {
+    id: 't1',
+    ruleset_code: 'Wessex_League',
+    ruleset_version: '1.0.0',
+    ruleset_config: { comparePerBout: true },
+    scoring_config_json: null,
+  };
+  const { service } = build({
+    tournaments: { rows: [tournament] },
+    swiss_rounds: { rows: [round('sr1', 1), round('sr2', 2)] },
+    matches: { rows: [bout('m1', 'sr1', 'r1', 'r2'), bout('m2', 'sr2', 'r1', 'r2')] },
+  });
+
+  const { rows, columns } = await service.getSwissStandings('t1');
+
+  // Two wins of two: 6, where a Pool would show 3 per bout.
+  expect(rows.find((row) => row.entrantId === 'r1')!.stats['score']).toBe(6);
+  expect(columns.find((column) => column.key === 'score')).not.toHaveProperty('decimals');
+});
+
 describe('SwissStandingsService — the points a result is worth', () => {
   it('awards the configured points for a win and a loss', async () => {
     const { service } = build();

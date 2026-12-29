@@ -86,13 +86,14 @@ const LEVELS = {
   bouts: [win('m5', 'r2', 'pool-4', 'dan', 'ben')],
 };
 
-const tournamentRow = (format: unknown, kind: Kind) => ({
+const tournamentRow = (format: unknown, kind: Kind, rules: SupabaseRow) => ({
   id: 't-1',
   ruleset_code: 'TF_v1',
   ruleset_version: '1.0.0',
   ruleset_config: {},
   format_json: format,
   entrant_kind: kind,
+  ...rules,
 });
 
 type Kind = 'individual' | 'team';
@@ -134,6 +135,7 @@ function seeded(
   tiered = false,
   kind: Kind = 'individual',
   picks: SupabaseRow[] = [],
+  rules: SupabaseRow = {},
 ) {
   const two = round2DrawnAt !== 'none';
   const round2Pools = tiered ? LEVELS.pools : [pool('pool-3', 'r2', 2, ['chloe', 'anna'])];
@@ -141,7 +143,7 @@ function seeded(
     kind === 'team' ? list.map((row) => asTeams(table, row)) : list;
   return mockSupabase({
     level_picks: { rows: picks },
-    tournaments: { rows: [tournamentRow(format, kind)] },
+    tournaments: { rows: [tournamentRow(format, kind, rules)] },
     phases: {
       rows: [
         ...(two
@@ -177,7 +179,7 @@ export function standings(round2DrawnAt: string | null | 'none') {
   return new PoolStandingsService(seeded(round2DrawnAt) as never, resolver as never);
 }
 
-/** The ranking over the rounds, with the Tournament's stored `format`. */
+/** The ranking over the rounds, with the Tournament's stored `format` and `rules` columns. */
 export function roundsWorld(
   round2DrawnAt: string | null | 'none',
   format: unknown,
@@ -186,8 +188,9 @@ export function roundsWorld(
   tiered = false,
   kind: Kind = 'individual',
   picks: SupabaseRow[] = [],
+  rules: SupabaseRow = {},
 ) {
-  const supabase = seeded(round2DrawnAt, format, open, fought2, tiered, kind, picks);
+  const supabase = seeded(round2DrawnAt, format, open, fought2, tiered, kind, picks, rules);
   const service = new PoolStandingsService(supabase as never, resolver as never);
   return {
     supabase,

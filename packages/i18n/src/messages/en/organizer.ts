@@ -4966,6 +4966,8 @@ export const organizer = {
         hitsAgainst:
           'How many times the opponent hit first. Each hit counts once, whatever its target. Doubles do not count, nor afterblows when scored by venues.',
         hitDiff: 'Hits for minus hits against.',
+        winsPerBout:
+          'Wins divided by the bouts finished, so pools of different sizes compare fairly.',
         status: "Whether this fighter's pool matches are all completed.",
       },
     },

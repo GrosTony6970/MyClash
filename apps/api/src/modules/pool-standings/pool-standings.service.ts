@@ -5,6 +5,7 @@ import { afterblowModeInForce } from '@myclash/types';
 import type { PoolStandingsRow } from '@myclash/types/pool-standings';
 import { computeStandingsRows } from './compute-rows';
 import { hitsByMatch } from './hits-by-match';
+import { formulaInWords, poolRanking } from './per-bout';
 import { applyRanking, type StandingsRow } from '@myclash/rules/results';
 import { sideKey } from '@myclash/types/side-key';
 import { withSideOf, type CompletedBout, type PoolWithMembers } from './pool-rows';
@@ -143,13 +144,12 @@ export class PoolStandingsService {
       throw new BadRequestException(`Ruleset ${rulesetCode} v${rulesetVersion} not registered`);
     }
 
-    const columns = ruleset.standingsColumns;
-    const rankingChain = ruleset.rankingChain;
+    const { columns, rankingChain, perBout } = poolRanking(ruleset, rulesetConfig);
     const contentHash =
       (tournament as { ruleset_content_hash?: string | null }).ruleset_content_hash ?? null;
     const rulesetMeta: RulesetDerivationMeta = {
       label: ruleset.displayName,
-      scoreFormula: ruleset.metadata?.scoreFormula ?? null,
+      scoreFormula: formulaInWords(ruleset, perBout),
       contentFingerprint: contentHash ? contentHash.slice(0, 12) : null,
     };
 
@@ -255,6 +255,7 @@ export class PoolStandingsService {
         runtimeConfig,
         afterblowMode,
         duels,
+        perBout,
       ).map(withSide);
       const poolRound = roundOfPhase.get(pool.phase_id) ?? 1;
       return {
@@ -290,6 +291,7 @@ export class PoolStandingsService {
     runtimeConfig: unknown,
     afterblowMode: 'full' | 'deductive',
     duels: boolean,
+    perBout: boolean,
   ): StandingsRow[] {
     // The body lives in compute-rows.ts so the Swiss standings can reuse it.
     // `forceScore` is deliberately NOT set: the pool path calls the ruleset for
@@ -307,6 +309,7 @@ export class PoolStandingsService {
       runtimeConfig,
       afterblowMode,
       duels,
+      perBout,
     });
   }
 }

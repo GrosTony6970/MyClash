@@ -68,6 +68,17 @@ export interface ComputeRowsInput {
    * cannot see.
    */
   forceScore?: boolean;
+  /**
+   * Divide the ruleset's `score` by the bouts each fighter finished, and fill `winsPerBout`
+   * (`poolRanking`, Pools of different sizes). Absent is off: a Swiss phase passes nothing.
+   */
+  perBout?: boolean;
+}
+
+/** `total` over the bouts a fighter finished: 0 with none, never NaN. */
+function overBouts(total: number, stats: Record<string, number>): number {
+  const bouts = (stats['W'] ?? 0) + (stats['L'] ?? 0) + (stats['D'] ?? 0);
+  return bouts === 0 ? 0 : total / bouts;
 }
 
 export function computeStandingsRows(input: ComputeRowsInput): StandingsRow[] {
@@ -84,6 +95,7 @@ export function computeStandingsRows(input: ComputeRowsInput): StandingsRow[] {
     afterblowMode,
     duels,
     forceScore = false,
+    perBout = false,
   } = input;
 
   const statsByReg = new Map<string, Record<string, number>>();
@@ -194,7 +206,13 @@ export function computeStandingsRows(input: ComputeRowsInput): StandingsRow[] {
     if ('hitsFor' in stats) stats['hitsFor'] = hitsFor;
     if ('hitsAgainst' in stats) stats['hitsAgainst'] = hitsAgainst;
     if ('hitDiff' in stats) stats['hitDiff'] = hitsFor - hitsAgainst;
-    if ('score' in stats) stats['score'] = roundScore(scoreByReg.get(regId) ?? 0);
+    if ('score' in stats) {
+      const score = scoreByReg.get(regId) ?? 0;
+      stats['score'] = roundScore(perBout ? overBouts(score, stats) : score);
+    }
+    if ('winsPerBout' in stats) {
+      stats['winsPerBout'] = roundScore(overBouts(stats['W'] ?? 0, stats));
+    }
     if ('F' in stats) stats['F'] = forfeitCountByReg.get(regId) ?? 0;
     // forceScore with no declared column: carry the value so a caller that adds
     // its own `score` column can render it. Harmless for the pool path, which

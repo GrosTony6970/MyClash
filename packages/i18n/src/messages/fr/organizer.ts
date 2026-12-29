@@ -4926,6 +4926,8 @@ export const organizer = {
         hitsAgainst:
           "Nombre de fois où l'adversaire a touché en premier. Chaque touche compte une fois, quelle que soit la cible. Les doubles ne comptent pas, ni les contre-frappes en mode venues.",
         hitDiff: 'Touches pour moins touches contre.',
+        winsPerBout:
+          'Victoires divisées par les combats terminés, pour comparer justement des poules de tailles différentes.',
         status: 'Indique si tous les matchs de poule de ce combattant sont terminés.',
       },
     },
