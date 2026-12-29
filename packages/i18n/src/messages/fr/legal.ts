@@ -17,10 +17,11 @@ export const legal = {
   guestNotice: 'En continuant, vous acceptez les {terms} et la {privacy}.',
   banner: {
     title: 'Nos conditions ont été mises à jour',
-    body: 'Ouvrez chaque texte modifié pour le lire. Vous pourrez ensuite accepter.',
+    body: "Chaque texte modifié s'ouvre en un clic, si vous voulez le lire avant.",
     readTerms: "Lire les conditions d'utilisation",
     readPrivacy: 'Lire la politique de confidentialité',
-    accept: "J'ai lu et j'accepte",
+    accept: "J'accepte",
+    acceptAll: "J'accepte tout",
     saveError: "Votre acceptation n'a pas été enregistrée. Réessayez.",
     accepting: 'Enregistrement…',
     dismiss: 'Plus tard',

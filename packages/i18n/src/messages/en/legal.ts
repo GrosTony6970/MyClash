@@ -14,10 +14,11 @@ export const legal = {
   guestNotice: 'By continuing you agree to the {terms} and the {privacy}.',
   banner: {
     title: 'Our terms have been updated',
-    body: 'Open each changed text to read it. You can then accept.',
+    body: 'Each changed text is one click away, if you want to read it first.',
     readTerms: 'Read the Terms of Service',
     readPrivacy: 'Read the Privacy Policy',
-    accept: 'I have read and accept',
+    accept: 'I accept',
+    acceptAll: 'I accept all',
     saveError: 'Your acceptance was not saved. Try again.',
     accepting: 'Saving…',
     dismiss: 'Later',
