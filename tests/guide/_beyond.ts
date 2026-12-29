@@ -5,6 +5,7 @@ import type { Api } from '../e2e/_api';
 import type { Person } from '../e2e/_bracket';
 import { shootAround } from './_around';
 import { shootPoolRounds } from './_pool-rounds';
+import { soft } from './_soft';
 
 /**
  * The guide's "More than a tournament" screenshots
@@ -26,17 +27,26 @@ export async function shootBeyond(
   const org = `/org/${runContext().orgSlug}`;
   const at = `${org}/events/${o.eventId}`;
   await makeWorkshop(api, o.eventId, o.people);
-  await shootWorkshops(page, at, o.out);
-  await shootCompensation(page, api, o.eventId, at, o.out);
+  await soft('the workshops', () => shootWorkshops(page, at, o.out));
+  await soft('the compensation', () => shootCompensation(page, api, o.eventId, at, o.out));
+  await soft('the statistics', async () => {
+    await page.goto(`${at}/statistics`, { waitUntil: 'domcontentloaded' });
+    await expect(page.getByText('Longsword Open').first()).toBeVisible();
+    await shootClean(page, `${o.out}/42-statistics.png`);
+  });
 
   // The club's Leagues page, read only. No AI settings shot: the deploy seeds an AI key into the
   // E2E club, and that page lists its keys with their spend.
-  await page.goto(`${org}/leagues`, { waitUntil: 'domcontentloaded' });
-  await expect(page.getByRole('tab', { name: 'Discover & join' })).toBeVisible();
-  await shootClean(page, `${o.out}/24-leagues.png`);
+  await soft('the leagues', async () => {
+    await page.goto(`${org}/leagues`, { waitUntil: 'domcontentloaded' });
+    await expect(page.getByRole('tab', { name: 'Discover & join' })).toBeVisible();
+    await shootClean(page, `${o.out}/24-leagues.png`);
+  });
   // Part 5 ("Before and after"), from here: the spec file is at its 400-line budget.
-  await shootAround(page, api, o.eventId, o.out);
-  await shootPoolRounds(page, api, { ...o, shoot: (path) => shootClean(page, path) });
+  await soft('before and after', () => shootAround(page, api, o.eventId, o.out));
+  await soft('the pool rounds', () =>
+    shootPoolRounds(page, api, { ...o, shoot: (path) => shootClean(page, path) }),
+  );
 }
 
 /** One instructor, two sessions on day 2, four bookings for three places, then published. */
@@ -114,7 +124,7 @@ async function shootWorkshops(page: Page, at: string, out: string): Promise<void
 }
 
 /** A window fades in: shoot it once no CSS animation or transition is still running. */
-async function settleAnimations(page: Page): Promise<void> {
+export async function settleAnimations(page: Page): Promise<void> {
   await page.waitForFunction(() =>
     document.getAnimations().every((animation) => animation.playState !== 'running'),
   );

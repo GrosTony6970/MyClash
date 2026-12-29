@@ -6,7 +6,8 @@ import { playTournamentToChampion } from '../e2e/_tournament';
 /**
  * The guide's format pictures: a double elimination played through (`12-double-elim.png`), a
  * Swiss round drawn (`12-swiss.png`), each a Tournament of its own on the caller's test Event, and
- * the format cards of a new Tournament (`04d-format-cards.png`).
+ * the three steps of a new Tournament (`02-tournament-form.png`, `04d-format-cards.png`,
+ * `02-tournament-match-rules.png`).
  *
  * Split out of screenshots.spec.ts for the 400-line file budget (quality:complexity).
  */
@@ -51,17 +52,27 @@ export async function shootFormats(
   }).toPass({ timeout: 30_000 });
   await o.shoot('12-swiss');
   // Last, so its draft is in no other picture.
-  await shootFormatCards(page, o.at, o.shoot);
+  await shootWizard(page, o.at, o.shoot);
 }
 
-/** The format cards (S3): the Format step of a new tournament. */
-async function shootFormatCards(page: Page, at: string, shoot: (name: string) => Promise<void>) {
+/**
+ * The three steps of a new Tournament. "Start from" lists the club's Tournaments, so the first step is
+ * shot now that there are some.
+ */
+async function shootWizard(page: Page, at: string, shoot: (name: string) => Promise<void>) {
   await page.goto(`${at}/tournaments/new`, { waitUntil: 'networkidle' });
+  await expect(page.getByTestId('start-from')).toBeVisible();
   await page.getByTestId('tournament-name').fill('Sabre Open');
+  await shoot('02-tournament-form');
   await page.getByTestId('tournament-create').click();
   // Away from where "Create" was, before the cards come: a hovered card's border looks picked.
   await page.mouse.move(0, 0);
   await expect(page).toHaveURL(/step=2/);
   await expect(page.getByRole('radio', { name: /^Pools, then single elimination/ })).toBeChecked();
   await shoot('04d-format-cards');
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await expect(page).toHaveURL(/step=3/);
+  await expect(page.getByRole('heading', { name: 'Match rules', level: 2 })).toBeVisible();
+  await page.mouse.move(0, 0);
+  await shoot('02-tournament-match-rules');
 }

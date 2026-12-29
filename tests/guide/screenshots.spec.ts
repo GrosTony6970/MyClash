@@ -8,6 +8,10 @@ import { shootPadStates } from './_pad-states';
 import { shootEventDay } from './_event-day';
 import { shootBeyond } from './_beyond';
 import { shootFormats } from './_formats';
+import { shootBracketChoices, shootBracketWindows } from './_bracket-windows';
+import { shootTeams } from './_teams';
+import { missed, soft } from './_soft';
+import { shootReadiness } from './_readiness';
 
 /**
  * The organiser guide's screenshots (its specs: docs/superpowers/archive/specs/*guide*).
@@ -54,11 +58,13 @@ function readRoster(): RosterRow[] {
  * `ready` names text the screen shows once loaded, for a screen without an h1.
  */
 async function shot(page: Page, name: string, url?: string, ready?: RegExp): Promise<void> {
-  if (url) await page.goto(url, { waitUntil: 'domcontentloaded' });
-  await expect(ready ? page.getByText(ready).first() : page.locator('h1').first()).toBeVisible();
-  // Live screens hold a connection open, so idle may never come: settle or move on.
-  await page.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => undefined);
-  await page.screenshot({ path: `${OUT}/${name}.png` });
+  await soft(name, async () => {
+    if (url) await page.goto(url, { waitUntil: 'domcontentloaded' });
+    await expect(ready ? page.getByText(ready).first() : page.locator('h1').first()).toBeVisible();
+    // Live screens hold a connection open, so idle may never come: settle or move on.
+    await page.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => undefined);
+    await page.screenshot({ path: `${OUT}/${name}.png` });
+  });
 }
 
 /** `POST events/:id/referees/:personId`, where "already a referee" is fine. */
@@ -133,6 +139,8 @@ test('the organiser guide screenshots', async ({ page, browser, request }) => {
     expect(created.event_kind ?? created.eventKind, 'the guide Event must be a test Event').toBe(
       'test',
     );
+    // The stack must run the app the guide describes: this route came on 2026-12-28 (ruling 1886).
+    await api.ok(await api.get(`events/${eventId}/tournament-sources`));
     for (const name of ['Piste 1', 'Piste 2']) {
       await api.ok(await api.post(`events/${eventId}/lices`, { data: { name } }));
     }
@@ -165,19 +173,21 @@ test('the organiser guide screenshots', async ({ page, browser, request }) => {
     // The members page lists emails. Only the E2E account may appear in the public
     // guide (operator ruling): if anyone else has joined this organisation, stop.
     // Read the emails only once a member row has rendered, or the check reads nothing.
-    await page.goto(`${org}/settings`, { waitUntil: 'domcontentloaded' });
-    await expect(page.getByRole('row').nth(1)).toBeVisible();
-    await page.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => undefined);
-    const shownEmails =
-      // The whole page, sidebar included: this page has no <main>, and waiting for one hung.
-      (await page.locator('body').innerText()).match(/[\w.+-]+@[\w-]+\.[\w.]+/gu) ?? [];
-    const e2eEmail = (process.env.E2E_ADMIN_EMAIL ?? '').toLowerCase();
-    expect(
-      // innerText never holds the form's placeholder, so no address is exempt.
-      shownEmails.filter((email) => email.toLowerCase() !== e2eEmail),
-      'the members page shows someone other than the E2E account — not taking that screenshot',
-    ).toEqual([]);
-    await shot(page, '11-org-members');
+    await soft('the members page', async () => {
+      await page.goto(`${org}/settings`, { waitUntil: 'domcontentloaded' });
+      await expect(page.getByRole('row').nth(1)).toBeVisible();
+      await page.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => undefined);
+      const shownEmails =
+        // The whole page, sidebar included: this page has no <main>, and waiting for one hung.
+        (await page.locator('body').innerText()).match(/[\w.+-]+@[\w-]+\.[\w.]+/gu) ?? [];
+      const e2eEmail = (process.env.E2E_ADMIN_EMAIL ?? '').toLowerCase();
+      expect(
+        // innerText never holds the form's placeholder, so no address is exempt.
+        shownEmails.filter((email) => email.toLowerCase() !== e2eEmail),
+        'the members page shows someone other than the E2E account — not taking that screenshot',
+      ).toEqual([]);
+      await page.screenshot({ path: `${OUT}/11-org-members.png` });
+    });
 
     // ── Page 3: the roster, imported through the screen ─────────────────────
     await page.goto(`${at}/persons/import`, { waitUntil: 'networkidle' });
@@ -247,13 +257,7 @@ test('the organiser guide screenshots', async ({ page, browser, request }) => {
     const fighters = roster.filter((row) => row.fighter).map(personOf);
     const referees = roster.filter((row) => row.referee).map(personOf);
 
-    // ── Page 2: the tournament form, then the tournament itself ─────────────
-    await page.goto(`${at}/tournaments/new`, { waitUntil: 'networkidle' });
-    const tournamentName = page.getByTestId('tournament-name');
-    await expect(tournamentName).toHaveCount(1);
-    await tournamentName.fill('Longsword Open');
-    await shot(page, '02-tournament-form');
-
+    // ── Page 2: the tournament (its form comes last, in shootFormats) ───────
     const tournament = await createPoolTournament(api, eventId, {
       name: 'Longsword Open',
       slug: `longsword-open-${token}`,
@@ -308,6 +312,7 @@ test('the organiser guide screenshots', async ({ page, browser, request }) => {
     await api.ok(await api.post(`events/${eventId}/referee-assignment-preview/apply`));
     await shot(page, '06-staff', `${at}/staff`);
     await shot(page, '06-referee-assignments', `${at}/referees#assignments`);
+    await soft('the readiness', () => shootReadiness(page, at, OUT));
 
     // ── Page 7: the pad on a tablet, and the live room ──────────────────────
     const [firstBout] = await readPoolMatches(api, tournament.id);
@@ -322,13 +327,19 @@ test('the organiser guide screenshots', async ({ page, browser, request }) => {
     // ── Scoring pad reference: one bout through every state (selectors from 16-pad-ui) ─
     const padBout = (await readPoolMatches(api, tournament.id))[1];
     expect(padBout, 'the pools produced no second bout').toBeTruthy();
-    await shootPadStates(page, api, padBout!.id, staffBase, OUT);
+    await soft('the pad', () => shootPadStates(page, api, padBout!.id, staffBase, OUT));
+    // The pad's pictures cut the network: a picture missed in the middle must not leave it cut.
+    await page.context().setOffline(false);
     await page.setViewportSize(DESKTOP);
     // ── Event day: the desk and gear tablets, the venue screens, a bout's page
-    await shootEventDay(page, browser, api, eventId, firstBout!.id, padBout!.id, OUT);
+    await soft('the event day', () =>
+      shootEventDay(page, browser, api, eventId, firstBout!.id, padBout!.id, OUT),
+    );
+    await page.setViewportSize(DESKTOP);
     await shot(page, '07-live', `${at}/live`, /pistes ·/u);
 
     // ── Pages 8 and 9: the bracket from the pool standings, then the ranking ─
+    await soft('the bracket choices', () => shootBracketChoices(page, at, OUT));
     await playPoolPhase(api, tournament);
     await api.ok(
       await api.post(`tournaments/${tournament.id}/generate-bracket`, {
@@ -337,6 +348,7 @@ test('the organiser guide screenshots', async ({ page, browser, request }) => {
     );
     await api.ok(await api.post(`tournaments/${tournament.id}/populate-bracket`, { data: {} }));
     await shot(page, '08-bracket', `${at}/bracket`);
+    await soft('the bracket windows', () => shootBracketWindows(page, OUT));
 
     // Play round by round: a round's winners fill the next round's slots.
     for (let round = 0; round < 10; round++) {
@@ -353,9 +365,16 @@ test('the organiser guide screenshots', async ({ page, browser, request }) => {
     await shot(page, '09-final-ranking', `${at}/finalranking`);
     await shootBeyond(page, api, { eventId, people: roster.map(personOf), out: OUT });
 
-    // ── Formats: a double elimination, a Swiss round, the format cards (last) ─
+    await soft('the teams', () =>
+      shootTeams(page, api, { eventId, fighters, staffBase, out: OUT }),
+    );
+    await page.setViewportSize(DESKTOP);
+
+    // ── Formats: a double elimination, a Swiss round, the three steps of a new one (last) ─
     const shoot = (name: string) => shot(page, name);
-    await shootFormats(page, api, { eventId, at, fighters, token, shoot });
+    await soft('the formats', () =>
+      shootFormats(page, api, { eventId, at, fighters, token, shoot }),
+    );
   } finally {
     // A test Event may be hard-deleted with results in it (`allowsDirectHardDelete`).
     // Logged, not asserted, here: an assertion in `finally` would replace the
@@ -365,4 +384,5 @@ test('the organiser guide screenshots', async ({ page, browser, request }) => {
     if (!deleted) console.error(`[guide] Event ${eventId} NOT deleted: ${gone.status()}`);
   }
   expect(deleted, `the guide Event ${eventId} was not deleted`).toBe(true);
+  expect(missed, 'pictures that were not taken').toEqual([]);
 });

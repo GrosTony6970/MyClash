@@ -19,7 +19,7 @@ export default defineConfig({
   workers: 1,
   // A retry would build a second Event; one clean failure is easier to read.
   retries: 0,
-  timeout: 600_000,
+  timeout: 900_000,
   expect: { timeout: 30_000 },
   reporter: [['list']],
   globalSetup: './tests/e2e/global-setup.ts',
@@ -35,11 +35,11 @@ export default defineConfig({
     locale: 'en-GB',
     viewport: { width: 1280, height: 800 },
     // A page load that never settles must fail on its own, well inside the test's
-    // 10 minutes: otherwise the test timeout fires first, the browser closes, and the
+    // 15 minutes: otherwise the test timeout fires first, the browser closes, and the
     // spec's `finally` cannot delete its Event (it did, 2026-11-19).
     navigationTimeout: 60_000,
     // The same for an action on an element that never appears (a missing <main>
-    // hung `innerText()` for the whole 10 minutes, 2026-11-19).
+    // hung `innerText()` for a whole test, 2026-11-19).
     actionTimeout: 60_000,
     screenshot: 'off',
     trace: 'retain-on-failure',

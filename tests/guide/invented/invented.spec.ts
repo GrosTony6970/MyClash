@@ -13,14 +13,13 @@ import {
   SPARS,
   WEAPONS,
 } from './_people';
+import { shoot } from './_shoot';
 
 /**
  * The guide's pictures of a fighter's own screens: FightBook, the approval Claude asks for, and the
  * medals read from HEMA Ratings. The screens are the app's own; the people and the answers are
  * invented (`_people.ts`). Run by hand: `pnpm guide:screenshots:invented`.
  */
-
-const OUT = 'apps/web-marketing/src/assets/guide';
 
 /** The guide's Saturday morning, for the page and for the server clock it reads. */
 async function onTheDay(page: Page): Promise<void> {
@@ -40,16 +39,6 @@ async function serverClock(page: Page): Promise<void> {
     timeSimulation: { enabled: false, simulatedNowIso: null, anchorRealIso: null, mode: null },
     serverNowIso: NOW,
   });
-}
-
-/** Saves the screen without the dev server's own badge. */
-async function shoot(page: Page, name: string): Promise<void> {
-  await page.addStyleTag({ content: 'nextjs-portal { display: none !important; }' });
-  await page.evaluate(() => document.fonts.ready);
-  await page.waitForFunction(() =>
-    document.getAnimations().every((animation) => animation.playState !== 'running'),
-  );
-  await page.screenshot({ path: `${OUT}/${name}.png` });
 }
 
 async function openFightBook(page: Page): Promise<void> {
