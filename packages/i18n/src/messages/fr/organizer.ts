@@ -300,12 +300,15 @@ export const organizer = {
       armoury: 'Armurerie',
     },
   },
+  // The row that picks which Tournament a page shows (`TournamentPills`, ruling 1091).
+  tournamentPills: {
+    label: 'Tournois',
+  },
   teams: {
     title: 'Équipes',
     subtitle: 'Les équipes de chaque tournoi par équipes, et qui combat pour elles.',
     noTeamTournament: "Cet événement n'a pas de tournoi par équipes.",
     noTeamTournamentHint: 'Créez un tournoi et choisissez Équipes comme participants.',
-    tournamentTabs: 'Tournois par équipes',
     loadError: 'Impossible de charger les équipes.',
     empty: "Aucune équipe pour l'instant.",
     emptyHint: 'Ajoutez la première équipe de ce tournoi.',
@@ -594,7 +597,6 @@ export const organizer = {
     page: {
       title: 'Armurerie',
       subtitle: 'Avant une série de combats, chaque combattant tire son initiative, puis son arme.',
-      tournamentTabs: 'Tournois par équipes',
       off: "Ce tournoi n'a pas d'armurerie.",
       offHint: "Activez l'armurerie et listez ses armes dans l'onglet Règles d'équipe.",
       offLink: "Ouvrir l'onglet Règles d'équipe",
@@ -4414,7 +4416,6 @@ export const organizer = {
       referees: 'Arbitres',
       disabledHint: 'Choisissez un tournoi',
     },
-    tournamentTabsLabel: 'Tournois',
     breadcrumbEvent: 'Événement',
     breadcrumbBracket: 'Tableau',
     changedMeanwhile:
@@ -4593,7 +4594,6 @@ export const organizer = {
     refereesAssign: 'Affecter',
     refereesUnassign: 'Retirer',
     refereesUnassigned: 'Non affecté',
-    refereesTournamentTabsLabel: 'Changer de tournoi',
     refereesFilterLabel: 'Rechercher un arbitre',
     refereesFilterPlaceholder: "Nom de l'arbitre",
     refereesFilterNoMatch: "Aucun combat n'a d'arbitre correspondant à « {query} ».",

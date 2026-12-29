@@ -452,6 +452,8 @@ Soft, but barely. The radius scale is Tailwind's; the _jurisdiction_ is ours:
 | `rounded-xl` (0.75rem)  | Cards                               |
 | `rounded-full`          | Pills — badges, chips, avatars      |
 
+A button is `rounded-md`, with one exception: the choices of a row that wraps are chips, so pills. The row that picks a Tournament on the organiser's Event pages (`TournamentPills`) is one.
+
 There are deliberately no semantic aliases (`rounded-control` and friends). Two names for one value is a migration nobody finishes; the convention above is already consistent in the code, so it is documented rather than tokenized.
 
 The FoilMark is the only ornament. That is the budget.

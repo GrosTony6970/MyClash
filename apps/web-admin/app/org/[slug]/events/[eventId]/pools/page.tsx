@@ -59,6 +59,7 @@ import { NOT_IN_FORMAT_KEYS, phaseNotInFormat } from '@/lib/phase-not-in-format'
 import { pageFormat, phaseChoices } from '@/lib/tournaments-using';
 import { PhaseNotInFormat } from '@/components/PhaseNotInFormat';
 import { ReadFailed } from '@/components/ReadFailed';
+import { TournamentPills } from '@/components/TournamentPills';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { withTournament } from '@/lib/tournament-choice';
 import { useTournamentChoice } from '@/hooks/useTournamentChoice';
@@ -783,27 +784,11 @@ export default function PoolsPage() {
       {/* Tournament selector — visible on every subtab so the operator
           always knows which tournament their actions apply to. */}
       {choices.usable.length > 0 && (
-        <div className="mb-4 flex flex-wrap gap-2">
-          {choices.usable.map((tour) => {
-            const active = selectedTournament === tour.id;
-            return (
-              <button
-                key={tour.id}
-                type="button"
-                onClick={() => setSelectedTournament(tour.id)}
-                className={[
-                  'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium border transition-colors',
-                  active
-                    ? 'bg-accent text-accent-foreground border-accent'
-                    : 'bg-surface text-foreground-secondary border-border hover:border-border',
-                ].join(' ')}
-              >
-                <TournamentColorDot color={tour.color} />
-                {tour.name}
-              </button>
-            );
-          })}
-        </div>
+        <TournamentPills
+          tournaments={choices.usable}
+          chosen={selectedTournament}
+          onChoose={setSelectedTournament}
+        />
       )}
 
       {outside && (

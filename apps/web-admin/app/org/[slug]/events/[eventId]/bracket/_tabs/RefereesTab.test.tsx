@@ -88,7 +88,12 @@ async function render(boardPools: AssignmentBoardPool[], locale: 'en' | 'fr' = '
   await act(async () => {
     root.render(
       <I18nProvider locale={locale}>
-        <RefereesTab eventId="ev1" tournamentId="t1" isReadOnly={false} />
+        <RefereesTab
+          eventId="ev1"
+          tournamentId="t1"
+          tournaments={[{ id: 't1', color: 'red' }, { id: 't2' }]}
+          isReadOnly={false}
+        />
       </I18nProvider>,
     );
   });
@@ -120,6 +125,24 @@ describe('a bracket bout card', () => {
     expect(text).toMatch(/\d{2}:\d{2}/);
     expect(text).not.toContain('Piste');
     expect(text).not.toContain('·');
+  });
+});
+
+describe('the row of Tournaments (ruling 1091)', () => {
+  it('has a pill per Tournament with bracket bouts, its colour with it, and shows the one pressed', async () => {
+    const sabre = { ...bout('SBR-B-F-M1', null), tournamentId: 't2', tournamentName: 'Sabre' };
+    await render([bout('LSW-B-F-M1', null), sabre]);
+    const pills = [
+      ...container.querySelectorAll('[role="group"][aria-label="Tournaments"] button'),
+    ];
+    expect(pills.map((pill) => pill.textContent)).toEqual(['Longsword Open', 'Sabre']);
+    expect(pills.map((pill) => pill.querySelectorAll('[aria-hidden]').length)).toEqual([1, 0]);
+    expect(card('SBR-B-F-M1')).toBeUndefined();
+
+    await act(async () => (pills[1] as HTMLButtonElement).click());
+    expect(pills.map((pill) => pill.getAttribute('aria-pressed'))).toEqual(['false', 'true']);
+    expect(card('SBR-B-F-M1')).toBeDefined();
+    expect(card('LSW-B-F-M1')).toBeUndefined();
   });
 });
 

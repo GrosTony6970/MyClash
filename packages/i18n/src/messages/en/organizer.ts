@@ -303,12 +303,15 @@ export const organizer = {
       armoury: 'Armoury',
     },
   },
+  // The row that picks which Tournament a page shows (`TournamentPills`, ruling 1091).
+  tournamentPills: {
+    label: 'Tournaments',
+  },
   teams: {
     title: 'Teams',
     subtitle: 'The teams of each team tournament, and who fights for them.',
     noTeamTournament: 'This event has no team tournament.',
     noTeamTournamentHint: 'Create a tournament and choose Teams as its entrants.',
-    tournamentTabs: 'Team tournaments',
     loadError: 'Could not load the teams.',
     empty: 'No team yet.',
     emptyHint: 'Add the first team of this tournament.',
@@ -586,7 +589,6 @@ export const organizer = {
     page: {
       title: 'Armoury',
       subtitle: 'Before a round of bouts, each Fighter rolls for initiative, then for a weapon.',
-      tournamentTabs: 'Team tournaments',
       off: 'This tournament has no Armoury.',
       offHint: 'Switch the Armoury on and list its weapons on the Team rules tab.',
       offLink: 'Open the Team rules tab',
@@ -4461,7 +4463,6 @@ export const organizer = {
       referees: 'Referees',
       disabledHint: 'Pick a tournament first',
     },
-    tournamentTabsLabel: 'Tournaments',
     breadcrumbEvent: 'Event',
     breadcrumbBracket: 'Bracket',
     // Generate Bracket met another write of the Tournament (ruling 1087).
@@ -4647,7 +4648,6 @@ export const organizer = {
     refereesAssign: 'Assign',
     refereesUnassign: 'Unassign',
     refereesUnassigned: 'Unassigned',
-    refereesTournamentTabsLabel: 'Switch tournament',
     refereesFilterLabel: 'Find a referee',
     refereesFilterPlaceholder: 'Referee name',
     refereesFilterNoMatch: 'No bout has a referee matching "{query}".',

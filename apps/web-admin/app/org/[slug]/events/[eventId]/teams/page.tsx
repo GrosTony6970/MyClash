@@ -1,27 +1,16 @@
 'use client';
 
 import { useI18n } from '@myclash/next-i18n/client';
-import { AdminPageHeader, EmptyState, SegmentedTabs, TournamentColorDot } from '@myclash/ui';
+import { AdminPageHeader, EmptyState } from '@myclash/ui';
 import { failureMessage } from '@myclash/api-client';
 import { useParams } from 'next/navigation';
 import { EventCrumb, OrgCrumb } from '@/components/Crumbs';
 import { PageAlert, errorOutcome } from '@/components/PageAlert';
+import { TournamentPills } from '@/components/TournamentPills';
 import { useTournamentChoice } from '@/hooks/useTournamentChoice';
 import { useEventStatus } from '../_hooks/useEventStatus';
 import { TeamsPanel } from './_components/TeamsPanel';
-import type { TeamTournament } from './team-form';
 import { useTeamTournaments } from './useTeams';
-
-/** A team Tournament's tab: its colour and its name. */
-const tabOf = (tour: TeamTournament) => ({
-  value: tour.id,
-  label: (
-    <span className="inline-flex items-center gap-2">
-      <TournamentColorDot color={tour.color} size="sm" />
-      {tour.name}
-    </span>
-  ),
-});
 
 /**
  * The teams of the Event's team Tournaments (Team Tournaments, slice 1b-1; design decision 10).
@@ -64,13 +53,7 @@ export default function EventTeamsPage() {
         />
       )}
       {tournaments && tournaments.length > 1 && (
-        <SegmentedTabs
-          aria-label={t('organizer.teams.tournamentTabs')}
-          className="mb-4"
-          value={chosen}
-          onChange={choose}
-          tabs={tournaments.map(tabOf)}
-        />
+        <TournamentPills tournaments={tournaments} chosen={chosen} onChoose={choose} />
       )}
       {tournament && (
         <TeamsPanel key={tournament.id} tournament={tournament} readOnly={isReadOnly} />
