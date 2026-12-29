@@ -33,6 +33,7 @@ export interface ProfileFixture {
   practicing_since_year?: number | null;
   medals?: Array<{ competition: string; year: number; rank: number; weapon: string }>;
   bio?: string | null;
+  hema_ratings_id?: string | null;
 }
 
 /** The profile the API answers with: the dashboard's, and a save's. */
@@ -58,6 +59,7 @@ export function profileOf(fixture: ProfileFixture) {
     clubs: [],
     weapons: [],
     medals: fixture.medals ?? [],
+    hema_ratings_id: fixture.hema_ratings_id ?? null,
   };
 }
 

@@ -14,6 +14,8 @@ const baseURL = process.env.E2E_BASE_URL ?? 'https://admin.myclash.fr';
 
 export default defineConfig({
   testDir: './tests/guide',
+  // Pictures with invented people, taken with no stack (playwright.guide-invented.config.ts).
+  testIgnore: ['**/invented/**'],
   workers: 1,
   // A retry would build a second Event; one clean failure is easier to read.
   retries: 0,

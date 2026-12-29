@@ -25,6 +25,7 @@
     "test:e2e": "node scripts/run-e2e.mjs",
     "test:e2e:prod": "playwright test -c playwright.e2e.config.ts",
     "guide:screenshots": "playwright test -c playwright.guide.config.ts",
+    "guide:screenshots:invented": "playwright test -c playwright.guide-invented.config.ts",
     "security:client-secrets": "node scripts/check-client-secret-boundaries.mjs",
     "security:audit": "pnpm audit --audit-level high",
     "security:repo-advisories": "node scripts/check-repo-advisories.mjs",

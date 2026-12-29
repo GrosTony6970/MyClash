@@ -152,6 +152,9 @@ body {
 .guide__body img {
   display: block;
   max-width: 100%;
+  /* A phone's screen is taller than it is wide: at full width it would fill three screens. */
+  max-height: 40rem;
+  width: auto;
   height: auto;
   margin: 1.5rem 0;
   border: 1px solid var(--grey-mid);
