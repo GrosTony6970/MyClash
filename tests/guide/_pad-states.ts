@@ -1,5 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import type { Api } from '../e2e/_api';
+import { openPenalties } from '../pad-penalties';
 import { pressClock, pressHit } from '../pad-press';
 
 /**
@@ -61,13 +62,12 @@ async function shootScoring(page: Page, pad: Pad): Promise<void> {
 
   await pressClock(pad.primaryClock); // Pause
   await expect(pad.clockStatus).toHaveAttribute('data-status', 'halted');
+  await openPenalties(pad.column('red'));
   const penaltySearch = pad.column('red').getByPlaceholder('Search penalties');
   await penaltySearch.fill('e');
-  // In the middle of the screen, so that the penalties it found are in the picture.
-  await penaltySearch.evaluate((box) => box.scrollIntoView({ block: 'center' }));
   await pad.shot('13-pad-penalties');
   await penaltySearch.fill('');
-  await page.evaluate(() => window.scrollTo(0, 0));
+  await pad.column('red').getByTestId('penalty-panel-button').click(); // Back to the hits
 
   await page.getByTestId('open-corrections').click();
   await pad.shot('13-pad-corrections');

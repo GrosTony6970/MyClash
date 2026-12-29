@@ -24,9 +24,12 @@ what to do when something goes wrong. To train a volunteer, start with the
 
 ## The bout screen
 
-At the top: **Back to match list**, the previous and the next bout of the piste, the bout code,
-the tournament, the pool or round, the piste, both fighters, their gear check, and **Match actions**. The
-theme button switches between Hybrid, Dark and Light.
+At the top: **Back to match list**, the bout code, the tournament, the pool or round, the piste, the
+gear check of the fighters, and **Match actions**. **Previous / next** opens the bouts before and after this
+one on the piste. The theme button switches between Hybrid, Dark and Light.
+
+At the bottom, always in sight: the last entry of the bout, **Undo last entry**, and **End match**. Tap the
+last entry to read the whole **Exchange history**. On a large computer screen the history shows with no tap.
 
 **Call** reaches the organisers: pick **Medic**, **Head referee** or **Dispute**, and the piste's
 row on their live control room reads **Needs attention** until one of them answers it. The call
@@ -53,6 +56,8 @@ enters the exchange, and resumes.
 
 **Keys:** the space bar starts and pauses the clock (it never reopens a bout), D enters a double,
 U undoes the last entry. Keys do nothing while a dialog is open or a field is being typed in.
+
+_A double tap counts once_: the second tap on the same button is ignored for half a second.
 
 ## Present the fighters before a final
 
@@ -82,13 +87,16 @@ teams**) shows above the scores until the bout starts. It drives the hall's scre
 - Under each fighter: the score, and the score against the point cap. At the cap the score turns
   gold. While exchanges wait to be sent, the pad says how many are not sent yet.
 - _With the network, the bout ends by itself when a hit reaches the point cap_: the buttons turn
-  off and the result appears. Without network, tap **End match** at the cap. Ending before the
-  cap or the time asks "End the match now?" first.
+  off and the result appears. Without network, **End match** turns solid red at the cap: tap it.
+  Ending before the cap or the time asks "End the match now?" first.
+- The result names the two fighters of the next bout, for you to call.
 
 ## Penalties and protests
 
-- Each fighter has quick buttons for the tournament's usual penalties, and **Search penalties**
-  for the others.
+- **Penalty**, under a fighter's hits, opens the whole list in the place of the hits, with
+  **Search penalties**. The clock stays in sight and the space bar still pauses it. **Back to hits**
+  closes the list, and so does a card.
+- The tournament's usual penalties have their own buttons beside **Penalty**.
 - The pad shows the card the fighter will actually get: within a group of the penalty ruleset,
   each repeat earns the next card. A yellow card is given at once; a red or a black card asks
   first (**Issue card**). With the built-in FFAMHE ruleset, red costs one point and black loses

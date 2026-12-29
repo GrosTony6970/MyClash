@@ -29,12 +29,13 @@ the pace of the referee's voice. **Start** brings the scoreboard back.
 
 ## 3. Fix a mistake
 
-**Undo last entry** takes back the last thing you entered (key U). It works even without wifi.
+**Undo last entry** takes back the last thing you entered (key U). The bar at the bottom says what that is.
+It works even without wifi.
 For anything older, call the organiser.
 
 ## 4. Cards and protests
 
-- **Penalties**: tap a penalty, or type in **Search penalties**. The pad shows the card the
+- **Penalty**, under the hits: tap a penalty, or type in **Search penalties**. The pad shows the card the
   fighter gets. A red or a black card asks you to confirm.
 - The hand button counts a fighter's protests. Past the limit, the pad offers the penalty: confirm
   only if the referee gives it.
@@ -42,8 +43,8 @@ For anything older, call the organiser.
 ## 5. End the bout
 
 With the network, the bout ends by itself when a hit reaches the point cap. When time is up, or
-without network, tap **End match**; check the score first. The result screen then offers
-**NEXT** for the next bout.
+without network, tap **End match**; check the score first. The result screen then names the two
+fighters of the next bout: call them, and tap **NEXT**.
 
 ## 6. The wifi drops
 

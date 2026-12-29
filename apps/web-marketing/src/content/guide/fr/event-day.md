@@ -32,8 +32,8 @@ deux minutes qui montre au marqueur la tablette sans wifi.
 - Chaque combattant a des boutons **Touche propre** (+2, +1) et **Contre-frappe** (2-1, 1-1),
   tels que le règlement du tournoi les définit.
 - **Double** enregistre une double touche, **Aucun échange** un échange sans touche valable.
-- **Annuler la dernière saisie** revient sur la dernière saisie.
-- **Pénalités** : cherchez dans la liste des pénalités et donnez un carton.
+- **Annuler la dernière saisie** revient sur la dernière saisie, écrite à côté du bouton.
+- **Pénalité** ouvre la liste des pénalités de ce combattant : cherchez et donnez un carton.
 - **Terminer le match** quand le combat est fini. **Actions du match** ouvre les corrections.
 - Avant une finale, **Présenter les combattants** montre les deux combattants sur l'écran de la salle,
   étape par étape (voir [Les écrans dans la salle](/guide/venue-screens)).

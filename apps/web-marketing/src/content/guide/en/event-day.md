@@ -31,8 +31,8 @@ the scorekeeper what the pad looks like without wifi.
 - Each fighter has **Clean hit** buttons (+2, +1) and **Afterblow** buttons (2-1, 1-1), as the
   tournament's ruleset defines them.
 - **Double** records a double hit, **No exchange** an exchange with no valid hit.
-- **Undo last entry** takes back the last thing entered.
-- **Penalties**: search the penalty list and give a card.
+- **Undo last entry** takes back the last thing entered, which is written beside it.
+- **Penalty** opens the penalty list of that fighter: search it and give a card.
 - **End match** when the bout is over. **Match actions** opens the corrections.
 - Before a final, **Present the Fighters** shows the two fighters on the hall's screen, step by step
   (see [Screens at the venue](/en/guide/venue-screens)).

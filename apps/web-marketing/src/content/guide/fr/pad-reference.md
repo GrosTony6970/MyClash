@@ -27,9 +27,13 @@ commencez par la [Fiche du marqueur](/guide/scorekeeper-sheet).
 
 ## L'écran du combat
 
-En haut : **Retour à la liste des assauts**, le combat précédent et le suivant de la lice, le code
-du combat, le tournoi, la poule ou le tour, la lice, les deux combattants, leur contrôle du matériel, et
-**Actions du match**. Le bouton de thème passe de Hybride à Sombre puis à Clair.
+En haut : **Retour à la liste des assauts**, le code du combat, le tournoi, la poule ou le tour, la lice,
+le contrôle du matériel des combattants, et **Actions du match**. **Précédent / suivant** ouvre les combats
+d'avant et d'après sur la lice. Le bouton de thème passe de Hybride à Sombre puis à Clair.
+
+En bas, toujours visibles : la dernière saisie du combat, **Annuler la dernière saisie**, et
+**Terminer le match**. Touchez la dernière saisie pour lire tout l'**Historique des échanges**. Sur un grand
+écran d'ordinateur, l'historique s'affiche sans rien toucher.
 
 **Appeler** prévient les organisateurs : choisissez **Médecin**, **Arbitre principal** ou
 **Litige**, et la ligne de la lice dans leur salle de contrôle indique **À traiter** jusqu'à ce
@@ -57,6 +61,8 @@ met en pause, saisit l'échange, et reprend.
 _Les touches du clavier :_ la barre d'espace démarre et met en pause le chrono (elle ne rouvre
 jamais un combat), D saisit un double, U annule la dernière saisie. Elles ne font rien quand une
 fenêtre est ouverte ou qu'on écrit dans un champ.
+
+_Un double appui compte une fois_ : le second appui sur le même bouton est ignoré pendant une demi-seconde.
 
 ## Présenter les combattants avant une finale
 
@@ -88,13 +94,16 @@ bouton pilote l'écran de la salle (voir [Les écrans dans la salle](/guide/venu
 - Sous chaque combattant : le score, et le score face à la limite de points. À la limite, le score
   passe en or. Tant que des échanges attendent d'être envoyés, la tablette dit combien.
 - _Avec le réseau, le combat se termine seul quand une touche atteint la limite de points_ : les
-  boutons s'éteignent et le résultat s'affiche. Sans réseau, touchez **Terminer le match** à la
-  limite. Terminer avant la limite ou la fin du temps demande d'abord une confirmation.
+  boutons s'éteignent et le résultat s'affiche. Sans réseau, **Terminer le match** devient rouge plein
+  à la limite : touchez-le. Terminer avant la limite ou la fin du temps demande d'abord une confirmation.
+- Le résultat nomme les deux combattants du combat suivant, pour que vous les appeliez.
 
 ## Pénalités et réclamations
 
-- Chaque combattant a des boutons rapides pour les pénalités habituelles du tournoi, et une
-  recherche pour les autres.
+- **Pénalité**, sous les touches d'un combattant, ouvre toute la liste à la place des touches, avec une
+  recherche. Le chrono reste visible et la barre d'espace le met toujours en pause. **Retour aux touches**
+  ferme la liste, et un carton aussi.
+- Les pénalités habituelles du tournoi ont leur propre bouton à côté de **Pénalité**.
 - La tablette affiche le carton que le combattant recevra vraiment : dans un groupe du règlement
   de pénalités, chaque récidive vaut le carton suivant. Un carton jaune est donné tout de suite ; un
   rouge ou un noir demande d'abord (**Donner le carton**). Avec le règlement FFAMHE intégré, le

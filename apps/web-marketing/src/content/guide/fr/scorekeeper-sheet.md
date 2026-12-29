@@ -30,12 +30,12 @@ salle. Touchez **Suivant** au rythme de la voix de l'arbitre. **Démarrer** ram�
 
 ## 3. Corriger une erreur
 
-**Annuler la dernière saisie** revient sur la dernière saisie (touche U). Ça marche même sans
-wifi. Pour une erreur plus ancienne, appelez l'organisateur.
+**Annuler la dernière saisie** revient sur la dernière saisie (touche U) : la barre du bas dit laquelle. Ça
+marche même sans wifi. Pour une erreur plus ancienne, appelez l'organisateur.
 
 ## 4. Cartons et réclamations
 
-- **Pénalités** : touchez une pénalité, ou cherchez-la dans la recherche des pénalités. La
+- **Pénalité**, sous les touches : touchez une pénalité, ou cherchez-la dans la recherche des pénalités. La
   tablette affiche le carton que le combattant reçoit. Un carton rouge ou noir demande une
   confirmation.
 - Le bouton en forme de main compte les réclamations d'un combattant. Au-delà de la limite, la
@@ -45,7 +45,7 @@ wifi. Pour une erreur plus ancienne, appelez l'organisateur.
 
 Avec le réseau, le combat se termine seul quand une touche atteint la limite de points. À la fin
 du temps, ou sans réseau, touchez **Terminer le match** ; vérifiez le score avant. L'écran de
-résultat propose ensuite le combat suivant.
+résultat nomme ensuite les deux combattants du combat suivant : appelez-les, puis touchez **SUIVANT**.
 
 ## 6. Le wifi tombe
 
