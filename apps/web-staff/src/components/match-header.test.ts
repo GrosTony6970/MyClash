@@ -1,6 +1,7 @@
 /**
- * The pad's header shows a team's colour chip beside its name (call 6): on the bout's own line and
- * on the tiles of the bouts before and after it. It is the one chip, `TeamChip`.
+ * The tiles of the bouts before and after this one show a team's colour chip beside its name (call
+ * 6). It is the one chip, `TeamChip`. The bout's own names stand on the two columns, never here
+ * (2026-12-29): `tests/a11y/pad-offline-drill.spec.ts` reads their chips there.
  *
  * Lyon Blades (green) fight Paris Rapiers (purple) on Piste 2. Before them, Marseille Sabres
  * (orange) fought Nice Dagues (teal); after them, Lille Lames (yellow) fight Metz Fers (amber). A
@@ -17,6 +18,7 @@ import type { OnPiste } from '@myclash/types/lineups';
 import type { MatchGear, TeamGearMember } from '@myclash/types/match-gear';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MatchHeader } from './MatchHeader';
+import { NeighbourTile } from './NeighbourBouts';
 
 vi.mock('next/link', () => ({
   default: ({
@@ -62,19 +64,15 @@ const NEXT: NextMatchInfo = {
   redColour: 'yellow',
   blueColour: 'amber',
 };
-const COLOURS = ['green', 'purple', 'orange', 'teal', 'yellow', 'amber'];
+const COLOURS = ['orange', 'teal', 'yellow', 'amber'];
 
 type Bout = {
-  redColour: string | null;
-  blueColour: string | null;
   previous: NextMatchInfo;
   next: NextMatchInfo;
 };
 
-const TEAMS: Bout = { redColour: 'green', blueColour: 'purple', previous: PREVIOUS, next: NEXT };
+const TEAMS: Bout = { previous: PREVIOUS, next: NEXT };
 const FIGHTERS: Bout = {
-  redColour: null,
-  blueColour: null,
   previous: { ...PREVIOUS, redColour: null, blueColour: undefined },
   next: { ...NEXT, redColour: null, blueColour: undefined },
 };
@@ -117,29 +115,46 @@ afterEach(() => {
   gearRead.gear = null;
 });
 
+/** One tile of the "Previous / next" window, drawn alone: the window opens at a tap. */
+const tile = (bout: NextMatchInfo) =>
+  renderToStaticMarkup(
+    createElement(NeighbourTile, {
+      bout,
+      label: 'tile',
+      href: `/matches/${bout.id}`,
+      config: DEFAULT_SCORING_CONFIG,
+    }),
+  );
+
 /** `TeamChip`'s own shape: its wrapper, then the dot of a colour token. */
 const chipOf = (colour: string) =>
   `<span class="inline-flex"><span aria-hidden="true" class="[^"]*${accentClassFor(colour)}"></span></span>`;
 
 describe('MatchHeader', () => {
-  it('shows each team’s chip beside its name on the bout’s own line', () => {
+  it('names neither side: each name stands on its own column, once', () => {
     const header = drawn(TEAMS);
-    expect(header).toMatch(new RegExp(`${chipOf('green')} ?<span>Lyon Blades</span>`));
-    expect(header).toMatch(new RegExp(`<span>Paris Rapiers</span>${chipOf('purple')}`));
+    expect(header).not.toContain('Lyon Blades');
+    expect(header).not.toContain('Paris Rapiers');
+  });
+
+  it('opens the neighbours with one button, and shows none for a bout alone on its piste', () => {
+    expect(drawn(TEAMS)).toContain('data-testid="open-neighbours"');
+    const alone = { previous: null, next: null } as unknown as Bout;
+    expect(drawn(alone)).not.toContain('data-testid="open-neighbours"');
   });
 
   it('shows each team’s chip before its name on the previous and next tiles', () => {
-    const header = drawn(TEAMS);
-    expect(header).toMatch(new RegExp(`${chipOf('orange')} Marseille Sabres`));
-    expect(header).toMatch(new RegExp(`${chipOf('teal')} Nice Dagues`));
-    expect(header).toMatch(new RegExp(`${chipOf('yellow')} Lille Lames`));
-    expect(header).toMatch(new RegExp(`${chipOf('amber')} Metz Fers`));
+    expect(tile(PREVIOUS)).toMatch(new RegExp(`${chipOf('orange')} ?Marseille Sabres`));
+    expect(tile(PREVIOUS)).toMatch(new RegExp(`${chipOf('teal')} ?Nice Dagues`));
+    expect(tile(NEXT)).toMatch(new RegExp(`${chipOf('yellow')} ?Lille Lames`));
+    expect(tile(NEXT)).toMatch(new RegExp(`${chipOf('amber')} ?Metz Fers`));
   });
 
   it('shows no chip on a Fighters’ bout', () => {
-    const header = drawn(FIGHTERS);
-    for (const colour of COLOURS) expect(header).not.toContain(accentClassFor(colour));
-    expect(header).not.toContain('<span class="inline-flex">');
+    const tiles = tile(FIGHTERS.previous) + tile(FIGHTERS.next);
+    expect(tiles).toContain('Marseille Sabres');
+    for (const colour of COLOURS) expect(tiles).not.toContain(accentClassFor(colour));
+    expect(tiles).not.toContain('<span class="inline-flex">');
   });
 
   // Ruling 1185. Anna is on for Lyon and Marc for Paris; each side marks its own member.

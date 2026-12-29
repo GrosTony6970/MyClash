@@ -976,8 +976,6 @@ export function MatchView({
         liceName={match.liceName ?? null}
         redName={redName}
         blueName={blueName}
-        redColour={match.redColour ?? null}
-        blueColour={match.blueColour ?? null}
         config={scoringConfig}
         liceId={match.liceId ?? null}
         backHref={backHref}
@@ -1094,6 +1092,7 @@ export function MatchView({
           boutSide={redSide}
           fighterName={redName}
           club={match.redClub ?? null}
+          teamColour={match.redColour ?? null}
           score={redScore}
           provisionalDelta={series.redQueued}
           reachedCap={capWinnerSide === 'red'}
@@ -1163,6 +1162,7 @@ export function MatchView({
           boutSide={blueSide}
           fighterName={blueName}
           club={match.blueClub ?? null}
+          teamColour={match.blueColour ?? null}
           score={blueScore}
           provisionalDelta={series.blueQueued}
           reachedCap={capWinnerSide === 'blue'}

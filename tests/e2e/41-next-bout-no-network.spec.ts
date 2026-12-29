@@ -67,6 +67,7 @@ test('with no network the Next tile opens a bout the tablet never opened, and it
     await expect.poll(() => kept(page, `bout/${second}`), { timeout: 30_000 }).not.toBeNull();
 
     await context.setOffline(true);
+    await page.getByTestId('open-neighbours').click();
     await pad.linkTo(second).click();
     await expect(page).toHaveURL(new RegExp(`/matches/${second}$`), { timeout: 30_000 });
     await expect(pad.fromTablet, 'bout 2 is the tablet’s copy, and says so').toBeVisible({
@@ -75,6 +76,7 @@ test('with no network the Next tile opens a bout the tablet never opened, and it
     await expect(page.getByText(/could not check/i), 'not the start page').toHaveCount(0);
 
     await startPauseAndScore(page, pad, second);
+    await page.getByTestId('open-neighbours').click();
     await expect(pad.linkTo(third), 'bout 2 names bout 3 as its Next').toBeVisible();
     expect((await serverBout(api, second)).status, 'the server has heard nothing').toBe(
       'scheduled',

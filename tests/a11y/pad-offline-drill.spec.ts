@@ -153,13 +153,17 @@ test('a team bout: cards given with no network reach the server on their teams',
     penaltyRuleset: PENALTY_LIST,
     neighbors: { previous: null, next: NEXT_TEAMS },
   });
-  // Each team's colour chip beside its name in the header (green and purple).
-  await expect(page.locator('header .bg-green-700')).toHaveCount(1);
-  await expect(page.locator('header .bg-purple-700')).toHaveCount(1);
+  // Each team's colour chip beside its name, on its own column (green and purple).
+  const heading = (side: string) => page.locator(`[data-side="${side}"] h2`);
+  await expect(heading('red').locator('.bg-green-700')).toHaveCount(1);
+  await expect(heading('blue').locator('.bg-purple-700')).toHaveCount(1);
   // And on the "next" tile: Nice Foils (orange) against Metz Sabres (yellow).
+  await page.getByTestId('open-neighbours').click();
   const nextTile = page.getByRole('link', { name: /Nice Foils/ });
   await expect(nextTile.locator('.bg-orange-600')).toHaveCount(1);
   await expect(nextTile.locator('.bg-yellow-400')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   const redColumn = page.locator('[data-testid="scoring-column"][data-side="red"]');
   await expect(redColumn.getByTestId('penalty-entry-button')).toHaveCount(1);
 

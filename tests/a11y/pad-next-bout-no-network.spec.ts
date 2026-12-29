@@ -17,6 +17,8 @@ import { test, expect, type Page } from '@playwright/test';
 import { keptRow, openFirstBout, queuedFor, LICE, ORDER } from './pad-piste-stub';
 
 const fromTablet = (page: Page) => page.getByTestId('bout-from-tablet');
+/** Opens the window of the bouts before and after this one. */
+const openNeighbours = (page: Page) => page.getByTestId('open-neighbours').click();
 const nextTile = (page: Page, name: RegExp) => page.getByRole('link', { name });
 
 test('opening a bout keeps every bout of its piste on the tablet', async ({ page }) => {
@@ -39,6 +41,7 @@ test('with no network the Next tile opens the next bout from the tablet, and it 
   await expect.poll(() => keptRow(page, 'bout/match-2')).not.toBeNull();
 
   stub.network = 'down';
+  await openNeighbours(page);
   await nextTile(page, /Cy After/).click();
 
   await expect(page).toHaveURL(/\/matches\/match-2$/);
@@ -68,10 +71,12 @@ test('a bout opened from the tablet names its own next bout, to the end of the p
   await expect.poll(() => keptRow(page, 'bout/match-3')).not.toBeNull();
 
   stub.network = 'down';
+  await openNeighbours(page);
   await nextTile(page, /Cy After/).click();
   await expect(fromTablet(page)).toBeVisible();
 
   // The server cannot say the neighbours of bout 2: the tablet's order does.
+  await openNeighbours(page);
   await expect(nextTile(page, /Eli Third/)).toHaveAttribute('href', '/matches/match-3');
   await expect(nextTile(page, /Ana Red/)).toHaveAttribute('href', '/matches/match-1');
 
@@ -80,6 +85,7 @@ test('a bout opened from the tablet names its own next bout, to the end of the p
   await expect(fromTablet(page)).toBeVisible();
   await expect(page.locator('main')).toContainText('Fay Third');
   // The last bout of the piste: a Previous, and no Next.
+  await openNeighbours(page);
   await expect(nextTile(page, /Cy After/)).toHaveAttribute('href', '/matches/match-2');
   await expect(page.getByRole('link', { name: /Ana Red|Eli Third/ })).toHaveCount(0);
 });
@@ -96,6 +102,7 @@ test('a bout whose Tournament’s display the tablet does not hold is not opened
 
   stub.network = 'down';
   // The order is kept, so the way to the next bout is still on screen.
+  await openNeighbours(page);
   await nextTile(page, /Cy After/).click();
 
   await expect(page).toHaveURL(/\/matches\/match-2$/);

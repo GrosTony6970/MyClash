@@ -356,6 +356,7 @@ export const scoring = {
     matchActions: 'Actions du match',
     nextMatchLabel: 'SUIVANT',
     previousMatchLabel: 'PRÉCÉDENT',
+    neighbourBouts: 'Précédent / suivant',
     noNextMatch: 'Aucun assaut suivant',
     listFailed: 'Les assauts de cette lice n’ont pas pu être chargés.',
     listUnreachable:

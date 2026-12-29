@@ -4,9 +4,9 @@
  * ScoringColumn — per-side scoring column for the redesigned scoreboard.
  *
  * Renders, top-to-bottom for ONE fighter side:
- *   1. Big score numeral
- *   2. Fighter name
- *   3. Club (optional)
+ *   1. Fighter name, with the colour chip of a team
+ *   2. Club (optional)
+ *   3. Big score numeral
  *   4. Card-counter chips (one per ruleset card colour), then the protest button
  *   5. CLEAN HIT section header + ruleset-driven clean buttons
  *   6. AFTERBLOW section header + ruleset-driven afterblow buttons
@@ -27,7 +27,7 @@ import type { TournamentScoringConfig } from '@myclash/types';
 import { afterblowButtonPoints } from './afterblow-button';
 import { useI18n } from '@myclash/next-i18n/client';
 import { useScoringTheme } from '../theme/ThemeProvider';
-import { legibleOn, outlineInkOn, sideStyle } from '@myclash/ui';
+import { legibleOn, outlineInkOn, sideStyle, TeamChip } from '@myclash/ui';
 import type { PenaltyCard, PenaltyRulesetEntry } from '../hooks/usePenalties';
 import type { MatchScoringData } from '../hooks/useMatchScoringData';
 import type { ExchangeSide, UseScoringSubmitResult } from '../hooks/useScoringSubmit';
@@ -64,6 +64,8 @@ interface ScoringColumnProps {
   boutSide: QueuedSide | null;
   fighterName: string;
   club?: string | null;
+  /** A team side's colour chip, beside its name (call 6); null for a Fighter's side. */
+  teamColour: string | null;
   score: number;
   /**
    * How much of `score` is still queued on the tablet and not yet on the
@@ -145,6 +147,7 @@ export function ScoringColumn({
   boutSide,
   fighterName,
   club,
+  teamColour,
   score,
   provisionalDelta = 0,
   reachedCap,
@@ -268,6 +271,16 @@ export function ScoringColumn({
     // address ONE side: this component renders twice and every control inside
     // it — clean, afterblow, penalty rows, card chips — exists in both copies.
     <div className="flex flex-col gap-3 px-2" data-testid="scoring-column" data-side={side}>
+      {/* Fighter name + club, first: the column says whose it is — live winner cup beside the
+          name once capped. A heading, so the column's first paragraph stays the score. */}
+      <div className="text-center">
+        <h2 className="flex items-center justify-center gap-2 text-3xl font-bold leading-tight text-foreground">
+          {reachedCap && <span aria-hidden>🏆</span>}
+          <TeamChip colour={teamColour} />
+          <span className="min-w-0 truncate">{fighterName}</span>
+        </h2>
+        {club && <div className="mt-0.5 truncate text-lg text-muted">{club}</div>}
+      </div>
       {/* Score numeral — gold when capped (winner), subtle side-colour glow when
           leading. Gold via the token, not a literal: theme.css brightens it to
           #fbbf24 on dark and keeps #f59e0b on light, so a hardcoded hex would
@@ -342,14 +355,6 @@ export function ScoringColumn({
         </>
       )}
 
-      {/* Fighter name + club — live winner cup beside the name once capped. */}
-      <div className="text-center">
-        <p className="flex items-center justify-center gap-2 text-3xl font-bold text-foreground leading-tight truncate">
-          {reachedCap && <span aria-hidden>🏆</span>}
-          {fighterName}
-        </p>
-        {club && <p className="text-lg text-muted mt-0.5 truncate">{club}</p>}
-      </div>
       <OnPisteLine side={boutSide} rows={scoring.lineups}>
         {!readOnly && changeFighter}
       </OnPisteLine>

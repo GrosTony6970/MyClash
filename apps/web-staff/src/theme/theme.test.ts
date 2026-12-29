@@ -95,7 +95,7 @@ describe('the controls of the bout header', () => {
   it('are 44px: Back, Match actions, External display', () => {
     expect(header).toMatch(/const backClassName =\s+'inline-flex min-h-\[44px\] items-center /);
     expect(header).toMatch(
-      /data-testid="open-corrections"\s+onClick=\{onOpenCorrections\}\s+className="mt-1 inline-flex min-h-\[44px\] /,
+      /data-testid="open-corrections"\s+onClick=\{onOpenCorrections\}\s+className="inline-flex min-h-\[44px\] /,
     );
     expect(header).toMatch(
       /onClick=\{\(\) => openScoreboardPopup\(displayUrl\)\}\s+className="inline-flex min-h-\[44px\] /,

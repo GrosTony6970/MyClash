@@ -44,6 +44,9 @@ const NEIGHBOURS = {
   next: { id: 'match-2', redFighterName: 'Cy After', blueFighterName: 'Di After' },
 };
 
+/** Opens the window of the bouts before and after this one. */
+const openNeighbours = (page: Page) => page.getByTestId('open-neighbours').click();
+
 /** Opens a running bout. Returns the network's switch and the count of neighbour reads. */
 async function openBout(page: Page) {
   const state = { offline: false, neighbourReads: 0, neighbours: NEIGHBOURS };
@@ -65,7 +68,11 @@ async function openBout(page: Page) {
   });
   await page.goto(`${PAD}/matches/${BOUT}`);
   await expect(page.getByTestId('double-button')).toBeEnabled();
+  await openNeighbours(page);
   await expect(page.getByText('Cy After')).toBeVisible();
+  await expect(page.getByText('Pia Before')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   return state;
 }
 
@@ -82,10 +89,10 @@ async function scoreAHit(page: Page, state: { neighbourReads: number }) {
 
 test('a hit scored with no network leaves the Next and Previous tiles', async ({ page }) => {
   const state = await openBout(page);
-  await expect(page.getByText('Pia Before')).toBeVisible();
 
   state.offline = true;
   await scoreAHit(page, state);
+  await openNeighbours(page);
 
   await expect(page.getByText('Cy After')).toBeVisible();
   await expect(page.getByText('Pia Before')).toBeVisible();
@@ -101,6 +108,7 @@ test('a read that answers still changes the tiles', async ({ page }) => {
   // The next bout was moved to another piste: the server names no next bout.
   state.neighbours = { ...NEIGHBOURS, next: null as unknown as typeof NEIGHBOURS.next };
   await scoreAHit(page, state);
+  await openNeighbours(page);
 
   await expect(page.getByText('Cy After')).toHaveCount(0);
   await expect(page.getByText('Pia Before')).toBeVisible();

@@ -364,6 +364,8 @@ export const scoring = {
     matchActions: 'Match actions',
     nextMatchLabel: 'NEXT',
     previousMatchLabel: 'PREVIOUS',
+    // The button of the bout screen's header that opens the two tiles above.
+    neighbourBouts: 'Previous / next',
     noNextMatch: 'No next match',
     listFailed: 'The matches of this piste could not be loaded.',
     listUnreachable:

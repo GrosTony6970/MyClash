@@ -48,6 +48,7 @@ test('a bout scores with its own buttons, not its Tournament’s, online and fro
 
   await expect.poll(() => keptRow(page, 'bout/match-2')).toMatchObject({ rules: ownRules() });
   stub.network = 'down';
+  await page.getByTestId('open-neighbours').click();
   await nextTile(page, /Cy After/).click();
 
   await expect(page).toHaveURL(/\/matches\/match-2$/);
@@ -107,11 +108,13 @@ test('with no network each bout shows the catalogue of its own card rules', asyn
   await expect.poll(() => keptRow(page, 'penalty-ruleset/card/cards-b')).toEqual(CARDS_B);
 
   stub.network = 'down';
+  await page.getByTestId('open-neighbours').click();
   await nextTile(page, /Cy After/).click();
   await expect(fromTablet(page)).toBeVisible();
   await expect(entryButton(page, 'entry-b')).toBeVisible();
   await expect(entryButton(page, 'entry-a')).toHaveCount(0);
 
+  await page.getByTestId('open-neighbours').click();
   await nextTile(page, /Eli Third/).click();
   await expect(page).toHaveURL(/\/matches\/match-3$/);
   await expect(entryButton(page, 'entry-a')).toBeVisible();

@@ -1,13 +1,12 @@
 'use client';
 
 /**
- * MatchHeader — light-chrome top strip for the redesigned scoreboard.
+ * MatchHeader — light-chrome top strip of the bout screen, on one row:
+ *   ← Back · match code · round and venues chips · Tournament · phase · piste
+ *   Previous / next · Call · theme · external display · ⋯ Match actions
+ * and the gear line under it when the bout has one.
  *
- * Layout (left → right):
- *   ← Back to match list
- *   [ MATCH-CODE pill ] / John Doe vs Jane Doe / ⚙ Corrections
- *   ↗ External display
- *   [ NEXT-MATCH tile ]
+ * It names nobody: each Fighter's name stands on that Fighter's column, once.
  *
  * In the default `hybrid` theme the header sits on a light surface even though
  * the central scoring zone below stays dark — operator decided "hybrid: light
@@ -23,9 +22,10 @@ import type { SeriesPlan, TournamentScoringConfig } from '@myclash/types';
 import { useI18n } from '@myclash/next-i18n/client';
 import { useScoringTheme } from '../theme/ThemeProvider';
 import { ThemeSwitcher } from '../theme/ThemeSwitcher';
-import { duelPillWords, sideStyle, roundLabel, TeamChip } from '@myclash/ui';
+import { duelPillWords, sideStyle, roundLabel } from '@myclash/ui';
 import { CallButton } from './CallButton';
 import { CornerDot } from './CornerDot';
+import { NeighbourBouts } from './NeighbourBouts';
 import type { NextMatchInfo } from '@myclash/ui';
 import {
   displayUrlForMatch,
@@ -49,9 +49,6 @@ interface MatchHeaderProps {
   liceName?: string | null;
   redName: string;
   blueName: string;
-  /** A team side's colour chip, beside its name (call 6); null for a Fighter's side. */
-  redColour: string | null;
-  blueColour: string | null;
   config: TournamentScoringConfig;
   /** Lice id — back-link destination + next-match query. */
   liceId: string | null;
@@ -96,8 +93,6 @@ export function MatchHeader({
   liceName,
   redName,
   blueName,
-  redColour,
-  blueColour,
   config,
   liceId,
   buildMatchHref = (id) => `/matches/${id}`,
@@ -162,134 +157,74 @@ export function MatchHeader({
     // through, which is why this file used to hardcode slate-*.
     <header
       data-theme={chromeScope}
-      className="border-b border-border bg-surface text-foreground px-4 py-3"
+      className="border-b border-border bg-surface text-foreground px-4 py-2"
     >
-      <div className="grid grid-cols-[1fr_auto_1fr] items-start gap-4">
-        {/* Left: back link + previous-match tile */}
-        <div className="flex flex-col items-start gap-2">
-          {backIsExternal ? (
-            <a href={resolvedBackHref} className={backClassName}>
-              ← {t('scoring.lice.backToMatchList')}
-            </a>
-          ) : (
-            <Link href={resolvedBackHref} className={backClassName}>
-              ← {t('scoring.lice.backToMatchList')}
-            </Link>
-          )}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        {backIsExternal ? (
+          <a href={resolvedBackHref} className={backClassName}>
+            ← {t('scoring.lice.backToMatchList')}
+          </a>
+        ) : (
+          <Link href={resolvedBackHref} className={backClassName}>
+            ← {t('scoring.lice.backToMatchList')}
+          </Link>
+        )}
+        {matchCode && (
+          <span className="rounded-full border border-warning/40 bg-warning/10 px-3 py-0.5 font-mono text-sm font-bold tracking-widest text-warning">
+            {matchCode}
+          </span>
+        )}
+        {roundsRun && (
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-info/40 bg-info/10 px-3 py-0.5 text-xs font-bold text-info">
+            {chipWords}
+            <span className="inline-flex items-center gap-1 font-semibold tabular-nums text-foreground">
+              <CornerDot hex={redStyle.border} />
+              {redRoundWins}
+              <span className="mx-0.5">–</span>
+              {blueRoundWins}
+              <CornerDot hex={blueStyle.border} />
+            </span>
+          </span>
+        )}
+        {venues && (
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-info/40 bg-info/10 px-3 py-0.5 text-xs font-bold tabular-nums text-info">
+            {t('scoring.rounds.venuesCounter', {
+              won: String(venues.won),
+              total: String(venues.total),
+            })}
+          </span>
+        )}
+        {contextLine && <span className="text-xs font-semibold text-muted">{contextLine}</span>}
 
-          {previous && (
-            <Link
-              href={buildMatchHref(previous.id)}
-              className="block w-full max-w-[280px] rounded-lg border border-border bg-surface px-3 py-2 text-left hover:border-muted hover:bg-background"
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+          <NeighbourBouts
+            previous={previous}
+            next={next}
+            config={config}
+            buildMatchHref={buildMatchHref}
+          />
+          <CallButton />
+          <ThemeSwitcher />
+          {displayUrl && (
+            <button
+              type="button"
+              onClick={() => openScoreboardPopup(displayUrl)}
+              className="inline-flex min-h-[44px] items-center gap-1 rounded-lg border border-border px-3 py-1.5 text-sm font-semibold text-foreground-secondary hover:border-muted hover:bg-background"
             >
-              <p className="text-[10px] font-bold uppercase tracking-widest text-muted">
-                ◂ {t('scoring.lice.previousMatchLabel')}
-              </p>
-              <p className="mt-0.5 text-sm font-semibold leading-tight">
-                <CornerDot hex={redStyle.border} className="mr-1.5" />
-                <TeamChip colour={previous.redColour ?? null} />
-                {previous.redName}
-                {previous.redClub && <span className="text-muted"> · {previous.redClub}</span>}
-              </p>
-              <p className="text-sm font-semibold leading-tight">
-                <CornerDot hex={blueStyle.border} className="mr-1.5" />
-                <TeamChip colour={previous.blueColour ?? null} />
-                {previous.blueName}
-                {previous.blueClub && <span className="text-muted"> · {previous.blueClub}</span>}
-              </p>
-            </Link>
+              ↗ {t('scoring.lice.externalDisplay')}
+            </button>
           )}
-        </div>
-
-        {/* Centre: match code pill + full fighter names + corrections */}
-        <div className="flex flex-col items-center gap-1.5">
-          {matchCode && (
-            <span className="rounded-full border border-warning/40 bg-warning/10 px-3 py-0.5 font-mono text-sm font-bold tracking-widest text-warning">
-              {matchCode}
-            </span>
-          )}
-          {roundsRun && (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-info/40 bg-info/10 px-3 py-0.5 text-xs font-bold text-info">
-              {chipWords}
-              <span className="inline-flex items-center gap-1 font-semibold tabular-nums text-foreground">
-                <CornerDot hex={redStyle.border} />
-                {redRoundWins}
-                <span className="mx-0.5">–</span>
-                {blueRoundWins}
-                <CornerDot hex={blueStyle.border} />
-              </span>
-            </span>
-          )}
-          {venues && (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-info/40 bg-info/10 px-3 py-0.5 text-xs font-bold tabular-nums text-info">
-              {t('scoring.rounds.venuesCounter', {
-                won: String(venues.won),
-                total: String(venues.total),
-              })}
-            </span>
-          )}
-          {contextLine && <span className="text-xs font-semibold text-muted">{contextLine}</span>}
-          <p className="inline-flex flex-wrap items-center justify-center gap-x-1.5 text-base font-semibold text-foreground">
-            <CornerDot hex={redStyle.border} />
-            {/* A team's colour chip sits beside its name; a Fighter's side has none. */}
-            <TeamChip colour={redColour} />
-            <span>{redName}</span>
-            <span className="text-muted">{t('scoring.lice.vs')}</span>
-            <span>{blueName}</span>
-            <TeamChip colour={blueColour} />
-            <CornerDot hex={blueStyle.border} />
-          </p>
-          <GearLine gear={gear} redName={redName} blueName={blueName} onPiste={onPiste} />
           <button
             type="button"
             data-testid="open-corrections"
             onClick={onOpenCorrections}
-            className="mt-1 inline-flex min-h-[44px] items-center gap-1 rounded-lg border border-border px-3 py-1 text-xs font-semibold text-foreground-secondary hover:border-muted hover:bg-background"
+            className="inline-flex min-h-[44px] items-center gap-1 rounded-lg border border-border px-3 py-1.5 text-sm font-semibold text-foreground-secondary hover:border-muted hover:bg-background"
           >
             ⋯ {t('scoring.lice.matchActions')}
           </button>
         </div>
-
-        {/* Right: theme + external display + next-match tile */}
-        <div className="flex flex-col items-end gap-2">
-          <div className="flex items-center gap-3">
-            <CallButton />
-            <ThemeSwitcher />
-            {displayUrl && (
-              <button
-                type="button"
-                onClick={() => openScoreboardPopup(displayUrl)}
-                className="inline-flex min-h-[44px] items-center gap-1 rounded-lg border border-border px-3 py-1.5 text-sm font-semibold text-foreground-secondary hover:border-muted hover:bg-background"
-              >
-                ↗ {t('scoring.lice.externalDisplay')}
-              </button>
-            )}
-          </div>
-
-          {next && (
-            <Link
-              href={buildMatchHref(next.id)}
-              className="block w-full max-w-[280px] rounded-lg border border-border bg-surface px-3 py-2 text-left hover:border-muted hover:bg-background"
-            >
-              <p className="text-[10px] font-bold uppercase tracking-widest text-muted">
-                {t('scoring.lice.nextMatchLabel')} ▸
-              </p>
-              <p className="mt-0.5 text-sm font-semibold leading-tight">
-                <CornerDot hex={redStyle.border} className="mr-1.5" />
-                <TeamChip colour={next.redColour ?? null} />
-                {next.redName}
-                {next.redClub && <span className="text-muted"> · {next.redClub}</span>}
-              </p>
-              <p className="text-sm font-semibold leading-tight">
-                <CornerDot hex={blueStyle.border} className="mr-1.5" />
-                <TeamChip colour={next.blueColour ?? null} />
-                {next.blueName}
-                {next.blueClub && <span className="text-muted"> · {next.blueClub}</span>}
-              </p>
-            </Link>
-          )}
-        </div>
       </div>
+      <GearLine gear={gear} redName={redName} blueName={blueName} onPiste={onPiste} />
     </header>
   );
 }
@@ -326,7 +261,7 @@ function GearLine({
   if (!gear) return null;
 
   return (
-    <p className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-xs">
+    <p className="mt-1.5 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-xs">
       <span className="font-semibold text-muted">
         {t('scoring.gear.padLabel')}
         {gear.weaponName ? ` · ${gear.weaponName}` : ''}
