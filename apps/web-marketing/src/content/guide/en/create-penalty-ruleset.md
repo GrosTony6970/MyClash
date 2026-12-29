@@ -35,7 +35,8 @@ cannot change after you save.
 
 - **Per match**: each bout starts from zero.
 - **Per tournament**: a yellow card in the first pool bout still counts in the final.
-- **Per phase**: today this works exactly like **Per tournament**.
+- **Per phase**: a yellow card counts until the end of the pools, or of the Swiss rounds, or of the bracket.
+  The next part starts from zero, and so does a new pool round.
 
 In a team tournament, the count always starts again at each bout.
 
@@ -65,7 +66,8 @@ values already there suit most clubs: an injury keeps the score of the moment, t
 | 1     | 1-2 | Late to the piste | Yellow, then red |
 | 2     | 2-1 | Dangerous action  | Red, then black  |
 
-1. Click **Add group**. It comes with one empty line, with one yellow card.
+1. Click **Add group**. It comes with one empty line, with one yellow card. Give the group a name if you like,
+   for example "Conduct": the scoring pad shows it.
 2. Fill in **Ref**, **Short name** and **Description**. The short name is what the scorekeeper sees.
 3. Add cards with **+Y**, **+R** and **+B**. The **−** takes the last one off. For the first line, click
    **+R** once.
@@ -78,11 +80,8 @@ Drag a line by its handle to change its place or its group.
 **7. Save** with **New penalty ruleset**. It is ready at once. Pick it in a tournament, on **Match rules**,
 under **Penalty ruleset**.
 
-<aside class="guide-warn">
-  <p><strong>Before you save, check the Ref column.</strong> Each reference must be different in the whole
-  list, with 20 letters, digits, dashes or underscores at most: no dot and no space. If one is wrong, the
-  save stops halfway and the list of penalties can end up empty. Keep a copy of a long list.</p>
-</aside>
+**The Ref column.** Each reference must be different in the whole list, with 20 letters, digits, dashes or
+underscores at most: no dot and no space. If one is wrong, MyClash says which one and saves nothing.
 
 ## Possible, and not possible
 
@@ -91,9 +90,9 @@ under **Penalty ruleset**.
 | As many groups and penalties as you need                     | A fourth colour of card                                                   |
 | Any sequence of cards: yellow-yellow-red, straight to black… | A price for one penalty only: the price goes with the colour              |
 | A price for each colour, or none                             | Giving points to the opponent                                             |
-| Faults that add up over a bout or over the whole tournament  | A different count for one penalty only                                    |
-| Your own rules for injury, withdrawal and bad conduct        | A name for a group: you can type one, but it is not saved                 |
-| Starting from a copy of the FFAMHE list                      | Changing the list once an event or a tournament uses it: clone it instead |
+| Faults that add up over a bout, a phase or the tournament    | A different count for one penalty only                                    |
+| Your own rules for injury, withdrawal and bad conduct        | Changing the list once an event or a tournament uses it: clone it instead |
+| Starting from a copy of the FFAMHE list, naming your groups  | Changing the code or the version after the first save                     |
 
 How many protests a fighter has is not in this list: it is a setting of each tournament (see
 [Rulesets](/en/guide/rulesets)).

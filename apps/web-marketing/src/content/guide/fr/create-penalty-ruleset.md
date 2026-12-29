@@ -38,7 +38,8 @@ Dans le menu de votre organisation, ouvrez **Rulesets**, puis **Rulesets de pén
 
 - **Par match** : chaque combat repart de zéro.
 - **Par tournoi** : un carton jaune du premier combat de poule compte encore en finale.
-- **Par phase** : aujourd'hui, cela marche exactement comme **Par tournoi**.
+- **Par phase** : un carton jaune compte jusqu'à la fin des poules, ou des rondes suisses, ou du tableau. La
+  partie suivante repart de zéro, et un nouveau tour de poules aussi.
 
 Dans un tournoi par équipes, le compte repart toujours à zéro à chaque combat.
 
@@ -69,7 +70,8 @@ blessure garde le score du moment, les deux autres sont une défaite 0–6.
 | 1      | 1-2 | Retard sur la piste | Jaune, puis rouge |
 | 2      | 2-1 | Action dangereuse   | Rouge, puis noir  |
 
-1. Cliquez sur **Ajouter un groupe**. Il arrive avec une ligne vide et un carton jaune.
+1. Cliquez sur **Ajouter un groupe**. Il arrive avec une ligne vide et un carton jaune. Donnez un nom au groupe
+   si vous voulez, par exemple « Comportement » : la tablette de score l'affiche.
 2. Remplissez **Réf**, **Nom court** et **Description**. Le nom court est ce que voit le marqueur.
 3. Ajoutez des cartons avec **+Y** (jaune), **+R** (rouge) et **+B** (noir). Le **−** retire le dernier.
    Pour la première ligne, cliquez une fois sur **+R**.
@@ -83,12 +85,8 @@ Faites glisser une ligne par sa poignée pour changer sa place ou son groupe.
 **7. Enregistrez** avec **Nouveau ruleset de pénalités**. Il est prêt tout de suite. Choisissez-le dans un
 tournoi, dans **Règles des matchs**, sous **Règlement de pénalités**.
 
-<aside class="guide-warn">
-  <p><strong>Avant d'enregistrer, vérifiez la colonne Réf.</strong> Chaque référence doit être différente
-  dans toute la liste, avec 20 lettres, chiffres, tirets ou soulignés au plus : ni point, ni espace. Si l'une
-  est fausse, l'enregistrement s'arrête en route et la liste des pénalités peut se retrouver vide. Gardez une
-  copie d'une longue liste.</p>
-</aside>
+**La colonne Réf.** Chaque référence doit être différente dans toute la liste, avec 20 lettres, chiffres, tirets
+ou soulignés au plus : ni point, ni espace. Si l'une est fausse, MyClash dit laquelle et n'enregistre rien.
 
 ## Possible, et pas possible
 
@@ -97,9 +95,9 @@ tournoi, dans **Règles des matchs**, sous **Règlement de pénalités**.
 | Autant de groupes et de pénalités que nécessaire                   | Une quatrième couleur de carton                                                |
 | Toute suite de cartons : jaune-jaune-rouge, noir direct…           | Un prix pour une seule pénalité : le prix va avec la couleur                   |
 | Un prix par couleur, ou aucun                                      | Donner des points à l'adversaire                                               |
-| Des fautes qui s'additionnent sur un combat ou sur tout le tournoi | Un compte différent pour une seule pénalité                                    |
-| Vos règles pour la blessure, l'abandon et le comportement          | Un nom de groupe : vous pouvez en taper un, mais il n'est pas enregistré       |
-| Partir d'une copie de la liste FFAMHE                              | Modifier la liste une fois qu'un événement ou un tournoi l'utilise : clonez-la |
+| Des fautes qui s'additionnent sur un combat, une phase, le tournoi | Un compte différent pour une seule pénalité                                    |
+| Vos règles pour la blessure, l'abandon et le comportement          | Modifier la liste une fois qu'un événement ou un tournoi l'utilise : clonez-la |
+| Partir d'une copie de la liste FFAMHE, nommer vos groupes          | Changer le code ou la version après le premier enregistrement                  |
 
 Le nombre de réclamations d'un combattant n'est pas dans cette liste : c'est un réglage de chaque tournoi
 (voir [Les règlements](/guide/rulesets)).

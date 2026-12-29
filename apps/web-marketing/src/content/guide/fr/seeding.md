@@ -49,9 +49,10 @@ l'améliorent :
 cases n'ont changé. Pour modifier une poule, déplacez un combattant à la main (voir
 [Faire les poules](/guide/pools)).
 
-**Pour donner un numéro à un combattant**, remplissez **Tête de série (facultatif)** quand vous l'ajoutez au
-tournoi. Il ne se modifie plus ensuite. C'est rarement utile : cela sert quand un combattant fort n'a pas de
-note HEMA Ratings.
+**Pour donner un numéro à un combattant**, ouvrez **Participants**, choisissez l'onglet du tournoi, et tapez un
+nombre dans **Tête de série** sur la ligne du combattant. Il est enregistré quand vous quittez la case ; une
+case vide veut dire aucun numéro. Il compte pour le prochain tirage : les poules déjà faites ne bougent pas.
+C'est rarement utile : cela sert quand un combattant fort n'a pas de note HEMA Ratings.
 
 ## Les poules d'équipes
 
@@ -111,11 +112,8 @@ Sur la page **Tableau**, la **Stratégie de tirage** :
 | **Par classement HEMA**              | Des notes pour l'arme. Ceux qui n'en ont pas passent en dernier                            | Une arme                  | Il n'y a qu'un tableau, et la plupart des combattants ont une note |
 | **Tirage aléatoire**                 | Du hasard. Le tirage est gardé : remplir à nouveau le tableau donne le même                | Rien                      | Il n'y a qu'un tableau, et personne n'a de note                    |
 
-<aside class="guide-warn">
-  <p><strong>Après des rondes suisses, choisissez vous-même Par classement du système suisse.</strong> La page
-  démarre sur <strong>Standard</strong>, qui ne lit pas le classement suisse : sans poules, il prend l'ordre
-  d'inscription. Choisissez avant de cliquer sur <strong>Générer le tableau</strong>.</p>
-</aside>
+**Après des rondes suisses,** la page démarre sur **Par classement du système suisse**. Laissez ce choix :
+**Standard** ne lit pas le classement suisse et, sans poules, prend l'ordre d'inscription.
 
 Quand le tournoi a des poules, le tableau attend toujours la fin de la dernière, même avec **Par classement
 HEMA** ou **Tirage aléatoire**.

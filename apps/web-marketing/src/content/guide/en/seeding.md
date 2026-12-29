@@ -46,8 +46,10 @@ happens. The two boxes improve it:
 **The same people give the same pools.** Clicking **Regenerate** changes nothing if neither the fighters nor
 the boxes changed. To change a pool, move a fighter by hand (see [Make the pools](/en/guide/pools)).
 
-**To give a fighter a seed**, fill in **Seed (optional)** when you add them to the tournament. It cannot be
-edited afterwards. You rarely need it: it helps when a strong fighter has no HEMA rating.
+**To give a fighter a seed**, open **Participants**, choose the tab of the tournament, and type a number in
+**Seed** on the fighter's line. It is saved when you leave the box; an empty box means no seed. It counts for
+the next draw: pools already made do not move. You rarely need it: it helps when a strong fighter has no HEMA
+rating.
 
 ## Pools of teams
 
@@ -104,11 +106,8 @@ On the **Bracket** page, **Seeding strategy**:
 | **By HEMA rating** | The ratings for the weapon. Fighters with none go last                          | A weapon              | There is only a bracket, and most fighters are rated |
 | **Random draw**    | Chance. The draw is kept: filling the bracket again gives the same one          | Nothing               | There is only a bracket, and nobody has a rating     |
 
-<aside class="guide-warn">
-  <p><strong>After Swiss rounds, choose By Swiss rank yourself.</strong> The page starts on
-  <strong>Standard</strong>, which does not read the Swiss standings: with no pools, it takes the order of
-  entry. Choose before you click <strong>Generate bracket</strong>.</p>
-</aside>
+**After Swiss rounds,** the page starts on **By Swiss rank**. Leave it there: **Standard** does not read the
+Swiss standings and, with no pools, takes the order of entry.
 
 When the tournament has pools, the bracket always waits for the last one to finish, even with **By HEMA
 rating** or **Random draw**.
