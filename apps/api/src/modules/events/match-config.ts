@@ -136,6 +136,7 @@ function rulesOf(
     // A coded ruleset is parsed by TF_v1's schema (`validateTournamentRulesetConfig`).
     tf: coded ? tfRulesOf(parsed as TFv1Config) : null,
     scoring: normalizeTournamentScoringConfig(scoring),
+    comparePerBout: parsed.comparePerBout === true,
   };
 }
 

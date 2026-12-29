@@ -51,6 +51,7 @@ export const rulesChange = {
     teamDuelsFinals: 'Duels (finales)',
     winBonus: 'Bonus de victoire',
     doublePenaltyFormula: 'Pénalité de double touche',
+    comparePerBout: 'Comparer des poules de tailles différentes',
     scoreFormula: 'Formule de score',
     constants: 'Constantes de la formule',
     tiebreakers: 'Départages',

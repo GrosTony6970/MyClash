@@ -36,7 +36,9 @@ export const EFFECTIVE_RULES = {
       targetValues: { deepTarget: 2, shallowTarget: 1 },
     },
     scoring: { ...SCORING_IN_FORCE, afterblowMode: 'deductive' },
+    comparePerBout: false,
   },
+  comparePerBout: false,
 } satisfies EffectiveRules;
 
 /**
@@ -60,7 +62,7 @@ export const TOURNAMENT_ROW = {
   ruleset_version: '1.0.0',
   ruleset_is_system: true,
   ruleset_base_code: null,
-  ruleset_grammar: { hasAfterblow: true, hasMaxDoubles: true },
+  ruleset_grammar: { hasAfterblow: true, hasMaxDoubles: true, hasPerBout: false },
   ruleset_config: {},
   scoring_config_json: {},
   lock_config_json: { autoLockEnabled: true },

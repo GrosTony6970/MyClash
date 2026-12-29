@@ -75,6 +75,7 @@ export const SCORING_CHANGE_PATHS = [
   'matchFormat.teamDuels.finals',
   'winBonus',
   'doublePenaltyFormula',
+  'comparePerBout',
   'scoreFormula',
   'constants',
   'tiebreakers',
@@ -243,6 +244,7 @@ export const rulesChangeKey: Record<RulesChangePath, string> = {
   'matchFormat.teamDuels.finals': 'common.rulesChange.path.teamDuelsFinals',
   winBonus: 'common.rulesChange.path.winBonus',
   doublePenaltyFormula: 'common.rulesChange.path.doublePenaltyFormula',
+  comparePerBout: 'common.rulesChange.path.comparePerBout',
   scoreFormula: 'common.rulesChange.path.scoreFormula',
   constants: 'common.rulesChange.path.constants',
   tiebreakers: 'common.rulesChange.path.tiebreakers',
@@ -280,6 +282,7 @@ const NUMBER_PATHS: ReadonlySet<RulesChangePath> = new Set<RulesChangePath>([
 const BOOLEAN_PATHS: ReadonlySet<RulesChangePath> = new Set<RulesChangePath>([
   'grammar.hasAfterblow',
   'matchFormat.stopWhenDecided',
+  'comparePerBout',
   'forfeitRules.disqualifyBeforeFirstBout',
 ]);
 
@@ -350,13 +353,15 @@ type Translate = (key: string, params?: Record<string, string | number>) => stri
 /**
  * The words for an empty value. An absent Swiss key follows the pool's (`match-format.ts`: the
  * Swiss keys are optional, falling back to `pool`); `scoringDiff` keeps it absent, so it crosses
- * JSON as a missing `before` or `after`. An absent swap rule is no rule: "none". Absent elsewhere
+ * JSON as a missing `before` or `after`. An absent swap rule is no rule: "none"; an absent "per
+ * bout" switch is off (the canonical has no key for it then): "no". Absent elsewhere
  * is no known shape: null, so "changed".
  * A null limit is "no limit"; a null afterblow mode is the engine's default (`full`).
  */
 function emptyValueKey(path: RulesChangePath, value: null | undefined): string | null {
   if (value === undefined) {
     if (path.startsWith('matchFormat.teamSwap.')) return 'common.rulesChange.value.none';
+    if (path === 'comparePerBout') return 'common.rulesChange.value.no';
     return formatPhaseOfPath(path) === 'swiss' ? 'common.rulesChange.value.asPool' : null;
   }
   if (LIMIT_PATHS.has(path)) return 'common.rulesChange.value.noLimit';

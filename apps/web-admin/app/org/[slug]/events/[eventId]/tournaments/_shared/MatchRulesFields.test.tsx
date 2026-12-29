@@ -10,7 +10,8 @@ import {
   TOURNAMENT_ROW,
 } from '../[tournamentId]/settings/page.fixtures';
 import { rowOf } from '../[tournamentId]/settings/page.rules.fixtures';
-import { matchFormatForm } from './match-format-form';
+import { matchFormatBody, matchFormatForm } from './match-format-form';
+import { patchOf } from './patch-of';
 import { matchRulesHeld } from './MatchRulesFields';
 import type { SwapRules } from './TeamSwapFields';
 import { Step3MatchRules } from '../new/_wizard/Step3MatchRules';
@@ -98,6 +99,37 @@ function control(name: string): HTMLSelectElement {
 const optionsOf = (select: HTMLSelectElement) => [...select.options].map((o) => o.value);
 const poolStep = () =>
   document.body.querySelector<HTMLSelectElement>('select[aria-label="Pools"]')!;
+
+describe('Pools of different sizes (ruleset_grammar.hasPerBout)', () => {
+  const LABEL = 'Compare pools of different sizes';
+  const labels = () => [...document.body.querySelectorAll('label')].map((l) => l.textContent);
+
+  it('shows the switch last in Scoring, off, on a ruleset that offers it', async () => {
+    await openStep('points', { ruleset_grammar: { hasAfterblow: true, hasPerBout: true } });
+    const box = control(LABEL) as unknown as HTMLInputElement;
+    expect(box.checked).toBe(false);
+    const legend = [...document.body.querySelectorAll('legend')].find(
+      (l) => l.textContent === 'Scoring',
+    )!;
+    const scoring = legend.closest('fieldset')!;
+    expect([...scoring.querySelectorAll('label')].at(-1)?.textContent).toBe(LABEL);
+  });
+
+  it('shows none on a ruleset that does not', async () => {
+    await openStep('points', { ruleset_grammar: { hasAfterblow: true, hasPerBout: false } });
+    expect(labels()).toContain('Point cap');
+    expect(labels()).not.toContain(LABEL);
+  });
+
+  it('saves it beside the match format, and an untouched form sends nothing', () => {
+    const form = matchFormatForm(EFFECTIVE_RULES);
+    const before = matchFormatBody(form);
+    expect(patchOf(before, matchFormatBody({ ...form, comparePerBout: true }))).toEqual({
+      rulesetConfig: { comparePerBout: true },
+    });
+    expect(patchOf(before, matchFormatBody(form))).toBeNull();
+  });
+});
 
 describe('a ruleset with no draws (ruleset_grammar.hasPoolDraws)', () => {
   const DOUBLES = 'Result at the doubles ceiling';

@@ -65,8 +65,11 @@ describe('the rules in force of a sparse club Tournament', () => {
     expect(effectiveRules?.scoring.buttons.clean.map((b) => b.label)).toEqual(['+2', '+1']);
     expect(effectiveRules?.scoring.buttons.afterblow.map((b) => b.label)).toEqual(['2-1', '1-1']);
     expect(effectiveRules?.lock).toEqual(DEFAULT_TOURNAMENT_LOCK_CONFIG);
+    // No switch stored: the Pools rank by the plain number.
+    expect(effectiveRules?.comparePerBout).toBe(false);
     // Exactly what the screens show: no forfeit policy, no double penalty formula.
     expect(Object.keys(effectiveRules ?? {}).sort()).toEqual([
+      'comparePerBout',
       'lock',
       'matchFormat',
       'scoring',
@@ -74,10 +77,18 @@ describe('the rules in force of a sparse club Tournament', () => {
       'tf',
     ]);
     expect(Object.keys(effectiveRules?.start ?? {}).sort()).toEqual([
+      'comparePerBout',
       'matchFormat',
       'scoring',
       'tf',
     ]);
+  });
+
+  it('say the Pools are compared per bout when the row stores it', async () => {
+    const on = { ...SPARSE_CLUB, ruleset_config: { comparePerBout: true } };
+    const { effectiveRules } = await rulesOf(on, CLUB);
+    expect(effectiveRules?.comparePerBout).toBe(true);
+    expect(effectiveRules?.start?.comparePerBout).toBe(false);
   });
 
   it('start from the seed of the version it is pinned at, not the current one', async () => {

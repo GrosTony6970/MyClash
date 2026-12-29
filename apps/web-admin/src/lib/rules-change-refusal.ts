@@ -116,6 +116,7 @@ function levelRefusalMessage(failure: ApiFailure, t: (key: string) => string): s
 export const DOUBLES_NO_DRAW_KEY = 'organizer.tournaments.settings.doublesNoDraw';
 const NOT_OFFERED_KEY: Readonly<Record<string, string>> = {
   doubles_pool_draw: DOUBLES_NO_DRAW_KEY,
+  per_bout_not_offered: 'organizer.tournaments.settings.perBoutNotOffered',
 };
 
 function notOfferedMessage(failure: ApiFailure, t: (key: string) => string): string | null {

@@ -11,6 +11,7 @@ const RULES = {
   }),
   tf: null,
   scoring: { ...DEFAULT_SCORING_CONFIG, afterblowMode: 'deductive' as const },
+  comparePerBout: false,
 };
 
 describe('matchFormatForm', () => {

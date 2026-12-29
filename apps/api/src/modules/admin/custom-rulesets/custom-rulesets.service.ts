@@ -280,7 +280,8 @@ export function validateTfConfigPatch(raw: unknown): Record<string, unknown> {
   }
   const out: Record<string, unknown> = {};
   for (const key of Object.keys(patch)) {
-    if (key in parsed) out[key] = patch[key];
+    // The schema serves club formulas too: TF v1 does not offer to rank per bout (`hasPerBout`).
+    if (key in parsed && key !== 'comparePerBout') out[key] = patch[key];
   }
   // The TF parse above reads a legacy key of the match format and lets it through; stored raw, it
   // would override the field the editor shows. The one check of a stored match format refuses it.

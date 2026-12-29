@@ -1489,6 +1489,11 @@ export const organizer = {
       venuesPerRoundPool: 'Pool won venues per round',
       venuesPerRoundBracket: 'Bracket won venues per round',
       venuesPerRoundFinals: 'Finals won venues per round',
+      comparePerBoutLabel: 'Compare pools of different sizes',
+      comparePerBoutHelp:
+        "Shows and ranks the first number per bout, so a fighter with 4 bouts and one with 5 compare fairly. Pools only. Leave it off if your ruleset's formula already divides by the hits.",
+      perBoutNotOffered:
+        'This ruleset already compares pools of different sizes: its score is divided by the hits received.',
       stopWhenDecidedLabel: 'Stop the round as soon as it is decided',
       stopWhenDecidedHelp:
         'Off: all won venues are fought, even when the result can no longer change.',

@@ -7,7 +7,16 @@ import { wessexDefaultConfig } from '@myclash/rulesets';
 import type * as MatchRuleset from '../phases/match-ruleset';
 import { seedHarness } from './create-tournament.fixtures';
 import { assertRulesetOffers } from './ruleset-offers';
-import { assertOrgRole, expectedOf, harness, ON_TF_1_0_0, type Row } from './rules-write.fixtures';
+import {
+  assertOrgRole,
+  CLUB,
+  expectedOf,
+  FORK,
+  harness,
+  ON_CLUB_1_0_0,
+  ON_TF_1_0_0,
+  type Row,
+} from './rules-write.fixtures';
 
 vi.mock('../phases/match-ruleset', async (original) => ({
   ...(await original<typeof MatchRuleset>()),
@@ -63,6 +72,65 @@ describe('assertRulesetOffers', () => {
   it('accepts what a new Tournament on wins only starts from', () => {
     const offers = { hasPoolDraws: false, hasPerBout: true };
     expect(() => assertRulesetOffers(offers, settings())).not.toThrow();
+  });
+});
+
+describe('the switch that compares Pools of different sizes', () => {
+  const ON = { rulesetConfig: { comparePerBout: true } };
+  const onCode = (code: string, config: object): Row => ({
+    ...ON_TF_1_0_0,
+    ruleset_code: code,
+    ruleset_config: config,
+  });
+  const ON_WESSEX = onCode('Wessex_League', wessexDefaultConfig('Wessex_League'));
+  const refusal = { response: { code: 'per_bout_not_offered' }, status: 400 };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    assertOrgRole.mockResolvedValue(undefined);
+  });
+
+  it.each([
+    ['a Wessex League ruleset', ON_WESSEX, {}],
+    ['Wins only', onCode('Generic_PointsCap', {}), {}],
+    ['a club formula', { ...ON_CLUB_1_0_0, ruleset_config: {} }, CLUB],
+  ])('is stored on %s, on and off', async (_name, row, custom) => {
+    const on = harness(row, custom);
+    await on.svc.updateTournament('t1', ON as never, 'u1');
+    expect(on.settings()).toEqual({ ...(row['ruleset_config'] as object), comparePerBout: true });
+    const off = harness({ ...row, ruleset_config: on.settings() }, custom);
+    await off.svc.updateTournament(
+      't1',
+      { rulesetConfig: { comparePerBout: false } } as never,
+      'u1',
+    );
+    expect(off.settings()).toHaveProperty('comparePerBout', false);
+  });
+
+  it.each([
+    ['TF_v1', ON_TF_1_0_0, {}],
+    ['a "Customise" fork of it', onCode('custom_fork', {}), FORK],
+  ])('is refused on %s, and nothing is written; off is no change', async (_name, row, custom) => {
+    const h = harness(row, custom);
+    await expect(h.svc.updateTournament('t1', ON as never, 'u1')).rejects.toMatchObject(refusal);
+    expect(h.written()).toBeUndefined();
+    const off = { rulesetConfig: { comparePerBout: false } };
+    await expect(h.svc.updateTournament('t1', off as never, 'u1')).resolves.toBeDefined();
+  });
+
+  it('is refused by a create on TF_v1', async () => {
+    const { svc, rulesetConfig } = seedHarness();
+    const dto = { slug: 's', name: 'T', rulesetCode: 'TF_v1', ...ON };
+    await expect(svc.createTournament('e1', dto as never, 'u1')).rejects.toMatchObject(refusal);
+    expect(rulesetConfig()).toBeUndefined();
+  });
+
+  it('does not follow a move to TF_v1', async () => {
+    const on = { ...wessexDefaultConfig('Wessex_League'), comparePerBout: true };
+    const { svc, settings } = harness(onCode('Wessex_League', on));
+    await svc.updateTournament('t1', { rulesetCode: 'TF_v1' } as never, 'u1');
+    expect(settings()).toHaveProperty('winBonus');
+    expect(settings()).not.toHaveProperty('comparePerBout');
   });
 });
 

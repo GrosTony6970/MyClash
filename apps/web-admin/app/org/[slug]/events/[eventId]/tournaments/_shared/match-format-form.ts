@@ -30,6 +30,8 @@ export interface WizardMatchFormat {
   bestOf: { pool: number; bracket: number; finals: number };
   /** What the referee plays when the clock runs out and nobody leads. */
   levelAtTime: LevelAtTimeChains;
+  /** Rank the Pools per bout fought: a rule of the Tournament, not of its match format. */
+  comparePerBout: boolean;
   /**
    * A team Tournament's swap rule; null for none (slice 3a, call 6). The settings save sends null
    * to remove it, and a rule chosen from none whole (`patchOf`: null is no object to diff).
@@ -88,6 +90,7 @@ export function matchFormatForm(rules: RulesStart): WizardMatchFormat {
       bracket: mf.levelAtTime.bracket,
       finals: mf.levelAtTime.finals,
     },
+    comparePerBout: rules.comparePerBout,
     teamSwap: mf.teamSwap ?? null,
     teamDuels: mf.teamDuels ?? null,
   };
@@ -95,6 +98,6 @@ export function matchFormatForm(rules: RulesStart): WizardMatchFormat {
 
 /** The PATCH body of the whole form; `patchOf` keeps only what changed. */
 export function matchFormatBody(form: WizardMatchFormat): Record<string, unknown> {
-  const { afterblowMode, ...matchFormat } = form;
-  return { rulesetConfig: { matchFormat }, scoringConfig: { afterblowMode } };
+  const { afterblowMode, comparePerBout, ...matchFormat } = form;
+  return { rulesetConfig: { matchFormat, comparePerBout }, scoringConfig: { afterblowMode } };
 }

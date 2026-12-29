@@ -61,6 +61,8 @@ const formula = canonicalizeScoringBehaviour({
   constants: { pointsPerVictory: 3 },
   tiebreakers: [{ variable: 'victories', direction: 'desc' }],
   decisionEdition: '2026-10',
+  // On: the canonical holds no key for it while it is off.
+  comparePerBout: true,
 });
 
 const CANONICAL_PATHS = SCORING_CHANGE_PATHS.filter((path) => !path.startsWith('buttons.'));

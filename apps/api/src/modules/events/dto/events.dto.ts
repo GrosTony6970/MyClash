@@ -375,6 +375,8 @@ const tournamentRulesetConfigSchema = z
     targets: AuthoredTargetsSchema.optional(),
     targetValues: targetValuesSchema.optional(),
     matchFormat: matchFormatSchema.optional(),
+    // Rank the Pools per bout fought (Pools of different sizes); a ruleset may not offer it.
+    comparePerBout: z.boolean().optional(),
   })
   .strict();
 

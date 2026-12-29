@@ -158,6 +158,16 @@ describe('rulesChangeLines', () => {
     ]);
   });
 
+  it('words the comparison of Pools per bout, an absent switch as no', () => {
+    const on = [change('comparePerBout', undefined, true)];
+    const off = [change('comparePerBout', true, undefined)];
+    expect(rulesChangeLines(on, en)).toEqual(['Compare pools of different sizes: No → Yes']);
+    expect(rulesChangeLines(off, en)).toEqual(['Compare pools of different sizes: Yes → No']);
+    expect(rulesChangeLines(on, fr)).toEqual([
+      'Comparer des poules de tailles différentes : Non → Oui',
+    ]);
+  });
+
   it('words the venues settings', () => {
     const changes = [
       change('matchFormat.scoringUnit', 'points', 'venues'),

@@ -25,6 +25,8 @@ export interface RulesStart {
   /** Null for a ruleset whose engine is not TF_v1's (`isCodedRuleset`). */
   tf: EffectiveTfRules | null;
   scoring: TournamentScoringConfig;
+  /** The Pools are ranked per bout fought, so Pools of different sizes compare. */
+  comparePerBout: boolean;
 }
 
 export interface EffectiveRules extends RulesStart {

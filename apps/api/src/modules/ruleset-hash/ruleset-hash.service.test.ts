@@ -165,6 +165,26 @@ describe('RulesetHashService.computeTournamentContentHash', () => {
     expect(await hashOf(onPolicy(matchOnly))).toBe(await hashOf(onPolicy(null)));
   });
 
+  // Pools of different sizes: a rule of the Tournament, where its ruleset offers it.
+  it('moves when a club formula is compared per bout, and never on TF_v1, which has no switch', async () => {
+    const clubFormula = {
+      maybeSingle: {
+        ...{ id: 'cr-1', is_system: false, base_code: null, base_version: null },
+        ...{ score_formula: { type: 'var', name: 'victories' }, constants: {}, tiebreakers: [] },
+        ...{ double_penalty_formula: null, decision_edition: '2026-10' },
+      },
+    };
+    const on = (code: string, rulesetConfig: Record<string, unknown>) => {
+      const state = stateFor({ rulesetConfig });
+      (state.tournaments!.maybeSingle as Record<string, unknown>).ruleset_code = code;
+      return hashOf(code === 'TF_v1' ? state : { ...state, custom_rulesets: clubFormula });
+    };
+    const compared = { comparePerBout: true };
+    expect(await on('custom_club', compared)).not.toBe(await on('custom_club', {}));
+    expect(await on('custom_club', { comparePerBout: false })).toBe(await on('custom_club', {}));
+    expect(await on('TF_v1', compared)).toBe(await on('TF_v1', {}));
+  });
+
   it('produces a deterministic 64-char sha256 hex', async () => {
     const a = await hashOf(stateFor());
     const b = await hashOf(stateFor());

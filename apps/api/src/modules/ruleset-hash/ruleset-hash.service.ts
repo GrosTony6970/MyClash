@@ -188,6 +188,8 @@ export class RulesetHashService {
     const afterblowMode = afterblowModeInForce(scoringConfig);
     const structure = await scoringStructureOf(this.supabase, this.registry, code, version);
     const grammarInput = grammarInputFrom(config, grammar, structure.kind);
+    // As the standings read it (`poolRanking`): ignored where the ruleset does not offer it.
+    const comparePerBout = config['comparePerBout'] === true && grammar.hasPerBout;
     const input: ScoringBehaviourInput =
       structure.kind === 'coded'
         ? {
@@ -199,6 +201,7 @@ export class RulesetHashService {
             afterblowMode,
             winBonus: (config['winBonus'] as number | undefined) ?? null,
             doublePenaltyFormula: config['doublePenaltyFormula'] ?? null,
+            comparePerBout,
           }
         : {
             kind: 'formula',
@@ -210,6 +213,7 @@ export class RulesetHashService {
             tiebreakers: structure.tiebreakers,
             doublePenaltyFormula: structure.doublePenaltyFormula,
             decisionEdition: structure.decisionEdition,
+            comparePerBout,
           };
     return canonicalizeScoringBehaviour(input);
   }

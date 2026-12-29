@@ -13280,6 +13280,7 @@ export interface components {
             };
           } | null;
         };
+        comparePerBout?: boolean;
       };
       lockConfig?: {
         autoLockEnabled?: boolean;
@@ -13486,6 +13487,7 @@ export interface components {
             };
           } | null;
         };
+        comparePerBout?: boolean;
       };
       lockConfig?: {
         autoLockEnabled?: boolean;

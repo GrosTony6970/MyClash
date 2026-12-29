@@ -66,6 +66,19 @@ describe('the lock of a plain save', () => {
     expect(rulesWrites(h)).toEqual([]);
   });
 
+  it('refuses to turn on the comparison of Pools per bout once a bout has started', async () => {
+    const onWins = { ...ON_TF_1_0_0, ruleset_code: 'Generic_PointsCap', ruleset_config: {} };
+    const h = harness(onWins, {}, POOL_STARTED);
+    const on = { rulesetConfig: { comparePerBout: true } };
+    const { status, body } = await refusal(h.svc.updateTournament('t1', on as never, 'u1'));
+    expect(status).toBe(403);
+    expect(body).toMatchObject({
+      code: 'rules_change_needs_audit',
+      changes: [{ path: 'comparePerBout', after: true, locked: true }],
+    });
+    expect(rulesWrites(h)).toEqual([]);
+  });
+
   it('saves a finals time while only Pool bouts started: a finals key waits for a finals bout', async () => {
     const h = harness(ON_TF_1_0_0, {}, POOL_STARTED);
     await h.svc.updateTournament('t1', FINALS_200 as never, 'u1');

@@ -15,14 +15,22 @@ import { inEngineWords } from './tournament-config';
 export type RulesetOffers = Pick<ResolvedRulesetGrammar, 'hasPoolDraws' | 'hasPerBout'>;
 
 /**
- * Throws 400 when `settings` record a draw in a Pool or a Swiss round and the ruleset has none: a
- * "draw" level step (`level_pool_draw`), or a doubles limit whose result may be one
+ * Throws 400 when `settings` compare the Pools per bout and the ruleset does not offer it
+ * (`per_bout_not_offered`), or record a draw in a Pool or a Swiss round and it has none: a "draw"
+ * level step (`level_pool_draw`), or a doubles limit whose result may be one
  * (`doubles_pool_draw`). A format the settings leave out is read as the engine plays it.
  */
 export function assertRulesetOffers(
   offers: RulesetOffers,
   settings: Record<string, unknown>,
 ): void {
+  if (settings['comparePerBout'] === true && !offers.hasPerBout) {
+    throw new BadRequestException({
+      code: 'per_bout_not_offered',
+      message:
+        'This ruleset already compares pools of different sizes: its score is divided by the hits received.',
+    });
+  }
   if (offers.hasPoolDraws) return;
   const format = inEngineWords(() => parseMatchFormatConfig(settings['matchFormat'] ?? {}));
   assertLevelChainsPlayable(format, false);

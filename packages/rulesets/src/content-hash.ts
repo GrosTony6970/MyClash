@@ -35,6 +35,8 @@ export interface CodedScoringBehaviour {
   afterblowMode: string | null;
   winBonus: number | null;
   doublePenaltyFormula: unknown;
+  /** The Pools are ranked per bout fought. */
+  comparePerBout?: boolean;
 }
 
 /** Formula ruleset: the maths IS data (an AST + constants + tiebreakers). */
@@ -50,6 +52,8 @@ export interface FormulaScoringBehaviour {
   /** The end decision it was published with (`decision_edition`, 0228). A coded
    *  engine's is named by its version, which `engine` already carries. */
   decisionEdition: string | null;
+  /** The Pools are ranked per bout fought. */
+  comparePerBout?: boolean;
 }
 
 export type ScoringBehaviourInput = CodedScoringBehaviour | FormulaScoringBehaviour;
@@ -86,6 +90,8 @@ export function canonicalizeScoringBehaviour(
     // identically — also hash identically.
     matchFormat: normalizeMatchFormatConfig(input.matchFormat ?? {}),
     afterblowMode: input.afterblowMode ?? null,
+    // No key while it is off: a Tournament from before the switch keeps its fingerprint.
+    ...(input.comparePerBout ? { comparePerBout: true } : {}),
   };
   if (input.kind === 'coded') {
     return {

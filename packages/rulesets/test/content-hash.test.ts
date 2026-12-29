@@ -158,6 +158,22 @@ describe('the duels key and the fingerprint (slice 6)', () => {
   });
 });
 
+describe('Pools of different sizes and the fingerprint', () => {
+  it.each([
+    ['coded', codedBase],
+    ['formula', formulaBase],
+  ])('a %s ruleset has no key for the switch while it is off', (_kind, base) => {
+    // The strings above and the stored hashes are taken over a canonical with no such key.
+    const today = canonicalizeScoringBehaviour(base);
+    expect(today).not.toHaveProperty('comparePerBout');
+    expect(canonicalizeScoringBehaviour({ ...base, comparePerBout: false })).toEqual(today);
+    expect(canonicalizeScoringBehaviour({ ...base, comparePerBout: true })).toEqual({
+      ...today,
+      comparePerBout: true,
+    });
+  });
+});
+
 describe('canonicalizeScoringBehaviour — formula', () => {
   it('changes when the score formula AST changes', () => {
     const changed: FormulaScoringBehaviour = {

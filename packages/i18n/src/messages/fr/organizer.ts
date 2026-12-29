@@ -1483,6 +1483,11 @@ export const organizer = {
       venuesPerRoundPool: 'Venues gagnées par manche (poule)',
       venuesPerRoundBracket: 'Venues gagnées par manche (tableau)',
       venuesPerRoundFinals: 'Venues gagnées par manche (finales)',
+      comparePerBoutLabel: 'Comparer des poules de tailles différentes',
+      comparePerBoutHelp:
+        'Affiche et classe le premier nombre par combat, pour comparer justement un combattant qui a 4 combats et un autre qui en a 5. Poules seulement. Laissez-le désactivé si la formule de votre règlement divise déjà par les touches.',
+      perBoutNotOffered:
+        'Ce règlement compare déjà des poules de tailles différentes : son score est divisé par les touches reçues.',
       stopWhenDecidedLabel: "Arrêter la manche dès qu'elle est décidée",
       stopWhenDecidedHelp:
         'Désactivé : toutes les venues gagnées sont jouées, même quand le résultat ne peut plus changer.',

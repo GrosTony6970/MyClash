@@ -33,6 +33,7 @@ interface GrammarFlags {
   hasMaxDoubles: boolean;
   hasVenues: boolean;
   hasPoolDraws: boolean;
+  hasPerBout: boolean;
 }
 
 /** What the ruleset says it has (`ruleset_grammar` on the Tournament's read). */
@@ -46,6 +47,8 @@ function grammarOf(row: Record<string, unknown> | null): GrammarFlags {
     hasVenues: grammar?.hasVenues !== false,
     // Only a ruleset that says it has no draws hides the settings that record one.
     hasPoolDraws: grammar?.hasPoolDraws !== false,
+    // Only a ruleset whose score is no total (TF_v1) says it has no number per bout.
+    hasPerBout: grammar?.hasPerBout !== false,
   };
 }
 
@@ -136,7 +139,10 @@ export function MatchRulesFields({
   );
 }
 
-/** How a bout is scored: the unit, then the cap and its direction, or venues' stop rule. */
+/**
+ * How a bout is scored: the unit, then the cap and its direction, or venues' stop rule. Last, how
+ * Pools of different sizes compare, where the ruleset offers it.
+ */
 function ScoringSection({ rules, data, start, set }: Part) {
   const { t } = useI18n();
   const venues = venuesOn(rules);
@@ -178,7 +184,24 @@ function ScoringSection({ rules, data, start, set }: Part) {
           off={t('admin.common.no')}
         />
       )}
+      {grammarOf(rules.row).hasPerBout && <PerBoutField data={data} start={start} set={set} />}
     </Section>
+  );
+}
+
+/** Pools of different sizes: rank them per bout fought. */
+function PerBoutField({ data, start, set }: Omit<Part, 'rules'>) {
+  const { t } = useI18n();
+  return (
+    <CheckField
+      label={t('organizer.tournaments.settings.comparePerBoutLabel')}
+      hint={t('organizer.tournaments.settings.comparePerBoutHelp')}
+      checked={data.comparePerBout}
+      defaultValue={start?.comparePerBout}
+      onChange={(v) => set({ comparePerBout: v })}
+      on={t('admin.common.yes')}
+      off={t('admin.common.no')}
+    />
   );
 }
 

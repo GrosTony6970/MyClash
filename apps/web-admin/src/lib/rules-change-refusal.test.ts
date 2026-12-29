@@ -37,6 +37,12 @@ const STATUS: Record<string, number> = {
   card_change_locked: 403,
 };
 
+it('words the comparison of Pools per bout, refused on a ruleset that does not offer it', () => {
+  const failure = refused(400, 'per_bout_not_offered');
+  expect(rulesChangeRefusal(failure, english)).toMatch(/^This ruleset already compares pools/);
+  expect(rulesChangeRefusal(failure, french)).toMatch(/^Ce règlement compare déjà/);
+});
+
 it.each(['level_pool_draw', 'doubles_pool_draw'])(
   'words %s in English and in French, on the settings and on the ruleset screens',
   (code) => {

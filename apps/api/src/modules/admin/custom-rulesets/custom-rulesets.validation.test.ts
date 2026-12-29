@@ -199,6 +199,10 @@ describe('validateTfConfigPatch — double penalty', () => {
   });
 });
 
+it('validateTfConfigPatch stores no "per bout" switch: TF v1 does not offer it', () => {
+  expect(validateTfConfigPatch({ winBonus: 4, comparePerBout: true })).toEqual({ winBonus: 4 });
+});
+
 describe('validateTfConfigPatch — targets take the authoring bound', () => {
   // The TF parse reads targets up to 99 so an old config still parses. A write
   // must not store one: a pad button worth 11 sends an exchange the API refuses.

@@ -47,6 +47,8 @@ export const GenericPointsCapConfigSchema = z.object({
       hit: z.number().int().positive().default(1),
     })
     .default({ hit: 1 }),
+  /** Rank the Pools per bout fought. Never a default: absent is off (the fingerprint). */
+  comparePerBout: z.boolean().optional(),
 });
 
 export type GenericPointsCapConfig = z.infer<typeof GenericPointsCapConfigSchema>;

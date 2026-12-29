@@ -65,6 +65,11 @@ const TFv1ConfigObjectSchema = z.object({
    * off it — unchanged.
    */
   doublePenaltyFormula: DoublePenaltySpecSchema.default(DEFAULT_DOUBLE_PENALTY_FORMULA),
+  /**
+   * Rank the Pools per bout fought. For a club FORMULA ruleset, whose settings this schema parses
+   * too: TF_v1 and its forks do not offer it (`hasPerBout`), and the API refuses it there.
+   */
+  comparePerBout: z.boolean().optional(),
 });
 
 /**
