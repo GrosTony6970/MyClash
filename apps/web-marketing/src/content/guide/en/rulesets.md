@@ -1,12 +1,11 @@
 ---
 title: Rulesets
-description: 'The built-in scoring and penalty rulesets, and how to create your own.'
+description: 'What a ruleset decides, and the scoring and penalty rulesets MyClash ships.'
 order: 17
 section: concepts
 ---
 
-**What you'll learn:** what a ruleset decides, the ones MyClash ships, and how to create your own
-scoring and penalty rulesets.
+**What you'll learn:** what a ruleset decides, the ones MyClash ships, and when to create your own.
 
 A tournament has two rulesets:
 
@@ -26,37 +25,12 @@ Open **Rulesets** in your organisation menu to see them all.
 - **Points Cap**: the first fighter to reach the point cap wins. One target, worth 1.
   Pools are ranked by wins, then the difference of points, then the points scored.
 
-## Create your own scoring ruleset
+## Your own scoring ruleset
 
-You need the **Admin** role (or **Owner**) in your organisation.
-
-1. On **Rulesets**, click **New ruleset**, or **Clone** next to a ruleset you want to start from.
-2. Fill in the form:
-   - **Name**, **Version** and **Description**.
-   - **Targets**: what an exchange can be worth. Each target becomes a scoring button on the pad.
-     Add one with **Add target**.
-   - **Afterblow**: tick **This ruleset uses afterblow**, then choose the **Retaliation value**
-     (**Fixed value** or **Value of the target hit**) and the **Default afterblow mode**
-     (**Full** or **Deductive**).
-   - **Constants** and **Double-hit penalty**: the values the formula uses.
-   - **Score formula**: how a fighter's pool score is calculated. You build it from numbers, the
-     fighter's results (wins, draws, losses, doubles, hits given, hits received, points received)
-     and the four operations. **at least** sets a floor: "hits received at least 1" is never less
-     than 1. Put brackets around it under a division, or the floor is on the whole result. Under the formula, **What each word means** explains each one: hits
-     received counts how many times the fighter was hit, points received adds up what those hits
-     were worth. If the bottom of a division is zero, the formula divides by 1. MyClash checks the
-     formula; it never runs code typed in a form.
-   - **Tie-breakers**: the order that separates fighters with the same score.
-3. Save. The ruleset is usable in your tournaments straight away.
+Neither suits you? [Create a scoring ruleset](/en/guide/create-scoring-ruleset) takes you through the form
+with an example, and lists what is possible and what is not.
 
 ![The form to create a custom scoring ruleset](../../../assets/guide/11-ruleset-new.png)
-
-_Versions._ Once a tournament uses a version of your ruleset, that version can no longer be
-edited: change the **Version** and save a new one.
-
-_Sharing._ **Submit for review** asks the MyClash team to share your ruleset with other
-organisations. The review only decides the sharing: your own tournaments can use the ruleset
-before, during and after it.
 
 ## Penalty rulesets
 
@@ -65,12 +39,12 @@ bout. A yellow card costs nothing, a red card costs one point, and a black card 
 second black card puts the fighter out of the tournament. Within a group, each repeat earns the
 next card of the list, and the last card repeats.
 
-To create your own: on **Rulesets**, open the penalty rulesets and click
-**New penalty ruleset**. Set the **Code**, the **Accumulation scope**, whether it is
-**Visible to other organisations**, the **Card costs & forfeit scope**, then the **Entries**:
-**Add group**, then **Add entry** for each penalty, with its cards in the order they escalate.
+To write your own list, see [Create a penalty ruleset](/en/guide/create-penalty-ruleset).
 
-Once a tournament uses a penalty ruleset, it is frozen: clone it to make changes.
+## Once a ruleset is used
+
+A ruleset that a tournament uses is frozen, so that old results stay true. This goes for scoring and
+penalties alike. To change it, click **Clone** and work on the copy.
 
 ## Protests
 

@@ -1,0 +1,133 @@
+---
+title: Créer un règlement de score
+description: "Chaque partie du formulaire, un exemple complet à recopier, et ce qu'un règlement de score peut faire ou non."
+order: 18
+section: concepts
+---
+
+**Ce que vous allez apprendre :** écrire votre propre règlement de score, étape par étape, et ce qu'il
+peut faire ou non.
+
+Un règlement de score répond à trois questions : que vaut une touche, comment une poule classe ses
+combattants, et qui passe devant quand deux d'entre eux sont à égalité. Les deux règlements fournis par
+MyClash sont décrits dans [Les règlements](/guide/rulesets). Créez le vôtre seulement si aucun ne convient.
+
+Il faut le rôle **Administrateur**, ou **Propriétaire**.
+
+## L'exemple de cette page
+
+Un club veut une règle simple : une touche à la tête vaut 3, au torse 2, au bras ou à la jambe 1. En
+poule, chaque victoire donne 3 points. On ajoute les points marqués, et chaque double en coûte un.
+
+> Score = victoires × 3 + points marqués − doubles
+
+## Étape par étape
+
+Dans le menu de votre organisation, ouvrez **Rulesets**, puis **Rulesets de score**. Cliquez sur **Nouveau
+ruleset**. Pour partir d'un règlement existant, cliquez plutôt sur **Cloner** à côté de lui.
+
+**1. Nommez-le.** Remplissez **Nom** et **Description**. Laissez la **Version** à 1.0.0.
+
+**2. Réglez les cibles.** Chaque cible devient un bouton sur la tablette de score. Renommez les deux
+premières **Tête**, 3 points, et **Torse**, 2 points. Cliquez sur **Ajouter une cible** pour **Membre**, 1
+point.
+
+**3. Décidez de la contre-frappe.** Cochez **Ce règlement utilise la contre-frappe** si vos arbitres la
+comptent. Choisissez ensuite :
+
+- la **Valeur de la riposte** : **Valeur fixe** donne les mêmes points où que la riposte arrive. **Valeur de
+  la cible touchée** donne les points de la cible.
+- le **Mode de contre-frappe par défaut** : avec **Complet**, les deux combattants gardent leurs points.
+  Avec **Déductif**, la riposte se retire de la première touche, jamais sous 0, et l'autre combattant ne
+  marque rien.
+
+Une touche à la tête qui vaut 3, avec une riposte qui vaut 1, donne 3–1 en **Complet** et 2–0 en
+**Déductif**.
+
+**4. Laissez les constantes.** **Constantes** et **Pénalité de double touche** contiennent des nombres que
+votre formule peut utiliser. Ils ne font rien tant que vous ne les mettez pas dans la formule. L'exemple
+n'en a pas besoin.
+
+**5. Construisez la formule.** Sous **Formule de score**, vous construisez en cliquant. Chaque clic ajoute un
+mot à la fin de la ligne. Cliquez sur un mot de la ligne pour l'enlever ; **Effacer** vide la ligne.
+
+Pour l'exemple, cliquez dans cet ordre :
+
+1. **Victoires**, puis **\***
+2. tapez 3 dans la case du nombre, puis **Ajouter un nombre**
+3. **+**, puis **Touches données**
+4. **-**, puis **Doubles**
+
+La ligne du dessous vous relit la formule. **Scores d'exemple**, plus haut dans la page, montre quatre
+combattants inventés avec leur score : vérifiez que l'ordre vous paraît juste.
+
+**6. Départagez les égalités.** Sous **Tie-breakers**, la première ligne sépare deux combattants qui ont le
+même score, la deuxième sert s'ils sont encore à égalité, et ainsi de suite. Gardez **Victoires**, **Plus
+haut**. Cliquez sur **Ajouter un tie-breaker**, choisissez **Doubles**, et cliquez sur **Plus haut** pour
+passer à **Plus bas**.
+
+**7. Enregistrez** avec **Nouveau ruleset**. Il est prêt tout de suite. Choisissez-le dans un tournoi, dans
+**Règles des matchs**, sous **Règlement**.
+
+## Les mots de la formule
+
+| Mot                                       | Ce qu'il compte                                                                       |
+| ----------------------------------------- | ------------------------------------------------------------------------------------- |
+| **Victoires**, **Égalités**, **Défaites** | Les combats gagnés, nuls et perdus                                                    |
+| **Touches données**                       | Les _points_ marqués. Une touche à la tête en ajoute 3                                |
+| **Points reçus**                          | Les points que les adversaires ont marqués sur le combattant                          |
+| **Touches reçues**                        | Combien de _fois_ le combattant a été touché. Une touche à la tête compte une fois    |
+| **Doubles**                               | Les doubles auxquels le combattant a pris part                                        |
+| **Pénalité double**                       | Ce que coûtent les doubles, selon la règle choisie dans **Pénalité de double touche** |
+
+Trois choses à savoir :
+
+- Les multiplications et les divisions passent avant les additions et les soustractions, comme à l'école.
+  Les parenthèses changent cet ordre.
+- **au moins** pose un plancher : « Touches reçues au moins 1 » ne descend jamais sous 1. Mettez-le entre
+  parenthèses sous une division.
+- Une division par zéro n'échoue pas : le haut de la division est gardé tel quel.
+
+**La pénalité de double touche.** Au lieu d'un point par double, chaque double peut coûter plus que le
+précédent. Choisissez une règle dans la section, puis utilisez le mot **Pénalité double** dans la formule.
+
+| Règle       | 1 double | 2 doubles | 3 doubles | 4 doubles |
+| ----------- | -------- | --------- | --------- | --------- |
+| `n`         | 1        | 2         | 3         | 4         |
+| `n*(n-1)/3` | 0        | 0,67      | 2         | 4         |
+| `n*(n-1)/2` | 0        | 1         | 3         | 6         |
+| `0`         | 0        | 0         | 0         | 0         |
+
+`n*(n-1)/3` est la règle fédérale, celle de TF_v1.
+
+## Les autres valeurs de départ
+
+**Valeurs par défaut du format d'assaut** contient les valeurs de départ d'un nouveau tournoi : limite de
+points, chronomètre, temps de chaque combat, nombre de manches, limite de doubles. Ce n'est qu'un point de
+départ : chaque tournoi peut les changer.
+
+## Possible, et pas possible
+
+| Possible                                                                                   | Pas possible                                                                                 |
+| ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
+| De 1 à 8 cibles, chacune de 1 à 10 points entiers                                          | Des demi-points, ou une cible à 0                                                            |
+| Pas de contre-frappe, une contre-frappe fixe, ou à la valeur de la cible touchée           | Une règle de contre-frappe différente pour chaque cible                                      |
+| Une formule avec les mots ci-dessus, des nombres, + − × ÷, des parenthèses et « au moins » | « Si … alors … », une racine carrée, ou des mots à vous                                      |
+| Un double qui coûte plus cher à chaque fois                                                | Une formule qui lit le chrono, l'âge, le club ou la note d'un combattant                     |
+| Jusqu'à 16 départages, dans votre ordre                                                    | **Points reçus** ou votre formule de score comme départage                                   |
+| Des valeurs de départ pour le chrono, la limite de points et les manches                   | Le prix des cartons : il est dans le [règlement de pénalités](/guide/create-penalty-ruleset) |
+| L'utiliser tout de suite, sans rien demander à personne                                    | Le modifier une fois qu'un tournoi l'utilise : clonez-le                                     |
+
+La formule se construit en cliquant, sans jamais taper de code. Une erreur ne peut donc rien casser :
+MyClash refuse une formule qu'il ne sait pas lire.
+
+## Ensuite
+
+- **Le modifier.** Tant qu'aucun tournoi ne l'utilise, cliquez sur **Éditer**. Après, il est figé, pour que
+  les anciens résultats restent vrais. Cliquez sur **Cloner**, modifiez la copie, et choisissez-la dans votre
+  prochain tournoi.
+- **Le partager.** **Soumettre pour revue** demande à l'équipe MyClash de le proposer aux autres clubs. Vos
+  propres tournois n'attendent pas la réponse.
+- **Le copier ailleurs.** **Exporter** l'enregistre dans un fichier, et **Importer** le relit.
+- **Le supprimer.** Un règlement qu'un tournoi utilise est archivé à la place : il quitte votre liste, et le
+  tournoi le garde.

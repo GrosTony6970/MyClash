@@ -1,12 +1,12 @@
 ---
 title: Les règlements
-description: 'Les règlements de score et de pénalités intégrés, et comment créer les vôtres.'
+description: 'Ce que décide un règlement, et les règlements de score et de pénalités que MyClash fournit.'
 order: 17
 section: concepts
 ---
 
-**Ce que vous allez apprendre :** ce que décide un règlement, ceux que MyClash fournit, et comment
-créer vos propres règlements de score et de pénalités.
+**Ce que vous allez apprendre :** ce que décide un règlement, ceux que MyClash fournit, et quand créer le
+vôtre.
 
 Un tournoi a deux règlements :
 
@@ -29,39 +29,12 @@ Ouvrez **Rulesets** dans le menu de votre organisation pour les voir tous.
   cible, qui vaut 1. Les poules se classent selon les victoires, puis la différence de points,
   puis les points marqués.
 
-## Créer votre règlement de score
+## Votre propre règlement de score
 
-Il faut le rôle **Administrateur** (ou **Propriétaire**) dans votre organisation.
-
-1. Sur **Rulesets**, cliquez sur **Nouveau ruleset**, ou sur **Cloner** à côté d'un règlement dont
-   vous voulez partir.
-2. Remplissez le formulaire :
-   - **Nom**, **Version** et **Description**.
-   - **Cibles** : ce que peut valoir un échange. Chaque cible devient un bouton de score sur la
-     tablette. Ajoutez-en avec **Ajouter une cible**.
-   - **Contre-frappe** : cochez **Ce règlement utilise la contre-frappe**, puis choisissez la
-     **Valeur de la riposte** (**Valeur fixe** ou **Valeur de la cible touchée**) et le
-     **Mode de contre-frappe par défaut** (**Complet** ou **Déductif**).
-   - **Constantes** et **Pénalité de double touche** : les valeurs qu'utilise la formule.
-   - **Formule de score** : comment se calcule le score de poule d'un combattant. Vous la
-     construisez avec des nombres, les résultats du combattant (victoires, nuls, défaites,
-     doubles, touches données, touches reçues, points reçus) et les quatre opérations. **au moins**
-     pose un plancher : « touches reçues au moins 1 » ne descend jamais sous 1. Mettez-le entre
-     parenthèses sous une division, sinon le plancher porte sur tout le résultat. Sous la formule, **Ce que veut dire chaque mot** explique chacun : touches reçues compte le nombre de
-     fois où le combattant a été touché, points reçus additionne ce que valaient ces touches. Si le
-     bas d'une division vaut zéro, la formule divise par 1. MyClash vérifie la formule ; il
-     n'exécute jamais de code saisi dans un formulaire.
-   - **Tie-breakers** : l'ordre qui départage des combattants à égalité de score.
-3. Enregistrez. Le règlement est utilisable tout de suite dans vos tournois.
+Aucun des deux ne convient ? [Créer un règlement de score](/guide/create-scoring-ruleset) parcourt le
+formulaire avec un exemple, et liste ce qui est possible et ce qui ne l'est pas.
 
 ![Le formulaire de création d'un règlement de score personnalisé](../../../assets/guide/11-ruleset-new.png)
-
-_Les versions._ Dès qu'un tournoi utilise une version de votre règlement, cette version ne se
-modifie plus : changez la **Version** et enregistrez-en une nouvelle.
-
-_Le partage._ **Soumettre pour revue** demande à l'équipe MyClash de partager votre règlement
-avec les autres organisations. La revue ne décide que du partage : vos propres tournois peuvent
-utiliser le règlement avant, pendant et après.
 
 ## Les règlements de pénalités
 
@@ -70,13 +43,12 @@ combat. Un carton jaune ne coûte rien, un carton rouge coûte un point, et un c
 le combat ; un second carton noir sort le combattant du tournoi. Dans un groupe, chaque récidive
 vaut le carton suivant de la liste, et le dernier carton se répète.
 
-Pour créer le vôtre : sur **Rulesets**, ouvrez les règlements de pénalités et cliquez sur
-**Nouveau ruleset de pénalités**. Réglez le **Code**, la **Portée d'accumulation**, s'il est
-**Visible aux autres organisations**, les **Coûts des cartons & portée du forfait**, puis les
-**Entrées** : **Ajouter un groupe**, puis **Ajouter une entrée** pour chaque pénalité, avec ses
-cartons dans l'ordre où ils montent.
+Pour écrire votre propre liste, voir [Créer un règlement de pénalités](/guide/create-penalty-ruleset).
 
-Dès qu'un tournoi utilise un règlement de pénalités, il est figé : clonez-le pour le modifier.
+## Une fois qu'un règlement est utilisé
+
+Un règlement qu'un tournoi utilise est figé, pour que les anciens résultats restent vrais. Cela vaut pour le
+score comme pour les pénalités. Pour le changer, cliquez sur **Cloner** et travaillez sur la copie.
 
 ## Les réclamations
 
