@@ -218,9 +218,10 @@ export function SuperAdminShell({ children }: { children: ReactNode }) {
           <Image
             src="/brand/Logomini_nobackground.png"
             alt=""
-            width={44}
-            height={44}
-            className="h-11 w-11"
+            width={72}
+            height={72}
+            // The file is square with empty sides: cropped, they leave their room to the name.
+            className="h-18 w-12 shrink-0 object-cover"
             priority
           />
           {/* Wordmark only — the gold line under it is now the workspace
@@ -297,7 +298,13 @@ export function SuperAdminShell({ children }: { children: ReactNode }) {
                   className="flex items-center gap-3"
                   onClick={() => setOpen(false)}
                 >
-                  <Image src="/brand/Logomini_nobackground.png" alt="" width={40} height={40} />
+                  <Image
+                    src="/brand/Logomini_nobackground.png"
+                    alt=""
+                    width={60}
+                    height={60}
+                    className="h-15 w-10 shrink-0 object-cover"
+                  />
                   <span className="font-display text-lg font-medium">{t('admin.shell.brand')}</span>
                 </Link>
                 <button
