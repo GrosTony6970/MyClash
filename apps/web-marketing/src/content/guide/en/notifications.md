@@ -9,7 +9,9 @@ section: around
 
 ## How a notification arrives
 
-A notification goes to the person's phone. When no phone answers, it goes by email instead. A
+A notification goes to the person's phone. When no phone answers, it goes by email instead, with one
+exception: the **reminders** (a bout, a duty or a workshop is near, the piste is late, you are next)
+only ring on a phone. A
 person turns them on in their personal space, with **Enable notifications**, and chooses there what
 they want (see [For your fighters](/en/guide/for-fighters)).
 

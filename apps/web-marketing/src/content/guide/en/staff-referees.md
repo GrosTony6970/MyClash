@@ -58,8 +58,9 @@ the bouts, MyClash asks **Which bouts?**: only the empty ones, or the whole pool
 ## The rules MyClash checks
 
 Some rules have no switch: nobody referees their own bout, nobody referees while they fight,
-referee elsewhere or teach a workshop at the same time, and nobody referees outside the
-availability they declared. If you drag a bout of a pool to another piste at the time of its other
+referee elsewhere or teach a workshop at the same time, and nobody referees outside their
+availability. You enter it yourself, in **Available for** and **Available on**, beside each referee: a
+referee has no screen for it, so ask them. With nothing ticked, they are available all the time. If you drag a bout of a pool to another piste at the time of its other
 bouts, nobody can take the whole pool: move the bout, or give the bouts a referee one by one.
 
 The others are checks you can switch off under **Rules checked**: **Own Pool** (refereeing a pool

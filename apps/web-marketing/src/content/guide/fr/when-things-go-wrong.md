@@ -93,8 +93,7 @@ son premier combat.
 - Ou changez l'arbitre d'une poule sur **Arbitres**, ou d'un combat dans **Poules**, onglet
   **Matchs**. _Éditeur_ ou plus.
 - Les règles d'arbitrage s'appliquent toujours. MyClash refuse un arbitre qui arbitrerait son
-  propre combat, qui combat ou enseigne à ce moment-là, ou qui est hors de ses disponibilités
-  déclarées. Un choix déconseillé demande confirmation.
+  propre combat, qui combat ou enseigne à ce moment-là, ou qui est hors de ses disponibilités. Un choix déconseillé demande confirmation.
 - Sur ces deux pages, si les affectations sont verrouillées (« Les affectations d’arbitres sont verrouillées.
   Déverrouillez-les d’abord sur la page Arbitres. »), cliquez sur **Déverrouiller les
   affectations**, faites le changement, puis **Verrouiller les affectations** : le verrouillage

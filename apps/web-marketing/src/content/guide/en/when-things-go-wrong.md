@@ -83,7 +83,7 @@ their first bout.
 - Or change the referee of a pool on **Referees**, or of one bout in **Pools**, tab **Matches**.
   _Editor_ or above.
 - The referee rules still apply. MyClash refuses a referee who would referee their own bout, who
-  fights or teaches at that time, or who is outside their declared availability. A discouraged
+  fights or teaches at that time, or who is outside their availability. A discouraged
   choice asks you to confirm.
 - On those two pages, if the assignments are locked ("Referee assignments are locked. Unlock them on the Referees page
   first."), click **Unlock assignments**, make the change, then **Lock assignments**: locking

@@ -11,7 +11,8 @@ reçoit quoi.
 ## Comment arrive une notification
 
 Une notification va sur le téléphone de la personne. Quand aucun téléphone ne répond, elle part par
-email. Une personne les active dans son espace personnel, avec **Activer les notifications**, et y
+email, sauf une sorte : les **rappels** (un combat, un arbitrage ou un atelier approche, la lice a du
+retard, c'est bientôt à vous) ne sonnent que sur un téléphone. Une personne les active dans son espace personnel, avec **Activer les notifications**, et y
 choisit ce qu'elle veut (voir [Pour vos combattants](/guide/for-fighters)).
 
 **Les notifications automatiques demandent un compte MyClash.** Une personne de votre liste sans
