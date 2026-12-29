@@ -143,7 +143,7 @@ const fr: HomeCopy = {
     },
     {
       title: 'Posez vos questions à Claude',
-      text: "Ajoutez MyClash comme connecteur à votre propre compte Claude et connectez-vous avec votre compte MyClash. Combattants, arbitres et instructeurs demandent leur programme, leurs combats et leurs statistiques ; les organisateurs interrogent classements, programme et arbitres, et peuvent changer l'arbitre d'un combat après l'avoir confirmé dans la conversation. Les règles d'arbitrage s'appliquent toujours, et vous pouvez déconnecter Claude à tout moment.",
+      text: "Ajoutez MyClash comme connecteur à votre propre compte Claude et connectez-vous avec votre compte MyClash. Combattants, arbitres et instructeurs demandent leur programme, leurs combats et leurs statistiques ; les organisateurs interrogent classements, programme et arbitres. Un organisateur peut aussi faire préparer le travail : créer un événement ou un tournoi, ajouter des personnes, tirer les poules, affecter les arbitres. Rien ne change avant son oui dans la conversation, les règles d'arbitrage s'appliquent toujours, et vous pouvez déconnecter Claude à tout moment.",
     },
     {
       title: 'Vos données restent les vôtres',
@@ -272,7 +272,7 @@ const en: HomeCopy = {
     },
     {
       title: 'Ask Claude about your event',
-      text: "Add MyClash as a connector to your own Claude account and sign in with MyClash. Fighters, referees and instructors ask for their schedule, bouts and statistics; organisers query standings, the programme and referees, and can change a bout's referee once they confirm it in the chat. The referee rules always apply, and you can disconnect Claude at any time.",
+      text: 'Add MyClash as a connector to your own Claude account and sign in with MyClash. Fighters, referees and instructors ask for their schedule, bouts and statistics; organisers query standings, the programme and referees. An organiser can also have the work prepared: create an event or a tournament, add people, draw the pools, assign the referees. Nothing changes before they say yes in the chat, the referee rules always apply, and you can disconnect Claude at any time.',
     },
     {
       title: 'Your data stays yours',
