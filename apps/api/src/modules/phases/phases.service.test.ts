@@ -1191,6 +1191,33 @@ describe('PhasesService', () => {
       expect((result as { seedingStrategy: string }).seedingStrategy).toBe('snake');
     });
 
+    // An AI draft sends no strategy: seeded 'snake', a bracket after Swiss rounds took the order of entry.
+    it.each([
+      ['swiss-single', 'by-swiss-rank'],
+      ['pools-single', 'snake'],
+    ] as const)('sent no strategy, a %s bracket seeds %s', async (card, expected) => {
+      const { service, bracket } = makeService({
+        phases: phasesQueue(
+          { bracketSize: 8, fighterCount: 8, byeCount: 0, rounds: 3, seedingStrategy: expected },
+          { type: 'single_elim' },
+        ),
+        registrations: { rows: qualifiers(8) },
+        bracket_slots: { rows: [] },
+        tournaments: {
+          rows: [
+            {
+              id: 'tournament-1',
+              event_id: null,
+              ...TF,
+              format_json: withCard(DEFAULT_FORMAT, card),
+            },
+          ],
+        },
+      });
+      await service.generateBracket('tournament-1', {}, false);
+      expect(bracket.calls[0]?.p_config).toMatchObject({ seedingStrategy: expected });
+    });
+
     it('answers the bronzeSlotId that the write stored', async () => {
       const { service } = makeService({
         phases: phasesQueue({

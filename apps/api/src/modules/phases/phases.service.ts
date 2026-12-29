@@ -275,6 +275,7 @@ import { seatSlotMatch } from './bracket-match-sync';
 import { existingPhase } from './existing-phase';
 import {
   bracketTypeOf,
+  defaultSeedingOf,
   POOL_TARGET_DEFAULT,
   type PoolRound,
   type PoolTier,
@@ -595,14 +596,13 @@ export class PhasesService {
     force = false,
     actorUserId = 'system',
   ) {
-    // Stamped onto config_json only. generateBracket builds the STRUCTURE;
+    // The type and the seeding: the ones sent, else the format's (S3). Refused before anything below.
+    // The seeding is stamped onto config_json only. generateBracket builds the STRUCTURE;
     // populateBracket resolves the rank order from this value later.
-    const seedingStrategy = dto.seedingStrategy ?? 'snake';
-    // The type: the one sent, else the format's ending (S3). Refused before anything below.
-    const { kind, organizationId, phaseType } = await this.admitBracketGeneration(
+    const { kind, organizationId, phaseType, seedingStrategy } = await this.admitBracketGeneration(
       tournamentId,
       actorUserId,
-      { phaseType: dto.phaseType, seedingStrategy },
+      { phaseType: dto.phaseType, seedingStrategy: dto.seedingStrategy },
     );
 
     const existing = await existingPhase(this.supabase.service, tournamentId, [
@@ -716,12 +716,13 @@ export class PhasesService {
     actorUserId: string,
     bracket: {
       phaseType: 'single_elim' | 'double_elim' | undefined;
-      seedingStrategy: SeedingStrategy;
+      seedingStrategy: SeedingStrategy | undefined;
     },
   ): Promise<{
     kind: EntrantKind;
     organizationId: string | null;
     phaseType: 'single_elim' | 'double_elim';
+    seedingStrategy: SeedingStrategy;
   }> {
     const { data: tournamentRow, error } = await this.supabase.service
       .from('tournaments')
@@ -747,10 +748,11 @@ export class PhasesService {
     );
     const phaseType = bracket.phaseType ?? bracketTypeOf(format);
     // The kind first (a team still hears it), then the format (S3), before anything is written.
-    if (kind === 'team') assertTeamBracket(phaseType, bracket.seedingStrategy);
+    const seedingStrategy = bracket.seedingStrategy ?? defaultSeedingOf(format);
+    if (kind === 'team') assertTeamBracket(phaseType, seedingStrategy);
     const notInFormat = phaseNotInFormat(format, phaseType);
     if (notInFormat) throw notInFormat;
-    return { kind, organizationId, phaseType };
+    return { kind, organizationId, phaseType, seedingStrategy };
   }
 
   /**

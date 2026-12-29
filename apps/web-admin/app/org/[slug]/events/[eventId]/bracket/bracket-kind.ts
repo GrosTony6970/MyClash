@@ -1,5 +1,5 @@
 import type { TournamentBracketSlotWire } from '@myclash/types/bracket-side';
-import { formatUses, type TournamentFormat } from '@myclash/types/tournament-format';
+import { defaultSeedingOf, type TournamentFormat } from '@myclash/types/tournament-format';
 import { forfeitingSide, type ForfeitingSide } from '../matches/[matchId]/forfeiting-side';
 import type { SeatKind } from '../pools/pool-seats';
 
@@ -16,20 +16,23 @@ export type BracketPhaseType = 'single_elim' | 'double_elim';
 const STRATEGIES: readonly SeedingStrategy[] = ['snake', 'by-rating', 'random', 'by-pool-rank'];
 
 /**
- * The seeding strategies the generate and reseed dialogs offer: "Seed from Swiss" too when the
- * format starts with Swiss (a team runs no Swiss: its format never does).
+ * The seeding strategies the generate and reseed dialogs offer, the one to start from first: "Seed
+ * from Swiss" when the format starts with Swiss (a team runs no Swiss: its format never does). With
+ * "Standard" first there, a bracket after Swiss rounds took the order of entry in silence.
  */
 export function offeredStrategies(format: TournamentFormat): readonly SeedingStrategy[] {
-  return formatUses(format).swiss ? [...STRATEGIES, 'by-swiss-rank'] : STRATEGIES;
+  const first = defaultSeedingOf(format);
+  return [first, ...STRATEGIES.filter((strategy) => strategy !== first)];
 }
 
 /**
- * The value a dialog shows and sends: the one picked while it is offered, else the first offered.
+ * The value a dialog shows and sends: the one picked while it is offered, else the first offered
+ * (nothing picked yet: null).
  * A hidden field is not sent: "Seed from Swiss" picked on another Tournament stays in the page's
  * state when the organiser switches to one without Swiss.
  */
-export function offeredValue<T>(picked: T, offered: readonly T[]): T {
-  return offered.includes(picked) ? picked : (offered[0] as T);
+export function offeredValue<T>(picked: T | null, offered: readonly T[]): T {
+  return picked !== null && offered.includes(picked) ? picked : (offered[0] as T);
 }
 
 /** The i18n keys of a strategy's label. Literal keys: the i18n sweep reads literals only. */
@@ -50,8 +53,15 @@ const STRATEGY_LABELS: Record<SeatKind, Record<SeedingStrategy, string>> = {
   },
 };
 
-/** The i18n key of a strategy's label, for the kind. */
-export function strategyLabelKey(kind: SeatKind, strategy: SeedingStrategy): string {
+/** The i18n key of a strategy's label, for the kind. After Swiss rounds "Standard" is not the advice. */
+export function strategyLabelKey(
+  kind: SeatKind,
+  strategy: SeedingStrategy,
+  offered: readonly SeedingStrategy[] = STRATEGIES,
+): string {
+  if (strategy === 'snake' && offered.includes('by-swiss-rank')) {
+    return 'organizer.phaseVisibility.seedingStrategySnakeAfterSwiss';
+  }
   return STRATEGY_LABELS[kind][strategy];
 }
 

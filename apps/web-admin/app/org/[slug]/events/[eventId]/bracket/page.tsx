@@ -317,7 +317,7 @@ export default function BracketPage() {
     sizePick?.tournamentId === selectedTournament ? sizePick.size : (format.bracketSize ?? '');
   const setBracketSize = (size: number | '') =>
     setSizePick({ tournamentId: selectedTournament, size });
-  const [pickedStrategy, setSeedingStrategy] = useState<SeedingStrategy>('snake');
+  const [pickedStrategy, setSeedingStrategy] = useState<SeedingStrategy | null>(null);
   // What the generate dialog shows and sends: a hidden option is not sent.
   const seedingStrategy = offeredValue(pickedStrategy, strategies);
   // The phase the format does not run, said with its Format tab (S3); null: none refused.
@@ -443,7 +443,7 @@ export default function BracketPage() {
 
   // Re-seed modal
   const [reseedOpen, setReseedOpen] = useState(false);
-  const [pickedReseedStrategy, setReseedStrategy] = useState<SeedingStrategy>('snake');
+  const [pickedReseedStrategy, setReseedStrategy] = useState<SeedingStrategy | null>(null);
   const reseedStrategy = offeredValue(pickedReseedStrategy, strategies);
   const [reseedRunning, setReseedRunning] = useState(false);
   const [reseedError, setReseedError] = useState<string | null>(null);
@@ -1419,7 +1419,7 @@ export default function BracketPage() {
                 >
                   {strategies.map((s) => (
                     <option key={s} value={s}>
-                      {t(strategyLabelKey(entrantKind, s))}
+                      {t(strategyLabelKey(entrantKind, s, strategies))}
                     </option>
                   ))}
                 </select>
@@ -2099,7 +2099,7 @@ export default function BracketPage() {
           >
             {strategies.map((s) => (
               <option key={s} value={s}>
-                {t(strategyLabelKey(entrantKind, s))}
+                {t(strategyLabelKey(entrantKind, s, strategies))}
               </option>
             ))}
           </select>

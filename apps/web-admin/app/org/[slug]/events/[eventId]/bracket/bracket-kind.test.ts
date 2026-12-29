@@ -26,6 +26,20 @@ describe('what the bracket dialogs offer and send for the format', () => {
     );
   });
 
+  it('starts from the Swiss standings after Swiss rounds, and from the standard order else', () => {
+    expect(offeredValue(null, offeredStrategies(swiss))).toBe('by-swiss-rank');
+    expect(offeredValue(null, offeredStrategies({ ...swiss, start: 'pools-swiss' }))).toBe(
+      'by-swiss-rank',
+    );
+    expect(offeredValue(null, offeredStrategies(DEFAULT_FORMAT))).toBe('snake');
+    // "(recommended)" is said of the first choice only.
+    const en = createTranslator(getMessages('en'));
+    const words = (format: typeof swiss) =>
+      en(strategyLabelKey('individual', 'snake', offeredStrategies(format)));
+    expect(words(swiss)).not.toContain('recommended');
+    expect(words(DEFAULT_FORMAT)).toContain('recommended');
+  });
+
   it('sends a hidden pick as the first offered value', () => {
     // "Seed from Swiss" picked on another Tournament stays in the page's state.
     expect(offeredValue('by-swiss-rank', offeredStrategies(DEFAULT_FORMAT))).toBe('snake');

@@ -3049,6 +3049,7 @@ export const organizer = {
     playIns: 'Play-ins',
     seedingStrategyLabel: 'Seeding strategy',
     seedingStrategySnake: 'Standard — pool rank, or registration seed (recommended)',
+    seedingStrategySnakeAfterSwiss: 'Standard — registration seed, without the Swiss standings',
     seedingStrategySnakeTeam: 'Standard — pool rank, or team seed order (recommended)',
     seedingStrategyByRating: 'By HEMA rating',
     seedingStrategyRandom: 'Random draw',
