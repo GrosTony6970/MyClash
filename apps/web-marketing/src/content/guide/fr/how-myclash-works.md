@@ -16,7 +16,7 @@ ses trois applications, qui voit quoi, et d'où vient un score.
   règlement. Un événement peut en contenir plusieurs. Il se termine de lui-même quand la dernière
   partie de son format est finie.
 - **Atelier** : un cours à l'intérieur de l'événement, avec ses séances et ses inscriptions.
-- **Phase** : une étape d'un tournoi avec un format : des poules, un tableau (élimination directe
+- **Format** : la façon dont un tournoi se dispute. C'est une ou plusieurs parties à la suite : des poules, un tableau (élimination directe
   ou double élimination) ou des rondes suisses.
 - **Poule** : un groupe où chaque combattant rencontre tous les autres.
 - **Match** (un combat à l'écran) : deux combattants, un rouge et un bleu.

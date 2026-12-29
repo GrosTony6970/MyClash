@@ -12,7 +12,7 @@ le rôle **Administrateur**.
 ## Comment ça marche
 
 1. Un arbitre gagne des points pour chaque combat **terminé** qu'il a arbitré. Les points
-   dépendent de son rôle et de la phase : poule, suisse, tableau ou finales.
+   dépendent de son rôle et du format : poule, suisse, tableau ou finales.
 2. Les paliers du plan transforment le total de points de l'arbitre sur l'événement en un montant
    en euros.
 3. Le minimum et le plafond de l'événement ajustent ensuite ce montant. Le minimum l'emporte, même
@@ -24,7 +24,7 @@ Les combats qui comptent pour un arbitre :
 - affecté à une lice : tous les combats terminés sur cette lice ;
 - affecté à un combat : ce combat.
 
-Dans une phase à élimination, un combat nommé finale, or, bronze ou troisième place compte comme
+Dans un tableau à élimination, un combat nommé finale, or, bronze ou troisième place compte comme
 **finales**. Les montants sont recalculés à chaque ouverture de la page : ils changent pendant que
 les combats se terminent.
 
@@ -50,7 +50,7 @@ Ouvrez l'onglet **Plan de compensation**. Les plans intégrés ne se modifient p
 1. Cliquez sur **+ Nouveau plan** et saisissez le **Nom du plan**. Vous pouvez rendre le plan
    visible par les autres organisations.
 2. **Taux de jetons (pts/match)** : une ligne par rôle d'arbitre de cet événement, une colonne par
-   phase. Les taux vont par demi-points. Cliquez sur **Sauvegarder les taux**.
+   format. Les taux vont par demi-points. Cliquez sur **Sauvegarder les taux**.
 3. **Paliers jetons vers argent** : **Pts min**, **Pts max** et **Montant (EUR)**. Un maximum vide
    veut dire sans limite. **+ Ajouter une ligne** ajoute un palier. Cliquez sur **Sauvegarder les
    paliers**.
@@ -76,8 +76,8 @@ Pour renommer un plan, ou changer sa description ou qui peut le voir, modifiez-l
 Ouvrez l'onglet **Compensation des arbitres**. Choisissez le **Plan de compensation**, et si vous
 le voulez un **Minimum (EUR, facultatif)** et un **Plafond max (EUR, facultatif)**. Enregistrez.
 
-Le tableau montre les points de chaque arbitre par phase, son total, le montant et **Payé**.
-Cliquez sur une ligne pour voir le détail par rôle et par phase. La dernière ligne est le **Total
+Le tableau montre les points de chaque arbitre par format, son total, le montant et **Payé**.
+Cliquez sur une ligne pour voir le détail par rôle et par format. La dernière ligne est le **Total
 à payer**. **Exporter CSV** et **Exporter PDF** donnent le tableau à votre trésorier.
 
 ![Le rapport avec le plan FFAMHE : 30 points paient 30 €, 15 points paient 10 €](../../../assets/guide/25-compensation-report.png)

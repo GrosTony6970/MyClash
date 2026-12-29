@@ -40,10 +40,10 @@ trois étapes : **Tournoi**, **Format**, **Règles des matchs**.
      élimination simple, poules seules, tableau seul, deux tours de poules puis élimination simple.
    - **Taille des poules** et **Taille du tableau** : le point de départ de **Générer les poules**
      et de **Générer le tableau**. Laissez-les vides et la page choisit.
-   - Puis le lieu de chaque phase du format.
-   - Les pages suivent le format : le menu ne montre que ses phases, la page Tableau construit
-     son tableau, et une phase qu'il n'a pas est refusée avec un lien vers ici. Dès qu'une phase
-     existe, les cartes sans elle sont fermées, avec la raison. Un tableau dont aucun combat n'a
+   - Puis le lieu de chaque partie du format.
+   - Les pages suivent le format : le menu ne montre que ce qu'il contient, la page Tableau construit
+     son tableau, et le reste est refusé avec un lien vers ici. Dès que les poules ou le tableau
+     existent, les cartes sans elle sont fermées, avec la raison. Un tableau dont aucun combat n'a
      commencé peut encore changer : l'enregistrement demande d'abord, puis le supprime.
 
    ![Les cartes de format du formulaire de nouveau tournoi](../../../assets/guide/04d-format-cards.png)
@@ -54,7 +54,7 @@ trois étapes : **Tournoi**, **Format**, **Règles des matchs**.
    - **Règlement de pénalités** : la liste des pénalités que propose la tablette de score. Avec
      **Aucun**, la liste de votre événement s'applique, ou la liste FFAMHE 2026 intégrée si
      l'événement n'en a pas.
-   - Ensuite, la limite de points, le chronomètre, le temps et les manches de chaque phase, les
+   - Ensuite, la limite de points, le chronomètre, le temps et les manches de chaque format, les
      doubles touches et les contre-frappes. Pour un tournoi par équipes, choisissez d'abord comment
      se déroule un match d'équipe : **Relais**, **Survivant** ou **Série de duels**.
    - Cochez **Publier à la fin** si vous voulez qu'il soit public tout de suite, puis cliquez sur

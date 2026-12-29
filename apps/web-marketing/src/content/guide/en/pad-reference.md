@@ -25,7 +25,7 @@ what to do when something goes wrong. To train a volunteer, start with the
 ## The bout screen
 
 At the top: **Back to match list**, the previous and the next bout of the piste, the bout code,
-the tournament, phase and piste, both fighters, their gear check, and **Match actions**. The
+the tournament, the pool or round, the piste, both fighters, their gear check, and **Match actions**. The
 theme button switches between Hybrid, Dark and Light.
 
 **Call** reaches the organisers: pick **Medic**, **Head referee** or **Dispute**, and the piste's

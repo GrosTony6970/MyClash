@@ -17,7 +17,8 @@ main, et les rendre publiques.
      MyClash en déduit le nombre de poules.
    - **Manuel · choisir le nombre de poules** : vous réglez vous-même le **Nombre de poules**.
 3. Sous **Contraintes**, laissez **Séparation par club** activée pour séparer les combattants
-   d'un même club, et **Équilibrage du niveau** pour répartir les meilleurs entre les poules.
+   d'un même club, et **Équilibrage du niveau** pour que les poules se valent.
+   [Les têtes de série et les tirages](/guide/seeding) explique comment se fait le tirage.
 4. Cliquez sur **Générer les poules**.
 
 ![Deux poules de six combattants, avec les réglages des poules à droite](../../../assets/guide/04-pools.png)
@@ -31,7 +32,8 @@ La page ouvre ensuite l'onglet **Matchs** : tous les combats de toutes les poule
   affectés pour le retirer. Sans glisser, utilisez la liste à côté de son nom : elle le déplace vers
   la poule choisie.
 - **+ Ajouter une poule vide** ajoute une poule que vous remplissez à la main.
-- **Régénérer** refait le tirage.
+- **Régénérer** refait le tirage après un ajout ou un départ. Avec les mêmes personnes et les mêmes
+  réglages, il donne les mêmes poules.
 
 Quand les poules vous conviennent, **Planifier ces poules** et **Affecter les arbitres** mènent aux deux
 étapes suivantes.

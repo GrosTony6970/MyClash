@@ -16,7 +16,8 @@ pools.
      settings, on the **Format** tab.
    - **Qualify count (top N from pools)**: how many fighters go on. Empty, MyClash decides.
    - **Bracket size override**: a bigger bracket than the number of fighters gives byes to the best.
-   - **Seeding strategy**: who meets whom in the first round. Keep **Standard** if you are not sure.
+   - **Seeding strategy**: who meets whom in the first round. Keep **Standard** after pools. After Swiss
+     rounds, choose **By Swiss rank**. See [Seeding](/en/guide/seeding).
 3. Click **Generate bracket**. You can do it before the pools are over: the names come later.
 
 While the pools run, the page says how many pool bouts are left before it can fill.

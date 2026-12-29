@@ -25,8 +25,8 @@ et le samedi à 9 h. Laissez les cases d'un jour vides pour prendre les heures d
 
 ## Placer les combats
 
-1. Cliquez sur **1. Planifier la journée**. MyClash propose des blocs horaires pour chaque phase de tournoi, sur vos
-   lices. Vous pouvez le faire avant tout tirage : une phase pas encore tirée est dimensionnée
+1. Cliquez sur **1. Planifier la journée**. MyClash propose des blocs horaires pour chaque format de chaque tournoi, sur vos
+   lices. Vous pouvez le faire avant tout tirage : une partie pas encore tirée est dimensionnée
    d'après votre limite d'inscrits (ou les inscrits, s'ils sont plus nombreux) et marquée
    **Estimé**, ici et sur le planning public, jusqu'à son tirage. Quand un tirage fait plus de
    combats que son bloc n'en tient, sa page dit de combien de minutes.

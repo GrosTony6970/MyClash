@@ -18,7 +18,9 @@ combattants des poules.
      décide.
    - **Taille du tableau forcée** : un tableau plus grand que le nombre de combattants exempte les
      meilleurs du premier tour.
-   - **Stratégie de tirage** : qui rencontre qui au premier tour. Gardez **Standard** en cas de doute.
+   - **Stratégie de tirage** : qui rencontre qui au premier tour. Gardez **Standard** après des poules.
+     Après des rondes suisses, choisissez **Par classement du système suisse**. Voir
+     [Les têtes de série et les tirages](/guide/seeding).
 3. Cliquez sur **Générer le tableau**. Vous pouvez le faire avant la fin des poules : les noms
    viennent ensuite.
 

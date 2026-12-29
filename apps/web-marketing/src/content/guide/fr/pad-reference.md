@@ -28,7 +28,7 @@ commencez par la [Fiche du marqueur](/guide/scorekeeper-sheet).
 ## L'écran du combat
 
 En haut : **Retour à la liste des assauts**, le combat précédent et le suivant de la lice, le code
-du combat, le tournoi, la phase et la lice, les deux combattants, leur contrôle du matériel, et
+du combat, le tournoi, la poule ou le tour, la lice, les deux combattants, leur contrôle du matériel, et
 **Actions du match**. Le bouton de thème passe de Hybride à Sombre puis à Clair.
 
 **Appeler** prévient les organisateurs : choisissez **Médecin**, **Arbitre principal** ou

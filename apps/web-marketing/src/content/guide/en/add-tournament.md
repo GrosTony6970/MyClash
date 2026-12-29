@@ -38,9 +38,9 @@ On your event, open **Tournaments** and click **Create tournament**. The form ha
      single elimination.
    - **Pool size** and **Bracket size**: what **Generate pools** and **Generate bracket** start
      from. Leave them empty and the page chooses.
-   - Then the venue of each phase the format has.
-   - The pages follow the format: the menu shows only its phases, the bracket page builds its
-     bracket, and a phase it does not have is refused with a link back here. Once a phase exists,
+   - Then the venue of each part of the format.
+   - The pages follow the format: the menu shows only what the format has, the bracket page builds its
+     bracket, and anything else is refused with a link back here. Once the pools or the bracket exist,
      the cards without it are closed, with the reason. A bracket no bout of which has started can
      still change: saving asks first, and deletes it.
 
@@ -51,7 +51,7 @@ On your event, open **Tournaments** and click **Create tournament**. The form ha
      once, because each ruleset brings its own match rules.
    - **Penalty ruleset**: the list of penalties the scoring pad offers. With **None**, your event's
      list applies, or the built-in FFAMHE 2026 list if the event has none.
-   - Then the point cap, the clock, the time and rounds of each phase, double hits and afterblows.
+   - Then the point cap, the clock, the time and rounds of each format, double hits and afterblows.
      For a team tournament, pick first how a team bout runs: **Relay**, **Survivor** or **Series of
      duels**.
    - Tick **Publish on finish** if you want it public right away, then click **Finish**. The

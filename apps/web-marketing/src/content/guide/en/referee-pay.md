@@ -11,7 +11,7 @@ rates. Both tabs are on the event's **Compensation** page. You need the **Admin*
 ## How it works
 
 1. A referee earns points for each **completed** bout they worked. The points depend on their
-   role and on the phase: pool, Swiss, bracket or finals.
+   role and on the format: pool, Swiss, bracket or finals.
 2. The plan's tiers turn the referee's total points for the event into an amount in euros.
 3. The event's minimum and cap then adjust the amount. The minimum wins, even above the cap.
 
@@ -21,7 +21,7 @@ Which bouts count for a referee:
 - assigned to a piste: every completed bout on that piste;
 - assigned to one bout: that bout.
 
-In an elimination phase, a bout named final, gold, bronze or third place counts as **finals**.
+In an elimination bracket, a bout named final, gold, bronze or third place counts as **finals**.
 The amounts are worked out again each time you open the page, so they change while bouts finish.
 
 ## The built-in FFAMHE plan
@@ -45,7 +45,7 @@ Open the **Compensation plan** tab. Built-in plans cannot be changed: make your 
 
 1. Click **+ New plan** and type the **Plan name**. You can make the plan visible to other
    organisations.
-2. **Token rates (pts/match)**: one row per referee role of this event, one column per phase.
+2. **Token rates (pts/match)**: one row per referee role of this event, one column per format.
    Rates go by half points. Click **Save rates**.
 3. **Token to money tiers**: **Min pts**, **Max pts** and **Amount (EUR)**. An empty maximum means
    no limit. **+ Add row** adds a tier. Click **Save tiers**.
@@ -68,8 +68,8 @@ To rename a plan, or change its description or who can see it, edit it and click
 Open the **Referee compensation** tab. Choose the **Compensation plan**, and if you want a
 **Minimum (EUR, optional)** and a **Max cap (EUR, optional)**. Save.
 
-The table shows each referee's points per phase, their total, the amount and **Paid**. Click a row
-to see the detail by role and phase. The last line is the **Total to pay**. **Export CSV** and
+The table shows each referee's points per format, their total, the amount and **Paid**. Click a row
+to see the detail by role and format. The last line is the **Total to pay**. **Export CSV** and
 **Export PDF** give the table to your treasurer.
 
 ![The report with the FFAMHE plan: 30 points pay 30 €, 15 points pay 10 €](../../../assets/guide/25-compensation-report.png)

@@ -15,7 +15,7 @@ what, and where a score comes from.
 - **Tournament**: one competition inside the event: one weapon, one category, one ruleset. An
   event can hold several. It ends by itself when the last part of its format is over.
 - **Workshop**: a class inside the event, with its sessions and its sign-ups.
-- **Phase**: a stage of a tournament with one format: pools, a bracket (single or double
+- **Format**: how a tournament is fought. It is one or more parts in a row: pools, a bracket (single or double
   elimination) or Swiss rounds.
 - **Pool**: a group in which every fighter meets every other fighter.
 - **Match** (a bout on screen): two fighters, one red and one blue.

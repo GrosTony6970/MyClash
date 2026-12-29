@@ -23,8 +23,8 @@ day's boxes blank to use the hours above.
 
 ## Place the bouts
 
-1. Click **1. Plan the day**. It proposes blocks of time for each tournament phase, on your pistes. You
-   can do it before any draw: a phase not drawn yet is sized from your cap (or the fighters
+1. Click **1. Plan the day**. It proposes blocks of time for each format of each tournament, on your pistes. You
+   can do it before any draw: a part not drawn yet is sized from your cap (or the fighters
    registered, if more) and marked **Estimated**, here and on the public timetable, until its draw.
    When a draw makes more bouts than its block holds, its page says how many minutes more.
    If the plan is longer than your days, **To make it fit:** lists the changes that would help

@@ -17,7 +17,8 @@ public.
      works out how many pools that makes.
    - **Manual · choose pool count**: you set the **Number of pools** yourself.
 3. Under **Constraints**, leave **School separation** on to keep fighters of the same club apart,
-   and **Skill balance** on to spread the strongest fighters across pools.
+   and **Skill balance** on to make the pools equally strong. [Seeding](/en/guide/seeding) explains how
+   the draw works.
 4. Click **Generate pools**.
 
 ![Two pools of six fighters, with the pool settings on the right](../../../assets/guide/04-pools.png)
@@ -30,7 +31,8 @@ ranking inside each pool as bouts are scored.
 - Drag a fighter onto another pool to move them, or onto the unassigned list to take them out.
   Without dragging, use the list beside their name: it moves them to the pool you pick.
 - **+ Add empty pool** adds a pool you fill by hand.
-- **Regenerate** starts the draw again.
+- **Regenerate** draws again after you added or removed fighters. With the same people and the same
+  settings, it gives the same pools.
 
 When the pools are right, **Schedule these pools** and **Assign referees** lead to the next two steps.
 
