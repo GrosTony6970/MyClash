@@ -113,8 +113,8 @@ need '^apps/web-admin/app/display/' @myclash/web-public
 need '^apps/web-admin/app/dashboard/' @myclash/web-staff
 # web-admin's round-actions.refusals.test.ts reads the refusal codes of the API's pool rounds.
 need '^apps/api/src/modules/phases/pool-rounds/' @myclash/web-admin
-# web-admin's standings-column-words.test.ts reads the Swiss standings service.
-need '^apps/api/src/modules/swiss/swiss-standings\.service\.ts$' @myclash/web-admin
+# web-admin's standings-column-words.test.ts reads the Swiss standings service and the per-bout column.
+need '^apps/api/src/modules/(swiss/swiss-standings\.service|pool-standings/per-bout)\.ts$' @myclash/web-admin
 # packages/db tests read DECISION_EDITIONS and PLATFORM_ROLES from rules and types (db depends on
 # no workspace).
 need '^packages/(rules/src/match-format|types/src/platform-role)\.ts$' @myclash/db
