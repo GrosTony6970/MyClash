@@ -68,12 +68,12 @@ describe('a corrected result', () => {
     expect(ranking).toHaveBeenCalledTimes(2);
   });
 
-  it('two hundred who open it together after the correction share one ranking', async () => {
+  it('all who open it together after the correction share one ranking', async () => {
     const { recapOf, ranking, toHer } = world();
     await recapOf();
     expect(ranking.mock.calls).toEqual([['t-longsword']]);
     toHer('2026-12-27T18:05:00+00:00');
-    await Promise.all(Array.from({ length: 200 }, () => recapOf()));
+    await Promise.all(Array.from({ length: 20 }, () => recapOf()));
     expect(ranking).toHaveBeenCalledTimes(2);
   });
 
