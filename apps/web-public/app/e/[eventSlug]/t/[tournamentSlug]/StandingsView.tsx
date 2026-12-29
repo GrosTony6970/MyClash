@@ -36,6 +36,7 @@ import { useRealtimeWithFallback } from '@/lib/supabase-browser';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { ReadFailed } from '@/components/me/ReadFailed';
 import { poolNameWithTier } from '@/lib/pool-tier-name';
+import { formatStat } from './pool-table-columns';
 import { HEAD_LINE, ROW_LINE, StandingsTable, tableOfPool } from './StandingsTable';
 import { InBracketMark } from '../../_components/InBracketMark';
 import { SelfRowFocus } from './SelfRowFocus';
@@ -47,16 +48,6 @@ import type { FirstStandings } from './tournament-standings';
 import { TeamOutBadge } from '../../_components/TeamOutBadge';
 
 type Mode = 'overall' | 'by-pool';
-
-/** Render a stat cell, applying the column's fixed decimal places when set. */
-function formatStat(c: OverallColumn, value: unknown): string {
-  if (value == null || value === '') return '—';
-  if (c.decimals != null) {
-    const n = typeof value === 'number' ? value : Number(value);
-    if (Number.isFinite(n)) return n.toFixed(c.decimals);
-  }
-  return String(value);
-}
 
 interface Props {
   tournamentId: string;
@@ -242,6 +233,7 @@ export function StandingsView({
                 poolName={poolNameWithTier(pool.name, pool.tier, t)}
                 initialStandings={table?.rows ?? []}
                 initialLine={table?.line}
+                initialColumns={table?.columns}
                 tournamentId={tournamentId}
                 teams={teams}
                 highlightSideId={highlightSideId}

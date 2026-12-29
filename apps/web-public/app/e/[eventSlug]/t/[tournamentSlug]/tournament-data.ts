@@ -343,6 +343,7 @@ export interface ApiPoolStandings {
   }>;
   /** The line under who goes on (S2 part 2), of the round a reader sees; none with one round. */
   cut?: StandingsCut | null;
+  columns?: OverallColumn[];
 }
 
 export interface OverallColumn {
@@ -375,9 +376,7 @@ function statNum(stats: Record<string, number | string>, key: string): number {
  * Adapt the API's ruleset-driven row to the fixed-field shape StandingsTable
  * renders. The Overall table sidesteps this by rendering `row.stats[column.key]`
  * generically; the per-pool table predates that and wants named fields.
- *
- * `seed` has no equivalent on the API row and is unused by the table — it is
- * only in the type. Kept at 0 rather than faked.
+ * `seed` is on no API row and the table does not read it: 0 rather than faked.
  */
 export function toStandingRow(row: PoolStandingsRow): StandingRow {
   return {

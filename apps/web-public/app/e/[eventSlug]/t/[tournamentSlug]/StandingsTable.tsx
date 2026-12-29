@@ -13,7 +13,6 @@ import { fetchRenewingLogin } from '@myclash/api-client';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { useRealtimeWithFallback } from '@/lib/supabase-browser';
 import { getPublicApiUrl } from '@/lib/api-url';
-import { scoreText } from '@myclash/types/score-decimals';
 import { useI18n } from '@myclash/next-i18n/client';
 import {
   CutLineRow,
@@ -22,18 +21,24 @@ import {
   cutMarks,
   isOwnSide,
   linesAt,
+  standingsColumnLabel,
   useGlide,
   type CutMarks,
 } from '@myclash/ui';
+import { formatStat, poolColumnsOf, type PoolColumns } from './pool-table-columns';
 import { toStandingRow, type ApiPoolStandings } from './tournament-data';
 import { sideName, type TeamHrefs } from '../../_components/team-link';
 import type { StandingRow } from './tournament-data';
 import { TeamOutBadge } from '../../_components/TeamOutBadge';
 import { InBracketMark } from '../../_components/InBracketMark';
 
+/** A row of the table, with the ruleset's own numbers for the columns that are not fixed. */
+type PoolRow = StandingRow & { stats?: Record<string, number | string> };
+
 /** One Pool's table: its rows, and the lines under who goes on (S2 parts 2, 3), with the Pool's places. */
 export interface PoolTable {
-  rows: StandingRow[];
+  rows: PoolRow[];
+  columns: PoolColumns;
   line: { marks: CutMarks[]; ranks: number[]; next: number } | null;
 }
 
@@ -49,7 +54,8 @@ export function tableOfPool(
   const ranks = pool.rows.map((row) => row.rank);
   const next = (data?.cut?.round ?? 1) + 1;
   return {
-    rows: pool.rows.map(toStandingRow),
+    rows: pool.rows.map((row) => ({ ...toStandingRow(row), stats: row.stats })),
+    columns: poolColumnsOf(data?.columns),
     line: marks.length > 0 ? { marks, ranks, next } : null,
   };
 }
@@ -58,8 +64,9 @@ interface Props {
   poolId: string;
   poolName: string;
   /** The table as the page brought it, shown until the browser reads it. */
-  initialStandings: StandingRow[];
+  initialStandings: PoolRow[];
   initialLine?: PoolTable['line'];
+  initialColumns?: PoolColumns;
   tournamentId: string;
   /**
    * Whether the Tournament's entrants are teams (`tournament.entrantKind === 'team'`): the column
@@ -97,6 +104,7 @@ export function StandingsTable({
   poolName,
   initialStandings,
   initialLine = null,
+  initialColumns = poolColumnsOf(undefined),
   tournamentId,
   teams,
   highlightSideId,
@@ -104,7 +112,8 @@ export function StandingsTable({
   seated,
 }: Props) {
   const { t } = useI18n();
-  const [standings, setStandings] = useState<StandingRow[]>(initialStandings);
+  const [standings, setStandings] = useState<PoolRow[]>(initialStandings);
+  const [columns, setColumns] = useState<PoolColumns>(initialColumns);
   const [updating, setUpdating] = useState(false);
   const [failed, setFailed] = useState(false);
   const [line, setLine] = useState<PoolTable['line']>(initialLine);
@@ -151,6 +160,7 @@ export function StandingsTable({
       if (read) {
         setStandings(read.rows);
         setLine(read.line);
+        setColumns(read.columns);
         setLanded(true);
       }
     } finally {
@@ -187,6 +197,7 @@ export function StandingsTable({
       if (read) {
         setStandings(read.rows);
         setLine(read.line);
+        setColumns(read.columns);
         setLanded(true);
       }
     })();
@@ -208,12 +219,14 @@ export function StandingsTable({
   const shared = new Set(
     line?.marks.flatMap((mark) => (mark.shared === null ? [] : [mark.shared])),
   );
+  // The name, wins, points for, points against and doubles; then the ones the ruleset brings.
+  const span = 5 + columns.ranked.length + (columns.score ? 1 : 0);
   const cutRows = (index: number) =>
     (at.get(index) ?? []).map((mark) => (
       <CutLineRow
         key={mark.into}
         dense
-        span={6}
+        span={span}
         label={t(cutLineLabelKey(mark.into), { round: line?.next ?? 2 })}
         note={mark.final ? null : t('common.standingsCut.notFinal')}
       />
@@ -258,16 +271,23 @@ export function StandingsTable({
               <th className="w-8 px-2 py-2 text-center font-semibold">
                 {t('publicApp.tournament.standings.colDoubles')}
               </th>
-              <th className="w-16 bg-accent/10 px-2 py-2 text-right font-bold normal-case tracking-normal text-accent">
-                {t('publicApp.tournament.standings.colScore')}
-              </th>
+              {columns.ranked.map((column) => (
+                <th key={column.key} className="px-2 py-2 text-center font-semibold">
+                  {standingsColumnLabel(column, t)}
+                </th>
+              ))}
+              {columns.score && (
+                <th className="w-16 bg-accent/10 px-2 py-2 text-right font-bold normal-case tracking-normal text-accent">
+                  {t('publicApp.tournament.standings.colScore')}
+                </th>
+              )}
             </tr>
           </thead>
           <tbody ref={body}>
             {/* One line in each Pool's table: a box with a button in each would fill the page. */}
             {failed && standings.length === 0 && (
               <tr>
-                <td colSpan={6} className="py-3 text-muted">
+                <td colSpan={span} className="py-3 text-muted">
                   {t('publicApp.tournament.partFailed')}
                 </td>
               </tr>
@@ -309,9 +329,16 @@ export function StandingsTable({
                     <td className="px-2 py-2 text-center">{row.pointsFor}</td>
                     <td className="px-2 py-2 text-center">{row.pointsAgainst}</td>
                     <td className="px-2 py-2 text-center">{row.doubles}</td>
-                    <td className="bg-accent/5 py-2 px-2 text-right font-mono font-bold text-foreground">
-                      {scoreText(row.score)}
-                    </td>
+                    {columns.ranked.map((column) => (
+                      <td key={column.key} className="px-2 py-2 text-center">
+                        {formatStat(column, row.stats?.[column.key])}
+                      </td>
+                    ))}
+                    {columns.score && (
+                      <td className="bg-accent/5 py-2 px-2 text-right font-mono font-bold text-foreground">
+                        {formatStat(columns.score, row.score)}
+                      </td>
+                    )}
                   </tr>
                   {cutRows(idx)}
                 </Fragment>
