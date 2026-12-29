@@ -13,9 +13,9 @@ export interface TournamentPill {
 
 /**
  * The row that picks which Tournament an Event page shows: the one look of it (ruling 1091). Each
- * pill is a button that stays pressed, not a tab: the page's own tabs sit above, and the row picks
- * what all of them show. It wraps to more lines, and a long name wraps in its pill, so it never
- * widens a phone's page. A page decides when to draw it, and which Tournaments it offers.
+ * pill is a button that stays pressed, not a tab: the page's own tabs sit above. It wraps to more
+ * lines, and a long name wraps in its pill, so it never widens a phone's page. A page decides when
+ * to draw it, and which Tournaments it offers.
  */
 export function TournamentPills({
   tournaments,

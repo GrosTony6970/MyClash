@@ -141,11 +141,14 @@ export function RefereesTab({ eventId, tournamentId, tournaments, isReadOnly }: 
       <UncheckedInstructorsNotice names={board.uncheckedInstructors} />
 
       {bracketTournaments.length > 1 && (
-        <TournamentPills
-          tournaments={bracketTournaments}
-          chosen={activeTournamentId}
-          onChoose={setActiveTournamentId}
-        />
+        // The row's own margin is smaller than this list's gap: the wrapper gives it the list's.
+        <div>
+          <TournamentPills
+            tournaments={bracketTournaments}
+            chosen={activeTournamentId}
+            onChoose={setActiveTournamentId}
+          />
+        </div>
       )}
 
       <input
