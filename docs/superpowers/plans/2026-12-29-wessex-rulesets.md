@@ -271,19 +271,33 @@ Every `…` is `'published', '{}'::jsonb, '{}'::jsonb, '[]'::jsonb, FALSE, TRUE,
 
 **Files:**
 
-- Modify: `packages/rulesets/src/generic_points_cap/index.ts:246` (`displayName: 'Wins only'`), `apps/web-marketing/src/content/guide/{en,fr}/{rulesets,formats,create-scoring-ruleset}.md`, `packages/i18n/src/guide-labels.emphasis.ts:71,180`, `docs/ARCHITECTURE.md` (§7.2, §7bis), `apps/web-admin/app/org/[slug]/events/[eventId]/tournaments/[tournamentId]/settings/page.fixtures.ts:134`
+- Modify: `packages/rulesets/src/generic_points_cap/index.ts:246` (`displayName: 'Wins only'`), `apps/web-marketing/src/content/guide/{en,fr}/{rulesets,formats,add-tournament,pools,create-scoring-ruleset}.md`, `packages/i18n/src/guide-labels.emphasis.ts:71,180`, `docs/ARCHITECTURE.md` (§7.2, §7bis.3, new §7bis.7), `apps/web-admin/app/org/[slug]/events/[eventId]/tournaments/[tournamentId]/settings/page.fixtures.ts:134`
 - Move: the spec to `docs/superpowers/archive/specs/`. Delete: this plan.
 
 - [ ] **Step 1: Write the failing test** in `packages/rulesets/src/generic_points_cap/index.test.ts`: `Generic_PointsCap.code` is `'Generic_PointsCap'` and both versions' `displayName` is `'Wins only'`.
 - [ ] **Step 2: Rename**, run it. Expected: PASS.
-- [ ] **Step 3: The guide, en and fr.** `rulesets.md`: Points Cap becomes "Wins only", and the three Wessex rulesets get one line each, with Anna's example. `formats.md`: the same rename, and a short passage on the switch with Anna and Ben, and why TF_v1 has none. `create-scoring-ruleset.md`: "The two rulesets MyClash ships" becomes "The rulesets MyClash ships". Update the emphasis lists.
+- [ ] **Step 3: The guide, en and fr.** Every label in bold is the screen's own word: `packages/i18n/src/guide-labels.test.ts` checks it. Update the emphasis lists.
+
+| Page                        | What it says                                                                                                                                                                                                                                        |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `rulesets.md`               | Points Cap becomes "Wins only". One line for each Wessex ruleset, with Anna's example. What **Hits for**, **Hits against** and **Hit difference** count, and how they differ from **Hits received** (an afterblow counts for the one who hit first) |
+| `formats.md`, "Pools"       | The same rename. The home of **Compare pools of different sizes**: what it does, the example of Anna and Ben with it off and on, the column **Wins per bout** with "Wins only", pools only, off at the start, and why TF_v1 has none                |
+| `add-tournament.md`, step 3 | One bullet: where the switch is, which rulesets have it, a link to `formats.md`. It locks with the other rules once a bout has started                                                                                                              |
+| `pools.md`, **Standings**   | One sentence: with the switch on, the first number is per bout                                                                                                                                                                                      |
+| `create-scoring-ruleset.md` | "The two rulesets MyClash ships" becomes "The rulesets MyClash ships". When to use the switch with your own formula: yes for a total, no when it divides by the hits, with one example of each                                                      |
+
 - [ ] **Step 4: Check the name is gone:** `git grep -n "Points Cap" -- apps packages ':!*.test.*' ':!packages/db/migrations'` shows code comments only. Correct those that name the ruleset's label.
-- [ ] **Step 5: `docs/ARCHITECTURE.md`:** §7.2 lists the five built-ins and corrects "Implementing the contract in `<code>.ts`" if the text no longer fits; §7bis says what the switch does, where the division happens, and what `hasPoolDraws` and `hasPerBout` mean.
+- [ ] **Step 5: `docs/ARCHITECTURE.md`.**
+  - §7.2: the five built-ins, their score and ranking chain, and the shared Wessex engine. Correct "Implementing the contract in `<code>.ts`" if the text no longer fits.
+  - New §7bis.7 "Pools of different sizes": `ruleset_config.comparePerBout` (boolean, absent is off); who offers it (`hasPerBout`); where the division happens (`poolRanking`, `computeStandingsRows`) and that Swiss does not read it; the column `winsPerBout`; that the API refuses it on TF_v1 (`per_bout_not_offered`); that it is in the fingerprint and in `SCORING_CHANGE_PATHS`.
+  - The same section: `hasPoolDraws`, its two refusals, and the three draws that stay possible.
+  - The columns `hitsFor`, `hitsAgainst`, `hitDiff`, and why they are not `hitsReceived`.
+  - §7bis.3: the switch in the list of what a Tournament's effective rules hold, if that section lists them.
 - [ ] **Step 6: See it work** with the `run` skill on the local stack: create a Tournament on each of the three in the wizard, turn the switch on, and read the overall table with two Pools of different sizes. Report what was seen.
 - [ ] **Step 7: Run the full `myclash-gates` chain** and the four offline tests of hard rule 3. Expected: all green.
 - [ ] **Step 8: Commit** `feat(rulesets): Points Cap is named "Wins only"`, then the spec's move and this plan's deletion as `docs(rulesets): archive the Wessex League design`. `git fetch`, then push.
 
 ## Owed after this plan
 
-- The guide's picture of the Rulesets page still shows "Points Cap". New pictures need the operator's yes.
+- The guide's picture of the Rulesets page still shows "Points Cap", and the one of the Match rules step does not show the switch. New pictures need the operator's yes.
 - Project 2: the club formula form (approach C), with its own design.
