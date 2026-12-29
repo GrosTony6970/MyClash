@@ -1485,23 +1485,24 @@ export class PenaltiesService {
     const ruleset = await this.getRuleset(match.penaltyRulesetId!);
     // A team's count starts fresh every Match, whatever the list says (ruling 976).
     const accumulationScope = ladderScopeOf((ruleset as Row)['accumulation_scope'] as string, side);
-    let q = this.supabase.service
-      .from('match_penalties')
-      .select('*')
+    const cards = this.supabase.service.from('match_penalties');
+    // A card holds its Match and its Tournament; its phase is its Match's.
+    const [columns, scopeColumn, scopeId] =
+      accumulationScope === 'match'
+        ? ['*', 'match_id', match.id]
+        : accumulationScope === 'phase'
+          ? ['*, matches!inner(phase_id)', 'matches.phase_id', match.phaseId]
+          : ['*', 'tournament_id', match.tournamentId];
+    const { data, error } = await cards
+      .select(columns)
       .eq(cardSideColumn(side), side.id)
       .eq('source', 'ruleset')
-      .eq('voided', false);
-
-    if (accumulationScope === 'match') {
-      q = q.eq('match_id', match.id) as typeof q;
-    } else {
-      q = q.eq('tournament_id', match.tournamentId) as typeof q;
-    }
-
-    const { data, error } = await q.order('sequence', { ascending: true });
+      .eq('voided', false)
+      .eq(scopeColumn, scopeId)
+      .order('sequence', { ascending: true });
     if (error) throw databaseFailed('the read of match_penalties', error);
     return (data ?? []).map((row) => {
-      const penalty = row as Row;
+      const penalty = row as unknown as Row;
       return {
         // The read above is scoped to this side.
         sideId: side.id,
@@ -1583,6 +1584,7 @@ export class PenaltiesService {
       id: match['id'] as string,
       lockedAt: (match['locked_at'] as string | null) ?? null,
       ...sideKindsOf(match),
+      phaseId: phase['id'] as string,
       tournamentId: tournament['id'] as string,
       eventId: tournament['event_id'] as string,
       organizationId: event['organization_id'] as string,
@@ -2165,4 +2167,6 @@ interface MatchContext extends BoutSideKinds, DuelCardBout {
   currentRound: number;
   /** A round auto-ended and the operator has not advanced yet. */
   awaitingRoundAdvance: boolean;
+  /** Its phase: a Pool round, the Swiss rounds or the bracket. Where "Per phase" counts. */
+  phaseId: string;
 }
