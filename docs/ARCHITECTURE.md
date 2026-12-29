@@ -2299,7 +2299,7 @@ teams", which the `survivor` key reads too), `computeMatchFormatScore` adds `pri
 each live Exchange in order, with its id and what each side gained on it (`PricedExchange`,
 `packages/rules/src/domain.ts`). An individual bout's score has no such key, so it is the object
 it was, and the TF_v1 goldens do not move. The price is the scorer's own (`exchangeDeltas`), after
-any reprice its ruleset made first: Points cap reprices every hit before it calls the scorer, so
+any reprice its ruleset made first: Wins only reprices every hit before it calls the scorer, so
 its `priced` adds up to its board too. The ruleset contract does not change: the key rides on
 `MatchScore`. Like the score, it is never stored. "Who scored" (§5.2, "A team on show") is its
 only reader.
@@ -2331,19 +2331,40 @@ the round filters of `ScoringService`, the sheets and an edited hit's replacemen
 
 ### 7.2 Built-in rulesets shipped at v1.0
 
-- **TF_v1** — the canonical ruleset spec'd in §6.
-- **Generic_PointsCap** — first-to-N points, no algorithm score (for clubs that just want simple pool play).
+| Code                    | Name                            | Score of a Pool                                    | Then, in order                             |
+| ----------------------- | ------------------------------- | -------------------------------------------------- | ------------------------------------------ |
+| `TF_v1`                 | TF_v1                           | §6                                                 | wins, fewest doubles, fewest hits received |
+| `Generic_PointsCap`     | Wins only                       | none: it ranks by the wins                         | difference of points, points scored        |
+| `Wessex_League`         | Wessex League                   | 3 × wins + draws                                   | hit difference, fewest doubles             |
+| `Wessex_League_Doubles` | Wessex League (doubles penalty) | the same − 1 for every second double **of a bout** | hit difference, fewest doubles             |
+| `Wessex_League_Wins`    | Wessex League (wins only)       | wins                                               | difference of points, fewest doubles       |
 
-Each is registered at two versions, 1.0.0 and 1.1.0 (`BUILT_IN_RULESETS`,
+The three Wessex League rulesets are one engine, made from data (`packages/rulesets/src/wessex`). They
+change how a Pool ranks, never the bout: its score and its end are the shared match format's. Results
+come from `boutOutcomes`, so a double loss gives 0 to both. They start from TF_v1's targets and
+afterblow, as the league's own were not found.
+
+`Generic_PointsCap` was named "Points Cap" until 2026-12-29. Its code stays: Tournaments and bouts
+store it.
+
+TF_v1 and Wins only are registered at two versions, 1.0.0 and 1.1.0 (`BUILT_IN_RULESETS`,
 `packages/rulesets/src/built-ins.ts`): the end decision of a bout that counts down moved on
-2026-10-11, and the old engine stays registered (§7bis.6). Data-driven `FormulaRuleset` variants are
-built by the API's resolver from a stored definition, not registered.
+2026-10-11, and the old engine stays registered (§7bis.6). The Wessex League rulesets start at 1.0.0
+with today's decision. Data-driven `FormulaRuleset` variants are built by the API's resolver from a
+stored definition, not registered.
 
-Additional rulesets are added by:
+A built-in is added by:
 
-1. Implementing the contract in `packages/rulesets/src/<code>.ts`.
-2. Registering it in the ruleset registry.
-3. Super Admin approval (DB row in `rulesets` table marks it `published`).
+1. Implementing `Ruleset` in `packages/rulesets/src/<name>/`, and listing it in `BUILT_IN_RULESETS`.
+2. Its settings: a schema in `validateTournamentRulesetConfig` and its defaults in `RULESET_DEFAULTS`.
+3. A migration with its `is_system` row in `custom_rulesets`: the catalogue and the Clone button read
+   it. The API writes past the trigger of `0224`, so a missing row fails no create.
+
+**Hits for, hits against, hit difference** (`hitsFor`, `hitsAgainst`, `hitDiff`; `countHits`,
+`@myclash/rules/results`) count who struck FIRST, each exchange once, whatever its target is worth; a
+double counts for nobody, nor does an afterblow in venues mode. They are not TF_v1's `hitsReceived`,
+which in an afterblow counts the first striker as hit, by the retaliation. TF_v1's count is part of
+its score and does not change.
 
 ### 7.3 Where the engine runs
 
@@ -2667,7 +2688,7 @@ Beside the keys above, the same three places hold a team Tournament's swap rule:
   above 1 and survivor keeps Save disabled, and the words "Set every phase to a
   single round" point to a phase no screen offers: the way out is another swap
   rule, or the API. Named, not fixed. The two server checks read the stored unit,
-  not the engine: a format of an engine with no venues (Points cap) that stores
+  not the engine: a format of an engine with no venues (Wins only) that stores
   `scoringUnit: 'venues'` (the API only; no screen writes it) is judged in points
   on the screens and refused by the server (`swap_points_with_venues`, ruling
   1288, and `survivor_with_venues`). Named, not fixed.
@@ -3011,7 +3032,7 @@ pins _which_ coded version the fork tracks, so a later TF_v1@2.0.0 cannot silent
 1.0.0.
 
 An organisation's **Clone** or **Adopt** of TF_v1 (or of a coded fork of it) is a **formula**
-ruleset the club can edit freely (rulings 1005-1008), like a copy of Points cap (ruling 133). It
+ruleset the club can edit freely (rulings 1005-1008), like a copy of Wins only (ruling 133). It
 starts from `tfV1AsFormula(tf_config)` (`packages/rulesets/src/tf_v1/as-formula.ts`):
 `(victories × pointsPerVictory + hitsGiven) / max(hitsReceived + doublePenalty, 1)`, the source's win
 bonus, double penalty and targets, TF_v1's tie-breakers and afterblow rule. Until edited it scores
@@ -3204,6 +3225,34 @@ after it is decided as it was fought (operator ruling "TF_v1 version", 2026-10-1
 - **An unknown pair is refused** at every door that sets one (create, edit, the re-pin and its
   preview, the fork), before anything is written. A Tournament may be pinned to a draft and is scored
   as its draft.
+
+### 7bis.7 What a ruleset offers: Pools of different sizes, and draws
+
+Two flags of a ruleset's metadata say what a Tournament on it may set. Only `false` withholds. The
+grammar (`resolveRulesetGrammar`, `ruleset_grammar` on `GET /tournaments/:id`) carries both, so no
+screen tests a ruleset code, and `assertRulesetOffers` (`apps/api/src/modules/events/ruleset-offers.ts`)
+refuses the setting with a 400 at every write: the create, the settings save, every move of the pair,
+and the match format a platform admin gives a built-in.
+
+**Pools of different sizes** (`hasPerBout`). `ruleset_config.comparePerBout` is a boolean; absent is off.
+
+- With it on, a Pool ranks first by its leading number divided by the bouts the Fighter finished (0 with
+  none). A ruleset led by its score keeps its columns; one led by the wins (Wins only) gets a column of
+  its own, `winsPerBout`, and the plain wins leave the chain. The tie-breakers stay totals.
+- One owner decides it, `poolRanking` (`apps/api/src/modules/pool-standings/per-bout.ts`), for the
+  tables and for the order over the pool rounds. The division is in `computeStandingsRows`, after the
+  ruleset's own score and before the ranking: no engine and no stored formula knows about it.
+- A Swiss phase and a bracket do not read it.
+- TF_v1 and a fork of it do not offer it (`per_bout_not_offered`): their score is already divided by the
+  hits received, and a second division would favour the smaller Pool. One stored by hand is ignored.
+- It is a rule of the Tournament: it is in the content hash (no key while it is off, so an older
+  Tournament keeps its hash) and in `SCORING_CHANGE_PATHS`, so it locks and is announced like the others.
+
+**Draws in Pools and Swiss rounds** (`hasPoolDraws`, `false` on `Wessex_League_Wins` alone). A "draw"
+level step is refused (`level_pool_draw`), and so is a doubles limit that draws or lets a level board
+stand (`doubles_pool_draw`). Three draws stay possible, each worth 0 to both sides: a best-of whose
+rounds are spent level, a series of duels that ends level (ruling 1241), and a forfeit that the penalty
+ruleset counts as a draw.
 
 ---
 

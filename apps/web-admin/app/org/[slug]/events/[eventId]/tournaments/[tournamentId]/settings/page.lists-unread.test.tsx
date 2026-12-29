@@ -77,10 +77,10 @@ describe('a list of the settings that was not read', () => {
     expect(alerts()).toEqual([
       'Could not load all the rulesets. One may be missing from the lists below.Retry',
     ]);
-    expect(options()).not.toContain('Points cap');
+    expect(options()).not.toContain('Wins only');
     await retry();
     expect(alerts()).toEqual([]);
-    expect(options()).toContain('Points cap');
+    expect(options()).toContain('Wins only');
   });
 
   it("the club's penalty rulesets: the same", async () => {

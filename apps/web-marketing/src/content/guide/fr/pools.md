@@ -24,7 +24,8 @@ main, et les rendre publiques.
 ![Deux poules de six combattants, avec les réglages des poules à droite](../../../assets/guide/04-pools.png)
 
 La page ouvre ensuite l'onglet **Matchs** : tous les combats de toutes les poules.
-**Classements** montre le classement de chaque poule au fil des combats.
+**Classements** montre le classement de chaque poule au fil des combats. Si le tournoi
+[compare des poules de tailles différentes](/guide/formats), le premier nombre est par combat.
 
 ## Ajuster à la main
 

@@ -245,7 +245,8 @@ const GENERIC_RANKING_CHAIN: RankingRule[] = [
 /** What every version shares; they differ in their end decision only. */
 const GENERIC_SHARED = {
   code: 'Generic_PointsCap',
-  displayName: 'Points Cap',
+  // It ranks a Pool by the wins; the code keeps its first name, as Tournaments and bouts store it.
+  displayName: 'Wins only',
 
   // This ruleset has no afterblow concept — `metadata.hasAfterblow` is false —
   // so the mode is accepted and ignored rather than threaded on.

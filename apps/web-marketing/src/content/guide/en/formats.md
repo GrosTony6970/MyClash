@@ -40,13 +40,22 @@ A pool of 8 is 28 bouts.
 - **Size**: 3 to 12 fighters. MyClash suggests 8. With 5 or 6, the day is much shorter.
 - **Who goes on**: you decide how many, later, when you make the bracket.
 - **The ranking** follows the ruleset. With TF_v1: the pool score first, then the wins, then the fewest doubles,
-  then the fewest hits received. With Points Cap: the wins, then the difference of points, then the points
-  scored.
+  then the fewest hits received. With Wins only: the wins, then the difference of points, then the points
+  scored. [Rulesets](/en/guide/rulesets) says how the others rank.
 
 ![Two pools of six fighters](../../../assets/guide/04-pools.png)
 
 One pool stays on one piste. So the number of pools, and not only the number of pistes, decides how long the
 pools last.
+
+**Pools of different sizes.** In a pool of 6 a fighter has 5 bouts, in a pool of 5 only 4. Anna wins her 5 bouts and
+Ben wins his 4. At 3 points a win, Anna has 15 and Ben 12: Anna is ahead because her pool was bigger. Turn on **Compare
+pools of different sizes**, on **Match rules**, and the first number is divided by the bouts each fighter has finished.
+Both now show 3, and the next rule of the ranking decides.
+
+- It is off at the start, and it is for pools only: Swiss rounds and the bracket do not use it.
+- With the ruleset "Wins only", the table gets one more column, **Wins per bout**.
+- TF_v1 does not have it. Its score is already divided by the hits received, so a bigger pool gives no advantage.
 
 ## Two or three pool rounds
 

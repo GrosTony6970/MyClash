@@ -41,13 +41,23 @@ combattant. Une poule de 8, c'est 28 combats.
 - **La taille** : de 3 à 12 combattants. MyClash propose 8. Avec 5 ou 6, la journée est bien plus courte.
 - **Qui passe** : vous décidez combien, plus tard, en faisant le tableau.
 - **Le classement** suit le règlement. Avec TF_v1 : d'abord le score de poule, puis les victoires, puis le moins de
-  doubles, puis le moins de touches reçues. Avec Points Cap : les victoires, puis la différence de points, puis les
-  points marqués.
+  doubles, puis le moins de touches reçues. Avec Wins only : les victoires, puis la différence de points, puis les
+  points marqués. [Les règlements](/guide/rulesets) dit comment classent les autres.
 
 ![Deux poules de six combattants](../../../assets/guide/04-pools.png)
 
 Une poule reste sur une seule lice. C'est donc le nombre de poules, et pas seulement le nombre de lices, qui décide de la
 durée des poules.
+
+**Des poules de tailles différentes.** Dans une poule de 6, un combattant a 5 combats ; dans une poule de 5, seulement 4.
+Anna gagne ses 5 combats et Ben gagne ses 4. À 3 points la victoire, Anna a 15 et Ben 12 : Anna est devant parce que sa
+poule était plus grande. Activez **Comparer des poules de tailles différentes**, dans **Règles des matchs**, et le premier
+nombre est divisé par les combats que chacun a terminés. Les deux affichent alors 3, et la règle suivante du classement
+décide.
+
+- C'est désactivé au départ, et seulement pour les poules : les rondes suisses et le tableau ne s'en servent pas.
+- Avec le règlement « Wins only », le classement gagne une colonne, **Victoires par combat**.
+- TF_v1 ne l'a pas. Son score est déjà divisé par les touches reçues : une poule plus grande ne donne aucun avantage.
 
 ## Deux ou trois tours de poules
 

@@ -54,6 +54,9 @@ On your event, open **Tournaments** and click **Create tournament**. The form ha
    - Then the point cap, the clock, the time and rounds of each format, double hits and afterblows.
      For a team tournament, pick first how a team bout runs: **Relay**, **Survivor** or **Series of
      duels**.
+   - **Compare pools of different sizes**, at the end of **Scoring**, ranks the pools per bout. Every
+     ruleset has it but TF_v1. [The formats](/en/guide/formats) explains it with an example. Like the other
+     rules, it locks once a bout has started.
    - Tick **Publish on finish** if you want it public right away, then click **Finish**. The
      tournament's settings open.
 

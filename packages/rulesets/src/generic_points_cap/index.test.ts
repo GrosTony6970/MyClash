@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { Generic_PointsCap, GenericPointsCapDefaultConfig } from './index';
+import { Generic_PointsCap, Generic_PointsCap_1_0_0, GenericPointsCapDefaultConfig } from './index';
 import { RulesetRegistry } from '../registry';
 import type { Exchange, Match, ScoredMatch } from '../types';
 import { applyRanking } from '@myclash/rules/results';
@@ -34,6 +34,13 @@ describe('Generic_PointsCap', () => {
   let registry: RulesetRegistry;
   beforeEach(() => {
     registry = new RulesetRegistry();
+  });
+
+  it('is named by how it ranks, and keeps the code its Tournaments store', () => {
+    for (const ruleset of [Generic_PointsCap, Generic_PointsCap_1_0_0]) {
+      expect(ruleset.displayName).toBe('Wins only');
+      expect(ruleset.code).toBe('Generic_PointsCap');
+    }
   });
 
   it('registers in the registry', () => {

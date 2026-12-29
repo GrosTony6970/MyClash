@@ -24,7 +24,8 @@ public.
 ![Two pools of six fighters, with the pool settings on the right](../../../assets/guide/04-pools.png)
 
 The page then opens the **Matches** tab: every bout of every pool. **Standings** shows the
-ranking inside each pool as bouts are scored.
+ranking inside each pool as bouts are scored. If the tournament
+[compares pools of different sizes](/en/guide/formats), the first number is per bout.
 
 ## Adjust by hand
 

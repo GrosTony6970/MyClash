@@ -36,7 +36,7 @@ const READS = {
   [`/api/v1/tournaments/${TOURNAMENT_ID}`]: { ...TOURNAMENT_ROW, ruleset_version: '1.0.0' },
   '/api/v1/rulesets/for-event/ev1': [
     { code: 'TF_v1', version: '1.1.0', label: 'TF v1', custom: false },
-    { code: 'Generic_PointsCap', version: '1.1.0', label: 'Points cap', custom: false },
+    { code: 'Generic_PointsCap', version: '1.1.0', label: 'Wins only', custom: false },
   ],
 };
 

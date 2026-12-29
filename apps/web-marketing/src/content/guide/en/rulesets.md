@@ -22,12 +22,32 @@ Open **Rulesets** in your organisation menu to see them all.
 - **TF_v1**: a deep hit is worth 2, a shallow hit 1. The pool score is the wins (3 each) plus the
   points scored, divided by the hits received plus a penalty that grows with the doubles (never
   by less than 1). Pools are ranked by that score, then the wins, then the fewest doubles, then the fewest hits received.
-- **Points Cap**: the first fighter to reach the point cap wins. One target, worth 1.
-  Pools are ranked by wins, then the difference of points, then the points scored.
+- **Wins only**: one target, worth 1. Pools are ranked by wins, then the difference of points, then
+  the points scored.
+- **Wessex League**: a win gives 3 points, a draw 1. Level? The better hit difference, then the
+  fewest doubles.
+- **Wessex League (doubles penalty)**: the same, but every second double in a bout costs both fighters
+  1 point. The first double of a bout is free.
+- **Wessex League (wins only)**: a win gives 1 point, and there are no draws. Level? The better
+  difference of points, then the fewest doubles.
+
+**An example.** Anna wins 3 bouts and draws 1. One of her bouts had 2 doubles. She has 10 points in
+**Wessex League**, 9 with the doubles penalty, and 3 with wins only.
+
+The three Wessex League rulesets start from the targets and the afterblow of TF_v1.
+
+### What the hit columns count
+
+- **Hits for** and **Hits against** count how many times each fighter hit _first_. Each hit counts once,
+  whatever its target. Doubles do not count.
+- **Hit difference** is hits for minus hits against.
+- **Hits received**, the column of TF_v1, is another count. In an afterblow, it counts a hit on the
+  fighter who struck first, because the afterblow landed on them. **Hits against** counts the exchange
+  for the one who struck first.
 
 ## Your own scoring ruleset
 
-Neither suits you? [Create a scoring ruleset](/en/guide/create-scoring-ruleset) takes you through the form
+None of them suits you? [Create a scoring ruleset](/en/guide/create-scoring-ruleset) takes you through the form
 with an example, and lists what is possible and what is not.
 
 ![The form to create a custom scoring ruleset](../../../assets/guide/11-ruleset-new.png)

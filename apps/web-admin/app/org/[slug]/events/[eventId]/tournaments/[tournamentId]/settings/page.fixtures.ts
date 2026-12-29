@@ -133,7 +133,7 @@ export const TOURNAMENT_READS: Record<string, unknown> = {
   ],
   '/api/v1/rulesets/for-event/ev1': [
     { code: 'TF_v1', version: '1.0.0', label: 'TF v1' },
-    { code: 'Generic_PointsCap', version: '1.0.0', label: 'Points cap' },
+    { code: 'Generic_PointsCap', version: '1.0.0', label: 'Wins only' },
   ],
   '/api/v1/weapons?active=true': [
     { id: 'w-1', slug: 'longsword', name: 'Longsword', active: true },

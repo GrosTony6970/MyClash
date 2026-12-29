@@ -9,7 +9,7 @@ section: concepts
 peut faire ou non.
 
 Un règlement de score répond à trois questions : que vaut une touche, comment une poule classe ses
-combattants, et qui passe devant quand deux d'entre eux sont à égalité. Les deux règlements fournis par
+combattants, et qui passe devant quand deux d'entre eux sont à égalité. Les règlements fournis par
 MyClash sont décrits dans [Les règlements](/guide/rulesets). Créez le vôtre seulement si aucun ne convient.
 
 Il faut le rôle **Administrateur**, ou **Propriétaire**.
@@ -109,6 +109,17 @@ précédent. Choisissez une règle dans la section, puis utilisez le mot **Péna
 | `0`         | 0        | 0         | 0         | 0         |
 
 `n*(n-1)/3` est la règle fédérale, celle de TF_v1.
+
+## Des poules de tailles différentes
+
+Un tournoi sur votre règlement peut activer **Comparer des poules de tailles différentes** : le score est
+alors divisé par les combats que chaque combattant a terminés ([Les formats](/guide/formats) montre
+pourquoi). Le bon choix dépend de votre formule :
+
+- **Oui, quand le score est un total.** Avec `victoires × 3 + points marqués − doubles`, plus de combats
+  donnent plus de points : une poule plus grande est un avantage.
+- **Non, quand la formule divise déjà par les touches.** Avec `points marqués ÷ touches reçues`, une poule
+  plus grande ne donne aucun avantage. Diviser encore favoriserait la plus petite.
 
 ## Les autres valeurs de départ
 

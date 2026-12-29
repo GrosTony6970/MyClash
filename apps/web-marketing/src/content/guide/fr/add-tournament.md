@@ -57,6 +57,9 @@ trois étapes : **Tournoi**, **Format**, **Règles des matchs**.
    - Ensuite, la limite de points, le chronomètre, le temps et les manches de chaque format, les
      doubles touches et les contre-frappes. Pour un tournoi par équipes, choisissez d'abord comment
      se déroule un match d'équipe : **Relais**, **Survivant** ou **Série de duels**.
+   - **Comparer des poules de tailles différentes**, à la fin de la partie **Score**, classe les poules
+     par combat. Tous les règlements l'ont, sauf TF_v1. [Les formats](/guide/formats) l'explique avec un
+     exemple. Comme les autres règles, elle se verrouille dès qu'un combat a commencé.
    - Cochez **Publier à la fin** si vous voulez qu'il soit public tout de suite, puis cliquez sur
      **Terminer**. Les paramètres du tournoi s'ouvrent.
 

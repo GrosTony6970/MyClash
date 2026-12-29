@@ -9,8 +9,8 @@ section: concepts
 do.
 
 A scoring ruleset answers three questions: what is a hit worth, how does a pool rank its fighters, and
-who is ahead when two of them are level. The two rulesets MyClash ships are described in
-[Rulesets](/en/guide/rulesets). Create your own only if neither fits.
+who is ahead when two of them are level. The rulesets MyClash ships are described in
+[Rulesets](/en/guide/rulesets). Create your own only if none of them fits.
 
 You need the **Admin** role, or **Owner**.
 
@@ -104,6 +104,17 @@ last. Pick a rule in the section, then use the word **Double-hit penalty** in th
 | `0`         | 0        | 0         | 0         | 0         |
 
 `n*(n-1)/3` is the federal rule, the one TF_v1 uses.
+
+## Pools of different sizes
+
+A tournament on your ruleset can turn on **Compare pools of different sizes**: the score is then divided by
+the bouts each fighter has finished ([The formats](/en/guide/formats) shows why). Whether to use it depends on
+your formula:
+
+- **Yes, when the score is a total.** With `wins × 3 + points scored − double hits`, more bouts give more
+  points, so a bigger pool is an advantage.
+- **No, when the formula already divides by the hits.** With `points scored ÷ hits received`, a bigger pool
+  gives no advantage. Dividing again would favour the smaller one.
 
 ## The other defaults
 
