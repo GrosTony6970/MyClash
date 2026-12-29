@@ -845,6 +845,9 @@ describe('AssignmentBoardService', () => {
       const board = await service.getBoard('event-1');
 
       expect(board.pools.map((unit) => unit.name)).toEqual(['SAB-B-F-M1']);
+      // The double ignores projections: only this pin sees the name go. The Swiss units read the
+      // same rows.
+      expect(selectsFor(fromMock as never, 'tournaments')).toEqual(['id, name, weapon']);
     });
   });
 
