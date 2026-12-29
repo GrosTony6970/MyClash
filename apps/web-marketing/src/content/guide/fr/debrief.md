@@ -1,7 +1,7 @@
 ---
 title: Le débriefing
 description: "Ce qui s'est réellement passé, une fois la journée terminée : les tablettes, les corrections, les arrivées, les horloges, et ce que les gens ont dit."
-order: 30
+order: 41
 section: around
 ---
 
@@ -40,12 +40,16 @@ vérifiez qu'elle a seulement été éteinte.
 Le panneau **Ce que les gens ont dit** montre la note moyenne sur 5, le nombre de réponses, une
 ligne par rôle (combattants, arbitres, instructeurs, participants) et les commentaires.
 
-- Un rôle qui a moins de 3 réponses n'a pas sa propre ligne.
+- **Les petits nombres restent anonymes.** Avec une ou deux réponses anonymes en tout, il n'y a pas de
+  moyenne : le panneau dit **Trop peu de réponses anonymes pour afficher une note**. Un rôle qui a
+  moins de 3 réponses n'a pas sa propre ligne : ses réponses vont sous **Non détaillé, pour rester
+  anonyme**.
 - Un commentaire est anonyme, sauf si la personne a coché **Signer cet avis : l'organisateur verra
   votre nom.**
 - Une réponse donnée de nouveau remplace la première.
 
-**MyClash ne demande pas l'avis des gens.** Partagez le formulaire vous-même : son adresse est la
-page publique de votre événement suivie de `/feedback`, par exemple
-`app.myclash.fr/e/votre-evenement/feedback`. Tout le monde peut répondre, avec un compte ou en
-invité sur son téléphone.
+**MyClash n'envoie aucun message pour demander l'avis des gens.** Une fois l'événement terminé, sa page
+publique affiche **Comment ça s'est passé ?**, qui ouvre le formulaire. Plus de gens répondent quand
+vous le partagez vous-même : son adresse est la page publique de votre événement suivie de `/feedback`, par exemple
+`app.myclash.fr/e/votre-evenement/feedback`. Toute personne de la liste de votre événement peut répondre,
+avec un compte ou en invité sur son téléphone.

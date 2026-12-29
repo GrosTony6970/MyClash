@@ -1,7 +1,7 @@
 ---
 title: How MyClash works
 description: 'The words MyClash uses, its three apps, who sees what, and how a score is counted.'
-order: 11
+order: 13
 section: concepts
 ---
 

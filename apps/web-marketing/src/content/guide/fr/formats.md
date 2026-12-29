@@ -1,7 +1,7 @@
 ---
 title: Les formats
 description: 'Poules, élimination directe, double élimination et rondes suisses : ce que fait chacun et quand le choisir.'
-order: 12
+order: 14
 section: concepts
 ---
 

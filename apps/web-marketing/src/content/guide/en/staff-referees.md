@@ -1,7 +1,7 @@
 ---
 title: Staff and referees
 description: 'Create the scoring tablet accounts, add your referees, and assign them to the pools.'
-order: 7
+order: 9
 section: steps
 ---
 
@@ -37,15 +37,21 @@ An account cannot be deleted, only disabled. A disabled account's username canno
 
 ## The referees
 
-Open **Referees**. The **Referee workspace** has four tabs: **List**, **Assignments**,
-**Qualifications** and **Staffing**.
+Open **Referees**. The **Referee workspace** has four tabs: **List**, **Qualifications**,
+**Staffing** and **Assignments**. Work through them in that order.
 
 1. **List**: search a person of your event in **Add referee**, and click **+ Add**.
 2. **Qualifications**: record what each referee can do: declaring referee, assessor or table.
    A referee needs a global profile for this; link one first if MyClash asks.
-3. **Assignments**: click **Preview auto assign**. MyClash proposes a referee for every role of
-   every pool. Check it, then click **Apply auto assign**. When you are happy, click
-   **Lock assignments**.
+3. **Staffing**: how many referee places a bout has, and who may take each. You set it apart for the
+   pools, the Swiss rounds, the bracket and the finals.
+4. **Assignments**: click **Preview auto assign**. MyClash proposes a referee for every place of
+   every pool, Swiss round and bracket bout that has not started. Check it, then click **Apply auto
+   assign**. When you are happy, click **Lock assignments**: MyClash then tells each referee their
+   duty.
+
+To fill one place by hand, click **Assign** on it. When somebody already holds the place for some of
+the bouts, MyClash asks **Which bouts?**: only the empty ones, or the whole pool.
 
 ![The Assignments tab: the rules MyClash checks, and every slot filled](../../../assets/guide/06-referee-assignments.png)
 
@@ -57,7 +63,8 @@ availability they declared. If you drag a bout of a pool to another piste at the
 bouts, nobody can take the whole pool: move the bout, or give the bouts a referee one by one.
 
 The others are checks you can switch off under **Rules checked**: **Own Pool** (refereeing a pool
-you fight in, at another time), **Pool running** (refereeing while your own pool runs elsewhere),
+you fight in, at another time), **Pool, Swiss or bracket running** (refereeing while your own pool or
+Swiss rounds run elsewhere, or while you are still in a bracket),
 **Two roles**, **Attending a Workshop**, **Rest between duties** and **Capacity**, plus a
 **Daily bout cap** (0 means no cap).
 
@@ -74,7 +81,7 @@ of your organisation get a message.
   **Assignments** tab.
 
 <aside class="guide-warn">
-  <p><strong>Hard to undo.</strong> <strong>Clear all</strong> deletes every assignment. While the
-  assignments are locked, auto-assign and <strong>Clear all</strong> are off: click
+  <p><strong>Hard to undo.</strong> <strong>Clear all</strong> deletes every assignment, except
+  on the bouts that have started. While the assignments are locked, auto-assign and <strong>Clear all</strong> are off: click
   <strong>Unlock assignments</strong> first.</p>
 </aside>

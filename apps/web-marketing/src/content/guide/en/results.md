@@ -1,7 +1,7 @@
 ---
 title: The final ranking and the results
 description: 'Read the final ranking, make the results public, and send them to HEMA Ratings.'
-order: 10
+order: 12
 section: steps
 ---
 
@@ -15,8 +15,11 @@ those out in the same round are ranked by their pool score. **Export CSV** downl
 **Print / PDF** prints it.
 
 The places appear when the last part of the tournament's format is over: the bracket has its
-champion, the Swiss phase is finished, or the last pool round has no bout left. At that moment the
+champion, the Swiss rounds are finished, or the last pool round has no bout left. At that moment the
 tournament ends by itself and its fighters are told.
+
+Scores are compared and shown with four decimals. So two fighters who both looked like 1.25 may be
+1.2512 and 1.2487: the first one is ahead.
 
 **Exactly level?** When nothing parts two fighters, not one tie-break, MyClash asks you. **Final
 ranking** shows them on a card: put them in order and click **Save this order**, or click **They share
@@ -38,6 +41,15 @@ Two switches, both needed:
 
 The public sees a tournament's pools, bracket and results only when both the event and the
 tournament are public. A test event is never public.
+
+## Close the event
+
+When the last result is right, press **Close the event** on the overview of the running event. MyClash
+first says how many bouts have no result and how many disqualifications wait for your decision. Then
+the tablets stop scoring, every tournament still open is completed, its fighters are told, and
+corrections stop.
+
+If you do nothing, the event closes by itself at 6:00, two mornings after its last day.
 
 ## HEMA Ratings
 

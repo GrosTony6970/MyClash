@@ -1,7 +1,7 @@
 ---
 title: Pad reference
 description: 'Every control of the scoring pad, when it is available, what it allows, and what needs the network.'
-order: 17
+order: 23
 section: day
 ---
 
@@ -14,8 +14,9 @@ what to do when something goes wrong. To train a volunteer, start with the
 - The **Staff sign-in** link of your event opens the form with the event already filled in. An
   account's own link also fills in its **Username**: the volunteer types only the **PIN**.
 - Without the link, the tablet shows a list of events to pick from.
-- An organiser can sign in with their own account (the email form below the PIN form): with the
-  **Scorekeeper** role or above, they can score any piste, without a PIN.
+- The email form below the PIN form is for organisers. Its link opens the organisers' app, not the
+  tablet's pistes. With the **Scorekeeper** role or above, they open a bout there and score it on the
+  pad, whatever its piste. A volunteer signs in with the PIN.
 - **Your pistes** lists the pistes of the account. **Practice going offline**, on that page, runs a
   two-minute drill without network; it is refused while the tablet still has something to send.
 - A piste's page shows the bout in progress, the next five bouts under **NEXT**, then all the
@@ -121,17 +122,38 @@ Everything in **Match actions** needs the network, except the direct card.
 - When the scores are level at the end of time, the pad offers the next step the tournament
   defines: **Extra time** or **Sudden death** (the bout then ends as soon as one fighter leads).
   The pad refuses to end a level bout that must be decided.
+- Each time the running clock reaches its limit, the tablet beeps and vibrates. It does not stop the
+  bout by itself: the referee halts, and you decide.
 - Resuming once the time is up asks first: close, end the bout, or continue anyway.
+
+## Team bouts
+
+A bout between two teams adds a few questions. Who fights is kept on the tablet like a hit, so it works
+without network. See [Team tournaments](/en/guide/team-tournaments) for the three kinds of bout.
+
+- **Relay and Survivor.** At the start, the pad asks **Who starts?**: pick one fighter for each team,
+  then **Confirm**. To change a fighter, pause, then press **Change fighter** under the team.
+- **When a swap is due,** the tablet gives three short pulses and a higher beep than at time up, and
+  the button lights up and reads **Swap due**. For a team with no names, press **Swap done**.
+- **A series of duels.** Before each duel, the pad asks **Who fights?**, and shows who has already
+  fought. **End duel** closes one duel and opens the next. You picked the wrong person?
+  **Wrong Fighter**. A fighter who cannot go on? **Duel lost**: the pad says first whether the bout
+  goes on or ends.
+- **A blind line-up.** Before the start, press **Enter the orders**. The red team's captain enters
+  their order, then you hand the tablet to the blue team's captain, who does not see it. Both orders
+  then show together. A mistake? **Enter again**. No order at all? **Start without orders**.
 
 ## Without wifi
 
-| The bar says                           | What it means                                                                                                 |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| **ONLINE**                             | All sent.                                                                                                     |
-| **SYNCING**                            | Entries are being sent.                                                                                       |
-| **OFFLINE - exchanges queued locally** | No network: keep scoring, the tablet keeps everything.                                                        |
-| **SYNC ERROR**                         | Sending failed: **Retry**.                                                                                    |
-| Hits not recorded, **Review**          | The server refused an entry: open **Review** to retry or discard it. Until then, the rest of that bout waits. |
+| The bar says                                    | What it means                                                                                                 |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| **ONLINE**                                      | All sent.                                                                                                     |
+| **SYNCING**                                     | Entries are being sent.                                                                                       |
+| **OFFLINE - exchanges queued locally**          | No network: keep scoring, the tablet keeps everything.                                                        |
+| **SYNC ERROR**                                  | Sending failed: **Retry**.                                                                                    |
+| **MAINTENANCE - exchanges kept on this tablet** | MyClash is closed for a moment. Keep scoring: the tablet keeps everything and sends it later.                 |
+| A red message about the account                 | The account is disabled, or its role cannot score. Nothing is lost: tell an organiser.                        |
+| Hits not recorded, **Review**                   | The server refused an entry: open **Review** to retry or discard it. Until then, the rest of that bout waits. |
 
 - _Queued without network:_ hits, cards, protests, the clock (start, pause, resume, end), rounds
   and extra time.

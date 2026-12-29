@@ -1,7 +1,7 @@
 ---
 title: Welcome desk sheet
 description: 'One page to print and leave at the welcome desk: how to check people in on MyClash.'
-order: 18
+order: 24
 section: day
 ---
 

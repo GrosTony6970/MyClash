@@ -1,7 +1,7 @@
 ---
 title: Les accès
 description: "Qui peut faire quoi : les membres de l'organisation et leurs rôles, les comptes des tablettes, et les arbitres."
-order: 15
+order: 20
 section: concepts
 ---
 

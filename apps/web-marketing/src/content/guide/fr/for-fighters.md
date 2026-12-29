@@ -1,7 +1,7 @@
 ---
 title: Pour vos combattants
 description: "Une page à envoyer à vos combattants : suivre l'événement, leur planning, le pass pour l'accueil, un compte MyClash et les notifications."
-order: 22
+order: 28
 section: day
 ---
 
@@ -13,7 +13,9 @@ section: day
   revendique son profil avec cet e-mail.
 - **C'est vous qui inscrivez les combattants aux tournois.** Ils ne peuvent pas le faire
   eux-mêmes. Ils peuvent réserver une place dans un atelier eux-mêmes, une fois dans la liste des
-  participants.
+  participants. Si vous laissez les gens s'inscrire seuls à l'événement (voir
+  [Les ateliers](/guide/workshops)), une personne absente de la liste s'y ajoute avec **Rejoindre et
+  réserver**.
 - **Vous pouvez envoyer son pass à chaque combattant :** sur **Participants**, **Envoyer les
   pass** en envoie un à tous ceux qui ont un e-mail et pas de compte MyClash. _Éditeur_ ou plus.
 - Envoyez-leur l'adresse de votre événement : `app.myclash.fr/e/<votre événement>`.
@@ -65,8 +67,15 @@ nom**, puis votre nom. Sous **C'est moi !**, deux choix :
 
 **Mon planning** liste vos combats avec la lice, l'adversaire et le score, vos arbitrages et vos
 ateliers, et signale les conflits. Le prochain porte la mention **Suivant**, et ce qui est fini se
-replie sous **Terminé**. **Me concentrer sur moi** ne garde que ce qui vous concerne. Le téléphone en
-garde une copie pour quand le réseau tombe.
+replie sous **Terminé**. Si vous combattez en poule, **Tout afficher** ajoute les autres combats de vos
+poules, et **Me concentrer sur moi** revient aux vôtres.
+
+## Quand le réseau tombe
+
+Votre téléphone garde les pages que vous avez ouvertes : l'événement, ses tournois, les plannings, les
+participants, les ateliers, votre planning et votre pass. Rouvrez-les sans réseau : une ligne en haut dit
+« Pas de réseau. Voici cette page telle qu’elle était à 14:05. » La copie reste 7 jours au plus. Les
+scores en direct demandent toujours le réseau.
 
 ## Votre pass pour l'accueil
 
@@ -93,6 +102,10 @@ Les rappels demandent un compte. Dans votre espace, **Activer les notifications*
 voulez : un rappel avant un combat, un arbitrage ou un atelier, **Changements d'horaire**,
 **Résultats publiés**, et d'autres. Elles arrivent en notifications sur le téléphone, ou par
 e-mail si vous ne les avez pas activées.
+
+Le jour même, les rappels suivent votre lice, pas seulement le planning. Si la lice a du retard, vous
+lisez combien de combats passent avant le vôtre. Quand le combat d'avant commence, vous êtes prévenu
+que le vôtre est le prochain.
 
 ## Votre récap
 
@@ -124,10 +137,28 @@ sous votre bio : une ligne, 80 caractères au plus. Il s'affiche sans que person
 chaque événement qui vous présente. Un organisateur peut le changer ou le masquer pour son propre
 événement. Videz la case pour ne rien afficher.
 
+L'écran montre aussi vos médailles et votre rang HEMA Ratings. Pour les remplir, sur le même profil :
+
+1. Saisissez votre **Numéro HEMA Ratings** : il est dans l'adresse de votre page sur hemaratings.com.
+   Enregistrez.
+2. Appuyez sur **Regarder sur HEMA Ratings**. MyClash lit votre page et liste les médailles trouvées.
+3. Cochez celles qui sont à vous, ajoutez-les, et enregistrez votre profil. Vous pouvez aussi saisir une
+   médaille à la main avec **Ajouter une médaille**.
+
 ## Les ateliers
 
 Sur la page d'un atelier, **S'inscrire** réserve une place ; quand il est complet, **Rejoindre la
 liste d'attente**. **Annuler l'inscription** rend la place. Une session par atelier.
+
+## Vous vous êtes déjà rencontrés ?
+
+La page d'un combat dit combien de fois ses deux combattants se sont rencontrés sur MyClash, et qui a
+gagné. Dans l'historique d'un combattant, **Rencontres** liste tous les combats contre un même adversaire.
+
+## Dire à l'organisateur comment c'était
+
+Une fois l'événement terminé, sa page affiche **Comment ça s'est passé ?** Une minute suffit : une note
+sur 5 et un commentaire. Votre nom n'apparaît pas, sauf si vous signez.
 
 ## Suivre d'autres combattants
 

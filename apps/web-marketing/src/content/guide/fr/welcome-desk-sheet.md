@@ -1,7 +1,7 @@
 ---
 title: Fiche de l'accueil
 description: "Une page à imprimer et à laisser à l'accueil : pointer les arrivées sur MyClash."
-order: 18
+order: 24
 section: day
 ---
 

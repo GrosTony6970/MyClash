@@ -1,7 +1,7 @@
 ---
 title: Make the pools
 description: 'Generate the pools of a tournament, adjust them, and show them to the fighters.'
-order: 5
+order: 7
 section: steps
 ---
 
@@ -28,8 +28,11 @@ ranking inside each pool as bouts are scored.
 ## Adjust by hand
 
 - Drag a fighter onto another pool to move them, or onto the unassigned list to take them out.
+  Without dragging, use the list beside their name: it moves them to the pool you pick.
 - **+ Add empty pool** adds a pool you fill by hand.
 - **Regenerate** starts the draw again.
+
+When the pools are right, **Schedule these pools** and **Assign referees** lead to the next two steps.
 
 ## Two or three pool rounds
 

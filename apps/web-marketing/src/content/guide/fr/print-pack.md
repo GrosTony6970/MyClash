@@ -1,7 +1,7 @@
 ---
 title: Le dossier papier
 description: "Des feuilles vierges pour faire tourner vos tournois sur papier si l'application est injoignable : ce qu'elles contiennent, et quand les imprimer."
-order: 27
+order: 38
 section: around
 ---
 
@@ -19,7 +19,7 @@ Gardez les feuilles à chaque lice.
 
 ## L'imprimer
 
-1. Dans la vue d'ensemble de l'événement, ouvrez la carte **Dossier papier**.
+1. Ouvrez **Dossier papier** dans le menu de l'événement, ou sa carte dans la vue d'ensemble.
 2. Si l'événement a plusieurs tournois, choisissez-en un sous **Tournoi**, ou **Tous les tournois, en
    une seule impression**.
 3. Sous **Que faut-il imprimer ?**, cochez les feuilles voulues.
@@ -47,5 +47,3 @@ a une seule feuille de piste pour tout l'événement, et chaque ligne nomme le t
   de match.
 - **Un tournoi qui n'a pas encore de combat :** il n'y a rien à imprimer. Avec **Tous les tournois**, ce
   tournoi est laissé de côté.
-- **Deux combattants du même nom** dans une poule apparaissent sur une seule ligne de la liste des
-  combattants de la poule.

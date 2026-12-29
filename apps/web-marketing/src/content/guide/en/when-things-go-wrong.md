@@ -1,7 +1,7 @@
 ---
 title: When something goes wrong
 description: 'What to do on the day when a score is wrong, a fighter drops out, a referee is missing, a tablet is lost or the day runs late.'
-order: 21
+order: 27
 section: day
 ---
 
@@ -48,9 +48,9 @@ By default a bout locks 15 minutes after its pool or its bracket is complete. **
 ## A fighter withdraws or is injured
 
 - **During or before a bout:** on the bout's page (or on **Bracket**), **Record forfeit**, then
-  the reason under **Forfeit — a fighter stopped fighting**: **Injury**, **Voluntary**, **Black
-  card (single)**, **Black card (two)** or **Conduct violation**. _Scorekeeper_ or above, or the
-  piste's tablet.
+  the reason under **Forfeit — a fighter stopped fighting**: **Injury**, **Voluntary**, **Did not
+  come**, **Black card (single)**, **Black card (two)** or **Conduct violation**. _Scorekeeper_ or
+  above. The piste's tablet can do it too, while the bout is running or paused.
 - **In a pool or a Swiss round,** an injury or a voluntary forfeit shows **Can continue**, ticked:
   the fighter stays in for their next bouts. Untick it if they leave: their remaining bouts in the
   pools are then forfeited too. Bouts already fought stay and count.
@@ -125,7 +125,9 @@ On **Schedule**:
 
 ## The wrong fighters, or the wrong piste
 
-- A bout's fighters cannot be changed. In a pool, move the fighter to another pool on **Pools**,
+- **In a bracket,** click the bout's card: **Change this slot** puts another fighter on either side,
+  as long as the bout has not started. _Admin_ or above.
+- **In a pool,** a bout's fighters cannot be changed one by one. Move the fighter to another pool on **Pools**,
   as long as no bout of either pool has been fought. _Admin_ or above.
 - Pools and brackets can be generated again (_Admin_ or above). Once bouts are scored, only the _Owner_ can, by
   typing the number of scored bouts.

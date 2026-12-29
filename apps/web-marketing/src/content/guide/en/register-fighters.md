@@ -1,14 +1,15 @@
 ---
 title: Register the fighters
 description: 'Add fighters one by one or import a CSV file, then enter them in a tournament.'
-order: 4
+order: 6
 section: steps
 ---
 
 **What you'll do:** put your fighters on the event's roster, then enter them in a tournament.
 
 Two separate steps: first a person joins the **event's roster** (the **Participants** page), then
-you **enter them in a tournament**. A CSV import does the first step only.
+you **enter them in a tournament**. Adding a person by hand and importing a CSV file can both do the
+two steps at once.
 
 ## One by one
 

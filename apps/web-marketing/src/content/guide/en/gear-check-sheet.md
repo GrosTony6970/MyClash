@@ -1,7 +1,7 @@
 ---
 title: Gear check sheet
 description: 'One page to print and leave at the gear check: how to record equipment checks on MyClash.'
-order: 19
+order: 25
 section: day
 ---
 

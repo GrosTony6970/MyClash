@@ -1,7 +1,7 @@
 ---
 title: Les ligues
 description: "Un classement sur plusieurs événements d'une saison : rejoindre une ligue, y rattacher vos tournois, et savoir quand le classement change."
-order: 24
+order: 33
 section: beyond
 ---
 

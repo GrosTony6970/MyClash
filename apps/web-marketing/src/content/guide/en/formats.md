@@ -1,7 +1,7 @@
 ---
 title: The formats
 description: 'Pools, single elimination, double elimination and Swiss rounds: what each does and when to pick it.'
-order: 12
+order: 14
 section: concepts
 ---
 

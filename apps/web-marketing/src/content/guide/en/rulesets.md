@@ -1,7 +1,7 @@
 ---
 title: Rulesets
 description: 'The built-in scoring and penalty rulesets, and how to create your own.'
-order: 14
+order: 17
 section: concepts
 ---
 

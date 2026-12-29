@@ -1,8 +1,8 @@
 ---
 title: A multi-weapon team tournament
 description: 'A team relay where each fighter draws a weapon at an armoury before every bout: the eight settings, the stock, an armoury call, and what the tablet and the public see.'
-order: 31
-section: around
+order: 32
+section: beyond
 ---
 
 **What you'll learn:** how to set up a team tournament where each fighter draws a weapon before

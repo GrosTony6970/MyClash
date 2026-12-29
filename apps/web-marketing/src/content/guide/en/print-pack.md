@@ -1,7 +1,7 @@
 ---
 title: The print pack
 description: 'Blank sheets to run your tournaments on paper if the app cannot be reached: what they hold, and when to print them.'
-order: 27
+order: 38
 section: around
 ---
 
@@ -18,7 +18,7 @@ Keep the sheets at each piste.
 
 ## Print it
 
-1. On the event's overview, open the **Print pack** card.
+1. Open **Print pack** in the event's menu, or its card on the event's overview.
 2. If the event has several tournaments, choose one under **Tournament**, or **All Tournaments, in
    one print job**.
 3. Under **What to print**, tick the sheets you want.
@@ -45,4 +45,3 @@ for the whole event, and each of its rows names the tournament.
 - **A sheet for a Swiss round:** its bouts are on the piste day-sheets and the match scoresheets.
 - **A tournament with no bout yet:** there is nothing to print. With **All
   Tournaments**, such a tournament is left out of the job.
-- **Two fighters with the same name** in one pool show as one line in the pool's fighter list.

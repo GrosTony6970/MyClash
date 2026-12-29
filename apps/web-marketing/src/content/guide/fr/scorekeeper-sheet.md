@@ -1,7 +1,7 @@
 ---
 title: Fiche du marqueur
 description: 'Une page à imprimer et à laisser près de la tablette : marquer un combat sur MyClash.'
-order: 16
+order: 22
 section: day
 ---
 

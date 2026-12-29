@@ -1,7 +1,7 @@
 ---
 title: 'Event day: the scoring pad'
 description: 'Check you are ready, sign the tablets in, score the bouts, and keep going when the wifi drops.'
-order: 8
+order: 10
 section: steps
 ---
 
@@ -49,9 +49,15 @@ are kept on the tablet and sent as soon as the network comes back. Only the corr
 
 ## Follow every piste
 
-Open **Live**. One line per piste: who is fighting, the bout's state, how late it is, whether the
+While the event runs, its overview opens on **The hall now**: how many pistes run, how many need you,
+how far the day is. **Open Live** leads to the details.
+
+On **Live**, there is one line per piste: who is fighting, the bout's state, how late it is, whether the
 tablet is in sync. A delay is written from the first minute and turns amber after five.
-**Worst first** puts the pistes that need you at the top. Click a piste to give it another scorer.
+**Worst first** puts the pistes that need you at the top. The piste's
+name opens the schedule, and the bout opens its page. A click anywhere else on the line unfolds it:
+there you can give the piste another scorer (**Assign scorer**), press **Fighter not here** or
+**Change a referee** (see [When something goes wrong](/en/guide/when-things-go-wrong)).
 **Updated** says when the page last heard from the server.
 
 ![The live room: two pistes, one bout paused and one scheduled](../../../assets/guide/07-live.png)

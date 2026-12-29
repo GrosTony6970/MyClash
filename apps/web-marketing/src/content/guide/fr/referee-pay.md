@@ -1,7 +1,7 @@
 ---
 title: Indemniser les arbitres
 description: 'Comment MyClash calcule ce que gagne chaque arbitre : des points par combat, des paliers en euros, le rapport et ses exports.'
-order: 25
+order: 34
 section: beyond
 ---
 
@@ -54,6 +54,9 @@ Ouvrez l'onglet **Plan de compensation**. Les plans intégrés ne se modifient p
 3. **Paliers jetons vers argent** : **Pts min**, **Pts max** et **Montant (EUR)**. Un maximum vide
    veut dire sans limite. **+ Ajouter une ligne** ajoute un palier. Cliquez sur **Sauvegarder les
    paliers**.
+
+Pour renommer un plan, ou changer sa description ou qui peut le voir, modifiez-le et cliquez sur
+**Enregistrer le barème**.
 
 <aside class="guide-warn">
   <p><strong>Difficile à annuler.</strong> Un plan appartient à votre organisation, pas à

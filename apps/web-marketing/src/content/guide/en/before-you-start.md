@@ -1,7 +1,7 @@
 ---
 title: Before you start
 description: 'Create your organiser account and pick the right kind of event: standard, test or club.'
-order: 1
+order: 2
 section: steps
 ---
 

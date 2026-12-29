@@ -1,7 +1,7 @@
 ---
 title: Scorekeeper sheet
 description: 'One page to print and leave by the tablet: how to score a bout on MyClash.'
-order: 16
+order: 22
 section: day
 ---
 

@@ -1,7 +1,7 @@
 ---
 title: Faire les poules
 description: "Générer les poules d'un tournoi, les ajuster, et les montrer aux combattants."
-order: 5
+order: 7
 section: steps
 ---
 
@@ -28,9 +28,13 @@ La page ouvre ensuite l'onglet **Matchs** : tous les combats de toutes les poule
 ## Ajuster à la main
 
 - Faites glisser un combattant sur une autre poule pour le déplacer, ou sur la liste des non
-  affectés pour le retirer.
+  affectés pour le retirer. Sans glisser, utilisez la liste à côté de son nom : elle le déplace vers
+  la poule choisie.
 - **+ Ajouter une poule vide** ajoute une poule que vous remplissez à la main.
 - **Régénérer** refait le tirage.
+
+Quand les poules vous conviennent, **Planifier ces poules** et **Affecter les arbitres** mènent aux deux
+étapes suivantes.
 
 ## Deux ou trois tours de poules
 

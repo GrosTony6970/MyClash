@@ -1,7 +1,7 @@
 ---
 title: Les fonctions IA
 description: "Votre propre clé IA, les quatre outils qu'elle ouvre, ce qu'ils envoient au fournisseur d'IA, et les limites."
-order: 26
+order: 36
 section: beyond
 ---
 

@@ -1,7 +1,7 @@
 ---
 title: Les règlements
 description: 'Les règlements de score et de pénalités intégrés, et comment créer les vôtres.'
-order: 14
+order: 17
 section: concepts
 ---
 

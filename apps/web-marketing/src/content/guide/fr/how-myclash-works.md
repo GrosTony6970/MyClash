@@ -1,7 +1,7 @@
 ---
 title: Comment fonctionne MyClash
 description: 'Les mots de MyClash, ses trois applications, qui voit quoi, et comment un score est compté.'
-order: 11
+order: 13
 section: concepts
 ---
 

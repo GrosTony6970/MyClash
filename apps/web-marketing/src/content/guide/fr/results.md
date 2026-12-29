@@ -1,7 +1,7 @@
 ---
 title: Le classement final et les résultats
 description: 'Lire le classement final, rendre les résultats publics, et les envoyer à HEMA Ratings.'
-order: 10
+order: 12
 section: steps
 ---
 
@@ -15,8 +15,11 @@ atteint dans le tableau ; ceux éliminés au même tour sont départagés par le
 **Exporter CSV** le télécharge, et **Imprimer / PDF** l'imprime.
 
 Les places apparaissent quand la dernière partie du format du tournoi est finie : le tableau a son
-vainqueur, la phase suisse est terminée, ou le dernier tour de poules n'a plus de combat. À ce
+vainqueur, les rondes suisses sont terminées, ou le dernier tour de poules n'a plus de combat. À ce
 moment, le tournoi se termine de lui-même et ses combattants sont prévenus.
+
+Les scores sont comparés et affichés avec quatre décimales. Deux combattants qui semblaient tous deux à
+1,25 peuvent donc être à 1,2512 et 1,2487 : le premier est devant.
 
 **Exactement à égalité ?** Quand rien ne sépare deux combattants, pas un seul départage, MyClash vous
 le demande. **Classement final** les montre sur une carte : mettez-les dans l'ordre et cliquez sur
@@ -39,6 +42,16 @@ Deux interrupteurs, il faut les deux :
 
 Le public ne voit les poules, le tableau et les résultats d'un tournoi que si l'événement et le
 tournoi sont publics tous les deux. Un événement de test n'est jamais public.
+
+## Clôturer l'événement
+
+Quand le dernier résultat est juste, cliquez sur **Clôturer l'événement** dans la vue d'ensemble de
+l'événement en cours. MyClash dit d'abord combien de combats n'ont pas de résultat et combien de
+disqualifications attendent votre décision. Ensuite les tablettes ne marquent plus, chaque tournoi
+encore ouvert se termine, ses combattants sont prévenus, et les corrections s'arrêtent.
+
+Si vous ne faites rien, l'événement se termine tout seul à 6 h, le surlendemain matin de son dernier
+jour.
 
 ## HEMA Ratings
 

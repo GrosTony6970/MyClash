@@ -1,7 +1,7 @@
 ---
 title: For your fighters
 description: 'A page to send to your fighters: following the event, their schedule, the pass for the welcome desk, a MyClash account and notifications.'
-order: 22
+order: 28
 section: day
 ---
 
@@ -12,7 +12,9 @@ section: day
 - **Enter each fighter's email** (in the import or by hand). A fighter claims their profile with
   that email.
 - **You register fighters for the tournaments.** Fighters cannot do it themselves. They can book
-  a place in a workshop themselves, once they are on the participants list.
+  a place in a workshop themselves, once they are on the participants list. If you let people join the
+  event by themselves (see [Workshops](/en/guide/workshops)), somebody who is not on the list adds
+  themselves with **Join and book**.
 - **You can email each fighter their pass:** on **Participants**, **Email passes** sends one to
   everyone who has an email and no MyClash account. _Editor_ or above.
 - Send them your event's address: `app.myclash.fr/e/<your event>`.
@@ -63,8 +65,15 @@ On the event page, under **Taking part in this event?**, tap **Find my name**, t
 
 **My schedule** lists your bouts with the piste, the opponent and the score, your refereeing
 duties and your workshops, and warns about clashes. Your next one is marked **Next**, and what is
-over folds away under **Finished**. **Focus on me** keeps only what is yours. The phone keeps a copy
-for when the signal drops.
+over folds away under **Finished**. If you fight in a pool, **Show all** adds the other bouts of your
+pools, and **Focus on me** goes back to yours.
+
+## When the network drops
+
+Your phone keeps the pages you opened: the event, its tournaments, the timetables, the participants, the
+workshops, your schedule and your pass. Open them again without signal, and a line at the top says "No
+network. This page is as it was at 14:05." The copy stays for up to 7 days. Live scores still need the
+network.
 
 ## Your pass for the welcome desk
 
@@ -90,6 +99,9 @@ Reminders need an account. In your space, **Enable notifications**, then choose 
 reminder before a bout, a refereeing duty or a workshop, **Schedule changes**, **Results
 published**, and more. They arrive as phone notifications, or by email if you have not enabled
 them.
+
+On the day, the reminders follow your piste, not only the plan. If the piste is late, you read how many
+bouts come before yours. When the bout before yours starts, you read **You are next**.
 
 ## Your recap
 
@@ -117,10 +129,27 @@ short text of your own. Write it on your fighter profile, in **Text for the big 
 bio: one line, 80 characters at most. It shows without anyone approving it, at every event that
 presents you. An organiser can change it or hide it for their own event. Empty the box to have none.
 
+The screen also shows your medals and your HEMA Ratings rank. To fill them in, on the same profile:
+
+1. Type your **HEMA Ratings number**: it is in the address of your page on hemaratings.com. Save.
+2. Press **Look on HEMA Ratings**. MyClash reads your page and lists the medals it finds.
+3. Tick the ones that are yours, add them, and save your profile. You can also type a medal by hand
+   with **Add a medal**.
+
 ## Workshops
 
 On a workshop's page, **Register** books a place; when it is full, **Join waitlist**. **Cancel
 registration** gives the place back. One session per workshop.
+
+## You have met before?
+
+A bout's page says how many times its two fighters have met on MyClash, and who won. In a fighter's match
+history, **Meetings** lists every bout against one opponent.
+
+## Tell the organiser how it went
+
+Once the event is over, its page shows **How did it go?** One minute: a mark out of 5 and a comment.
+Your name is not shown unless you sign.
 
 ## Follow other fighters
 

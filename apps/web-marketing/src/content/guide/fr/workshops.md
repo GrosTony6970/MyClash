@@ -1,7 +1,7 @@
 ---
 title: Les ateliers
 description: 'Les cours de votre événement : les créer, leur donner des séances et des instructeurs, ouvrir les inscriptions et gérer qui vient.'
-order: 23
+order: 30
 section: beyond
 ---
 
@@ -29,6 +29,13 @@ et gérer les personnes qui réservent.
    liste. Après l'enregistrement, **Détails pour cet atelier** règle la bio, le club et la photo
    affichés pour cet atelier.
 6. Laissez le **Statut** sur **Brouillon** pendant la préparation, puis cliquez sur **Créer**.
+
+Deux interrupteurs à la fin du formulaire :
+
+- **Garder une liste d'attente quand une séance est complète.** Désactivé, une séance complète affiche
+  « Complet » et ne prend plus d'inscription, même les vôtres.
+- **Cocher les participants quand l'accueil les marque arrivés.** Le pointage à l'accueil coche alors
+  aussi **Présent** pour les séances du jour.
 
 Les autres champs (arme, niveau, langue, logo, descriptions, prérequis) servent à la page
 publique.
@@ -60,7 +67,7 @@ réserver un atelier publié ou en cours. Le public ne voit aucun atelier en bro
   enregistrement est refusé.
 - **Une place par atelier :** une personne occupe une seule séance d'un atelier à la fois. Une
   place en liste d'attente compte comme cette place.
-- **La liste d'attente :** quand une séance est complète, une nouvelle réservation va en liste
+- **La liste d'attente**, si l'atelier en garde une : quand une séance est complète, une nouvelle réservation va en liste
   d'attente. Quand une place se libère, la première personne de la liste d'attente l'obtient
   aussitôt. Dans une séance qui a plus de participants que sa capacité, cette place ferme :
   personne ne l'obtient. Quand vous augmentez la capacité, les nouvelles places vont d'abord à la

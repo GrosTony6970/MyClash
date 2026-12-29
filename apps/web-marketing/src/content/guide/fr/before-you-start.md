@@ -1,7 +1,7 @@
 ---
 title: Avant de commencer
 description: "Créer votre compte organisateur et choisir le bon type d'événement : standard, test ou club."
-order: 1
+order: 2
 section: steps
 ---
 

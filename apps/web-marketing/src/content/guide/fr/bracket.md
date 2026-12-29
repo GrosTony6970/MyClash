@@ -1,7 +1,7 @@
 ---
 title: Le tableau final
 description: "Générer le tableau d'élimination et le remplir à partir du classement des poules."
-order: 9
+order: 11
 section: steps
 ---
 
@@ -11,9 +11,18 @@ combattants des poules.
 ## Générer le tableau
 
 1. Sur votre événement, ouvrez **Tableau**. La page s'appelle **Gestion du tableau**.
-2. Choisissez le format (**Élimination directe** ou **Double élimination**) et combien de
-   combattants se qualifient depuis les poules.
-3. Cliquez sur **Générer le tableau**.
+2. Vérifiez les réglages, ou laissez-les tels quels :
+   - **Format** indique élimination directe ou double élimination. Il se lit ici ; il se change dans
+     les réglages du tournoi, onglet **Format**.
+   - **Nombre de qualifiés (top N des poules)** : combien de combattants continuent. Vide, MyClash
+     décide.
+   - **Taille du tableau forcée** : un tableau plus grand que le nombre de combattants exempte les
+     meilleurs du premier tour.
+   - **Stratégie de tirage** : qui rencontre qui au premier tour. Gardez **Standard** en cas de doute.
+3. Cliquez sur **Générer le tableau**. Vous pouvez le faire avant la fin des poules : les noms
+   viennent ensuite.
+
+Pendant les poules, la page dit combien de combats de poule restent avant de pouvoir le remplir.
 
 ## Le remplir à partir des poules
 
@@ -50,6 +59,15 @@ et dans les classements publics.
 
 Les combats du tableau se marquent ensuite sur la tablette, comme ceux des poules. Chaque
 vainqueur passe seul au tour suivant.
+
+## Modifier un combat
+
+Cliquez sur la carte d'un combat. La fenêtre **Modifier cette place** permet de mettre un autre
+combattant de chaque côté, de choisir la lice et de nommer les arbitres. **Ouvrir la page du combat**
+mène à ses touches et à ses corrections. **Marquer**, sur la carte, ouvre la tablette de score. Dès que
+le combat a commencé, ses deux combattants ne peuvent plus changer.
+
+## Quand un résultat de poule change
 
 Si un résultat de poule change après le remplissage du tableau, un bandeau le signale et propose
 la correction. **Re-tirer le 1er tour** remplit à nouveau le premier tour, comme **Remplir le

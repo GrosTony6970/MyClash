@@ -1,7 +1,7 @@
 ---
 title: Photos
 description: 'Photos the public sends to your event: turn them on, share the QR code, moderate them, and know how long they stay.'
-order: 28
+order: 39
 section: around
 ---
 

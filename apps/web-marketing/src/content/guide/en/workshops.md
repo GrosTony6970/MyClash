@@ -1,7 +1,7 @@
 ---
 title: Workshops
 description: 'Classes inside your event: create them, give them sessions and instructors, open the sign-ups and manage who comes.'
-order: 23
+order: 30
 section: beyond
 ---
 
@@ -27,6 +27,13 @@ people who book.
 5. Tick the **Instructors**. Only the people tagged as instructors are in the list. After you
    save, **Details for this workshop** sets the bio, club and photo shown for this workshop.
 6. Leave the **Status** on **Draft** while you prepare, then click **Create**.
+
+Two switches at the end of the form:
+
+- **Keep a waiting list when a session is full.** Off, a full session says "Full" and takes no more
+  bookings, yours included.
+- **Tick people when the front desk marks them arrived.** The welcome desk's check-in then also ticks
+  **Present** for that day's sessions.
 
 The other fields (weapon, level, language, logo, descriptions, prerequisites) are for the public
 page.
@@ -56,7 +63,7 @@ event.
   Other members see the switch, and their save is refused.
 - **One place per workshop:** a person holds one session of a workshop at a time. A waitlist
   place counts as that place.
-- **The waitlist:** when a session is full, a new booking goes on the waitlist. When a place
+- **The waitlist**, if the workshop keeps one: when a session is full, a new booking goes on the waitlist. When a place
   frees up, the first person on the waitlist gets it at once. In a session with more people than
   its capacity, that place closes instead: nobody gets it. When you raise the capacity, the new
   places go to the waitlist first, in its order. MyClash tells them if they have an account, and if

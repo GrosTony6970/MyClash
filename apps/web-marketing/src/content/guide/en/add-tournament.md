@@ -1,7 +1,7 @@
 ---
 title: Add a tournament
 description: 'Add a tournament to your event: weapon, ruleset, match format.'
-order: 3
+order: 5
 section: steps
 ---
 
@@ -18,8 +18,14 @@ On your event, open **Tournaments** and click **Create tournament**. The form ha
 ![The first step of the new tournament form, Tournament](../../../assets/guide/02-tournament-form.png)
 
 1. **Tournament**
+   - **Start from**, at the top: pick a tournament your club already ran, and the three steps fill with
+     its format, its bout rules, its caps and its referee places. Its venues, fighters, pools and bouts
+     do not come. With **Nothing**, you start from the usual settings. The list shows once your club has
+     a tournament, and only until the draft is saved.
    - **Individual fighters** or **Teams**, then the **Name**. The **URL slug** is made from the
      name, and the **Weapon** is guessed from it. Check both.
+     For teams, see [Team tournaments](/en/guide/team-tournaments).
+   - **Tournament color**: a small dot beside the name, on every screen of your workspace.
    - **Max participants** and **Max waitlist**, if you want a cap. A waitlist cap means nothing
      without a participant cap.
    - When you click **Next** here, the tournament is already saved as a draft.
@@ -62,6 +68,9 @@ is on the **Tournament** tab, and its forfeit rules are on **Match rules**. The 
 says which bouts can be presented on the hall's screen (see
 [Screens at the venue](/en/guide/venue-screens)).
 Change what you need and click **Save changes**.
+
+To remove a tournament, use **Delete** in the list. MyClash says first what goes with it, and offers
+**Archive it instead**, which keeps everything and takes the tournament off the public pages.
 
 ![The settings page of a tournament](../../../assets/guide/02-tournament-settings.png)
 

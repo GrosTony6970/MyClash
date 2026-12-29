@@ -1,7 +1,7 @@
 ---
 title: Staff access
 description: 'Who can do what: organisation members and their roles, tablet accounts, and referees.'
-order: 15
+order: 20
 section: concepts
 ---
 

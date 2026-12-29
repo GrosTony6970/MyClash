@@ -1,7 +1,7 @@
 ---
 title: Les écrans dans la salle
 description: 'Les écrans à mettre sur une télé ou un projecteur dans la salle, comment les ouvrir, et ce que chacun affiche.'
-order: 20
+order: 26
 section: day
 ---
 

@@ -1,7 +1,7 @@
 ---
 title: The bracket
 description: 'Generate the elimination bracket and fill it from the pool standings.'
-order: 9
+order: 11
 section: steps
 ---
 
@@ -11,9 +11,15 @@ pools.
 ## Generate the bracket
 
 1. On your event, open **Bracket**. The page is called **Bracket management**.
-2. Choose the **Format** (**Single elimination** or **Double elimination**) and how many fighters
-   qualify from the pools.
-3. Click **Generate bracket**.
+2. Check the settings, or leave them as they are:
+   - **Format** says single or double elimination. You read it here; you change it in the tournament's
+     settings, on the **Format** tab.
+   - **Qualify count (top N from pools)**: how many fighters go on. Empty, MyClash decides.
+   - **Bracket size override**: a bigger bracket than the number of fighters gives byes to the best.
+   - **Seeding strategy**: who meets whom in the first round. Keep **Standard** if you are not sure.
+3. Click **Generate bracket**. You can do it before the pools are over: the names come later.
+
+While the pools run, the page says how many pool bouts are left before it can fill.
 
 ## Fill it from the pools
 
@@ -45,6 +51,15 @@ marked **In the bracket** on the pools' **Standings** tab and on the public stan
 
 The bouts of the bracket are then scored on the pad like the pool bouts. Each winner moves on to
 the next round by themself.
+
+## Change one bout
+
+Click a bout's card. The window **Change this slot** lets you put another fighter on either side, pick
+the piste and name the referees. **Open the bout's page** leads to its hits and its corrections.
+**Score**, on the card itself, opens the pad. Once the bout has started, its two fighters can no longer
+be changed.
+
+## When a pool result changes
 
 If a pool result changes after the bracket was filled, a banner says so and proposes the fix.
 **Re-seed Round 1** fills the first round again, as **Auto-populate bracket** does, with the

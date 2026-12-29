@@ -1,7 +1,7 @@
 ---
 title: Paying referees
 description: 'How MyClash works out what each referee earns: points per bout, tiers in euros, the report and its exports.'
-order: 25
+order: 34
 section: beyond
 ---
 
@@ -49,6 +49,8 @@ Open the **Compensation plan** tab. Built-in plans cannot be changed: make your 
    Rates go by half points. Click **Save rates**.
 3. **Token to money tiers**: **Min pts**, **Max pts** and **Amount (EUR)**. An empty maximum means
    no limit. **+ Add row** adds a tier. Click **Save tiers**.
+
+To rename a plan, or change its description or who can see it, edit it and click **Save the plan**.
 
 <aside class="guide-warn">
   <p><strong>Hard to undo.</strong> A plan belongs to your organisation, not to the event: every

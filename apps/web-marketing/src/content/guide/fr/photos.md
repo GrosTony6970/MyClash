@@ -1,7 +1,7 @@
 ---
 title: Les photos
 description: 'Les photos que le public envoie à votre événement : les activer, partager le QR code, les modérer, et savoir combien de temps elles restent.'
-order: 28
+order: 39
 section: around
 ---
 

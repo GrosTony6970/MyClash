@@ -1,7 +1,7 @@
 ---
 title: Create the event
 description: 'Create your event in four steps: basics, venue and pistes, branding, review.'
-order: 2
+order: 4
 section: steps
 ---
 
@@ -36,10 +36,23 @@ change something.
 
 The event is created as a **draft**. Nobody outside your club sees it until you publish it.
 
+## Change the event later
+
+Open the event's overview. **Event settings** holds everything in one place: the name, the status, the
+kind, the dates, the time zone, the city, the venues, the description and the logo. **Edit**, in the
+events list, leads there too.
+
+## What is left to do
+
+On the same page, **Readiness** lists what the event still misses: a tournament with nobody in it, an
+empty referee place, a piste with no scorekeeper account, a bout with no time. **Next: …** names the
+first thing to do, and **Go there** opens the right page. The list never stops you: you can publish at
+any time.
+
 ## Pistes later
 
 You can add pistes after the event exists. On the event's **Schedule** page, click
-**+ Add piste**. Venues you save under **Venues** in the organisation menu pre-fill the pistes of
+**+ Add piste**. To rename one, click its name there. Venues you save under **Venues** in the organisation menu pre-fill the pistes of
 your next events.
 
 <aside class="guide-warn">

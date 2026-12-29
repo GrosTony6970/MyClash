@@ -1,7 +1,7 @@
 ---
 title: Les notifications
 description: 'Ce que MyClash dit seul à vos combattants, arbitres et instructeurs, ce que vous pouvez leur envoyer, et ce qui vous parvient.'
-order: 29
+order: 40
 section: around
 ---
 
@@ -19,21 +19,24 @@ compte n'en reçoit aucune, seulement ce que vous envoyez à la main.
 
 ## Ce que MyClash envoie seul
 
-| Quand                                                                  | À qui                                                                                                                                                                                                  | Peut-on la couper ?                                                       |
-| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------- |
-| Un combat est placé au planning                                        | Ses deux combattants, et les personnes qui les suivent : un rappel avant le combat (10 minutes au départ)                                                                                              | Interrupteur général seulement                                            |
-| Vous cliquez sur **Verrouiller les affectations** sur la page Arbitres | Chaque arbitre : son affectation, puis un rappel avant son premier combat                                                                                                                              | **Changements d'horaire** (le message) ; interrupteur général (le rappel) |
-| Un arbitre doit combattre, et les affectations sont verrouillées       | L'arbitre retiré, et celui qui prend la place                                                                                                                                                          | **Changements d'horaire**                                                 |
-| Une réservation d'atelier est confirmée                                | La personne : un rappel avant la séance                                                                                                                                                                | Interrupteur général seulement                                            |
-| Une séance d'atelier est déplacée ou annulée                           | Toutes les personnes inscrites, liste d'attente comprise                                                                                                                                               | **Changements d'horaire** (un déplacement)                                |
-| Une place se libère en liste d'attente                                 | La personne qui l'obtient                                                                                                                                                                              | Interrupteur général seulement                                            |
-| Un tournoi est terminé                                                 | Tous ses combattants : les résultats sont publiés                                                                                                                                                      | **Résultats publiés**                                                     |
-| Une ronde suisse est appariée                                          | Ses combattants                                                                                                                                                                                        | **Ronde suisse appariée**                                                 |
-| Un événement Standard est publié pour la première fois                 | Les personnes qui suivent votre organisation                                                                                                                                                           | **Nouveaux événements des organisateurs suivis**                          |
-| Le lendemain matin d'un événement Standard                             | Toutes les personnes avec un compte qui y ont combattu, arbitré, ou suivi ou animé un atelier, sauf un combattant disqualifié : leur récap est prêt (voir [Pour vos combattants](/guide/for-fighters)) | **Votre récap**                                                           |
+| Quand                                                                                               | À qui                                                                                                                                                                                                  | Peut-on la couper ?                                                       |
+| --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------- |
+| Un combat est placé au planning                                                                     | Ses deux combattants, et les personnes qui les suivent : un rappel avant le combat (10 minutes au départ)                                                                                              | Interrupteur général seulement                                            |
+| La minute de ce rappel arrive, et la lice a du retard                                               | Les mêmes personnes : combien de combats passent avant. Elles sont prévenues de nouveau quand vient leur tour                                                                                          | Interrupteur général seulement                                            |
+| Le combat d'avant commence                                                                          | Les mêmes personnes : c'est à elles ensuite                                                                                                                                                            | Interrupteur général seulement                                            |
+| Vous cliquez sur **Verrouiller les affectations** sur la page Arbitres                              | Chaque arbitre : son affectation, puis un rappel avant son premier combat                                                                                                                              | **Changements d'horaire** (le message) ; interrupteur général (le rappel) |
+| Un arbitre doit combattre, et les affectations sont verrouillées                                    | L'arbitre retiré, et celui qui prend la place                                                                                                                                                          | **Changements d'horaire**                                                 |
+| Les combats d'un arbitre sont décalés de 15 minutes ou plus, une fois les affectations verrouillées | L'arbitre : le nouvel horaire                                                                                                                                                                          | **Changements d'horaire**                                                 |
+| Une réservation d'atelier est confirmée                                                             | La personne : un rappel avant la séance                                                                                                                                                                | Interrupteur général seulement                                            |
+| Une séance d'atelier est déplacée ou annulée                                                        | Toutes les personnes inscrites, liste d'attente comprise                                                                                                                                               | **Changements d'horaire** (un déplacement)                                |
+| Une place se libère en liste d'attente                                                              | La personne qui l'obtient                                                                                                                                                                              | Interrupteur général seulement                                            |
+| Un tournoi est terminé                                                                              | Tous ses combattants : les résultats sont publiés                                                                                                                                                      | **Résultats publiés**                                                     |
+| Une ronde suisse est appariée, ou un nouveau tour de poules est tiré                                | Ses combattants : leur adversaire, ou leur poule, leur lice et leur horaire                                                                                                                            | **Tour suivant tiré**                                                     |
+| Un événement Standard est publié pour la première fois                                              | Les personnes qui suivent votre organisation                                                                                                                                                           | **Nouveaux événements des organisateurs suivis**                          |
+| Le lendemain matin d'un événement Standard                                                          | Toutes les personnes avec un compte qui y ont combattu, arbitré, ou suivi ou animé un atelier, sauf un combattant disqualifié : leur récap est prêt (voir [Pour vos combattants](/guide/for-fighters)) | **Votre récap**                                                           |
 
-Comme un tournoi se termine tout seul quand son tableau a un vainqueur, ou quand son événement se
-termine (voir [Ce que MyClash fait seul](/guide/automation)), l'annonce des résultats part seule.
+Comme un tournoi se termine tout seul quand la dernière partie de son format est finie, ou quand son
+événement se termine (voir [Ce que MyClash fait seul](/guide/automation)), l'annonce des résultats part seule.
 
 **Pour un événement en brouillon, rien n'est envoyé.**
 **Pour un événement de Test**, les rappels de combat, les messages aux arbitres et les places en
@@ -66,8 +69,14 @@ personne sans compte son pass pour l'accueil.
 
 - **Les signalements de sécurité** de FightBook parviennent aux administrateurs et au propriétaire
   de votre organisation, par téléphone ou par email.
-- **Un arbitre remplacé parce qu'il combat** et **un tableau qui n'a pas pu se remplir** leur
-  parviennent de la même façon.
+- Les mêmes personnes sont prévenues quand :
+  - un arbitre a été remplacé parce qu'il combat, ou MyClash n'a pas pu vérifier les arbitres après
+    l'arrivée de nouveaux noms dans des combats ;
+  - un tableau n'a pas pu se remplir ;
+  - un tournoi est fini mais des combattants sont exactement à égalité : son classement final vous
+    attend.
+- La personne qui a demandé une correction après l'événement est prévenue quand l'équipe MyClash
+  répond.
 - Rien d'autre : les signalements de photos, les demandes de suppression et le reste ne sont pas
   notifiés. Regardez leurs pages.
 

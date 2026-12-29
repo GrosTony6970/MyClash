@@ -1,7 +1,7 @@
 ---
 title: Fiche du contrôle du matériel
 description: 'Une page à imprimer et à laisser au contrôle du matériel : enregistrer les contrôles sur MyClash.'
-order: 19
+order: 25
 section: day
 ---
 

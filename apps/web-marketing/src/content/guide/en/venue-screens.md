@@ -1,7 +1,7 @@
 ---
 title: Screens at the venue
 description: 'The screens you can put on a TV or a projector at the venue, how to open them, and what each one shows.'
-order: 20
+order: 26
 section: day
 ---
 

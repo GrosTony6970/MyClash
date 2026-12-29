@@ -1,7 +1,7 @@
 ---
 title: Créer l'événement
 description: 'Créer votre événement en quatre étapes : bases, lieu et lices, identité visuelle, validation.'
-order: 2
+order: 4
 section: steps
 ---
 
@@ -39,10 +39,23 @@ pour corriger.
 L'événement est créé en **brouillon**. Personne en dehors de votre club ne le voit avant que vous
 le publiiez.
 
+## Modifier l'événement plus tard
+
+Ouvrez la vue d'ensemble de l'événement. **Réglages de l'événement** réunit tout au même endroit : le
+nom, le statut, le type, les dates, le fuseau horaire, la ville, les lieux, la description et le logo.
+**Modifier**, dans la liste des événements, y mène aussi.
+
+## Ce qui reste à faire
+
+Sur la même page, **État de préparation** liste ce qui manque encore : un tournoi sans personne, une
+place d'arbitre vide, une lice sans compte de marqueur, un combat sans horaire. **À faire
+maintenant : …** nomme la première chose à faire, et **Y aller** ouvre la bonne page. Cette liste ne
+bloque jamais : vous pouvez publier à tout moment.
+
 ## Ajouter des lices plus tard
 
 Vous pouvez ajouter des lices une fois l'événement créé. Sur la page **Planning** de
-l'événement, cliquez sur **+ Ajouter une lice**. Les lieux enregistrés dans **Lieux** (menu de
+l'événement, cliquez sur **+ Ajouter une lice**. Pour en renommer une, cliquez sur son nom. Les lieux enregistrés dans **Lieux** (menu de
 l'organisation) préremplissent les lices de vos prochains événements.
 
 <aside class="guide-warn">

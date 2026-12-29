@@ -1,7 +1,7 @@
 ---
 title: The debrief
 description: 'What actually happened, once the day is over: the tablets, the corrections, the arrivals, the clocks, and what people said.'
-order: 30
+order: 41
 section: around
 ---
 
@@ -40,11 +40,14 @@ was only switched off.
 The panel **What people said** shows the average rating out of 5, the number of answers, a line per
 role (fighters, referees, instructors, attendees) and the comments.
 
-- A role with fewer than 3 answers is not shown on its own line.
+- **Small numbers stay anonymous.** With one or two anonymous answers in all, there is no average:
+  the panel says **Too few anonymous answers to show a rating**. A role with fewer than 3 answers has
+  no line of its own: its answers go under **Not broken down, to stay anonymous**.
 - A comment is anonymous unless the person ticked **Sign this feedback: the organiser will see your
   name.**
 - An answer given again replaces the first one.
 
-**MyClash does not ask for the feedback.** Share the form yourself: its address is your event's
-public page followed by `/feedback`, for example `app.myclash.fr/e/your-event/feedback`. Anyone
-can answer, with an account or as a guest on their phone.
+**MyClash sends no message to ask for feedback.** Once the event is completed, its public page shows
+**How did it go?**, which opens the form. More people answer when you share the form yourself: its
+address is your event's public page followed by `/feedback`, for example `app.myclash.fr/e/your-event/feedback`. Anyone
+on your event's list can answer, with an account or as a guest on their phone.

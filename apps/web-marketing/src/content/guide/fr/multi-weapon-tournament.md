@@ -1,8 +1,8 @@
 ---
 title: Un tournoi par équipes multi-armes
 description: "Un relais par équipes où chaque combattant tire son arme à l'armurerie avant chaque combat : les huit réglages, le stock, un passage à l'armurerie, et ce que voient la tablette et le public."
-order: 31
-section: around
+order: 32
+section: beyond
 ---
 
 **Ce que vous allez apprendre :** comment régler un tournoi par équipes où chaque combattant tire

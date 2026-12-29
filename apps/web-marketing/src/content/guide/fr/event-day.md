@@ -1,7 +1,7 @@
 ---
 title: 'Le jour J : la tablette de score'
 description: 'Vérifier que tout est prêt, connecter les tablettes, marquer les combats, et continuer quand le wifi tombe.'
-order: 8
+order: 10
 section: steps
 ---
 
@@ -51,10 +51,16 @@ du réseau.
 
 ## Suivre toutes les lices
 
-Ouvrez **En direct**. Une ligne par lice : qui combat, l'état du combat, son retard, si la tablette
+Pendant l'événement, sa vue d'ensemble s'ouvre sur **La salle maintenant** : combien de lices tournent,
+combien ont besoin de vous, où en est la journée. **Ouvrir En direct** mène au détail.
+
+Sur **En direct**, il y a une ligne par lice : qui combat, l'état du combat, son retard, si la tablette
 est synchronisée. Un retard est écrit dès la première minute et passe en orange après cinq.
-**Problèmes en premier** met en haut les lices qui ont besoin de vous. Cliquez sur une lice pour lui
-affecter un autre marqueur. **Mis à jour** donne l'heure de la dernière réponse du serveur.
+**Problèmes en premier** met en haut les lices qui ont besoin de vous. Le nom de la lice
+ouvre le planning, et le combat ouvre sa page. Un clic ailleurs sur la ligne la déplie : vous pouvez y
+donner un autre marqueur à la lice (**Affecter un marqueur**), ou cliquer sur **Combattant absent** ou
+**Changer un arbitre** (voir [Quand quelque chose se passe mal](/guide/when-things-go-wrong)).
+**Mis à jour** donne l'heure de la dernière réponse du serveur.
 
 ![La salle de contrôle en direct : deux lices, un combat en pause et un prévu](../../../assets/guide/07-live.png)
 

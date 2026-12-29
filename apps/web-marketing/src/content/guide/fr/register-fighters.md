@@ -1,7 +1,7 @@
 ---
 title: Inscrire les combattants
 description: 'Ajouter les combattants un par un ou importer un fichier CSV, puis les inscrire à un tournoi.'
-order: 4
+order: 6
 section: steps
 ---
 
@@ -9,8 +9,8 @@ section: steps
 inscrire à un tournoi.
 
 Deux étapes distinctes : d'abord une personne rejoint la **liste de l'événement** (la page
-**Participants**), ensuite vous l'**inscrivez à un tournoi**. Un import CSV ne fait que la
-première étape.
+**Participants**), ensuite vous l'**inscrivez à un tournoi**. L'ajout à la main et l'import CSV
+peuvent faire les deux étapes d'un coup.
 
 ## Un par un
 

@@ -1,7 +1,7 @@
 ---
 title: AI features
 description: 'Your own AI key, the four tools it opens, what they send to the AI provider, and the limits.'
-order: 26
+order: 36
 section: beyond
 ---
 

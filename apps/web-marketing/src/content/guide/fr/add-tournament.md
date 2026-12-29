@@ -1,7 +1,7 @@
 ---
 title: Ajouter un tournoi
 description: 'Ajouter un tournoi à votre événement : arme, règlement, format des matchs.'
-order: 3
+order: 5
 section: steps
 ---
 
@@ -19,8 +19,15 @@ trois étapes : **Tournoi**, **Format**, **Règles des matchs**.
 ![La première étape du formulaire de création de tournoi, Tournoi](../../../assets/guide/02-tournament-form.png)
 
 1. **Tournoi**
+   - **Partir de**, en haut : choisissez un tournoi que votre club a déjà organisé, et les trois étapes
+     se remplissent avec son format, ses règles de combat, ses limites et ses places d'arbitre. Ses
+     lieux, ses combattants, ses poules et ses combats ne viennent pas. Avec **Rien**, vous partez des
+     réglages habituels. La liste apparaît dès que votre club a un tournoi, et seulement tant que le
+     brouillon n'est pas enregistré.
    - **Combattants individuels** ou **Équipes**, puis le **Nom**. Le **Slug URL** est tiré du nom,
      et l'**Arme** est devinée à partir de lui. Vérifiez les deux.
+     Pour des équipes, voir [Les tournois par équipes](/guide/team-tournaments).
+   - **Couleur du tournoi** : un petit point à côté du nom, sur tous les écrans de votre espace.
    - **Participants max.** et **Liste d'attente max.**, si vous voulez une limite. Une limite de
      liste d'attente n'a de sens qu'avec une limite de participants.
    - Dès que vous cliquez sur **Suivant** ici, le tournoi est enregistré en brouillon.
@@ -64,6 +71,9 @@ d'arbitrage** (les couleurs des côtés et les boutons de la tablette), **Valeur
 de forfait dans **Règles des matchs**. L'onglet **Tournoi** dit aussi quels combats peuvent être
 présentés sur l'écran de la salle (voir [Les écrans dans la salle](/guide/venue-screens)). Modifiez
 ce qu'il faut et cliquez sur **Enregistrer**.
+
+Pour retirer un tournoi, utilisez **Supprimer** dans la liste. MyClash dit d'abord ce qui part avec
+lui, et propose **L'archiver plutôt**, qui garde tout et retire le tournoi des pages publiques.
 
 ![La page de réglages d'un tournoi](../../../assets/guide/02-tournament-settings.png)
 

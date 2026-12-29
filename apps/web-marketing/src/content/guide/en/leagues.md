@@ -1,7 +1,7 @@
 ---
 title: Leagues
 description: 'A ranking across several events of a season: join a league, attach your tournaments, and know when the standings change.'
-order: 24
+order: 33
 section: beyond
 ---
 

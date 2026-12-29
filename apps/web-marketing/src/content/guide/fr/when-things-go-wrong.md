@@ -1,7 +1,7 @@
 ---
 title: Quand quelque chose se passe mal
 description: 'Que faire le jour J quand un score est faux, un combattant abandonne, un arbitre manque, une tablette est perdue ou la journée prend du retard.'
-order: 21
+order: 27
 section: day
 ---
 
@@ -56,8 +56,9 @@ Par défaut, un combat se verrouille 15 minutes après la fin de sa poule ou de 
 
 - **Pendant ou avant un combat :** sur la page du combat (ou sur **Tableau**), **Enregistrer un
   forfait**, puis la raison sous **Forfait — un combattant a cessé de combattre** : **Blessure**,
-  **Volontaire**, **Carton noir (simple)**, **Carton noir (double)** ou **Faute de
-  comportement**. _Teneur de score_ ou plus, ou la tablette de la lice.
+  **Volontaire**, **Absent**, **Carton noir (simple)**, **Carton noir (double)** ou **Faute de
+  comportement**. _Teneur de score_ ou plus. La tablette de la lice le peut aussi, pendant que le
+  combat est en cours ou en pause.
 - **En poule ou en ronde suisse,** une blessure ou un forfait volontaire affiche **Peut
   continuer**, coché : le combattant reste pour ses combats suivants. Décochez-le s'il s'en va :
   ses combats de poule restants sont alors déclarés forfaits aussi. Les combats déjà disputés
@@ -139,7 +140,9 @@ planning**. Sur **Planning** :
 
 ## Les mauvais combattants, ou la mauvaise lice
 
-- Les combattants d'un combat ne se changent pas. En poule, déplacez le combattant vers une autre
+- **Dans un tableau,** cliquez sur la carte du combat : **Modifier cette place** met un autre
+  combattant de chaque côté, tant que le combat n'a pas commencé. _Administrateur_ ou plus.
+- **En poule,** les combattants d'un combat ne se changent pas un par un. Déplacez le combattant vers une autre
   poule sur **Poules**, tant qu'aucun combat de l'une ou l'autre poule n'a été disputé. _Administrateur_ ou
   plus.
 - Les poules et les tableaux peuvent être générés à nouveau (_Administrateur_ ou plus). Une fois des combats marqués, seul le

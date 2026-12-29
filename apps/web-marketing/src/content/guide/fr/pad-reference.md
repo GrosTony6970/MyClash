@@ -1,7 +1,7 @@
 ---
 title: Référence de la tablette
 description: 'Chaque commande de la tablette de score, quand elle est disponible, ce qu’elle permet, et ce qui demande le réseau.'
-order: 17
+order: 23
 section: day
 ---
 
@@ -15,8 +15,10 @@ commencez par la [Fiche du marqueur](/guide/scorekeeper-sheet).
   Le lien propre à un compte remplit aussi son **Identifiant** : le bénévole ne saisit que le
   **PIN**.
 - Sans le lien, la tablette affiche une liste d'événements où choisir.
-- Un organisateur peut se connecter avec son propre compte (le formulaire par e-mail, sous celui
-  du PIN) : avec le rôle **Teneur de score** ou plus, il marque n'importe quelle lice, sans PIN.
+- Le formulaire par e-mail, sous celui du PIN, est pour les organisateurs. Son lien ouvre
+  l'application des organisateurs, pas les lices de la tablette. Avec le rôle **Teneur de score** ou
+  plus, ils y ouvrent un combat et le marquent sur la tablette de score, quelle que soit sa lice. Un
+  bénévole se connecte avec le PIN.
 - **Vos lices** liste les lices du compte. **S'entraîner hors ligne**, sur cette page, lance un
   exercice de deux minutes sans réseau ; il est refusé tant que la tablette a encore quelque chose
   à envoyer.
@@ -127,18 +129,43 @@ Tout ce qui est dans **Actions du match** demande le réseau, sauf le carton dir
 - Quand les scores sont à égalité à la fin du temps, la tablette propose l'étape suivante que
   définit le tournoi : la prolongation ou la **Mort subite** (le combat se termine alors dès qu'un
   combattant mène). La tablette refuse de terminer un combat à égalité qui doit être départagé.
+- Chaque fois que le chrono atteint sa limite, la tablette sonne et vibre. Elle n'arrête pas le combat
+  d'elle-même : l'arbitre arrête, et vous décidez.
 - Reprendre une fois le temps écoulé demande d'abord : fermer, terminer le combat, ou continuer
   quand même.
 
+## Les combats par équipes
+
+Un combat entre deux équipes ajoute quelques questions. Qui combat est gardé sur la tablette comme une
+touche : cela marche donc sans réseau. Les trois sortes de combat sont expliquées dans
+[Les tournois par équipes](/guide/team-tournaments).
+
+- **Relais et Survivant.** Au début, la tablette demande **Qui commence ?** : choisissez un combattant
+  par équipe, puis **Valider**. Pour changer de combattant, mettez en pause, puis touchez **Changer de
+  combattant** sous l'équipe.
+- **Quand un changement est dû,** la tablette donne trois petites vibrations et un son plus aigu qu'à la
+  fin du temps ; le bouton s'allume et dit **Changement dû**. Pour une équipe sans noms, touchez
+  **Changement fait**.
+- **Une série de duels.** Avant chaque duel, la tablette demande **Qui combat ?**, et montre qui a déjà
+  combattu. **Terminer le duel** en ferme un et ouvre le suivant. Vous avez choisi la mauvaise
+  personne ? **Mauvais combattant**. Un combattant ne peut pas continuer ? **Duel perdu** : la tablette
+  dit d'abord si le combat continue ou se termine.
+- **Un ordre à l'aveugle.** Avant le début, touchez **Saisir les ordres**. Le capitaine de l'équipe
+  rouge saisit son ordre, puis vous passez la tablette au capitaine de l'équipe bleue, qui ne le voit
+  pas. Les deux ordres s'affichent ensuite ensemble. Une erreur ? **Saisir de nouveau**. Pas d'ordre du
+  tout ? **Commencer sans ordres**.
+
 ## Sans wifi
 
-| La barre dit                                | Ce que ça veut dire                                                                                                               |
-| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| **EN LIGNE**                                | Tout est envoyé.                                                                                                                  |
-| **SYNCHRONISATION**                         | Des saisies sont en cours d'envoi.                                                                                                |
-| **HORS LIGNE - échanges en attente locale** | Pas de réseau : continuez, la tablette garde tout.                                                                                |
-| **ERREUR DE SYNCHRO**                       | L'envoi a échoué : **Réessayer**.                                                                                                 |
-| Touches non enregistrées, **Examiner**      | Le serveur a refusé une saisie : ouvrez **Examiner** pour la renvoyer ou l'abandonner. En attendant, le reste du combat patiente. |
+| La barre dit                                         | Ce que ça veut dire                                                                                                               |
+| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| **EN LIGNE**                                         | Tout est envoyé.                                                                                                                  |
+| **SYNCHRONISATION**                                  | Des saisies sont en cours d'envoi.                                                                                                |
+| **HORS LIGNE - échanges en attente locale**          | Pas de réseau : continuez, la tablette garde tout.                                                                                |
+| **ERREUR DE SYNCHRO**                                | L'envoi a échoué : **Réessayer**.                                                                                                 |
+| **MAINTENANCE - échanges gardés sur cette tablette** | MyClash est fermé un moment. Continuez : la tablette garde tout et l'envoie plus tard.                                            |
+| Un message rouge sur le compte                       | Le compte est désactivé, ou son rôle ne peut pas marquer. Rien n'est perdu : prévenez un organisateur.                            |
+| Touches non enregistrées, **Examiner**               | Le serveur a refusé une saisie : ouvrez **Examiner** pour la renvoyer ou l'abandonner. En attendant, le reste du combat patiente. |
 
 - _En attente sans réseau :_ les touches, les cartons, les réclamations, le chrono (démarrer,
   pause, reprendre, terminer), les manches et la prolongation.
