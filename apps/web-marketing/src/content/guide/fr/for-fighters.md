@@ -98,10 +98,11 @@ des notifications.
 
 ## Les notifications
 
-Les rappels demandent un compte. Dans votre espace, **Activer les notifications**, puis choisissez ce que vous
+Les notifications demandent un compte. Dans votre espace, **Activer les notifications**, puis choisissez ce que vous
 voulez : un rappel avant un combat, un arbitrage ou un atelier, **Changements d'horaire**,
 **Résultats publiés**, et d'autres. Elles arrivent en notifications sur le téléphone, ou par
-e-mail si vous ne les avez pas activées.
+e-mail si vous ne les avez pas activées. Les rappels avant un combat n'arrivent que sur un téléphone :
+activez-les sur le vôtre avant le jour J.
 
 Le jour même, les rappels suivent votre lice, pas seulement le planning. Si la lice a du retard, vous
 lisez combien de combats passent avant le vôtre. Quand le combat d'avant commence, vous êtes prévenu
@@ -145,10 +146,17 @@ L'écran montre aussi vos médailles et votre rang HEMA Ratings. Pour les rempli
 3. Cochez celles qui sont à vous, ajoutez-les, et enregistrez votre profil. Vous pouvez aussi saisir une
    médaille à la main avec **Ajouter une médaille**.
 
+![Les médailles trouvées sur une page HEMA Ratings, chacune avec sa case à cocher (résultats inventés, en anglais ici)](../../../assets/guide/28-hema-medals.png)
+
 ## Les ateliers
 
 Sur la page d'un atelier, **S'inscrire** réserve une place ; quand il est complet, **Rejoindre la
 liste d'attente**. **Annuler l'inscription** rend la place. Une session par atelier.
+
+## Un combat amical
+
+Vous aimeriez croiser le fer avec quelqu'un en dehors du tournoi ? [FightBook](/guide/fightbook) vous aide à trouver un
+partenaire et à convenir d'une heure. Il est désactivé tant que vous ne l'activez pas.
 
 ## Vous vous êtes déjà rencontrés ?
 

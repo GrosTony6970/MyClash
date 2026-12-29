@@ -95,10 +95,10 @@ account, your schedule follows you on every device, and you get notifications.
 
 ## Notifications
 
-Reminders need an account. In your space, **Enable notifications**, then choose what you want: a
+Notifications need an account. In your space, **Enable notifications**, then choose what you want: a
 reminder before a bout, a refereeing duty or a workshop, **Schedule changes**, **Results
 published**, and more. They arrive as phone notifications, or by email if you have not enabled
-them.
+them. The reminders before a bout only come to a phone: enable them on yours before the day.
 
 On the day, the reminders follow your piste, not only the plan. If the piste is late, you read how many
 bouts come before yours. When the bout before yours starts, you read **You are next**.
@@ -136,10 +136,17 @@ The screen also shows your medals and your HEMA Ratings rank. To fill them in, o
 3. Tick the ones that are yours, add them, and save your profile. You can also type a medal by hand
    with **Add a medal**.
 
+![The medals found on a HEMA Ratings page, each with its box to tick (invented results)](../../../assets/guide/28-hema-medals.png)
+
 ## Workshops
 
 On a workshop's page, **Register** books a place; when it is full, **Join waitlist**. **Cancel
 registration** gives the place back. One session per workshop.
+
+## A friendly bout
+
+Would you like to fence somebody outside the tournament? [FightBook](/en/guide/fightbook) helps you find a partner and
+agree on a time. It is off until you turn it on.
 
 ## You have met before?
 
