@@ -25,6 +25,11 @@ body {
   overscroll-behavior-y: none;
 }
 
+/* The tallest a hit button of the scoring pad grows (`HitButtons`): it shares the height left. */
+:root {
+  --pad-hit-max: 120px;
+}
+
 /*
  * In this app windows, side panels, toasts and the selection bar appear at once (decision P, ruling
  * 1816): the scorekeeper, the check-in desk and the gear check work under time pressure. The other

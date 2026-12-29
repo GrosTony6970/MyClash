@@ -1,4 +1,5 @@
 import { test, expect, type Locator } from '@playwright/test';
+import { openPenalties } from '../pad-penalties';
 import { runContext } from './_context';
 import { apiFor, type Api } from './_api';
 import {
@@ -298,6 +299,7 @@ test.describe('scoring pad UI', () => {
     );
     await expect(blueChip).toHaveAttribute('data-count', '0');
 
+    await openPenalties(column('blue'));
     await column('blue')
       .locator(`[data-testid="penalty-entry-button"][data-entry-id="${entry.id}"]`)
       .click();

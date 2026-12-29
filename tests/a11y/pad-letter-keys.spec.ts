@@ -13,6 +13,7 @@
  * slipped through would show there.
  */
 import { test, expect, type Page } from '@playwright/test';
+import { openPenalties } from '../pad-penalties';
 import { openBout, primary, redHit, result } from './pad-clock-stub';
 
 const doubles = (page: Page) => page.getByTestId('double-count');
@@ -95,6 +96,7 @@ test('the keys do nothing in a field, behind a dialog, behind the drawer, or wit
   await count(page, 1);
 
   // A field has the focus: the letters are typed, and nothing else.
+  await openPenalties(page.locator('[data-testid="scoring-column"][data-side="red"]'));
   const search = page.locator('[data-side="red"]').getByTestId('penalty-search');
   await search.focus();
   await page.keyboard.type('du');

@@ -430,7 +430,9 @@ export const scoring = {
     point: 'point',
     points: 'points',
     afterblowHeader: 'Afterblow',
-    penaltiesHeader: 'Penalties',
+    // Opens the whole penalty list in the place of a fighter's hits; then the way back.
+    penaltyButton: 'Penalty',
+    backToHits: 'Back to hits',
     penaltySearch: 'Search penalties',
     penaltiesNone: 'No penalty entries configured.',
     penaltiesUnread: 'The penalty list could not be loaded.',

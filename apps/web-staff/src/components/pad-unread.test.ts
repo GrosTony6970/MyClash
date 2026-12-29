@@ -200,6 +200,11 @@ async function open() {
     root.render(createElement(I18nProvider, { locale: 'en', children: createElement(Pad) })),
   );
 }
+/** The penalty list stands in the place of the hits, behind its own button. */
+const openList = () =>
+  act(async () =>
+    host.querySelector<HTMLButtonElement>('[data-testid="penalty-panel-button"]')!.click(),
+  );
 const chip = (card: string) =>
   host.querySelector(`[data-testid="card-chip"][data-card="${card}"]`)!.textContent;
 const buttons = () => host.querySelectorAll('[data-testid="clean-hit-button"]:not([disabled])');
@@ -232,6 +237,7 @@ describe('the pad whose lists were refused', () => {
   it('never says "no penalties configured" of a list it could not read', async () => {
     refused = ['penalty-ruleset'];
     await open();
+    await openList();
     await until(PENALTIES);
     expect(said()).not.toContain('No penalty entries configured.');
 
@@ -244,6 +250,7 @@ describe('the pad whose lists were refused', () => {
   it('says it of a list that was read and is empty', async () => {
     answers['penalty-ruleset'] = { ...LIST, penalty_ruleset_entries: [] };
     await open();
+    await openList();
     await until('No penalty entries configured.');
     expect(said()).not.toContain(PENALTIES);
   });
@@ -253,6 +260,7 @@ describe('the pad with no network', () => {
   it('shows the lists the tablet kept, and speaks of no failure', async () => {
     await open();
     await until('Exchanges: 2');
+    await openList();
     await until('Leaving the piste');
     await act(async () => root.unmount());
 
@@ -260,6 +268,7 @@ describe('the pad with no network', () => {
     root = createRoot(host);
     await open();
     await until('Exchanges: 2');
+    await openList();
     await until('Leaving the piste');
     expect(chip('yellow')).toBe('1');
     expect(said()).not.toContain(HISTORY);

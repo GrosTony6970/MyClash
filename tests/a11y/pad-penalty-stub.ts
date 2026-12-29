@@ -7,6 +7,7 @@
  * and listed back as the server lists it.
  */
 import { expect, type Page } from '@playwright/test';
+import { openPenalties } from '../pad-penalties';
 
 const PAD = 'http://localhost:3002';
 const BOUT = 'match-1';
@@ -168,11 +169,12 @@ const newStub = (savesReach: boolean): Stub => ({
   matchConfig: null,
 });
 
-/** Opens a running bout. Returns the list entry of every card the pad sent. */
+/** Opens a running bout, with red's penalty list. Returns the list entry of every card the pad sent. */
 export async function openBout(page: Page, savesReach = true) {
   const stub = newStub(savesReach);
   await serve(page, stub);
   await page.goto(`${PAD}/matches/${BOUT}`);
+  await openList(page, 'red');
   await expect(redRow(page, 'entry-red')).toBeEnabled();
   return stub.cards;
 }
@@ -224,5 +226,8 @@ export const row = (page: Page, side: 'red' | 'blue', entryId: string) =>
   page.locator(
     `[data-side="${side}"] [data-testid="penalty-entry-button"][data-entry-id="${entryId}"]`,
   );
+/** Opens one fighter's list: a card written shuts it again. */
+export const openList = (page: Page, side: 'red' | 'blue') =>
+  openPenalties(page.locator(`[data-testid="scoring-column"][data-side="${side}"]`));
 export const redRow = (page: Page, entryId: string) => row(page, 'red', entryId);
 export const dialog = (page: Page) => page.getByRole('dialog');

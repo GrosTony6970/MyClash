@@ -38,7 +38,8 @@ describe('the question', () => {
 
 describe('a card of the penalty list', () => {
   it('goes through the question from both its doors: the pinned entries and the list', () => {
-    expect(column.match(/onClick=\{\(\) => pickPenalty\(entry\)\}/g)).toHaveLength(2);
+    expect(column.match(/onClick=\{\(\) => pickPenalty\(entry\)\}/g)).toHaveLength(1);
+    expect(column).toContain('onPick={pickPenalty}');
     expect(column).not.toContain('onClick={() => void submitPenalty(');
   });
 

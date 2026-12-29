@@ -15,6 +15,7 @@
  */
 import AxeBuilder from '@axe-core/playwright';
 import { test, expect, type Page } from '@playwright/test';
+import { openPenalties } from '../pad-penalties';
 import { focusUntil } from './helpers';
 import { comeBackOnline, openBout, primary, redHit, status, TEAM_BOUT } from './pad-clock-stub';
 import { rulesOf } from './pad-rounds-score';
@@ -165,6 +166,7 @@ test('a team bout: cards given with no network reach the server on their teams',
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
   const redColumn = page.locator('[data-testid="scoring-column"][data-side="red"]');
+  await openPenalties(redColumn);
   await expect(redColumn.getByTestId('penalty-entry-button')).toHaveCount(1);
 
   stub.network = 'down';

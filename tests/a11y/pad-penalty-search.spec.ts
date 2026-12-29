@@ -12,7 +12,7 @@
  * The API is stubbed (`pad-penalty-stub.ts`).
  */
 import { test, expect, type Page } from '@playwright/test';
-import { dialog, openBout, redRow } from './pad-penalty-stub';
+import { dialog, openBout, openList, redRow } from './pad-penalty-stub';
 
 const red = (page: Page) => page.locator('[data-side="red"]');
 const search = (page: Page) => red(page).getByTestId('penalty-search');
@@ -39,6 +39,9 @@ test('the search is emptied by a card, and kept by a "no" to the red-card questi
   await redRow(page, 'entry-red').click();
   await page.getByTestId('ask-first-confirm').click();
   await expect.poll(() => cards).toEqual(['entry-red']);
+  // The list has shut: the hits are back. It opens again on the whole list.
+  await expect(search(page)).toHaveCount(0);
+  await openList(page, 'red');
   await expect(search(page)).toHaveValue('');
   await expect(rows(page)).toHaveCount(4);
 });
@@ -67,7 +70,7 @@ test('a card the tablet could not write keeps the search', async ({ page }) => {
   // The store takes the next one: only that card is sent.
   await redRow(page, 'entry-yellow').click();
   await expect.poll(() => cards).toEqual(['entry-yellow']);
-  await expect(search(page)).toHaveValue('');
+  await expect(search(page)).toHaveCount(0);
 });
 
 test('the search has a name, is a 44px target, and says when nothing matches', async ({ page }) => {

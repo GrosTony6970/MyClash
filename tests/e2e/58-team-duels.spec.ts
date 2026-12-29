@@ -1,4 +1,5 @@
 import { test, expect, type Browser, type Page } from '@playwright/test';
+import { openPenalties } from '../pad-penalties';
 import { runContext } from './_context';
 import { apiFor, type Api } from './_api';
 import * as blind from './_blind';
@@ -313,6 +314,7 @@ test.describe('a series of duels', () => {
     await duels.startFirstDuel(page, 3);
     await duels.confirm(page);
     await duels.atAHalt(page);
+    await openPenalties(redColumn);
     await card().click(); // Anna's card: her first offence, yellow
     await duels.drained(page);
     expect(await duels.serverCards(api, b.bout.id)).toEqual(['yellow']);
@@ -334,6 +336,7 @@ test.describe('a series of duels', () => {
     await context.setOffline(true);
     await expect(bar(page)).toHaveAttribute('data-network', 'offline', { timeout: 15_000 });
 
+    await openPenalties(redColumn);
     await expect(card().locator('span.bg-yellow-500'), 'the button says yellow').toHaveCount(1);
     await card().click();
     const provisional = redColumn.getByTestId('provisional-score');

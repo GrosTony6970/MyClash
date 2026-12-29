@@ -1,4 +1,5 @@
 import { test, expect, type APIResponse, type Page } from '@playwright/test';
+import { openPenalties } from '../pad-penalties';
 import { runContext } from './_context';
 import { apiFor } from './_api';
 import { aScheduledTeamBout } from './_team';
@@ -228,6 +229,7 @@ test('offline scoring queues an exchange and auto-syncs on reconnect', async ({
     // Step 2 already queued a red clean hit (+2), so red's delta starts at 2.
     await expect(provisional).toHaveAttribute('data-provisional-delta', '2', { timeout: 15_000 });
 
+    await openPenalties(redColumn);
     await redColumn
       .locator(`[data-testid="penalty-entry-button"][data-entry-id="${redFirst.id}"]`)
       .click();

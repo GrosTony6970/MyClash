@@ -10,7 +10,8 @@
  *   4. Card-counter chips (one per ruleset card colour), then the protest button
  *   5. CLEAN HIT section header + ruleset-driven clean buttons
  *   6. AFTERBLOW section header + ruleset-driven afterblow buttons
- *   7. PENALTIES section header + ruleset entry picker + direct cards
+ *   7. "Penalty", which opens the whole list in the place of 5 and 6 (`PenaltyPanel`), and the
+ *      entries the organiser pinned
  *
  * The component is rendered TWICE in the new layout — once for `red`
  * on the left, once for `blue` on the right. The centre column
@@ -24,28 +25,25 @@
 
 import { useMemo, useState, type ReactNode } from 'react';
 import type { TournamentScoringConfig } from '@myclash/types';
-import { afterblowButtonPoints } from './afterblow-button';
 import { useI18n } from '@myclash/next-i18n/client';
 import { useScoringTheme } from '../theme/ThemeProvider';
-import { legibleOn, outlineInkOn, sideStyle, TeamChip } from '@myclash/ui';
+import { legibleOn, sideStyle, TeamChip } from '@myclash/ui';
+import { useStepGuard } from '../hooks/use-step-guard';
 import type { PenaltyCard, PenaltyRulesetEntry } from '../hooks/usePenalties';
 import type { MatchScoringData } from '../hooks/useMatchScoringData';
 import type { ExchangeSide, UseScoringSubmitResult } from '../hooks/useScoringSubmit';
 import { cardAsksFirst } from '../lib/card-asks-first';
 import { cardWord } from '../lib/card-word';
-import {
-  groupLabelOf,
-  quickEntriesOf,
-  searchedEntries,
-  sortedEntries,
-} from '../lib/penalty-entries';
+import { quickEntriesOf, sortedEntries } from '../lib/penalty-entries';
 import { queueCard } from '../offline/card-queue';
 import type { QueuedSide } from '../offline/queued-side';
 import type { SyncEngine } from '../offline/sync';
 import { AskFirstDialog } from './AskFirstDialog';
+import { CARD_CHIP_COLOR } from './card-chip';
+import { HitButtons } from './HitButtons';
 import { OnPisteLine } from './OnPisteLine';
 import { ProtestControl } from './ProtestControl';
-import { ReadFailed } from './ReadFailed';
+import { PenaltyPanel } from './PenaltyPanel';
 
 interface ScoringColumnProps {
   side: ExchangeSide;
@@ -112,17 +110,6 @@ interface ScoringColumnProps {
   swapDone?: ReactNode;
 }
 
-// raw-color-exempt -- penalty-card colours are DOMAIN values, not decoration:
-// a yellow card is yellow on any surface, in any theme, at every event in the
-// world. Same rule as the fighter corners (see theme.css) — themeing these
-// would misreport a sanction. Kept literal rather than tokenized because they
-// must never follow a [data-theme] scope.
-const CARD_CHIP_COLOR: Record<PenaltyCard, string> = {
-  yellow: 'bg-yellow-500',
-  red: 'bg-red-600',
-  black: 'bg-gray-900 ring-1 ring-inset ring-foreground/50',
-};
-
 // The ink each card's fill brings (D26: a fill takes its own ink). White on yellow was 1.92:1.
 // raw-color-exempt -- the inks of the domain colours above.
 const CARD_CHIP_INK: Record<PenaltyCard, string> = {
@@ -170,9 +157,6 @@ export function ScoringColumn({
   const { t } = useI18n();
   const { padScope } = useScoringTheme();
   const style = sideStyle(config, side);
-  const otherStyle = sideStyle(config, side === 'red' ? 'blue' : 'red');
-  const visibleClean = config.buttons.clean.filter((b) => b.visible);
-  const visibleAfterblows = config.buttons.afterblow.filter((b) => b.visible);
   const { ruleset, ruleSetCards, countFor, resolveCard } = scoring;
   // The cards, protests and offences of this side are found by its side key.
   const sideId = boutSide?.id ?? null;
@@ -189,14 +173,18 @@ export function ScoringColumn({
   );
 
   const [penaltyQuery, setPenaltyQuery] = useState('');
+  // The penalty list stands in the place of the hits while it is open. 'closed' is a list never
+  // opened on this bout; 'shut' is one that was, and whose hits came back under a finger.
+  const [list, setList] = useState<'closed' | 'open' | 'shut'>('closed');
+  const listOpen = list === 'open';
+  // The race is a double tap: the second tap of "Penalty" would land on a row of the list, and the
+  // second tap of a row on a hit. What has just come up ignores a tap for a moment.
+  const guarded = useStepGuard(list);
+  const afterTurn: typeof guarded = (act) =>
+    list === 'closed' ? { ...guarded(act), onClick: () => void act?.() } : guarded(act);
   const [penaltyError, setPenaltyError] = useState<string | null>(null);
   const [penaltySubmitting, setPenaltySubmitting] = useState(false);
   const penaltyDisabled = !scoringEnabled || penaltySubmitting;
-
-  const filteredEntries = useMemo(
-    () => searchedEntries(entries, penaltyQuery),
-    [entries, penaltyQuery],
-  );
 
   /**
    * Record a card — durable-first, exactly like a hit.
@@ -240,6 +228,8 @@ export function ScoringColumn({
       // The card is written on the tablet: the next penalty starts from the
       // whole list (quick win P15). A write that failed keeps the search.
       setPenaltyQuery('');
+      // Back to the hits. A list never opened stays 'closed': a pinned entry turns nothing.
+      setList((now) => (now === 'open' ? 'shut' : now));
     } catch (err) {
       // The store's own words (Dexie's, in English) go to the console, as `writeHit`'s do.
       console.error('[pad] a card could not be written on the tablet', err);
@@ -410,188 +400,80 @@ export function ScoringColumn({
         />
       </div>
 
-      {/* CLEAN HIT */}
-      {!readOnly && visibleClean.length > 0 && (
-        <div className="flex flex-col gap-1.5">
-          <p className="text-xs font-bold uppercase tracking-wide text-muted">
-            {t('scoring.lice.cleanHitsHeader')}
-          </p>
-          <div className="grid grid-cols-2 gap-1.5">
-            {visibleClean.map((btn) => (
-              <button
-                key={btn.label}
-                data-testid="clean-hit-button"
-                data-side={side}
-                onClick={() => submit.submitClean(side, btn)}
-                disabled={submit.submitting || !canScore}
-                className="min-h-[56px] rounded-xl border-2 font-black text-xl disabled:opacity-40 transition-colors touch-manipulation"
-                // The border is the button's edge: clamped, so a black corner's
-                // button shows on the dark pad (1.13:1 raw) and a white one on light (D41).
-                style={{
-                  backgroundColor: style.panel,
-                  borderColor: legibleOn(style.border, padScope),
-                  color: style.text,
-                }}
-              >
-                {btn.label}
-                <span className="block text-[11px] font-semibold opacity-70">
-                  {t('scoring.lice.pointsLabel')}
-                </span>
-              </button>
-            ))}
-          </div>
-        </div>
+      {penaltyError && (
+        <p role="alert" className="rounded-lg bg-danger/15 px-3 py-2 text-sm text-danger">
+          {penaltyError}
+        </p>
       )}
 
-      {/* AFTERBLOW */}
-      {!readOnly && visibleAfterblows.length > 0 && (
-        <div className="flex flex-col gap-1.5">
-          <p className="text-xs font-bold uppercase tracking-wide text-muted">
-            {t('scoring.lice.afterblowHeader')}
-          </p>
-          <div className="grid grid-cols-2 gap-1.5">
-            {visibleAfterblows.map((btn) => {
-              const d = afterblowButtonPoints(config.afterblowMode, btn);
-              const isFull = d.layout === 'pills';
+      {!readOnly && (
+        <div
+          role="group"
+          aria-label={fighterName}
+          className="flex flex-col gap-2"
+          onKeyDown={(event) => {
+            if (event.key === 'Escape' && listOpen) setList('shut');
+          }}
+        >
+          {listOpen ? (
+            <PenaltyPanel
+              scoring={scoring}
+              sideId={sideId}
+              entries={entries}
+              query={penaltyQuery}
+              onQuery={setPenaltyQuery}
+              disabled={penaltyDisabled}
+              guarded={guarded}
+              onPick={pickPenalty}
+            />
+          ) : (
+            <HitButtons
+              side={side}
+              fighterName={fighterName}
+              config={config}
+              disabled={submit.submitting || !canScore}
+              submit={submit}
+              press={afterTurn}
+            />
+          )}
+
+          {/* One button at one place: the second tap of a double tap finds the same button, and the
+              guard drops it. The pinned entries stay beside it, whatever stands above. */}
+          <div className="flex flex-wrap gap-1.5">
+            <button
+              type="button"
+              data-testid="penalty-panel-button"
+              aria-expanded={listOpen}
+              {...afterTurn(() => setList(listOpen ? 'shut' : 'open'))}
+              className="min-h-[44px] flex-1 rounded-lg border-2 border-border bg-surface px-4 py-1.5 text-sm font-bold text-foreground hover:border-warning"
+            >
+              {listOpen ? `← ${t('scoring.lice.backToHits')}` : t('scoring.lice.penaltyButton')}
+            </button>
+            {quickEntries.map((entry) => {
+              // The card this fighter will ACTUALLY get, not the
+              // first-occurrence one. `sanctions[0]` said yellow on a
+              // fighter's second offence in the group while the server issued
+              // red — wrong online as much as offline.
+              const card = resolveCard(entry, sideId);
               return (
                 <button
-                  key={btn.label}
-                  data-testid="afterblow-button"
-                  data-side={side}
-                  onClick={() => submit.submitAfterblow(side, btn)}
-                  disabled={submit.submitting || !canScore}
-                  className="min-h-[56px] rounded-xl border-2 bg-transparent font-bold text-lg flex flex-col items-center justify-center gap-1 disabled:opacity-40 transition-colors touch-manipulation"
-                  // `bg-transparent`, so the ink lands on the PAGE, not on
-                  // style.panel — style.text would be near-white on a light pad.
-                  style={{ borderColor: style.border, color: outlineInkOn(style, padScope) }}
-                  title={
-                    isFull
-                      ? t('scoring.pad.afterblowTitleFull', {
-                          attacker: fighterName,
-                          defender: '—',
-                          attackerPts: d.attackerDelta,
-                          defenderPts: d.defenderDelta,
-                        })
-                      : t('scoring.pad.afterblowTitleDeductive', {
-                          attacker: fighterName,
-                          defender: '—',
-                          attackerPts: d.attackerDelta,
-                        })
-                  }
+                  key={entry.id}
+                  type="button"
+                  data-testid="quick-penalty-button"
+                  data-entry-id={entry.id}
+                  disabled={penaltyDisabled}
+                  onClick={() => pickPenalty(entry)}
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-2 text-xs font-semibold text-foreground hover:border-warning disabled:opacity-40"
                 >
-                  {isFull ? (
-                    // Full mode: drop the numeric label; two side-coloured pills show who scores.
-                    <span className="flex items-center gap-1.5">
-                      <span
-                        className="inline-block min-w-[34px] rounded-md px-2 py-0.5 text-sm font-extrabold tabular-nums"
-                        style={{ backgroundColor: style.panel, color: style.text }}
-                      >
-                        +{d.attackerDelta}
-                      </span>
-                      <span
-                        className="inline-block min-w-[34px] rounded-md px-2 py-0.5 text-sm font-extrabold tabular-nums"
-                        style={{ backgroundColor: otherStyle.panel, color: otherStyle.text }}
-                      >
-                        +{d.defenderDelta}
-                      </span>
-                    </span>
-                  ) : (
-                    // Deductive mode: keep the label + the net points the striker keeps.
-                    <>
-                      {btn.label}
-                      <span className="block text-[11px] font-normal opacity-70">
-                        {`${d.attackerDelta} ${t(d.pointsKey)}`}
-                      </span>
-                    </>
+                  {card && (
+                    <span
+                      className={`inline-block h-2.5 w-2.5 rounded-sm ${CARD_CHIP_COLOR[card]}`}
+                    />
                   )}
+                  {entry.short_name}
                 </button>
               );
             })}
-          </div>
-        </div>
-      )}
-
-      {/* PENALTIES — inline picker (hidden in the read-only / locked view). */}
-      {!readOnly && (
-        <div className="flex flex-col gap-2 mt-6 border-t border-border pt-4">
-          <p className="text-xs font-bold uppercase tracking-wide text-muted">
-            {t('scoring.lice.penaltiesHeader')}
-          </p>
-
-          {penaltyError && (
-            <p className="rounded-lg bg-danger/15 px-3 py-2 text-xs text-danger">{penaltyError}</p>
-          )}
-
-          {quickEntries.length > 0 && (
-            <div className="flex flex-wrap gap-1.5">
-              {quickEntries.map((entry) => {
-                // The card this fighter will ACTUALLY get, not the
-                // first-occurrence one. `sanctions[0]` said yellow on a
-                // fighter's second offence in the group while the server issued
-                // red — wrong online as much as offline.
-                const card = resolveCard(entry, sideId);
-                return (
-                  <button
-                    key={entry.id}
-                    type="button"
-                    data-testid="quick-penalty-button"
-                    data-entry-id={entry.id}
-                    disabled={penaltyDisabled}
-                    onClick={() => pickPenalty(entry)}
-                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-2 text-xs font-semibold text-foreground hover:border-warning disabled:opacity-40"
-                  >
-                    {card && (
-                      <span
-                        className={`inline-block h-2.5 w-2.5 rounded-sm ${CARD_CHIP_COLOR[card]}`}
-                      />
-                    )}
-                    {entry.short_name}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-
-          <input
-            data-testid="penalty-search"
-            value={penaltyQuery}
-            onChange={(e) => setPenaltyQuery(e.target.value)}
-            placeholder={t('scoring.lice.penaltySearch')}
-            aria-label={t('scoring.lice.penaltySearch')}
-            className="min-h-[44px] w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground outline-none focus:border-warning"
-          />
-
-          <div className="max-h-[220px] space-y-1.5 overflow-y-auto pr-1">
-            {scoring.catalogue === 'missing' && (
-              <ReadFailed
-                message={t('scoring.lice.penaltiesUnread')}
-                onRetry={scoring.readEventsAgain}
-              />
-            )}
-            {scoring.catalogue === 'read' && entries.length === 0 && (
-              <p className="text-center text-xs text-muted py-3">
-                {t('scoring.lice.penaltiesNone')}
-              </p>
-            )}
-            {entries.length > 0 && filteredEntries.length === 0 && (
-              <p data-testid="penalty-no-match" className="text-center text-xs text-muted py-3">
-                {t('scoring.lice.penaltiesNoMatch', { query: penaltyQuery.trim() })}
-              </p>
-            )}
-            {filteredEntries.slice(0, 30).map((entry) => (
-              <PenaltyEntryRow
-                key={entry.id}
-                entry={entry}
-                groupLabel={groupLabelOf(
-                  ruleset?.group_names,
-                  entry.group_number,
-                  t('scoring.penalties.group'),
-                )}
-                disabled={penaltyDisabled}
-                card={resolveCard(entry, sideId)}
-                onClick={() => pickPenalty(entry)}
-              />
-            ))}
           </div>
         </div>
       )}
@@ -616,50 +498,6 @@ export function ScoringColumn({
         }
         confirmLabel={t('scoring.lice.directCardConfirm')}
       />
-
-      {/* Silence unused warning — otherStyle reserved for cross-side UI hooks. */}
-      <span className="hidden" aria-hidden style={{ color: otherStyle.muted }} />
     </div>
-  );
-}
-
-function PenaltyEntryRow({
-  entry,
-  groupLabel,
-  disabled,
-  onClick,
-  card,
-}: {
-  entry: PenaltyRulesetEntry;
-  groupLabel: string;
-  disabled: boolean;
-  onClick: () => void;
-  /** Resolved by the caller — see `resolveCard` in useMatchScoringData. */
-  card: PenaltyCard | undefined;
-}) {
-  return (
-    <button
-      type="button"
-      data-testid="penalty-entry-button"
-      data-entry-id={entry.id}
-      disabled={disabled}
-      onClick={onClick}
-      className="w-full min-h-[44px] rounded-lg border border-border bg-surface px-3 py-2 text-left text-sm hover:border-warning disabled:opacity-40 flex items-center gap-2"
-    >
-      <div className="flex-1 min-w-0">
-        <span className="font-semibold text-foreground">
-          {entry.ref_number}. {entry.short_name}
-        </span>
-        <span className="block text-[10px] text-muted truncate">
-          <span className="mr-1.5 rounded bg-border px-1 py-0.5 font-semibold text-foreground-secondary">
-            {groupLabel}
-          </span>
-          {entry.description}
-        </span>
-      </div>
-      {card && (
-        <span className={`inline-block h-5 w-5 rounded ${CARD_CHIP_COLOR[card]} flex-shrink-0`} />
-      )}
-    </button>
   );
 }

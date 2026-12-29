@@ -1095,6 +1095,8 @@ export function MatchView({
       {/* Three-column scoring layout — RED | centre | BLUE */}
       <div className="grid flex-1 grid-cols-1 gap-2 p-3 md:grid-cols-[minmax(260px,1fr)_minmax(280px,360px)_minmax(260px,1fr)]">
         <ScoringColumn
+          // A new column per bout: a penalty list left open must not wait on the next one.
+          key={`red-${match.id}`}
           side="red"
           matchId={match.id}
           protestLive={protestLive}
@@ -1161,6 +1163,7 @@ export function MatchView({
         />
 
         <ScoringColumn
+          key={`blue-${match.id}`}
           side="blue"
           matchId={match.id}
           protestLive={protestLive}

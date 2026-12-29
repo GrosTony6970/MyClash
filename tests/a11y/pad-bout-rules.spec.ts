@@ -13,6 +13,7 @@
  * Tournament's `/match-config` says +2 / +1 at a cap of 5.
  */
 import { test, expect, type Page } from '@playwright/test';
+import { openPenalties } from '../pad-penalties';
 import { PAD, keptRow, openFirstBout, stubPiste, type PisteStub } from './pad-piste-stub';
 import { boutRules } from './pad-rounds-score';
 
@@ -94,6 +95,12 @@ const CARDS_B = {
   accumulation_scope: 'match',
   penalty_ruleset_entries: [entry('entry-b', '1', 'Leaving the piste')],
 };
+/** The list never stays open from one bout to the next: each bout opens its own. */
+const openRedList = async (page: Page) => {
+  const red = page.locator('[data-testid="scoring-column"][data-side="red"]');
+  await expect(red.getByTestId('penalty-panel-button')).toHaveAttribute('aria-expanded', 'false');
+  await openPenalties(red);
+};
 const entryButton = (page: Page, id: string) =>
   page.locator(`[data-side="red"] [data-testid="penalty-entry-button"][data-entry-id="${id}"]`);
 
@@ -104,6 +111,7 @@ test('with no network each bout shows the catalogue of its own card rules', asyn
     boutRules: (id) => ownRules(id === 'match-2' ? 'cards-b' : 'cards-a'),
     catalogues: { 'match-1': CARDS_A, 'match-2': CARDS_B, 'match-3': CARDS_A },
   });
+  await openRedList(page);
   await expect(entryButton(page, 'entry-a')).toBeVisible();
   await expect.poll(() => keptRow(page, 'penalty-ruleset/card/cards-b')).toEqual(CARDS_B);
 
@@ -111,12 +119,14 @@ test('with no network each bout shows the catalogue of its own card rules', asyn
   await page.getByTestId('open-neighbours').click();
   await nextTile(page, /Cy After/).click();
   await expect(fromTablet(page)).toBeVisible();
+  await openRedList(page);
   await expect(entryButton(page, 'entry-b')).toBeVisible();
   await expect(entryButton(page, 'entry-a')).toHaveCount(0);
 
   await page.getByTestId('open-neighbours').click();
   await nextTile(page, /Eli Third/).click();
   await expect(page).toHaveURL(/\/matches\/match-3$/);
+  await openRedList(page);
   await expect(entryButton(page, 'entry-a')).toBeVisible();
   await expect(entryButton(page, 'entry-b')).toHaveCount(0);
 });

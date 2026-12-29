@@ -10,7 +10,7 @@
  * yellow the first time and red the second.
  */
 import { test, expect } from '@playwright/test';
-import { dialog, openBout, redRow, row } from './pad-penalty-stub';
+import { dialog, openBout, openList, redRow, row } from './pad-penalty-stub';
 
 test('a red card of the list asks first, names the fighter, and gives nothing', async ({
   page,
@@ -36,6 +36,7 @@ test('a red card of the list asks first, names the fighter, and gives nothing', 
   await expect.poll(() => cards).toEqual(['entry-yellow']);
 
   // The card the referee means is given on the yes.
+  await openList(page, 'red');
   await redRow(page, 'entry-red').click();
   await page.getByTestId('ask-first-confirm').click();
   await expect.poll(() => cards).toEqual(['entry-yellow', 'entry-red']);
@@ -63,6 +64,7 @@ test('the card the fighter will get decides: the same row asks for a second offe
   await expect(dialog(page)).toHaveCount(0);
 
   // Bo Blue's second time is a red card: the pad asks.
+  await openList(page, 'blue');
   await row(page, 'blue', 'entry-second').click();
   await expect(dialog(page)).toContainText('Red card for Bo Blue: Leaving the piste.');
   await page.getByRole('button', { name: /^cancel$/i }).click();
@@ -81,6 +83,7 @@ test('a card the tablet still holds counts: with no network, the second offence 
   await expect(dialog(page)).toHaveCount(0);
 
   // The server will count that card when it arrives: her second time is a red card.
+  await openList(page, 'red');
   await redRow(page, 'entry-second').click();
   await expect(dialog(page)).toContainText('Red card for Ana Red: Leaving the piste.');
 });

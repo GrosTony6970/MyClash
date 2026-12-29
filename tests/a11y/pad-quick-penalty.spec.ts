@@ -13,7 +13,7 @@
  * (`lib/penalty-entries.test.ts`).
  */
 import { test, expect } from '@playwright/test';
-import { openProtestBout } from './pad-penalty-stub';
+import { openList, openProtestBout } from './pad-penalty-stub';
 
 const MATCH_CONFIG = {
   scoringConfig: {
@@ -76,6 +76,7 @@ test('the quick chip of a ref that is text shows, gives its card, and the list s
   await expect(chips).toHaveCount(1);
   await expect(chips).toHaveAttribute('data-entry-id', 'entry-r7a');
 
+  await openList(page, 'red');
   const rows = red.getByTestId('penalty-entry-button');
   await expect(rows).toHaveCount(3);
   await expect(rows).toHaveText([/^2\. Second/, /^10\. Tenth/, /^R7a\. Rude/]);
