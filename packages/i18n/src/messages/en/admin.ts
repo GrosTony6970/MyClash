@@ -1420,6 +1420,7 @@ export const admin = {
     rankingKey_doubles: 'Doubles received',
     rankingKey_hitsGiven: 'Hits given',
     rankingKey_hitsReceived: 'Hits received',
+    rankingKey_hitDiff: 'Hit difference',
     preview: 'Preview',
     saving: 'Saving...',
     cancel: 'Cancel',

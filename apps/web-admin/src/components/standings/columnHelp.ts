@@ -26,6 +26,9 @@ const STANDINGS_COLUMN_HELP: Record<string, string> = {
   doubles: `${HELP_KEY_BASE}.doubles`,
   hitsGiven: `${HELP_KEY_BASE}.hitsGiven`,
   hitsReceived: `${HELP_KEY_BASE}.hitsReceived`,
+  hitsFor: `${HELP_KEY_BASE}.hitsFor`,
+  hitsAgainst: `${HELP_KEY_BASE}.hitsAgainst`,
+  hitDiff: `${HELP_KEY_BASE}.hitDiff`,
   status: `${HELP_KEY_BASE}.status`,
 };
 

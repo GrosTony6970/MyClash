@@ -232,13 +232,39 @@ it('prices the hits in the unit the Tournament is scored in', () => {
   expect(statsOf(tableIn('venues', noVenues), A)).toMatchObject({ hitsGiven: 4, hitsReceived: 1 });
 });
 
+it('counts each hit once, for and against, whatever its target is worth', () => {
+  const fought = [
+    exchange({ firstStrikeValue: 2 }),
+    exchange({ id: 'x-2', sequence: 2, firstStrikeValue: 2 }),
+    exchange({ id: 'x-3', sequence: 3, firstStrikeValue: 2 }),
+    exchange({
+      ...{ id: 'x-4', sequence: 4, type: 'afterblow', firstStrikerColor: 'blue' },
+      ...{ firstStrikeValue: 2, afterblowValue: 1 },
+    }),
+  ];
+  const table = (scoringUnit: string) =>
+    computeStandingsRows(
+      input({
+        columns: [col('hitsFor'), col('hitsAgainst'), col('hitDiff')],
+        completedMatches: [bout('m-1', A, 7, B, 2, A)],
+        exchangesByMatch: new Map([['m-1', fought]]),
+        runtimeConfig: { matchFormat: { scoringUnit } },
+      }),
+    );
+  expect(statsOf(table('points'), A)).toMatchObject({ hitsFor: 3, hitsAgainst: 1, hitDiff: 2 });
+  expect(statsOf(table('points'), B)).toMatchObject({ hitsFor: 1, hitsAgainst: 3, hitDiff: -2 });
+  // An afterblow is worth nothing in venues.
+  expect(statsOf(table('venues'), A)).toMatchObject({ hitsFor: 3, hitsAgainst: 0, hitDiff: 3 });
+});
+
 describe('computeStandingsRows — only the declared columns', () => {
   it('gives a fighter exactly the columns the ruleset declared, and no extras', () => {
     const rows = computeStandingsRows(input({ columns: [col('W'), col('L')] }));
     const stats = statsOf(rows, A);
 
     expect(Object.keys(stats).sort()).toEqual(['L', 'W']);
-    for (const key of ['diff', 'hitsGiven', 'hitsReceived', 'doubles', 'score', 'F']) {
+    const others = ['diff', 'hitsGiven', 'hitsReceived', 'doubles', 'score', 'F'];
+    for (const key of [...others, 'hitsFor', 'hitsAgainst', 'hitDiff']) {
       expect(key in stats).toBe(false);
     }
   });

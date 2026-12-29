@@ -4959,6 +4959,11 @@ export const organizer = {
           "Points this fighter's hits scored, by the value of each target, afterblows included. Scored by venues, a clean hit is 1 and an afterblow counts for nothing.",
         hitsReceived:
           'Times this fighter was hit, afterblows included; a deep hit counts once. Fewer is better. Scored by venues, a clean hit is 1 and an afterblow counts for nothing.',
+        hitsFor:
+          'How many times this fighter hit first. Each hit counts once, whatever its target. Doubles do not count, nor afterblows when scored by venues.',
+        hitsAgainst:
+          'How many times the opponent hit first. Each hit counts once, whatever its target. Doubles do not count, nor afterblows when scored by venues.',
+        hitDiff: 'Hits for minus hits against.',
         status: "Whether this fighter's pool matches are all completed.",
       },
     },

@@ -1414,6 +1414,7 @@ export const admin = {
     rankingKey_doubles: 'Doubles reçus',
     rankingKey_hitsGiven: 'Touches données',
     rankingKey_hitsReceived: 'Touches reçues',
+    rankingKey_hitDiff: 'Différence de touches',
     preview: 'Aperçu',
     saving: 'Enregistrement...',
     cancel: 'Annuler',

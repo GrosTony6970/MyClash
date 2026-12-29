@@ -1,5 +1,6 @@
 import type { DeepString } from '../../message-tree.js';
 import type { common as enCommon } from '../en/common.js';
+import { standings } from './standings.js';
 
 // Locked to EN's exact shape: a missing or extra key is a tsc error here,
 // which is the guarantee the single-file `satisfies Messages` used to give.
@@ -286,25 +287,7 @@ export const common = {
       pink: 'Rose',
     },
   },
-  standings: {
-    score: 'Score',
-    W: 'Victoires',
-    L: 'Défaites',
-    D: 'Nuls',
-    F: 'Forfaits',
-    ptsScored: 'Points marqués',
-    ptsConceded: 'Points concédés',
-    diff: 'Différence',
-    doubles: 'Doubles',
-    hitsGiven: 'Touches données',
-    hitsReceived: 'Touches reçues',
-    swissPts: 'Points suisses',
-    buchholz: 'Buchholz',
-    buchholzCut1: 'Buchholz −1',
-    sonnebornBerger: 'Sonneborn-Berger',
-    opponentWinPct: '% de victoires des adversaires',
-    headToHead: 'Confrontation directe',
-  },
+  standings,
   bracket: {
     goldSilverMatch: 'Finale (or et argent)',
     bronzeMatch: 'Petite finale',

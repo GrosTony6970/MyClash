@@ -7,7 +7,7 @@ import type {
   Ruleset,
   StandingsColumn,
 } from '@myclash/rulesets';
-import { applyRanking, type StandingsRow } from '@myclash/rules/results';
+import { applyRanking, countHits, type HitCount, type StandingsRow } from '@myclash/rules/results';
 import { roundScore } from '@myclash/types/score-decimals';
 import { boutPoints } from '@myclash/types/series-board';
 import { sideKey } from '@myclash/types/side-key';
@@ -91,6 +91,8 @@ export function computeStandingsRows(input: ComputeRowsInput): StandingsRow[] {
   // Per-fighter exchange aggregates (targetPoints/timesHit/doubles/wins),
   // accumulated across the bouts, and the source of the generic stat columns.
   const aggByReg = new Map<string, FighterAggregates>();
+  // Who struck first, each exchange once: not `aggByReg`'s times hit (see `countHits`).
+  const hitsByReg = new Map<string, HitCount>();
   for (const member of members) {
     const empty: Record<string, number> = {};
     for (const col of columns) {
@@ -98,6 +100,7 @@ export function computeStandingsRows(input: ComputeRowsInput): StandingsRow[] {
     }
     statsByReg.set(seatKey(member), empty);
     aggByReg.set(seatKey(member), { wins: 0, targetPoints: 0, timesHit: 0, doubles: 0 });
+    hitsByReg.set(seatKey(member), { hitsFor: 0, hitsAgainst: 0 });
   }
 
   const { scoringUnit: unit } = scoredMatchFormat(runtimeConfig, ruleset);
@@ -137,7 +140,11 @@ export function computeStandingsRows(input: ComputeRowsInput): StandingsRow[] {
     const rulesetMatch = { redSideId: sides.redSideId };
     for (const entrantId of [sides.redSideId, sides.blueSideId]) {
       const acc = aggByReg.get(entrantId);
-      if (!acc) continue;
+      const hits = hitsByReg.get(entrantId);
+      if (!acc || !hits) continue;
+      const struck = countHits(entrantId, rulesetMatch, matchExchanges, unit);
+      hits.hitsFor += struck.hitsFor;
+      hits.hitsAgainst += struck.hitsAgainst;
       const a = computeAggregates(
         entrantId,
         rulesetMatch,
@@ -183,6 +190,10 @@ export function computeStandingsRows(input: ComputeRowsInput): StandingsRow[] {
     if ('hitsGiven' in stats) stats['hitsGiven'] = agg.targetPoints;
     if ('hitsReceived' in stats) stats['hitsReceived'] = agg.timesHit;
     if ('doubles' in stats) stats['doubles'] = agg.doubles;
+    const { hitsFor, hitsAgainst } = hitsByReg.get(regId) ?? { hitsFor: 0, hitsAgainst: 0 };
+    if ('hitsFor' in stats) stats['hitsFor'] = hitsFor;
+    if ('hitsAgainst' in stats) stats['hitsAgainst'] = hitsAgainst;
+    if ('hitDiff' in stats) stats['hitDiff'] = hitsFor - hitsAgainst;
     if ('score' in stats) stats['score'] = roundScore(scoreByReg.get(regId) ?? 0);
     if ('F' in stats) stats['F'] = forfeitCountByReg.get(regId) ?? 0;
     // forceScore with no declared column: carry the value so a caller that adds

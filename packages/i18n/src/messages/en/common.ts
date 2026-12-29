@@ -1,4 +1,5 @@
 import type { MessageTree } from '../../message-tree.js';
+import { standings } from './standings.js';
 
 export const common = {
   // A seat or a name not known yet: a Pool prepared before its draw (S2 part 2).
@@ -352,26 +353,7 @@ export const common = {
       pink: 'Pink',
     },
   },
-  // A standings column's title, per stat (`standingsColumnLabel` of packages/ui, O20).
-  standings: {
-    score: 'Score',
-    W: 'Wins',
-    L: 'Losses',
-    D: 'Draws',
-    F: 'Forfeits',
-    ptsScored: 'Points scored',
-    ptsConceded: 'Points conceded',
-    diff: 'Differential',
-    doubles: 'Doubles',
-    hitsGiven: 'Hits given',
-    hitsReceived: 'Hits received',
-    swissPts: 'Swiss points',
-    buchholz: 'Buchholz',
-    buchholzCut1: 'Buchholz −1',
-    sonnebornBerger: 'Sonneborn-Berger',
-    opponentWinPct: "Opponents' win %",
-    headToHead: 'Head-to-head',
-  },
+  standings,
   // The shared bracket's words (BracketView, MatchCard of packages/ui), handed in by the app.
   bracket: {
     goldSilverMatch: 'Gold & Silver Match',

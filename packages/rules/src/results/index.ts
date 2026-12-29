@@ -18,6 +18,9 @@
 // comparison it replaces also appears outside this package.
 export { byCodepoint } from './by-codepoint';
 
+export { countHits } from './hit-count';
+export type { HitCount } from './hit-count';
+
 export { applyRanking } from './standings';
 export type { StandingsRow } from './standings';
 

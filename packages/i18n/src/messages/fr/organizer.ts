@@ -4918,6 +4918,11 @@ export const organizer = {
           'Points marqués par les touches de ce combattant, selon la valeur de chaque cible, contre-frappes comprises. En mode venues, une touche nette vaut 1 et une contre-frappe ne compte pas.',
         hitsReceived:
           "Nombre de fois où ce combattant a été touché, contre-frappes comprises ; une touche profonde compte une fois. Moins il y en a, mieux c'est. En mode venues, une touche nette vaut 1 et une contre-frappe ne compte pas.",
+        hitsFor:
+          'Nombre de fois où ce combattant a touché en premier. Chaque touche compte une fois, quelle que soit la cible. Les doubles ne comptent pas, ni les contre-frappes en mode venues.',
+        hitsAgainst:
+          "Nombre de fois où l'adversaire a touché en premier. Chaque touche compte une fois, quelle que soit la cible. Les doubles ne comptent pas, ni les contre-frappes en mode venues.",
+        hitDiff: 'Touches pour moins touches contre.',
         status: 'Indique si tous les matchs de poule de ce combattant sont terminés.',
       },
     },
