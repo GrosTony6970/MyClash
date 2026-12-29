@@ -791,7 +791,7 @@
     "packages/schedule-core/src/schedule-blocks.ts:92",
     "packages/ui/src/components/AiKeyFormDialog.tsx:67",
     "packages/ui/src/components/AiKeysManager.tsx:79",
-    "packages/ui/src/components/AuthPanel.tsx:102",
+    "packages/ui/src/components/AuthPanel.tsx:104",
     "packages/ui/src/components/BoutFlowChart.tsx:88",
     "packages/ui/src/components/BracketView.tsx:230",
     "packages/ui/src/components/BracketView.tsx:448",
