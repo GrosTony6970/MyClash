@@ -24,12 +24,17 @@ afterEach(async () => {
   document.body.innerHTML = '';
 });
 
-async function show(value: LevelAtTimeChains) {
+async function show(value: LevelAtTimeChains, poolDraws = true) {
   function Host() {
     const [state, setState] = useState(value);
     chains = state;
     return (
-      <LevelAtTimeEditor value={state} onChange={setState} t={(key) => key.split('.').at(-1)!} />
+      <LevelAtTimeEditor
+        value={state}
+        poolDraws={poolDraws}
+        onChange={setState}
+        t={(key) => key.split('.').at(-1)!}
+      />
     );
   }
   const host = document.body.appendChild(document.createElement('div'));
@@ -53,7 +58,7 @@ describe('the level-at-time editor', () => {
     expect(chains.pool).toEqual([EXTRA, DRAW]);
     await press('+ levelAddStep', 1);
     expect(chains.bracket).toEqual([EXTRA, SUDDEN]);
-    expect(levelChainsAreValid(chains)).toBe(true);
+    expect(levelChainsAreValid(chains, true)).toBe(true);
   });
 
   it('says so when a step is moved under the draw, and holds the save', async () => {
@@ -61,7 +66,7 @@ describe('the level-at-time editor', () => {
     await press('levelMoveStepDown');
     expect(chains.pool).toEqual([DRAW, EXTRA]);
     expect(document.body.textContent).toContain('levelStepNeverPlayed');
-    expect(levelChainsAreValid(chains)).toBe(false);
+    expect(levelChainsAreValid(chains, true)).toBe(false);
   });
 
   it('offers no draw for the bracket and the finals', async () => {
@@ -75,6 +80,12 @@ describe('the level-at-time editor', () => {
     await show({ ...CHAINS, bracket: [DRAW] });
     expect(box('levelAtTimeBracket').value).toBe('draw');
     expect(document.body.textContent).toContain('levelNoDrawInBracket');
-    expect(levelChainsAreValid(chains)).toBe(false);
+    expect(levelChainsAreValid(chains, true)).toBe(false);
+  });
+
+  it('offers no draw for the Pools of a ruleset that has none', async () => {
+    await show({ ...CHAINS, pool: [SUDDEN] }, false);
+    expect(offered('levelAtTimePool')).toEqual(['sudden_death', 'extra_time']);
+    expect(levelChainsAreValid(chains, false)).toBe(true);
   });
 });

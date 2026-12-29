@@ -2,7 +2,9 @@
 
 import type { ReactNode } from 'react';
 import { useI18n } from '@myclash/next-i18n/client';
+import { doublesMayDraw } from '@myclash/types/level-chains';
 import { formatOrDamaged, storedUses } from '@myclash/types/tournament-format';
+import { DOUBLES_NO_DRAW_KEY } from '@/lib/rules-change-refusal';
 import {
   matchFormatForm,
   MAX_DOUBLE_HIT_OUTCOME_OPTIONS,
@@ -25,16 +27,25 @@ import { isTeam, survivorHidesCap, type SwapRules } from './TeamSwapFields';
 
 type MatchFormat = WizardMatchFormat;
 
+/** The flags of `ruleset_grammar` this form reads. */
+interface GrammarFlags {
+  hasAfterblow: boolean;
+  hasMaxDoubles: boolean;
+  hasVenues: boolean;
+  hasPoolDraws: boolean;
+}
+
 /** What the ruleset says it has (`ruleset_grammar` on the Tournament's read). */
-function grammarOf(row: Record<string, unknown> | null) {
-  const grammar = row?.['ruleset_grammar'] as
-    { hasAfterblow?: boolean; hasMaxDoubles?: boolean; hasVenues?: boolean } | undefined;
+function grammarOf(row: Record<string, unknown> | null): GrammarFlags {
+  const grammar = row?.['ruleset_grammar'] as Partial<GrammarFlags> | undefined;
   return {
     hasAfterblow: Boolean(grammar?.hasAfterblow),
     // Only `Generic_PointsCap` says it has no doubles ceiling.
     hasMaxDoubles: grammar?.hasMaxDoubles !== false,
     // Only a ruleset that says it has no venues (Points cap) hides the choice: the server forces points there.
     hasVenues: grammar?.hasVenues !== false,
+    // Only a ruleset that says it has no draws hides the settings that record one.
+    hasPoolDraws: grammar?.hasPoolDraws !== false,
   };
 }
 
@@ -42,14 +53,24 @@ function grammarOf(row: Record<string, unknown> | null) {
 const venuesOn = (rules: SwapRules): boolean =>
   grammarOf(rules.row).hasVenues && rules.form?.scoringUnit === 'venues';
 
+/** A stored result of the doubles limit that may draw, on a ruleset with no draws. */
+const doublesRefused = (rules: SwapRules, data: MatchFormat): boolean =>
+  !grammarOf(rules.row).hasPoolDraws && doublesMayDraw(data.maxDoubleHitOutcome);
+
 /**
- * Whether a save must wait: a level chain that cannot be played (the API refuses it, and the
- * editor says why in place), or a team rule the scoring refuses (ruling 1288).
+ * Whether a save must wait: a level chain that cannot be played or a draw the ruleset does not have
+ * (the API refuses both, and the form says why in place), or a team rule the scoring refuses
+ * (ruling 1288).
  */
 export function matchRulesHeld(rules: SwapRules): boolean {
   const { form } = rules;
   if (!form) return true;
-  return !levelChainsAreValid(form.levelAtTime) || teamRulesHeld(rules, venuesOn(rules));
+  const { hasPoolDraws } = grammarOf(rules.row);
+  return (
+    !levelChainsAreValid(form.levelAtTime, hasPoolDraws) ||
+    doublesRefused(rules, form) ||
+    teamRulesHeld(rules, venuesOn(rules))
+  );
 }
 
 /** What every section reads: the form, what the ruleset starts from (none: no badge), a setter. */
@@ -107,6 +128,7 @@ export function MatchRulesFields({
       <DoublesSection {...part} />
       <LevelAtTimeEditor
         value={data.levelAtTime}
+        poolDraws={grammarOf(rules.row).hasPoolDraws}
         onChange={(levelAtTime) => part.set({ levelAtTime })}
         t={t}
       />
@@ -209,7 +231,7 @@ function ClockSection({ data, start, set }: Part) {
 /** The doubles ceiling and its outcome, and the afterblow mode: each only where the ruleset has it. */
 function DoublesSection({ rules, data, start, set }: Part) {
   const { t } = useI18n();
-  const { hasAfterblow, hasMaxDoubles } = grammarOf(rules.row);
+  const { hasAfterblow, hasMaxDoubles, hasPoolDraws } = grammarOf(rules.row);
   if (!hasMaxDoubles && !hasAfterblow) return null;
   return (
     <Section title={t('organizer.tournaments.settings.ruleSections.doubles')}>
@@ -231,11 +253,15 @@ function DoublesSection({ rules, data, start, set }: Part) {
           value={data.maxDoubleHitOutcome}
           defaultValue={start?.maxDoubleHitOutcome}
           onChange={(v) => set({ maxDoubleHitOutcome: v as MatchFormat['maxDoubleHitOutcome'] })}
-          options={MAX_DOUBLE_HIT_OUTCOME_OPTIONS.map((o) => ({
-            value: o.value,
-            label: t(o.labelKey),
-          }))}
+          // A stored result the ruleset refuses stays listed: the box must say what is stored.
+          options={MAX_DOUBLE_HIT_OUTCOME_OPTIONS.filter(
+            ({ value }) =>
+              hasPoolDraws || !doublesMayDraw(value) || value === data.maxDoubleHitOutcome,
+          ).map((o) => ({ value: o.value, label: t(o.labelKey) }))}
         />
+      )}
+      {hasMaxDoubles && doublesRefused(rules, data) && (
+        <p className="text-xs text-danger">{t(DOUBLES_NO_DRAW_KEY)}</p>
       )}
       {hasAfterblow && (
         <SelectField

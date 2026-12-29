@@ -353,8 +353,7 @@ describe('buildSeededScoringConfig (pure)', () => {
     afterblowValuation: 'fixed' as const,
     afterblowFixedValue: 1,
     defaultAfterblowMode: 'deductive' as const,
-    hasMaxDoubles: true,
-    hasVenues: true,
+    ...{ hasMaxDoubles: true, hasVenues: true, hasPoolDraws: true, hasPerBout: false },
   };
   const RETARGETED = {
     targets: [

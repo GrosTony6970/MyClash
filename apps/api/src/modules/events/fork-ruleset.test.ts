@@ -366,6 +366,8 @@ describe('buildCodedForkRow (pure)', () => {
     defaultAfterblowMode: 'deductive' as const,
     hasMaxDoubles: true,
     hasVenues: true,
+    hasPoolDraws: true,
+    hasPerBout: false,
   };
 
   it('maps grammar to columns and marks the row private + published', () => {

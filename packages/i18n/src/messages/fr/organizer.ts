@@ -1587,6 +1587,9 @@ export const organizer = {
         'Une étape placée après Enregistrer un nul ou Mort subite ne sert jamais : les deux terminent l’assaut. Placez-la avant, ou retirez-la.',
       levelNoDrawInBracket:
         'Un assaut de tableau doit avoir un vainqueur : après un nul, personne ne passe au tour suivant. Choisissez Mort subite.',
+      levelNoDrawInPool: "Ce règlement n'a pas de match nul. Terminez par une mort subite.",
+      doublesNoDraw:
+        "Ce règlement n'a pas de match nul. La limite de doubles est une défaite pour les deux.",
       levelStepDrawHint: 'L’assaut est terminé et compte comme un nul pour les deux tireurs.',
       levelStepSuddenDeathHint: 'On continue sans chrono jusqu’à ce qu’un tireur mène.',
       afterblowModeHelp:

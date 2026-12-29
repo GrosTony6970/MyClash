@@ -15,10 +15,17 @@ const REFUSED: Record<LevelChainFault, string> = {
   ends_in_extra_time: 'The last step of a level bout must be a draw or sudden death.',
   level_step_never_played: 'No step can come after a draw or sudden death: it is never played.',
   level_bracket_draw: 'A bracket bout needs a winner: its level steps cannot record a draw.',
+  level_pool_draw: 'This ruleset has no draws: a level bout must end with sudden death.',
 };
 
-/** Throws 400, named by the fault, when a level-at-time chain of `format` cannot be played. */
-export function assertLevelChainsPlayable(format: { levelAtTime?: LevelChains }): void {
-  const code = levelChainsFault(format.levelAtTime);
+/**
+ * Throws 400, named by the fault, when a level-at-time chain of `format` cannot be played.
+ * `poolDraws` false: nor may a Pool or a Swiss bout end level (`assertRulesetOffers`).
+ */
+export function assertLevelChainsPlayable(
+  format: { levelAtTime?: LevelChains },
+  poolDraws = true,
+): void {
+  const code = levelChainsFault(format.levelAtTime, poolDraws);
   if (code) throw new BadRequestException({ code, message: REFUSED[code] });
 }

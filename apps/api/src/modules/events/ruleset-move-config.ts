@@ -39,6 +39,7 @@ import {
 } from './tournament-config';
 import { assertDuelsPlayable, assertSeriesHeld } from './duels-rule';
 import { assertLevelChainsPlayable } from './level-rule';
+import { assertRulesetOffers } from './ruleset-offers';
 import { assertSwapRulePlayable, objectOr } from './swap-rule';
 import type { EntrantKind } from './tournament-kind';
 
@@ -129,6 +130,19 @@ export function settingsOfSave(save: {
       Object.keys(parsed).flatMap((key) => (key in settings ? [[key, settings[key]]] : [])),
     );
   });
+}
+
+/** `settingsOfSave` on a stored pair, refused when they hold what its ruleset does not offer. */
+export async function offeredSettingsOfSave(
+  deps: { supabase: SupabaseService; registry: RulesetRegistry },
+  pair: { code: string; version: string },
+  save: Omit<Parameters<typeof settingsOfSave>[0], 'code'>,
+): Promise<Settings> {
+  const settings = settingsOfSave({ ...save, code: pair.code });
+  const { supabase, registry } = deps;
+  const grammar = await resolveRulesetGrammar(supabase, registry, pair.code, pair.version);
+  assertRulesetOffers(grammar, settings);
+  return settings;
 }
 
 /**
@@ -249,15 +263,16 @@ export async function nextOfMove(
 ): Promise<RulesAfterMove> {
   const { supabase, registry } = deps;
   const builtIn = isSystemRuleset(registry, move.toCode, move.toVersion);
-  const [defaults, kind] = await Promise.all([
+  const [defaults, kind, grammar] = await Promise.all([
     resolveRulesetConfigDefaults(supabase, move.toCode, move.toVersion),
     scoringKindOf(supabase, registry, move.toCode, move.toVersion),
+    resolveRulesetGrammar(supabase, registry, move.toCode, move.toVersion),
   ]);
   const seed = settingsAfterMove({ ...move, builtIn, stored: move.storedSettings, defaults });
   const { toCode: code, patch, entrant } = move;
   const rulesetConfig = settingsOfSeed({ code, kind, seed, patch, entrant });
+  assertRulesetOffers(grammar, rulesetConfig);
   if (keepsStored({ ...move, builtIn })) return { rulesetConfig, seededScoring: null };
-  const grammar = await resolveRulesetGrammar(supabase, registry, move.toCode, move.toVersion);
   const seedScoring = buildSeededScoringConfig(grammar, rulesetConfig, kind);
   return { rulesetConfig, seededScoring: seededScoringOfMove(move.storedScoring, seedScoring) };
 }

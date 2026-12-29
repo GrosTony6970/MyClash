@@ -15,7 +15,7 @@
  */
 
 import type { LevelStep } from '@myclash/types';
-import { levelChainFault } from '@myclash/types/level-chains';
+import { levelChainFault, type LevelDrawFault } from '@myclash/types/level-chains';
 import { levelFaultKey } from '@/lib/rules-change-refusal';
 
 type Translate = (key: string, values?: Record<string, string | number>) => string;
@@ -50,23 +50,34 @@ const PHASE_LABEL_KEYS: Array<{ key: LevelPhaseKey; labelKey: string }> = [
 /** What a newly added step starts as: the one kind that another step can follow. */
 const NEW_STEP: LevelStep = { kind: 'extra_time', seconds: 60 };
 
-/** A Pool bout may end level; a bracket or medal bout needs a winner. */
-const mayDrawIn = (key: LevelPhaseKey) => key === 'pool';
+/**
+ * What is wrong with a draw in this phase: a bracket or medal bout needs a winner, and a Pool bout
+ * too where the ruleset has no draws (`poolDraws` false). Null: it may end level.
+ */
+function drawFaultIn(key: LevelPhaseKey, poolDraws: boolean): LevelDrawFault | null {
+  if (key !== 'pool') return 'level_bracket_draw';
+  return poolDraws ? null : 'level_pool_draw';
+}
 
 /**
  * Can every chain be played? The API refuses one that cannot (`levelChainFault`, the one owner).
  * Asked here as well, to hold the save: an organiser who has just built one is told in place.
  */
-export function levelChainsAreValid(chains: LevelAtTimeChains): boolean {
-  return PHASE_LABEL_KEYS.every(({ key }) => levelChainFault(chains[key], mayDrawIn(key)) === null);
+export function levelChainsAreValid(chains: LevelAtTimeChains, poolDraws: boolean): boolean {
+  return PHASE_LABEL_KEYS.every(
+    ({ key }) => levelChainFault(chains[key], drawFaultIn(key, poolDraws)) === null,
+  );
 }
 
 export function LevelAtTimeEditor({
   value,
+  poolDraws,
   onChange,
   t,
 }: {
   value: LevelAtTimeChains;
+  /** Whether the ruleset has draws: with none, a Pool bout needs a winner too. */
+  poolDraws: boolean;
   onChange: (next: LevelAtTimeChains) => void;
   t: Translate;
 }) {
@@ -87,7 +98,7 @@ export function LevelAtTimeEditor({
             key={key}
             label={t(labelKey)}
             steps={value[key]}
-            mayDraw={mayDrawIn(key)}
+            drawFault={drawFaultIn(key, poolDraws)}
             onChange={(steps) => setPhase(key, steps)}
             t={t}
           />
@@ -100,7 +111,7 @@ export function LevelAtTimeEditor({
 interface PhaseChainProps {
   label: string;
   steps: LevelStep[];
-  mayDraw: boolean;
+  drawFault: LevelDrawFault | null;
   onChange: (steps: LevelStep[]) => void;
   t: Translate;
 }
@@ -118,8 +129,8 @@ function moved(steps: LevelStep[], index: number, by: number): LevelStep[] {
   return next;
 }
 
-function PhaseChain({ label, steps, mayDraw, onChange, t }: PhaseChainProps) {
-  const fault = levelChainFault(steps, mayDraw);
+function PhaseChain({ label, steps, drawFault, onChange, t }: PhaseChainProps) {
+  const fault = levelChainFault(steps, drawFault);
   const replace = (index: number, step: LevelStep) =>
     onChange(steps.map((s, i) => (i === index ? step : s)));
 
@@ -132,7 +143,7 @@ function PhaseChain({ label, steps, mayDraw, onChange, t }: PhaseChainProps) {
             key={index}
             phaseLabel={label}
             step={step}
-            mayDraw={mayDraw}
+            mayDraw={drawFault === null}
             index={index}
             total={steps.length}
             onReplace={(next) => replace(index, next)}

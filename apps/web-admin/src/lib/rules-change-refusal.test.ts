@@ -37,6 +37,17 @@ const STATUS: Record<string, number> = {
   card_change_locked: 403,
 };
 
+it.each(['level_pool_draw', 'doubles_pool_draw'])(
+  'words %s in English and in French, on the settings and on the ruleset screens',
+  (code) => {
+    const failure = refused(400, code);
+    expect(rulesChangeRefusal(failure, english)).toMatch(/^This ruleset has no draws\. /);
+    expect(matchFormatRefusalMessage(failure, french)).toMatch(
+      /^Ce règlement n'a pas de match nul\. /,
+    );
+  },
+);
+
 describe('rulesChangeRefusal', () => {
   it.each(Object.values(RULES_CHANGE_CODES))('words %s in English and in French', (code) => {
     const failure = refused(STATUS[code]!, code);

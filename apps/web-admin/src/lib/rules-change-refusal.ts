@@ -99,6 +99,7 @@ const LEVEL_FAULT_KEY: Record<LevelChainFault, string> = {
   ends_in_extra_time: 'organizer.tournaments.settings.levelLastStepMustBeTerminal',
   level_step_never_played: 'organizer.tournaments.settings.levelStepNeverPlayed',
   level_bracket_draw: 'organizer.tournaments.settings.levelNoDrawInBracket',
+  level_pool_draw: 'organizer.tournaments.settings.levelNoDrawInPool',
 };
 export const levelFaultKey = (fault: LevelChainFault): string => LEVEL_FAULT_KEY[fault];
 
@@ -109,14 +110,33 @@ function levelRefusalMessage(failure: ApiFailure, t: (key: string) => string): s
 }
 
 /**
+ * What a ruleset does not offer (the API's `assertRulesetOffers`), beside the level fault above:
+ * the editor says it in place, and the save's 400 says it again.
+ */
+export const DOUBLES_NO_DRAW_KEY = 'organizer.tournaments.settings.doublesNoDraw';
+const NOT_OFFERED_KEY: Readonly<Record<string, string>> = {
+  doubles_pool_draw: DOUBLES_NO_DRAW_KEY,
+};
+
+function notOfferedMessage(failure: ApiFailure, t: (key: string) => string): string | null {
+  const code = failureCode(failure);
+  return code !== null && Object.hasOwn(NOT_OFFERED_KEY, code) ? t(NOT_OFFERED_KEY[code]!) : null;
+}
+
+/**
  * The words of the refusals a ruleset's own match format can meet (`validateMatchFormatDefaults`): a
- * swap rule or a level chain that cannot be played. For the ruleset screens and their Import.
+ * swap rule or a level chain that cannot be played, or what the ruleset does not offer. For the
+ * ruleset screens and their Import.
  */
 export function matchFormatRefusalMessage(
   failure: ApiFailure,
   t: (key: string) => string,
 ): string | null {
-  return swapRefusalMessage(failure, t) ?? levelRefusalMessage(failure, t);
+  return (
+    swapRefusalMessage(failure, t) ??
+    levelRefusalMessage(failure, t) ??
+    notOfferedMessage(failure, t)
+  );
 }
 
 const detailsOf = (failure: ApiFailure) =>

@@ -10,6 +10,9 @@ import {
   TOURNAMENT_ROW,
 } from '../[tournamentId]/settings/page.fixtures';
 import { rowOf } from '../[tournamentId]/settings/page.rules.fixtures';
+import { matchFormatForm } from './match-format-form';
+import { matchRulesHeld } from './MatchRulesFields';
+import type { SwapRules } from './TeamSwapFields';
 import { Step3MatchRules } from '../new/_wizard/Step3MatchRules';
 
 /**
@@ -38,10 +41,17 @@ let page: OpenedPage;
 afterEach(() => page.unmount());
 
 /** The step, with the ruleset starting the Pools at 120 s while 90 s is in force. */
-async function openStep(scoringUnit: 'points' | 'venues' = 'points', row: object = {}) {
+async function openStep(
+  scoringUnit: 'points' | 'venues' = 'points',
+  row: object = {},
+  format: object = {},
+) {
   const effectiveRules = {
     ...EFFECTIVE_RULES,
-    matchFormat: normalizeMatchFormatConfig({ scoringUnit, timeLimitsSeconds: { pool: 90 } }),
+    matchFormat: normalizeMatchFormatConfig({
+      ...{ scoringUnit, timeLimitsSeconds: { pool: 90 } },
+      ...format,
+    }),
     start: {
       ...EFFECTIVE_RULES.start,
       matchFormat: normalizeMatchFormatConfig({ timeLimitsSeconds: { pool: 120 } }),
@@ -78,6 +88,66 @@ function placeOf(name: string): [string, string] {
   const row = cell.parentElement!.querySelector('th span')!.textContent!;
   return [row, column];
 }
+
+/** The control a visible label names, and what a list offers. */
+function control(name: string): HTMLSelectElement {
+  const label = [...document.body.querySelectorAll('label')].find((l) => l.textContent === name);
+  if (!label) throw new Error(`no field labelled "${name}"`);
+  return document.getElementById(label.htmlFor) as HTMLSelectElement;
+}
+const optionsOf = (select: HTMLSelectElement) => [...select.options].map((o) => o.value);
+const poolStep = () =>
+  document.body.querySelector<HTMLSelectElement>('select[aria-label="Pools"]')!;
+
+describe('a ruleset with no draws (ruleset_grammar.hasPoolDraws)', () => {
+  const DOUBLES = 'Result at the doubles ceiling';
+  const NO_DRAWS = { hasAfterblow: true, hasPoolDraws: false };
+  const SUDDEN = { levelAtTime: { pool: [{ kind: 'sudden_death' }] } };
+  const DRAWN = {
+    levelAtTime: { pool: [{ kind: 'draw' }] },
+    maxDoubleHitOutcome: 'result_stands',
+  };
+
+  it('offers no draw for a Pool bout, and one result of the doubles limit', async () => {
+    await openStep('points', { ruleset_grammar: NO_DRAWS }, SUDDEN);
+    expect(optionsOf(poolStep())).toEqual(['sudden_death', 'extra_time']);
+    expect(optionsOf(control(DOUBLES))).toEqual(['double_loss_zero_scores']);
+    expect(document.body.textContent).not.toContain('This ruleset has no draws.');
+  });
+
+  it('keeps a stored draw listed, and says what is wrong with each', async () => {
+    await openStep('points', { ruleset_grammar: NO_DRAWS }, DRAWN);
+    expect(poolStep().value).toBe('draw');
+    expect(control(DOUBLES).value).toBe('result_stands');
+    expect(document.body.textContent).toContain(
+      'This ruleset has no draws. End with sudden death.',
+    );
+    expect(document.body.textContent).toContain(
+      'This ruleset has no draws. Reaching the doubles limit is a loss for both.',
+    );
+  });
+
+  it('offers them all on a ruleset that has draws', async () => {
+    await openStep('points', { ruleset_grammar: { hasAfterblow: true } }, DRAWN);
+    expect(optionsOf(poolStep())).toEqual(['draw', 'sudden_death', 'extra_time']);
+    expect(optionsOf(control(DOUBLES))).toHaveLength(3);
+    expect(document.body.textContent).not.toContain('This ruleset has no draws.');
+  });
+
+  it('holds the save while either draw is stored, on that ruleset only', () => {
+    const held = (format: object, grammar: object) => {
+      const matchFormat = normalizeMatchFormatConfig(format);
+      const form = matchFormatForm({ ...EFFECTIVE_RULES, matchFormat });
+      const row = { ...TOURNAMENT_ROW, ruleset_grammar: grammar };
+      return matchRulesHeld({ row, form } as unknown as SwapRules);
+    };
+    const doubles = { ...SUDDEN, maxDoubleHitOutcome: 'draw_zero_scores' };
+    expect(held(SUDDEN, NO_DRAWS)).toBe(false);
+    expect(held({ levelAtTime: DRAWN.levelAtTime }, NO_DRAWS)).toBe(true);
+    expect(held(doubles, NO_DRAWS)).toBe(true);
+    expect(held(DRAWN, { hasAfterblow: true })).toBe(false);
+  });
+});
 
 describe('the Match rules form', () => {
   it('comes in sections: Scoring, Clock, Per phase, Doubles and afterblow', async () => {

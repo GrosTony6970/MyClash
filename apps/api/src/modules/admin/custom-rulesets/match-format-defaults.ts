@@ -9,9 +9,16 @@
  * field the editor shows when a Tournament is seeded (`normalizeMatchFormatConfig`).
  */
 import { BadRequestException } from '@nestjs/common';
-import { MatchFormatConfigSchema, normalizeMatchFormatConfig } from '@myclash/rulesets';
+import {
+  MatchFormatConfigSchema,
+  normalizeMatchFormatConfig,
+  Wessex_League_Wins,
+  wessexDefaultConfig,
+} from '@myclash/rulesets';
+import { deepMergeJson } from '../../../common/deep-merge';
 import { inEngineWords } from '../../events/tournament-config';
 import { assertLevelChainsPlayable } from '../../events/level-rule';
+import { assertRulesetOffers } from '../../events/ruleset-offers';
 import { assertSwapRulePlayable } from '../../events/swap-rule';
 
 // Duels are set on the Tournament, never held by a club ruleset (slice 6 plan, call 21; ruling
@@ -69,9 +76,11 @@ export function validateMatchFormatDefaults(raw: unknown): Record<string, unknow
  * the Wessex League rulesets follow it): its own match format, which its new Tournaments start from,
  * and nothing else. Points cap's other keys (`pointValues`, `pointsCap`, `timeLimitSeconds`) would
  * change how it scores or override the match format, and TF v1's (`winBonus`, ...) mean nothing to
- * either: each is a 400.
+ * either: each is a 400. So is a draw in the Pools of the ruleset that has none, judged on what its
+ * new Tournaments would start from.
  */
 export function validateBuiltInFormatTfConfig(
+  code: string,
   tfConfig: Record<string, unknown>,
 ): Record<string, unknown> {
   const { matchFormat, ...rest } = tfConfig;
@@ -83,5 +92,10 @@ export function validateBuiltInFormatTfConfig(
   }
   if (matchFormat === undefined) return {};
   if (matchFormat === null) throw new BadRequestException('A match format must be an object');
-  return { matchFormat: validateMatchFormatDefaults(matchFormat) };
+  const own = { matchFormat: validateMatchFormatDefaults(matchFormat) };
+  if (code === Wessex_League_Wins.code) {
+    const start = deepMergeJson(wessexDefaultConfig(code), own) as Record<string, unknown>;
+    assertRulesetOffers({ hasPoolDraws: false, hasPerBout: true }, start);
+  }
+  return own;
 }

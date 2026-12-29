@@ -100,6 +100,19 @@ describe.each(WESSEX_RULESET_CODES)('the built-in %s', (code) => {
   });
 });
 
+describe('the match format of the built-in that has no draws', () => {
+  beforeEach(() => openRow('Wessex_League_Wins'));
+
+  it.each([
+    ['a Pool draw', { levelAtTime: { pool: [{ kind: 'draw' }] } }, 'level_pool_draw'],
+    ['doubles that draw', { maxDoubleHitOutcome: 'draw_zero_scores' }, 'doubles_pool_draw'],
+  ])('is refused with %s, and nothing is written', async (_name, matchFormat, code) => {
+    const answer = service.update('r1', { tfConfig: { matchFormat } }, 'actor');
+    await expect(answer).rejects.toMatchObject({ response: { code } });
+    expect(rows['update']).not.toHaveBeenCalled();
+  });
+});
+
 describe('TF v1, beside it', () => {
   it('still stores a win bonus of its own', async () => {
     openRow('TF_v1');

@@ -1592,6 +1592,8 @@ export const organizer = {
         'A step after Record a draw or Sudden death is never played: both end the bout. Put it before them, or remove it.',
       levelNoDrawInBracket:
         'A bracket bout needs a winner: after a draw, nobody goes on to the next round. Choose Sudden death.',
+      levelNoDrawInPool: 'This ruleset has no draws. End with sudden death.',
+      doublesNoDraw: 'This ruleset has no draws. Reaching the doubles limit is a loss for both.',
       levelStepDrawHint: 'The bout is over and counts as a draw for both fighters.',
       levelStepSuddenDeathHint: 'Play on with no clock until one fighter leads.',
       afterblowModeHelp:

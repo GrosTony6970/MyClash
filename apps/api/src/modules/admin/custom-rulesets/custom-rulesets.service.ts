@@ -615,7 +615,7 @@ export class CustomRulesetsService {
       // keeps only its match format there (ruling 139).
       updates['tf_config'] =
         existing.code === 'Generic_PointsCap' || isWessexRuleset(existing.code)
-          ? validateBuiltInFormatTfConfig(dto.tfConfig)
+          ? validateBuiltInFormatTfConfig(existing.code, dto.tfConfig)
           : validateTfConfigPatch(dto.tfConfig);
     }
 

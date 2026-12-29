@@ -113,11 +113,12 @@ import { deepMergeJson } from '../../common/deep-merge';
 import {
   moveKeepsRules,
   nextOfMove,
+  offeredSettingsOfSave,
   rulesSeedOf,
-  settingsOfSave,
   settingsOfSeed,
   type RulesSeed,
 } from './ruleset-move-config';
+import { assertRulesetOffers } from './ruleset-offers';
 import { cardChangeLocked, tournamentClockOf } from './tournament-clock';
 import {
   hasRecordedResults,
@@ -3258,6 +3259,7 @@ export class EventsService {
     // and `GET /match-config` substituted DEFAULT_SCORING_CONFIG for NULL — so
     // a ruleset scoring head/torso/limb still got the two federal buttons.
     const grammar = await resolveRulesetGrammar(this.supabase, this.registry, code, version);
+    if (dto.rulesetConfig) assertRulesetOffers(grammar, rulesetConfig);
     // An explicit caller override still wins, merged the way a PATCH merges —
     // this stops the create DTO's `scoringConfig` being the silently-dropped
     // field it is today. Normalize once, so the stored blob is byte-identical
@@ -3583,12 +3585,15 @@ export class EventsService {
       // Same ruleset: what it stored with what was sent on top, nothing filled
       // in (rulings 48, 49). It used to back-fill the ruleset's defaults, so an
       // untouched field of a sparse club row was saved as a value nobody chose.
-      updates['ruleset_config'] = settingsOfSave({
-        code: currentCode ?? 'TF_v1',
-        stored: currentJson['ruleset_config'],
-        patch: dto.rulesetConfig,
-        entrant,
-      });
+      updates['ruleset_config'] = await offeredSettingsOfSave(
+        this.rulesDeps(),
+        pairOf(currentJson),
+        {
+          stored: currentJson['ruleset_config'],
+          patch: dto.rulesetConfig,
+          entrant,
+        },
+      );
     }
     const settingsLeft = updates['ruleset_config'] ?? currentJson['ruleset_config'];
     assertKindSwitchPlayable(currentJson['entrant_kind'], dto, settingsLeft);

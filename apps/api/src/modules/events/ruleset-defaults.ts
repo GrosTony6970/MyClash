@@ -215,7 +215,8 @@ export async function resolveRulesetGrammar(
     throw new Error(`The grammar of ruleset ${code}@${version} was not read: ${error.message}`);
   if (!data) return { ...FALLBACK_GRAMMAR, targets: [...DEFAULT_TARGETS] };
   const parent = data as CustomRulesetGrammarRow & { id: string; base_code: string | null };
-  if (parent.base_code) return grammarFromRow(parent);
+  // Only TF v1 is forked (`refuseNonTfBase`), and its score is no total to divide by the bouts.
+  if (parent.base_code) return { ...grammarFromRow(parent), hasPerBout: false };
   const snapshot = await supabase.service
     .from('custom_ruleset_versions')
     .select(CUSTOM_RULESET_GRAMMAR_COLUMNS)
@@ -378,5 +379,7 @@ function fromMetadata(metadata: RulesetMetadata | undefined): ResolvedRulesetGra
     hasMaxDoubles: metadata?.hasMaxDoubles !== false,
     // Same reading: only a ruleset that says `false` is points-only.
     hasVenues: metadata?.hasVenues !== false,
+    hasPoolDraws: metadata?.hasPoolDraws !== false,
+    hasPerBout: metadata?.hasPerBout !== false,
   };
 }

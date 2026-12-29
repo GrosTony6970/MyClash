@@ -155,6 +155,16 @@ export interface ResolvedRulesetGrammar {
    * that silently does nothing. True for everything except `Generic_PointsCap`.
    */
   hasVenues: boolean;
+  /**
+   * Whether a Pool or Swiss bout may be recorded as a draw. False only for `Wessex_League_Wins`:
+   * the settings that record one are then not offered, and refused (`assertRulesetOffers`).
+   */
+  hasPoolDraws: boolean;
+  /**
+   * Whether a Tournament may rank its Pools per bout fought. False for TF_v1 and a fork of it, whose
+   * score is already divided by the hits received.
+   */
+  hasPerBout: boolean;
 }
 
 export const FALLBACK_GRAMMAR: ResolvedRulesetGrammar = {
@@ -165,6 +175,8 @@ export const FALLBACK_GRAMMAR: ResolvedRulesetGrammar = {
   defaultAfterblowMode: 'full',
   hasMaxDoubles: true,
   hasVenues: true,
+  hasPoolDraws: true,
+  hasPerBout: true,
 };
 
 /** The `custom_rulesets` columns {@link grammarFromRow} reads. */
@@ -193,5 +205,7 @@ export function grammarFromRow(row: CustomRulesetGrammarRow): ResolvedRulesetGra
     // only `Generic_PointsCap` is without one.
     hasMaxDoubles: true,
     hasVenues: true,
+    hasPoolDraws: true,
+    hasPerBout: true,
   };
 }
