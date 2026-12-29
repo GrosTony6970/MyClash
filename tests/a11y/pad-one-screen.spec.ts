@@ -242,23 +242,23 @@ test('with no network "End match" lights up at the cap, and goes back after an u
   await expect(end).toHaveAttribute('data-due', 'false');
 });
 
-test('the result screen names the two who fight next, and nobody at the end of the piste', async ({
-  page,
-}) => {
+// One bout per test: a tablet keeps an end it has not sent yet, and would open the bout as ended.
+async function endBeside(page: Page, neighbors: object) {
+  await openAt(page, 1180, 820, { neighbors, row: { status: 'paused', red_score: 3 } });
+  await page.getByTestId('clock-end-button').click();
+  await page.getByTestId('end-early-confirm').click();
+  await expect(result(page)).toBeVisible();
+  return result(page).getByTestId('match-result-next');
+}
+
+test('the result screen names the two who fight next', async ({ page }) => {
   const next = { id: 'match-2', redFighterName: 'Cy After', blueFighterName: 'Di After' };
-  const end = async (neighbors: object) => {
-    await openAt(page, 1180, 820, { neighbors, row: { status: 'paused', red_score: 3 } });
-    await page.getByTestId('clock-end-button').click();
-    await page.getByTestId('end-early-confirm').click();
-    await expect(result(page)).toBeVisible();
-  };
-  const line = result(page).getByTestId('match-result-next');
-
-  await end({ previous: null, next });
+  const line = await endBeside(page, { previous: null, next });
   await expect(line).toHaveText(/^NEXT\s*Cy After\s*vs\s*Di After$/i);
+});
 
-  await page.unrouteAll({ behavior: 'ignoreErrors' });
-  await end({ previous: null, next: null });
+test('the result screen names nobody at the end of the piste', async ({ page }) => {
+  const line = await endBeside(page, { previous: null, next: null });
   await expect(line).toHaveCount(0);
 });
 
