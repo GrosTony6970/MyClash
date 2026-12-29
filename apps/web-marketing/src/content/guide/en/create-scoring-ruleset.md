@@ -31,6 +31,8 @@ from an existing one, click **Clone** beside it instead.
 **2. Set the targets.** Each target becomes a button on the scoring pad. Rename the first two **Head**, 3
 points, and **Torso**, 2 points. Click **Add target** for **Limb**, 1 point.
 
+![Three targets: Head 3 points, Torso 2, Limb 1](../../../assets/guide/18-scoring-targets.png)
+
 **3. Decide on the afterblow.** Tick **This ruleset uses afterblow** if your referees count it. Then
 choose:
 
@@ -38,6 +40,8 @@ choose:
   target hit** gives the points of the target.
 - **Default afterblow mode**: with **Full**, both fighters keep their points. With **Deductive**, the
   afterblow is taken off the first hit, never below 0, and the other fighter scores nothing.
+
+![The afterblow settings: a fixed value of 1, in Full mode](../../../assets/guide/18-scoring-afterblow.png)
 
 A hit to the head worth 3, with an afterblow worth 1, gives 3–1 in **Full** and 2–0 in **Deductive**.
 
@@ -54,12 +58,18 @@ For the example, click in this order:
 3. **+**, then **Hits given**
 4. **-**, then **Double hits**
 
+![The finished formula: Victories × 3 + Hits given − Double hits, with the words and the signs to click](../../../assets/guide/18-scoring-formula.png)
+
 The line under it reads the formula back to you. **Sample scores**, higher on the page, shows four
 invented fighters with their score: check that the order looks right.
+
+![The sample scores: four invented fighters, the best first](../../../assets/guide/18-scoring-check.png)
 
 **6. Say who wins a tie.** Under **Tie-breakers**, the first line parts two fighters with the same score, the
 second is used if they are still level, and so on. Keep **Victories**, **Highest**. Click **Add
 tie-breaker**, choose **Double hits**, and click **Highest** to turn it into **Lowest**.
+
+![Two tie-breakers: the most victories, then the fewest double hits](../../../assets/guide/18-scoring-ties.png)
 
 **7. Save** with **New ruleset**. It is ready at once. Pick it in a tournament, on **Match rules**, under
 **Ruleset**.

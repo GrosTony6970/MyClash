@@ -49,9 +49,13 @@ usual values are 0 for yellow, −1 for red and 0 for black.
 - **End of tournament**: the fighter is out of the tournament.
 - **No forfeit**: the card is recorded, and the bout goes on.
 
+![The cost of each card, and what the first and the second black card do](../../../assets/guide/19-penalty-costs.png)
+
 **5. Set the forfeits.** For an injury, a withdrawal and bad conduct, choose what the bout counts as, and
 what happens to the fighter afterwards. You can also disqualify a fighter after a number of forfeits. The
 values already there suit most clubs: an injury keeps the score of the moment, the other two are a 0–6 loss.
+
+![The forfeit rules, for each of the three reasons](../../../assets/guide/19-penalty-forfeits.png)
 
 **6. Add the penalties**, under **Entries**. Here is a small list to copy:
 
@@ -66,6 +70,8 @@ values already there suit most clubs: an injury keeps the score of the moment, t
 3. Add cards with **+Y**, **+R** and **+B**. The **−** takes the last one off. For the first line, click
    **+R** once.
 4. Click **Add entry** for the second line of the group, then **Add group** for the third.
+
+![The list of the example: two groups, three penalties and their cards](../../../assets/guide/19-penalty-entries.png)
 
 Drag a line by its handle to change its place or its group.
 

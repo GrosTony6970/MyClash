@@ -52,10 +52,14 @@ gagne rien. Les valeurs habituelles sont 0 pour le jaune, −1 pour le rouge et 
 - **Fin du tournoi** : le combattant sort du tournoi.
 - **Aucun forfait** : le carton est noté, et le combat continue.
 
+![Le prix de chaque carton, et ce que font le premier et le deuxième carton noir](../../../assets/guide/19-penalty-costs.png)
+
 **5. Réglez les forfaits.** Pour une blessure, un abandon et une faute de comportement, choisissez comment
 compte le combat, et ce que devient ensuite le combattant. Vous pouvez aussi disqualifier un combattant
 après un certain nombre de forfaits. Les valeurs déjà en place conviennent à la plupart des clubs : une
 blessure garde le score du moment, les deux autres sont une défaite 0–6.
+
+![Les règles de forfait, pour chacune des trois raisons](../../../assets/guide/19-penalty-forfeits.png)
 
 **6. Ajoutez les pénalités**, sous **Entrées**. Voici une petite liste à recopier :
 
@@ -71,6 +75,8 @@ blessure garde le score du moment, les deux autres sont une défaite 0–6.
    Pour la première ligne, cliquez une fois sur **+R**.
 4. Cliquez sur **Ajouter une entrée** pour la deuxième ligne du groupe, puis sur **Ajouter un groupe** pour
    la troisième.
+
+![La liste de l'exemple : deux groupes, trois pénalités et leurs cartons](../../../assets/guide/19-penalty-entries.png)
 
 Faites glisser une ligne par sa poignée pour changer sa place ou son groupe.
 

@@ -32,6 +32,8 @@ ruleset**. Pour partir d'un règlement existant, cliquez plutôt sur **Cloner** 
 premières **Tête**, 3 points, et **Torse**, 2 points. Cliquez sur **Ajouter une cible** pour **Membre**, 1
 point.
 
+![Trois cibles : Head (tête) 3 points, Torso (torse) 2, Limb (membre) 1](../../../assets/guide/18-scoring-targets.png)
+
 **3. Décidez de la contre-frappe.** Cochez **Ce règlement utilise la contre-frappe** si vos arbitres la
 comptent. Choisissez ensuite :
 
@@ -40,6 +42,8 @@ comptent. Choisissez ensuite :
 - le **Mode de contre-frappe par défaut** : avec **Complet**, les deux combattants gardent leurs points.
   Avec **Déductif**, la riposte se retire de la première touche, jamais sous 0, et l'autre combattant ne
   marque rien.
+
+![Les réglages de la contre-frappe : une valeur fixe de 1, en mode Complet](../../../assets/guide/18-scoring-afterblow.png)
 
 Une touche à la tête qui vaut 3, avec une riposte qui vaut 1, donne 3–1 en **Complet** et 2–0 en
 **Déductif**.
@@ -58,13 +62,19 @@ Pour l'exemple, cliquez dans cet ordre :
 3. **+**, puis **Touches données**
 4. **-**, puis **Doubles**
 
+![La formule terminée : victoires × 3 + touches données − doubles, avec les mots et les signes à cliquer](../../../assets/guide/18-scoring-formula.png)
+
 La ligne du dessous vous relit la formule. **Scores d'exemple**, plus haut dans la page, montre quatre
 combattants inventés avec leur score : vérifiez que l'ordre vous paraît juste.
+
+![Les scores d'exemple : quatre combattants inventés, le meilleur en premier](../../../assets/guide/18-scoring-check.png)
 
 **6. Départagez les égalités.** Sous **Tie-breakers**, la première ligne sépare deux combattants qui ont le
 même score, la deuxième sert s'ils sont encore à égalité, et ainsi de suite. Gardez **Victoires**, **Plus
 haut**. Cliquez sur **Ajouter un tie-breaker**, choisissez **Doubles**, et cliquez sur **Plus haut** pour
 passer à **Plus bas**.
+
+![Deux départages : le plus de victoires, puis le moins de doubles](../../../assets/guide/18-scoring-ties.png)
 
 **7. Enregistrez** avec **Nouveau ruleset**. Il est prêt tout de suite. Choisissez-le dans un tournoi, dans
 **Règles des matchs**, sous **Règlement**.
