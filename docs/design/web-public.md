@@ -30,7 +30,7 @@ A dialog is drawn in `<body>`, outside that wrapper. `app/me/layout.tsx` gives t
 
 > The ratified UX contract (§5) described `/me/*` as wholesale dark. That was never what shipped. `/DESIGN.md` and this file describe the code.
 
-Auth pages are the one place both switches are on at once — that's what makes login feel like the door to the personal space rather than a page of the public site. `/login` is the shared `AuthPanel` with `accent="personal"`; the two password pages are `PasswordPanel`, which sets both attributes itself. The two pages a Google sign-in passes through are not part of that door: they are a centred sentence on the light page.
+Auth pages are the one place both switches are on at once — that's what makes login feel like the door to the personal space rather than a page of the public site. `/login` is the shared `AuthPanel` with `accent="personal"`, whose hero half shows the personal space on "Sign in" and the steps of a sign-up on "Sign up"; the two password pages are `PasswordPanel`, which sets both attributes itself. The two pages a Google sign-in passes through are not part of that door: they are a centred sentence on the light page.
 
 ## Event colour
 
