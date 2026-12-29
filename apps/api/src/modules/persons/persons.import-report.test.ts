@@ -80,6 +80,30 @@ describe('the preview of a roster file', () => {
     expect(preview.unknownColumns).toEqual([]);
   });
 
+  it('names a new club once, however many of its people the file holds', async () => {
+    const file = Buffer.from(
+      [
+        'given_name,family_name,club',
+        'Paul,Petit,Cercle Exemple',
+        'Anna,Roy,Cercle  exemple',
+        'Tom,Roux,Les Lames',
+      ].join('\n'),
+    );
+    // No club of either name exists.
+    const db = mockSupabase(ROSTER);
+    Object.assign(db.service, {
+      rpc: () => ({ limit: async () => ({ data: [], error: null }) }),
+    });
+    const preview = await new PersonsService(
+      db as never,
+      new CsvImportService(),
+      {} as never,
+      resolver as never,
+    ).previewImport(EVENT, file);
+    expect(preview.summary.toCreate).toBe(3);
+    expect(preview.newClubs).toEqual(['Cercle Exemple', 'Les Lames']);
+  });
+
   it('names the columns the roster import does not read (O18)', async () => {
     const file = Buffer.from('Prénom;Nom;is_referee\nPaul;Petit;1\n');
     const preview = await service(ROSTER).previewImport(EVENT, file);

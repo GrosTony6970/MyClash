@@ -36,7 +36,7 @@ import { PERSON_SELECT, PERSON_SELECT_WITHOUT_CONTACT } from './person-select';
 import { CsvImportService } from './csv-import.service';
 import { EVENT_IMPORT_COLUMNS } from './csv-columns';
 import type { CsvRow } from './csv-import.service';
-import { resolveOrCreateClubByName } from './club-by-name';
+import { clubNameKey, resolveOrCreateClubByName } from './club-by-name';
 import { detectDuplicate, importDuplicateReason, personNameKey } from './duplicate-guard';
 import { readEventRoster, type RosterRow } from './event-roster';
 import {
@@ -67,6 +67,17 @@ type GlobalPersonRow = {
   display_name: string;
   clubs: { name: string; abbreviation: string | null } | null;
 };
+
+/** The clubs the import would make, each once: twelve people of one new club name it twelve times. */
+function newClubNames(rows: readonly PreviewRow[]): string[] {
+  const named = new Map<string, string>();
+  for (const { clubResolution } of rows) {
+    if (clubResolution?.confidence !== 'new') continue;
+    const key = clubNameKey(clubResolution.resolvedName);
+    if (!named.has(key)) named.set(key, clubResolution.resolvedName);
+  }
+  return [...named.values()];
+}
 
 @Injectable()
 export class PersonsService {
@@ -436,9 +447,7 @@ export class PersonsService {
         duplicates: previewRows.filter((r) => r.status === 'duplicate').length,
         invalid: previewRows.filter((r) => r.status === 'invalid').length,
       },
-      newClubs: okRows
-        .filter((r) => r.clubResolution?.confidence === 'new')
-        .map((r) => r.clubResolution!.resolvedName),
+      newClubs: newClubNames(okRows),
       unknownColumns,
       namesTournaments: columns.includes('tournaments'),
       unknownTournaments: await unknownNames(rows.map((row) => row.tournaments)),
