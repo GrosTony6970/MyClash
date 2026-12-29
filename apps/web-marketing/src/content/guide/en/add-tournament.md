@@ -57,6 +57,8 @@ On your event, open **Tournaments** and click **Create tournament**. The form ha
    - Tick **Publish on finish** if you want it public right away, then click **Finish**. The
      tournament's settings open.
 
+   ![The third step of the new tournament form, Match rules](../../../assets/guide/02-tournament-match-rules.png)
+
 **Cancel** asks what to do with the draft: delete it, or keep it for later. A draft you kept shows
 **Resume setup** in the list.
 

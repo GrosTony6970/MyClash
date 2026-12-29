@@ -36,6 +36,8 @@ Prenez deux équipes de 3 : Anna, Ben et Cléo contre Dan, Ève et Fay.
 | **Survivant**      | Chaque combattant peut encaisser un nombre de points fixé, par exemple 5. Quand Dan en a pris 5, il est éliminé et Ève entre | L'équipe à qui il reste quelqu'un     |
 | **Série de duels** | Anna combat Dan, puis Ben combat Ève, puis Cléo combat Fay. Chaque duel a son propre score                                   | L'équipe qui a gagné le plus de duels |
 
+![Le choix dans Règles des matchs : Relais, Survivant ou Série de duels](../../../assets/guide/31-team-bout-kinds.png)
+
 **Dans un relais, choisissez quand les combattants changent.** C'est la **Règle de changement** :
 
 - **Pas de règle de changement** : les équipes changent quand elles veulent, pendant une pause.
@@ -63,6 +65,8 @@ remplaçants en tout. Une personne n'est que dans une seule équipe par tournoi.
 L'ordre des places compte : la place 1 est le combattant 1 de l'équipe, et dans une série de duels, la
 place 1 rencontre la place 1.
 
+![La page Équipes : trois équipes de 3, chacune avec sa tête de série](../../../assets/guide/31-teams.png)
+
 **Toutes d'un coup, par un tirage.** Cliquez sur **Tirer les équipes** :
 
 1. Cochez les personnes. La liste contient toutes celles de votre événement qui ne sont dans aucune
@@ -73,6 +77,8 @@ place 1 rencontre la place 1.
    équipes sont équilibrées.
 3. Lisez la ligne qui dit combien d'équipes cela fait et combien de personnes restent dehors, puis cliquez
    sur **Tirer**.
+
+![La fenêtre Tirer les équipes : neuf personnes cochées, réparties par ordre dans trois équipes de 3](../../../assets/guide/31-draw-teams.png)
 
 Le tirage demande une taille d'équipe par défaut, prend jusqu'à 200 personnes, et se ferme dès que les
 poules ou le tableau existent.

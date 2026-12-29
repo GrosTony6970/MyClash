@@ -19,6 +19,8 @@ The figures of the event: how many people fought, how many doubles, which target
 fighters of each tournament, and how many bouts each referee worked. A good page for your closing speech. It is empty
 until bouts are scored.
 
+![The statistics of an event](../../../assets/guide/42-statistics.png)
+
 ## Penalties
 
 _Event day. Everybody reads it, an **Admin** decides._

@@ -35,6 +35,8 @@ Take two teams of 3: Anna, Ben and Cleo against Dan, Eve and Fay.
 | **Survivor**        | Each fighter may take a set number of points, for example 5. When Dan has taken 5, he is out and Eve comes in | The team that still has somebody left |
 | **Series of duels** | Anna fights Dan, then Ben fights Eve, then Cleo fights Fay. Each duel has its own score                       | The team that won more duels          |
 
+![The choice on Match rules: Relay, Survivor or Series of duels](../../../assets/guide/31-team-bout-kinds.png)
+
 **In a relay, choose when the fighters change.** This is the **Swap rule**:
 
 - **No swap rule**: the teams change when they want, during a pause.
@@ -59,12 +61,16 @@ team has at most 10 seats and reserves together. Somebody can be on one team onl
 The order of the seats matters: seat 1 is the team's fighter 1, and in a series of duels seat 1 meets
 seat 1.
 
+![The Teams page: three teams of 3, each with its seed](../../../assets/guide/31-teams.png)
+
 **All at once, with a draw.** Click **Draw teams**:
 
 1. Tick the people. The list holds everybody on your event who is on no team yet.
 2. Choose how: **At random**, or **By order**. By order, MyClash deals the list out like cards, there and
    back. With six people and teams of 3, the first team gets numbers 1, 4 and 5, the second gets 2, 3 and 6. Sort the list by rating first, and the teams come out balanced.
 3. Read the line that says how many teams it makes and how many people are left out, then click **Draw**.
+
+![The Draw teams window: nine people ticked, dealt by order into three teams of 3](../../../assets/guide/31-draw-teams.png)
 
 The draw needs a default team size, takes up to 200 people, and closes once the pools or the bracket
 exist.

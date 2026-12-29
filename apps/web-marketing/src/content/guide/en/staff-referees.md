@@ -31,7 +31,7 @@ show:
 
 ![The welcome desk tablet: one person arrived, the others with their Arrived button](../../../assets/guide/14-desk.png)
 
-![The gear check tablet: one longsword passed, the next fighter's weapon not checked yet](../../../assets/guide/14-gear.png)
+![The gear check tablet: one longsword passed, the other fighters still to check](../../../assets/guide/14-gear.png)
 
 An account cannot be deleted, only disabled. A disabled account's username cannot be reused.
 

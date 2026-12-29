@@ -159,6 +159,8 @@ barrage, et qui y perd est éliminé.
   simple, le suivant de la liste prend la place.
 - **Vous savez mieux.** Cliquez sur la carte d'un combat et mettez qui vous voulez de chaque côté.
 
+![La fenêtre Re-tirer le 1er tour, avec la stratégie à choisir](../../../assets/guide/08c-bracket-reseed.png)
+
 ## Les équipes
 
 Les équipes ont tous les choix de cette page, sauf ceux des rondes suisses, la **Séparation par club**,

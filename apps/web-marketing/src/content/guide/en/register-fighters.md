@@ -37,7 +37,7 @@ Give at least one of them.
    - Columns the import does not read are listed in an orange box.
 4. Click **Import … persons**, then **Back to roster**.
 
-![The import preview: rows to create, the duplicates waiting for a decision](../../../assets/guide/03-import-preview.png)
+![The import preview: 18 rows that will link to an existing profile, and the duplicates to check](../../../assets/guide/03-import-preview.png)
 
 The columns the import reads (a comma or a semicolon between them both work):
 `given_name`, `family_name` (both required), `email`, `club`, `club_abv`, `club_city`,

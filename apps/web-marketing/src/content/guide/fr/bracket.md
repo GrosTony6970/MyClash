@@ -24,6 +24,8 @@ combattants des poules.
 3. Cliquez sur **Générer le tableau**. Vous pouvez le faire avant la fin des poules : les noms
    viennent ensuite.
 
+![La configuration du tableau, avant sa création : nombre de qualifiés, taille et stratégie de tirage](../../../assets/guide/08a-bracket-choices.png)
+
 Pendant les poules, la page dit combien de combats de poule restent avant de pouvoir le remplir.
 
 ## Le remplir à partir des poules
@@ -68,6 +70,8 @@ Cliquez sur la carte d'un combat. La fenêtre **Modifier cette place** permet de
 combattant de chaque côté, de choisir la lice et de nommer les arbitres. **Ouvrir la page du combat**
 mène à ses touches et à ses corrections. **Marquer**, sur la carte, ouvre la tablette de score. Dès que
 le combat a commencé, ses deux combattants ne peuvent plus changer.
+
+![La fenêtre d'un combat : un combattant de chaque côté, la lice et le forfait](../../../assets/guide/08b-bracket-bout.png)
 
 ## Quand un résultat de poule change
 

@@ -49,6 +49,8 @@ empty referee place, a piste with no scorekeeper account, a bout with no time. *
 first thing to do, and **Go there** opens the right page. The list never stops you: you can publish at
 any time.
 
+![The Readiness list: a piste has no scorekeeper account yet, everything else is ready](../../../assets/guide/01b-readiness.png)
+
 ## Pistes later
 
 You can add pistes after the event exists. On the event's **Schedule** page, click

@@ -38,7 +38,7 @@ Une personne sans club, sans e-mail et sans identifiant HEMA Ratings ne pourra p
    - Les colonnes que l'import ne lit pas sont listées dans un encadré orange.
 4. Cliquez sur **Importer … personnes**, puis revenez à la liste.
 
-![L'aperçu de l'import : les lignes à créer, les doublons en attente de décision](../../../assets/guide/03-import-preview.png)
+![L'aperçu de l'import : 18 lignes qui seront liées à un profil existant, et les doublons à vérifier](../../../assets/guide/03-import-preview.png)
 
 Les colonnes que l'import lit (séparées par une virgule ou un point-virgule) :
 `given_name`, `family_name` (obligatoires), `email`, `club`, `club_abv`, `club_city`,

@@ -151,6 +151,8 @@ loses there is out.
   fighter of the list takes the place.
 - **You know better.** Click a bout's card and put anybody you like on either side.
 
+![The Re-seed Round 1 window, with the strategy to pick](../../../assets/guide/08c-bracket-reseed.png)
+
 ## Teams
 
 Teams can use every choice of this page except the Swiss ones, **School separation**, **Skill balance** and the

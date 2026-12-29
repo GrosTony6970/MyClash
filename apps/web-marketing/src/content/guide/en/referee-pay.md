@@ -41,7 +41,7 @@ pay 50 €.
 
 Open the **Compensation plan** tab. Built-in plans cannot be changed: make your own.
 
-![The Compensation plan tab: the built-in plan and your own](../../../assets/guide/25-compensation-plan.png)
+![The Compensation plan tab: the built-in plan, and the button to make your own](../../../assets/guide/25-compensation-plan.png)
 
 1. Click **+ New plan** and type the **Plan name**. You can make the plan visible to other
    organisations.

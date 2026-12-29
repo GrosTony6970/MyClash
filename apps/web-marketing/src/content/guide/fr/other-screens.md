@@ -19,6 +19,8 @@ Les chiffres de l'événement : combien de personnes ont combattu, combien de do
 et les meilleurs de chaque tournoi, et combien de combats chaque arbitre a tenus. Une bonne page pour votre discours de
 clôture. Elle est vide tant qu'aucun combat n'est marqué.
 
+![Les statistiques d'un événement](../../../assets/guide/42-statistics.png)
+
 ## Pénalités
 
 _Jour J. Tout le monde la lit, un **Administrateur** décide._

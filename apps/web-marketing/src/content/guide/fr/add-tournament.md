@@ -60,6 +60,8 @@ trois étapes : **Tournoi**, **Format**, **Règles des matchs**.
    - Cochez **Publier à la fin** si vous voulez qu'il soit public tout de suite, puis cliquez sur
      **Terminer**. Les paramètres du tournoi s'ouvrent.
 
+   ![La troisième étape du formulaire de nouveau tournoi, Règles des matchs](../../../assets/guide/02-tournament-match-rules.png)
+
 **Annuler** demande quoi faire du brouillon : le supprimer, ou le garder pour plus tard. Un brouillon
 gardé montre **Reprendre la configuration** dans la liste.
 

@@ -45,7 +45,7 @@ de 50, 50 €.
 
 Ouvrez l'onglet **Plan de compensation**. Les plans intégrés ne se modifient pas : créez le vôtre.
 
-![L'onglet Plan de compensation : le plan intégré et les vôtres](../../../assets/guide/25-compensation-plan.png)
+![L'onglet Plan de compensation : le plan intégré, et le bouton pour créer le vôtre](../../../assets/guide/25-compensation-plan.png)
 
 1. Cliquez sur **+ Nouveau plan** et saisissez le **Nom du plan**. Vous pouvez rendre le plan
    visible par les autres organisations.

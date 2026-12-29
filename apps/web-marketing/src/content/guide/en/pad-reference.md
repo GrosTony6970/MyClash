@@ -143,6 +143,8 @@ without network. See [Team tournaments](/en/guide/team-tournaments) for the thre
   their order, then you hand the tablet to the blue team's captain, who does not see it. Both orders
   then show together. A mistake? **Enter again**. No order at all? **Start without orders**.
 
+![A team bout on the pad: Who starts? asks for one fighter of each team](../../../assets/guide/13-pad-who-starts.png)
+
 ## Without wifi
 
 | The bar says                                    | What it means                                                                                                 |

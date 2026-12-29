@@ -20,6 +20,8 @@ pools.
      rounds, choose **By Swiss rank**. See [Seeding](/en/guide/seeding).
 3. Click **Generate bracket**. You can do it before the pools are over: the names come later.
 
+![The bracket configuration, before the bracket exists: qualify count, size and seeding strategy](../../../assets/guide/08a-bracket-choices.png)
+
 While the pools run, the page says how many pool bouts are left before it can fill.
 
 ## Fill it from the pools
@@ -59,6 +61,8 @@ Click a bout's card. The window **Change this slot** lets you put another fighte
 the piste and name the referees. **Open the bout's page** leads to its hits and its corrections.
 **Score**, on the card itself, opens the pad. Once the bout has started, its two fighters can no longer
 be changed.
+
+![The window of one bout: a fighter for each side, the piste, and the forfeit](../../../assets/guide/08b-bracket-bout.png)
 
 ## When a pool result changes
 

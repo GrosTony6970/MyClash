@@ -52,6 +52,8 @@ place d'arbitre vide, une lice sans compte de marqueur, un combat sans horaire. 
 maintenant : …** nomme la première chose à faire, et **Y aller** ouvre la bonne page. Cette liste ne
 bloque jamais : vous pouvez publier à tout moment.
 
+![La liste État de préparation : il manque un compte de marqueur aux lices, le reste est prêt](../../../assets/guide/01b-readiness.png)
+
 ## Ajouter des lices plus tard
 
 Vous pouvez ajouter des lices une fois l'événement créé. Sur la page **Planning** de

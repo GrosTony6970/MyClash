@@ -155,6 +155,8 @@ touche : cela marche donc sans réseau. Les trois sortes de combat sont expliqu�
   pas. Les deux ordres s'affichent ensuite ensemble. Une erreur ? **Saisir de nouveau**. Pas d'ordre du
   tout ? **Commencer sans ordres**.
 
+![Un combat par équipes sur la tablette : Qui commence ? demande un combattant de chaque équipe](../../../assets/guide/13-pad-who-starts.png)
+
 ## Sans wifi
 
 | La barre dit                                         | Ce que ça veut dire                                                                                                               |
