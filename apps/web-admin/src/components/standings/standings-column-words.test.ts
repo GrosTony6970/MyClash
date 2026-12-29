@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { Generic_PointsCap, TF_v1 } from '@myclash/rulesets';
+import { BUILT_IN_RULESETS } from '@myclash/rulesets';
 import { en, fr } from '@myclash/i18n';
 import { STANDINGS_COLUMN_KEYS, standingsColumnLabel } from '@myclash/ui';
 
@@ -26,8 +26,7 @@ function swissColumnKeys(): string[] {
 describe('the words of the standings columns', () => {
   it('cover every column a ruleset or the Swiss service sends', () => {
     const sent = [
-      ...TF_v1.standingsColumns.map((column) => column.key),
-      ...Generic_PointsCap.standingsColumns.map((column) => column.key),
+      ...BUILT_IN_RULESETS.flatMap((ruleset) => ruleset.standingsColumns.map(({ key }) => key)),
       ...swissColumnKeys(),
     ];
     expect(swissColumnKeys().length).toBeGreaterThan(4);

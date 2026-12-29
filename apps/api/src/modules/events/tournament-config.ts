@@ -13,9 +13,12 @@ import {
 import {
   GenericPointsCapConfigSchema,
   TFv1ConfigSchema,
+  WessexConfigSchema,
   type GenericPointsCapConfig,
   type TFv1Config,
+  type WessexConfig,
 } from '@myclash/rulesets';
+import { isWessexRuleset } from '@myclash/types/effective-rules';
 
 const sideColorSet = new Set<string>(TOURNAMENT_SIDE_COLORS);
 
@@ -115,17 +118,18 @@ export function normalizeTournamentLockConfig(input: unknown): TournamentLockCon
   };
 }
 
-export type TournamentRulesetConfig = TFv1Config | GenericPointsCapConfig;
+export type TournamentRulesetConfig = TFv1Config | GenericPointsCapConfig | WessexConfig;
 
 export function validateTournamentRulesetConfig(
   rulesetCode: string,
   input: unknown,
 ): TournamentRulesetConfig {
-  return inEngineWords(() =>
-    rulesetCode === 'Generic_PointsCap'
+  return inEngineWords(() => {
+    if (isWessexRuleset(rulesetCode)) return WessexConfigSchema.parse(input ?? {});
+    return rulesetCode === 'Generic_PointsCap'
       ? GenericPointsCapConfigSchema.parse(input ?? {})
-      : TFv1ConfigSchema.parse(input ?? {}),
-  );
+      : TFv1ConfigSchema.parse(input ?? {});
+  });
 }
 
 /**

@@ -36,6 +36,17 @@ export interface EffectiveRules extends RulesStart {
   start: RulesStart | null;
 }
 
+/** The three built-in Wessex League rulesets: one engine and one shape of settings. */
+export const WESSEX_RULESET_CODES = [
+  'Wessex_League',
+  'Wessex_League_Doubles',
+  'Wessex_League_Wins',
+] as const;
+
+export function isWessexRuleset(code: string | null | undefined): boolean {
+  return (WESSEX_RULESET_CODES as readonly unknown[]).includes(code);
+}
+
 /**
  * A ruleset whose maths is CODE: TF_v1 itself, or a `base_code` fork of it ("Customise this
  * format"). Such a ruleset owns `winBonus` and the target values. The ONE

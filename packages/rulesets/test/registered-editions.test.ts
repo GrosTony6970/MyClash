@@ -106,6 +106,9 @@ const ANSWERS: Record<string, Record<string, Answer>> = {
   'TF_v1@1.1.0': TF_SINCE,
   'Generic_PointsCap@1.0.0': GENERIC_BEFORE,
   'Generic_PointsCap@1.1.0': GENERIC_SINCE,
+  'Wessex_League@1.0.0': TF_SINCE,
+  'Wessex_League_Doubles@1.0.0': TF_SINCE,
+  'Wessex_League_Wins@1.0.0': TF_SINCE,
 };
 
 function format(direction: Board['direction']): MatchFormatConfig {

@@ -68,6 +68,16 @@ export type { BlackCardEffect, BlackCardReason, ForfeitOutcome, ForfeitReason } 
 // Every built-in engine, each version of it
 export { BUILT_IN_RULESETS } from './built-ins';
 
+// The three Wessex League rulesets
+export {
+  Wessex_League,
+  Wessex_League_Doubles,
+  Wessex_League_Wins,
+  WessexConfigSchema,
+  wessexDefaultConfig,
+} from './wessex';
+export type { WessexConfig } from './wessex';
+
 // TF_v1 ruleset
 export { TF_v1, TF_v1_1_0_0 } from './tf_v1';
 export { TFv1ConfigSchema, TFv1DefaultConfig } from './tf_v1/config';

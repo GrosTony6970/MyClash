@@ -8,10 +8,14 @@
 import type { Ruleset } from './types';
 import { TF_v1, TF_v1_1_0_0 } from './tf_v1';
 import { Generic_PointsCap, Generic_PointsCap_1_0_0 } from './generic_points_cap';
+import { Wessex_League, Wessex_League_Doubles, Wessex_League_Wins } from './wessex';
 
 export const BUILT_IN_RULESETS: readonly Ruleset[] = [
   TF_v1_1_0_0,
   TF_v1,
   Generic_PointsCap_1_0_0,
   Generic_PointsCap,
+  Wessex_League,
+  Wessex_League_Doubles,
+  Wessex_League_Wins,
 ];

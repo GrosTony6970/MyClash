@@ -135,6 +135,17 @@ export interface RulesetMetadata {
    */
   hasVenues?: boolean;
   /**
+   * Whether a Pool or Swiss bout may be recorded as a draw. `false` is the only value that
+   * refuses: the settings that record one (a "draw" level step, a doubles limit that draws or lets
+   * a level board stand) are then not offered, and the API answers 400.
+   */
+  hasPoolDraws?: boolean;
+  /**
+   * Whether a Tournament may rank its Pools per bout fought (`comparePerBout`). `false` is the
+   * only value that withholds it: TF_v1, whose score is already divided by the hits received.
+   */
+  hasPerBout?: boolean;
+  /**
    * How an afterblow is WORTH points, when the ruleset has them at all.
    *
    *  - `fixed`    — the retaliation is always worth `afterblowFixedValue`,

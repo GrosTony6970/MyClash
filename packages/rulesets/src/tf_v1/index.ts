@@ -133,6 +133,8 @@ const TF_V1_SHARED = {
     ...TF_V1_AFTERBLOW,
     // The pool-only doubles ceiling is TF_v1's rule; Generic_PointsCap has none.
     hasMaxDoubles: true,
+    // Already a division, by the hits received: per bout, the smaller Pool would come out ahead.
+    hasPerBout: false,
     winBonus: TFv1DefaultConfig.winBonus,
     doublePenaltyFormula: formatDoublePenalty(TFv1DefaultConfig.doublePenaltyFormula),
     targets: TFv1DefaultConfig.targets,

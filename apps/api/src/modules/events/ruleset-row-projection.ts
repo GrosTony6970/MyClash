@@ -21,8 +21,10 @@ import {
   DEFAULT_TARGETS,
   GenericPointsCapDefaultConfig,
   TFv1DefaultConfig,
+  wessexDefaultConfig,
   type RulesetRegistry,
 } from '@myclash/rulesets';
+import { WESSEX_RULESET_CODES } from '@myclash/types/effective-rules';
 import { deepMergeJson } from '../../common/deep-merge';
 
 // ── Static defaults ──────────────────────────────────────────────────────────
@@ -40,6 +42,11 @@ const RULESET_DEFAULTS: Record<string, Record<string, unknown>> = {
   'Generic_PointsCap:1': GenericPointsCapDefaultConfig as Record<string, unknown>,
   'Generic_PointsCap:1.0.0': GenericPointsCapDefaultConfig as Record<string, unknown>,
   'Generic_PointsCap:1.1.0': GenericPointsCapDefaultConfig as Record<string, unknown>,
+  ...Object.fromEntries(
+    WESSEX_RULESET_CODES.flatMap((code) =>
+      ['1', '1.0.0'].map((version) => [`${code}:${version}`, wessexDefaultConfig(code)]),
+    ),
+  ),
 };
 
 /**
