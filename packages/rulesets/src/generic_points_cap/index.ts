@@ -1,12 +1,9 @@
 /**
  * packages/rulesets/src/generic_points_cap/index.ts
  *
- * Generic_PointsCap — first-to-N points, no algorithm score.
- * Simple pool play: whoever reaches the point cap first wins.
- * Pool standings are ranked by wins, then points scored, then points received.
- *
- * ARCHITECTURE.md §7.2: "Generic_PointsCap — first-to-N points, no algorithm
- * score (for clubs that just want simple pool play)."
+ * Generic_PointsCap, shown as "Wins only" (ARCHITECTURE.md §7.2) — no algorithm score.
+ * Simple pool play: whoever reaches the point cap first wins the bout.
+ * Pool standings are ranked by wins, then the difference of points, then the points scored.
  */
 import { z } from 'zod';
 import { exchangeDeltas, teamOutOutcome } from '@myclash/rules';

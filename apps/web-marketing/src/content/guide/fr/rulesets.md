@@ -31,8 +31,10 @@ Ouvrez **Rulesets** dans le menu de votre organisation pour les voir tous.
   touches, puis le moins de doubles.
 - **Wessex League (doubles penalty)** : la même chose, mais un double sur deux dans un combat coûte 1
   point aux deux combattants. Le premier double d'un combat est gratuit.
-- **Wessex League (wins only)** : une victoire donne 1 point, et il n'y a pas de match nul. À égalité, la
-  meilleure différence de points, puis le moins de doubles.
+- **Wessex League (wins only)** : une victoire donne 1 point, et un combat de poule ne peut pas être réglé
+  pour finir sur un nul. À égalité, la meilleure différence de points, puis le moins de doubles. Un nul
+  reste possible dans de rares cas (des manches ou une série de duels à égalité, un forfait que votre
+  règlement de pénalités compte comme un nul) : il donne 0.
 
 **Un exemple.** Anna gagne 3 combats et fait 1 nul. Un de ses combats a eu 2 doubles. Elle a 10 points avec
 **Wessex League**, 9 avec la pénalité de doubles, et 3 avec les victoires seules.
@@ -45,8 +47,8 @@ Les trois règlements Wessex League partent des cibles et de la contre-frappe de
   premier_. Chaque touche compte une fois, quelle que soit la cible. Les doubles ne comptent pas.
 - **Différence de touches**, ce sont les touches pour moins les touches contre.
 - **Touches reçues**, la colonne de TF_v1, est un autre compte. Dans une contre-frappe, elle compte une
-  touche sur celui qui a touché en premier, car la contre-frappe est arrivée sur lui. **Touches contre**
-  compte l'échange pour celui qui a touché en premier.
+  touche sur celui qui a touché en premier, car la contre-frappe est arrivée sur lui. Les autres colonnes
+  font l'inverse : celui qui a touché en premier gagne une touche pour, et l'autre une touche contre.
 
 ## Votre propre règlement de score
 

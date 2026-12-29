@@ -52,6 +52,19 @@ export function poolRanking(ruleset: Ruleset, config: unknown): PoolRanking {
   };
 }
 
+/**
+ * The chain a table was ranked by, told from its own `columns`. The order over the pool rounds asks it:
+ * a second read of the switch could disagree with the tables it orders (a save between the two), and
+ * that order also seeds the bracket.
+ */
+export function rankingChainOf(
+  ruleset: Ruleset,
+  columns: ReadonlyArray<Pick<StandingsColumn, 'key'>>,
+): RankingRule[] {
+  const comparePerBout = columns.some(({ key }) => key === WINS_PER_BOUT.key);
+  return poolRanking(ruleset, { comparePerBout }).rankingChain;
+}
+
 /** The score formula in words, as the public page shows it, with the division when there is one. */
 export function formulaInWords(ruleset: Ruleset, perBout: boolean): string | null {
   const formula = ruleset.metadata?.scoreFormula ?? null;

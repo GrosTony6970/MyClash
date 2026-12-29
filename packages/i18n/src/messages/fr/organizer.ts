@@ -1485,7 +1485,7 @@ export const organizer = {
       venuesPerRoundFinals: 'Venues gagnées par manche (finales)',
       comparePerBoutLabel: 'Comparer des poules de tailles différentes',
       comparePerBoutHelp:
-        'Affiche et classe le premier nombre par combat, pour comparer justement un combattant qui a 4 combats et un autre qui en a 5. Poules seulement. Laissez-le désactivé si la formule de votre règlement divise déjà par les touches.',
+        'Affiche et classe le premier nombre par combat, pour comparer équitablement un combattant qui a 4 combats et un autre qui en a 5. Poules seulement. Laissez-le désactivé si la formule de votre règlement divise déjà par les touches.',
       perBoutNotOffered:
         'Ce règlement compare déjà des poules de tailles différentes : son score est divisé par les touches reçues.',
       stopWhenDecidedLabel: "Arrêter la manche dès qu'elle est décidée",
@@ -4932,7 +4932,7 @@ export const organizer = {
           "Nombre de fois où l'adversaire a touché en premier. Chaque touche compte une fois, quelle que soit la cible. Les doubles ne comptent pas, ni les contre-frappes en mode venues.",
         hitDiff: 'Touches pour moins touches contre.',
         winsPerBout:
-          'Victoires divisées par les combats terminés, pour comparer justement des poules de tailles différentes.',
+          'Victoires divisées par les combats terminés, pour comparer équitablement des poules de tailles différentes.',
         status: 'Indique si tous les matchs de poule de ce combattant sont terminés.',
       },
     },

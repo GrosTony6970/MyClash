@@ -23,12 +23,22 @@ function swissColumnKeys(): string[] {
   return [...tiebreaks, ...added];
 }
 
+/** The column the API adds when a Tournament compares its Pools per bout. */
+const PER_BOUT = resolve(__dirname, '../../../../api/src/modules/pool-standings/per-bout.ts');
+
+function perBoutColumnKeys(): string[] {
+  const own = /const WINS_PER_BOUT[^{]*\{([^}]*)\}/.exec(readFileSync(PER_BOUT, 'utf8'))?.[1] ?? '';
+  return [...own.matchAll(/key: '(\w+)'/g)].map((match) => match[1]!);
+}
+
 describe('the words of the standings columns', () => {
   it('cover every column a ruleset or the Swiss service sends', () => {
     const sent = [
       ...BUILT_IN_RULESETS.flatMap((ruleset) => ruleset.standingsColumns.map(({ key }) => key)),
       ...swissColumnKeys(),
+      ...perBoutColumnKeys(),
     ];
+    expect(perBoutColumnKeys()).toEqual(['winsPerBout']);
     expect(swissColumnKeys().length).toBeGreaterThan(4);
     expect(sent.filter((key) => !STANDINGS_COLUMN_KEYS.includes(key))).toEqual([]);
   });

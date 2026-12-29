@@ -133,7 +133,7 @@ describe('rankingAfter', () => {
       ruleset_version: '1.0.0',
       ruleset_config: settings,
     };
-    const { rounds, supabase } = roundsWorld(
+    const { rounds } = roundsWorld(
       DRAWN,
       format('last-round'),
       false,
@@ -148,7 +148,6 @@ describe('rankingAfter', () => {
 
     expect(names(after.rows)).toEqual(['chloe', 'anna', 'ben', 'dan']);
     expect(after.rows[1]!.decidingTiebreak?.key).toBe(key);
-    expect(selectsFor(supabase.from, 'tournaments')).toContain('ruleset_config');
   });
 
   it("reads the Tournament's format", async () => {

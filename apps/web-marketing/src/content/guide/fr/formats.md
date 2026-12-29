@@ -42,7 +42,7 @@ combattant. Une poule de 8, c'est 28 combats.
 - **Qui passe** : vous décidez combien, plus tard, en faisant le tableau.
 - **Le classement** suit le règlement. Avec TF_v1 : d'abord le score de poule, puis les victoires, puis le moins de
   doubles, puis le moins de touches reçues. Avec Wins only : les victoires, puis la différence de points, puis les
-  points marqués. [Les règlements](/guide/rulesets) dit comment classent les autres.
+  points marqués. [Les règlements](/guide/rulesets) explique comment les autres classent.
 
 ![Deux poules de six combattants](../../../assets/guide/04-pools.png)
 

@@ -28,8 +28,9 @@ Open **Rulesets** in your organisation menu to see them all.
   fewest doubles.
 - **Wessex League (doubles penalty)**: the same, but every second double in a bout costs both fighters
   1 point. The first double of a bout is free.
-- **Wessex League (wins only)**: a win gives 1 point, and there are no draws. Level? The better
-  difference of points, then the fewest doubles.
+- **Wessex League (wins only)**: a win gives 1 point, and a pool bout cannot be set to end in a draw.
+  Level? The better difference of points, then the fewest doubles. A draw stays possible in rare cases (a
+  best-of or a series of duels that ends level, a forfeit your penalty ruleset counts as a draw): it gives 0.
 
 **An example.** Anna wins 3 bouts and draws 1. One of her bouts had 2 doubles. She has 10 points in
 **Wessex League**, 9 with the doubles penalty, and 3 with wins only.
@@ -42,8 +43,8 @@ The three Wessex League rulesets start from the targets and the afterblow of TF_
   whatever its target. Doubles do not count.
 - **Hit difference** is hits for minus hits against.
 - **Hits received**, the column of TF_v1, is another count. In an afterblow, it counts a hit on the
-  fighter who struck first, because the afterblow landed on them. **Hits against** counts the exchange
-  for the one who struck first.
+  fighter who struck first, because the afterblow landed on them. The other columns do the opposite: the
+  one who struck first gets a hit for, and the other fighter a hit against.
 
 ## Your own scoring ruleset
 
