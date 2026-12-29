@@ -118,22 +118,37 @@ export const readHerBouts = (
   );
 
 /**
- * When a bout of this Tournament last changed, in any of its phases: every write of a bout moves its `updated_at`
- * (migration 0181). Undefined when it has no bout.
+ * When the places of this Tournament last could move, as one text to compare: its newest change of a bout, in any of
+ * its phases (every write of a bout moves its `updated_at`, migration 0181), then the organiser's last answer about
+ * entrants exactly level (0359), which writes no bout. Undefined when it has neither.
  */
 export async function readLastChange(
   db: SupabaseClient,
   tournamentId: string,
 ): Promise<string | undefined> {
-  const { data, error } = await db
-    .from('matches')
-    .select('updated_at, phases!inner(tournament_id)')
-    .eq('phases.tournament_id', tournamentId)
-    .order('updated_at', { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  if (error) throw databaseFailed('the read of matches', error);
-  return (data as { updated_at: string } | null)?.updated_at;
+  const [bout, answer] = await Promise.all([
+    db
+      .from('matches')
+      .select('updated_at, phases!inner(tournament_id)')
+      .eq('phases.tournament_id', tournamentId)
+      .order('updated_at', { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+    db
+      .from('level_picks')
+      .select('picked_at')
+      .eq('tournament_id', tournamentId)
+      .order('picked_at', { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+  ]);
+  if (bout.error) throw databaseFailed('the read of matches', bout.error);
+  if (answer.error) throw databaseFailed('the read of level_picks', answer.error);
+  const changes = [
+    (bout.data as { updated_at: string } | null)?.updated_at,
+    (answer.data as { picked_at: string } | null)?.picked_at,
+  ].filter((at) => at !== undefined);
+  return changes.length > 0 ? changes.join(' ') : undefined;
 }
 
 export type HitRow = {

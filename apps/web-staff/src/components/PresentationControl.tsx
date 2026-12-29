@@ -107,8 +107,7 @@ function usePress(
     setBusy(false);
     setRefusal(answer.ok ? null : refusalWords(answer, t));
     if (answer.ok) return onStep(answer.step);
-    // Read again only on these two. The server is well then: a read that meets a failing server
-    // takes the bout off the pad.
+    // Read again only on these two: they say that the bout on the pad is not the server's any more.
     if (answer.reason === 'started' || answer.reason === 'not_offered') {
       readBout();
       readLists();

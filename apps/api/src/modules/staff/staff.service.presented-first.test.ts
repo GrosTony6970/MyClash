@@ -122,6 +122,12 @@ describe("the piste's TV and the presented bout", () => {
     expect(answer.current?.id).toBe('planned-0');
   });
 
+  // The organiser completed the Tournament with its bronze bout left on a step: nobody will fight it.
+  it('does not go to one of a Tournament that is completed', async () => {
+    const { answer } = await board([...planned(1), presented(9, {}, 'completed')]);
+    expect(answer.current?.id).toBe('planned-0');
+  });
+
   it('gives an outsider no presented bout of an unpublished Tournament', async () => {
     const matches = [...planned(1), presented(9, {}, 'draft')];
     expect((await board(matches)).answer.current?.id).toBe('planned-0');

@@ -211,7 +211,8 @@ export function fighterTables() {
   tables.referee_assignments.rows = [];
   tables.workshop_enrollments.rows = [];
   tables.workshop_instructors.rows = [];
-  return { ...tables, match_penalties: { rows: [] as SupabaseRow[] } };
+  const none = () => ({ rows: [] as SupabaseRow[] });
+  return { ...tables, match_penalties: none(), level_picks: none() };
 }
 
 type Tables = ReturnType<typeof fighterTables>;

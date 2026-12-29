@@ -8879,7 +8879,7 @@ Two surfaces:
 ### 25.2 API
 
 ```text
-GET /api/v1/events/:eventId/live-state   accepts UUID or human-readable slug; public; the next bout of a piste is its queue's (`piste-queue.ts`): the first that waits today, late or not, a skipped one apart. The piste TV (`/lices/:name/current`) and the next bout of a bout's TV (`/matches/:id/display`) read the same rule (`schedule/piste-next.ts`); the last one stays on the day of the bout it shows
+GET /api/v1/events/:eventId/live-state   accepts UUID or human-readable slug; public; the next bout of a piste is its queue's (`piste-queue.ts`): the first that waits today, late or not, a skipped one apart. The piste TV (`/lices/:name/current`) and the next bout of a bout's TV (`/matches/:id/display`) read the same rule (`schedule/piste-next.ts`); the last one stays on the day of the bout it shows, and the piste TV goes to a presented bout first (§29.2)
 ```
 
 Response:
@@ -10840,7 +10840,7 @@ A Pool bout, a Swiss bout and a bout outside the bracket are never presented.
   locked, and its Event is not over, because "Stop" is refused there. The display payload, the pad's summary, the piste TV's read, the press and the public read all
   ask it, so the pad and the TV cannot disagree.
 - **The setting** is on the Tournament tab of the settings, only for a format that ends with a bracket (§5.2a);
-  the wizard does not have it. It is a column, not a rule: it moves no bout's copy of the rules, and it can
+  the wizard does not have it. "Start from" another Tournament copies it (ruling 1984). It is a column, not a rule: it moves no bout's copy of the rules, and it can
   change during the Event.
 - **A save that changes it ends the presentations that the new choice leaves out**, and no other
   (`endPresentationsOnChange`, which asks `presentableBoutOf`): from "Final" to "From the semi-finals" during the
@@ -10879,7 +10879,8 @@ A Pool bout, a Swiss bout and a bout outside the bracket are never presented.
 channel, and no new read rule. A bout hidden from the public is polled, every 5 seconds while it can be presented
 and waits for its start (`livePollMs`). **The piste's TV goes to the presented bout** (ruling 1840), also when
 another bout is planned before it: `presentedBoutOnLice` is a read of its own, and a bout in play comes before it.
-The staff app's piste list does not ask it, and keeps the first planned bout. **A bout that is moved to another piste**
+The others follow in the order of the day (`boardPresenting`, §25.2). A bout of a Tournament that is completed is not shown there: nobody will
+fight it. The staff app's piste list does not ask it, and keeps the bout of the day that comes next. **A bout that is moved to another piste**
 leaves the piste's channel, whose filter reads the new row: the screen also listens to the row of the bout it shows, and
 reads its piste again when that bout has another piste, or none.
 
@@ -11028,7 +11029,8 @@ an organiser included. A person needs an account: the Event's Person or the prof
   only the people with a tick were there. The ticks of the arrival desk alone take nobody away. Somebody whose own tick was
   taken away by hand was not there; that alone asks no tick of the others. The same rule counts the other people of a Workshop card.
 
-**Over** (ruling 1911). A completed or archived Event is over for everybody. Else all of these must be true:
+**Over** (ruling 1911). A completed or archived Event is over for everybody, and so is one whose last day has closed, at 06:00 the next morning
+(ruling 1986): by itself an Event completes one day later, after the message of §30.8. Else all of these must be true:
 
 | What they have                                                                                   | It is over when                                                  |
 | ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------- |
@@ -11090,20 +11092,20 @@ fault, and the page offers Try again.
 `pickCards` takes the first four that are true, in this order. A person's own entries and their Teams are compared together for
 the places and the best win.
 
-| Order | Card (`kind`)            | Its owner and its rules                                                                                                                                                                                 |
-| ----- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1     | `places`                 | The final ranking (§30.5), of each Tournament where they fought. The smallest place first; of two equal ones, the one among more entrants. With no place, how far they went                             |
-| 2     | `bestWin`                | `boutOutcomes`. The win of the furthest bracket round; with none in a bracket, the largest margin; of two equal ones, the later                                                                         |
-| 3     | `crew`                   | `refereesOfBouts`. The role `arbitre_table` is the table; every other role, and a duty with none, is the piste. A Match counts once                                                                     |
-| 4     | `taught`                 | The titles, and how many people were there                                                                                                                                                              |
-| 5     | `workshops`              | The titles with their instructors. One who hides their Workshops is not named, as on the public pages (ruling 132)                                                                                      |
-| 6     | `teammates`              | `teamRostersOf`: the Slots by number, then the Reserves. The reader is always there, last when they left the Team (ruling 1932). With two Teams: one they are in now, then the one they fought for last |
-| 7     | `winsInARow` or `points` | Three wins in a row or more; else the points they scored, priced by `exchangeDeltas`. Their own entries only                                                                                            |
-| 8     | `peopleMet`              | How many opponents, how many for the first time on MyClash, and up to three Clubs. Their own entries only                                                                                               |
-| 9     | `timeAtPiste`            | From the Start to the end of each Match, overlaps counted once. Under 30 minutes in all there is no card                                                                                                |
-| 10    | `medalBouts`             | `medalBoutOf`: the finals and the Matches for third place where they were in the crew                                                                                                                   |
-| 11    | `thankYou`               | The Fighters of the crew's Matches, each once; of a Team, those who hold a numbered Slot now                                                                                                            |
-| 12    | `practice`               | The planned length of the sessions they followed, and how many other people were there                                                                                                                  |
+| Order | Card (`kind`)            | Its owner and its rules                                                                                                                                                                                                                               |
+| ----- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1     | `places`                 | The final ranking (§30.5), of each Tournament where they fought. The smallest place first; of two equal ones, the one among more entrants. With no place, how far they went: a Tournament whose level entrants wait for the organiser (0359) has none |
+| 2     | `bestWin`                | `boutOutcomes`. The win of the furthest bracket round; with none in a bracket, the largest margin; of two equal ones, the later                                                                                                                       |
+| 3     | `crew`                   | `refereesOfBouts`. The role `arbitre_table` is the table; every other role, and a duty with none, is the piste. A Match counts once                                                                                                                   |
+| 4     | `taught`                 | The titles, and how many people were there                                                                                                                                                                                                            |
+| 5     | `workshops`              | The titles with their instructors. One who hides their Workshops is not named, as on the public pages (ruling 132)                                                                                                                                    |
+| 6     | `teammates`              | `teamRostersOf`: the Slots by number, then the Reserves. The reader is always there, last when they left the Team (ruling 1932). With two Teams: one they are in now, then the one they fought for last                                               |
+| 7     | `winsInARow` or `points` | Three wins in a row or more; else the points they scored, priced by `exchangeDeltas`. Their own entries only                                                                                                                                          |
+| 8     | `peopleMet`              | How many opponents, how many for the first time on MyClash, and up to three Clubs. Their own entries only                                                                                                                                             |
+| 9     | `timeAtPiste`            | From the Start to the end of each Match, overlaps counted once. Under 30 minutes in all there is no card                                                                                                                                              |
+| 10    | `medalBouts`             | `medalBoutOf`: the finals and the Matches for third place where they were in the crew                                                                                                                                                                 |
+| 11    | `thankYou`               | The Fighters of the crew's Matches, each once; of a Team, those who hold a numbered Slot now                                                                                                                                                          |
+| 12    | `practice`               | The planned length of the sessions they followed, and how many other people were there                                                                                                                                                                |
 
 - **How far** is `boutDepth` (`@myclash/types/presentation`), counted from the END of the bracket (ruling 1930): a semi-final of 8 is
   further than a quarter-final of 32. The final is above all, then the Match for third place. A Pool or a Swiss round is
@@ -11133,7 +11135,8 @@ screen (§29.3) read these copies; the profile, the Leagues and the statistics a
   kept too. The big screen says "not over", so it keeps a decided ranking alone.
 - That word is in the key, so the big screen never reads an undecided ranking that a recap had kept.
 - **For a recap, the key also holds the last change of the Tournament's Matches** (ruling 1941): the greatest `updated_at` of all
-  its phases, which every write of a Match moves (migration `0181`). It is read once for each Tournament and recap
+  its phases, which every write of a Match moves (migration `0181`). Beside it stands the organiser's last answer about entrants
+  exactly level (`level_picks`), which writes no Match (ruling 1987). Both are read once for each Tournament and recap
   (`readLastChange`). The best win is read at each ask, so a place kept for ten minutes contradicted it after a corrected result.
   Now the next opening shows the correction, and all who open between two changes share one ranking.
 - A ranking that fails is not kept.
@@ -11227,7 +11230,7 @@ tab, the two sentences of the banner, and the switch. The budget did not move. `
 ## 31. A finished Match, played again and shared
 
 On the public page of a finished Match, one press plays it again, hit after hit, in 15 seconds at most. One more press sends
-a picture that tells it. Rulings 1950 to 1983; design: `docs/superpowers/archive/specs/2026-12-28-bout-replay-design.md`. Code: in
+a picture that tells it. Rulings 1950 to 1987; design: `docs/superpowers/archive/specs/2026-12-28-bout-replay-design.md`. Code: in
 `apps/web-public`, the folders `src/lib/replay` and `src/lib/picture`, and the page's own files in
 `app/e/[eventSlug]/match/[matchId]`; `corrected-hits.ts` and `was-fought.ts` of `@myclash/types`; the line's builder,
 `packages/ui/src/utils/bout-flow.ts`.
@@ -11268,7 +11271,8 @@ A duel is a Round here, as everywhere.
 
 - The Match is completed, and the public can open it.
 - Nobody gave it up or was put out of it (`givenUp`, `@myclash/types/was-fought`).
-- It has two events or more, hits and cards together.
+- It has two events or more, hits and cards together. The page could read both: without its cards a Match has another line, so there is no
+  Play and no picture until they come (ruling 1985).
 - The line of each Round ends on the score of that Round, and the Rounds add up to the rounds won.
 
 A result put by hand with another score fails the last rule by itself. One with the same score plays: the replay ends on the printed

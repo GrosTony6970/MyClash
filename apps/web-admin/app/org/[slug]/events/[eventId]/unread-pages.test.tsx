@@ -56,6 +56,7 @@ const ROSTER: Record<string, unknown> = {
   [`${EV}/registrations`]: [WAITS],
   [`${EV}/referees`]: [],
   [`${EV}/instructors`]: [],
+  [`${EV}/presentation-texts`]: [],
 };
 
 const STATS = {

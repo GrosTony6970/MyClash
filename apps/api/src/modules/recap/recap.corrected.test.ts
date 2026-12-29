@@ -90,6 +90,37 @@ describe('a corrected result', () => {
   });
 });
 
+/** Two Fighters exactly level: the Tournament has no place to show until the organiser answers (0359). */
+describe('the organiser says who comes first', () => {
+  const answered = (at: string) => ({
+    tournament_id: 't-longsword',
+    kind: 'places',
+    groups: [],
+    picked_at: at,
+  });
+
+  it('moves the place at the next opening, though no bout changed; and so does a second answer', async () => {
+    let tables!: Tables;
+    const { recapOf, ranking } = world((seeded) => (tables = seeded));
+    await recapOf();
+    tables.level_picks.rows.push(answered('2026-12-27T18:00:00+00:00'));
+    await recapOf();
+    expect(ranking).toHaveBeenCalledTimes(2);
+    tables.level_picks.rows.push(answered('2026-12-27T18:02:00+00:00'));
+    await recapOf();
+    await recapOf();
+    expect(ranking).toHaveBeenCalledTimes(3);
+  });
+
+  it('that cannot be read is a fault: a place is never guessed', async () => {
+    const { db, placements, recapOf } = world();
+    const made = failCall(db.from, { table: 'level_picks', verb: 'select', columns: 'picked_at' });
+    await expect(recapOf()).rejects.toThrow(lostOf('the read of level_picks'));
+    expect(made()).toBe(true);
+    expect(placements.of).not.toHaveBeenCalled();
+  });
+});
+
 describe('the last change of a Tournament', () => {
   it('is the newest `updated_at` of the bouts of all its phases, read once for each recap', async () => {
     const { db, placements, recapOf, write } = world();

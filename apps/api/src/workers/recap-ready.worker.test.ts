@@ -216,7 +216,8 @@ describe('of which Events', () => {
     expect(queriedTables(db.from).includes('persons')).toBe(expected.length > 0);
   });
 
-  it('nobody is told of an Event that is not over for them', async () => {
+  // One bout was never fought, and the Event completes by itself a day after the message (ruling 1986).
+  it('one that nobody completed, with a Tournament left open: they are told all the same', async () => {
     const { worker, told } = world(
       (tables) => {
         tables.registrations.rows[0]!.tournaments = tournament('t-longsword', 'running');
@@ -224,7 +225,7 @@ describe('of which Events', () => {
       event({ status: 'running' }),
     );
     await worker.sweep(AT_0905);
-    expect(told()).toEqual([]);
+    expect(told()).toEqual(['u-lea']);
   });
 });
 

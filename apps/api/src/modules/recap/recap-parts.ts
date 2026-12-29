@@ -6,7 +6,7 @@
  * a draft or test Event, is as if it did not exist.
  */
 import { isPublicTournamentEmbed } from '../../common/auth/competition-visibility';
-import { eventOpenWindow } from '../../common/event-open-window';
+import { eventOpenWindow, hasClosed } from '../../common/event-open-window';
 import { isOver } from '../../common/live-status';
 import { type EndedBout, wasFought } from '../matches/forfeit-end-reason';
 import { isWorkshopNews } from '../workshops/workshop-visibility';
@@ -195,7 +195,8 @@ function publicRows(rows: PersonRows): PersonRows {
 }
 
 function partIsOver(rows: PersonRows, now: Date): boolean {
-  if (isOver(rows.event.status)) return true;
+  // Its last day is over too: by itself an Event completes one day later, after the message (ruling 1986).
+  if (isOver(rows.event.status) || hasClosed(rows.event, now)) return true;
   const isDone = (tournament: TournamentRow | null | undefined) =>
     tournament?.status === 'completed';
   const hasEnded = (session: SessionRow, workshop: WorkshopRow | null) =>

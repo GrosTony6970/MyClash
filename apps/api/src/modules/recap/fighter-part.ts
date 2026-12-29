@@ -82,7 +82,8 @@ export async function readFighterPart(
 
 /**
  * The places are asked of the kept rankings: on Monday morning everybody opens the recap at once (ruling 1921). The
- * best win is read at each ask, so a ranking is kept only until a bout of its Tournament changes (ruling 1941).
+ * best win is read at each ask, so a ranking is kept only until a bout of its Tournament changes, or
+ * the organiser answers about level entrants (rulings 1941, 1987).
  */
 export async function placesOf(
   { db, placements }: FighterDeps,

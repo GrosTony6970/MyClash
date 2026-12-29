@@ -172,7 +172,7 @@ describe('the recent results on the public page of a Fighter', () => {
       withPublicProfileRelations(row: object): Promise<{ recentMatches: unknown[] }>;
       getFighterClubLinks(): Promise<unknown[]>;
       getFighterWeaponLinks(): Promise<unknown[]>;
-      getFighterMedalLinks(): Promise<unknown[]>;
+      manualMedalsOf(): Promise<unknown[]>;
     };
     return { db, service };
   };
@@ -192,7 +192,7 @@ describe('the recent results on the public page of a Fighter', () => {
     const { db, service } = reading();
     service.getFighterClubLinks = async () => [];
     service.getFighterWeaponLinks = async () => [];
-    service.getFighterMedalLinks = async () => [];
+    service.manualMedalsOf = async () => [];
     failCall(db.from, { table: 'registrations', verb: 'select' });
     expect((await service.withPublicProfileRelations({ id: 'gp-lea' })).recentMatches).toEqual([]);
   });

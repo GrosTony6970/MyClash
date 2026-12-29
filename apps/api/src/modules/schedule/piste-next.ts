@@ -135,7 +135,8 @@ export function boardPresenting<B extends Row>(
 ): { current: B; queue: B[] } {
   const others = bouts.filter((m) => m['id'] !== presented['id']);
   const { current, queue } = pisteBoard(others, startedToday, today);
-  const next = current ? [current, ...queue] : queue;
+  // One left halted on another day is no bout to come.
+  const next = [current, ...queue].filter((m) => m !== null && m['status'] === 'scheduled') as B[];
   return { current: presented, queue: next.slice(0, QUEUE_LENGTH) };
 }
 

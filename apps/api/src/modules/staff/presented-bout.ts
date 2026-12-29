@@ -5,7 +5,8 @@
  *
  * One presentation on a piste at a time is the database's rule (0368). A bout moved to this piste can
  * still leave two: the one planned first is shown, of those that can be. A step stays on the row of a
- * bout that was locked, and that bout must not hide the one behind it.
+ * bout that was locked, and that bout must not hide the one behind it. Nor does the TV stay on a bout whose
+ * Tournament the organiser completed: it will not be fought (`piste-next.ts`).
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { onlyPublicTournaments } from '../../common/auth/competition-visibility';
@@ -34,5 +35,11 @@ export async function presentedBoutOnLice(
     .limit(STEPS_READ);
   if (error) throw databaseFailed('the read of matches', error);
   const rows = (data ?? []) as unknown as Array<Record<string, unknown>>;
-  return rows.find((row) => presentableBoutOf(presentableInputOf(row)).presentable) ?? null;
+  const stillToFight = (row: Record<string, unknown>) =>
+    (row['phases'] as { tournaments: { status: string } }).tournaments.status !== 'completed';
+  return (
+    rows.find(
+      (row) => stillToFight(row) && presentableBoutOf(presentableInputOf(row)).presentable,
+    ) ?? null
+  );
 }

@@ -209,6 +209,22 @@ describe('the Event', () => {
   });
 });
 
+// The Event completes by itself two mornings after its last day, and the message goes the morning after it: a bout
+// that nobody fought must not take the message from the whole Tournament (ruling 1986).
+describe('the last day is over, and nobody completed the Event yet', () => {
+  const rows = {
+    event: eventRow({ status: 'running', end_date: '2026-12-27' }),
+    entries: [entry('checked_in', GOING, [fight('m1')])],
+    crewBouts: [crewBout('m2', GOING, { status: 'scheduled' })],
+  };
+  it.each([
+    ['before the Event closes', '2026-12-28T04:59:00Z', false],
+    ['once it has closed, at 06:00 on its own clock', '2026-12-28T05:00:00Z', true],
+  ])('%s', (_, now, over) => {
+    expect(part(rows, new Date(now)).over).toBe(over);
+  });
+});
+
 describe('what the public cannot see is as if it did not exist', () => {
   /** Something of each kind, still going on, so that a row that counts also holds back. */
   const everything = (tournamentStatus: string, workshopStatus: string, event = eventRow()) => {
