@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { AuthAltLink, AuthNotice, AuthPanel, useGoogleSignInOn } from '@myclash/ui';
 import type { AuthPanelTab } from '@myclash/ui';
 import { savePendingOrganizerSignup } from '../../src/components/OAuthCallback';
+import { OrganizerHeroArt } from '../../src/components/OrganizerHeroArt';
 import { useI18n } from '@myclash/next-i18n/client';
 import { currentLegalVersionFields } from '../../src/lib/legal-url';
 import { createOAuthSupabaseClient } from '../../src/lib/oauth-supabase';
@@ -335,16 +336,7 @@ export function AuthPage(props: { initialTab: AuthTab; refused?: string | null }
           className="h-11 w-11 lg:h-12 lg:w-12"
         />
       }
-      heroArt={
-        <Image
-          src="/brand/Logo_nobackground.png"
-          alt=""
-          width={320}
-          height={320}
-          className="mx-auto mb-8 h-80 w-80"
-          priority
-        />
-      }
+      heroArt={<OrganizerHeroArt />}
       tabs={tabs}
       activeTab={tab}
       onTabChange={switchTab}
