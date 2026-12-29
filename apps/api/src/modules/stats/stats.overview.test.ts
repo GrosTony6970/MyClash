@@ -173,6 +173,14 @@ describe('getTournamentOverview', () => {
     );
   });
 
+  it('counts the completed bouts alone, through the phases', async () => {
+    const chains = wireOverview({}, []);
+    expect(await makeService().countCompletedMatches('tour-1')).toBe(5);
+    const [matches] = chains['matches']!;
+    expect(matches!.eq).toHaveBeenCalledWith('phases.tournament_id', 'tour-1');
+    expect(matches!.eq).toHaveBeenCalledWith('status', 'completed');
+  });
+
   it('reports 0 doubles% when there are no exchanges', async () => {
     rpcMock.mockResolvedValue({ data: [], error: null });
     fromMock.mockImplementation(() => makeCountChain(0));

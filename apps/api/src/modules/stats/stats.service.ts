@@ -293,6 +293,11 @@ export class StatsService {
     };
   }
 
+  /** The bouts of the Tournament that have a result, for the organiser's completion figure. */
+  async countCompletedMatches(tournamentId: string): Promise<number> {
+    return this.countMatches(tournamentId, 'completed');
+  }
+
   // ── Private ───────────────────────────────────────────────────────────────────
 
   /** One club id (or null) per entry of the Tournament: the entries its public card counts. */
@@ -311,12 +316,14 @@ export class StatsService {
   // via phase_id → phases.tournament_id (exchanges via match → phase). Filtering a
   // non-existent column PostgREST-400s the whole query; the error must be surfaced,
   // not swallowed into `count ?? 0` (which silently reported 0 for every tournament).
-  private async countMatches(tournamentId: string): Promise<number> {
-    const { count, error } = await this.supabase.service
+  private async countMatches(tournamentId: string, status?: 'completed'): Promise<number> {
+    const query = this.supabase.service
       .from('matches')
       .select('id, phases!inner(tournament_id)', { count: 'exact', head: true })
-      .eq('phases.tournament_id', tournamentId)
-      .neq('status', 'voided');
+      .eq('phases.tournament_id', tournamentId);
+    const { count, error } = await (status
+      ? query.eq('status', status)
+      : query.neq('status', 'voided'));
     if (error) throw new Error(`countMatches failed: ${error.message}`);
     return count ?? 0;
   }
