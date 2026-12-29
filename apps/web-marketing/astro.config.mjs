@@ -35,6 +35,10 @@ export default defineConfig({
     }),
   ],
 
+  // No code to colour here: the guide's one block is an address to copy, and the highlighter's inline
+  // dark theme made it unreadable. `src/styles/guide.css` draws it.
+  markdown: { syntaxHighlight: false },
+
   image: {
     // Sharp is already an allowed build script in pnpm-workspace.yaml (Next's
     // image pipeline needs it), so nothing new had to be approved for this.

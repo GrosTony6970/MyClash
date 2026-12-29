@@ -149,6 +149,20 @@ body {
   border-radius: 4px;
   background: var(--grey-light);
 }
+/* A line to copy: it scrolls inside its box, never the page. */
+.guide__body pre {
+  overflow-x: auto;
+  margin: 1rem 0 1.25rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--grey-mid);
+  border-radius: 6px;
+  background: var(--grey-light);
+  color: var(--dark);
+}
+.guide__body pre code {
+  padding: 0;
+  background: none;
+}
 .guide__body img {
   display: block;
   max-width: 100%;
