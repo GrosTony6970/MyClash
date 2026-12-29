@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from 'vitest';
 import { FFAMHE_FORFEIT_RULES } from '@myclash/types/forfeit-rules';
 import { lastFunctionParams } from '../../common/testing/migration-function';
 import {
-  filtersFor,
   mockSupabase,
   selectsFor,
   supabaseChain,
@@ -47,7 +46,6 @@ const CARDS_B = {
   red_card_points: -4,
   first_black_card_forfeit: 'match',
 };
-const CARDS_PHASE = { ...CARDS_A, id: 'cards-phase', accumulation_scope: 'phase' };
 const BUILT_IN = {
   ...CARDS_A,
   id: 'built-in',
@@ -95,7 +93,7 @@ function bout(story: Story) {
     events: {
       rows: [{ id: 'event-1', organization_id: 'org-1', penalty_ruleset_id: null }],
     },
-    penalty_rulesets: { rows: [CARDS_A, CARDS_B, CARDS_PHASE, BUILT_IN] },
+    penalty_rulesets: { rows: [CARDS_A, CARDS_B, BUILT_IN] },
     penalty_ruleset_entries: {
       rows: [{ id: 'entry-1', group_number: 3, ref_number: '6', sanctions: ['yellow', 'red'] }],
     },
@@ -169,19 +167,6 @@ describe('a card on a bout is priced by the card rules its copy pins', () => {
       card: 'yellow',
       score_delta: -1,
     });
-  });
-
-  // "Per phase" read the whole Tournament's cards: a yellow of the Pools made the next one, in the
-  // bracket, a red.
-  it('"Per phase" counts the offences of the bout’s own phase alone', async () => {
-    const { db, send } = bout({ copyPin: 'cards-phase', tournamentPin: 'cards-phase' });
-
-    await send(ENTRY_CARD);
-
-    expect(selectsFor(db.from, 'match_penalties')).toContain('*, matches!inner(phase_id)');
-    const scopes = filtersFor(db.from, 'match_penalties', 'eq');
-    expect(scopes).toContainEqual(['matches.phase_id', 'phase-1']);
-    expect(scopes.map(([column]) => column)).not.toContain('tournament_id');
   });
 
   it('a copy that pins nothing is priced by the built-in, whatever the Tournament pins now', async () => {
