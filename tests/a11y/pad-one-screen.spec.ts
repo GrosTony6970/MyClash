@@ -221,6 +221,27 @@ test('Space still pauses the clock while a penalty list is open', async ({ page 
   await expect(status(page)).toHaveAttribute('data-status', 'halted');
 });
 
+test('with no network "End match" lights up at the cap, and goes back after an undo', async ({
+  page,
+}) => {
+  const stub = await openAt(page, 1180, 820, { row: { status: 'paused', red_score: 8 } });
+  const end = page.getByTestId('clock-end-button');
+  await expect(end).toHaveAttribute('data-due', 'false');
+  const quiet = await end.evaluate((el) => getComputedStyle(el).backgroundColor);
+
+  stub.network = 'down';
+  await redHit(page).first().click();
+  await expect(numeral(page)).toHaveText('10');
+  await expect(end).toHaveAttribute('data-due', 'true');
+  expect(await end.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe(quiet);
+  // It only shows the way: the bout is still open.
+  await expect(status(page)).toHaveAttribute('data-status', 'halted');
+
+  await page.getByTestId('undo-last-entry').click();
+  await expect(numeral(page)).toHaveText('8');
+  await expect(end).toHaveAttribute('data-due', 'false');
+});
+
 test('the result screen names the two who fight next, and nobody at the end of the piste', async ({
   page,
 }) => {

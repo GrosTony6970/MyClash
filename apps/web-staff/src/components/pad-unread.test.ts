@@ -122,6 +122,7 @@ const BAR = {
   isBestOf: false,
   duels: false,
   onEndRound: () => undefined,
+  capReached: false,
   matchFormat: DEFAULT_MATCH_FORMAT_CONFIG,
   levelPending: null,
   onAdvanceLevelResolution: () => undefined,

@@ -1222,6 +1222,7 @@ export function MatchView({
         isBestOf={isBestOf}
         duels={plan.duels}
         onEndRound={rounds.endRound}
+        capReached={capWinnerSide !== null}
         matchFormat={matchFormat}
         phaseType={match.phaseType ?? undefined}
         matchNumberLabel={match.matchNumberLabel}

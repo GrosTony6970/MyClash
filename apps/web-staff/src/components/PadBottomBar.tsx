@@ -54,6 +54,11 @@ interface PadBottomBarProps {
    * the tablet, in the server's words.
    */
   onEndRound: () => void;
+  /**
+   * A side has reached the point cap, and the bout is not ended yet. With the network the server
+   * ends it; with none it waits for this press, and only the gold score said so.
+   */
+  capReached: boolean;
   matchFormat: MatchFormatConfig;
   phaseType?: Phase;
   matchNumberLabel?: string | null;
@@ -219,7 +224,8 @@ function HistoryWindow({
 
 /** Reset, the step of a level bout, and End: each shows only where it can act. */
 function ClosingButtons(props: PadBottomBarProps) {
-  const { clockState, clockLoading, onClockAction, isBestOf, duels, onEndRound } = props;
+  const { clockState, clockLoading, onClockAction, isBestOf, duels, onEndRound, capReached } =
+    props;
   const { t } = useI18n();
   const status = clockState?.status ?? 'idle';
 
@@ -235,7 +241,13 @@ function ClosingButtons(props: PadBottomBarProps) {
           data-testid="clock-end-button"
           disabled={clockLoading}
           onClick={() => (isBestOf ? onEndRound() : onClockAction('end'))}
-          className={`${SMALL} border-danger bg-danger/15 text-danger hover:bg-danger/30 active:bg-danger/40`}
+          data-due={capReached}
+          // Solid when it is due. It never ends the bout by itself: a hit can still be undone.
+          className={`${SMALL} border-danger ${
+            capReached
+              ? 'bg-danger text-danger-foreground hover:bg-danger-hover'
+              : 'bg-danger/15 text-danger hover:bg-danger/30 active:bg-danger/40'
+          }`}
         >
           {isBestOf
             ? t(duels ? 'scoring.rounds.endDuel' : 'scoring.rounds.endRound')
