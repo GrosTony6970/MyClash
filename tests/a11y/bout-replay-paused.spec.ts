@@ -197,7 +197,7 @@ test('a screen reader: at the end, and at the way back, the result is said and t
   await play(page).click();
   await beats(page, 11);
   await expect(play(page)).toBeVisible();
-  const summary = /^Lead changes: 1 ·/u;
+  const summary = /^1 lead change ·/u;
   expect((await heard(page)).at(-1)).toEqual([expect.stringMatching(summary), 'off']);
   // From now on a hit that the reader goes to is said again.
   await expect(page.locator('main p[aria-live="polite"]')).toHaveText(summary);
