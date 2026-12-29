@@ -303,7 +303,8 @@ export default function BracketPage() {
   const [bracketError, setBracketError] = useState<string | null>(null);
   const [redColor, setRedColor] = useState<ColorToken>('red');
   const [blueColor, setBlueColor] = useState<ColorToken>('blue');
-  const [tournamentWeapon, setTournamentWeapon] = useState<string | null>(null);
+  // Undefined until the Tournament is read: the board draws no code before it knows the weapon.
+  const [tournamentWeapon, setTournamentWeapon] = useState<string | null>();
 
   // Config
   const [qualifyCount, setQualifyCount] = useState<number | ''>('');
@@ -500,8 +501,7 @@ export default function BracketPage() {
   useEffect(() => {
     if (!selectedTournament) return;
     const controller = new AbortController();
-    // Silent: the board falls back to the default side colours and no weapon
-    // label, which is also what a tournament that carries neither renders.
+    // Silent: the board falls back to the default side colours and shows no bout code.
     void apiRequest<{ weapon?: string | null }>(
       apiUrl,
       `/api/v1/tournaments/${selectedTournament}`,
@@ -543,7 +543,7 @@ export default function BracketPage() {
     // So Tournament B takes its own stored fill choice, even one equal to A's.
     savedPopulateRef.current = null;
     setEntrantsIn(null);
-    setTournamentWeapon(null);
+    setTournamentWeapon(undefined);
     setRedColor('red');
     setBlueColor('blue');
     setNotInFormat(null);
@@ -2183,6 +2183,7 @@ export default function BracketPage() {
                     : bronzeMatch
                 }
                 weapon={tournamentWeapon}
+                tournamentName={selectedRow?.name ?? null}
                 bracketSize={bracket.bracketSize}
                 // The board is drawn once its first read has landed, never before.
                 armed

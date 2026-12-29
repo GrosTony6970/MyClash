@@ -107,7 +107,7 @@ describe('apply_referee_assignment writes', () => {
     await done(seal());
     expect(APPLY_MATCH_SELECT).toBe(
       'id, match_number_label, scheduled_at, pool_id, lice_id, lices(name), ' +
-        'phases(config_json,tournaments(weapon,events(id,name,status))),' +
+        'phases(config_json,tournaments(weapon,name,events(id,name,status))),' +
         'pools(sort_order),bracket_slots(round),swiss_rounds(round_number)',
     );
     expect(readOf('matches', APPLY_MATCH_SELECT).args['eq']).toEqual([['id', MATCH]]);

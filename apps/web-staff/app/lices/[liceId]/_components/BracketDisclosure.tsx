@@ -9,6 +9,7 @@ import { useLazyFetch } from '../../../../src/hooks/useLazyFetch';
 import { useScrollToBracketSlot } from '../../../../src/hooks/useScrollToBracketSlot';
 import { padPath } from '../../../../src/lib/nav';
 import { buildLiceBracketFocus } from '../../../../src/components/lice-pool-focus';
+import type { LiceMatch } from '../../../../src/components/lice-match-types';
 import type { TournamentBracketPayload } from '../../../../src/components/tournament-context-types';
 import { ContextStatus } from './ContextStatus';
 
@@ -28,13 +29,16 @@ function useOpenMatch(): (matchId: string | null) => void {
   };
 }
 
+/** What the cards' bout codes start with: the Tournament's weapon, or its name when it has none. */
+type CodeFrom = Pick<LiceMatch, 'weapon' | 'tournamentName'>;
+
 /** The tree itself, in its own horizontal scroller. Not armed: it reads once, when it is opened. */
 function BracketTree({
   bracket,
   slots,
   liceId,
   scoringConfig,
-  weapon,
+  codeFrom,
   scrollerRef,
   t,
 }: {
@@ -43,7 +47,7 @@ function BracketTree({
   liceId: string;
   t: (key: string, values?: Record<string, string | number>) => string;
   scoringConfig: TournamentScoringConfig | null;
-  weapon: string | null;
+  codeFrom: CodeFrom;
   scrollerRef: React.RefObject<HTMLDivElement | null>;
 }) {
   const openMatch = useOpenMatch();
@@ -61,7 +65,7 @@ function BracketTree({
         bronzeMatch={bronze}
         rounds={bracket.rounds}
         bracketSize={bracket.bracketSize}
-        weapon={weapon}
+        {...codeFrom}
         bracketConfig={{
           phaseType: bracket.phaseType,
           wbRounds: bracket.wbRounds ?? undefined,
@@ -97,13 +101,13 @@ export function BracketDisclosure({
   liceId,
   tournamentId,
   scoringConfig,
-  weapon,
+  codeFrom,
 }: {
   apiUrl: string;
   liceId: string;
   tournamentId: string;
   scoringConfig: TournamentScoringConfig | null;
-  weapon: string | null;
+  codeFrom: CodeFrom;
 }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
@@ -139,7 +143,7 @@ export function BracketDisclosure({
           slots={slots}
           liceId={liceId}
           scoringConfig={scoringConfig}
-          weapon={weapon}
+          codeFrom={codeFrom}
           scrollerRef={scrollerRef}
           t={t}
         />

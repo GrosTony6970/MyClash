@@ -1,3 +1,5 @@
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { singleElimBracket } from '@myclash/rules/scheduling';
 import {
@@ -21,6 +23,7 @@ import {
 function codeForSlot(slot: { round: number; position: number }, bracketSize: number): string {
   return buildRoundCode({
     weapon: 'longsword',
+    tournamentName: 'Open',
     poolNumber: null,
     bracketRound: slot.round,
     bracketSize,
@@ -109,6 +112,34 @@ describe('roundCodeFromMatchRow', () => {
     });
     expect(roundCodeFromMatchRow(bracket)).toBe('SDW-B-SF-M1');
   });
+
+  it("starts with the Tournament's name when it has no weapon (ruling 1090)", () => {
+    const phases = { config_json: null, tournaments: { weapon: null, name: 'Sabre Open' } };
+    expect(roundCodeFromMatchRow(row({ phases, pools: { sort_order: 0 } }))).toBe('SAB-P1-M1');
+  });
+});
+
+/**
+ * A select is a plain string: the typecheck does not see a name it leaves out, and the bout then
+ * reads `TRN-…` on that one screen. So each file that reads a code from a row is held to it here.
+ */
+describe('every select of a bout code', () => {
+  const SRC = join(__dirname, '../..');
+  // A code reads the phase's config beside the weapon; an embed without it builds no code.
+  const CODE_EMBED =
+    /phases(?:!inner)?\s*\([^()]*\bconfig_json\b[^()]*tournaments(?:!inner)?\s*\((?=[^()]*\bweapon\b)[^()]*/g;
+  const readers = readdirSync(SRC, { recursive: true, encoding: 'utf8' })
+    .filter((file) => file.endsWith('.ts') && !file.endsWith('.test.ts'))
+    .map((file) => ({ file, text: readFileSync(join(SRC, file), 'utf8') }))
+    .filter(({ text }) => /from '[^']*round-code\.helper'/.test(text));
+
+  it('names the Tournament beside its weapon', () => {
+    const embeds = readers.flatMap(({ file, text }) =>
+      [...text.matchAll(CODE_EMBED)].map(([embed]) => ({ file, embed })),
+    );
+    expect(embeds.length).toBeGreaterThan(10);
+    expect(embeds.filter(({ embed }) => !/\bname\b/.test(embed))).toEqual([]);
+  });
 });
 
 describe('ROUND_CODE_EMBEDS', () => {
@@ -116,7 +147,9 @@ describe('ROUND_CODE_EMBEDS', () => {
     expect(ROUND_CODE_EMBEDS).toBe(
       'pools(sort_order),bracket_slots(round),swiss_rounds(round_number)',
     );
-    expect(ROUND_CODE_INPUTS).toBe(`phases(config_json,tournaments(weapon)),${ROUND_CODE_EMBEDS}`);
+    expect(ROUND_CODE_INPUTS).toBe(
+      `phases(config_json,tournaments(weapon,name)),${ROUND_CODE_EMBEDS}`,
+    );
   });
 });
 

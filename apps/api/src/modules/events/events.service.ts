@@ -1867,7 +1867,7 @@ export class EventsService {
 
     const { data: tournamentRow, error: tournamentError } = await this.supabase.service
       .from('tournaments')
-      .select('id, weapon, status, scoring_config_json')
+      .select('id, name, weapon, status, scoring_config_json')
       .eq('event_id', eventId)
       .eq('slug', tournamentSlug)
       .maybeSingle();
@@ -1884,7 +1884,7 @@ export class EventsService {
       return { tournamentId: (tournament as { id: string }).id, sideColors, timezone, pools: [] };
     }
     const tournamentId = (tournament as { id: string }).id;
-    const weapon = (tournament as { weapon: string | null }).weapon ?? null;
+    const { name: tournamentName, weapon } = tournament as { name: string; weapon: string | null };
 
     // 1. The Pool phases: every pool round (0313).
     const phases = await poolPhasesOf(this.supabase.service, tournamentId);
@@ -1973,6 +1973,7 @@ export class EventsService {
             matchId: m.id,
             roundCode: buildRoundCode({
               weapon,
+              tournamentName,
               poolNumber,
               bracketRound: null,
               bracketSize: null,

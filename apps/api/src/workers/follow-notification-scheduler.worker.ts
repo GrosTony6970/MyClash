@@ -539,7 +539,7 @@ export class FollowNotificationSchedulerService {
           // embed named twice is refused, or one of the two is dropped.
           'id, match_number_label, scheduled_at, red_registration_id, blue_registration_id, lices ( name ), ' +
             'pools ( name, sort_order ), bracket_slots ( round ), swiss_rounds ( round_number ), ' +
-            'phases ( config_json, tournaments ( weapon ) )',
+            'phases ( config_json, tournaments ( weapon, name ) )',
         )
         .in('id', matchIds),
       strict,

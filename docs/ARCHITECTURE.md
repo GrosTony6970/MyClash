@@ -5544,6 +5544,13 @@ on the screens is unchanged (`LSW-B-F-M1`, `formatRoundCode`). The HEMA Ratings 
 its place in the bracket (`hemaRatingsRound`). A bracket drawn before 0358 keeps its old labels until it is
 drawn again.
 
+**The first letters of a bout's code** (ruling 1090, `weaponAbbr` in `@myclash/types`). They are the weapon's
+(`LSW`, `DUS`). A Tournament with no weapon gives the first three letters of its name, accents folded: "Sabre
+Open" reads `SAB-P1-M01`, and a name with no Latin letter reads `TRN`. Two Tournaments can share their letters,
+as two Longsword ones do. Every reader passes the name beside the weapon, so one bout has one code everywhere.
+The code is made at each read and is no column: a new weapon, or a new name when there is no weapon, changes it.
+What was already sent, printed or kept (a message, a sheet, a tablet's copy with no network) says the old one.
+
 - **The order** is the Pools': every refusal and read, the count of the fought bouts, the correction
   requests that wait, then the write, which counts again under its locks. Then the requests: recorded, and
   who asked is told. A redraw that is refused, or that fails before the write is done, tells nobody.

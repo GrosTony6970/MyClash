@@ -136,6 +136,7 @@ describe("the public bracket's board", () => {
       bracketSize={2}
       rounds={1}
       weapon={null}
+      tournamentName="Open"
       teams
     />
   );

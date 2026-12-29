@@ -1934,13 +1934,14 @@ export class PhasesService {
     const liceNameById = new Map<string, string>();
     let assignmentIndex: Awaited<ReturnType<typeof fetchRefereeAssignmentIndex>> = [];
     // The Tournament's kind rides on the same read, for the seeding drift: no slot, no drift.
-    // Its weapon too, for each slot's bout code.
+    // Its weapon and name too, for each slot's bout code.
     let entrantKind: unknown;
     let weapon: string | null = null;
+    let tournamentName: string | null = null;
     if (rawSlots.length > 0) {
       const { data: tournamentRow, error: tournamentErr } = await this.supabase.service
         .from('tournaments')
-        .select('event_id, entrant_kind, weapon')
+        .select('event_id, entrant_kind, weapon, name')
         .eq('id', tournamentId)
         .maybeSingle();
       // Strict: the seeding drift judges by the kind, and a guessed one could raise a false banner.
@@ -1949,9 +1950,11 @@ export class PhasesService {
         event_id: string | null;
         entrant_kind?: unknown;
         weapon?: string | null;
+        name?: string | null;
       } | null;
       entrantKind = row?.entrant_kind;
       weapon = row?.weapon ?? null;
+      tournamentName = row?.name ?? null;
       const eventId = row?.event_id ?? null;
       if (eventId) {
         const { data: liceRows, error: liceErr } = await this.supabase.service
@@ -1995,6 +1998,7 @@ export class PhasesService {
         // and a position, and every bracket bout stamps its position as its number.
         roundCode: buildRoundCode({
           weapon,
+          tournamentName,
           poolNumber: null,
           bracketRound: s.round,
           bracketSize: codeShape.bracketSize,
@@ -3386,7 +3390,7 @@ export class PhasesService {
     const roundOfPhase = new Map(phases.map((p) => [p.id, p.round]));
     const phaseIds = [...roundOfPhase.keys()];
 
-    // 1b. Tournament weapon — needed by buildRoundCode so the FE
+    // 1b. Tournament weapon and name — needed by buildRoundCode so the FE
     // renders the same canonical code (LSW-P1-M1) that the
     // scoreboard ships from getMatchSummary.
     // event_id is read alongside the weapon so the referee_assignments
@@ -3395,11 +3399,12 @@ export class PhasesService {
     // across every tournament in the deploy).
     const { data: tournament, error: tournamentErr } = await this.supabase.service
       .from('tournaments')
-      .select('event_id, weapon')
+      .select('event_id, weapon, name')
       .eq('id', tournamentId)
       .maybeSingle();
     if (tournamentErr) throw databaseFailed('the read of tournaments', tournamentErr);
     const weapon = (tournament as { weapon: string | null } | null)?.weapon ?? null;
+    const tournamentName = (tournament as { name: string } | null)?.name ?? null;
     const eventId = (tournament as { event_id: string | null } | null)?.event_id ?? null;
 
     // 2. Get pools ordered by sort_order
@@ -3547,6 +3552,7 @@ export class PhasesService {
           referees: crewOfBout(crews, m.match_id, m.pool_id),
           roundCode: buildRoundCode({
             weapon,
+            tournamentName,
             poolNumber,
             bracketRound: null,
             bracketSize: null,

@@ -70,6 +70,13 @@ describe('matchSummaries', () => {
     expect(matchFormat?.bestOf).toEqual({ pool: 3, bracket: 5, finals: 5 });
   });
 
+  it("starts a bout's code with the Tournament's name when it has no weapon", async () => {
+    const rows = [{ id: 't1', weapon: null, name: 'Épée Open', slug: 'epee' }];
+    const { service } = mockSupabase({ ...summarySeed(), tournaments: { rows } });
+    const summaries = await matchSummaries(service as never, ['pool'], null);
+    expect(summaries.get('pool')!.roundCode).toBe('EPE-P2-M3');
+  });
+
   it('names a double-elimination bout of another Tournament, with no piste', async () => {
     const { summaries } = await read();
 

@@ -443,6 +443,7 @@ function toSwissBoardPool(
     // every surface reads one code shape.
     name: formatRoundCode({
       weapon: tournament?.weapon ?? null,
+      tournamentName: tournament?.name ?? null,
       poolNumber: null,
       bracketRound: null,
       bracketSize: null,
@@ -1743,6 +1744,7 @@ export class AssignmentBoardService {
         // hand holds no bracket place: `LSW-B-M7`, never its id (ruled 2026-10-15).
         name: formatRoundCode({
           weapon: tournament?.weapon ?? null,
+          tournamentName: tournament?.name ?? null,
           poolNumber: null,
           bracketRound: info?.round ?? null,
           bracketSize: info && maxRound > 0 ? 2 ** maxRound : null,

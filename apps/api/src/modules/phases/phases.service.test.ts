@@ -2110,6 +2110,24 @@ describe('PhasesService', () => {
       expect((result[0]?.matches[0] as { roundCode: string }).roundCode).toBe('LSW-P1-M1');
     });
 
+    it("starts the code with the Tournament's name when it has no weapon (ruling 1090)", async () => {
+      const { service, supabase } = listService({
+        tournaments: {
+          rows: [
+            { id: 'tournament-1', event_id: 'event-1', name: 'Sabre Open', weapon: null, ...TF },
+          ],
+        },
+        vw_tournament_query_matches: {
+          rows: [viewMatch('m-1', { match_number_label: 'L1-PA-M1' })],
+        },
+      });
+
+      const result = await service.listPoolsWithMatches('tournament-1');
+
+      expect((result[0]?.matches[0] as { roundCode: string }).roundCode).toBe('SAB-P1-M1');
+      expect(selectsFor(supabase.from, 'tournaments')).toEqual(['event_id, weapon, name']);
+    });
+
     /**
      * `scheduled_at` has been a column of `vw_tournament_query_matches` since
      * migration 0164 and was simply missing from the select string, so the

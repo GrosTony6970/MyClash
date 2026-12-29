@@ -442,6 +442,7 @@ export default async function TournamentPage({ params }: Props) {
                   wbRounds={wbRounds}
                   lbRounds={lbRounds}
                   weapon={tournament.weapon}
+                  tournamentName={tournament.name}
                   podium={podium}
                   podiumDecided={podiumDecided}
                   sideColors={tournament.sideColors}

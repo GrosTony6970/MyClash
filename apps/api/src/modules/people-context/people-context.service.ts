@@ -336,7 +336,7 @@ export class PeopleContextService {
          red_registration_id, blue_registration_id,
          pools ( name, sort_order ), lices ( name ),
          bracket_slots ( round ), swiss_rounds ( round_number ),
-         phases ( config_json, tournaments ( status, weapon ) )`,
+         phases ( config_json, tournaments ( name, status, weapon ) )`,
         )
         .or(`red_registration_id.in.(${inList}),blue_registration_id.in.(${inList})`)
         .in('status', ACTIVE_MATCH_STATUSES)
@@ -433,7 +433,7 @@ export class PeopleContextService {
             `id, pool_id, lice_id, status, scheduled_at, match_number_label,
            lices ( name ), pools ( name, sort_order ),
            bracket_slots ( round ), swiss_rounds ( round_number ),
-           phases ( config_json, tournaments ( slug, status, weapon, events ( slug, name, status, event_kind ) ) )`,
+           phases ( config_json, tournaments ( name, slug, status, weapon, events ( slug, name, status, event_kind ) ) )`,
           )
           .in(column, ids)
           .in('status', LIVE_MATCH_STATUSES),

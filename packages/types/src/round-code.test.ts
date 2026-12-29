@@ -10,32 +10,45 @@ import {
 
 describe('weaponAbbr', () => {
   it('returns canonical abbreviations for the five known weapons', () => {
-    expect(weaponAbbr('Longsword')).toBe('LSW');
-    expect(weaponAbbr('Sidesword')).toBe('SDW');
-    expect(weaponAbbr('Rapier')).toBe('RAP');
-    expect(weaponAbbr('Sabre')).toBe('SBR');
-    expect(weaponAbbr('Sword & Buckler')).toBe('SB');
-    expect(weaponAbbr('Sword and Buckler')).toBe('SB');
+    expect(weaponAbbr('Longsword', 'Open')).toBe('LSW');
+    expect(weaponAbbr('Sidesword', 'Open')).toBe('SDW');
+    expect(weaponAbbr('Rapier', 'Open')).toBe('RAP');
+    expect(weaponAbbr('Sabre', 'Open')).toBe('SBR');
+    expect(weaponAbbr('Sword & Buckler', 'Open')).toBe('SB');
+    expect(weaponAbbr('Sword and Buckler', 'Open')).toBe('SB');
   });
 
   it('is case- and whitespace-insensitive', () => {
-    expect(weaponAbbr('  longSWORD  ')).toBe('LSW');
-    expect(weaponAbbr('SABRE')).toBe('SBR');
+    expect(weaponAbbr('  longSWORD  ', 'Open')).toBe('LSW');
+    expect(weaponAbbr('SABRE', 'Open')).toBe('SBR');
   });
 
   it('falls back to first 3 letters uppercased and strips punctuation', () => {
-    expect(weaponAbbr('Dagger')).toBe('DAG');
-    expect(weaponAbbr('Messer')).toBe('MES');
-    expect(weaponAbbr('Sword/Mace')).toBe('SWO');
-    expect(weaponAbbr('AB')).toBe('AB'); // less than 3 letters → as-is
+    expect(weaponAbbr('Dagger', 'Open')).toBe('DAG');
+    expect(weaponAbbr('Messer', 'Open')).toBe('MES');
+    expect(weaponAbbr('Sword/Mace', 'Open')).toBe('SWO');
+    expect(weaponAbbr('AB', 'Open')).toBe('AB'); // less than 3 letters → as-is
   });
 
-  it('returns ??? for empty / nullish inputs', () => {
-    expect(weaponAbbr('')).toBe('???');
-    expect(weaponAbbr(null)).toBe('???');
-    expect(weaponAbbr(undefined)).toBe('???');
-    expect(weaponAbbr('   ')).toBe('???');
-    expect(weaponAbbr('123 -- !!')).toBe('???');
+  it('with no weapon, or none with a letter, takes the first three letters of the name', () => {
+    for (const none of ['', null, undefined, '   ', '123 -- !!']) {
+      expect(weaponAbbr(none, 'Sabre Open')).toBe('SAB');
+    }
+  });
+
+  it.each([
+    ['Épée', 'EPE'],
+    ['Œuvre', 'OEU'],
+    ['  2027 été ', 'ETE'],
+    ['L. S. W.', 'LSW'],
+    ['BP', 'BP'],
+    ['B', 'B'],
+  ])('folds and counts the letters of the name %j: %s', (name, letters) => {
+    expect(weaponAbbr(null, name)).toBe(letters);
+  });
+
+  it.each(['2027', '剣道', '', null])('says TRN for a name with no Latin letter: %j', (name) => {
+    expect(weaponAbbr(null, name)).toBe('TRN');
   });
 });
 
@@ -80,6 +93,7 @@ describe('formatRoundCode', () => {
     expect(
       formatRoundCode({
         weapon: 'Longsword',
+        tournamentName: 'Open',
         poolNumber: 1,
         bracketRound: null,
         bracketSize: null,
@@ -92,6 +106,7 @@ describe('formatRoundCode', () => {
     expect(
       formatRoundCode({
         weapon: 'Rapier',
+        tournamentName: 'Open',
         poolNumber: 2,
         bracketRound: null,
         bracketSize: null,
@@ -104,6 +119,7 @@ describe('formatRoundCode', () => {
     expect(
       formatRoundCode({
         weapon: 'Longsword',
+        tournamentName: 'Open',
         poolNumber: null,
         bracketRound: 3,
         bracketSize: 32,
@@ -116,6 +132,7 @@ describe('formatRoundCode', () => {
     expect(
       formatRoundCode({
         weapon: 'Longsword',
+        tournamentName: 'Open',
         poolNumber: null,
         bracketRound: 5,
         bracketSize: 32,
@@ -128,6 +145,7 @@ describe('formatRoundCode', () => {
     expect(
       formatRoundCode({
         weapon: 'Longsword',
+        tournamentName: 'Open',
         poolNumber: null,
         bracketRound: 1,
         bracketSize: 16,
@@ -140,6 +158,7 @@ describe('formatRoundCode', () => {
     expect(
       formatRoundCode({
         weapon: 'Longsword',
+        tournamentName: 'Open',
         poolNumber: null,
         bracketRound: 0,
         bracketSize: 16,
@@ -149,7 +168,12 @@ describe('formatRoundCode', () => {
   });
 
   it('produces LSW-B-M7 for a bracket bout made by hand, which holds no bracket place', () => {
-    const handMade = { weapon: 'Longsword', poolNumber: null, bracketRound: null };
+    const handMade = {
+      weapon: 'Longsword',
+      tournamentName: 'Open',
+      poolNumber: null,
+      bracketRound: null,
+    };
     expect(
       formatRoundCode({ ...handMade, bracketSize: 16, inBracket: true, matchNumber: '7' }),
     ).toBe('LSW-B-M7');
@@ -166,6 +190,7 @@ describe('formatRoundCode', () => {
     expect(
       formatRoundCode({
         weapon: 'Longsword',
+        tournamentName: 'Open',
         poolNumber: null,
         bracketRound: 2,
         bracketSize: null,
@@ -178,6 +203,7 @@ describe('formatRoundCode', () => {
     expect(
       formatRoundCode({
         weapon: 'Dussack',
+        tournamentName: 'Open',
         poolNumber: 1,
         bracketRound: null,
         bracketSize: null,
@@ -190,6 +216,7 @@ describe('formatRoundCode', () => {
     expect(
       formatRoundCode({
         weapon: 'Longsword',
+        tournamentName: 'Open',
         poolNumber: 1,
         bracketRound: null,
         bracketSize: null,
@@ -205,6 +232,7 @@ describe('formatRoundCode', () => {
     expect(
       formatRoundCode({
         weapon: 'Longsword',
+        tournamentName: 'Open',
         poolNumber: 1,
         bracketRound: null,
         bracketSize: null,
@@ -217,6 +245,7 @@ describe('formatRoundCode', () => {
     expect(
       formatRoundCode({
         weapon: 'Longsword',
+        tournamentName: 'Open',
         poolNumber: 1,
         bracketRound: null,
         bracketSize: null,
@@ -227,7 +256,13 @@ describe('formatRoundCode', () => {
 
   // Stored as F and BRONZE since 0358; the code people read and announce is the one it was.
   it('keeps the place of a medal bout in its code', () => {
-    const last = { weapon: 'longsword', poolNumber: null, bracketRound: 3, bracketSize: 8 };
+    const last = {
+      weapon: 'longsword',
+      tournamentName: 'Open',
+      poolNumber: null,
+      bracketRound: 3,
+      bracketSize: 8,
+    };
     expect(formatRoundCode({ ...last, matchNumber: 'F' })).toBe('LSW-B-F-M1');
     expect(formatRoundCode({ ...last, matchNumber: 'BRONZE' })).toBe('LSW-B-F-M2');
     const losers = { ...last, bracketRound: 6, wbRounds: 3, lbRounds: 3 };
@@ -241,6 +276,7 @@ describe('formatRoundCode', () => {
     expect(
       formatRoundCode({
         weapon: 'Longsword',
+        tournamentName: 'Open',
         poolNumber: null,
         bracketRound: 3,
         bracketSize: 32,
@@ -253,6 +289,7 @@ describe('formatRoundCode', () => {
     expect(
       formatRoundCode({
         weapon: 'Longsword',
+        tournamentName: 'Open',
         poolNumber: null,
         bracketRound: null,
         bracketSize: null,
@@ -262,15 +299,17 @@ describe('formatRoundCode', () => {
     expect(
       formatRoundCode({
         weapon: '',
+        tournamentName: 'Sabre Open',
         poolNumber: 1,
         bracketRound: null,
         bracketSize: null,
         matchNumber: 2,
       }),
-    ).toBe('???-P1-M2');
+    ).toBe('SAB-P1-M2');
     expect(
       formatRoundCode({
         weapon: 'Longsword',
+        tournamentName: 'Open',
         poolNumber: null,
         bracketRound: null,
         bracketSize: null,
@@ -286,6 +325,7 @@ describe('formatRoundCode — Swiss', () => {
   const swiss = (over: Partial<Parameters<typeof formatRoundCode>[0]> = {}) =>
     formatRoundCode({
       weapon: 'Longsword',
+      tournamentName: 'Open',
       poolNumber: null,
       bracketRound: null,
       bracketSize: null,
@@ -304,6 +344,7 @@ describe('formatRoundCode — Swiss', () => {
     // indistinguishable from an unclassifiable one.
     const before = formatRoundCode({
       weapon: 'Longsword',
+      tournamentName: 'Open',
       poolNumber: null,
       bracketRound: null,
       bracketSize: null,
@@ -370,6 +411,7 @@ describe('formatRoundCode — double elimination', () => {
     const code = (bracketRound: number) =>
       formatRoundCode({
         weapon: 'longsword',
+        tournamentName: 'Open',
         poolNumber: null,
         bracketRound,
         bracketSize: 8,
@@ -386,7 +428,13 @@ describe('formatRoundCode — double elimination', () => {
     // Regression guard: threading wbRounds/lbRounds through the input must not
     // change ANY existing single-elim code.
     for (const round of [0, 1, 2, 3, 4, 5]) {
-      const base = { weapon: 'longsword', poolNumber: null, bracketRound: round, matchNumber: 2 };
+      const base = {
+        weapon: 'longsword',
+        tournamentName: 'Open',
+        poolNumber: null,
+        bracketRound: round,
+        matchNumber: 2,
+      };
       expect(formatRoundCode({ ...base, bracketSize: 32 })).toBe(
         formatRoundCode({ ...base, bracketSize: 32, wbRounds: null, lbRounds: null }),
       );
@@ -412,7 +460,13 @@ describe('bracketToken', () => {
       { bracketRound: 9, bracketSize: 8, wbRounds: 3, lbRounds: 4 },
     ];
     for (const c of cases) {
-      const code = formatRoundCode({ ...c, weapon: 'longsword', poolNumber: null, matchNumber: 1 });
+      const code = formatRoundCode({
+        ...c,
+        weapon: 'longsword',
+        tournamentName: 'Open',
+        poolNumber: null,
+        matchNumber: 1,
+      });
       expect(code).toBe(`LSW-B-${bracketToken(c)}-M1`);
     }
   });

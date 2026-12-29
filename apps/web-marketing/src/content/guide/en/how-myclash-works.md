@@ -42,7 +42,8 @@ stage, then the bout.
 | `LSW-B-F-M2`  | Longsword, bracket, the bronze match (third place)     |
 
 - **The weapon:** LSW longsword, SDW sidesword, RAP rapier, SBR sabre, SB sword and buckler. Any
-  other weapon takes the first three letters of its name: a Dussack tournament reads DUS.
+  other weapon takes the first three letters of its name: a Dussack tournament reads DUS. A
+  tournament with no weapon takes the first three letters of its own name: Sabre Open reads SAB.
 - **The stage:** P and the pool's number, S and the Swiss round, or B for every bracket bout,
   followed by its round:
   - R64, R32, R16 (the rounds of 64, 32 and 16), QF the quarter-finals, SF the semi-finals, F the

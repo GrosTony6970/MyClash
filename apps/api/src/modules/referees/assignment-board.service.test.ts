@@ -100,6 +100,10 @@ const PURE_REF_GLOBAL_ID = 'person-ref-b';
 const BLUE_PERSONS_ID = 'persons-row-blue';
 const BLUE_GLOBAL_ID = 'person-b-global';
 
+/** What a bout's code starts with: the Tournament's weapon, or its name when it has none. */
+type Named = { name: string; weapon: string | null };
+const LONGSWORD: Named = { name: 'Longsword', weapon: 'longsword' };
+
 /**
  * The five candidate-side reads `loadContext` makes, in order:
  * event_referees → qualifications → global_persons → referee tournaments →
@@ -644,8 +648,8 @@ describe('AssignmentBoardService', () => {
      * No Pools, no Swiss: one single-elimination phase with one bout on a piste.
      * Same positional chain as `queueBoardReads` up to the bracket loader.
      */
-    function queueBracketBoardReads(handMade = false) {
-      const tournament = { id: 'tournament-1', name: 'Longsword', weapon: 'longsword' };
+    function queueBracketBoardReads(handMade = false, named: Named = LONGSWORD) {
+      const tournament = { id: 'tournament-1', ...named };
       fromMock
         .mockReturnValueOnce(makeChain({ data: {}, error: null }))
         .mockReturnValueOnce(makeChain({ data: [tournament], error: null }))
@@ -833,6 +837,15 @@ describe('AssignmentBoardService', () => {
       expect(unit?.name).toBe('LSW-B-M7');
       expect(unit?.tournamentName).toBe('Longsword');
     });
+
+    it("names a bracket bout by the Tournament's name when it has no weapon (ruling 1090)", async () => {
+      resolveMatchLengthsMock.mockResolvedValueOnce(new Map([['bout-1', 15]]));
+      queueBracketBoardReads(false, { name: 'Sabre Open', weapon: null });
+
+      const board = await service.getBoard('event-1');
+
+      expect(board.pools.map((unit) => unit.name)).toEqual(['SAB-B-F-M1']);
+    });
   });
 
   describe('classifyBracketMatchKind (static)', () => {
@@ -888,12 +901,12 @@ describe('AssignmentBoardService', () => {
      * populated Swiss phase: phases → pools → … → bracket phases (empty) →
      * swiss phases → swiss_rounds → matches → registrations.
      */
-    function queueSwissBoardReads(assignments: unknown[] = []) {
+    function queueSwissBoardReads(assignments: unknown[] = [], named: Named = LONGSWORD) {
       fromMock
         .mockReturnValueOnce(makeChain({ data: {}, error: null }))
         .mockReturnValueOnce(
           makeChain({
-            data: [{ id: 'tournament-1', name: 'Longsword', weapon: 'longsword' }],
+            data: [{ id: 'tournament-1', ...named }],
             error: null,
           }),
         )
@@ -983,6 +996,15 @@ describe('AssignmentBoardService', () => {
         status: 'scheduled',
       };
     }
+
+    it("names a Swiss unit by the Tournament's name when it has no weapon (ruling 1090)", async () => {
+      queueSwissBoardReads([], { name: 'Sabre Open', weapon: null });
+
+      const board = await service.getBoard('event-1');
+
+      const units = [...board.pools, ...board.unscheduledPools].filter((p) => p.kind === 'swiss');
+      expect(units.map((unit) => unit.name)).toEqual(['SAB-S3', 'SAB-S3']);
+    });
 
     it('emits one unit per (round × piste) carrying every bout of that piste', async () => {
       queueSwissBoardReads();

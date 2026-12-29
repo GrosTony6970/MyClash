@@ -121,8 +121,9 @@ describe('getTournamentBracket — a team bracket', () => {
 
     expect(selectsFor(supabase.from, 'bracket_slots')).toEqual([SLOT_SELECT]);
     expect(selectsFor(supabase.from, 'matches')).toEqual([BOUT_SELECT, BOUT_SELECT]); // 2 pages
-    // One read of the Tournament: the seeding drift takes the kind from it, the bout code the weapon.
-    expect(selectsFor(supabase.from, 'tournaments')).toEqual(['event_id, entrant_kind, weapon']);
+    // One read of the Tournament: the seeding drift takes the kind from it, the bout code the weapon and the name.
+    const TOURNAMENT = 'event_id, entrant_kind, weapon, name';
+    expect(selectsFor(supabase.from, 'tournaments')).toEqual([TOURNAMENT]);
     // A team side has no Registration to read.
     expect(selectsFor(supabase.from, 'registrations')).toEqual([]);
   });
@@ -352,17 +353,23 @@ describe('getTournamentBracket — an individual bracket', () => {
  * every bout. The read now sends the code the bracket screen shows (`BracketView`).
  */
 describe('getTournamentBracket — the bout code of each slot', () => {
-  it('sends each slot its code, the final with no bout yet included', async () => {
-    const { service } = makeService({ bracket_slots: { rows: TEAM_SLOTS } }, 'team');
+  it.each([
+    ['longsword', ['LSW-B-SF-M1', 'LSW-B-SF-M2', 'LSW-B-F-M1']],
+    [null, ['SAB-B-SF-M1', 'SAB-B-SF-M2', 'SAB-B-F-M1']], // Ruling 1090: the Tournament's name.
+  ])(
+    'sends each slot its code, the final with no bout yet too (weapon %s)',
+    async (weapon, codes) => {
+      const rows = [{ id: T, event_id: null, entrant_kind: 'team', name: 'Sabre Open', weapon }];
+      const { service } = makeService(
+        { tournaments: { rows }, bracket_slots: { rows: TEAM_SLOTS } },
+        'team',
+      );
 
-    const result = await service.getTournamentBracket(T);
+      const result = await service.getTournamentBracket(T);
 
-    expect(result!.slots.map((s) => s.roundCode)).toEqual([
-      'LSW-B-SF-M1',
-      'LSW-B-SF-M2',
-      'LSW-B-F-M1',
-    ]);
-  });
+      expect(result!.slots.map((s) => s.roundCode)).toEqual(codes);
+    },
+  );
 
   it('names a double-elimination round by its section: the winners final is not the final', async () => {
     // A bracket of four: winners rounds 1-2, losers rounds 3-4, the grand final is round 5.

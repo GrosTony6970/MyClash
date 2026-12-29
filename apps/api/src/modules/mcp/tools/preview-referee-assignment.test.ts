@@ -103,7 +103,7 @@ describe('preview_referee_assignment answers', () => {
     expect(tournament.args['eq']).toEqual([['id', TOURNAMENT]]);
     expect(MATCH_SELECT).toBe(
       'id, match_number_label, scheduled_at, pool_id, lice_id, lices(name), ' +
-        'phases(config_json,tournaments(weapon)),pools(sort_order),bracket_slots(round),swiss_rounds(round_number)',
+        'phases(config_json,tournaments(weapon,name)),pools(sort_order),bracket_slots(round),swiss_rounds(round_number)',
     );
     const matches = readOf('matches', MATCH_SELECT);
     expect(matches.args['in']).toEqual([['phase_id', [PHASE]]]);

@@ -26,7 +26,7 @@ describe('the bout and its piste', () => {
     expect(selectsFor(db.from, 'matches')).toEqual([
       'id, status, scheduled_at, started_at, match_number_label, red_registration_id, blue_registration_id, ended_at, end_reason, ' +
         'lice_id, lices(name,events(timezone)), ' +
-        'phases(config_json,tournaments(weapon)),pools(sort_order),bracket_slots(round),swiss_rounds(round_number)',
+        'phases(config_json,tournaments(weapon,name)),pools(sort_order),bracket_slots(round),swiss_rounds(round_number)',
     ]);
     expect(filtersFor(db.from, 'matches', 'eq')).toEqual([['id', 'm4']]);
   });
@@ -56,7 +56,7 @@ describe('the queue of a piste', () => {
 
     expect(selectsFor(db.from, 'matches')).toEqual([
       'id, status, scheduled_at, started_at, match_number_label, red_registration_id, blue_registration_id, ended_at, end_reason, ' +
-        'phases(config_json,tournaments(weapon,status,events(status))), ' +
+        'phases(config_json,tournaments(weapon,name,status,events(status))), ' +
         'pools(sort_order),bracket_slots(round),swiss_rounds(round_number)',
     ]);
     expect(filtersFor(db.from, 'matches', 'eq')).toEqual([['lice_id', 'piste-2']]);

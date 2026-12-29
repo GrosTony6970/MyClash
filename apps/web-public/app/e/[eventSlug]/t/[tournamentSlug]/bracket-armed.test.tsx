@@ -103,6 +103,7 @@ describe('the first winner after the page opened', () => {
             bracketSize={2}
             rounds={1}
             weapon={null}
+            tournamentName="Epee"
             teams={false}
           />
         </I18nProvider>,

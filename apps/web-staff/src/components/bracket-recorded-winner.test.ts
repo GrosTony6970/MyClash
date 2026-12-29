@@ -81,6 +81,8 @@ describe("the piste screen's bracket card", () => {
       createElement(BracketView, {
         slots: payload.slots,
         rounds: payload.rounds,
+        weapon: null,
+        tournamentName: 'Sabre Open',
         redColor: 'red',
         blueColor: 'blue',
         highlightLiceId: 'lice-1',

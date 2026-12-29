@@ -271,6 +271,7 @@ export default function PersonalTournamentPage() {
                     wbRounds={data.wbRounds}
                     lbRounds={data.lbRounds}
                     weapon={tournament.weapon}
+                    tournamentName={tournament.name}
                     podium={podium}
                     podiumDecided={podiumDecided}
                     highlightSideId={highlightSideId}

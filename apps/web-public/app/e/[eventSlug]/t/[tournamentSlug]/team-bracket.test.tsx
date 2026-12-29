@@ -172,10 +172,15 @@ describe('the live bracket of a team Tournament', () => {
           bracketSize={2}
           rounds={1}
           weapon={null}
+          tournamentName="Sabre Open"
           teams={teams}
         />
       </I18nProvider>,
     );
+
+  it("codes each bout by the Tournament's name when it has no weapon (ruling 1090)", () => {
+    expect(summary(true, 'en')).toContain('SAB-B-F-M1');
+  });
 
   it('sizes the bracket in teams, in English and French', () => {
     expect(summary(true, 'en')).toContain('2-team bracket');

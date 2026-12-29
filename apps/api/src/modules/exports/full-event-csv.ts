@@ -42,6 +42,7 @@ export function fullCsvRow(row: Row): unknown[] {
 
   const roundCode = formatRoundCode({
     weapon: tournament?.weapon ?? null,
+    tournamentName: tournament?.name ?? null,
     poolNumber: typeof pool?.sort_order === 'number' ? pool.sort_order + 1 : null,
     bracketRound: typeof bracketSlot?.round === 'number' ? bracketSlot.round : null,
     bracketSize,

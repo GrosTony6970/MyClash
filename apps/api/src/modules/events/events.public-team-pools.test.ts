@@ -114,7 +114,8 @@ beforeEach(() => {
     tournaments: {
       rows: [
         tournament('teams', 'pool-t', 'team'),
-        tournament('solo', 'pool-s'),
+        // No weapon: its bouts' codes start with its name (ruling 1090).
+        { ...tournament('solo', 'pool-s'), name: 'Épée Open', weapon: null },
         // A team Tournament whose one Pool seats nobody yet (an empty Pool made by "add Pool").
         tournament('empty-teams', 'pool-e', 'team'),
       ],
@@ -211,6 +212,18 @@ describe('the public Pool bouts', () => {
         'red_team:teams!matches_red_team_id_fkey(id,name,color,logo_url),' +
         'blue_team:teams!matches_blue_team_id_fkey(id,name,color,logo_url), ' +
         'lices(id, name, color_hex)',
+    ]);
+  });
+
+  it("codes a bout by the weapon, or by the Tournament's name when it has none", async () => {
+    expect((await boutsOf('teams')).map((bout) => bout.roundCode)).toEqual([
+      expect.stringMatching(/^LSW-P1-/),
+    ]);
+    expect(selectsFor(db.from, 'tournaments')).toContain(
+      'id, name, weapon, status, scoring_config_json',
+    );
+    expect((await boutsOf('solo')).map((bout) => bout.roundCode)).toEqual([
+      expect.stringMatching(/^EPE-P1-/),
     ]);
   });
 

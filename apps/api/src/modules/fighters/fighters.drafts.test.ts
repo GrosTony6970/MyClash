@@ -126,7 +126,7 @@ describe("a fighter's pages show public Tournaments of public Events only (rulin
     // The double ignores projections: only this pin sees the code's inputs go.
     for (const select of selectsFor(db.from, 'matches')) {
       expect(select).toContain(
-        'phases(config_json,tournaments(weapon)),pools(sort_order),bracket_slots(round),swiss_rounds(round_number)',
+        'phases(config_json,tournaments(weapon,name)),pools(sort_order),bracket_slots(round),swiss_rounds(round_number)',
       );
     }
   });

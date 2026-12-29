@@ -182,7 +182,7 @@ describe('SwissPublicRoundsService — the rounds themselves', () => {
     ]);
     // The double ignores projections: only this pin sees the code's inputs go.
     expect(selectsFor(supabase.from, 'matches').join('|')).toContain(
-      'phases(config_json,tournaments(weapon)),pools(sort_order),bracket_slots(round),swiss_rounds(round_number)',
+      'phases(config_json,tournaments(weapon,name)),pools(sort_order),bracket_slots(round),swiss_rounds(round_number)',
     );
     expect(rounds.rounds[0]?.matches[0]).toMatchObject({
       redFighterName: 'Ada Lovelace',

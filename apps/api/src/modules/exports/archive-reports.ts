@@ -148,6 +148,7 @@ function computeRoundCodes(
   tables: ArchiveTables,
 ): Map<string, string> {
   const weapon = (tournament['weapon'] as string | null | undefined) ?? null;
+  const tournamentName = (tournament['name'] as string | null | undefined) ?? null;
   const poolSortOrder = new Map<string, number>();
   for (const pool of tables.pools) {
     if (typeof pool['sort_order'] === 'number') {
@@ -202,6 +203,7 @@ function computeRoundCodes(
       match['id'] as string,
       formatRoundCode({
         weapon,
+        tournamentName,
         poolNumber,
         bracketRound,
         bracketSize,

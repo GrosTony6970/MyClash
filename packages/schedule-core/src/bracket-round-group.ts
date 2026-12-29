@@ -35,7 +35,8 @@ export function parseBracketRound(roundCode: string | undefined | null): Bracket
   const swiss = parseSwissToken(parts);
   if (swiss) return swiss;
 
-  const bIdx = parts.indexOf('B');
+  // From the second segment: the first is the weapon or the Tournament's name, which may be "B".
+  const bIdx = parts.indexOf('B', 1);
   if (bIdx === -1 || bIdx + 1 >= parts.length) return null;
   const token = parts[bIdx + 1]!;
 

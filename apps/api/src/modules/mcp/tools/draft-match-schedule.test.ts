@@ -255,6 +255,18 @@ describe('draft_match_schedule refuses', () => {
     });
   });
 
+  it('finds a bout of a Tournament with no weapon by its name’s letters, and says when two share them', async () => {
+    const phases = { config_json: {}, tournaments: { weapon: null, name: 'Longsword Open' } };
+    world.matches = [54, 55].map((n) => bout({ id: id(n), match_number_label: 'M04', phases }));
+    expect(await refused(placing({ match: 'LSW-P2-M04' }))).toEqual({
+      refusal: 'No Match "LSW-P2-M04" in Longsword Open.',
+    });
+    expect(await refused(placing({ match: 'lon-P2-M04' }))).toEqual({
+      refusal:
+        'Several Matches of Longsword Open are "lon-P2-M04": MyClash cannot tell them apart.',
+    });
+  });
+
   it('a piste the Event does not have, naming its pistes', async () => {
     expect(await refused(placing({ piste: 'Piste 9' }))).toEqual({
       refusal: 'No piste "Piste 9" at FAL 2026; its pistes are: Piste 2, Piste 3, Arène.',

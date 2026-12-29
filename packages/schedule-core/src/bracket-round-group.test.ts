@@ -78,6 +78,16 @@ describe('parseBracketRound — Swiss', () => {
     expect(parseBracketRound('SBR-B-QF-M1')?.token).toBe('QF');
     expect(parseBracketRound('SBR-P1-M3')).toBeNull();
   });
+
+  it('reads the round past the letters of a name, which may be the "B" of a bracket (ruling 1090)', () => {
+    expect(parseBracketRound('B-B-QF-M1')?.token).toBe('QF');
+    expect(parseBracketRound('B-B-B2-M1')?.token).toBe('B2');
+    expect(parseBracketRound('B-S3-M2')?.token).toBe('S3');
+    for (const pool of ['B-P1-M3', 'BP-P1-M3', 'S-P1-M3', 'PI-P1-M3']) {
+      expect(parseBracketRound(pool)).toBeNull();
+    }
+    expect(parseBracketRound('B-B-M7')).toBeNull();
+  });
 });
 
 describe('parseBracketRound — double elimination', () => {
