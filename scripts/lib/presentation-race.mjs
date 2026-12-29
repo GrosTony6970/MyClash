@@ -1,5 +1,5 @@
 /**
- * The races of a presented bout (migration 0359), for `scripts/db-fightbook-race-probe.mjs`: not
+ * The races of a presented bout (migration 0368), for `scripts/db-fightbook-race-probe.mjs`: not
  * FightBook's, but they need the same two connections and committed rows. `pnpm db:presentation-probe`
  * runs the press and its triggers one call after another, and cannot show two at once.
  *

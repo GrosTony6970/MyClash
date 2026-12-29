@@ -1,4 +1,4 @@
--- 0359: a bout holds the step of its presentation (rulings 1822, 1823, 1828, 1829, 1843).
+-- 0368: a bout holds the step of its presentation (rulings 1822, 1823, 1828, 1829, 1843).
 --
 -- THE NEED. Before a final, the table referee presents the two Fighters on the big screen, step by
 -- step, from the scoring pad. Every TV of the bout shows the same step, also one that is opened late

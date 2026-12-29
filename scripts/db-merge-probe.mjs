@@ -31,7 +31,7 @@
  *     its revert do with the number, and 0299's clean-up on profiles that share one, run again here
  *     (lib/merge-probe-hema-number.mjs);
  *   - the profile that is kept keeps its short text for the big screen, or takes the other's when it has
- *     none, and each of its two columns takes 80 characters on one line (ruling 1825, 0360;
+ *     none, and each of its two columns takes 80 characters on one line (ruling 1825, 0369;
  *     lib/merge-probe-presentation-text.mjs);
  *   - a Fighter's medals, clubs and weapons are each replaced in one write (0343): a refused row keeps
  *     the saved list (lib/merge-probe-fighter-lists.mjs);

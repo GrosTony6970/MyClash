@@ -14,7 +14,7 @@ export const PRESENTATION_NOT_WAITING = 'presentation_not_waiting';
  * The table referee's press: the step of a bout's presentation on the big screen (rulings 1822, 1828).
  *
  * The press names the step it wants, so a press sent twice changes nothing. `set_presentation_step`
- * (0359) owns the rest in one write: the bout still waits for its start with both its sides, it is not
+ * (0368) owns the rest in one write: the bout still waits for its start with both its sides, it is not
  * locked, and the other presentation of its piste ends. Its `false` is the answer to a press that lost
  * against a Start.
  *

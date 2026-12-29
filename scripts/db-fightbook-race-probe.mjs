@@ -29,7 +29,7 @@
  * And one race that is not FightBook's (lib/saved-lists-race.mjs): two Saves of one Fighter's medals
  * (0343). The second waits on the person's row, and its list stands alone.
  *
- * And two of the big screen's presentation (0359, lib/presentation-race.mjs): two presses on two bouts of
+ * And two of the big screen's presentation (0368, lib/presentation-race.mjs): two presses on two bouts of
  * one piste leave one step, and the Start of a bout does not wait for a press on another one.
  *
  * Not a race, but committed for the same reason (lib/fightbook-race-refusals.mjs): a refused scan

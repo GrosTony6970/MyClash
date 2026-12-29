@@ -1289,7 +1289,7 @@
       "hits": 21,
       "why": "slice 6 part 2 (rulings 1427, 1430): the reserve's three writers find a seat and its bouts by the entrant's id in both kinds of column, take a reserve of the Tournament's own kind, and swap the leaver for the reserve in whichever column holds it"
     },
-    "packages/db/migrations/0359_presentation_step.sql": {
+    "packages/db/migrations/0368_presentation_step.sql": {
       "verdict": "side-key",
       "hits": 6,
       "why": "a bout holds the step of its presentation only while both its sides are known: the trigger and the press coalesce the Registration and the team of each side"

@@ -6222,7 +6222,7 @@ result. Scans refused for `already_asked`, `bad_event` or
 `not_on_fightbook` in a transaction of their own leave their code, and the same scanner then scans
 it: only committed transactions show this, because a savepoint's rollback would restore a burnt
 code. Three races there are not FightBook's: two Saves of one Fighter's medals (0343), where the second
-waits on the person's row and its list stands alone, and two of the big screen's presentation (0359,
+waits on the person's row and its list stands alone, and two of the big screen's presentation (0368,
 §29.2): two presses on one piste, and a Start during a press on another bout. The probe refuses to run unless
 `RACE_PROBE_DISPOSABLE=1` says the database may be thrown away.
 
@@ -10731,7 +10731,7 @@ Before a final, the table referee presents the two sides on the big screen, step
 scoring pad: red alone, blue alone, both around the VS, the comparison (`docs/HIERARCHY.md`,
 **Presentation**). The Start of the bout brings the scoreboard back. Rulings 1822 to 1845; design:
 `docs/superpowers/archive/specs/2026-12-26-ceremony-screen-design.md`. Code: `apps/api/src/modules/presentation`,
-`packages/ui/src/presentation`, `PresentationControl.tsx` in `apps/web-staff`. Migrations `0359` and `0360`.
+`packages/ui/src/presentation`, `PresentationControl.tsx` in `apps/web-staff`. Migrations `0368` and `0369`.
 
 ### 29.1 Which bouts
 
@@ -10916,7 +10916,7 @@ When a person's part of an Event is over, their personal space shows a recap of 
 phone draws each card as a picture, and the person can share it. On the morning after a standard Event one message says that
 the recap is ready. Rulings 1900 to 1941; design: `docs/superpowers/archive/specs/2026-12-28-my-event-recap-design.md`. Code:
 `apps/api/src/modules/recap`, `apps/api/src/workers/recap-ready.worker.ts`, `packages/types/src/recap.ts`, and in
-`apps/web-public` the folders `src/lib/recap`, `src/lib/picture` and `src/components/me/recap`. Migration `0361`. It is not the recap of a
+`apps/web-public` the folders `src/lib/recap`, `src/lib/picture` and `src/components/me/recap`. Migration `0370`. It is not the recap of a
 Tournament that the AI writes (§26): no AI has a part in it.
 
 ### 30.1 What counts, and when it is over

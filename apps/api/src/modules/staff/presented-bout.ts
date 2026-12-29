@@ -3,7 +3,7 @@
  * another bout is planned before it. A read of its own, because the board's stops at eight bouts, and
  * the staff app's piste list asks that one too.
  *
- * One presentation on a piste at a time is the database's rule (0359). A bout moved to this piste can
+ * One presentation on a piste at a time is the database's rule (0368). A bout moved to this piste can
  * still leave two: the one planned first is shown, of those that can be. A step stays on the row of a
  * bout that was locked, and that bout must not hide the one behind it.
  */
