@@ -27,15 +27,36 @@ const change = (...pairs) => {
 };
 
 describe('Traefik’s counters', () => {
-  it('count ordinary HTTP by site, a slow upload is not a slow answer', () => {
+  it('count by site: a slow upload and an event stream are not slow answers, a websocket is not there', () => {
     assert.deepEqual(countsBetween(NOTHING, parseMetrics(TEXT)), {
-      public: counts(9, 9, 2, 0),
+      public: counts(10, 9, 2, 0),
       api: counts(13, 10, 0, 1),
       admin: ZERO,
       staff: ZERO,
       marketing: ZERO,
       other: counts(5, 5, 0, 0),
     });
+  });
+
+  it('count the calls of Claude’s connector, which asks for an event stream: never slow', () => {
+    const calls = [
+      ['200', 4],
+      ['502', 1],
+    ].flatMap(([code, n]) =>
+      [
+        ['entrypoint', `code="${code}",entrypoint="websecure",method="POST",protocol="sse"`],
+        ['router', `code="${code}",method="POST",protocol="sse",router="myclash-api@docker"`],
+      ].flatMap(([kind, labels]) => [
+        `traefik_${kind}_requests_total{${labels}} ${n}`,
+        `traefik_${kind}_request_duration_seconds_bucket{${labels},le="1"} 0`,
+        `traefik_${kind}_request_duration_seconds_count{${labels}} ${n}`,
+      ]),
+    );
+    const { api, other } = countsBetween(
+      parseMetrics(TEXT),
+      parseMetrics(`${TEXT}${calls.join('\n')}\n`),
+    );
+    assert.deepEqual([api, other], [counts(5, 0, 0, 1), ZERO]);
   });
 
   it('leave out what came by another door: the redirect, and our own readings', () => {

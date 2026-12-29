@@ -1,13 +1,13 @@
 # Ops dashboard: a server page the ops run fills — design
 
-Date: 2026-12-15. Status: approved by the operator on 2026-12-15 (rulings 1014-1021); slice 0
-done the same day; slice 1 is specified here. Each later slice adds its own section before it is
-built. The closing slice moves this file to `docs/superpowers/archive/specs/`.
+Date: 2026-12-15. Status: shipped. Approved by the operator on 2026-12-15 (rulings 1014-1021);
+slices 0 to 9 are on `main` and were checked on the server, the last one on 2026-12-29. Each slice
+has its own section, written before it was built.
 
 ## Context
 
 The cloud task "MyClash ops" reads production through the agent door every morning and emails a
-report ([ops agent design](./2026-11-18-ops-agent-design.md)). The operator wants the same facts as
+report ([ops agent design](../../specs/2026-11-18-ops-agent-design.md)). The operator wants the same facts as
 a page he opens in Claude, like the dashboard he has for another server (pages: overview, system,
 storage, backups, applications, database, CVE, fail2ban, SSH, history), and more pages over time.
 
@@ -2702,16 +2702,17 @@ Before a bigger Event he wants to know whether this server is enough.
 
 ### Rulings (slice 8)
 
-| Ruling | Story                                                                                                                                                                 | Ruling                                                                                                                                                                                                                                                                      |
-| ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1633   | Saturday, an Event runs. On Sunday he opens the page. It could lead with errors, with how busy it was, with attacks, or with how many people read it.                 | **"How busy was it?"**                                                                                                                                                                                                                                                      |
-| 1634   | "The peak was 9,000 requests." To do what: know if the server copes, compare Events, find a quiet hour, or only look?                                                 | **Know if the server can cope**: traffic beside the server's load and answer times.                                                                                                                                                                                         |
-| 1635   | Saturday, 10:40, the processor has been at 95% for ten minutes and pages take 4 seconds.                                                                              | **An email within minutes**, on the road of the other server alerts, and only when the strain lasts.                                                                                                                                                                        |
-| 1636   | In March he prepares a 400-Fighter Event and looks back at December's.                                                                                                | **7 days by hour; for older days, one line per day, for a year.**                                                                                                                                                                                                           |
-| 1637   | Traefik can count, or its log can be read; the totals can live in a file on the server or in the database. In March he wipes the server, then looks back at December. | **Traefik counts, the ops runner reads it every minute, the totals live in a file on the server**, which a wipe leaves.                                                                                                                                                     |
-| 1638   | Two drawings: three charts on one time line (A), one square per hour (B).                                                                                             | **A: requests, processor and slow answers, one above the other.**                                                                                                                                                                                                           |
-| 1639   | When is the server "strained"?                                                                                                                                        | **For 10 minutes: processor above 85%, or memory above 90%, or more than 5% of answers slower than 1 second, or more than 2% server errors; the last two only when there are enough requests.** First guesses: nobody has measured a real Event. Adjusted after a busy day. |
-| 1640   | The strain starts at 10:30. The server can send a short email itself at about 10:45, or wake the ops agent, whose report comes later and may say why.                 | **The ops agent**, by its email and the push, about 15 to 25 minutes after the strain starts.                                                                                                                                                                               |
+| Ruling | Story                                                                                                                                                                                                                   | Ruling                                                                                                                                                                                                                                                                      |
+| ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1633   | Saturday, an Event runs. On Sunday he opens the page. It could lead with errors, with how busy it was, with attacks, or with how many people read it.                                                                   | **"How busy was it?"**                                                                                                                                                                                                                                                      |
+| 1634   | "The peak was 9,000 requests." To do what: know if the server copes, compare Events, find a quiet hour, or only look?                                                                                                   | **Know if the server can cope**: traffic beside the server's load and answer times.                                                                                                                                                                                         |
+| 1635   | Saturday, 10:40, the processor has been at 95% for ten minutes and pages take 4 seconds.                                                                                                                                | **An email within minutes**, on the road of the other server alerts, and only when the strain lasts.                                                                                                                                                                        |
+| 1636   | In March he prepares a 400-Fighter Event and looks back at December's.                                                                                                                                                  | **7 days by hour; for older days, one line per day, for a year.**                                                                                                                                                                                                           |
+| 1637   | Traefik can count, or its log can be read; the totals can live in a file on the server or in the database. In March he wipes the server, then looks back at December.                                                   | **Traefik counts, the ops runner reads it every minute, the totals live in a file on the server**, which a wipe leaves.                                                                                                                                                     |
+| 1638   | Two drawings: three charts on one time line (A), one square per hour (B).                                                                                                                                               | **A: requests, processor and slow answers, one above the other.**                                                                                                                                                                                                           |
+| 1639   | When is the server "strained"?                                                                                                                                                                                          | **For 10 minutes: processor above 85%, or memory above 90%, or more than 5% of answers slower than 1 second, or more than 2% server errors; the last two only when there are enough requests.** First guesses: nobody has measured a real Event. Adjusted after a busy day. |
+| 1640   | The strain starts at 10:30. The server can send a short email itself at about 10:45, or wake the ops agent, whose report comes later and may say why.                                                                   | **The ops agent**, by its email and the push, about 15 to 25 minutes after the strain starts.                                                                                                                                                                               |
+| 1641   | (2026-12-29, after the live check.) Somebody asks Claude about their Event. Claude's connector calls MyClash 12 times, and the page counts none of them: each call asks for an event stream, and streams were left out. | **They count**, as requests and as errors, never as slow answers.                                                                                                                                                                                                           |
 
 ### What recon found (slice 8)
 
@@ -2761,8 +2762,8 @@ entrypoint, and ranges that hold 1 second. No Prometheus server is added; `OBSER
 **B. The runner, once a minute.** It reads three things: Traefik's counters, the host's processor and
 memory (`/proc`, as the server page does), and each container's use of its own processor limit.
 
-- **What counts as a request**: ordinary HTTP on the entrypoint `websecure`. Websockets and event streams
-  are left out, and so is the redirect from port 80. An **error** is a 5xx. A 4xx is not: robots ask for pages that
+- **What counts as a request**: ordinary HTTP on the entrypoint `websecure`, and an event stream, which is
+  never a slow answer (1641). Websockets are left out, and so is the redirect from port 80. An **error** is a 5xx. A 4xx is not: robots ask for pages that
   do not exist all day. A **slow answer** is a `GET` that took more than 1 second, and its share is of the `GET`s: a
   photo sent over a weak network, or a chat answer, says nothing about the server.
 - **Where it went** is a closed list: Public site, API (every router to the API, sign-in, storage and live
@@ -2911,6 +2912,22 @@ Named, not fixed:
   turn turned a test red (155 breaks; six were green at first).
 - Live, after the operator's deploy: `200 traffic`; an hour's count agrees with the lines of Traefik's log for
   that hour (read in a watched session, with his yes).
+
+## Live check of slice 8 (2026-12-29)
+
+The operator redeployed production on `36990a5e9` at 09:47 Paris. The ops run was started by hand at
+10:23, and a watched session compared its counts with Traefik's log, totals only.
+
+- 08:47 to 09:00 UTC: 505 lines in the log, 505 requests on the page.
+- 09:00 to 09:24 UTC: 784 lines, 758 requests. Of the 26, 12 were `POST /mcp` calls of Claude's connector,
+  which asks for an event stream: they count since ruling 1641. The other 14 were robots asking for
+  addresses that do not exist; on the pinned Traefik in a throwaway container, such requests are in the log
+  and not in the counters.
+- No false strain from the deploy. At rest: processor 6 to 7 %, memory 35 %, no error, and about 87 % of
+  the requests are the platform's own checks.
+- The runner used 245 to 354 MB of its 512, and 305 MB before this slice: no leak seen in the first hour.
+- Not checked: the connector's calls on the page (they need the next deploy), and the limits of a strain
+  against a real Event day.
 
 ## Live check of slices 4 to 7 and 9 (2026-12-23)
 
