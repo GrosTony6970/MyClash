@@ -10838,7 +10838,8 @@ A Pool bout, a Swiss bout and a bout outside the bracket are never presented.
 
 - **Presentable now** (`presentableBoutOf`) adds what the bout's row says: both sides are known, the bout is not
   locked, and its Event is not over, because "Stop" is refused there. The display payload, the pad's summary, the piste TV's read, the press and the public read all
-  ask it, so the pad and the TV cannot disagree.
+  ask it, so the pad and the TV cannot disagree. One case is apart: in a Tournament that was completed by hand with a bout left, the pad still offers the
+  presentation, and the TV of the piste does not go there (§29.2).
 - **The setting** is on the Tournament tab of the settings, only for a format that ends with a bracket (§5.2a);
   the wizard does not have it. "Start from" another Tournament copies it (ruling 1984). It is a column, not a rule: it moves no bout's copy of the rules, and it can
   change during the Event.
@@ -11004,7 +11005,7 @@ One line of 80 characters at most, shown on the Fighter's own step (rulings 1825
 
 When a person's part of an Event is over, their personal space shows a recap of it: a cover and up to four more cards. The
 phone draws each card as a picture, and the person can share it. On the morning after a standard Event one message says that
-the recap is ready. Rulings 1900 to 1941; design: `docs/superpowers/archive/specs/2026-12-28-my-event-recap-design.md`. Code:
+the recap is ready. Rulings 1900 to 1941, 1986 and 1987; design: `docs/superpowers/archive/specs/2026-12-28-my-event-recap-design.md`. Code:
 `apps/api/src/modules/recap`, `apps/api/src/workers/recap-ready.worker.ts`, `packages/types/src/recap.ts`, and in
 `apps/web-public` the folders `src/lib/recap`, `src/lib/picture` and `src/components/me/recap`. Migration `0370`. It is not the recap of a
 Tournament that the AI writes (§26): no AI has a part in it.
@@ -11131,7 +11132,7 @@ the places and the best win.
 most (ruling 1921). On Monday morning everybody opens the recap at once, and one ranking is some 50 reads. The recap and the big
 screen (§29.3) read these copies; the profile, the Leagues and the statistics ask `TournamentPlacementService` itself.
 
-- The caller says whether the Tournament is over: it is completed, or its Event is. Then a ranking that was never decided is
+- The caller says whether the Tournament is over: it is completed, or its Event is (by its status here, not by its last day). Then a ranking that was never decided is
   kept too. The big screen says "not over", so it keeps a decided ranking alone.
 - That word is in the key, so the big screen never reads an undecided ranking that a recap had kept.
 - **For a recap, the key also holds the last change of the Tournament's Matches** (ruling 1941): the greatest `updated_at` of all
