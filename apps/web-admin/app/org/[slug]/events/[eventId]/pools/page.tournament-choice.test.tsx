@@ -150,8 +150,10 @@ describe('the Pools page keeps its Tournament (O7)', () => {
     const sabre = [...container.querySelectorAll('button')].find(
       (button) => button.textContent === 'Sabre',
     );
+    expect(sabre!.getAttribute('aria-pressed')).toBe('false');
     await act(async () => sabre!.click());
     await settle();
+    expect(sabre!.getAttribute('aria-pressed')).toBe('true');
     expect(poolsRead()).toEqual(['t1', 't2']);
     expect(kept.get('myclash.tournament.ev1')).toBe('t2');
     expect(NAVIGATION.replaced.at(-1)).toBe('/org/org/events/ev1/pools?tournamentId=t2#matches');

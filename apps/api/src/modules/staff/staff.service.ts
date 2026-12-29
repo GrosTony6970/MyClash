@@ -967,7 +967,7 @@ export class StaffService {
         // they name the last bout by its code.
         .select(
           'id,lice_id,match_number_label,scheduled_at,ended_at,' +
-            'phases(config_json,tournaments(weapon)),' +
+            'phases(config_json,tournaments(weapon,name)),' +
             ROUND_CODE_EMBEDS,
         )
         .in('lice_id', liceIds)
@@ -1304,7 +1304,7 @@ export class StaffService {
       .from('matches')
       .select(
         // `!inner` all the way to the Tournament, for `onlyPublicTournaments`.
-        'id,status,scheduled_at,match_number_label,red:registrations!matches_red_registration_id_fkey(id,persons(given_name,family_name,clubs(name))),blue:registrations!matches_blue_registration_id_fkey(id,persons(given_name,family_name,clubs(name))),phases!inner(config_json,tournaments!inner(weapon,status)),pools(sort_order),bracket_slots(round),swiss_rounds(round_number),' +
+        'id,status,scheduled_at,match_number_label,red:registrations!matches_red_registration_id_fkey(id,persons(given_name,family_name,clubs(name))),blue:registrations!matches_blue_registration_id_fkey(id,persons(given_name,family_name,clubs(name))),phases!inner(config_json,tournaments!inner(weapon,name,status)),pools(sort_order),bracket_slots(round),swiss_rounds(round_number),' +
           TEAM_SIDE_EMBEDS,
       )
       .eq('lice_id', liceId)
@@ -1664,7 +1664,7 @@ export class StaffService {
       .from('matches')
       .select(
         // `!inner` all the way to the Tournament, for `onlyPublicTournaments`.
-        'id,status,scheduled_at,started_at,updated_at,match_number_label,red:registrations!matches_red_registration_id_fkey(id,persons(given_name,family_name)),blue:registrations!matches_blue_registration_id_fkey(id,persons(given_name,family_name)),phases!inner(config_json,tournaments!inner(weapon,status)),pools(sort_order),bracket_slots(round),swiss_rounds(round_number),' +
+        'id,status,scheduled_at,started_at,updated_at,match_number_label,red:registrations!matches_red_registration_id_fkey(id,persons(given_name,family_name)),blue:registrations!matches_blue_registration_id_fkey(id,persons(given_name,family_name)),phases!inner(config_json,tournaments!inner(weapon,name,status)),pools(sort_order),bracket_slots(round),swiss_rounds(round_number),' +
           TEAM_SIDE_EMBEDS,
       )
       .eq('lice_id', liceId)
@@ -2025,6 +2025,7 @@ export class StaffService {
 
     const roundCode = buildRoundCode({
       weapon,
+      tournamentName: phases?.tournaments?.name ?? null,
       poolNumber,
       bracketRound,
       swissRound,

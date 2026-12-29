@@ -61,6 +61,8 @@ interface Props {
   wbRounds?: number | null;
   lbRounds?: number | null;
   weapon: string | null;
+  /** The bout codes' first letters when the Tournament has no weapon. */
+  tournamentName: string;
   /** Derived podium (gold/silver/bronze/fourth). Page-level
    *  derivePodium() owns the computation; we only render. */
   podium?: PodiumData;
@@ -112,6 +114,7 @@ export function BracketLive({
   wbRounds,
   lbRounds,
   weapon,
+  tournamentName,
   podium,
   podiumDecided,
   highlightSideId,
@@ -325,6 +328,7 @@ export function BracketLive({
         rounds={rounds}
         bracketSize={bracketSize}
         weapon={weapon}
+        tournamentName={tournamentName}
         bracketConfig={{
           phaseType,
           rounds,

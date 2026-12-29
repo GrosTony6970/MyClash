@@ -45,7 +45,7 @@ export interface LiceMatch {
   duelCount?: number | null;
   tournamentId: string | null;
   tournamentName: string | null;
-  /** Tournament weapon — `BracketView` needs it to render a card's round code. */
+  /** Tournament weapon — `BracketView` builds a card's round code from it, or from the name. */
   weapon: string | null;
   /** `pool` | `single_elim` | `double_elim` | `swiss`. */
   phaseType: string | null;

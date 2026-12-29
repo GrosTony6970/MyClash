@@ -50,11 +50,11 @@ describe('the Teams page', () => {
     const rows = [...body().querySelectorAll('[data-testid="team-row"]')];
     expect(rows.map((r) => r.textContent)).toEqual(['Lyon Blades31EditTake outDelete']);
     expect(rows[0]!.querySelector('img')?.getAttribute('src')).toBe('http://img.test/lyon.png');
-    // One team Tournament: no tabs to pick it.
-    expect(body().querySelector('[role="tablist"][aria-label="Team tournaments"]')).toBeNull();
+    // One team Tournament: no row to pick it.
+    expect(body().querySelector('[role="group"][aria-label="Tournaments"]')).toBeNull();
   });
 
-  it('offers a tab per team Tournament, and none for an individual one', async () => {
+  it('offers a pill per team Tournament, and none for an individual one', async () => {
     const tournaments = READS[`/api/v1/events/${EVENT_ID}/tournaments`];
     await open({
       ...READS,
@@ -63,8 +63,8 @@ describe('the Teams page', () => {
         { id: 'tt-2', name: 'Team Sabre', status: 'draft', entrant_kind: 'team' },
       ],
     });
-    const tabs = body().querySelector('[role="tablist"][aria-label="Team tournaments"]');
-    expect([...tabs!.querySelectorAll('button')].map((b) => b.textContent)).toEqual([
+    const row = body().querySelector('[role="group"][aria-label="Tournaments"]');
+    expect([...row!.querySelectorAll('button')].map((b) => b.textContent)).toEqual([
       'Team Longsword',
       'Team Sabre',
     ]);

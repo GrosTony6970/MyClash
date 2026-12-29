@@ -18,7 +18,6 @@ import {
   DataTableHead,
   DataTableRow,
   TeamChip,
-  TournamentColorDot,
   useToast,
   roundGroupName,
   type FinalRankingEntry,
@@ -36,6 +35,7 @@ import { useI18n } from '@myclash/next-i18n/client';
 import { apiRequest, failureMessage } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { ReadFailed } from '@/components/ReadFailed';
+import { TournamentPills } from '@/components/TournamentPills';
 import { openPrintWindow } from '@/lib/print-window';
 import { downloadCsv } from '@/lib/csv-file';
 import { slugFromName, type CsvFormat } from '@myclash/types';
@@ -189,31 +189,11 @@ export default function FinalRankingPage() {
       </div>
 
       {tournaments.length > 1 && (
-        <nav
-          aria-label={t('organizer.bracketPage.tournamentTabsLabel')}
-          className="mb-4 flex flex-wrap gap-1 border-b border-border"
-        >
-          {tournaments.map((tour) => {
-            const active = tour.id === selectedTournament;
-            return (
-              <button
-                key={tour.id}
-                type="button"
-                onClick={() => setSelectedTournament(tour.id)}
-                aria-current={active ? 'page' : undefined}
-                className={[
-                  'inline-flex items-center gap-2 border-b-2 px-3 py-2 text-sm font-medium transition-colors',
-                  active
-                    ? 'border-accent text-accent'
-                    : 'border-transparent text-foreground-secondary hover:text-foreground',
-                ].join(' ')}
-              >
-                <TournamentColorDot color={tour.color} size="sm" />
-                <span>{tour.name}</span>
-              </button>
-            );
-          })}
-        </nav>
+        <TournamentPills
+          tournaments={tournaments}
+          chosen={selectedTournament}
+          onChoose={setSelectedTournament}
+        />
       )}
 
       {!loading && answer && (

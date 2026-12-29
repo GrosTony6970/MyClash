@@ -2,8 +2,9 @@
  * How many requests each site had, from Traefik's own counters (ops dashboard spec, slice 8, ruling
  * 1637). Requests, never people. A router's name stays in here: what leaves is a site of `SITES`.
  *
- * Only ordinary HTTP on the entrypoint `websecure` counts: a websocket and an event stream stay open
- * for hours, and the redirect from port 80 is asked again as HTTPS.
+ * Only the entrypoint `websecure` counts: the redirect from port 80 is asked again as HTTPS. A websocket,
+ * a live page's open line, is no request. An event stream is one (ruling 1641): Claude's connector asks
+ * for it on each call. It may stay open for hours, so it is never a slow answer.
  */
 
 export const SITES = Object.freeze(['public', 'api', 'admin', 'staff', 'marketing', 'other']);
@@ -54,17 +55,17 @@ const labelsOf = (text) =>
 
 /** The site a line counts for, `entry` for the whole entrypoint, or null: not counted. */
 function placeOf(kind, labels) {
-  if (labels.protocol !== 'http') return null;
+  if (labels.protocol !== 'http' && labels.protocol !== 'sse') return null;
   if (kind === 'entrypoint') return labels.entrypoint === 'websecure' ? 'entry' : null;
   const site = SITE_OF_ROUTER[labels.router?.split('@')[0]];
   return site && site !== 'other' ? site : null;
 }
 
-/** What one more on this line adds: a slow answer is a `GET` that the 1-second bucket misses. */
+/** What one more on this line adds: a slow answer is a `GET`, no event stream, over 1 second. */
 function addsOf(figure, labels) {
   if (figure === 'requests_total')
     return labels.code?.startsWith('5') ? { requests: 1, errors: 1 } : { requests: 1 };
-  if (labels.method !== 'GET') return null;
+  if (labels.method !== 'GET' || labels.protocol === 'sse') return null;
   if (figure === 'request_duration_seconds_count') return { gets: 1, slow: 1 };
   return labels.le === '1' ? { slow: -1 } : null;
 }

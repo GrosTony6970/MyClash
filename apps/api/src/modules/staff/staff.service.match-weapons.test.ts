@@ -12,7 +12,7 @@ const WEAPONS = [
   { id: 'w1', match_id: 'team-bout', team_id: 'lyon', number: 2, weapon: 'Rapier', voided: false },
 ];
 
-function teamBout(armoury: unknown) {
+function teamBout(armoury: unknown, weapon: string | null = 'Longsword') {
   return displayRow('team-bout', {
     red_registration_id: null,
     blue_registration_id: null,
@@ -26,7 +26,7 @@ function teamBout(armoury: unknown) {
       tournaments: {
         id: 't-1',
         name: 'Team Multi-weapon',
-        weapon: 'Longsword',
+        weapon,
         status: 'running',
         scoring_config_json: null,
         seat_weapons: [],
@@ -57,6 +57,15 @@ describe("StaffService.getPublicMatchDisplay: the bout's own weapons", () => {
     >;
     expect(payload['matchWeapons']).toEqual({ red: [null, 'Rapier'], blue: [] });
     expect(Object.keys(payload['tournament'] as object).sort()).toEqual(TOURNAMENT_KEYS);
+  });
+
+  it("a Tournament with no weapon: the bout's code starts with its name (ruling 1090)", async () => {
+    const codeWith = async (weapon: string | null) => {
+      const { service } = serviceOn([teamBout(null, weapon)], undefined, [], undefined, [], []);
+      const payload = await service.getPublicMatchDisplay('team-bout', ANON);
+      return (payload as { roundCode: string }).roundCode.split('-')[0];
+    };
+    expect([await codeWith('Longsword'), await codeWith(null)]).toEqual(['LSW', 'TEA']);
   });
 
   it('no Armoury: no field, no read of the weapons, the reads of before', async () => {

@@ -59,11 +59,11 @@ export async function poolRoundStates(
 ): Promise<PoolRoundState[]> {
   // A team Tournament's rounds count its teams (ruling 1427).
   const kind = await storedKindOf(db, tournamentId);
-  const [format, phases, stillIn, weapon, out] = await Promise.all([
+  const [format, phases, stillIn, codeInputs, out] = await Promise.all([
     formatOfTournament(db, tournamentId),
     poolPhasesOf(db, tournamentId),
     countStillIn(db, tournamentId, kind),
-    weaponOf(db, tournamentId),
+    codeInputsOf(db, tournamentId),
     outSinceByEntrantOf(db, tournamentId, kind),
   ]);
   const cutOf = (round: PoolRound, phase: PoolPhase | undefined, left: number | null) =>
@@ -91,7 +91,7 @@ export async function poolRoundStates(
         ties,
         agrees,
         repeatedBouts: drawn && round > 1 ? record.repeatedBouts : null,
-        boutsWithoutTime: withoutTime(pools, weapon),
+        boutsWithoutTime: withoutTime(pools, codeInputs),
         started: pools.some((pool) =>
           (pool.matches ?? []).some((bout) => STARTED.includes(bout.status ?? '')),
         ),
@@ -198,14 +198,18 @@ function seatsByTier(pools: readonly PoolRow[]): { upper: number; lower: number 
   return { upper: count('upper'), lower: count('lower') };
 }
 
-async function weaponOf(db: SupabaseClient, tournamentId: string): Promise<string | null> {
+/** What the bouts' codes take from the Tournament: its weapon, or its name when it has none. */
+type CodeInputs = { weapon: string | null; name: string | null };
+
+async function codeInputsOf(db: SupabaseClient, tournamentId: string): Promise<CodeInputs> {
   const { data, error } = await db
     .from('tournaments')
-    .select('weapon')
+    .select('weapon, name')
     .eq('id', tournamentId)
     .maybeSingle();
   if (error) throw databaseFailed('the read of tournaments', error);
-  return (data as { weapon?: string | null } | null)?.weapon ?? null;
+  const row = data as Partial<CodeInputs> | null;
+  return { weapon: row?.weapon ?? null, name: row?.name ?? null };
 }
 
 /** One round's Pools, with their seats and bouts: a round holds a few dozen Pools. */
@@ -254,7 +258,7 @@ function poolLineOf(pool: PoolRow): PoolLine {
 }
 
 /** The codes of the round's bouts with no time, as every screen names a bout. */
-function withoutTime(pools: readonly PoolRow[], weapon: string | null): string[] {
+function withoutTime(pools: readonly PoolRow[], tournaments: CodeInputs): string[] {
   return pools.flatMap((pool) =>
     (pool.matches ?? [])
       .filter((bout) => bout.scheduled_at === null)
@@ -262,7 +266,7 @@ function withoutTime(pools: readonly PoolRow[], weapon: string | null): string[]
         roundCodeFromMatchRow({
           match_number_label: bout.match_number_label,
           pools: { sort_order: pool.sort_order },
-          phases: { config_json: null, tournaments: { weapon: weapon ?? undefined } },
+          phases: { config_json: null, tournaments },
         }),
       )
       .sort(),

@@ -239,7 +239,7 @@ describe('StaffService.getLiveBoard', () => {
       );
       // The finished tail names its last bout by code, so it carries the code's inputs.
       expect(selectsFor(supabase.from, 'matches')).toContain(
-        'id,lice_id,match_number_label,scheduled_at,ended_at,phases(config_json,tournaments(weapon)),pools(sort_order),bracket_slots(round),swiss_rounds(round_number)',
+        'id,lice_id,match_number_label,scheduled_at,ended_at,phases(config_json,tournaments(weapon,name)),pools(sort_order),bracket_slots(round),swiss_rounds(round_number)',
       );
     });
   });

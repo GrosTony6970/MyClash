@@ -187,7 +187,7 @@ function bestOfFor(row: ViewRow, matchFormat: ReturnType<typeof normalizeMatchFo
 }
 
 /** The round code and the round's own token, from the same inputs, so they cannot disagree. */
-function roundOf(row: ViewRow, context: SummaryContext, weapon: string | null) {
+function roundOf(row: ViewRow, context: SummaryContext, tournament: Row | undefined) {
   const cfg = row.phase_id
     ? (context.phases.get(row.phase_id)?.['config_json'] as Row | null | undefined)
     : undefined;
@@ -198,7 +198,8 @@ function roundOf(row: ViewRow, context: SummaryContext, weapon: string | null) {
   const { wbRounds, lbRounds } = bracketCodeConfig(cfg);
   const sortOrder = row.pool_id ? context.pools.get(row.pool_id)?.['sort_order'] : undefined;
   const roundCode = buildRoundCode({
-    weapon,
+    weapon: (tournament?.['weapon'] as string | null | undefined) ?? null,
+    tournamentName: (tournament?.['name'] as string | null | undefined) ?? null,
     poolNumber: typeof sortOrder === 'number' ? sortOrder + 1 : null,
     bracketRound: row.bracket_round,
     swissRound: row.swiss_round,
@@ -234,7 +235,7 @@ function summaryOf(row: ViewRow, context: SummaryContext) {
   );
   return {
     matchLabel: row.match_number_label ?? '',
-    ...roundOf(row, context, weapon),
+    ...roundOf(row, context, tournament),
     status: row.status,
     poolName: row.pool_name ?? '',
     tournamentName: (tournament?.['name'] as string | null | undefined) ?? '',

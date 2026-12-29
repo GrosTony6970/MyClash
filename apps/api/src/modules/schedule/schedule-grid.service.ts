@@ -220,6 +220,7 @@ export class ScheduleGridService {
 
       const roundCode = buildRoundCode({
         weapon: tournament?.weapon ?? null,
+        tournamentName,
         poolNumber,
         bracketRound: slotSource?.round ?? null,
         swissRound: m.swiss_round_id ? (swissRoundNumberById.get(m.swiss_round_id) ?? null) : null,

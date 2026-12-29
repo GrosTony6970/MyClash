@@ -3,26 +3,16 @@
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useI18n } from '@myclash/next-i18n/client';
-import { AdminPageHeader, EmptyState, SegmentedTabs, TournamentColorDot } from '@myclash/ui';
+import { AdminPageHeader, EmptyState } from '@myclash/ui';
 import { failureMessage } from '@myclash/api-client';
 import { EventCrumb, OrgCrumb } from '@/components/Crumbs';
 import { PageAlert, errorOutcome } from '@/components/PageAlert';
+import { TournamentPills } from '@/components/TournamentPills';
 import { useTournamentChoice } from '@/hooks/useTournamentChoice';
 import { useEventStatus } from '../_hooks/useEventStatus';
 import type { TeamTournament } from '../teams/team-form';
 import { useTeamTournaments } from '../teams/useTeams';
 import { ArmouryPanel } from './_components/ArmouryPanel';
-
-/** A team Tournament's tab: its colour and its name. */
-const tabOf = (tour: TeamTournament) => ({
-  value: tour.id,
-  label: (
-    <span className="inline-flex items-center gap-2">
-      <TournamentColorDot color={tour.color} size="sm" />
-      {tour.name}
-    </span>
-  ),
-});
 
 /**
  * The Armoury of the Event's team Tournaments (spec "An Armoury call"): before a round of bouts,
@@ -56,13 +46,7 @@ export default function EventArmouryPage() {
         />
       )}
       {tournaments && tournaments.length > 1 && (
-        <SegmentedTabs
-          aria-label={t('organizer.armoury.page.tournamentTabs')}
-          className="mb-4"
-          value={chosen}
-          onChange={choose}
-          tabs={tournaments.map(tabOf)}
-        />
+        <TournamentPills tournaments={tournaments} chosen={chosen} onChoose={choose} />
       )}
       {tournament && (
         <TournamentArmoury

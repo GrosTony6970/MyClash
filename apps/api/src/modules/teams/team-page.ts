@@ -70,7 +70,7 @@ export const TEAM_BOUT_SELECT =
   'id, status, red_team_id, blue_team_id, winner_team_id, end_reason, red_score, blue_score, ' +
   'match_number_label, scheduled_at, red_round_wins, blue_round_wins, rounds_json, current_round, ' +
   `${TEAM_SIDE_EMBEDS}, ` +
-  `phases!inner(type,tournament_id,config_json,tournaments(weapon)),${ROUND_CODE_EMBEDS}, ` +
+  `phases!inner(type,tournament_id,config_json,tournaments(weapon,name)),${ROUND_CODE_EMBEDS}, ` +
   `${BOUT_RULES}, ` +
   'match_forfeits(score_policy, reason, voided_at, replaced_at)';
 

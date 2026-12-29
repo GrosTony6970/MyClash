@@ -196,9 +196,12 @@ describe('ScheduleGridService', () => {
     await expect(service.listEventSchedule('event-1', anyCaller)).resolves.toEqual([]);
   });
 
-  it('projects the canonical roundCode (LSW-P1-M1) for a pool match', async () => {
+  it.each([
+    ['Longsword', 'LSW-P1-M1'],
+    [null, 'SAB-P1-M1'], // No weapon: the Tournament's name (ruling 1090).
+  ])('projects the canonical roundCode for a pool match (weapon %s: %s)', async (weapon, code) => {
     queueTables({
-      tournaments: [{ id: 't1', name: 'Longsword Open', weapon: 'Longsword' }],
+      tournaments: [{ id: 't1', name: 'Sabre Open', weapon }],
       phases: [{ id: 'ph-pool', type: 'pool', tournament_id: 't1', config_json: null }],
       matches: [
         {
@@ -219,7 +222,7 @@ describe('ScheduleGridService', () => {
 
     const result = await service.listEventSchedule('event-1', anyCaller);
     expect(result).toHaveLength(1);
-    expect(result[0]!.roundCode).toBe('LSW-P1-M1');
+    expect(result[0]!.roundCode).toBe(code);
     expect([result[0]!.poolName, result[0]!.poolTier]).toEqual(['Pool A', 'upper']); // S2 part 3
   });
 

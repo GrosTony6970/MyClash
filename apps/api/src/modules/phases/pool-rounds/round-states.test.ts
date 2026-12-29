@@ -59,10 +59,11 @@ function db(
   format: unknown = THREE,
   pools: unknown[] = POOLS,
   kind: 'individual' | 'team' = 'individual',
+  weapon: string | null = 'longsword',
 ) {
   return mockSupabase({
     tournaments: {
-      rows: [{ id: T, format_json: format, weapon: 'longsword', entrant_kind: kind }],
+      rows: [{ id: T, name: 'Sabre Open', format_json: format, weapon, entrant_kind: kind }],
     },
     teams: { rows: TEAMS },
     phases: {
@@ -163,6 +164,14 @@ describe('poolRoundStates', () => {
     expect(states[1]!.boutsWithoutTime).toEqual(['LSW-P2-M1']);
     expect(states[0]!.boutsWithoutTime).toEqual([]);
     expect(states.every((s) => s.ties.length === 0 && s.agrees === null)).toBe(true);
+  });
+
+  it("codes a bout with no time by the Tournament's name when it has no weapon", async () => {
+    const supabase = db(THREE, POOLS, 'individual', null);
+    const notOver = async () => ({ roundOver: false }) as never;
+    const states = await poolRoundStates(supabase.service as never, notOver, T);
+    expect(states[1]!.boutsWithoutTime).toEqual(['SAB-P2-M1']);
+    expect(selectsFor(supabase.from, 'tournaments')).toContain('weapon, name');
   });
 
   it('says which round has a bout started: round 2 not yet, so its ranking card is open', async () => {

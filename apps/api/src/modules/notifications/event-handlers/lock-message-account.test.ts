@@ -150,7 +150,7 @@ describe("the lock message of Marc's duty", () => {
   it("reads the duty with its role and the inputs of its bout's code", async () => {
     await locked(tables([PROFILE]));
     expect(selectsFor(db.from, 'referee_assignments')).toEqual([
-      'id, person_id, role, matches ( match_number_label, phases(config_json,tournaments(weapon)),pools(sort_order),bracket_slots(round),swiss_rounds(round_number) )',
+      'id, person_id, role, matches ( match_number_label, phases(config_json,tournaments(weapon,name)),pools(sort_order),bracket_slots(round),swiss_rounds(round_number) )',
     ]);
   });
 });

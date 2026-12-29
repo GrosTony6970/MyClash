@@ -115,6 +115,16 @@ describe('ExportsService — the full event CSV', () => {
     ]);
   });
 
+  it("starts a bout's code with the Tournament's name when it has no weapon (ruling 1090)", async () => {
+    const row = hit('x1', 1);
+    const match = row['matches'] as Row;
+    const phases = { config_json: {}, tournaments: { name: 'Sabre Open', weapon: null } };
+    const { service, reads } = pagedExchanges([[{ ...row, matches: { ...match, phases } }]]);
+    const rows = await service.generateFullCsvRows('event-1');
+    expect(reads[0]!.select).toContain('tournaments!inner ( name, slug, weapon )');
+    expect(rows[1]![1]).toMatch(/^SAB-/);
+  });
+
   it('writes the hits in the order they were struck, whatever order the reads gave', async () => {
     const { service } = pagedExchanges([
       [hit('a', 2, '2026-03-14T09:05:00+00:00'), hit('b', 1, '2026-03-14T09:01:00+00:00')],

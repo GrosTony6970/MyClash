@@ -26,6 +26,7 @@ import { getPublicApiUrl } from '@/lib/api-url';
 import { phaseChoices } from '@/lib/tournaments-using';
 import { PhaseNotInFormat } from '@/components/PhaseNotInFormat';
 import { ReadFailed } from '@/components/ReadFailed';
+import { TournamentPills } from '@/components/TournamentPills';
 import { OverBlockNotice, type OverBlock } from '@/components/OverBlockNotice';
 import { useTournamentChoice } from '@/hooks/useTournamentChoice';
 import { useSwissAdmin } from './useSwissAdmin';
@@ -181,27 +182,11 @@ export default function SwissPage() {
       </div>
 
       {choices.usable.length > 0 && (
-        <div className="mb-4 flex flex-wrap gap-2">
-          {choices.usable.map((tour) => {
-            const active = selectedTournament === tour.id;
-            return (
-              <button
-                key={tour.id}
-                type="button"
-                onClick={() => setSelectedTournament(tour.id)}
-                className={[
-                  'inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-medium transition-colors',
-                  active
-                    ? 'border-accent bg-accent text-accent-foreground'
-                    : 'border-border bg-surface text-foreground-secondary hover:border-border',
-                ].join(' ')}
-              >
-                <TournamentColorDot color={tour.color} />
-                {tour.name}
-              </button>
-            );
-          })}
-        </div>
+        <TournamentPills
+          tournaments={choices.usable}
+          chosen={selectedTournament}
+          onChoose={setSelectedTournament}
+        />
       )}
 
       {swiss.error && unread && (

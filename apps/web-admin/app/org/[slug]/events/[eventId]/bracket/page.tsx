@@ -15,7 +15,6 @@ import {
   MedalPodium,
   Modal,
   TeamChip,
-  TournamentColorDot,
   fuzzyMatch,
   nameOrUnknown,
   type BracketSlotData,
@@ -73,6 +72,7 @@ import { phaseNotInFormat } from '@/lib/phase-not-in-format';
 import { pageFormat, phaseChoices } from '@/lib/tournaments-using';
 import { PhaseNotInFormat } from '@/components/PhaseNotInFormat';
 import { ReadFailed } from '@/components/ReadFailed';
+import { TournamentPills } from '@/components/TournamentPills';
 import { OverBlockNotice, type OverBlock } from '@/components/OverBlockNotice';
 import { fillGateRefusal } from '@/lib/fill-gate-refusal';
 import { FoughtBoutsConfirm, RegenerateConfirm, type FoughtAsk } from './DiscardConfirms';
@@ -303,7 +303,8 @@ export default function BracketPage() {
   const [bracketError, setBracketError] = useState<string | null>(null);
   const [redColor, setRedColor] = useState<ColorToken>('red');
   const [blueColor, setBlueColor] = useState<ColorToken>('blue');
-  const [tournamentWeapon, setTournamentWeapon] = useState<string | null>(null);
+  // Undefined until the Tournament is read: the board draws no code before it knows the weapon.
+  const [tournamentWeapon, setTournamentWeapon] = useState<string | null>();
 
   // Config
   const [qualifyCount, setQualifyCount] = useState<number | ''>('');
@@ -500,8 +501,7 @@ export default function BracketPage() {
   useEffect(() => {
     if (!selectedTournament) return;
     const controller = new AbortController();
-    // Silent: the board falls back to the default side colours and no weapon
-    // label, which is also what a tournament that carries neither renders.
+    // Silent: the board falls back to the default side colours and shows no bout code.
     void apiRequest<{ weapon?: string | null }>(
       apiUrl,
       `/api/v1/tournaments/${selectedTournament}`,
@@ -543,7 +543,7 @@ export default function BracketPage() {
     // So Tournament B takes its own stored fill choice, even one equal to A's.
     savedPopulateRef.current = null;
     setEntrantsIn(null);
-    setTournamentWeapon(null);
+    setTournamentWeapon(undefined);
     setRedColor('red');
     setBlueColor('blue');
     setNotInFormat(null);
@@ -1229,6 +1229,7 @@ export default function BracketPage() {
         <BracketRefereesTab
           eventId={eventId}
           tournamentId={selectedTournament}
+          tournaments={tournaments}
           isReadOnly={isReadOnly}
         />
       )}
@@ -1267,37 +1268,12 @@ export default function BracketPage() {
           </div>
         )}
 
-        {/* Tournament selector — one tab per tournament. Active tab
-            highlights with the same red border treatment as the
-            Bracket/Referees tab strip above. `flex-wrap` lets many
-            tournaments wrap to multiple rows; the color dot mirrors
-            the schedule grid for at-a-glance recognition. */}
         {choices.usable.length > 1 && (
-          <nav
-            aria-label={t('organizer.bracketPage.tournamentTabsLabel')}
-            className="mb-4 flex flex-wrap gap-1 border-b border-border"
-          >
-            {choices.usable.map((tour) => {
-              const active = tour.id === selectedTournament;
-              return (
-                <button
-                  key={tour.id}
-                  type="button"
-                  onClick={() => setSelectedTournament(tour.id)}
-                  aria-current={active ? 'page' : undefined}
-                  className={[
-                    'inline-flex items-center gap-2 border-b-2 px-3 py-2 text-sm font-medium transition-colors',
-                    active
-                      ? 'border-accent text-accent'
-                      : 'border-transparent text-foreground-secondary hover:text-foreground',
-                  ].join(' ')}
-                >
-                  <TournamentColorDot color={tour.color} size="sm" />
-                  <span>{tour.name}</span>
-                </button>
-              );
-            })}
-          </nav>
+          <TournamentPills
+            tournaments={choices.usable}
+            chosen={selectedTournament}
+            onChoose={setSelectedTournament}
+          />
         )}
 
         {/* The teams that break a team rule (Call 23), above Generate: it blocks nothing. */}
@@ -2183,6 +2159,7 @@ export default function BracketPage() {
                     : bronzeMatch
                 }
                 weapon={tournamentWeapon}
+                tournamentName={selectedRow?.name ?? null}
                 bracketSize={bracket.bracketSize}
                 // The board is drawn once its first read has landed, never before.
                 armed

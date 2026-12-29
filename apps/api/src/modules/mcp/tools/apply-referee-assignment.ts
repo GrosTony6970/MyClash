@@ -74,12 +74,12 @@ const changed = (match: WriteMatch): McpRefusal => ({
 
 /**
  * The preview's bout select with the Event inside the round code's own `phases` embed: one
- * embed of `phases`, not two. Should `ROUND_CODE_INPUTS` stop naming `tournaments(weapon)`, the
+ * embed of `phases`, not two. Should `ROUND_CODE_INPUTS` stop naming `tournaments(weapon,name)`, the
  * replace finds nothing, `readMatch` throws "no Event embed" and the select pin goes red.
  */
 export const APPLY_MATCH_SELECT = MATCH_SELECT.replace(
-  'tournaments(weapon)',
-  'tournaments(weapon,events(id,name,status))',
+  'tournaments(weapon,name)',
+  'tournaments(weapon,name,events(id,name,status))',
 );
 
 /** The bout and its Event, from the Match row (never from the token); null when it is gone. */

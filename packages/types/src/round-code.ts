@@ -22,7 +22,8 @@
  * Weapon abbreviations: canonical 5 weapons (LSW / SDW / RAP / SBR / SB)
  * plus a deterministic first-3-letters-uppercased fallback for anything
  * else, so a custom weapon name like "Dussack" still produces a stable
- * code (DUS-P1-M1).
+ * code (DUS-P1-M1). A Tournament with no weapon takes the first three letters
+ * of its own name: "Sabre Open" gives SAB-P1-M1 (ruling 1090).
  *
  * Bracket round labels resolve to F / SF / QF / R16 / R32 / R64 / R128
  * based on how many fighters remain at that round (= 2^(total_rounds −
@@ -35,6 +36,8 @@
  * (match cards, scoreboard).
  */
 
+import { slugCharacters } from './slug';
+
 export const WEAPON_ABBREVIATIONS: Record<string, string> = {
   longsword: 'LSW',
   sidesword: 'SDW',
@@ -44,18 +47,34 @@ export const WEAPON_ABBREVIATIONS: Record<string, string> = {
   'sword and buckler': 'SB',
 };
 
-export function weaponAbbr(weapon: string | null | undefined): string {
+/** The first segment of a Tournament with no weapon and no Latin letter in its name ("2027"). */
+const NO_LETTERS = 'TRN';
+
+/**
+ * The first segment of a bout's code: the weapon's letters; with no weapon (none, or no letter in
+ * it), the first three of the Tournament's name, accents folded ("Épée Open" gives EPE).
+ */
+export function weaponAbbr(
+  weapon: string | null | undefined,
+  tournamentName: string | null,
+): string {
   const key = (weapon ?? '').trim().toLowerCase();
   if (WEAPON_ABBREVIATIONS[key]) return WEAPON_ABBREVIATIONS[key];
-  const letters = (weapon ?? '')
-    .replace(/[^A-Za-z]/g, '')
-    .slice(0, 3)
-    .toUpperCase();
-  return letters || '???';
+  const firstThree = (letters: string) => letters.slice(0, 3).toUpperCase();
+  return (
+    firstThree((weapon ?? '').replace(/[^A-Za-z]/g, '')) ||
+    firstThree(slugCharacters(tournamentName ?? '').replace(/[^a-z]/g, '')) ||
+    NO_LETTERS
+  );
 }
 
 export interface RoundCodeInput {
   weapon: string | null | undefined;
+  /**
+   * The Tournament's name: its letters stand for a weapon that is not set. Required, so that a
+   * caller cannot leave it out: the same bout would read `TRN-…` there and `SAB-…` elsewhere.
+   */
+  tournamentName: string | null;
   /** Pool sort_order + 1; null for bracket matches. */
   poolNumber: number | null;
   /** bracket_slots.round (1-indexed: 1 = first round, last = final). */
@@ -180,7 +199,7 @@ export function bracketToken(
 }
 
 export function formatRoundCode(input: RoundCodeInput): string {
-  const w = weaponAbbr(input.weapon);
+  const w = weaponAbbr(input.weapon, input.tournamentName);
 
   // Pool matches use a single P<n> segment, Swiss matches a single S<n>
   // segment; bracket matches get a B segment (plus the round label, or PI

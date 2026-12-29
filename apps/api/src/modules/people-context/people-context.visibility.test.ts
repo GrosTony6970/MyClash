@@ -266,7 +266,7 @@ describe('people context shows only what the public may see (ruling 84)', () => 
     );
     expect(collapse(selectsFor(from, 'matches')[0])).toContain('id, pool_id, lice_id, status,');
     expect(collapse(selectsFor(from, 'matches')[0])).toContain(
-      'phases ( config_json, tournaments ( slug, status, weapon, events ( slug, name, status, event_kind ) ) )',
+      'phases ( config_json, tournaments ( name, slug, status, weapon, events ( slug, name, status, event_kind ) ) )',
     );
 
     const idle = await enrichWith(NOTHING);

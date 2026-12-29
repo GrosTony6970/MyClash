@@ -19,6 +19,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useI18n } from '@myclash/next-i18n/client';
 import { ReadFailed } from '@/components/ReadFailed';
+import { TournamentPills } from '@/components/TournamentPills';
 import {
   UncheckedFightersNotice,
   UncheckedInstructorsNotice,
@@ -38,10 +39,12 @@ import { groupBracketPoolsBySection } from './group-bracket-by-section';
 interface Props {
   eventId: string;
   tournamentId: string;
+  /** The Event's Tournaments: the board names one, and does not know its colour. */
+  tournaments: ReadonlyArray<{ id: string; color?: string | null }>;
   isReadOnly: boolean;
 }
 
-export function RefereesTab({ eventId, tournamentId, isReadOnly }: Props) {
+export function RefereesTab({ eventId, tournamentId, tournaments, isReadOnly }: Props) {
   const { t } = useI18n();
 
   const {
@@ -81,8 +84,9 @@ export function RefereesTab({ eventId, tournamentId, isReadOnly }: Props) {
       if (p.kind !== 'bracket' && p.kind !== 'finals') continue;
       if (!seen.has(p.tournamentId)) seen.set(p.tournamentId, p.tournamentName || p.tournamentId);
     }
-    return Array.from(seen, ([id, name]) => ({ id, name }));
-  }, [allBoardPools]);
+    const colourOf = new Map(tournaments.map((tour) => [tour.id, tour.color]));
+    return Array.from(seen, ([id, name]) => ({ id, name, color: colourOf.get(id) }));
+  }, [allBoardPools, tournaments]);
 
   /**
    * Bracket-kind units for the active tournament. A POSITIVE filter, which is
@@ -137,29 +141,14 @@ export function RefereesTab({ eventId, tournamentId, isReadOnly }: Props) {
       <UncheckedInstructorsNotice names={board.uncheckedInstructors} />
 
       {bracketTournaments.length > 1 && (
-        <nav
-          aria-label={t('organizer.bracketPage.refereesTournamentTabsLabel')}
-          className="flex flex-wrap gap-2 border-b border-border"
-        >
-          {bracketTournaments.map((bt) => {
-            const active = bt.id === activeTournamentId;
-            return (
-              <button
-                key={bt.id}
-                type="button"
-                onClick={() => setActiveTournamentId(bt.id)}
-                className={[
-                  '-mb-px border-b-2 px-3 py-1.5 text-sm font-medium transition-colors',
-                  active
-                    ? 'border-accent text-accent'
-                    : 'border-transparent text-muted hover:border-border hover:text-foreground-secondary',
-                ].join(' ')}
-              >
-                {bt.name}
-              </button>
-            );
-          })}
-        </nav>
+        // The row's own margin is smaller than this list's gap: the wrapper gives it the list's.
+        <div>
+          <TournamentPills
+            tournaments={bracketTournaments}
+            chosen={activeTournamentId}
+            onChoose={setActiveTournamentId}
+          />
+        </div>
       )}
 
       <input

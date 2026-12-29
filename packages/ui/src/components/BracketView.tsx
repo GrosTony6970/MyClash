@@ -40,10 +40,13 @@ export interface BracketViewProps {
   /** Round-label overrides — by default, last-round = Final, etc. */
   roundLabels?: Record<number, string>;
   /**
-   * Tournament weapon — feeds the per-card round code (e.g. LSW-QF-M1).
-   * Omitted → no round code rendered on the cards.
+   * Tournament weapon — feeds the per-card round code (e.g. LSW-B-QF-M1). Null: the Tournament has
+   * none, and its name's letters stand for it. Undefined: not read yet, so no code is drawn (the
+   * name's letters would be a wrong one).
    */
   weapon?: string | null;
+  /** The Tournament's name: the code's first letters when it has no weapon (ruling 1090). */
+  tournamentName: string | null;
   /**
    * Total fighters the bracket started with. Combined with `weapon` to
    * compute the position label (R32 / QF / SF / F).
@@ -102,7 +105,8 @@ export function BracketView({
   blueColor,
   bronzeMatch,
   roundLabels,
-  weapon = null,
+  weapon,
+  tournamentName,
   bracketSize = null,
   highlightSideId,
   youLabel,
@@ -140,9 +144,10 @@ export function BracketView({
   // regression test at apps/api/src/modules/matches/round-code.helper.test.ts.
   const roundCodeFor = React.useCallback(
     (slot: BracketSlotData): string | undefined => {
-      if (!weapon) return undefined;
+      if (weapon === undefined) return undefined;
       return formatRoundCode({
         weapon,
+        tournamentName,
         poolNumber: null,
         bracketRound: slot.round,
         bracketSize,
@@ -153,7 +158,14 @@ export function BracketView({
         lbRounds: isDoubleElim ? (bracketConfig?.lbRounds ?? null) : null,
       });
     },
-    [weapon, bracketSize, isDoubleElim, bracketConfig?.wbRounds, bracketConfig?.lbRounds],
+    [
+      weapon,
+      tournamentName,
+      bracketSize,
+      isDoubleElim,
+      bracketConfig?.wbRounds,
+      bracketConfig?.lbRounds,
+    ],
   );
 
   const layout = isDoubleElim ? (

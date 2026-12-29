@@ -35,7 +35,7 @@ const BOUT_SELECT =
   'red_round_wins, blue_round_wins, rounds_json, current_round, ' +
   'red_team:teams!matches_red_team_id_fkey(id,name,color,logo_url),' +
   'blue_team:teams!matches_blue_team_id_fkey(id,name,color,logo_url), ' +
-  'phases!inner(type,tournament_id,config_json,tournaments(weapon)),' +
+  'phases!inner(type,tournament_id,config_json,tournaments(weapon,name)),' +
   'pools(sort_order),bracket_slots(round),swiss_rounds(round_number), ' +
   'match_rules(ruleset_code, ruleset_version, ruleset_config, scoring_config_json), ' +
   'match_forfeits(score_policy, reason, voided_at, replaced_at)';

@@ -151,6 +151,19 @@ describe('round codes', () => {
 
     expect(roundCodes(reports.matchesCsv)).toEqual(['DUS-P2-M1']);
   });
+
+  it("starts with the Tournament's name when it has no weapon (ruling 1090)", () => {
+    const reports = buildTournamentReports(
+      { ...TOURNAMENT, name: 'Sabre Open', weapon: null },
+      tables({
+        phases: [{ id: 'ph-1', tournament_id: 't-1', type: 'pool' }],
+        pools: [{ id: 'pool-1', sort_order: 0 }],
+        matches: [{ id: 'm-1', phase_id: 'ph-1', pool_id: 'pool-1', match_number_label: 1 }],
+      }),
+    );
+
+    expect(roundCodes(reports.matchesCsv)).toEqual(['SAB-P1-M1']);
+  });
 });
 
 describe('spreadsheet safety', () => {

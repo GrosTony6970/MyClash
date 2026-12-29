@@ -44,7 +44,8 @@ l'arme, l'étape, puis le combat.
 
 - **L'arme**, d'après son nom anglais : LSW épée longue (longsword), SDW épée de côté
   (sidesword), RAP rapière, SBR sabre, SB épée et bocle (sword and buckler). Toute autre arme
-  prend les trois premières lettres de son nom : un tournoi de dussack se lit DUS.
+  prend les trois premières lettres de son nom : un tournoi de dussack se lit DUS. Un tournoi
+  sans arme prend les trois premières lettres de son propre nom : Sabre Open se lit SAB.
 - **L'étape** : P et le numéro de la poule, S et la ronde suisse, ou B pour tout combat de
   tableau, suivi de son tour :
   - R64, R32, R16 (les tours de 64, 32 et 16), QF les quarts de finale, SF les demi-finales,

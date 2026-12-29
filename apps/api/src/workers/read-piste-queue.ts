@@ -40,7 +40,7 @@ const BOUT =
 const PISTE = 'lice_id, lices(name,events(timezone))';
 const BOUT_AT_PISTE_COLUMNS = `${BOUT}, ${PISTE}, ${ROUND_CODE_INPUTS}`;
 /** One `phases` embed for the code and the Tournament's status: named twice, one of the two is dropped. */
-const PISTE_QUEUE_COLUMNS = `${BOUT}, phases(config_json,tournaments(weapon,status,events(status))), ${ROUND_CODE_EMBEDS}`;
+const PISTE_QUEUE_COLUMNS = `${BOUT}, phases(config_json,tournaments(weapon,name,status,events(status))), ${ROUND_CODE_EMBEDS}`;
 
 /**
  * A bout that still waits in a Tournament already completed will not be fought: the organiser closed it with

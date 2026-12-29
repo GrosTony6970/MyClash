@@ -60,7 +60,7 @@ export interface RawBoardMatch {
   phases?: {
     type?: string;
     config_json?: Record<string, unknown> | null;
-    tournaments?: { name?: string; weapon?: string } | null;
+    tournaments?: { name?: string; weapon?: string | null } | null;
   } | null;
   red: RegistrationEmbed<never> | null;
   blue: RegistrationEmbed<never> | null;
@@ -83,7 +83,7 @@ export interface RawCompletedMatch {
   /** The bout code's inputs (`roundCodeFromMatchRow`). */
   phases?: {
     config_json?: Record<string, unknown> | null;
-    tournaments?: { weapon?: string } | null;
+    tournaments?: { weapon?: string | null; name?: string } | null;
   } | null;
   pools?: { sort_order?: number } | null;
   bracket_slots?: { round?: number } | null;

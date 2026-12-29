@@ -88,7 +88,12 @@ interface Board {
   bronze?: BracketSlotData | null;
 }
 
-const show = ({ slots, bronze }: Board, armed = true, bracketConfig?: BracketConfig) =>
+const show = (
+  { slots, bronze }: Board,
+  armed = true,
+  bracketConfig?: BracketConfig,
+  weapon?: string | null,
+) =>
   act(() =>
     root.render(
       <BracketView
@@ -96,6 +101,8 @@ const show = ({ slots, bronze }: Board, armed = true, bracketConfig?: BracketCon
         bronzeMatch={bronze}
         rounds={2}
         bracketConfig={bracketConfig}
+        weapon={weapon}
+        tournamentName="Sabre Open"
         redColor="red"
         blueColor="blue"
         armed={armed}
@@ -172,5 +179,21 @@ describe('a bracket board', () => {
       lanes,
     );
     expect(moving()).toEqual(['wb: 5 stamp', 'lb: Mary slide', 'gf: Ada slide']);
+  });
+});
+
+describe("a bracket card's bout code (ruling 1090)", () => {
+  const codes = (weapon?: string | null) => {
+    show({ slots: [SF1] }, true, undefined, weapon);
+    return host.textContent!.match(/[A-Z]+-B-[A-Z0-9]+-M\d+/g);
+  };
+
+  it("starts with the weapon, or with the Tournament's name when there is none", () => {
+    expect(codes('Longsword')).toEqual(['LSW-B-B1-M1']);
+    expect(codes(null)).toEqual(['SAB-B-B1-M1']);
+  });
+
+  it('is not drawn while the weapon is not read yet', () => {
+    expect(codes(undefined)).toBeNull();
   });
 });

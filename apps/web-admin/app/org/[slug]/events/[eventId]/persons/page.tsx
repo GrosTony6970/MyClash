@@ -6,6 +6,7 @@ import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { EventCrumb, OrgCrumb } from '@/components/Crumbs';
 import { ReadFailed } from '@/components/ReadFailed';
+import { TournamentPills } from '@/components/TournamentPills';
 import {
   ConfirmDialog,
   Modal,
@@ -1217,47 +1218,27 @@ export default function ParticipantsPage() {
 
       {mode === 'persons' && (
         <>
-          <div className="flex gap-2 mb-4 flex-wrap">
-            {(rosterRead ? ['all', ...tournaments.map((tour) => tour.id)] : []).map((tabId) => {
-              const label =
-                tabId === 'all'
-                  ? t('admin.orgPersons.tabAllParticipants')
-                  : (tournaments.find((tour) => tour.id === tabId)?.name ?? tabId);
-              const active = activeTab === tabId;
-              const count =
-                tabId === 'all'
-                  ? persons.length
-                  : registrations.filter((r) => r.tournamentId === tabId).length;
-              return (
-                <button
-                  key={tabId}
-                  aria-pressed={active}
-                  onClick={() => {
-                    setActiveTab(tabId);
-                    setSelected(new Set());
-                  }}
-                  className={[
-                    'px-3 py-1.5 rounded-full text-sm font-medium transition-colors border inline-flex items-center',
-                    active
-                      ? 'bg-accent text-accent-foreground border-accent'
-                      : 'bg-surface text-foreground-secondary border-border hover:border-border',
-                  ].join(' ')}
-                >
-                  {label}
-                  <span
-                    className={[
-                      'ml-1.5 inline-flex items-center justify-center min-w-[1.5rem] h-5 px-1.5 rounded-full text-xs font-semibold tabular-nums',
-                      active
-                        ? 'bg-accent-foreground/20 text-accent-foreground'
-                        : 'bg-border text-foreground-secondary',
-                    ].join(' ')}
-                  >
-                    {count}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+          {rosterRead && (
+            <TournamentPills
+              tournaments={[
+                {
+                  id: ALL_TOURNAMENTS,
+                  name: t('admin.orgPersons.tabAllParticipants'),
+                  count: persons.length,
+                },
+                ...tournaments.map(({ id, name }) => ({
+                  id,
+                  name,
+                  count: registrations.filter((r) => r.tournamentId === id).length,
+                })),
+              ]}
+              chosen={activeTab}
+              onChoose={(tabId) => {
+                setActiveTab(tabId);
+                setSelected(new Set());
+              }}
+            />
+          )}
 
           {selected.size > 0 && (
             <div className="mb-3 flex flex-col gap-2 rounded-lg border border-border bg-background px-3 py-2">

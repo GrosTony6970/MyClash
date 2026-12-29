@@ -13,7 +13,11 @@ import BracketPage from './page';
  * key the Tournament row does not hold (it is `scoring_config_json`), so every board drew red and
  * blue whatever the organiser chose — the Locks tab's wrong-key twin.
  */
-const drawn = vi.hoisted(() => ({ colors: [] as Array<[string, string]> }));
+const drawn = vi.hoisted(() => ({
+  colors: [] as Array<[string, string]>,
+  /** What the board builds its bout codes from: the weapon (undefined: not read) and the name. */
+  codes: [] as Array<[string | null | undefined, string | null]>,
+}));
 
 vi.mock('next/navigation', () => ({
   useParams: () => ({ slug: 'org', eventId: 'ev1' }),
@@ -33,8 +37,14 @@ vi.mock('@/lib/supabase-browser', () => ({ useRealtimeWithFallback: () => undefi
 vi.mock('./_tabs/RefereesTab', () => ({ RefereesTab: () => null }));
 vi.mock('@myclash/ui', async (importOriginal) => ({
   ...(await importOriginal<typeof Ui>()),
-  BracketView: (props: { redColor: string; blueColor: string }) => {
+  BracketView: (props: {
+    redColor: string;
+    blueColor: string;
+    weapon?: string | null;
+    tournamentName: string | null;
+  }) => {
     drawn.colors.push([props.redColor, props.blueColor]);
+    drawn.codes.push([props.weapon, props.tournamentName]);
     return null;
   },
 }));
@@ -93,6 +103,7 @@ beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   vi.mocked(apiRequest).mockReset();
   drawn.colors = [];
+  drawn.codes = [];
   container = document.createElement('div');
   document.body.appendChild(container);
   root = createRoot(container);
@@ -105,6 +116,10 @@ afterEach(() => {
 
 async function openBoard(row: Record<string, unknown>) {
   serve(row);
+  await renderBoard();
+}
+
+async function renderBoard() {
   await act(async () => {
     root.render(
       <I18nProvider locale="en">
@@ -122,6 +137,24 @@ async function openBoard(row: Record<string, unknown>) {
 }
 
 describe('the bracket board', () => {
+  it("codes its bouts by the Tournament's name only once it knows there is no weapon", async () => {
+    await openBoard({ weapon: null });
+    expect(drawn.codes.at(-1)).toEqual([null, 'Longsword']);
+
+    // The Tournament's read failed: nobody knows its weapon, so no code is drawn.
+    drawn.codes = [];
+    const answer = vi.mocked(apiRequest).getMockImplementation()!;
+    vi.mocked(apiRequest).mockImplementation(async (base, path, ...rest) =>
+      path === '/api/v1/tournaments/t1'
+        ? ({ ok: false, kind: 'network' } as never)
+        : answer(base, path, ...rest),
+    );
+    act(() => root.unmount());
+    root = createRoot(container);
+    await renderBoard();
+    expect(drawn.codes.at(-1)).toEqual([undefined, 'Longsword']);
+  });
+
   it("draws the Tournament's own side colours", async () => {
     await openBoard({
       weapon: 'longsword',

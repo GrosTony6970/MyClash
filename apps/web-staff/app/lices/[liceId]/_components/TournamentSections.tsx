@@ -50,7 +50,10 @@ export function TournamentSections({
                 liceId={liceId}
                 tournamentId={tournament.tournamentId}
                 scoringConfig={sample?.scoringConfig ?? null}
-                weapon={sample?.weapon ?? null}
+                codeFrom={{
+                  weapon: sample?.weapon ?? null,
+                  tournamentName: tournament.tournamentName,
+                }}
               />
             )}
           </section>

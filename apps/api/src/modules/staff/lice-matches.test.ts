@@ -192,13 +192,15 @@ describe('mapLiceMatchRow', () => {
     expect(mapped.blueScore).toBe(0);
   });
 
-  it('projects the weapon, without which the bracket cards carry no round code', () => {
-    // `BracketView.roundCodeFor` returns undefined the moment weapon is null,
-    // so dropping it here silently blanks the code on every card — a screen
-    // that looks fine and is missing the one label the operator calls a bout by.
+  it('projects the weapon and the name, which the bracket cards build their round code from', () => {
+    // Dropping the weapon here gives every card the name's letters: another code than the list's.
     expect(mapLiceMatchRow(row(), []).weapon).toBe('sidesword');
-    const noWeapon = row({ phases: { config_json: null, tournaments: { name: 'T' } } });
-    expect(mapLiceMatchRow(noWeapon, []).weapon).toBeNull();
+    const noWeapon = row({ phases: { config_json: null, tournaments: { name: 'Sabre Open' } } });
+    expect(mapLiceMatchRow(noWeapon, [])).toMatchObject({
+      weapon: null,
+      tournamentName: 'Sabre Open',
+      roundCode: expect.stringMatching(/^SAB-/),
+    });
   });
 
   // Slice 6, B10b (call 44): the piste's bout card shows a running duel bout's pill. Lyon Blades

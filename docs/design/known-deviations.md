@@ -1151,19 +1151,24 @@ the scoring app too: its spec no longer opts out.
 `SegmentedTabs` paints its active segment with the accent
 (`packages/ui/src/components/SegmentedTabs.tsx:54`, `bg-accent text-accent-foreground`). A chosen
 tab is a state, not the live action, so a page that has tabs and an accent button spends the
-accent twice. The Teams page does: the active Tournament tab
-(`apps/web-admin/app/org/[slug]/events/[eventId]/teams/page.tsx:67`) and "Add a team"
-(`teams/_components/TeamsPanel.tsx:80`, a primary `Button`), since the Teams screen of team
-Tournaments (2026-11-25). Every other page that renders `SegmentedTabs` beside a primary button
+accent twice. The scoring rulesets page does: the active tab
+(`apps/web-admin/app/org/[slug]/rulesets/scoring/page.tsx:212`) and the link to create a ruleset
+(`:251`, `bg-accent`). Every other page that renders `SegmentedTabs` beside a primary button
 carries the same second red, but one. The page of a finished bout (2026-12-28) has Play beside the buttons
 of its rounds, and gives that strip another accent by its scope: `--color-accent` is `--color-foreground`
 there (`apps/web-public/app/e/[eventSlug]/match/[matchId]/round-choice.tsx`). The shared component did not
 change.
 
+`TournamentPills` (`apps/web-admin/src/components/TournamentPills.tsx`) paints its pressed pill the same
+way, on the eight Event pages and tabs that pick a Tournament (ruling 1091, 2026-12-29, the operator's
+choice of look). The Teams page then shows two reds: the pressed pill and "Add a team"
+(`teams/_components/TeamsPanel.tsx`, a primary `Button`). So do Pools, Bracket and Participants, beside
+their own accent buttons.
+
 **Why not a one-line fix:** `SegmentedTabs` is a shared control, and its active colour is a
 decision for the design system, not for one page. **Fix when a design-system slice owns it:** a
 neutral `tone` on `SegmentedTabs` (for example `bg-foreground text-background` for the active
-segment), then move each caller to it.
+segment), then move each caller to it. The pills take the same answer, in their one file.
 
 ---
 

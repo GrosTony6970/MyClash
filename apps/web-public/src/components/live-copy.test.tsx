@@ -126,6 +126,7 @@ const PARTS: [string, ReactNode, unknown][] = [
       bracketSize={2}
       rounds={1}
       weapon="longsword"
+      tournamentName="Longsword"
       teams={false}
     />,
     { bracketSlots: [slot({})] },
@@ -166,6 +167,7 @@ it('a bracket keeps the scores of the bouts that are over', async () => {
       bracketSize={2}
       rounds={1}
       weapon="longsword"
+      tournamentName="Longsword"
       teams={false}
     />,
   );
