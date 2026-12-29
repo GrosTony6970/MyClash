@@ -321,6 +321,18 @@ export class RegistrationsService {
     return this.readRow(registrationId);
   }
 
+  /** Two organisers at once: the last one's seed stays. Nothing drawn already moves. */
+  async updateSeed(registrationId: string, seed: number | null): Promise<void> {
+    const { data, error } = await this.supabase.service
+      .from('registrations')
+      .update({ seed })
+      .eq('id', registrationId)
+      .select('id')
+      .maybeSingle();
+    if (error) throw databaseFailed('the write of registrations', error);
+    if (!data) throw new NotFoundException(`Registration ${registrationId} not found`);
+  }
+
   private async readEntry(registrationId: string): Promise<EntryRow> {
     const { data, error } = await this.supabase.service
       .from('registrations')

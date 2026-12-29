@@ -35,6 +35,11 @@ const updateRegistrationStatusSchema = z
   .strict();
 export class UpdateRegistrationStatusDto extends createZodDto(updateRegistrationStatusSchema) {}
 
+/** The Fighter's seed in this Tournament; null takes it off. It orders the next draw only. */
+export class UpdateRegistrationSeedDto extends createZodDto(
+  z.object({ seed: z.number().int().min(1).max(999_999).nullable() }).strict(),
+) {}
+
 /** The whole waitlist of a Tournament, in its new order. A waitlist has no cap (maxWaitlist null). */
 export class ReorderWaitlistDto extends createZodDto(
   z.object({ orderedRegistrationIds: z.array(z.uuid()) }).strict(),

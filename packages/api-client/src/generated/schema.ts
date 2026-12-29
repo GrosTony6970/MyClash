@@ -7355,6 +7355,23 @@ export interface paths {
     patch: operations['RegistrationsController_updateStatus'];
     trace?: never;
   };
+  '/api/v1/registrations/{id}/seed': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** Set or clear a Fighter's seed in the tournament (null clears it) */
+    patch: operations['RegistrationsController_updateSeed'];
+    trace?: never;
+  };
   '/api/v1/registrations/{id}/promote': {
     parameters: {
       query?: never;
@@ -13924,6 +13941,9 @@ export interface components {
       /** @enum {string} */
       status: 'registered' | 'checked_in' | 'done' | 'withdrawn' | 'disqualified';
     };
+    UpdateRegistrationSeedDto: {
+      seed: number | null;
+    };
     ReorderWaitlistDto: {
       orderedRegistrationIds: string[];
     };
@@ -14283,6 +14303,9 @@ export interface components {
         disqualifyBeforeFirstBout: boolean;
         blackCardOpponentScore: number;
       };
+      groupNames?: {
+        [key: string]: string;
+      };
     };
     ImportPenaltyRulesetCsvDto: {
       /** Format: uuid */
@@ -14343,6 +14366,9 @@ export interface components {
         disqualifyAfter: number | 'off';
         disqualifyBeforeFirstBout: boolean;
         blackCardOpponentScore: number;
+      };
+      groupNames?: {
+        [key: string]: string;
       };
     };
     PublishPenaltyRulesetDto: {
@@ -25839,6 +25865,29 @@ export interface operations {
     };
     responses: {
       200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  RegistrationsController_updateSeed: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UpdateRegistrationSeedDto'];
+      };
+    };
+    responses: {
+      204: {
         headers: {
           [name: string]: unknown;
         };

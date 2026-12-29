@@ -5330,6 +5330,12 @@ export const organizer = {
       colId: 'ID',
     },
     // The organiser's hand on one entry (rulings 110, 111): beside it, on a Tournament's tab.
+    seed: {
+      label: 'Seed',
+      of: 'Seed of {name}',
+      invalid: 'A seed is a whole number from 1. Leave the box empty for none.',
+      failed: 'The seed was not saved. Try again.',
+    },
     withdraw: {
       withdraw: 'Withdraw',
       undo: 'Undo withdrawal',
