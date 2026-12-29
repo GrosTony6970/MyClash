@@ -30,6 +30,7 @@ import {
   type Tiebreaker,
 } from '@myclash/rulesets';
 import { DECISION_EDITIONS, EDITION_2026_10, type DecisionEdition } from '@myclash/rules';
+import { RULESET_VERSION_IN_USE_CODE } from '@myclash/types/rules-change';
 import { SupabaseService } from '../../supabase/supabase.service';
 import { insertAuditLog } from '../../../common/audit-log';
 import { customRulesetOrgVisibilityFilter } from '../../../common/custom-ruleset-visibility';
@@ -391,6 +392,15 @@ const MAX_TIEBREAKERS = 16;
 
 const slugify = (name: string) => slugFromName(name, 60);
 
+/** The refusal of a change to a version a tournament or a bout uses; the club's page words it by its code. */
+const rulesetVersionInUse = (change: 'edited' | 'rolled back' | 'unpublished') =>
+  new ConflictException({
+    message:
+      `This version is in use by a tournament or a bout and cannot be ${change}. ` +
+      'Publish a new version, or change a copy of it.',
+    code: RULESET_VERSION_IN_USE_CODE,
+  });
+
 /**
  * Map authored grammar onto its columns.
  *
@@ -539,14 +549,12 @@ export class CustomRulesetsService {
     const existing = await this.getById(id);
 
     // Frozen version (a Tournament pins this code@version, or a bout holds a copy naming it):
-    // reject the edit and prompt the caller to publish a new version instead.
+    // reject the edit. Each app words what its reader can do then: a super admin publishes a new
+    // version, a club clones the ruleset.
     // Only relevant for non-system rulesets — system rows live in the version
     // snapshot table separately (see Round 6 + Round 7 design notes).
     if (!existing.is_system && (await this.isCurrentVersionFrozen(existing))) {
-      throw new ConflictException(
-        'This version is locked because a tournament or a bout already uses it. ' +
-          'Publish a new version to apply edits.',
-      );
+      throw rulesetVersionInUse('edited');
     }
 
     const updates: Record<string, unknown> = { updated_at: new Date().toISOString() };
@@ -901,10 +909,7 @@ export class CustomRulesetsService {
     // on the current version would be scored by other rules — refuse and steer the
     // operator to publish a new version. Mirrors update()'s guard.
     if (await this.isCurrentVersionFrozen(existing)) {
-      throw new ConflictException(
-        'This version is in use by a tournament or a bout and cannot be rolled back. ' +
-          'Publish a new version to make changes.',
-      );
+      throw rulesetVersionInUse('rolled back');
     }
 
     const { data: snap, error: snapErr } = await this.supabase.service
@@ -957,10 +962,7 @@ export class CustomRulesetsService {
     // and reads as editable — publish a new version to make changes instead.
     // Mirrors update()'s freeze guard.
     if (await this.isCurrentVersionFrozen(existing)) {
-      throw new ConflictException(
-        'This version is in use by a tournament or a bout and cannot be unpublished. ' +
-          'Publish a new version to make changes.',
-      );
+      throw rulesetVersionInUse('unpublished');
     }
     return this.updateStatus(id, 'draft', actorUserId);
   }

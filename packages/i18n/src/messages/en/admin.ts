@@ -1499,6 +1499,8 @@ export const admin = {
     versionRestoreSuccess: 'Restored version {version} as draft.',
     versionFrozenBanner:
       'This version is locked because a tournament already references it. Publish a new version to apply edits.',
+    versionInUse:
+      'A tournament or a bout already uses this ruleset, so it cannot change. Go back to the list, click Clone beside it, and change the copy.',
     publishNewVersionAction: 'Publish new version',
     publishNewVersionPrompt:
       'Optional: enter an explicit next version (e.g. 2.0.0). Leave blank to auto-bump.',

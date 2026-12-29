@@ -14,7 +14,8 @@ import type {
   Tiebreaker,
 } from '@myclash/rulesets';
 import { useI18n } from '@myclash/next-i18n/client';
-import { apiRequest, failureMessage } from '@myclash/api-client';
+import { apiRequest, failureCode, failureMessage } from '@myclash/api-client';
+import { RULESET_VERSION_IN_USE_CODE } from '@myclash/types/rules-change';
 import {
   RulesetForm,
   type RulesetFormValue,
@@ -291,7 +292,11 @@ export default function OrgEditScoringRulesetPage() {
                   { method: 'PATCH', body },
                 );
                 if (!r.ok) {
+                  // Only a super admin can publish a new version: a club changes a copy.
                   const message =
+                    (failureCode(r) === RULESET_VERSION_IN_USE_CODE
+                      ? t('admin.rulesets.versionInUse')
+                      : null) ??
                     matchFormatRefusalMessage(r, t) ??
                     failureMessage(r, t, t('admin.rulesets.actionFailed'));
                   if (message) setError(message);
