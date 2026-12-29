@@ -20,19 +20,32 @@ Cela utilise votre propre compte Claude. C'est à part des outils IA de MyClash 
 Il vous faut un compte MyClash et un compte Claude. L'offre gratuite de Claude permet un connecteur de cette
 sorte.
 
-1. Sur un ordinateur, ouvrez [claude.ai/customize/connectors](https://claude.ai/customize/connectors).
-2. Cliquez sur **+ Add**, puis sur **Add custom connector**. (Selon la langue de votre Claude, ces boutons sont
+1. Sur un ordinateur, ouvrez [claude.ai/customize/connectors](https://claude.ai/customize/connectors), ou cliquez
+   sur **Plugins** dans le menu de Claude et choisissez **Connectors**.
+2. Cliquez sur **Add**, puis sur **Add custom connector**. (Selon la langue de votre Claude, ces boutons sont
    traduits.)
-3. Collez cette adresse, puis cliquez sur **Continue** :
+
+   ![Le menu Add de Claude, avec Add custom connector](../../../assets/guide/37-claude-add-menu.png)
+
+3. Collez cette adresse dans **Server URL** :
 
    ```text
    https://api.myclash.fr/api/v1/mcp
    ```
 
-4. Nommez-le MyClash, laissez la méthode de connexion telle quelle, et cliquez sur **Add**.
+   Claude prévient qu'Anthropic n'a pas vérifié ce connecteur. Il le dit pour tout connecteur ajouté à la main.
+   Vérifiez que l'adresse est exactement celle ci-dessus, puis cliquez sur **Continue**.
+
+   ![La fenêtre de Claude pour ajouter un connecteur, avec l'adresse de MyClash et l'avertissement](../../../assets/guide/37-claude-address.png)
+
+4. Si Claude demande un nom, écrivez MyClash. Laissez la méthode de connexion telle quelle, et cliquez sur **Add**.
 5. Claude ouvre MyClash. Connectez-vous si on vous le demande, lisez la page, et cliquez sur **Autoriser**.
 
 ![La page qui demande votre accord, avec les boutons Autoriser et Refuser (en anglais ici)](../../../assets/guide/37-claude-approve.png)
+
+MyClash est alors dans votre liste de connecteurs, avec son adresse, api.myclash.fr.
+
+![La liste des connecteurs de Claude, avec MyClash](../../../assets/guide/37-claude-connected.png)
 
 Dans une offre d'équipe ou d'entreprise, un propriétaire de l'organisation Claude ajoute d'abord l'adresse. Chaque
 personne clique ensuite sur **Connect**.

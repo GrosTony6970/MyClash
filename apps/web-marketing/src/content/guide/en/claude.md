@@ -18,18 +18,31 @@ This uses your own Claude account. It is separate from the AI tools inside MyCla
 
 You need a MyClash account and a Claude account. Claude's free plan allows one connector of this kind.
 
-1. On a computer, open [claude.ai/customize/connectors](https://claude.ai/customize/connectors).
-2. Click **+ Add**, then **Add custom connector**.
-3. Paste this address, then click **Continue**:
+1. On a computer, open [claude.ai/customize/connectors](https://claude.ai/customize/connectors), or click
+   **Plugins** in Claude's menu and pick **Connectors**.
+2. Click **Add**, then **Add custom connector**.
+
+   ![Claude's Add menu, with Add custom connector](../../../assets/guide/37-claude-add-menu.png)
+
+3. Paste this address in **Server URL**:
 
    ```text
    https://api.myclash.fr/api/v1/mcp
    ```
 
-4. Name it MyClash, leave the sign-in method as it is, and click **Add**.
+   Claude warns that Anthropic has not verified this connector. It says so for every connector added by
+   hand. Check that the address is exactly the one above, then click **Continue**.
+
+   ![Claude's window for a custom connector, with the MyClash address and the warning](../../../assets/guide/37-claude-address.png)
+
+4. If Claude asks for a name, write MyClash. Leave the sign-in method as it is, and click **Add**.
 5. Claude opens MyClash. Sign in if asked, read the page, and press **Approve**.
 
 ![The page that asks for your approval, with the Approve and Deny buttons](../../../assets/guide/37-claude-approve.png)
+
+MyClash is then in your list of connectors, with its address, api.myclash.fr.
+
+![Claude's list of connectors, with MyClash in it](../../../assets/guide/37-claude-connected.png)
 
 In a team or company plan, an owner of the Claude organisation adds the address first. Then each person clicks
 **Connect**.
