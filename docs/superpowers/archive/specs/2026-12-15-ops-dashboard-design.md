@@ -1,13 +1,13 @@
 # Ops dashboard: a server page the ops run fills — design
 
-Date: 2026-12-15. Status: approved by the operator on 2026-12-15 (rulings 1014-1021); slice 0
-done the same day; slice 1 is specified here. Each later slice adds its own section before it is
-built. The closing slice moves this file to `docs/superpowers/archive/specs/`.
+Date: 2026-12-15. Status: shipped. Approved by the operator on 2026-12-15 (rulings 1014-1021);
+slices 0 to 9 are on `main` and were checked on the server, the last one on 2026-12-29. Each slice
+has its own section, written before it was built.
 
 ## Context
 
 The cloud task "MyClash ops" reads production through the agent door every morning and emails a
-report ([ops agent design](./2026-11-18-ops-agent-design.md)). The operator wants the same facts as
+report ([ops agent design](../../specs/2026-11-18-ops-agent-design.md)). The operator wants the same facts as
 a page he opens in Claude, like the dashboard he has for another server (pages: overview, system,
 storage, backups, applications, database, CVE, fail2ban, SSH, history), and more pages over time.
 
