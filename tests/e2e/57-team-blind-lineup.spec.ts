@@ -7,6 +7,7 @@ import { bar, clock, halt, openOnceOnline, primary } from './_swap';
 import { tapHit } from './_survivor';
 import * as blind from './_blind';
 import * as screens from './_blind-screens';
+import { pressClock } from '../pad-press';
 
 /**
  * A blind line-up (slice 5, rulings 1252-1257 and 1306) end to end: the real pad, server, TV and
@@ -68,7 +69,7 @@ test.describe('a blind line-up', () => {
       await blind.openPad(page, b.bout.id);
       const seen = screens.watchRequests(page);
       const posts = lineUp.watchOrdersPosts(page, b.bout.id);
-      await primary(page).click();
+      await pressClock(primary(page));
       await blind.fillOrder(page, blind.redTitle(b), blind.LYON_ORDER);
       // The wire window opens at the first Confirm's tap and closes just before the second's.
       const firstConfirm = await blind.armed(page, 'blind-confirm');
@@ -82,7 +83,7 @@ test.describe('a blind line-up', () => {
       // A reload at the hidden step: still hidden, and nothing on the page holds the Order.
       await page.reload();
       await expect(primary(page)).toBeEnabled({ timeout: 30_000 });
-      await primary(page).click();
+      await pressClock(primary(page));
       await expect(page.getByRole('dialog')).toContainText(blind.hiddenWords(b));
       expect(await screens.dialogHolds(page, [...lyonSlots, ...blind.LYON_NAMES])).toEqual([]);
       expect(await screens.sequenceShown(page), 'the gear line, in no order').toBe(false);
@@ -210,7 +211,7 @@ test.describe('a blind line-up', () => {
     await blind.drained(page);
 
     // The Start with a pair on the tablet asks nothing.
-    await primary(page).click();
+    await pressClock(primary(page));
     await expect(clock(page)).toHaveAttribute('data-status', 'running');
     await expect(lineUp.pickerSides(page)).toHaveCount(0);
     await halt(page);
@@ -240,7 +241,7 @@ test.describe('a blind line-up', () => {
     const posts = lineUp.watchOrdersPosts(page, id);
     const seen = screens.watchRequests(page);
     const startWithout = async () => {
-      await primary(page).click();
+      await pressClock(primary(page));
       await expect(page.getByRole('dialog', { name: blind.redTitle(b) })).toBeVisible();
       await blind.tapArmed(page, 'blind-start-without');
       await expect(lineUp.pickerSides(page), 'the ordinary "Who starts?"').toHaveCount(2);
@@ -290,7 +291,7 @@ test.describe('a blind line-up', () => {
     await blind.publish(api, event.id, b.tournament.id);
     const id = b.bout.id;
     await blind.openPad(page, id);
-    await primary(page).click();
+    await pressClock(primary(page));
     await blind.enterPair(page, b, blind.LYON_ORDER, blind.PARIS_ORDER);
     await blind.tapArmed(page, 'blind-start');
     await expect(clock(page)).toHaveAttribute('data-status', 'running');
@@ -315,7 +316,7 @@ test.describe('a blind line-up', () => {
     await blind.expectReveal(page, b);
     await expect(page.getByTestId('blind-enter-again'), 'until the new Start').toBeVisible();
     await page.getByTestId('blind-close').click();
-    await primary(page).click();
+    await pressClock(primary(page));
     await expect(clock(page)).toHaveAttribute('data-status', 'running');
     await expect(lineUp.pickerSides(page)).toHaveCount(0);
     await blind.drained(page);
@@ -360,7 +361,7 @@ test.describe('a blind line-up', () => {
     await expect(primary(page)).toBeEnabled({ timeout: 30_000 });
     await expect.poll(() => screens.keptPair(page, id), { timeout: 30_000 }).toBeNull();
     await expect(page.getByTestId('blind-orders-button')).toHaveText('Enter the orders');
-    await primary(page).click();
+    await pressClock(primary(page));
     await expect(page.getByRole('dialog', { name: blind.redTitle(b) })).toBeVisible();
   });
 
@@ -372,7 +373,7 @@ test.describe('a blind line-up', () => {
     await blind.openPad(page, b.bout.id);
     const seen = screens.watchRequests(page);
     await expect(page.getByTestId('blind-orders-button')).toHaveCount(0);
-    await primary(page).click();
+    await pressClock(primary(page));
     await expect(lineUp.pickerSides(page), 'Lyon alone is asked').toHaveCount(1);
     await expect(lineUp.pickerSides(page)).toHaveAttribute('data-corner', 'red');
     await lineUp.answerPicker(page, { red: 'Anna' });
@@ -382,7 +383,7 @@ test.describe('a blind line-up', () => {
     const { matchId } = await aMatch(api, 'blind-individual');
     await blind.openPad(page, matchId);
     await expect(page.getByTestId('blind-orders-button')).toHaveCount(0);
-    await primary(page).click();
+    await pressClock(primary(page));
     await expect(clock(page)).toHaveAttribute('data-status', 'running');
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await blind.drained(page);

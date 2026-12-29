@@ -24,6 +24,7 @@ import {
   startAndHalt,
   startNextRound,
 } from './pad-rounds-stub';
+import { pressHit, pressSpace } from '../pad-press';
 
 const undo = (page: Parameters<typeof roundBreak>[0]) => page.getByTestId('round-break-undo');
 /** What the screen says of an undo that left its round closed. */
@@ -35,10 +36,10 @@ test('with no network, the hit that closed the round by mistake is taken back on
   const stub = await openBestOf(page);
   stub.network = 'down';
   await startAndHalt(page);
-  await plusOne(page, 'blue').click();
+  await pressHit(plusOne(page, 'blue'));
 
   // The slip: red, where blue was meant. Red is at the cap of 2.
-  await plusTwo(page, 'red').click();
+  await pressHit(plusTwo(page, 'red'));
   await expect(roundBreak(page)).toContainText(/round 1 complete/i);
   await expect(roundBreak(page)).toContainText('2 – 1');
   // "Start round 2" keeps the focus: a Space starts the round, as before.
@@ -54,7 +55,7 @@ test('with no network, the hit that closed the round by mistake is taken back on
   await expect(plusOne(page, 'blue')).toBeEnabled();
 
   // The hit that was meant: blue takes the round.
-  await plusOne(page, 'blue').click();
+  await pressHit(plusOne(page, 'blue'));
   await expect(roundBreak(page)).toContainText('Bo Blue');
   await expect(roundBreak(page)).toContainText('0 – 2');
 
@@ -72,7 +73,7 @@ test('with the network up, the undo cancels the hit on the server and the round 
 }) => {
   const stub = await openBestOf(page);
   await startAndHalt(page);
-  await plusTwo(page, 'red').click();
+  await pressHit(plusTwo(page, 'red'));
   // The server closed the round: the screen is the server's, confirmed.
   await expect(roundBreak(page)).toContainText('2 – 0');
   await expect(notConfirmedRound(page)).toHaveCount(0);
@@ -101,8 +102,8 @@ test('one undo lands per round break: a second tap before the screen has closed 
 }) => {
   const stub = await openBestOf(page);
   await startAndHalt(page);
-  await plusOne(page, 'blue').click();
-  await plusTwo(page, 'red').click();
+  await pressHit(plusOne(page, 'blue'));
+  await pressHit(plusTwo(page, 'red'));
   await expect(roundBreak(page)).toContainText('2 – 1');
   await expect.poll(() => stub.sent).toHaveLength(4);
   // The server's row with the round closed has been read: the screen is the server's.
@@ -115,7 +116,7 @@ test('one undo lands per round break: a second tap before the screen has closed 
   await expect.poll(() => stub.sent.at(-1)).toBe('PATCH /void');
   // The slip of a hand, and the Space key on the button that kept the focus.
   await undo(page).click();
-  await page.keyboard.press('Space');
+  await pressSpace(page);
   await page.waitForTimeout(400);
   await expect(roundBreak(page)).toBeVisible();
   // The cap closed this round: the cancel puts it back in play, so the screen that is
@@ -134,7 +135,7 @@ test('what an undo said in a round is not on the next round-break screen', async
   const stub = await openBestOf(page);
   stub.network = 'down';
   await startAndHalt(page);
-  await plusTwo(page, 'red').click();
+  await pressHit(plusTwo(page, 'red'));
   await startNextRound(page).click();
   // By habit, in round 2: nothing of this round is there to undo.
   await page.getByTestId('undo-last-entry').click();
@@ -142,7 +143,7 @@ test('what an undo said in a round is not on the next round-break screen', async
     page.getByRole('alert').filter({ hasText: /closed with their round/i }),
   ).toBeVisible();
 
-  await plusTwo(page, 'blue').click();
+  await pressHit(plusTwo(page, 'blue'));
 
   // Round 2 to blue, 1 round each. The screen says nothing about an undo, and its undo works.
   await expect(roundBreak(page)).toContainText(/round 2 complete/i);
@@ -161,7 +162,7 @@ test('with no network, a round closed by "End round" is not undone there: the sc
   const stub = await openBestOf(page);
   stub.network = 'down';
   await startAndHalt(page);
-  await plusOne(page, 'blue').click();
+  await pressHit(plusOne(page, 'blue'));
   await hitIsOnScreen(page);
   await page.getByTestId('clock-end-button').click();
   await expect(roundBreak(page)).toContainText(/round 1 complete/i);
@@ -189,8 +190,8 @@ test('with no network, a round closed by "End round" is not undone there: the sc
 async function endedOnTime(page: Parameters<typeof roundBreak>[0]) {
   const stub = await openBestOf(page, { cap: 3 });
   await startAndHalt(page);
-  await plusTwo(page, 'red').click();
-  await plusOne(page, 'blue').click();
+  await pressHit(plusTwo(page, 'red'));
+  await pressHit(plusOne(page, 'blue'));
   await expect.poll(() => stub.sent).toHaveLength(4);
   await page.getByTestId('clock-end-button').click();
   // The server closed the round: the screen is the server's, confirmed.
@@ -236,7 +237,7 @@ test('a round "End round" closed: the undo cancels the entry, the screen stays a
   await expect.poll(() => stub.sent.at(-1)).toBe('POST /rounds/advance 2');
 
   // Round 2 is ended on time too, for blue: its screen says nothing of round 1's undo.
-  await plusTwo(page, 'blue').click();
+  await pressHit(plusTwo(page, 'blue'));
   await expect.poll(() => stub.sent.at(-1)).toBe('POST /exchanges');
   await page.getByTestId('clock-end-button').click();
   await expect(roundBreak(page)).toContainText(/round 2 complete/i);
@@ -255,7 +256,7 @@ test('a round "End round" closed: a second tap on the undo cancels nothing more,
 
   // A second tap, and the Space key on the button that kept the focus.
   await undo(page).click();
-  await page.keyboard.press('Space');
+  await pressSpace(page);
   await page.waitForTimeout(400);
 
   // Red's hit, the one before, is still there.

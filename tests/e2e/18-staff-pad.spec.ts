@@ -9,6 +9,7 @@ import {
   openForScoring,
   scoreMatch,
 } from './_bracket';
+import { pressHit } from '../pad-press';
 
 /**
  * The referee's REAL login — a PIN on a shared tablet (run with `E2E_STAFF=1`).
@@ -363,7 +364,7 @@ test.describe('staff pad', () => {
       await expect(cleanHit, 'the pad must be scorable by the staff session').toBeEnabled({
         timeout: 30_000,
       });
-      await cleanHit.click();
+      await pressHit(cleanHit);
 
       await expect
         .poll(async () => (await readMatch(api, onMyLice.id)).status, { timeout: 20_000 })

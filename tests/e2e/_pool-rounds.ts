@@ -13,6 +13,7 @@ import {
 import { anOwnEvent } from './_blind';
 import { runContext } from './_context';
 import { resetMatch } from './_pool';
+import { pressClock, pressHit } from '../pad-press';
 
 /** The first day of `anOwnEvent`'s Event: the prepared bouts are placed on it. */
 export const EVENT_DAY = '2099-08-01';
@@ -221,12 +222,12 @@ export async function openPadOnline(page: Page, url: string): Promise<void> {
 /** Start, pause, two hits of 2 for red, then "End match" early: all on the tablet. */
 export async function fightOnTheTablet(page: Page): Promise<void> {
   const pad = padOf(page);
-  await pad.primary.click();
+  await pressClock(pad.primary);
   await expect(pad.clock).toHaveAttribute('data-status', 'running');
-  await pad.primary.click();
+  await pressClock(pad.primary);
   await expect(pad.clock).toHaveAttribute('data-status', 'halted');
-  await pad.redHit.click();
-  await pad.redHit.click();
+  await pressHit(pad.redHit);
+  await pressHit(pad.redHit);
   await page.getByTestId('clock-end-button').click();
   await page.getByTestId('end-early-confirm').click();
   await expect(pad.result).toBeVisible();

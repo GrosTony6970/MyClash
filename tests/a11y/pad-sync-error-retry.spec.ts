@@ -10,6 +10,7 @@
  */
 import { test, expect, type Page } from '@playwright/test';
 import { openBout, primary, redHit, status } from './pad-clock-stub';
+import { pressClock, pressHit } from '../pad-press';
 
 const bar = (page: Page) => page.getByTestId('network-bar');
 
@@ -17,9 +18,9 @@ test('a hit the server answered with a fault is sent again with no tap once it a
   page,
 }) => {
   const stub = await openBout(page);
-  await primary(page).click();
+  await pressClock(primary(page));
   await expect(status(page)).toHaveAttribute('data-status', 'running');
-  await primary(page).click();
+  await pressClock(primary(page));
   await expect(status(page)).toHaveAttribute('data-status', 'halted');
   await expect.poll(() => stub.sent).toEqual(['POST /clock start', 'POST /clock halt']);
 
@@ -31,7 +32,7 @@ test('a hit the server answered with a fault is sent again with no tap once it a
     return route.fulfill({ status: 500, json: { statusCode: 500, message: 'Internal error' } });
   });
 
-  await redHit(page).first().click();
+  await pressHit(redHit(page).first());
   await expect.poll(() => faults).toBeGreaterThanOrEqual(1);
   await expect(bar(page)).toHaveAttribute('data-sync', 'error');
   await expect(bar(page)).toHaveAttribute('data-pending', '1');

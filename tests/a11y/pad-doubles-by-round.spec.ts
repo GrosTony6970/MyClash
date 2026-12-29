@@ -10,6 +10,7 @@
  * The API is stubbed. `padSeries` has the unit tests (`pad-series.test.ts`).
  */
 import { test, expect, type Page } from '@playwright/test';
+import { pressHit } from '../pad-press';
 
 const PAD = 'http://localhost:3002';
 const BOUT = 'match-1';
@@ -109,7 +110,7 @@ test('in round 2 of a best-of bout the chip counts the doubles of round 2', asyn
   await expect(chip(page)).toHaveAttribute('title', /in this round/);
 
   // A double tapped now is of round 2 as well.
-  await page.getByTestId('double-button').click();
+  await pressHit(page.getByTestId('double-button'));
   await expect(chip(page)).toHaveAttribute('data-count', '2');
 });
 

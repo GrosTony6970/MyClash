@@ -11,6 +11,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { test, expect, type Page } from '@playwright/test';
 import { comeBackOnline, openBout, primary, redHit, status, TEAM_BOUT } from './pad-clock-stub';
+import { pressClock, pressHit, pressSpace } from '../pad-press';
 
 test.use({ hasTouch: true });
 
@@ -112,12 +113,12 @@ test('the network cut on step 2: the Start, a hit and a card work and wait, and 
   }
   await tap(page, 'Next: VS');
 
-  await primary(page).tap();
+  await pressClock(primary(page), 'tap');
   await expect(control(page)).toHaveCount(0);
   await expect(status(page)).toHaveAttribute('data-status', 'running');
-  await primary(page).tap();
+  await pressClock(primary(page), 'tap');
   await expect(status(page)).toHaveAttribute('data-status', 'halted');
-  await redHit(page).first().tap();
+  await pressHit(redHit(page).first(), 'tap');
   await page.getByTestId('open-corrections').tap();
   const reason = page.getByTestId('direct-card-reason');
   await reason.fill('Struck after the halt');
@@ -143,7 +144,7 @@ test('the Start takes the control away at the tap, before the server answers', a
   const { stub } = await openFinal(page, 4);
   let answer!: () => void;
   stub.hold = new Promise((resolve) => (answer = resolve));
-  await primary(page).tap();
+  await pressClock(primary(page), 'tap');
   await expect(control(page)).toHaveCount(0);
   await expect.poll(() => stub.arrived).toEqual(['start']);
   expect(stub.sent, 'the server has not answered').toEqual([]);
@@ -159,7 +160,7 @@ test('Space with the focus on "Next" starts the clock, and sends no step', async
   await expect(button(page, 'Next: VS')).toBeFocused();
   // Longer than the half second in which a step's buttons do not listen, or that would hide it.
   await page.waitForTimeout(550);
-  await page.keyboard.press('Space', { delay: 100 });
+  await pressSpace(page, { delay: 100 });
   await expect(status(page)).toHaveAttribute('data-status', 'running');
   await expect.poll(() => stub.sent).toEqual(['POST /clock start']);
   expect(presses).toEqual([2]);
@@ -183,7 +184,7 @@ test('the keyboard alone presents the final, and Space on the last step starts t
   // One Enter too many moves nothing.
   await page.waitForTimeout(550);
   await page.keyboard.press('Enter');
-  await page.keyboard.press('Space', { delay: 100 });
+  await pressSpace(page, { delay: 100 });
   await expect(status(page)).toHaveAttribute('data-status', 'running');
   await expect.poll(() => stub.sent).toEqual(['POST /clock start']);
   expect(presses).toEqual([1, 2, 3, 4]);
@@ -192,7 +193,7 @@ test('the keyboard alone presents the final, and Space on the last step starts t
 /** Presses the clock's one large button, and names each button that now stands where it was. */
 async function underThePress(page: Page, then: string) {
   const { x, y, width, height } = (await primary(page).boundingBox())!;
-  await primary(page).tap();
+  await pressClock(primary(page), 'tap');
   await expect(status(page)).toHaveAttribute('data-status', then);
   return page.evaluate(
     (was) => {
@@ -333,7 +334,7 @@ test('a copy kept before this change opens with no network, and with no control'
   await page.reload();
   await expect(page.getByTestId('bout-from-tablet')).toBeVisible();
   await expect(control(page)).toHaveCount(0);
-  await primary(page).tap();
+  await pressClock(primary(page), 'tap');
   await expect(status(page)).toHaveAttribute('data-status', 'running');
   expect(errors).toEqual([]);
 });
@@ -380,7 +381,6 @@ for (const [width, height] of SIZES) {
           }
           // One band over the scoring, never a second screen of its own.
           expect(box.height).toBeLessThanOrEqual(width < 768 ? 130 : 70);
-          // Red's column, or the clock over it where the three do not fit side by side.
           const column = page.locator('[data-testid="scoring-column"][data-side="red"]');
           const top = Math.min(
             (await column.boundingBox())!.y,

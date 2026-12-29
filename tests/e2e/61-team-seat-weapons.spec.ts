@@ -9,6 +9,7 @@ import * as seats from './_seat-weapons';
 import { bar, clock, halt, openOnceOnline, primary } from './_swap';
 import { setSurvivor, tapHit } from './_survivor';
 import { editTeam, openTeamRulesTab, openTeams } from './_team-rules';
+import { pressClock } from '../pad-press';
 
 /**
  * A weapon label per seat (slice 7c; rulings 1225, 1317, 1334, 1282) end to end: the real
@@ -128,7 +129,7 @@ test.describe('a weapon label per seat', () => {
 
     // Step 3: online, the screen's own read of the bout.
     await openOnceOnline(page, b.bout.id);
-    await primary(page).click();
+    await pressClock(primary(page));
     await expect(duels.picker(page, 'Who fights? Duel 1 of 3')).toBeVisible();
     await expectDuelLabels(page, 1, 'Anna', 'Xavier');
     await duels.confirm(page);
@@ -188,7 +189,7 @@ test.describe('a weapon label per seat', () => {
     const { context: tvContext, tv } = await screens.openTv(browser, event.slug, b.bout.id);
     try {
       await blind.openPad(page, b.bout.id);
-      await primary(page).click();
+      await pressClock(primary(page));
       await lineUp.answerPicker(page, { red: 'Anna', blue: 'Xavier' });
       await expect(clock(page)).toHaveAttribute('data-status', 'running');
       await halt(page);
@@ -223,7 +224,7 @@ test.describe('a weapon label per seat', () => {
     const b = await blind.aBlindBout(api, 'seat-weapons-relay', { blind: false });
     await seats.setSeatWeapons(api, b.tournament.id);
     await blind.openPad(page, b.bout.id);
-    await primary(page).click();
+    await pressClock(primary(page));
     await expect(seats.padWeapon(seats.entryOf(page, 'red', 'Anna'))).toHaveText('Longsword');
     await expect(seats.padWeapon(seats.entryOf(page, 'blue', 'Xavier'))).toHaveText('Longsword');
     await lineUp.answerPicker(page, { red: 'Anna', blue: 'Xavier' });

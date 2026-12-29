@@ -13,6 +13,7 @@
  */
 import { test, expect, type Page } from '@playwright/test';
 import { held, openBout, primary, redHit } from './pad-clock-stub';
+import { pressClock, pressHit } from '../pad-press';
 
 const PAD = 'http://localhost:3002';
 const PISTE = 'piste-1';
@@ -30,9 +31,9 @@ async function pausedBout(page: Page) {
       ? route.fulfill(OFFLINE)
       : route.fulfill({ json: { liceId: PISTE, liceName: 'Piste One', matches: [] } }),
   );
-  await primary(page).click();
+  await pressClock(primary(page));
   await expect(primary(page)).toHaveAttribute('data-action', 'halt');
-  await primary(page).click();
+  await pressClock(primary(page));
   await expect.poll(() => stub.sent).toEqual(['POST /clock start', 'POST /clock halt']);
   return stub;
 }
@@ -40,7 +41,7 @@ async function pausedBout(page: Page) {
 /** One hit given with no network: it waits on the tablet. */
 async function hitNotSent(page: Page, stub: Stub) {
   stub.network = 'down';
-  await redHit(page).first().click();
+  await pressHit(redHit(page).first());
   await expect(page.getByTestId('provisional-score')).toBeVisible();
   await expect(bar(page)).toHaveAttribute('data-pending', '1');
 }
@@ -108,7 +109,7 @@ test('a refused entry with no network: the bar is red, says both, and offers Rev
 }) => {
   const stub = await pausedBout(page);
   stub.refuseNextHit = 'match_locked';
-  await redHit(page).first().click();
+  await pressHit(redHit(page).first());
   await expect(held(page)).toContainText(/this bout is locked/i);
 
   // The browser itself says there is no network, from the next page on.
@@ -129,7 +130,7 @@ test('a refused entry with no network: the bar is red, says both, and offers Rev
 test('a refused entry is said on the piste list, and its inbox opens there', async ({ page }) => {
   const stub = await pausedBout(page);
   stub.refuseNextHit = 'match_locked';
-  await redHit(page).first().click();
+  await pressHit(redHit(page).first());
   await expect(held(page)).toContainText(/this bout is locked/i);
 
   await openPiste(page);

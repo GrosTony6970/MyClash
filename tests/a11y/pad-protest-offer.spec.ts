@@ -15,6 +15,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { dialog, openProtestBout, protestChip } from './pad-penalty-stub';
 import { openBestOf, plusTwo, roundBreak, startAndHalt } from './pad-rounds-stub';
+import { pressHit } from '../pad-press';
 
 const PROTESTS = { limit: 2, offerPenaltyRef: '8' };
 
@@ -136,7 +137,7 @@ test('on the round-break screen, a protest past the limit is recorded and warns,
 }) => {
   const stub = await openBestOf(page, { protestRules: PROTESTS });
   await startAndHalt(page);
-  await plusTwo(page, 'red').click();
+  await pressHit(plusTwo(page, 'red'));
   await expect(roundBreak(page)).toContainText(/round 1 complete/i);
   const red = roundBreak(page).getByRole('button', { name: /Record a protest by Ana Red/ });
   await expect(red).toHaveAccessibleName('Record a protest by Ana Red (0/2 so far)');

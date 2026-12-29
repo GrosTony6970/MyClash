@@ -22,6 +22,7 @@ import {
   swapWindow,
   threeEntries,
 } from './_swap';
+import { pressClock, pressHit } from '../pad-press';
 
 /**
  * The swap rule of a team Tournament (slice 3a), on the real screens against the real server (run
@@ -124,7 +125,7 @@ test.describe('the swap rule', () => {
     await expectCue(page, true, 'with no network, the 3rd Exchange lights the cue');
 
     // Resume asks: Lyon's list with the next Fighter chosen, Paris's one line.
-    await primary(page).click();
+    await pressClock(primary(page));
     await expect(swapWindow(page)).toBeVisible();
     await expect(clock(page), 'the window presses nothing yet').toHaveAttribute(
       'data-status',
@@ -153,7 +154,7 @@ test.describe('the swap rule', () => {
 
     await reloadOffline(page, 'Ben');
     await expectCue(page, false, 'reload offline: no cue');
-    await lineUp.scoringColumn(page, 'red').getByTestId('clean-hit-button').first().click();
+    await pressHit(lineUp.scoringColumn(page, 'red').getByTestId('clean-hit-button').first());
     await expect(page.getByText('Exchanges: 4')).toBeVisible();
     await expectCue(page, false, 'the 4th Exchange: no cue (the next is at 6)');
     await resumeAsksNothing(page, 'the 4th Exchange: Resume asks nothing');
@@ -213,7 +214,7 @@ test.describe('the swap rule', () => {
     await threeEntries(page);
     await expectCue(page, true, 'with no network, the 3rd Exchange lights the cue');
 
-    await primary(page).click();
+    await pressClock(primary(page));
     await expect(swapWindow(page)).toBeVisible();
     await swapWindow(page).getByTestId('swap-not-now').click();
     await expect(swapWindow(page)).toHaveCount(0);
@@ -316,8 +317,8 @@ test.describe('the swap rule', () => {
       await expect(bar(page)).toHaveAttribute('data-network', 'online', { timeout: 30_000 });
       await expect(primary(page)).toBeEnabled({ timeout: 30_000 });
       await startWithAnna(page);
-      await lineUp.scoringColumn(page, 'red').getByTestId('clean-hit-button').first().click();
-      await page.getByTestId('double-button').click();
+      await pressHit(lineUp.scoringColumn(page, 'red').getByTestId('clean-hit-button').first());
+      await pressHit(page.getByTestId('double-button'));
       await expect.poll(() => queuedExchanges(page), { timeout: 15_000 }).toBe(0);
       await expect(page.getByText('Exchanges: 2')).toBeVisible();
 
@@ -354,7 +355,7 @@ test.describe('the swap rule', () => {
       const bout = await aSwapBout(api, 'swap-unnamed', false);
       const swapDue = page.getByTestId('swap-due');
       const startAndHalt = async () => {
-        await primary(page).click();
+        await pressClock(primary(page));
         await expect(clock(page)).toHaveAttribute('data-status', 'running');
         await halt(page);
       };

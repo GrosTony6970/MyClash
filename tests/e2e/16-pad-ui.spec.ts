@@ -9,6 +9,7 @@ import {
   openForScoring,
   personName,
 } from './_bracket';
+import { pressClock, pressHit } from '../pad-press';
 
 /**
  * The scoring pad's OTHER buttons, clicked in a real browser
@@ -189,7 +190,7 @@ test.describe('scoring pad UI', () => {
     // Kept as the baseline the rest is measured against, and as a check that the
     // TF_v1 grammar reached the pad (a `+2` button at all).
     const callsBeforeHit = (await apiCalls()).length;
-    await cleanHit('red', '+2').click();
+    await pressHit(cleanHit('red', '+2'));
     await expect.poll(exchangeCount, { timeout: 20_000 }).toBe(1);
 
     /**
@@ -237,7 +238,7 @@ test.describe('scoring pad UI', () => {
     // ── 2) Double — scores for nobody, but MUST be recorded ───────────────────
     // The double count drives the max-doubles rule, so a dropped double changes
     // who wins a pool. The chip is the pad's own read of that count.
-    await page.getByTestId('double-button').click();
+    await pressHit(page.getByTestId('double-button'));
     await expect.poll(exchangeCount, { timeout: 20_000 }).toBe(2);
     const double = (await readExchanges())[1]!;
     expect({
@@ -325,7 +326,7 @@ test.describe('scoring pad UI', () => {
     // `canScore = scoringEnabled && !clockRunning`: a running clock means the
     // referee is watching the bout, not the tablet. Nothing covered this rule.
     // The clock was halted by `openForScoring`, so the primary button is Resume.
-    await primaryClock.click();
+    await pressClock(primaryClock);
     await expect(clockStatus).toHaveAttribute('data-status', 'running', { timeout: 20_000 });
     // The clock on screen is the TABLET's: it moves on the tap, before any
     // request leaves. The server's own clock is asked after each press.
@@ -340,7 +341,7 @@ test.describe('scoring pad UI', () => {
     await expect(primaryClock).toHaveAttribute('data-action', 'halt');
 
     // ── 7) halt — and scoring comes back ──────────────────────────────────────
-    await primaryClock.click();
+    await pressClock(primaryClock);
     await expect(clockStatus).toHaveAttribute('data-status', 'halted', { timeout: 20_000 });
     await expect.poll(serverClock, { timeout: 20_000 }).toBe('halted');
     await expect(primaryClock).toHaveAttribute('data-action', 'resume');
@@ -348,12 +349,12 @@ test.describe('scoring pad UI', () => {
 
     // Scoring during a pause is how every correction gets made — it must reach
     // the server, and the clock position it stamps must be a real one.
-    await cleanHit('blue', '+1').click();
+    await pressHit(cleanHit('blue', '+1'));
     await expect.poll(exchangeCount, { timeout: 20_000 }).toBe(5);
     await expectScore('halted hit', 3, 1 + (penalty.score_delta ?? 0));
 
     // ── 8) resume ─────────────────────────────────────────────────────────────
-    await primaryClock.click();
+    await pressClock(primaryClock);
     await expect(clockStatus).toHaveAttribute('data-status', 'running', { timeout: 20_000 });
     await expect.poll(serverClock, { timeout: 20_000 }).toBe('running');
 

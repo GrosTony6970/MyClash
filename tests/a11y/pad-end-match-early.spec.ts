@@ -9,6 +9,7 @@
  * bout has the default format: 90 seconds, first to 10.
  */
 import { test, expect, type Page } from '@playwright/test';
+import { pressSpace } from '../pad-press';
 
 const PAD = 'http://localhost:3002';
 const BOUT = 'match-1';
@@ -100,7 +101,7 @@ test('before the cap and the time, End match asks first and ends nothing', async
   }
 
   // The slip, then a Space: the question closes and nothing was ended.
-  await page.keyboard.press('Space');
+  await pressSpace(page);
   await expect(dialog(page)).toHaveCount(0);
 
   // Nothing was sent: the End the official means is the first call.

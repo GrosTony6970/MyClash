@@ -3,6 +3,7 @@ import { runContext } from './_context';
 import { apiFor, type Api } from './_api';
 import { ensurePersons } from './_bracket';
 import { createPoolTournament, readPoolMatches, type PoolMatch } from './_pool';
+import { pressClock, pressHit } from '../pad-press';
 
 /**
  * "Next match" with no network reaches the next bout, on the real pad under its
@@ -198,11 +199,11 @@ async function startPauseAndScore(
   pad: ReturnType<typeof padOf>,
   matchId: string,
 ): Promise<void> {
-  await pad.primary.click();
+  await pressClock(pad.primary);
   await expect(pad.clock).toHaveAttribute('data-status', 'running');
-  await pad.primary.click();
+  await pressClock(pad.primary);
   await expect(pad.clock).toHaveAttribute('data-status', 'halted');
-  await pad.double.click();
+  await pressHit(pad.double);
   await expect.poll(() => queued(page, matchId)).toBe(3);
 }
 

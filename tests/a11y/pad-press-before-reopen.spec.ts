@@ -14,6 +14,7 @@
  */
 import { test, expect } from '@playwright/test';
 import { held, openBestOf, plusOne, plusTwo, startAndHalt } from './pad-rounds-stub';
+import { pressHit } from '../pad-press';
 
 const SENTENCE =
   'This round action was made before the match was put back in play, ' +
@@ -24,8 +25,8 @@ test('an "End round" made before the bout was put back in play is held, with its
 }) => {
   const stub = await openBestOf(page, { cap: 3 });
   await startAndHalt(page);
-  await plusTwo(page, 'red').click();
-  await plusOne(page, 'blue').click();
+  await pressHit(plusTwo(page, 'red'));
+  await pressHit(plusOne(page, 'blue'));
   await expect.poll(() => stub.sent).toHaveLength(4);
 
   // Registered after the stub: this answer wins for "End round".

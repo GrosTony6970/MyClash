@@ -6,6 +6,7 @@ import * as blind from './_blind';
 import { openPublic } from './_blind-screens';
 import * as seats from './_seat-weapons';
 import { primary } from './_swap';
+import { pressClock } from '../pad-press';
 
 /**
  * The Armoury call (spec "An Armoury call", rulings 1405-1411; armoury plan, Task 3.8), on the
@@ -96,7 +97,7 @@ async function weaponShown(page: Page, browser: Browser, api: Api, t: armoury.Ar
   const line = { ...seat, corner, name: seat.memberName!, weapon: seat.weapon! };
   await expectPublicLine(browser, t.event.slug, line);
   await blind.openPad(page, seat.matchId);
-  await primary(page).click();
+  await pressClock(primary(page));
   const given = seat.memberName!.split(' ')[0]!;
   await expect(seats.padWeapon(seats.entryOf(page, corner, given))).toHaveText(seat.weapon!);
 }

@@ -16,6 +16,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { test, expect, type Page, type Request } from '@playwright/test';
 import { focusUntil } from './helpers';
 import { openBout, primary, status, TEAM_BOUT } from './pad-clock-stub';
+import { pressClock, pressSpace } from '../pad-press';
 
 const DRILL_KEY = 'myclash.staff.offlineDrill.v1';
 const NAMES: Record<string, string> = {
@@ -182,7 +183,7 @@ test('the blind entry: axe, the focus, and nothing of the first Order leaves', a
   const stub = await openBout(page, bout);
   const posted = await stubOrders(page, bout);
   const seen = watchRequests(page);
-  await primary(page).click();
+  await pressClock(primary(page));
   const dialog = page.getByRole('dialog');
   await expect(dialog).toHaveAccessibleName("Red: Lyon Blades's order");
   await expectAxeClean(page, 'red’s entry');
@@ -258,7 +259,7 @@ test('Space behind a reveal that holds a pair presses nothing', async ({ page })
   await expect.poll(() => posted.length).toBe(1);
 
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-  await page.keyboard.press('Space');
+  await pressSpace(page);
   await page.waitForTimeout(1_000);
   expect(stub.arrived, 'no Start was pressed').toEqual([]);
   await expect(status(page)).toHaveAttribute('data-status', 'idle');
@@ -271,12 +272,12 @@ test('a reload at the hidden step: still hidden, and the page shows no sequence 
   const bout = structuredClone(BLIND);
   await openBout(page, bout);
   await stubOrders(page, bout);
-  await primary(page).click();
+  await pressClock(primary(page));
   await enterLyon(page);
 
   await page.reload();
   await expect(primary(page)).toBeEnabled();
-  await primary(page).click();
+  await pressClock(primary(page));
   const dialog = page.getByRole('dialog');
   await expect(dialog).toContainText(HIDDEN);
   expect(await leaks(page)).toEqual([]);
@@ -292,7 +293,7 @@ test('the drill: the whole entry, and no request carries the Order', async ({ pa
   await openBout(page, bout);
   const posted = await stubOrders(page, bout);
   const seen = watchRequests(page);
-  await primary(page).click();
+  await pressClock(primary(page));
   await enterLyon(page);
   await pressByKeyboard(page, 'Next');
   await pressByKeyboard(page, 'Confirm');

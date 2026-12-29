@@ -20,6 +20,7 @@
  */
 import { test, expect, type Page } from '@playwright/test';
 import { openBout, result } from './pad-clock-stub';
+import { pressHit } from '../pad-press';
 
 type Outcome = 'double_loss_zero_scores' | 'draw_zero_scores' | 'result_stands';
 
@@ -80,8 +81,8 @@ async function atTheLimit(page: Page, story: Story) {
     await expect(chip).toContainText('0/2');
   }
   stub.network = 'down';
-  await page.getByTestId('double-button').click();
-  await page.getByTestId('double-button').click();
+  await pressHit(page.getByTestId('double-button'));
+  await pressHit(page.getByTestId('double-button'));
   await expect(chip).toContainText(/^\s*2\//);
   return stub;
 }

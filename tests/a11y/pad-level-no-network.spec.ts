@@ -27,6 +27,7 @@ import {
   result,
   status,
 } from './pad-clock-stub';
+import { pressClock, pressHit } from '../pad-press';
 
 /** 90 seconds, first to 10; a level bracket bout plays 2 s of extra time, then sudden death. */
 const rules = (bestOf: number) => ({
@@ -99,7 +100,7 @@ test('with no network, a level bout goes through extra time and sudden death to 
 
   // The extra time is fought. At its end the board is still level: the next
   // step is sudden death, and it is tapped while the clock still runs.
-  await primary(page).click();
+  await pressClock(primary(page));
   await expect(status(page)).toHaveAttribute('data-status', 'running');
   await expect(levelStep(page)).toHaveAttribute('data-remedy', 'sudden_death');
   await levelStep(page).click();
@@ -110,7 +111,7 @@ test('with no network, a level bout goes through extra time and sudden death to 
   await expect(levelStep(page), 'the chain is spent').toHaveCount(0);
 
   // A hit leads, and "End match" ends the bout on the tablet.
-  await redHit(page).click();
+  await pressHit(redHit(page));
   await expect(skull(page), 'a fighter leads: sudden death is over').toHaveCount(0);
   await page.getByTestId('clock-end-button').click();
   await expect(result(page)).toBeVisible();
@@ -157,7 +158,7 @@ test('with a network the step acts on the tap, before the server answers, and no
   await expect(levelStep(page)).toHaveCount(0);
   await expect(held(page)).toHaveCount(0);
   // The next press of the bout is behind the step, and no step is sent twice.
-  await primary(page).click();
+  await pressClock(primary(page));
   await expect.poll(() => stub.sent).toEqual(['POST /level 0', 'POST /clock resume']);
 });
 
@@ -194,12 +195,12 @@ test('a level round of a best-of bout does the same with no network, and "End ro
 
   await levelStep(page).click();
   await clockReads(page, '00:02');
-  await primary(page).click();
+  await pressClock(primary(page));
   await expect(levelStep(page)).toHaveAttribute('data-remedy', 'sudden_death');
   await levelStep(page).click();
   await expect(skull(page)).toBeVisible();
 
-  await redHit(page).click();
+  await pressHit(redHit(page));
   // The official sees the lead, then ends the round. "End round" judges the score on the screen,
   // and the hit reaches it a moment after the tap: a tap before that read 3 - 3 and was refused as
   // level (red in CI, 2026-10-14; the page showed 4 - 3 under "Scores are level").

@@ -11,6 +11,7 @@
  */
 import { test, expect, type Page } from '@playwright/test';
 import { openBout, primary, status } from './pad-clock-stub';
+import { pressSpace } from '../pad-press';
 
 const WAITING =
   'Waiting for a Fighter. This bout takes no Start, hit, card or colour swap until both sides are known.';
@@ -41,7 +42,7 @@ test('a bout with a side still to come takes no Start, and its drawer swaps and 
   await expect(primary(page)).toBeDisabled();
 
   // The Space key is the pad's other Start: it is refused at the same door, and says why.
-  await page.keyboard.press('Space');
+  await pressSpace(page);
   // Wait for either answer of the pad: its refusal on screen, or a Start sent from its queue.
   const refused = page.getByText(REFUSED);
   await expect

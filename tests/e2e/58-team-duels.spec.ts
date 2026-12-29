@@ -7,6 +7,7 @@ import * as screens from './_blind-screens';
 import * as duels from './_duels';
 import * as lineUp from './_line-up';
 import { bar, clock, primary } from './_swap';
+import { pressClock } from '../pad-press';
 
 /**
  * A series of duels (slice 6, rulings 1238-1245 and 1308-1310) end to end: the real organiser
@@ -368,7 +369,7 @@ test.describe('a series of duels', () => {
     const bout = await duels.anIndividualBestOfBout(api, event.id, 'duels-best-of');
     await blind.publish(api, event.id, bout.tournamentId);
     await blind.openPad(page, bout.matchId);
-    await primary(page).click();
+    await pressClock(primary(page));
     await expect(duels.roundChip(page)).toHaveText(/^Round 1\/3/);
     // The settle point: the Start has run (a picker would hold the clock), so "nobody asked" can
     // go red. Checked at the tap, it passed before any picker could open.

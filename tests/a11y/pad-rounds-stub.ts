@@ -17,6 +17,7 @@ import {
   type ProtestRules,
 } from './pad-rounds-score';
 import { answerProtests } from './pad-protest-routes';
+import { pressClock } from '../pad-press';
 
 const PAD = 'http://localhost:3002';
 const BOUT = 'match-1';
@@ -330,9 +331,9 @@ export async function openBestOf(page: Page, start: Start = {}) {
 
 /** Starts the clock and halts it: hits are entered on a halted clock. */
 export async function startAndHalt(page: Page) {
-  await primary(page).click();
+  await pressClock(primary(page));
   await expect(status(page)).toHaveAttribute('data-status', 'running');
-  await primary(page).click();
+  await pressClock(primary(page));
   await expect(status(page)).toHaveAttribute('data-status', 'halted');
 }
 

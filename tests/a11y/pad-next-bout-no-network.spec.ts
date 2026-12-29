@@ -15,6 +15,7 @@
  */
 import { test, expect, type Page } from '@playwright/test';
 import { keptRow, openFirstBout, queuedFor, LICE, ORDER } from './pad-piste-stub';
+import { pressClock, pressHit } from '../pad-press';
 
 const fromTablet = (page: Page) => page.getByTestId('bout-from-tablet');
 /** Opens the window of the bouts before and after this one. */
@@ -52,12 +53,12 @@ test('with no network the Next tile opens the next bout from the tablet, and it 
   // Ruling 14: a bout never started may be started with no network.
   const clockButton = page.getByTestId('clock-primary-button');
   await expect(clockButton).toHaveAttribute('data-action', 'start');
-  await clockButton.click();
+  await pressClock(clockButton);
   // A hit is entered on a halted clock.
   await expect(clockButton).toHaveAttribute('data-action', 'halt');
-  await clockButton.click();
+  await pressClock(clockButton);
   await expect(page.getByTestId('double-button')).toBeEnabled();
-  await page.getByTestId('double-button').click();
+  await pressHit(page.getByTestId('double-button'));
 
   // The Start, the Halt and the hit wait on the tablet; nothing reached the server.
   await expect.poll(() => queuedFor(page, 'match-2')).toBe(3);
@@ -127,7 +128,7 @@ test('an answer of the piste does not replace a copy the bout screen wrote after
 
   // A hit is saved meanwhile (the stub's score goes to 4). The bout screen
   // reads bout 1 again and keeps it.
-  await page.getByTestId('double-button').click();
+  await pressHit(page.getByTestId('double-button'));
   await expect
     .poll(() => keptRow(page, 'bout/match-1'))
     .toMatchObject({ id: 'match-1', redScore: 4 });

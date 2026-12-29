@@ -10,6 +10,7 @@ import {
 } from './_team';
 import * as lineUp from './_line-up';
 import { publicBase } from './_public-base';
+import { pressClock } from '../pad-press';
 
 /**
  * Who is on the piste in a team bout (slice 2b), on the real pad against the real server (run
@@ -61,12 +62,12 @@ async function openPad(page: Page, matchId: string): Promise<void> {
 
 /** Start through "Who starts?" for the red side alone, then Pause. */
 async function startWith(page: Page, who: string): Promise<void> {
-  await primary(page).click();
+  await pressClock(primary(page));
   await expect(lineUp.pickerSides(page), 'asked for the named side only').toHaveCount(1);
   await expect(lineUp.pickerSides(page)).toHaveAttribute('data-corner', 'red');
   await lineUp.answerPicker(page, { red: who });
   await expect(clock(page)).toHaveAttribute('data-status', 'running');
-  await primary(page).click();
+  await pressClock(primary(page));
   await expect(clock(page)).toHaveAttribute('data-status', 'halted');
 }
 
@@ -190,7 +191,7 @@ test.describe('who is on the piste', () => {
     await expect.poll(async () => (await lineUp.serverLineups(api, bout.id)).length).toBe(0);
     await expect(clock(page)).toHaveAttribute('data-status', 'idle', { timeout: 15_000 });
     await page.keyboard.press('Escape');
-    await primary(page).click();
+    await pressClock(primary(page));
     await expect(lineUp.pickerSides(page), '"Who starts?" again').toHaveCount(1);
   });
 

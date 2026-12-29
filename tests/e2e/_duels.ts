@@ -10,6 +10,7 @@ import { createTeamPoolTournament, generateTeamBracket, playTeamPools } from './
 import * as lineUp from './_line-up';
 import { clock, halt, primary } from './_swap';
 import { tapHit } from './_survivor';
+import { pressClock } from '../pad-press';
 
 /**
  * A series of duels (slice 6, rulings 1238-1245 and 1308-1310) on the real pad, for
@@ -115,7 +116,7 @@ export async function confirm(page: Page): Promise<void> {
 
 /** The first duel's Start: "Who fights? Duel 1 of `total`", the seat 1 holders chosen. */
 export async function startFirstDuel(page: Page, total: number): Promise<void> {
-  await primary(page).click();
+  await pressClock(primary(page));
   await expect(picker(page, `Who fights? Duel 1 of ${total}`)).toBeVisible();
   await expectChosen(page, 'Anna', 'Xavier', 'seat 1 against seat 1');
 }

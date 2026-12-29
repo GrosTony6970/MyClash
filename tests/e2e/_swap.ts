@@ -3,6 +3,7 @@ import { runContext } from './_context';
 import type { Api } from './_api';
 import { aScheduledTeamBout } from './_team';
 import * as lineUp from './_line-up';
+import { pressClock, pressHit } from '../pad-press';
 
 /**
  * The swap rule of a team Tournament (slice 3a) on the real pad, for `53-team-swap.spec.ts`: a
@@ -75,21 +76,21 @@ export async function openOnceOnline(page: Page, matchId: string): Promise<void>
 
 /** Start through "Who starts?" (Anna for the named side), then Pause at once. */
 export async function startWithAnna(page: Page): Promise<void> {
-  await primary(page).click();
+  await pressClock(primary(page));
   await lineUp.answerPicker(page, { red: 'Anna' });
   await expect(clock(page)).toHaveAttribute('data-status', 'running');
   await halt(page);
 }
 
 export async function halt(page: Page): Promise<void> {
-  await primary(page).click();
+  await pressClock(primary(page));
   await expect(clock(page)).toHaveAttribute('data-status', 'halted');
 }
 
 /** A hit for red, a double, a "no exchange": three Exchanges. */
 export async function threeEntries(page: Page): Promise<void> {
-  await lineUp.scoringColumn(page, 'red').getByTestId('clean-hit-button').first().click();
-  await page.getByTestId('double-button').click();
+  await pressHit(lineUp.scoringColumn(page, 'red').getByTestId('clean-hit-button').first());
+  await pressHit(page.getByTestId('double-button'));
   await page.getByTestId('no-exchange-button').click();
   await page.getByTestId('no-exchange-reason').first().click();
   await expect(page.getByText('Exchanges: 3')).toBeVisible();
@@ -124,7 +125,7 @@ export async function reloadOffline(page: Page, onPiste: string): Promise<void> 
 
 /** Resume with nothing due: the clock runs, no window. */
 export async function resumeAsksNothing(page: Page, why: string): Promise<void> {
-  await primary(page).click();
+  await pressClock(primary(page));
   await expect(clock(page), why).toHaveAttribute('data-status', 'running');
   await expect(swapWindow(page), why).toHaveCount(0);
 }

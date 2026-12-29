@@ -6,6 +6,7 @@ import { POINT_CAP, scoreMatch } from './_bracket';
 import { readTeamPoolBouts, TEAM_SIZE, type Team } from './_team';
 import * as lineUp from './_line-up';
 import { publicBase } from './_public-base';
+import { pressClock } from '../pad-press';
 
 /**
  * The team on show (slice 4a), on the real screens against the real server (run with
@@ -210,11 +211,11 @@ test.describe('the team page', () => {
       timeout: 30_000,
     });
     await expect(primary(page)).toBeEnabled({ timeout: 30_000 });
-    await primary(page).click();
+    await pressClock(primary(page));
     await expect(lineUp.pickerSides(page), 'both teams are named').toHaveCount(2);
     await lineUp.answerPicker(page, { [lyon]: 'Anna', [paris]: 'Eve' });
     await expect(clock(page)).toHaveAttribute('data-status', 'running');
-    await primary(page).click();
+    await pressClock(primary(page));
     await expect(clock(page)).toHaveAttribute('data-status', 'halted');
     await hitOf(page, lyon, '+2').click();
     await hitOf(page, paris, '+1').click();

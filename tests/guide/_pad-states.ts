@@ -1,5 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import type { Api } from '../e2e/_api';
+import { pressClock, pressHit } from '../pad-press';
 
 /**
  * Drives one bout on the scoring pad through every state the guide's pad
@@ -47,18 +48,18 @@ function padOf(page: Page, api: Api, matchId: string, out: string) {
 
 /** Start, pause, two hits, resume; then paused with a penalty search; then the drawer. */
 async function shootScoring(page: Page, pad: Pad): Promise<void> {
-  await pad.primaryClock.click(); // Start
+  await pressClock(pad.primaryClock); // Start
   await expect(pad.clockStatus).toHaveAttribute('data-status', 'running');
-  await pad.primaryClock.click(); // Pause
+  await pressClock(pad.primaryClock); // Pause
   await expect(pad.clockStatus).toHaveAttribute('data-status', 'halted');
-  await pad.cleanHit('red', '+2').click();
-  await pad.cleanHit('blue', '+1').click();
+  await pressHit(pad.cleanHit('red', '+2'));
+  await pressHit(pad.cleanHit('blue', '+1'));
   await expect.poll(pad.exchanges).toBe(2);
-  await pad.primaryClock.click(); // Resume
+  await pressClock(pad.primaryClock); // Resume
   await expect(pad.clockStatus).toHaveAttribute('data-status', 'running');
   await pad.shot('13-pad-running');
 
-  await pad.primaryClock.click(); // Pause
+  await pressClock(pad.primaryClock); // Pause
   await expect(pad.clockStatus).toHaveAttribute('data-status', 'halted');
   const penaltySearch = pad.column('red').getByPlaceholder('Search penalties');
   await penaltySearch.fill('e');

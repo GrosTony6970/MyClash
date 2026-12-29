@@ -32,6 +32,7 @@ import { usePadRounds } from '../hooks/usePadRounds';
 import { useScoringSubmit, writeHit } from '../hooks/useScoringSubmit';
 import { useBoutEvents } from '../hooks/useBoutEvents';
 import { useUndoLast } from '../hooks/useUndoLast';
+import { useLastTap } from '../hooks/use-last-tap';
 import { useProtestTap } from '../hooks/useProtestTap';
 import { protestButtonLive } from '../lib/protest-button';
 import { clockAtTap } from '../lib/protest-tap';
@@ -233,6 +234,7 @@ export function MatchView({
     };
   }, [apiUrl, match.id]);
   const [clockLoading, setClockLoading] = useState(false);
+  const lastClockTap = useLastTap();
   const [refreshKey, setRefreshKey] = useState(0);
   // The clock on screen: the server's last answer plus the presses this
   // tablet still holds (`usePadClock`). It is read at the open and after each
@@ -491,6 +493,7 @@ export function MatchView({
         syncEngine,
         clockPressed,
       );
+      if (written === 'not_saved') lastClockTap.forget(); // "Tap it again": that tap must count.
       if (written === 'not_saved') setClockError(t('scoring.lice.hitNotSaved'));
       // "Duel lost: no Fighter" queues its loss behind a Start only when the Start was written.
       return written;
@@ -499,6 +502,7 @@ export function MatchView({
     // network are read at the tap: a stale closure would name the copy the screen no longer shows.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [
+      lastClockTap,
       match.id,
       bout.label,
       bout.red,
@@ -571,6 +575,13 @@ export function MatchView({
         setClockError(t('pad.corrections.boutSideMissing'));
         return;
       }
+      // One button, and the Space key, are Start, Pause and Resume by turn: the second tap of a
+      // double is the press after the first, and stopped the clock it had just started. A press
+      // forced from the resume warning is the answer to a question, never a double.
+      if (!force && (action === 'start' || action === 'halt' || action === 'resume')) {
+        if (lastClockTap.isDouble('clock')) return;
+        lastClockTap.took('clock');
+      }
       if (
         !force &&
         (action === 'start' || action === 'resume') &&
@@ -604,6 +615,7 @@ export function MatchView({
       askServerClock,
       pressClock,
       setClockError,
+      lastClockTap,
       t,
     ],
   );

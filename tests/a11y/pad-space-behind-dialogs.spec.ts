@@ -8,6 +8,7 @@
  * The API is stubbed, and every call that is not a read is written down.
  */
 import { test, expect, type Page } from '@playwright/test';
+import { pressClock, pressSpace } from '../pad-press';
 
 const PAD = 'http://localhost:3002';
 const BOUT = 'match-1';
@@ -100,7 +101,7 @@ test('with no screen up, Space resumes the clock, as before', async ({ page }) =
   const sent = await openBout(page);
   await expect(page.getByTestId('clock-primary-button')).toHaveAttribute('data-action', 'resume');
 
-  await page.keyboard.press('Space');
+  await pressSpace(page);
 
   await expect.poll(() => sent).toEqual(['POST /clock resume']);
 });
@@ -123,7 +124,7 @@ test('Space behind the round-break screen does not touch the clock', async ({ pa
   // A tap beside the screen: the focus leaves its button, as a hand on the table does.
   await page.mouse.click(5, 5);
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-  await page.keyboard.press('Space');
+  await pressSpace(page);
   await page.keyboard.press('Escape');
 
   // Neither the tap, nor Space, nor Escape took the screen away.
@@ -141,7 +142,7 @@ test('Space on the round-break screen’s own button starts the next round, not 
   const sent = await openBout(page, betweenRounds);
   await expect(dialog(page).getByRole('button', { name: /start round 2/i })).toBeFocused();
 
-  await page.keyboard.press('Space');
+  await pressSpace(page);
 
   await expect.poll(() => sent).toEqual(['POST /rounds/advance']);
 });
@@ -150,16 +151,16 @@ test('the resume warning opens on Close, and a second Space only closes it', asy
   const sent = await openBout(page, timeIsUp);
   await expect(page.getByTestId('clock-primary-button')).toHaveAttribute('data-action', 'resume');
 
-  await page.keyboard.press('Space');
+  await pressSpace(page);
 
   await expect(dialog(page)).toContainText(/time is up/i);
   await expect(dialog(page).getByRole('button', { name: /^close$/i })).toBeFocused();
 
-  await page.keyboard.press('Space');
+  await pressSpace(page);
 
   await expect(dialog(page)).toHaveCount(0);
   // Nothing restarted: Space meets the warning again, and its restart is the first call.
-  await page.keyboard.press('Space');
+  await pressSpace(page);
   await dialog(page)
     .getByRole('button', { name: /continue anyway/i })
     .click();
@@ -168,11 +169,11 @@ test('the resume warning opens on Close, and a second Space only closes it', asy
 
 test('Space behind the resume warning does not touch the clock', async ({ page }) => {
   const sent = await openBout(page, timeIsUp);
-  await page.getByTestId('clock-primary-button').click();
+  await pressClock(page.getByTestId('clock-primary-button'));
   await expect(dialog(page)).toBeVisible();
 
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-  await page.keyboard.press('Space');
+  await pressSpace(page);
 
   await expect(dialog(page)).toBeVisible();
   // Nothing was sent: "End match" is the first call, and it ends, it does not resume.
@@ -186,7 +187,7 @@ test('"Continue anyway" still restarts the clock, and its buttons are the size o
   page,
 }) => {
   const sent = await openBout(page, timeIsUp);
-  await page.getByTestId('clock-primary-button').click();
+  await pressClock(page.getByTestId('clock-primary-button'));
   const buttons = dialog(page).getByRole('button');
   await expect(buttons).toHaveCount(3);
   for (const button of await buttons.all()) {

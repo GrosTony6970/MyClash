@@ -6,6 +6,7 @@ import { expectGold, readBout, tapHit } from './_survivor';
 import { clock, halt, openOnceOnline, primary, resumeAsksNothing, swapWindow } from './_swap';
 import * as lineUp from './_line-up';
 import { aLyonBout, LYON, readFormat } from './_multi-weapon';
+import { pressClock } from '../pad-press';
 
 /**
  * Lyon AMHE's multi-weapon team relay (rulings 1402, 1403; armoury plan, Task 1.2), played on the
@@ -82,7 +83,7 @@ test.describe('the multi-weapon team format', () => {
 
     // Neither team is named: the Start asks no "Who starts?".
     await openOnceOnline(page, bout.id);
-    await primary(page).click();
+    await pressClock(primary(page));
     await expect(clock(page)).toHaveAttribute('data-status', 'running');
     await halt(page);
     await tapHit(page, 'red', 2);
@@ -185,13 +186,13 @@ test.describe('the multi-weapon team format', () => {
 
     await openOnceOnline(page, bout.id);
     // Both teams are named: "Who starts?" asks both sides.
-    await primary(page).click();
+    await pressClock(primary(page));
     await lineUp.answerPicker(page, { red: 'Anna', blue: 'Dora' });
     await expect(clock(page)).toHaveAttribute('data-status', 'running');
     await halt(page);
 
     // At 25 seconds nothing is due yet: Resume asks nothing.
-    await primary(page).click();
+    await pressClock(primary(page));
     await expect(clock(page)).toHaveAttribute('data-status', 'running');
     await page.waitForTimeout(25_000);
     await halt(page);
@@ -200,7 +201,7 @@ test.describe('the multi-weapon team format', () => {
     await halt(page);
 
     // The pad lights the cue at the halt and asks at Resume (`swap-cue.ts`, spec 53's flow).
-    await primary(page).click();
+    await pressClock(primary(page));
     await expect(swapWindow(page)).toBeVisible();
     await expect(lineUp.pickerSides(page), 'both teams are asked').toHaveCount(2);
     await swapWindow(page).getByTestId('swap-confirm').click();

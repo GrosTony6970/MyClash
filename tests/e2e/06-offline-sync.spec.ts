@@ -4,6 +4,7 @@ import { runContext } from './_context';
 import { apiFor } from './_api';
 import { aScheduledTeamBout } from './_team';
 import * as lineUp from './_line-up';
+import { pressHit } from '../pad-press';
 
 /**
  * Offline scoring durability (web-staff PWA) — drives the real scoring pad and
@@ -164,7 +165,7 @@ test('offline scoring queues an exchange and auto-syncs on reconnect', async ({
 
   // ── 1) ONLINE: record one hit, it reaches the server ────────────────────────
   expect(await serverExchangeCount()).toBe(0);
-  await cleanHit.click();
+  await pressHit(cleanHit);
   await expect.poll(serverExchangeCount, { timeout: 20_000 }).toBe(1);
   // The online write drains immediately — nothing left queued locally.
   await expect.poll(() => outboxCount(page), { timeout: 10_000 }).toBe(0);
@@ -172,7 +173,7 @@ test('offline scoring queues an exchange and auto-syncs on reconnect', async ({
   // ── 2) OFFLINE: record one hit, it queues durably (not lost) ─────────────────
   await context.setOffline(true);
   await expect(bar).toHaveAttribute('data-network', 'offline', { timeout: 15_000 });
-  await cleanHit.click();
+  await pressHit(cleanHit);
   // The exchange is captured in the outbox and surfaced as a pending count in the bar.
   await expect.poll(() => outboxCount(page), { timeout: 15_000 }).toBe(1);
   await expect(bar).toHaveAttribute('data-pending', '1', { timeout: 15_000 });

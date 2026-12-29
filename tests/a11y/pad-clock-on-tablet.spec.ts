@@ -25,6 +25,7 @@ import {
   result,
   status,
 } from './pad-clock-stub';
+import { pressClock, pressHit } from '../pad-press';
 
 test('Start runs the clock on the tap, before the server answers, and is sent with its id and its age', async ({
   page,
@@ -35,7 +36,7 @@ test('Start runs the clock on the tap, before the server answers, and is sent wi
     answer = resolve;
   });
 
-  await primary(page).click();
+  await pressClock(primary(page));
 
   // The server has not answered: the clock runs on the tablet.
   await expect(status(page)).toHaveAttribute('data-status', 'running');
@@ -59,12 +60,12 @@ test('with no network, a bout runs from Start to End on the tablet, and goes to 
   const stub = await openBout(page);
   stub.network = 'down';
 
-  await primary(page).click();
+  await pressClock(primary(page));
   await expect(status(page)).toHaveAttribute('data-status', 'running');
-  await primary(page).click();
+  await pressClock(primary(page));
   await expect(status(page)).toHaveAttribute('data-status', 'halted');
   // The bout is in play on the tablet: a hit is taken, with no word from the server.
-  await redHit(page).first().click();
+  await pressHit(redHit(page).first());
   await expect(page.getByTestId('provisional-score').first()).toBeVisible();
 
   await page.getByTestId('clock-end-button').click();
@@ -119,10 +120,10 @@ test('the result stays the tablet’s own, and not confirmed, when the bout cann
 }) => {
   const stub = await openBout(page);
   stub.network = 'down';
-  await primary(page).click();
-  await primary(page).click();
+  await pressClock(primary(page));
+  await pressClock(primary(page));
   await expect(status(page)).toHaveAttribute('data-status', 'halted');
-  await redHit(page).first().click();
+  await pressHit(redHit(page).first());
   await page.getByTestId('clock-end-button').click();
   await page.getByTestId('end-early-confirm').click();
   await expect(result(page)).toBeVisible();
@@ -149,7 +150,7 @@ test('a press the server refuses goes back, says why at the clock, and holds the
   const stub = await openBout(page);
   stub.refuseNext = 'clock_press_out_of_order';
 
-  await primary(page).click();
+  await pressClock(primary(page));
 
   await expect(held(page)).toHaveAttribute('role', 'alert');
   await expect(held(page)).toContainText(/the server refused a clock press of this match/i);
@@ -161,7 +162,7 @@ test('a press the server refuses goes back, says why at the clock, and holds the
   await expect(page.getByTestId('network-bar')).toContainText(/a clock press was refused/i);
 
   // A second Start acts on the tablet, and waits behind the refused one.
-  await primary(page).click();
+  await pressClock(primary(page));
   await expect(status(page)).toHaveAttribute('data-status', 'running');
 
   await page.getByTestId('review-refused').click();
@@ -188,12 +189,12 @@ test('a hit the server refuses stops the rows of its match behind it, and says s
   // Operator, 2026-10-10: sent on, the rows behind a refused hit ended the bout
   // on the server without it.
   const stub = await openBout(page);
-  await primary(page).click();
-  await primary(page).click();
+  await pressClock(primary(page));
+  await pressClock(primary(page));
   await expect.poll(() => stub.sent).toEqual(['POST /clock start', 'POST /clock halt']);
   stub.refuseNextHit = 'match_locked';
 
-  await redHit(page).first().click();
+  await pressHit(redHit(page).first());
 
   await expect(held(page)).toHaveAttribute('role', 'alert');
   await expect(held(page)).toContainText(/the server refused an entry of this match/i);
@@ -204,7 +205,7 @@ test('a hit the server refuses stops the rows of its match behind it, and says s
   );
 
   // A second hit and the End are taken on the tablet, and wait behind the refused hit.
-  await redHit(page).first().click();
+  await pressHit(redHit(page).first());
   await page.getByTestId('clock-end-button').click();
   await page.getByTestId('end-early-confirm').click();
   await expect(result(page)).toBeVisible();
@@ -257,7 +258,7 @@ test('with no network, a reloaded pad opens the clock the tablet kept, and a pre
   // The time the server had: 30 seconds run of 90, so one minute is left.
   await expect(page.locator('main').getByText('01:00', { exact: false }).first()).toBeVisible();
 
-  await primary(page).click();
+  await pressClock(primary(page));
   await expect(status(page)).toHaveAttribute('data-status', 'running');
   expect(stub.sent).toEqual([]);
 });
@@ -283,6 +284,6 @@ test('a level bracket bout at its time: the tablet does not end it, and says wha
   await expect(status(page)).toHaveAttribute('data-status', 'halted');
 
   // No End was sent: the hit the official scores next is the first call.
-  await page.getByTestId('double-button').click();
+  await pressHit(page.getByTestId('double-button'));
   await expect.poll(() => stub.sent).toEqual(['POST /exchanges']);
 });

@@ -17,6 +17,7 @@ import { useScoringSubmit } from './useScoringSubmit';
 vi.mock('react', () => ({
   useState: <T>(first: T) => [first, () => undefined],
   useRef: <T>(current: T) => ({ current }),
+  useMemo: (make: () => unknown) => make(),
   useEffect: (effect: () => void) => {
     effect();
   },

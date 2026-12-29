@@ -18,6 +18,7 @@
  */
 import { test, expect, type Page } from '@playwright/test';
 import { openBout, result } from './pad-clock-stub';
+import { pressHit } from '../pad-press';
 
 /** First to lose 3, both fighters score on an afterblow, one afterblow button: 3 each way. */
 const RULES = {
@@ -101,7 +102,7 @@ for (const phaseType of ['pool', 'single_elim']) {
     await expect(afterblow).toHaveCount(1);
     stub.network = 'down';
 
-    await afterblow.click();
+    await pressHit(afterblow);
 
     // Both are out of points, and the board stops at zero.
     await expect(numeral(page, 'red')).toHaveText('0');
@@ -136,7 +137,7 @@ test('with no network, a bout of a ruleset version from before the ruling reads 
   await expect(afterblow).toHaveCount(1);
   stub.network = 'down';
 
-  await afterblow.click();
+  await pressHit(afterblow);
   await expect(numeral(page, 'red')).toHaveText('0');
   await expect(numeral(page, 'blue')).toHaveText('0');
   await page.getByTestId('clock-end-button').click();

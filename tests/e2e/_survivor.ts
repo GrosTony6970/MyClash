@@ -5,6 +5,7 @@ import { hit } from './_pad';
 import { storedSwap } from './_swap';
 import { aScheduledTeamBout, generateTeamBracket, TEAM_SIZE, type Team } from './_team';
 import * as lineUp from './_line-up';
+import { pressHit } from '../pad-press';
 
 /**
  * Survivor (slice 3b, "each team on its own") on the real pad and server, for
@@ -110,8 +111,9 @@ export async function expectGold(page: Page, corner: lineUp.Corner, gold: boolea
 
 /** A clean hit of `value` for `corner`, tapped on the pad. */
 export const tapHit = (page: Page, corner: lineUp.Corner, value: 1 | 2) =>
-  lineUp
-    .scoringColumn(page, corner)
-    .getByTestId('clean-hit-button')
-    .filter({ hasText: `+${value}` })
-    .click();
+  pressHit(
+    lineUp
+      .scoringColumn(page, corner)
+      .getByTestId('clean-hit-button')
+      .filter({ hasText: `+${value}` }),
+  );

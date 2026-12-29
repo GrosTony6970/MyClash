@@ -11,17 +11,18 @@
  */
 import { test, expect, type Locator } from '@playwright/test';
 import { openBout, primary, redHit } from './pad-clock-stub';
+import { pressClock, pressHit } from '../pad-press';
 
 const fontSize = (line: Locator) => line.evaluate((el) => getComputedStyle(el).fontSize);
 
 test('the line under a score that holds an unsent hit is 14px', async ({ page }) => {
   const stub = await openBout(page);
-  await primary(page).click();
-  await primary(page).click();
+  await pressClock(primary(page));
+  await pressClock(primary(page));
   await expect.poll(() => stub.sent).toEqual(['POST /clock start', 'POST /clock halt']);
 
   stub.network = 'down';
-  await redHit(page).first().click();
+  await pressHit(redHit(page).first());
 
   const line = page.getByTestId('provisional-score');
   await expect(line).toContainText(/not yet sent/i);

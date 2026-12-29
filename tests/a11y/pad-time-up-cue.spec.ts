@@ -14,6 +14,7 @@
  */
 import { test, expect, type Page } from '@playwright/test';
 import { levelStep, openBout, primary, redHit, status } from './pad-clock-stub';
+import { pressClock, pressHit } from '../pad-press';
 
 interface Cues {
   vibrations: unknown[];
@@ -102,14 +103,14 @@ test('the tablet beeps and vibrates when the clock crosses 0:00, and again at th
   await expect(page.getByTestId('clean-hit-button')).toHaveCount(2);
   expect(await cues(page)).toEqual({ vibrations: [], beeps: 0 });
 
-  await primary(page).click();
+  await pressClock(primary(page));
   await expect.poll(() => cues(page)).toEqual({ vibrations: [TIME_UP], beeps: 1 });
 
   // Extra time: 2 seconds are put back on the clock, and they run out.
   await expect(levelStep(page)).toHaveAttribute('data-remedy', 'extra_time');
   await levelStep(page).click();
   await expect(status(page)).toHaveAttribute('data-status', 'halted');
-  await primary(page).click();
+  await pressClock(primary(page));
   await expect(levelStep(page)).toHaveAttribute('data-remedy', 'sudden_death');
 
   // Twice in all: one for each 0:00, and none for the time spent past it.
@@ -134,8 +135,8 @@ test('a screen opened on a bout past its time gives no cue, and a hit gives one 
   await expect(status(page)).toHaveAttribute('data-status', 'running');
 
   // The official pauses, and gives a hit. Its pulse is the first and only cue.
-  await primary(page).click();
+  await pressClock(primary(page));
   await expect(status(page)).toHaveAttribute('data-status', 'halted');
-  await redHit(page).click();
+  await pressHit(redHit(page));
   await expect.poll(() => cues(page)).toEqual({ vibrations: [10], beeps: 0 });
 });

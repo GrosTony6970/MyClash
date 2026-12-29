@@ -23,6 +23,7 @@ import {
   SURVIVOR,
   tapHit,
 } from './_survivor';
+import { pressClock } from '../pad-press';
 
 /**
  * Survivor, "each team on its own" (slice 3b), on the real screens against the real server (run
@@ -179,9 +180,9 @@ test.describe('survivor', () => {
     await context.setOffline(true);
     await expect(bar(page)).toHaveAttribute('data-network', 'offline', { timeout: 15_000 });
     // Neither team is named: the Start asks no "Who starts?".
-    await primary(page).click();
+    await pressClock(primary(page));
     await expect(clock(page)).toHaveAttribute('data-status', 'running');
-    await primary(page).click();
+    await pressClock(primary(page));
     await expect(clock(page)).toHaveAttribute('data-status', 'halted');
     for (const value of [2, 2, 2, 2, 1] as const) await tapHit(page, 'red', value);
     for (const value of [2, 1] as const) await tapHit(page, 'blue', value);

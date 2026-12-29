@@ -27,6 +27,7 @@ import {
   unseat,
   type ClubPerson,
 } from './_team-rules';
+import { pressClock, pressHit } from '../pad-press';
 
 /**
  * Team rules (slice 7a, rulings 1218-1225, 1315, 1316; Calls 1-42) end to end: the real organiser
@@ -347,12 +348,12 @@ async function reserveOnForBen(
   const parisCorner: lineUp.Corner = lyonCorner === 'red' ? 'blue' : 'red';
 
   await blind.openPad(page, bout.id);
-  await primary(page).click();
+  await pressClock(primary(page));
   await lineUp.answerPicker(page, { [lyonCorner]: 'Ben', [parisCorner]: 'Xavier' });
   await expect(clock(page)).toHaveAttribute('data-status', 'running');
-  await primary(page).click();
+  await pressClock(primary(page));
   await expect(clock(page)).toHaveAttribute('data-status', 'halted');
-  await lineUp.scoringColumn(page, lyonCorner).getByTestId('clean-hit-button').first().click();
+  await pressHit(lineUp.scoringColumn(page, lyonCorner).getByTestId('clean-hit-button').first());
   await expect(page.getByText('Exchanges: 1')).toBeVisible();
   await lineUp.changeFighter(page, lyonCorner, 'David');
   await expect(lineUp.onPisteLine(page, lyonCorner), 'step 8: David on piste').toContainText(

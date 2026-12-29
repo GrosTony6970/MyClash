@@ -7,6 +7,7 @@ import * as lineUp from './_line-up';
 import { bar, clock, halt, primary, staffBase, storedSwap, swapWindow } from './_swap';
 import { setSurvivor, tapHit } from './_survivor';
 import { publicBase } from './_public-base';
+import { pressClock } from '../pad-press';
 
 /**
  * The hall TV's team lines (slice 4b), on the real pad and the real server, the TV opened with no
@@ -116,7 +117,7 @@ async function startOnPad(page: Page, matchId: string): Promise<void> {
   await page.goto(`${staffBase()}/matches/${matchId}`);
   await expect(bar(page)).toHaveAttribute('data-network', 'online', { timeout: 30_000 });
   await expect(primary(page)).toBeEnabled({ timeout: 30_000 });
-  await primary(page).click();
+  await pressClock(primary(page));
   await expect(lineUp.pickerSides(page), 'both teams are named: both asked').toHaveCount(2);
   await lineUp.answerPicker(page, { red: 'Anna', blue: 'Xavier' });
   await expect(clock(page)).toHaveAttribute('data-status', 'running');
@@ -277,7 +278,7 @@ test.describe('the team lines on the hall TV', () => {
       await expectAxeClean(tv);
 
       // ── The pad's Resume asks the swap: Ben and Yann come on ───────────────
-      await primary(page).click();
+      await pressClock(primary(page));
       await expect(swapWindow(page)).toBeVisible();
       await expect(lineUp.pickerSides(page), 'both teams swap together').toHaveCount(2);
       await swapWindow(page).getByTestId('swap-confirm').click();

@@ -27,6 +27,7 @@ import {
   startAndHalt,
   startNextRound,
 } from './pad-rounds-stub';
+import { pressHit } from '../pad-press';
 
 const column = (page: Page, side: 'red' | 'blue') =>
   page.locator(`[data-testid="scoring-column"][data-side="${side}"]`);
@@ -49,7 +50,7 @@ test('a countdown bout reads cap to cap before its first hit, and an unsent hit 
   await expect.poll(() => stub.sent).toEqual(['POST /clock start', 'POST /clock halt']);
   stub.network = 'down';
 
-  await plusOne(page, 'red').click();
+  await pressHit(plusOne(page, 'red'));
 
   // Red's hit is on blue's number, and red keeps the cap.
   await expect(numeral(page, 'blue')).toHaveText('1');
@@ -77,10 +78,10 @@ test('with no network a best-of-3 that counts down runs to its end on the tablet
   await startAndHalt(page);
 
   // Red takes blue to zero in two hits: the tablet closes round 1 by itself.
-  await plusOne(page, 'red').click();
+  await pressHit(plusOne(page, 'red'));
   await expect(numeral(page, 'blue')).toHaveText('1');
   await expect(roundBreak(page)).toHaveCount(0);
-  await plusOne(page, 'red').click();
+  await pressHit(plusOne(page, 'red'));
   await expect(roundBreak(page)).toContainText(/round 1 complete/i);
   await expect(roundBreak(page)).toContainText('Ana Red');
   await expect(roundBreak(page)).toContainText('2 – 0');
@@ -96,9 +97,9 @@ test('with no network a best-of-3 that counts down runs to its end on the tablet
 
   // Blue takes one off red, then red takes blue to zero: 1 – 0, and the series
   // is decided on the tablet.
-  await plusOne(page, 'blue').click();
+  await pressHit(plusOne(page, 'blue'));
   await expect(numeral(page, 'red')).toHaveText('1');
-  await plusTwo(page, 'red').click();
+  await pressHit(plusTwo(page, 'red'));
   await expect(result(page)).toBeVisible();
   await expect(page.getByTestId('match-result-unconfirmed')).toContainText(/not confirmed/i);
   await expect(page.getByTestId('match-result-winner')).toContainText('Ana Red');
@@ -149,7 +150,7 @@ test('with the network up, the first hit of a countdown bout closes its round, a
   const read = gate();
   stub.holdRow = read.closed;
 
-  await plusTwo(page, 'red').click();
+  await pressHit(plusTwo(page, 'red'));
 
   await expect(roundBreak(page)).toContainText(/round 1 complete/i);
   // The hit has left the tablet, and the bout's row on screen is the one from

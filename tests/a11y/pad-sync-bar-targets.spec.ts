@@ -12,6 +12,7 @@
  */
 import { test, expect, type Page } from '@playwright/test';
 import { held, openBout, primary } from './pad-clock-stub';
+import { pressClock } from '../pad-press';
 
 const bar = (page: Page) => page.getByTestId('network-bar');
 const height = async (page: Page) => (await bar(page).boundingBox())?.height ?? 0;
@@ -25,7 +26,7 @@ test('the bar is a thin line while it has no button, and 44px once it has one', 
   expect(await height(page)).toBeLessThanOrEqual(28);
 
   stub.refuseNext = 'clock_press_out_of_order';
-  await primary(page).click();
+  await pressClock(primary(page));
   await expect(held(page)).toBeVisible();
   await expect(bar(page)).toHaveAttribute('data-sync', 'error');
 

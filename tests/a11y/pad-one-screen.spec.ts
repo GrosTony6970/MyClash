@@ -10,6 +10,7 @@
  */
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { openBout, primary, redHit, status, TEAM_BOUT } from './pad-clock-stub';
+import { pressClock, pressHit, pressSpace } from '../pad-press';
 
 const HALTED = {
   row: { status: 'paused' },
@@ -159,7 +160,7 @@ test('the bar names the last entry, then what the undo took back', async ({ page
   await expect(last).toContainText('Nothing entered yet');
 
   stub.network = 'down';
-  await redHit(page).first().click();
+  await pressHit(redHit(page).first());
   await expect(last).toContainText('Last: #1');
   await expect(last).toContainText('Ana Red · Clean hit +2');
 
@@ -169,7 +170,7 @@ test('the bar names the last entry, then what the undo took back', async ({ page
   await expect(last).toContainText('Nothing entered yet');
 
   // The bout goes on: what was taken back is old news.
-  await redHit(page).last().click();
+  await pressHit(redHit(page).last());
   await expect(last).toContainText('Ana Red · Clean hit +1');
   await expect(page.getByTestId('took-back')).toHaveText('');
 });
@@ -177,7 +178,7 @@ test('the bar names the last entry, then what the undo took back', async ({ page
 test('a tap on the last entry opens the whole history', async ({ page }) => {
   const stub = await openAt(page, 1180, 820);
   stub.network = 'down';
-  await redHit(page).first().click();
+  await pressHit(redHit(page).first());
   await page.getByTestId('last-entry').click();
   await expect(page.getByRole('dialog').locator('li')).toHaveCount(1);
   await expect(page.getByRole('dialog')).toContainText('Ana Red');
@@ -206,7 +207,7 @@ for (const [width, height] of [
 
 test('Space still pauses the clock while a penalty list is open', async ({ page }) => {
   await openAt(page, 1366, 650, { penaltyRuleset: PENALTIES });
-  await primary(page).click();
+  await pressClock(primary(page));
   await expect(status(page)).toHaveAttribute('data-status', 'running');
 
   await penaltyButton(page).click();
@@ -216,8 +217,59 @@ test('Space still pauses the clock while a penalty list is open', async ({ page 
   await expect(column(page, 'blue').getByTestId('clean-hit-button').first()).toBeVisible();
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await page.waitForTimeout(600);
-  await page.keyboard.press('Space');
+  await pressSpace(page);
   await expect(status(page)).toHaveAttribute('data-status', 'halted');
+});
+
+test('a double tap on a hit, or on Double, records it once; two buttons at once record both', async ({
+  page,
+}) => {
+  const stub = await openAt(page, 1180, 820);
+  stub.network = 'down';
+  const last = page.getByTestId('last-entry');
+  /** Two taps in the page itself, so that a slow machine cannot put half a second between them. */
+  const twice = (...buttons: string[]) =>
+    page.evaluate(async (all) => {
+      for (const button of all) {
+        const live = () => document.querySelector<HTMLButtonElement>(button)!;
+        while (live().disabled) await new Promise((drawn) => requestAnimationFrame(drawn));
+        live().click();
+      }
+    }, buttons);
+  const red = '[data-side="red"] [data-testid="clean-hit-button"]';
+  const blue = '[data-side="blue"] [data-testid="clean-hit-button"]';
+  const double = '[data-testid="double-button"]';
+
+  await twice(red, red);
+  await page.waitForTimeout(600);
+  await expect(last).toContainText('Exchanges: 1');
+
+  await twice(double, double);
+  await page.waitForTimeout(600);
+  await expect(last).toContainText('Exchanges: 2');
+
+  await twice(red, blue);
+  await expect(last).toContainText('Exchanges: 4');
+});
+
+test('a double tap on Start leaves the clock running, and so does a double Space', async ({
+  page,
+}) => {
+  const stub = await openAt(page, 1180, 820);
+  await primary(page).dblclick();
+  await page.waitForTimeout(600);
+  await expect(status(page)).toHaveAttribute('data-status', 'running');
+
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.evaluate(async () => {
+    for (let tap = 0; tap < 2; tap += 1) {
+      window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space', bubbles: true }));
+      await new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn)));
+    }
+  });
+  await page.waitForTimeout(600);
+  await expect(status(page)).toHaveAttribute('data-status', 'halted');
+  await expect.poll(() => stub.presses.map((one) => one.action)).toEqual(['resume', 'halt']);
 });
 
 test('a double tap on "Penalty" gives no card, and one on a penalty records no hit', async ({

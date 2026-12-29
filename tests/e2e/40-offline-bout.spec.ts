@@ -15,6 +15,7 @@ import {
   serverLineups,
   slotOf,
 } from './_line-up';
+import { pressClock, pressHit } from '../pad-press';
 
 /**
  * A whole bout with no network, on the real pad under its real service worker
@@ -96,18 +97,18 @@ test('a team bout runs with no network, and its card and its winner name the tea
   await openOnceOnline(page, pad, `${staffBase}/matches/${bout.id}`);
   await context.setOffline(true);
   await expect(pad.bar).toHaveAttribute('data-network', 'offline', { timeout: 15_000 });
-  await pad.primary.click();
+  await pressClock(pad.primary);
   await expect(pickerSides(page), 'asked for the named side only').toHaveCount(1);
   await expect(pickerSides(page)).toHaveAttribute('data-corner', 'red');
   await answerPicker(page, { red: 'Anna' });
   await expect(pad.clock).toHaveAttribute('data-status', 'running');
-  await pad.primary.click();
+  await pressClock(pad.primary);
   await expect(pad.clock).toHaveAttribute('data-status', 'halted');
-  await pad.redHit.click();
+  await pressHit(pad.redHit);
   await expect.poll(() => queuedKinds(page)).toEqual(['lineup', 'press', 'press', 'exchange']);
   await aYellowCardTo(page, 'blue', 'Left the piste');
   await changeFighter(page, 'red', 'Dora');
-  await pad.redHit.click();
+  await pressHit(pad.redHit);
   await expect
     .poll(() => queuedKinds(page))
     .toEqual(['lineup', 'press', 'press', 'exchange', 'penalty', 'lineup', 'exchange']);
@@ -195,11 +196,11 @@ test('a venues bout runs with no network, and ends on its venue limit', async ({
 
   await context.setOffline(true);
   await expect(pad.bar).toHaveAttribute('data-network', 'offline', { timeout: 15_000 });
-  await pad.primary.click();
+  await pressClock(pad.primary);
   await expect(pad.clock).toHaveAttribute('data-status', 'running');
-  await pad.primary.click();
+  await pressClock(pad.primary);
   await expect(pad.clock).toHaveAttribute('data-status', 'halted');
-  for (const side of ['red', 'red', 'blue'] as const) await touch(side).click();
+  for (const side of ['red', 'red', 'blue'] as const) await pressHit(touch(side));
   await expect
     .poll(() => queuedKinds(page))
     .toEqual(['press', 'press', ...Array(3).fill('exchange')]);
@@ -336,13 +337,13 @@ function queuedKinds(page: Page): Promise<string[]> {
 
 /** Start, Pause, two hits of 2 for red: all on the tablet, nothing sent. */
 async function startPauseAndScore(page: Page, pad: ReturnType<typeof padOf>): Promise<void> {
-  await pad.primary.click();
+  await pressClock(pad.primary);
   await expect(pad.clock).toHaveAttribute('data-status', 'running');
-  await pad.primary.click();
+  await pressClock(pad.primary);
   await expect(pad.clock).toHaveAttribute('data-status', 'halted');
-  await pad.redHit.click();
+  await pressHit(pad.redHit);
   await expect.poll(() => queuedKinds(page)).toEqual(['press', 'press', 'exchange']);
-  await pad.redHit.click();
+  await pressHit(pad.redHit);
   await expect.poll(() => queuedKinds(page)).toEqual(['press', 'press', 'exchange', 'exchange']);
 }
 

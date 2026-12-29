@@ -7,6 +7,7 @@ import type { BoutNames } from '../offline/db';
 import { enqueue } from '../offline/outbox';
 import type { BoutSides } from '../offline/queued-context';
 import type { SyncEngine } from '../offline/sync';
+import { useLastTap } from './use-last-tap';
 
 export type ExchangeSide = 'red' | 'blue';
 export type NoExchangeReason = 'out_of_bounds' | 'simultaneous_stop' | 'no_valid_hit' | 'other';
@@ -69,6 +70,7 @@ export function useScoringSubmit({
   const [submitting, setSubmitting] = useState(false);
   const [notSaved, setNotSaved] = useState(false);
   const sequenceRef = useRef(nextSequence);
+  const lastTap = useLastTap();
 
   useEffect(() => {
     sequenceRef.current = nextSequence;
@@ -76,6 +78,11 @@ export function useScoringSubmit({
 
   const submit = useCallback(
     async (exchange: PendingExchange) => {
+      // The button, or the D key, tapped twice by nerves: one hit.
+      // The round is part of it: +2 closes round 1, and +2 opens round 2.
+      const press = JSON.stringify([round, exchange]);
+      if (lastTap.isDouble(press)) return;
+      lastTap.took(press);
       setSubmitting(true);
       // Durable-first: write to the IndexedDB outbox, then let the SyncEngine POST
       // it. Online it syncs immediately; offline it stays queued and drains on
@@ -101,11 +108,13 @@ export function useScoringSubmit({
       );
       // The official feels that the hit is on the tablet, eyes on the fighters.
       if (written === 'saved') tapCue();
+      // Nothing was written, and the pad says "Tap it again": that tap must count.
+      else lastTap.forget();
       // The one writer: the alert stays until a press is written.
       setNotSaved(written === 'not_saved');
       setSubmitting(false);
     },
-    [matchId, clockTimeMs, sides, bout, round, syncEngine, onExchangeRecorded],
+    [matchId, clockTimeMs, sides, bout, round, syncEngine, onExchangeRecorded, lastTap],
   );
 
   const submitClean = useCallback(

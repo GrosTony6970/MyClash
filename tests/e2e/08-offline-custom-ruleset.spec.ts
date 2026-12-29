@@ -1,5 +1,6 @@
 import { test, expect, type APIResponse, type Page } from '@playwright/test';
 import { runContext } from './_context';
+import { pressHit } from '../pad-press';
 
 /**
  * The custom ruleset is ORG-scoped, so global-teardown (which hard-deletes the
@@ -210,14 +211,14 @@ test('offline scoring works on a custom-ruleset bout and auto-syncs', async ({
 
   // ── 1) ONLINE: record one hit, it reaches the server ────────────────────────
   expect(await serverExchangeCount()).toBe(0);
-  await cleanHit.click();
+  await pressHit(cleanHit);
   await expect.poll(serverExchangeCount, { timeout: 20_000 }).toBe(1);
   await expect.poll(() => outboxCount(page), { timeout: 10_000 }).toBe(0);
 
   // ── 2) OFFLINE: record one hit, it queues durably (not lost) ─────────────────
   await context.setOffline(true);
   await expect(bar).toHaveAttribute('data-network', 'offline', { timeout: 15_000 });
-  await cleanHit.click();
+  await pressHit(cleanHit);
   await expect.poll(() => outboxCount(page), { timeout: 15_000 }).toBe(1);
   await expect(bar).toHaveAttribute('data-pending', '1', { timeout: 15_000 });
   expect(await serverExchangeCount()).toBe(1);

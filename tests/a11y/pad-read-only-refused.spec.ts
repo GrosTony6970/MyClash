@@ -14,6 +14,7 @@
  */
 import { test, expect, type Page } from '@playwright/test';
 import { PAD, openFirstBout } from './pad-piste-stub';
+import { pressClock, pressHit } from '../pad-press';
 
 const bar = (page: Page) => page.getByTestId('network-bar');
 const problem = (status: number, code: string) => ({
@@ -30,7 +31,7 @@ async function refusedThenReadOnly(page: Page) {
       ? route.fulfill(problem(409, 'match_locked'))
       : route.fallback(),
   );
-  await page.getByTestId('double-button').click();
+  await pressHit(page.getByTestId('double-button'));
   await expect(bar(page)).toHaveAttribute('data-rejected', '1');
 
   // Read-only mode refuses every save of bout 2 with its own 503.
@@ -48,7 +49,7 @@ test('a refused entry in read-only mode: the bar is red, says both, and offers R
 }) => {
   await refusedThenReadOnly(page);
 
-  await page.getByTestId('clock-primary-button').click();
+  await pressClock(page.getByTestId('clock-primary-button'));
 
   await expect(bar(page)).toHaveAttribute('data-sync', 'maintenance');
   await expect(bar(page)).toHaveAttribute('data-rejected', '1');
@@ -69,7 +70,7 @@ test('read-only mode with no refused entry stays grey', async ({ page }) => {
   await page.goto(`${PAD}/matches/match-2`);
   await expect(page.getByTestId('clock-primary-button')).toHaveAttribute('data-action', 'start');
 
-  await page.getByTestId('clock-primary-button').click();
+  await pressClock(page.getByTestId('clock-primary-button'));
 
   await expect(bar(page)).toHaveAttribute('data-sync', 'maintenance');
   // Grey: the muted wash with the secondary ink (the muted ink on it was 3.36:1, D40).

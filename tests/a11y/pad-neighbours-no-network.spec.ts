@@ -10,6 +10,7 @@
  * gives: a 503 with `{ error: 'offline' }`.
  */
 import { test, expect, type Page } from '@playwright/test';
+import { pressHit } from '../pad-press';
 
 const PAD = 'http://localhost:3002';
 const BOUT = 'match-1';
@@ -80,7 +81,7 @@ async function openBout(page: Page) {
 async function scoreAHit(page: Page, state: { neighbourReads: number }) {
   const before = state.neighbourReads;
   const answered = page.waitForResponse((res) => res.url().endsWith('/neighbors'));
-  await page.getByTestId('double-button').click();
+  await pressHit(page.getByTestId('double-button'));
   // The answer has landed and the page has drawn it: a tile it removes is gone by now.
   await (await answered).finished();
   await page.evaluate(() => new Promise((drawn) => requestAnimationFrame(() => setTimeout(drawn))));

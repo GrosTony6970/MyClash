@@ -13,6 +13,7 @@
  */
 import { test, expect, type Page } from '@playwright/test';
 import { held, openBout, primary, redHit, result, status } from './pad-clock-stub';
+import { pressClock, pressHit } from '../pad-press';
 
 const discardBout = (page: Page) => page.getByTestId('quarantine-discard-bout');
 const question = (page: Page) =>
@@ -22,15 +23,15 @@ test('one question takes the refused hit and the entries behind it off the table
   page,
 }) => {
   const stub = await openBout(page);
-  await primary(page).click();
-  await primary(page).click();
+  await pressClock(primary(page));
+  await pressClock(primary(page));
   await expect.poll(() => stub.sent).toEqual(['POST /clock start', 'POST /clock halt']);
   stub.refuseNextHit = 'match_locked';
 
   // A hit the server refuses, then a second hit and the End, which wait behind it.
-  await redHit(page).first().click();
+  await pressHit(redHit(page).first());
   await expect(held(page)).toContainText(/this bout is locked/i);
-  await redHit(page).first().click();
+  await pressHit(redHit(page).first());
   await page.getByTestId('clock-end-button').click();
   await page.getByTestId('end-early-confirm').click();
   await expect(result(page)).toBeVisible();
@@ -67,7 +68,7 @@ test('one question takes the refused hit and the entries behind it off the table
 
   // Nothing of the bout was sent: the Resume the official presses next is the
   // very next call after the refused hit.
-  await primary(page).click();
+  await pressClock(primary(page));
   await expect
     .poll(() => stub.sent)
     .toEqual(['POST /clock start', 'POST /clock halt', 'POST /exchanges', 'POST /clock resume']);
@@ -79,7 +80,7 @@ test('a refused entry with nothing behind it has no "Discard all": its Discard i
   const stub = await openBout(page);
   stub.refuseNext = 'clock_press_out_of_order';
 
-  await primary(page).click();
+  await pressClock(primary(page));
   await expect(held(page)).toContainText(/moved from somewhere else/i);
 
   await page.getByTestId('review-refused').click();

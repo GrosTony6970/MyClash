@@ -18,6 +18,7 @@ import {
   startAndHalt,
   startNextRound,
 } from './pad-rounds-stub';
+import { pressHit } from '../pad-press';
 
 /** One Fighter's protest button inside a screen, found by its name. */
 const protestIn = (screen: Locator, fighter: 'Ana Red' | 'Bo Blue') =>
@@ -31,7 +32,7 @@ test('on the round-break screen, a protest is one tap, sent once, and counted', 
 }) => {
   const stub = await openBestOf(page);
   await startAndHalt(page);
-  await plusTwo(page, 'red').click();
+  await pressHit(plusTwo(page, 'red'));
   await expect(roundBreak(page)).toContainText(/round 1 complete/i);
   // The protest buttons come after the screen's own: a Space still starts the round.
   await expect(startNextRound(page)).toBeFocused();
@@ -61,10 +62,10 @@ test('on the result screen after the last round, a protest is one tap, sent once
 }) => {
   const stub = await openBestOf(page);
   await startAndHalt(page);
-  await plusTwo(page, 'red').click();
+  await pressHit(plusTwo(page, 'red'));
   await startNextRound(page).click();
   await expect(roundBreak(page)).toHaveCount(0);
-  await plusTwo(page, 'red').click();
+  await pressHit(plusTwo(page, 'red'));
   await expect(result(page)).toBeVisible();
   await expect(page.getByTestId('match-result-winner')).toContainText('Ana Red');
   const blue = protestIn(result(page), 'Bo Blue');

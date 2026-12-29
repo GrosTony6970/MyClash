@@ -31,6 +31,7 @@ import {
   startNextRound,
   status,
 } from './pad-rounds-stub';
+import { pressClock, pressHit } from '../pad-press';
 
 test('with no network a best-of-3 runs to its end on the tablet, and goes to the server in its own order', async ({
   page,
@@ -40,7 +41,7 @@ test('with no network a best-of-3 runs to its end on the tablet, and goes to the
   await startAndHalt(page);
 
   // Red reaches the cap: the tablet closes round 1 by itself, and says so.
-  await plusTwo(page, 'red').click();
+  await pressHit(plusTwo(page, 'red'));
   await expect(roundBreak(page)).toContainText(/round 1 complete/i);
   await expect(roundBreak(page)).toContainText('Ana Red');
   await expect(roundBreak(page)).toContainText('2 – 0');
@@ -56,8 +57,8 @@ test('with no network a best-of-3 runs to its end on the tablet, and goes to the
 
   // Blue scores one, then red takes round 2 by 2-1: the series is decided on
   // the tablet, and not confirmed.
-  await plusOne(page, 'blue').click();
-  await plusTwo(page, 'red').click();
+  await pressHit(plusOne(page, 'blue'));
+  await pressHit(plusTwo(page, 'red'));
   await expect(result(page)).toBeVisible();
   await expect(page.getByTestId('match-result-unconfirmed')).toContainText(/not confirmed/i);
   await expect(page.getByTestId('match-result-winner')).toContainText('Ana Red');
@@ -113,7 +114,7 @@ test('"End round" with no network gives the round to the leader, and is sent bef
   const stub = await openBestOf(page);
   stub.network = 'down';
   await startAndHalt(page);
-  await plusOne(page, 'blue').click();
+  await pressHit(plusOne(page, 'blue'));
   await hitIsOnScreen(page);
 
   await page.getByTestId('clock-end-button').click();
@@ -166,10 +167,10 @@ test('at the end of the time, the resume warning of a best-of bout ends the ROUN
   const stub = await openBestOf(page, { haltedAtMs: 90_000 });
   stub.network = 'down';
   await expect(primary(page)).toHaveAttribute('data-action', 'resume');
-  await plusOne(page, 'red').click();
+  await pressHit(plusOne(page, 'red'));
   await hitIsOnScreen(page);
 
-  await primary(page).click();
+  await pressClock(primary(page));
 
   const warning = page.getByRole('dialog');
   await expect(warning).toContainText(/time is up/i);
@@ -201,9 +202,9 @@ test('when the server counts another way, "Start round 2" is held and the screen
   const stub = await openBestOf(page, { serverCap: 3 });
   stub.network = 'down';
   await startAndHalt(page);
-  await plusTwo(page, 'red').click();
+  await pressHit(plusTwo(page, 'red'));
   await startNextRound(page).click();
-  await plusOne(page, 'blue').click();
+  await pressHit(plusOne(page, 'blue'));
   await expect(page.getByText(/round 2/i).first()).toBeVisible();
 
   await comeBackOnline(page, stub);
@@ -236,7 +237,7 @@ test('with the network up, the round-break screen does not close and open again 
   const read = gate();
   stub.holdRow = read.closed;
 
-  await plusTwo(page, 'red').click();
+  await pressHit(plusTwo(page, 'red'));
 
   await expect(roundBreak(page)).toContainText(/round 1 complete/i);
   // The hit has left the tablet, and the bout's row on screen is the old one:
@@ -264,9 +265,9 @@ test('while the queue goes out, a round closed on the tablet keeps its score and
   const stub = await openBestOf(page);
   stub.network = 'down';
   await startAndHalt(page);
-  await plusTwo(page, 'red').click();
+  await pressHit(plusTwo(page, 'red'));
   await startNextRound(page).click();
-  await plusOne(page, 'blue').click();
+  await pressHit(plusOne(page, 'blue'));
   const tally = page.getByTestId('round-tally');
   await expect(page.getByText(/round 2/i).first()).toBeVisible();
   await expect(tally).toHaveAttribute('data-red', '1');

@@ -30,6 +30,7 @@ import {
   startNextRound,
   status,
 } from './pad-rounds-stub';
+import { pressHit, pressSpace } from '../pad-press';
 
 test('a round the tablet closed and the server did not: the screen goes back to the open round when the bout is read', async ({
   page,
@@ -38,7 +39,7 @@ test('a round the tablet closed and the server did not: the screen goes back to 
   const stub = await openBestOf(page, { serverCap: 3 });
   await startAndHalt(page);
 
-  await plusTwo(page, 'red').click();
+  await pressHit(plusTwo(page, 'red'));
 
   // The server took the hit and its round 1 is open at 2-0: nothing is refused.
   await expect.poll(() => stub.sent.at(-1)).toBe('POST /exchanges');
@@ -52,7 +53,7 @@ test('a round the tablet closed and the server did not: the screen goes back to 
   expect(stub.row).toMatchObject({ current_round: 1, awaiting_round_advance: false, red_score: 2 });
 
   // One more point takes the server's round: now the server closes it.
-  await plusOne(page, 'red').click();
+  await pressHit(plusOne(page, 'red'));
   await expect(roundBreak(page)).toContainText(/round 1 complete/i);
   await expect(roundBreak(page)).toContainText('3 – 0');
   await expect(notConfirmedRound(page)).toHaveCount(0);
@@ -64,9 +65,9 @@ test('the official takes back the hit that decided the series: round 2 is in pla
   const stub = await openBestOf(page);
   stub.network = 'down';
   await startAndHalt(page);
-  await plusTwo(page, 'red').click();
+  await pressHit(plusTwo(page, 'red'));
   await startNextRound(page).click();
-  await plusTwo(page, 'red').click();
+  await pressHit(plusTwo(page, 'red'));
   await expect(result(page)).toBeVisible();
   await result(page).getByRole('button', { name: 'Close' }).click();
   await expect(status(page)).toHaveAttribute('data-status', 'ended');
@@ -95,17 +96,17 @@ test('a series decided on the tablet takes no clock press: no Resume, no "End ro
   const stub = await openBestOf(page);
   stub.network = 'down';
   await startAndHalt(page);
-  await plusTwo(page, 'red').click();
+  await pressHit(plusTwo(page, 'red'));
   await startNextRound(page).click();
-  await plusTwo(page, 'red').click();
+  await pressHit(plusTwo(page, 'red'));
   await expect(result(page)).toBeVisible();
 
   // Space behind the result screen, then on the bout once the screen is closed.
-  await page.keyboard.press('Space');
+  await pressSpace(page);
   await result(page).getByRole('button', { name: 'Close' }).click();
   await expect(result(page)).toHaveCount(0);
   await page.locator('body').click({ position: { x: 5, y: 5 } });
-  await page.keyboard.press('Space');
+  await pressSpace(page);
 
   // The clock is ended on the screen: Re-open is a person's, with the network.
   await expect(status(page)).toHaveAttribute('data-status', 'ended');

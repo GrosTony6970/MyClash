@@ -12,6 +12,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { stubPublicApi } from './helpers';
 import { openBout, primary, status } from './pad-clock-stub';
 import { PAD } from './pad-pistes-stub';
+import { pressClock } from '../pad-press';
 
 const PUBLIC = 'http://localhost:3001';
 
@@ -88,7 +89,7 @@ test('in the staff app a window opens at once', async ({ page }) => {
 test("with less motion the dot of the pad's clock still pulses", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await openBout(page);
-  await primary(page).click();
+  await pressClock(primary(page));
   await expect(status(page)).toHaveAttribute('data-status', 'running');
 
   const dot = await status(page)

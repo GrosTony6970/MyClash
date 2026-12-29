@@ -15,7 +15,7 @@ const column = readFileSync(join(__dirname, 'ScoringColumn.tsx'), 'utf8');
 describe('a card of the list the tablet could not write', () => {
   it('says so by its key, and keeps the store’s words for the console', () => {
     expect(column).toMatch(
-      /\} catch \(err\) \{\s+\/\/[^\n]*\n\s+console\.error\('\[pad\] a card could not be written on the tablet', err\);\s+setPenaltyError\(t\('scoring\.lice\.hitNotSaved'\)\);/,
+      /\} catch \(err\) \{\s+\/\/[^\n]*\n\s+console\.error\('\[pad\] a card could not be written on the tablet', err\);\s+setPenaltyError\(t\('scoring\.lice\.hitNotSaved'\)\);\s+lastCard\.forget\(\);/,
     );
   });
 

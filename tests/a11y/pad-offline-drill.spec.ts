@@ -19,6 +19,7 @@ import { openPenalties } from '../pad-penalties';
 import { focusUntil } from './helpers';
 import { comeBackOnline, openBout, primary, redHit, status, TEAM_BOUT } from './pad-clock-stub';
 import { rulesOf } from './pad-rounds-score';
+import { pressClock, pressHit, pressSpace } from '../pad-press';
 
 const DRILL_KEY = 'myclash.staff.offlineDrill.v1';
 const NO_CONNECTION = 'No connection. This needs the network — try again once you are back online.';
@@ -45,13 +46,13 @@ async function recordWrites(page: Page): Promise<string[]> {
 
 /** Start, Pause, two hits for red: a bout in play, with four entries on the tablet. */
 async function startPauseTwoHits(page: Page): Promise<void> {
-  await primary(page).click();
+  await pressClock(primary(page));
   await expect(status(page)).toHaveAttribute('data-status', 'running');
-  await primary(page).click();
+  await pressClock(primary(page));
   await expect(status(page)).toHaveAttribute('data-status', 'halted');
-  await redHit(page).first().click();
+  await pressHit(redHit(page).first());
   await expect(queuedHit(page)).toHaveAttribute('data-provisional-delta', '2');
-  await redHit(page).first().click();
+  await pressHit(redHit(page).first());
   await expect(queuedHit(page)).toHaveAttribute('data-provisional-delta', '4');
 }
 
@@ -170,9 +171,9 @@ test('a team bout: cards given with no network reach the server on their teams',
   await expect(redColumn.getByTestId('penalty-entry-button')).toHaveCount(1);
 
   stub.network = 'down';
-  await primary(page).click();
+  await pressClock(primary(page));
   await expect(status(page)).toHaveAttribute('data-status', 'running');
-  await primary(page).click();
+  await pressClock(primary(page));
   await expect(status(page)).toHaveAttribute('data-status', 'halted');
 
   // A card of the list for Lyon: a yellow is given at the tap.
@@ -231,7 +232,7 @@ test('a team bout: "who starts?" passes axe and is answered from the keyboard', 
     stub.network === 'down' ? route.fallback() : route.fulfill({ json: [] }),
   );
   stub.network = 'down';
-  await primary(page).click();
+  await pressClock(primary(page));
 
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByRole('radiogroup', { name: 'Lyon Blades' })).toBeVisible();
@@ -261,7 +262,7 @@ test('a team bout: "who starts?" passes axe and is answered from the keyboard', 
   // way is in focus and not picked: Anna, focused here by the test itself.
   await anna.focus();
   await expect(anna).toHaveAttribute('aria-checked', 'false');
-  await page.keyboard.press('Space');
+  await pressSpace(page);
   await expect(anna, 'Space picks the entry in focus').toHaveAttribute('aria-checked', 'true');
   await expect(ben).toHaveAttribute('aria-checked', 'false');
   // Up from the first goes round to the last (Chloé, after the empty seat 3), and picks her.
@@ -287,13 +288,13 @@ test('a team bout: "swap due" passes axe and is answered from the keyboard', asy
   Object.assign(rules.matchFormat, { teamSwap: { who: 'together', count: 'exchanges', every: 1 } });
   const stub = await openBout(page, { ...NAMED_LYON, rules });
   stub.network = 'down';
-  await primary(page).click();
+  await pressClock(primary(page));
   await page.getByTestId('who-starts-confirm').click();
-  await primary(page).click();
+  await pressClock(primary(page));
   await expect(status(page)).toHaveAttribute('data-status', 'halted');
-  await redHit(page).first().click();
+  await pressHit(redHit(page).first());
   await expect(bar(page)).toHaveAttribute('data-pending', '4');
-  await primary(page).click();
+  await pressClock(primary(page));
   const dialog = page.getByRole('dialog', { name: 'Swap due' });
   await expect(dialog.getByRole('radio', { name: /Ben/ })).toBeFocused();
   const axe = await new AxeBuilder({ page }).include('[role="dialog"]').analyze();
@@ -305,7 +306,7 @@ test('a team bout: "swap due" passes axe and is answered from the keyboard', asy
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
   await expect(bar(page), 'Escape is "Back": nothing written').toHaveAttribute('data-pending', '4');
-  await primary(page).click();
+  await pressClock(primary(page));
   await focusUntil(page, dialog.getByTestId('swap-confirm'));
   await page.keyboard.press('Enter');
   await expect(status(page)).toHaveAttribute('data-status', 'running');
@@ -316,9 +317,9 @@ test('wifi with no internet: one unsent hit reads as offline, and goes by itself
   page,
 }) => {
   const stub = await openBout(page);
-  await primary(page).click();
+  await pressClock(primary(page));
   await expect(status(page)).toHaveAttribute('data-status', 'running');
-  await primary(page).click();
+  await pressClock(primary(page));
   await expect(status(page)).toHaveAttribute('data-status', 'halted');
   await expect.poll(() => stub.sent).toEqual(['POST /clock start', 'POST /clock halt']);
 
@@ -332,7 +333,7 @@ test('wifi with no internet: one unsent hit reads as offline, and goes by itself
     return route.fulfill({ status: 503, json: { error: 'offline', status: 503 } });
   });
 
-  await redHit(page).first().click();
+  await pressHit(redHit(page).first());
   await expect.poll(() => tries).toBe(1);
   await expect(bar(page)).toHaveAttribute('data-network', 'online');
   await expect(bar(page)).toHaveAttribute('data-sync', 'offline');

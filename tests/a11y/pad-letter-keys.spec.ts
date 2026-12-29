@@ -15,6 +15,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { openPenalties } from '../pad-penalties';
 import { openBout, primary, redHit, result } from './pad-clock-stub';
+import { pressHit, pressSpace } from '../pad-press';
 
 const doubles = (page: Page) => page.getByTestId('double-count');
 const count = (page: Page, n: number) =>
@@ -24,9 +25,9 @@ const key = (page: Page, code: string) => page.keyboard.press(code);
 /** A bout with its clock halted, then no network: a double is the tablet's own at once. */
 async function haltedWithNoNetwork(page: Page) {
   const stub = await openBout(page);
-  await key(page, 'Space');
+  await pressSpace(page);
   await expect(primary(page)).toHaveAttribute('data-action', 'halt');
-  await key(page, 'Space');
+  await pressSpace(page);
   await expect.poll(() => stub.sent).toEqual(['POST /clock start', 'POST /clock halt']);
   stub.network = 'down';
 }
@@ -50,11 +51,11 @@ test('D gives a double and U takes the last entry back, when their buttons are l
   await count(page, 0);
 
   // The clock runs: the Double button is off, and so is its key.
-  await key(page, 'Space');
+  await pressSpace(page);
   await expect(primary(page)).toHaveAttribute('data-action', 'halt');
   await expect(page.getByTestId('double-button')).toBeDisabled();
   await key(page, 'KeyD');
-  await key(page, 'Space');
+  await pressSpace(page);
   await expect(primary(page)).toHaveAttribute('data-action', 'resume');
   await key(page, 'KeyD');
   await count(page, 1);
@@ -62,7 +63,7 @@ test('D gives a double and U takes the last entry back, when their buttons are l
 
 test('U does nothing under the result screen of a bout that has ended', async ({ page }) => {
   await haltedWithNoNetwork(page);
-  await redHit(page).first().click();
+  await pressHit(redHit(page).first());
   // The hit is written: the Double button is live again, and so is its key.
   await expect(page.getByTestId('provisional-score')).toBeVisible();
   await expect(page.getByTestId('double-button')).toBeEnabled();

@@ -11,6 +11,7 @@
  */
 import { test, expect } from '@playwright/test';
 import { dialog, openBout, openList, redRow, row } from './pad-penalty-stub';
+import { pressSpace } from '../pad-press';
 
 test('a red card of the list asks first, names the fighter, and gives nothing', async ({
   page,
@@ -27,7 +28,7 @@ test('a red card of the list asks first, names the fighter, and gives nothing', 
   }
 
   // The slip, then a Space: the question closes and no card was given.
-  await page.keyboard.press('Space');
+  await pressSpace(page);
   await expect(dialog(page)).toHaveCount(0);
 
   // The queue sends in order: a card the slip had given would come before this

@@ -13,6 +13,7 @@
  * reload, as it does on a real tablet.
  */
 import { test, expect, type Page } from '@playwright/test';
+import { pressHit } from '../pad-press';
 
 const PAD = 'http://localhost:3002';
 const BOUT = 'match-1';
@@ -246,7 +247,7 @@ test('a hit is taken on the copy, and waits in the queue', async ({ page }) => {
   await reload(page, stub, 'down');
   await expect(notice(page)).toBeVisible();
 
-  await page.getByTestId('double-button').click();
+  await pressHit(page.getByTestId('double-button'));
 
   await expect(page.getByTestId('double-count')).toHaveAttribute('data-count', '1');
   // The copy stays: the read that follows the send finds no network either.
@@ -269,7 +270,7 @@ test('the copy lists the hits and the cards the tablet read, under the ones it h
   await expect(doubles(page)).toHaveAttribute('data-count', '1');
   await expect(redYellowCards(page)).toHaveAttribute('data-count', '1');
 
-  await page.getByTestId('double-button').click();
+  await pressHit(page.getByTestId('double-button'));
 
   await expect(doubles(page)).toHaveAttribute('data-count', '2');
 });
@@ -279,7 +280,7 @@ test('a hit the server saved, whose answer was lost, is counted once on the copy
 }) => {
   const stub = await openBoutOnline(page);
   stub.network = 'answer lost';
-  await red(page).getByTestId('clean-hit-button').first().click();
+  await pressHit(red(page).getByTestId('clean-hit-button').first());
   await expect.poll(() => stub.redScore).toBeGreaterThan(ROW.red_score);
   // The tablet reads the bout and its list after the send: both hold the hit.
   await expectKeptRows(page, 'exchanges', 1);
@@ -331,7 +332,7 @@ test('when the server’s bout replaces the copy, the pad sends what it holds', 
   const stub = await openBoutOnline(page);
   await reload(page, stub, 'down');
   await expect(notice(page)).toBeVisible();
-  await page.getByTestId('double-button').click();
+  await pressHit(page.getByTestId('double-button'));
   await expect(page.getByTestId('double-count')).toHaveAttribute('data-count', '1');
 
   // No `online` event: the access point stayed up and the uplink came back.

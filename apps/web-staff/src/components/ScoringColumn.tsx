@@ -28,6 +28,7 @@ import type { TournamentScoringConfig } from '@myclash/types';
 import { useI18n } from '@myclash/next-i18n/client';
 import { useScoringTheme } from '../theme/ThemeProvider';
 import { legibleOn, sideStyle, TeamChip } from '@myclash/ui';
+import { useLastTap } from '../hooks/use-last-tap';
 import { useStepGuard } from '../hooks/use-step-guard';
 import type { PenaltyCard, PenaltyRulesetEntry } from '../hooks/usePenalties';
 import type { MatchScoringData } from '../hooks/useMatchScoringData';
@@ -234,11 +235,14 @@ export function ScoringColumn({
       // The store's own words (Dexie's, in English) go to the console, as `writeHit`'s do.
       console.error('[pad] a card could not be written on the tablet', err);
       setPenaltyError(t('scoring.lice.hitNotSaved'));
+      lastCard.forget();
     } finally {
       setPenaltySubmitting(false);
     }
   }
 
+  // A pinned entry stays under the finger that tapped it: its second tap would give the next card.
+  const lastCard = useLastTap();
   // A red or black card of the list waits here for the referee's yes.
   const [askedCard, setAskedCard] = useState<{
     entry: PenaltyRulesetEntry;
@@ -251,9 +255,13 @@ export function ScoringColumn({
    * list scrolls, and a scroll that lands as a tap must not disqualify anyone.
    */
   function pickPenalty(entry: PenaltyRulesetEntry) {
+    if (lastCard.isDouble(entry.id)) return;
     const card = resolveCard(entry, sideId);
     if (cardAsksFirst(card)) setAskedCard({ entry, card });
-    else void submitPenalty(listedCard(entry));
+    else {
+      lastCard.took(entry.id);
+      void submitPenalty(listedCard(entry));
+    }
   }
 
   return (
