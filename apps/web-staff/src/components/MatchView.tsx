@@ -1093,7 +1093,8 @@ export function MatchView({
       />
 
       {/* Three-column scoring layout — RED | centre | BLUE */}
-      <div className="grid flex-1 grid-cols-1 gap-2 p-3 md:grid-cols-[minmax(260px,1fr)_minmax(280px,360px)_minmax(260px,1fr)]">
+      {/* Under 860px the three do not fit side by side: the centre goes on top, over red and blue. */}
+      <div className="mx-auto grid w-full max-w-(--pad-width) flex-1 grid-cols-2 grid-rows-[auto_1fr] gap-2 px-3 py-2 min-[860px]:grid-rows-1 min-[860px]:grid-cols-[minmax(260px,1fr)_minmax(280px,360px)_minmax(260px,1fr)] pad-lg:grid-cols-[minmax(0,1fr)_480px_minmax(0,1fr)] pad-xl:grid-cols-[minmax(0,1fr)_620px_minmax(0,1fr)]">
         <ScoringColumn
           // A new column per bout: a penalty list left open must not wait on the next one.
           key={`red-${match.id}`}

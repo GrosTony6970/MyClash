@@ -260,23 +260,25 @@ export function ScoringColumn({
     // `data-side` on the root is what lets a test (or a debugging operator)
     // address ONE side: this component renders twice and every control inside
     // it — clean, afterblow, penalty rows, card chips — exists in both copies.
-    <div className="flex flex-col gap-3 px-2" data-testid="scoring-column" data-side={side}>
+    <div className="flex min-w-0 flex-col gap-2 px-2" data-testid="scoring-column" data-side={side}>
       {/* Fighter name + club, first: the column says whose it is — live winner cup beside the
           name once capped. A heading, so the column's first paragraph stays the score. */}
       <div className="text-center">
-        <h2 className="flex items-center justify-center gap-2 text-3xl font-bold leading-tight text-foreground">
+        <h2 className="flex items-center justify-center gap-2 text-2xl font-bold leading-tight text-foreground pad-lg:text-4xl pad-xl:text-5xl">
           {reachedCap && <span aria-hidden>🏆</span>}
           <TeamChip colour={teamColour} />
           <span className="min-w-0 truncate">{fighterName}</span>
         </h2>
-        {club && <div className="mt-0.5 truncate text-lg text-muted">{club}</div>}
+        {club && (
+          <div className="truncate text-sm text-muted pad-lg:text-xl pad-xl:text-2xl">{club}</div>
+        )}
       </div>
       {/* Score numeral — gold when capped (winner), subtle side-colour glow when
           leading. Gold via the token, not a literal: theme.css brightens it to
           #fbbf24 on dark and keeps #f59e0b on light, so a hardcoded hex would
           wash out on a light pad. */}
       <p
-        className="text-center text-8xl font-black tabular-nums leading-none mt-2"
+        className="text-center text-8xl font-black leading-none tabular-nums pad-low:text-7xl pad-lg:text-[10rem] pad-xl:text-[15rem]"
         style={{
           color: reachedCap ? 'var(--color-gold)' : legibleOn(style.border, padScope),
           textShadow: reachedCap
@@ -328,12 +330,13 @@ export function ScoringColumn({
         </p>
       )}
       {pointCap !== undefined && !reverse && (
-        <>
-          <p className="-mt-2 text-center text-sm font-semibold tabular-nums text-muted">
+        // On one line: the height goes to the hit buttons.
+        <div className="flex items-center justify-center gap-2">
+          <p className="text-sm font-semibold tabular-nums text-muted pad-lg:text-lg">
             {`${score} / ${pointCap}`}
           </p>
           {/* Cap-progress bar */}
-          <div className="mx-auto h-1 w-24 overflow-hidden rounded-full bg-surface">
+          <div className="h-1 w-24 overflow-hidden rounded-full bg-surface pad-lg:w-48">
             <div
               className="h-full rounded-full transition-[width] duration-300"
               style={{
@@ -342,7 +345,7 @@ export function ScoringColumn({
               }}
             />
           </div>
-        </>
+        </div>
       )}
 
       <OnPisteLine side={boutSide} rows={scoring.lineups}>
@@ -368,7 +371,7 @@ export function ScoringColumn({
               })}
               // At zero the chip turns neutral at full ink and a swatch keeps the card's colour;
               // it was the card's fill at 30%, 1.2:1 to 2.7:1 (D40: quiet by colour, not by fade).
-              className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-xs font-bold ${
+              className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-xs font-bold pad-lg:px-3 pad-lg:text-xl ${
                 count === 0
                   ? 'border border-border text-foreground-secondary'
                   : `${CARD_CHIP_COLOR[card]} ${CARD_CHIP_INK[card]}`
@@ -410,7 +413,7 @@ export function ScoringColumn({
         <div
           role="group"
           aria-label={fighterName}
-          className="flex flex-col gap-2"
+          className="flex flex-1 flex-col gap-2"
           onKeyDown={(event) => {
             if (event.key === 'Escape' && listOpen) setList('shut');
           }}
@@ -445,7 +448,7 @@ export function ScoringColumn({
               data-testid="penalty-panel-button"
               aria-expanded={listOpen}
               {...afterTurn(() => setList(listOpen ? 'shut' : 'open'))}
-              className="min-h-[44px] flex-1 rounded-lg border-2 border-border bg-surface px-4 py-1.5 text-sm font-bold text-foreground hover:border-warning"
+              className="min-h-[44px] flex-1 rounded-lg border-2 border-border bg-surface px-4 py-1.5 text-sm font-bold text-foreground hover:border-warning pad-lg:min-h-[56px] pad-lg:text-lg"
             >
               {listOpen ? `← ${t('scoring.lice.backToHits')}` : t('scoring.lice.penaltyButton')}
             </button>

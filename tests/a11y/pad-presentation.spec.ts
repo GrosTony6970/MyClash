@@ -380,11 +380,15 @@ for (const [width, height] of SIZES) {
           }
           // One band over the scoring, never a second screen of its own.
           expect(box.height).toBeLessThanOrEqual(width < 768 ? 130 : 70);
+          // Red's column, or the clock over it where the three do not fit side by side.
           const column = page.locator('[data-testid="scoring-column"][data-side="red"]');
-          const top = (await column.boundingBox())!.y;
+          const top = Math.min(
+            (await column.boundingBox())!.y,
+            (await status(page).boundingBox())!.y,
+          );
           expect(top, 'the scoring starts right under it').toBeLessThan(box.y + box.height + 40);
-          // The pad's columns are wider than a tablet held upright, with or without the control.
           const wide = await widthOf(page);
+          expect(wide, 'the pad fits the width, a tablet held upright too').toBe(width);
           await control(page).evaluate((element) => (element.style.display = 'none'));
           expect(wide, 'it makes the page no wider').toBe(await widthOf(page));
           await page.unrouteAll({ behavior: 'ignoreErrors' });

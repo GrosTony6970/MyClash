@@ -214,7 +214,7 @@ export default function MatchScoringPage() {
   }
 
   return (
-    <main id="main-content" className="min-h-screen flex flex-col">
+    <main id="main-content" className="flex min-h-dvh flex-col">
       <SyncBar
         networkStatus={networkStatus}
         syncState={syncState}

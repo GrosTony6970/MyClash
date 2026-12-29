@@ -159,7 +159,7 @@ export function MatchHeader({
       data-theme={chromeScope}
       className="border-b border-border bg-surface text-foreground px-4 py-2"
     >
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+      <div className="mx-auto flex max-w-(--pad-width) flex-wrap items-center gap-x-3 gap-y-2">
         {backIsExternal ? (
           <a href={resolvedBackHref} className={backClassName}>
             ← {t('scoring.lice.backToMatchList')}

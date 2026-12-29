@@ -68,7 +68,7 @@ interface PadBottomBarProps {
 }
 
 const SMALL =
-  'min-h-[44px] rounded-lg border-2 px-4 py-1.5 text-sm font-bold disabled:opacity-40 touch-manipulation';
+  'min-h-[44px] rounded-lg border-2 px-4 py-1.5 text-sm font-bold disabled:opacity-40 touch-manipulation pad-lg:min-h-[56px] pad-lg:text-lg';
 
 export function PadBottomBar(props: PadBottomBarProps) {
   const { events, scoring, undo, readOnly } = props;
@@ -80,7 +80,7 @@ export function PadBottomBar(props: PadBottomBarProps) {
       className="sticky bottom-0 z-sticky border-t border-border bg-background px-3 py-2"
     >
       {!readOnly && <UndoMessages undo={undo} />}
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="mx-auto flex max-w-(--pad-width) flex-wrap items-center gap-2">
         {scoring.historyUnread ? (
           <div className="min-w-0 flex-1">
             {/* What the tablet still holds stays reachable beside it. */}
@@ -149,7 +149,8 @@ function TookBack({ undo }: { undo: UndoLast }) {
 }
 
 /** The newest line of the bout's list. A tap opens the whole list. */
-function LastEntry({ events, scoring, redColour, blueColour }: PadBottomBarProps) {
+function LastEntry(props: PadBottomBarProps) {
+  const { events, scoring } = props;
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const last = events[0];
@@ -166,7 +167,7 @@ function LastEntry({ events, scoring, redColour, blueColour }: PadBottomBarProps
         onClick={() => setOpen(true)}
         className="flex min-h-[44px] min-w-0 flex-1 basis-56 flex-col justify-center rounded-lg border border-border bg-surface px-3 py-1 text-left hover:border-muted"
       >
-        <span className="line-clamp-2 text-sm font-semibold text-foreground">
+        <span className="line-clamp-2 text-sm font-semibold text-foreground pad-lg:text-lg">
           {last
             ? t('scoring.lice.lastEntry', { entry: eventLine(last, t) })
             : t('scoring.lice.noEntryYet')}
@@ -177,24 +178,42 @@ function LastEntry({ events, scoring, redColour, blueColour }: PadBottomBarProps
           </span>
         )}
       </button>
-      <Modal
-        open={open}
-        onClose={() => setOpen(false)}
-        title={t('scoring.lice.eventsHeader')}
-        size="lg"
-        footer={
-          <button
-            type="button"
-            onClick={() => setOpen(false)}
-            className={`${SMALL} border-border bg-surface text-foreground hover:bg-border`}
-          >
-            {t('scoring.result.close')}
-          </button>
-        }
-      >
-        <BoutHistory events={events} redColour={redColour} blueColour={blueColour} />
-      </Modal>
+      <HistoryWindow {...props} open={open} onClose={() => setOpen(false)} />
     </>
+  );
+}
+
+function HistoryWindow({
+  open,
+  onClose,
+  events,
+  redColour,
+  blueColour,
+}: PadBottomBarProps & { open: boolean; onClose: () => void }) {
+  const { t } = useI18n();
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title={t('scoring.lice.eventsHeader')}
+      size="lg"
+      footer={
+        <button
+          type="button"
+          onClick={onClose}
+          className={`${SMALL} border-border bg-surface text-foreground hover:bg-border`}
+        >
+          {t('scoring.result.close')}
+        </button>
+      }
+    >
+      <BoutHistory
+        events={events}
+        redColour={redColour}
+        blueColour={blueColour}
+        className="max-h-[55vh]!"
+      />
+    </Modal>
   );
 }
 

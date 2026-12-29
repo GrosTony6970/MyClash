@@ -1,6 +1,6 @@
 'use client';
 
-import type { AfterblowButton, TournamentScoringConfig } from '@myclash/types';
+import type { AfterblowButton, CleanButton, TournamentScoringConfig } from '@myclash/types';
 import { useI18n } from '@myclash/next-i18n/client';
 import { legibleOn, outlineInkOn, sideStyle } from '@myclash/ui';
 import type { useStepGuard } from '../hooks/use-step-guard';
@@ -43,14 +43,13 @@ export function hitGrid(groups: number[]): { gridTemplateRows: string; minHeight
   };
 }
 
-const CAPTION_CLASS = 'col-span-2 text-xs font-bold uppercase tracking-wide text-muted';
+const CAPTION_CLASS =
+  'col-span-2 text-xs font-bold uppercase tracking-wide text-muted pad-lg:text-sm';
 
 /** One side's hits: the ruleset's clean hits, then its afterblows. */
 export function HitButtons(props: HitButtonsProps) {
-  const { side, config, disabled, submit, press } = props;
+  const { config } = props;
   const { t } = useI18n();
-  const { padScope } = useScoringTheme();
-  const style = sideStyle(config, side);
   const clean = config.buttons.clean.filter((b) => b.visible);
   const afterblows = config.buttons.afterblow.filter((b) => b.visible);
   const { gridTemplateRows, minHeight } = hitGrid([rowsOf(clean), rowsOf(afterblows)]);
@@ -59,30 +58,13 @@ export function HitButtons(props: HitButtonsProps) {
     // The grid is laid over a box that grows: a grid in the flow would ask for its largest rows,
     // and push the page past the screen, instead of taking the height that is left.
     <div className="relative flex-1" style={{ minHeight }}>
-      <div className="absolute inset-0 grid grid-cols-2 gap-1.5" style={{ gridTemplateRows }}>
+      <div
+        className="absolute inset-0 grid grid-cols-2 content-start gap-1.5"
+        style={{ gridTemplateRows }}
+      >
         {clean.length > 0 && <p className={CAPTION_CLASS}>{t('scoring.lice.cleanHitsHeader')}</p>}
         {clean.map((btn) => (
-          <button
-            key={btn.label}
-            type="button"
-            data-testid="clean-hit-button"
-            data-side={side}
-            {...press(() => submit.submitClean(side, btn))}
-            disabled={disabled}
-            className="rounded-xl border-2 text-xl font-black transition-colors disabled:opacity-40 touch-manipulation"
-            // The border is the button's edge: clamped, so a black corner's
-            // button shows on the dark pad (1.13:1 raw) and a white one on light (D41).
-            style={{
-              backgroundColor: style.panel,
-              borderColor: legibleOn(style.border, padScope),
-              color: style.text,
-            }}
-          >
-            {btn.label}
-            <span className="block text-xs font-semibold opacity-70">
-              {t('scoring.lice.pointsLabel')}
-            </span>
-          </button>
+          <CleanHit key={btn.label} btn={btn} {...props} />
         ))}
         {afterblows.length > 0 && (
           <p className={CAPTION_CLASS}>{t('scoring.lice.afterblowHeader')}</p>
@@ -92,6 +74,41 @@ export function HitButtons(props: HitButtonsProps) {
         ))}
       </div>
     </div>
+  );
+}
+
+function CleanHit({
+  btn,
+  side,
+  config,
+  disabled,
+  submit,
+  press,
+}: HitButtonsProps & { btn: CleanButton }) {
+  const { t } = useI18n();
+  const { padScope } = useScoringTheme();
+  const style = sideStyle(config, side);
+  return (
+    <button
+      type="button"
+      data-testid="clean-hit-button"
+      data-side={side}
+      {...press(() => submit.submitClean(side, btn))}
+      disabled={disabled}
+      className="rounded-xl border-2 text-2xl font-black leading-tight transition-colors pad-lg:text-5xl pad-xl:text-6xl disabled:opacity-40 touch-manipulation"
+      // The border is the button's edge: clamped, so a black corner's
+      // button shows on the dark pad (1.13:1 raw) and a white one on light (D41).
+      style={{
+        backgroundColor: style.panel,
+        borderColor: legibleOn(style.border, padScope),
+        color: style.text,
+      }}
+    >
+      {btn.label}
+      <span className="block text-xs font-semibold opacity-70 pad-lg:text-base">
+        {t('scoring.lice.pointsLabel')}
+      </span>
+    </button>
   );
 }
 
@@ -117,7 +134,7 @@ function AfterblowHit({
       data-side={side}
       {...press(() => submit.submitAfterblow(side, btn))}
       disabled={disabled}
-      className="flex flex-col items-center justify-center gap-1 rounded-xl border-2 bg-transparent text-lg font-bold transition-colors disabled:opacity-40 touch-manipulation"
+      className="flex flex-col items-center justify-center gap-1 rounded-xl border-2 bg-transparent text-xl font-bold leading-tight transition-colors pad-lg:text-4xl pad-xl:text-5xl disabled:opacity-40 touch-manipulation"
       // `bg-transparent`, so the ink lands on the PAGE, not on
       // style.panel — style.text would be near-white on a light pad.
       style={{ borderColor: style.border, color: outlineInkOn(style, padScope) }}
@@ -133,7 +150,7 @@ function AfterblowHit({
         // Deductive mode: the label and the net points the striker keeps.
         <>
           {btn.label}
-          <span className="block text-xs font-normal opacity-70">
+          <span className="block text-xs font-normal opacity-70 pad-lg:text-base">
             {`${d.attackerDelta} ${t(d.pointsKey)}`}
           </span>
         </>
@@ -161,7 +178,7 @@ function AfterblowPills({
       {pills.map(({ points, style }, at) => (
         <span
           key={at}
-          className="inline-block min-w-[34px] rounded-md px-2 py-0.5 text-sm font-extrabold tabular-nums"
+          className="inline-block min-w-[34px] rounded-md px-2 py-0.5 text-lg font-extrabold tabular-nums pad-lg:text-3xl"
           style={{ backgroundColor: style.panel, color: style.text }}
         >
           +{points}

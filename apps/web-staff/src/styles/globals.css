@@ -25,9 +25,31 @@ body {
   overscroll-behavior-y: none;
 }
 
-/* The tallest a hit button of the scoring pad grows (`HitButtons`): it shares the height left. */
+/*
+ * The sizes of the scoring pad (operator, 2026-12-29). A tablet and a laptop take the plain ones. The
+ * two steps above need the width AND the height: a wide but low window keeps the plain sizes, or it
+ * would start to scroll. `pad-lg` is a 1920 x 1080 screen, also under its browser's bars; `pad-xl`
+ * is 1440p and more, with no scaling. `pad-low` is a laptop under its browser's bars: the score gives
+ * a little of its height, so that the buttons under it stay whole.
+ */
+@custom-variant pad-low (@media (height < 720px));
+@custom-variant pad-lg (@media (width >= 1600px) and (height >= 850px));
+@custom-variant pad-xl (@media (width >= 2400px) and (height >= 1200px));
+
 :root {
-  --pad-hit-max: 120px;
+  /* The tallest a hit button grows (`HitButtons`): the rows share the height that is left. */
+  --pad-hit-max: 160px;
+  /* The widest the pad grows, header and bar with it: red and blue stay near each other. */
+  --pad-width: 1600px;
+
+  @variant pad-lg {
+    --pad-hit-max: 200px;
+    --pad-width: 1840px;
+  }
+  @variant pad-xl {
+    --pad-hit-max: 260px;
+    --pad-width: 2360px;
+  }
 }
 
 /*

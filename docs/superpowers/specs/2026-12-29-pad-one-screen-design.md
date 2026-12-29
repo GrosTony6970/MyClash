@@ -80,17 +80,17 @@ All the work is on the branch `feat/pad-one-screen`, in its own worktree. The sh
 
 **4. Sizes** — `MatchView.tsx`, `ScoringColumn.tsx`, `ScoringCenterControls.tsx`, `app/matches/[matchId]/page.tsx`
 
-- The page fills the screen height. The hit area takes the free space: buttons grow from 56 px (minimum) to 120 px (maximum).
+- The page fills the screen height. The hit area takes the free space: buttons grow from 56 px (minimum) to 160 px (maximum). Double and No exchange grow the same way.
 - A ruleset with many buttons, or a team bout, falls back to a page scroll.
 - Three columns start at 860 px. Below that: clock on top, red and blue side by side under it. CSS only.
 
 Large screens. Today only the side columns grow, without limit, so 1920 px gives very wide buttons under a tablet-sized score and clock.
 
-| Screen (CSS px)                                                           | What the pad does                                                                                                                                        |
-| ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 860 to 1599 wide, or under 850 high                                       | The tablet and laptop sizes above                                                                                                                        |
-| From 1600 wide **and** 850 high (1920 × 1080, also with the browser bars) | Score, clock, names, button words and the centre column grow together; hit buttons up to 160 px high; the history shows in the centre column with no tap |
-| From 2400 wide **and** 1200 high (1440p, 4K)                              | One more size up; the pad stops at a maximum width and stays in the middle of the screen, so red and blue never drift far apart                          |
+| Screen (CSS px)                                                           | What the pad does                                                                                                                                         |
+| ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 860 to 1599 wide, or under 850 high                                       | The tablet and laptop sizes above                                                                                                                         |
+| From 1600 wide **and** 850 high (1920 × 1080, also with the browser bars) | Score, clock, names, button words and the centre column grow together; hit buttons up to 200 px high; the history shows in the centre column with no tap  |
+| From 2400 wide **and** 1200 high (1440p, 4K)                              | One more size up, hit buttons up to 260 px; the pad stops at a maximum width and stays in the middle of the screen, so red and blue never drift far apart |
 
 - The step needs width **and** height: a wide but low window keeps the small sizes and does not start to scroll.
 - The two steps are two named variants in `apps/web-staff/src/styles/globals.css`, used by the three components. No size is computed in JavaScript.

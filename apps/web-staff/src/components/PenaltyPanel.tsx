@@ -39,8 +39,10 @@ export function PenaltyPanel(props: PenaltyPanelProps) {
         aria-label={t('scoring.lice.penaltySearch')}
         className="min-h-[44px] w-full shrink-0 rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground outline-none focus:border-warning"
       />
-      {/* As the hits: the list takes the height that is left, and scrolls inside it. */}
-      <div className="relative min-h-[180px] flex-1">
+      {/* As the hits: the list takes the height that is left, and scrolls inside it. With the
+          search it asks for no more than two rows of hits (170px): the page must not grow when the
+          list opens, or "Back to hits" leaves the screen of a laptop. */}
+      <div className="relative min-h-[118px] flex-1">
         <div className="absolute inset-0 space-y-1.5 overflow-y-auto pr-1">
           <NothingToPick {...props} />
           {searchedEntries(entries, query)

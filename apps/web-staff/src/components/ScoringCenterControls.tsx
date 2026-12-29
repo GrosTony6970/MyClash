@@ -115,7 +115,7 @@ interface ScoringCenterControlsProps {
 }
 
 /**
- * Renders MM:SS at full size with the centiseconds (:CS) at half size, never under 10px. They were
+ * Renders MM:SS at full size with the centiseconds (:CS) at half size, never under 12px. They were
  * also faded to 60%, and half of the 12px "total time" line is 6px (D40).
  */
 function ClockText({ ms }: { ms: number }) {
@@ -125,7 +125,7 @@ function ClockText({ ms }: { ms: number }) {
   return (
     <>
       {s.slice(0, i)}
-      <span className="text-[max(0.5em,10px)] font-bold">{s.slice(i)}</span>
+      <span className="text-[max(0.5em,12px)] font-bold">{s.slice(i)}</span>
     </>
   );
 }
@@ -228,7 +228,8 @@ export function ScoringCenterControls({
   const primary = primaryAction(status);
 
   return (
-    <div className="flex flex-col items-center gap-3 px-2 py-3">
+    // First under 860px, where it spans red and blue; between them from there on.
+    <div className="order-first col-span-2 flex min-w-0 flex-col items-center gap-2 px-2 min-[860px]:order-none min-[860px]:col-span-1">
       {/* Double-loss banner — the double cap was hit, both fighters lose
           and the match is closed (scoring is already locked by status). */}
       {doubleLoss && (
@@ -294,7 +295,8 @@ export function ScoringCenterControls({
       ) : (
         /* Timer — countdown-aware; turns red in the final 10s of a countdown. */
         <p
-          className={`font-mono text-6xl font-black tabular-nums leading-none ${
+          data-testid="clock-time"
+          className={`font-mono text-6xl font-black leading-none tabular-nums pad-lg:text-8xl pad-xl:text-9xl ${
             warned
               ? 'text-danger'
               : status === 'running'
@@ -310,7 +312,7 @@ export function ScoringCenterControls({
 
       {/* Total time */}
       {clockState?.startedAt && (
-        <p className="text-xs uppercase tracking-widest text-muted">
+        <p className="text-xs uppercase tracking-widest text-muted pad-lg:text-base">
           {t('scoring.clock.totalTime')}{' '}
           <span className="font-mono">
             <ClockText ms={totalMs} />
@@ -358,7 +360,7 @@ export function ScoringCenterControls({
                 (primary.action === 'start' && startBlocked)
               }
               onClick={() => onClockAction(primary.action)}
-              className={`min-h-[64px] w-full max-w-[280px] rounded-2xl border-2 px-6 text-lg font-bold transition-colors disabled:opacity-40 ${primary.classes}`}
+              className={`min-h-[72px] w-full rounded-2xl border-2 px-6 text-xl font-bold transition-colors disabled:opacity-40 pad-lg:min-h-[96px] pad-lg:text-3xl ${primary.classes}`}
             >
               {primary.icon} {t(primary.labelKey)}
             </button>
@@ -388,8 +390,10 @@ export function ScoringCenterControls({
           {/* Double-count X/Y chip + Double button. The word beside the chip
               says what it counts: a touch screen has no hover (quick win P20).
               In a best-of bout the count and the limit are of the open round. */}
-          <div className="flex flex-col items-center gap-1 mt-2 w-full">
-            <div className="flex items-center justify-center gap-2 text-xs font-bold">
+          {/* They share the height left, as the hits beside them do; on a PC screen the history
+              under them takes it. */}
+          <div className="flex w-full flex-1 flex-col items-center gap-2 pad-lg:flex-none">
+            <div className="flex items-center justify-center gap-2 text-xs font-bold pad-lg:text-lg">
               <span data-testid="double-count-caption" className="text-muted">
                 {isBestOf
                   ? t('scoring.lice.doublesCaptionRound')
@@ -414,7 +418,7 @@ export function ScoringCenterControls({
               disabled={!canScore || submit.submitting}
               onClick={() => submit.submitDouble()}
               data-pad-key={PAD_KEYS.double}
-              className="w-full max-w-[280px] min-h-[48px] rounded-xl border-2 border-warning bg-warning/15 px-4 py-2 text-sm font-bold text-warning hover:bg-warning/25 active:bg-warning/35 disabled:opacity-40"
+              className="max-h-[160px] min-h-[56px] w-full flex-1 rounded-xl border-2 border-warning bg-warning/15 px-4 py-2 text-base font-bold pad-lg:min-h-[72px] pad-lg:text-2xl text-warning hover:bg-warning/25 active:bg-warning/35 disabled:opacity-40"
             >
               ⚔ {t('scoring.lice.eventRowDouble')}
             </button>
@@ -425,7 +429,7 @@ export function ScoringCenterControls({
               data-testid="no-exchange-button"
               disabled={!canScore || submit.submitting}
               onClick={() => setNoExchangeOpen(true)}
-              className="w-full max-w-[280px] min-h-[48px] rounded-xl border-2 border-border bg-surface px-4 py-2 text-sm font-bold text-foreground-secondary hover:bg-border active:bg-muted/40 disabled:opacity-40"
+              className="max-h-[160px] min-h-[56px] w-full flex-1 rounded-xl border-2 border-border bg-surface px-4 py-2 text-base font-bold pad-lg:min-h-[72px] pad-lg:text-2xl text-foreground-secondary hover:bg-border active:bg-muted/40 disabled:opacity-40"
             >
               ⏸ {t('scoring.lice.eventRowNoExchange')}
             </button>
@@ -440,11 +444,22 @@ export function ScoringCenterControls({
         </>
       )}
 
-      <div className="mt-3 w-full">
-        <p className="mb-1.5 text-center text-xs font-bold uppercase tracking-wide text-muted">
+      {/* The history, where the screen has room for it with no tap: a PC screen. A tablet and a
+          laptop open it from the bar's last entry. It takes the height that is left. */}
+      <div className="hidden min-h-[140px] w-full flex-1 flex-col pad-lg:flex">
+        <p className="mb-1.5 text-center text-sm font-bold uppercase tracking-wide text-muted">
           {t('scoring.lice.eventsHeader')}
         </p>
-        <BoutHistory events={events} redColour={redColour} blueColour={blueColour} />
+        <div className="relative flex-1">
+          <div className="absolute inset-0">
+            <BoutHistory
+              events={events}
+              redColour={redColour}
+              blueColour={blueColour}
+              className="max-h-full! pad-lg:[&_li]:text-base pad-xl:[&_li]:text-xl"
+            />
+          </div>
+        </div>
       </div>
 
       {/* The keys of the bout screen: Space, D, U (when idle) */}

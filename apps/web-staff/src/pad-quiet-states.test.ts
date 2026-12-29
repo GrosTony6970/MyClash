@@ -32,8 +32,8 @@ describe('the card counters', () => {
 describe('the clock', () => {
   const source = read('ScoringCenterControls.tsx');
 
-  it('writes its centiseconds at full ink, never under 10px', () => {
-    expect(source).toContain('text-[max(0.5em,10px)] font-bold">');
+  it('writes its centiseconds at full ink, never under 12px', () => {
+    expect(source).toContain('text-[max(0.5em,12px)] font-bold">');
     expect(source).not.toContain('text-[0.5em]');
   });
 
