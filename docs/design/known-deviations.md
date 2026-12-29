@@ -449,12 +449,16 @@ doesn't float" and the shared `Modal` floats.
 
 ---
 
-## D16 — the auth panel's glow
+## D16 — ACCEPTED: the auth panel's glow
 
-**Rule broken:** Overview — "uncoated stock means nothing floats", no glass, no glow; Colours —
+**Accepted on 2026-12-29.** The operator saw the panel flat and with its glow, side by side, and kept
+the glow. `DESIGN.md` (Colour) now names it as an exception of the sign-in pages alone. Do not remove
+it, and do not copy it to another surface.
+
+**Rule it breaks:** Overview — "uncoated stock means nothing floats", no glass, no glow; Colours —
 status inks are for badges and alerts only.
 
-`packages/ui/src/components/AuthPanel.tsx:147` fills the hero half of every sign-in page with two
+`packages/ui/src/components/AuthPanel.tsx` fills the hero half of every sign-in page with two
 radial gradients over a linear one: `--color-accent` at 35% and `--color-warning` at 24%. The second
 is a status colour used as decoration, and the whole is the glow the Overview rules out. The panel
 around it is `shadow-2xl` (D15). It is the first screen of web-admin and of the personal space.
@@ -466,11 +470,11 @@ around it is `shadow-2xl` (D15). It is the first screen of web-admin and of the 
 **Rule broken:** Type — "exactly one H1 on a page, in `font-display`"; "don't drop `font-display`
 on dark pages".
 
-Sixteen `<h1>` elements carry no `font-display` (single-line elements only; a few public pages
+Fifteen `<h1>` elements carry no `font-display` (single-line elements only; a few public pages
 split the tag over several lines and were not counted):
 
-- **`packages/ui`:** `AuthPanel.tsx:158` (`text-4xl font-black`), the title of every sign-in page —
-  exactly the dark-page case `web-public.md` forbids.
+- **`packages/ui`:** none left. The title of every sign-in page (`AuthPanel.tsx`) was one until
+  2026-12-29.
 - **web-public:** `src/components/PasswordPanel.tsx:15`, `app/auth/oauth/callback/page.tsx:180,201`,
   `app/auth/signed-in/page.tsx:29`, `src/components/NotFoundCard.tsx:62`,
   `src/components/RouteErrorCard.tsx:36`.

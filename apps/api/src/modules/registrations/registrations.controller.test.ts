@@ -80,6 +80,7 @@ beforeEach(() => {
     create: vi.fn(async () => ({})),
     addToWaitlist: vi.fn(async () => ({})),
     updateStatus: vi.fn(async () => ({})),
+    updateSeed: vi.fn(async () => undefined),
     promoteFromWaitlist: vi.fn(async () => undefined),
     reorderWaitlist: vi.fn(async () => undefined),
     delete: vi.fn(async () => undefined),
@@ -182,6 +183,14 @@ const ROUTES: Route[] = [
     reached: () => registrations.updateStatus!,
     // The caller too: a withdrawal on an Event that is over is a super admin's (slice B).
     handed: [ENTRY_A, 'checked_in', 'u-editor-a'],
+  },
+  {
+    name: 'updateSeed',
+    bar: 'change',
+    byEntry: true,
+    call: (r, entry = ENTRY_A) => controller.updateSeed(entry, { seed: 3 }, r as never),
+    reached: () => registrations.updateSeed!,
+    handed: [ENTRY_A, 3],
   },
   {
     name: 'promote',

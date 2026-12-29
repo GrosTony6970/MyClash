@@ -4,6 +4,7 @@ import Image from 'next/image';
 import { useMemo, useState, type ReactNode } from 'react';
 import { validatePassword } from '@myclash/types';
 import { AuthField, AuthNotice, AuthPanel, Button, PasswordChecklist } from '@myclash/ui';
+import { OrganizerHeroArt } from './OrganizerHeroArt';
 
 type Translate = (key: string) => string;
 
@@ -39,16 +40,7 @@ export function NewPasswordPanel({
           className="h-11 w-11 lg:h-12 lg:w-12"
         />
       }
-      heroArt={
-        <Image
-          src="/brand/Logo_nobackground.png"
-          alt=""
-          width={320}
-          height={320}
-          className="mx-auto mb-8 h-80 w-80"
-          priority
-        />
-      }
+      heroArt={<OrganizerHeroArt />}
       footer={footer}
     >
       {children}

@@ -8,8 +8,8 @@ import { LegalSection } from '../me/settings/LegalSection';
 import { LegalUpdateBanner } from './LegalUpdateBanner';
 
 /**
- * Ruled 2026-12-25: read, then accept. The first press opens the changed text, a second button
- * records the consent, and each changed document is shown. The network alone is a double here.
+ * Ruled 2026-12-29: one press accepts everything that changed, with a link to each changed text
+ * beside it. The network alone is a double here.
  */
 let path = '/events';
 vi.mock('next/navigation', () => ({ usePathname: () => path }));
@@ -82,22 +82,17 @@ const press = (node: HTMLElement | undefined) =>
 
 const TERMS = 'Read the Terms of Service';
 const PRIVACY = 'Read the Privacy Policy';
-const ACCEPT = 'I have read and accept';
+const ACCEPT = 'I accept';
+const ACCEPT_ALL = 'I accept all';
 
 describe('the banner of a changed policy', () => {
-  it('records nothing before both changed texts were opened', async () => {
+  it('accepts both changed texts in one press, each with its link beside it', async () => {
     await show();
     expect(link(TERMS)!.getAttribute('href')).toContain(LEGAL_POLICIES.terms.path.en);
     expect(link(PRIVACY)!.getAttribute('href')).toContain(LEGAL_POLICIES.privacy.path.en);
-    expect(button(ACCEPT)).toBeUndefined();
-
-    await press(link(TERMS));
-    await press(link(TERMS));
-    expect(button(ACCEPT)).toBeUndefined();
-    await press(link(PRIVACY));
     expect(posts).toEqual([]);
 
-    await press(button(ACCEPT));
+    await press(button(ACCEPT_ALL));
     expect(posts).toEqual([
       {
         acceptedTerms: LEGAL_POLICIES.terms.version,
@@ -111,8 +106,9 @@ describe('the banner of a changed policy', () => {
     pending = ['privacy'];
     await show();
     expect(link(TERMS)).toBeUndefined();
-    await press(link(PRIVACY));
+    expect(link(PRIVACY)).toBeDefined();
     expect(button(ACCEPT)).toBeDefined();
+    expect(button(ACCEPT_ALL)).toBeUndefined();
   });
 
   it.each([
@@ -122,7 +118,6 @@ describe('the banner of a changed policy', () => {
     pending = ['terms'];
     answer = () => json({ status, code, detail: 'x' }, status);
     await show();
-    await press(link(TERMS));
     await press(button(ACCEPT));
     expect(banner()!.textContent).toContain(words);
   });
@@ -136,9 +131,7 @@ describe('the banner of a changed policy', () => {
 
   it('Settings hears an acceptance made in the banner', async () => {
     await show(true);
-    await press(link(TERMS));
-    await press(link(PRIVACY));
-    await press(button(ACCEPT));
+    await press(button(ACCEPT_ALL));
     expect(button('Accept the current version')).toBeUndefined();
   });
 
@@ -153,19 +146,6 @@ describe('the banner of a changed policy', () => {
     await press(button('Accept the current version'));
     await act(async () => late(json({ type: 'claimed', pendingLegal: ['terms'] })));
     expect(banner()).toBeNull();
-  });
-
-  it('a text opened with the middle button counts, a right click does not', async () => {
-    pending = ['terms'];
-    await show();
-    const aux = (which: number) =>
-      act(async () => {
-        link(TERMS)!.dispatchEvent(new MouseEvent('auxclick', { bubbles: true, button: which }));
-      });
-    await aux(2);
-    expect(button(ACCEPT)).toBeUndefined();
-    await aux(1);
-    expect(button(ACCEPT)).toBeDefined();
   });
 
   it('is not on a hall screen, and asks nothing there', async () => {

@@ -59,6 +59,7 @@ export function buildPenaltyVersionRow(
     first_black_card_forfeit: ruleset['first_black_card_forfeit'],
     second_black_card_forfeit: ruleset['second_black_card_forfeit'],
     forfeit_rules: ruleset['forfeit_rules'],
+    group_names: ruleset['group_names'] ?? {},
     entries: serializePenaltyEntries(
       (ruleset['penalty_ruleset_entries'] as Row[] | undefined) ?? [],
     ),
@@ -77,6 +78,7 @@ export interface PenaltyVersionDefinition {
   first_black_card_forfeit: string;
   second_black_card_forfeit: string;
   forfeit_rules: unknown;
+  group_names: Record<string, string>;
 }
 
 /** The penalty ruleset columns a rollback writes back: the definition `snapshot` froze. */
@@ -91,6 +93,7 @@ export function penaltyRowOfVersion(snapshot: PenaltyVersionDefinition): Record<
     first_black_card_forfeit: snapshot.first_black_card_forfeit,
     second_black_card_forfeit: snapshot.second_black_card_forfeit,
     forfeit_rules: snapshot.forfeit_rules,
+    group_names: snapshot.group_names,
   };
 }
 

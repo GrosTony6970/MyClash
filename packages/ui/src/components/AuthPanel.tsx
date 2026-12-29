@@ -74,6 +74,8 @@ export interface AuthPanelProps<T extends string = string> {
   brandMark: React.ReactNode;
   /** Wide artwork above the headline, desktop hero only. */
   heroArt?: React.ReactNode;
+  /** Under the subtitle, desktop hero only: the steps of a sign-up (`AuthSteps`). */
+  heroDetail?: React.ReactNode;
   /** Wraps the hero brand row in a link when set. */
   brandHref?: string;
   tabs?: ReadonlyArray<AuthPanelTab<T>>;
@@ -107,6 +109,7 @@ export function AuthPanel<T extends string = string>({
   subtitle,
   brandMark,
   heroArt,
+  heroDetail,
   brandHref,
   tabs,
   activeTab,
@@ -142,10 +145,16 @@ export function AuthPanel<T extends string = string>({
       className="min-h-screen bg-background px-4 py-6 text-foreground sm:px-6"
     >
       <div className="mx-auto flex min-h-[calc(100vh-3rem)] w-full max-w-5xl items-center justify-center">
-        <section className="grid w-full overflow-hidden rounded-lg border border-border bg-surface shadow-2xl lg:grid-cols-[1fr_460px]">
+        <section className="grid w-full grid-cols-1 overflow-hidden rounded-lg border border-border bg-surface shadow-2xl lg:grid-cols-[1fr_460px]">
           <div className="relative hidden min-h-[560px] overflow-hidden bg-surface p-8 lg:block">
             <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_20%,color-mix(in_srgb,var(--color-accent)_35%,transparent),transparent_34%),radial-gradient(circle_at_80%_10%,color-mix(in_srgb,var(--color-warning)_24%,transparent),transparent_26%),linear-gradient(135deg,var(--color-background),var(--color-surface)_55%,var(--color-border))]" />
-            <div className="relative flex h-full flex-col justify-between">
+            {/* With a detail the headline holds its place at the top: a step that adds something
+                under it must not move it. */}
+            <div
+              className={`relative flex h-full flex-col ${
+                heroDetail === undefined ? 'justify-between' : 'gap-12'
+              }`}
+            >
               {brandHref === undefined ? (
                 <div className="flex items-center gap-3">{brand}</div>
               ) : (
@@ -155,8 +164,13 @@ export function AuthPanel<T extends string = string>({
               )}
               <div>
                 {heroArt}
-                <h1 className="max-w-lg text-4xl font-black leading-tight">{title}</h1>
-                <p className="mt-4 max-w-md text-sm leading-6 text-muted">{subtitle}</p>
+                <h1 className="max-w-lg font-display text-4xl font-bold leading-tight text-balance">
+                  {title}
+                </h1>
+                <p className="mt-4 max-w-md text-sm leading-6 text-foreground-secondary">
+                  {subtitle}
+                </p>
+                {heroDetail !== undefined && <div className="mt-7">{heroDetail}</div>}
               </div>
             </div>
           </div>

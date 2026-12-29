@@ -43,6 +43,7 @@ import { RosterModeTabs, useRosterMode } from './_components/RosterModeTabs';
 import { usePresentationTexts } from './_components/use-presentation-texts';
 import { SearchFailed, useTypedSearch } from './_components/useTypedSearch';
 import { WaitingListPanel } from './_components/WaitingListPanel';
+import { SeedField } from './_components/SeedField';
 import { WithdrawControls, type EntryStatus } from './_components/WithdrawControls';
 import {
   addToWaitingList,
@@ -1569,6 +1570,21 @@ export default function ParticipantsPage() {
                                     />
                                   );
                                 })}
+                                {/* One Tournament's tab: the row holds one entry (ruling 115). */}
+                                {activeTab !== 'all' && displayRegs[0] && (
+                                  <SeedField
+                                    key={`${displayRegs[0].id}:${displayRegs[0].seed}`}
+                                    apiUrl={apiUrl}
+                                    registrationId={displayRegs[0].id}
+                                    seed={displayRegs[0].seed}
+                                    fighterName={formatRosterName({
+                                      familyName: p.familyName,
+                                      givenName: p.givenName,
+                                    })}
+                                    readOnly={isReadOnly}
+                                    onChanged={refresh}
+                                  />
+                                )}
                               </div>
                             )}
                           </td>

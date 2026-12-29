@@ -76,7 +76,10 @@ function fakeSupabase(state: TableState) {
 
 /** No bout holds a copy of these rules (the bout half of the guard: `penalties.bout-copy.test.ts`). */
 const noBoutHolds = () =>
-  supabaseRpc({ card_ruleset_held_by_a_bout: () => ({ data: false, error: null }) });
+  supabaseRpc({
+    card_ruleset_held_by_a_bout: () => ({ data: false, error: null }),
+    replace_penalty_ruleset_entries: () => ({ data: true, error: null }),
+  });
 
 const ENTRIES = [
   {
@@ -306,8 +309,10 @@ describe('PenaltiesService — rollback + listVersions', () => {
       red_card_points: -2,
       second_black_card_forfeit: 'none',
     });
-    expect(supabase.deleted).toContain('penalty_ruleset_entries');
-    const rows = supabase.inserted.penalty_ruleset_entries?.[0] as Array<Record<string, unknown>>;
+    const call = supabase.service.rpc.mock.calls.find(
+      ([name]) => name === 'replace_penalty_ruleset_entries',
+    );
+    const rows = call?.[1]?.['p_entries'] as Array<Record<string, unknown>>;
     expect(rows).toHaveLength(2);
     expect(rows[0]).toMatchObject({ ref_number: 'X1', group_number: 2, sanctions: ['yellow'] });
     expect(rows[1]).toMatchObject({ ref_number: 'X2', sanctions: ['red', 'black'], sort_order: 2 });

@@ -32,6 +32,8 @@ export type {
   AuthNoticeTone,
   AuthAltLinkProps,
 } from './components/AuthPanel';
+export { AuthSteps, AuthStepBar } from './components/AuthSteps';
+export type { AuthStep, AuthStepsProps, AuthStepBarProps } from './components/AuthSteps';
 
 export type { Translator, TranslatorValues } from './types/translator';
 export { NavIcon, NAV_ICON_NAMES, NAV_ICON_GLYPHS } from './components/NavIcon';

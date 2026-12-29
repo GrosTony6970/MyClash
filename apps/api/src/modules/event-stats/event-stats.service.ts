@@ -4,9 +4,8 @@
  * Organizer-facing event statistics: an event-wide rollup + per-tournament
  * summaries + an event-wide referee-workload leaderboard, all behind an
  * org-role guard (scorekeeper+). Composes the existing, tested per-tournament
- * engines — StatsService (exchange stats), PoolStandingsService (standings),
- * EventsService.getPublicTournamentStandings (header counts + bracket → podium)
- * — and adds only the net-new event-level aggregation (weighted doubles %,
+ * engines — StatsService (exchange stats and counts), PoolStandingsService (standings),
+ * TournamentPlacementService (podium) — and adds only the net-new event-level aggregation (weighted doubles %,
  * completion %, referee workload).
  */
 
@@ -67,12 +66,6 @@ interface TournamentRow {
 /** How long after the fleet's last report a device counts as having gone quiet. */
 const SILENCE_GRACE_MS = 10 * 60 * 1000;
 
-/** The public standings payload, as `getPublicTournamentStandings` declares it. */
-type PublicStandings = Awaited<ReturnType<EventsService['getPublicTournamentStandings']>>;
-
-/** An organiser this service already proved a member, as the public reads' reader. */
-const asMember = (userId: string) => ({ userId, staff: null });
-
 function roundPct(part: number, whole: number): number {
   return whole > 0 ? Math.round((part / whole) * 100) : 0;
 }
@@ -82,12 +75,7 @@ function roundPct(part: number, whole: number): number {
  * Before, the podium was made here from the bracket alone, with no Pool standings: two semi-final
  * losers with no bronze bout were parted by their names, and a Tournament with no bracket had none.
  */
-function topThreeFrom(
-  standings: PublicStandings | null,
-  ranking: FinalRankingAnswer,
-): TournamentStatSummary['podium'] {
-  // A Tournament not published yet sends no bracket and no shape: no podium.
-  if (!standings || !('phaseType' in standings)) return [];
+function topThreeFrom(ranking: FinalRankingAnswer): TournamentStatSummary['podium'] {
   return ranking.entries
     .filter((e) => e.place <= 3)
     .map((e) => ({ place: e.place, fighterName: e.fighterName, club: e.clubAbbrev ?? null }));
@@ -123,7 +111,7 @@ export class EventStatsService {
 
     // Per-tournament summaries (compose existing engines, parallel per tournament).
     const summaries = await Promise.all(
-      tournaments.map((tournament) => this.buildTournamentSummary(event, tournament, userId)),
+      tournaments.map((tournament) => this.buildTournamentSummary(tournament)),
     );
 
     const referees = await this.buildRefereeWorkload(
@@ -259,31 +247,18 @@ export class EventStatsService {
 
   // ── Per-tournament summary ──────────────────────────────────────────────────
 
-  private async buildTournamentSummary(
-    event: EventRow,
-    tournament: TournamentRow,
-    userId: string,
-  ): Promise<TournamentStatSummary> {
-    const [overview, standings, ranking] = await Promise.all([
+  /**
+   * Counted on the Tournament, whatever its status. The public page's own counts were taken here
+   * before, and that page says 0 of everything for a draft: an organiser who never published her
+   * Tournament read "0 participants" after its final.
+   */
+  private async buildTournamentSummary(tournament: TournamentRow): Promise<TournamentStatSummary> {
+    const [overview, completedMatchCount, ranking] = await Promise.all([
       this.stats.getTournamentOverview(tournament.id),
-      // Reuse the tested public assembly for header counts + bracket → podium.
-      // The REAL caller, not a stand-in: that assembly hides an unannounced
-      // event from non-members, and loadEventForOrganizer already proved this
-      // one is a member.
-      event.slug
-        ? this.events.getPublicTournamentStandings(event.slug, tournament.slug, asMember(userId))
-        : Promise.resolve(null),
+      this.stats.countCompletedMatches(tournament.id),
       this.placement.getFinalRanking(tournament.id),
     ]);
-
-    const header = (standings?.tournament as Record<string, unknown> | undefined) ?? {};
-    const podium = topThreeFrom(standings, ranking);
-
-    // Header participant/completed counts are the canonical "registered" figures
-    // (match the public tournament card); overview.matchCount is the non-voided
-    // total, so completion% = completed / total.
-    const participantCount = Number(header['participantCount'] ?? overview.participantCount ?? 0);
-    const completedMatchCount = Number(header['completedMatchCount'] ?? 0);
+    const podium = topThreeFrom(ranking);
 
     return {
       id: tournament.id,
@@ -292,7 +267,7 @@ export class EventStatsService {
       weapon: tournament.weapon,
       color: tournament.color,
       status: tournament.status,
-      participantCount,
+      participantCount: overview.participantCount,
       completedMatchCount,
       completionPercent: roundPct(completedMatchCount, overview.matchCount),
       ...figuresOf(overview),

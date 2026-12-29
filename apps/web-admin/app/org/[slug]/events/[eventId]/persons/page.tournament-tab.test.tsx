@@ -185,6 +185,41 @@ describe('the roster’s Tournament tab', () => {
     expect(NAVIGATION.replaced).toEqual([]);
   });
 
+  it('saves a seed on the Tournament’s tab, clears it with an empty box, and refuses a word', async () => {
+    const patches: unknown[] = [];
+    vi.mocked(apiRequest).mockImplementation(async (_base: string, path: string, init) => {
+      if (init?.method === 'PATCH') {
+        patches.push([path, init.body]);
+        return { ok: true, data: undefined } as never;
+      }
+      if (path in READS) return { ok: true, data: READS[path] } as never;
+      throw new Error(`unexpected request ${path}`);
+    });
+    await openRoster('');
+    const box = () => container.querySelector<HTMLInputElement>('input[aria-label^="Seed of"]');
+    expect(box(), 'every Tournament at once: no one entry to seed').toBeNull();
+
+    act(() => root.unmount());
+    root = createRoot(container);
+    await openRoster('tournamentId=t-1');
+    const type = async (value: string) => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+      await act(async () => {
+        box()!.focus();
+        setter.call(box(), value);
+        box()!.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+      await act(async () => box()!.blur());
+      await settle();
+    };
+    await type('first');
+    expect(patches).toEqual([]);
+    expect(box()!.value).toBe('');
+
+    await type('3');
+    expect(patches).toEqual([['/api/v1/registrations/r-1/seed', { seed: 3 }]]);
+  });
+
   it('keeps the Tournament in the address when the waiting list opens', async () => {
     await openRoster('tournamentId=t-2');
     const waitingList = [...container.querySelectorAll('button')].find(

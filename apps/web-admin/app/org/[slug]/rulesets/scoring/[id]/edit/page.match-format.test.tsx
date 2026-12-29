@@ -45,6 +45,22 @@ async function open(id: string, row: Record<string, unknown>) {
   });
 }
 
+// A club cannot publish a version: the refusal tells it to clone, in its own language.
+it('says to clone a ruleset that a tournament already uses', async () => {
+  await open('rs-formula', formulaRow());
+  const { apiRequest } = await import('@myclash/api-client');
+  vi.mocked(apiRequest).mockResolvedValue({
+    ok: false,
+    kind: 'http',
+    status: 409,
+    code: 'ruleset_version_in_use',
+    detail: 'Publish a new version, or change a copy of it.',
+  } as never);
+  await save();
+  expect(document.body.textContent).toContain('click Clone beside it, and change the copy');
+  expect(document.body.textContent).not.toContain('Publish a new version');
+});
+
 const patchOf = (id: string) =>
   page.saves.find((s) => s.path === `/api/v1/organizations/org-1/custom-rulesets/${id}`);
 

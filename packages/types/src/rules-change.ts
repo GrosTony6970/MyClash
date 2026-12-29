@@ -98,6 +98,9 @@ export interface RulesChange {
   stored?: RulesChangeStored;
 }
 
+/** 409: a tournament or a bout already uses this version of a scoring ruleset, so it cannot change. */
+export const RULESET_VERSION_IN_USE_CODE = 'ruleset_version_in_use';
+
 /**
  * The codes of the refusals around a rules change, one owner for the API that throws them and the
  * web apps that word them (`rules-change-refusal.ts` in web-admin).

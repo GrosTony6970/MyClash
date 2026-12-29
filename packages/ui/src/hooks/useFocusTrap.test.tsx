@@ -2,6 +2,7 @@
 import { act, useRef } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { HelpTooltip } from '../components/HelpTooltip';
 import { useFocusTrap } from './useFocusTrap';
 
 /**
@@ -56,6 +57,18 @@ function Picker() {
   );
 }
 
+/** A choice with its help mark before it, as "Strategy ⓘ" in the bracket's Re-seed window. */
+function Helped() {
+  const ref = useRef<HTMLDivElement>(null);
+  useFocusTrap(true, ref);
+  return (
+    <div ref={ref}>
+      <HelpTooltip text="What each strategy does" />
+      <select />
+    </div>
+  );
+}
+
 const button = (name: string) =>
   Array.from(document.querySelectorAll('button')).find((one) => one.textContent === name)!;
 
@@ -70,6 +83,12 @@ describe('useFocusTrap', () => {
     act(() => root.render(<Picker />));
 
     expect(document.activeElement).toBe(button('Ben'));
+  });
+
+  it('passes over a help mark, whose bubble would open over the dialog', () => {
+    act(() => root.render(<Helped />));
+
+    expect(document.activeElement?.tagName).toBe('SELECT');
   });
 
   it('wraps Shift+Tab from the pick to the last element, inside the dialog', () => {

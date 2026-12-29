@@ -8,7 +8,7 @@ import Legal from '../../layouts/Legal.astro';
   title={"Privacy Policy — MyClash"}
   description={"MyClash privacy policy — how we collect, use and protect your personal data in accordance with the GDPR."}
   heading={"Privacy Policy"}
-  updated={"Last updated: 27 December 2026"}
+  updated={"Last updated: 29 December 2026"}
 >
 <!-- 1 -->
 <h2>1. Who we are, and who is responsible for your data</h2>
@@ -75,6 +75,7 @@ import Legal from '../../layouts/Legal.astro';
 
 <h3>2.4 Account activity</h3>
 <p>Organisation memberships and roles, the people and organisers you follow, your directory groups, notification preferences, browser push subscriptions, requests you make (profile claim, email change, correction of an exchange, league membership, club review), and your privacy settings, and the photos you sent from your personal space (see §3bis).</p>
+<p><strong>FightBook</strong>, if you turn it on, helps fighters find each other for a friendly spar. We then hold: your requests and their answers, with the day, the place, the weapons and the messages; your open calls and who answered them; the hour during which you said you are free to spar; the code another fighter scans; the fighters you marked as favourites or blocked; your private notes; the thank-yous and stars given and received; and the safety reports.</p>
 
 <h3>2.5 Record of your agreement to our documents</h3>
 <p>When you create an account, or continue as a guest, we record <strong>which version</strong> of the Terms of Service and of this Privacy Policy was displayed to you, <strong>when</strong> you accepted it, and the <strong>IP address and browser</strong> the acceptance came from. We are required to be able to demonstrate consent, and a timestamp alone would not do that. These records are never modified — accepting a revised version adds a new record beside the old one.</p>
@@ -150,6 +151,8 @@ import Legal from '../../layouts/Legal.astro';
     <tr><td>Presenting the fighters of a bout of the final stages to the hall: photo, club, results and rankings, short text</td><td>The organiser's and our legitimate interest in presenting a public competition; the short text is optional, and you can change or clear it at any time</td></tr>
     <tr><td>Showing an event's photos sent by people at the venue, letting the organiser moderate and download them</td><td>The organiser's and our legitimate interest in sharing their event; sending is voluntary, and every public photo can be reported</td></tr>
     <tr><td>Limiting abuse of photo sending and reports (the <code>mc_photo_device</code> cookie)</td><td>Legitimate interest</td></tr>
+    <tr><td>FightBook: helping you find a partner for a friendly spar</td><td>Performance of a contract: it is off until you turn it on, and you can turn it off at any time</td></tr>
+    <tr><td>FightBook safety reports: letting the organisers and us act on a dangerous spar</td><td>Legitimate interest: the safety of the people at the event</td></tr>
     <tr><td>Notifications about your bouts and your schedule</td><td>Your consent, per notification type, revocable in your settings</td></tr>
     <tr><td>Platform security, abuse and fraud prevention, audit trail</td><td>Legitimate interest</td></tr>
     <tr><td>Demonstrating acceptance of our documents</td><td>Legal obligation (Art. 7(1) GDPR)</td></tr>
@@ -172,13 +175,15 @@ import Legal from '../../layouts/Legal.astro';
     <tr><td>Short text for the big screen</td><td>Public at the event: on its screens when you are presented, and on the public web addresses of those screens. Not on your public profile. The organisers of your events see it beforehand</td></tr>
     <tr><td>Event photos, with the name and caption typed</td><td>Public on the event's page when the organiser has opened it to photos; a photo waiting for approval is visible to the moderators and its sender only (see §3bis)</td></tr>
     <tr><td>Reports of a photo and their comments</td><td>Visible to the moderators only</td></tr>
-    <tr><td>Your personal schedule, your workshop attendance</td><td>Visible only to you and to the organiser</td></tr>
+    <tr><td>Your schedule at an event: your bouts, your refereeing, with the pistes and the times</td><td>Public on the event's pages once the event is public, as on the wall at the venue</td></tr>
+    <tr><td>The workshops you attend</td><td>On that same schedule, unless you hide them in your settings; whether you came is visible only to you, to the organiser and to the instructors</td></tr>
+    <tr><td>FightBook, if you turn it on</td><td>The people who use FightBook see your name, photo, club and weapons, and when you say you are free to spar. A request is between the two of you; a private note is for you alone. Your public profile says how many times you sparred, never with whom, and shows your stars only if you choose so. A safety report is read, with its author's name, by the organisers of the event and by the MyClash team; the other fighter never sees it</td></tr>
     <tr><td><strong>Email address</strong></td><td><strong>Never public.</strong> No public interface returns it; the database itself enforces this</td></tr>
     <tr><td>Date of birth, gender</td><td>Hidden on your public profile unless you show them; the organisers of your events and the MyClash platform team see them</td></tr>
     <tr><td>Notes, technical data</td><td>Never public</td></tr>
   </tbody>
 </table>
-<p>You can restrict some of this yourself in your settings: hide your workshops (you then no longer appear on the pages of the workshops you teach), refuse to be followed, keep your email hidden from the people who follow you. <strong>Publication of your results is not currently a self-service setting</strong> — if you want your name withdrawn from public results, ask us and we will anonymise it (see §11).</p>
+<p>You can restrict some of this yourself in your settings: hide your workshops (you then no longer appear on the pages of the workshops you teach), refuse to be followed. The people who follow you see your schedule at an event, never your email. <strong>Publication of your results is not currently a self-service setting</strong> — if you want your name withdrawn from public results, ask us and we will anonymise it (see §11).</p>
 
 <!-- 6 -->
 <h2>6. How long we keep it</h2>
@@ -188,6 +193,7 @@ import Legal from '../../layouts/Legal.astro';
     <tr><td>Account and profile</td><td>For as long as the account exists</td></tr>
     <tr><td>Guest sessions</td><td><strong>90 days</strong>, then automatic deletion</td></tr>
     <tr><td>Event photos, their names, captions and reports</td><td><strong>30 days</strong> after the event's last day, then automatic deletion</td></tr>
+    <tr><td>FightBook safety reports</td><td><strong>2 years</strong>, then automatic deletion</td></tr>
     <tr><td>Notification delivery records</td><td><strong>365 days</strong></td></tr>
     <tr><td>AI usage records</td><td><strong>365 days</strong></td></tr>
     <tr><td>Administrative audit trail</td><td>Kept — it is our record of who did what; personal data inside it is redacted when an account is erased</td></tr>
@@ -207,6 +213,7 @@ import Legal from '../../layouts/Legal.astro';
   <li>the ratings taken when you were named on a team are deleted;</li>
   <li>your guest sessions, push subscriptions, follows and preferences are deleted;</li>
   <li>the photos you sent from your personal space are deleted;</li>
+  <li>everything you did in FightBook is deleted, and the safety reports about you; a safety report you wrote stays, without your name;</li>
   <li>personal data inside the audit trail is redacted in place.</li>
 </ul>
 <p><strong>One copy outlasts that moment: our backups.</strong> Every night an encrypted copy of the database goes to off-site storage, and we keep the most recent ones, about 60 days. Your deleted data stays in them until the copy that holds it is replaced. We use these copies only to repair the platform after an incident.</p>
@@ -314,8 +321,8 @@ import Legal from '../../layouts/Legal.astro';
 <table>
   <thead><tr><th>Right</th><th>How to exercise it</th></tr></thead>
   <tbody>
-    <tr><td><strong>Access and portability</strong> (Art. 15 and 20)</td><td><strong>Immediate.</strong> Settings → download your data. You receive a complete archive of everything we hold, in a machine-readable format. The photos you sent from your personal space appear in it as a list (<code>photos.csv</code>); the images themselves are in the event's Photos tab. A photo sent from the QR code is not in it: it is not stored with your account</td></tr>
-    <tr><td><strong>Erasure</strong> (Art. 17)</td><td><strong>Immediate.</strong> Settings → delete my account. See §6.1</td></tr>
+    <tr><td><strong>Access and portability</strong> (Art. 15 and 20)</td><td><strong>Immediate.</strong> In your personal space, <strong>Security</strong> → download your data. You receive a complete archive of everything we hold, in a machine-readable format. The photos you sent from your personal space appear in it as a list (<code>photos.csv</code>); the images themselves are in the event's Photos tab. A photo sent from the QR code is not in it: it is not stored with your account</td></tr>
+    <tr><td><strong>Erasure</strong> (Art. 17)</td><td><strong>Immediate.</strong> In your personal space, <strong>Security</strong> → delete my account. See §6.1</td></tr>
     <tr><td><strong>Rectification</strong> (Art. 16)</td><td>Editable in your profile. For an event roster, ask the organiser or write to us</td></tr>
     <tr><td><strong>Objection</strong> (Art. 21)</td><td>Some options in your settings. To have your name withdrawn from published results, write to us and we will anonymise it</td></tr>
     <tr><td><strong>Restriction</strong> (Art. 18)</td><td>Write to us</td></tr>

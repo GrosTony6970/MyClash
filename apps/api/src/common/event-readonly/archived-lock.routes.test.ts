@@ -208,7 +208,8 @@ describe('the archived-Event lock, API-wide', () => {
     // bout: nobody presents a bout of an archived Event.
     // 225: the organiser's text for the big screen `PUT persons/:id/presentation-text` (0369), placed by
     // its Person and not opted out, unlike the Person's own fields (222b): nothing is presented any more.
-    expect(placed).toHaveLength(225);
+    // 226: a Fighter's seed `PATCH registrations/:id/seed`, placed by its entry as its status beside it.
+    expect(placed).toHaveLength(226);
     expect(LISTS.NAMED_OPEN).toHaveLength(0);
   });
 });

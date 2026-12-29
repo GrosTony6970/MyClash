@@ -1,6 +1,7 @@
 import { BlackCardEffectSchema, ForfeitRulesSchema } from '@myclash/rulesets';
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
+import { penaltyGroupNamesSchema } from '../../../common/ruleset-export';
 import { slotStampSchema } from '../../matches/dto/slot-stamp.schema';
 
 // Shared enums
@@ -93,6 +94,7 @@ const createPenaltyRulesetSchema = z
     secondBlackCardForfeit: BlackCardEffectSchema.optional(),
     /** Absent: the column's DEFAULT, a new club ruleset's start (ruling 67). */
     forfeitRules: ForfeitRulesSchema.optional(),
+    groupNames: penaltyGroupNamesSchema.optional(),
   })
   .strict();
 export class CreatePenaltyRulesetDto extends createZodDto(createPenaltyRulesetSchema) {}
@@ -129,6 +131,7 @@ const updatePenaltyRulesetSchema = z
     firstBlackCardForfeit: BlackCardEffectSchema.optional(),
     secondBlackCardForfeit: BlackCardEffectSchema.optional(),
     forfeitRules: ForfeitRulesSchema.optional(),
+    groupNames: penaltyGroupNamesSchema.optional(),
   })
   .strict();
 export class UpdatePenaltyRulesetDto extends createZodDto(updatePenaltyRulesetSchema) {}

@@ -54,6 +54,13 @@ export const LEGAL_POLICIES: Readonly<Record<LegalDocumentKind, LegalPolicy>> = 
   },
   privacy: {
     kind: 'privacy',
+    // 2026-12-29: FightBook, which the text never named (§2.4 what is kept, §4 why, §5 who sees it, §6
+    // the reports' two years, §6.1 what an erasure deletes). §5 said "Your personal schedule … only you
+    // and the organiser": the schedule at an Event is public, and stays so (ruling 2042); the text says it
+    // now. §5 promised a switch that hides one's email from followers: there is none, and none is needed,
+    // no follower ever sees it. §11 sends to Security, where the download and the deletion are. Bumped: a
+    // processing the text did not state, and an untrue sentence.
+    //
     // 2026-12-27: the short text for the big screen (rulings 1825, 1842). §2.1 says who writes it (the
     // Fighter on the profile, with no approval; an organiser for one Event, over the profile's or for
     // a Fighter who has none), who can change it and when it goes; §5 says who sees it (the public of
@@ -160,7 +167,7 @@ export const LEGAL_POLICIES: Readonly<Record<LegalDocumentKind, LegalPolicy>> = 
     // this one — Sentry self-hosted, no transfers outside the EU, analytics
     // cookies behind a consent panel that did not exist, and a 30-day
     // deletion grace period. See docs/decisions/ADR-012-cookie-consent.md.
-    version: '2026-12-27',
+    version: '2026-12-29',
     path: { en: '/en/privacypolicy', fr: '/privacypolicy' },
   },
 };

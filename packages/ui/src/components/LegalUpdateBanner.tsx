@@ -59,20 +59,15 @@ function useRecord(accept: LegalUpdateBannerProps['accept']) {
 function ReadLink({
   kind,
   props: { t, urlOf },
-  onOpen,
 }: {
   kind: LegalDocumentKind;
   props: LegalUpdateBannerProps;
-  onOpen: () => void;
 }) {
   return (
     <a
       href={urlOf(kind)}
       target="_blank"
       rel="noreferrer"
-      onClick={onOpen}
-      // The middle button opens a tab too, and is no `click`.
-      onAuxClick={(e) => e.button === 1 && onOpen()}
       className="rounded-md border border-border px-3 py-1.5 font-semibold hover:bg-background"
     >
       {kind === 'terms' ? t('legal.banner.readTerms') : t('legal.banner.readPrivacy')}
@@ -83,9 +78,9 @@ function ReadLink({
 /**
  * Shown when a policy has been revised since this account last accepted one.
  *
- * Two presses: the first opens the changed text, the second records the consent. "I accept" is not
- * on the screen before every changed document was opened: a consent to a text nobody was shown is
- * worse than none. One link per document, because a browser opens one tab per press.
+ * One press accepts every changed document (operator, 2026-12-29; before, each text had to be opened
+ * first). A link to each text stands beside the button, and the words claim no more than was done:
+ * "I accept", never "I have read". One link per document, because a browser opens one tab per press.
  *
  * A banner, not a wall. The alternative, an interstitial nobody can dismiss, would lock a Fighter
  * out of their own schedule mid-event over a sub-processor being added to the privacy policy. The
@@ -97,7 +92,6 @@ export function LegalUpdateBanner(props: LegalUpdateBannerProps) {
   const { t } = props;
   const pending = usePending(props);
   const { record, busy, problem } = useRecord(props.accept);
-  const [opened, setOpened] = useState<LegalDocumentKind[]>([]);
   const [dismissed, setDismissed] = useState(false);
 
   if (dismissed || pending.length === 0) return null;
@@ -112,18 +106,13 @@ export function LegalUpdateBanner(props: LegalUpdateBannerProps) {
         <span className="text-foreground-secondary">{t('legal.banner.body')}</span>
         <span className="flex flex-wrap items-center justify-center gap-3">
           {pending.map((kind) => (
-            <ReadLink
-              key={kind}
-              kind={kind}
-              props={props}
-              onOpen={() => setOpened((before) => [...before, kind])}
-            />
+            <ReadLink key={kind} kind={kind} props={props} />
           ))}
-          {pending.every((kind) => opened.includes(kind)) && (
-            <Button type="button" size="sm" onClick={() => void record()} disabled={busy}>
-              {busy ? t('legal.banner.accepting') : t('legal.banner.accept')}
-            </Button>
-          )}
+          <Button type="button" size="sm" onClick={() => void record()} disabled={busy}>
+            {busy
+              ? t('legal.banner.accepting')
+              : t(pending.length > 1 ? 'legal.banner.acceptAll' : 'legal.banner.accept')}
+          </Button>
           <button
             type="button"
             onClick={() => setDismissed(true)}

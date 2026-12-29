@@ -3049,6 +3049,8 @@ export const organizer = {
     playIns: 'Barrages',
     seedingStrategyLabel: 'Stratégie de tirage',
     seedingStrategySnake: 'Standard — rang de poule, ou ordre des têtes de série (recommandé)',
+    seedingStrategySnakeAfterSwiss:
+      'Standard — ordre des têtes de série, sans le classement du système suisse',
     seedingStrategySnakeTeam:
       'Standard — rang de poule, ou ordre des têtes de série des équipes (recommandé)',
     seedingStrategyByRating: 'Par classement HEMA',
@@ -5297,6 +5299,12 @@ export const organizer = {
       colClub: 'Club',
       colCountry: 'Pays',
       colId: 'ID',
+    },
+    seed: {
+      label: 'Tête de série',
+      of: 'Tête de série de {name}',
+      invalid: 'Une tête de série est un nombre entier à partir de 1. Laissez vide pour aucune.',
+      failed: "La tête de série n'a pas été enregistrée. Réessayez.",
     },
     withdraw: {
       withdraw: 'Retirer',

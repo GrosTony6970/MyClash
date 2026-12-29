@@ -35,6 +35,7 @@ interface PenaltyRulesetDetail {
   first_black_card_forfeit?: BlackCardForfeitScope | null;
   second_black_card_forfeit?: BlackCardForfeitScope | null;
   forfeit_rules: ForfeitRules;
+  group_names?: Record<string, string> | null;
   penalty_ruleset_entries: Array<{
     id: string;
     group_number: number;
@@ -100,6 +101,7 @@ export default function EditPenaltyRulesetPage() {
             data.second_black_card_forfeit ??
             DEFAULT_PENALTY_RULESET_FORM_VALUES.secondBlackCardForfeit,
           forfeitRules: data.forfeit_rules,
+          groupNames: data.group_names ?? {},
           builtIn: data.built_in,
           archived: Boolean(data.archived_at),
         });
@@ -169,6 +171,7 @@ export default function EditPenaltyRulesetPage() {
                     firstBlackCardForfeit: data.firstBlackCardForfeit,
                     secondBlackCardForfeit: data.secondBlackCardForfeit,
                     forfeitRules: data.forfeitRules,
+                    groupNames: data.groupNames,
                   },
                 });
                 if (!r.ok) {

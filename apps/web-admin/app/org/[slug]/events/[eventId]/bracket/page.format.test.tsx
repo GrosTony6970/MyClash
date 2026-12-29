@@ -188,7 +188,11 @@ describe('the Bracket page starts from the format', () => {
     expect(page()).toContain('Single elimination');
 
     await tap('Generate bracket');
-    expect(sent[0]?.body).toMatchObject({ phaseType: 'single_elim' });
+    // Untouched, it seeds from the Swiss standings: "Standard" would take the order of entry.
+    expect(sent[0]?.body).toMatchObject({
+      phaseType: 'single_elim',
+      seedingStrategy: 'by-swiss-rank',
+    });
     expect(sent[0]?.body).not.toHaveProperty('bracketSize');
   });
 });

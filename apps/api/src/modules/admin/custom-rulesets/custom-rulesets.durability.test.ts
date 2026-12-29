@@ -198,7 +198,10 @@ describe('CustomRulesetsService — durability (delist ≠ delete)', () => {
     async (door) => {
       const capture: Parameters<typeof durabilityDispatch>[0]['capture'] = {};
       fromMock.mockImplementation(durabilityDispatch({ tournamentCount: 0, held: true, capture }));
-      await expect(freezeDoors[door]()).rejects.toBeInstanceOf(ConflictException);
+      await expect(freezeDoors[door]()).rejects.toMatchObject({
+        status: 409,
+        response: { code: 'ruleset_version_in_use' },
+      });
       expect(capture.update).toBeUndefined();
       // Asked about this version, not about the code: another version's bouts do not freeze it.
       expect(capture.held).toEqual([{ p_code: 'custom_x', p_version: '1.0.0' }]);

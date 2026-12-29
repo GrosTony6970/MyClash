@@ -2,7 +2,8 @@ import { useEffect, useRef, type RefObject } from 'react';
 
 /**
  * useFocusTrap — keeps Tab focus inside the given container element while
- * `active` is true. On activation focus jumps to the first element Tab can reach;
+ * `active` is true. On activation focus jumps to the first element Tab can reach, a help mark
+ * (`HelpTooltip`) passed over;
  * on deactivation focus is restored to wherever it was before — or to `returnFocus()` when the
  * caller gives one and it answers an element: a side panel that moved to another row gives focus
  * back to that row, not to the row it opened on (ruling 912).
@@ -46,7 +47,9 @@ export function useFocusTrap(
     if (!container) return;
 
     const previouslyFocused = document.activeElement as HTMLElement | null;
-    tabbablesIn(container)[0]?.focus();
+    const reachable = tabbablesIn(container);
+    // Never a help mark first: its bubble opens on focus, over the words of the dialog.
+    (reachable.find((el) => !el.hasAttribute('data-help-mark')) ?? reachable[0])?.focus();
 
     function handleKey(event: KeyboardEvent) {
       if (event.key !== 'Tab') return;

@@ -1495,6 +1495,8 @@ export const admin = {
     versionRestoreSuccess: 'Version {version} restaurée en brouillon.',
     versionFrozenBanner:
       'Cette version est verrouillée car un tournoi y fait déjà référence. Publiez une nouvelle version pour appliquer vos modifications.',
+    versionInUse:
+      'Un tournoi ou un combat utilise déjà ce règlement : il ne peut plus changer. Revenez à la liste, cliquez sur Cloner à côté de lui, et modifiez la copie.',
     publishNewVersionAction: 'Publier nouvelle version',
     publishNewVersionPrompt:
       'Optionnel : indiquer une version explicite (ex. 2.0.0). Laisser vide pour incrémenter automatiquement.',

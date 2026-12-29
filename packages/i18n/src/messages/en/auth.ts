@@ -108,8 +108,24 @@ export const auth = {
     // A sign-up by an account that owns an organization makes no second one (ruling 369).
     alreadyOwnsOrg: 'You already have an organization. We opened it.',
     title: 'Create your organizer account',
-    step1Label: 'Step 1 of 2 — Your account',
-    step2Label: 'Step 2 of 2 — Your organization',
+    step1Label: 'Step 1 of 3 — Your account',
+    step2Label: 'Step 2 of 3 — Your organization',
+    step3Label: 'Step 3 of 3 — Open the mail',
+    // The left half of the panel while an account is made.
+    sideTitle: 'Open your organization on MyClash.',
+    sideSubtitle: 'Three steps. Then you create your first event.',
+    stepAccount: 'Your account',
+    stepAccountDetail: 'Your email and your name',
+    stepOrg: 'Your organization',
+    stepOrgDetail: 'Its name and its address on MyClash',
+    stepMail: 'Open the mail',
+    stepMailDetail: 'Its link lets you choose your password',
+    // Google proves the address: no mail is sent.
+    stepGoogle: 'Google confirms your address',
+    stepGoogleDetail: 'No password to choose',
+    stepDone: 'done',
+    cardName: 'Your organization',
+    cardFirstEvent: 'Your first event goes here.',
     emailLabel: 'Email',
     displayNameLabel: 'Display name',
     displayNamePlaceholder: 'Jean Dupont',
@@ -134,5 +150,6 @@ export const auth = {
     doneMagicTitle: 'Check your email',
     doneMagicPrefix: 'We sent a signup link to',
     doneMagicSuffix: 'Click it to choose your password and open your organization.',
+    startAgain: 'Start again',
   },
 } as const satisfies MessageTree;

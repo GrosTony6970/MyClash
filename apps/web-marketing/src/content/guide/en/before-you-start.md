@@ -11,12 +11,12 @@ event.
 ## Create your account
 
 1. Open [admin.myclash.fr/signup](https://admin.myclash.fr/signup).
-2. **Step 1 of 2 — Your account**: enter your **Email** and your **Display name**, accept the
+2. **Step 1 of 3 — Your account**: enter your **Email** and your **Display name**, accept the
    terms, then click **Continue →**.
 
    ![The sign-up form, step 1: email, display name and the terms checkbox](../../../assets/guide/00-signup-account.png)
 
-3. **Step 2 of 2 — Your organization**: enter the **Organization name** (the public name people
+3. **Step 2 of 3 — Your organization**: enter the **Organization name** (the public name people
    will see, for example your club's). The **URL slug** fills itself in. It is your
    organization's web address: lowercase letters, digits and hyphens only. Wait for
    **✓ Available**.
@@ -24,7 +24,7 @@ event.
    ![The sign-up form, step 2: the organization name, and its URL slug marked Available](../../../assets/guide/00-signup-club.png)
 
 4. Click **Send signup link**.
-5. Open the email you receive and click the link. You choose your password, and your organization
+5. **Step 3 of 3 — Open the mail**: open the email you receive and click the link. You choose your password, and your organization
    opens: you can create your first event straight away.
 
 ## Choose the kind of event

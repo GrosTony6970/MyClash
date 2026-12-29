@@ -105,6 +105,14 @@ export function phaseTypesOf(format: TournamentFormat): PhaseType[] {
 export const bracketTypeOf = (format: TournamentFormat): 'single_elim' | 'double_elim' =>
   format.ending === 'double_elim' ? 'double_elim' : 'single_elim';
 
+/**
+ * Where a bracket's seeds come from when nobody said: the Swiss standings when the format has Swiss
+ * rounds, else the standard order (the Pools, or the seeds). One owner for the API's Generate bracket
+ * sent no strategy, an AI draft's among them, and what the Bracket page shows first.
+ */
+export const defaultSeedingOf = (format: TournamentFormat): 'snake' | 'by-swiss-rank' =>
+  formatUses(format).swiss ? 'by-swiss-rank' : 'snake';
+
 /** Which phases a format uses: the one answer every screen that hides reads. */
 export interface FormatUses {
   pools: boolean;

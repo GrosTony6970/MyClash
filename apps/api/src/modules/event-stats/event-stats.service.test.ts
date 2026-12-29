@@ -83,8 +83,7 @@ function makeService(opts: {
   supabase?: unknown;
   orgs?: ReturnType<typeof makeOrgs>;
   overviewByTournament?: Record<string, ReturnType<typeof overview>>;
-  standingsHeaderByTournament?: Record<string, Record<string, unknown>>;
-  bracketSlotsByTournament?: Record<string, BracketSlotWire[]>;
+  completedByTournament?: Record<string, number>;
   /** The final ranking the placement service answers, by Tournament id. */
   rankingByTournament?: Record<string, FinalRankingEntry[]>;
   uniqueCounts?: { uniqueFighters: number; uniqueReferees: number };
@@ -92,11 +91,6 @@ function makeService(opts: {
 }) {
   const orgs = opts.orgs ?? makeOrgs();
   const events = {
-    getPublicTournamentStandings: vi.fn(async (_slug: string, tSlug: string) => ({
-      tournament: opts.standingsHeaderByTournament?.[tSlug] ?? {},
-      bracketSlots: opts.bracketSlotsByTournament?.[tSlug] ?? [],
-      phaseType: 'single_elim',
-    })),
     getEventUniqueParticipantCounts: vi.fn(
       async () => opts.uniqueCounts ?? { uniqueFighters: 0, uniqueReferees: 0 },
     ),
@@ -105,6 +99,7 @@ function makeService(opts: {
     getTournamentOverview: vi.fn(
       async (id: string) => opts.overviewByTournament?.[id] ?? overview(),
     ),
+    countCompletedMatches: vi.fn(async (id: string) => opts.completedByTournament?.[id] ?? 0),
     getFighterStats: vi.fn(async () => []),
     getTargetValueRows: vi.fn(async (id: string) => opts.targetRowsByTournament?.[id] ?? []),
   };
@@ -163,7 +158,7 @@ describe('EventStatsService', () => {
       referee_assignments: { data: [], error: null },
       persons: { data: [{ club_id: 'c1' }, { club_id: 'c2' }, { club_id: 'c1' }], error: null },
     });
-    const { service, orgs, events } = makeService({
+    const { service, orgs } = makeService({
       overviewByTournament: {
         t1: overview({
           matchCount: 10,
@@ -173,7 +168,7 @@ describe('EventStatsService', () => {
           doublesCount: 8,
           doublesPercent: 8,
           clubCount: 5,
-          participantCount: 20,
+          participantCount: 22,
         }),
         t2: overview({
           matchCount: 5,
@@ -181,13 +176,10 @@ describe('EventStatsService', () => {
           doublesCount: 7,
           doublesPercent: 14,
           clubCount: 3,
-          participantCount: 10,
+          participantCount: 12,
         }),
       },
-      standingsHeaderByTournament: {
-        t1s: { participantCount: 22, completedMatchCount: 8 },
-        t2s: { participantCount: 12, completedMatchCount: 5 },
-      },
+      completedByTournament: { t1: 8, t2: 5 },
       uniqueCounts: { uniqueFighters: 28, uniqueReferees: 6 },
     });
 
@@ -195,12 +187,6 @@ describe('EventStatsService', () => {
 
     // Org guard enforced with scorekeeper role.
     expect(orgs.assertOrgRole).toHaveBeenCalledWith('org-1', 'user-1', 'scorekeeper');
-    // The standings read runs as that proven member: an outsider's reader would 404 every draft
-    // Tournament and fail the whole page (ruling 127a).
-    expect(events.getPublicTournamentStandings).toHaveBeenCalledWith('evt', 't1s', {
-      userId: 'user-1',
-      staff: null,
-    });
     // Weighted: 15 doubles / 150 exchanges = 10% (NOT mean(8,14)=11%).
     expect(res.event.doublesPercent).toBe(10);
     expect(res.event.exchangeCount).toBe(150);
@@ -210,7 +196,7 @@ describe('EventStatsService', () => {
     expect(res.event.matchCount).toBe(15);
     expect(res.event.completedMatchCount).toBe(13);
     expect(res.event.completionPercent).toBe(87);
-    // Participants use the tested header count, summed per tournament.
+    // Participants are the entries of each tournament, summed.
     expect(res.event.participantCount).toBe(34);
     expect(res.event.tournamentCount).toBe(2);
     // Distinct event clubs from persons.club_id union.
@@ -224,6 +210,33 @@ describe('EventStatsService', () => {
       completedMatchCount: 8,
       completionPercent: 80,
     });
+  });
+
+  // The public page says 0 of everything for a draft: the organiser's figures never came from it.
+  it('counts a draft tournament as any other, its podium too', async () => {
+    setupTables({
+      events: {
+        data: { id: 'e1', organization_id: 'org-1', slug: 'evt', name: 'Evt' },
+        error: null,
+      },
+      tournaments: {
+        data: [{ id: 't1', slug: 't1s', name: 'Open', weapon: null, color: null, status: 'draft' }],
+        error: null,
+      },
+      referee_assignments: { data: [], error: null },
+    });
+    const place = (n: number, fighterName: string) =>
+      ({ place: n, fighterName, clubAbbrev: null }) as FinalRankingEntry;
+    const { service } = makeService({
+      overviewByTournament: { t1: overview({ matchCount: 38, participantCount: 12 }) },
+      completedByTournament: { t1: 38 },
+      rankingByTournament: { t1: [place(1, 'Ann'), place(2, 'Bob')] },
+    });
+
+    const res = await service.getEventStatistics('e1', 'user-1');
+
+    expect(res.event).toMatchObject({ participantCount: 12, completionPercent: 100 });
+    expect(res.tournaments[0]?.podium.map((p) => p.fighterName)).toEqual(['Ann', 'Bob']);
   });
 
   it("names a team bracket's podium by team, the final won on a forfeit with the lower score", async () => {
@@ -283,7 +296,6 @@ describe('EventStatsService', () => {
     });
     // The final ranking of that bracket, as the placement service makes it.
     const { service } = makeService({
-      bracketSlotsByTournament: { t1s: [final] },
       rankingByTournament: { t1: computeFinalRanking([final], [], null) },
     });
 
@@ -384,7 +396,6 @@ describe('EventStatsService', () => {
     const { service } = makeService({
       supabase: db,
       overviewByTournament: { t1: overview({ matchCount: 3, exchangeCount: 10, doublesCount: 1 }) },
-      standingsHeaderByTournament: { t1s: { participantCount: 4, completedMatchCount: 2 } },
     });
 
     const res = await service.getEventStatistics('e1', 'user-1');

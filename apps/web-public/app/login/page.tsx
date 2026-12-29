@@ -30,6 +30,7 @@ import {
 import { useLinkWords } from './link-words';
 import { missingField } from './missing-field';
 import { initialTab, type Tab } from './initial-tab';
+import { SignUpProgress, SignUpSent, SignUpSide } from './sign-up-side';
 
 type Query = Promise<Record<string, string | string[] | undefined>>;
 
@@ -49,6 +50,8 @@ export default function PublicLoginPage({ searchParams }: { searchParams: Query 
   const opensOn = useLinkWords(searchParams, t);
   const [message, setMessage] = useState<string | null>(opensOn.message);
   const [error, setError] = useState<string | null>(opensOn.error);
+  /** The sentence of a sign-up whose mail is sent: it takes the place of the form. */
+  const [signUpSent, setSignUpSent] = useState<string | null>(null);
   // Where signing in lands: the page the door was on, or the personal space.
   const landing = afterSignIn(query['next']);
   // Hidden while Google is off: a click would land on the sign-in server's error page (495).
@@ -64,6 +67,7 @@ export default function PublicLoginPage({ searchParams }: { searchParams: Query 
   function reset() {
     setMessage(null);
     setError(null);
+    setSignUpSent(null);
   }
 
   /** Says which field is still empty, and answers whether none is. */
@@ -116,7 +120,7 @@ export default function PublicLoginPage({ searchParams }: { searchParams: Query 
     const code = await requestSignUp(apiUrl, email, landing);
     setBusy(false);
     if (code === 'ok') {
-      setMessage(t('publicApp.login.signupCheckEmail', { email: email.trim() }));
+      setSignUpSent(t('publicApp.login.signupCheckEmail', { email: email.trim() }));
       return;
     }
     setError(
@@ -162,6 +166,9 @@ export default function PublicLoginPage({ searchParams }: { searchParams: Query 
     { value: 'signup', label: t('publicApp.login.tabSignUp') },
   ];
 
+  const signingUp = tab === 'signup';
+  const step = signUpSent ? 2 : 1;
+
   return (
     <AuthPanel<Tab>
       mainId="main-content"
@@ -169,8 +176,8 @@ export default function PublicLoginPage({ searchParams }: { searchParams: Query 
       brandHref="/"
       brandName={t('app.name')}
       eyebrow={t('publicApp.login.eyebrow')}
-      title={t('publicApp.login.title')}
-      subtitle={t('publicApp.login.subtitle')}
+      title={signingUp ? t('publicApp.login.sideTitle') : t('publicApp.login.title')}
+      subtitle={signingUp ? t('publicApp.login.sideSubtitle') : t('publicApp.login.subtitle')}
       brandMark={
         <Image
           src="/brand/Logomini_nobackground.png"
@@ -182,15 +189,18 @@ export default function PublicLoginPage({ searchParams }: { searchParams: Query 
         />
       }
       heroArt={
-        <Image
-          src="/brand/Login_logo.png"
-          alt=""
-          width={1344}
-          height={960}
-          className="mx-auto mb-8 h-auto w-full max-w-md"
-          priority
-        />
+        signingUp ? undefined : (
+          <Image
+            src="/brand/Login_logo.png"
+            alt=""
+            width={1344}
+            height={960}
+            className="mx-auto mb-8 h-auto w-full max-w-md"
+            priority
+          />
+        )
       }
+      heroDetail={signingUp ? <SignUpSide t={t} current={step} /> : undefined}
       tabs={tabs}
       activeTab={tab}
       onTabChange={(value) => {
@@ -219,149 +229,162 @@ export default function PublicLoginPage({ searchParams }: { searchParams: Query 
         )
       }
     >
-      {tab === 'reset' ? (
-        <>
-          <h2 className="text-2xl font-black">{t('publicApp.login.resetTitle')}</h2>
-          <p className="text-sm leading-6 text-muted">{t('publicApp.login.resetDescription')}</p>
-        </>
+      {signingUp && <SignUpProgress t={t} current={step} />}
+      {signUpSent ? (
+        <SignUpSent t={t} sentence={signUpSent} onStartAgain={reset} />
       ) : (
         <>
-          <h2 className="text-2xl font-black">
-            {tab === 'signin' ? t('publicApp.login.formTitle') : t('publicApp.login.signupTitle')}
-          </h2>
-          <p className="text-sm leading-6 text-muted">
-            {tab === 'signin'
-              ? t('publicApp.login.formDescription')
-              : t('publicApp.login.signupDescription')}
-          </p>
-          {/* Both halves follow the tab: an organizer who is signing in wants
+          {tab === 'reset' ? (
+            <>
+              <h2 className="text-2xl font-black">{t('publicApp.login.resetTitle')}</h2>
+              <p className="text-sm leading-6 text-muted">
+                {t('publicApp.login.resetDescription')}
+              </p>
+            </>
+          ) : (
+            <>
+              <h2 className="text-2xl font-black">
+                {tab === 'signin'
+                  ? t('publicApp.login.formTitle')
+                  : t('publicApp.login.signupTitle')}
+              </h2>
+              <p className="text-sm leading-6 text-muted">
+                {tab === 'signin'
+                  ? t('publicApp.login.formDescription')
+                  : t('publicApp.login.signupDescription')}
+              </p>
+              {/* Both halves follow the tab: an organizer who is signing in wants
               the other login, one who is creating an account wants the
               organizer signup, which web-admin serves at its own route. */}
-          <AuthAltLink
-            prompt={
-              tab === 'signin'
-                ? t('publicApp.login.organizerPrompt')
-                : t('publicApp.login.organizerSignupPrompt')
-            }
-            label={
-              tab === 'signin'
-                ? t('publicApp.login.organizerLink')
-                : t('publicApp.login.organizerSignupLink')
-            }
-            href={tab === 'signin' ? `${adminUrl}/login` : `${adminUrl}/signup`}
-          />
-        </>
-      )}
+              <AuthAltLink
+                prompt={
+                  tab === 'signin'
+                    ? t('publicApp.login.organizerPrompt')
+                    : t('publicApp.login.organizerSignupPrompt')
+                }
+                label={
+                  tab === 'signin'
+                    ? t('publicApp.login.organizerLink')
+                    : t('publicApp.login.organizerSignupLink')
+                }
+                href={tab === 'signin' ? `${adminUrl}/login` : `${adminUrl}/signup`}
+              />
+            </>
+          )}
 
-      {/* `space-y-4`: the panel spaces its DIRECT children, and the form is one
+          {/* `space-y-4`: the panel spaces its DIRECT children, and the form is one
           of them, so it spaces its own fields the same way. `noValidate`: the
           page says what is missing, in its own words and language. */}
-      <form className="space-y-4" noValidate onSubmit={submit}>
-        <AuthField
-          id="email"
-          type="email"
-          autoComplete="email"
-          label={t('auth.login.emailAddress')}
-          placeholder={t('auth.login.emailPlaceholder')}
-          value={email}
-          onChange={(event) => setEmail(event.target.value)}
-        />
+          <form className="space-y-4" noValidate onSubmit={submit}>
+            <AuthField
+              id="email"
+              type="email"
+              autoComplete="email"
+              label={t('auth.login.emailAddress')}
+              placeholder={t('auth.login.emailPlaceholder')}
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+            />
 
-        {tab === 'signin' && (
-          <AuthField
-            id="password"
-            type="password"
-            autoComplete="current-password"
-            label={t('auth.login.password')}
-            placeholder={t('auth.login.passwordPlaceholder')}
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-          />
-        )}
+            {tab === 'signin' && (
+              <AuthField
+                id="password"
+                type="password"
+                autoComplete="current-password"
+                label={t('auth.login.password')}
+                placeholder={t('auth.login.passwordPlaceholder')}
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+              />
+            )}
 
-        {tab === 'signup' && <LegalConsent checked={acceptedLegal} onChange={setAcceptedLegal} />}
+            {tab === 'signup' && (
+              <LegalConsent checked={acceptedLegal} onChange={setAcceptedLegal} />
+            )}
 
-        {tab === 'signin' && (
-          <Button
-            type="submit"
-            disabled={busy}
-            loading={busy}
-            variant="primary"
-            className="w-full py-3"
-          >
-            {busy ? t('auth.login.signingIn') : t('auth.login.signIn')}
-          </Button>
-        )}
+            {tab === 'signin' && (
+              <Button
+                type="submit"
+                disabled={busy}
+                loading={busy}
+                variant="primary"
+                className="w-full py-3"
+              >
+                {busy ? t('auth.login.signingIn') : t('auth.login.signIn')}
+              </Button>
+            )}
 
-        {tab === 'signup' && (
-          <Button
-            type="submit"
-            disabled={busy || !acceptedLegal}
-            loading={busy}
-            variant="primary"
-            className="w-full py-3"
-          >
-            {busy ? t('common.loading') : t('publicApp.login.createAccount')}
-          </Button>
-        )}
+            {tab === 'signup' && (
+              <Button
+                type="submit"
+                disabled={busy || !acceptedLegal}
+                loading={busy}
+                variant="primary"
+                className="w-full py-3"
+              >
+                {busy ? t('common.loading') : t('publicApp.login.createAccount')}
+              </Button>
+            )}
 
-        {tab === 'reset' && (
-          <Button
-            type="submit"
-            disabled={busy}
-            loading={busy}
-            variant="primary"
-            className="w-full py-3"
-          >
-            {busy ? t('common.loading') : t('publicApp.login.sendResetLink')}
-          </Button>
-        )}
-      </form>
+            {tab === 'reset' && (
+              <Button
+                type="submit"
+                disabled={busy}
+                loading={busy}
+                variant="primary"
+                className="w-full py-3"
+              >
+                {busy ? t('common.loading') : t('publicApp.login.sendResetLink')}
+              </Button>
+            )}
+          </form>
 
-      {tab === 'signin' && (
-        <button
-          type="button"
-          onClick={() => {
-            setTab('reset');
-            reset();
-          }}
-          className="text-xs font-semibold text-muted underline-offset-2 hover:text-foreground hover:underline"
-        >
-          {t('publicApp.login.forgotPassword')}
-        </button>
-      )}
-
-      {tab !== 'reset' && (
-        <>
-          <AuthDivider label={t('publicApp.login.or')} />
-
-          <Button
-            type="button"
-            disabled={busy}
-            loading={busy}
-            variant="ghost"
-            className="w-full py-3"
-            onClick={() => void handleSendMagicLink()}
-          >
-            {t('publicApp.login.sendMagicLink')}
-          </Button>
-
-          {googleOn && (
-            <Button
+          {tab === 'signin' && (
+            <button
               type="button"
-              variant="ghost"
-              className="w-full py-3"
-              leftIcon={<GoogleIcon />}
-              onClick={() => void continueWithGoogle()}
+              onClick={() => {
+                setTab('reset');
+                reset();
+              }}
+              className="text-xs font-semibold text-muted underline-offset-2 hover:text-foreground hover:underline"
             >
-              {t('auth.oauth.continueWithGoogle')}
-            </Button>
+              {t('publicApp.login.forgotPassword')}
+            </button>
           )}
+
+          {tab !== 'reset' && (
+            <>
+              <AuthDivider label={t('publicApp.login.or')} />
+
+              <Button
+                type="button"
+                disabled={busy}
+                loading={busy}
+                variant="ghost"
+                className="w-full py-3"
+                onClick={() => void handleSendMagicLink()}
+              >
+                {t('publicApp.login.sendMagicLink')}
+              </Button>
+
+              {googleOn && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="w-full py-3"
+                  leftIcon={<GoogleIcon />}
+                  onClick={() => void continueWithGoogle()}
+                >
+                  {t('auth.oauth.continueWithGoogle')}
+                </Button>
+              )}
+            </>
+          )}
+
+          {message && <AuthNotice tone="success">{message}</AuthNotice>}
+          {error && <AuthNotice tone="error">{error}</AuthNotice>}
         </>
       )}
-
-      {message && <AuthNotice tone="success">{message}</AuthNotice>}
-      {error && <AuthNotice tone="error">{error}</AuthNotice>}
     </AuthPanel>
   );
 }

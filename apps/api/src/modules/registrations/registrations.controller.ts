@@ -32,6 +32,7 @@ import { AssignmentsService } from './assignments.service';
 import {
   CreateRegistrationDto,
   ReorderWaitlistDto,
+  UpdateRegistrationSeedDto,
   UpdateRegistrationStatusDto,
 } from './dto/registrations.dto';
 
@@ -171,6 +172,24 @@ export class RegistrationsController {
     const userId = await requireRequestUserId(req, this.supabase);
     await assertCanManageRegistration(this.authz, id, userId);
     return this.registrations.updateStatus(id, dto.status, userId);
+  }
+
+  /**
+   * PATCH /api/v1/registrations/:id/seed
+   * Could be set at the entry alone: a mistake meant taking the Fighter out and in again.
+   */
+  @Patch('registrations/:id/seed')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: "Set or clear a Fighter's seed in the tournament (null clears it)" })
+  @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+  async updateSeed(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateRegistrationSeedDto,
+    @Req() req: FastifyRequest,
+  ) {
+    const userId = await requireRequestUserId(req, this.supabase);
+    await assertCanManageRegistration(this.authz, id, userId);
+    await this.registrations.updateSeed(id, dto.seed);
   }
 
   /**

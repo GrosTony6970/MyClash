@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
-import { mockSupabase, writesTo } from '../../common/testing/supabase-chain';
+import { mockSupabase, scopedTo, writesTo } from '../../common/testing/supabase-chain';
 import { fighterStatusDouble } from '../matches/fighter-status.fixtures';
 import { eventResultsFrozen } from '../matches/event-results-frozen';
+import { UpdateRegistrationSeedDto } from './dto/registrations.dto';
 import { RegistrationsService } from './registrations.service';
 
 /**
@@ -42,6 +43,25 @@ const queueWrites = (db: ReturnType<typeof doors>['db']) =>
 
 const entryChanged = () =>
   new ConflictException({ message: 'changed', code: 'entry_status_changed' });
+
+// Could be set at the entry alone: a mistake meant taking the Fighter out and in again.
+describe('the seed', () => {
+  it.each([3, null])('writes %s on that entry alone', async (seed) => {
+    const { db, service, changes } = doors([entry()]);
+    await service.updateSeed('reg-ana', seed);
+    const [write] = writesTo(db, 'registrations');
+    expect(write?.row).toEqual({ seed });
+    expect(scopedTo(write, 'id')).toBe('reg-ana');
+    // Not the hand: nobody goes in or out.
+    expect(changes()).toEqual([]);
+  });
+
+  it('is a whole number from 1, or nothing', () => {
+    const read = (seed: unknown) => UpdateRegistrationSeedDto.schema.safeParse({ seed }).success;
+    expect([1, 24, null].map(read)).toEqual([true, true, true]);
+    expect([0, -1, 1.5, '3', undefined].map(read)).toEqual([false, false, false, false, false]);
+  });
+});
 
 describe('check-in', () => {
   it('changes the hand through the settle, with the hand it read, and stays open when over', async () => {

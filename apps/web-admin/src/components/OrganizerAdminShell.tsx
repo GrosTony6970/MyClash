@@ -491,9 +491,10 @@ export function OrganizerAdminShell({ children }: { children: ReactNode }) {
           <Image
             src="/brand/Logomini_nobackground.png"
             alt=""
-            width={44}
-            height={44}
-            className="h-11 w-11 shrink-0"
+            width={72}
+            height={72}
+            // The file is square with empty sides: cropped, they leave their room to the name.
+            className="h-18 w-12 shrink-0 object-cover"
             priority
           />
           <div className="min-w-0 flex-1">
@@ -589,9 +590,9 @@ export function OrganizerAdminShell({ children }: { children: ReactNode }) {
                   <Image
                     src="/brand/Logomini_nobackground.png"
                     alt=""
-                    width={40}
-                    height={40}
-                    className="shrink-0"
+                    width={60}
+                    height={60}
+                    className="h-15 w-10 shrink-0 object-cover"
                   />
                   <span className="min-w-0 flex-1 truncate font-display text-lg font-medium">
                     {orgName || t('organizer.shell.brand')}

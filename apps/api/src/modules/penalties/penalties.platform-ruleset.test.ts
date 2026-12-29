@@ -23,16 +23,19 @@ const PLATFORM = {
 };
 
 function penalties(role: string | null, ruleset: Record<string, unknown> = PLATFORM) {
-  const db = mockSupabase({
-    platform_roles: { rows: role ? [{ user_id: 'user-1', role }] : [] },
-    penalty_rulesets: { rows: [ruleset], single: { data: ruleset, error: null } },
-    penalty_ruleset_entries: { rows: [] },
-    penalty_ruleset_versions: { rows: [] },
-    tournaments: { rows: [] },
-    events: { rows: [] },
-    match_rules: { rows: [] },
-    organizations: { rows: [] },
-  } as never);
+  const db = mockSupabase(
+    {
+      platform_roles: { rows: role ? [{ user_id: 'user-1', role }] : [] },
+      penalty_rulesets: { rows: [ruleset], single: { data: ruleset, error: null } },
+      penalty_ruleset_entries: { rows: [] },
+      penalty_ruleset_versions: { rows: [] },
+      tournaments: { rows: [] },
+      events: { rows: [] },
+      match_rules: { rows: [] },
+      organizations: { rows: [] },
+    } as never,
+    { replace_penalty_ruleset_entries: () => ({ data: true, error: null }) },
+  );
   const assertOrgRole = vi.fn(async () => undefined);
   const service = new PenaltiesService(
     db as never,

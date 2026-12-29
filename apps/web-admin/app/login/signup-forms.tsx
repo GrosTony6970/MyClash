@@ -7,7 +7,7 @@ import { normalizeSlugInput, ORG_NAME_MAX_LENGTH, slugify } from './auth-form-st
 import type { LoadingAction, Translate } from './signin-forms';
 
 /** The address an organisation's slug completes: an address, the same in every language. */
-const ORG_ADDRESS_PREFIX = 'admin.myclash.fr/org/';
+export const ORG_ADDRESS_PREFIX = 'admin.myclash.fr/org/';
 
 export interface SlugStatus {
   checking: boolean;
@@ -131,7 +131,7 @@ export function OrgStepForm({
             value={orgSlug}
             onChange={(event) => onOrgSlug(normalizeSlugInput(event.target.value))}
             placeholder={t('auth.signup.slugPlaceholder')}
-            className="flex-1 bg-transparent px-3 py-3 text-foreground outline-none"
+            className="min-w-0 flex-1 bg-transparent px-3 py-3 text-foreground outline-none"
           />
         </div>
         <p className="mt-1 text-xs text-muted">{t('auth.signup.slugHint')}</p>
@@ -183,7 +183,15 @@ function SlugStatusNote({ t, status }: { t: Translate; status: SlugStatus }) {
 // ── What a finished signup leaves on screen ────────────────────────────────
 
 /** The mail is sent: its link opens "choose your password", then her club. */
-export function SignupDone({ t, email }: { t: Translate; email: string }) {
+export function SignupDone({
+  t,
+  email,
+  onStartAgain,
+}: {
+  t: Translate;
+  email: string;
+  onStartAgain: () => void;
+}) {
   return (
     <>
       <h2 className="text-2xl font-black">{t('auth.signup.doneMagicTitle')}</h2>
@@ -191,6 +199,9 @@ export function SignupDone({ t, email }: { t: Translate; email: string }) {
         {t('auth.signup.doneMagicPrefix')} <strong>{email}</strong>.{' '}
         {t('auth.signup.doneMagicSuffix')}
       </p>
+      <Button type="button" variant="ghost" className="w-full py-3" onClick={onStartAgain}>
+        {t('auth.signup.startAgain')}
+      </Button>
     </>
   );
 }

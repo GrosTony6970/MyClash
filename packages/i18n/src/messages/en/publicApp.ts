@@ -198,8 +198,22 @@ export const publicApp = {
     passwordConfirmLabel: 'Confirm password',
     forgotPassword: 'Forgot password?',
     or: 'or',
+    signupSentTitle: 'Check your email',
     signupCheckEmail:
       'Check your inbox at {email} and click the link to confirm your address and choose your password.',
+    startAgain: 'Start again',
+    // The left half of the panel while an account is made, and the line above the form.
+    sideTitle: 'Your fights, your schedule, your results.',
+    sideSubtitle: 'One free account for every event.',
+    step1Label: 'Step 1 of 3 — Your email',
+    step2Label: 'Step 2 of 3 — Open the mail',
+    stepEmail: 'Your email',
+    stepEmailDetail: 'That is all we ask for now',
+    stepMail: 'Open the mail',
+    stepMailDetail: 'Its link lets you choose your password',
+    stepProfile: 'Claim your fighter profile',
+    stepProfileDetail: 'If an organizer has entered you, your events are waiting there',
+    stepDone: 'done',
     resetTitle: 'Reset your password',
     resetDescription:
       'Enter your email. If an account exists, we will send a link to set a new password.',
