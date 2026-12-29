@@ -349,6 +349,7 @@ export const scoring = {
     backToMatchList: 'Retour à la liste des assauts',
     red: 'Combattant 1',
     blue: 'Combattant 2',
+    vs: 'vs',
     noMatchTitle: 'Aucun assaut en cours',
     noMatchDescription: "En attente de l'attribution d'un assaut à cette lice.",
     externalDisplay: 'Affichage externe',

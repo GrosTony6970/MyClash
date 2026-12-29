@@ -357,6 +357,7 @@ export const scoring = {
     backToMatchList: 'Back to match list',
     red: 'Fighter 1',
     blue: 'Fighter 2',
+    vs: 'vs',
     noMatchTitle: 'No match in progress',
     noMatchDescription: 'Waiting for the organizer to assign a match to this piste.',
     externalDisplay: 'External display',

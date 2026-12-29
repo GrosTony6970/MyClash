@@ -1351,6 +1351,7 @@ export function MatchView({
           scoring={scoring}
           protestLive={protestLive}
           onProtest={protestPair.onTap}
+          nextMatch={nextMatch}
           nextMatchHref={
             nextMatch ? (buildMatchHref ?? ((id: string) => `/matches/${id}`))(nextMatch.id) : null
           }

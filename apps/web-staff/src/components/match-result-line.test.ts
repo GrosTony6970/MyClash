@@ -66,6 +66,7 @@ function screen(exchanges: ExchangeRow[], over: Partial<MatchResultOverlayProps>
       protestLive: false,
       onProtest: () => undefined,
       nextMatchHref: null,
+      nextMatch: null,
       onClose: () => undefined,
       ...over,
     }),

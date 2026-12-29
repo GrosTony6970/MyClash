@@ -9,7 +9,7 @@
  * (`pad-clock-stub.ts`): a halted bout, with the default two clean hits and two afterblows a side.
  */
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { openBout, primary, redHit, status, TEAM_BOUT } from './pad-clock-stub';
+import { openBout, primary, redHit, result, status, TEAM_BOUT } from './pad-clock-stub';
 import { pressClock, pressHit, pressSpace } from '../pad-press';
 
 const HALTED = {
@@ -219,6 +219,26 @@ test('Space still pauses the clock while a penalty list is open', async ({ page 
   await page.waitForTimeout(600);
   await pressSpace(page);
   await expect(status(page)).toHaveAttribute('data-status', 'halted');
+});
+
+test('the result screen names the two who fight next, and nobody at the end of the piste', async ({
+  page,
+}) => {
+  const next = { id: 'match-2', redFighterName: 'Cy After', blueFighterName: 'Di After' };
+  const end = async (neighbors: object) => {
+    await openAt(page, 1180, 820, { neighbors, row: { status: 'paused', red_score: 3 } });
+    await page.getByTestId('clock-end-button').click();
+    await page.getByTestId('end-early-confirm').click();
+    await expect(result(page)).toBeVisible();
+  };
+  const line = result(page).getByTestId('match-result-next');
+
+  await end({ previous: null, next });
+  await expect(line).toHaveText(/^NEXT\s*Cy After\s*vs\s*Di After$/i);
+
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+  await end({ previous: null, next: null });
+  await expect(line).toHaveCount(0);
 });
 
 test('a double tap on a hit, or on Double, records it once; two buttons at once record both', async ({

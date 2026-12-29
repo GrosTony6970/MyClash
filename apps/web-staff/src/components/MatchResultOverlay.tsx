@@ -29,7 +29,8 @@ import {
   buildUnifiedTimeline,
 } from '@myclash/ui';
 import type { MatchFormatConfig, PhaseType, TournamentScoringConfig } from '@myclash/types';
-import { sideStyle } from '@myclash/ui';
+import { sideStyle, type NextMatchInfo } from '@myclash/ui';
+import { ResultFoot } from './ResultFoot';
 import { useI18n } from '@myclash/next-i18n/client';
 import { useScoringTheme } from '../theme/ThemeProvider';
 import type { MatchScoringData } from '../hooks/useMatchScoringData';
@@ -92,6 +93,8 @@ export interface MatchResultOverlayProps {
   protestLive: boolean;
   onProtest: (corner: 'red' | 'blue') => void;
   nextMatchHref: string | null;
+  /** The bout after this one on the piste: its two sides are named, for the scorekeeper to call. */
+  nextMatch: NextMatchInfo | null;
   onClose: () => void;
 }
 
@@ -233,7 +236,7 @@ function BoutReview({
   scoring,
 }: Omit<
   MatchResultOverlayProps,
-  'redScore' | 'blueScore' | 'nextMatchHref' | 'onClose' | 'unconfirmed' | 'rounds'
+  'redScore' | 'blueScore' | 'nextMatchHref' | 'nextMatch' | 'onClose' | 'unconfirmed' | 'rounds'
 >) {
   const { t } = useI18n();
   // The chart picks its own side colours in JS via sideColorsFor(config,
@@ -360,7 +363,6 @@ function ResultProtests(
  */
 export function MatchResultOverlay(props: MatchResultOverlayProps) {
   const { t } = useI18n();
-  const { nextMatchHref, onClose } = props;
 
   return (
     <div
@@ -375,24 +377,7 @@ export function MatchResultOverlay(props: MatchResultOverlayProps) {
         {props.unconfirmed && <NotConfirmed />}
         <ResultProtests {...props} />
         <BoutReview {...props} />
-
-        <div className="flex items-center justify-center gap-3">
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-lg border-2 border-border bg-surface px-6 py-2 text-sm font-bold text-foreground-secondary hover:bg-border"
-          >
-            {t('scoring.result.close')}
-          </button>
-          {nextMatchHref && (
-            <a
-              href={nextMatchHref}
-              className="rounded-lg border-2 border-success bg-success px-6 py-2 text-sm font-bold text-success-foreground hover:bg-success-hover"
-            >
-              {t('scoring.lice.nextMatchLabel')} →
-            </a>
-          )}
-        </div>
+        <ResultFoot {...props} />
       </div>
     </div>
   );
