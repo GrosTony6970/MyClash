@@ -96,8 +96,11 @@ export function TournamentTabs({ defaultTab, tabs, colorToken }: Props) {
     function readHash() {
       const raw = typeof window !== 'undefined' ? window.location.hash.slice(1) : '';
       // The hash may carry a sub-segment (e.g. `poolmatches/<poolId>` from a
-      // pool-card deep-link). Match on the base tab key before the first '/'.
-      const base = (raw.split('/')[0] ?? '') as TabKey;
+      // pool-card deep-link). Match on the base tab key before the first '/'. "Per pool" on the
+      // Standings has its own word (StandingsView): it is the Standings tab too.
+      const base = (
+        raw === 'standings-by-pool' ? 'standings' : (raw.split('/')[0] ?? '')
+      ) as TabKey;
       if (TAB_ORDER.includes(base) && visibleKeys.includes(base)) {
         setActive(base);
       }
