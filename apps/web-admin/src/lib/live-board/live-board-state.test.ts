@@ -29,6 +29,11 @@ describe('deriveHealthState', () => {
     expect(stateAt(mkRow({ scorer: null, health: null }))).toBe('no_scorer');
   });
 
+  it('a winner the table decided asks for attention too, on a piste with no scorer', () => {
+    const decision = { id: 'd1', matchId: 'm1', label: 'M1', winnerName: 'Bo', reason: 'x' };
+    expect(stateAt(mkRow({ decisions: [decision], scorer: null }))).toBe('attention');
+  });
+
   it('lets an explicit attention flag outrank everything', () => {
     expect(stateAt(mkRow({ attention: { reason: 'medic' }, scorer: null }))).toBe('attention');
   });

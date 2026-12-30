@@ -85,7 +85,10 @@ export function door(
     match_forfeits: { rows: forfeits, returning: { id: 'forfeit-1' } },
     ...RULES,
   });
-  const completion = { onMatchCompleted: vi.fn(async (_matchId: string) => false) };
+  const completion = {
+    onMatchCompleted: vi.fn(async (_matchId: string) => false),
+    tellDecision: vi.fn(),
+  };
   const status = fighterStatusDouble(undefined, () => db.writes);
   const frozen = { assertResultMutationAllowed: vi.fn(async () => undefined) };
   const service = serviceOver(db, completion, frozen, status);

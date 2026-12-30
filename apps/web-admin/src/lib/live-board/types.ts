@@ -83,6 +83,17 @@ export interface BoardAttention {
   reason: 'medic' | 'head_ref' | 'dispute';
 }
 
+/** A winner the table decided by hand, until an organiser acknowledges it (ruling 2056). */
+export interface BoardDecision {
+  /** The record, which the acknowledgement names. */
+  id: string;
+  matchId: string;
+  /** The bout's code. */
+  label: string;
+  winnerName: string | null;
+  reason: string | null;
+}
+
 export interface BoardPlace {
   id: string;
   name: string;
@@ -108,6 +119,8 @@ export interface BoardRow {
   scorer: BoardScorer | null;
   health: BoardHealth | null;
   attention: BoardAttention | null;
+  /** Beside the call, never in its place: a medic call and a decision show together. */
+  decisions: BoardDecision[];
   /** Always `queue[0] ?? null`. */
   nextUp: { matchId: string; label: string } | null;
   queue: BoardQueueEntry[];

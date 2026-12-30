@@ -102,7 +102,7 @@ export function deriveHealthState({
   serverNowMs,
   thresholds = DEFAULT_THRESHOLDS,
 }: HealthInputs): HealthState {
-  if (row.attention) return 'attention';
+  if (row.attention || row.decisions.length > 0) return 'attention';
   if (!row.scorer) return 'no_scorer';
 
   if (!row.currentMatch) {

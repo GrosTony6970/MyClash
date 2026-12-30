@@ -3,6 +3,7 @@ import { isOverrideReason } from '@myclash/rulesets';
 import { databaseFailed } from '../../common/database-failed';
 import type { SupabaseService } from '../supabase/supabase.service';
 import { hasLeftItsBout, SIDES_OF_ITS_BOUT } from './forfeit-replaced';
+import { isDecisionRecord } from './winner-decision';
 
 /**
  * Take a bout's forfeit record off the books, from outside MatchesService.
@@ -60,6 +61,8 @@ export interface ActiveForfeitRecord {
   autoCreated: boolean;
   /** A corrected or decided result: nobody forfeited, so it holds nobody out. */
   override: boolean;
+  /** A winner the table decided: the organisers are told when it is taken back (ruling 2058). */
+  decision: boolean;
 }
 
 /** A read that failed decides nothing: a plain Error (a 5xx), never "no row". */
@@ -85,7 +88,7 @@ export async function readActiveForfeits(
   const result = await supabase
     .from('match_forfeits')
     .select(
-      `id, match_id, forfeiting_registration_id, forfeiting_team_id, fighter_outcome, auto_created, reason, ${SIDES_OF_ITS_BOUT}`,
+      `id, match_id, forfeiting_registration_id, forfeiting_team_id, fighter_outcome, auto_created, reason, score_policy, ${SIDES_OF_ITS_BOUT}`,
     )
     .in('match_id', [...matchIds])
     .is('voided_at', null)
@@ -101,6 +104,7 @@ export async function readActiveForfeits(
       fighterOutcome: (row['fighter_outcome'] as string | null) ?? null,
       autoCreated: row['auto_created'] === true,
       override: isOverrideReason(String(row['reason'])),
+      decision: isDecisionRecord(row),
     }));
 }
 

@@ -1999,6 +1999,7 @@ export const organizer = {
       head_ref: 'Arbitre principal',
       dispute: 'Litige',
     },
+    decision: { line: '{bout} : victoire de {winner} par décision', seen: 'Vu' },
     tablets: '{count} tablettes sur cette lice',
     counts: '{running} en cours · {idle} inactives',
     behind: '{count} en retard',

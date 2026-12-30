@@ -72,6 +72,7 @@ export function LiveBoard({ slug, eventId }: { slug: string; eventId: string }) 
     freshness,
     refetch,
     acknowledge,
+    acknowledgeDecision,
     setLiceScorer,
     applyMatchChange,
   } = useLiveBoard(eventId, sayRefusal);
@@ -108,7 +109,7 @@ export function LiveBoard({ slug, eventId }: { slug: string; eventId: string }) 
 
   const sorted = sortBoardRows(rows, mode, stateOf);
   const { problems, healthy } = partitionByHealth(sorted, stateOf);
-  const attentionCount = rows.filter((r) => r.attention).length;
+  const attentionCount = rows.filter((r) => r.attention || r.decisions.length > 0).length;
 
   return (
     <div className="p-4">
@@ -161,6 +162,7 @@ export function LiveBoard({ slug, eventId }: { slug: string; eventId: string }) 
                   slug={slug}
                   eventId={eventId}
                   onAck={(id) => void acknowledge(id)}
+                  onAckDecision={(id) => void acknowledgeDecision(id)}
                   t={t}
                 />
               ))}
@@ -182,6 +184,7 @@ export function LiveBoard({ slug, eventId }: { slug: string; eventId: string }) 
               slug={slug}
               eventId={eventId}
               onAck={(id) => void acknowledge(id)}
+              onAckDecision={(id) => void acknowledgeDecision(id)}
               readOnly={isReadOnly}
               t={t}
             />
@@ -211,6 +214,7 @@ export function LiveBoard({ slug, eventId }: { slug: string; eventId: string }) 
                     slug={slug}
                     eventId={eventId}
                     onAck={(id) => void acknowledge(id)}
+                    onAckDecision={(id) => void acknowledgeDecision(id)}
                     readOnly={isReadOnly}
                     t={t}
                   />

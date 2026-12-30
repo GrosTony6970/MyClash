@@ -9,6 +9,7 @@ import { healthCellText } from '@/lib/live-board/health-cell';
 import { BoardBoutLine } from '@/lib/live-board/board-bout-line';
 import { BoardRowDetail } from './BoardRowDetail';
 import { pisteInSchedule } from '../schedule/asked-piste';
+import { DecisionAlerts } from './DecisionAlerts';
 import { TabletsWarning } from './TabletsWarning';
 import { statusLabel } from '@myclash/ui';
 import type { BoardRow, LiveBoardAccount } from '@/lib/live-board/types';
@@ -102,6 +103,7 @@ export function BoardRowView({
   slug,
   eventId,
   onAck,
+  onAckDecision,
   t,
 }: {
   row: BoardRow;
@@ -121,6 +123,7 @@ export function BoardRowView({
   slug: string;
   eventId: string;
   onAck: (id: string) => void;
+  onAckDecision: (recordId: string) => void;
   t: T;
 }) {
   const { locale } = useI18n();
@@ -206,6 +209,13 @@ export function BoardRowView({
           )}
         </span>
       </div>
+      <DecisionAlerts
+        row={row}
+        onAck={onAckDecision}
+        readOnly={readOnly}
+        slug={slug}
+        eventId={eventId}
+      />
       {expanded && (
         <div id={detailId}>
           <BoardRowDetail

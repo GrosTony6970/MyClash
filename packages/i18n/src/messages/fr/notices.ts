@@ -40,6 +40,15 @@ export const notices = {
     title: 'Classement final en attente',
     body: '{tournament} est terminé, mais des participants sont exactement à égalité. Dites qui passe devant, ou partagez la place.',
   },
+  // To the organisers: the table recorded who wins (rulings 2056, 2058), or undid it.
+  winnerDecided: {
+    title: 'Vainqueur décidé par l’arbitre principal',
+    body: '{bout} : {winner} gagne contre {loser} par décision de l’arbitre principal. Le score n’a pas changé.',
+  },
+  decisionCancelled: {
+    title: 'Décision du vainqueur annulée',
+    body: '{bout} : la décision donnant la victoire à {winner} contre {loser} a été annulée à la table. L’assaut a été rouvert ou réinitialisé.',
+  },
   bracketNotFilled: {
     title: 'Tableau non rempli',
     body: "Le tableau de {tournament} n'a pas pu être rempli. Appuyez sur « Remplir le tableau » pour le terminer.",

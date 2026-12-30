@@ -26,6 +26,7 @@ import {
 } from '../matches/bout-side-labels';
 import { sideKey } from '@myclash/types/side-key';
 import { seatWeaponsField } from '@myclash/types/seat-weapons';
+import { decisionsToAcknowledge } from '../matches/decision-record';
 import { LIST_BOARD_ROUNDS, LIST_BOARD_RULES } from '../matches/list-board';
 import {
   LICE_MATCH_SELECT,
@@ -835,7 +836,10 @@ export class StaffService {
     const liceRows = (lices ?? []) as unknown as RawBoardLice[];
     const liceIds = liceRows.map((l) => l.id);
 
-    const input = await this.loadLiveBoardInputs(eventId, liceIds);
+    const [input, decisions] = await Promise.all([
+      this.loadLiveBoardInputs(eventId, liceIds),
+      decisionsToAcknowledge(this.supabase.service, liceIds),
+    ]);
 
     const rows = assembleBoardRows({
       lices: liceRows,
@@ -846,6 +850,7 @@ export class StaffService {
       refereesByMatchId: input.refereesByMatchId,
       plannedMinutesByMatchId: input.plannedMinutesByMatchId,
       tabletsByLiceId: input.tabletsByLiceId,
+      decisions,
     });
 
     return {
@@ -868,7 +873,7 @@ export class StaffService {
   private async loadLiveBoardInputs(
     eventId: string,
     liceIds: string[],
-  ): Promise<Omit<AssembleInput, 'lices'> & { progress: LiveBoardProgress }> {
+  ): Promise<Omit<AssembleInput, 'lices' | 'decisions'> & { progress: LiveBoardProgress }> {
     const db = this.supabase.service;
 
     const [matchesRes, completedRes, accountsRes, assignments, refereeRows, progress, tabletsRes] =
@@ -1038,6 +1043,39 @@ export class StaffService {
       .eq('event_id', eventId)
       .eq('id', staffAccountId);
     if (error) throw databaseFailed('the write of event_staff_accounts', error);
+    return { ok: true };
+  }
+
+  /**
+   * An organiser saw a winner decision: it leaves the Live board. The same door as
+   * {@link acknowledgeAttention}. Safe to repeat, and a decision taken back meanwhile is left alone.
+   */
+  async acknowledgeDecision(
+    req: FastifyRequest,
+    eventId: string,
+    recordId: string,
+  ): Promise<{ ok: true }> {
+    const userId = await this.getSupabaseUserId(req);
+    if (!userId) throw new UnauthorizedException('Organizer session required');
+    const event = await this.getEventById(eventId);
+    await this.orgs.assertOrgRole(event.organization_id, userId, 'scorekeeper');
+
+    // The Event of the path is the one the caller may act on: the record must be of it.
+    const { data, error: readError } = await this.supabase.service
+      .from('match_forfeits')
+      .select('id, tournaments!inner(event_id)')
+      .eq('id', recordId)
+      .eq('tournaments.event_id', eventId)
+      .maybeSingle();
+    if (readError) throw databaseFailed('the read of match_forfeits', readError);
+    if (!data) throw new NotFoundException('No such decision in this event');
+
+    const { error } = await this.supabase.service
+      .from('match_forfeits')
+      .update({ acknowledged_at: new Date().toISOString() })
+      .eq('id', recordId)
+      .is('acknowledged_at', null);
+    if (error) throw databaseFailed('the write of match_forfeits', error);
     return { ok: true };
   }
 

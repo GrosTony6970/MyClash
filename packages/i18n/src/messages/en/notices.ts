@@ -45,6 +45,15 @@ export const notices = {
     body: '{tournament} is over, but some entrants are exactly level. Say who comes first, or share the place.',
   },
   // To the organisers: the bracket did not fill itself after the last Pool or Swiss bout.
+  // To the organisers: the table recorded who wins (rulings 2056, 2058), or undid it.
+  winnerDecided: {
+    title: 'Winner decided by the head referee',
+    body: '{bout}: {winner} wins against {loser} by decision of the head referee. The score did not change.',
+  },
+  decisionCancelled: {
+    title: 'Winner decision cancelled',
+    body: '{bout}: the decision that {winner} wins against {loser} was cancelled at the table. The match was re-opened or reset.',
+  },
   bracketNotFilled: {
     title: 'Bracket not filled',
     body: 'The bracket of {tournament} could not be filled. Press “Auto-populate bracket” to finish it.',

@@ -19,6 +19,7 @@ import { isReportedFault, problemOf } from '../../common/api-exception.filter';
 import { captureApiException } from '../../common/observability/sentry';
 import { logReason, unreadable } from '../../common/log-reason';
 import { tellBracketNotFilled } from './bracket-not-filled-notice';
+import { tellWinnerDecision, type DecisionNews } from './winner-decision-notice';
 import { FrozenResultsGuard, type ExchangeEditRequestRow } from '../matches/frozen-results.guard';
 import { clearDependentPairing, dependentClosure, type DependentBout } from './bracket-dependents';
 import { restampAfterInsert } from './match-ruleset';
@@ -234,6 +235,8 @@ export class MatchCompletionService {
       // Then the Swiss mirror of clearing the fed sides: the round this bout
       // closed is open again. A no-op for every non-Swiss match.
       await voidForfeitRecords(this.supabase.service, forfeits, opts.actor ?? {});
+      // Of a later bout too, when its result was decided and this undo takes it back.
+      for (const { id, decision } of forfeits) if (decision) this.tellDecision(id, 'cancelled');
       await this.swissAdvance?.onMatchUncompleted(matchId);
     } finally {
       // Last: no step waits on a notice. Told on a failure too: the close is saved.
@@ -646,15 +649,28 @@ export class MatchCompletionService {
     }
     // Not waited for (hard rule 3): this runs inside the pad's save, and the queue's client
     // retries for minutes when Redis is down. The notice never throws (`tellBracketNotFilled`).
-    void tellBracketNotFilled(
-      {
-        supabase: this.supabase,
-        notifications: this.notifications,
-        logger: this.logger,
-        domain: this.config?.get<string>('DOMAIN') ?? 'myclash.localhost',
-      },
-      tournamentId,
-    );
+    void tellBracketNotFilled(this.noticeDeps(this.notifications), tournamentId);
+  }
+
+  /**
+   * The organisers hear that the table decided a winner, or took that back (rulings 2056, 2058). Not
+   * waited for, as the notice above. Safe to repeat: the same news of one record is sent once.
+   */
+  tellDecision(recordId: string, news: DecisionNews): void {
+    if (!this.notifications) {
+      this.logger.warn(`Winner decision ${recordId}: no notice service, so nobody was told`);
+      return;
+    }
+    void tellWinnerDecision(this.noticeDeps(this.notifications), recordId, news);
+  }
+
+  private noticeDeps(notifications: NotificationSchedulerService) {
+    return {
+      supabase: this.supabase,
+      notifications,
+      logger: this.logger,
+      domain: this.config?.get<string>('DOMAIN') ?? 'myclash.localhost',
+    };
   }
 }
 

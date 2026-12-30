@@ -1841,6 +1841,17 @@ any override, and it counts as nobody's forfeit.
   `lib/winner-decision.ts`): a side, the reason, and a question before it is sent. It needs the
   network, and it sends the tablet's queue first: while a row that holds the bout waits or is in
   Review, nothing is sent, because the decision ends the Match on the score the server has.
+- **The organisers are told**, twice over. The Live board shows "Winner decided" under the piste, with
+  the bout, the winner and the reason, until somebody presses Seen (`acknowledged_at`, migration
+  `0377`; `POST events/:eventId/live/decisions/:recordId/ack`, for whoever may read the board). It is
+  read from the record (`matches/decision-record.ts`), not from the tablet's one call flag, so a medic
+  call and a decision show together, and a piste with no PIN account is covered. And the club's admins
+  and owners get a notice, `winner_decision` (`phases/winner-decision-notice.ts`), which passes the
+  main switch. It names the bout and the two sides, never the reason: it can show on a locked phone.
+  A failed notice is logged and undoes nothing.
+- **Its take-back is told too** (ruling 2058): a Re-open or a Reset that cancels a decision, of an
+  earlier bracket bout included, sends "decision cancelled". An organiser's own Void sends nothing.
+  Each notice is of the record, so "Anna", cancelled, then "Ben" are three.
 - **Taken back** by Re-open and by Reset, on the pad, which say first that the decision goes with it;
   or by the organiser's Void.
 
@@ -6731,8 +6742,8 @@ locked phone (§11ter.2). The link is absolute on web-admin: `/org/<slug>/fightb
 `/admin/fightbook-flags` for the platform. The alert goes like any notice (a push to a phone that
 is set up, else an email). It also passes the main notification switch: a reader whose main switch is
 off gets it by email, without a buzz. The worker's one exception became a set,
-`PASSES_MAIN_SWITCH = { organizer_broadcast, spar_flag_raised, bracket_not_filled }`
-(`workers/notification-scheduler.worker.ts`). Only the "is it switched off" check reads that set;
+`PASSES_MAIN_SWITCH`
+(`workers/notification-scheduler.worker.ts`: the notices an organiser must not miss). Only the "is it switched off" check reads that set;
 the email template stays the broadcast's own. The notice has no `preference`, because the
 `fightbook` switch is the fighter's own. A failure is logged with the flag id and never thrown: the
 flag is saved before the alert starts.

@@ -24,6 +24,7 @@ const record: ActiveForfeitRecord = {
   fighterOutcome: null,
   autoCreated: false,
   override: false,
+  decision: false,
 };
 
 const serverError = (error: unknown) => {
@@ -74,6 +75,7 @@ describe('the reads a Reset or a Reopen decides on', () => {
             fighter_outcome: null,
             auto_created: false,
             reason: 'referee_decision',
+            score_policy: 'keep_current',
             voided_at: null,
             replaced_at: null,
           },
@@ -93,10 +95,11 @@ describe('the reads a Reset or a Reopen decides on', () => {
         fighterOutcome: null,
         autoCreated: false,
         override: true,
+        decision: true,
       },
     ]);
     expect(selectsFor(db.from, 'match_forfeits')).toEqual([
-      'id, match_id, forfeiting_registration_id, forfeiting_team_id, fighter_outcome, auto_created, reason, matches(red_registration_id, red_team_id, blue_registration_id, blue_team_id)',
+      'id, match_id, forfeiting_registration_id, forfeiting_team_id, fighter_outcome, auto_created, reason, score_policy, matches(red_registration_id, red_team_id, blue_registration_id, blue_team_id)',
     ]);
   });
 

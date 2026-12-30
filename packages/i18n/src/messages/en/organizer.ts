@@ -2005,6 +2005,8 @@ export const organizer = {
     nextLabel: 'Next',
     ack: 'Ack',
     reason: { medic: 'Medic', head_ref: 'Head ref', dispute: 'Dispute' },
+    // A winner the table decided by hand (ruling 2056).
+    decision: { line: '{bout}: {winner} wins by decision', seen: 'Seen' },
     // Two tablets score one piste (ruling 953).
     tablets: '{count} tablets on this piste',
     counts: '{running} running · {idle} idle',

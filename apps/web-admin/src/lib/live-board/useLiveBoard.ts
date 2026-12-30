@@ -107,6 +107,28 @@ export function useLiveBoard(eventId: string, onRefused?: (refusal: ApiFailure) 
     [eventId, onRefused, refetch],
   );
 
+  /** "Seen" on a winner decision: gone from the board at once, back if the server refuses. */
+  const acknowledgeDecision = useCallback(
+    async (recordId: string) => {
+      setRows(
+        (prev) =>
+          prev?.map((row) => ({
+            ...row,
+            decisions: row.decisions.filter(({ id }) => id !== recordId),
+          })) ?? prev,
+      );
+      const answer = await apiRequest(
+        API,
+        `/api/v1/events/${eventId}/live/decisions/${recordId}/ack`,
+        { method: 'POST' },
+      );
+      if (answer.ok) return;
+      onRefused?.(answer);
+      void refetch();
+    },
+    [eventId, onRefused, refetch],
+  );
+
   /**
    * Put a scorer on a piste, or clear it.
    *
@@ -169,6 +191,7 @@ export function useLiveBoard(eventId: string, onRefused?: (refusal: ApiFailure) 
     freshness,
     refetch,
     acknowledge,
+    acknowledgeDecision,
     setLiceScorer,
     applyMatchChange,
   };

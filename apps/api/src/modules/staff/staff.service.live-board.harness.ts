@@ -144,6 +144,7 @@ export function boardTables(over: Record<string, unknown> = {}) {
       ],
     },
     referee_assignments: { rows: [] },
+    match_forfeits: { rows: [] },
     // Two tablets on Piste 1 now; decoys: one gone quiet, one at the other Event.
     scoring_device_sync_reports: {
       rows: [

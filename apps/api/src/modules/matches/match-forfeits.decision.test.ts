@@ -54,6 +54,13 @@ describe('a winner decision from the table', () => {
     });
     expect(boutWrites(opened)).toEqual([expect.objectContaining(ENDED)]);
     expect(opened.completion.onMatchCompleted).toHaveBeenCalledWith('match-1');
+    expect(opened.completion.tellDecision.mock.calls).toEqual([['forfeit-1', 'decided']]);
+  });
+
+  it('tells nobody of an organiser’s override', async () => {
+    const opened = door('pool', { ...AT_3_2 }, []);
+    await opened.press({ ...DECIDED, explicitScores: { forfeitingScore: 0, opponentScore: 1 } });
+    expect(opened.completion.tellDecision).not.toHaveBeenCalled();
   });
 
   it('gives a Match that just ended to the other side, and keeps the score', async () => {
@@ -87,6 +94,8 @@ describe('the same decision sent again', () => {
     await expect(opened.press(DECIDED)).resolves.toMatchObject({ id: 'decision-1' });
     expect(inserts(opened)).toEqual([]);
     expect(boutWrites(opened)).toEqual([]);
+    // The first send may have stopped before it told anybody; the same news is sent once.
+    expect(opened.completion.tellDecision.mock.calls).toEqual([['decision-1', 'decided']]);
   });
 
   it('after a send that stopped before the Match ended: ends it from the record', async () => {

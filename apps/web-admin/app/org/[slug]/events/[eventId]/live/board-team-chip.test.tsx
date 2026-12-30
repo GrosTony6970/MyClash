@@ -53,6 +53,7 @@ const surfaces: Record<string, (row: ReturnType<typeof mkRow>) => ReactElement> 
       slug="club"
       eventId="ev1"
       onAck={noop}
+      onAckDecision={noop}
       t={t}
     />
   ),
@@ -65,6 +66,7 @@ const surfaces: Record<string, (row: ReturnType<typeof mkRow>) => ReactElement> 
       slug="club"
       eventId="ev1"
       onAck={noop}
+      onAckDecision={noop}
       readOnly={false}
       t={t}
     />

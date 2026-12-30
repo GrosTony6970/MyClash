@@ -214,7 +214,9 @@ describe('the archived-Event lock, API-wide', () => {
     // 228: a score correction's `POST matches/:id/score-corrections` and
     // `PATCH match-score-corrections/:id/void` (0376), placed by their bout and opted out as a card's
     // are.
-    expect(placed).toHaveLength(228);
+    // 229: "Seen" on a winner decision, `POST events/:eventId/live/decisions/:recordId/ack` (0377),
+    // placed by its Event and not opted out, as the acknowledgement of a call beside it.
+    expect(placed).toHaveLength(229);
     expect(LISTS.NAMED_OPEN).toHaveLength(0);
   });
 });

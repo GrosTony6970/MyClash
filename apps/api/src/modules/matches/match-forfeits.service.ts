@@ -368,6 +368,9 @@ export class MatchForfeitsService {
     // completion owner itself (call 13), or the last Pool bout a team forfeit ends never closes it.
     if (side.kind === 'team') await this.handOnOrReported(matchId);
     else await this.settleFighterOf(forfeit, actor, phase);
+    if (isWinnerDecision(dto)) {
+      this.matchCompletion?.tellDecision(forfeit['id'] as string, 'decided');
+    }
     return { ...forfeit, downstream_match_ids: downstreamIds };
   }
 
@@ -384,6 +387,7 @@ export class MatchForfeitsService {
     const { live } = await this.recordsOf(match);
     if (!live || !isSameDecision(live, side.id)) return null;
     await this.repairRetry(live, side, actor, match);
+    this.matchCompletion?.tellDecision(live['id'] as string, 'decided');
     return live;
   }
 

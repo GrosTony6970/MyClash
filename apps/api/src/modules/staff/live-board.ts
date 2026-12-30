@@ -1,6 +1,7 @@
 // apps/api/src/modules/staff/live-board.ts
 
 import { boutSideLabels, sideNamesAndColours } from '../matches/bout-side-labels';
+import { decisionsOn, type DecisionRecord } from '../matches/decision-record';
 import { listBoardOf } from '../matches/list-board';
 import { roundCodeFromMatchRow } from '../matches/round-code.helper';
 import { resolveMatchReferees } from '../matches/resolve-match-referees';
@@ -136,6 +137,8 @@ export interface AssembleInput {
   plannedMinutesByMatchId: ReadonlyMap<string, number>;
   /** Tablets heard from lately, by piste (`countTabletsByLice`). */
   tabletsByLiceId: ReadonlyMap<string, number>;
+  /** The winner decisions nobody acknowledged yet (`decisionsToAcknowledge`). */
+  decisions: readonly DecisionRecord[];
 }
 
 /** The devices of recent reports, counted by the piste each has open. */
@@ -347,6 +350,7 @@ function assembleRow(
     scorer: buildScorer(assigned),
     health: buildHealth(primary),
     attention: buildAttention(primary),
+    decisions: decisionsOn(lice.id, input.decisions),
     nextUp: queue[0] ? { matchId: queue[0].matchId, label: queue[0].label } : null,
     queue,
     lastCompleted: pickLastCompleted(input.recentCompleted.filter((m) => m.lice_id === lice.id)),

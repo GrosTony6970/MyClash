@@ -7,6 +7,7 @@ import { timingReadout } from '@/lib/live-board/board-timing-labels';
 import { healthCellText } from '@/lib/live-board/health-cell';
 import { BoardBoutLine } from '@/lib/live-board/board-bout-line';
 import { pisteInSchedule } from '../schedule/asked-piste';
+import { DecisionAlerts } from './DecisionAlerts';
 import { TabletsWarning } from './TabletsWarning';
 import { statusLabel } from '@myclash/ui';
 import type { BoardRow } from '@/lib/live-board/types';
@@ -25,6 +26,7 @@ export function BoardCard({
   slug,
   eventId,
   onAck,
+  onAckDecision,
   readOnly,
   t,
 }: {
@@ -36,6 +38,7 @@ export function BoardCard({
   slug: string;
   eventId: string;
   onAck: (id: string) => void;
+  onAckDecision: (recordId: string) => void;
   readOnly: boolean;
   t: T;
 }) {
@@ -112,6 +115,13 @@ export function BoardCard({
           {t(`organizer.live.reason.${row.attention.reason}`)} · {t('organizer.live.ack')}
         </button>
       )}
+      <DecisionAlerts
+        row={row}
+        onAck={onAckDecision}
+        readOnly={readOnly}
+        slug={slug}
+        eventId={eventId}
+      />
     </li>
   );
 }

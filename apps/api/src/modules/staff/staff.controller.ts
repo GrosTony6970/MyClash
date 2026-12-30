@@ -143,6 +143,19 @@ export class StaffController {
     return this.staff.acknowledgeAttention(req, eventId, staffAccountId);
   }
 
+  @Post('events/:eventId/live/decisions/:recordId/ack')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Acknowledge a winner decision: it leaves the Live board' })
+  @ApiParam({ name: 'eventId', type: 'string', format: 'uuid' })
+  @ApiParam({ name: 'recordId', type: 'string', format: 'uuid' })
+  async ackDecision(
+    @Param('eventId', ParseUUIDPipe) eventId: string,
+    @Param('recordId', ParseUUIDPipe) recordId: string,
+    @Req() req: FastifyRequest,
+  ) {
+    return this.staff.acknowledgeDecision(req, eventId, recordId);
+  }
+
   // No @Throttle: writes stay on the global limit, per the rule
   // throttle-profiles.ts states for itself.
   @Put('events/:eventId/live/lices/:liceId/scorer')

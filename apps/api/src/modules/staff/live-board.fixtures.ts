@@ -88,5 +88,6 @@ export function base(): AssembleInput {
     refereesByMatchId: new Map<string, ResolvedReferee[]>(),
     plannedMinutesByMatchId: new EveryBoutLasts(5),
     tabletsByLiceId: new Map<string, number>(),
+    decisions: [],
   };
 }

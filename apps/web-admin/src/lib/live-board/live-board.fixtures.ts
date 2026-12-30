@@ -73,6 +73,7 @@ export function mkRow(over: Partial<BoardRow> = {}): BoardRow {
     scorer: mkScorer(),
     health: { outboxDepth: 0, oldestPendingAgeSec: 0, rejectedCount: 0, clockSkewMs: null },
     attention: null,
+    decisions: [],
     nextUp: null,
     queue: [],
     lastCompleted: null,

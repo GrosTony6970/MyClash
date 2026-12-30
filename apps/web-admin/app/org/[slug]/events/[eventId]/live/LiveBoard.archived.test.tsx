@@ -39,9 +39,16 @@ const account = (accountId: string, name: string) => ({
   liceIds: [],
 });
 
+const DECISION = {
+  id: 'd1',
+  matchId: 'm7',
+  label: 'LSW-P1-M7',
+  winnerName: 'Bo Lund',
+  reason: 'Two hits were not seen',
+};
 const READS = {
   '/api/v1/events/ev1/live-board': {
-    rows: [mkRow({ attention: { reason: 'medic' } })],
+    rows: [mkRow({ attention: { reason: 'medic' }, decisions: [DECISION] })],
     progress: { completed: 1, total: 4 },
     accounts: [account('a1', 'Léa'), account('a2', 'Tom')],
     eventSlug: 'open-2025',

@@ -5028,6 +5028,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/events/{eventId}/live/decisions/{recordId}/ack': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Acknowledge a winner decision: it leaves the Live board */
+    post: operations['StaffController_ackDecision'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/events/{eventId}/live/lices/{liceId}/scorer': {
     parameters: {
       query?: never;
@@ -22651,6 +22668,26 @@ export interface operations {
       path: {
         eventId: string;
         staffAccountId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  StaffController_ackDecision: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        eventId: string;
+        recordId: string;
       };
       cookie?: never;
     };
