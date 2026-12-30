@@ -40,8 +40,8 @@ describe('displayPreviewModel', () => {
       buttons: {
         clean: [],
         afterblow: [
-          { label: 'shown', attackerPts: 2, defenderPts: 1, visible: true },
-          { label: 'hidden', attackerPts: 1, defenderPts: 1, visible: false },
+          { label: 'shown', defenderLabel: '', attackerPts: 2, defenderPts: 1, visible: true },
+          { label: 'hidden', defenderLabel: '', attackerPts: 1, defenderPts: 1, visible: false },
         ],
       },
     });

@@ -13387,6 +13387,7 @@ export interface components {
           }[];
           afterblow?: {
             label: string;
+            defenderLabel: string;
             attackerPts: number;
             defenderPts: number;
             visible: boolean;
@@ -13489,6 +13490,7 @@ export interface components {
           }[];
           afterblow?: {
             label: string;
+            defenderLabel: string;
             attackerPts: number;
             defenderPts: number;
             visible: boolean;

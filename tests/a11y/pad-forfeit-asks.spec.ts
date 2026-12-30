@@ -17,8 +17,8 @@ const RULES = {
   scoringConfig: {
     afterblowMode: 'full',
     buttons: {
-      clean: [{ label: '+1', value: 1, visible: true }],
-      afterblow: [{ label: '3-3', attackerPts: 3, defenderPts: 3, visible: true }],
+      clean: [{ label: '', value: 1, visible: true }],
+      afterblow: [{ label: '', defenderLabel: '', attackerPts: 3, defenderPts: 3, visible: true }],
     },
     display: { sideColors: { red: 'red', blue: 'blue' } },
   },

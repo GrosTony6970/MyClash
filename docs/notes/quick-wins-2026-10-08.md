@@ -4774,6 +4774,20 @@ was written).
 | 2044   | After Swiss rounds, a bracket starts from the Swiss standings unless the organiser picks another list. An AI draft too.                                                                          |
 | 2045   | "Per phase" counts the cards of the bout's own phase: a new round of Pools, the Swiss rounds and the bracket each start from zero.                                                               |
 
+**Rulings 2051 to 2059 belong to the scoring pad's targets, score corrections and winner decision**
+(operator, 2026-12-30).
+
+| Ruling | Story and answer                                                                                                                                                          |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2051   | A club ruleset scores Head 3 and Torso 2. The pad shows the name over the points, and saves it with the hit. It shows in the hit history, the exports and the statistics. |
+| 2052   | The built-in rulesets keep points only: TF_v1's pad shows "+2" and "+1", and its hits name no target.                                                                     |
+| 2053   | An afterblow counted at the value of the target it hit shows and saves both targets. With a fixed value, only the first hit has a name.                                   |
+| 2054   | "Credit red 2 points": a score correction counts in the bout's score only. It is never a hit.                                                                             |
+| 2055   | "Red wins", at 4-5: a decision of the table keeps the score as it is.                                                                                                     |
+| 2056   | The organisers read such a decision on the Live board, until one of them acknowledges it, and on their phone.                                                             |
+| 2057   | A correction on a bout that ended on time gives the new winner at once. A level score that needs a winner goes back to the table.                                         |
+| 2058   | The table may undo its own decision with Re-open or Reset. The organisers then get a second message.                                                                      |
+
 ### Fixed since they were named
 
 44 bullets, among them the four "NOT fixed" bugs (`c7cedc92`, `538b0e96`, `6b30e5bc`,

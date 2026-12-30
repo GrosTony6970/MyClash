@@ -15,8 +15,8 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { normalizeMatchFormatConfig } from '@myclash/rulesets';
+import { DEFAULT_SCORING_CONFIG } from '@myclash/types';
 import { EventsService } from './events.service';
-import { buildSeededScoringConfig } from './ruleset-defaults';
 import { validateTournamentRulesetConfig } from './tournament-config';
 import { createRulesetRegistry } from '../rulesets/ruleset-registry';
 import { assertOrgRole, makeChain, seedHarness } from './create-tournament.fixtures';
@@ -34,8 +34,9 @@ describe('createTournament — seeds scoring_config_json', () => {
     const config = seeded();
     expect(config).toBeDefined();
     expect(config.afterblowMode).toBe('deductive');
-    expect(config.buttons.clean.map((b) => b.label)).toEqual(['+2', '+1']);
-    expect(config.buttons.afterblow.map((b) => b.label)).toEqual(['2-1', '1-1']);
+    // Points, and no name: a built-in's pad shows the points alone (operator, 2026-12-30).
+    expect(config.buttons).toEqual(DEFAULT_SCORING_CONFIG.buttons);
+    expect(config.buttons.clean.map((b) => b.label)).toEqual(['', '']);
     expect(config.display.sideColors).toEqual({ red: 'red', blue: 'blue' });
     expect(config.display.quickPenalties).toEqual([]);
   });
@@ -66,9 +67,19 @@ describe('createTournament — seeds scoring_config_json', () => {
     );
 
     const config = seeded();
-    expect(config.buttons.clean.map((b) => b.label)).toEqual(['+3', '+1']);
-    // weighted → the full attacker x defender grid
-    expect(config.buttons.afterblow.map((b) => b.label)).toEqual(['3-3', '3-1', '1-3', '1-1']);
+    expect(config.buttons.clean.map((b) => [b.label, b.value])).toEqual([
+      ['Head', 3],
+      ['Limb', 1],
+    ]);
+    // weighted → the full attacker x defender grid, each side under its own target
+    expect(
+      config.buttons.afterblow.map((b) => [b.label, b.attackerPts, b.defenderLabel, b.defenderPts]),
+    ).toEqual([
+      ['Head', 3, 'Head', 3],
+      ['Head', 3, 'Limb', 1],
+      ['Limb', 1, 'Head', 3],
+      ['Limb', 1, 'Limb', 1],
+    ]);
     expect(config.afterblowMode).toBe('deductive');
   });
 
@@ -97,7 +108,7 @@ describe('createTournament — seeds scoring_config_json', () => {
 
     const config = seeded();
     expect(config.buttons.afterblow).toEqual([]);
-    expect(config.buttons.clean.map((b) => b.label)).toEqual(['+1']);
+    expect(config.buttons.clean.map((b) => b.value)).toEqual([1]);
     expect(config.afterblowMode).toBe('full');
   });
 
@@ -136,7 +147,7 @@ describe('createTournament — seeds scoring_config_json', () => {
     expect(cfg?.['doublePenaltyFormula']).toBe('n*(n-1)/3'); // base default survives
     // scoring pad seeded from the fork's own grammar (the federal pad here).
     const config = seeded();
-    expect(config.buttons.clean.map((b) => b.label)).toEqual(['+2', '+1']);
+    expect(config.buttons.clean.map((b) => b.value)).toEqual([2, 1]);
     expect(config.afterblowMode).toBe('deductive');
   });
 
@@ -199,7 +210,7 @@ describe('createTournament — seeds scoring_config_json', () => {
     expect(config.afterblowMode).toBe('deductive');
     // ...but the seeded buttons survive the deep merge rather than being wiped
     // by the partial override.
-    expect(config.buttons.clean.map((b) => b.label)).toEqual(['+2', '+1']);
+    expect(config.buttons.clean.map((b) => b.value)).toEqual([2, 1]);
   });
 
   it("seeds a formula club ruleset's own buttons when the create carries settings", async () => {
@@ -234,7 +245,10 @@ describe('createTournament — seeds scoring_config_json', () => {
       'u1',
     );
 
-    expect(seeded().buttons.clean.map((b) => b.label)).toEqual(['+3', '+1']);
+    expect(seeded().buttons.clean.map((b) => [b.label, b.value])).toEqual([
+      ['Head', 3],
+      ['Limb', 1],
+    ]);
   });
 
   it('stores only the settings sent on a formula club ruleset, none of TF_v1 (ruling 53)', async () => {
@@ -340,59 +354,5 @@ describe('createTournament — seeds scoring_config_json', () => {
     const dto = { slug: 's', name: 'T', rulesetCode: 'TF_v1', ...sent };
     await svc.createTournament('e1', dto as never, 'u1');
     expect((payload as Record<string, unknown> | null)?.['wizard_step']).toBe(recorded);
-  });
-});
-
-describe('buildSeededScoringConfig (pure)', () => {
-  const tfGrammar = {
-    targets: [
-      { name: 'Deep', value: 2 },
-      { name: 'Shallow', value: 1 },
-    ],
-    hasAfterblow: true,
-    afterblowValuation: 'fixed' as const,
-    afterblowFixedValue: 1,
-    defaultAfterblowMode: 'deductive' as const,
-    ...{ hasMaxDoubles: true, hasVenues: true, hasPoolDraws: true, hasPerBout: false },
-  };
-  const RETARGETED = {
-    targets: [
-      { name: 'Deep', value: 4 },
-      { name: 'Shallow', value: 2 },
-    ],
-  };
-
-  it('produces the federal pad from the grammar alone', () => {
-    const seed = buildSeededScoringConfig(tfGrammar, {}, 'coded') as {
-      buttons: { clean: Array<{ label: string }>; afterblow: Array<{ label: string }> };
-      afterblowMode: string;
-    };
-    expect(seed.buttons.clean.map((b) => b.label)).toEqual(['+2', '+1']);
-    expect(seed.buttons.afterblow.map((b) => b.label)).toEqual(['2-1', '1-1']);
-    expect(seed.afterblowMode).toBe('deductive');
-  });
-
-  it("prefers the resolved config's targets (super-admin tf_config override) over grammar metadata", () => {
-    // For TF_v1 the static grammar is the federal 2/1, but a super-admin may
-    // have retargeted it; the merged rulesetConfig carries the override.
-    const seed = buildSeededScoringConfig(tfGrammar, RETARGETED, 'coded') as {
-      buttons: { clean: Array<{ label: string }> };
-    };
-    expect(seed.buttons.clean.map((b) => b.label)).toEqual(['+4', '+2']);
-  });
-
-  it('seeds a formula\'s own targets, whatever targets its settings carry (ruling "Formula targets")', () => {
-    // A formula scores its OWN targets; every validated Tournament config carries a target list.
-    const seed = buildSeededScoringConfig(tfGrammar, RETARGETED, 'formula') as {
-      buttons: { clean: Array<{ label: string }> };
-    };
-    expect(seed.buttons.clean.map((b) => b.label)).toEqual(['+2', '+1']);
-  });
-
-  it('ignores an empty config targets array and falls back to the grammar', () => {
-    const seed = buildSeededScoringConfig(tfGrammar, { targets: [] }, 'coded') as {
-      buttons: { clean: Array<{ label: string }> };
-    };
-    expect(seed.buttons.clean.map((b) => b.label)).toEqual(['+2', '+1']);
   });
 });

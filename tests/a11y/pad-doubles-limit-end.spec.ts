@@ -29,7 +29,7 @@ const rules = (direction: 'normal' | 'reverse_zero_loses', outcome: Outcome) => 
   scoringConfig: {
     afterblowMode: 'deductive',
     buttons: {
-      clean: [{ label: '+1', value: 1, visible: true }],
+      clean: [{ label: '', value: 1, visible: true }],
       afterblow: [],
     },
     display: { sideColors: { red: 'red', blue: 'blue' } },

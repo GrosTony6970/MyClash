@@ -37,7 +37,9 @@ const SCORING = {
       { label: 'Head', value: 3, visible: true },
       { label: 'Hand', value: 1, visible: false },
     ],
-    afterblow: [{ label: 'Trade', attackerPts: 2, defenderPts: 1, visible: true }],
+    afterblow: [
+      { label: 'Trade', defenderLabel: 'Back', attackerPts: 2, defenderPts: 1, visible: true },
+    ],
   },
 };
 const open = (afterblowMode: 'full' | 'deductive' = 'full') =>
@@ -60,14 +62,14 @@ describe('the sample of the Scoring pad tab', () => {
   it('shows the visible buttons, the sides by name and the logo, and follows the form', async () => {
     opened = await open();
     expect(sample().textContent).toContain('Fighter 1');
-    expect(sample().textContent).toContain('Head (+3)');
-    expect(sample().textContent).toContain('Trade 2-1');
+    expect(sample().textContent).toContain('Head +3');
+    expect(sample().textContent).toContain('Trade / Back 2-1');
     expect(sample().textContent).not.toContain('Hand');
     expect(sample().querySelector('img')?.getAttribute('src')).toBe('http://img.test/logo.png');
 
     // Hand is button 2: shown on the pad, it joins the sample before any Save.
     await act(async () => named('Button 2: On pad').click());
-    expect(sample().textContent).toContain('Hand (+1)');
+    expect(sample().textContent).toContain('Hand +1');
     expect(opened.saved).toEqual([]);
   });
 });
@@ -82,6 +84,19 @@ describe('the buttons of the Scoring pad tab', () => {
     expect(named('Button 2: On pad').checked).toBe(false);
     expect(named('Button 1: Attacker point').value).toBe('2');
     expect(named('Button 1: Defender point').value).toBe('1');
+    expect(named('Button 1: Afterblow target').value).toBe('Back');
+  });
+
+  it('saves the names of both targets of an afterblow', async () => {
+    opened = await open();
+    await act(async () => type(named('Button 1: Afterblow target'), 'Limb'));
+    await tap('Save changes');
+    const sent = opened.saved.at(-1) as {
+      scoringConfig: { buttons: { afterblow: Array<{ label: string; defenderLabel: string }> } };
+    };
+    expect(sent.scoringConfig.buttons.afterblow).toMatchObject([
+      { label: 'Trade', defenderLabel: 'Limb' },
+    ]);
   });
 
   it('changes, adds and removes a button of one list only, and sends that list whole', async () => {
@@ -91,7 +106,15 @@ describe('the buttons of the Scoring pad tab', () => {
     expect(opened.saved.at(-1)).toEqual({
       scoringConfig: {
         buttons: {
-          afterblow: [{ label: 'Trade', attackerPts: 2, defenderPts: 5, visible: true }],
+          afterblow: [
+            {
+              label: 'Trade',
+              defenderLabel: 'Back',
+              attackerPts: 2,
+              defenderPts: 5,
+              visible: true,
+            },
+          ],
         },
       },
     });

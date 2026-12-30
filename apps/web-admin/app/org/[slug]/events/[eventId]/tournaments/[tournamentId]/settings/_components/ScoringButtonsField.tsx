@@ -10,12 +10,17 @@ type PointsKey<B> = {
 }[keyof B] &
   keyof typeof BUTTON_POINTS;
 
+/** The keys of a button that hold a target's name: one for a clean button, two for an afterblow. */
+type NameKey<B> = Extract<keyof B, 'label' | 'defenderLabel'>;
+
 interface Props<B> {
   legend: string;
   /** Said under the legend, above the buttons. */
   note?: ReactNode;
   buttons: B[];
   onChange: (next: B[]) => void;
+  /** The name columns, in order, each with its header. */
+  names: Array<{ key: NameKey<B>; header: string }>;
   /** The points columns, in order, each with its header. */
   points: Array<{ key: PointsKey<B>; header: string }>;
   /** What "Add" puts at the end of the list. */
@@ -25,7 +30,7 @@ interface Props<B> {
 
 /**
  * One list of the pad's scoring buttons on the Scoring pad tab, the clean ones or the afterblow
- * ones: each button's name, its points, whether the pad shows it, and Remove. A column header names
+ * ones: the names of its targets, its points, whether the pad shows it, and Remove. A column header names
  * a column on screen; each control carries its own name, with the button's number, for a screen
  * reader.
  */
@@ -34,6 +39,7 @@ export function ScoringButtonsField<B extends { label: string; visible: boolean 
   note,
   buttons,
   onChange,
+  names,
   points,
   blank,
   addLabel,
@@ -46,12 +52,19 @@ export function ScoringButtonsField<B extends { label: string; visible: boolean 
     <fieldset className="space-y-2">
       <legend className="text-xs font-medium text-foreground-secondary">{legend}</legend>
       {note}
-      {buttons.length > 0 && <Headers points={points.map((p) => p.header)} onPad={onPad} />}
+      {buttons.length > 0 && (
+        <Headers
+          names={names.map((name) => name.header)}
+          points={points.map((p) => p.header)}
+          onPad={onPad}
+        />
+      )}
       {buttons.map((button, i) => (
         <ButtonRow
           key={i}
           n={i + 1}
           button={button}
+          names={names}
           points={points}
           onPad={onPad}
           onChange={(change) => set(i, change)}
@@ -69,11 +82,15 @@ export function ScoringButtonsField<B extends { label: string; visible: boolean 
   );
 }
 
-/** The column headers; the name column has none, the legend names it. */
-function Headers({ points, onPad }: { points: string[]; onPad: string }) {
+/** The column headers. */
+function Headers({ names, points, onPad }: { names: string[]; points: string[]; onPad: string }) {
   return (
     <div className="flex items-center gap-2 text-[11px] uppercase tracking-wide text-muted">
-      <span className="flex-1" aria-hidden />
+      {names.map((header) => (
+        <span key={header} className="min-w-0 flex-1">
+          {header}
+        </span>
+      ))}
       {points.map((header) => (
         <span key={header} className="w-16">
           {header}
@@ -89,6 +106,7 @@ function Headers({ points, onPad }: { points: string[]; onPad: string }) {
 function ButtonRow<B extends { label: string; visible: boolean }>({
   n,
   button,
+  names,
   points,
   onPad,
   onChange,
@@ -97,6 +115,7 @@ function ButtonRow<B extends { label: string; visible: boolean }>({
   /** The button's place in its list, from 1: it tells the rows apart in the controls' names. */
   n: number;
   button: B;
+  names: Props<B>['names'];
   points: Props<B>['points'];
   onPad: string;
   onChange: (change: Partial<B>) => void;
@@ -106,14 +125,7 @@ function ButtonRow<B extends { label: string; visible: boolean }>({
   return (
     <div className="space-y-1">
       <div className="flex items-center gap-2">
-        <input
-          aria-label={t('organizer.fieldNames.buttonName', { n })}
-          maxLength={40}
-          value={button.label}
-          onChange={(e) => onChange({ label: e.target.value } as Partial<B>)}
-          className="min-w-0 flex-1 rounded-md border border-border px-3 py-2 text-sm"
-          placeholder={t('admin.orgTournaments.buttonLabelPlaceholder')}
-        />
+        <NameFields n={n} button={button} names={names} onChange={onChange} />
         <PointsFields n={n} button={button} points={points} onChange={onChange} />
         <span className="flex w-14 justify-center">
           <input
@@ -178,4 +190,30 @@ function RefusedPoints<B>({ button, points }: { button: B; points: Props<B>['poi
         })}
       </p>
     ));
+}
+
+/** The names of a button's targets, one field per column. */
+function NameFields<B>({
+  n,
+  button,
+  names,
+  onChange,
+}: {
+  n: number;
+  button: B;
+  names: Props<B>['names'];
+  onChange: (change: Partial<B>) => void;
+}) {
+  const { t } = useI18n();
+  return names.map(({ key, header }) => (
+    <input
+      key={String(key)}
+      aria-label={t('organizer.fieldNames.buttonColumn', { n, column: header })}
+      maxLength={40}
+      value={button[key] as string}
+      onChange={(e) => onChange({ [key]: e.target.value } as Partial<B>)}
+      className="min-w-0 flex-1 rounded-md border border-border px-3 py-2 text-sm"
+      placeholder={t('organizer.tournaments.settings.buttonNamePlaceholder')}
+    />
+  ));
 }

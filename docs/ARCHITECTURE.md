@@ -2380,6 +2380,13 @@ It sends RAW button values; the server nets them under the afterblow mode of the
 bout's copy of its rules (`afterblowModeOf`). Since foundation commit 4 the pad
 renders the buttons of that copy too, which the bout read carries (`rules`).
 
+A button's `label` is the name of its target, and an afterblow button's `defenderLabel` the target
+the afterblow landed on, known only when the ruleset counts it at the value of the target hit. The
+seed names the buttons of a club ruleset, never those of a built-in (rulings 2051 and 2052). The pad
+shows the name over the points, which come from the button's values; `scoringButtonsOf` reads a
+stored label that only repeats them ("+2", "2-1") as no name. A create and a settings save refuse
+points no hit may have (`dto/scoring-config.schema.ts`: 1 to 10, an afterblow 0 to 10).
+
 That is the whole reason offline scoring works on a federation's own custom
 ruleset. `ruleset-resolver.service.ts` can fall back to a DB-driven
 `FormulaRuleset` built from a stored AST — unreachable from a tablet with no

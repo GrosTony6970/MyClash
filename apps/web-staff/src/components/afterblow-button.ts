@@ -30,7 +30,7 @@ export interface AfterblowButtonPoints {
   defenderDelta: number;
   /**
    * `pills` shows two side-coloured totals because BOTH fighters score.
-   * `net` shows the button label plus the single total the striker keeps.
+   * `net` shows the two values plus the single total the striker keeps.
    */
   layout: 'pills' | 'net';
   /** Singular vs plural for `attackerDelta`, resolved by the caller through `t()`. */

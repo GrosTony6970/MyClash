@@ -206,6 +206,8 @@ test('offline scoring works on a custom-ruleset bout and auto-syncs', async ({
   await expect(
     page.getByTestId('clean-hit-button').filter({ hasText: '+1' }).first(),
   ).toBeVisible();
+  // Each under the name the club gave its target (ruling 2051).
+  await expect(cleanHit).toHaveText('Head+3');
   // A +2 button would mean the pad fell back to the federal default — it must not.
   await expect(page.getByTestId('clean-hit-button').filter({ hasText: '+2' })).toHaveCount(0);
 

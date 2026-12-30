@@ -10,7 +10,9 @@ const clean = (value: unknown, label = 'Head') => ({
   buttons: { clean: [{ label, value, visible: true }] },
 });
 const afterblow = (attackerPts: unknown, defenderPts: unknown) => ({
-  buttons: { afterblow: [{ label: 'Head', attackerPts, defenderPts, visible: true }] },
+  buttons: {
+    afterblow: [{ label: 'Head', defenderLabel: 'Limb', attackerPts, defenderPts, visible: true }],
+  },
 });
 
 const DOORS = {

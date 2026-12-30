@@ -149,7 +149,7 @@ export function comparePenaltyEntries(
 }
 
 export interface CleanButton {
-  /** Display label, e.g. "+2" */
+  /** The target's name, e.g. "Head"; empty: none, and the pad shows the points alone. */
   label: string;
   /** Points awarded to the striker */
   value: number;
@@ -158,8 +158,13 @@ export interface CleanButton {
 }
 
 export interface AfterblowButton {
-  /** Display label, e.g. "2-1" */
+  /** The name of the target the first hit landed on, e.g. "Head"; empty: none. */
   label: string;
+  /**
+   * The name of the target the afterblow landed on. Empty when nobody says where it landed: a
+   * ruleset whose afterblow has a fixed value, or a button the organiser did not name.
+   */
+  defenderLabel: string;
   /** Points awarded to the first striker (attacker) */
   attackerPts: number;
   /**
@@ -222,12 +227,12 @@ export const DEFAULT_SCORING_CONFIG: TournamentScoringConfig = {
   afterblowMode: 'full',
   buttons: {
     clean: [
-      { label: '+2', value: 2, visible: true },
-      { label: '+1', value: 1, visible: true },
+      { label: '', value: 2, visible: true },
+      { label: '', value: 1, visible: true },
     ],
     afterblow: [
-      { label: '2-1', attackerPts: 2, defenderPts: 1, visible: true },
-      { label: '1-1', attackerPts: 1, defenderPts: 1, visible: true },
+      { label: '', defenderLabel: '', attackerPts: 2, defenderPts: 1, visible: true },
+      { label: '', defenderLabel: '', attackerPts: 1, defenderPts: 1, visible: true },
     ],
   },
   display: {
@@ -238,19 +243,41 @@ export const DEFAULT_SCORING_CONFIG: TournamentScoringConfig = {
   },
 };
 
+/** A label that only repeats the points: "+2", "2-1". Every button was seeded with one. */
+const ONLY_POINTS = /^\+?\d+(-\d+)?$/;
+
+/**
+ * A stored button's name: empty when it holds none, or only its points, which the pad shows from
+ * the button's values. Read so, a button saved before names existed never shows "+2" twice.
+ */
+function buttonName(stored: unknown): string {
+  const name = typeof stored === 'string' ? stored.trim() : '';
+  return ONLY_POINTS.test(name) ? '' : name;
+}
+
+/** Each stored button with its names read (`buttonName`); a malformed one is left as it is. */
+function withNames<B>(buttons: unknown[], keys: ReadonlyArray<'label' | 'defenderLabel'>): B[] {
+  return buttons.map((button) => {
+    if (button === null || typeof button !== 'object') return button as B;
+    const stored = button as Record<string, unknown>;
+    const names = Object.fromEntries(keys.map((key) => [key, buttonName(stored[key])]));
+    return { ...stored, ...names } as B;
+  });
+}
+
 /**
  * A stored `buttons` object as the buttons that score: each list as stored when it is a list, else
- * the default list. The ONE owner of that rule, for the API's normalizer and the rules diff
+ * the default list, and each button's names read by `buttonName`. The ONE owner of that rule, for the API's normalizer and the rules diff
  * (`buttonValuesOf`, `@myclash/rulesets`), which must read a stored config as the pad scores it.
  */
 export function scoringButtonsOf(buttons: unknown): ScoringButtonConfig {
   const stored = buttons && typeof buttons === 'object' ? (buttons as Record<string, unknown>) : {};
   return {
     clean: Array.isArray(stored['clean'])
-      ? (stored['clean'] as CleanButton[])
+      ? withNames<CleanButton>(stored['clean'], ['label'])
       : DEFAULT_SCORING_CONFIG.buttons.clean,
     afterblow: Array.isArray(stored['afterblow'])
-      ? (stored['afterblow'] as AfterblowButton[])
+      ? withNames<AfterblowButton>(stored['afterblow'], ['label', 'defenderLabel'])
       : DEFAULT_SCORING_CONFIG.buttons.afterblow,
   };
 }
@@ -297,101 +324,6 @@ export type { CapScore } from '@myclash/rules/pad';
 export { EDITION_2026_10, isDecisionEdition } from '@myclash/rules/pad';
 export type { DecisionEdition } from '@myclash/rules/pad';
 
-// ── Deriving the scoring buttons from a ruleset's grammar ────────────────────
-
-/**
- * How an afterblow is worth points.
- *
- *  - `fixed`    — the retaliation is always worth the same, whatever it landed
- *                 on. FFAMHE's convention: its published results carry `1-1`
- *                 and `2-1` columns and no `2-2`, and every afterblow stat
- *                 bucket in the database keys on `first_strike_value`, never on
- *                 `afterblow_value`.
- *  - `weighted` — the retaliation is worth the target it hit, so the grid is
- *                 the full attacker x defender product.
- *
- * `RulesetMetadata.afterblowValuation` in @myclash/rulesets is this type — it
- * used to be a second hand-written copy of the union, on the claim that neither
- * package may import the other. That was never true in this direction:
- * @myclash/rulesets already depends on @myclash/types, and only the reverse
- * edge is forbidden. A drift guard in the API asserted the two copies stayed
- * identical; the import makes them one, so the guard is gone.
- */
-export type AfterblowValuation = 'fixed' | 'weighted';
-
-/** What a ruleset declares about what an exchange can be and what it is worth. */
-export interface ScoringGrammar {
-  targets: ReadonlyArray<{ name: string; value: number }>;
-  hasAfterblow: boolean;
-  afterblowValuation: AfterblowValuation;
-  /** The retaliation's worth under `fixed` valuation. Ignored when weighted. */
-  afterblowFixedValue: number;
-}
-
-/**
- * Derive a tournament's scoring buttons from its ruleset's grammar.
- *
- * This is what stops the pad being a hardcoded pair. The button values were
- * `+2 / +1` and `2-1 / 1-1` constants in DEFAULT_SCORING_CONFIG, which happened
- * to agree with TF_v1's targets by coincidence rather than by derivation — so a
- * federation with different targets got FFAMHE's buttons.
- *
- * Author order is preserved rather than sorted: the operator controls the order
- * of their own targets, and the pad should show what they arranged.
- *
- * Note the afterblow list is returned EMPTY (not omitted) for a ruleset without
- * afterblow. An empty array survives `ensureButtonArray`, whereas a missing key
- * gets DEFAULT_SCORING_CONFIG's `2-1 / 1-1` pair injected on the next PATCH —
- * handing afterblow buttons to a ruleset that has no afterblow.
- */
-export function buildScoringButtons(grammar: ScoringGrammar): ScoringButtonConfig {
-  const clean: CleanButton[] = grammar.targets.map((target) => ({
-    label: `+${target.value}`,
-    value: target.value,
-    visible: true,
-  }));
-
-  if (!grammar.hasAfterblow) return { clean, afterblow: [] };
-
-  const afterblow: AfterblowButton[] = [];
-  for (const attacker of grammar.targets) {
-    const defenderValues =
-      grammar.afterblowValuation === 'weighted'
-        ? grammar.targets.map((t) => t.value)
-        : [grammar.afterblowFixedValue];
-    for (const defenderPts of defenderValues) {
-      afterblow.push({
-        label: `${attacker.value}-${defenderPts}`,
-        attackerPts: attacker.value,
-        defenderPts,
-        visible: true,
-      });
-    }
-  }
-  return { clean, afterblow };
-}
-
-/**
- * The buttons a bout scores with: its stored buttons, as its scoring unit puts them in force.
- *
- * A venues bout scores a touch, not a target, so it shows one `+1` per side, and, where the
- * pad shows an afterblow button at all (one stored button is visible), one `1-1` (it is still
- * recorded, and wins no venue). Derived at read, never written: the stored buttons stay as
- * `buildScoringButtons` seeded them, so switching the unit back and forth needs no write. The
- * server prices a venues clean hit as 1 whatever value arrives, so a pad holding stale buttons
- * cannot inflate a score.
- *
- * Points mode gives the stored buttons themselves, the same object.
- */
-export function buttonsInForce(
-  buttons: ScoringButtonConfig,
-  unit: ScoringUnit,
-): ScoringButtonConfig {
-  if (unit !== 'venues') return buttons;
-  return {
-    clean: [{ label: '+1', value: 1, visible: true }],
-    afterblow: buttons.afterblow.some((button) => button.visible)
-      ? [{ label: '1-1', attackerPts: 1, defenderPts: 1, visible: true }]
-      : [],
-  };
-}
+/** The buttons a ruleset's grammar gives, and the ones in force in a bout. */
+export { buildScoringButtons, buttonsInForce } from './scoring-buttons';
+export type { AfterblowValuation, ScoringGrammar } from './scoring-buttons';

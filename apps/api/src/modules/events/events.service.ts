@@ -3263,7 +3263,8 @@ export class EventsService {
     // this stops the create DTO's `scoringConfig` being the silently-dropped
     // field it is today. Normalize once, so the stored blob is byte-identical
     // to what every other write path produces.
-    const seed = buildSeededScoringConfig(grammar, rulesetConfig, kind);
+    const builtIn = isSystemRuleset(this.registry, code, version);
+    const seed = buildSeededScoringConfig(grammar, rulesetConfig, { kind, builtIn });
     const scoringConfig = normalizeTournamentScoringConfig(
       deepMergeJson(seed, dto.scoringConfig ?? {}),
     );

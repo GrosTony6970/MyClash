@@ -247,7 +247,9 @@ export async function resolveRulesetGrammar(
  * targets"): a club FORMULA scores its own (the grammar's), whatever default
  * list the Tournament's settings carry; a CODED engine (TF_v1, a fork) scores
  * the settings' `targets` — they carry a fork's tf_config or a super-admin's
- * overrides, which the static grammar does not — else the grammar's. The ONE
+ * overrides, which the static grammar does not — else the grammar's. The buttons of a
+ * built-in carry no name: its pad shows the points alone, as it always did (operator,
+ * 2026-12-30). The ONE
  * owner of the seed: Tournament create and every move of its pair
  * (`seededScoringOfMove`). A legacy `targetValues` override is deliberately NOT
  * honoured — that field is inert and deprecated, and wiring it in here would
@@ -257,16 +259,21 @@ export async function resolveRulesetGrammar(
 export function buildSeededScoringConfig(
   grammar: ResolvedRulesetGrammar,
   rulesetConfig: Record<string, unknown>,
-  kind: 'coded' | 'formula',
+  { kind, builtIn }: { kind: 'coded' | 'formula'; builtIn: boolean },
 ): Record<string, unknown> {
   const configTargets = kind === 'coded' ? rulesetConfig['targets'] : undefined;
+  const targets =
+    Array.isArray(configTargets) && configTargets.length > 0
+      ? (configTargets as Array<{ name: string; value: number }>)
+      : grammar.targets;
+  // The targets a club named itself: none of a built-in's, and not the ones a fork of TF_v1 still
+  // has from it ("Deep", "Shallow").
+  const ownName = ({ name }: { name: string }) =>
+    !builtIn && (kind === 'formula' || !DEFAULT_TARGETS.some((target) => target.name === name));
   return {
     afterblowMode: grammar.defaultAfterblowMode,
     buttons: buildScoringButtons({
-      targets:
-        Array.isArray(configTargets) && configTargets.length > 0
-          ? (configTargets as Array<{ name: string; value: number }>)
-          : grammar.targets,
+      targets: targets.map((target) => (ownName(target) ? target : { ...target, name: '' })),
       hasAfterblow: grammar.hasAfterblow,
       afterblowValuation: grammar.afterblowValuation,
       afterblowFixedValue: grammar.afterblowFixedValue,

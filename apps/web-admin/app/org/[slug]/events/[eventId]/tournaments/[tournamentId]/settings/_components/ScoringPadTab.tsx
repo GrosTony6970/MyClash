@@ -172,6 +172,7 @@ function CleanButtons({ data, set }: PadPart) {
       }
       buttons={data.buttons.clean}
       onChange={(clean) => set({ buttons: { ...data.buttons, clean } })}
+      names={[{ key: 'label', header: t('organizer.tournaments.settings.buttonNameHeader') }]}
       points={[{ key: 'value', header: t('organizer.tournaments.settings.buttonValueHeader') }]}
       blank={{ label: '', value: 1, visible: true }}
       addLabel={t('admin.orgTournaments.addCleanButton')}
@@ -209,6 +210,13 @@ function AfterblowButtons({
       }
       buttons={data.buttons.afterblow}
       onChange={(afterblow) => set({ buttons: { ...data.buttons, afterblow } })}
+      names={[
+        { key: 'label', header: t('organizer.tournaments.settings.buttonNameHeader') },
+        {
+          key: 'defenderLabel',
+          header: t('organizer.tournaments.settings.afterblowNameHeader'),
+        },
+      ]}
       points={[
         {
           key: 'attackerPts',
@@ -219,7 +227,7 @@ function AfterblowButtons({
           header: t('organizer.tournaments.settings.afterblowDefenderHeader'),
         },
       ]}
-      blank={{ label: '', attackerPts: 1, defenderPts: 1, visible: true }}
+      blank={{ label: '', defenderLabel: '', attackerPts: 1, defenderPts: 1, visible: true }}
       addLabel={t('admin.orgTournaments.addAfterblowButton')}
     />
   );

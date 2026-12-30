@@ -1,4 +1,5 @@
 import { vi } from 'vitest';
+import type { AfterblowButton } from '@myclash/types';
 import { EventsService } from './events.service';
 import { createRulesetRegistry } from '../rulesets/ruleset-registry';
 
@@ -33,7 +34,7 @@ export interface SeededScoringConfig {
   afterblowMode: string;
   buttons: {
     clean: Array<{ label: string; value: number }>;
-    afterblow: Array<{ label: string }>;
+    afterblow: AfterblowButton[];
   };
   display: { sideColors: { red: string; blue: string }; quickPenalties: string[] };
 }

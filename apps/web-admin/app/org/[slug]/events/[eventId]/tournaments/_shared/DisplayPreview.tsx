@@ -75,7 +75,7 @@ export function DisplayPreview({ data, logoUrl }: { data: DisplayState; logoUrl:
               key={`c${i}`}
               className="rounded border border-slate-600 bg-slate-800 px-2 py-1 text-[11px] font-semibold text-slate-100"
             >
-              {b.label} (+{b.value})
+              {b.label ? `${b.label} +${b.value}` : `+${b.value}`}
             </span>
           ))}
           {m.afterblowButtons.map((b, i) => (
@@ -83,7 +83,8 @@ export function DisplayPreview({ data, logoUrl }: { data: DisplayState; logoUrl:
               key={`a${i}`}
               className="rounded border border-amber-600/60 bg-amber-900/30 px-2 py-1 text-[11px] font-semibold text-amber-200"
             >
-              {b.label} {b.attackerPts}-{b.defenderPts}
+              {[b.label, b.defenderLabel].filter((name) => name !== '').join(' / ')} {b.attackerPts}
+              -{b.defenderPts}
             </span>
           ))}
         </div>

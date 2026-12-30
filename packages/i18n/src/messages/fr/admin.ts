@@ -534,7 +534,6 @@ export const admin = {
       "Combien de combattants peuvent attendre une place. 0 : pas de liste d'attente.",
     waitlistNeedsCap:
       "Définissez une limite de participants ci-dessus pour que la liste d'attente ait un sens.",
-    buttonLabelPlaceholder: 'Libellé',
     remove: 'Supprimer',
     addCleanButton: '+ Ajouter un bouton touche propre',
     addAfterblowButton: '+ Ajouter un bouton afterblow',

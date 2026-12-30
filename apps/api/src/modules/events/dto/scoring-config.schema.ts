@@ -15,6 +15,7 @@ const cleanButtonSchema = z
 const afterblowButtonSchema = z
   .object({
     label: buttonName,
+    defenderLabel: buttonName,
     attackerPts: strikePoints,
     // 0 as well: the same door takes an afterblow worth nothing.
     defenderPts: z.number().int().min(0).max(MAX_AUTHORED_TARGET_VALUE),

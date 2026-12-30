@@ -62,8 +62,13 @@ describe('the rules in force of a sparse club Tournament', () => {
     expect(effectiveRules?.tf).toBeNull();
     expect(effectiveRules?.scoring.afterblowMode).toBe('full');
     // The pad a Tournament with no buttons stored scores with: the federal +2/+1, 2-1/1-1.
-    expect(effectiveRules?.scoring.buttons.clean.map((b) => b.label)).toEqual(['+2', '+1']);
-    expect(effectiveRules?.scoring.buttons.afterblow.map((b) => b.label)).toEqual(['2-1', '1-1']);
+    expect(effectiveRules?.scoring.buttons.clean.map((b) => b.value)).toEqual([2, 1]);
+    expect(
+      effectiveRules?.scoring.buttons.afterblow.map((b) => [b.attackerPts, b.defenderPts]),
+    ).toEqual([
+      [2, 1],
+      [1, 1],
+    ]);
     expect(effectiveRules?.lock).toEqual(DEFAULT_TOURNAMENT_LOCK_CONFIG);
     // No switch stored: the Pools rank by the plain number.
     expect(effectiveRules?.comparePerBout).toBe(false);

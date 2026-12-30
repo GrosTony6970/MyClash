@@ -9,20 +9,10 @@
  * (`pad-clock-stub.ts`): a halted bout, with the default two clean hits and two afterblows a side.
  */
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { openBout, primary, redHit, result, status, TEAM_BOUT } from './pad-clock-stub';
+import { primary, redHit, result, status, TEAM_BOUT } from './pad-clock-stub';
+import { boxOf, column, HALTED, openAt, overflow } from './pad-screen';
 import { pressClock, pressHit, pressSpace } from '../pad-press';
 
-const HALTED = {
-  row: { status: 'paused' },
-  clock: { status: 'halted' as const, activeMs: 12_000, startedAt: '2026-01-01T10:00:00.000Z' },
-  summary: {
-    tournamentName: 'Longsword Open',
-    poolName: 'Pool 1',
-    liceName: 'Piste 1',
-    redClub: "Salle d'Armes de Testville",
-    blueClub: 'Les Lames Fictives',
-  },
-};
 const PENALTIES = {
   id: 'list-1',
   name: 'House list',
@@ -37,38 +27,13 @@ const PENALTIES = {
   })),
 };
 
-const column = (page: Page, side: 'red' | 'blue') =>
-  page.locator(`[data-testid="scoring-column"][data-side="${side}"]`);
 const numeral = (page: Page) => column(page, 'red').locator('p').first();
 const clock = (page: Page) => page.getByTestId('clock-time');
 const history = (page: Page) => page.getByRole('region', { name: 'Exchange history' });
 const penaltyButton = (page: Page) => column(page, 'red').getByTestId('penalty-panel-button');
 
-async function boxOf(what: Locator) {
-  const box = await what.boundingBox();
-  if (!box) throw new Error('not drawn');
-  return box;
-}
 const fontSize = (what: Locator) =>
   what.evaluate((el) => Number.parseFloat(getComputedStyle(el).fontSize));
-/** How far the page is taller, and wider, than its window. */
-const overflow = (page: Page) =>
-  page.evaluate(() => {
-    const page = document.documentElement;
-    return {
-      down: page.scrollHeight - page.clientHeight,
-      right: page.scrollWidth - page.clientWidth,
-    };
-  });
-
-async function openAt(page: Page, width: number, height: number, start = {}) {
-  await page.setViewportSize({ width, height });
-  const stub = await openBout(page, { ...HALTED, ...start });
-  await expect(redHit(page).first()).toBeEnabled();
-  await page.evaluate(() => document.fonts.ready);
-  return stub;
-}
-
 test.describe('a normal bout needs no scroll', () => {
   for (const { name, width, height, hit } of [
     { name: 'a sideways tablet', width: 1180, height: 820, hit: 96 },

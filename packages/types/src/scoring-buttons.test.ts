@@ -3,11 +3,17 @@
  *
  * The gate here is the first test: for TF_v1's targets and FFAMHE's `fixed`
  * valuation, the derived buttons must be BYTE-IDENTICAL to the hardcoded
- * DEFAULT_SCORING_CONFIG. This is the federation's primary scoring surface,
+ * DEFAULT_SCORING_CONFIG, once the seed took the built-in's names off. This is the federation's primary scoring surface,
  * pressed live on a piste — deriving it must not quietly change it.
  */
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_SCORING_CONFIG, buildScoringButtons, type ScoringGrammar } from './scoring-config';
+import {
+  DEFAULT_SCORING_CONFIG,
+  buildScoringButtons,
+  scoringButtonsOf,
+  type AfterblowButton,
+  type ScoringGrammar,
+} from './scoring-config';
 
 const TF_V1_GRAMMAR: ScoringGrammar = {
   targets: [
@@ -19,17 +25,21 @@ const TF_V1_GRAMMAR: ScoringGrammar = {
   afterblowFixedValue: 1,
 };
 
+const pointsOf = (buttons: AfterblowButton[]) =>
+  buttons.map((b) => `${b.attackerPts}-${b.defenderPts}`);
+
 describe('buildScoringButtons — the federal pad must not move', () => {
   it('reproduces DEFAULT_SCORING_CONFIG exactly for TF_v1', () => {
-    expect(buildScoringButtons(TF_V1_GRAMMAR)).toEqual(DEFAULT_SCORING_CONFIG.buttons);
+    // The seed of a built-in names no target (`buildSeededScoringConfig`).
+    const targets = TF_V1_GRAMMAR.targets.map((target) => ({ ...target, name: '' }));
+    expect(buildScoringButtons({ ...TF_V1_GRAMMAR, targets })).toEqual(
+      DEFAULT_SCORING_CONFIG.buttons,
+    );
   });
 
   it('produces exactly the two afterblow buttons FFAMHE publishes columns for', () => {
     // ARCHITECTURE.md's FAL 2026 columns are 1-1 and 2-1. There is no 2-2.
-    expect(buildScoringButtons(TF_V1_GRAMMAR).afterblow.map((b) => b.label)).toEqual([
-      '2-1',
-      '1-1',
-    ]);
+    expect(pointsOf(buildScoringButtons(TF_V1_GRAMMAR).afterblow)).toEqual(['2-1', '1-1']);
   });
 });
 
@@ -43,7 +53,10 @@ describe('buildScoringButtons — clean buttons', () => {
       ],
     });
     // Not sorted: the operator controls the order of their own targets.
-    expect(buttons.clean.map((b) => b.label)).toEqual(['+1', '+3']);
+    expect(buttons.clean.map((b) => [b.label, b.value])).toEqual([
+      ['Limb', 1],
+      ['Head', 3],
+    ]);
   });
 
   it('handles a single undifferentiated target', () => {
@@ -53,7 +66,7 @@ describe('buildScoringButtons — clean buttons', () => {
       afterblowValuation: 'fixed',
       afterblowFixedValue: 1,
     });
-    expect(buttons.clean).toEqual([{ label: '+1', value: 1, visible: true }]);
+    expect(buttons.clean).toEqual([{ label: 'Hit', value: 1, visible: true }]);
   });
 });
 
@@ -67,18 +80,30 @@ describe('buildScoringButtons — valuation drives the grid', () => {
         { name: 'Limb', value: 1 },
       ],
     });
-    expect(buttons.afterblow.map((b) => b.label)).toEqual(['3-1', '2-1', '1-1']);
-    expect(buttons.afterblow.every((b) => b.defenderPts === 1)).toBe(true);
+    expect(pointsOf(buttons.afterblow)).toEqual(['3-1', '2-1', '1-1']);
+    // Nobody says where a fixed afterblow landed: only the first hit has a name.
+    expect(buttons.afterblow.map((b) => [b.label, b.defenderLabel])).toEqual([
+      ['Head', ''],
+      ['Torso', ''],
+      ['Limb', ''],
+    ]);
   });
 
   it('fixed: honours a fixed value other than 1', () => {
     const buttons = buildScoringButtons({ ...TF_V1_GRAMMAR, afterblowFixedValue: 2 });
-    expect(buttons.afterblow.map((b) => b.label)).toEqual(['2-2', '1-2']);
+    expect(pointsOf(buttons.afterblow)).toEqual(['2-2', '1-2']);
   });
 
   it('weighted: the full attacker x defender product', () => {
     const buttons = buildScoringButtons({ ...TF_V1_GRAMMAR, afterblowValuation: 'weighted' });
-    expect(buttons.afterblow.map((b) => b.label)).toEqual(['2-2', '2-1', '1-2', '1-1']);
+    expect(pointsOf(buttons.afterblow)).toEqual(['2-2', '2-1', '1-2', '1-1']);
+    // Both targets are known, so both are named.
+    expect(buttons.afterblow.map((b) => [b.label, b.defenderLabel])).toEqual([
+      ['Deep', 'Deep'],
+      ['Deep', 'Shallow'],
+      ['Shallow', 'Deep'],
+      ['Shallow', 'Shallow'],
+    ]);
   });
 
   it('weighted: scales as N squared', () => {
@@ -147,5 +172,37 @@ describe('buildScoringButtons — the scoring pad’s constraints', () => {
     const buttons = buildScoringButtons(TF_V1_GRAMMAR);
     expect(buttons.clean.every((b) => b.visible)).toBe(true);
     expect(buttons.afterblow.every((b) => b.visible)).toBe(true);
+  });
+});
+
+/** A button saved before names existed holds its points as its label: the pad shows them once. */
+describe('scoringButtonsOf — the names of the stored buttons', () => {
+  const cleanNames = (...labels: unknown[]) =>
+    scoringButtonsOf({
+      clean: labels.map((label) => ({ label, value: 2, visible: true })),
+    }).clean.map((b) => b.label);
+
+  it('reads a label that only repeats points as no name, and any other as it is', () => {
+    expect(cleanNames('+2', '2', '2-1', ' +2 ', undefined)).toEqual(['', '', '', '', '']);
+    expect(cleanNames('Head', ' Head ', 'Zone 2', '+2 head')).toEqual([
+      'Head',
+      'Head',
+      'Zone 2',
+      '+2 head',
+    ]);
+  });
+
+  it('gives an afterblow button both names, empty when it stored none', () => {
+    const stored = { attackerPts: 2, defenderPts: 1, visible: true };
+    const { afterblow } = scoringButtonsOf({
+      afterblow: [
+        { ...stored, label: '2-1' },
+        { ...stored, label: 'Head', defenderLabel: 'Limb' },
+      ],
+    });
+    expect(afterblow).toEqual([
+      { ...stored, label: '', defenderLabel: '' },
+      { ...stored, label: 'Head', defenderLabel: 'Limb' },
+    ]);
   });
 });

@@ -5,8 +5,8 @@ import { displayBody, displayForm } from './display-form';
 describe('displayForm', () => {
   it("shows the pad's buttons in force, not a button list of its own", () => {
     const form = displayForm(DEFAULT_SCORING_CONFIG);
-    expect(form.buttons.clean.map((b) => b.label)).toEqual(['+2', '+1']);
-    expect(form.buttons.afterblow.map((b) => b.label)).toEqual(['2-1', '1-1']);
+    expect(form.buttons.clean.map((b) => b.value)).toEqual([2, 1]);
+    expect(form.buttons.afterblow).toEqual(DEFAULT_SCORING_CONFIG.buttons.afterblow);
     expect(form.sideColors).toEqual({ red: 'red', blue: 'blue' });
     expect(form.quickPenalties).toEqual([]);
   });

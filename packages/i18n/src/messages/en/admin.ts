@@ -534,7 +534,6 @@ export const admin = {
     maxWaitlist: 'Max waitlist',
     maxWaitlistHelp: 'How many fighters may wait for a place. 0: no waitlist.',
     waitlistNeedsCap: 'Set a participant cap above to make the waitlist meaningful.',
-    buttonLabelPlaceholder: 'Label',
     remove: 'Remove',
     addCleanButton: '+ Add clean button',
     addAfterblowButton: '+ Add afterblow button',

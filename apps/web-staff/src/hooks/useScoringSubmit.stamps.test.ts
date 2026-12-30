@@ -43,7 +43,7 @@ describe('a hit of the bout screen', () => {
     await addLineup();
 
     scoring({ red: LYON, blue: PARIS }).submitClean('red', {
-      label: '+1',
+      label: '',
       value: 1,
       visible: true,
     });

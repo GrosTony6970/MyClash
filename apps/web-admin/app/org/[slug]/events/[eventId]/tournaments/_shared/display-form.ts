@@ -17,6 +17,7 @@ export interface CleanButton {
 
 export interface AfterblowButton {
   label: string;
+  defenderLabel: string;
   attackerPts: number;
   defenderPts: number;
   visible: boolean;
@@ -40,12 +41,15 @@ export function displayForm(scoring: TournamentScoringConfig): DisplayState {
     sideColors: { red: scoring.display.sideColors.red, blue: scoring.display.sideColors.blue },
     buttons: {
       clean: scoring.buttons.clean.map(({ label, value, visible }) => ({ label, value, visible })),
-      afterblow: scoring.buttons.afterblow.map(({ label, attackerPts, defenderPts, visible }) => ({
-        label,
-        attackerPts,
-        defenderPts,
-        visible,
-      })),
+      afterblow: scoring.buttons.afterblow.map(
+        ({ label, defenderLabel, attackerPts, defenderPts, visible }) => ({
+          label,
+          defenderLabel,
+          attackerPts,
+          defenderPts,
+          visible,
+        }),
+      ),
     },
     quickPenalties: [...(scoring.display.quickPenalties ?? [])],
     protestLimit: protests.limit === null ? '' : String(protests.limit),

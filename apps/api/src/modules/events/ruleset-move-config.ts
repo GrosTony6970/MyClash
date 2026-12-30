@@ -273,7 +273,7 @@ export async function nextOfMove(
   const rulesetConfig = settingsOfSeed({ code, kind, seed, patch, entrant });
   assertRulesetOffers(grammar, rulesetConfig);
   if (keepsStored({ ...move, builtIn })) return { rulesetConfig, seededScoring: null };
-  const seedScoring = buildSeededScoringConfig(grammar, rulesetConfig, kind);
+  const seedScoring = buildSeededScoringConfig(grammar, rulesetConfig, { kind, builtIn });
   return { rulesetConfig, seededScoring: seededScoringOfMove(move.storedScoring, seedScoring) };
 }
 
@@ -298,5 +298,6 @@ export async function rulesSeedOf(
     resolveRulesetGrammar(supabase, registry, code, version),
     scoringKindOf(supabase, registry, code, version),
   ]);
-  return { config, scoring: buildSeededScoringConfig(grammar, config, kind) };
+  const builtIn = isSystemRuleset(registry, code, version);
+  return { config, scoring: buildSeededScoringConfig(grammar, config, { kind, builtIn }) };
 }

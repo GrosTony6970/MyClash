@@ -34,7 +34,7 @@ const rules = (bestOf: number) => ({
   scoringConfig: {
     afterblowMode: 'full',
     buttons: {
-      clean: [{ label: '+1', value: 1, visible: true }],
+      clean: [{ label: '', value: 1, visible: true }],
       afterblow: [],
     },
     display: { sideColors: { red: 'red', blue: 'blue' } },

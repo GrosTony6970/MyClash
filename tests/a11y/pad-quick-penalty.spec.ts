@@ -20,8 +20,8 @@ const MATCH_CONFIG = {
     afterblowMode: 'deductive',
     buttons: {
       clean: [
-        { label: '+2', value: 2, visible: true },
-        { label: '+1', value: 1, visible: true },
+        { label: '', value: 2, visible: true },
+        { label: '', value: 1, visible: true },
       ],
       afterblow: [],
     },

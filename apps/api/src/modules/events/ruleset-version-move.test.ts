@@ -60,7 +60,7 @@ const OLD_POLICY: Row = {
     tournamentPolicy: { forfeitDrawsCount: true, disqualifyAfter: 2 },
   },
 };
-const labels = (buttons: Array<{ label: string }> | undefined) => buttons?.map((b) => b.label);
+const pointsOf = (buttons: Array<{ value: number }> | undefined) => buttons?.map((b) => b.value);
 
 describe('settingsAfterMove and seededScoringOfMove', () => {
   const defaults = { winBonus: 3, matchFormat: { pointCap: 10, timeLimitSec: 90 } };
@@ -105,11 +105,11 @@ describe('settingsAfterMove and seededScoringOfMove', () => {
   it("takes the seed's buttons and afterblow mode, and keeps the stored display", () => {
     const seed = {
       afterblowMode: 'full',
-      buttons: { clean: [{ label: '+5', value: 5 }], afterblow: [] },
+      buttons: { clean: [{ label: 'Head', value: 5 }], afterblow: [] },
     };
     expect(seededScoringOfMove(OWN_SCORING, seed)).toMatchObject({
       afterblowMode: 'full',
-      buttons: { clean: [{ label: '+5', value: 5 }], afterblow: [] },
+      buttons: { clean: [{ label: 'Head', value: 5 }], afterblow: [] },
       display: OWN_SCORING.display,
     });
   });
@@ -168,7 +168,7 @@ describe('a move by the PATCH before any result', () => {
     await svc.updateTournament('t1', { rulesetVersion: '1.0.1' } as never, 'u1');
     // The 1.0.1 snapshot's seed, not the parent row's (a cap of 13), and no key of TF_v1's own.
     expect(settings()).toEqual({ matchFormat: clubFormatOf(12) });
-    expect(labels(scoring()?.buttons.clean)).toEqual(['+4', '+2']);
+    expect(pointsOf(scoring()?.buttons.clean)).toEqual([4, 2]);
     // The seed is read from the version asked, as the scorer reads it.
     expect(selectsFor(db.from, 'custom_ruleset_versions')).toContain(
       'match_format_defaults, has_pool_draws',
@@ -205,7 +205,7 @@ describe('a move by the PATCH before any result', () => {
   it("to a coded fork follows its tf_config's targets, not its targets column", async () => {
     const { svc, scoring } = harness(ON_TF_1_0_0, FORK);
     await svc.updateTournament('t1', { rulesetCode: 'custom_fork' } as never, 'u1');
-    expect(labels(scoring()?.buttons.clean)).toEqual(['+4', '+2']);
+    expect(pointsOf(scoring()?.buttons.clean)).toEqual([4, 2]);
   });
 
   it('to a coded fork still writes the full settings, and no forfeit rule', async () => {
@@ -257,7 +257,7 @@ describe('a move by the audited re-pin, and its preview', () => {
       repin({ rulesetCode: 'custom_club' }, ON_CLUB_1_0_0),
       'u1',
     );
-    expect(labels(scoring()?.buttons.clean)).toEqual(['+4', '+2']);
+    expect(pointsOf(scoring()?.buttons.clean)).toEqual([4, 2]);
     expect(rulesetChange.changes).toContainEqual({
       path: 'grammar.targets',
       before: grammarOf(3, 1).targets,

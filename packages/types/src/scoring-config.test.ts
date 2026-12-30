@@ -159,14 +159,14 @@ describe('buttonsInForce', () => {
 
   it('gives one +1 button, and one 1-1 afterblow, in venues mode', () => {
     expect(buttonsInForce(stored, 'venues')).toEqual({
-      clean: [{ label: '+1', value: 1, visible: true }],
-      afterblow: [{ label: '1-1', attackerPts: 1, defenderPts: 1, visible: true }],
+      clean: [{ label: '', value: 1, visible: true }],
+      afterblow: [{ label: '', defenderLabel: '', attackerPts: 1, defenderPts: 1, visible: true }],
     });
   });
 
   it('gives no afterblow button in venues mode to a grammar that has none', () => {
     expect(buttonsInForce({ clean: stored.clean, afterblow: [] }, 'venues')).toEqual({
-      clean: [{ label: '+1', value: 1, visible: true }],
+      clean: [{ label: '', value: 1, visible: true }],
       afterblow: [],
     });
   });
@@ -174,7 +174,7 @@ describe('buttonsInForce', () => {
   it('gives no afterblow button in venues mode when the organiser hid every one', () => {
     const hidden = stored.afterblow.map((button) => ({ ...button, visible: false }));
     expect(buttonsInForce({ clean: stored.clean, afterblow: hidden }, 'venues')).toEqual({
-      clean: [{ label: '+1', value: 1, visible: true }],
+      clean: [{ label: '', value: 1, visible: true }],
       afterblow: [],
     });
   });
