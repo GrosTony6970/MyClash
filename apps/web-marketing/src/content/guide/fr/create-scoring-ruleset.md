@@ -24,7 +24,9 @@ poule, chaque victoire donne 3 points. On ajoute les points marqués, et chaque 
 ## Étape par étape
 
 Dans le menu de votre organisation, ouvrez **Rulesets**, puis **Rulesets de score**. Cliquez sur **Nouveau
-ruleset**. Pour partir d'un règlement existant, cliquez plutôt sur **Cloner** à côté de lui.
+ruleset**. Pour partir d'un règlement existant, cliquez plutôt sur **Cloner** à côté de lui. Le clone d'un
+règlement fourni par MyClash s'ouvre avec sa formule et ses départages déjà remplis, et classe exactement
+comme lui tant que vous ne changez rien.
 
 **1. Nommez-le.** Remplissez **Nom** et **Description**. Laissez la **Version** à 1.0.0.
 
@@ -59,10 +61,10 @@ Pour l'exemple, cliquez dans cet ordre :
 
 1. **Victoires**, puis **\***
 2. tapez 3 dans la case du nombre, puis **Ajouter un nombre**
-3. **+**, puis **Touches données**
+3. **+**, puis **Points des touches**
 4. **-**, puis **Doubles**
 
-![La formule terminée : victoires × 3 + touches données − doubles, avec les mots et les signes à cliquer](../../../assets/guide/18-scoring-formula.png)
+![La formule terminée : victoires × 3 + points des touches − doubles, avec les mots et les signes à cliquer](../../../assets/guide/18-scoring-formula.png)
 
 La ligne du dessous vous relit la formule. **Scores d'exemple**, plus haut dans la page, montre quatre
 combattants inventés avec leur score : vérifiez que l'ordre vous paraît juste.
@@ -81,14 +83,16 @@ passer à **Plus bas**.
 
 ## Les mots de la formule
 
-| Mot                                       | Ce qu'il compte                                                                       |
-| ----------------------------------------- | ------------------------------------------------------------------------------------- |
-| **Victoires**, **Égalités**, **Défaites** | Les combats gagnés, nuls et perdus                                                    |
-| **Touches données**                       | Les _points_ marqués. Une touche à la tête en ajoute 3                                |
-| **Points reçus**                          | Les points que les adversaires ont marqués sur le combattant                          |
-| **Touches reçues**                        | Combien de _fois_ le combattant a été touché. Une touche à la tête compte une fois    |
-| **Doubles**                               | Les doubles auxquels le combattant a pris part                                        |
-| **Pénalité double**                       | Ce que coûtent les doubles, selon la règle choisie dans **Pénalité de double touche** |
+| Mot                                       | Ce qu'il compte                                                                                                                                              |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Victoires**, **Égalités**, **Défaites** | Les combats gagnés, nuls et perdus                                                                                                                           |
+| **Points des touches**                    | Les _points_ des touches du combattant. Une touche à la tête en ajoute 3                                                                                     |
+| **Points reçus**                          | Les points des touches adverses sur le combattant                                                                                                            |
+| **Touches pour**, **Touches contre**      | Combien de _fois_ le combattant a touché en premier, et combien de fois ses adversaires l'ont fait. Chaque touche compte une fois, quelle que soit sa valeur |
+| **Différence de touches**                 | Les touches pour, moins les touches contre                                                                                                                   |
+| **Touches reçues**                        | Le compte de TF_v1 : combien de fois le combattant a été touché. Dans une contre-frappe, c'est celui qui a touché en premier qui compte comme touché         |
+| **Doubles**                               | Les doubles auxquels le combattant a pris part                                                                                                               |
+| **Pénalité double**                       | Ce que coûtent les doubles, selon la règle choisie dans **Pénalité de double touche**                                                                        |
 
 Trois choses à savoir :
 
@@ -101,14 +105,37 @@ Trois choses à savoir :
 **La pénalité de double touche.** Au lieu d'un point par double, chaque double peut coûter plus que le
 précédent. Choisissez une règle dans la section, puis utilisez le mot **Pénalité double** dans la formule.
 
-| Règle       | 1 double | 2 doubles | 3 doubles | 4 doubles |
-| ----------- | -------- | --------- | --------- | --------- |
-| `n`         | 1        | 2         | 3         | 4         |
-| `n*(n-1)/3` | 0        | 0,67      | 2         | 4         |
-| `n*(n-1)/2` | 0        | 1         | 3         | 6         |
-| `0`         | 0        | 0         | 0         | 0         |
+| Règle        | 1 double | 2 doubles | 3 doubles | 4 doubles |
+| ------------ | -------- | --------- | --------- | --------- |
+| `n`          | 1        | 2         | 3         | 4         |
+| `n*(n-1)/3`  | 0        | 0,67      | 2         | 4         |
+| `n*(n-1)/2`  | 0        | 1         | 3         | 6         |
+| `floor(n/2)` | 0        | 1         | 1         | 2         |
+| `0`          | 0        | 0         | 0         | 0         |
 
-`n*(n-1)/3` est la règle fédérale, celle de TF_v1.
+`n*(n-1)/3` est la règle fédérale, celle de TF_v1. `floor(n/2)` est celle de la Wessex League : un double sur
+deux coûte 1.
+
+**Compter les doubles** dit quels doubles la règle compte ensemble. Anna a un double dans chacun de trois
+combats. Ben a trois doubles dans un seul combat. Avec `floor(n/2)` :
+
+| Compter les doubles    | Anna perd | Ben perd |
+| ---------------------- | --------- | -------- |
+| **Sur toute la poule** | 1         | 1        |
+| **Combat par combat**  | 0         | 1        |
+
+## Les mots des départages
+
+Un départage peut utiliser les nombres ci-dessus, **Différence de touches** comprise. Il peut aussi utiliser les
+points du tableau, où les cartons et les forfaits comptent : **Points marqués**, **Points encaissés** et
+**Différence de points**. Chacun est une colonne du classement de poule : tout le monde peut vérifier pourquoi un
+combattant est devant.
+
+## Un règlement sans égalité
+
+Décochez **Un combat de poule peut finir sur une égalité** si vos règles veulent un vainqueur à chaque combat. Un
+nouveau tournoi joue alors la mort subite quand un combat de poule est à égalité à la fin du temps, et MyClash
+refuse les réglages qui enregistrent une égalité.
 
 ## Des poules de tailles différentes
 
@@ -134,8 +161,8 @@ départ : chaque tournoi peut les changer.
 | De 1 à 8 cibles, chacune de 1 à 10 points entiers                                          | Des demi-points, ou une cible à 0                                                            |
 | Pas de contre-frappe, une contre-frappe fixe, ou à la valeur de la cible touchée           | Une règle de contre-frappe différente pour chaque cible                                      |
 | Une formule avec les mots ci-dessus, des nombres, + − × ÷, des parenthèses et « au moins » | « Si … alors … », une racine carrée, ou des mots à vous                                      |
-| Un double qui coûte plus cher à chaque fois                                                | Une formule qui lit le chrono, l'âge, le club ou la note d'un combattant                     |
-| Jusqu'à 16 départages, dans votre ordre                                                    | **Points reçus** ou votre formule de score comme départage                                   |
+| Un double qui coûte plus cher à chaque fois, sur la poule ou combat par combat             | Une formule qui lit le chrono, l'âge, le club ou la note d'un combattant                     |
+| Jusqu'à 16 départages, dans votre ordre                                                    | Un calcul à vous comme départage                                                             |
 | Des valeurs de départ pour le chrono, la limite de points et les manches                   | Le prix des cartons : il est dans le [règlement de pénalités](/guide/create-penalty-ruleset) |
 | L'utiliser tout de suite, sans rien demander à personne                                    | Le modifier une fois qu'un tournoi l'utilise : clonez-le                                     |
 

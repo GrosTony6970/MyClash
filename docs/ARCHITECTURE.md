@@ -3032,7 +3032,7 @@ pins _which_ coded version the fork tracks, so a later TF_v1@2.0.0 cannot silent
 1.0.0.
 
 An organisation's **Clone** or **Adopt** of TF_v1 (or of a coded fork of it) is a **formula**
-ruleset the club can edit freely (rulings 1005-1008), like a copy of Wins only (ruling 133). It
+ruleset the club can edit freely (rulings 1005-1008), like a copy of any other built-in (below). It
 starts from `tfV1AsFormula(tf_config)` (`packages/rulesets/src/tf_v1/as-formula.ts`):
 `(victories × pointsPerVictory + hitsGiven) / max(hitsReceived + doublePenalty, 1)`, the source's win
 bonus, double penalty and targets, TF_v1's tie-breakers and afterblow rule. Until edited it scores
@@ -3043,6 +3043,24 @@ on the afterblow golden bout. Three formula rules make that hold, for every club
 from the bout's stored winner only: a finished bout's result is its stored winner and end reason,
 never its score (`winnerColorFrom`, `boutOutcomes`; spec
 `docs/superpowers/archive/specs/2026-11-27-bout-result-is-stored-design.md`, rulings 1009-1010).
+
+A copy of Wins only (ruling 133) or of a Wessex League ruleset is a formula ruleset too, and starts from
+`builtInAsFormula(code)` (`packages/rulesets/src/built-in-as-formula.ts`). Until edited it ranks exactly as
+its original, on the real table (`built-in-copies.parity.test.ts`). Four things of a club formula make that
+hold (operator, 2026-12-30; spec
+`docs/superpowers/archive/specs/2026-12-30-club-formula-words-design.md`):
+
+- **Hits counted once each**: `hitsFor`, `hitsAgainst` and `hitDifference` (`countHits`), in the score and in
+  the tie-breakers. A ruleset gains the columns it uses, the difference with its two sides; no other table
+  changes. `hitsGiven` is
+  the _points_ of the hits, so the form names it "Points from hits".
+- **The board's points as tie-breakers only**: `pointsScored`, `pointsConceded` and `pointsDifference` rank on
+  the stored scores, cards and forfeits included. A formula reads exchanges, which hold neither.
+- **A double-hit penalty bout by bout**: `double_penalty_formula` is a rule, or `{ "perBout": rule }`, run on
+  each bout's doubles and added up (`fighterDoublePenalty`). TF_v1 and its forks take a plain rule. A
+  Tournament never copies a club formula's penalty: the scorer and the content hash read the ruleset's.
+- **No draws in the Pools**: `has_pool_draws` (migration `0373`), on the row and on each published version
+  (`hasPoolDraws`, §7bis.7).
 
 ### 7bis.3 A pin is a pointer, resolved at read time
 
@@ -3248,8 +3266,8 @@ and the match format a platform admin gives a built-in.
 - It is a rule of the Tournament: it is in the content hash (no key while it is off, so an older
   Tournament keeps its hash) and in `SCORING_CHANGE_PATHS`, so it locks and is announced like the others.
 
-**Draws in Pools and Swiss rounds** (`hasPoolDraws`, `false` on `Wessex_League_Wins` alone). A "draw"
-level step is refused (`level_pool_draw`), and so is a doubles limit that draws or lets a level board
+**Draws in Pools and Swiss rounds** (`hasPoolDraws`, `false` on `Wessex_League_Wins` and on a club ruleset
+whose `has_pool_draws` is off). A new Tournament then starts with sudden death in the Pools. A "draw" level step is refused (`level_pool_draw`), and so is a doubles limit that draws or lets a level board
 stand (`doubles_pool_draw`). Three draws stay possible, each worth 0 to both sides: a best-of whose
 rounds are spent level, a series of duels that ends level (ruling 1241), and a forfeit that the penalty
 ruleset counts as a draw.

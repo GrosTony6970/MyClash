@@ -49,7 +49,7 @@ async function setTargets(targets: Locator): Promise<void> {
   }
 }
 
-/** Victories × 3 + Hits given − Double hits, pressed as the page says. */
+/** Victories × 3 + Points from hits − Double hits, pressed as the page says. */
 async function buildFormula(formula: Locator): Promise<void> {
   // The words already in the line are buttons too, and come first: the ones to press come last.
   const press = (name: string) => formula.getByRole('button', { name, exact: true }).last().click();
@@ -58,7 +58,7 @@ async function buildFormula(formula: Locator): Promise<void> {
   await formula.getByRole('spinbutton').fill('3');
   await press('+ Add number');
   await press('+');
-  await press('+ Hits given');
+  await press('+ Points from hits');
   await press('-');
   await press('+ Double hits');
 }
