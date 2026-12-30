@@ -124,6 +124,10 @@ describe('deriveFighterStats', () => {
       hitsGiven: 0,
       hitsReceived: 0,
       pointsReceived: 0,
+      hitsFor: 0,
+      hitsAgainst: 0,
+      hitDifference: 0,
+      doublesPerBout: [],
     });
   });
 });

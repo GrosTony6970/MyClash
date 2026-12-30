@@ -22,6 +22,12 @@ describe('TIEBREAK_VARIABLES', () => {
       'doubleHits',
       'hitsGiven',
       'hitsReceived',
+      'hitsFor',
+      'hitsAgainst',
+      'hitDifference',
+      'pointsScored',
+      'pointsConceded',
+      'pointsDifference',
     ]);
   });
 
@@ -52,6 +58,15 @@ describe('TIEBREAK_VARIABLES', () => {
       'doubles',
       'hitsGiven',
       'hitsReceived',
+      'hitsFor',
+      'hitsAgainst',
+      'hitDiff',
+      'ptsScored',
+      'ptsConceded',
+      'diff',
     ]);
+    // A tie-breaker on a column the table does not have ranks nobody, in silence.
+    const columns = ruleset.standingsColumns.map((column) => column.key);
+    expect(columns).toEqual(expect.arrayContaining(ruleset.rankingChain.map((rule) => rule.key)));
   });
 });

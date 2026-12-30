@@ -32,7 +32,12 @@ import type {
 } from '../types';
 import { WessexConfigSchema } from './config';
 
-export { WessexConfigSchema, wessexDefaultConfig, type WessexConfig } from './config';
+export {
+  startWithoutPoolDraws,
+  WessexConfigSchema,
+  wessexDefaultConfig,
+  type WessexConfig,
+} from './config';
 
 interface WessexRules {
   code: string;

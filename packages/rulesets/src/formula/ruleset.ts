@@ -15,18 +15,19 @@ import {
   type DecisionEdition,
 } from '../match-format';
 import type { Ruleset, StandingsColumn, RankingRule } from '../types';
-import { deriveFighterStats } from '@myclash/rules';
+import { deriveFighterStats, fighterDoublePenalty } from '@myclash/rules';
 import { evaluateFormula, type FormulaScope } from '@myclash/rules';
 import { renderFormula } from '@myclash/rules';
 import { SCORE_DECIMALS } from '@myclash/types/score-decimals';
-import { doublePenalty, type DoublePenaltySpec } from '../tf_v1/double-penalty';
+import type { FormulaDoublePenalty } from '../tf_v1/double-penalty';
 import {
   FORMULA_VARIABLE_KEYS,
   TIEBREAK_VARIABLES,
+  type DerivedFighterStats,
   type FormulaConfig,
+  type FormulaNode,
   type Tiebreaker,
   type TiebreakVariable,
-  type VariableKey,
 } from './types';
 
 /**
@@ -59,11 +60,33 @@ const FORMULA_STANDINGS_COLUMNS: StandingsColumn[] = [
   { key: 'hitsReceived', label: 'Hits received', type: 'number', sortDesc: false },
 ];
 
+/** The hits counted once each: shown by a ruleset that uses their words. */
+const HIT_COLUMNS: StandingsColumn[] = [
+  { key: 'hitsFor', label: 'Hits for', type: 'number', sortDesc: true },
+  { key: 'hitsAgainst', label: 'Hits against', type: 'number', sortDesc: false },
+  { key: 'hitDiff', label: 'Hit difference', type: 'number', sortDesc: true },
+];
+
+const wordsOf = (node: FormulaNode): string[] => {
+  if (node.type === 'binop') return [...wordsOf(node.left), ...wordsOf(node.right)];
+  return node.type === 'var' ? [node.name] : [];
+};
+
+/** The difference is shown with its two sides, which make it readable; a side used alone, alone. */
+function columnsOf({ scoreFormula, tiebreakers }: FormulaConfig): StandingsColumn[] {
+  const words = new Set([...wordsOf(scoreFormula), ...tiebreakers.map((tb) => tb.variable)]);
+  const all = words.has('hitDifference');
+  return [
+    ...FORMULA_STANDINGS_COLUMNS,
+    ...HIT_COLUMNS.filter((column) => all || words.has(column.key)),
+  ];
+}
+
 /**
  * The standings column each tie-breaker variable ranks on. Exhaustive over
  * `TIEBREAK_VARIABLES`, so the list the schema accepts and this map cannot
- * drift. `pointsReceived` is not in it: `ptsConceded` is the bouts' stored
- * scores, penalties included, which is not the same number.
+ * drift. `pointsReceived` is not in it: `ptsConceded` (`pointsConceded`) is the
+ * bouts' stored scores, penalties included, which is not the same number.
  */
 const TIEBREAK_COLUMN_BY_VARIABLE: Record<TiebreakVariable, string> = {
   victories: 'W',
@@ -72,10 +95,16 @@ const TIEBREAK_COLUMN_BY_VARIABLE: Record<TiebreakVariable, string> = {
   doubleHits: 'doubles',
   hitsGiven: 'hitsGiven',
   hitsReceived: 'hitsReceived',
+  hitsFor: 'hitsFor',
+  hitsAgainst: 'hitsAgainst',
+  hitDifference: 'hitDiff',
+  pointsScored: 'ptsScored',
+  pointsConceded: 'ptsConceded',
+  pointsDifference: 'diff',
 };
 
-function isTiebreakVariable(variable: VariableKey): variable is TiebreakVariable {
-  return (TIEBREAK_VARIABLES as readonly VariableKey[]).includes(variable);
+function isTiebreakVariable(variable: Tiebreaker['variable']): variable is TiebreakVariable {
+  return (TIEBREAK_VARIABLES as readonly string[]).includes(variable);
 }
 
 /**
@@ -118,6 +147,8 @@ export interface RulesetGrammar {
   /** See RulesetMetadata.afterblowValuation. */
   afterblowValuation?: 'fixed' | 'weighted' | null;
   afterblowFixedValue?: number | null;
+  /** False: a Pool bout needs a winner, and the settings that record a draw are refused. */
+  hasPoolDraws?: boolean | null;
 }
 
 /**
@@ -182,7 +213,7 @@ export function createFormulaRuleset(
       );
     },
 
-    standingsColumns: FORMULA_STANDINGS_COLUMNS,
+    standingsColumns: columnsOf(config),
     rankingChain: buildRankingChain(config.tiebreakers),
 
     /**
@@ -207,6 +238,7 @@ export function createFormulaRuleset(
       // Org-authored rulesets KEEP the doubles ceiling (Generic_PointsCap does
       // not), so the tournament form goes on offering one.
       hasMaxDoubles: true,
+      hasPoolDraws: grammar?.hasPoolDraws ?? true,
       winBonus: null,
       doublePenaltyFormula: null,
       deepTargetDefault: null,
@@ -221,7 +253,7 @@ export function createFormulaRuleset(
 }
 
 export function buildFormulaScope(
-  stats: { [k in VariableKey]?: number },
+  stats: Partial<DerivedFighterStats>,
   config: FormulaConfig,
 ): FormulaScope {
   const scope: Partial<FormulaScope> = {};
@@ -237,16 +269,22 @@ export function buildFormulaScope(
     hitsGiven: stats.hitsGiven ?? 0,
     hitsReceived: stats.hitsReceived ?? 0,
     pointsReceived: stats.pointsReceived ?? 0,
+    hitsFor: stats.hitsFor ?? 0,
+    hitsAgainst: stats.hitsAgainst ?? 0,
+    hitDifference: stats.hitDifference ?? 0,
     pointsPerVictory: config.constants.pointsPerVictory,
     pointsPerTie: config.constants.pointsPerTie,
     pointsPerLoss: config.constants.pointsPerLoss,
     // The named double-penalty sub-formula, evaluated over this fighter's
-    // doubleHits, becomes the `doublePenalty` the score formula references.
+    // doubles (all of them, or each bout's), becomes the `doublePenalty` the score formula references.
     // Absent → the flat constant (default 0), so a ruleset with no double-hit
     // penalty is unchanged.
     doublePenalty:
       config.doublePenaltyFormula != null
-        ? doublePenalty(stats.doubleHits ?? 0, config.doublePenaltyFormula as DoublePenaltySpec)
+        ? fighterDoublePenalty(
+            stats.doublesPerBout ?? [stats.doubleHits ?? 0],
+            config.doublePenaltyFormula as FormulaDoublePenalty,
+          )
         : config.constants.doublePenalty,
   };
 }

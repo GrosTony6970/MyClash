@@ -46,6 +46,10 @@ export const DEFAULT_PREVIEW_SAMPLES: readonly DerivedFighterStats[] = [
     hitsGiven: 15,
     hitsReceived: 5,
     pointsReceived: 6,
+    hitsFor: 11,
+    hitsAgainst: 4,
+    hitDifference: 7,
+    doublesPerBout: [1],
   },
   {
     victories: 2,
@@ -55,6 +59,10 @@ export const DEFAULT_PREVIEW_SAMPLES: readonly DerivedFighterStats[] = [
     hitsGiven: 12,
     hitsReceived: 9,
     pointsReceived: 12,
+    hitsFor: 9,
+    hitsAgainst: 8,
+    hitDifference: 1,
+    doublesPerBout: [2],
   },
   {
     victories: 0,
@@ -64,6 +72,10 @@ export const DEFAULT_PREVIEW_SAMPLES: readonly DerivedFighterStats[] = [
     hitsGiven: 6,
     hitsReceived: 14,
     pointsReceived: 18,
+    hitsFor: 5,
+    hitsAgainst: 13,
+    hitDifference: -8,
+    doublesPerBout: [1, 2],
   },
   {
     victories: 20,
@@ -73,6 +85,10 @@ export const DEFAULT_PREVIEW_SAMPLES: readonly DerivedFighterStats[] = [
     hitsGiven: 120,
     hitsReceived: 65,
     pointsReceived: 80,
+    hitsFor: 90,
+    hitsAgainst: 60,
+    hitDifference: 30,
+    doublesPerBout: [3, 3, 2, 2],
   },
 ];
 

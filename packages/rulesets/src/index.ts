@@ -70,6 +70,7 @@ export { BUILT_IN_RULESETS } from './built-ins';
 
 // The three Wessex League rulesets
 export {
+  startWithoutPoolDraws,
   Wessex_League,
   Wessex_League_Doubles,
   Wessex_League_Wins,
@@ -84,6 +85,8 @@ export { TFv1ConfigSchema, TFv1DefaultConfig } from './tf_v1/config';
 export type { TFv1Config } from './tf_v1/config';
 // TF_v1 as a club formula ruleset: what a copy of TF_v1 starts from.
 export { tfV1AsFormula } from './tf_v1/as-formula';
+// The other built-ins, for the same.
+export { builtInAsFormula, type BuiltInAsFormula } from './built-in-as-formula';
 // Named targets — the grammar half of a ruleset. Exported so the API validates
 // authored targets against the same schema the engine parses.
 export {
@@ -101,8 +104,10 @@ export {
   DOUBLE_PENALTY_VARIABLE,
   FEDERAL_DOUBLE_PENALTY_AST,
   DoublePenaltySpecSchema,
+  FormulaDoublePenaltySchema,
   isDoublePenaltyAst,
   type DoublePenaltySpec,
+  type FormulaDoublePenalty,
 } from './tf_v1/double-penalty';
 
 // Generic_PointsCap ruleset

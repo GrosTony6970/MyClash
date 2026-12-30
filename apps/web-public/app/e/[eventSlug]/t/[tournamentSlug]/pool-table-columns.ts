@@ -21,6 +21,8 @@ export interface PoolColumns {
 
 /** Without them, a Fighter could stand above another with nothing on the page to say why. */
 const RANKED_BESIDE: ReadonlySet<string> = new Set(['winsPerBout', 'hitDiff']);
+/** The hits a club ruleset ranks on with no difference: beside one, they are only its two sides. */
+const HIT_SIDES: ReadonlySet<string> = new Set(['hitsFor', 'hitsAgainst']);
 
 const SCORE: OverallColumn = {
   key: 'score',
@@ -32,8 +34,9 @@ const SCORE: OverallColumn = {
 /** `declared`: the answer's `columns`. None yet (the first draw, a failed read): the score alone. */
 export function poolColumnsOf(declared: readonly OverallColumn[] | undefined): PoolColumns {
   if (!declared) return { ranked: [], score: SCORE };
+  const sides = !declared.some((column) => column.key === 'hitDiff');
   return {
-    ranked: declared.filter((column) => RANKED_BESIDE.has(column.key)),
+    ranked: declared.filter(({ key }) => RANKED_BESIDE.has(key) || (sides && HIT_SIDES.has(key))),
     score: declared.find((column) => column.key === 'score') ?? null,
   };
 }

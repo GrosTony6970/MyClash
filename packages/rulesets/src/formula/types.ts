@@ -23,6 +23,7 @@ import {
 } from '@myclash/rules';
 import type {
   BinaryOperator,
+  BoardVariable,
   DerivedFighterStats,
   FormulaConfig,
   FormulaConstants,
@@ -157,7 +158,8 @@ export const FormulaNodeSchema: z.ZodType<FormulaNode> = z
  * (`TIEBREAK_COLUMN_BY_VARIABLE` in `./ruleset.ts` maps each one). The others
  * are constants, the same for every fighter, or `pointsReceived`, which has no
  * column of its own. The schema refuses them, so the API, the import and the
- * MCP cannot store a tie-breaker that ranking would drop in silence.
+ * MCP cannot store a tie-breaker that ranking would drop in silence. The last three
+ * are the board's, for a tie-breaker only (`BoardVariable`).
  */
 export const TIEBREAK_VARIABLES = [
   'victories',
@@ -166,7 +168,13 @@ export const TIEBREAK_VARIABLES = [
   'doubleHits',
   'hitsGiven',
   'hitsReceived',
-] as const satisfies readonly VariableKey[];
+  'hitsFor',
+  'hitsAgainst',
+  'hitDifference',
+  'pointsScored',
+  'pointsConceded',
+  'pointsDifference',
+] as const satisfies readonly (VariableKey | BoardVariable)[];
 
 export type TiebreakVariable = (typeof TIEBREAK_VARIABLES)[number];
 
@@ -186,5 +194,11 @@ export const FormulaConfigSchema: z.ZodType<FormulaConfig> = z.object({
   scoreFormula: FormulaNodeSchema,
   constants: FormulaConstantsSchema,
   tiebreakers: z.array(TiebreakerSchema).max(16),
-  doublePenaltyFormula: z.union([z.string(), FormulaNodeSchema]).nullish(),
+  doublePenaltyFormula: z
+    .union([
+      z.string(),
+      FormulaNodeSchema,
+      z.strictObject({ perBout: z.union([z.string(), FormulaNodeSchema]) }),
+    ])
+    .nullish(),
 });

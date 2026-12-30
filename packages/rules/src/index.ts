@@ -140,10 +140,15 @@ export {
   FEDERAL_DOUBLE_PENALTY_AST,
   doublePenalty,
   evaluateDoublePenaltyAst,
+  fighterDoublePenalty,
   formatDoublePenalty,
   isDoublePenaltyAst,
 } from './tf_v1/double-penalty';
-export type { DoublePenaltyFormula, DoublePenaltySpec } from './tf_v1/double-penalty';
+export type {
+  DoublePenaltyFormula,
+  DoublePenaltySpec,
+  FormulaDoublePenalty,
+} from './tf_v1/double-penalty';
 
 // The TF_v1 ranking score. Its two Ruleset contract methods stay in
 // @myclash/rulesets: they normalise an unvalidated config first, and that is

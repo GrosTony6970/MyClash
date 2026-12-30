@@ -21,6 +21,9 @@ export const FORMULA_VARIABLE_KEYS = [
   'hitsGiven',
   'hitsReceived',
   'pointsReceived',
+  'hitsFor',
+  'hitsAgainst',
+  'hitDifference',
   'pointsPerVictory',
   'pointsPerTie',
   'pointsPerLoss',
@@ -37,8 +40,14 @@ export type FormulaNode =
   | { type: 'var'; name: VariableKey }
   | { type: 'binop'; op: BinaryOperator; left: FormulaNode; right: FormulaNode };
 
+/**
+ * The points on the board, cards and forfeit scores included: a tie-breaker ranks on their standings
+ * column. No formula reads them: it is evaluated on the exchanges, which hold neither.
+ */
+export type BoardVariable = 'pointsScored' | 'pointsConceded' | 'pointsDifference';
+
 export interface Tiebreaker {
-  variable: VariableKey;
+  variable: VariableKey | BoardVariable;
   direction: 'asc' | 'desc';
 }
 
@@ -68,11 +77,12 @@ export interface FormulaConfig {
    * references; when null, `doublePenalty` stays the flat `constants.doublePenalty`.
    *
    * A whitelist KEY (string) or an authored AST — the same `DoublePenaltySpec`
-   * shape TF_v1 uses. Typed structurally (`FormulaNode | string`) rather than
-   * importing `DoublePenaltySpec`, whose module imports this one — the import
-   * would close a cycle.
+   * shape TF_v1 uses — or either under `perBout`: the rule then runs on each bout's
+   * doubles and the results are added (`FormulaDoublePenalty`). Typed structurally
+   * (`FormulaNode | string`) rather than importing `DoublePenaltySpec`, whose module
+   * imports this one — the import would close a cycle.
    */
-  doublePenaltyFormula?: FormulaNode | string | null;
+  doublePenaltyFormula?: FormulaNode | string | { perBout: FormulaNode | string } | null;
 }
 
 export interface DerivedFighterStats {
@@ -89,6 +99,13 @@ export interface DerivedFighterStats {
   hitsReceived: number;
   /** The points the opponents' hits scored on this fighter, by target value. */
   pointsReceived: number;
+  /** How many times this fighter struck first, each exchange once (`countHits`). */
+  hitsFor: number;
+  /** How many times an opponent did. Not `hitsReceived`, which counts the first striker of an afterblow. */
+  hitsAgainst: number;
+  hitDifference: number;
+  /** The doubles of each bout, for a penalty counted bout by bout. */
+  doublesPerBout: number[];
 }
 
 export const MAX_FORMULA_DEPTH = 32;

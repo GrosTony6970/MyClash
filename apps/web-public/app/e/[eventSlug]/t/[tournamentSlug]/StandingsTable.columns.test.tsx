@@ -85,6 +85,18 @@ const cells = () =>
   );
 
 describe("the columns of a public Pool's standings", () => {
+  it('a club ruleset that ranks on the hits for alone: that column, which a difference replaces', async () => {
+    const rows = [standing('Ada', { W: 2, score: 6, hitsFor: 7, hitsAgainst: 5, hitDiff: 2 })];
+    await draw([column('score', 4), column('W'), column('hitsFor')], rows);
+    expect(heads()).toContain('Hits for');
+    act(() => root.unmount());
+    root = createRoot(container);
+    const both = [column('hitsFor'), column('hitsAgainst'), column('hitDiff')];
+    await draw([column('score', 4), column('W'), ...both], rows);
+    expect(heads()).toContain('Hit difference');
+    expect(heads()).not.toContain('Hits for');
+  });
+
   it('"Wins only" compared per bout: the wins per bout, and no score it does not have', async () => {
     await draw(
       [column('winsPerBout', 4), column('W'), column('diff')],

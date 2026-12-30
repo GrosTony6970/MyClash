@@ -6,6 +6,7 @@ export {
 } from './types';
 export type {
   BinaryOperator,
+  BoardVariable,
   DerivedFighterStats,
   FormulaConfig,
   FormulaConstants,

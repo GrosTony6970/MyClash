@@ -7,8 +7,23 @@
  */
 import type { ScoredMatch } from '../domain';
 import { boutOutcomes } from '../match-format';
+import { countHits } from '../results/hit-count';
 import { computeAggregates, type ExchangePricing } from '../tf_v1/score';
 import type { DerivedFighterStats } from './types';
+
+const noStats = (): DerivedFighterStats => ({
+  victories: 0,
+  ties: 0,
+  losses: 0,
+  doubleHits: 0,
+  hitsGiven: 0,
+  hitsReceived: 0,
+  pointsReceived: 0,
+  hitsFor: 0,
+  hitsAgainst: 0,
+  hitDifference: 0,
+  doublesPerBout: [],
+});
 
 /**
  * `completedMatches` carry their own exchanges, so there is no second `Map`
@@ -42,15 +57,7 @@ export function deriveFighterStats(
   completedMatches: ScoredMatch[],
   pricing: ExchangePricing,
 ): DerivedFighterStats {
-  const stats: DerivedFighterStats = {
-    victories: 0,
-    ties: 0,
-    losses: 0,
-    doubleHits: 0,
-    hitsGiven: 0,
-    hitsReceived: 0,
-    pointsReceived: 0,
-  };
+  const stats = noStats();
 
   for (const match of completedMatches) {
     const isRed = match.redSideId === entrantId;
@@ -66,6 +73,10 @@ export function deriveFighterStats(
     stats.hitsReceived += mine.timesHit;
     stats.pointsReceived += theirs.targetPoints;
     stats.doubleHits += mine.doubles;
+    stats.doublesPerBout.push(mine.doubles);
+    const struck = countHits(entrantId, match, match.exchanges, pricing.unit);
+    stats.hitsFor += struck.hitsFor;
+    stats.hitsAgainst += struck.hitsAgainst;
 
     // W / D / L, from the bout that was actually fought — see the docblock.
     const outcome = boutOutcomes({
@@ -79,5 +90,6 @@ export function deriveFighterStats(
     else stats.ties += 1;
   }
 
+  stats.hitDifference = stats.hitsFor - stats.hitsAgainst;
   return stats;
 }

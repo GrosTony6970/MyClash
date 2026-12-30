@@ -30,6 +30,8 @@ export const DOUBLE_PENALTY_FORMULAS = {
   /** Federal FFAMHE rule — ARCHITECTURE.md §6.2. */
   'n*(n-1)/3': (n: number) => (n <= 1 ? 0 : (n * (n - 1)) / 3),
   'n*(n-1)/2': (n: number) => (n <= 1 ? 0 : (n * (n - 1)) / 2),
+  /** Every second double costs 1; the first is free. */
+  'floor(n/2)': (n: number) => Math.floor(Math.max(0, n) / 2),
   /** Linear: one penalty point per double. */
   n: (n: number) => Math.max(0, n),
   /** Doubles are counted but never penalise the score. */
@@ -91,6 +93,26 @@ export const FEDERAL_DOUBLE_PENALTY_AST: FormulaNode = {
  * validating.
  */
 export type DoublePenaltySpec = DoublePenaltyFormula | FormulaNode;
+
+/**
+ * A club formula's double-hit penalty: a rule over all the fighter's doubles, or the same rule run on
+ * each bout's and added up. TF_v1 counts over the Pool only, so its config takes a plain spec.
+ */
+export type FormulaDoublePenalty = DoublePenaltySpec | { perBout: DoublePenaltySpec };
+
+/** What a fighter's doubles cost, `doublesPerBout` being those of each bout. */
+export function fighterDoublePenalty(
+  doublesPerBout: readonly number[],
+  penalty: FormulaDoublePenalty,
+): number {
+  if (typeof penalty === 'object' && 'perBout' in penalty) {
+    return doublesPerBout.reduce((cost, n) => cost + doublePenalty(n, penalty.perBout), 0);
+  }
+  return doublePenalty(
+    doublesPerBout.reduce((all, n) => all + n, 0),
+    penalty,
+  );
+}
 
 /** Narrow a spec to its AST form. Strings are keys; objects are ASTs. */
 export function isDoublePenaltyAst(spec: DoublePenaltySpec): spec is FormulaNode {

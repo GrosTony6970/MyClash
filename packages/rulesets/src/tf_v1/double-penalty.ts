@@ -23,6 +23,7 @@ import {
   isDoublePenaltyAst,
   type DoublePenaltyFormula,
   type DoublePenaltySpec,
+  type FormulaDoublePenalty,
 } from '@myclash/rules';
 
 import { FormulaNodeSchema } from '../formula/types';
@@ -38,9 +39,15 @@ export {
   formatDoublePenalty,
   isDoublePenaltyAst,
 };
-export type { DoublePenaltyFormula, DoublePenaltySpec };
+export type { DoublePenaltyFormula, DoublePenaltySpec, FormulaDoublePenalty };
 
 export const DoublePenaltySpecSchema: z.ZodType<DoublePenaltySpec> = z.union([
   z.enum(DOUBLE_PENALTY_FORMULA_KEYS),
   FormulaNodeSchema,
+]);
+
+/** A club formula's: the same, or the same counted bout by bout. */
+export const FormulaDoublePenaltySchema: z.ZodType<FormulaDoublePenalty> = z.union([
+  DoublePenaltySpecSchema,
+  z.strictObject({ perBout: DoublePenaltySpecSchema }),
 ]);

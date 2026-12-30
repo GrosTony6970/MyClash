@@ -20,12 +20,17 @@ export const WessexConfigSchema = z.object({
 export type WessexConfig = z.infer<typeof WessexConfigSchema>;
 
 /**
- * What a new Tournament on `code` starts from. "Wins only" has no draw in a Pool, so a Pool bout
- * level at time goes to sudden death; the schema's own default there is a draw.
+ * A stored match format, any subset of its keys, as a ruleset with no draws starts a Tournament: a Pool
+ * bout level at time goes to sudden death, where the schema's own default is a draw. A Pool chain the
+ * format sets itself is kept.
  */
+export function startWithoutPoolDraws(own: Record<string, unknown>): Record<string, unknown> {
+  const levelAtTime = own['levelAtTime'] as Record<string, unknown> | undefined;
+  return { ...own, levelAtTime: { pool: [{ kind: 'sudden_death' }], ...levelAtTime } };
+}
+
+/** What a new Tournament on `code` starts from. "Wins only" has no draw in a Pool. */
 export function wessexDefaultConfig(code: string): WessexConfig {
-  const { matchFormat } = WessexConfigSchema.parse({});
-  if (code !== 'Wessex_League_Wins') return { matchFormat };
-  const levelAtTime = { ...matchFormat.levelAtTime, pool: [{ kind: 'sudden_death' as const }] };
-  return { matchFormat: { ...matchFormat, levelAtTime } };
+  const own = code === 'Wessex_League_Wins' ? startWithoutPoolDraws({}) : {};
+  return WessexConfigSchema.parse({ matchFormat: own });
 }

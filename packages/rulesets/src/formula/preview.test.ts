@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_PREVIEW_SAMPLES, previewFormulaScoring } from './preview';
-import type { FormulaConfig } from './types';
+import type { DerivedFighterStats, FormulaConfig } from './types';
 
 // score = pointsPerVictory * victories + pointsPerTie * ties  (3W + 1T)
 const LINEAR: FormulaConfig = {
@@ -23,6 +23,22 @@ const LINEAR: FormulaConfig = {
   constants: { pointsPerVictory: 3, pointsPerTie: 1, pointsPerLoss: 0, doublePenalty: 0 },
   tiebreakers: [],
 };
+
+/** A sample who did nothing but what `over` says. */
+const sample = (over: Partial<DerivedFighterStats>): DerivedFighterStats => ({
+  victories: 0,
+  ties: 0,
+  losses: 0,
+  doubleHits: 0,
+  hitsGiven: 0,
+  hitsReceived: 0,
+  pointsReceived: 0,
+  hitsFor: 0,
+  hitsAgainst: 0,
+  hitDifference: 0,
+  doublesPerBout: [],
+  ...over,
+});
 
 describe('previewFormulaScoring', () => {
   it('scores every default sample finitely and ranks by score descending', () => {
@@ -52,17 +68,7 @@ describe('previewFormulaScoring', () => {
   });
 
   it('honours custom sample stats', () => {
-    const { rows } = previewFormulaScoring(LINEAR, [
-      {
-        victories: 1,
-        ties: 0,
-        losses: 0,
-        doubleHits: 0,
-        hitsGiven: 0,
-        hitsReceived: 0,
-        pointsReceived: 0,
-      },
-    ]);
+    const { rows } = previewFormulaScoring(LINEAR, [sample({ victories: 1 })]);
     expect(rows).toHaveLength(1);
     expect(rows[0]!.score).toBe(3);
   });
@@ -78,17 +84,7 @@ describe('previewFormulaScoring', () => {
       constants: { pointsPerVictory: 3, pointsPerTie: 1, pointsPerLoss: 0, doublePenalty: 2 },
       tiebreakers: [],
     };
-    const { rows } = previewFormulaScoring(cfg, [
-      {
-        victories: 5,
-        ties: 0,
-        losses: 0,
-        doubleHits: 0,
-        hitsGiven: 0,
-        hitsReceived: 0,
-        pointsReceived: 0,
-      },
-    ]);
+    const { rows } = previewFormulaScoring(cfg, [sample({ victories: 5 })]);
     expect(rows[0]!.score).toBe(3); // 5 - 2
   });
 });
