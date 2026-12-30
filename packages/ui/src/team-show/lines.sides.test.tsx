@@ -117,6 +117,7 @@ function centre(match: DisplayMatch, more: Centre = {}): string {
     match,
     exchanges: more.exchanges ?? [],
     penalties: [],
+    corrections: [],
     clockEvents: more.events ?? [ev('start', 0), ev('halt', 10)],
     clockStatus: more.status ?? 'halted',
     elapsedMs: (more.elapsed ?? 10) * 1000,

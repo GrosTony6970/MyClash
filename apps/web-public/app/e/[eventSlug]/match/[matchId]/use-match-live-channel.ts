@@ -17,6 +17,7 @@ import {
   type ExchangeRow,
   type MatchPenaltyRow,
   type MatchProtest,
+  type MatchScoreCorrection,
   type MatchRow,
 } from './match-row';
 
@@ -53,6 +54,7 @@ export interface MatchLiveChannelOptions {
   setMatch: Dispatch<SetStateAction<MatchRow>>;
   setExchanges: Dispatch<SetStateAction<ExchangeRow[]>>;
   setPenalties: Dispatch<SetStateAction<MatchPenaltyRow[]>>;
+  setCorrections: Dispatch<SetStateAction<MatchScoreCorrection[]>>;
   setProtests: Dispatch<SetStateAction<MatchProtest[]>>;
   /**
    * Re-reads who is on the piste (`/matches/:id/lineups`). A line-up's realtime row carries no
@@ -109,6 +111,7 @@ export function useMatchLiveChannel({
   setMatch,
   setExchanges,
   setPenalties,
+  setCorrections,
   setProtests,
   refreshLineups,
 }: MatchLiveChannelOptions): { freshness: Freshness; landed: boolean } {
@@ -235,7 +238,34 @@ export function useMatchLiveChannel({
           setPenalties((prev) => prev.map((penalty) => (penalty.id === raw.id ? raw : penalty)));
         },
       )
-      // A protest's raw row is its wire shape: merged by id, as a card's is.
+      // A score correction's raw row is its wire shape, as a card's is: merged by id.
+      .on(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'match_score_corrections',
+          filter: `match_id=eq.${matchId}`,
+        },
+        (payload) => {
+          const raw = payload.new as MatchScoreCorrection;
+          setCorrections((prev) => (prev.some((row) => row.id === raw.id) ? prev : [...prev, raw]));
+        },
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'match_score_corrections',
+          filter: `match_id=eq.${matchId}`,
+        },
+        (payload) => {
+          const raw = payload.new as MatchScoreCorrection;
+          setCorrections((prev) => prev.map((row) => (row.id === raw.id ? raw : row)));
+        },
+      )
+      // A protest's is too.
       .on(
         'postgres_changes',
         {
@@ -319,6 +349,7 @@ export function useMatchLiveChannel({
     setMatch,
     setExchanges,
     setPenalties,
+    setCorrections,
     setProtests,
     refreshLineups,
   ]);

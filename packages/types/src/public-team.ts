@@ -53,6 +53,8 @@ export interface TeamScorers {
   rows: TeamScorerRow[];
   /** What the cards added to the team's board, per round (ruling 1249): in no person's row. */
   fromCards: Array<{ round: number; points: number }>;
+  /** What the head referee added or took by hand, per round (ruling 2054): in no row either. */
+  fromCorrections: Array<{ round: number; points: number }>;
   top: TopScorer | null;
 }
 
@@ -185,6 +187,8 @@ export interface PublicTeamScorers {
   rows: PublicTeamScorerRow[];
   /** What the cards added to the team's board over those bouts. */
   fromCards: number;
+  /** The same of the score corrections. */
+  fromCorrections: number;
   top: TopScorer | null;
 }
 

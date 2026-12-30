@@ -2165,6 +2165,8 @@ export const publicApp = {
       noFighter: 'No Fighter recorded',
       // What the cards added to the team's score: in no Fighter's row (ruling 1249).
       fromCards: 'From cards: {n}',
+      // Points the head referee added or took by hand (ruling 2054): in no row either.
+      fromCorrections: 'From score corrections: {n}',
       topScorer: 'Top scorer: {names}',
       topTied: '{n} tied for top scorer',
       // A bout of more than one round (ruling 1299): a column per round, then the total.
@@ -2175,6 +2177,7 @@ export const publicApp = {
       // The team's own rounds first.
       roundsWon: 'Rounds won {own}–{other}',
       cards: 'From cards',
+      corrections: 'From corrections',
       // The doubles limit wiped the board; the table still lists the hits.
       zeroed: 'The score was wiped by the doubles limit; the hits stay listed.',
       roundZeroed: 'R{n}: the score was wiped by the doubles limit; its hits stay listed.',

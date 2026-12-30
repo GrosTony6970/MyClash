@@ -3,11 +3,12 @@ import type {
   DisplayMatch,
   ExchangeRow,
   MatchProtest,
+  MatchScoreCorrection,
   Penalty,
 } from '../types/match-events';
 
 /**
- * The five reads behind a live scoreboard (`useLiveMatch`), run together.
+ * The six reads behind a live scoreboard (`useLiveMatch`), run together.
  *
  * The bout decides: a refused bout is an error, reported in the API's own
  * words. A side read that fails is left out, so the scoreboard keeps what it
@@ -25,6 +26,7 @@ export type LiveMatchRead =
       ok: true;
       match: DisplayMatch;
       penalties?: Penalty[];
+      corrections?: MatchScoreCorrection[];
       protests?: MatchProtest[];
       exchanges?: ExchangeRow[];
       clock?: ClockSnapshot;
@@ -71,9 +73,10 @@ export async function readLiveMatch(
   // Read apart: a request that is lost must not take the clock's answer with it.
   const clockRead = clockOf(clockRequest);
   try {
-    const [matchRes, penaltyRes, protestRes, exchangeRes] = await Promise.all([
+    const [matchRes, penaltyRes, correctionRes, protestRes, exchangeRes] = await Promise.all([
       ask('display'),
       ask('penalties'),
+      ask('score-corrections'),
       ask('protests'),
       ask('exchanges'),
       clockRequest,
@@ -83,6 +86,7 @@ export async function readLiveMatch(
     }
     const read: LiveMatchRead = { ok: true, match: (await matchRes.json()) as DisplayMatch };
     if (penaltyRes.ok) read.penalties = (await penaltyRes.json()) as Penalty[];
+    if (correctionRes.ok) read.corrections = (await correctionRes.json()) as MatchScoreCorrection[];
     if (protestRes.ok) read.protests = (await protestRes.json()) as MatchProtest[];
     if (exchangeRes.ok) read.exchanges = (await exchangeRes.json()) as ExchangeRow[];
     const clock = await clockRead;

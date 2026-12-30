@@ -2173,6 +2173,8 @@ export const publicApp = {
       taken: 'Encaissés',
       noFighter: 'Aucun combattant noté',
       fromCards: 'Cartons : {n}',
+      // Points the head referee added or took by hand (ruling 2054): in no row either.
+      fromCorrections: 'Corrections du score : {n}',
       topScorer: 'Meilleur marqueur : {names}',
       topTied: '{n} à égalité pour le meilleur score',
       round: 'M{n}',
@@ -2180,6 +2182,7 @@ export const publicApp = {
       total: 'Total',
       roundsWon: 'Manches gagnées {own}–{other}',
       cards: 'Cartons',
+      corrections: 'Corrections du score',
       zeroed: 'Score remis à zéro par la limite de doubles ; les touches restent listées.',
       roundZeroed:
         'M{n} : score remis à zéro par la limite de doubles ; ses touches restent listées.',

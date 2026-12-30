@@ -4275,6 +4275,8 @@ export const organizer = {
     canContinue: 'Can continue',
     recording: 'Recording…',
     exchangesHeading: 'Exchanges ({count})',
+    correctionsHeading: 'Score corrections',
+    correctionsUnread: 'Could not load the score corrections of this match.',
     noExchanges: 'No exchanges recorded.',
     voidedBadge: 'VOIDED',
     voidReasonLine: 'Reason: {reason}',

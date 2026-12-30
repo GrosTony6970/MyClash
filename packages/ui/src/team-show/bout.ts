@@ -5,7 +5,13 @@
 import { runsRounds } from '@myclash/types';
 import type { BoutTeam, BoutTeamAnswer } from '@myclash/types/lineups';
 import { tvPlanOf } from '../tv-plan';
-import type { ClockEvent, DisplayMatch, ExchangeRow, Penalty } from '../types/match-events';
+import type {
+  ClockEvent,
+  DisplayMatch,
+  ExchangeRow,
+  MatchScoreCorrection,
+  Penalty,
+} from '../types/match-events';
 
 /** The display payload's keys the team lines read. */
 export type TvBout = Pick<
@@ -27,11 +33,12 @@ export type TvBout = Pick<
 
 export type TvColor = 'red' | 'blue';
 
-/** The rows the TV reads beside the payload: the clock's, the Exchanges, the cards. */
+/** The rows the TV reads beside the payload: the clock's, and what the score is made of. */
 export interface TvRows {
   events: readonly ClockEvent[];
   exchanges: readonly ExchangeRow[];
   cards: readonly Penalty[];
+  corrections: readonly MatchScoreCorrection[];
 }
 
 /** The open round, from 1. */
@@ -44,7 +51,7 @@ export const roundsRunOf = (bout: TvBout): boolean => runsRounds(tvPlanOf(bout))
  * The live rows of the open round, as the board counts them (`buildBoutFlow`'s filter): a bout of
  * one round keeps every row, `round_number` unread.
  */
-export function inOpenRound<R extends ExchangeRow | Penalty>(
+export function inOpenRound<R extends ExchangeRow | Penalty | MatchScoreCorrection>(
   bout: TvBout,
   rows: readonly R[],
 ): R[] {

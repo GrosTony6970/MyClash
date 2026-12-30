@@ -145,8 +145,11 @@ export function versionAt(versions: readonly ExchangeRow[], at: string): Exchang
 }
 
 /** A card's place: its own (a card is never edited, only voided). */
-export const placeCard = (events: readonly ClockEvent[], card: Penalty): PlacedRow =>
-  placed(events, card.recorded_at ?? null, card.clock_time_ms ?? null);
+/** A card's place, or a score correction's. */
+export const placeCard = (
+  events: readonly ClockEvent[],
+  card: Pick<Penalty, 'recorded_at' | 'clock_time_ms'>,
+): PlacedRow => placed(events, card.recorded_at ?? null, card.clock_time_ms ?? null);
 
 function placed(
   events: readonly ClockEvent[],

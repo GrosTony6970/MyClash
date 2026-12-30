@@ -107,6 +107,7 @@ function lineOf({ hers, other, line }: CardOf<'bestWin'>): CardWords['line'] {
   const { points } = buildBoutFlow({
     exchanges: line.exchanges.map((row, at) => ({ ...row, id: String(at), voided: false })),
     penalties: line.penalties.map((row) => penaltyRowOf(row)),
+    corrections: line.corrections.map((row) => correctionRowOf(row)),
     redSideId: 'hers',
     blueSideId: 'other',
     matchFormat: line.matchFormat,
@@ -135,6 +136,22 @@ const penaltyRowOf = (row: RecapScoreLine['penalties'][number]): FlowPenalty => 
   causes_match_forfeit: false,
   voided: false,
   occurred_at: row.occurredAt,
+});
+
+type FlowCorrection = Parameters<typeof buildBoutFlow>[0]['corrections'][number];
+
+const correctionRowOf = (row: RecapScoreLine['corrections'][number]): FlowCorrection => ({
+  id: String(row.sequence),
+  client_uuid: String(row.sequence),
+  match_id: '',
+  registration_id: row.side === 'red' ? 'hers' : 'other',
+  team_id: null,
+  points: row.points,
+  sequence: row.sequence,
+  round_number: null,
+  clock_time_ms: null,
+  occurred_at: row.occurredAt,
+  voided: false,
 });
 
 /** Never the word "points": the two numbers can be rounds or duels, and nothing here says which. */

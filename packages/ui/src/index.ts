@@ -266,12 +266,11 @@ export {
   ascendingWithNumbers,
   orderedWithNumbers,
   exchangeOptionLabel,
-  isRowOfSide,
-  isOwnSide,
   NO_EXCHANGE_REASONS,
   NO_EXCHANGE_REASON_KEYS,
 } from './utils/exchange-timeline';
 export { hitTargets } from './utils/hit-targets';
+export { isRowOfSide, isOwnSide } from './utils/row-side';
 export type {
   UnifiedEvent,
   BuildTimelineArgs,
@@ -338,6 +337,7 @@ export type {
   MatchStatus,
   Penalty,
   MatchProtest,
+  MatchScoreCorrection,
   ClockSnapshot,
   UseLiveMatchResult,
 } from './hooks/useLiveMatch';

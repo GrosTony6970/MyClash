@@ -428,6 +428,7 @@ export const scoring = {
     eventRowClean: 'Touche propre',
     eventRowDouble: 'Double',
     eventRowNoExchange: 'Aucun échange',
+    eventRowCorrection: 'Correction du score',
     eventRowProtest: 'Réclamation {n}',
     undoneProtest: '{protest} de {fighter}',
     protestButtonLabel: "Enregistrer une réclamation de {fighter} ({count} jusqu'ici)",

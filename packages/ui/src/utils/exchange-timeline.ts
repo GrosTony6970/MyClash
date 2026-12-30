@@ -7,8 +7,8 @@
  * a corrected bout the public `#N` can differ from theirs. Exchanges
  * (clean / afterblow incl. net-zero 1-1 / double / no-exchange) and penalties
  * (cards) are merged, ordered chronologically, and numbered contiguously 1..N.
- * Cards therefore count as exchanges; a net-zero afterblow stays visible +
- * numbered. Protests take their place in the same order with NO `#N`, so
+ * Cards therefore count as exchanges, and so do score corrections; a net-zero
+ * afterblow stays visible + numbered. Protests take their place in the same order with NO `#N`, so
  * they never move the `#N` of a hit or a card; each says instead which of its
  * Fighter's protests it is ("Protest 2").
  *
@@ -25,19 +25,26 @@ import { formatMatchClock } from './format-match-clock';
 import { sideStyle } from './side-color';
 import { exchangeDeltaLabel, afterblowDefenderLabel } from './exchange-delta-label';
 import { hitTargets } from './hit-targets';
-import type { ExchangeRow, MatchProtest, Penalty, PenaltyCard } from '../types/match-events';
+import { rowSide, type SideRow } from './row-side';
+import type {
+  ExchangeRow,
+  MatchProtest,
+  MatchScoreCorrection,
+  Penalty,
+  PenaltyCard,
+} from '../types/match-events';
 
 export interface UnifiedEvent {
-  /** Stable React key (`ex-<id>` / `pen-<id>` / `pro-<id>`). */
+  /** Stable React key (`ex-<id>` / `pen-<id>` / `cor-<id>` / `pro-<id>`). */
   id: string;
   /** Which table the row came from — the drawer only selects exchanges. */
-  kind: 'exchange' | 'penalty' | 'protest';
-  /** Underlying exchange/penalty/protest id (what the drawer voids/edits). */
+  kind: 'exchange' | 'penalty' | 'correction' | 'protest';
+  /** Underlying exchange/penalty/correction/protest id (what the drawer voids/edits). */
   rawId: string;
   /** Stored sequence — tie-break only; NOT the displayed number. */
   seq: number;
   /**
-   * Contiguous 1..N display number, assigned across the hits and cards. Null
+   * Contiguous 1..N display number, across the hits, cards and score corrections. Null
    * for a protest: it takes its place in time but no number, so hit #5 is
    * hit #5 with or without a protest before it. Its own count per Fighter is
    * in its `typeLabel`.
@@ -176,6 +183,8 @@ export function orderedWithNumbers<T extends { occurredAt: string; seq: number }
 export interface BuildTimelineArgs {
   exchanges: ExchangeRow[];
   penalties: Penalty[];
+  /** The score corrections: numbered as a card is, for they move the score too. */
+  corrections: MatchScoreCorrection[];
   /** Rows with no number: they never shift the `#N` of a hit or a card. */
   protests: MatchProtest[];
   redName: string;
@@ -190,6 +199,7 @@ export interface BuildTimelineArgs {
 export function buildUnifiedTimeline({
   exchanges,
   penalties,
+  corrections,
   protests,
   redName,
   blueName,
@@ -279,9 +289,16 @@ export function buildUnifiedTimeline({
       };
     });
 
-  // Hits and cards are numbered alone, exactly as before; a protest then takes
+  const context = { redName, blueName, redSideId, blueSideId, t, config };
+  const correctionRows = corrections.filter((c) => !c.voided).map((c) => correctionRow(c, context));
+
+  // Hits, cards and score corrections are numbered; a protest then takes
   // its place by the same order, with no number of its own.
-  const numbered: UnifiedEvent[] = ascendingWithNumbers([...exchangeRows, ...penaltyRows]);
+  const numbered: UnifiedEvent[] = ascendingWithNumbers([
+    ...exchangeRows,
+    ...penaltyRows,
+    ...correctionRows,
+  ]);
   // Each side's protests are counted apart, in the list's own order: "Protest 2" is the
   // Fighter's (or the team's) second, as the chip's count says. The count is keyed by the row's
   // side key (`registration_id ?? team_id`, exactly one is set, 0282); a row naming neither is
@@ -295,67 +312,49 @@ export function buildUnifiedTimeline({
       const key = p.registration_id ?? p.team_id ?? p.id;
       const n = (perSide.get(key) ?? 0) + 1;
       perSide.set(key, n);
-      return protestRow(p, n, { redName, blueName, redSideId, blueSideId, t, config });
+      return protestRow(p, n, context);
     });
   return [...numbered, ...protestRows].sort(byTimeThenSeq).reverse();
 }
 
-/** A card or a protest row: it names its side by its Fighter's Registration or by its team. */
-export interface SideRow {
-  registration_id?: string | null;
-  team_id?: string | null;
+/** What a row needs of the bout: its two sides, their words and colours. */
+type RowContext = Omit<BuildTimelineArgs, 'exchanges' | 'penalties' | 'corrections' | 'protests'>;
+
+/** Whose row it is, as every row says it. */
+function sideOfRow(row: SideRow, a: RowContext) {
+  const side = rowSide(row, a.redSideId, a.blueSideId);
+  return {
+    side,
+    sideColor: side ? sideStyle(a.config, side).border : null,
+    fighterLabel: side === 'red' ? a.redName : side === 'blue' ? a.blueName : '—',
+  };
 }
 
-/**
- * Is this row (a card, a protest) of this side? A row's side key is its Fighter's Registration,
- * or its team: it names exactly one (0282). A side key is null while the side waits for a
- * Fighter: null is nobody, so it matches no row, and a row that names no side is nobody's. A
- * bare `===` read `null === null` as "this side", and put every team card under both Fighters.
- *
- * The rule of `sideKey` (`@myclash/types/side-key`), written here and not imported: this file
- * ships on every page of the public site, and the import cost that page load more than its budget
- * had left.
- */
-export function isRowOfSide(row: SideRow, sideId: string | null): boolean {
-  return sideId !== null && (row.registration_id ?? row.team_id ?? null) === sideId;
-}
-
-/**
- * Is this side key the reader's own? The "this is you" test of the personal Tournament page, one
- * owner for its tables and its bracket. A key is a Registration id or a team id; a reader with no
- * side has none (null), and an empty string is no id, so two empty ids are not one side.
- */
-export function isOwnSide(
-  rowSideId: string | null | undefined,
-  ownSideId: string | null | undefined,
-): boolean {
-  return !!ownSideId && rowSideId === ownSideId;
-}
-
-/**
- * Whose row this is (a card, a protest): red's, blue's, or neither. `redSideId` and `blueSideId`
- * are the bout's side keys (a Registration id or a team id), as `isRowOfSide` reads them.
- */
-export function rowSide(
-  row: SideRow,
-  redSideId: string | null,
-  blueSideId: string | null,
-): 'red' | 'blue' | null {
-  if (isRowOfSide(row, redSideId)) return 'red';
-  return isRowOfSide(row, blueSideId) ? 'blue' : null;
+/** A score correction as a row: its side, the words, and the points with their sign. */
+function correctionRow(c: MatchScoreCorrection, a: RowContext): UnifiedEventDraft {
+  return {
+    ...sideOfRow(c, a),
+    id: `cor-${c.id}`,
+    kind: 'correction',
+    rawId: c.id,
+    seq: c.sequence,
+    occurredAt: c.occurred_at,
+    timeLabel: formatMatchClock(c.clock_time_ms),
+    typeLabel: a.t('scoring.lice.eventRowCorrection'),
+    icon: null,
+    card: null,
+    delta: c.points > 0 ? `+${c.points}` : String(c.points),
+    pending: c.pending ?? false,
+  };
 }
 
 /**
  * A protest as a row: the fighter, the word with the Fighter's own count (`n`), an icon. No
  * points and no `#N`.
  */
-function protestRow(
-  p: MatchProtest,
-  n: number,
-  a: Omit<BuildTimelineArgs, 'exchanges' | 'penalties' | 'protests'>,
-): UnifiedEvent {
-  const side = rowSide(p, a.redSideId, a.blueSideId);
+function protestRow(p: MatchProtest, n: number, a: RowContext): UnifiedEvent {
   return {
+    ...sideOfRow(p, a),
     id: `pro-${p.id}`,
     kind: 'protest',
     rawId: p.id,
@@ -363,9 +362,6 @@ function protestRow(
     number: null,
     occurredAt: p.occurred_at,
     timeLabel: formatMatchClock(p.clock_time_ms),
-    side,
-    sideColor: side ? sideStyle(a.config, side).border : null,
-    fighterLabel: side === 'red' ? a.redName : side === 'blue' ? a.blueName : '—',
     typeLabel: a.t('scoring.lice.eventRowProtest', { n: String(n) }),
     // No glyph: `MatchTimeline` draws the protest's hand as an SVG, by `kind`.
     icon: null,

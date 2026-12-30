@@ -43,9 +43,11 @@ import { PayloadCell, type PayloadLabel } from '../../../../../../../src/compone
 import { apiRequest, failureMessage, isApiForbidden, type ApiResult } from '@myclash/api-client';
 import { correctionFailureMessage } from '@/lib/correction-refusal';
 import { getPublicApiUrl } from '@/lib/api-url';
+import { sideKey } from '@myclash/types/side-key';
 import { ReadFailed } from '@/components/ReadFailed';
 import { useEventStatus } from '../../_hooks/useEventStatus';
 import { voidConfirmCopy, type ForfeitCascade } from './void-confirm-copy';
+import { ScoreCorrections } from './ScoreCorrections';
 import { UncompleteDialog, UncompleteHint } from './UncompleteConfirm';
 import { phaseCrumb, type PhaseType } from './phase-crumb';
 import { useForfeitAsks } from './useForfeitAsks';
@@ -1031,6 +1033,21 @@ export default function MatchDetailPage() {
                 </div>
               ))}
             </div>
+          )}
+          {match && (
+            <ScoreCorrections
+              matchId={matchId}
+              refreshKey={refreshKey}
+              red={{
+                id: sideKey(match.red_registration_id, match.red_team_id),
+                name: summary?.redName || t('organizer.matchDetail.red'),
+              }}
+              blue={{
+                id: sideKey(match.blue_registration_id, match.blue_team_id),
+                name: summary?.blueName || t('organizer.matchDetail.blue'),
+              }}
+              onRetry={reread}
+            />
           )}
         </section>
 

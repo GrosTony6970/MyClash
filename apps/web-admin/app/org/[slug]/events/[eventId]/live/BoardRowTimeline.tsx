@@ -16,21 +16,18 @@ type T = Translator;
  * and nothing else on the board carries it.
  *
  * Mounted ONLY while a row is expanded, and the board allows exactly one
- * expansion at a time — so this hook, its channel and its five fetches exist
+ * expansion at a time — so this hook, its channel and its six fetches exist
  * for one bout at a time by construction, never per row.
  */
 export function BoardRowTimeline({ matchId, t }: { matchId: string; t: T }) {
   // pollMs is deliberately omitted. useLiveMatch polls only when given one (a
-  // down channel, a hidden bout), and it refetches five endpoints each time — on a degraded socket
-  // that is 5x the load of the board's own 7s poll, which already covers
+  // down channel, a hidden bout), and it refetches six endpoints each time — on a degraded socket
+  // that is 6x the load of the board's own 7s poll, which already covers
   // everything the collapsed row shows. A panel open for twenty seconds does
   // not justify that, so a dead socket surfaces as a note instead.
-  const { match, exchanges, penalties, protests, connected, loadError } = useLiveMatch(
-    getPublicApiUrl(),
-    matchId,
-    getSupabaseBrowser(),
-  );
-  const events = useTimelineEvents(match, exchanges, penalties, protests, t);
+  const live = useLiveMatch(getPublicApiUrl(), matchId, getSupabaseBrowser());
+  const { match, connected, loadError } = live;
+  const events = useTimelineEvents(live, t);
 
   if (loadError) {
     return <p className="text-xs text-muted">{t('organizer.live.detail.timelineError')}</p>;
@@ -69,13 +66,8 @@ type LiveMatch = ReturnType<typeof useLiveMatch>;
  * 7 s stale mid-rollover, and labelling one bout's exchanges with the next
  * bout's fighters is the quiet kind of wrong.
  */
-function useTimelineEvents(
-  match: LiveMatch['match'],
-  exchanges: LiveMatch['exchanges'],
-  penalties: LiveMatch['penalties'],
-  protests: LiveMatch['protests'],
-  t: T,
-) {
+function useTimelineEvents(live: LiveMatch, t: T) {
+  const { match, exchanges, penalties, corrections, protests } = live;
   const redName = match?.redFighterName ?? '—';
   const blueName = match?.blueFighterName ?? '—';
   const config = match?.scoringConfig ?? DEFAULT_SCORING_CONFIG;
@@ -84,6 +76,7 @@ function useTimelineEvents(
       buildUnifiedTimeline({
         exchanges,
         penalties,
+        corrections,
         protests,
         redName,
         blueName,
@@ -94,6 +87,6 @@ function useTimelineEvents(
         t,
         config,
       }),
-    [exchanges, penalties, protests, redName, blueName, match, t, config],
+    [exchanges, penalties, corrections, protests, redName, blueName, match, t, config],
   );
 }

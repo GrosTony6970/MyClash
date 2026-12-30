@@ -11,6 +11,7 @@ import {
   type ExchangeRow,
   type MatchPenaltyRow,
   type MatchProtest,
+  type MatchScoreCorrection,
   type MatchRow,
   type MatchSummary,
 } from './match-row';
@@ -27,6 +28,7 @@ const STILL = '[&>p:last-child]:min-h-8';
 export function MatchEventFeed({
   exchanges,
   penalties,
+  corrections,
   unread,
   onRetry,
   protests,
@@ -40,7 +42,8 @@ export function MatchEventFeed({
 }: {
   exchanges: ExchangeRow[];
   penalties: MatchPenaltyRow[];
-  /** The hits, or the cards, were never read: said with a Retry. Without the hits there is no history. */
+  corrections: MatchScoreCorrection[];
+  /** The hits, or the cards and the score corrections, were never read: said with a Retry. Without the hits there is no history. */
   unread: { hits: boolean; cards: boolean };
   onRetry: () => void;
   protests: MatchProtest[];
@@ -83,6 +86,7 @@ export function MatchEventFeed({
       buildUnifiedTimeline({
         exchanges: placed,
         penalties,
+        corrections,
         // History rows only: this page keeps no protest counter.
         protests,
         redName,
@@ -93,7 +97,18 @@ export function MatchEventFeed({
         t,
         config,
       }),
-    [placed, penalties, protests, redName, blueName, match.redSideId, match.blueSideId, config, t],
+    [
+      placed,
+      penalties,
+      corrections,
+      protests,
+      redName,
+      blueName,
+      match.redSideId,
+      match.blueSideId,
+      config,
+      t,
+    ],
   );
 
   // The same rows read as momentum. No pause markers: they need the clock's
@@ -103,12 +118,13 @@ export function MatchEventFeed({
       ...match,
       exchanges: placed,
       penalties,
+      corrections,
       matchFormat: summary.matchFormat ?? DEFAULT_MATCH_FORMAT_CONFIG,
       phaseType: summary.phaseType,
       // The page's one plan: a bout of one duel runs its duels as rounds too (call 30).
       roundsRun: runsRounds(summaryPlanOf(summary)),
     }),
-    [placed, penalties, match, summary],
+    [placed, penalties, corrections, match, summary],
   );
   const { shown, quiet, contentKey, onShow } = replay;
   const controls = useRef<ReplayControls>(null);

@@ -8,6 +8,7 @@ import { Axes } from '../components/bout-flow-marks';
 /** The bout-flow chart draws the point cap as its finish line; a venues bout has none. */
 function chart(unit: 'points' | 'venues') {
   const series = buildBoutFlow({
+    corrections: [],
     exchanges: [],
     penalties: [],
     redSideId: 'r',

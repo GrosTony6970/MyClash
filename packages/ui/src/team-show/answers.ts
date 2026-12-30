@@ -42,7 +42,7 @@ import {
   type SwapCorner,
   type SwapCounters,
 } from '@myclash/types/team-swap';
-import type { ClockEvent, ExchangeRow, Penalty } from '../types/match-events';
+import type { ClockEvent, ExchangeRow, MatchScoreCorrection, Penalty } from '../types/match-events';
 import { buildBoutFlow } from '../utils/bout-flow';
 import {
   bothTeams,
@@ -93,6 +93,7 @@ export function tvCounters(bout: TvBout, rows: TvRows, elapsedMs: number): SwapC
   return countersOf(bout, format, {
     exchanges: inOpenRound(bout, rows.exchanges),
     cards: inOpenRound(bout, rows.cards),
+    corrections: inOpenRound(bout, rows.corrections),
     lineups: lineupRowsOf(bout),
     elapsedMs,
     levelSteps: levelStepsIn(rows.events, start, rows.events.length),
@@ -108,6 +109,7 @@ export function tvAnswers(bout: TvBout, corners: readonly SwapCorner[], rows: Tv
   const start = openRoundStart(events);
   const exchanges = inOpenRound(bout, rows.exchanges);
   const cards = inOpenRound(bout, rows.cards);
+  const corrections = inOpenRound(bout, rows.corrections);
   const exchangePlaces = placeExchanges(events, rows.exchanges);
   events.forEach((event, index) => {
     if (index <= start || (event.type !== 'start' && event.type !== 'resume')) return;
@@ -118,6 +120,7 @@ export function tvAnswers(bout: TvBout, corners: readonly SwapCorner[], rows: Tv
         return before(placed) ? [versionAt(placed.versions, event.occurredAt)] : [];
       }),
       cards: cards.filter((card) => before(placeCard(events, card))),
+      corrections: corrections.filter((row) => before(placeCard(events, row))),
       lineups: lineupRowsOf(bout).filter((row) => !later(row.occurredAt, event.occurredAt)),
       elapsedMs: positionAfter(events, index),
       levelSteps: levelStepsIn(events, start, index),
@@ -153,6 +156,7 @@ const levelStepsIn = (events: readonly ClockEvent[], start: number, end: number)
 interface CountedRows {
   exchanges: ExchangeRow[];
   cards: Penalty[];
+  corrections: MatchScoreCorrection[];
   lineups: OnPisteRow[];
   elapsedMs: number;
   levelSteps: number;
@@ -160,14 +164,15 @@ interface CountedRows {
 
 /**
  * The counters on `rows`: ONE builder for "now" and for each resume, so a decision never reads two
- * sources. The points are the open round's board built from the hits' stored points and its cards,
- * in the scorer's order (earn → direction → cards), as the bout chart draws it (`buildBoutFlow`):
+ * sources. The points are the open round's board built from the hits' stored points, its cards and
+ * its score corrections, in the scorer's order (earn → direction → the rest), as the bout chart draws it (`buildBoutFlow`):
  * never `red_score` for one and this sum for the other (review pass 1, MINOR 9).
  */
 function countersOf(bout: TvBout, format: MatchFormatConfig, rows: CountedRows): SwapCounters {
   const flow = buildBoutFlow({
     exchanges: rows.exchanges,
     penalties: rows.cards,
+    corrections: rows.corrections,
     redSideId: bout.redSideId,
     blueSideId: bout.blueSideId,
     matchFormat: format,

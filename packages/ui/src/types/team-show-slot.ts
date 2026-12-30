@@ -4,7 +4,13 @@
  * never reaches, and each screen hands them to the board as a prop.
  */
 import type * as React from 'react';
-import type { DisplayMatch, ExchangeRow, Penalty, ClockEvent } from './match-events';
+import type {
+  DisplayMatch,
+  ExchangeRow,
+  MatchScoreCorrection,
+  Penalty,
+  ClockEvent,
+} from './match-events';
 import type { Translator } from './translator';
 
 /** What the board read, as the lines read it. */
@@ -12,6 +18,7 @@ export interface TeamShowBoard {
   match: DisplayMatch;
   exchanges: ExchangeRow[];
   penalties: Penalty[];
+  corrections: MatchScoreCorrection[];
   clockEvents: ClockEvent[] | undefined;
   clockStatus: 'idle' | 'running' | 'halted' | 'ended';
   /** The clock's active time of the open round. */

@@ -2,6 +2,7 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { MatchScoreCorrection } from './match-row';
 import { useMatchLiveChannel } from './use-match-live-channel';
 
 /**
@@ -11,10 +12,20 @@ import { useMatchLiveChannel } from './use-match-live-channel';
  *
  * And `landed`: the first picture is confirmed, so a change after it may move (call O).
  */
-const wire = vi.hoisted(() => ({ status: null as ((status: string) => void) | null }));
+const wire = vi.hoisted(() => ({
+  status: null as ((status: string) => void) | null,
+  heard: new Map<string, (payload: { new: unknown }) => void>(),
+}));
 vi.mock('../../../../../src/lib/supabase', () => {
   const channel = {
-    on: () => channel,
+    on: (
+      _kind: string,
+      spec: Record<string, string>,
+      hear: (payload: { new: unknown }) => void,
+    ) => {
+      wire.heard.set(`${spec['table']} ${spec['event']}`, hear);
+      return channel;
+    },
     subscribe: (callback: (status: string) => void) => {
       wire.status = callback;
       return channel;
@@ -25,6 +36,7 @@ vi.mock('../../../../../src/lib/supabase', () => {
 
 let root: Root;
 let host: HTMLDivElement;
+let corrections: MatchScoreCorrection[] = [];
 let shown: ReturnType<typeof useMatchLiveChannel>;
 /** What the next poll says: did it read the bout? */
 let reads: boolean;
@@ -54,6 +66,9 @@ function Page({ realtimeDisabled, hidden }: { realtimeDisabled: boolean; hidden:
     setMatch: noop,
     setExchanges: noop,
     setPenalties: noop,
+    setCorrections: (next) => {
+      corrections = typeof next === 'function' ? next(corrections) : next;
+    },
     setProtests: noop,
     refreshLineups: nothing,
   });
@@ -127,6 +142,23 @@ describe('the freshness of a bout page that polls', () => {
     await wait(3_000);
     expect(shown.freshness.kind).toBe('stale');
     expect(shown.landed).toBe(false);
+  });
+});
+
+describe('a score correction on the live channel (ruling 2054)', () => {
+  it('comes once, and its undo takes its row', async () => {
+    corrections = [];
+    await open();
+    const row = { id: 'k-1', points: 2, voided: false } as MatchScoreCorrection;
+    const hear = (event: string, next: object) =>
+      act(async () => wire.heard.get(`match_score_corrections ${event}`)!({ new: next }));
+
+    await hear('INSERT', row);
+    // The catch-up read and the event can both bring it.
+    await hear('INSERT', row);
+    expect(corrections).toEqual([row]);
+    await hear('UPDATE', { ...row, voided: true });
+    expect(corrections).toEqual([{ ...row, voided: true }]);
   });
 });
 

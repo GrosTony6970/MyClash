@@ -92,6 +92,7 @@ const rows = (events: ClockEvent[], exchanges: ExchangeRow[], cards: Penalty[] =
   events,
   exchanges,
   cards,
+  corrections: [],
 });
 const ANNA: [string, number] = ['anna', 1];
 const BEN: [string, number] = ['ben', 2];

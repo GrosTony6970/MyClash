@@ -61,6 +61,7 @@ function build(
   extra: Partial<Parameters<typeof buildBoutFlow>[0]> = {},
 ) {
   return buildBoutFlow({
+    corrections: [],
     exchanges,
     penalties,
     redSideId: RED_REG,
@@ -297,6 +298,7 @@ describe('buildBoutFlow — best-of rounds', () => {
     const args = {
       exchanges: rows,
       penalties: [],
+      corrections: [],
       redSideId: RED_REG,
       blueSideId: BLUE_REG,
       matchFormat: DEFAULT_MATCH_FORMAT_CONFIG,
@@ -305,7 +307,10 @@ describe('buildBoutFlow — best-of rounds', () => {
     };
     // @ts-expect-error roundsRun is required
     expect(final(buildBoutFlow(args))).toEqual({ red: 2, blue: 4 });
-    expect(final(buildBoutFlow({ ...args, roundsRun: true }))).toEqual({ red: 0, blue: 4 });
+    expect(final(buildBoutFlow({ ...args, roundsRun: true }))).toEqual({
+      red: 0,
+      blue: 4,
+    });
   });
 });
 

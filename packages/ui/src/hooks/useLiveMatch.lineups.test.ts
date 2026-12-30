@@ -97,7 +97,7 @@ afterEach(() => {
 });
 
 describe('the live channel of a bout', () => {
-  it('binds the line-ups and the declared orders of this bout beside the five tables it had', () => {
+  it('binds the line-ups and the declared orders of this bout beside the six tables of its score', () => {
     const bound: Binding[] = [];
     useLiveMatch('http://api.test', 'm1', client(bound));
 
@@ -105,6 +105,7 @@ describe('the live channel of a bout', () => {
       ['matches', 'id=eq.m1'],
       ['exchanges', 'match_id=eq.m1'],
       ['match_penalties', 'match_id=eq.m1'],
+      ['match_score_corrections', 'match_id=eq.m1'],
       ['match_protests', 'match_id=eq.m1'],
       ['match_events', 'match_id=eq.m1'],
       ['match_lineups', 'match_id=eq.m1'],

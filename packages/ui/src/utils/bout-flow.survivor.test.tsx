@@ -15,6 +15,7 @@ const OWN: MatchFormatConfig['teamSwap'] = { count: 'points', every: 5, who: 'ow
 
 function chart(more: Partial<MatchFormatConfig>) {
   const series = buildBoutFlow({
+    corrections: [],
     exchanges: [],
     penalties: [],
     redSideId: 'r',

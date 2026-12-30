@@ -288,6 +288,7 @@ describe('who scored, on a level board', () => {
       },
     ],
     fromCards: [],
+    fromCorrections: [],
     top: null,
   });
   const said = (red: string, blue: string): BoutScorers => ({

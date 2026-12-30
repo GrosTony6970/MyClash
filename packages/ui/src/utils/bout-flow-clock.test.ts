@@ -15,6 +15,7 @@ const clock = (type: string, time: string, adjustmentMs?: number): BoutFlowClock
 /** Pause markers only — the exchange list is irrelevant to the clock fold. */
 function pauses(clockEvents?: BoutFlowClockEvent[]) {
   return buildBoutFlow({
+    corrections: [],
     exchanges: [],
     penalties: [],
     redSideId: 'reg-red',

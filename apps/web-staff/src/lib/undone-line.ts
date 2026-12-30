@@ -20,6 +20,7 @@ import {
   type BuildTimelineArgs,
   type ExchangeRow,
   type MatchProtest,
+  type MatchScoreCorrection,
   type Penalty,
   type UnifiedEvent,
 } from '@myclash/ui';
@@ -33,6 +34,7 @@ interface BoutOnScreen {
     pendingExchanges: ExchangeRow[];
     activePenalties: Penalty[];
     pendingPenalties: Penalty[];
+    activeCorrections: MatchScoreCorrection[];
     activeProtests: MatchProtest[];
     pendingProtests: MatchProtest[];
   };
@@ -53,6 +55,7 @@ export function entryLine(entry: UndoneEntry, bout: BoutOnScreen): string | null
   const list = buildUnifiedTimeline({
     exchanges: [...scoring.activeExchanges, ...scoring.pendingExchanges],
     penalties: [...scoring.activePenalties, ...scoring.pendingPenalties],
+    corrections: scoring.activeCorrections,
     protests: [...scoring.activeProtests, ...scoring.pendingProtests],
     redName: match.redFighterName ?? t('scoring.lice.red'),
     blueName: match.blueFighterName ?? t('scoring.lice.blue'),

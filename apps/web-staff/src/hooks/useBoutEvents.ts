@@ -24,6 +24,7 @@ export function useBoutEvents(args: BoutEventsArgs): UnifiedEvent[] {
   const {
     activeExchanges,
     activePenalties,
+    activeCorrections,
     activeProtests,
     pendingExchanges,
     pendingPenalties,
@@ -38,6 +39,7 @@ export function useBoutEvents(args: BoutEventsArgs): UnifiedEvent[] {
         // and the `#` numbers stay the shared ones every other surface uses.
         exchanges: [...activeExchanges, ...pendingExchanges],
         penalties: [...activePenalties, ...pendingPenalties],
+        corrections: activeCorrections,
         // The server's and the tablet's, as hits and cards are.
         protests: [...activeProtests, ...pendingProtests],
         redName,
@@ -50,6 +52,7 @@ export function useBoutEvents(args: BoutEventsArgs): UnifiedEvent[] {
     [
       activeExchanges,
       activePenalties,
+      activeCorrections,
       activeProtests,
       pendingExchanges,
       pendingPenalties,

@@ -1,11 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_SCORING_CONFIG } from '@myclash/types';
-import {
-  buildUnifiedTimeline,
-  exchangeOptionLabel,
-  orderedWithNumbers,
-  rowSide,
-} from './exchange-timeline';
+import { buildUnifiedTimeline, exchangeOptionLabel, orderedWithNumbers } from './exchange-timeline';
 import type { ExchangeRow, MatchProtest, Penalty } from '../types/match-events';
 
 function row<E extends object>(seq: number, occurredAt: string, extra: E = {} as E) {
@@ -164,6 +159,7 @@ describe('buildUnifiedTimeline', () => {
    */
   it('carries a pending flag through, defaulting to false', () => {
     const out = buildUnifiedTimeline({
+      corrections: [],
       ...base,
       exchanges: [ex({ id: 'e1', sequence: 1 }), ex({ id: 'e2', sequence: 2, pending: true })],
       penalties: [pen({ id: 'p1', sequence: 3, pending: true })],
@@ -177,6 +173,7 @@ describe('buildUnifiedTimeline', () => {
 
   it('drops voided exchanges AND voided cards, then renumbers 1..N with no gaps', () => {
     const out = buildUnifiedTimeline({
+      corrections: [],
       ...base,
       exchanges: [
         ex({ id: 'e1', sequence: 1 }),
@@ -194,7 +191,12 @@ describe('buildUnifiedTimeline', () => {
   it('keeps a corrected hit last, as the undo of the pad reads the list (ruling 1970)', () => {
     const edit = ex({ id: 'e3', sequence: 3, corrected_exchange_id: 'e1' });
     const exchanges = [ex({ id: 'e1', sequence: 1, voided: true }), ex({ id: 'e2', sequence: 2 })];
-    const out = buildUnifiedTimeline({ ...base, exchanges: [...exchanges, edit], penalties: [] });
+    const out = buildUnifiedTimeline({
+      corrections: [],
+      ...base,
+      exchanges: [...exchanges, edit],
+      penalties: [],
+    });
     expect(out.map((e) => [e.number, e.rawId])).toEqual([
       [2, 'e3'],
       [1, 'e2'],
@@ -203,6 +205,7 @@ describe('buildUnifiedTimeline', () => {
 
   it('names a direct card instead of rendering a blank label', () => {
     const [event] = buildUnifiedTimeline({
+      corrections: [],
       ...base,
       exchanges: [],
       penalties: [pen({ id: 'p1', sequence: 1, source: 'direct', short_name: null, reason: null })],
@@ -212,6 +215,7 @@ describe('buildUnifiedTimeline', () => {
 
   it('translates a no-exchange reason id rather than printing the raw token', () => {
     const [event] = buildUnifiedTimeline({
+      corrections: [],
       ...base,
       exchanges: [
         ex({ id: 'e1', sequence: 1, type: 'no_exchange', no_exchange_reason: 'out_of_bounds' }),
@@ -223,6 +227,7 @@ describe('buildUnifiedTimeline', () => {
 
   it('passes unknown free-text reasons through unchanged (legacy rows)', () => {
     const [event] = buildUnifiedTimeline({
+      corrections: [],
       ...base,
       exchanges: [
         ex({ id: 'e1', sequence: 1, type: 'no_exchange', no_exchange_reason: 'blade broke' }),
@@ -234,6 +239,7 @@ describe('buildUnifiedTimeline', () => {
 
   it('leaves the fighter slot empty on a double — there is no scorer to name', () => {
     const [event] = buildUnifiedTimeline({
+      corrections: [],
       ...base,
       exchanges: [ex({ id: 'e1', sequence: 1, type: 'double', scoringSide: null })],
       penalties: [],
@@ -249,8 +255,14 @@ describe('buildUnifiedTimeline', () => {
     const protest = pro({ id: 'pr1', sequence: 1, occurred_at: '2027-06-21T10:02:30.000Z' });
 
     it('carries no number, and the hits and cards around it keep theirs', () => {
-      const without = buildUnifiedTimeline({ ...base, exchanges: hits, penalties: [card] });
+      const without = buildUnifiedTimeline({
+        corrections: [],
+        ...base,
+        exchanges: hits,
+        penalties: [card],
+      });
       const withIt = buildUnifiedTimeline({
+        corrections: [],
         ...base,
         exchanges: hits,
         penalties: [card],
@@ -282,6 +294,7 @@ describe('buildUnifiedTimeline', () => {
 
     it('takes its place by time, then by sequence', () => {
       const out = buildUnifiedTimeline({
+        corrections: [],
         ...base,
         exchanges: [ex({ id: 'e1', sequence: 1 }), ex({ id: 'e2', sequence: 2 })],
         penalties: [],
@@ -297,6 +310,7 @@ describe('buildUnifiedTimeline', () => {
 
     it('is dropped when voided', () => {
       const out = buildUnifiedTimeline({
+        corrections: [],
         ...base,
         exchanges: hits,
         penalties: [],
@@ -307,6 +321,7 @@ describe('buildUnifiedTimeline', () => {
 
     it('carries pending: true when it waits on the tablet', () => {
       const out = buildUnifiedTimeline({
+        corrections: [],
         ...base,
         exchanges: [],
         penalties: [],
@@ -317,6 +332,7 @@ describe('buildUnifiedTimeline', () => {
 
     it('is worded for the drawer with no #null', () => {
       const [row] = buildUnifiedTimeline({
+        corrections: [],
         ...base,
         exchanges: [],
         penalties: [],
@@ -377,23 +393,5 @@ describe('exchangeOptionLabel', () => {
         delta: '+1',
       }),
     ).toBe('#2 · Jane · clean +1');
-  });
-});
-
-describe('rowSide', () => {
-  const fighter = (id: string | null | undefined) => ({ registration_id: id, team_id: null });
-
-  it('names the side whose Registration the row carries', () => {
-    expect(rowSide(fighter('reg-red'), 'reg-red', 'reg-blue')).toBe('red');
-    expect(rowSide(fighter('reg-blue'), 'reg-red', 'reg-blue')).toBe('blue');
-    expect(rowSide(fighter('reg-other'), 'reg-red', 'reg-blue')).toBeNull();
-  });
-
-  // A side waiting for a Fighter has no key: null is nobody, a row with none included.
-  it('gives a row with no side to no side, a side with none included', () => {
-    expect(rowSide(fighter(null), null, 'reg-blue')).toBeNull();
-    expect(rowSide(fighter(undefined), 'reg-red', null)).toBeNull();
-    expect(rowSide(fighter(null), null, null)).toBeNull();
-    expect(rowSide(fighter('reg-blue'), null, 'reg-blue')).toBe('blue');
   });
 });

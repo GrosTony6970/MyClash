@@ -246,12 +246,14 @@ function BoutReview({
   // SERVER rows only. `buildBoutFlow` charts the bout that happened; a queued
   // row is one the server has not accepted, and plotting it would draw a point
   // that may yet be refused.
-  const { activeExchanges: exchanges, activePenalties: penalties, activeProtests } = scoring;
+  const { activeExchanges: exchanges, activePenalties: penalties } = scoring;
+  const { activeCorrections: corrections, activeProtests } = scoring;
 
   if (scoring.historyUnread) return <HistoryNotLoaded scoring={scoring} />;
   const events = buildUnifiedTimeline({
     exchanges,
     penalties,
+    corrections,
     // History rows only: the chart below draws no mark for a protest.
     protests: activeProtests,
     redName,
@@ -265,6 +267,7 @@ function BoutReview({
   const flow = buildBoutFlow({
     exchanges,
     penalties,
+    corrections,
     redSideId,
     blueSideId,
     matchFormat,

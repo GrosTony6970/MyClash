@@ -28,6 +28,7 @@ vi.mock('../hooks/useLiveMatch', () => ({
   useLiveMatch: () => ({
     match: live.match,
     penalties: live.penalties,
+    corrections: [],
     protests: [],
     exchanges: live.exchanges,
     clock: live.clock,
@@ -85,7 +86,12 @@ const hit = (more: Partial<ExchangeRow> = {}): ExchangeRow => {
   };
 };
 
-const side = (top: TopScorer | null): TeamScorers => ({ rows: [], fromCards: [], top });
+const side = (top: TopScorer | null): TeamScorers => ({
+  rows: [],
+  fromCards: [],
+  fromCorrections: [],
+  top,
+});
 const answer = (red: TopScorer | null, blue: TopScorer | null = null): BoutScorers => ({
   rounds: [{ round: 1, red: 15, blue: 12, zeroed: false }],
   roundsWon: { red: 0, blue: 0 },

@@ -44,6 +44,28 @@ describe('the bout page reads the API as it answers', () => {
     expect(text).toContain('F1+2');
   });
 
+  it('says the points the head referee added, and nothing on a bout with none', async () => {
+    const given = { id: 'k-1', client_uuid: 'k-1', match_id: 'm1', team_id: null, sequence: 3 };
+    const at = { round_number: 1, clock_time_ms: 40_000, occurred_at: '2026-10-01T09:01:00Z' };
+    const blue = { ...given, ...at, registration_id: 'reg-blue', points: 2, voided: false };
+    const reads = { ...RUNNING_EVENT, ...boutReads(BOUT, null) };
+    page = await openEventPage(<MatchDetailPage />, {
+      ...reads,
+      '/api/v1/matches/m1/score-corrections': [
+        blue,
+        { ...blue, id: 'k-2', registration_id: 'reg-red', points: -1, voided: true },
+      ],
+    });
+    const text = document.body.textContent ?? '';
+    expect(text).toContain('Score corrections');
+    expect(text).toContain('00:40Bo Lund +2');
+    expect(text).toContain('Ana Roux -1VOIDED');
+    page.unmount();
+
+    page = await openEventPage(<MatchDetailPage />, reads);
+    expect(document.body.textContent).not.toContain('Score corrections');
+  });
+
   it('shows the targets a hit names', async () => {
     const reads = boutReads(BOUT, null);
     const hits = reads['/api/v1/matches/m1/exchanges'] as Record<string, unknown>[];

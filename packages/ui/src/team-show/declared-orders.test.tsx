@@ -21,6 +21,7 @@ vi.mock('../hooks/useLiveMatch', () => ({
   useLiveMatch: () => ({
     match: live.match,
     penalties: [],
+    corrections: [],
     protests: [],
     exchanges: [],
     clock: live.clock,

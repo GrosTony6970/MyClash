@@ -152,12 +152,14 @@ export function teamPageScorers(
 ): PublicTeamScorers | null {
   const totals = new Map<string, KeyedTotal>();
   let fromCards = 0;
+  let fromCorrections = 0;
   let tables = 0;
   for (const sheet of sheets) {
     const table = teamScorers(sheet, sheet.redTeamId === teamId ? 'red' : 'blue', names);
     if (table === null) continue;
     tables += 1;
     fromCards += table.fromCards.reduce((sum, card) => sum + card.points, 0);
+    fromCorrections += table.fromCorrections.reduce((sum, row) => sum + row.points, 0);
     for (const { key, slotId, name, position, removed, scored, taken } of table.rows) {
       const total = totals.get(key) ?? {
         key,
@@ -178,6 +180,7 @@ export function teamPageScorers(
   return {
     rows: ordered.map((row) => scorerRowWire(row, slugs)),
     fromCards,
+    fromCorrections,
     top: topOf(ordered),
   };
 }

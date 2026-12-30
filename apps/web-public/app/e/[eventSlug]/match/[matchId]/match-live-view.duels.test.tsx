@@ -91,6 +91,7 @@ function draw(row: Record<string, unknown>, summary: MatchSummary) {
         initialScorers={null}
         initialSummary={summary}
         initialExchanges={[]}
+        initialCorrections={[]}
         initialPenalties={[]}
         initialProtests={[]}
         initialLineups={[]}

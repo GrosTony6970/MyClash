@@ -7,6 +7,7 @@ import { buildUnifiedTimeline } from './exchange-timeline';
 describe('the targets in the history', () => {
   const typeOf = (hit: Partial<ExchangeRow>) =>
     buildUnifiedTimeline({
+      corrections: [],
       exchanges: [
         {
           id: 'x1',

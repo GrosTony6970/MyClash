@@ -51,6 +51,7 @@ const table = (t: Translator) => (
     caption="Who scored"
     rows={ROWS}
     fromCards={1}
+    fromCorrections={0}
     top={{ scored: 6, names: ['Anna Martin'] }}
     t={t}
   />
@@ -106,6 +107,7 @@ describe('WhoScoredTable', () => {
         caption="Who scored"
         rows={ROWS}
         fromCards={0}
+        fromCorrections={0}
         top={{ scored: 6, tied: 3 }}
         t={createTranslator(getMessages('en'))}
       />,
@@ -136,8 +138,9 @@ describe('WhoScoredTable, a round wiped by the doubles limit', () => {
           byRound: boards.map(({ round }) => ({ round, scored: 2, taken: 1 })),
         }))}
         fromCards={0}
+        fromCorrections={0}
         top={null}
-        rounds={{ boards, cards: [], won: { own: 1, other: 1 } }}
+        rounds={{ boards, cards: [], corrections: [], won: { own: 1, other: 1 } }}
         t={t}
       />,
     );
@@ -185,8 +188,8 @@ describe('WhoScoredTable, a round wiped by the doubles limit', () => {
 
 // Closing review 2, M2: card points are the penalty ruleset's, any sign. A yellow worth +1 in R1
 // and a red worth -1 in R2 add up to 0, yet each round's column needs its cards to make its board.
-describe('WhoScoredTable, cards that add up to 0 over the rounds', () => {
-  it('still draws the cards row, round by round', () => {
+describe('WhoScoredTable, the points no Fighter scored', () => {
+  it('draws the cards row though it adds up to 0, then the score corrections, round by round', () => {
     const host = document.createElement('div');
     host.innerHTML = renderToStaticMarkup(
       <WhoScoredTable
@@ -201,6 +204,7 @@ describe('WhoScoredTable, cards that add up to 0 over the rounds', () => {
           },
         ]}
         fromCards={0}
+        fromCorrections={0}
         top={null}
         rounds={{
           boards: [
@@ -211,6 +215,7 @@ describe('WhoScoredTable, cards that add up to 0 over the rounds', () => {
             { round: 1, points: 1 },
             { round: 2, points: -1 },
           ],
+          corrections: [{ round: 2, points: 2 }],
           won: { own: 1, other: 1 },
         }}
         t={createTranslator(getMessages('en'))}
@@ -221,6 +226,25 @@ describe('WhoScoredTable, cards that add up to 0 over the rounds', () => {
       [...host.querySelectorAll('tfoot tr')].map((tr) =>
         [...tr.children].map((cell) => cell.textContent),
       ),
-    ).toEqual([['From cards', '1', '-1', '0', '']]);
+    ).toEqual([
+      ['From cards', '1', '-1', '0', ''],
+      ['From corrections', '0', '2', '2', ''],
+    ]);
+  });
+
+  it('says the score corrections in a sentence on totals, and nothing when there are none', () => {
+    const textOf = (fromCorrections: number) =>
+      renderToStaticMarkup(
+        <WhoScoredTable
+          caption="Lyon Blades"
+          rows={ROWS}
+          fromCards={0}
+          fromCorrections={fromCorrections}
+          top={null}
+          t={createTranslator(getMessages('en'))}
+        />,
+      );
+    expect(textOf(-2)).toContain('From score corrections: -2');
+    expect(textOf(0)).not.toContain('From');
   });
 });

@@ -9,7 +9,7 @@ const ID = 'match-1';
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 
-/** Answers each of the five reads by its path suffix. */
+/** Answers each of the six reads by its path suffix. */
 function api(answers: Record<string, () => Response>) {
   return vi.fn(async (url: string) => {
     const route = Object.keys(answers).find((suffix) => url.endsWith(suffix));
@@ -18,11 +18,12 @@ function api(answers: Record<string, () => Response>) {
   });
 }
 
-describe('readLiveMatch — the five reads behind a live scoreboard', () => {
-  it('reads the bout, its cards, its protests, its exchanges and its clock with the login, never from a cache', async () => {
+describe('readLiveMatch — the six reads behind a live scoreboard', () => {
+  it('reads the bout, its cards, its score corrections, its protests, its exchanges and its clock with the login, never from a cache', async () => {
     const fetchImpl = api({
       '/display': () => json({ id: ID, hiddenFromPublic: true }),
       '/penalties': () => json([{ id: 'p' }]),
+      '/score-corrections': () => json([{ id: 'c' }]),
       '/protests': () => json([{ id: 'pr' }]),
       '/exchanges': () => json([{ id: 'x' }]),
       '/clock': () => json({ status: 'paused', activeMs: 1000, runningFrom: null }),
@@ -30,7 +31,8 @@ describe('readLiveMatch — the five reads behind a live scoreboard', () => {
 
     const read = await readLiveMatch(API, ID, fetchImpl as never);
 
-    for (const path of ['display', 'penalties', 'protests', 'exchanges', 'clock']) {
+    const paths = ['display', 'penalties', 'score-corrections', 'protests', 'exchanges', 'clock'];
+    for (const path of paths) {
       expect(fetchImpl).toHaveBeenCalledWith(`${API}/api/v1/matches/${ID}/${path}`, {
         cache: 'no-store',
         credentials: 'include',
@@ -40,6 +42,7 @@ describe('readLiveMatch — the five reads behind a live scoreboard', () => {
       ok: true,
       match: { id: ID, hiddenFromPublic: true },
       penalties: [{ id: 'p' }],
+      corrections: [{ id: 'c' }],
       protests: [{ id: 'pr' }],
       exchanges: [{ id: 'x' }],
       clock: { status: 'paused', activeMs: 1000, runningFrom: null },
@@ -53,6 +56,7 @@ describe('readLiveMatch — the five reads behind a live scoreboard', () => {
       api({
         '/display': () => json({ id: ID }),
         '/penalties': () => json({ detail: 'x' }, 500),
+        '/score-corrections': () => json({ detail: 'x' }, 500),
         '/protests': () => json({ detail: 'x' }, 500),
         '/exchanges': () => json([]),
         '/clock': () => json({ detail: 'x' }, 503),
@@ -69,6 +73,7 @@ describe('readLiveMatch — the five reads behind a live scoreboard', () => {
       api({
         '/display': () => json({ detail: 'Match not found', message: 'other' }, 404),
         '/penalties': () => json([]),
+        '/score-corrections': () => json([]),
         '/protests': () => json([]),
         '/exchanges': () => json([]),
         '/clock': () => json({ detail: 'x' }, 404),
@@ -100,6 +105,7 @@ describe('readLiveMatch — the clock beside a failed read of the bout', () => {
   };
   const besides = {
     '/penalties': () => json([]),
+    '/score-corrections': () => json([]),
     '/protests': () => json([]),
     '/exchanges': () => json([]),
     '/clock': () => json(RUNNING),

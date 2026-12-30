@@ -5,26 +5,29 @@
 
 import { apiRequest, failureDetail } from '@myclash/api-client';
 import type { BoutScorers } from '@myclash/types/public-team';
-import type { ExchangeRow, MatchPenaltyRow, MatchRow } from './match-row';
+import type { ExchangeRow, MatchPenaltyRow, MatchRow, MatchScoreCorrection } from './match-row';
 
 /** A completed bout between two teams: the only bout that shows "who scored", and reads it. */
 export function hasScorers(match: Pick<MatchRow, 'status' | 'redTeamId' | 'blueTeamId'>): boolean {
   return match.status === 'completed' && !!match.redTeamId && !!match.blueTeamId;
 }
 
-/** How many Exchanges and cards the bout's sheet holds now, the voided ones left out. */
+/** How many Exchanges, cards and score corrections the bout's sheet holds now, the voided ones left out. */
 export interface LiveSheet {
   exchanges: number;
   cards: number;
+  corrections: number;
 }
 
 export function liveSheet(
   exchanges: readonly Pick<ExchangeRow, 'voided'>[],
   cards: readonly Pick<MatchPenaltyRow, 'voided'>[],
+  corrections: readonly Pick<MatchScoreCorrection, 'voided'>[],
 ): LiveSheet {
   return {
     exchanges: exchanges.filter((exchange) => !exchange.voided).length,
     cards: cards.filter((card) => !card.voided).length,
+    corrections: corrections.filter((row) => !row.voided).length,
   };
 }
 
@@ -67,13 +70,15 @@ export function scorersBoard(
     closed,
     live.exchanges,
     live.cards,
+    live.corrections,
   ].join(' ');
 }
 
 /**
  * Ruling 1302: a bout ended by forfeit (or a black card's forfeit) after hits were scored. Its
  * board holds the forfeit's score, so the bout page says so in one muted line. Only when some
- * round's board, not wiped by the doubles limit, differs from its column plus its cards: the
+ * round's board, not wiped by the doubles limit, differs from its column plus its cards and its
+ * score corrections: the
  * `keep_current` policy keeps the hits' score on the board, and then the line would be untrue. A
  * corrected result (`override`) also writes a board that is not the hits': ruling 1302 does not
  * name it, so no line.
@@ -93,8 +98,10 @@ export function endedOnTheForfeitsBoard(
           (sum, row) => sum + (row.byRound.find((r) => r.round === board.round)?.scored ?? 0),
           0,
         );
-        const cards = team.fromCards.find((c) => c.round === board.round)?.points ?? 0;
-        return hits + cards !== board[side];
+        const beside = [...team.fromCards, ...team.fromCorrections]
+          .filter((entry) => entry.round === board.round)
+          .reduce((sum, entry) => sum + entry.points, 0);
+        return hits + beside !== board[side];
       }),
   );
 }

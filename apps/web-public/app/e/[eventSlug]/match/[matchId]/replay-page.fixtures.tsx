@@ -149,6 +149,7 @@ export async function open(
         initialScorers={null}
         initialSummary={summary}
         initialExchanges={exchanges}
+        initialCorrections={[]}
         initialPenalties={world.cards}
         initialProtests={[]}
         initialLineups={[]}

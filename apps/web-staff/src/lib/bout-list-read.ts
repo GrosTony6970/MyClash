@@ -1,5 +1,5 @@
 /**
- * One read of a bout's hits, cards or protests, and which rows the bout screen
+ * One read of a bout's hits, cards, score corrections or protests, and which rows the bout screen
  * shows after it.
  *
  * The server's rows are kept on the tablet at each good read

@@ -45,11 +45,17 @@ import { ScoreNumeral } from '../motion/ScoreNumeral';
 import { useShownStep } from '../hooks/useShownStep';
 import { useWakeLock } from '../hooks/useWakeLock';
 import { FreshnessChip } from './FreshnessChip';
-import type { ClockEvent, ExchangeRow, MatchProtest } from '../types/match-events';
+import type {
+  ClockEvent,
+  ExchangeRow,
+  MatchProtest,
+  MatchScoreCorrection,
+} from '../types/match-events';
 import type { PresentationShowSlot } from '../types/presentation-slot';
 import type { TeamShow, TeamShowBoard } from '../types/team-show-slot';
 import { sideStyle, legibleOn } from '../utils/side-color';
-import { buildUnifiedTimeline, isRowOfSide } from '../utils/exchange-timeline';
+import { buildUnifiedTimeline } from '../utils/exchange-timeline';
+import { isRowOfSide } from '../utils/row-side';
 import { roundLabel } from '../utils/round-label';
 import { boutIsOver } from '../utils/bout-is-over';
 import { venuesWonInRound } from '../utils/venues-won';
@@ -179,8 +185,8 @@ export function TVScoreboard({
   // while being perfectly fresh, which is exactly the ambiguity that let a dead
   // websocket look healthy here for weeks.
   const live = useLiveMatch(apiBaseUrl, matchId, supabaseClient, pollMs);
-  const { match, penalties, protests, exchanges, clock, elapsedMs, loadError, freshness, refresh } =
-    live;
+  const { match, penalties, corrections, protests, exchanges, clock, elapsedMs } = live;
+  const { loadError, freshness, refresh } = live;
 
   // ── Auto-rollover state machine ────────────────────────────────
   // When the clock transitions INTO 'ended', start a countdown.
@@ -318,6 +324,7 @@ export function TVScoreboard({
     match,
     exchanges,
     penalties,
+    corrections,
     clockEvents: clock?.events,
     clockStatus,
     elapsedMs,
@@ -412,6 +419,7 @@ export function TVScoreboard({
           clockStatus={clockStatus}
           elapsedMs={elapsedMs}
           penalties={penalties}
+          corrections={corrections}
           protests={protests}
           exchanges={exchanges}
           countdownRemaining={countdownRemaining}
@@ -808,6 +816,7 @@ function CenterColumn({
   clockStatus,
   elapsedMs,
   penalties,
+  corrections,
   protests,
   exchanges,
   countdownRemaining,
@@ -823,6 +832,7 @@ function CenterColumn({
   clockStatus: 'idle' | 'running' | 'halted' | 'ended';
   elapsedMs: number;
   penalties: Penalty[];
+  corrections: MatchScoreCorrection[];
   protests: MatchProtest[];
   exchanges: ExchangeRow[];
   countdownRemaining: number | null;
@@ -886,6 +896,7 @@ function CenterColumn({
       buildUnifiedTimeline({
         exchanges,
         penalties,
+        corrections,
         protests,
         redName,
         blueName,
@@ -897,6 +908,7 @@ function CenterColumn({
     [
       exchanges,
       penalties,
+      corrections,
       protests,
       redName,
       blueName,
@@ -917,6 +929,7 @@ function CenterColumn({
       buildBoutFlow({
         exchanges,
         penalties,
+        corrections,
         redSideId: match.redSideId,
         blueSideId: match.blueSideId,
         matchFormat: match.matchFormat ?? DEFAULT_MATCH_FORMAT_CONFIG,
@@ -930,6 +943,7 @@ function CenterColumn({
     [
       exchanges,
       penalties,
+      corrections,
       match.redSideId,
       match.blueSideId,
       match.matchFormat,

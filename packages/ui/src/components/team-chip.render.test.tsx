@@ -61,6 +61,7 @@ const card: Penalty = {
 };
 
 const events = buildUnifiedTimeline({
+  corrections: [],
   exchanges,
   penalties: [card],
   protests: [],
@@ -137,6 +138,7 @@ function legend(
   scale: 'compact' | 'tv' = 'compact',
 ): string {
   const series = buildBoutFlow({
+    corrections: [],
     exchanges,
     penalties: [card],
     redSideId: 'team-lyon',

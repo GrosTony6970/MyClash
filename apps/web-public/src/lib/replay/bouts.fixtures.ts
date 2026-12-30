@@ -70,6 +70,7 @@ const leader = ([red, blue]: readonly [number, number]) =>
 function finished(hits: readonly string[], own: Over & Pick<FinishedBout, 'plan'>): Bout {
   const all = {
     ...rowsOf(hits),
+    corrections: [],
     redSideId: LEA,
     blueSideId: MARC,
     matchFormat: DEFAULT_MATCH_FORMAT_CONFIG,

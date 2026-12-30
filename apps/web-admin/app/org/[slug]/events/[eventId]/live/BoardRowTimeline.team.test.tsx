@@ -20,6 +20,7 @@ vi.mock('@myclash/ui', async (importOriginal) => ({
     match: live.match,
     exchanges: [],
     penalties: live.penalties,
+    corrections: [],
     protests: [],
     connected: true,
     loadError: null,

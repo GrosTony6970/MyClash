@@ -26,6 +26,7 @@ const lucideRoot = dirname(createRequire(__filename).resolve('lucide-react/packa
 const say = (key: string) => `<${key}>`;
 
 const events = buildUnifiedTimeline({
+  corrections: [],
   exchanges: [
     {
       id: 'hit-1',

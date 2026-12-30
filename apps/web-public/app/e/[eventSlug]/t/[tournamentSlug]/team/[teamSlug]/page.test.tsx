@@ -132,6 +132,7 @@ const LYON: PublicTeamPage = {
       { name: null, position: null, removed: false, fighterSlug: null, scored: 1, taken: 0 },
     ],
     fromCards: 1,
+    fromCorrections: 0,
     top: { scored: 6, names: ['Anna Martin'] },
   },
 };

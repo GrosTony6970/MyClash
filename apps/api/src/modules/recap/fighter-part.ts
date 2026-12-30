@@ -25,7 +25,9 @@ import {
   winsOf,
 } from './cards-fighter';
 import {
+  type BesideHits,
   type HerBoutRow,
+  readCorrections,
   readHerBouts,
   readHerEntries,
   readHits,
@@ -64,10 +66,10 @@ export async function readFighterPart(
   const entries = await readHerEntries(db, personId);
   const bouts = herBoutsOf(entries, await readHerBouts(db, entries));
   const win = bestWinOf(winsOf(bouts));
-  const [places, sheets, penalties, peopleMet] = await Promise.all([
+  const [places, sheets, beside, peopleMet] = await Promise.all([
     placesOf(deps, entries, bouts),
     orLeftOut('the Exchanges of a recap', () => readSheets(deps, bouts)),
-    win && readCardsGiven(db, win.bout),
+    win && readBesideHits(db, win.bout),
     orLeftOut('the people of a recap', () => readPeopleMet(db, bouts, globalPersonId, firstDay)),
   ]);
   const bestNumber = bestNumberOf(bouts, sheets);
@@ -75,7 +77,7 @@ export async function readFighterPart(
     bouts: bouts.length,
     weapons: idsOf(bouts.map(({ entry }) => entry.tournaments.weapon)),
     places,
-    bestWin: win && withLine(win, sheets, penalties),
+    bestWin: win && withLine(win, sheets, beside),
     cards: { peopleMet, ...(bestNumber && { [bestNumber.kind]: bestNumber }) },
   };
 }
@@ -106,8 +108,14 @@ export async function placesOf(
   );
 }
 
-const readCardsGiven = (db: SupabaseClient, { id }: HerBout) =>
-  orLeftOut('the cards of a best win', () => readPenalties(db, id));
+const readBesideHits = (db: SupabaseClient, { id }: HerBout) =>
+  orLeftOut('the cards and score corrections of a best win', async () => {
+    const [penalties, corrections] = await Promise.all([
+      readPenalties(db, id),
+      readCorrections(db, id),
+    ]);
+    return { penalties, corrections };
+  });
 
 /** A win with the line of its score, for a caller that read no Exchange. One of rounds or duels has none. */
 export async function readWithLine(
@@ -115,11 +123,11 @@ export async function readWithLine(
   win: WinCandidate & { bout: HerBout },
 ): Promise<WinCandidate> {
   if (win.bout.roundsRun) return win;
-  const [sheets, penalties] = await Promise.all([
+  const [sheets, beside] = await Promise.all([
     orLeftOut('the Exchanges of a recap', () => readSheets(deps, [win.bout])),
-    readCardsGiven(deps.db, win.bout),
+    readBesideHits(deps.db, win.bout),
   ]);
-  return withLine(win, sheets, penalties);
+  return withLine(win, sheets, beside);
 }
 
 /** Her bouts' Exchanges, priced under the rules each bout was fought under, by bout. */
@@ -157,10 +165,10 @@ async function pricingOf(rulesets: RulesetResolver, row: HerBoutRow): Promise<Pr
 function withLine(
   { bout, depth, card }: WinCandidate & { bout: HerBout },
   sheets: ReadonlyMap<string, HerSheet> | undefined,
-  penalties: Awaited<ReturnType<typeof readPenalties>> | undefined,
+  beside: BesideHits | undefined,
 ): WinCandidate {
   const sheet = sheets?.get(bout.id);
-  const line = sheet && penalties ? scoreLineOf(bout, sheet, penalties) : null;
+  const line = sheet && beside ? scoreLineOf(bout, sheet, beside) : null;
   return { depth, card: { ...card, line } };
 }
 

@@ -208,6 +208,27 @@ export const readPenalties = (db: SupabaseClient, matchId: string): Promise<Pena
       .eq('voided', false),
   );
 
+export type CorrectionRow = Omit<PenaltyRow, 'score_delta'> & { points: number };
+
+/** The score corrections of one bout: its score holds their points too. */
+export const readCorrections = (db: SupabaseClient, matchId: string): Promise<CorrectionRow[]> =>
+  readEveryRowOfListOrFault<CorrectionRow>(
+    'the read of match_score_corrections',
+    [matchId],
+    (piece) =>
+      db
+        .from('match_score_corrections')
+        .select('id, registration_id, team_id, sequence, occurred_at, points')
+        .in('match_id', piece)
+        .eq('voided', false),
+  );
+
+/** What the score of a bout holds beside its hits. */
+export interface BesideHits {
+  penalties: readonly PenaltyRow[];
+  corrections: readonly CorrectionRow[];
+}
+
 /** The person of an entry, for "how many people did she meet". Nobody's name is read (ruling 1902). */
 export type MetRow = {
   id: string;

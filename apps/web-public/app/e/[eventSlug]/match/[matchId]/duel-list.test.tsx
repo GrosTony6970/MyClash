@@ -71,6 +71,7 @@ const team = (name: string): TeamScorers => ({
     },
   ],
   fromCards: [{ round: 1, points: 0 }],
+  fromCorrections: [],
   top: { scored: 5, names: [name] },
 });
 
@@ -110,7 +111,7 @@ async function show(answer: BoutScorers, blueName = 'Paris Rapiers') {
         <WhoScored
           matchId="m-1"
           match={COMPLETED}
-          live={{ exchanges: 12, cards: 0 }}
+          live={{ exchanges: 12, cards: 0, corrections: 0 }}
           initial={answer}
           redName="Lyon Blades"
           blueName={blueName}

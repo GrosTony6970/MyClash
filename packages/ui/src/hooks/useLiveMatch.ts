@@ -2,11 +2,18 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { ClockSnapshot, ExchangeRow, MatchProtest, Penalty } from '../types/match-events';
+import type {
+  ClockSnapshot,
+  ExchangeRow,
+  MatchProtest,
+  MatchScoreCorrection,
+  Penalty,
+} from '../types/match-events';
 import { deriveFreshness, livePollMs, type Freshness } from './realtime-freshness';
 import { isPassingFailure, readLiveMatch } from './live-match-read';
 import { NO_SIDE_ROWS, sideRowsAfter, type SideRows } from './side-rows';
 import { createCoalescer, type Coalescer } from './coalesce';
+import { useRefreshOnWake } from './use-refresh-on-wake';
 import { keepOnPiste, type LiveDisplayMatch, type OnPisteMemory } from './on-piste-memory';
 
 // The wire shapes live in ../types/match-events (a leaf module the pure
@@ -18,6 +25,7 @@ export type {
   DisplayMatch,
   ExchangeRow,
   MatchProtest,
+  MatchScoreCorrection,
   MatchStatus,
   Penalty,
   PenaltyCard,
@@ -27,6 +35,8 @@ export interface UseLiveMatchResult {
   /** Who is on is never 'unknown' here: a failed read of the line-ups keeps the last name. */
   match: LiveDisplayMatch | null;
   penalties: Penalty[];
+  /** The bout's score corrections. Includes voided rows — the timeline filters them. */
+  corrections: MatchScoreCorrection[];
   /** The bout's protests. Includes voided rows — the timeline filters them. */
   protests: MatchProtest[];
   /** Scoring exchanges, oldest-first. Includes voided rows — the unified
@@ -72,21 +82,22 @@ function computeElapsedMs(state: ClockSnapshot): number {
 /**
  * Subscribe to a match's display state and keep it live.
  *
- * Resolves five endpoints in parallel:
+ * Resolves six endpoints in parallel:
  *   - `GET /api/v1/matches/:id/display`   (canonical scoreboard payload)
  *   - `GET /api/v1/matches/:id/penalties` (per-side card list)
+ *   - `GET /api/v1/matches/:id/score-corrections` (points added or taken with no hit)
  *   - `GET /api/v1/matches/:id/protests`  (per-side protests, history rows)
  *   - `GET /api/v1/matches/:id/exchanges` (scoring timeline rows)
  *   - `GET /api/v1/matches/:id/clock`     (state machine + activeMs)
- * All five are `@Public()` — `/clock` was not, and resolved for an anonymous
+ * All six are `@Public()` — `/clock` was not, and resolved for an anonymous
  * projector only because the global AuthGuard runs in shadow mode; enforcing
  * the guard would have 401'd it into the `clockRes.ok` guard below, which
  * swallows the failure and leaves a frozen clock with no error. The @Public()
  * set is pinned in apps/api/src/common/auth/public-routes.test.ts.
  *
  * Subscribes to Supabase realtime postgres_changes on the `matches`,
- * `exchanges`, `match_penalties`, `match_protests`, `match_events`, `match_lineups` and
- * `match_orders` tables filtered to this matchId (who is on and the declared pair ride on
+ * `exchanges`, `match_penalties`, `match_score_corrections`, `match_protests`, `match_events`,
+ * `match_lineups` and `match_orders` tables filtered to this matchId (who is on and the declared pair ride on
  * `/display`). Any change
  * triggers a refetch. `pollMs` is the fallback for when that channel cannot
  * carry the bout — see the parameter docs.
@@ -138,6 +149,7 @@ export function useLiveMatch(
   const onPiste = useRef<OnPisteMemory>({ red: null, blue: null });
   const sideRows = useRef<SideRows>(NO_SIDE_ROWS);
   const [penalties, setPenalties] = useState<Penalty[]>([]);
+  const [corrections, setCorrections] = useState<MatchScoreCorrection[]>([]);
   const [protests, setProtests] = useState<MatchProtest[]>([]);
   const [exchanges, setExchanges] = useState<ExchangeRow[]>([]);
   const [clock, setClock] = useState<ClockSnapshot | null>(null);
@@ -196,6 +208,7 @@ export function useLiveMatch(
     const rows = sideRowsAfter(read, matchId, sideRows.current);
     sideRows.current = rows;
     setPenalties(rows.penalties);
+    setCorrections(rows.corrections);
     setProtests(rows.protests);
     setExchanges(rows.exchanges);
     setClock(rows.clock);
@@ -215,10 +228,9 @@ export function useLiveMatch(
   /**
    * Realtime signals go through a coalescer; nothing else does.
    *
-   * The channel binds seven tables with `event: '*'`, and each handler used to
-   * call `refresh` — five HTTP requests today — directly. A bulk write like resetting
-   * a 16-exchange match therefore fired ~64 requests at EVERY subscribed
-   * display. See `coalesce.ts` for why the leading edge is kept.
+   * The channel binds eight tables with `event: '*'`, and each handler used to
+   * call `refresh` directly: a reset of a 16-exchange match fired ~100 requests at
+   * EVERY subscribed display. See `coalesce.ts` for why the leading edge is kept.
    *
    * TWO REFS, and both are load-bearing. The coalescer's identity has to be
    * stable because it feeds the subscription effect below, and an identity that
@@ -258,6 +270,16 @@ export function useLiveMatch(
           event: '*',
           schema: 'public',
           table: 'match_penalties',
+          filter: `match_id=eq.${matchId}`,
+        },
+        () => scheduleRefresh(),
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'match_score_corrections',
           filter: `match_id=eq.${matchId}`,
         },
         () => scheduleRefresh(),
@@ -328,9 +350,8 @@ export function useLiveMatch(
     return () => clearInterval(id);
   }, [degraded]);
 
-  // The poll: while the channel is down, the bout is hidden from the public,
-  // or the last read failed (`livePollMs`, ruling 92). One effect owns it, so a
-  // channel drop and a hidden bout never run two timers at once.
+  // The poll (`livePollMs`, ruling 92). One effect owns it, so a channel drop and
+  // a hidden bout never run two timers at once.
   const pollEvery = livePollMs({ pollMs, channelStatus, connected, match, loadError });
   useEffect(() => {
     if (pollEvery === null) return;
@@ -346,24 +367,7 @@ export function useLiveMatch(
     return () => clearInterval(timer);
   }, [clock]);
 
-  // Catch up the moment the screen comes back or regains the network. A
-  // projector that was asleep, a laptop lid reopened, or a venue wifi blip all
-  // land here — and none of them fire a postgres_changes event for what was
-  // missed, so without this the board resumes showing stale state. Mirrors the
-  // wake-up handling the scoring tablets already use (useLiceMatches).
-  useEffect(() => {
-    const onWake = () => {
-      if (document.visibilityState === 'visible') void refresh();
-    };
-    document.addEventListener('visibilitychange', onWake);
-    window.addEventListener('focus', onWake);
-    window.addEventListener('online', onWake);
-    return () => {
-      document.removeEventListener('visibilitychange', onWake);
-      window.removeEventListener('focus', onWake);
-      window.removeEventListener('online', onWake);
-    };
-  }, [refresh]);
+  useRefreshOnWake(refresh);
 
   // Re-derived on every render rather than stored: `stale` is a function of how
   // long ago the last payload landed, so a stored value would only ever change
@@ -381,6 +385,7 @@ export function useLiveMatch(
   return {
     match,
     penalties,
+    corrections,
     protests,
     exchanges,
     clock,

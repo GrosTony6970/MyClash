@@ -20,14 +20,15 @@ const liveCount = (rows: readonly { voided: boolean }[]) =>
 /**
  * The board of a completed bout between two teams, as one key: the bout, the team on red (a colour
  * swap of a level board moves nothing else, ruling 1982), its two scores, the rounds won, the live
- * Exchanges and cards (a void moves them, also in a round the doubles limit left 0-0) and every
+ * Exchanges, cards and score corrections (a void moves them, also in a round the doubles limit left 0-0) and every
  * Exchange row (an edit adds one). Null otherwise: no read, no line.
  */
 export function scorersKey({
   match,
   exchanges,
   penalties,
-}: Pick<TeamShowBoard, 'match' | 'exchanges' | 'penalties'>): string | null {
+  corrections,
+}: Pick<TeamShowBoard, 'match' | 'exchanges' | 'penalties' | 'corrections'>): string | null {
   if (match.status !== 'completed' || !bothTeams(match)) return null;
   return [
     match.id,
@@ -39,6 +40,7 @@ export function scorersKey({
     liveCount(exchanges),
     exchanges.length,
     liveCount(penalties),
+    liveCount(corrections),
   ].join(' ');
 }
 

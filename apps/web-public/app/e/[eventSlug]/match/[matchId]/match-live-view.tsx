@@ -29,6 +29,7 @@ import {
   type ExchangeRow,
   type MatchPenaltyRow,
   type MatchProtest,
+  type MatchScoreCorrection,
   type MatchRow,
   type MatchSummary,
 } from './match-row';
@@ -41,9 +42,10 @@ interface Props {
   /** "Who scored", as the server read it for a completed team bout (`WhoScored`); else null. */
   initialScorers: BoutScorers | null;
   initialSummary: MatchSummary;
-  /** Null, here and for the cards: the server could not read them. */
+  /** Null, here, for the cards and for the score corrections: the server could not read them. */
   initialExchanges: ExchangeRow[] | null;
   initialPenalties: MatchPenaltyRow[] | null;
+  initialCorrections: MatchScoreCorrection[] | null;
   initialProtests: MatchProtest[];
   /** A team bout's line-ups, read with the protests; `[]` on a Fighter's bout. */
   initialLineups: LineupRow[];
@@ -65,6 +67,7 @@ export function MatchLiveView({
   initialSummary,
   initialExchanges,
   initialPenalties,
+  initialCorrections,
   initialProtests,
   initialLineups,
   initialHeadToHead,
@@ -83,10 +86,15 @@ export function MatchLiveView({
   const summary = useMemo(() => summaryOnSides(named, match), [named, match]);
   const [exchanges, setExchanges] = useState<ExchangeRow[]>(initialExchanges ?? []);
   const [penalties, setPenalties] = useState<MatchPenaltyRow[]>(initialPenalties ?? []);
-  const { unread, came } = useUnreadFeed({ hits: initialExchanges, cards: initialPenalties });
+  const [corrections, setCorrections] = useState<MatchScoreCorrection[]>(initialCorrections ?? []);
+  // What moves the score beside the hits is one thing to the reader: read again as one.
+  const { unread, came } = useUnreadFeed({
+    hits: initialExchanges,
+    cards: initialPenalties && initialCorrections,
+  });
   const [protests, setProtests] = useState<MatchProtest[]>(initialProtests);
   const [lineups, setLineups] = useState<LineupRow[]>(initialLineups);
-  const replay = useShownStep(match, exchanges, penalties, summary);
+  const replay = useShownStep(match, { exchanges, penalties, corrections }, summary);
   const teamBout = !!(match.redTeamId || match.blueTeamId);
   const live = match.status !== 'completed' && match.status !== 'voided';
   const orders = useMatchOrders(matchId, initialSummary.orders, teamBout && live, match);
@@ -110,16 +118,16 @@ export function MatchLiveView({
   /**
    * Volatile state only. `/summary` is deliberately absent: fighter names,
    * clubs, referees, `scoringConfig`, `bestOf` and `matchFormat` do not change
-   * mid-bout, and leaving it out takes the fallback poll from five requests to
-   * four — see FALLBACK_POLL_MS for why that margin matters at a venue, where
-   * every phone shares one public IP. Who is on the piste is a fifth read, on a
-   * team bout only: a Fighter's bout stays at four.
+   * mid-bout, and leaving it out takes the fallback poll from six requests to
+   * five — see FALLBACK_POLL_MS for why that margin matters at a venue, where
+   * every phone shares one public IP. Who is on the piste is a sixth read, on a
+   * team bout only: a Fighter's bout stays at five.
    *
    * Says whether the score and the Exchanges were read: a poll that failed is no update.
    */
   const refreshLive = useCallback(async () => {
     try {
-      const [matchRes, exRes, penaltyRes, protestRes] = await Promise.all([
+      const [matchRes, exRes, penaltyRes, correctionRes, protestRes] = await Promise.all([
         fetchRenewingLogin(apiUrl, `/api/v1/matches/${matchId}`, { credentials: 'include' }),
         fetchRenewingLogin(apiUrl, `/api/v1/matches/${matchId}/exchanges`, {
           credentials: 'include',
@@ -127,14 +135,16 @@ export function MatchLiveView({
         fetchRenewingLogin(apiUrl, `/api/v1/matches/${matchId}/penalties`, {
           credentials: 'include',
         }),
+        apiRequest<MatchScoreCorrection[]>(apiUrl, `/api/v1/matches/${matchId}/score-corrections`),
         apiRequest<MatchProtest[]>(apiUrl, `/api/v1/matches/${matchId}/protests`),
         teamBout && refreshLineups(),
       ]);
       if (matchRes.ok) setMatch(mapMatchRow((await matchRes.json()) as Record<string, unknown>));
       if (exRes.ok) setExchanges((await exRes.json()) as ExchangeRow[]);
       if (penaltyRes.ok) setPenalties((await penaltyRes.json()) as MatchPenaltyRow[]);
+      if (correctionRes.ok) setCorrections(correctionRes.data);
       if (protestRes.ok) setProtests(protestRes.data);
-      came(exRes.ok, penaltyRes.ok);
+      came(exRes.ok, penaltyRes.ok && correctionRes.ok);
       return matchRes.ok && exRes.ok;
     } catch {
       return false; // network failure — stay with current state
@@ -174,6 +184,7 @@ export function MatchLiveView({
     setMatch,
     setExchanges,
     setPenalties,
+    setCorrections,
     setProtests,
     refreshLineups,
   });
@@ -213,6 +224,7 @@ export function MatchLiveView({
       <MatchEventFeed
         exchanges={exchanges}
         penalties={penalties}
+        corrections={corrections}
         unread={unread}
         onRetry={() => void refreshLive()}
         protests={protests}
@@ -226,7 +238,7 @@ export function MatchLiveView({
         <WhoScored
           matchId={matchId}
           match={match}
-          live={liveSheet(exchanges, penalties)}
+          live={liveSheet(exchanges, penalties, corrections)}
           initial={initialScorers}
           redName={summary.redName || t('scoring.liveMatch.red')}
           blueName={summary.blueName || t('scoring.liveMatch.blue')}

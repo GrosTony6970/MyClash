@@ -10,7 +10,7 @@ import { afterblowModeOf, boutRulesOf } from '../matches/bout-rules';
 import { scoredMatchFormat } from '../matches/scored-match-format';
 import { bestNumberOf, herBoutsOf, scoreLineOf, sheetOf, winsOf } from './cards-fighter';
 import { asBlue, fought, hit, inRounds, LONGSWORD, rules, SABRE } from './fighter.fixtures';
-import type { HerBoutRow, HitRow, PenaltyRow } from './fighter-reads';
+import type { HerBoutRow, HitRow, CorrectionRow, PenaltyRow } from './fighter-reads';
 import { bestWinOf } from './pick-cards';
 
 const ENTRIES = [LONGSWORD, SABRE];
@@ -29,9 +29,17 @@ const sheetsOf = (bouts: ReturnType<typeof herBoutsOf>, hits: HitRow[]) =>
   );
 
 describe('the line of the score', () => {
-  const lineOf = (row: HerBoutRow, hits: HitRow[], cards: PenaltyRow[] = []) => {
+  const lineOf = (
+    row: HerBoutRow,
+    hits: HitRow[],
+    penalties: PenaltyRow[] = [],
+    corrections: CorrectionRow[] = [],
+  ) => {
     const [bout] = herBoutsOf(ENTRIES, [row]);
-    return scoreLineOf(bout!, sheetsOf([bout!], hits).get(bout!.id)!, cards);
+    return scoreLineOf(bout!, sheetsOf([bout!], hits).get(bout!.id)!, {
+      penalties,
+      corrections,
+    });
   };
   const card = (entryId: string, score_delta: number): PenaltyRow => ({
     id: 'c-1',
@@ -52,6 +60,7 @@ describe('the line of the score', () => {
     const score = applyScoringDirection(line!.matchFormat, earned.red, earned.blue);
     const cards = { red: 0, blue: 0 };
     for (const { side, scoreDelta } of line!.penalties) cards[side] += scoreDelta;
+    for (const { side, points } of line!.corrections) cards[side] += points;
     return [score.redScore + cards.red, score.blueScore + cards.blue];
   };
 
@@ -65,6 +74,20 @@ describe('the line of the score', () => {
     // 3 against 1 is worth 2, then 2, then a point taken from her: 3, and nothing for the other.
     const row = fought('m-pool', [3, 0], { match_rules: rules({}, 'deductive') });
     expect(endOf(lineOf(row, deductive, [card(LONGSWORD.id, -1)]))).toEqual([3, 0]);
+  });
+
+  it('ends on the printed score: the head referee added two points by hand', () => {
+    const { score_delta: _none, ...row } = card(LONGSWORD.id, 0);
+    const line = lineOf(
+      fought('m-pool', [6, 0], { match_rules: rules({}, 'deductive') }),
+      deductive,
+      [],
+      [{ ...row, points: 2 }],
+    );
+    expect(line!.corrections).toEqual([
+      { sequence: 9, occurredAt: '2026-12-26T09:09:00Z', side: 'red', points: 2 },
+    ]);
+    expect(endOf(line)).toEqual([6, 0]);
   });
 
   it('ends on the printed score: a bout that counts down', () => {

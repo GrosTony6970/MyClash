@@ -63,6 +63,7 @@ export const scoreLine = (over: Partial<RecapScoreLine> = {}): RecapScoreLine =>
     defenderDelta: null,
   })),
   penalties: [],
+  corrections: [],
   matchFormat: {
     pointCap: 7,
     scoringDirection: 'normal',

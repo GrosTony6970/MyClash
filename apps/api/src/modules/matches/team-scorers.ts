@@ -54,7 +54,7 @@ const NONE = 'none';
  * number and the member who held it first are two rows), one per number with no named member, one
  * for the hits with no Fighter recorded. `scored` is what the team gained on the row's Exchanges,
  * `taken` what the other team gained on them (`survivor.ts`' words), by round, then the totals.
- * Cards are in no row: `fromCards`, per round (ruling 1249). Null for a team with no named member
+ * Cards are in no row: `fromCards`, per round (ruling 1249); nor are the score corrections. Null for a team with no named member
  * and no hit stamped with a member (ruling 723).
  */
 export function teamScorers(
@@ -86,6 +86,7 @@ export function teamScorers(
   return {
     rows: ordered,
     fromCards: sheet.cards.map((card) => ({ round: card.round, points: card[side] })),
+    fromCorrections: sheet.corrections.map((row) => ({ round: row.round, points: row[side] })),
     top: topOf(ordered),
   };
 }

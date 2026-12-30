@@ -23,6 +23,7 @@ const hit = (n: number, scoringSide: 'red' | 'blue' | null) => ({
 });
 /** Red, a double, blue, red: 2–1. */
 const series = buildBoutFlow({
+  corrections: [],
   exchanges: [hit(1, 'red'), hit(2, null), hit(3, 'blue'), hit(4, 'red')],
   penalties: [],
   redSideId: 'reg-lea',

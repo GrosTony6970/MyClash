@@ -13,7 +13,7 @@ import MatchPage from './(bout)/page';
 /**
  * The public live page names who is on the piste for each team (slice 2b, calls 9 and 10). The
  * list is read, never pieced together from a realtime row: that row carries no name. The fallback
- * poll reads it for a team bout only, so a Fighter's bout stays at four requests from a venue's
+ * poll reads it for a team bout only, so a Fighter's bout stays at five requests from a venue's
  * one shared address (`PUBLIC_LIVE_READ_THROTTLE`).
  */
 const wire = vi.hoisted(() => ({
@@ -177,6 +177,7 @@ async function mount(raw: Record<string, unknown>, initialLineups: LineupRow[]) 
           initialScorers={null}
           initialSummary={SUMMARY}
           initialExchanges={[]}
+          initialCorrections={[]}
           initialPenalties={[]}
           initialProtests={[]}
           initialLineups={initialLineups}
@@ -343,13 +344,14 @@ describe('the fallback poll', () => {
       'https://api.test/api/v1/matches/m-1',
       'https://api.test/api/v1/matches/m-1/exchanges',
       'https://api.test/api/v1/matches/m-1/penalties',
+      'https://api.test/api/v1/matches/m-1/score-corrections',
       'https://api.test/api/v1/matches/m-1/protests',
       'https://api.test/api/v1/matches/m-1/lineups',
     ]);
     expect(onPisteLines()).toEqual(['On piste: Ben']);
   });
 
-  it('stays at four requests on a Fighter bout: no line-up read', async () => {
+  it('stays at five requests on a Fighter bout: no line-up read', async () => {
     wire.realtimeDisabled = true;
     bout = FIGHTER_BOUT;
     await mount(FIGHTER_BOUT, []);
@@ -359,6 +361,7 @@ describe('the fallback poll', () => {
       'https://api.test/api/v1/matches/m-1',
       'https://api.test/api/v1/matches/m-1/exchanges',
       'https://api.test/api/v1/matches/m-1/penalties',
+      'https://api.test/api/v1/matches/m-1/score-corrections',
       'https://api.test/api/v1/matches/m-1/protests',
     ]);
   });

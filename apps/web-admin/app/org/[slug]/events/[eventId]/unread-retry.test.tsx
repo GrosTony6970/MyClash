@@ -160,6 +160,7 @@ describe('a read of admins or editors alone', () => {
         [`${M1}/summary`]: { redName: 'Ana Roux', blueName: 'Zoe Petit', matchLabel: 'P1M1' },
         [`${M1}/uncomplete-preflight`]: null,
         [`${M1}/exchanges`]: [],
+        [`${M1}/score-corrections`]: [],
         [`${M1}/audit-log?limit=50`]: [],
         [`${M1}/forfeit`]: FORBIDDEN_READ,
       },

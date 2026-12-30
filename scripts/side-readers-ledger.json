@@ -478,12 +478,12 @@
     },
     "apps/api/src/modules/recap/cards-fighter.ts": {
       "verdict": "side-key",
-      "hits": 2,
+      "hits": 3,
       "why": "a bout from her side, or from her team's: its sides are `sidesOf`'s, its winner and a card's side `sideKey`'s; whom she met is asked of the Registrations alone, for a team Match does not say who met whom"
     },
     "apps/api/src/modules/recap/fighter-reads.ts": {
       "verdict": "side-key",
-      "hits": 8,
+      "hits": 9,
       "why": "names both kinds of side in the row of her bout and of a card given, for `cards-fighter.ts`; `readHerBouts` and whom she met before are of her own Registrations, a team's bouts come from `readTeams`"
     },
     "apps/api/src/modules/recap/recap-reads.ts": {
@@ -678,8 +678,8 @@
     },
     "apps/web-admin/app/org/[slug]/events/[eventId]/matches/[matchId]/page.tsx": {
       "verdict": "side-key",
-      "hits": 1,
-      "why": "the forfeit and override send the side `forfeitingSide` builds (a Fighter or a team), and ask no \"can continue?\" for a team; the page reads no winner: its one hit is a comment on the winner column's readers (`:244`)"
+      "hits": 3,
+      "why": "the forfeit and override send the side `forfeitingSide` builds (a Fighter or a team), and ask no \"can continue?\" for a team; the page reads no winner: its one hit is a comment on the winner column's readers (`:244`); the two sides handed to `ScoreCorrections` are built with `sideKey`"
     },
     "apps/web-admin/app/org/[slug]/events/[eventId]/penalties/page.tsx": {
       "verdict": "individual-only",
@@ -792,13 +792,13 @@
     },
     "apps/web-public/src/lib/recap/card-words.ts": {
       "verdict": "side-key",
-      "hits": 1,
-      "why": "a card on the line of the best win: the server says whose it is by colour, hers red, for a Fighter and for a team alike, and no id of a side is in the answer (rulings 1902, 1917); the row names the side 'hers' or 'other'"
+      "hits": 2,
+      "why": "a card, and a score correction, on the line of the best win: the server says whose it is by colour, hers red, for a Fighter and for a team alike, and no id of a side is in the answer (rulings 1902, 1917); the row names the side 'hers' or 'other'"
     },
     "apps/web-public/src/lib/replay/bout-key.ts": {
       "verdict": "side-key",
-      "hits": 1,
-      "why": "one key for what a finished bout says, so that a replay stops when it changes: a card's row goes in with its Registration and its team alike, and the bout with its side keys; no side is worked out here"
+      "hits": 2,
+      "why": "one key for what a finished bout says, so that a replay stops when it changes: a card's row, and a score correction's, goes in with its Registration and its team alike, and the bout with its side keys; no side is worked out here"
     },
     "apps/web-staff/src/components/MatchView.tsx": {
       "verdict": "side-key",
@@ -1145,13 +1145,13 @@
     "packages/ui/src/utils/bout-flow.ts": {
       "verdict": "side-key",
       "hits": 0,
-      "why": "a card's points go to the side `rowSide` reads by side key (`:173`); every caller passes side keys (`redSideId` / `blueSideId`, `:88`-`:89`, `:166`-`:167`); no side token left, listed by hand: the raw-assignment rule scans `apps/` only",
+      "why": "a card's points, and a score correction's, go to the side `rowSide` reads by side key; every caller passes side keys (`redSideId` / `blueSideId`); no side token left, listed by hand: the raw-assignment rule scans `apps/` only",
       "byHand": true
     },
     "packages/ui/src/utils/exchange-timeline.ts": {
       "verdict": "side-key",
-      "hits": 4,
-      "why": "`isRowOfSide` reads a row's side key `registration_id ?? team_id` inline (bundle rule) and a side with no key is nobody (`:301`-`:302`, `:316`); `rowSide` places a card or a protest by it. A protest's count per side is keyed by the same side key, a row naming neither under its own id (`:291`). Every caller passes side keys (`redSideId` / `blueSideId`)"
+      "hits": 2,
+      "why": "`rowSide` (`row-side.ts`) places a card, a score correction or a protest. A protest's count per side is keyed by the same side key, a row naming neither under its own id. Every caller passes side keys (`redSideId` / `blueSideId`)"
     },
     "packages/ui/src/utils/protest-chip.ts": {
       "verdict": "side-key",
@@ -1348,6 +1348,16 @@
       "verdict": "side-key",
       "hits": 4,
       "why": "the probe of a reserve team and a Lower team moving up (0328) reads both kinds of each seat and bout side, and asserts the Registration columns stay empty"
+    },
+    "packages/ui/src/utils/row-side.ts": {
+      "verdict": "side-key",
+      "hits": 2,
+      "why": "`isRowOfSide` reads a row's side key `registration_id ?? team_id` inline (bundle rule), and a side with no key is nobody; `rowSide` and `isOwnSide` build on it"
+    },
+    "packages/ui/src/types/match-score-correction.ts": {
+      "verdict": "side-key",
+      "hits": 2,
+      "why": "the wire shape of a score correction: its two side columns, exactly one set, side key `registration_id ?? team_id`"
     }
   },
   "rawSideAssignments": {

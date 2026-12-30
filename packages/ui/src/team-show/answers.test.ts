@@ -1,7 +1,7 @@
 import { DEFAULT_MATCH_FORMAT_CONFIG, type MatchFormatConfig } from '@myclash/types';
 import { swapCountdown, type SwapCountdown, type TeamSwapRule } from '@myclash/types/team-swap';
 import { describe, expect, it } from 'vitest';
-import type { ClockEvent, ExchangeRow, Penalty } from '../types/match-events';
+import type { ClockEvent, ExchangeRow, MatchScoreCorrection, Penalty } from '../types/match-events';
 import { tvAnswers, tvCorners, tvCounters } from './answers';
 import type { TvBout, TvRows } from './bout';
 import { positionAt } from './places';
@@ -66,7 +66,7 @@ function hit(at: number | null, rec: number, points = 1, more: Partial<ExchangeR
 
 /** What the red corner reads at `elapsed` seconds, from these rows alone. */
 function red(b: TvBout, events: ClockEvent[], exchanges: ExchangeRow[], elapsed: number) {
-  const rows: TvRows = { events, exchanges, cards: [] };
+  const rows: TvRows = { events, exchanges, cards: [], corrections: [] };
   return redOf(b, rows, elapsed);
 }
 function redOf(b: TvBout, rows: TvRows, elapsed: number): SwapCountdown | null {
@@ -111,7 +111,7 @@ describe('tvAnswers: "every 30 s", nobody halts at 0:30 (ruling 1251)', () => {
   });
 
   it('keeps no memory: a reload during the halt and after the resume answers as a TV that watched', () => {
-    const rows = { events: RESUMED, exchanges: [], cards: [] };
+    const rows = { events: RESUMED, exchanges: [], cards: [], corrections: [] };
     const first = tvAnswers(B, tvCorners(B), rows);
     expect(tvAnswers(B, tvCorners(B), rows)).toEqual(first);
     expect(first).toEqual({ 'lyon:r1:s0': 1, 'paris:r1:s0': 1 });
@@ -233,7 +233,39 @@ describe('tvAnswers: one source for the points counter (review pass 1, MINOR 9)'
       clock_time_ms: 35_000,
       recorded_at: iso(41),
     };
-    const rows = { events: EVENTS, exchanges: [hit(20, 22, 4)], cards: [card] };
+    const rows = {
+      events: EVENTS,
+      exchanges: [hit(20, 22, 4)],
+      cards: [card],
+      corrections: [],
+    };
+    expect(redOf(B, rows, 35)).toEqual(NOW);
+    const resumed = { ...rows, events: [...EVENTS, ev('resume', 50)] };
+    expect(redOf(B, resumed, 36)).toEqual({ kind: 'points', at: 10 });
+  });
+
+  it('a score correction moves the board too, and is answered at the resume', () => {
+    const B = bout(EVERY_5);
+    const correction: MatchScoreCorrection = {
+      id: 'k1',
+      client_uuid: 'k1',
+      match_id: 'm1',
+      registration_id: null,
+      team_id: 'lyon',
+      points: 1,
+      sequence: 99,
+      round_number: 1,
+      clock_time_ms: 35_000,
+      occurred_at: iso(41),
+      recorded_at: iso(41),
+      voided: false,
+    };
+    const rows = {
+      events: EVENTS,
+      exchanges: [hit(20, 22, 4)],
+      cards: [],
+      corrections: [correction],
+    };
     expect(redOf(B, rows, 35)).toEqual(NOW);
     const resumed = { ...rows, events: [...EVENTS, ev('resume', 50)] };
     expect(redOf(B, resumed, 36)).toEqual({ kind: 'points', at: 10 });

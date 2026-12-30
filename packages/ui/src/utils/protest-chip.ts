@@ -5,7 +5,7 @@
  */
 
 import type { MatchProtest } from '../types/match-events';
-import { isRowOfSide } from './exchange-timeline';
+import { isRowOfSide } from './row-side';
 
 /**
  * The protests a chip counts: the side's (its Fighter's or its team's), not voided. The one rule

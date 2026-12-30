@@ -58,11 +58,13 @@ const ONE_ROUND: BoutScorers = {
   red: {
     rows: [row('Anna Martin', 1, [8], 5), row('Ben Martin', 2, [6], 7)],
     fromCards: [{ round: 1, points: 1 }],
+    fromCorrections: [],
     top: { scored: 8, names: ['Anna Martin'] },
   },
   blue: {
     rows: [row('Xavier Roux', 1, [12], 14)],
     fromCards: [{ round: 1, points: 0 }],
+    fromCorrections: [],
     top: { scored: 12, names: ['Xavier Roux'] },
   },
 };
@@ -78,20 +80,14 @@ const BEST_OF_3: BoutScorers = {
   duels: null,
   red: {
     rows: [row('Anna Martin', 1, [3, 1, 2], 4), row('Ben Martin', 2, [2, 0, 3], 8)],
-    fromCards: [
-      { round: 1, points: 0 },
-      { round: 2, points: 1 },
-      { round: 3, points: 0 },
-    ],
+    fromCards: [1, 2, 3].map((round) => ({ round, points: round === 2 ? 1 : 0 })),
+    fromCorrections: [],
     top: { scored: 6, names: ['Anna Martin'] },
   },
   blue: {
     rows: [row('Xavier Roux', 1, [2, 3, 2], 6), row('Yves Roux', 2, [1, 2, 2], 6)],
-    fromCards: [
-      { round: 1, points: 0 },
-      { round: 2, points: 0 },
-      { round: 3, points: 0 },
-    ],
+    fromCards: [1, 2, 3].map((round) => ({ round, points: 0 })),
+    fromCorrections: [],
     top: { scored: 7, names: ['Xavier Roux'] },
   },
 };
@@ -128,7 +124,7 @@ afterEach(() => {
 });
 
 /** The sheet the page holds: 27 live Exchanges and 1 card, unless a test changes it. */
-const SHEET = { exchanges: 27, cards: 1 };
+const SHEET = { exchanges: 27, cards: 1, corrections: 0 };
 
 async function show(match: MatchRow, initial: BoutScorers | null = null, live = SHEET) {
   await act(async () =>
@@ -245,8 +241,8 @@ describe('who scored, on the bout page', () => {
   it('a void in a round the doubles limit wiped moves no score: the sheet`s count reads again (closing review 2, M1)', async () => {
     answers = [{ ok: true, data: ONE_ROUND }];
     const zeroed = bout({ red_score: 0, blue_score: 0, end_reason: 'max_doubles' });
-    await show(zeroed, ONE_ROUND, { exchanges: 9, cards: 0 });
-    await show(zeroed, null, { exchanges: 8, cards: 0 });
+    await show(zeroed, ONE_ROUND, { exchanges: 9, cards: 0, corrections: 0 });
+    await show(zeroed, null, { exchanges: 8, cards: 0, corrections: 0 });
 
     expect(reads()).toHaveLength(1);
   });
@@ -291,7 +287,8 @@ describe('who scored, on the bout page', () => {
   });
 
   it('a bout won by forfeit before the first hit: no table at all, and no line (call 15)', async () => {
-    const forfeit = { rows: [], fromCards: [{ round: 1, points: 0 }], top: null };
+    const none = [{ round: 1, points: 0 }];
+    const forfeit = { rows: [], fromCards: none, fromCorrections: none, top: null };
     await show(bout({ red_score: 5, blue_score: 0, end_reason: 'forfeit' }), {
       ...ONE_ROUND,
       rounds: [{ round: 1, red: 5, blue: 0, zeroed: false }],

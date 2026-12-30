@@ -18,7 +18,13 @@ import type { BoutTeamAnswer, DeclaredOrdersAnswer } from '@myclash/types/lineup
 import type { MatchWeapons } from '@myclash/types/seat-weapons';
 // The subpath, in this route's own chunk: the root barrel and `@myclash/ui` ship on every page.
 import { sideKey } from '@myclash/types/side-key';
-import type { ExchangeRow, ExchangeType, MatchProtest, Penalty } from '@myclash/ui';
+import type {
+  ExchangeRow,
+  ExchangeType,
+  MatchProtest,
+  MatchScoreCorrection,
+  Penalty,
+} from '@myclash/ui';
 import type { RoundSnapshot } from '@/lib/replay/bout-rounds';
 
 // The exchange + penalty wire shapes are declared once in @myclash/ui
@@ -26,7 +32,7 @@ import type { RoundSnapshot } from '@/lib/replay/bout-rounds';
 // this page renders through needs them too. Re-exported under this module's
 // long-standing names so the server page and the client view are unchanged.
 // `export type` is required — isolatedModules is on.
-export type { ExchangeRow, ExchangeType, MatchProtest };
+export type { ExchangeRow, ExchangeType, MatchProtest, MatchScoreCorrection };
 export type MatchPenaltyRow = Penalty;
 
 export type MatchStatus = 'scheduled' | 'running' | 'paused' | 'completed' | 'voided';

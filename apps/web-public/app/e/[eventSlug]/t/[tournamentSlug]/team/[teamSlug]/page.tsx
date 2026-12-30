@@ -149,6 +149,7 @@ function TeamScorers({ scorers, t }: { scorers: PublicTeamScorers; t: Translator
           captionHidden
           rows={scorers.rows}
           fromCards={scorers.fromCards}
+          fromCorrections={scorers.fromCorrections}
           top={scorers.top}
           t={t}
         />

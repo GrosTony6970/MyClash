@@ -106,6 +106,7 @@ beforeEach(async () => {
           initialScorers={null}
           initialSummary={SUMMARY}
           initialExchanges={[]}
+          initialCorrections={[]}
           initialPenalties={[]}
           initialProtests={[]}
           initialLineups={[]}

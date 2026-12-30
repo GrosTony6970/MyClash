@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { BoutScorers, TeamScorers } from '@myclash/types/public-team';
 import { mapMatchRow } from './match-row';
-import { endedOnTheForfeitsBoard, liveSheet, scorersBoard } from './who-scored-read';
+import {
+  endedOnTheForfeitsBoard,
+  liveSheet,
+  type LiveSheet,
+  scorersBoard,
+} from './who-scored-read';
 
 /**
  * When the bout page reads "who scored" again (`scorersBoard`), and when it says the board is the
@@ -20,6 +25,7 @@ const team = (scored: number, cards: number): TeamScorers => ({
     },
   ],
   fromCards: [{ round: 1, points: cards }],
+  fromCorrections: [],
   top: null,
 });
 
@@ -43,22 +49,25 @@ describe('the board`s key (closing review 2, M1)', () => {
     end_reason: 'max_doubles',
   });
 
+  const board = (live: Partial<LiveSheet>) =>
+    scorersBoard(zeroed, { exchanges: 9, cards: 0, corrections: 0, ...live });
+
   it('moves when a void inside a round the doubles limit wiped leaves it 0-0', () => {
-    expect(scorersBoard(zeroed, { exchanges: 8, cards: 0 })).not.toBe(
-      scorersBoard(zeroed, { exchanges: 9, cards: 0 }),
-    );
+    expect(board({ exchanges: 8 })).not.toBe(board({ exchanges: 9 }));
   });
 
-  it('moves when a card is voided', () => {
-    expect(scorersBoard(zeroed, { exchanges: 9, cards: 0 })).not.toBe(
-      scorersBoard(zeroed, { exchanges: 9, cards: 1 }),
-    );
+  it('moves when a card, or a score correction, is voided', () => {
+    expect(board({ cards: 1 })).not.toBe(board({}));
+    expect(board({ corrections: 1 })).not.toBe(board({}));
   });
 
-  it('counts the live Exchanges and cards only', () => {
-    expect(
-      liveSheet([{ voided: false }, { voided: true }, { voided: false }], [{ voided: true }]),
-    ).toEqual({ exchanges: 2, cards: 0 });
+  it('counts the live Exchanges, cards and score corrections only', () => {
+    const [live, voided] = [{ voided: false }, { voided: true }];
+    expect(liveSheet([live, voided, live], [voided], [live, voided])).toEqual({
+      exchanges: 2,
+      cards: 0,
+      corrections: 1,
+    });
   });
 });
 
@@ -69,6 +78,12 @@ describe('the forfeit`s line (ruling 1302)', () => {
 
   it('a forfeit whose board kept the hits` score (`keep_current`): no line', () => {
     expect(endedOnTheForfeitsBoard('forfeit', answer(15, 12))).toBe(false);
+  });
+
+  it('a board a score correction moved is still the bout`s own: no line', () => {
+    const corrected = answer(17, 12);
+    corrected.red!.fromCorrections = [{ round: 1, points: 2 }];
+    expect(endedOnTheForfeitsBoard('forfeit', corrected)).toBe(false);
   });
 
   it('a board that is not the hits` for another reason (a corrected result): no line', () => {

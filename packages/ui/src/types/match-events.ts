@@ -20,6 +20,7 @@
  *     server-side, so clients render them verbatim.
  *   - `GET /matches/:id/penalties` → raw `match_penalties` columns (snake_case).
  *   - `GET /matches/:id/protests` → raw `match_protests` columns (snake_case).
+ *   - `GET /matches/:id/score-corrections` → `match_score_corrections` columns (snake_case).
  *
  * Note the deliberate spelling split: exchange rows carry camelCase
  * `occurredAt` (an API-added alias), penalty rows carry raw `occurred_at`.
@@ -52,6 +53,7 @@ export type ExchangeType = 'clean' | 'afterblow' | 'double' | 'no_exchange';
  */
 export type { PenaltyCard };
 export type { MatchProtest } from './match-protest';
+export type { MatchScoreCorrection } from './match-score-correction';
 
 /** One row of `GET /matches/:id/exchanges`. */
 export interface ExchangeRow {

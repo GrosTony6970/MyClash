@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '@myclash/next-i18n/client';
-import type { BoutScorers, TeamScorers } from '@myclash/types/public-team';
+import type { BoutScorers } from '@myclash/types/public-team';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { WhoScoredTable } from '../../_components/WhoScoredTable';
 import { DuelList } from './duel-list';
@@ -64,14 +64,15 @@ export function WhoScored({
       </h2>
       {duels.length > 0 && <DuelList duels={duels} redName={redName} blueName={blueName} t={t} />}
       <div className="flex flex-col gap-6">
-        {tables.map(({ side, name, team, won }) => (
+        {tables.map(({ side, name, team, rounds }) => (
           <WhoScoredTable
             key={side}
             caption={name}
             rows={team.rows}
-            fromCards={team.fromCards.reduce((sum, entry) => sum + entry.points, 0)}
+            fromCards={sumOf(team.fromCards)}
+            fromCorrections={sumOf(team.fromCorrections)}
             top={team.top}
-            rounds={{ boards: answer.rounds, cards: team.fromCards, won }}
+            rounds={rounds}
             t={t}
           />
         ))}
@@ -82,6 +83,9 @@ export function WhoScored({
     </section>
   );
 }
+
+const sumOf = (entries: readonly { points: number }[]) =>
+  entries.reduce((sum, entry) => sum + entry.points, 0);
 
 /**
  * The answer for `board`, read once per board (`scorersBoard`); null while there is no board, while
@@ -120,5 +124,9 @@ function sideTables(answer: BoutScorers, redName: string, blueName: string) {
   return [
     { side: 'red', name: redName, team: answer.red, won: { own: red, other: blue } },
     { side: 'blue', name: blueName, team: answer.blue, won: { own: blue, other: red } },
-  ].filter((table): table is typeof table & { team: TeamScorers } => !!table.team?.rows.length);
+  ].flatMap(({ side, name, team, won }) => {
+    if (!team?.rows.length) return [];
+    const { fromCards: cards, fromCorrections: corrections } = team;
+    return [{ side, name, team, rounds: { boards: answer.rounds, cards, corrections, won } }];
+  });
 }

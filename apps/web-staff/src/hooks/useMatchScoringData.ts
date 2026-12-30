@@ -13,8 +13,8 @@
  * which is the network this app exists to survive.
  *
  * Now `MatchView` calls this once and hands the result down as one prop. Four
- * requests per hit, five since the protests are read too (`useProtests`), six
- * on a team bout, whose line-ups are read too (`useLineups`).
+ * requests per hit, six since the protests and the score corrections are read too (`useProtests`,
+ * `useScoreCorrections`), seven on a team bout, whose line-ups are read too (`useLineups`).
  *
  * WHY A PROP AND NOT A CONTEXT. Every consumer is a DIRECT child of
  * `MatchView`, so there is no drilling depth for a context to remove — and a
@@ -30,7 +30,7 @@
  */
 
 import { useEffect, useMemo, useState } from 'react';
-import type { ExchangeRow, MatchProtest, Penalty } from '@myclash/ui';
+import type { ExchangeRow, MatchProtest, MatchScoreCorrection, Penalty } from '@myclash/ui';
 import type { ScoringUnit, SeriesPlan, TournamentScoringConfig } from '@myclash/types';
 import { duelLadder } from '@myclash/types/duels';
 import { cardKeyNow, duelCardsOf, type DuelTeams } from '../offline/duel-card-key';
@@ -38,6 +38,7 @@ import type { UnionRow } from '../offline/kept-lineups';
 import { useExchanges } from './useExchanges';
 import { useLineups } from './useLineups';
 import { useProtests } from './useProtests';
+import { useScoreCorrections } from './useScoreCorrections';
 import {
   usePenalties,
   type PenaltyCard,
@@ -67,11 +68,13 @@ export interface MatchScoringData {
    */
   activeExchanges: ExchangeRow[];
   activePenalties: Penalty[];
+  /** The server's score corrections, by the same rule. */
+  activeCorrections: MatchScoreCorrection[];
   /** The server's protests, by the same rule. They number nothing in the history. */
   activeProtests: MatchProtest[];
   /** The server refused the bout's cards, and the pad has no list of them: a chip's 0 is a guess. */
   cardsUnread: boolean;
-  /** The same of the hits or of the cards: the history is not whole. */
+  /** The same of the hits, the cards or the score corrections: the history is not whole. */
   historyUnread: boolean;
   /** Whether the penalty list was read (`usePenalties`): only then may it say that it is empty. */
   catalogue: 'reading' | 'read' | 'missing';
@@ -200,10 +203,12 @@ export function useMatchScoringData(args: {
     active: serverPenalties,
   } = usePenalties(apiUrl, matchId, refreshKey, args.tournamentId, args.cardKey);
   const { active: serverProtests } = useProtests(apiUrl, matchId, refreshKey);
+  const serverCorrections = useScoreCorrections(apiUrl, matchId, refreshKey);
   const lineups = useLineups(apiUrl, matchId, args.teams, refreshKey, args.syncPendingCount);
   const activeExchanges = notTakenBack(serverExchanges, takenBack);
   const activePenalties = notTakenBack(serverPenalties, takenBack);
   const activeProtests = notTakenBack(serverProtests, takenBack);
+  const activeCorrections = notTakenBack(serverCorrections.active, takenBack);
 
   const outbox = usePendingOutbox(
     matchId,
@@ -306,9 +311,10 @@ export function useMatchScoringData(args: {
     ruleSetCards,
     activeExchanges,
     activePenalties,
+    activeCorrections,
     activeProtests,
     cardsUnread,
-    historyUnread: hitsUnread || cardsUnread,
+    historyUnread: hitsUnread || cardsUnread || serverCorrections.unread,
     catalogue,
     pendingExchanges: pending.exchanges,
     pendingPenalties: pending.penalties,

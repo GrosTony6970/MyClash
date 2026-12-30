@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_SCORING_CONFIG } from '@myclash/types';
-import { buildUnifiedTimeline, isRowOfSide, rowSide } from './exchange-timeline';
+import { buildUnifiedTimeline } from './exchange-timeline';
+import { isRowOfSide, rowSide } from './row-side';
 import type { MatchProtest, Penalty } from '../types/match-events';
 
 /**
@@ -56,6 +57,7 @@ describe('buildUnifiedTimeline on a team bout', () => {
 
   it('places a team card and a team protest on their own team side', () => {
     const out = buildUnifiedTimeline({
+      corrections: [],
       exchanges: [],
       penalties: [card],
       protests: [protest],

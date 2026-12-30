@@ -1,8 +1,14 @@
-import type { ClockSnapshot, ExchangeRow, MatchProtest, Penalty } from '../types/match-events';
+import type {
+  ClockSnapshot,
+  ExchangeRow,
+  MatchProtest,
+  MatchScoreCorrection,
+  Penalty,
+} from '../types/match-events';
 import type { LiveMatchRead } from './live-match-read';
 
 /**
- * The side reads a live scoreboard holds (its cards, protests, Exchanges and clock), and the bout
+ * The side reads a live scoreboard holds (its cards, corrections, protests, Exchanges and clock), and the bout
  * they were read for. Pure: `useLiveMatch` holds them and runs each read through here.
  *
  * A side read that answered replaces its rows. One that failed keeps the rows held for the same
@@ -13,6 +19,7 @@ import type { LiveMatchRead } from './live-match-read';
 export interface SideRows {
   matchId: string | null;
   penalties: Penalty[];
+  corrections: MatchScoreCorrection[];
   protests: MatchProtest[];
   exchanges: ExchangeRow[];
   clock: ClockSnapshot | null;
@@ -21,6 +28,7 @@ export interface SideRows {
 export const NO_SIDE_ROWS: SideRows = {
   matchId: null,
   penalties: [],
+  corrections: [],
   protests: [],
   exchanges: [],
   clock: null,
@@ -36,6 +44,7 @@ export function sideRowsAfter(
   return {
     matchId,
     penalties: read.penalties ?? (same ? held.penalties : []),
+    corrections: read.corrections ?? (same ? held.corrections : []),
     protests: read.protests ?? (same ? held.protests : []),
     exchanges: read.exchanges ?? (same ? held.exchanges : []),
     clock: read.clock ?? (same ? held.clock : null),

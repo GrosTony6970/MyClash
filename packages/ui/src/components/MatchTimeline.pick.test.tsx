@@ -9,6 +9,7 @@ import { MatchTimeline } from './MatchTimeline';
 
 /** `onPick`: a click on a row says its number (ruling 1967). A caller without it keeps the list it had. */
 const events = buildUnifiedTimeline({
+  corrections: [],
   exchanges: [
     {
       id: 'hit-1',

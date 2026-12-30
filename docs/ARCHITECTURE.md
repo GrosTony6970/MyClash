@@ -1805,6 +1805,13 @@ points to one side of a Match, or takes some, with no hit. It is an entry of the
   is answered with its saved row before any refusal, and scores the Match again. A Match reset voids
   them. The read rule and the live channel are those of a protest.
 
+- **On every screen that shows the score.** `buildUnifiedTimeline` and `buildBoutFlow`
+  (`packages/ui`) take the corrections as a required list, so no screen can leave them out: the
+  history gives one its `#N` and its points with their sign, and the chart ends on the score of the
+  bout. The pad, the TV, the public page and the Live board read them live; the organiser's page of
+  the bout lists them. "Who scored" puts them on a line of their own (`fromCorrections`), and the
+  Recap's line and the TV's swap countdown count them.
+
 ### 5.3b Protests
 
 A protest ("réclamation") is one tap on the scoring pad when a Fighter disputes the referee's

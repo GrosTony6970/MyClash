@@ -329,13 +329,13 @@ describe('a team`s page: who scored, over its bouts', () => {
         },
       ],
       fromCards: 1,
+      fromCorrections: 0,
       top: { scored: 6, names: ['Anna Martin'] },
     });
   });
 
   it('prices only the fought bouts of two teams, all at once: a bye and a bout to come are not', async () => {
     const { controller, pricedSheets } = door();
-
     await controller.page(EVENT, TOURNAMENT, 'lyon', req());
 
     expect(pricedSheets).toHaveBeenCalledTimes(1);
@@ -391,7 +391,7 @@ describe('a team`s page: the wire (call 18)', () => {
         'opponentRoundsWon',
       ].sort(),
     );
-    expect(Object.keys(page.scorers!).sort()).toEqual(['fromCards', 'rows', 'top']);
+    expect(Object.keys(page.scorers!).sort().join()).toBe('fromCards,fromCorrections,rows,top');
     expect(Object.keys(page.scorers!.rows[0]!).sort()).toEqual(
       ['fighterSlug', 'name', 'position', 'removed', 'scored', 'taken'].sort(),
     );

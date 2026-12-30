@@ -4,7 +4,7 @@ import { knownBoardOf } from '@myclash/types/screen-board';
 import { accentClassFor, accentInkClassFor, tintBgClassFor } from '../../utils/color-token';
 import { SkillBadge } from '../SkillBadge';
 import { TeamChip } from '../team-chip';
-import { isOwnSide } from '../../utils/exchange-timeline';
+import { isOwnSide } from '../../utils/row-side';
 import type { RoundTranslator } from '../../utils/round-label';
 import { statusLabel } from '../../utils/status-label';
 import type { BracketSlotData, ColorToken } from './types';

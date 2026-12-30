@@ -37,6 +37,7 @@ describe("a protest is numbered among its Fighter's protests", () => {
 
   const timeline = (protests: MatchProtest[], exchanges: ExchangeRow[] = []) =>
     buildUnifiedTimeline({
+      corrections: [],
       exchanges,
       penalties: [],
       protests,

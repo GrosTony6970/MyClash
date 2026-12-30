@@ -121,6 +121,7 @@ const open = (status: 'running' | 'completed', hits: ReturnType<typeof hit>[]) =
           initialScorers={null}
           initialSummary={SUMMARY}
           initialExchanges={hits.map(sent)}
+          initialCorrections={[]}
           initialPenalties={[]}
           initialProtests={[]}
           initialLineups={[]}

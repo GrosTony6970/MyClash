@@ -41,6 +41,7 @@ function screen(exchanges: ExchangeRow[], over: Partial<MatchResultOverlayProps>
   const scoring = {
     activeExchanges: exchanges,
     activePenalties: [],
+    activeCorrections: [],
     activeProtests: [],
     protestCountFor: () => 0,
   } as unknown as MatchScoringData;

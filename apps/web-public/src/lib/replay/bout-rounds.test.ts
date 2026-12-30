@@ -46,6 +46,7 @@ function series(
   return {
     exchanges,
     penalties: [],
+    corrections: [],
     redSideId: 'reg-lea',
     blueSideId: 'reg-marc',
     matchFormat: format(),

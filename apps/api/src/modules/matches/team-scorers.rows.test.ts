@@ -226,11 +226,24 @@ describe('the top scorer', () => {
     await expect(topOf(three)).resolves.toEqual({ scored: 3, tied: 3 });
   });
 
+  it('the points the head referee added are in no row, and beside the cards` (ruling 2054)', async () => {
+    const sheet = [onPiste(1, 'red', 3, [ANNA, 1])];
+    const given = { id: 'k-1', match_id: BOUT, points: 2, voided: false, round_number: 1 };
+    const corrections = [{ ...given, registration_id: null, team_id: LYON }];
+    const answer = await setupSheets([teamBout()], sheet, [], TEAMS, SLOTS, corrections).answer();
+
+    expect(answer.red?.rows.map(({ scored }) => scored)).toEqual([3]);
+    expect(answer.red?.fromCards).toEqual([{ round: 1, points: 0 }]);
+    expect(answer.red?.fromCorrections).toEqual([{ round: 1, points: 2 }]);
+    expect(answer.red?.top).toMatchObject({ scored: 3 });
+  });
+
   it('a bout completed by forfeit has no hits: nothing scored, no top scorer', async () => {
     const forfeit = teamBout({ end_reason: 'forfeit', red_score: 0, blue_score: 0 });
     const answer = await setupSheets([forfeit], []).answer();
 
-    expect(answer.red).toEqual({ rows: [], fromCards: [{ round: 1, points: 0 }], top: null });
+    const none = [{ round: 1, points: 0 }];
+    expect(answer.red).toEqual({ rows: [], fromCards: none, fromCorrections: none, top: null });
   });
 });
 
@@ -242,7 +255,7 @@ describe('the wire (call 18)', () => {
 
     expect(keys(answer)).toEqual(['blue', 'duels', 'red', 'rounds', 'roundsWon']);
     expect(keys(answer.rounds[0])).toEqual(['blue', 'red', 'round', 'zeroed']);
-    expect(keys(answer.red)).toEqual(['fromCards', 'rows', 'top']);
+    expect(keys(answer.red)).toEqual(['fromCards', 'fromCorrections', 'rows', 'top']);
     expect(keys(answer.red?.rows[0])).toEqual([
       'byRound',
       'fighterSlug',

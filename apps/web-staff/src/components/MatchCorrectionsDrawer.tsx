@@ -126,7 +126,8 @@ export function MatchCorrectionsDrawer({
   // SERVER rows, not the merged ones: the exchange picker offers rows the
   // correction endpoints can actually act on, and a queued hit has no server id
   // to void or edit.
-  const { activeExchanges, activePenalties, activeProtests, ruleSetCards } = scoring;
+  const { activeExchanges, activePenalties, activeCorrections, activeProtests } = scoring;
+  const { ruleSetCards } = scoring;
   const [cardDraft, setCardDraft] = useState(NO_DIRECT_CARD_DRAFT);
   // The side keys the history places each row by: a team's card names no Registration.
   const redSideId = sideIdOf(sides, 'red');
@@ -140,6 +141,7 @@ export function MatchCorrectionsDrawer({
       buildUnifiedTimeline({
         exchanges: activeExchanges,
         penalties: activePenalties,
+        corrections: activeCorrections,
         protests: activeProtests,
         redName,
         blueName,
@@ -151,6 +153,7 @@ export function MatchCorrectionsDrawer({
     [
       activeExchanges,
       activePenalties,
+      activeCorrections,
       activeProtests,
       redName,
       blueName,

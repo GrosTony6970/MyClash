@@ -1,16 +1,10 @@
 'use client';
 
 import { useDeferredValue, useMemo, useState } from 'react';
-import { boutKeyOf } from '@/lib/replay/bout-key';
+import { boutKeyOf, type BoutSheet } from '@/lib/replay/bout-key';
 import { isPublicResult } from '@/lib/replay/bout-rounds';
 import type { Shown } from '@/lib/replay/use-replay';
-import {
-  summaryPlanOf,
-  type ExchangeRow,
-  type MatchPenaltyRow,
-  type MatchRow,
-  type MatchSummary,
-} from './match-row';
+import { summaryPlanOf, type MatchRow, type MatchSummary } from './match-row';
 
 /** The replay of this page's bout, for each part that draws a score. */
 export interface PageReplay {
@@ -36,16 +30,18 @@ export interface PageReplay {
  */
 export function useShownStep(
   match: MatchRow,
-  exchanges: ExchangeRow[],
-  penalties: MatchPenaltyRow[],
+  { exchanges, penalties, corrections }: BoutSheet,
   summary: MatchSummary,
 ): PageReplay {
   const contentKey = useMemo(
     () =>
       isPublicResult(match)
-        ? boutKeyOf(match, exchanges, penalties, [summary.matchFormat, summaryPlanOf(summary)])
+        ? boutKeyOf(match, { exchanges, penalties, corrections }, [
+            summary.matchFormat,
+            summaryPlanOf(summary),
+          ])
         : null,
-    [match, exchanges, penalties, summary],
+    [match, exchanges, penalties, corrections, summary],
   );
   const [played, setPlayed] = useState<{ contentKey: string | null; shown: Shown } | null>(null);
   const stale = played !== null && played.contentKey !== contentKey;

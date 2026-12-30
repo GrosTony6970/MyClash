@@ -10,7 +10,7 @@
 import { createTranslator } from '@myclash/i18n/runtime';
 import { messages } from '@myclash/i18n/staff';
 import { DEFAULT_SCORING_CONFIG } from '@myclash/types';
-import type { ExchangeRow, MatchProtest, Penalty } from '@myclash/ui';
+import type { ExchangeRow, MatchProtest, MatchScoreCorrection, Penalty } from '@myclash/ui';
 import { describe, expect, it } from 'vitest';
 import { entryLine, roundStaysClosed } from './undone-line';
 
@@ -52,6 +52,7 @@ const screen = {
     pendingExchanges: [{ ...hit('uuid-3', 3, 'red', 1), client_uuid: 'uuid-3', pending: true }],
     activePenalties: [card],
     pendingPenalties: [],
+    activeCorrections: [] as MatchScoreCorrection[],
     activeProtests: [] as MatchProtest[],
     pendingProtests: [] as MatchProtest[],
   },

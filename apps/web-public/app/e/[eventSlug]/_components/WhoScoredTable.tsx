@@ -24,12 +24,16 @@ import { onPisteLabel } from '@myclash/ui/on-piste';
  */
 export type WhoScoredRow = PublicTeamScorerRow & { byRound?: readonly ScorerRound[] };
 
+type RoundPoints = { round: number; points: number };
+
 /** The rounds of one bout, as the bout page draws them (ruling 1299). */
 export interface WhoScoredRounds {
   /** Each round's board, in order. More than one: a column each, then the total. */
   boards: readonly BoutRoundBoard[];
   /** What the cards added to this team's board, per round. */
-  cards: readonly { round: number; points: number }[];
+  cards: readonly RoundPoints[];
+  /** What the score corrections added to it, or took, per round. */
+  corrections: readonly RoundPoints[];
   /** The rounds this team won, then the other team's. */
   won: { own: number; other: number };
 }
@@ -115,36 +119,87 @@ function HeadRow({ columns, t }: { columns: readonly number[] | null; t: Transla
 }
 
 /**
- * What the cards added in each round, under the rows (ruling 1249): each round's column and its
- * cards add up to that round's board. Drawn when a card gave a point in any round, even when the
- * rounds' cards add up to 0 (+1 in R1, -1 in R2).
+ * What the cards, or the score corrections, added in each round, under the rows (ruling 1249): each
+ * round's column and these rows add up to that round's board. Drawn when one gave a point in any
+ * round, even when the rounds add up to 0 (+1 in R1, -1 in R2).
  */
-function CardsRow({
+function PointsRow({
+  label,
+  columns,
+  entries,
+  total,
+}: {
+  label: string;
+  columns: readonly number[];
+  entries: readonly RoundPoints[];
+  total: number;
+}) {
+  return (
+    <tr className="text-muted">
+      <th scope="row" className="py-2 text-left font-medium">
+        {label}
+      </th>
+      {columns.map((round) => (
+        <td key={round} className={ROUND_CELL}>
+          {entries.find((entry) => entry.round === round)?.points ?? 0}
+        </td>
+      ))}
+      <td className="py-2 text-right tabular-nums">{total}</td>
+      <td />
+    </tr>
+  );
+}
+
+const sumOf = (entries: readonly RoundPoints[]) =>
+  entries.reduce((sum, entry) => sum + entry.points, 0);
+
+/** The rows of the points no Fighter scored, on a bout of more than one round. */
+function BesideRows({
   columns,
   rounds,
-  total,
   t,
 }: {
   columns: readonly number[];
   rounds: WhoScoredRounds;
-  total: number;
   t: Translator;
 }) {
+  const rows = [
+    { label: t('publicApp.team.whoScored.cards'), entries: rounds.cards },
+    { label: t('publicApp.team.whoScored.corrections'), entries: rounds.corrections },
+  ].filter(({ entries }) => entries.some((entry) => entry.points !== 0));
+  if (rows.length === 0) return null;
   return (
     <tfoot>
-      <tr className="text-muted">
-        <th scope="row" className="py-2 text-left font-medium">
-          {t('publicApp.team.whoScored.cards')}
-        </th>
-        {columns.map((round) => (
-          <td key={round} className={ROUND_CELL}>
-            {rounds.cards.find((entry) => entry.round === round)?.points ?? 0}
-          </td>
-        ))}
-        <td className="py-2 text-right tabular-nums">{total}</td>
-        <td />
-      </tr>
+      {rows.map(({ label, entries }) => (
+        <PointsRow
+          key={label}
+          label={label}
+          columns={columns}
+          entries={entries}
+          total={sumOf(entries)}
+        />
+      ))}
     </tfoot>
+  );
+}
+
+/** The same as sentences, on a bout of one round and on the team page. */
+function BesideLines({
+  fromCards,
+  fromCorrections,
+  t,
+}: Pick<WhoScoredTableProps, 'fromCards' | 'fromCorrections' | 't'>) {
+  const lines = [
+    fromCards !== 0 && t('publicApp.team.whoScored.fromCards', { n: fromCards }),
+    fromCorrections !== 0 && t('publicApp.team.whoScored.fromCorrections', { n: fromCorrections }),
+  ];
+  return lines.map(
+    (line) =>
+      line && (
+        <p key={line} className="mt-2 text-sm text-muted">
+          {line}
+        </p>
+      ),
   );
 }
 
@@ -196,6 +251,8 @@ interface WhoScoredTableProps {
   rows: readonly WhoScoredRow[];
   /** The cards' points over every round. */
   fromCards: number;
+  /** The same of the score corrections. */
+  fromCorrections: number;
   top: TopScorer | null;
   /** The bout page's rounds; none on the team page, which shows totals. */
   rounds?: WhoScoredRounds;
@@ -207,6 +264,7 @@ export function WhoScoredTable({
   captionHidden = false,
   rows,
   fromCards,
+  fromCorrections,
   top,
   rounds,
   t,
@@ -231,15 +289,9 @@ export function WhoScoredTable({
             <ScorerRow key={index} row={row} columns={columns} t={t} />
           ))}
         </tbody>
-        {columns && rounds && rounds.cards.some((entry) => entry.points !== 0) && (
-          <CardsRow columns={columns} rounds={rounds} total={fromCards} t={t} />
-        )}
+        {columns && rounds && <BesideRows columns={columns} rounds={rounds} t={t} />}
       </table>
-      {!columns && fromCards !== 0 && (
-        <p className="mt-2 text-sm text-muted">
-          {t('publicApp.team.whoScored.fromCards', { n: fromCards })}
-        </p>
-      )}
+      {!columns && <BesideLines fromCards={fromCards} fromCorrections={fromCorrections} t={t} />}
       {rounds && <ZeroedLines boards={rounds.boards} t={t} />}
       {top && <p className="mt-2 text-sm font-semibold text-foreground">{topLine(top, t)}</p>}
     </div>

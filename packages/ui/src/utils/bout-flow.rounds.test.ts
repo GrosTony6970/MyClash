@@ -47,6 +47,7 @@ const card = (sequence: number, round_number: number, over: Partial<Penalty> = {
 const sides = { redSideId: 'reg-lea', blueSideId: 'reg-marc' };
 const build = (over: Partial<Parameters<typeof buildBoutFlow>[0]> = {}) =>
   buildBoutFlow({
+    corrections: [],
     exchanges: [],
     penalties: [],
     ...sides,
@@ -73,6 +74,7 @@ describe('the numbers of a round', () => {
     expect(numbers(two)).toEqual([0, 4, 5, 6]);
 
     const list = buildUnifiedTimeline({
+      corrections: [],
       exchanges,
       penalties,
       protests: [],

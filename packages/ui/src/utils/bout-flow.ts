@@ -33,9 +33,17 @@ import {
   type MatchFormatConfig,
   type PhaseType,
 } from '@myclash/types';
-import { ascendingWithNumbers, rowSide } from './exchange-timeline';
+import { ascendingWithNumbers } from './exchange-timeline';
+import { resolveAxis, summarise } from './bout-flow-summary';
+import { rowSide } from './row-side';
 import { foldPauses, type BoutFlowPause } from './bout-flow-clock';
-import type { ClockEvent, ExchangeRow, Penalty, PenaltyCard } from '../types/match-events';
+import type {
+  ClockEvent,
+  ExchangeRow,
+  MatchScoreCorrection,
+  Penalty,
+  PenaltyCard,
+} from '../types/match-events';
 
 export type { BoutFlowPause } from './bout-flow-clock';
 
@@ -48,7 +56,7 @@ export interface BoutFlowPoint {
   /** Score after this event. Always what the scoreboard would read. */
   red: number;
   blue: number;
-  kind: 'exchange' | 'penalty' | 'origin';
+  kind: 'exchange' | 'penalty' | 'correction' | 'origin';
   /** Side the event belongs to — the scorer, or the carded fighter. */
   side: 'red' | 'blue' | null;
   card: PenaltyCard | null;
@@ -85,6 +93,8 @@ export type BoutFlowClockEvent = ClockEvent;
 export interface BuildBoutFlowArgs {
   exchanges: ExchangeRow[];
   penalties: Penalty[];
+  /** The score corrections: a chart without them does not end on the score of its bout. */
+  corrections: MatchScoreCorrection[];
   /** Each side's key: its Registration id or its team id, null while not known. */
   redSideId: string | null;
   blueSideId: string | null;
@@ -108,7 +118,7 @@ export interface BuildBoutFlowArgs {
 interface FlowDraft {
   occurredAt: string;
   seq: number;
-  kind: 'exchange' | 'penalty';
+  kind: 'exchange' | 'penalty' | 'correction';
   round: number;
   elapsedMs: number | null;
   /** Points EARNED this event, before the direction transform. */
@@ -117,6 +127,9 @@ interface FlowDraft {
   /** Penalty adjustment, applied AFTER the direction transform. */
   redPenalty: number;
   bluePenalty: number;
+  /** The points of a score correction: after the direction too, and wiped by the double cap. */
+  redCorrected: number;
+  blueCorrected: number;
   side: 'red' | 'blue' | null;
   card: PenaltyCard | null;
   isDouble: boolean;
@@ -142,6 +155,18 @@ function exchangeEarnings(e: ExchangeRow): { red: number; blue: number } {
     : { red: defenderPts, blue: strikerPts };
 }
 
+/** The points of an event that no card and no correction gave. */
+const NO_ADJUSTMENT = { redPenalty: 0, bluePenalty: 0, redCorrected: 0, blueCorrected: 0 };
+/** What the running score adds up. */
+const SUMMED = [
+  'redEarned',
+  'blueEarned',
+  'redPenalty',
+  'bluePenalty',
+  'redCorrected',
+  'blueCorrected',
+] as const;
+
 function exchangeDrafts(exchanges: ExchangeRow[]) {
   return exchanges
     .filter((e) => !e.voided)
@@ -155,8 +180,7 @@ function exchangeDrafts(exchanges: ExchangeRow[]) {
         elapsedMs: e.clockTimeMs ?? null,
         redEarned: earned.red,
         blueEarned: earned.blue,
-        redPenalty: 0,
-        bluePenalty: 0,
+        ...NO_ADJUSTMENT,
         side: e.scoringSide ?? null,
         card: null,
         isDouble: e.type === 'double',
@@ -179,6 +203,7 @@ function penaltyDrafts(penalties: Penalty[], redSideId: string | null, blueSideI
         elapsedMs: p.clock_time_ms ?? null,
         redEarned: 0,
         blueEarned: 0,
+        ...NO_ADJUSTMENT,
         redPenalty: side === 'red' ? delta : 0,
         bluePenalty: side === 'blue' ? delta : 0,
         side,
@@ -188,11 +213,40 @@ function penaltyDrafts(penalties: Penalty[], redSideId: string | null, blueSideI
     });
 }
 
+/** The score corrections of the bout, each in its round, as a card is. */
+function correctionDrafts(
+  corrections: MatchScoreCorrection[],
+  redSideId: string | null,
+  blueSideId: string | null,
+) {
+  return corrections
+    .filter((c) => !c.voided)
+    .map((c): FlowDraft => {
+      const side = rowSide(c, redSideId, blueSideId);
+      return {
+        occurredAt: c.occurred_at,
+        seq: c.sequence,
+        kind: 'correction',
+        round: c.round_number ?? 1,
+        elapsedMs: c.clock_time_ms,
+        redEarned: 0,
+        blueEarned: 0,
+        ...NO_ADJUSTMENT,
+        redCorrected: side === 'red' ? c.points : 0,
+        blueCorrected: side === 'blue' ? c.points : 0,
+        side,
+        card: null,
+        isDouble: false,
+      };
+    });
+}
+
 /**
  * Run the drafts up into scores, applying the direction on the way. `wiped`: the double cap took the
  * hits off the board. The board is wiped from the last double on, which is not always the last row:
  * a finished bout still takes a card. With no double yet (the end of the bout can arrive first), its last
- * row alone. The cards count, as the scorer adds them after the wipe.
+ * row alone. The cards count, as the scorer adds them after the wipe; a score correction is wiped
+ * with the hits (`doublesLimitWipes`, `@myclash/rules`).
  */
 function accumulate(
   ordered: (FlowDraft & { number: number })[],
@@ -212,30 +266,24 @@ function accumulate(
       isDouble: false,
     },
   ];
-  let redEarned = 0;
-  let blueEarned = 0;
-  let redPenalty = 0;
-  let bluePenalty = 0;
+  const sum = { redEarned: 0, blueEarned: 0, ...NO_ADJUSTMENT };
   let doubles = 0;
 
   const lastDouble = ordered.map(({ isDouble }) => isDouble).lastIndexOf(true);
   const wipedFrom = lastDouble < 0 ? ordered.length - 1 : lastDouble;
   for (const [at, row] of ordered.entries()) {
-    redEarned += row.redEarned;
-    blueEarned += row.blueEarned;
-    redPenalty += row.redPenalty;
-    bluePenalty += row.bluePenalty;
+    for (const part of SUMMED) sum[part] += row[part];
     if (row.isDouble) doubles += 1;
     // Direction first, penalties after — the order `recomputeMatchScore` uses.
-    const directed =
-      wiped && at >= wipedFrom
-        ? { redScore: 0, blueScore: 0 }
-        : applyScoringDirection(matchFormat, redEarned, blueEarned);
+    const off = wiped && at >= wipedFrom;
+    const directed = off
+      ? { redScore: 0, blueScore: 0 }
+      : applyScoringDirection(matchFormat, sum.redEarned, sum.blueEarned);
     points.push({
       number: row.number,
       elapsedMs: row.elapsedMs,
-      red: directed.redScore + redPenalty,
-      blue: directed.blueScore + bluePenalty,
+      red: directed.redScore + sum.redPenalty + (off ? 0 : sum.redCorrected),
+      blue: directed.blueScore + sum.bluePenalty + (off ? 0 : sum.blueCorrected),
       kind: row.kind,
       side: row.side,
       card: row.card,
@@ -243,66 +291,6 @@ function accumulate(
     });
   }
   return { points, doubles };
-}
-
-/** Lead changes + the longest single-side scoring run, from the finished series. */
-function summarise(points: BoutFlowPoint[]): Pick<BoutFlowSeries, 'leadChanges' | 'longestRun'> {
-  let leadChanges = 0;
-  let leader: 'red' | 'blue' | null = null;
-  let bestSide: 'red' | 'blue' | null = null;
-  let bestRun = 0;
-  let runSide: 'red' | 'blue' | null = null;
-  let run = 0;
-
-  points.forEach((p, i) => {
-    // A tie holds the previous leader rather than clearing it: levelling the
-    // score is not yet a change of lead, taking it back in front is.
-    const next = p.red > p.blue ? 'red' : p.blue > p.red ? 'blue' : leader;
-    if (next && leader && next !== leader) leadChanges += 1;
-    leader = next;
-    if (i === 0) return;
-
-    const prev = points[i - 1]!;
-    const redGain = p.red - prev.red;
-    const blueGain = p.blue - prev.blue;
-    if (redGain > 0 && blueGain > 0) {
-      // Both scored (a full afterblow) — nobody's run survives that.
-      run = 0;
-      runSide = null;
-      return;
-    }
-    const gainer = redGain > 0 ? 'red' : blueGain > 0 ? 'blue' : null;
-    if (!gainer) return;
-    run =
-      gainer === runSide
-        ? run + (gainer === 'red' ? redGain : blueGain)
-        : gainer === 'red'
-          ? redGain
-          : blueGain;
-    runSide = gainer;
-    if (run > bestRun) {
-      bestRun = run;
-      bestSide = gainer;
-    }
-  });
-
-  return {
-    leadChanges,
-    longestRun: bestSide && bestRun > 0 ? { side: bestSide, points: bestRun } : null,
-  };
-}
-
-/**
- * 'time' needs a clock reading on every event and more than one distinct value
- * — a bout scored with the clock stopped would otherwise stack at x=0.
- */
-function resolveAxis(points: BoutFlowPoint[]): 'time' | 'index' {
-  const scored = points.filter((p) => p.kind !== 'origin');
-  const timed =
-    scored.length > 0 &&
-    scored.every((p) => p.elapsedMs !== null) &&
-    new Set(scored.map((p) => p.elapsedMs)).size > 1;
-  return timed ? 'time' : 'index';
 }
 
 /**
@@ -325,6 +313,7 @@ export function roundEndReason(
 export function buildBoutFlow({
   exchanges,
   penalties,
+  corrections,
   redSideId,
   blueSideId,
   matchFormat,
@@ -345,6 +334,7 @@ export function buildBoutFlow({
   const ordered = ascendingWithNumbers([
     ...exchangeDrafts(exchanges),
     ...penaltyDrafts(penalties, redSideId, blueSideId),
+    ...correctionDrafts(corrections, redSideId, blueSideId),
   ]).filter(({ round }) => !roundsRun || round === currentRound);
   const wiped = doubleLoss || endReason === 'max_doubles_draw';
   const { points, doubles } = accumulate(ordered, matchFormat, wiped);

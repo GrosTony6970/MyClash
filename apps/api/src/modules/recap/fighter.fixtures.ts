@@ -212,7 +212,12 @@ export function fighterTables() {
   tables.workshop_enrollments.rows = [];
   tables.workshop_instructors.rows = [];
   const none = () => ({ rows: [] as SupabaseRow[] });
-  return { ...tables, match_penalties: none(), level_picks: none() };
+  return {
+    ...tables,
+    match_penalties: none(),
+    match_score_corrections: none(),
+    level_picks: none(),
+  };
 }
 
 type Tables = ReturnType<typeof fighterTables>;

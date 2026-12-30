@@ -455,6 +455,7 @@ export const scoring = {
     eventRowClean: 'Clean hit',
     eventRowDouble: 'Double',
     eventRowNoExchange: 'No exchange',
+    eventRowCorrection: 'Score correction',
     eventRowProtest: 'Protest {n}',
     undoneProtest: '{protest} by {fighter}',
     protestButtonLabel: 'Record a protest by {fighter} ({count} so far)',

@@ -2,7 +2,13 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-import type { DisplayMatch, ExchangeRow, MatchProtest, Penalty } from '../types/match-events';
+import type {
+  DisplayMatch,
+  ExchangeRow,
+  MatchProtest,
+  MatchScoreCorrection,
+  Penalty,
+} from '../types/match-events';
 import type { LiveMatchRead } from './live-match-read';
 import { sideRowsAfter, type SideRows } from './side-rows';
 
@@ -13,6 +19,7 @@ import { sideRowsAfter, type SideRows } from './side-rows';
 const A_ROWS: SideRows = {
   matchId: 'bout-a',
   penalties: [{ id: 'p-a' } as Penalty],
+  corrections: [{ id: 'c-a' } as MatchScoreCorrection],
   protests: [{ id: 'pr-a' } as MatchProtest],
   exchanges: [{ id: 'x-a' } as ExchangeRow],
   clock: { status: 'halted', activeMs: 40_000, runningFrom: null },
@@ -30,6 +37,7 @@ describe('sideRowsAfter: what a live scoreboard keeps for a side read that faile
     const rows = sideRowsAfter(found('bout-a', { exchanges: [] }), 'bout-a', A_ROWS);
     expect(rows).toEqual({ ...A_ROWS, exchanges: [] });
     expect(rows.penalties).toBe(A_ROWS.penalties);
+    expect(rows.corrections).toBe(A_ROWS.corrections);
   });
 
   it("keeps none of another bout's rows: the TV moved on and its reads failed", () => {
@@ -37,6 +45,7 @@ describe('sideRowsAfter: what a live scoreboard keeps for a side read that faile
     expect(sideRowsAfter(found('bout-b', { clock }), 'bout-b', A_ROWS)).toEqual({
       matchId: 'bout-b',
       penalties: [],
+      corrections: [],
       protests: [],
       exchanges: [],
       clock,
@@ -47,6 +56,6 @@ describe('sideRowsAfter: what a live scoreboard keeps for a side read that faile
   it('is what the hook holds its side rows with', () => {
     const source = readFileSync(join(__dirname, 'useLiveMatch.ts'), 'utf8');
     expect(source).toMatch(/const rows = sideRowsAfter\(read, matchId, sideRows\.current\);/);
-    expect(source).not.toMatch(/if \(read\.(penalties|protests|exchanges|clock)\)/);
+    expect(source).not.toMatch(/if \(read\.(penalties|corrections|protests|exchanges|clock)\)/);
   });
 });

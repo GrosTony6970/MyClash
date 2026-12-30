@@ -28,7 +28,7 @@ import { sidesOf } from '../matches/bout-sides';
 import { GIVEN_UP_REASONS, wasFought } from '../matches/forfeit-end-reason';
 import { matchFormatContext } from '../matches/time-limit-result';
 import type { KeptPlacements } from '../tournament-placement/kept-placements.service';
-import type { HerBoutRow, HerEntryRow, HitRow, MetRow, PenaltyRow } from './fighter-reads';
+import type { BesideHits, HerBoutRow, HerEntryRow, HitRow, MetRow } from './fighter-reads';
 import type { PlaceCandidate, WinCandidate } from './pick-cards';
 import { groupedBy } from './recap-reads';
 
@@ -313,9 +313,11 @@ export function bestNumberOf(
 export function scoreLineOf(
   { entry, roundsRun, row }: HerBout,
   { matchFormat, hits }: HerSheet,
-  penalties: readonly PenaltyRow[],
+  { penalties, corrections }: BesideHits,
 ): RecapScoreLine | null {
   if (roundsRun) return null;
+  const sideOf = (row: { registration_id: string | null; team_id: string | null }) =>
+    sideKey(row.registration_id, row.team_id) === entry.id ? ('red' as const) : ('blue' as const);
   const colourOf = { hers: 'red', other: 'blue' } as const;
   return {
     exchanges: hits.map(({ row: hit, striker, hers, other }) => {
@@ -333,8 +335,14 @@ export function scoreLineOf(
     penalties: penalties.map((card) => ({
       sequence: card.sequence,
       occurredAt: card.occurred_at,
-      side: sideKey(card.registration_id, card.team_id) === entry.id ? 'red' : 'blue',
+      side: sideOf(card),
       scoreDelta: card.score_delta ?? 0,
+    })),
+    corrections: corrections.map((row) => ({
+      sequence: row.sequence,
+      occurredAt: row.occurred_at,
+      side: sideOf(row),
+      points: row.points,
     })),
     matchFormat,
     phaseType: row.phases.type,

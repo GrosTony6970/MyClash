@@ -26,6 +26,7 @@ const live = vi.hoisted(() => ({ now: {} as unknown }));
 vi.mock('../hooks/useLiveMatch', () => ({
   useLiveMatch: () => ({
     penalties: [],
+    corrections: [],
     protests: [],
     exchanges: [],
     elapsedMs: 0,

@@ -26,6 +26,7 @@ afterEach(() => {
 
 const t = (key: string) => key;
 const events = buildUnifiedTimeline({
+  corrections: [],
   exchanges: [1, 2].map((sequence) => ({
     id: `hit-${sequence}`,
     sequence,

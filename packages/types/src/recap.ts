@@ -43,6 +43,8 @@ export interface RecapScoreLine {
     defenderDelta: number | null;
   }[];
   penalties: { sequence: number; occurredAt: string; side: 'red' | 'blue'; scoreDelta: number }[];
+  /** The points the head referee added by hand, or took (ruling 2054). */
+  corrections: { sequence: number; occurredAt: string; side: 'red' | 'blue'; points: number }[];
   matchFormat: MatchFormatConfig;
   phaseType: PhaseType;
   endReason: string | null;

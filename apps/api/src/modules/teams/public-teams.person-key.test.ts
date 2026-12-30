@@ -76,6 +76,7 @@ describe('a team`s page: who scored, on the person', () => {
         { name: 'Ben Martin', position: 2, removed: false, fighterSlug: null, scored: 8, taken: 1 },
       ],
       fromCards: 0,
+      fromCorrections: 0,
       top: { scored: 10, names: ['Anna Martin'] },
     });
   });

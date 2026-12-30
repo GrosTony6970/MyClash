@@ -104,6 +104,7 @@ function render(row: Record<string, unknown>, summary: MatchSummary, penalties: 
         initialScorers={null}
         initialSummary={summary}
         initialExchanges={[]}
+        initialCorrections={[]}
         initialPenalties={penalties}
         initialProtests={[]}
         initialLineups={[]}

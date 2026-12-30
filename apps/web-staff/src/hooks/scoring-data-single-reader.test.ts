@@ -55,6 +55,11 @@ const SINGLE_READER: ReadonlyArray<{
   { hook: 'useExchanges', module: 'useExchanges', owner: 'src/hooks/useMatchScoringData.ts' },
   { hook: 'useProtests', module: 'useProtests', owner: 'src/hooks/useMatchScoringData.ts' },
   {
+    hook: 'useScoreCorrections',
+    module: 'useScoreCorrections',
+    owner: 'src/hooks/useMatchScoringData.ts',
+  },
+  {
     hook: 'useLineups',
     module: 'useLineups',
     owner: 'src/hooks/useMatchScoringData.ts',

@@ -148,10 +148,11 @@ function outOf(match: DisplayMatch, exchanges: TeamShowBoard['exchanges'], color
  * of duels draws its last duels in place of the leg, which would repeat the board (call 33).
  */
 function CentreLines({ board }: { board: TeamShowBoard }) {
-  const { match, exchanges, penalties, clockEvents, clockStatus, elapsedMs, mirror, t } = board;
+  const { match, exchanges, penalties, corrections, clockEvents } = board;
+  const { clockStatus, elapsedMs, mirror, t } = board;
   const rows = useMemo<TvRows>(
-    () => ({ events: clockEvents ?? [], exchanges, cards: penalties }),
-    [clockEvents, exchanges, penalties],
+    () => ({ events: clockEvents ?? [], exchanges, cards: penalties, corrections }),
+    [clockEvents, exchanges, penalties, corrections],
   );
   const final = match.status === 'completed' || match.status === 'voided';
   const duels = useMemo(() => stripDuelsOf(match), [match]);

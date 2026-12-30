@@ -74,6 +74,7 @@ const ANSWER: BoutScorers = {
       },
     ],
     fromCards: [{ round: 1, points: 0 }],
+    fromCorrections: [],
     top: { scored: 15, names: ['Anna Martin'] },
   },
   blue: null,
@@ -225,6 +226,7 @@ describe('a bout that ends while the page is open', () => {
             initialScorers={null}
             initialSummary={SUMMARY}
             initialExchanges={[HIT]}
+            initialCorrections={[]}
             initialPenalties={[]}
             initialProtests={[]}
             initialLineups={[]}

@@ -19,6 +19,7 @@ import {
   type ExchangeRow,
   type MatchPenaltyRow,
   type MatchProtest,
+  type MatchScoreCorrection,
   type MatchRow,
   type MatchSummary,
 } from '../match-row';
@@ -94,6 +95,19 @@ async function fetchPenalties(
   });
   if (!res.ok) return null;
   return (await res.json()) as MatchPenaltyRow[];
+}
+
+/** The score corrections: the line does not end on the score without them. Null: not read. */
+async function fetchCorrections(
+  matchId: string,
+  login: LoginHeaders,
+): Promise<MatchScoreCorrection[] | null> {
+  const result = await apiRequest<MatchScoreCorrection[]>(
+    API_URL,
+    `/api/v1/matches/${matchId}/score-corrections`,
+    { next: { revalidate: 0 }, headers: login },
+  );
+  return result.ok ? result.data : null;
 }
 
 async function fetchProtests(matchId: string, login: LoginHeaders): Promise<MatchProtest[]> {
@@ -173,16 +187,18 @@ export default async function MatchPage({ params, searchParams }: Props) {
 
   const login = loginCookieHeader(await cookies());
   const bout = readBout(matchId);
-  const [[match, summary], exchanges, penalties, protests, lineups, scorers, headToHead] =
+  const [[match, summary], exchanges, penalties, corrections, protests, ...rest] =
     await Promise.all([
       bout,
       fetchExchanges(matchId, login),
       fetchPenalties(matchId, login),
+      fetchCorrections(matchId, login),
       fetchProtests(matchId, login),
       fetchLineups(matchId, login),
       bout.then(([row]) => fetchScorers(matchId, row, login)),
       bout.then(([row]) => fetchHeadToHead(matchId, row, login)),
     ]);
+  const [lineups, scorers, headToHead] = rest;
 
   if (!match) notFound();
 
@@ -201,6 +217,7 @@ export default async function MatchPage({ params, searchParams }: Props) {
       initialSummary={summary}
       initialExchanges={exchanges}
       initialPenalties={penalties}
+      initialCorrections={corrections}
       initialProtests={protests}
       initialLineups={lineups}
       initialHeadToHead={headToHead}
