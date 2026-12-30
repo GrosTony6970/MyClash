@@ -316,8 +316,8 @@ test.describe('a series of duels', () => {
     await duels.confirm(page);
     await duels.atAHalt(page);
     await openPenalties(redColumn);
-    await card().click(); // Anna's card: her first offence, yellow
-    await duels.drained(page);
+    await card().click(); // Anna's first offence, yellow
+    await Promise.all([duels.drained(page), page.waitForTimeout(600)]); // the hits ignore a tap at first
     expect(await duels.serverCards(api, b.bout.id)).toEqual(['yellow']);
     await duels.fightDuel(page, 'red', 0);
     await duels.startDuel(page, 2, 3);

@@ -84,7 +84,7 @@ const EXPECTED_ROUNDS: Readonly<Record<string, number>> = {
 const MATCHES_CSV_HEADER =
   'match_id,round_code,match_label,status,red_registration_id,blue_registration_id,red_team_id,blue_team_id,red_score,blue_score,winner_registration_id,winner_team_id,end_reason';
 const EXCHANGES_CSV_HEADER =
-  'exchange_id,match_id,sequence,type,first_striker,first_strike_value,afterblow_value,voided';
+  'exchange_id,match_id,sequence,type,first_striker,first_strike_value,afterblow_value,first_strike_target,afterblow_target,voided';
 const RANKINGS_CSV_HEADER = 'rank,name,wins,points_for,points_against';
 
 /** First column of each HEMA header row — none of which may appear in a file. */
@@ -186,7 +186,7 @@ test.describe('exports', () => {
 
     const scoredBy = new Map<string, { red: number; blue: number; sequences: number[] }>();
     for (const line of exchangeLines.slice(1)) {
-      const [, matchId, sequence, type, striker, value, afterblow, voided] = splitCsvRow(line);
+      const [, matchId, sequence, type, striker, value, afterblow, , , voided] = splitCsvRow(line);
       expect(type).toBe('clean');
       expect(voided).toBe('false');
       expect(afterblow).toBe('');

@@ -25,7 +25,8 @@ test('a score correction made with no network survives a reload, and reaches the
   const api = apiFor(request);
   const { eventId, baseURL } = runContext();
   const staffBase = (process.env.E2E_STAFF_URL ?? `${baseURL}/staff`).replace(/\/$/, '');
-  const bout = await aScheduledPoolBout(api, eventId);
+  // A cap the correction does not reach: the bout stays open to the end of the story.
+  const bout = await aScheduledPoolBout(api, eventId, { pointCap: 20 });
   const serverBout = async () => api.json<ServerBout>(await api.get(`matches/${bout.id}`));
   const corrections = async () =>
     api.json<{ points: number; voided: boolean }[]>(
@@ -45,6 +46,7 @@ test('a score correction made with no network survives a reload, and reaches the
   await page.getByTestId('undo-last-entry').click();
   await expect(red, 'undone on the tablet').toHaveText('4');
   await correctRed(page, 2);
+  await expect(red, 'kept on the tablet').toHaveText('6');
   await page.reload();
   await expect(red, 'after a reload with no network').toHaveText('6', { timeout: 30_000 });
   expect(await corrections()).toEqual([]);
