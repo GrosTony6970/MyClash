@@ -1798,7 +1798,8 @@ points to one side of a Match, or takes some, with no hit. It is an entry of the
   started, one between two rounds, and one a forfeit or a result override holds.
 - **On a bout that ended on time** the side that now leads wins at once (ruling 2057,
   `correctionOutcome`); level, it is a draw where the phase allows one, else the bout goes back to the
-  table. An undo follows the same rule. A cancelled hit, and a bout that falls back under its point
+  table. An undo follows the same rule, so a correction to the point cap keeps
+  `time_limit` as the end reason: nothing else says that time ran out. A cancelled hit, and a bout that falls back under its point
   cap, go back to the table as before.
 - **Doors** (`apps/api/src/modules/score-corrections`), in the card's style:
   `GET` and `POST matches/:id/score-corrections`, `PATCH match-score-corrections/:id/void`. A resend
@@ -1810,7 +1811,7 @@ points to one side of a Match, or takes some, with no hit. It is an entry of the
   queue, kind `correction`: an entry of the sheet that holds its bout, takes a number of its sequence,
   and that the undo takes back. The tablet counts it at once (`pad-score.ts`), so one that reaches the
   cap closes a round with no network. Once the bout has ended it is sent straight to the server
-  (`sendCorrection`), because it can change the winner and be refused: it needs the network, and an
+  (`correctEnded`), because it can change the winner and be refused: it needs the network, and an
   empty queue for that bout. The panel is shut before the Start, between rounds, and on a bout a
   forfeit or an override holds.
 - **On every screen that shows the score.** `buildUnifiedTimeline` and `buildBoutFlow`
@@ -1850,7 +1851,8 @@ any override, and it counts as nobody's forfeit.
   main switch. It names the bout and the two sides, never the reason: it can show on a locked phone.
   A failed notice is logged and undoes nothing.
 - **Its take-back is told too** (ruling 2058): a Re-open or a Reset that cancels a decision, of an
-  earlier bracket bout included, sends "decision cancelled". An organiser's own Void sends nothing.
+  earlier bracket bout included, sends "decision cancelled". It names the two sides of the record: the
+  undo has emptied the sides of a later bout by then. An organiser's own Void sends nothing.
   Each notice is of the record, so "Anna", cancelled, then "Ben" are three.
 - **Taken back** by Re-open and by Reset, on the pad, which say first that the decision goes with it;
   or by the organiser's Void.

@@ -9,6 +9,13 @@ import { column, HALTED } from './pad-screen';
 const CARD_RULES = { id: 'cards-1', name: 'Cards', accumulation_scope: 'match' };
 type Correction = Record<string, unknown> & { points: number; voided: boolean };
 
+const savedRow = (body: { clientUuid: string; points: number }) => ({
+  ...{ id: 'k-1', client_uuid: body.clientUuid, match_id: 'match-1' },
+  ...{ registration_id: 'red-1', team_id: null, points: body.points, sequence: 1 },
+  ...{ round_number: 1, clock_time_ms: 12_000, occurred_at: new Date().toISOString() },
+  voided: false,
+});
+
 /** The bout at 5-4, halted. `refuse`: the code the server refuses the next correction with. */
 async function openCorrected(page: Page, row: Record<string, unknown> = {}) {
   const stub = await openBout(page, {
@@ -22,6 +29,8 @@ async function openCorrected(page: Page, row: Record<string, unknown> = {}) {
     saved: [] as Correction[],
     bodies: [] as unknown[],
     refuse: null as string | null,
+    /** The next correction is saved, and its answer never comes. */
+    loseAnswer: false,
   };
   const rescore = (by: number) => {
     stub.row = { ...stub.row, red_score: stub.row.red_score + by };
@@ -44,14 +53,15 @@ async function openCorrected(page: Page, row: Record<string, unknown> = {}) {
         body: JSON.stringify({ status: 409, code: server.refuse, detail: 'API words' }),
       });
     }
-    const saved = {
-      ...{ id: 'k-1', client_uuid: body.clientUuid, match_id: 'match-1' },
-      ...{ registration_id: 'red-1', team_id: null, points: body.points, sequence: 1 },
-      ...{ round_number: 1, clock_time_ms: 12_000, occurred_at: new Date().toISOString() },
-      voided: false,
-    };
-    server.saved.push(saved);
-    rescore(body.points);
+    const saved = savedRow(body);
+    if (!server.saved.some((row) => row['client_uuid'] === body.clientUuid)) {
+      server.saved.push(saved);
+      rescore(body.points);
+    }
+    if (server.loseAnswer) {
+      server.loseAnswer = false;
+      return route.abort();
+    }
     return route.fulfill({ status: 201, json: saved });
   });
   return { stub, server };
@@ -60,13 +70,13 @@ async function openCorrected(page: Page, row: Record<string, unknown> = {}) {
 const panel = (page: Page) => page.getByTestId('score-correction');
 const score = (page: Page, side: 'red' | 'blue') => column(page, side).locator('p.font-black');
 
-async function addTwoToRed(page: Page) {
+async function addTwoToRed(page: Page, preview = '5 → 7') {
   await page.getByTestId('open-corrections').click();
   const more = panel(page).getByRole('button', { name: 'One point more' });
   await expect(panel(page).getByTestId('correct-score')).toBeDisabled();
   await more.click();
   await more.click();
-  await expect(panel(page)).toContainText('Ana Red: 5 → 7');
+  await expect(panel(page)).toContainText(`Ana Red: ${preview}`);
   await panel(page).getByTestId('correct-score').click();
 }
 
@@ -97,10 +107,67 @@ test('with no network: on the score at once, sent when it is back, and undone', 
   await expect(score(page, 'red')).toHaveText('5');
 });
 
+const over = { status: 'completed', end_reason: 'time_limit', winner_registration_id: 'red-1' };
+
+test('the second tap of a double tap scores no hit under the drawer', async ({ page }) => {
+  const { stub } = await openCorrected(page);
+  // The second tap, at the place of the first, on a hit button of the side the drawer covered.
+  await page.evaluate(() => {
+    let place = { clientX: 0, clientY: 0 };
+    document.addEventListener(
+      'click',
+      ({ clientX, clientY }) => (place = { clientX, clientY }),
+      true,
+    );
+    const seen = new MutationObserver(() => {
+      if (document.querySelector('[data-testid="score-correction"]')) return;
+      seen.disconnect();
+      const blue = document.querySelector('[data-testid="scoring-column"][data-side="blue"]');
+      const hit = [...blue!.querySelectorAll('button')].find((b) =>
+        /\+\d/.test(b.textContent ?? ''),
+      );
+      hit!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ...place }));
+      document.body.dataset['tapped'] = hit!.textContent ?? '';
+    });
+    document
+      .querySelector('[data-testid="open-corrections"]')!
+      .addEventListener('click', () =>
+        setTimeout(() => seen.observe(document.body, { childList: true, subtree: true }), 100),
+      );
+  });
+  await addTwoToRed(page);
+  await expect(page.locator('body')).toHaveAttribute('data-tapped', /\+\d/);
+  await expect(score(page, 'red')).toHaveText('7');
+  await page.waitForTimeout(600);
+  expect(stub.hits, 'no hit for Blue').toEqual([]);
+  await expect(score(page, 'blue')).toHaveText('4');
+
+  await redHit(page).first().click();
+  await expect.poll(() => stub.hits, 'a tap after that counts').toHaveLength(1);
+});
+
+test('on a bout that has ended: a correction whose answer was lost is not given twice', async ({
+  page,
+}) => {
+  const { server } = await openCorrected(page, over);
+  await page
+    .getByTestId('match-result-overlay')
+    .getByRole('button', { name: /^close/i })
+    .click();
+  server.loseAnswer = true;
+  await addTwoToRed(page);
+  await expect(panel(page).getByRole('alert')).toBeVisible();
+  await expect(panel(page), 'the bout is read again').toContainText('7 → 9');
+
+  await panel(page).getByTestId('correct-score').click();
+  await expect(panel(page).getByRole('alert')).toContainText('did reach the server');
+  expect(server.saved).toHaveLength(1);
+  await expect(panel(page)).toContainText('7 → 7');
+});
+
 test('on a bout that has ended: a refusal is read at once, and nothing is kept', async ({
   page,
 }) => {
-  const over = { status: 'completed', end_reason: 'time_limit', winner_registration_id: 'red-1' };
   const { server } = await openCorrected(page, over);
   await page
     .getByTestId('match-result-overlay')

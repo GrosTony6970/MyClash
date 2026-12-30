@@ -41,6 +41,7 @@ export function DecisionAlerts({
         type="button"
         onClick={() => onAck(decision.id)}
         disabled={readOnly}
+        aria-label={`${t('organizer.live.decision.seen')} ${decision.label}`}
         className="ml-auto rounded-md border border-danger/40 px-2 py-1 font-semibold disabled:opacity-50"
       >
         {t('organizer.live.decision.seen')}

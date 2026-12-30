@@ -168,6 +168,30 @@ describe('a score correction on a bout that ended on time, 5-4 for Red (ruling 2
     expect(t.matchCompletion.onMatchUncompleted).not.toHaveBeenCalled();
   });
 
+  it('to the point cap and taken back, gives it back to the first winner too', async () => {
+    const t = scored({}, [correction(3)]);
+    await t.service.recomputeCorrectedScore(BOUT);
+    const capped = t.written()!.row as Record<string, unknown>;
+    expect(capped).toMatchObject({ blue_score: 7, winner_registration_id: 'blue' });
+    expect(capped, 'time ran out: the cap did not end it').toMatchObject({
+      end_reason: 'time_limit',
+    });
+
+    const undone = scored(capped, [correction(3, 'blue', { voided: true })]);
+    await undone.service.recomputeCorrectedScore(BOUT);
+    expect(undone.written()?.row).toMatchObject({ blue_score: 4, winner_registration_id: 'red' });
+    expect(undone.matchCompletion.onMatchUncompleted).not.toHaveBeenCalled();
+  });
+
+  it('that cannot be judged yet is a fault, and leaves the score for the next send', async () => {
+    const t = scored({}, [correction(2)]);
+    t.matchCompletion.resultChangeContext.mockRejectedValueOnce(new Error('bracket down'));
+    await expect(t.service.recomputeCorrectedScore(BOUT)).rejects.toThrow('bracket down');
+    expect(t.written()).toBeUndefined();
+    await t.service.recomputeCorrectedScore(BOUT);
+    expect(t.written()?.row).toMatchObject({ blue_score: 6, winner_registration_id: 'blue' });
+  });
+
   it('that leaves it level is a draw where one is allowed', async () => {
     const t = scored({}, [correction(1)]);
     await t.service.recomputeCorrectedScore(BOUT);

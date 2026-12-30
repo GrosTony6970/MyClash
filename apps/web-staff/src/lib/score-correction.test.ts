@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { correctionDoor, sendCorrection, type CorrectionDoorArgs } from './score-correction';
+import {
+  correctEnded,
+  correctionDoor,
+  sendCorrection,
+  type CorrectionDoorArgs,
+} from './score-correction';
 
 /** When "Correct the score" is open, and the send of one on a bout that has ended (ruling 2054). */
 const OPEN: CorrectionDoorArgs = {
@@ -36,6 +41,7 @@ describe('correctionDoor', () => {
       'scoring.scoreCorrection.recordHolds',
     ],
     ['on a decision', { ...ENDED, endReason: 'override' }, 'scoring.scoreCorrection.recordHolds'],
+    ['on a wiped board', { ...ENDED, endReason: 'max_doubles' }, 'scoring.scoreCorrection.wiped'],
     ['ended, no network', { ...ENDED, online: false }, 'scoring.scoreCorrection.endedOffline'],
     ['ended, a hit waits', { ...ENDED, boutWaits: true }, 'scoring.scoreCorrection.endedWaits'],
     ['on a voided bout', { boutStatus: 'voided' }, 'pad.corrections.alreadyClosed'],
@@ -89,5 +95,64 @@ describe('sendCorrection', () => {
     const bodies = server(() => problem('correction_later_bout_fought', 409));
     await expect(send()).resolves.toMatchObject({ code: 'correction_later_bout_fought' });
     expect(bodies).toHaveLength(1);
+  });
+});
+
+describe('correctEnded: a correction whose answer was lost', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  let bouts = 0;
+  /** A server that saves by id, as the real one, and loses the answers named. */
+  function world({ savesFirst }: { savesFirst: boolean }) {
+    const matchId = `bout-${++bouts}`;
+    const saved = new Map<string, number>();
+    let posts = 0;
+    let reads = 0;
+    vi.stubGlobal('fetch', async (_url: string, init?: RequestInit) => {
+      if (init?.method !== 'POST') {
+        reads += 1;
+        return Response.json(
+          [...saved.keys()].map((client_uuid) => ({ client_uuid, sequence: 1 })),
+        );
+      }
+      const body = JSON.parse(String(init.body)) as { clientUuid: string; points: number };
+      const lost = ++posts === 1;
+      if ((!lost || savesFirst) && !saved.has(body.clientUuid))
+        saved.set(body.clientUuid, body.points);
+      if (lost) throw new TypeError('Failed to fetch');
+      return Response.json({ id: 'k' }, { status: 201 });
+    });
+    const press = (points: number) =>
+      correctEnded('', {
+        matchId,
+        side: { kind: 'registration', id: 'red' },
+        ...{ points, sequence: 4, clockTimeMs: 1 },
+      });
+    return { press, given: () => [...saved.values()], reads: () => reads };
+  }
+
+  it.each([2, 3])('that the server saved is not given again, pressed as +%s', async (next) => {
+    const { press, given } = world({ savesFirst: true });
+    await expect(press(2)).resolves.toMatchObject({ ok: false });
+    await expect(press(next)).resolves.toBe('landed');
+    expect(given()).toEqual([2]);
+    // Answered: a third press is a new correction.
+    await expect(press(1)).resolves.toMatchObject({ ok: true });
+    expect(given()).toEqual([2, 1]);
+  });
+
+  it('that never arrived: the next press is the one that counts', async () => {
+    const { press, given } = world({ savesFirst: false });
+    await press(2);
+    await expect(press(3)).resolves.toMatchObject({ ok: true });
+    expect(given()).toEqual([3]);
+  });
+
+  it('asks nothing more when every answer came', async () => {
+    const { press, reads } = world({ savesFirst: true });
+    await press(2);
+    await press(2);
+    const before = reads();
+    await press(1);
+    expect(reads()).toBe(before);
   });
 });

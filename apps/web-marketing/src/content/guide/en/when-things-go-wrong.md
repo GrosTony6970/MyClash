@@ -17,9 +17,9 @@ bout's row (**Score**, on the same row, opens the scoring pad instead). Or open 
 
 Both are on the piste's tablet, in **Match actions**. No organiser is needed.
 
-- **"Credit red 2 points."** **Correct the score** adds points to one side, or takes some. It works during the
+- _"Credit red 2 points."_ **Correct the score** adds points to one side, or takes some. It works during the
   bout, and after it until the bout is locked.
-- **"Red wins."** **Decide the winner** ends the bout for the fighter the head referee names. The score does not
+- _"Red wins."_ **Decide the winner** ends the bout for the fighter the head referee names. The score does not
   change. **Live** then shows the decision under the piste, with its reason, until somebody presses **Seen**.
   The admins and the owner also get a message.
 - **The decision was a mistake.** The table presses **Re-open match**, and you are told again. You can also press

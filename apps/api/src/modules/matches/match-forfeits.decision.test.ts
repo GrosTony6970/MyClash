@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { writesTo } from '../../common/testing/supabase-chain';
+import { supabaseChain, writesTo } from '../../common/testing/supabase-chain';
 import type { StaffService } from '../staff/staff.service';
 import { door } from './match-forfeits.fighter-repair.fixtures';
 import { MatchesController } from './matches.controller';
@@ -103,6 +103,41 @@ describe('the same decision sent again', () => {
     await expect(opened.press(DECIDED)).resolves.toMatchObject({ id: 'decision-1' });
     expect(boutWrites(opened)).toEqual([expect.objectContaining(ENDED)]);
     expect(opened.completion.onMatchCompleted).toHaveBeenCalledWith('match-1');
+  });
+
+  /** Another send saves `first` between this one's read and its insert: the unique index refuses it. */
+  function raced(first: object) {
+    const records: Record<string, unknown>[] = [];
+    const opened = door('pool', { ...AT_3_2, status: 'running' }, records);
+    const ask = opened.db.from.getMockImplementation()!;
+    opened.db.from.mockImplementation((table: string) => {
+      const chain = ask(table);
+      if (table !== 'match_forfeits') return chain;
+      chain.insert.mockImplementation(() => {
+        records.push({ ...SAVED, ...first });
+        const message = 'duplicate key "match_forfeits_one_active_per_match"';
+        return supabaseChain({ data: null, error: { code: '23505', message } });
+      });
+      return chain;
+    });
+    return opened;
+  }
+
+  it('at the same moment: the record of the one that came first, not a database fault', async () => {
+    const opened = raced({});
+    await expect(opened.press(DECIDED)).resolves.toMatchObject({ id: 'decision-1' });
+    expect(boutWrites(opened)).toEqual([expect.objectContaining(ENDED)]);
+  });
+
+  it('at the same moment with another winner: the conflict the pad has words for', async () => {
+    const other = {
+      forfeiting_registration_id: 'reg-marc',
+      winner_registration_id: 'reg-paul',
+    };
+    await expect(raced(other).press(DECIDED)).rejects.toMatchObject({
+      status: 409,
+      response: { code: 'match_held_by_forfeit' },
+    });
   });
 
   it.each([

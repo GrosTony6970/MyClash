@@ -8,13 +8,14 @@
  * open, and why a bout that has ended is sent straight to the server.
  */
 
-import { useRef, useState } from 'react';
+import { useState } from 'react';
+import { failureCode, type ApiFailure } from '@myclash/api-client';
 import { SCORE_CORRECTION_MAX } from '@myclash/types/score-correction';
 import { useI18n } from '@myclash/next-i18n/client';
 import { sideOf, type BoutSides } from '../lib/bout-sides';
 import { keepThenSend } from '../lib/direct-card';
 import { refusalMessage } from '../lib/refusal-copy';
-import { sendCorrection, type CorrectionDoor } from '../lib/score-correction';
+import { correctEnded, type CorrectionDoor } from '../lib/score-correction';
 import { queueCorrection, type NewCorrection } from '../offline/correction-queue';
 import type { BoutNames } from '../offline/db';
 import type { SyncEngine } from '../offline/sync';
@@ -46,40 +47,42 @@ export interface ScoreCorrectionPanelProps {
   onDone: () => void;
 }
 
-const newPress = () => ({
-  clientUuid: crypto.randomUUID() as string,
-  occurredAt: new Date().toISOString(),
-});
+/** A closed round keeps its winner: here the words name the way out, "Decide the winner". */
+const refusalWords = (failure: ApiFailure, t: ReturnType<typeof useI18n>['t']) =>
+  failureCode(failure) === 'correction_changes_closed_round'
+    ? t('scoring.scoreCorrection.closedRound')
+    : refusalMessage(failure, t, 'scoring.corrections.actionFailed');
 
 /** The press: through the queue while the bout is open, straight to the server once it has ended. */
-function useCorrection(props: ScoreCorrectionPanelProps, corner: Corner, points: number) {
+function useCorrection(
+  props: ScoreCorrectionPanelProps,
+  corner: Corner,
+  [points, setPoints]: [number, (points: number) => void],
+) {
   const { t } = useI18n();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // One press, one correction: a second one of the same points after a lost answer is the same row.
-  const press = useRef<{ what: string; clientUuid: string; occurredAt: string } | null>(null);
 
   async function send(correction: NewCorrection) {
-    const what = `${corner} ${points}`;
-    if (press.current?.what !== what) press.current = { what, ...newPress() };
-    const { clientUuid, occurredAt } = press.current;
-    const result = await sendCorrection(props.apiUrl, correction, { clientUuid, occurredAt });
-    if (!result.ok) {
-      setError(refusalMessage(result, t, 'scoring.corrections.actionFailed'));
+    const result = await correctEnded(props.apiUrl, correction);
+    // Read again whatever the answer: with none, the server may hold it, and the score here is old.
+    props.onDone();
+    if (result === 'landed') {
+      setPoints(0);
+      setError(t('scoring.scoreCorrection.alreadySaved'));
       return;
     }
-    press.current = null;
+    if (!result.ok) {
+      setError(refusalWords(result, t));
+      return;
+    }
     props.onRecorded();
-    props.onDone();
     props.onClose();
   }
 
   async function correct() {
     const side = sideOf(props.sides, corner);
-    if (side === null) {
-      setError(t('pad.corrections.boutSideMissing'));
-      return;
-    }
+    if (side === null) return setError(t('pad.corrections.boutSideMissing'));
     const { matchId, nextSequence: sequence, clockTimeMs, bout, round } = props;
     const row = { matchId, sequence, side, points, clockTimeMs, bout, round, cardedColor: corner };
     setBusy(true);
@@ -147,7 +150,7 @@ function CorrectionForm(props: ScoreCorrectionPanelProps) {
   const { t } = useI18n();
   const [corner, setCorner] = useState<Corner>('red');
   const [points, setPoints] = useState(0);
-  const { busy, error, correct } = useCorrection(props, corner, points);
+  const { busy, error, correct } = useCorrection(props, corner, [points, setPoints]);
   const name = corner === 'red' ? props.redName : props.blueName;
   const from = corner === 'red' ? props.redScore : props.blueScore;
   const team = sideOf(props.sides, corner)?.kind === 'team';
@@ -157,7 +160,11 @@ function CorrectionForm(props: ScoreCorrectionPanelProps) {
       {!props.online && (
         <p className="mb-2 text-xs text-muted">{t('scoring.scoreCorrection.offline')}</p>
       )}
-      {error && <p className="mb-2 text-xs text-danger">{error}</p>}
+      {error && (
+        <p role="alert" className="mb-2 text-xs text-danger">
+          {error}
+        </p>
+      )}
       <div className="flex items-end gap-3">
         <label className="min-w-0 flex-1 text-xs font-semibold uppercase tracking-wide text-muted">
           {t(team ? 'scoring.forfeits.team' : 'scoring.forfeits.fighter')}

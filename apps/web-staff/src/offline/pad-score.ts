@@ -19,6 +19,20 @@ interface RoundRows {
   doubles: number;
 }
 
+type ServerScore = Pick<ServerRounds, 'redScore' | 'blueScore'>;
+interface Sides {
+  red: number;
+  blue: number;
+}
+
+/** What each side has earned on the server, read back from its row. */
+function earnedOf(args: PadSeriesArgs, base: ServerScore | null, beside: Sides): Sides {
+  if (!base) return { red: 0, blue: 0 };
+  const part = { red: base.redScore - beside.red, blue: base.blueScore - beside.blue };
+  const { pointCap } = args.matchFormat;
+  return countsDown(args) ? { red: pointCap - part.blue, blue: pointCap - part.red } : part;
+}
+
 /**
  * A round's score on the pad: the server's part plus what the tablet holds.
  * The ONE place the pad adds a queued hit, card or score correction to a score.
@@ -30,6 +44,11 @@ interface RoundRows {
  * server's cards of the round are taken out before the turn and put back
  * after. In a bout that counts up this is the server's score plus the queue.
  *
+ * What the queue adds is measured, then put on the server's row as it stands: a
+ * row that is not its sheet's (the doubles limit wiped it, a forfeit fixed it)
+ * cannot be read back into earned points, and with nothing queued it is shown
+ * as the server wrote it.
+ *
  * `base` is null for a round the server has not scored: nobody has earned
  * anything in it. A card of that round the server's list already holds counts
  * (the list of cards can land before the bout's row).
@@ -38,11 +57,7 @@ interface RoundRows {
  * wipes the board, no hit and no score correction counts any more, and the
  * cards stand alone (`doublesLimitWipes`, the server's own rule).
  */
-export function scoreOnPad(
-  args: PadSeriesArgs,
-  base: Pick<ServerRounds, 'redScore' | 'blueScore'> | null,
-  rows: RoundRows,
-) {
+export function scoreOnPad(args: PadSeriesArgs, base: ServerScore | null, rows: RoundRows) {
   const { matchFormat } = args;
   // A bout that is over keeps the server's row: an override or a forfeit stands beside its sheet.
   const wiped = !args.server.over && doublesLimitWipes(args, matchFormat, rows.doubles);
@@ -57,21 +72,18 @@ export function scoreOnPad(
     corrections: wiped ? [] : rows.queuedCorrections,
   });
 
-  // What each side has earned on the server, read back from its row.
-  const part = base
-    ? { red: base.redScore - beside.red, blue: base.blueScore - beside.blue }
-    : { red: 0, blue: 0 };
-  const earned =
-    base && countsDown(args)
-      ? { red: matchFormat.pointCap - part.blue, blue: matchFormat.pointCap - part.red }
-      : part;
-  const scored = (plus: { red: number; blue: number }) => {
+  const earned = earnedOf(args, base, beside);
+  const scored = (plus: Sides) => {
     const { red, blue } = { red: earned.red + plus.red, blue: earned.blue + plus.blue };
     const score = applyScoringDirection(matchFormat, red, blue);
     return { red: score.redScore + beside.red, blue: score.blueScore + beside.blue };
   };
-  const sent = scored({ red: 0, blue: 0 });
-  const withHits = wiped ? carded : scored(hits);
+  const unhit = scored({ red: 0, blue: 0 });
+  const hit = scored(hits);
+  const sent = base ? { red: base.redScore, blue: base.blueScore } : unhit;
+  const withHits = wiped
+    ? carded
+    : { red: sent.red + hit.red - unhit.red, blue: sent.blue + hit.blue - unhit.blue };
   const redScore = withHits.red + added.red;
   const blueScore = withHits.blue + added.blue;
   return {

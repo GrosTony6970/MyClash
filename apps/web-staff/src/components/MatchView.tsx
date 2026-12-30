@@ -34,6 +34,7 @@ import { useScoringSubmit, writeHit } from '../hooks/useScoringSubmit';
 import { useBoutEvents } from '../hooks/useBoutEvents';
 import { useUndoLast } from '../hooks/useUndoLast';
 import { useLastTap } from '../hooks/use-last-tap';
+import { useDoubleTapAfterEntry } from '../hooks/use-step-guard';
 import { useProtestTap } from '../hooks/useProtestTap';
 import { protestButtonLive } from '../lib/protest-button';
 import { correctionDoor } from '../lib/score-correction';
@@ -255,6 +256,7 @@ export function MatchView({
   const clockError = padClock.error;
   const { setError: setClockError, readClock: fetchClockState, pressed: clockPressed } = padClock;
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const doubleTap = useDoubleTapAfterEntry();
   const [askReopen, setAskReopen] = useState(false);
   const [unlockBusy, setUnlockBusy] = useState(false);
   const [unlockError, setUnlockError] = useState<string | null>(null);
@@ -1000,7 +1002,7 @@ export function MatchView({
   };
 
   return (
-    <div className="flex flex-1 flex-col bg-background">
+    <div className="flex flex-1 flex-col bg-background" onClickCapture={doubleTap.stop}>
       <MatchHeader
         matchId={match.id}
         matchCode={match.roundCode ?? match.matchNumberLabel}
@@ -1259,7 +1261,10 @@ export function MatchView({
         syncEngine={syncEngine}
         bout={submit.bout}
         round={submit.round}
-        onCardQueued={moveSequenceOn}
+        onCardQueued={() => {
+          doubleTap.arm();
+          moveSequenceOn();
+        }}
         correction={{
           door: correctionDoor({
             boutStatus,

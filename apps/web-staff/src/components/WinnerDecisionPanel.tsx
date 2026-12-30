@@ -55,8 +55,9 @@ function useDecision(props: WinnerDecisionPanelProps, winner: Corner, reason: st
         }),
       );
       if (answer === 'waits') return setError(t('scoring.decision.entriesWait'));
-      if (!answer.ok) return setError(refusalMessage(answer, t, 'scoring.decision.failed'));
+      // Read again on a refusal too, and with no answer: the bout on the screen is old.
       props.onDone();
+      if (!answer.ok) return setError(refusalMessage(answer, t, 'scoring.decision.failed'));
       props.onClose();
     } catch {
       setError(t('scoring.decision.failed'));
@@ -121,7 +122,11 @@ function DecisionForm(props: WinnerDecisionPanelProps) {
   return (
     <>
       <p className="mb-2 text-xs text-muted">{t('scoring.decision.hint', { red, blue })}</p>
-      {error && <p className="mb-2 text-xs text-danger">{error}</p>}
+      {error && (
+        <p role="alert" className="mb-2 text-xs text-danger">
+          {error}
+        </p>
+      )}
       <DecisionFields {...props} {...{ winner, setWinner, reason, setReason }} />
       <button
         type="button"

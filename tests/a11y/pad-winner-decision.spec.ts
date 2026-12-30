@@ -76,11 +76,11 @@ test('Re-open asks first: it cancels the decision', async ({ page }) => {
     .getByRole('button', { name: /^close/i })
     .click();
   await page.getByTestId('clock-primary-button').click();
-  await expect(page.getByRole('dialog')).toContainText('cancels that decision');
+  await expect(page.getByRole('dialog')).toContainText('Re-opening the match cancels it');
   expect(stub.presses).toEqual([]);
   await page.getByTestId('ask-first-confirm').click();
   await expect.poll(() => stub.sent).toContain('POST /clock reopen');
 
   await page.getByTestId('open-corrections').click();
-  await expect(page.getByText('A reset cancels that decision')).toBeVisible();
+  await expect(page.getByText('A reset cancels it')).toBeVisible();
 });

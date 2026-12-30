@@ -35,7 +35,9 @@ describe('a press', () => {
     );
     expect(view).toContain('onExchangeRecorded: moveSequenceOn,');
     expect(view.match(/onPenaltyRecorded=\{moveSequenceOn\}/g)).toHaveLength(2);
-    expect(view).toContain('onCardQueued={moveSequenceOn}');
+    expect(view).toMatch(
+      /onCardQueued=\{\(\) => \{\s+doubleTap\.arm\(\);\s+moveSequenceOn\(\);\s+\}\}/,
+    );
   });
 });
 

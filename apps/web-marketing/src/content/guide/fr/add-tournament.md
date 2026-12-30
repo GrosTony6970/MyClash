@@ -100,10 +100,10 @@ Quatre choses à surveiller :
 
 - **Deux boutons qui valent autant ont besoin de deux noms.** Sinon, le marqueur ne les distingue pas, et les
   statistiques non plus.
-- **Un autre règlement remplace vos boutons** par les siens. Changez d'abord le règlement, puis les boutons.
+- _Un autre règlement remplace vos boutons_ par les siens. Changez d'abord le règlement, puis les boutons.
 - **Les points se verrouillent dès qu'un combat a commencé**, comme les autres règles de score. Les noms, non.
   Mais un combat déjà commencé garde les noms de son début, et une touche déjà enregistrée garde le sien.
-- **Un tournoi compté en venues** montre un seul bouton **+1** par combattant, quoi que dise cette liste.
+- _Un tournoi compté en venues_ montre un seul bouton **+1** par combattant, quoi que dise cette liste.
 
 <aside class="guide-warn">
   <p><strong>Difficile à annuler.</strong> Le slug URL du tournoi est verrouillé dès sa création.

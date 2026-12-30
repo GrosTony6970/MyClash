@@ -26,7 +26,11 @@ import {
   teamForfeitRules,
 } from '../penalties/forfeit-rules-in-force';
 import { SupabaseService } from '../supabase/supabase.service';
-import { databaseFailed, reportDatabaseFault } from '../../common/database-failed';
+import {
+  databaseFailed,
+  isUniqueViolation,
+  reportDatabaseFault,
+} from '../../common/database-failed';
 import { logReason, OwnWordsError } from '../../common/log-reason';
 import { captureApiException } from '../../common/observability/sentry';
 // Value import ON PURPOSE — `import type` erases DI metadata and @Optional()
@@ -96,6 +100,16 @@ type Row = Record<string, unknown>;
 
 /** The door a forfeit's after-write failures are reported under: the panel's, and a black card's. */
 const FORFEIT_DOOR = 'matches/forfeit';
+
+/** The unique index that lets a Match hold one live record at a time. */
+const ONE_LIVE_RECORD = 'match_forfeits_one_active_per_match';
+
+const heldByAnotherRecord = () =>
+  new ConflictException({
+    message:
+      'This match already has a forfeit or override on record. Void it before recording another.',
+    code: MATCH_HELD_BY_FORFEIT_CODE,
+  });
 
 /** The pad's words for "a later bout was fought from this result" (`correction-outcome.ts`). */
 const LATER_BOUT_FOUGHT: CorrectionRefusalCode = 'correction_later_bout_fought';
@@ -301,6 +315,7 @@ export class MatchForfeitsService {
       by_user_id: actor.userId ?? null,
       staff_account_id: actor.staffAccountId ?? null,
     });
+    if (forfeit === 'another-came-first') return this.decisionRaced(match, side, actor, dto);
 
     // RESOLVED BEFORE THE BOUT IS COMPLETED, not after. Replacing a no-show with
     // a reserve means the bout has not happened — so the honest sequence is to
@@ -389,6 +404,22 @@ export class MatchForfeitsService {
     await this.repairRetry(live, side, actor, match);
     this.matchCompletion?.tellDecision(live['id'] as string, 'decided');
     return live;
+  }
+
+  /**
+   * Another record of this Match was saved between the read above and the insert: the pad gave up on
+   * a slow send and pressed again, or two tablets pressed at once. The same decision answers with that
+   * record; anything else is the conflict a later send gets.
+   */
+  private async decisionRaced(
+    match: Row,
+    side: ForfeitingSide,
+    actor: Actor,
+    dto: CreateMatchForfeitDto,
+  ): Promise<Row> {
+    const saved = isWinnerDecision(dto) ? await this.decisionSentAgain(match, side, actor) : null;
+    if (!saved) throw heldByAnotherRecord();
+    return saved;
   }
 
   /**
@@ -697,11 +728,7 @@ export class MatchForfeitsService {
    */
   private repeatable(active: Row | null, dto: CreateMatchForfeitDto): Row | null {
     if (active && isOverrideReason(dto.reason)) {
-      throw new ConflictException({
-        message:
-          'This match already has a forfeit or override on record. Void it before recording another.',
-        code: MATCH_HELD_BY_FORFEIT_CODE,
-      });
+      throw heldByAnotherRecord();
     }
     return active;
   }
@@ -1635,8 +1662,9 @@ export class MatchForfeitsService {
     return false;
   }
 
-  private async insertForfeit(row: Row): Promise<Row> {
+  private async insertForfeit(row: Row): Promise<Row | 'another-came-first'> {
     const { data, error } = await insertForfeit(this.supabase.service, row);
+    if (isUniqueViolation(error, ONE_LIVE_RECORD)) return 'another-came-first';
     if (error) throw databaseFailed('the write of match_forfeits', error);
     return data ?? row;
   }

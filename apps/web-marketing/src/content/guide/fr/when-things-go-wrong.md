@@ -20,9 +20,9 @@ dépliez la ligne d'une lice, et cliquez sur **Détail**.
 
 Les deux se font sur la tablette de la lice, dans **Actions du match**. Pas besoin d'un organisateur.
 
-- **« Créditez 2 points au rouge. »** **Corriger le score** ajoute des points à un côté, ou en retire. Cela marche
+- _« Créditez 2 points au rouge. »_ **Corriger le score** ajoute des points à un côté, ou en retire. Cela marche
   pendant le combat, et après, jusqu'à son verrouillage.
-- **« Le rouge gagne. »** **Décider du vainqueur** termine le combat pour le combattant que nomme l'arbitre
+- _« Le rouge gagne. »_ **Décider du vainqueur** termine le combat pour le combattant que nomme l'arbitre
   principal. Le score ne change pas. **En direct** montre alors la décision sous la lice, avec son motif, jusqu'à
   ce que quelqu'un clique sur **Vu**. Les administrateurs et le propriétaire reçoivent aussi un message.
 - **La décision était une erreur.** La table touche **Rouvrir le match**, et vous êtes prévenu de nouveau. Vous

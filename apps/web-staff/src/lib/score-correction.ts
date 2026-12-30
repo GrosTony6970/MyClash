@@ -13,6 +13,7 @@ import { correctionBody, type NewCorrection } from '../offline/correction-queue'
 import { padRequest } from '../offline/drill-request';
 import { sideFields } from '../offline/queued-side';
 import { serverNextSequence } from './sequence-seed';
+import { isVerdict } from './settle-undone';
 import { recordHolds } from './winner-decision';
 
 /** Open (and does it wait for the server?), or shut and why: a key of the words. */
@@ -45,12 +46,62 @@ export function correctionDoor(args: CorrectionDoorArgs): CorrectionDoor {
     );
   }
   if (recordHolds(args.endReason)) return shut('scoring.scoreCorrection.recordHolds');
+  // The doubles limit set the scores to zero, and a correction with them (`doublesLimitWipes`).
+  if (WIPED.includes(args.endReason ?? '')) return shut('scoring.scoreCorrection.wiped');
   if (!args.online) return shut('scoring.scoreCorrection.endedOffline');
   // Sent past a hit that waits, it would be judged on a sheet that is not whole.
   if (args.boutWaits) return shut('scoring.scoreCorrection.endedWaits');
   return { open: true, ended: true };
 }
 const shut = (why: string): CorrectionDoor => ({ open: false, why });
+const WIPED = ['max_doubles', 'max_doubles_draw'];
+
+type Correction = Pick<NewCorrection, 'matchId' | 'side' | 'points' | 'sequence' | 'clockTimeMs'>;
+interface Press {
+  clientUuid: string;
+  occurredAt: string;
+}
+
+/**
+ * The last correction of each bout whose answer never came: the server may hold it. Kept here, not in
+ * the panel, which goes away with its drawer, or with the network. A reload of the page loses it and
+ * reads the bout again.
+ */
+const unanswered = new Map<string, { press: Press; correction: Correction }>();
+
+/**
+ * The press on a bout that has ended. While an earlier one has no answer, the server's list is read
+ * first. It is there: it is sent again, which scores the bout as the first send had to, and nothing
+ * new is added (`landed`). It is not: this press takes its id, so that only one of the two can land.
+ */
+export async function correctEnded(
+  apiUrl: string,
+  correction: Correction,
+): Promise<ApiResult<unknown> | 'landed'> {
+  const { matchId } = correction;
+  const held = unanswered.get(matchId);
+  if (held) {
+    const list = await padRequest<Array<{ client_uuid: string }>>(
+      apiUrl,
+      `/api/v1/matches/${matchId}/score-corrections`,
+    );
+    if (!list.ok) return list;
+    if (list.data.some((row) => row.client_uuid === held.press.clientUuid)) {
+      const again = await sendCorrection(apiUrl, held.correction, held.press);
+      if (!again.ok) return again;
+      unanswered.delete(matchId);
+      return 'landed';
+    }
+  }
+  const press = held?.press ?? {
+    clientUuid: crypto.randomUUID(),
+    occurredAt: new Date().toISOString(),
+  };
+  const result = await sendCorrection(apiUrl, correction, press);
+  if (result.ok || isVerdict(result)) unanswered.delete(matchId);
+  else unanswered.set(matchId, { press, correction });
+  return result;
+}
 
 /**
  * A correction of a bout that has ended, sent at once. `clientUuid` and `occurredAt` are the press's
@@ -59,8 +110,8 @@ const shut = (why: string): CorrectionDoor => ({ open: false, why });
  */
 export async function sendCorrection(
   apiUrl: string,
-  correction: Pick<NewCorrection, 'matchId' | 'side' | 'points' | 'sequence' | 'clockTimeMs'>,
-  press: { clientUuid: string; occurredAt: string },
+  correction: Correction,
+  press: Press,
 ): Promise<ApiResult<unknown>> {
   const { matchId, side, points, clockTimeMs } = correction;
   const entry = { ...press, ...sideFields(side), points, clockTimeMs };

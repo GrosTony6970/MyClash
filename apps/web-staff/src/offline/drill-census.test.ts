@@ -125,8 +125,9 @@ const EXPECTED: Record<string, string> = {
   // queue: a card, a hit, a score correction and a protest. open: the read of each list of the sheet
   // before a second try.
   'src/offline/sync.ts': 'fetch 1, fetchRenewingLogin 4',
-  // drill: a score correction of a bout that has ended, sent at once.
-  'src/lib/score-correction.ts': 'padRequest 1',
+  // drill: a score correction of a bout that has ended, sent at once, and the read of the list after
+  // one whose answer was lost.
+  'src/lib/score-correction.ts': 'padRequest 2',
   // open: who is signed in, and the pistes of this tablet.
   'app/lices/page.tsx': 'api.get 1, apiRequest 1, fetchMe 1',
   'app/page.tsx': 'apiRequest 1, fetchMe 1',

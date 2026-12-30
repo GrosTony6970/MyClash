@@ -80,7 +80,7 @@ teams**) shows above the scores until the bout starts. It drives the hall's scre
 
 - **Clean hit** and **Afterblow** buttons are the tournament's: its ruleset gives them, and the organiser can
   change them ([The buttons of the pad](/en/guide/add-tournament#the-buttons-of-the-pad)). A button shows the
-  name of its target over its points: **Head +3**. With a ruleset MyClash ships, it shows the points alone.
+  name of its target over its points: _Head +3_. With a ruleset MyClash ships, it shows the points alone.
 - The name is saved with the hit, network or not. The **Exchange history** shows it.
 - In pools and Swiss rounds, **Double** counts towards the limit shown as **Doubles** x/max. At the
   limit the bout ends as the tournament's settings say: a double loss, a draw, or the score stands.
@@ -138,11 +138,14 @@ or **−**. The line under it shows the score before and after, for example "Ann
 - It changes the score of the bout only. It is never a hit: it is in no statistic of hits, and in the history it
   reads **Score correction**.
 - A mistake? **Undo last entry** takes it back while it is the last entry. Later, enter the opposite points.
-- **While the bout is open**, it works without network, like a hit. Not before **Start**, and not between two
+- _While the bout is open_, it works without network, like a hit. Not before **Start**, and not between two
   rounds.
-- **Once the bout has ended**, it needs the network, and the tablet must have sent everything. On a bout that ended
+- _Once the bout has ended_, it needs the network, and the tablet must have sent everything. On a bout that ended
   on time, the fighter who now leads wins at once. If the scores are now level and the bout needs a winner, it
   goes back to the pad.
+- **A bout that ended at the point cap** goes back to the pad when the correction takes the winner under the cap.
+- **A round or a duel that is closed keeps its winner.** To change who wins the bout, use **Decide the winner**.
+- After a double-hit limit that sets both scores to zero, there is nothing to correct.
 - MyClash refuses it when a later bout was already fought from this result. Call an organiser.
 
 ### Decide the winner

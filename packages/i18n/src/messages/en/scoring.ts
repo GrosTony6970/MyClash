@@ -218,7 +218,12 @@ export const scoring = {
     offline: 'A correction made now is kept on this tablet and sent when the connection is back.',
     notStarted: 'The match is not started: there is no score to correct yet.',
     recordHolds:
-      'A forfeit or a decision holds this match. It must be taken back before the score is corrected.',
+      'A forfeit or a decision holds this match. Re-open match cancels a decision. For a forfeit, ask an organiser.',
+    wiped: 'The double-hit limit set both scores to zero. A correction would change nothing.',
+    alreadySaved:
+      'The correction before this one did reach the server: it is in the score. Correct the score again only if it is still wrong.',
+    closedRound:
+      'This correction would change who won a round that is closed, so it was not applied. The head referee can decide the winner of the match below.',
     endedOffline: 'The match has ended: correcting its score needs the connection.',
     endedWaits:
       'This tablet still holds entries of this match. They must reach the server before the score is corrected.',
@@ -241,9 +246,9 @@ export const scoring = {
     failed: 'The decision could not be recorded. Try again.',
     reopenTitle: 'Re-open this match?',
     undoneByReopen:
-      'The winner of this match was decided by hand. Re-opening the match cancels that decision, and the organisers are told.',
+      'The result of this match was decided by hand. Re-opening the match cancels it. If the table decided the winner, the organisers are told.',
     undoneByReset:
-      'The winner of this match was decided by hand. A reset cancels that decision, and the organisers are told.',
+      'The result of this match was decided by hand. A reset cancels it. If the table decided the winner, the organisers are told.',
   },
   quarantine: {
     title: 'Hits the server refused',
@@ -267,7 +272,7 @@ export const scoring = {
     correctionLaterBout:
       'A later match was already fought from this result, so the server did not accept this score correction. Discard it, then ask an organiser.',
     correctionRecordHolds:
-      'A forfeit or a decision holds this match, so the server did not accept this score correction. Ask an organiser to take the record back, then retry, or discard it.',
+      'A forfeit or a decision holds this match, so the server did not accept this score correction. Re-open match cancels a decision; for a forfeit, ask an organiser. Then retry, or discard it.',
     discardCorrectionTitle: 'Discard this score correction?',
     discardCorrectionBody:
       'This deletes a score correction the head referee asked for. It never reaches the results. The entries of its match that wait behind it are then sent without it.',

@@ -109,8 +109,8 @@ export function correctionOutcome(input: CorrectionInput): CorrectionOutcome {
   // Unless a score correction leaves the clock's own end with an answer (ruling 2057): somebody
   // leads, or the bout may end level. Time is up either way, and there is nothing to fight on for.
   const leader = leadingColor(score);
-  const timeStillDecides =
-    scoreCorrected && bout.endReason === 'time_limit' && (leader !== null || drawAllowed);
+  const correctedAfterTime = scoreCorrected && bout.endReason === 'time_limit';
+  const timeStillDecides = correctedAfterTime && (leader !== null || drawAllowed);
   const backToTheReferee = !staysFinished && !engine.isOver && !timeStillDecides;
 
   if (!DECIDED_ON_THE_BOARD.includes(bout.endReason ?? '')) {
@@ -126,7 +126,9 @@ export function correctionOutcome(input: CorrectionInput): CorrectionOutcome {
       : leader === 'blue'
         ? bout.blueSideId
         : null;
-  const endReason = engine.isOver ? engine.reason : 'time_limit';
+  // A score correction to the cap keeps `time_limit`: this column alone says that time ran out, and
+  // taking the correction back must give the bout to its first winner, not to the referee.
+  const endReason = engine.isOver && !correctedAfterTime ? engine.reason : 'time_limit';
 
   const before = boutOutcomes(bout);
   const after = boutOutcomes({ ...bout, ...score, winnerSideId, endReason });

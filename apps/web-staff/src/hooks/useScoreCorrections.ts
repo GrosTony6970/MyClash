@@ -35,5 +35,8 @@ export function useScoreCorrections(
   }, [apiUrl, matchId, refreshKey]);
 
   const rows = list?.rows ?? NO_ROWS;
-  return { active: rows.filter((row) => !row.voided), unread: refused && list === null };
+  return {
+    active: rows.filter((row) => !row.voided),
+    unread: refused && list?.matchId !== matchId,
+  };
 }

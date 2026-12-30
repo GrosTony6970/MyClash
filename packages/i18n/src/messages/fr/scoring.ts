@@ -227,7 +227,12 @@ export const scoring = {
       'Une correction faite maintenant est gardée sur cette tablette et envoyée au retour de la connexion.',
     notStarted: 'L’assaut n’est pas commencé : il n’y a pas encore de score à corriger.',
     recordHolds:
-      'Un forfait ou une décision tient cet assaut. Il faut l’annuler avant de corriger le score.',
+      'Un forfait ou une décision tient cet assaut. Rouvrir l’assaut annule une décision. Pour un forfait, demandez à un organisateur.',
+    wiped: 'La limite de doubles a mis les deux scores à zéro. Une correction ne changerait rien.',
+    alreadySaved:
+      'La correction précédente est bien arrivée au serveur : elle est dans le score. Ne corrigez de nouveau que si le score est encore faux.',
+    closedRound:
+      'Cette correction changerait le vainqueur d’une manche close : elle n’a pas été appliquée. L’arbitre principal peut décider du vainqueur de l’assaut ci-dessous.',
     endedOffline: 'L’assaut est terminé : corriger son score demande la connexion.',
     endedWaits:
       'Cette tablette garde encore des saisies de cet assaut. Elles doivent arriver au serveur avant de corriger le score.',
@@ -250,9 +255,9 @@ export const scoring = {
     failed: 'La décision n’a pas pu être enregistrée. Réessayez.',
     reopenTitle: 'Rouvrir cet assaut ?',
     undoneByReopen:
-      'Le vainqueur de cet assaut a été décidé à la main. Rouvrir l’assaut annule cette décision et les organisateurs sont prévenus.',
+      'Le résultat de cet assaut a été décidé à la main. Rouvrir l’assaut l’annule. Si la table a décidé du vainqueur, les organisateurs sont prévenus.',
     undoneByReset:
-      'Le vainqueur de cet assaut a été décidé à la main. Une réinitialisation annule cette décision et les organisateurs sont prévenus.',
+      'Le résultat de cet assaut a été décidé à la main. Une réinitialisation l’annule. Si la table a décidé du vainqueur, les organisateurs sont prévenus.',
   },
   quarantine: {
     title: 'Touches refusées par le serveur',
@@ -276,7 +281,7 @@ export const scoring = {
     correctionLaterBout:
       'Un assaut suivant a déjà été disputé à partir de ce résultat : le serveur n’a pas accepté cette correction du score. Supprimez-la, puis demandez à un organisateur.',
     correctionRecordHolds:
-      'Un forfait ou une décision tient cet assaut : le serveur n’a pas accepté cette correction du score. Demandez à un organisateur de l’annuler, puis réessayez, ou supprimez-la.',
+      'Un forfait ou une décision tient cet assaut : le serveur n’a pas accepté cette correction du score. Rouvrir l’assaut annule une décision ; pour un forfait, demandez à un organisateur. Puis réessayez, ou supprimez-la.',
     discardCorrectionTitle: 'Supprimer cette correction du score ?',
     discardCorrectionBody:
       'Cela supprime une correction du score demandée par l’arbitre principal. Elle n’arrivera jamais dans les résultats. Les saisies de son assaut qui attendent derrière sont alors envoyées sans elle.',

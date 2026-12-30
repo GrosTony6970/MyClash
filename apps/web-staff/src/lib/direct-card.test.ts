@@ -312,7 +312,7 @@ describe('the screens', () => {
   it('the bout screen hands the drawer the queue, the names, the round and the sequence step', () => {
     const view = read('components', 'MatchView.tsx');
     expect(view).toMatch(
-      /<MatchCorrectionsDrawer[\s\S]*?syncEngine=\{syncEngine\}\s+bout=\{submit\.bout\}\s+round=\{submit\.round\}\s+onCardQueued=\{moveSequenceOn\}/,
+      /<MatchCorrectionsDrawer[\s\S]*?syncEngine=\{syncEngine\}\s+bout=\{submit\.bout\}\s+round=\{submit\.round\}\s+onCardQueued=\{\(\) => \{[^}]*moveSequenceOn\(\);\s+\}\}/,
     );
   });
 

@@ -49,8 +49,8 @@ describe('a call sent at once', () => {
     [
       400,
       MATCH_HELD_BY_FORFEIT_CODE,
-      'A forfeit or a decision holds this bout. An organiser takes it back first, then you can try again.',
-      'Un forfait ou une décision tient cet assaut. Un organisateur l’annule d’abord, puis vous pouvez réessayer.',
+      'A forfeit or a decision holds this bout. Re-open match cancels a decision. For a forfeit, ask an organiser. Then try again.',
+      'Un forfait ou une décision tient cet assaut. Rouvrir l’assaut annule une décision. Pour un forfait, demandez à un organisateur. Puis réessayez.',
     ],
     [
       400,

@@ -87,7 +87,7 @@ bouton pilote l'écran de la salle (voir [Les écrans dans la salle](/guide/venu
 - Les boutons **Touche propre** et **Contre-frappe** sont ceux du tournoi : son règlement les donne, et
   l'organisateur peut les changer ([Les boutons de la
   tablette](/guide/add-tournament#les-boutons-de-la-tablette)). Un bouton montre le nom de sa cible au-dessus de
-  ses points : **Tête +3**. Avec un règlement fourni par MyClash, il montre les points seuls.
+  ses points : _Tête +3_. Avec un règlement fourni par MyClash, il montre les points seuls.
 - Le nom est enregistré avec la touche, avec ou sans réseau. L'**Historique des échanges** le montre.
 - En poules et en rondes suisses, **Double** compte pour la limite affichée **Doubles** x/max. À la
   limite, le combat se termine comme le disent les réglages du tournoi : double défaite, nul, ou le
@@ -148,11 +148,16 @@ Touchez ensuite **Corriger le score**.
   et l'historique dit **Correction du score**.
 - Une erreur ? **Annuler la dernière saisie** la retire tant que c'est la dernière. Plus tard, saisissez les points
   opposés.
-- **Tant que le combat est ouvert**, elle marche sans réseau, comme une touche. Mais pas avant **Démarrer**, ni
+- _Tant que le combat est ouvert_, elle marche sans réseau, comme une touche. Mais pas avant **Démarrer**, ni
   entre deux manches.
-- **Une fois le combat terminé**, elle demande le réseau, et la tablette doit avoir tout envoyé. Sur un combat fini
+- _Une fois le combat terminé_, elle demande le réseau, et la tablette doit avoir tout envoyé. Sur un combat fini
   au temps, le combattant qui mène maintenant gagne tout de suite. Si les scores sont maintenant à égalité et qu'il
   faut un vainqueur, le combat retourne sur la tablette.
+- **Un combat fini à la limite de points** retourne sur la tablette quand la correction fait repasser le vainqueur
+  sous la limite.
+- **Une manche ou un duel clos garde son vainqueur.** Pour changer le vainqueur du combat, utilisez **Décider du
+  vainqueur**.
+- Après une limite de doubles qui met les deux scores à zéro, il n'y a rien à corriger.
 - MyClash la refuse quand un combat suivant a déjà été disputé à partir de ce résultat. Appelez un organisateur.
 
 ### Décider du vainqueur

@@ -784,7 +784,9 @@ export class ScoringService {
    * Exchange is retried by `client_uuid` without a second recompute, so a throw
    * here would leave the score itself stale. The score moves, the result waits
    * for the next recompute, and the log says so. A door that asks BEFORE it
-   * writes calls `correctionFor` and lets the failure through.
+   * writes calls `correctionFor` and lets the failure through. So does a score
+   * correction: its door scores the bout again when it is sent again, and a score
+   * that moved without its winner would never be judged after that.
    */
   private async correctionOrNone(
     bout: LoadedBout,
@@ -794,6 +796,7 @@ export class ScoringService {
     try {
       return await this.correctionFor(bout, scored, scoreCorrected);
     } catch (err) {
+      if (scoreCorrected) throw err;
       this.logger.warn(
         `Match ${bout.match.id} kept its result beside a new score: ${
           err instanceof Error ? err.message : String(err)

@@ -4,7 +4,9 @@
  *
  * It needs the network. The decision ends the bout on the score the SERVER has, and nothing moves
  * that score after it: a hit still on the tablet would be saved and never counted. So the queue is
- * sent first, and while a row that holds the bout still waits, or is in Review, nothing is sent.
+ * sent first, and while a row that holds the bout still waits, or is in Review, nothing is sent. Nor
+ * while the server was not asked yet for an entry the undo took back: once the bout has ended, it
+ * would keep that entry in the score.
  *
  * The race left open: a hit of ANOTHER tablet arrives after the decision. The server saves it, and
  * the score and the winner stay as decided.
@@ -57,9 +59,18 @@ export async function decideWhenSent<T>(
 ): Promise<T | 'waits'> {
   await engine?.drain();
   // One read: a row that the server refuses moves from one store to the other.
-  const rows = await db.transaction('r', db.outbox, db.rejected, async () => [
-    ...(await db.outbox.where('matchId').equals(matchId).toArray()),
-    ...(await db.rejected.where('matchId').equals(matchId).toArray()),
-  ]);
-  return rows.some((row) => holdsItsBout(row)) ? 'waits' : send();
+  const { rows, undone } = await db.transaction(
+    'r',
+    db.outbox,
+    db.rejected,
+    db.undone,
+    async () => ({
+      rows: [
+        ...(await db.outbox.where('matchId').equals(matchId).toArray()),
+        ...(await db.rejected.where('matchId').equals(matchId).toArray()),
+      ],
+      undone: await db.undone.filter((entry) => entry.matchId === matchId).count(),
+    }),
+  );
+  return undone > 0 || rows.some((row) => holdsItsBout(row)) ? 'waits' : send();
 }

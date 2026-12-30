@@ -47,7 +47,7 @@ export const notices = {
   },
   decisionCancelled: {
     title: 'Décision du vainqueur annulée',
-    body: '{bout} : la décision donnant la victoire à {winner} contre {loser} a été annulée à la table. L’assaut a été rouvert ou réinitialisé.',
+    body: '{bout} : la décision donnant la victoire à {winner} contre {loser} a été annulée. L’assaut n’a plus de résultat.',
   },
   bracketNotFilled: {
     title: 'Tableau non rempli',

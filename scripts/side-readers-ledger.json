@@ -2,8 +2,8 @@
   "readers": {
     "apps/api/src/modules/matches/decision-record.ts": {
       "verdict": "side-key",
-      "hits": 7,
-      "why": "names the winner of a decided bout, a Fighter or a team: the record's winner and the bout's red side are compared by `sideKey`, both kinds read"
+      "hits": 2,
+      "why": "names the winner and the loser of a decided bout from the record's own two sides, a Fighter or a team (`sideLabel`): the bout's sides can be empty by then"
     },
     "apps/api/src/modules/matches/winner-decision.ts": {
       "verdict": "side-key",

@@ -52,7 +52,7 @@ export const notices = {
   },
   decisionCancelled: {
     title: 'Winner decision cancelled',
-    body: '{bout}: the decision that {winner} wins against {loser} was cancelled at the table. The match was re-opened or reset.',
+    body: '{bout}: the decision that {winner} wins against {loser} was cancelled. The match has no result now.',
   },
   bracketNotFilled: {
     title: 'Bracket not filled',

@@ -89,7 +89,7 @@ tie-breaker**, choose **Double hits**, and click **Highest** to turn it into **L
 
 ## What MyClash records of a hit
 
-Each hit keeps its points **and the names on its button**. You read them again in the hit history, on the public
+Each hit keeps its points _and the names on its button_. You read them again in the hit history, on the public
 page of the bout, in the statistics and in the table of the hits you download. So give two different names to
 two targets worth the same: with only +1 and +1, nobody can tell an arm from a leg afterwards.
 

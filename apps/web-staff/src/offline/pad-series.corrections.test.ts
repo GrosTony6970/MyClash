@@ -96,6 +96,24 @@ describe('a correction the server holds', () => {
     });
   });
 
+  it.each([
+    ['the doubles limit wiped', 0, 0, [double(), double(), double()]],
+    ['a forfeit fixed', 0, 5, []],
+    ['an organiser typed', 1, 4, []],
+  ])(
+    'on a bout that is over, a score %s is shown as the server wrote it',
+    (_who, red, blue, hits) => {
+      const over = {
+        bestOf: 1,
+        matchFormat: DOWN,
+        server: { ...server(red, blue), over: true },
+        exchanges: hits,
+        corrections: [correction('red', 2)],
+      };
+      expect(board(over)).toEqual({ score: [red, blue], queued: [0, 0] });
+    },
+  );
+
   it('that brings both to zero makes 0-0 a real score, never "not scored yet"', () => {
     const args = {
       bestOf: 1,

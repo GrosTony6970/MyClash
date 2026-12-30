@@ -95,7 +95,7 @@ passer à **Plus bas**.
 
 ## Ce que MyClash enregistre d'une touche
 
-Chaque touche garde ses points **et les noms de son bouton**. Vous les relisez dans l'historique des échanges, sur
+Chaque touche garde ses points _et les noms de son bouton_. Vous les relisez dans l'historique des échanges, sur
 la page publique du combat, dans les statistiques et dans le tableau des touches à télécharger. Donnez donc deux
 noms différents à deux cibles de même valeur : avec seulement +1 et +1, personne ne distingue ensuite un bras
 d'une jambe.

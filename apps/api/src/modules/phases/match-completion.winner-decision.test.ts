@@ -21,6 +21,8 @@ const record = (id: string, over: SupabaseRow = {}): SupabaseRow => ({
   forfeiting_registration_id: 'reg-ben',
   winner_registration_id: 'reg-anna',
   winner_team_id: null,
+  winner: { id: 'reg-anna', ...person('Anna', 'Roux') },
+  loser: { id: 'reg-ben', ...person('Ben', 'Lund') },
   parent_forfeit_id: null,
   fighter_outcome: null,
   auto_created: false,
@@ -63,13 +65,25 @@ function world(
     ...functions,
     account_emails: () => ({ data: [], error: null }),
   });
+  // Undoing a bracket bout empties the sides of the later ones, before the notice reads the record.
+  const clearDownstreamOf = vi.fn(async () => {
+    for (const row of records) {
+      const empty = {
+        red_registration_id: null,
+        blue_registration_id: null,
+        red: null,
+        blue: null,
+      };
+      Object.assign(row['matches'] as object, empty);
+    }
+  });
   const service = new MatchCompletionService(
     supabase as never,
     {
       assertResultMutationAllowed: vi.fn(async () => undefined),
       tellClosedByReset: vi.fn(async () => undefined),
     } as never,
-    { clearDownstreamOf: vi.fn(async () => undefined) } as never,
+    { clearDownstreamOf } as never,
     undefined,
     undefined,
     undefined,
@@ -120,7 +134,7 @@ describe('Re-open or Reset of a decided bout', () => {
     const jobs = sendImmediate.mock.calls.map(([job]) => job);
     expect(jobs).toHaveLength(2);
     expect(new Set(jobs.map((job) => job['subject'])).size).toBe(2);
-    expect(jobs[1]!['body']).toContain('was cancelled');
+    expect(jobs[1]!['body']).toContain('Anna Roux wins against Ben Lund was cancelled');
   });
 
   it('Anna, cancelled, then Ben: three notices, none of them the same', async () => {

@@ -200,7 +200,7 @@ export const pad = {
     boutSideMissing: 'This bout is waiting for a Fighter. Try again once both sides are known.',
     // Other refusals of a call sent at once, each by the API's code (ruling 1148).
     heldByForfeit:
-      'A forfeit or a decision holds this bout. An organiser takes it back first, then you can try again.',
+      'A forfeit or a decision holds this bout. Re-open match cancels a decision. For a forfeit, ask an organiser. Then try again.',
     // True of both cases: the bout ended otherwise, or by this same forfeit (ruling 1214).
     alreadyClosed: 'This bout is already over or voided. Reload the bout to see where it stands.',
     clockRefused:

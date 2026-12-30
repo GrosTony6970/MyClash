@@ -98,10 +98,10 @@ Four things to watch:
 
 - **Two buttons with the same points need two names.** Without them, the scorekeeper cannot tell them apart, and
   neither can the statistics.
-- **Another ruleset replaces your buttons** by its own. Change the ruleset first, the buttons after.
+- _Another ruleset replaces your buttons_ by its own. Change the ruleset first, the buttons after.
 - **The points lock once a bout has started**, like the other scoring rules. The names do not. But a bout already
   started keeps the names it started with, and a hit already saved keeps the name it was saved with.
-- **A tournament scored in venues** shows one **+1** button for each fighter, whatever this list says.
+- _A tournament scored in venues_ shows one **+1** button for each fighter, whatever this list says.
 
 <aside class="guide-warn">
   <p><strong>Hard to undo.</strong> The tournament's URL slug is locked once it is created. And

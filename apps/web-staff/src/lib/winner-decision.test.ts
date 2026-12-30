@@ -36,7 +36,7 @@ it('names the side that loses, the reason, and no score', () => {
 });
 
 describe('decideWhenSent', () => {
-  beforeEach(() => Promise.all([db.outbox.clear(), db.rejected.clear()]));
+  beforeEach(() => Promise.all([db.outbox.clear(), db.rejected.clear(), db.undone.clear()]));
   const row = (kind: OutboxKind, matchId = 'm1') =>
     ({
       kind,
@@ -76,6 +76,15 @@ describe('decideWhenSent', () => {
       expect(send).not.toHaveBeenCalled();
     },
   );
+
+  it('sends nothing while an undo of this bout is not settled with the server', async () => {
+    const send = vi.fn(async () => 'done');
+    await db.undone.add({ clientUuid: 'h1', matchId: 'm2', undoneAt: 1 });
+    await expect(decideWhenSent('m1', engine(), send)).resolves.toBe('done');
+    await db.undone.add({ clientUuid: 'h2', matchId: 'm1', undoneAt: 1 });
+    await expect(decideWhenSent('m1', engine(), send)).resolves.toBe('waits');
+    expect(send).toHaveBeenCalledTimes(1);
+  });
 
   it('is not held by another bout, nor by a change of fighter', async () => {
     await db.outbox.bulkAdd([row('exchange', 'm2'), row('lineup'), row('orders')]);
