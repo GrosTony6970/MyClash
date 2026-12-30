@@ -39,6 +39,7 @@ const OTHER_GROUPS = [
   'scoring.banner',
   'scoring.call',
   'scoring.corrections',
+  'scoring.decision',
   'scoring.desk',
   'scoring.drill',
   'scoring.endGuard',

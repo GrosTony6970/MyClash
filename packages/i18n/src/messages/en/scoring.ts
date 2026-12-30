@@ -223,6 +223,28 @@ export const scoring = {
     endedWaits:
       'This tablet still holds entries of this match. They must reach the server before the score is corrected.',
   },
+  // "Match actions": the head referee says who wins (rulings 2055, 2056).
+  decision: {
+    title: 'Decide the winner',
+    hint: 'For the head referee. The score stays {red}–{blue}. The match ends, and the organisers are told.',
+    winner: 'Winner',
+    reason: 'Reason (required)',
+    confirm: '{name} wins',
+    askTitle: 'Decide the winner?',
+    askBody:
+      '{name} wins this match by decision of the head referee. The score stays {red}–{blue}, and the match ends.',
+    entriesWait:
+      'This tablet still holds entries of this match that did not reach the server. Send them, or clear them in the refused hits, then decide.',
+    notStarted: 'The match is not started: there is nothing to decide yet.',
+    recordHolds: 'A forfeit or a decision already gives the result of this match.',
+    offline: 'Deciding the winner needs the connection.',
+    failed: 'The decision could not be recorded. Try again.',
+    reopenTitle: 'Re-open this match?',
+    undoneByReopen:
+      'The winner of this match was decided by hand. Re-opening the match cancels that decision, and the organisers are told.',
+    undoneByReset:
+      'The winner of this match was decided by hand. A reset cancels that decision, and the organisers are told.',
+  },
   quarantine: {
     title: 'Hits the server refused',
     intro:

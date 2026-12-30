@@ -7,7 +7,7 @@
  *
  * Inside:
  *   - Swap fighter color / side
- *   - Correct the score (`ScoreCorrectionPanel`)
+ *   - Correct the score (`ScoreCorrectionPanel`), decide the winner (`WinnerDecisionPanel`)
  *   - Time adjust (+/- seconds)
  *   - Exchange edit (select-from-list + "Edit as no exchange")
  *   - RESET MATCH (text-confirmation gate, `ResetMatchZone`)
@@ -33,6 +33,7 @@ import { AskFirstDialog } from './AskFirstDialog';
 import { DirectCardPanel, NO_DIRECT_CARD_DRAFT } from './DirectCardPanel';
 import { ForfeitPanel } from './ForfeitPanel';
 import { ScoreCorrectionPanel } from './ScoreCorrectionPanel';
+import { WinnerDecisionPanel } from './WinnerDecisionPanel';
 import type { CorrectionDoor } from '../lib/score-correction';
 import type { ForfeitAsks } from '@myclash/types/forfeit-rules';
 import { padRequest } from '../offline/drill-request';
@@ -88,6 +89,8 @@ interface MatchCorrectionsDrawerProps {
   onCardQueued: () => void;
   /** "Correct the score": is it open, and the score on the screen. */
   correction: { door: CorrectionDoor; redScore: number; blueScore: number };
+  /** "Decide the winner": why it is shut, or null; and was this result decided by hand? */
+  decision: { shut: string | null; decided: boolean };
   /** Whether a forfeit asks "can the Fighter continue?" (ruling 76): `ForfeitPanel`'s. */
   forfeitAsks: ForfeitAsks | null | undefined;
   phaseType: string | null | undefined;
@@ -118,6 +121,7 @@ export function MatchCorrectionsDrawer({
   round,
   onCardQueued,
   correction,
+  decision,
   forfeitAsks,
   phaseType,
 }: MatchCorrectionsDrawerProps) {
@@ -320,6 +324,21 @@ export function MatchCorrectionsDrawer({
             onDone={onDone}
           />
 
+          <WinnerDecisionPanel
+            apiUrl={apiUrl}
+            matchId={matchId}
+            shut={decision.shut}
+            sides={sides}
+            redName={redName}
+            blueName={blueName}
+            redScore={correction.redScore}
+            blueScore={correction.blueScore}
+            syncEngine={syncEngine}
+            disabled={busy || locked || sideMissing}
+            onClose={onClose}
+            onDone={onDone}
+          />
+
           {/* Time adjust */}
           <div>
             <p className="mb-1 text-xs font-bold uppercase tracking-wide text-muted">
@@ -466,6 +485,7 @@ export function MatchCorrectionsDrawer({
           {/* Danger zone */}
           <ResetMatchZone
             disabled={disabled}
+            decided={decision.decided}
             onReset={() =>
               post(
                 `/api/v1/matches/${matchId}/reset`,

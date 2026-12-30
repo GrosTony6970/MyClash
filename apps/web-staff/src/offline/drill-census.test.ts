@@ -65,6 +65,8 @@ const EXPECTED: Record<string, string> = {
   'src/components/ForfeitPanel.tsx': 'padRequest 1',
   // Rendered nowhere (older than the drill's census): its clock read and press.
   'src/components/MatchClock.tsx': 'apiRequest 2',
+  // drill: the head referee's decision of the winner.
+  'src/components/WinnerDecisionPanel.tsx': 'padRequest 1',
   // drill: the five corrections that post, and "Edit as no exchange".
   'src/components/MatchCorrectionsDrawer.tsx': 'padRequest 2',
   // drill: Reopen and Reset, and Unlock.

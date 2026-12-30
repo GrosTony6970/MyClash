@@ -8,6 +8,7 @@ import { PadBottomBar } from './PadBottomBar';
 import { MatchCorrectionsDrawer } from './MatchCorrectionsDrawer';
 import { MatchResultOverlay } from './MatchResultOverlay';
 import { resultSides } from './result-winner';
+import { AskFirstDialog } from './AskFirstDialog';
 import { EndEarlyDialog, ResumeGuardDialog, RoundBreakDialog } from './MatchPauseDialogs';
 import { WhoStartsDialog } from './WhoStartsDialog';
 import { DuelLostButton } from './DuelLostButton';
@@ -36,6 +37,7 @@ import { useLastTap } from '../hooks/use-last-tap';
 import { useProtestTap } from '../hooks/useProtestTap';
 import { protestButtonLive } from '../lib/protest-button';
 import { correctionDoor } from '../lib/score-correction';
+import { decisionShut, isDecided } from '../lib/winner-decision';
 import { clockAtTap } from '../lib/protest-tap';
 import type { ProtestPairProps } from './ProtestButton';
 import { entryLine, roundStaysClosed } from '../lib/undone-line';
@@ -253,6 +255,7 @@ export function MatchView({
   const clockError = padClock.error;
   const { setError: setClockError, readClock: fetchClockState, pressed: clockPressed } = padClock;
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [askReopen, setAskReopen] = useState(false);
   const [unlockBusy, setUnlockBusy] = useState(false);
   const [unlockError, setUnlockError] = useState<string | null>(null);
   // Next bout in the lice queue — powers the "Next match →" action on the result overlay.
@@ -576,6 +579,11 @@ export function MatchView({
         setClockError(t('pad.corrections.boutSideMissing'));
         return;
       }
+      // A Re-open cancels a result somebody decided by hand: the official is asked first.
+      if (action === 'reopen' && !force && isDecided(match.endReason)) {
+        setAskReopen(true);
+        return;
+      }
       // One button, and the Space key, are Start, Pause and Resume by turn: the second tap of a
       // double is the press after the first, and stopped the clock it had just started. A press
       // forced from the resume warning is the answer to a question, never a double.
@@ -605,6 +613,7 @@ export function MatchView({
     },
     [
       waitingForFighter,
+      match.endReason,
       match.phaseType,
       match.matchNumberLabel,
       matchFormat,
@@ -1264,6 +1273,15 @@ export function MatchView({
           redScore,
           blueScore,
         }}
+        decision={{
+          shut: decisionShut({
+            boutStatus,
+            endReason: match.endReason ?? null,
+            eventOver: match.eventOver,
+            online: networkStatus === 'online',
+          }),
+          decided: isDecided(match.endReason),
+        }}
         forfeitAsks={forfeitAsksOnPad(heldConfig)}
         phaseType={match.phaseType}
         config={scoringConfig}
@@ -1275,6 +1293,18 @@ export function MatchView({
           onRefresh();
           setRefreshKey((k) => k + 1);
         }}
+      />
+
+      <AskFirstDialog
+        open={askReopen}
+        onClose={() => setAskReopen(false)}
+        onConfirm={() => {
+          setAskReopen(false);
+          void onClockAction('reopen', true);
+        }}
+        title={t('scoring.decision.reopenTitle')}
+        message={t('scoring.decision.undoneByReopen')}
+        confirmLabel={t('scoring.clock.reopen')}
       />
 
       {/* Resume guard: the ruleset says the clock shouldn't restart at zero

@@ -9,11 +9,11 @@
  */
 import { failureCode, type ApiResult } from '@myclash/api-client';
 import { SEQUENCE_TAKEN_CODE } from '@myclash/types/sequence-taken';
-import { givenUp } from '@myclash/types/was-fought';
 import { correctionBody, type NewCorrection } from '../offline/correction-queue';
 import { padRequest } from '../offline/drill-request';
 import { sideFields } from '../offline/queued-side';
 import { serverNextSequence } from './sequence-seed';
+import { recordHolds } from './winner-decision';
 
 /** Open (and does it wait for the server?), or shut and why: a key of the words. */
 export type CorrectionDoor = { open: true; ended: boolean } | { open: false; why: string };
@@ -31,9 +31,6 @@ export interface CorrectionDoorArgs {
   /** The tablet holds a row of this bout, waiting or in Review (`boutWaits`). */
   boutWaits: boolean;
 }
-
-/** A forfeit, a black card or an override gave the result: the score is the record's, not the sheet's. */
-const recordHolds = (endReason: string | null) => givenUp(endReason) || endReason === 'override';
 
 export function correctionDoor(args: CorrectionDoorArgs): CorrectionDoor {
   const { boutStatus } = args;

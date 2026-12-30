@@ -1837,7 +1837,12 @@ any override, and it counts as nobody's forfeit.
 - **A hit that arrives after it** is saved, and moves neither the score nor the winner (ruling 322).
 - **A series of duels**: an override adds nothing to the points of the Match, but a decision states no
   score, so the hits of an open duel still count (`pointsPolicyOf`, `seriesPoints`).
-- **Taken back** by Re-open, by Reset, or by the organiser's Void.
+- **On the pad**, "Decide the winner" in Match actions (`WinnerDecisionPanel`,
+  `lib/winner-decision.ts`): a side, the reason, and a question before it is sent. It needs the
+  network, and it sends the tablet's queue first: while a row that holds the bout waits or is in
+  Review, nothing is sent, because the decision ends the Match on the score the server has.
+- **Taken back** by Re-open and by Reset, on the pad, which say first that the decision goes with it;
+  or by the organiser's Void.
 
 ### 5.3c Protests
 

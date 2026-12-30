@@ -7,6 +7,8 @@ import { resetPhraseTyped } from '../lib/reset-phrase';
 interface ResetMatchZoneProps {
   /** The drawer cannot act: a request is out, no network, or the bout is locked. */
   disabled: boolean;
+  /** Somebody decided this result by hand: a reset cancels the decision, and the zone says so. */
+  decided: boolean;
   /** Reset the bout. True when the server took it. */
   onReset: () => Promise<boolean>;
 }
@@ -22,7 +24,7 @@ interface ResetMatchZoneProps {
  * this zone starts empty at each opening; it is emptied after a reset too,
  * because the drawer may stay open.
  */
-export function ResetMatchZone({ disabled, onReset }: ResetMatchZoneProps) {
+export function ResetMatchZone({ disabled, decided, onReset }: ResetMatchZoneProps) {
   const { t } = useI18n();
   const [typed, setTyped] = useState('');
   const ready = resetPhraseTyped(typed);
@@ -36,6 +38,11 @@ export function ResetMatchZone({ disabled, onReset }: ResetMatchZoneProps) {
       <p className="mb-2 text-xs font-bold uppercase tracking-wide text-danger">
         {t('scoring.corrections.resetMatch')}
       </p>
+      {decided && (
+        <p className="mb-2 text-sm text-foreground-secondary">
+          {t('scoring.decision.undoneByReset')}
+        </p>
+      )}
       <input
         data-testid="reset-phrase"
         value={typed}

@@ -232,6 +232,28 @@ export const scoring = {
     endedWaits:
       'Cette tablette garde encore des saisies de cet assaut. Elles doivent arriver au serveur avant de corriger le score.',
   },
+  // "Match actions": the head referee says who wins (rulings 2055, 2056).
+  decision: {
+    title: 'Décider du vainqueur',
+    hint: 'Pour l’arbitre principal. Le score reste {red}–{blue}. L’assaut se termine et les organisateurs sont prévenus.',
+    winner: 'Vainqueur',
+    reason: 'Motif (obligatoire)',
+    confirm: 'Victoire de {name}',
+    askTitle: 'Décider du vainqueur ?',
+    askBody:
+      '{name} gagne cet assaut par décision de l’arbitre principal. Le score reste {red}–{blue} et l’assaut se termine.',
+    entriesWait:
+      'Cette tablette garde encore des saisies de cet assaut qui ne sont pas arrivées au serveur. Envoyez-les, ou traitez-les dans les touches refusées, puis décidez.',
+    notStarted: 'L’assaut n’est pas commencé : il n’y a encore rien à décider.',
+    recordHolds: 'Un forfait ou une décision donne déjà le résultat de cet assaut.',
+    offline: 'Décider du vainqueur demande la connexion.',
+    failed: 'La décision n’a pas pu être enregistrée. Réessayez.',
+    reopenTitle: 'Rouvrir cet assaut ?',
+    undoneByReopen:
+      'Le vainqueur de cet assaut a été décidé à la main. Rouvrir l’assaut annule cette décision et les organisateurs sont prévenus.',
+    undoneByReset:
+      'Le vainqueur de cet assaut a été décidé à la main. Une réinitialisation annule cette décision et les organisateurs sont prévenus.',
+  },
   quarantine: {
     title: 'Touches refusées par le serveur',
     intro:
