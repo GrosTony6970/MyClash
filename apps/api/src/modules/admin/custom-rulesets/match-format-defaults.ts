@@ -12,6 +12,7 @@ import { BadRequestException } from '@nestjs/common';
 import {
   MatchFormatConfigSchema,
   normalizeMatchFormatConfig,
+  startWithoutPoolDraws,
   Wessex_League_Wins,
   wessexDefaultConfig,
 } from '@myclash/rulesets';
@@ -69,6 +70,15 @@ export function validateMatchFormatDefaults(raw: unknown): Record<string, unknow
   assertSwapRulePlayable(whole);
   assertLevelChainsPlayable(whole);
   return format;
+}
+
+/**
+ * Refuses a club ruleset with no draws in its Pools whose own match format records one, judged on what
+ * its new Tournaments would start from.
+ */
+export function assertStartsWithoutPoolDraws(format: Record<string, unknown> | null): void {
+  const matchFormat = startWithoutPoolDraws(format ?? {});
+  assertRulesetOffers({ hasPoolDraws: false, hasPerBout: true }, { matchFormat });
 }
 
 /**

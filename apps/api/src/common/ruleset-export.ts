@@ -41,6 +41,8 @@ export const scoringRulesetExportDefinitionSchema = z
     afterblowMode: z.enum(['full', 'deductive']).nullish(),
     afterblowValuation: z.enum(['fixed', 'weighted']).nullish(),
     afterblowFixedValue: z.number().nullish(),
+    /** Whether its Pool bouts can end in a draw (0373); absent in a file made before: they can. */
+    hasPoolDraws: z.boolean().nullish(),
     /** The end decision it was published with (0228); absent in a file made before. */
     decisionEdition: z.enum(DECISION_EDITIONS).nullish(),
   })

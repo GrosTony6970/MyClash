@@ -228,7 +228,7 @@ describe('validateTfConfigPatch — targets take the authoring bound', () => {
 });
 
 describe('grammarColumnsFrom', () => {
-  it('projects exactly the five grammar columns a snapshot must carry', () => {
+  it('projects exactly the six grammar columns a snapshot must carry', () => {
     // One helper feeds both snapshotVersion and rollback, so the capture and
     // restore directions cannot select different columns.
     expect(
@@ -238,6 +238,7 @@ describe('grammarColumnsFrom', () => {
         afterblow_mode: 'deductive',
         afterblow_valuation: 'weighted',
         afterblow_fixed_value: null,
+        has_pool_draws: false,
       }),
     ).toEqual({
       targets: [{ name: 'Head', value: 3 }],
@@ -245,6 +246,7 @@ describe('grammarColumnsFrom', () => {
       afterblow_mode: 'deductive',
       afterblow_valuation: 'weighted',
       afterblow_fixed_value: null,
+      has_pool_draws: false,
     });
   });
 });

@@ -3227,8 +3227,7 @@ export class EventsService {
     assertFitsKind(entrantKind, dto);
 
     // Seed ruleset_config from the ruleset's defaults so a freshly created
-    // tournament inherits per-ruleset match-format defaults (and any
-    // doublePenaltyFormula on custom rulesets) out of the box.
+    // tournament inherits per-ruleset match-format defaults out of the box.
     const code = dto.rulesetCode ?? 'TF_v1';
     const version = await this.usableRulesetVersion(code, dto.rulesetVersion, event, userId);
     const rulesetDefaults = await resolveRulesetConfigDefaults(this.supabase, code, version);

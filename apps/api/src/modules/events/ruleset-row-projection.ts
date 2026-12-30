@@ -89,14 +89,10 @@ export function defaultRulesetConfigFor(code: string, version: string): Record<s
 
 /** The `custom_rulesets` columns {@link codedConfigFromRow} reads. */
 export const CUSTOM_RULESET_CONFIG_COLUMNS =
-  'match_format_defaults, double_penalty_formula, base_code, base_version, tf_config';
+  'match_format_defaults, base_code, base_version, tf_config';
 
 export interface CustomRulesetConfigRow {
   match_format_defaults: Record<string, unknown> | null;
-  // JSONB since migration 0146: a whitelist key string OR an authored AST
-  // object (DoublePenaltySpec). Passed through as-is — the tournament stores
-  // and the engine reads whichever shape it is.
-  double_penalty_formula: unknown;
   base_code: string | null;
   base_version: string | null;
   tf_config: Record<string, unknown> | null;
@@ -121,10 +117,10 @@ export function codedConfigFromRow(row: CustomRulesetConfigRow): Record<string, 
     }
   }
 
-  const out: Record<string, unknown> = {};
-  if (row.match_format_defaults) out['matchFormat'] = row.match_format_defaults;
-  if (row.double_penalty_formula) out['doublePenaltyFormula'] = row.double_penalty_formula;
-  return out;
+  // A club formula's double-hit penalty is the ruleset's own: the scorer and the fingerprint read it
+  // there. Copied here it was read by nobody, and TF_v1's schema, which parses these settings, refuses
+  // one counted bout by bout.
+  return row.match_format_defaults ? { matchFormat: row.match_format_defaults } : {};
 }
 
 // ── Grammar ──────────────────────────────────────────────────────────────────
@@ -156,8 +152,9 @@ export interface ResolvedRulesetGrammar {
    */
   hasVenues: boolean;
   /**
-   * Whether a Pool or Swiss bout may be recorded as a draw. False only for `Wessex_League_Wins`:
-   * the settings that record one are then not offered, and refused (`assertRulesetOffers`).
+   * Whether a Pool or Swiss bout may be recorded as a draw. False for `Wessex_League_Wins` and a club
+   * ruleset that says so: the settings that record one are then not offered, and refused
+   * (`assertRulesetOffers`).
    */
   hasPoolDraws: boolean;
   /**
@@ -181,7 +178,7 @@ export const FALLBACK_GRAMMAR: ResolvedRulesetGrammar = {
 
 /** The `custom_rulesets` columns {@link grammarFromRow} reads. */
 export const CUSTOM_RULESET_GRAMMAR_COLUMNS =
-  'targets, has_afterblow, afterblow_mode, afterblow_valuation, afterblow_fixed_value';
+  'targets, has_afterblow, afterblow_mode, afterblow_valuation, afterblow_fixed_value, has_pool_draws';
 
 export interface CustomRulesetGrammarRow {
   targets: Array<{ name: string; value: number }> | null;
@@ -189,6 +186,7 @@ export interface CustomRulesetGrammarRow {
   afterblow_mode: 'full' | 'deductive' | null;
   afterblow_valuation: 'fixed' | 'weighted' | null;
   afterblow_fixed_value: number | null;
+  has_pool_draws: boolean;
 }
 
 /** A non-system row's grammar: empty targets fall back to DEFAULT_TARGETS, and
@@ -205,7 +203,7 @@ export function grammarFromRow(row: CustomRulesetGrammarRow): ResolvedRulesetGra
     // only `Generic_PointsCap` is without one.
     hasMaxDoubles: true,
     hasVenues: true,
-    hasPoolDraws: true,
+    hasPoolDraws: row.has_pool_draws !== false,
     hasPerBout: true,
   };
 }

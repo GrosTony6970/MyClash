@@ -12272,39 +12272,83 @@ export interface components {
       } | null;
       doublePenaltyFormula?:
         | (
-            | ('0' | 'n*(n-1)/3' | 'n*(n-1)/2' | 'n')
             | (
-                | {
-                    /** @enum {string} */
-                    type: 'literal';
-                    value: number;
-                  }
-                | {
-                    /** @enum {string} */
-                    type: 'var';
-                    /** @enum {string} */
-                    name:
-                      | 'victories'
-                      | 'ties'
-                      | 'losses'
-                      | 'doubleHits'
-                      | 'hitsGiven'
-                      | 'hitsReceived'
-                      | 'pointsReceived'
-                      | 'pointsPerVictory'
-                      | 'pointsPerTie'
-                      | 'pointsPerLoss'
-                      | 'doublePenalty';
-                  }
-                | {
-                    /** @enum {string} */
-                    type: 'binop';
-                    /** @enum {string} */
-                    op: '+' | '-' | '*' | '/' | 'max';
-                    left: components['schemas']['CreateCustomRulesetDto'];
-                    right: components['schemas']['CreateCustomRulesetDto'];
-                  }
+                | ('0' | 'n*(n-1)/3' | 'n*(n-1)/2' | 'floor(n/2)' | 'n')
+                | (
+                    | {
+                        /** @enum {string} */
+                        type: 'literal';
+                        value: number;
+                      }
+                    | {
+                        /** @enum {string} */
+                        type: 'var';
+                        /** @enum {string} */
+                        name:
+                          | 'victories'
+                          | 'ties'
+                          | 'losses'
+                          | 'doubleHits'
+                          | 'hitsGiven'
+                          | 'hitsReceived'
+                          | 'pointsReceived'
+                          | 'hitsFor'
+                          | 'hitsAgainst'
+                          | 'hitDifference'
+                          | 'pointsPerVictory'
+                          | 'pointsPerTie'
+                          | 'pointsPerLoss'
+                          | 'doublePenalty';
+                      }
+                    | {
+                        /** @enum {string} */
+                        type: 'binop';
+                        /** @enum {string} */
+                        op: '+' | '-' | '*' | '/' | 'max';
+                        left: components['schemas']['CreateCustomRulesetDto'];
+                        right: components['schemas']['CreateCustomRulesetDto'];
+                      }
+                  )
               )
+            | {
+                perBout:
+                  | ('0' | 'n*(n-1)/3' | 'n*(n-1)/2' | 'floor(n/2)' | 'n')
+                  | (
+                      | {
+                          /** @enum {string} */
+                          type: 'literal';
+                          value: number;
+                        }
+                      | {
+                          /** @enum {string} */
+                          type: 'var';
+                          /** @enum {string} */
+                          name:
+                            | 'victories'
+                            | 'ties'
+                            | 'losses'
+                            | 'doubleHits'
+                            | 'hitsGiven'
+                            | 'hitsReceived'
+                            | 'pointsReceived'
+                            | 'hitsFor'
+                            | 'hitsAgainst'
+                            | 'hitDifference'
+                            | 'pointsPerVictory'
+                            | 'pointsPerTie'
+                            | 'pointsPerLoss'
+                            | 'doublePenalty';
+                        }
+                      | {
+                          /** @enum {string} */
+                          type: 'binop';
+                          /** @enum {string} */
+                          op: '+' | '-' | '*' | '/' | 'max';
+                          left: components['schemas']['CreateCustomRulesetDto'];
+                          right: components['schemas']['CreateCustomRulesetDto'];
+                        }
+                    );
+              }
           )
         | null;
       targets?: {
@@ -12317,6 +12361,7 @@ export interface components {
       /** @enum {string} */
       afterblowValuation?: 'fixed' | 'weighted';
       afterblowFixedValue?: number;
+      hasPoolDraws?: boolean;
     };
     ValidateRulesetDto: {
       scoreFormula?: unknown;
@@ -12350,39 +12395,83 @@ export interface components {
       } | null;
       doublePenaltyFormula?:
         | (
-            | ('0' | 'n*(n-1)/3' | 'n*(n-1)/2' | 'n')
             | (
-                | {
-                    /** @enum {string} */
-                    type: 'literal';
-                    value: number;
-                  }
-                | {
-                    /** @enum {string} */
-                    type: 'var';
-                    /** @enum {string} */
-                    name:
-                      | 'victories'
-                      | 'ties'
-                      | 'losses'
-                      | 'doubleHits'
-                      | 'hitsGiven'
-                      | 'hitsReceived'
-                      | 'pointsReceived'
-                      | 'pointsPerVictory'
-                      | 'pointsPerTie'
-                      | 'pointsPerLoss'
-                      | 'doublePenalty';
-                  }
-                | {
-                    /** @enum {string} */
-                    type: 'binop';
-                    /** @enum {string} */
-                    op: '+' | '-' | '*' | '/' | 'max';
-                    left: components['schemas']['UpdateCustomRulesetDto'];
-                    right: components['schemas']['UpdateCustomRulesetDto'];
-                  }
+                | ('0' | 'n*(n-1)/3' | 'n*(n-1)/2' | 'floor(n/2)' | 'n')
+                | (
+                    | {
+                        /** @enum {string} */
+                        type: 'literal';
+                        value: number;
+                      }
+                    | {
+                        /** @enum {string} */
+                        type: 'var';
+                        /** @enum {string} */
+                        name:
+                          | 'victories'
+                          | 'ties'
+                          | 'losses'
+                          | 'doubleHits'
+                          | 'hitsGiven'
+                          | 'hitsReceived'
+                          | 'pointsReceived'
+                          | 'hitsFor'
+                          | 'hitsAgainst'
+                          | 'hitDifference'
+                          | 'pointsPerVictory'
+                          | 'pointsPerTie'
+                          | 'pointsPerLoss'
+                          | 'doublePenalty';
+                      }
+                    | {
+                        /** @enum {string} */
+                        type: 'binop';
+                        /** @enum {string} */
+                        op: '+' | '-' | '*' | '/' | 'max';
+                        left: components['schemas']['UpdateCustomRulesetDto'];
+                        right: components['schemas']['UpdateCustomRulesetDto'];
+                      }
+                  )
               )
+            | {
+                perBout:
+                  | ('0' | 'n*(n-1)/3' | 'n*(n-1)/2' | 'floor(n/2)' | 'n')
+                  | (
+                      | {
+                          /** @enum {string} */
+                          type: 'literal';
+                          value: number;
+                        }
+                      | {
+                          /** @enum {string} */
+                          type: 'var';
+                          /** @enum {string} */
+                          name:
+                            | 'victories'
+                            | 'ties'
+                            | 'losses'
+                            | 'doubleHits'
+                            | 'hitsGiven'
+                            | 'hitsReceived'
+                            | 'pointsReceived'
+                            | 'hitsFor'
+                            | 'hitsAgainst'
+                            | 'hitDifference'
+                            | 'pointsPerVictory'
+                            | 'pointsPerTie'
+                            | 'pointsPerLoss'
+                            | 'doublePenalty';
+                        }
+                      | {
+                          /** @enum {string} */
+                          type: 'binop';
+                          /** @enum {string} */
+                          op: '+' | '-' | '*' | '/' | 'max';
+                          left: components['schemas']['UpdateCustomRulesetDto'];
+                          right: components['schemas']['UpdateCustomRulesetDto'];
+                        }
+                    );
+              }
           )
         | null;
       tfConfig?: {
@@ -12398,6 +12487,7 @@ export interface components {
       /** @enum {string} */
       afterblowValuation?: 'fixed' | 'weighted';
       afterblowFixedValue?: number;
+      hasPoolDraws?: boolean;
     };
     PublishRulesetDto: {
       nextVersion?: string;

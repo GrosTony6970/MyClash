@@ -197,6 +197,7 @@ describe('RulesetResolver — grammar', () => {
       'afterblow_mode',
       'afterblow_valuation',
       'afterblow_fixed_value',
+      'has_pool_draws',
       'decision_edition',
     ];
 

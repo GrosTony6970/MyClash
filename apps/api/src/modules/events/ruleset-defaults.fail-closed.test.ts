@@ -66,14 +66,13 @@ describe("a club formula's default settings are those of the version asked (ruli
     });
     expect(await resolveRulesetConfigDefaults(db as never, 'club_x', '1.0.0')).toEqual({
       matchFormat: { pointCap: 11 },
-      doublePenaltyFormula: 'n*(n-1)/3',
     });
     // The parent's id keys the snapshot read: without it Postgres refuses `eq.undefined`.
     expect(selectsFor(db.from, 'custom_rulesets')).toEqual([
-      'id, match_format_defaults, double_penalty_formula, base_code, base_version, tf_config',
+      'id, match_format_defaults, base_code, base_version, tf_config, has_pool_draws',
     ]);
     expect(selectsFor(db.from, 'custom_ruleset_versions')).toEqual([
-      'match_format_defaults, double_penalty_formula',
+      'match_format_defaults, has_pool_draws',
     ]);
     expect(filtersFor(db.from, 'custom_ruleset_versions', 'eq')).toEqual([
       ['custom_ruleset_id', 'cr-x'],

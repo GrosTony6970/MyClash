@@ -171,7 +171,7 @@ describe('a move by the PATCH before any result', () => {
     expect(labels(scoring()?.buttons.clean)).toEqual(['+4', '+2']);
     // The seed is read from the version asked, as the scorer reads it.
     expect(selectsFor(db.from, 'custom_ruleset_versions')).toContain(
-      'match_format_defaults, double_penalty_formula',
+      'match_format_defaults, has_pool_draws',
     );
     expect(filtersFor(db.from, 'custom_ruleset_versions', 'eq')).toEqual(
       expect.arrayContaining([

@@ -48,6 +48,7 @@ const TF_GRAMMAR = {
   afterblow_mode: 'deductive' as const,
   afterblow_valuation: 'fixed' as const,
   afterblow_fixed_value: 1,
+  has_pool_draws: true,
 };
 
 /** A fork exactly as `buildCodedForkRow` writes it: the tournament's full
@@ -60,7 +61,6 @@ function forkRow(overrides: Partial<LineageRow> = {}): LineageRow {
     base_version: '1.0.0',
     tf_config: structuredClone(TFv1DefaultConfig) as unknown as Record<string, unknown>,
     match_format_defaults: null,
-    double_penalty_formula: null,
     ...TF_GRAMMAR,
     ...overrides,
   };

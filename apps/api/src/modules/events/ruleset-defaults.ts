@@ -17,7 +17,12 @@
  *   We normalise both to the same defaults entry.
  */
 import { BadRequestException } from '@nestjs/common';
-import { DEFAULT_TARGETS, type RulesetMetadata, type RulesetRegistry } from '@myclash/rulesets';
+import {
+  DEFAULT_TARGETS,
+  startWithoutPoolDraws,
+  type RulesetMetadata,
+  type RulesetRegistry,
+} from '@myclash/rulesets';
 import { buildScoringButtons } from '@myclash/types';
 import { isCodedRuleset } from '@myclash/types/effective-rules';
 import type { SupabaseService } from '../supabase/supabase.service';
@@ -54,12 +59,12 @@ export type { CustomRulesetConfigRow, CustomRulesetGrammarRow, ResolvedRulesetGr
 /**
  * Like `defaultRulesetConfigFor` but also consults the `custom_rulesets`
  * table for non-system ruleset codes — so a tournament created with a
- * custom ruleset inherits the operator-defined `match_format_defaults` and
- * `double_penalty_formula` rather than starting from an empty object.
+ * custom ruleset inherits the operator-defined `match_format_defaults` rather
+ * than starting from an empty object, with no Pool draw on a ruleset that has none.
  *
  * The custom values land in the canonical TF_v1-shaped config under
- * `matchFormat` and `doublePenaltyFormula`, which is the shape every
- * tournament stores (see validateTournamentRulesetConfig).
+ * `matchFormat`, which is the shape every tournament stores (see
+ * validateTournamentRulesetConfig).
  */
 export async function resolveRulesetConfigDefaults(
   supabase: SupabaseService,
@@ -82,14 +87,14 @@ export async function resolveRulesetConfigDefaults(
   // Unknown to the static map — look it up in custom_rulesets.
   const { data, error } = await supabase.service
     .from('custom_rulesets')
-    .select(`id, ${CUSTOM_RULESET_CONFIG_COLUMNS}`)
+    .select(`id, ${CUSTOM_RULESET_CONFIG_COLUMNS}, has_pool_draws`)
     .eq('code', code)
     .maybeSingle();
   // A failed read is not "no settings": read as none, the defaults were written as {}.
   if (error)
     throw new Error(`The settings of ruleset ${code}@${version} were not read: ${error.message}`);
   if (!data) return {};
-  const parent = data as CustomRulesetConfigRow & { id: string };
+  const parent = data as CustomRulesetConfigRow & { id: string; has_pool_draws: boolean };
   // A coded fork has no settings snapshot: its row is read, as the grammar is.
   if (parent.base_code) return codedConfigFromRow(parent);
   // A club formula's version is read as the scorer reads it (`resolveRulesetGrammar`): that
@@ -105,13 +110,15 @@ export async function resolveRulesetConfigDefaults(
     throw new Error(
       `The settings of ruleset ${code}@${version} were not read: ${snapshot.error.message}`,
     );
-  const own = snapshot.data as Pick<CustomRulesetConfigRow, VersionConfigColumn> | null;
-  return codedConfigFromRow(own ? { ...parent, ...own } : parent);
+  const own = snapshot.data as Pick<typeof parent, VersionConfigColumn> | null;
+  const row = { ...parent, ...own };
+  if (row.has_pool_draws !== false) return codedConfigFromRow(row);
+  return { matchFormat: startWithoutPoolDraws(row.match_format_defaults ?? {}) };
 }
 
 /** The settings a club formula's version snapshot holds (`custom_ruleset_versions`). */
-type VersionConfigColumn = 'match_format_defaults' | 'double_penalty_formula';
-const CUSTOM_RULESET_VERSION_CONFIG_COLUMNS = 'match_format_defaults, double_penalty_formula';
+type VersionConfigColumn = 'match_format_defaults' | 'has_pool_draws';
+const CUSTOM_RULESET_VERSION_CONFIG_COLUMNS = 'match_format_defaults, has_pool_draws';
 
 /**
  * Read `tf_config` (Round 7) for a system ruleset from the custom_rulesets

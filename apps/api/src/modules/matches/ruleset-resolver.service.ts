@@ -49,7 +49,7 @@ interface CachedEntry {
  * One constant makes the divergence unrepresentable instead of merely tested.
  */
 const GRAMMAR_COLUMNS =
-  'targets, has_afterblow, afterblow_mode, afterblow_valuation, afterblow_fixed_value';
+  'targets, has_afterblow, afterblow_mode, afterblow_valuation, afterblow_fixed_value, has_pool_draws';
 
 /**
  * Read on BOTH paths with the grammar, for the same reason: the end decision a
@@ -68,6 +68,7 @@ interface GrammarColumns {
   afterblow_mode: 'full' | 'deductive' | null;
   afterblow_valuation: 'fixed' | 'weighted' | null;
   afterblow_fixed_value: number | null;
+  has_pool_draws: boolean;
 }
 
 /** A stored formula as it comes off a row or a snapshot: the formula, the grammar, the edition. */
@@ -91,6 +92,7 @@ function toGrammar(row: GrammarColumns): RulesetGrammar {
     defaultAfterblowMode: row.afterblow_mode,
     afterblowValuation: row.afterblow_valuation,
     afterblowFixedValue: row.afterblow_fixed_value,
+    hasPoolDraws: row.has_pool_draws,
   };
 }
 

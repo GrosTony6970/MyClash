@@ -23,6 +23,7 @@ import {
   RulesetRegistry,
   type DoublePenaltySpec,
   type FormulaConfig,
+  type FormulaDoublePenalty,
   type FormulaScoringPreview,
   type RankingRule,
   type RulesetMetadata,
@@ -49,6 +50,7 @@ import {
 } from '../../../common/ruleset-export';
 import type { CreateCustomRulesetDto, UpdateCustomRulesetDto } from './dto/custom-rulesets.dto';
 import {
+  assertStartsWithoutPoolDraws,
   validateBuiltInFormatTfConfig,
   validateMatchFormatDefaults,
 } from './match-format-defaults';
@@ -66,7 +68,7 @@ export interface CustomRulesetRow {
   constants: Record<string, number>;
   tiebreakers: Array<{ variable: string; direction: 'asc' | 'desc' }>;
   match_format_defaults: Record<string, unknown> | null;
-  double_penalty_formula: DoublePenaltySpec | null;
+  double_penalty_formula: FormulaDoublePenalty | null;
   /**
    * Super-admin overrides for TF v1's TFv1ConfigSchema-shaped defaults
    * (winBonus, targetValues, matchFormat, doublePenaltyFormula).
@@ -86,6 +88,8 @@ export interface CustomRulesetRow {
   /** Decides the button grid — see buildScoringButtons. */
   afterblow_valuation: 'fixed' | 'weighted' | null;
   afterblow_fixed_value: number | null;
+  /** False: no draws in its Pools (0373). */
+  has_pool_draws: boolean;
   /**
    * The end decision a formula ruleset was published with (migration 0228).
    * Null on a built-in's mirror row and on a coded fork, whose engine names it.
@@ -130,7 +134,7 @@ export interface CustomRulesetVersionRow {
   constants: Record<string, number>;
   tiebreakers: Array<{ variable: string; direction: 'asc' | 'desc' }>;
   match_format_defaults: Record<string, unknown> | null;
-  double_penalty_formula: DoublePenaltySpec | null;
+  double_penalty_formula: FormulaDoublePenalty | null;
   // Grammar columns (migrations 0143/0145). A snapshot must carry these or a
   // tournament pinned to a published version resolves with NO grammar — the
   // resolver reads them off this row (ruleset-resolver.service.ts), so a
@@ -140,6 +144,7 @@ export interface CustomRulesetVersionRow {
   afterblow_mode: 'full' | 'deductive' | null;
   afterblow_valuation: 'fixed' | 'weighted' | null;
   afterblow_fixed_value: number | null;
+  has_pool_draws: boolean;
   /** Copied from the row when the snapshot is taken (0228); none for a coded fork. */
   decision_edition: DecisionEdition | null;
   published_at: string;
@@ -203,6 +208,7 @@ export function grammarColumnsFrom(row: {
   afterblow_mode: 'full' | 'deductive' | null;
   afterblow_valuation: 'fixed' | 'weighted' | null;
   afterblow_fixed_value: number | null;
+  has_pool_draws: boolean;
 }): Record<string, unknown> {
   return {
     targets: row.targets,
@@ -210,6 +216,7 @@ export function grammarColumnsFrom(row: {
     afterblow_mode: row.afterblow_mode,
     afterblow_valuation: row.afterblow_valuation,
     afterblow_fixed_value: row.afterblow_fixed_value,
+    has_pool_draws: row.has_pool_draws,
   };
 }
 
@@ -314,8 +321,8 @@ function refuseUnplayableTargets(patch: Record<string, unknown>): void {
 
 /**
  * Validate a custom ruleset's `double_penalty_formula` — a whitelist KEY or an
- * authored `FormulaNode` AST (the `DoublePenaltySpec` shape), stored in the
- * JSONB column since migration 0146.
+ * authored `FormulaNode` AST (the `DoublePenaltySpec` shape), or either under
+ * `perBout` — stored in the JSONB column since migration 0146.
  *
  * The old TEXT/whitelist-only validator used `new Function('n', ...)`,
  * justified by a character filter. AGENTS.md hard rule #5 admits no such
@@ -329,7 +336,16 @@ function refuseUnplayableTargets(patch: Record<string, unknown>): void {
  * authors it here once instead of inlining it in `scoreFormula`. Optional: a
  * ruleset that does not penalise doubles simply leaves it null.
  */
-export function validateDoublePenaltyFormula(raw: unknown): DoublePenaltySpec {
+export function validateDoublePenaltyFormula(raw: unknown): FormulaDoublePenalty {
+  if (typeof raw !== 'object' || raw === null || !('perBout' in raw))
+    return validatePenaltyRule(raw);
+  if (Object.keys(raw).length > 1) {
+    throw new BadRequestException('A double-penalty formula per bout holds its rule only');
+  }
+  return { perBout: validatePenaltyRule(raw.perBout) };
+}
+
+function validatePenaltyRule(raw: unknown): DoublePenaltySpec {
   // A whitelist KEY: keep the friendly "allowed values" error rather than a
   // raw Zod union failure.
   if (typeof raw === 'string') {
@@ -419,9 +435,11 @@ export function grammarColumns(dto: {
   afterblowMode?: 'full' | 'deductive';
   afterblowValuation?: 'fixed' | 'weighted';
   afterblowFixedValue?: number;
+  hasPoolDraws?: boolean;
 }): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   if (dto.targets !== undefined) out['targets'] = dto.targets;
+  if (dto.hasPoolDraws !== undefined) out['has_pool_draws'] = dto.hasPoolDraws;
   if (dto.hasAfterblow !== undefined) {
     out['has_afterblow'] = dto.hasAfterblow;
     // Turning afterblow off clears everything that only means something while
@@ -441,6 +459,25 @@ export function grammarColumns(dto: {
     out['afterblow_fixed_value'] = dto.afterblowFixedValue;
   }
   return out;
+}
+
+/** The match format a create stores, refused when it records a draw on a ruleset with none. */
+function createdMatchFormat(dto: CreateCustomRulesetDto): Record<string, unknown> | null {
+  const format = validateMatchFormatDefaults(dto.matchFormatDefaults);
+  if (dto.hasPoolDraws === false) assertStartsWithoutPoolDraws(format);
+  return format;
+}
+
+/** An edit that leaves a ruleset with no draws a match format that records one, whichever it sends. */
+function refuseDrawsWithNone(existing: CustomRulesetRow, dto: UpdateCustomRulesetDto): void {
+  const sent = dto.hasPoolDraws !== undefined || dto.matchFormatDefaults !== undefined;
+  if (existing.is_system || !sent || (dto.hasPoolDraws ?? existing.has_pool_draws) !== false)
+    return;
+  const format =
+    dto.matchFormatDefaults === undefined
+      ? existing.match_format_defaults
+      : dto.matchFormatDefaults;
+  assertStartsWithoutPoolDraws(format);
 }
 
 @Injectable()
@@ -522,7 +559,7 @@ export class CustomRulesetsService {
         score_formula: config.scoreFormula,
         constants: config.constants,
         tiebreakers: config.tiebreakers,
-        match_format_defaults: validateMatchFormatDefaults(dto.matchFormatDefaults),
+        match_format_defaults: createdMatchFormat(dto),
         double_penalty_formula: doublePenaltyFormula,
         // A draft is scored as its draft (ruling 6); publishing it sets the edition of its day.
         decision_edition: TODAYS_EDITION,
@@ -606,6 +643,7 @@ export class CustomRulesetsService {
     if (dto.matchFormatDefaults !== undefined) {
       updates['match_format_defaults'] = validateMatchFormatDefaults(dto.matchFormatDefaults);
     }
+    refuseDrawsWithNone(existing, dto);
     if (dto.doublePenaltyFormula !== undefined) {
       updates['double_penalty_formula'] = effectiveDoublePenalty;
     }
@@ -699,11 +737,7 @@ export class CustomRulesetsService {
         is_system: false,
         // Carry the source's grammar. Dropping it here would repeat the bug
         // that made cloning TF_v1 produce a ruleset with nothing in it.
-        targets: src.targets,
-        has_afterblow: src.has_afterblow,
-        afterblow_mode: src.afterblow_mode,
-        afterblow_valuation: src.afterblow_valuation,
-        afterblow_fixed_value: src.afterblow_fixed_value,
+        ...grammarColumnsFrom(src),
         created_by_user_id: actorUserId,
       })
       .select('*')
@@ -1141,7 +1175,7 @@ export class CustomRulesetsService {
         score_formula: config.scoreFormula,
         constants: config.constants,
         tiebreakers: config.tiebreakers,
-        match_format_defaults: validateMatchFormatDefaults(dto.matchFormatDefaults),
+        match_format_defaults: createdMatchFormat(dto),
         double_penalty_formula: doublePenaltyFormula,
         decision_edition: decisionEdition,
         is_default: false,
@@ -1239,6 +1273,7 @@ export class CustomRulesetsService {
       afterblowMode: row.afterblow_mode,
       afterblowValuation: row.afterblow_valuation,
       afterblowFixedValue: row.afterblow_fixed_value,
+      hasPoolDraws: row.has_pool_draws,
       decisionEdition: row.decision_edition,
     });
   }
@@ -1274,12 +1309,13 @@ export class CustomRulesetsService {
       constants: def.constants ?? {},
       tiebreakers: def.tiebreakers ?? [],
       matchFormatDefaults: def.matchFormatDefaults ?? undefined,
-      doublePenaltyFormula: (def.doublePenaltyFormula ?? null) as DoublePenaltySpec | null,
+      doublePenaltyFormula: (def.doublePenaltyFormula ?? null) as FormulaDoublePenalty | null,
       targets: def.targets ?? undefined,
       hasAfterblow: def.hasAfterblow ?? undefined,
       afterblowMode: def.afterblowMode ?? undefined,
       afterblowValuation: def.afterblowValuation ?? undefined,
       afterblowFixedValue: def.afterblowFixedValue ?? undefined,
+      hasPoolDraws: def.hasPoolDraws ?? undefined,
     } as CreateCustomRulesetDto;
     // A file exported before 0228 names no edition: every formula ruleset was decided by 2026-10.
     return this.createForOrg(orgId, dto, actorUserId, def.decisionEdition ?? EDITION_2026_10);

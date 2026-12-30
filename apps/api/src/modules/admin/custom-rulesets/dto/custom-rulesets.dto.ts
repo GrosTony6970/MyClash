@@ -2,7 +2,7 @@ import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 import {
   AuthoredTargetsSchema,
-  DoublePenaltySpecSchema,
+  FormulaDoublePenaltySchema,
   MAX_AUTHORED_TARGET_VALUE,
 } from '@myclash/rulesets';
 
@@ -27,6 +27,8 @@ const rulesetGrammarShape = {
   afterblowValuation: z.enum(['fixed', 'weighted']).optional(),
   // Bounded by createExchangeSchema's cap on a button's value.
   afterblowFixedValue: z.number().int().min(1).max(MAX_AUTHORED_TARGET_VALUE).optional(),
+  // False: a Pool bout needs a winner, and the settings that record a draw are refused.
+  hasPoolDraws: z.boolean().optional(),
 };
 
 const tiebreakerSchema = z.object({
@@ -64,9 +66,10 @@ const createCustomRulesetSchema = z
     // The match format values this ruleset sets itself (the rest follow the engine); null for none.
     matchFormatDefaults: z.record(z.string(), z.unknown()).nullable().optional(),
     // A named double-hit penalty: a whitelist KEY or an authored FormulaNode
-    // AST over `doubleHits`. The score formula references its result via the
-    // `doublePenalty` variable. Never eval'd — validated + evaluated by us.
-    doublePenaltyFormula: DoublePenaltySpecSchema.nullish(),
+    // AST over `doubleHits`, or either under `perBout` (counted bout by bout). The
+    // score formula references its result via the `doublePenalty` variable. Never
+    // eval'd — validated + evaluated by us.
+    doublePenaltyFormula: FormulaDoublePenaltySchema.nullish(),
     ...rulesetGrammarShape,
   })
   .strict();
@@ -81,7 +84,7 @@ const updateCustomRulesetSchema = z
     constants: z.record(z.string(), z.number()).optional(),
     tiebreakers: z.array(tiebreakerSchema).optional(),
     matchFormatDefaults: z.record(z.string(), z.unknown()).nullable().optional(),
-    doublePenaltyFormula: DoublePenaltySpecSchema.nullish(),
+    doublePenaltyFormula: FormulaDoublePenaltySchema.nullish(),
     // Super-admin overrides for TF v1's TFv1ConfigSchema-shaped defaults
     // (winBonus, targetValues, matchFormat, doublePenaltyFormula).
     // Merged over the static TFv1DefaultConfig by resolveRulesetConfigDefaults.
