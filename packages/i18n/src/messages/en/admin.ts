@@ -1501,7 +1501,7 @@ export const admin = {
       pointsReceived:
         "The points the opponents' hits scored on the fighter, by the value of each target. A deep hit worth 2 adds 2. Scored by venues, a clean hit is 1 and an afterblow counts for nothing.",
       hitsFor:
-        'How many times the fighter struck first. Each hit counts once, whatever it is worth, and a double counts for nobody.',
+        'How many times the fighter struck first. Each hit counts once, whatever it is worth, and a double counts for nobody. Scored by venues, neither does an afterblow.',
       hitsAgainst: 'How many times the opponents struck first, counted the same way.',
       hitDifference: 'Hits for, minus hits against.',
       pointsPerVictory:

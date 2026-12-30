@@ -1373,7 +1373,7 @@ export const admin = {
     },
     tiebreakersTitle: 'Tie-breakers',
     tiebreakersHelp:
-      "Appliqués dans l'ordre quand les combattants ont le même score. Plus haut = les plus grandes valeurs sont mieux classées. Les points marqués, encaissés et leur différence sont ceux du tableau, cartons et forfaits compris.",
+      "Appliqués dans l'ordre quand les combattants ont le même score. Plus haut = les plus grandes valeurs sont mieux classées. Les points marqués, concédés et leur différence sont ceux du score affiché, cartons et forfaits compris.",
     tiebreakersEmpty: 'Aucun tie-breaker configuré.',
     deepHelp: {
       targets:
@@ -1474,7 +1474,7 @@ export const admin = {
       hitsAgainst: 'Touches contre',
       hitDifference: 'Différence de touches',
       pointsScored: 'Points marqués',
-      pointsConceded: 'Points encaissés',
+      pointsConceded: 'Points concédés',
       pointsDifference: 'Différence de points',
       pointsPerVictory: 'Points par victoire',
       pointsPerTie: 'Points par égalité',
@@ -1496,7 +1496,7 @@ export const admin = {
       pointsReceived:
         'Les points marqués sur le combattant par les touches adverses, selon la valeur de chaque cible. Une touche profonde qui vaut 2 ajoute 2. En mode venues, une touche nette vaut 1 et une contre-frappe ne compte pas.',
       hitsFor:
-        'Le nombre de fois où le combattant a touché en premier. Chaque touche compte une fois, quelle que soit sa valeur, et un double ne compte pour personne.',
+        'Le nombre de fois où le combattant a touché en premier. Chaque touche compte une fois, quelle que soit sa valeur, et un double ne compte pour personne. En mode venues, une contre-frappe non plus.',
       hitsAgainst:
         'Le nombre de fois où les adversaires ont touché en premier, compté de la même façon.',
       hitDifference: 'Les touches pour, moins les touches contre.',

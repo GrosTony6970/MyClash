@@ -80,8 +80,11 @@ A copy of Wins only has one target worth 1, no afterblow and no doubles limit, a
 ## Not in this design
 
 - A Tournament's own changes to these settings: they belong to the ruleset.
-- The double-hit penalty of a club formula in a Tournament's settings. It was copied there at the create and
-  never read (the scorer and the fingerprint read the ruleset). It is no longer copied.
+- The double-hit penalty of a club formula in a Tournament's settings. It was copied there at the create, and
+  only the "Ranking" lamp of a re-pin read it (the scorer and the fingerprint read the ruleset). It is no
+  longer copied, and the lamp compares the formulas: a new score formula used to leave it green.
+- Swiss. With "ruleset score" picked, "Wins only" ranks by its wins and its difference in one number, and its
+  copy by the wins, then the Swiss tie-breakers.
 
 ## Accepted when
 

@@ -124,6 +124,17 @@ describe('a club ruleset with no draws in its Pools', () => {
     expect(writes).toEqual([]);
   });
 
+  it.each([
+    ['a built-in', { is_system: true }],
+    ['a fork of TF v1', { base_code: 'TF_v1' }],
+  ])('is no setting of %s, whose engine has its own draws', async (_what, stored) => {
+    const { service, writes } = serviceOver(row({ has_pool_draws: true, ...stored }));
+    const edit = (dto: object) => service.update('r1', dto as never, 'u1');
+    await expect(edit({ hasPoolDraws: false })).rejects.toMatchObject({ status: 400 });
+    expect(writes).toEqual([]);
+    await expect(edit({ name: 'Renamed' })).resolves.toBeDefined();
+  });
+
   it('goes to the published version, back from it, and to a clone', async () => {
     const published = serviceOver();
     await published.service.publish('r1', 'u1');

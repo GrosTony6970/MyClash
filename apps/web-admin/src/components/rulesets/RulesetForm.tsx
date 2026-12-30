@@ -39,6 +39,7 @@ import {
   storedOwn,
   withDial,
   withoutDial,
+  withoutPoolDraws,
   type OwnCoded,
   type OwnMatchFormat,
 } from './ruleset-own-values';
@@ -187,7 +188,9 @@ export function RulesetForm({
       scoreFormula: (scoreFormula ?? ({} as FormulaNode)) as FormulaNode,
       constants,
       tiebreakers,
-      matchFormatDefaults: storedOwn(ownMatchFormat),
+      matchFormatDefaults: storedOwn(
+        hasPoolDraws ? ownMatchFormat : withoutPoolDraws(ownMatchFormat),
+      ),
       doublePenaltyFormula,
       hasPoolDraws,
       targets,

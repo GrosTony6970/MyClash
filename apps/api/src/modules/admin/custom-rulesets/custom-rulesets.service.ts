@@ -468,11 +468,17 @@ function createdMatchFormat(dto: CreateCustomRulesetDto): Record<string, unknown
   return format;
 }
 
-/** An edit that leaves a ruleset with no draws a match format that records one, whichever it sends. */
+/**
+ * An edit that leaves a ruleset with no draws a match format that records one, whichever it sends. A
+ * built-in's draws and a fork's are their engine's: neither takes the setting.
+ */
 function refuseDrawsWithNone(existing: CustomRulesetRow, dto: UpdateCustomRulesetDto): void {
+  if (existing.is_system || existing.base_code) {
+    if (dto.hasPoolDraws === undefined) return;
+    throw new BadRequestException('Only a club formula ruleset sets whether its pools have draws');
+  }
   const sent = dto.hasPoolDraws !== undefined || dto.matchFormatDefaults !== undefined;
-  if (existing.is_system || !sent || (dto.hasPoolDraws ?? existing.has_pool_draws) !== false)
-    return;
+  if (!sent || (dto.hasPoolDraws ?? existing.has_pool_draws) !== false) return;
   const format =
     dto.matchFormatDefaults === undefined
       ? existing.match_format_defaults

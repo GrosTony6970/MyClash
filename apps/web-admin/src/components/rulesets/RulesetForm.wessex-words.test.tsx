@@ -126,6 +126,39 @@ describe('"Pool bouts can end in a draw"', () => {
     expect(box().checked).toBe(false);
   });
 
+  it('takes out the draws the form does not show, and leaves the rest', async () => {
+    const sudden = [{ kind: 'sudden_death' }];
+    const draw = [{ kind: 'draw' }];
+    await openForm({
+      match_format_defaults: {
+        pointCap: 7,
+        levelAtTime: { pool: draw, swiss: draw, bracket: sudden },
+        maxDoubleHitOutcome: 'draw_zero_scores',
+      },
+    });
+    await save();
+    await act(async () => box().click());
+    await save();
+    expect(submitted[0]?.['matchFormatDefaults']).toHaveProperty('levelAtTime.pool', draw);
+    expect(submitted[1]?.['matchFormatDefaults']).toEqual({
+      pointCap: 7,
+      levelAtTime: { bracket: sudden },
+    });
+  });
+
+  it('keeps a pool chain with no draw, and stores nothing when only draws were set', async () => {
+    const pool = [{ kind: 'extra_time', seconds: 30 }, { kind: 'sudden_death' }];
+    const without = { has_pool_draws: false };
+    await openForm({ ...without, match_format_defaults: { levelAtTime: { pool } } });
+    await save();
+    expect(submitted[0]?.['matchFormatDefaults']).toEqual({ levelAtTime: { pool } });
+    page.unmount();
+    const draws = { levelAtTime: { pool: [{ kind: 'draw' }] } };
+    await openForm({ ...without, match_format_defaults: draws });
+    await save();
+    expect(submitted[0]?.['matchFormatDefaults']).toBeNull();
+  });
+
   it('is not asked on a TF v1 copy', async () => {
     await openForm({ base_code: 'TF_v1', tf_config: {} });
     expect(text()).not.toContain('Pool bouts can end in a draw');

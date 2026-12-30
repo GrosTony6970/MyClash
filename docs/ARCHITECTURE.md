@@ -3045,7 +3045,7 @@ never its score (`winnerColorFrom`, `boutOutcomes`; spec
 `docs/superpowers/archive/specs/2026-11-27-bout-result-is-stored-design.md`, rulings 1009-1010).
 
 A copy of Wins only (ruling 133) or of a Wessex League ruleset is a formula ruleset too, and starts from
-`builtInAsFormula(code)` (`packages/rulesets/src/built-in-as-formula.ts`). Until edited it ranks exactly as
+`builtInAsFormula(code)` (`packages/rulesets/src/built-in-as-formula.ts`). Until edited it ranks a Pool exactly as
 its original, on the real table (`built-in-copies.parity.test.ts`). Four things of a club formula make that
 hold (operator, 2026-12-30; spec
 `docs/superpowers/archive/specs/2026-12-30-club-formula-words-design.md`):
@@ -3058,7 +3058,8 @@ hold (operator, 2026-12-30; spec
   the stored scores, cards and forfeits included. A formula reads exchanges, which hold neither.
 - **A double-hit penalty bout by bout**: `double_penalty_formula` is a rule, or `{ "perBout": rule }`, run on
   each bout's doubles and added up (`fighterDoublePenalty`). TF_v1 and its forks take a plain rule. A
-  Tournament never copies a club formula's penalty: the scorer and the content hash read the ruleset's.
+  Tournament never copies a club formula's penalty: the scorer, the content hash and a re-pin's "Ranking"
+  lamp read the ruleset's, with the rest of its formula.
 - **No draws in the Pools**: `has_pool_draws` (migration `0373`), on the row and on each published version
   (`hasPoolDraws`, §7bis.7).
 

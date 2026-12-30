@@ -17,16 +17,16 @@ Il faut le rôle **Administrateur**, ou **Propriétaire**.
 ## L'exemple de cette page
 
 Un club veut une règle simple : une touche à la tête vaut 3, au torse 2, au bras ou à la jambe 1. En
-poule, chaque victoire donne 3 points. On ajoute les points marqués, et chaque double en coûte un.
+poule, chaque victoire donne 3 points. On ajoute les points des touches, et chaque double en coûte un.
 
-> Score = victoires × 3 + points marqués − doubles
+> Score = victoires × 3 + points des touches − doubles
 
 ## Étape par étape
 
 Dans le menu de votre organisation, ouvrez **Rulesets**, puis **Rulesets de score**. Cliquez sur **Nouveau
 ruleset**. Pour partir d'un règlement existant, cliquez plutôt sur **Cloner** à côté de lui. Le clone d'un
-règlement fourni par MyClash s'ouvre avec sa formule et ses départages déjà remplis, et classe exactement
-comme lui tant que vous ne changez rien.
+règlement fourni par MyClash s'ouvre avec sa formule et ses départages déjà remplis, et classe les poules
+exactement comme lui tant que vous ne changez rien.
 
 **1. Nommez-le.** Remplissez **Nom** et **Description**. Laissez la **Version** à 1.0.0.
 
@@ -126,10 +126,11 @@ combats. Ben a trois doubles dans un seul combat. Avec `floor(n/2)` :
 
 ## Les mots des départages
 
-Un départage peut utiliser les nombres ci-dessus, **Différence de touches** comprise. Il peut aussi utiliser les
-points du tableau, où les cartons et les forfaits comptent : **Points marqués**, **Points encaissés** et
-**Différence de points**. Chacun est une colonne du classement de poule : tout le monde peut vérifier pourquoi un
-combattant est devant.
+Un départage peut utiliser les mots ci-dessus, sauf **Points reçus** et **Pénalité double**. Il peut aussi
+utiliser les points du score affiché, où les cartons et les forfaits comptent : **Points marqués**, **Points
+concédés** et **Différence de points**. Chacun est une colonne du classement général : tout le monde peut vérifier
+pourquoi un combattant est devant. Deux colonnes y ont un autre titre : **Points des touches** s'appelle
+**Touches données**, et **Différence de points** s'appelle **Différence**.
 
 ## Un règlement sans égalité
 
@@ -143,9 +144,9 @@ Un tournoi sur votre règlement peut activer **Comparer des poules de tailles di
 alors divisé par les combats que chaque combattant a terminés ([Les formats](/guide/formats) montre
 pourquoi). Le bon choix dépend de votre formule :
 
-- **Oui, quand le score est un total.** Avec `victoires × 3 + points marqués − doubles`, plus de combats
+- **Oui, quand le score est un total.** Avec `victoires × 3 + points des touches − doubles`, plus de combats
   donnent plus de points : une poule plus grande est un avantage.
-- **Non, quand la formule divise déjà par les touches.** Avec `points marqués ÷ touches reçues`, une poule
+- **Non, quand la formule divise déjà par les touches.** Avec `points des touches ÷ touches reçues`, une poule
   plus grande ne donne aucun avantage. Diviser encore favoriserait la plus petite.
 
 ## Les autres valeurs de départ

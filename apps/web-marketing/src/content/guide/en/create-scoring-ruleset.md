@@ -17,15 +17,15 @@ You need the **Admin** role, or **Owner**.
 ## The example of this page
 
 A club wants a simple rule: a hit to the head is worth 3, to the torso 2, to an arm or a leg 1. In the
-pools, each win gives 3 points. The points scored are added, and each double hit costs one.
+pools, each win gives 3 points. The points of the hits are added, and each double hit costs one.
 
-> Score = wins × 3 + points scored − double hits
+> Score = wins × 3 + points from hits − double hits
 
 ## Step by step
 
 In your organisation's menu, open **Rulesets**, then **Scoring rulesets**. Click **New ruleset**. To start
 from an existing one, click **Clone** beside it instead. A clone of any ruleset MyClash ships opens with
-its formula and its tie-breakers filled in, and ranks exactly like it until you change something.
+its formula and its tie-breakers filled in, and ranks its pools exactly like it until you change something.
 
 **1. Name it.** Fill in **Name** and **Description**. Leave **Version** at 1.0.0.
 
@@ -120,9 +120,11 @@ Ben has three doubles in one bout. With `floor(n/2)`:
 
 ## The words of the tie-breakers
 
-A tie-breaker can use the counts above, **Hit difference** included. It can also use the points on the board,
-where cards and forfeits count: **Points scored**, **Points conceded** and **Points difference**. Each one is a
-column of the pool table, so everybody can check why a fighter is ahead.
+A tie-breaker can use the words above, except **Points received** and **Double-hit penalty**. It can also use
+the points on the board, where cards and forfeits count: **Points scored**, **Points conceded** and **Points
+difference**. Each one is a column of the overall standings, so everybody can check why a fighter is ahead. Two
+columns have another title there: **Points from hits** is **Hits given**, and **Points difference** is
+**Differential**.
 
 ## A ruleset with no draws
 
@@ -135,9 +137,9 @@ A tournament on your ruleset can turn on **Compare pools of different sizes**: t
 the bouts each fighter has finished ([The formats](/en/guide/formats) shows why). Whether to use it depends on
 your formula:
 
-- **Yes, when the score is a total.** With `wins × 3 + points scored − double hits`, more bouts give more
+- **Yes, when the score is a total.** With `wins × 3 + points from hits − double hits`, more bouts give more
   points, so a bigger pool is an advantage.
-- **No, when the formula already divides by the hits.** With `points scored ÷ hits received`, a bigger pool
+- **No, when the formula already divides by the hits.** With `points from hits ÷ hits received`, a bigger pool
   gives no advantage. Dividing again would favour the smaller one.
 
 ## The other defaults

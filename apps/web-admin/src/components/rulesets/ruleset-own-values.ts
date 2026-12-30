@@ -191,6 +191,27 @@ export function storedOwn(own: OwnMatchFormat): OwnMatchFormat | null {
   return Object.keys(own).length > 0 ? own : null;
 }
 
+/**
+ * `own` for a ruleset with no draws: without a Pool or Swiss chain that records one, nor a doubles limit
+ * that may. The box shows neither, and a copy of a customised TF v1 holds both, written there by its
+ * Tournament: left in, the API refuses the save and the author has nothing to correct.
+ */
+export function withoutPoolDraws(own: OwnMatchFormat): OwnMatchFormat {
+  const next = { ...own };
+  if (isObject(own['levelAtTime'])) {
+    const chains = Object.entries(own['levelAtTime']).filter(
+      ([phase, steps]) => !['pool', 'swiss'].includes(phase) || !recordsDraw(steps),
+    );
+    next['levelAtTime'] = Object.fromEntries(chains);
+    if (chains.length === 0) delete next['levelAtTime'];
+  }
+  if (own['maxDoubleHitOutcome'] !== 'double_loss_zero_scores') delete next['maxDoubleHitOutcome'];
+  return next;
+}
+
+const recordsDraw = (steps: unknown): boolean =>
+  Array.isArray(steps) && steps.some((step) => isObject(step) && step['kind'] === 'draw');
+
 // ── The TF_v1 dials (ruling 136) ─────────────────────────────────────────────
 
 /** A TF_v1 ruleset's own win bonus and double penalty, each absent when it follows the engine. */
