@@ -132,7 +132,7 @@ async function openBoutPage(
   };
   await page.clock.install({ time: START });
   await stubPublicApi(page);
-  for (const list of ['penalties', 'protests', 'lineups'])
+  for (const list of ['penalties', 'score-corrections', 'protests', 'lineups'])
     await page.route(`**/api/v1/matches/bout-in-play/${list}`, (route) =>
       route.fulfill({ json: [] }),
     );

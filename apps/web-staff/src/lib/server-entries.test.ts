@@ -50,6 +50,13 @@ const HIT = {
   occurred_at: '2026-10-06T10:01:00.000Z',
 };
 const CARD = { id: 'card-2', client_uuid: 'uuid-2', voided: true, sequence: 2, occurred_at: null };
+const CORRECTION = {
+  id: 'correction-4',
+  client_uuid: 'uuid-4',
+  voided: false,
+  sequence: 4,
+  occurred_at: '2026-10-06T10:04:00.000Z',
+};
 const PROTEST = {
   id: 'protest-3',
   client_uuid: 'uuid-3',
@@ -60,11 +67,12 @@ const PROTEST = {
 const LISTS = {
   [`${BOUT}/exchanges`]: () => json(200, [HIT]),
   [`${BOUT}/penalties`]: () => json(200, [CARD]),
+  [`${BOUT}/score-corrections`]: () => json(200, [CORRECTION]),
   [`${BOUT}/protests`]: () => json(200, [PROTEST]),
 };
 
 describe('readServerEntries', () => {
-  it('hands back every hit, card and protest, each with the id the tablet gave it', async () => {
+  it('hands back every hit, card, score correction and protest, each with the id the tablet gave it', async () => {
     server({ [`${BOUT}/penalty-ruleset`]: () => json(200, {}), ...LISTS });
 
     await expect(readServerEntries(API_URL, 'm1')).resolves.toEqual({
@@ -84,6 +92,14 @@ describe('readServerEntries', () => {
           voided: true,
           sequence: 2,
           occurredAt: '',
+        },
+        {
+          kind: 'correction',
+          id: 'correction-4',
+          clientUuid: 'uuid-4',
+          voided: false,
+          sequence: 4,
+          occurredAt: '2026-10-06T10:04:00.000Z',
         },
         {
           kind: 'protest',
@@ -115,6 +131,7 @@ describe('readServerEntries', () => {
       `${BOUT}/exchanges`,
       `${BOUT}/penalties`,
       `${BOUT}/protests`,
+      `${BOUT}/score-corrections`,
     ]);
   });
 
@@ -131,20 +148,22 @@ describe('readServerEntries', () => {
     expect(asked).toEqual([`${BOUT}/penalty-ruleset`]);
   });
 
-  it.each([`${BOUT}/exchanges`, `${BOUT}/penalties`, `${BOUT}/protests`])(
-    'a failed list (%s) fails the read: nothing is decided on half the bout',
-    async (path) => {
-      server({
-        [`${BOUT}/penalty-ruleset`]: () => json(200, {}),
-        ...LISTS,
-        [path]: () => json(500, { status: 500, detail: 'boom', code: 'INTERNAL' }),
-      });
+  it.each([
+    `${BOUT}/exchanges`,
+    `${BOUT}/penalties`,
+    `${BOUT}/score-corrections`,
+    `${BOUT}/protests`,
+  ])('a failed list (%s) fails the read: nothing is decided on half the bout', async (path) => {
+    server({
+      [`${BOUT}/penalty-ruleset`]: () => json(200, {}),
+      ...LISTS,
+      [path]: () => json(500, { status: 500, detail: 'boom', code: 'INTERNAL' }),
+    });
 
-      await expect(readServerEntries(API_URL, 'm1')).resolves.toMatchObject({
-        failure: { status: 500 },
-      });
-    },
-  );
+    await expect(readServerEntries(API_URL, 'm1')).resolves.toMatchObject({
+      failure: { status: 500 },
+    });
+  });
 
   it('a server that never answers: the read ends at 4 seconds, not before', async () => {
     vi.useFakeTimers();

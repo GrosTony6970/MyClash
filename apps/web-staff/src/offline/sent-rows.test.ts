@@ -214,6 +214,7 @@ function onScreen(args: {
     scoringUnit: 'points',
     serverExchanges: args.list,
     serverPenalties: [],
+    serverCorrections: [],
     serverProtests: [],
   });
   const counted = new Set([...args.list, ...pending.exchanges].map((row) => row.client_uuid!));

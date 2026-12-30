@@ -147,7 +147,7 @@ async function serve(page: Page, stub: Stub) {
       stub.protestReads += 1;
       return route.fulfill({ json: stub.protests });
     }
-    if (path.endsWith('/exchanges') || path.endsWith('/penalties')) {
+    if (/\/(exchanges|penalties|score-corrections)$/.test(path)) {
       return route.fulfill({ json: [] });
     }
     if (path.endsWith('/clock')) return route.fulfill({ json: CLOCK });

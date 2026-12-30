@@ -65,6 +65,7 @@ import {
   type Waits,
 } from './press-send';
 import { clockOnWire } from './clock-on-wire';
+import { correctionBody } from './correction-queue';
 import { isQueuedLineup } from './kept-lineups';
 import { keepSentLineup } from './lineup-queue';
 import { postLineup } from './lineup-send';
@@ -318,7 +319,7 @@ export class SyncEngine {
     // any of that would be teaching the crew a screen they will never see.
     if (isDrillActive()) return Promise.resolve(offlineResponse());
 
-    // Eight kinds of row, eight doors. No `default`: a ninth kind does not compile.
+    // One door per kind of row. No `default`: a new kind does not compile.
     switch (kindOf(entry)) {
       case 'lineup':
         return postLineup(this.apiUrl, entry);
@@ -332,6 +333,8 @@ export class SyncEngine {
         return postLevelPress(this.apiUrl, entry);
       case 'penalty':
         return this.postCard(entry, sequence);
+      case 'correction':
+        return this.postCorrection(entry, sequence);
       case 'protest':
         return this.postProtest(entry, sequence);
       case 'exchange':
@@ -358,6 +361,15 @@ export class SyncEngine {
         clockTimeMs: clockOnWire(entry),
         ...(entry.stamp ? { stamp: entry.stamp } : {}),
       }),
+    });
+  }
+
+  private postCorrection(entry: OutboxEntry, sequence: number): Promise<Response> {
+    return fetchRenewingLogin(this.apiUrl, `/api/v1/matches/${entry.matchId}/score-corrections`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify(correctionBody(entry, sequence, sentAtOf(entry))),
     });
   }
 
@@ -450,8 +462,8 @@ export class SyncEngine {
   /**
    * Highest sequence this match has anywhere — server or local — plus one.
    *
-   * ALL THREE server tables, not just exchanges. The counter is shared across
-   * exchanges, penalties and protests (see `OutboxEntry.sequence`), so
+   * ALL FOUR server tables, not just exchanges. The counter is shared across
+   * exchanges, penalties, corrections and protests (see `OutboxEntry.sequence`), so
    * re-deriving from one of them can hand a retry a number another already
    * holds — and a sequence collision is the single most likely reason the
    * entry was refused in the first place. Reading one table would fix the
@@ -462,19 +474,18 @@ export class SyncEngine {
    * network at all, and `sendEntry` files it as it files a send that throws.
    */
   private async freshSequence(matchId: string): Promise<number | Unanswered> {
-    const [exchanges, penalties, protests] = await Promise.all([
-      fetch(`${this.apiUrl}/api/v1/matches/${matchId}/exchanges`, { credentials: 'include' }),
-      fetch(`${this.apiUrl}/api/v1/matches/${matchId}/penalties`, { credentials: 'include' }),
-      fetch(`${this.apiUrl}/api/v1/matches/${matchId}/protests`, { credentials: 'include' }),
-    ]);
+    const [exchanges, ...others] = await Promise.all(
+      (['exchanges', 'penalties', 'score-corrections', 'protests'] as const).map((list) =>
+        fetch(`${this.apiUrl}/api/v1/matches/${matchId}/${list}`, { credentials: 'include' }),
+      ),
+    );
     // Exchanges must answer — it is the older endpoint and the one every
-    // match has. A penalties or protests read that fails degrades to "none",
+    // match has. A read of another list that fails degrades to "none",
     // which is still better than giving up on the retry entirely.
-    if (!exchanges.ok) return { unanswered: exchanges };
+    if (!exchanges!.ok) return { unanswered: exchanges! };
     const serverMax = Math.max(
-      await maxSequence(exchanges),
-      penalties.ok ? await maxSequence(penalties) : 0,
-      protests.ok ? await maxSequence(protests) : 0,
+      await maxSequence(exchanges!),
+      ...(await Promise.all(others.map((list) => (list.ok ? maxSequence(list) : 0)))),
     );
     return Math.max(serverMax + 1, await nextSequence(matchId));
   }

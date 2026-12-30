@@ -85,6 +85,7 @@ function padCards(): PenaltyCard[] {
     scoringUnit: 'points',
     serverExchanges: [],
     serverPenalties: [],
+    serverCorrections: [],
     serverProtests: [],
     pricing: { ruleset: RULESET, priors: { [LYON]: [], [PARIS]: [] } },
     duelCards: poolCards(PICKS),

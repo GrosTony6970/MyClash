@@ -47,8 +47,10 @@ function drawn(match: MatchInfo, queuedPenalties: MatchScoringData['pendingPenal
       afterblowMode: 'full',
       scoring: {
         activeExchanges: [],
+        activeCorrections: [],
         activePenalties: [],
         pendingExchanges: [],
+        pendingCorrections: [],
         pendingPenalties: queuedPenalties,
         queuedRoundPresses: [],
       },

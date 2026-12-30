@@ -35,6 +35,7 @@ interface BoutOnScreen {
     activePenalties: Penalty[];
     pendingPenalties: Penalty[];
     activeCorrections: MatchScoreCorrection[];
+    pendingCorrections: MatchScoreCorrection[];
     activeProtests: MatchProtest[];
     pendingProtests: MatchProtest[];
   };
@@ -55,7 +56,7 @@ export function entryLine(entry: UndoneEntry, bout: BoutOnScreen): string | null
   const list = buildUnifiedTimeline({
     exchanges: [...scoring.activeExchanges, ...scoring.pendingExchanges],
     penalties: [...scoring.activePenalties, ...scoring.pendingPenalties],
-    corrections: scoring.activeCorrections,
+    corrections: [...scoring.activeCorrections, ...scoring.pendingCorrections],
     protests: [...scoring.activeProtests, ...scoring.pendingProtests],
     redName: match.redFighterName ?? t('scoring.lice.red'),
     blueName: match.blueFighterName ?? t('scoring.lice.blue'),

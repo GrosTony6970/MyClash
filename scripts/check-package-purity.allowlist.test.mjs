@@ -39,8 +39,8 @@ test('the real allowlist is exactly what the 7.3 table grants', () => {
   // `getEffectiveMaxDoubles` joined for the doubles chip: the limit applies in a
   // pool and a Swiss round only, and the pad showed it on every bout. It is a
   // lookup in config the pad already holds.
-  // `maxDoubleHitZeroesScores` joined it: with no network the pad kept the score that the
-  // limit had wiped, and went on adding to it. It reads one key of that same config.
+  // `doublesLimitWipes` joined it: with no network the pad kept the score that the limit had
+  // wiped, and went on adding to it. It reads that limit and one key of that same config.
   // `roundOutcome` and `seriesResult` joined when a best-of bout began to run on
   // the tablet with no network: the pad closes a round and a series by the
   // functions the server closes them with. They read a score the pad already
@@ -86,13 +86,13 @@ test('the real allowlist is exactly what the 7.3 table grants', () => {
     'computeAfterblowDeltas',
     'computePenaltySanction',
     'displayClockMs',
+    'doublesLimitWipes',
     'effectiveTimeLimitSeconds',
     'exchangeDeltas',
     'extraTimeAdjustmentMs',
     'getEffectiveMaxDoubles',
     'getEffectiveVenuesPerRound',
     'isDecisionEdition',
-    'maxDoubleHitZeroesScores',
     'penaltyScoreDelta',
     'pendingLevelStep',
     'pointCapWinnerColor',

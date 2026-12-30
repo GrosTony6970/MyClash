@@ -20,9 +20,9 @@ import {
   cardCountFor,
   pendingRowsForMatch,
   protestCountFor,
-  provisionalDeltas,
   queuedCardsFor,
 } from './pending-events';
+import { provisionalDeltas } from './provisional-deltas';
 
 const RED = 'team-red';
 const BLUE = 'team-blue';
@@ -77,6 +77,7 @@ const pending = (
     scoringUnit: 'points',
     serverExchanges: [],
     serverPenalties: [],
+    serverCorrections: [],
     serverProtests: [],
     pricing: { ruleset: RULESET, priors },
   });
@@ -93,7 +94,13 @@ describe("a team's queued card", () => {
     const { penalties } = pending([teamCard(BLUE, 'entry-red')]);
 
     expect(
-      provisionalDeltas({ exchanges: [], penalties, redSideId: RED, blueSideId: BLUE }),
+      provisionalDeltas({
+        corrections: [],
+        exchanges: [],
+        penalties,
+        redSideId: RED,
+        blueSideId: BLUE,
+      }),
     ).toEqual({ red: 0, blue: -1 });
   });
 

@@ -45,6 +45,7 @@ import {
   EXCHANGE_NOT_FOUND_CODE,
   PENALTY_NOT_FOUND_CODE,
   PROTEST_NOT_FOUND_CODE,
+  SCORE_CORRECTION_NOT_FOUND_CODE,
 } from '@myclash/types/entry-not-found';
 import { MATCH_ALREADY_CLOSED_CODE } from '@myclash/types/match-already-closed';
 import { MATCH_HELD_BY_FORFEIT_CODE } from '@myclash/types/match-held-by-forfeit';
@@ -55,6 +56,8 @@ import { ORGANISER_ONLY_CODE } from '@myclash/types/organiser-only';
 import { SEQUENCE_TAKEN_CODE } from '@myclash/types/sequence-taken';
 import { tellCallerRefusal, tellSessionEnded } from '../offline/caller-refusal';
 import { kindOf, type RejectedEntry } from '../offline/db';
+import { HELD_CORRECTION } from './correction-refusals';
+import { HELD_LEVEL } from './level-refusals';
 import { HELD_LINEUP, LINEUP_REFUSED } from './lineup-refusals';
 import { HELD_ORDERS, ORDERS_REFUSED } from './orders-refusals';
 
@@ -177,6 +180,7 @@ const REFUSED_WHOLE = new Map([
   [EXCHANGE_NOT_FOUND_CODE, ENTRY_GONE],
   [PENALTY_NOT_FOUND_CODE, ENTRY_GONE],
   [PROTEST_NOT_FOUND_CODE, ENTRY_GONE],
+  [SCORE_CORRECTION_NOT_FOUND_CODE, ENTRY_GONE],
   [ALREADY_VOIDED_CODE, 'pad.corrections.alreadyVoided'],
   // The forfeit panel: a reserve took the Fighter's place since (ruling 1215).
   [NOT_A_SIDE_CODE, 'pad.corrections.notASide'],
@@ -233,30 +237,11 @@ const HELD_ROUND = new Map([
   ['duel_lost_both_extra', 'scoring.quarantine.duelLostBothExtra'],
 ]);
 
-/**
- * Why the server holds back a step of a level bout sent late ("Extra time",
- * "Sudden death"; `level-step.ts` on the server). Read BEFORE the other maps
- * for a level row, as `HELD_ROUND` is for a round row and for the same reason.
- * The codes of a bout that moved on meanwhile share one sentence: each ends in
- * "discard it, then check the match with the table".
- */
-const LEVEL_NOT_APPLIED = 'scoring.quarantine.levelNotApplied';
-const HELD_LEVEL = new Map([
-  ['bout_not_level', 'scoring.quarantine.levelNotLevel'],
-  ['level_step_not_pending', 'scoring.quarantine.levelStepNotPending'],
-  ['time_not_finished', 'scoring.quarantine.levelTimeNotFinished'],
-  ['round_not_open', LEVEL_NOT_APPLIED],
-  ['round_awaits_advance', LEVEL_NOT_APPLIED],
-  ['bout_completed', LEVEL_NOT_APPLIED],
-  ['clock_press_too_old', LEVEL_NOT_APPLIED],
-  ['scored_before_reset', LEVEL_NOT_APPLIED],
-  ['pressed_before_reopen', LEVEL_NOT_APPLIED],
-]);
-
 /** The map read first for a held row of this kind: its own words for a code others share. */
 const HELD_BY_KIND = new Map([
   ['round', HELD_ROUND],
   ['level', HELD_LEVEL],
+  ['correction', HELD_CORRECTION],
   ['lineup', HELD_LINEUP],
   ['orders', HELD_ORDERS],
 ]);

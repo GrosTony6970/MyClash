@@ -50,6 +50,9 @@ export type PenaltyCardColor = PenaltyCard;
  * an entry of the bout's sheet, as a card is: it takes a number of the bout's
  * sequence, the undo takes it back, and it names no points.
  *
+ * A `correction` is points the head referee adds to one side, or takes, with no hit (ruling 2054).
+ * It is an entry of the sheet as a card is, and its `points` count in the score of the Match.
+ *
  * A `lineup` is a change of who is on the piste for one team of a team bout ("Who starts?",
  * "Change fighter"; slice 2b). It is neither a tap nor an entry of the sheet, and it does not hold
  * its bout ({@link holdsItsBout}): refused, it holds only itself (ruling 1192).
@@ -59,7 +62,15 @@ export type PenaltyCardColor = PenaltyCard;
  * holds only itself, Discard only (Call 17).
  */
 export type OutboxKind =
-  'exchange' | 'penalty' | 'press' | 'round' | 'level' | 'protest' | 'lineup' | 'orders';
+  | 'exchange'
+  | 'penalty'
+  | 'correction'
+  | 'press'
+  | 'round'
+  | 'level'
+  | 'protest'
+  | 'lineup'
+  | 'orders';
 
 /**
  * What kind of row this is. The one reader of `kind`: a caller switches on the
@@ -83,6 +94,7 @@ export function isTap(entry: { kind?: OutboxKind }): boolean {
     case 'level':
       return true;
     case 'penalty':
+    case 'correction':
     case 'exchange':
     case 'protest':
     case 'lineup':
@@ -92,23 +104,31 @@ export function isTap(entry: { kind?: OutboxKind }): boolean {
 }
 
 /**
- * Is this row an entry of the bout's sheet (a hit, a card, a protest)? It takes
+ * Is this row an entry of the bout's sheet (a hit, a card, a score correction, a protest)? It takes
  * a number of the bout's sequence, a fresh sequence can cure its 400, it is a
  * line of the bout's list, and the undo can take it back. Named apart from
  * `!isTap`, so a kind that is neither a tap nor an entry gets its own answer.
  */
-export function isSheetEntry(entry: { kind?: OutboxKind }): boolean {
-  switch (kindOf(entry)) {
+export const isSheetEntry = (entry: { kind?: OutboxKind }): boolean => sheetKindOf(entry) !== null;
+
+/** The kinds of the entries of a sheet. The undo voids each by its own route. */
+export type SheetKind = Extract<OutboxKind, 'exchange' | 'penalty' | 'correction' | 'protest'>;
+
+/** Which entry of the sheet a row is ({@link isSheetEntry}), or null for a row that is none. */
+export function sheetKindOf(entry: { kind?: OutboxKind }): SheetKind | null {
+  const kind = kindOf(entry);
+  switch (kind) {
     case 'exchange':
     case 'penalty':
+    case 'correction':
     case 'protest':
-      return true;
+      return kind;
     case 'press':
     case 'round':
     case 'level':
     case 'lineup':
     case 'orders':
-      return false;
+      return null;
   }
 }
 
@@ -130,6 +150,7 @@ export function holdsItsBout<T extends { kind?: OutboxKind }>(
   switch (kindOf(row)) {
     case 'exchange':
     case 'penalty':
+    case 'correction':
     case 'protest':
     case 'press':
     case 'round':
@@ -263,8 +284,8 @@ export interface OutboxEntry {
   clientUuid: string;
   matchId: string;
   /**
-   * Shared across the hits, the cards and the protests on purpose.
-   * `exchanges`, `match_penalties` and `match_protests` each carry their own
+   * Shared across the hits, the cards, the score corrections and the protests on purpose.
+   * Each of their four tables carries its own
    * UNIQUE(match_id, sequence), so one monotonic counter across them never
    * collides — and it is what orders the unified timeline. Each table simply
    * ends up with gaps.
@@ -280,6 +301,8 @@ export interface OutboxEntry {
   firstStrikeTarget?: string;
   afterblowTarget?: string;
   noExchangeReason?: string;
+  /** Score correction only: the points added to its side (`registrationId` or `teamId`), or taken. */
+  points?: number;
   // ── Penalty only ───────────────────────────────────────────────────────────
   /** The side the card is against, or that protests: exactly one of the two (`queued-side.ts`).
    *  Neither is indexed: `teamId` took no new version of the store (call 10). */
@@ -291,7 +314,7 @@ export interface OutboxEntry {
   directCard?: PenaltyCardColor;
   reason?: string;
   /**
-   * Which corner the card is against, or the corner of the Fighter who
+   * Which corner the card is against, whose score a correction moves, or who
    * protests: the row's only way to say it in words.
    */
   cardedColor?: StrikerColor;

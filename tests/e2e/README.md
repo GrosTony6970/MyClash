@@ -40,7 +40,7 @@ pnpm e2e:cleanup                      # …and delete them
 pnpm test:e2e:prod tests/e2e/07-*.spec.ts  # run one test by number (here: test 7)
 ```
 
-Specs are numbered `01`…`76` (see the index below and the Status table), so you can run one by number.
+Specs are numbered `01`…`77` (see the index below and the Status table), so you can run one by number.
 
 ### Cleaning up leftovers — `pnpm e2e:cleanup`
 
@@ -2068,6 +2068,7 @@ E2E_CLEANUP=1 pnpm guide:screenshots
 | 74  | A team round with levels and a move-up  | `74-team-pool-levels.spec.ts`         | opt-in (`E2E_TEAM_TOURNAMENT=1`), runs with `49`      |
 | 75  | The public app with no network          | `75-public-no-network.spec.ts`        | opt-in (`E2E_PUBLIC_SITE=1`), runs with `15`          |
 | 76  | A log out made with no network          | `76-sign-out-no-network.spec.ts`      | the next app opened, any of the three, is nobody's    |
+| 77  | A score correction with no network      | `77-offline-score-correction.spec.ts` | active; see `40`                                      |
 
 Every spec in the table above runs — there are no `test.fixme` flows left. The
 opt-in ones are gated on their env flag, and a few also need more, as the table says: the AI key

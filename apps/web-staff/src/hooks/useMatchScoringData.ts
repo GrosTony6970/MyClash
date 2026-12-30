@@ -83,6 +83,8 @@ export interface MatchScoringData {
   /** Queued rows the server has not acknowledged, deduped on `client_uuid`. */
   pendingExchanges: ExchangeRow[];
   pendingPenalties: Penalty[];
+  /** Queued score corrections, deduped the same way. */
+  pendingCorrections: MatchScoreCorrection[];
   /** Queued protests, deduped the same way. The result screen's history never takes them. */
   pendingProtests: MatchProtest[];
   /**
@@ -110,6 +112,8 @@ export interface MatchScoringData {
    * one state: the rounds are computed from both (`usePendingOutbox`).
    */
   boutHeld: boolean;
+  /** The tablet holds something of this bout: a row that waits, or one in Review. */
+  boutWaits: boolean;
   /**
    * The hits the server took that the list on screen has not brought yet, each with the round the
    * server put it in (`sent-rows.ts`, ruling 1294). The swap cue's counter of Exchanges counts them,
@@ -230,6 +234,7 @@ export function useMatchScoringData(args: {
         scoringUnit,
         serverExchanges: activeExchanges,
         serverPenalties: activePenalties,
+        serverCorrections: activeCorrections,
         serverProtests: activeProtests,
         // The catalogue and the prior offences the pad already holds — enough
         // to say what a queued card will cost. Null in either slot means it
@@ -243,6 +248,7 @@ export function useMatchScoringData(args: {
       scoringUnit,
       activeExchanges,
       activePenalties,
+      activeCorrections,
       activeProtests,
       ruleset,
       priors,
@@ -318,11 +324,13 @@ export function useMatchScoringData(args: {
     catalogue,
     pendingExchanges: pending.exchanges,
     pendingPenalties: pending.penalties,
+    pendingCorrections: pending.corrections,
     pendingProtests: pending.protests,
     unpricedCards: pending.unpricedCardUuids.length,
     queuedCardsFor,
     queuedRoundPresses,
     boutHeld,
+    boutWaits: boutHeld || pendingEntries.length > 0,
     sentExchanges,
     lineups,
     countFor,

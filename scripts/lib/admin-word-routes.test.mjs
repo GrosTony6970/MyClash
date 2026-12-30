@@ -52,6 +52,7 @@ const OTHER_GROUPS = [
   'scoring.result',
   'scoring.resumeGuard',
   'scoring.scan',
+  'scoring.scoreCorrection',
   'scoring.theme',
 ];
 const isOther = (group) =>

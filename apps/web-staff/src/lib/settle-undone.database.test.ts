@@ -50,6 +50,7 @@ const PASSES: Record<string, () => Response> = {
   'GET /matches/m1/penalty-ruleset': () => json({}),
   'GET /matches/m1/exchanges': () => json([HIT]),
   'GET /matches/m1/penalties': () => json([]),
+  'GET /matches/m1/score-corrections': () => json([]),
   'GET /matches/m1/protests': () => json([]),
   'GET /matches/m1': () => json({ status: 'running' }),
   'PATCH /exchanges/ex-5/void': () => json({ voided: true }),
@@ -64,7 +65,9 @@ function server(door: string, answer: () => Response, list = 'exchanges') {
       const call = `${init?.method ?? 'GET'} ${url.replace(`${API_URL}/api/v1`, '')}`;
       asked.push(call);
       if (call === door) return answer();
-      const read = /^GET \/matches\/m1\/(exchanges|penalties|protests)$/.exec(call)?.[1];
+      const read = /^GET \/matches\/m1\/(exchanges|penalties|score-corrections|protests)$/.exec(
+        call,
+      )?.[1];
       return read ? json(read === list ? [HIT] : []) : PASSES[call]!();
     }),
   );
@@ -99,6 +102,7 @@ describe('a database refusal while an undo is settled', () => {
   it.each([
     ['PATCH /exchanges/ex-5/void', 'exchanges'],
     ['PATCH /match-penalties/ex-5/void', 'penalties'],
+    ['PATCH /match-score-corrections/ex-5/void', 'score-corrections'],
     ['PATCH /match-protests/ex-5/void', 'protests'],
   ])(
     'at %s is a verdict: forgotten, and written down for the bout’s screen',

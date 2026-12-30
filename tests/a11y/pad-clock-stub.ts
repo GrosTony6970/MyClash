@@ -296,7 +296,8 @@ export async function openBout(page: Page, start: Start = {}) {
     if (given) return route.fulfill({ json: given });
     if (path.endsWith('/exchanges')) return route.fulfill({ json: start.sheet ?? [] });
     if (path.endsWith('/penalties')) return route.fulfill({ json: [] });
-    if (path.endsWith('/protests')) return route.fulfill({ json: [] });
+    if (path.endsWith('/score-corrections') || path.endsWith('/protests'))
+      return route.fulfill({ json: [] });
     if (path.endsWith('/clock')) return route.fulfill({ json: clockBody(stub) });
     return route.fulfill({ status: 404, json: {} });
   });

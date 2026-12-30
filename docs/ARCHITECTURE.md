@@ -1805,6 +1805,14 @@ points to one side of a Match, or takes some, with no hit. It is an entry of the
   is answered with its saved row before any refusal, and scores the Match again. A Match reset voids
   them. The read rule and the live channel are those of a protest.
 
+- **On the pad**, "Correct the score" in Match actions (`ScoreCorrectionPanel`, whose door is
+  `correctionDoor`, `lib/score-correction.ts`). While the bout is open a correction is a row of the
+  queue, kind `correction`: an entry of the sheet that holds its bout, takes a number of its sequence,
+  and that the undo takes back. The tablet counts it at once (`pad-score.ts`), so one that reaches the
+  cap closes a round with no network. Once the bout has ended it is sent straight to the server
+  (`sendCorrection`), because it can change the winner and be refused: it needs the network, and an
+  empty queue for that bout. The panel is shut before the Start, between rounds, and on a bout a
+  forfeit or an override holds.
 - **On every screen that shows the score.** `buildUnifiedTimeline` and `buildBoutFlow`
   (`packages/ui`) take the corrections as a required list, so no screen can leave them out: the
   history gives one its `#N` and its points with their sign, and the chart ends on the score of the
@@ -2475,7 +2483,7 @@ that `@myclash/rulesets` never becomes a dependency of `apps/web-staff` or
 | `clockAfterPress` (`@myclash/rules`)                 | show the clock after a press the tablet still holds, by the rules the server replays the bout's clock rows with                                                                                                                |
 | `extraTimeAdjustmentMs` (`@myclash/rules`)           | put the extra time on the clock for a step of a level bout the tablet still holds, by the correction the server writes on the step's row                                                                                       |
 | `getEffectiveMaxDoubles` (`@myclash/rules`)          | show the doubles limit the server applies to this bout: the format's in a pool and a Swiss round, none in a bracket                                                                                                            |
-| `maxDoubleHitZeroesScores` (`@myclash/rules`)        | show 0-0 on the live board once the doubles limit has wiped it, as the server's score does: two of the format's three outcomes wipe it                                                                                         |
+| `doublesLimitWipes` (`@myclash/rules`)               | show 0-0 on the live board once the doubles limit has wiped it, the score corrections with it, as the server's score does: two of the format's three outcomes wipe it                                                          |
 | `roundOutcome` (`@myclash/rules`)                    | close a round of a best-of bout with no network, on the score the pad shows: at the cap or the doubles limit, by the server's own function                                                                                     |
 | `seriesResult` (`@myclash/rules`)                    | say a series is decided, and for whom, from the rounds closed on the server and on the tablet, under the plan it is asked with (a duel bout's `seriesPlan`, a best-of's `bestOfPlan`; screens reach them through `boutPlanOf`) |
 | `bestOfPlan` (`@myclash/rules`)                      | say a bout is a best-of of N rounds with no extra round, the plan `seriesResult` is asked with: a lookup, it derives no score                                                                                                  |

@@ -36,6 +36,11 @@ describe('serverNextSequence: the bout’s next sequence as the server holds it'
     expect(await seed()).toBe(12);
   });
 
+  it('a score correction is the newest entry: the next one is after it', async () => {
+    serverHolding({ exchanges: rows(1, 2), 'score-corrections': rows(3), protests: [] });
+    expect(await seed()).toBe(4);
+  });
+
   it('a card is the newest entry: the next one is after it', async () => {
     serverHolding({ exchanges: rows(1, 2, 3), penalties: rows(4), protests: [] });
     expect(await seed()).toBe(5);

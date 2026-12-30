@@ -94,10 +94,10 @@ const EXPECTED: Record<string, string> = {
   'src/lib/presentation-press.ts': 'padRequest 1',
   // open: the read of a whole piste, which the tablet keeps for a cut of the network.
   'src/lib/piste-read.ts': 'fetchFn 1',
-  // open: the read of the next sequence, from the bout's hits, cards and protests.
+  // open: the read of the next sequence, from the four lists of the bout's sheet.
   'src/lib/sequence-seed.ts': 'apiRequest 1',
   // drill: the undo's read of the server, so the undo works on the tablet alone.
-  'src/lib/server-entries.ts': 'padRequest 4',
+  'src/lib/server-entries.ts': 'padRequest 5',
   // open: the read of the bout's status. Its void is `askVoid`, below.
   'src/lib/settle-undone.ts': 'apiRequest 1',
   // open: the desks (check-in, gear) are no part of a bout.
@@ -120,8 +120,11 @@ const EXPECTED: Record<string, string> = {
   'src/offline/lineup-send.ts': 'fetchRenewingLogin 1',
   // queue: the declared orders of a team bout, or the skip (slice 5).
   'src/offline/orders-send.ts': 'fetchRenewingLogin 1',
-  // queue: a card, a hit and a protest. open: the three reads before a second try.
-  'src/offline/sync.ts': 'fetch 3, fetchRenewingLogin 3',
+  // queue: a card, a hit, a score correction and a protest. open: the read of each list of the sheet
+  // before a second try.
+  'src/offline/sync.ts': 'fetch 1, fetchRenewingLogin 4',
+  // drill: a score correction of a bout that has ended, sent at once.
+  'src/lib/score-correction.ts': 'padRequest 1',
   // open: who is signed in, and the pistes of this tablet.
   'app/lices/page.tsx': 'api.get 1, apiRequest 1, fetchMe 1',
   'app/page.tsx': 'apiRequest 1, fetchMe 1',
@@ -136,7 +139,7 @@ describe('the requests of the pad, and the offline drill', () => {
     expect(census()).toEqual(EXPECTED);
   });
 
-  it('the queue meets the drill before any of its eight doors', () => {
+  it('the queue meets the drill before any of its doors', () => {
     const engine = readFileSync(join(APP, 'src', 'offline', 'sync.ts'), 'utf8');
     const drill = engine.indexOf('if (isDrillActive()) return Promise.resolve(offlineResponse());');
     expect(drill).toBeGreaterThan(0);
@@ -149,6 +152,7 @@ describe('the requests of the pad, and the offline drill', () => {
       'postRoundPress(',
       'postLevelPress(',
       'this.postCard(',
+      'this.postCorrection(',
       'this.postProtest(',
     ]) {
       expect(engine.split(door), door).toHaveLength(2);

@@ -279,11 +279,13 @@ describe('what the bout’s screen does not do with it', () => {
       scoringUnit: 'points',
       serverExchanges: [],
       serverPenalties: [],
+      serverCorrections: [],
       serverProtests: [],
     });
     expect(pending).toEqual({
       exchanges: [],
       penalties: [],
+      corrections: [],
       protests: [],
       unpricedCardUuids: [],
       cardKeys: {},

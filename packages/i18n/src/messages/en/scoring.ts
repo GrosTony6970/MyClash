@@ -207,6 +207,22 @@ export const scoring = {
     loadError: 'Could not load the photos. Check the connection and refresh.',
     actionError: 'That did not save. Refresh and try again.',
   },
+  // "Match actions": points the head referee adds or takes by hand (ruling 2054).
+  scoreCorrection: {
+    title: 'Correct the score',
+    hint: 'Adds points to one side, or takes some. It is never counted as a hit.',
+    fewer: 'One point fewer',
+    more: 'One point more',
+    preview: '{name}: {from} → {to}',
+    confirm: 'Correct the score',
+    offline: 'A correction made now is kept on this tablet and sent when the connection is back.',
+    notStarted: 'The match is not started: there is no score to correct yet.',
+    recordHolds:
+      'A forfeit or a decision holds this match. It must be taken back before the score is corrected.',
+    endedOffline: 'The match has ended: correcting its score needs the connection.',
+    endedWaits:
+      'This tablet still holds entries of this match. They must reach the server before the score is corrected.',
+  },
   quarantine: {
     title: 'Hits the server refused',
     intro:
@@ -224,6 +240,15 @@ export const scoring = {
     typeNoExchange: 'No exchange',
     typePenalty: 'Penalty',
     typeProtest: 'Protest',
+    typeCorrection: 'Score correction',
+    correctionFor: '{who} {points}',
+    correctionLaterBout:
+      'A later match was already fought from this result, so the server did not accept this score correction. Discard it, then ask an organiser.',
+    correctionRecordHolds:
+      'A forfeit or a decision holds this match, so the server did not accept this score correction. Ask an organiser to take the record back, then retry, or discard it.',
+    discardCorrectionTitle: 'Discard this score correction?',
+    discardCorrectionBody:
+      'This deletes a score correction the head referee asked for. It never reaches the results. The entries of its match that wait behind it are then sent without it.',
     typeUnknown: 'Queued entry',
     // `{who}` is the Fighter's name, or "Fighter 1" on a row saved with no name.
     scored: '{who} scored {points}',

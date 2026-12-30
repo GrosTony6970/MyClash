@@ -1,5 +1,5 @@
 /**
- * The side of a queued card or protest: a Fighter's Registration or a team.
+ * The side of a queued card, score correction or protest: a Fighter's Registration or a team.
  *
  * The pad derives the side from the bout; it never stores a side key (call 9).
  * A queued row keeps the side as one of two fields, `registrationId` or

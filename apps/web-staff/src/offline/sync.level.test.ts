@@ -94,6 +94,7 @@ describe('a step of a level bout written on the tablet', () => {
       config: DEFAULT_SCORING_CONFIG,
       scoringUnit: 'points',
       serverExchanges: [],
+      serverCorrections: [],
       serverProtests: [],
       serverPenalties: [],
     });

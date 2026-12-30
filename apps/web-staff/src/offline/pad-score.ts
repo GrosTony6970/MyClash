@@ -3,15 +3,25 @@
  *
  * Pure: no store, no React. The caller gives the rows.
  */
-import { applyScoringDirection, belowZero } from '@myclash/types';
-import type { ExchangeRow, Penalty } from '@myclash/ui';
+import { applyScoringDirection, belowZero, doublesLimitWipes } from '@myclash/types';
+import type { ExchangeRow, MatchScoreCorrection, Penalty } from '@myclash/ui';
 import type { PadSeriesArgs, ServerRounds } from './pad-series';
-import { countsDown, limitWipes } from './pad-server-score';
-import { provisionalDeltas } from './pending-events';
+import { countsDown } from './pad-server-score';
+import { deltasOf } from './provisional-deltas';
+
+/** What the score of one round is made of, beside the server's row. */
+interface RoundRows {
+  serverCards: readonly Penalty[];
+  serverCorrections: readonly MatchScoreCorrection[];
+  queued: readonly ExchangeRow[];
+  queuedCards: readonly Penalty[];
+  queuedCorrections: readonly MatchScoreCorrection[];
+  doubles: number;
+}
 
 /**
  * A round's score on the pad: the server's part plus what the tablet holds.
- * The ONE place the pad adds a queued hit or card to a score.
+ * The ONE place the pad adds a queued hit, card or score correction to a score.
  *
  * It adds in EARNED points and turns them into the score with the server's own
  * function (`applyScoringDirection`): in a bout that counts down a hit takes
@@ -25,47 +35,45 @@ import { provisionalDeltas } from './pending-events';
  * (the list of cards can land before the bout's row).
  *
  * `doubles`: the round's, the queue's included. Once they reach a limit that
- * wipes the board, no hit counts any more, and the cards stand alone.
+ * wipes the board, no hit and no score correction counts any more, and the
+ * cards stand alone (`doublesLimitWipes`, the server's own rule).
  */
 export function scoreOnPad(
   args: PadSeriesArgs,
   base: Pick<ServerRounds, 'redScore' | 'blueScore'> | null,
-  rows: {
-    serverCards: readonly Penalty[];
-    queued: readonly ExchangeRow[];
-    queuedCards: readonly Penalty[];
-    doubles: number;
-  },
+  rows: RoundRows,
 ) {
-  const { redSideId, blueSideId, matchFormat } = args;
-  const sum = (exchanges: readonly ExchangeRow[], penalties: readonly Penalty[]) =>
-    provisionalDeltas({ exchanges, penalties, redSideId, blueSideId });
-  const carded = sum([], rows.serverCards);
-  const hits = sum(rows.queued, []);
-  const cards = sum([], rows.queuedCards);
+  const { matchFormat } = args;
+  // A bout that is over keeps the server's row: an override or a forfeit stands beside its sheet.
+  const wiped = !args.server.over && doublesLimitWipes(args, matchFormat, rows.doubles);
+  const carded = deltasOf(args, { penalties: rows.serverCards });
+  const beside = deltasOf(args, {
+    penalties: rows.serverCards,
+    corrections: rows.serverCorrections,
+  });
+  const hits = deltasOf(args, { exchanges: rows.queued });
+  const added = deltasOf(args, {
+    penalties: rows.queuedCards,
+    corrections: wiped ? [] : rows.queuedCorrections,
+  });
 
   // What each side has earned on the server, read back from its row.
   const part = base
-    ? { red: base.redScore - carded.red, blue: base.blueScore - carded.blue }
+    ? { red: base.redScore - beside.red, blue: base.blueScore - beside.blue }
     : { red: 0, blue: 0 };
   const earned =
     base && countsDown(args)
       ? { red: matchFormat.pointCap - part.blue, blue: matchFormat.pointCap - part.red }
       : part;
   const scored = (plus: { red: number; blue: number }) => {
-    const score = applyScoringDirection(
-      matchFormat,
-      earned.red + plus.red,
-      earned.blue + plus.blue,
-    );
-    return { red: score.redScore + carded.red, blue: score.blueScore + carded.blue };
+    const { red, blue } = { red: earned.red + plus.red, blue: earned.blue + plus.blue };
+    const score = applyScoringDirection(matchFormat, red, blue);
+    return { red: score.redScore + beside.red, blue: score.blueScore + beside.blue };
   };
   const sent = scored({ red: 0, blue: 0 });
-  // A bout that is over keeps the server's row: an override or a forfeit stands beside its sheet.
-  const wiped = !args.server.over && limitWipes(args, rows.doubles);
   const withHits = wiped ? carded : scored(hits);
-  const redScore = withHits.red + cards.red;
-  const blueScore = withHits.blue + cards.blue;
+  const redScore = withHits.red + added.red;
+  const blueScore = withHits.blue + added.blue;
   return {
     redScore,
     blueScore,

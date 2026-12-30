@@ -20,7 +20,8 @@ import {
   requeueRejected,
   requeueRejectedEntry,
 } from './outbox';
-import { pendingRowsForMatch, provisionalDeltas } from './pending-events';
+import { pendingRowsForMatch } from './pending-events';
+import { provisionalDeltas } from './provisional-deltas';
 import { addHit, addRound, clearStore, queued } from './sync.press.fixtures';
 
 beforeEach(async () => {
@@ -45,6 +46,7 @@ describe('the bout’s list and its score', () => {
       config: DEFAULT_SCORING_CONFIG,
       scoringUnit: 'points',
       serverExchanges: [],
+      serverCorrections: [],
       serverProtests: [],
       serverPenalties: [],
     });
@@ -65,6 +67,7 @@ describe('the round of a queued hit or card, as the bout’s list gives it', () 
       config: DEFAULT_SCORING_CONFIG,
       scoringUnit: 'points',
       serverExchanges: [],
+      serverCorrections: [],
       serverProtests: [],
       serverPenalties: [],
     });

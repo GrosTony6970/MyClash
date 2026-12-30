@@ -28,12 +28,18 @@ export interface DirectCardSteps {
  * is not: the card IS kept, nobody waits for the send, and "failed" over a
  * kept card would ask the referee to give it twice.
  */
-export async function giveDirectCard(
+export const giveDirectCard = (
   card: Parameters<typeof queueCard>[0],
+  steps: DirectCardSteps,
+): Promise<void> => keepThenSend(() => queueCard(card), steps);
+
+/** The same order for any row the drawer writes: `queue` writes it. */
+export async function keepThenSend(
+  queue: () => Promise<unknown>,
   steps: DirectCardSteps,
 ): Promise<void> {
   try {
-    await queueCard(card);
+    await queue();
   } catch {
     steps.notKept();
     return;

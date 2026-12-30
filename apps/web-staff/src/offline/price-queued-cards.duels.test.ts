@@ -40,6 +40,7 @@ function priced(
     scoringUnit: 'points',
     serverExchanges: [],
     serverPenalties: [],
+    serverCorrections: [],
     serverProtests: [],
     pricing: { ruleset: RULESET, priors },
     duelCards,
@@ -186,6 +187,7 @@ describe('the duels’ one door', () => {
       scoringUnit: 'points',
       serverExchanges: [],
       serverPenalties: [],
+      serverCorrections: [],
       serverProtests: [],
       // @ts-expect-error `duelCards` is an argument of its own, not a field of `pricing`.
       pricing: { ruleset: RULESET, priors: {}, duelCards: null },

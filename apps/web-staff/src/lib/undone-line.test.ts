@@ -51,6 +51,7 @@ const screen = {
     activeExchanges: [hit('ex-1', 1, 'red', 2), hit('ex-2', 2, 'blue', 1)],
     pendingExchanges: [{ ...hit('uuid-3', 3, 'red', 1), client_uuid: 'uuid-3', pending: true }],
     activePenalties: [card],
+    pendingCorrections: [],
     pendingPenalties: [],
     activeCorrections: [] as MatchScoreCorrection[],
     activeProtests: [] as MatchProtest[],
@@ -117,7 +118,11 @@ describe('entryLine', () => {
   // The number is the list's own: a card that waits on the tablet counts in it.
   it('numbers the entry as the list does, the cards that wait on the tablet included', () => {
     const waits = { ...card, id: 'uuid-card-0', occurred_at: '2026-10-11T10:00:30.000Z' };
-    const scoring = { ...screen.scoring, pendingPenalties: [{ ...waits, pending: true }] };
+    const scoring = {
+      ...screen.scoring,
+      pendingCorrections: [],
+      pendingPenalties: [{ ...waits, pending: true }],
+    };
     expect(entryLine({ id: 'ex-2', clientUuid: 'uuid-ex-2' }, { ...screen, scoring })).toBe(
       '#3 · 00:02 · Bo Blue · Clean hit +1',
     );

@@ -35,7 +35,7 @@ import {
   type SeriesPlan,
 } from '@myclash/types';
 import { closedDuelsOf } from '@myclash/types/duels';
-import type { ExchangeRow, Penalty } from '@myclash/ui';
+import type { ExchangeRow, MatchScoreCorrection, Penalty } from '@myclash/ui';
 import type { OutboxEntry } from './db';
 import { scoreOnPad } from './pad-score';
 import { serverScore } from './pad-server-score';
@@ -127,9 +127,12 @@ export interface PadSeriesArgs extends TallyBout {
   exchanges: readonly ExchangeRow[];
   /** The server's cards, not voided, each with its round. Its row's score holds their points. */
   penalties: readonly Penalty[];
-  /** The hits and cards the tablet still holds, each with its round (`pendingRowsForMatch`). */
+  /** The server's score corrections, not voided, each with its round. Its row's score holds them too. */
+  corrections: readonly MatchScoreCorrection[];
+  /** What the tablet still holds of the three, each with its round (`pendingRowsForMatch`). */
   queued: readonly ExchangeRow[];
   queuedPenalties: readonly Penalty[];
+  queuedCorrections: readonly MatchScoreCorrection[];
   /** The "Start round" and "End round" rows the tablet still holds, of this bout. */
   roundPresses: readonly OutboxEntry[];
   /** A row of this bout is held in the inbox: the server's row stands. */
@@ -224,8 +227,10 @@ function roundCount(args: PadSeriesArgs, round: number, serverRound: number) {
     // A round the tablet opened itself is one the server has not scored.
     ...scoreOnPad(args, round === serverRound ? serverScore(args) : null, {
       serverCards: args.penalties.filter(ofRound),
+      serverCorrections: args.corrections.filter(ofRound),
       queued,
       queuedCards: args.queuedPenalties.filter(queuedIn),
+      queuedCorrections: args.queuedCorrections.filter(queuedIn),
       doubles: tallied.doubles,
     }),
     ...tallied,
@@ -239,8 +244,10 @@ function singleRound(args: PadSeriesArgs): PadSeries {
     round: 1,
     ...scoreOnPad(args, serverScore(args), {
       serverCards: args.penalties,
+      serverCorrections: args.corrections,
       queued: args.queued,
       queuedCards: args.queuedPenalties,
+      queuedCorrections: args.queuedCorrections,
       doubles: tallied.doubles,
     }),
     ...tallied,
@@ -293,6 +300,7 @@ function serverView(args: PadSeriesArgs, fromServer: PadRound[]): PadSeries {
     ...args,
     queued: args.queued.map(unstamped),
     queuedPenalties: args.queuedPenalties.map(unstamped),
+    queuedCorrections: args.queuedCorrections.map(unstamped),
   };
   const round = args.server.currentRound;
   return standing(args, roundCount(flat, round, round), fromServer, 'server');
@@ -303,12 +311,13 @@ export function padSeries(args: PadSeriesArgs): PadSeries {
 
   const { server } = args;
   const fromServer = serverRounds(server.roundsJson);
-  const waits = args.queued.length + args.queuedPenalties.length + args.roundPresses.length > 0;
+  const entries = [...args.queued, ...args.queuedPenalties, ...args.queuedCorrections];
+  const waits = entries.length + args.roundPresses.length > 0;
   if (serverStands(args.held, server.over) || !waits) {
     return serverView(args, fromServer);
   }
 
-  const stamps = [...args.queued, ...args.queuedPenalties].map((row) => row.round_number ?? 0);
+  const stamps = entries.map((row) => row.round_number ?? 0);
   const advances = args.roundPresses
     .filter((row) => row.roundAction === 'advance')
     .map((row) => row.round ?? 0);

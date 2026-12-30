@@ -304,7 +304,7 @@ export { applyScoringDirection, pointCapWinnerColor, survivorInForce } from '@my
 export { pendingLevelStep } from '@myclash/rules/pad';
 
 /** The doubles limit a bout is fought under (none outside a pool and a Swiss round), and if it wipes. */
-export { getEffectiveMaxDoubles, maxDoubleHitZeroesScores } from '@myclash/rules/pad';
+export { doublesLimitWipes, getEffectiveMaxDoubles } from '@myclash/rules/pad';
 
 /**
  * The server's pricer of one exchange, points or venues, and the venues a round is fought over:

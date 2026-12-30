@@ -1,5 +1,5 @@
 import { failureCode, type ApiFailure } from '@myclash/api-client';
-import { isSheetEntry, kindOf, type OutboxEntry } from '../offline/db';
+import { isSheetEntry, kindOf, sheetKindOf, type OutboxEntry } from '../offline/db';
 import { classifySyncFailure } from '../offline/failure-kind';
 import { newestOf } from '../offline/newest-entry';
 import { getPendingForMatch } from '../offline/outbox';
@@ -127,18 +127,9 @@ async function undoLanded(
   serverId: string,
 ): Promise<ClearLastOutcome> {
   const { apiUrl, t } = deps;
-  const kind = kindOf(entry);
-  // `undoLastEntry` lists hits, cards and protests only: a press, a change of fighter or declared
-  // orders here is a bug of this file.
-  if (
-    kind === 'press' ||
-    kind === 'round' ||
-    kind === 'level' ||
-    kind === 'lineup' ||
-    kind === 'orders'
-  ) {
-    throw new Error('Only a hit, a card or a protest is ever undone');
-  }
+  const kind = sheetKindOf(entry);
+  // `undoLastEntry` lists the entries of the sheet only: any other row here is a bug of this file.
+  if (kind === null) throw new Error('Only an entry of the sheet is ever undone');
   // No id (the store kept none, or the entry's own uuid after a second try).
   if (serverId && serverId !== entry.clientUuid) {
     return voidOnServer(apiUrl, { kind, id: serverId }, t);
@@ -180,7 +171,7 @@ async function undoOnTablet(
 }
 
 /**
- * "Undo last entry": take back the newest hit, card or protest of a bout, wherever it
+ * "Undo last entry": take back the newest hit, card, score correction or protest of a bout, wherever it
  * is (rulings 317, 318, 350).
  *
  * The server is asked first, for a short time: the newest entry is the last

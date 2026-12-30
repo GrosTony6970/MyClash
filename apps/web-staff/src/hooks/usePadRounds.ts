@@ -72,8 +72,10 @@ interface PadRoundsArgs {
     MatchScoringData,
     | 'activeExchanges'
     | 'activePenalties'
+    | 'activeCorrections'
     | 'pendingExchanges'
     | 'pendingPenalties'
+    | 'pendingCorrections'
     | 'queuedRoundPresses'
   >;
   clockState: ClockState | null;
@@ -117,15 +119,14 @@ function useTallyBout({ match, matchFormat, afterblowMode }: PadRoundsArgs): Tal
 /** The rounds computed from what the server and the tablet hold now (`padSeries`). */
 function useSeriesNow(args: PadRoundsArgs): PadSeries {
   const { match, scoring, held, plan } = args;
+  const { matchNumberLabel } = match;
   const tallyBout = useTallyBout(args);
   const phaseType = match.phaseType ?? undefined;
   const edition = editionOf(match);
   const server = useServerRounds(match);
-  const { matchNumberLabel } = match;
-  const redSideId = sideIdOf(match, 'red');
-  const blueSideId = sideIdOf(match, 'blue');
+  const [redSideId, blueSideId] = [sideIdOf(match, 'red'), sideIdOf(match, 'blue')];
   const { activeExchanges, activePenalties, pendingExchanges, pendingPenalties } = scoring;
-  const { queuedRoundPresses } = scoring;
+  const { activeCorrections, pendingCorrections, queuedRoundPresses } = scoring;
   return useMemo(
     () =>
       padSeries({
@@ -138,8 +139,10 @@ function useSeriesNow(args: PadRoundsArgs): PadSeries {
         blueSideId,
         exchanges: activeExchanges,
         penalties: activePenalties,
+        corrections: activeCorrections,
         queued: pendingExchanges,
         queuedPenalties: pendingPenalties,
+        queuedCorrections: pendingCorrections,
         roundPresses: queuedRoundPresses,
         held,
         edition,
@@ -154,8 +157,10 @@ function useSeriesNow(args: PadRoundsArgs): PadSeries {
       blueSideId,
       activeExchanges,
       activePenalties,
+      activeCorrections,
       pendingExchanges,
       pendingPenalties,
+      pendingCorrections,
       queuedRoundPresses,
       held,
       edition,

@@ -70,6 +70,7 @@ const BOUT_READS = {
   },
   '/exchanges': [],
   '/penalties': [],
+  '/score-corrections': [],
   '/protests': [],
   '/lineups': [],
 };

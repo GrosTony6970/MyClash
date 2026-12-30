@@ -1,8 +1,8 @@
 /**
  * The bout's next sequence as the server holds it: one past the highest of its
- * hits, cards and protests.
+ * hits, cards, score corrections and protests.
  *
- * The pad has one counter for the three (`OutboxEntry.sequence`), and each
+ * The pad has one counter for the four (`OutboxEntry.sequence`), and each
  * table has its own UNIQUE(match_id, sequence). Seeded from the hits alone, a
  * second tablet took the number of a card or a protest the first one sent: its
  * next card or protest met the constraint, and landed in the held inbox.
@@ -12,7 +12,7 @@
  */
 import { apiRequest } from '@myclash/api-client';
 
-const LISTS = ['exchanges', 'penalties', 'protests'] as const;
+const LISTS = ['exchanges', 'penalties', 'score-corrections', 'protests'] as const;
 
 /**
  * Null when no list answered: offline is the ordinary case and says nothing,

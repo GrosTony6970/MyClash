@@ -337,7 +337,7 @@ test('home: the card that leaves holds the focus: the next Tab goes to the card 
 
 test('home: a tap on a card while another one leaves, and back: no error', async ({ page }) => {
   const issues = collectPageIssues(page);
-  for (const list of ['exchanges', 'penalties', 'protests', 'lineups'])
+  for (const list of ['exchanges', 'penalties', 'score-corrections', 'protests', 'lineups'])
     await page.route(`**/api/v1/matches/bout-in-play/${list}`, (route) =>
       route.fulfill({ json: [] }),
     );

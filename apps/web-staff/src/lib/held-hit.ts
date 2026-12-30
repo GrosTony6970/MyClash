@@ -32,6 +32,7 @@ type Held = Pick<
   | 'firstStrikerColor'
   | 'firstStrikeValue'
   | 'afterblowValue'
+  | 'points'
   | 'cardedColor'
   | 'cardName'
   | 'directCard'
@@ -135,6 +136,8 @@ export function entryLabel(entry: RejectedEntry, t: Translate): string {
       return heldLevelLabel(entry.level, t);
     case 'penalty':
       return t('scoring.quarantine.typePenalty');
+    case 'correction':
+      return t('scoring.quarantine.typeCorrection');
     case 'protest':
       return t('scoring.quarantine.typeProtest');
     case 'lineup':
@@ -165,6 +168,7 @@ function heldWhat(held: HoldsBout, t: Translate): string {
     case 'level':
       return t('scoring.clock.levelHeld');
     case 'penalty':
+    case 'correction':
     case 'protest':
     case 'exchange':
       return t('scoring.clock.entryHeld');
@@ -216,6 +220,10 @@ const DISCARD_ENTRY = {
 const DISCARD_WORDS: Record<OutboxKind, { title: string; body: string }> = {
   exchange: DISCARD_ENTRY,
   penalty: DISCARD_ENTRY,
+  correction: {
+    title: 'scoring.quarantine.discardCorrectionTitle',
+    body: 'scoring.quarantine.discardCorrectionBody',
+  },
   press: {
     title: 'scoring.quarantine.discardPressTitle',
     body: 'scoring.quarantine.discardPressBody',
@@ -338,22 +346,49 @@ function lineupWho({ teamName, name, position }: LineupChange, t: Translate): st
  * fighter names its team and who goes on. Declared orders name nobody (recon Call 10): null.
  */
 export function heldWhoLine(held: Held, t: Translate): string | null {
-  if (kindOf(held) === 'lineup') return held.lineup ? lineupWho(held.lineup, t) : null;
-  if (kindOf(held) === 'orders') return null;
-  // A protest names who protested, from its Fighter's corner.
-  if (kindOf(held) === 'protest') {
-    return held.cardedColor
-      ? t('scoring.quarantine.protestBy', { who: fighterOf(held, held.cardedColor, t) })
-      : null;
+  // No `default`: a new kind of row says here who it names.
+  switch (kindOf(held)) {
+    case 'lineup':
+      return held.lineup ? lineupWho(held.lineup, t) : null;
+    case 'orders':
+    case 'press':
+    case 'round':
+    case 'level':
+      return null;
+    // A protest names who protested, from its Fighter's corner.
+    case 'protest':
+      return held.cardedColor
+        ? t('scoring.quarantine.protestBy', { who: fighterOf(held, held.cardedColor, t) })
+        : null;
+    case 'correction':
+      return correctionWho(held, t);
+    case 'penalty':
+      return cardWho(held, t);
+    case 'exchange':
+      return hitWho(held, t);
   }
-  if (kindOf(held) === 'penalty') {
-    if (!held.cardedColor) return null;
-    const against = t('scoring.quarantine.cardAgainst', {
-      who: fighterOf(held, held.cardedColor, t),
-    });
-    const card = cardOf(held, t);
-    return card ? `${card} · ${against}` : against;
-  }
+}
+
+/** "Dupont +2": whose score, and the points added or taken. */
+function correctionWho(held: Held, t: Translate): string | null {
+  if (!held.cardedColor || held.points === undefined) return null;
+  const points = held.points > 0 ? `+${held.points}` : String(held.points);
+  return t('scoring.quarantine.correctionFor', {
+    who: fighterOf(held, held.cardedColor, t),
+    points,
+  });
+}
+
+function cardWho(held: Held, t: Translate): string | null {
+  if (!held.cardedColor) return null;
+  const against = t('scoring.quarantine.cardAgainst', {
+    who: fighterOf(held, held.cardedColor, t),
+  });
+  const card = cardOf(held, t);
+  return card ? `${card} · ${against}` : against;
+}
+
+function hitWho(held: Held, t: Translate): string | null {
   if (!held.firstStrikerColor || held.firstStrikeValue === undefined) return null;
   const who = fighterOf(held, held.firstStrikerColor, t);
   const points = held.firstStrikeValue;

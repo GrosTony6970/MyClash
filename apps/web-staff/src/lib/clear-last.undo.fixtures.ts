@@ -33,12 +33,20 @@ interface Server {
   /** One answer per read of the hits: the last one is repeated. */
   hits?: unknown[][];
   cards?: unknown[];
+  corrections?: unknown[];
   protests?: unknown[];
   mayScore?: () => Response | Promise<Response>;
   voids?: () => Response;
 }
 
-export function server({ hits = [[]], cards = [], protests = [], mayScore, voids }: Server) {
+export function server({
+  hits = [[]],
+  cards = [],
+  corrections = [],
+  protests = [],
+  mayScore,
+  voids,
+}: Server) {
   const calls: Array<[string, string]> = [];
   let read = 0;
   vi.stubGlobal(
@@ -49,6 +57,7 @@ export function server({ hits = [[]], cards = [], protests = [], mayScore, voids
       if (init?.method === 'PATCH') return (voids ?? (() => json(200, { voided: true })))();
       if (path.endsWith('/penalty-ruleset')) return (mayScore ?? (() => json(200, {})))();
       if (path.endsWith('/penalties')) return json(200, cards);
+      if (path.endsWith('/score-corrections')) return json(200, corrections);
       if (path.endsWith('/protests')) return json(200, protests);
       // The bout itself: still in play, so an undo the tablet remembered is sent (ruling 366).
       if (path === '/matches/m1') return json(200, { status: 'running' });
@@ -81,6 +90,7 @@ export const BOUT_READ = [
   '/matches/m1/penalty-ruleset',
   '/matches/m1/exchanges',
   '/matches/m1/penalties',
+  '/matches/m1/score-corrections',
   '/matches/m1/protests',
 ];
 /** The undo's answer names the entry it took: by the server's id when the server held it. */

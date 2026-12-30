@@ -28,6 +28,7 @@ export function useBoutEvents(args: BoutEventsArgs): UnifiedEvent[] {
     activeProtests,
     pendingExchanges,
     pendingPenalties,
+    pendingCorrections,
     pendingProtests,
   } = scoring;
   return useMemo(
@@ -39,8 +40,8 @@ export function useBoutEvents(args: BoutEventsArgs): UnifiedEvent[] {
         // and the `#` numbers stay the shared ones every other surface uses.
         exchanges: [...activeExchanges, ...pendingExchanges],
         penalties: [...activePenalties, ...pendingPenalties],
-        corrections: activeCorrections,
         // The server's and the tablet's, as hits and cards are.
+        corrections: [...activeCorrections, ...pendingCorrections],
         protests: [...activeProtests, ...pendingProtests],
         redName,
         blueName,
@@ -56,6 +57,7 @@ export function useBoutEvents(args: BoutEventsArgs): UnifiedEvent[] {
       activeProtests,
       pendingExchanges,
       pendingPenalties,
+      pendingCorrections,
       pendingProtests,
       redName,
       blueName,

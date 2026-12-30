@@ -82,10 +82,10 @@ export { timeIsFinished } from './match-format';
 export { getEffectiveMaxDoubles } from './match-format';
 
 /**
- * Whether that limit wipes the board, so the pad's live score goes to 0-0 on the double that
- * reaches it, as the server's does.
+ * Whether a round's doubles wipe its board, so the pad's live score goes to 0-0 on the double that
+ * reaches the limit, and the score corrections with it, as the server's does.
  */
-export { maxDoubleHitZeroesScores } from './match-format';
+export { doublesLimitWipes } from './match-format';
 
 /**
  * The two rules a best-of bout runs on with no network: is this round over by

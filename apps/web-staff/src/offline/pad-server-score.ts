@@ -4,24 +4,12 @@
  *
  * Pure: no store, no React. The caller gives the rows.
  */
-import { getEffectiveMaxDoubles, maxDoubleHitZeroesScores } from '@myclash/types';
+import { applyScoringDirection, doublesLimitWipes } from '@myclash/types';
 import type { PadSeriesArgs, ServerRounds } from './pad-series';
-import { provisionalDeltas } from './pending-events';
+import { deltasOf } from './provisional-deltas';
 
 export const countsDown = (args: PadSeriesArgs) =>
   args.matchFormat.scoringDirection === 'reverse_zero_loses';
-
-/**
- * Do this many doubles in a round wipe its board? The server's scorer asks it on every hit: from the
- * double that reaches the limit on, the hits of the round count for nothing, before and after it.
- */
-export function limitWipes(
-  { phaseType, matchFormat }: Pick<PadSeriesArgs, 'phaseType' | 'matchFormat'>,
-  doubles: number,
-): boolean {
-  const limit = getEffectiveMaxDoubles({ phaseType }, matchFormat);
-  return limit !== null && doubles >= limit && maxDoubleHitZeroesScores(matchFormat);
-}
 
 /**
  * The server's score of its open round, or null when it has not scored that
@@ -34,7 +22,8 @@ export function limitWipes(
  *
  * The sheet tells them apart, and only a sheet that EXPLAINS a 0-0 makes it
  * real: on the server's list of this round both fighters earned the cap or
- * more, or its doubles reach the limit of a format that wipes the board. The
+ * more, or its cards and score corrections bring both to zero, or its doubles
+ * reach the limit of a format that wipes the board. The
  * server counts the score of a bout when it starts (`start-count.ts`) and of a
  * round when it opens, so such a round's row is at 0-0 for that reason.
  *
@@ -51,7 +40,7 @@ export function limitWipes(
  *
  * Read wrong, named: the list of hits is older than the row (its read failed).
  * A real 0-0 then reads cap to cap until the list lands. And the list is added
- * up as the tablet adds a hit (`provisionalDeltas`): Generic_PointsCap, which
+ * up as the tablet adds a hit (`deltasOf`): Generic_PointsCap, which
  * gives every hit one fixed value, counts another way, and the server decides.
  */
 export function serverScore(args: PadSeriesArgs): ServerRounds | null {
@@ -59,14 +48,18 @@ export function serverScore(args: PadSeriesArgs): ServerRounds | null {
   if (!countsDown(args) || server.awaitingRoundAdvance || server.over) return server;
   if (server.redScore !== 0 || server.blueScore !== 0) return server;
   // A row of the list with no round is of round 1: the server reads it so.
-  const listed = args.exchanges.filter((row) => (row.round_number ?? 1) === server.currentRound);
-  const earned = provisionalDeltas({
-    exchanges: listed,
-    penalties: [],
-    redSideId: args.redSideId,
-    blueSideId: args.blueSideId,
+  const ofRound = (row: { round_number?: number | null }) =>
+    (row.round_number ?? 1) === server.currentRound;
+  const listed = args.exchanges.filter(ofRound);
+  const earned = deltasOf(args, { exchanges: listed });
+  const beside = deltasOf(args, {
+    penalties: args.penalties.filter(ofRound),
+    corrections: args.corrections.filter(ofRound),
   });
+  const board = applyScoringDirection(matchFormat, earned.red, earned.blue);
   const bothOut = earned.red >= matchFormat.pointCap && earned.blue >= matchFormat.pointCap;
-  const wiped = limitWipes(args, listed.filter((row) => row.type === 'double').length);
-  return bothOut || wiped ? server : null;
+  const adjusted = board.redScore + beside.red === 0 && board.blueScore + beside.blue === 0;
+  const doubles = listed.filter((row) => row.type === 'double').length;
+  const wiped = doublesLimitWipes(args, matchFormat, doubles);
+  return bothOut || adjusted || wiped ? server : null;
 }

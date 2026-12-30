@@ -48,7 +48,12 @@ async function openBout(page: Page, first: Answer) {
       if (state.answer === 'nothing') return route.abort('internetdisconnected');
       return route.fulfill({ status: 503, json: { error: 'offline', status: 503 } });
     }
-    if (path.endsWith('/exchanges') || path.endsWith('/penalties') || path.endsWith('/protests')) {
+    if (
+      path.endsWith('/exchanges') ||
+      path.endsWith('/penalties') ||
+      path.endsWith('/score-corrections') ||
+      path.endsWith('/protests')
+    ) {
       return route.fulfill({ json: [] });
     }
     if (path.endsWith('/clock')) return route.fulfill({ json: CLOCK });

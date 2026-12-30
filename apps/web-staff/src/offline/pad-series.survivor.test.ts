@@ -93,6 +93,7 @@ const queuedRows = (entries: OutboxEntry[], afterblowMode: AfterblowMode = 'full
     scoringUnit: 'points',
     serverExchanges: [],
     serverPenalties: [],
+    serverCorrections: [],
     serverProtests: [],
   }).exchanges;
 

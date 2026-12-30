@@ -49,8 +49,8 @@ describe('a call sent at once', () => {
     [
       400,
       MATCH_HELD_BY_FORFEIT_CODE,
-      'A forfeit decides this bout. An organiser takes the forfeit back first, then you can swap the colours.',
-      "Un forfait décide de cet assaut. Un organisateur doit d'abord annuler le forfait, puis vous pourrez inverser les couleurs.",
+      'A forfeit or a decision holds this bout. An organiser takes it back first, then you can try again.',
+      'Un forfait ou une décision tient cet assaut. Un organisateur l’annule d’abord, puis vous pouvez réessayer.',
     ],
     [
       400,

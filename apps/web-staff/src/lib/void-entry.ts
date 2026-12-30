@@ -2,6 +2,7 @@ import { failureCode, type ApiResult } from '@myclash/api-client';
 import { createTranslator } from '@myclash/i18n/runtime';
 import { words } from '@myclash/i18n/words/clear-last-reason';
 import { ALREADY_VOIDED_CODE } from '@myclash/types/already-voided';
+import type { SheetKind } from '../offline/db';
 import { padRequest } from '../offline/drill-request';
 
 /**
@@ -15,15 +16,16 @@ import { padRequest } from '../offline/drill-request';
 const said = createTranslator(words);
 const CLEAR_LAST_REASON = [said('fr'), said('en')].join(' / ');
 
-/** One entry the server holds: a hit, a card or a protest, each voided by its own route. */
+/** One entry the server holds, voided by the route of its kind. */
 export interface ServerEntry {
-  kind: 'exchange' | 'penalty' | 'protest';
+  kind: SheetKind;
   id: string;
 }
 
 const VOID_PATH: Record<ServerEntry['kind'], (id: string) => string> = {
   exchange: (id) => `/api/v1/exchanges/${id}/void`,
   penalty: (id) => `/api/v1/match-penalties/${id}/void`,
+  correction: (id) => `/api/v1/match-score-corrections/${id}/void`,
   protest: (id) => `/api/v1/match-protests/${id}/void`,
 };
 
@@ -44,7 +46,12 @@ export async function askVoid(
   const result = await padRequest<{ pendingReview?: boolean } | null>(
     apiUrl,
     VOID_PATH[entry.kind](entry.id),
-    { method: 'PATCH', body: { reason: CLEAR_LAST_REASON }, signal },
+    {
+      method: 'PATCH',
+      // A correction's void takes no reason: the public reads its table.
+      ...(entry.kind !== 'correction' && { body: { reason: CLEAR_LAST_REASON } }),
+      signal,
+    },
   );
   const voidedAlready = !result.ok && failureCode(result) === ALREADY_VOIDED_CODE;
   return voidedAlready ? { ok: true, data: null } : result;

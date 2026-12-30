@@ -45,6 +45,7 @@ const ENTRY = { ...LEAVING, ref_number: String(LEAVING.ref_number) };
 const ANSWERS: Record<string, unknown> = {
   '/api/v1/matches/m1/exchanges': [],
   '/api/v1/matches/m1/penalties': [],
+  '/api/v1/matches/m1/score-corrections': [],
   '/api/v1/matches/m1/protests': [],
   '/api/v1/matches/m1/lineups': [pick('anna', 1), pick('ben', 2)],
   '/api/v1/matches/m1/penalty-ruleset': { id: 'cards', name: 'Cards', ...RULESET },

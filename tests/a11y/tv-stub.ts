@@ -168,7 +168,7 @@ async function stubLiveBout(page: Page, id: string, live: LiveBout) {
   await page.route(`**/api/v1/matches/${id}/exchanges`, (route) =>
     answer(route, () => live.exchanges ?? []),
   );
-  for (const list of ['penalties', 'protests']) {
+  for (const list of ['penalties', 'score-corrections', 'protests']) {
     await page.route(`**/api/v1/matches/${id}/${list}`, (route) => answer(route, () => []));
   }
 }

@@ -55,8 +55,10 @@ function drawn(
       afterblowMode: 'full',
       scoring: {
         activeExchanges: [],
+        activeCorrections: [],
         activePenalties: [],
         pendingExchanges: held.queued ?? [],
+        pendingCorrections: [],
         pendingPenalties: [],
         queuedRoundPresses: held.presses ?? [],
       },

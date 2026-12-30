@@ -86,6 +86,7 @@ describe('the tablet’s own line of a row that waits', () => {
       scoringUnit: 'points',
       serverExchanges: [],
       serverPenalties: [],
+      serverCorrections: [],
       serverProtests: [],
     });
     return {

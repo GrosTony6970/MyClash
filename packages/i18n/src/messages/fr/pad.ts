@@ -147,7 +147,7 @@ export const pad = {
   corrections: {
     boutSideMissing: 'Cet assaut attend un combattant. Réessayez une fois les deux côtés connus.',
     heldByForfeit:
-      "Un forfait décide de cet assaut. Un organisateur doit d'abord annuler le forfait, puis vous pourrez inverser les couleurs.",
+      'Un forfait ou une décision tient cet assaut. Un organisateur l’annule d’abord, puis vous pouvez réessayer.',
     alreadyClosed:
       "Cet assaut est déjà terminé ou annulé. Rechargez l'assaut pour voir où il en est.",
     clockRefused:

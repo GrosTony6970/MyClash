@@ -842,8 +842,8 @@
     },
     "apps/web-staff/src/offline/db.ts": {
       "verdict": "no-side-read",
-      "hits": 1,
-      "why": "declares a queued card's or protest's two side fields, `registrationId` or `teamId`, neither indexed (`:165`-`:166`, call 10); reads no side"
+      "hits": 2,
+      "why": "declares the two side fields of a queued card, score correction or protest, `registrationId` or `teamId`, neither indexed (call 10); reads no side"
     },
     "apps/web-staff/src/offline/outbox.ts": {
       "verdict": "no-side-read",
@@ -852,8 +852,8 @@
     },
     "apps/web-staff/src/offline/pending-events.ts": {
       "verdict": "side-key",
-      "hits": 4,
-      "why": "a queued card's and protest's row names its one side, the other null, never '' (`:100`-`:101`, `:254`-`:255`, call 10); a card is priced by its `sideKey` (`queuedCardOf`, `price-queued-cards.ts`); the chips, the caption and the provisional score place each row by side key with `isRowOfSide` (`:312`, `:336`, `:391`-`:392`)"
+      "hits": 2,
+      "why": "a queued card's row names its one side, the other null, never '' (call 10); a card is priced by its `sideKey` (`queuedCardOf`, `price-queued-cards.ts`); the chips and the caption place each row by side key with `isRowOfSide`, as the provisional score does (`provisional-deltas.ts`)"
     },
     "apps/web-staff/src/offline/price-queued-cards.ts": {
       "verdict": "side-key",
@@ -1358,6 +1358,11 @@
       "verdict": "side-key",
       "hits": 2,
       "why": "the wire shape of a score correction: its two side columns, exactly one set, side key `registration_id ?? team_id`"
+    },
+    "apps/web-staff/src/offline/pending-sheet-rows.ts": {
+      "verdict": "side-key",
+      "hits": 2,
+      "why": "a queued protest's and score correction's row names its one side, the other null, never '' (call 10)"
     }
   },
   "rawSideAssignments": {

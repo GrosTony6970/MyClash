@@ -114,8 +114,10 @@ function drawn(match: MatchInfo, matchFormat: MatchFormatConfig, screen: Screen)
   const scoring: Parameters<typeof usePadRounds>[0]['scoring'] &
     Pick<MatchScoringData, 'sentExchanges'> = {
     activeExchanges: screen.list ?? [],
+    activeCorrections: [],
     activePenalties: [],
     pendingExchanges: screen.queued ?? [],
+    pendingCorrections: [],
     pendingPenalties: [],
     queuedRoundPresses: screen.presses ?? [],
     sentExchanges: screen.sent ?? [],

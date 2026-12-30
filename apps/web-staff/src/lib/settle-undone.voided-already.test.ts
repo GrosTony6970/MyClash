@@ -31,6 +31,7 @@ const VOIDED_ALREADY = refused(400, ALREADY_VOIDED_CODE);
 const ENTRIES = [
   ['hit', { hits: [[held('row-5', 5)]] }, '/exchanges/row-5/void'],
   ['card', { cards: [held('row-5', 5)] }, '/match-penalties/row-5/void'],
+  ['correction', { corrections: [held('row-5', 5)] }, '/match-score-corrections/row-5/void'],
   ['protest', { protests: [held('row-5', 5)] }, '/match-protests/row-5/void'],
 ] as [string, Parameters<typeof server>[0], string][];
 

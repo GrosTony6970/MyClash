@@ -7,6 +7,7 @@
  *
  * Inside:
  *   - Swap fighter color / side
+ *   - Correct the score (`ScoreCorrectionPanel`)
  *   - Time adjust (+/- seconds)
  *   - Exchange edit (select-from-list + "Edit as no exchange")
  *   - RESET MATCH (text-confirmation gate, `ResetMatchZone`)
@@ -31,6 +32,8 @@ import type { SyncEngine } from '../offline/sync';
 import { AskFirstDialog } from './AskFirstDialog';
 import { DirectCardPanel, NO_DIRECT_CARD_DRAFT } from './DirectCardPanel';
 import { ForfeitPanel } from './ForfeitPanel';
+import { ScoreCorrectionPanel } from './ScoreCorrectionPanel';
+import type { CorrectionDoor } from '../lib/score-correction';
 import type { ForfeitAsks } from '@myclash/types/forfeit-rules';
 import { padRequest } from '../offline/drill-request';
 import { voidKeptLineups } from '../offline/kept-lineups';
@@ -83,6 +86,8 @@ interface MatchCorrectionsDrawerProps {
   /** The round open on the pad: a direct card is queued with it. */
   round: number;
   onCardQueued: () => void;
+  /** "Correct the score": is it open, and the score on the screen. */
+  correction: { door: CorrectionDoor; redScore: number; blueScore: number };
   /** Whether a forfeit asks "can the Fighter continue?" (ruling 76): `ForfeitPanel`'s. */
   forfeitAsks: ForfeitAsks | null | undefined;
   phaseType: string | null | undefined;
@@ -112,6 +117,7 @@ export function MatchCorrectionsDrawer({
   bout,
   round,
   onCardQueued,
+  correction,
   forfeitAsks,
   phaseType,
 }: MatchCorrectionsDrawerProps) {
@@ -293,6 +299,26 @@ export function MatchCorrectionsDrawer({
               {t('scoring.corrections.swapSide')}
             </button>
           </div>
+
+          {/* Correct the score: live with no connection while the bout is open. */}
+          <ScoreCorrectionPanel
+            {...correction}
+            apiUrl={apiUrl}
+            matchId={matchId}
+            sides={sides}
+            redName={redName}
+            blueName={blueName}
+            nextSequence={nextSequence}
+            clockTimeMs={clockTimeMs}
+            bout={bout}
+            round={round}
+            syncEngine={syncEngine}
+            online={online}
+            disabled={busy || locked || sideMissing}
+            onClose={onClose}
+            onRecorded={onCardQueued}
+            onDone={onDone}
+          />
 
           {/* Time adjust */}
           <div>

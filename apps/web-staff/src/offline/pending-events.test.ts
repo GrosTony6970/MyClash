@@ -11,9 +11,9 @@ import {
   cardCountFor,
   pendingRowsForMatch,
   protestCountFor,
-  provisionalDeltas,
   queuedCardsFor,
 } from './pending-events';
+import { provisionalDeltas } from './provisional-deltas';
 import type { OutboxEntry } from './db';
 
 let seq = 0;
@@ -45,6 +45,7 @@ const map = (
     scoringUnit,
     serverExchanges: [],
     serverPenalties: [],
+    serverCorrections: [],
     serverProtests: [],
   });
 
@@ -90,6 +91,7 @@ const priced = (
     config: DEFAULT_SCORING_CONFIG,
     scoringUnit: 'points',
     serverExchanges: [],
+    serverCorrections: [],
     serverProtests: [],
     serverPenalties: [],
     pricing: { ruleset: RULESET, priors },
@@ -190,6 +192,7 @@ describe('pendingRowsForMatch', () => {
         scoringUnit: undefined as unknown as ScoringUnit,
         serverExchanges: [],
         serverPenalties: [],
+        serverCorrections: [],
         serverProtests: [],
       }).exchanges[0]!;
     expect(noUnit(queued({ type: 'clean', firstStrikeValue: 2 })).scoreDelta).toBe(2);
@@ -249,6 +252,7 @@ describe('pendingRowsForMatch', () => {
       config: DEFAULT_SCORING_CONFIG,
       scoringUnit: 'points',
       serverExchanges: [onServer],
+      serverCorrections: [],
       serverProtests: [],
       serverPenalties: [],
     });
@@ -289,6 +293,7 @@ describe('pendingRowsForMatch', () => {
       config: DEFAULT_SCORING_CONFIG,
       scoringUnit: 'points',
       serverExchanges: [],
+      serverCorrections: [],
       serverProtests: [],
       serverPenalties: [onServer],
     });
@@ -302,6 +307,7 @@ describe('pendingRowsForMatch', () => {
       config: DEFAULT_SCORING_CONFIG,
       scoringUnit: 'points',
       serverExchanges: [],
+      serverCorrections: [],
       serverProtests: [],
       serverPenalties: [
         {
@@ -328,6 +334,7 @@ describe('pendingRowsForMatch', () => {
       entries: [queued({ clientUuid: 'mine' })],
       config: DEFAULT_SCORING_CONFIG,
       scoringUnit: 'points',
+      serverCorrections: [],
       serverProtests: [],
       serverExchanges: [
         {
@@ -476,6 +483,7 @@ describe('pricing a queued card', () => {
       config: DEFAULT_SCORING_CONFIG,
       scoringUnit: 'points',
       serverExchanges: [],
+      serverCorrections: [],
       serverProtests: [],
       // The first card landed; the server counted it and the priors say so.
       serverPenalties: [
@@ -618,6 +626,7 @@ describe('card counts', () => {
 describe('provisionalDeltas', () => {
   const deltas = (over: Partial<Parameters<typeof provisionalDeltas>[0]>) =>
     provisionalDeltas({
+      corrections: [],
       exchanges: [],
       penalties: [],
       redSideId: 'reg-red',
@@ -778,6 +787,7 @@ describe('protests', () => {
       },
     ]);
     const deltas = provisionalDeltas({
+      corrections: [],
       exchanges: out.exchanges,
       penalties: out.penalties,
       redSideId: 'reg-red',
@@ -794,6 +804,7 @@ describe('protests', () => {
       scoringUnit: 'points',
       serverExchanges: [],
       serverPenalties: [],
+      serverCorrections: [],
       serverProtests: server,
     });
 

@@ -354,6 +354,7 @@ describe('newestToUndo and the screen’s list', () => {
       scoringUnit: 'points',
       serverExchanges: live.map((row) => ({ client_uuid: row.clientUuid })) as never,
       serverPenalties: [],
+      serverCorrections: [],
       serverProtests: [],
     }).exchanges.map((row) => row.id);
 

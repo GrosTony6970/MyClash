@@ -60,8 +60,10 @@ function drawn(screen: Screen): PadSeries {
   const scoring: Parameters<typeof usePadRounds>[0]['scoring'] &
     Pick<MatchScoringData, 'sentExchanges'> = {
     activeExchanges: screen.list ?? [],
+    activeCorrections: [],
     activePenalties: [],
     pendingExchanges: [],
+    pendingCorrections: [],
     pendingPenalties: [],
     queuedRoundPresses: [],
     sentExchanges: screen.sent ?? [],

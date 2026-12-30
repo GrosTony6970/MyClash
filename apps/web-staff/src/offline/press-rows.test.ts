@@ -12,7 +12,8 @@ import { db, kindOf } from './db';
 import { computeHeartbeatMetrics } from './heartbeat';
 import { forgetBout, keepBout, keepClock, keptBout, keptClock } from './kept-bout';
 import { discardRejected, getAllPending, getRejected, quarantine, requeueRejected } from './outbox';
-import { pendingRowsForMatch, provisionalDeltas } from './pending-events';
+import { pendingRowsForMatch } from './pending-events';
+import { provisionalDeltas } from './provisional-deltas';
 import { heldPressesOf, holdsPress, queuePress, waitingBehind } from './press-queue';
 import { AT_TEN, addHit, addPress, clearStore, queued } from './sync.press.fixtures';
 
@@ -40,6 +41,7 @@ describe('the bout’s list and its score', () => {
       config: DEFAULT_SCORING_CONFIG,
       scoringUnit: 'points',
       serverExchanges: [],
+      serverCorrections: [],
       serverProtests: [],
       serverPenalties: [],
     });

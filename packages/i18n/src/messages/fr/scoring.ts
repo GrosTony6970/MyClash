@@ -215,6 +215,23 @@ export const scoring = {
     loadError: 'Impossible de charger les photos. Vérifiez la connexion et actualisez.',
     actionError: 'L’action n’a pas été enregistrée. Actualisez et réessayez.',
   },
+  // "Match actions": points the head referee adds or takes by hand (ruling 2054).
+  scoreCorrection: {
+    title: 'Corriger le score',
+    hint: 'Ajoute ou retire des points à un côté. Ce n’est jamais compté comme une touche.',
+    fewer: 'Un point de moins',
+    more: 'Un point de plus',
+    preview: '{name} : {from} → {to}',
+    confirm: 'Corriger le score',
+    offline:
+      'Une correction faite maintenant est gardée sur cette tablette et envoyée au retour de la connexion.',
+    notStarted: 'L’assaut n’est pas commencé : il n’y a pas encore de score à corriger.',
+    recordHolds:
+      'Un forfait ou une décision tient cet assaut. Il faut l’annuler avant de corriger le score.',
+    endedOffline: 'L’assaut est terminé : corriger son score demande la connexion.',
+    endedWaits:
+      'Cette tablette garde encore des saisies de cet assaut. Elles doivent arriver au serveur avant de corriger le score.',
+  },
   quarantine: {
     title: 'Touches refusées par le serveur',
     intro:
@@ -232,6 +249,15 @@ export const scoring = {
     typeNoExchange: "Pas d'échange",
     typePenalty: 'Pénalité',
     typeProtest: 'Réclamation',
+    typeCorrection: 'Correction du score',
+    correctionFor: '{who} {points}',
+    correctionLaterBout:
+      'Un assaut suivant a déjà été disputé à partir de ce résultat : le serveur n’a pas accepté cette correction du score. Supprimez-la, puis demandez à un organisateur.',
+    correctionRecordHolds:
+      'Un forfait ou une décision tient cet assaut : le serveur n’a pas accepté cette correction du score. Demandez à un organisateur de l’annuler, puis réessayez, ou supprimez-la.',
+    discardCorrectionTitle: 'Supprimer cette correction du score ?',
+    discardCorrectionBody:
+      'Cela supprime une correction du score demandée par l’arbitre principal. Elle n’arrivera jamais dans les résultats. Les saisies de son assaut qui attendent derrière sont alors envoyées sans elle.',
     typeUnknown: 'Entrée en attente',
     scored: '{who} marque {points}',
     scoredAfterblow: '{who} marque {points}, le coup double retardé {afterblow}',

@@ -49,7 +49,7 @@ export function rewritesChange(
   return sheetTimes.every((time) => time < current.tappedAt);
 }
 
-/** A kept row of the hits, the cards or the protests: only its time and its void are read. */
+/** A kept row of the hits, the cards, the score corrections or the protests: only its time and its void are read. */
 interface KeptEntry {
   occurredAt?: string;
   occurred_at?: string;
@@ -70,6 +70,7 @@ async function sheetTimesOf(matchId: string): Promise<number[]> {
     db.synced.where('matchId').equals(matchId).toArray(),
     keptList<KeptEntry>(matchId, 'exchanges'),
     keptList<KeptEntry>(matchId, 'penalties'),
+    keptList<KeptEntry>(matchId, 'score-corrections'),
     keptList<KeptEntry>(matchId, 'protests'),
   ]);
   const kept = lists

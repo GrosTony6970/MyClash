@@ -113,7 +113,7 @@ describe('a protest tapped on the pad', () => {
     expect(await db.synced.get(row!.clientUuid)).toMatchObject({ serverId: 'protest-1' });
   });
 
-  it('a 400 retries once under a fresh sequence read from exchanges, penalties and protests', async () => {
+  it('a 400 retries once under a fresh sequence read from the four lists of the sheet', async () => {
     const calls = mockApi(
       (nth) =>
         nth === 1
@@ -131,7 +131,7 @@ describe('a protest tapped on the pad', () => {
 
     const reads = calls.filter((call) => call.method === 'GET').map((call) => call.path);
     expect(reads.sort()).toEqual(
-      ['/matches/m1/exchanges', '/matches/m1/penalties', '/matches/m1/protests'].sort(),
+      ['exchanges', 'penalties', 'protests', 'score-corrections'].map((l) => `/matches/m1/${l}`),
     );
     expect(posts(calls).map((call) => call.body?.['sequence'])).toEqual([4, 10]);
     expect(await getRejected()).toEqual([]);
@@ -197,6 +197,7 @@ describe('a protest tapped on the pad', () => {
       scoringUnit: 'points',
       serverExchanges: [],
       serverPenalties: [],
+      serverCorrections: [],
       serverProtests: [],
     });
     expect(protestCountFor({ server: [], pending, sideId: REG })).toBe(1);

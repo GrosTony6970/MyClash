@@ -35,6 +35,7 @@ import { useUndoLast } from '../hooks/useUndoLast';
 import { useLastTap } from '../hooks/use-last-tap';
 import { useProtestTap } from '../hooks/useProtestTap';
 import { protestButtonLive } from '../lib/protest-button';
+import { correctionDoor } from '../lib/score-correction';
 import { clockAtTap } from '../lib/protest-tap';
 import type { ProtestPairProps } from './ProtestButton';
 import { entryLine, roundStaysClosed } from '../lib/undone-line';
@@ -1250,6 +1251,19 @@ export function MatchView({
         bout={submit.bout}
         round={submit.round}
         onCardQueued={moveSequenceOn}
+        correction={{
+          door: correctionDoor({
+            boutStatus,
+            endReason: match.endReason ?? null,
+            eventOver: match.eventOver,
+            awaitingStart: series.awaitingStart,
+            duels: plan.duels,
+            online: networkStatus === 'online',
+            boutWaits: scoring.boutWaits,
+          }),
+          redScore,
+          blueScore,
+        }}
         forfeitAsks={forfeitAsksOnPad(heldConfig)}
         phaseType={match.phaseType}
         config={scoringConfig}

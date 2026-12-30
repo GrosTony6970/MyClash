@@ -51,8 +51,10 @@ function Probe({ plan, held, onDraw }: { plan: SeriesPlan; held: Held; onDraw: t
     afterblowMode: 'full',
     scoring: {
       activeExchanges: [],
+      activeCorrections: [],
       activePenalties: [],
       pendingExchanges: held.queued,
+      pendingCorrections: [],
       pendingPenalties: [],
       queuedRoundPresses: held.presses,
     },

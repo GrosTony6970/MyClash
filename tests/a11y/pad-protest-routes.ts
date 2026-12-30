@@ -20,6 +20,8 @@ export function answerProtests(
   method: string,
   path: string,
 ): Promise<void> | null {
+  // Points given by hand: none, in these bouts.
+  if (path.endsWith('/score-corrections')) return route.fulfill({ json: [] });
   if (!path.endsWith('/protests')) return null;
   if (method === 'GET') return route.fulfill({ json: stub.protests });
   if (method !== 'POST') return null;

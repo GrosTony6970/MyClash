@@ -365,8 +365,10 @@ describe('"Start round N" in the round hook', () => {
         afterblowMode: 'full',
         scoring: {
           activeExchanges: [],
+          activeCorrections: [],
           activePenalties: [],
           pendingExchanges: [],
+          pendingCorrections: [],
           pendingPenalties: [],
           queuedRoundPresses: [],
         },

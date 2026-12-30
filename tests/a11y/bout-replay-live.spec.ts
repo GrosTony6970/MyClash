@@ -98,7 +98,7 @@ async function openLive(page: Page) {
     current_round: 1,
   };
   await stubPublicApi(page);
-  for (const list of ['penalties', 'protests', 'lineups'])
+  for (const list of ['penalties', 'score-corrections', 'protests', 'lineups'])
     await page.route(`**/api/v1/matches/bout-in-play/${list}`, (route) =>
       route.fulfill({ json: [] }),
     );

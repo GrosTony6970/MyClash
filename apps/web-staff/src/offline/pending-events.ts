@@ -33,9 +33,10 @@ import {
   liveProtestsOf,
   type ExchangeRow,
   type MatchProtest,
+  type MatchScoreCorrection,
   type Penalty,
 } from '@myclash/ui';
-import { isSheetEntry, kindOf, type OutboxEntry } from './db';
+import { sheetKindOf, type OutboxEntry } from './db';
 import { clockOnWire } from './clock-on-wire';
 import {
   createCardPricer,
@@ -43,6 +44,7 @@ import {
   type PricedCard,
   type QueuedCardPricing,
 } from './price-queued-cards';
+import { pendingCorrectionRow, pendingProtestRow } from './pending-sheet-rows';
 import { roundOfQueuedRow } from './queued-context';
 
 /**
@@ -120,6 +122,43 @@ function pendingPenaltyRow(entry: OutboxEntry, priced: PricedCard | null): Penal
   };
 }
 
+/** One queued hit as a row of the history: the server's row, as the server will list it. */
+function pendingHitRow(
+  entry: OutboxEntry,
+  round: number | null,
+  config: TournamentScoringConfig,
+  scoringUnit: ScoringUnit,
+): ExchangeRow {
+  const { scoreDelta, defenderDelta } = localDeltas(entry, config, scoringUnit);
+  return {
+    // The clientUuid IS the id the server will give this row, so the React
+    // key does not jump when it drains.
+    id: entry.clientUuid,
+    client_uuid: entry.clientUuid,
+    sequence: entry.sequence,
+    type: entry.type ?? 'clean',
+    voided: false,
+    // REQUIRED by `orderedWithNumbers`: without it the newest touch sorts
+    // to #1 and the whole merged list renumbers wrongly.
+    occurredAt: entry.occurredAt,
+    clockTimeMs: clockOnWire(entry),
+    scoringSide: entry.firstStrikerColor ?? null,
+    scoreDelta,
+    defenderDelta,
+    no_exchange_reason: entry.noExchangeReason ?? null,
+    round_number: round,
+    // As the server will list it: the buttons as pressed and who was on (survivor's tally).
+    first_striker_color: entry.firstStrikerColor ?? null,
+    first_strike_value: entry.firstStrikeValue ?? null,
+    afterblow_value: entry.afterblowValue ?? null,
+    first_strike_target: entry.firstStrikeTarget ?? null,
+    afterblow_target: entry.afterblowTarget ?? null,
+    red_position: entry.redStamp?.position ?? null,
+    blue_position: entry.blueStamp?.position ?? null,
+    pending: true,
+  };
+}
+
 /**
  * Queued rows for one match, as timeline rows, with anything the server already
  * knows about filtered out.
@@ -145,6 +184,7 @@ export function pendingRowsForMatch(args: {
   scoringUnit: ScoringUnit;
   serverExchanges: readonly ExchangeRow[];
   serverPenalties: readonly Penalty[];
+  serverCorrections: readonly MatchScoreCorrection[];
   serverProtests: readonly MatchProtest[];
   /**
    * What the pad knows about the penalty catalogue. Omit it and every queued
@@ -157,6 +197,8 @@ export function pendingRowsForMatch(args: {
 }): {
   exchanges: ExchangeRow[];
   penalties: Penalty[];
+  /** Queued score corrections: rows of the history, and points. */
+  corrections: MatchScoreCorrection[];
   /** Queued protests: rows of the history, of no score. */
   protests: MatchProtest[];
   /**
@@ -168,11 +210,11 @@ export function pendingRowsForMatch(args: {
   /** On a series of duels, the Fighter's key each queued team card was priced under, by its id. */
   cardKeys: Record<string, string>;
 } {
-  const { entries, config, serverExchanges, serverPenalties, serverProtests } = args;
+  const { entries, config, serverExchanges, serverPenalties } = args;
   const known = new Set<string>();
   for (const e of serverExchanges) if (e.client_uuid) known.add(e.client_uuid);
   for (const p of serverPenalties) if (p.client_uuid) known.add(p.client_uuid);
-  for (const p of serverProtests) known.add(p.client_uuid);
+  for (const row of [...args.serverCorrections, ...args.serverProtests]) known.add(row.client_uuid);
 
   // Built once per pass and driven in order: pricing a card is a fold over the
   // fighter's prior offences, not a lookup. Created even with no pricing input
@@ -182,6 +224,7 @@ export function pendingRowsForMatch(args: {
 
   const exchanges: ExchangeRow[] = [];
   const penalties: Penalty[] = [];
+  const corrections: MatchScoreCorrection[] = [];
   const protests: MatchProtest[] = [];
   const unpricedCardUuids: string[] = [];
   // The round the newest queued "Start round" before a row opens (0: none).
@@ -197,70 +240,41 @@ export function pendingRowsForMatch(args: {
     // A press of the clock or of a round button is no line of the bout's list,
     // and adds to no score. A queued "Start round N" says which round the rows
     // behind it are of.
-    if (!isSheetEntry(entry)) {
+    const kind = sheetKindOf(entry);
+    if (kind === null) {
       if (entry.roundAction === 'advance') opened = Math.max(opened, entry.round ?? 0);
       continue;
     }
     const round = roundOfQueuedRow(entry, opened);
-    // A protest is a line of the history and no hit: it falls through to none of the rows below.
-    if (kindOf(entry) === 'protest') {
-      protests.push(pendingProtestRow(entry, round));
-      continue;
+    // Each kind to its own list. No `default`: a new kind of row does not compile here, and it is
+    // never drawn as a clean hit.
+    switch (kind) {
+      case 'protest':
+        // A line of the history, of no score.
+        protests.push(pendingProtestRow(entry, round));
+        break;
+      case 'correction':
+        corrections.push(pendingCorrectionRow(entry, round));
+        break;
+      case 'penalty': {
+        const priced = pricer.price(queuedCardOf(entry, round));
+        if (!priced) unpricedCardUuids.push(entry.clientUuid);
+        penalties.push({ ...pendingPenaltyRow(entry, priced), round_number: round });
+        break;
+      }
+      case 'exchange':
+        exchanges.push(pendingHitRow(entry, round, config, args.scoringUnit));
+        break;
     }
-    if (kindOf(entry) === 'penalty') {
-      const priced = pricer.price(queuedCardOf(entry, round));
-      if (!priced) unpricedCardUuids.push(entry.clientUuid);
-      penalties.push({ ...pendingPenaltyRow(entry, priced), round_number: round });
-      continue;
-    }
-
-    const { scoreDelta, defenderDelta } = localDeltas(entry, config, args.scoringUnit);
-    exchanges.push({
-      // The clientUuid IS the id the server will give this row, so the React
-      // key does not jump when it drains.
-      id: entry.clientUuid,
-      client_uuid: entry.clientUuid,
-      sequence: entry.sequence,
-      type: entry.type ?? 'clean',
-      voided: false,
-      // REQUIRED by `orderedWithNumbers`: without it the newest touch sorts
-      // to #1 and the whole merged list renumbers wrongly.
-      occurredAt: entry.occurredAt,
-      clockTimeMs: clockOnWire(entry),
-      scoringSide: entry.firstStrikerColor ?? null,
-      scoreDelta,
-      defenderDelta,
-      no_exchange_reason: entry.noExchangeReason ?? null,
-      round_number: round,
-      // As the server will list it: the buttons as pressed and who was on (survivor's tally).
-      first_striker_color: entry.firstStrikerColor ?? null,
-      first_strike_value: entry.firstStrikeValue ?? null,
-      afterblow_value: entry.afterblowValue ?? null,
-      first_strike_target: entry.firstStrikeTarget ?? null,
-      afterblow_target: entry.afterblowTarget ?? null,
-      red_position: entry.redStamp?.position ?? null,
-      blue_position: entry.blueStamp?.position ?? null,
-      pending: true,
-    });
   }
 
-  return { exchanges, penalties, protests, unpricedCardUuids, cardKeys: pricer.cardKeys };
-}
-
-/** One queued protest as a row of the history: the server's row, as the server will list it. */
-function pendingProtestRow(entry: OutboxEntry, round: number | null): MatchProtest {
   return {
-    id: entry.clientUuid,
-    client_uuid: entry.clientUuid,
-    match_id: entry.matchId,
-    registration_id: entry.registrationId ?? null,
-    team_id: entry.teamId ?? null,
-    sequence: entry.sequence,
-    round_number: round,
-    clock_time_ms: clockOnWire(entry),
-    occurred_at: entry.occurredAt,
-    voided: false,
-    pending: true,
+    exchanges,
+    penalties,
+    corrections,
+    protests,
+    unpricedCardUuids,
+    cardKeys: pricer.cardKeys,
   };
 }
 
@@ -338,60 +352,4 @@ export function queuedCardsFor(args: {
   const mine = pending.filter((p) => isRowOfSide(p, sideId));
   const notPriced = mine.filter((p) => p.client_uuid && unpriced.has(p.client_uuid)).length;
   return { priced: mine.length - notPriced, unpriced: notPriced };
-}
-
-/**
- * What the whole queue adds to each side's score — hits and cards together.
- *
- * ONE OWNER. This used to take exchanges alone and its docblock explained that
- * a card contributed nothing because the pad could not price one. It can now,
- * so a caller that summed only the exchanges would present an incomplete number
- * as a whole one. Taking both lists is what makes that impossible to get wrong
- * by omission.
- *
- * A card's delta lands on the CARDED side, negative in the usual case — the
- * same arithmetic `recomputeMatchScore` does server-side. A card is placed by
- * its side key (`isRowOfSide`): a team's card names no Registration, and a
- * team side has none, so a Registration test would read `null === null` and
- * put it under both sides.
- *
- * No round filter here: this adds up the rows it is given. A queue can hold the
- * rows of more than one round since a best-of bout runs with no network (a
- * queued "Start round 2" between them), so `padSeries` gives this the rows of
- * ONE round (each queued row carries its `round_number`). The server filters by
- * round the same way (`recomputeBestOfRounds` scores only the open round's
- * hits and cards).
- *
- * An unpriced card carries `score_delta: 0` and so adds nothing here. That is
- * only honest if the caller shows the count `pendingRowsForMatch` returns
- * alongside it.
- */
-export function provisionalDeltas(args: {
-  exchanges: readonly ExchangeRow[];
-  penalties: readonly Penalty[];
-  /** The bout's side keys (`sideKey`): a Registration id or a team id, null while unknown. */
-  redSideId: string | null;
-  blueSideId: string | null;
-}): { red: number; blue: number } {
-  const { exchanges, penalties, redSideId, blueSideId } = args;
-  let red = 0;
-  let blue = 0;
-  for (const row of exchanges) {
-    const striker = row.scoringSide;
-    if (!striker) continue;
-    if (striker === 'red') {
-      red += row.scoreDelta ?? 0;
-      blue += row.defenderDelta ?? 0;
-    } else {
-      blue += row.scoreDelta ?? 0;
-      red += row.defenderDelta ?? 0;
-    }
-  }
-  for (const penalty of penalties) {
-    if (penalty.voided) continue;
-    // A side not known yet takes no card's delta (`isRowOfSide`).
-    if (isRowOfSide(penalty, redSideId)) red += penalty.score_delta;
-    if (isRowOfSide(penalty, blueSideId)) blue += penalty.score_delta;
-  }
-  return { red, blue };
 }
