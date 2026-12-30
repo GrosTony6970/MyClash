@@ -21,6 +21,7 @@ import {
   blowCount,
   blowValueColumns,
   PointValueBar,
+  TargetHits,
   tintTextClassFor,
   type AfterblowRule,
 } from '@myclash/ui';
@@ -230,6 +231,18 @@ export function StatsView({ overview, fighters, afterblow, targets, colorToken, 
                 <p className="font-mono font-bold text-foreground">{h.cleanHits}</p>
               </div>
             ))}
+          </div>
+        </section>
+      )}
+
+      {/* ── Clean hits by target, where the club named its targets ── */}
+      {targets.byTarget.length > 0 && (
+        <section className="mb-8">
+          <h2 className={`text-xs font-semibold uppercase tracking-wider mb-3 ${headingClass}`}>
+            {t('common.targetHits.title')}
+          </h2>
+          <div className="bg-surface border border-border rounded-xl p-4">
+            <TargetHits rows={targets.byTarget} t={t} />
           </div>
         </section>
       )}

@@ -21,6 +21,16 @@ export interface TargetValueRow {
   familyName: string;
   clubName: string | null;
   pointValue: number;
+  /** The target the button named; null when it named none. */
+  target: string | null;
+  cleanHits: number;
+}
+
+/** A Fighter and the clean hits counted for them. */
+interface Hitter {
+  personId: string;
+  name: string;
+  club: string | null;
   cleanHits: number;
 }
 
@@ -31,7 +41,9 @@ export interface TargetValueStats {
   /** Total clean hits per point value, ascending by value (stacked-bar source). */
   distribution: Array<{ value: number; cleanHits: number }>;
   /** Top-5 fighters by clean hits AT maxValue; ties by name. */
-  hunters: Array<{ personId: string; name: string; club: string | null; cleanHits: number }>;
+  hunters: Hitter[];
+  /** Clean hits per named target, the most hit first, with its top-3 Fighters; empty: none named. */
+  byTarget: Array<{ target: string; cleanHits: number; hunters: Hitter[] }>;
 }
 
 /**
@@ -40,7 +52,7 @@ export interface TargetValueStats {
  * the deep-target hunters are merged by personId across them. No Supabase — unit-testable.
  */
 export function aggregateTargetValues(rows: TargetValueRow[]): TargetValueStats {
-  if (rows.length === 0) return { maxValue: null, distribution: [], hunters: [] };
+  if (rows.length === 0) return { maxValue: null, distribution: [], hunters: [], byTarget: [] };
 
   // Distribution: sum clean hits per value, ascending.
   const byValue = new Map<number, number>();
@@ -52,14 +64,21 @@ export function aggregateTargetValues(rows: TargetValueRow[]): TargetValueStats 
   const lastBucket = distribution[distribution.length - 1];
   const maxValue = lastBucket ? lastBucket.value : null;
 
-  // Hunters: clean hits AT maxValue, merged by person (a person can span
-  // tournaments of the same weapon).
-  const byPerson = new Map<
-    string,
-    { personId: string; name: string; club: string | null; cleanHits: number }
-  >();
+  const hunters = topHitters(
+    rows.filter((r) => r.pointValue === maxValue),
+    5,
+  );
+
+  return { maxValue, distribution, hunters, byTarget: hitsByTarget(rows) };
+}
+
+/**
+ * The Fighters with the most clean hits among `rows`, merged by person: one can span Tournaments of
+ * the same weapon, and has a row for each target.
+ */
+function topHitters(rows: TargetValueRow[], count: number): Hitter[] {
+  const byPerson = new Map<string, Hitter>();
   for (const r of rows) {
-    if (r.pointValue !== maxValue) continue;
     const existing = byPerson.get(r.personId);
     if (existing) {
       existing.cleanHits += r.cleanHits;
@@ -73,18 +92,32 @@ export function aggregateTargetValues(rows: TargetValueRow[]): TargetValueStats 
       });
     }
   }
-
-  const hunters = [...byPerson.values()]
-    .filter((h) => h.cleanHits > 0)
-    .sort(
+  return (
+    [...byPerson.values()]
+      .filter((h) => h.cleanHits > 0)
       // Code points, not the runtime's locale: the same hunters would otherwise
       // list in a different order on a developer's machine and in the container.
-      (a, b) =>
-        b.cleanHits - a.cleanHits ||
-        byCodepoint(a.name, b.name) ||
-        byCodepoint(a.personId, b.personId),
-    )
-    .slice(0, 5);
+      .sort(
+        (a, b) =>
+          b.cleanHits - a.cleanHits ||
+          byCodepoint(a.name, b.name) ||
+          byCodepoint(a.personId, b.personId),
+      )
+      .slice(0, count)
+  );
+}
 
-  return { maxValue, distribution, hunters };
+/** The clean hits on each target a button named, the most hit first (ruling 2051). */
+function hitsByTarget(rows: TargetValueRow[]): TargetValueStats['byTarget'] {
+  const named = new Map<string, TargetValueRow[]>();
+  for (const row of rows) {
+    if (row.target !== null) named.set(row.target, [...(named.get(row.target) ?? []), row]);
+  }
+  return [...named]
+    .map(([target, hits]) => ({
+      target,
+      cleanHits: hits.reduce((sum, hit) => sum + hit.cleanHits, 0),
+      hunters: topHitters(hits, 3),
+    }))
+    .sort((a, b) => b.cleanHits - a.cleanHits || byCodepoint(a.target, b.target));
 }

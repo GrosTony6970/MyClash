@@ -375,6 +375,10 @@ export const common = {
     paused: 'Simulated time, paused: {time}',
   },
   // The target-zone bar's legend. Here because the organiser and public stats share it.
+  targetHits: {
+    title: 'Clean hits by target',
+    most: 'Most hits: {names}',
+  },
   pointDistribution: {
     segment: '{points} pt',
   },

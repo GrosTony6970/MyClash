@@ -10,6 +10,7 @@
 
 import type { StandingsColumn } from '@myclash/rulesets';
 import type { PoolStandingsRow } from '@myclash/types/pool-standings';
+import type { TargetValueStats } from '../../stats/target-value-stats';
 import type { AfterblowLabelRule, FighterExchangeStats } from '../../stats/stats.service';
 
 /** One podium finisher (top of the final ranking). */
@@ -89,6 +90,8 @@ export interface WeaponTargetStats {
   distribution: Array<{ value: number; cleanHits: number }>;
   /** Top-5 deep-target hunters: clean hits at maxValue, merged by person across the weapon's tournaments. */
   hunters: Array<{ personId: string; name: string; club: string | null; cleanHits: number }>;
+  /** Clean hits per target a button named, over the weapon's tournaments; empty: none named one. */
+  byTarget: TargetValueStats['byTarget'];
 }
 
 export interface EventStatisticsResponse {

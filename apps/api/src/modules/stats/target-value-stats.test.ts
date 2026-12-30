@@ -16,6 +16,7 @@ describe('aggregateTargetValues', () => {
     familyName: 'B',
     clubName: null as string | null,
     pointValue: 1,
+    target: null as string | null,
     cleanHits: 1,
     ...o,
   });
@@ -25,6 +26,7 @@ describe('aggregateTargetValues', () => {
       maxValue: null,
       distribution: [],
       hunters: [],
+      byTarget: [],
     });
   });
 
@@ -68,5 +70,58 @@ describe('aggregateTargetValues', () => {
     ]);
     expect(res.hunters).toHaveLength(1);
     expect(res.hunters[0]).toMatchObject({ personId: 'p1', cleanHits: 5, club: 'Lyon' });
+  });
+});
+
+/** The names a club gave its targets (ruling 2051): Head and Neck may both be worth 3. */
+describe('aggregateTargetValues, by target', () => {
+  const hit = (person: string, target: string | null, pointValue: number, cleanHits: number) => ({
+    registrationId: `r-${person}`,
+    personId: person,
+    givenName: person,
+    familyName: '',
+    clubName: null,
+    pointValue,
+    target,
+    cleanHits,
+  });
+  const ROWS = [
+    hit('Anna', 'Head', 3, 4),
+    hit('Anna', 'Neck', 3, 2),
+    hit('Ben', 'Head', 3, 5),
+    hit('Cleo', 'Head', 3, 1),
+    hit('Dan', 'Head', 3, 1),
+    hit('Ben', 'Limb', 1, 9),
+    hit('Dan', null, 1, 7),
+  ];
+
+  it('counts each target apart, the most hit first, with its three best Fighters', () => {
+    expect(
+      aggregateTargetValues(ROWS).byTarget.map(({ target, cleanHits, hunters }) => [
+        target,
+        cleanHits,
+        hunters.map((h) => `${h.name} ${h.cleanHits}`),
+      ]),
+    ).toEqual([
+      ['Head', 11, ['Ben 5', 'Anna 4', 'Cleo 1']],
+      ['Limb', 9, ['Ben 9']],
+      ['Neck', 2, ['Anna 2']],
+    ]);
+  });
+
+  it('moves no figure by point value: the same hits with no name give the same ones', () => {
+    // As the function answered before 0375: one row per Fighter and point value.
+    const before = [
+      hit('Anna', null, 3, 6),
+      hit('Ben', null, 3, 5),
+      hit('Cleo', null, 3, 1),
+      hit('Dan', null, 3, 1),
+      hit('Ben', null, 1, 9),
+      hit('Dan', null, 1, 7),
+    ];
+    const { byTarget: _, ...named } = aggregateTargetValues(ROWS);
+    const { byTarget: none, ...unnamed } = aggregateTargetValues(before);
+    expect(named).toEqual(unnamed);
+    expect(none).toEqual([]);
   });
 });

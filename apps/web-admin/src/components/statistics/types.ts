@@ -4,7 +4,7 @@
  * matching the repo convention of per-app interface declarations).
  */
 
-import type { AfterblowRule, BlowValueCounts } from '@myclash/ui';
+import type { AfterblowRule, BlowValueCounts, TargetHitsRow } from '@myclash/ui';
 import type { PoolStandingsRow } from '@myclash/types/pool-standings';
 
 export interface PodiumEntry {
@@ -80,6 +80,8 @@ export interface WeaponTargetStats {
   maxValue: number | null;
   distribution: Array<{ value: number; cleanHits: number }>;
   hunters: Array<{ personId: string; name: string; club: string | null; cleanHits: number }>;
+  /** Clean hits per target a button named; empty when none did. */
+  byTarget: TargetHitsRow[];
 }
 
 export interface EventStatistics {

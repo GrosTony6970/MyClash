@@ -74,7 +74,7 @@ beforeEach(() => {
     if (/\/stats\/fighters$/.test(pathname))
       return Response.json({ fighters: [], afterblow: { valuation: null, fixedValue: null } });
     if (/\/target-values$/.test(pathname))
-      return Response.json({ maxValue: null, distribution: [], hunters: [] });
+      return Response.json({ maxValue: null, distribution: [], hunters: [], byTarget: [] });
     return Response.json([]);
   });
 });

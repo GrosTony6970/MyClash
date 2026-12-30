@@ -306,6 +306,10 @@ export const common = {
     running: 'Heure simulée : {time}',
     paused: 'Heure simulée, en pause : {time}',
   },
+  targetHits: {
+    title: 'Touches propres par cible',
+    most: 'Le plus de touches : {names}',
+  },
   pointDistribution: {
     segment: '{points} pt',
   },

@@ -197,6 +197,7 @@ export class EventStatsService {
         maxValue: agg.maxValue,
         distribution: agg.distribution,
         hunters: agg.hunters,
+        byTarget: agg.byTarget,
       });
     }
 

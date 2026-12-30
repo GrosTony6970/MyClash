@@ -106,7 +106,7 @@ export interface TournamentStatsOverview {
   }>;
 }
 
-/** One (fighter, point-value) CLEAN-hit count row from tournament_target_value_stats. */
+/** One (fighter, point-value, target) CLEAN-hit count row from tournament_target_value_stats. */
 @Injectable()
 export class StatsService {
   constructor(
@@ -217,7 +217,7 @@ export class StatsService {
   // ── Target-value (point-value) stats ──────────────────────────────────────────
 
   /**
-   * Per-(fighter, point-value) CLEAN-hit counts (migration 0135). Point-value
+   * Per-(fighter, point-value, target) CLEAN-hit counts (migrations 0135, 0375). Point-value
    * generic — supports 1/2/3+ so the "deep target" can be derived dynamically.
    */
   async getTargetValueRows(tournamentId: string): Promise<TargetValueRow[]> {
@@ -232,6 +232,7 @@ export class StatsService {
       familyName: r['family_name'] as string,
       clubName: (r['club_name'] as string | null) ?? null,
       pointValue: Number(r['point_value'] ?? 0),
+      target: (r['target'] as string | null) ?? null,
       cleanHits: Number(r['clean_hits'] ?? 0),
     }));
   }

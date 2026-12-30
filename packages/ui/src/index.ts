@@ -117,6 +117,7 @@ export type { MetricCardProps } from './components/MetricCard';
 export { StatsGrid } from './components/StatsGrid';
 export type { StatsGridProps } from './components/StatsGrid';
 
+export { TargetHits, type TargetHitsRow } from './components/TargetHits';
 export { PointValueBar } from './components/PointValueBar';
 export type { PointValueBarProps } from './components/PointValueBar';
 

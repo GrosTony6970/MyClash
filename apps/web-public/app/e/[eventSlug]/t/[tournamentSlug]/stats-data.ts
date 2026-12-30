@@ -11,7 +11,7 @@
  * `no-server-api-url-leak` lint if pulled into a client file).
  */
 
-import type { AfterblowRule, BlowValueCounts } from '@myclash/ui';
+import type { AfterblowRule, BlowValueCounts, TargetHitsRow } from '@myclash/ui';
 
 // ── API types ─────────────────────────────────────────────────────────────────
 
@@ -72,9 +72,16 @@ export interface TargetValueStats {
   maxValue: number | null;
   distribution: Array<{ value: number; cleanHits: number }>;
   hunters: Array<{ personId: string; name: string; club: string | null; cleanHits: number }>;
+  /** Clean hits per target a button named; empty when none did. */
+  byTarget: TargetHitsRow[];
 }
 
-export const EMPTY_TARGETS: TargetValueStats = { maxValue: null, distribution: [], hunters: [] };
+export const EMPTY_TARGETS: TargetValueStats = {
+  maxValue: null,
+  distribution: [],
+  hunters: [],
+  byTarget: [],
+};
 
 export interface TournamentStats {
   overview: Overview | null;

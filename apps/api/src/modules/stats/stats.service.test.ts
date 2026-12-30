@@ -219,6 +219,7 @@ describe('StatsService', () => {
             family_name: 'Red',
             club_name: 'Lyon',
             point_value: 2,
+            target: 'Head',
             clean_hits: 4,
           },
         ],
@@ -236,6 +237,7 @@ describe('StatsService', () => {
           familyName: 'Red',
           clubName: 'Lyon',
           pointValue: 2,
+          target: 'Head',
           cleanHits: 4,
         },
       ]);

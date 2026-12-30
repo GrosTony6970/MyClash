@@ -91,6 +91,7 @@ describe.each(PARTS)('%s', (_name, hash, part) => {
       fighters: [],
       distribution: [],
       hunters: [],
+      byTarget: [],
       topFighters: [],
       pools: [{ poolId: 'p-1', rows: [], matches: [] }],
     };

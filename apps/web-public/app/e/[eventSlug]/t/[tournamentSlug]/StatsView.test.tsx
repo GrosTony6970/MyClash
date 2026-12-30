@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it } from 'vitest';
-import { EMPTY_TARGETS } from './stats-data';
+import { EMPTY_TARGETS, type TargetValueStats } from './stats-data';
 import { StatsView } from './StatsView';
 
 it('shares the exchanges of a team Tournament, which has no Fighter row', () => {
@@ -28,4 +28,25 @@ it('shares the exchanges of a team Tournament, which has no Fighter row', () => 
   expect(html).toContain('exchangeClean 60%');
   expect(html).toContain('exchangeAfterblow 20%');
   expect(html).toContain('exchangeDouble 10%');
+});
+
+const withTargets = (byTarget: TargetValueStats['byTarget']) =>
+  renderToStaticMarkup(
+    <StatsView
+      overview={null}
+      fighters={[]}
+      afterblow={{ valuation: null, fixedValue: null }}
+      targets={{ ...EMPTY_TARGETS, byTarget }}
+      colorToken={null}
+      t={((key: string) => key) as never}
+    />,
+  );
+
+it('lists the clean hits by target, and no such part when no hit names one', () => {
+  const html = withTargets([
+    { target: 'Head', cleanHits: 3, hunters: [{ personId: 'p1', name: 'Anna', cleanHits: 3 }] },
+  ]);
+  expect(html).toContain('common.targetHits.title');
+  expect(html).toContain('Head');
+  expect(withTargets([])).not.toContain('common.targetHits.title');
 });

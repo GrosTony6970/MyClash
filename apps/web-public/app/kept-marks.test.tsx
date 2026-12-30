@@ -89,7 +89,7 @@ const answers = (kind: 'individual' | 'team') =>
     [/fighters\/public/, { items: [] }],
     [/stats\/overview$/, { tournamentId: 't-1', topFighters: [] }],
     [/stats\/fighters$/, { fighters: [], afterblow: { valuation: null, fixedValue: null } }],
-    [/stats\/target-values$/, { maxValue: null, distribution: [], hunters: [] }],
+    [/stats\/target-values$/, { maxValue: null, distribution: [], hunters: [], byTarget: [] }],
   ] as const;
 
 let asked: string[];

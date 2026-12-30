@@ -1236,8 +1236,8 @@
     },
     "scripts/lib/team-blow-stats-probe.mjs": {
       "verdict": "no-side-read",
-      "hits": 1,
-      "why": "probes the function of 0285: writes a Registration on red of one individual bout (`:64`) and counts the rows the function gives back; keys no side"
+      "hits": 2,
+      "why": "probes the functions of 0285 and 0375: writes a Registration on red of one individual bout, twice, and counts the rows each function gives back; keys no side"
     },
     "scripts/lib/team-tables-probe.mjs": {
       "verdict": "no-side-read",
@@ -1278,6 +1278,11 @@
       "verdict": "side-key",
       "hits": 15,
       "why": "`write_pool_round` again (ruling 1089), its reads and writes of 0327 unchanged: each seat and each bout side in the column of the Tournament's kind (a team, or a Registration); a bout had names when any of its four side columns has one"
+    },
+    "packages/db/migrations/0375_target_stats_by_name.sql": {
+      "verdict": "individual-only",
+      "hits": 2,
+      "why": "`tournament_target_value_stats` of 0361 again, its reads of the sides unchanged: a row more per target; a team bout still gives no row"
     },
     "packages/db/migrations/0361_stats_leave_voided_bouts_out.sql": {
       "verdict": "individual-only",

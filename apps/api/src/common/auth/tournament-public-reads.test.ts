@@ -259,7 +259,7 @@ const UNKNOWN_ANSWER: Record<keyof typeof ROUTES, unknown> = {
     },
   },
   statsFighters: { value: { fighters: [], afterblow: { valuation: null, fixedValue: null } } },
-  statsTargetValues: { value: { maxValue: null, distribution: [], hunters: [] } },
+  statsTargetValues: { value: { maxValue: null, distribution: [], hunters: [], byTarget: [] } },
 };
 
 const STRANGERS: Caller[] = [

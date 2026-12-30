@@ -1,6 +1,6 @@
 'use client';
 
-import { PointValueBar, type Translator } from '@myclash/ui';
+import { PointValueBar, TargetHits, type Translator } from '@myclash/ui';
 import type { WeaponTargetStats } from './types';
 
 function weaponLabel(weapon: string | null, t: Translator): string {
@@ -54,9 +54,22 @@ function DistributionCard({ w, t }: { w: WeaponTargetStats; t: Translator }) {
   );
 }
 
+// ── Clean hits by the name of the target (per weapon) ───────────────────────
+function TargetsCard({ w, t }: { w: WeaponTargetStats; t: Translator }) {
+  return (
+    <div className="rounded-lg border border-border bg-surface p-4">
+      <h5 className="mb-3 font-display text-base font-semibold capitalize text-foreground">
+        {weaponLabel(w.weapon, t)}
+      </h5>
+      <TargetHits rows={w.byTarget} t={t} />
+    </div>
+  );
+}
+
 /**
  * Event-level, per-weapon comparison: "deep-target hunters" (top-5 by clean hits
- * at the ruleset's highest point value) + the 1pt/2pt(/3pt) point distribution.
+ * at the ruleset's highest point value) + the clean hits by named target, for the
+ * weapons that have some + the 1pt/2pt(/3pt) point distribution.
  * Weapons render side-by-side. Renders nothing when there's no clean-hit data.
  */
 export function WeaponPointStatsSection({
@@ -67,6 +80,7 @@ export function WeaponPointStatsSection({
   t: Translator;
 }) {
   if (breakdown.length === 0) return null;
+  const named = breakdown.filter((w) => w.byTarget.length > 0);
   return (
     <div className="space-y-8">
       <section>
@@ -79,6 +93,19 @@ export function WeaponPointStatsSection({
           ))}
         </div>
       </section>
+
+      {named.length > 0 && (
+        <section>
+          <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted">
+            {t('common.targetHits.title')}
+          </h3>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            {named.map((w) => (
+              <TargetsCard key={w.weapon ?? '__none__'} w={w} t={t} />
+            ))}
+          </div>
+        </section>
+      )}
 
       <section>
         <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted">

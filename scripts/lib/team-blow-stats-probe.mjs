@@ -8,6 +8,8 @@
  *   Fighter's row.
  * - Neither `anon` nor `authenticated` may run the function: no GRANT, and 0275 left it to
  *   `service_role`.
+ * And `tournament_target_value_stats` as migration 0375 left it: a Fighter's clean hits counted
+ * apart by target, a hit with no name under none, a voided bout left out, and no web role either.
  * Each bout is written in a savepoint rolled back.
  */
 
@@ -35,6 +37,45 @@ async function blows(sp, matchId) {
 
 const rowsOf = (sp, tournament) =>
   sp`SELECT registration_id, point_value, hits_given FROM fighter_blow_value_stats(${tournament})`;
+
+const TARGET_FUNCTION = 'tournament_target_value_stats(uuid)';
+
+/** Three clean hits of red worth 3: two to the head, one with no name. */
+async function namedHits(sp) {
+  for (const [sequence, target] of [
+    [911, 'Head'],
+    [912, 'Head'],
+    [913, null],
+  ]) {
+    await sp`INSERT INTO exchanges (client_uuid, match_id, sequence, type, occurred_at,
+                                    first_striker_color, first_strike_value, first_strike_target)
+             VALUES (${crypto.randomUUID()}, ${BOUT}, ${sequence}, 'clean', now(), 'red', 3, ${target})`;
+  }
+}
+
+/** The Fighter's hits worth 3 by target, as "Head:2 -:1". The seed has none worth 3. */
+async function hitsWorthThree(sp) {
+  const rows = await sp`SELECT target, clean_hits FROM tournament_target_value_stats(${TOURNAMENT})
+                        WHERE registration_id = ${REGISTRATION} AND point_value = 3
+                        ORDER BY target NULLS LAST`;
+  return rows.map((r) => `${r.target ?? '-'}:${r.clean_hits}`).join(' ');
+}
+
+async function targetStatsFailures(tx) {
+  const failures = [];
+  await isolated(tx, async (sp) => {
+    await sp`UPDATE matches SET red_registration_id = ${REGISTRATION} WHERE id = ${BOUT}`;
+    await namedHits(sp);
+    const counted = await hitsWorthThree(sp);
+    if (counted !== 'Head:2 -:1') {
+      failures.push(`check 25: the target stats read "${counted}", not "Head:2 -:1"`);
+    }
+    await sp`UPDATE matches SET status = 'voided' WHERE id = ${BOUT}`;
+    const voided = await hitsWorthThree(sp);
+    if (voided !== '') failures.push(`check 25: a voided bout is in the target stats: "${voided}"`);
+  });
+  return failures;
+}
 
 /** What is wrong, as sentences; none when all is right. */
 export async function teamBlowStatsFailures(tx) {
@@ -77,10 +118,13 @@ export async function teamBlowStatsFailures(tx) {
     }
   });
 
+  failures.push(...(await targetStatsFailures(tx)));
+
   for (const role of ['anon', 'authenticated']) {
-    const [{ may }] =
-      await tx`SELECT has_function_privilege(${role}, ${FUNCTION}, 'EXECUTE') AS may`;
-    if (may) failures.push(`check 25: ${role} may run ${FUNCTION}`);
+    for (const name of [FUNCTION, TARGET_FUNCTION]) {
+      const [{ may }] = await tx`SELECT has_function_privilege(${role}, ${name}, 'EXECUTE') AS may`;
+      if (may) failures.push(`check 25: ${role} may run ${name}`);
+    }
   }
   return failures;
 }
