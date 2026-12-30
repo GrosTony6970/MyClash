@@ -82,6 +82,29 @@ lui, et propose **L'archiver plutôt**, qui garde tout et retire le tournoi des 
 
 ![La page de réglages d'un tournoi](../../../assets/guide/02-tournament-settings.png)
 
+## Les boutons de la tablette
+
+Un tournoi prend ses boutons dans son règlement. Pour les changer dans ce tournoi seulement, ouvrez ses
+paramètres, onglet **Tablette d'arbitrage**. Il y a deux listes : **Boutons de touche propre**, et **Boutons de
+contre-frappe** quand le règlement a la contre-frappe. L'aperçu à côté suit ce que vous tapez.
+
+![L'onglet Tablette d'arbitrage : les boutons de touche propre et de contre-frappe, avec leurs noms, leurs points et la case Sur la tablette, à côté d'un aperçu (en anglais ici)](../../../assets/guide/02-tournament-pad-buttons.png)
+
+- **Cible** : le nom sur le bouton, au-dessus des points. Vide, la tablette montre les points seuls. Un bouton de
+  contre-frappe a un deuxième nom, **Cible de la contre-frappe**, pour l'endroit touché par la riposte.
+- **Valeur du point** : un nombre entier de 1 à 10. Une contre-frappe en a deux : **Point attaquant**, et **Point
+  défenseur**, qui peut aussi être à 0. Un nombre faux affiche sa raison, et rien n'est enregistré.
+- **Sur la tablette** : décochez la case pour cacher un bouton sans le perdre.
+
+Quatre choses à surveiller :
+
+- **Deux boutons qui valent autant ont besoin de deux noms.** Sinon, le marqueur ne les distingue pas, et les
+  statistiques non plus.
+- **Un autre règlement remplace vos boutons** par les siens. Changez d'abord le règlement, puis les boutons.
+- **Les points se verrouillent dès qu'un combat a commencé**, comme les autres règles de score. Les noms, non.
+  Mais un combat déjà commencé garde les noms de son début, et une touche déjà enregistrée garde le sien.
+- **Un tournoi compté en venues** montre un seul bouton **+1** par combattant, quoi que dise cette liste.
+
 <aside class="guide-warn">
   <p><strong>Difficile à annuler.</strong> Le slug URL du tournoi est verrouillé dès sa création.
   Et une fois un combat commencé, le règlement et les règles de score ne se changent plus

@@ -28,12 +28,13 @@ the scorekeeper what the pad looks like without wifi.
 ![The scoring pad on a tablet: a pool bout paused at 0–0, with the Resume button](../../../assets/guide/07-pad.png)
 
 - **Start** runs the clock; **Pause** stops it; **Resume** starts it again. The exchange buttons work only while the clock is paused: the referee halts, you pause, enter the exchange, and resume.
-- Each fighter has **Clean hit** buttons (+2, +1) and **Afterblow** buttons (2-1, 1-1), as the
-  tournament's ruleset defines them.
+- Each fighter has **Clean hit** buttons (+2, +1, or a name such as Head +3) and **Afterblow** buttons (2-1, 1-1),
+  as the tournament's ruleset defines them.
 - **Double** records a double hit, **No exchange** an exchange with no valid hit.
 - **Undo last entry** takes back the last thing entered, which is written beside it.
 - **Penalty** opens the penalty list of that fighter: search it and give a card.
-- **End match** when the bout is over. **Match actions** opens the corrections.
+- **End match** when the bout is over. **Match actions** opens the corrections. There the head referee
+  can correct the score or decide the winner.
 - Before a final, **Present the Fighters** shows the two fighters on the hall's screen, step by step
   (see [Screens at the venue](/en/guide/venue-screens)).
 
@@ -44,8 +45,8 @@ ruleset.
 
 The bar at the top of the pad says **ONLINE** in green. When the network goes, it turns grey and
 says that the exchanges are queued on the tablet. Keep scoring: hits, cards and clock presses
-are kept on the tablet and sent as soon as the network comes back. Only the corrections (in
-**Match actions**) and the presentation of a final need the network.
+are kept on the tablet and sent as soon as the network comes back. Only most of
+**Match actions** and the presentation of a final need the network.
 
 ## Follow every piste
 

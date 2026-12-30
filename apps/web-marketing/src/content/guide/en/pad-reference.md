@@ -78,8 +78,10 @@ teams**) shows above the scores until the bout starts. It drives the hall's scre
 
 ## Scoring
 
-- **Clean hit** and **Afterblow** buttons come from the tournament's ruleset: their labels and
-  values are the ruleset's.
+- **Clean hit** and **Afterblow** buttons are the tournament's: its ruleset gives them, and the organiser can
+  change them ([The buttons of the pad](/en/guide/add-tournament#the-buttons-of-the-pad)). A button shows the
+  name of its target over its points: **Head +3**. With a ruleset MyClash ships, it shows the points alone.
+- The name is saved with the hit, network or not. The **Exchange history** shows it.
 - In pools and Swiss rounds, **Double** counts towards the limit shown as **Doubles** x/max. At the
   limit the bout ends as the tournament's settings say: a double loss, a draw, or the score stands.
 - **No exchange** asks for the reason: **Out of bounds**, **Simultaneous stop**,
@@ -112,6 +114,8 @@ teams**) shows above the scores until the bout starts. It drives the hall's scre
 **Match actions** opens the corrections:
 
 - **Swap fighter color** and **Swap fighter side**;
+- **Correct the score**: points added to one side, or taken, for the head referee;
+- **Decide the winner**: the head referee says who wins, and the score stays;
 - **Add time** and **Subtract time**;
 - pick an exchange, then **Edit as no exchange** to cancel it (with a **Correction reason**);
 - **Forfeit**: the fighter, the reason, and whether they can continue in the tournament, then
@@ -119,9 +123,41 @@ teams**) shows above the scores until the bout starts. It drives the hall's scre
 - **Direct card**: a card without a penalty of the list, with its reason;
 - **Reset match**: wipes the bout; you type RESET MATCH to confirm.
 
-Everything in **Match actions** needs the network, except the direct card.
+Everything in **Match actions** needs the network, except the direct card, and **Correct the score** while the
+bout is open.
 
 ![Match actions, open](../../../assets/guide/13-pad-corrections.png)
+
+### Correct the score
+
+The head referee comes to the table: "credit red 2 points". Pick the fighter, or the team, then press **+**
+or **−**. The line under it shows the score before and after, for example "Anna: 5 → 7". Then press
+**Correct the score**.
+
+- To set a score to a value, press until the line shows that value.
+- It changes the score of the bout only. It is never a hit: it is in no statistic of hits, and in the history it
+  reads **Score correction**.
+- A mistake? **Undo last entry** takes it back while it is the last entry. Later, enter the opposite points.
+- **While the bout is open**, it works without network, like a hit. Not before **Start**, and not between two
+  rounds.
+- **Once the bout has ended**, it needs the network, and the tablet must have sent everything. On a bout that ended
+  on time, the fighter who now leads wins at once. If the scores are now level and the bout needs a winner, it
+  goes back to the pad.
+- MyClash refuses it when a later bout was already fought from this result. Call an organiser.
+
+### Decide the winner
+
+The head referee names the winner, whatever the score says. Pick the winner, type the reason, press the button
+with the winner's name, then confirm.
+
+- The score stays as it is, and the bout ends. In a bracket, the winner you picked goes through.
+- It decides the whole bout, not one round and not one duel.
+- The organisers are told, on their live control room and by phone or email. They read the reason; the public
+  does not.
+- It needs the network. The tablet first sends what it still holds. If an entry of this bout cannot be sent, the
+  pad asks you to settle it first.
+- **Re-open match** and **Reset match** cancel the decision. The pad says so first, and the organisers are told
+  again.
 
 ## Rounds, extra time and sudden death
 
@@ -165,10 +201,10 @@ without network. See [Team tournaments](/en/guide/team-tournaments) for the thre
 | A red message about the account                 | The account is disabled, or its role cannot score. Nothing is lost: tell an organiser.                        |
 | Hits not recorded, **Review**                   | The server refused an entry: open **Review** to retry or discard it. Until then, the rest of that bout waits. |
 
-- _Queued without network:_ hits, cards, protests, the clock (start, pause, resume, end), rounds
-  and extra time.
-- _Needs the network:_ **Re-open match**, clock **Reset**, unlocking a bout, forfeits, the
-  presentation of a final, and everything in **Match actions** except the direct card.
+- _Queued without network:_ hits, cards, protests, score corrections of an open bout, the clock (start, pause,
+  resume, end), rounds and extra time.
+- _Needs the network:_ **Re-open match**, clock **Reset**, unlocking a bout, forfeits, deciding the winner, the
+  presentation of a final, and the rest of **Match actions** except the direct card.
 - A bout ended offline says "Ended on this tablet. The server has not confirmed it yet." It cannot
   be reopened until the network is back.
 

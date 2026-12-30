@@ -30,8 +30,8 @@ exactement comme lui tant que vous ne changez rien.
 
 **1. Nommez-le.** Remplissez **Nom** et **Description**. Laissez la **Version** à 1.0.0.
 
-**2. Réglez les cibles.** Chaque cible devient un bouton sur la tablette de score. Renommez les deux
-premières **Tête**, 3 points, et **Torse**, 2 points. Cliquez sur **Ajouter une cible** pour **Membre**, 1
+**2. Réglez les cibles.** Chaque cible devient un bouton sur la tablette de score, avec son nom au-dessus de
+ses points. Renommez les deux premières **Tête**, 3 points, et **Torse**, 2 points. Cliquez sur **Ajouter une cible** pour **Membre**, 1
 point.
 
 ![Trois cibles : Head (tête) 3 points, Torso (torse) 2, Limb (membre) 1](../../../assets/guide/18-scoring-targets.png)
@@ -49,6 +49,18 @@ comptent. Choisissez ensuite :
 
 Une touche à la tête qui vaut 3, avec une riposte qui vaut 1, donne 3–1 en **Complet** et 2–0 en
 **Déductif**.
+
+La contre-frappe décide aussi du nombre de boutons de la tablette. Avec les trois cibles de l'exemple :
+
+| Contre-frappe                  | Boutons sur la tablette                                                                                        |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| Aucune                         | 3 touches propres : Tête +3, Torse +2, Membre +1                                                               |
+| **Valeur fixe**                | les 3 mêmes, et 3 contre-frappes, une par cible de la première touche                                          |
+| **Valeur de la cible touchée** | les 3 mêmes, et 9 contre-frappes : chaque première touche avec chaque riposte. « Torse Membre » nomme les deux |
+
+Huit cibles donneraient 64 boutons de contre-frappe. Gardez peu de cibles si vous comptez la riposte à la
+valeur de la cible touchée, ou cachez les boutons inutiles ([Les boutons de la
+tablette](/guide/add-tournament#les-boutons-de-la-tablette)).
 
 **4. Laissez les constantes.** **Constantes** et **Pénalité de double touche** contiennent des nombres que
 votre formule peut utiliser. Ils ne font rien tant que vous ne les mettez pas dans la formule. L'exemple
@@ -80,6 +92,17 @@ passer à **Plus bas**.
 
 **7. Enregistrez** avec **Nouveau ruleset**. Il est prêt tout de suite. Choisissez-le dans un tournoi, dans
 **Règles des matchs**, sous **Règlement**.
+
+## Ce que MyClash enregistre d'une touche
+
+Chaque touche garde ses points **et les noms de son bouton**. Vous les relisez dans l'historique des échanges, sur
+la page publique du combat, dans les statistiques et dans le tableau des touches à télécharger. Donnez donc deux
+noms différents à deux cibles de même valeur : avec seulement +1 et +1, personne ne distingue ensuite un bras
+d'une jambe.
+
+Les règlements fournis par MyClash n'enregistrent que les points : leurs boutons montrent **+2** et **+1**, sans
+nom. Vous pouvez les nommer pour un tournoi ([Les boutons de la
+tablette](/guide/add-tournament#les-boutons-de-la-tablette)).
 
 ## Les mots de la formule
 

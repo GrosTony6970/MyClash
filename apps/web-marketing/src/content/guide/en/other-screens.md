@@ -19,6 +19,9 @@ The figures of the event: how many people fought, how many doubles, which target
 fighters of each tournament, and how many bouts each referee worked. A good page for your closing speech. It is empty
 until bouts are scored.
 
+When the buttons of the pad carry names, **Clean hits by target** says how many hits went to the head, the torso and so on,
+and who landed the most on each. The public statistics show it too. Afterblows and team bouts are not counted there.
+
 ![The statistics of an event](../../../assets/guide/42-statistics.png)
 
 ## Penalties
@@ -72,7 +75,8 @@ A copy of the event, to keep or to start from.
 - **Structure and scoring data**: everything above, with the bouts, the hits, the cards and the forfeits.
 
 **Download archive** gives you one file. There are also separate tables for the bouts, the hits and the rankings, to open in
-a spreadsheet.
+a spreadsheet. The table of the hits has the name of the target, when the button had one. It lists hits only: cards and score
+corrections are not in it.
 
 **The file holds personal data.** Keep it as you keep your list of members.
 

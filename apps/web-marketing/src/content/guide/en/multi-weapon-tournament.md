@@ -81,6 +81,15 @@ buttons, at any time, also once the bout runs:
 - **Fix**: a face typed wrong (14 for 17) is corrected. The history keeps both, and the queue sorts
   again. Her weapon stays: change it with one of the three buttons above.
 
+## The head referee corrects the points
+
+A team lost 2 points by mistake, or a bonus card gives some back? The scorekeeper opens **Match actions** on the
+tablet, then **Correct the score**. Pick the team and press **+** or **−**: the number is the points that team has
+_left_. So **+2** gives two points back, and **−2** takes two. No fighter is credited with a hit.
+
+If the head referee names the winner outright, use **Decide the winner**, on the same panel. The points stay as they
+are, and the organisers are told.
+
 ## What the tablet and the public see
 
 The weapon belongs to the fighter's number in her team, for that bout. The scorekeeper's tablet, the

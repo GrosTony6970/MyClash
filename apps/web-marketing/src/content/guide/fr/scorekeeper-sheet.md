@@ -19,7 +19,7 @@ combat sous **SUIVANT**.
 - L'arbitre arrête le combat : touchez **Pause**.
 - _Saisissez l'échange chrono en pause_ (les boutons sont éteints pendant qu'il tourne), dans la
   colonne du combattant qui a touché :
-  - **Touche propre** : la valeur que donne l'arbitre (+2, +1…) ;
+  - **Touche propre** : la cible ou la valeur que donne l'arbitre (Tête +3, ou +2, +1…) ;
   - **Contre-frappe** : 2-1, 1-1… ;
   - **Double** : une double touche (touche D) ;
   - **Aucun échange** : rien de valable, puis choisissez la raison.
@@ -32,6 +32,13 @@ salle. Touchez **Suivant** au rythme de la voix de l'arbitre. **Démarrer** ram�
 
 **Annuler la dernière saisie** revient sur la dernière saisie (touche U) : la barre du bas dit laquelle. Ça
 marche même sans wifi. Pour une erreur plus ancienne, appelez l'organisateur.
+
+_Seulement quand l'arbitre principal le demande_, dans **Actions du match** :
+
+- « Créditez 2 points au rouge » : **Corriger le score**. Choisissez le combattant, touchez **+** ou **−**, vérifiez le
+  nouveau score, confirmez.
+- « Le rouge gagne » : **Décider du vainqueur**. Choisissez le vainqueur, tapez le motif, confirmez. Le combat se
+  termine.
 
 ## 4. Cartons et réclamations
 
@@ -50,9 +57,9 @@ résultat nomme ensuite les deux combattants du combat suivant : appelez-les, pu
 ## 6. Le wifi tombe
 
 La barre du haut devient grise : **HORS LIGNE - échanges en attente locale**. _Continuez._ Tout ce
-que vous saisissez est envoyé au retour du réseau. Seules les corrections, la réouverture d'un
-combat terminé et la présentation d'une finale demandent le réseau : elles sont refusées jusqu'à son
-retour.
+que vous saisissez est envoyé au retour du réseau, une correction du score aussi. Décider du vainqueur, les
+autres corrections, la réouverture d'un combat terminé et la présentation d'une finale demandent le réseau :
+c'est refusé jusqu'à son retour.
 
 ## Appelez l'organisateur quand
 

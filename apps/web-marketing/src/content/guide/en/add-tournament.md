@@ -79,6 +79,30 @@ To remove a tournament, use **Delete** in the list. MyClash says first what goes
 
 ![The settings page of a tournament](../../../assets/guide/02-tournament-settings.png)
 
+## The buttons of the pad
+
+A tournament takes its buttons from its ruleset. To change them for this tournament only, open its settings,
+tab **Scoring pad**. There are two lists: **Clean hit buttons**, and **Afterblow buttons** when the ruleset has
+the afterblow. The sample beside them follows what you type.
+
+![The Scoring pad tab: the clean hit buttons and the afterblow buttons, with their names, their points and the On pad box, beside a sample of the pad](../../../assets/guide/02-tournament-pad-buttons.png)
+
+- **Target**: the name on the button, over the points. Empty, the pad shows the points alone. An afterblow
+  button has a second name, **Afterblow target**, for the place the afterblow landed.
+- **Point value**: a whole number from 1 to 10. An afterblow has two: **Attacker point**, and **Defender point**, which
+  may also be 0. A wrong
+  number shows its reason, and nothing is saved.
+- **On pad**: untick it to hide a button without losing it.
+
+Four things to watch:
+
+- **Two buttons with the same points need two names.** Without them, the scorekeeper cannot tell them apart, and
+  neither can the statistics.
+- **Another ruleset replaces your buttons** by its own. Change the ruleset first, the buttons after.
+- **The points lock once a bout has started**, like the other scoring rules. The names do not. But a bout already
+  started keeps the names it started with, and a hit already saved keeps the name it was saved with.
+- **A tournament scored in venues** shows one **+1** button for each fighter, whatever this list says.
+
 <aside class="guide-warn">
   <p><strong>Hard to undo.</strong> The tournament's URL slug is locked once it is created. And
   once a bout has started, the ruleset and the scoring rules can no longer be changed freely:

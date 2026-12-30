@@ -13,6 +13,20 @@ what MyClash refuses. The roles are explained in [Staff access](/en/guide/staff-
 Most fixes are on the bout's own page. To open it, go to **Pools**, tab **Matches**, and click the
 bout's row (**Score**, on the same row, opens the scoring pad instead). Or open **Live**, open a piste's row, and click **Audit**.
 
+## The head referee changes a score or a result
+
+Both are on the piste's tablet, in **Match actions**. No organiser is needed.
+
+- **"Credit red 2 points."** **Correct the score** adds points to one side, or takes some. It works during the
+  bout, and after it until the bout is locked.
+- **"Red wins."** **Decide the winner** ends the bout for the fighter the head referee names. The score does not
+  change. **Live** then shows the decision under the piste, with its reason, until somebody presses **Seen**.
+  The admins and the owner also get a message.
+- **The decision was a mistake.** The table presses **Re-open match**, and you are told again. You can also press
+  **Void this record** on the bout's page (_Editor_ or above).
+
+The [Pad reference](/en/guide/pad-reference#correct-the-score) says when each one is open.
+
 ## A score is wrong after the bout ended
 
 - **One exchange is wrong.** On the bout's page, click **Void** beside it and give a reason (it is

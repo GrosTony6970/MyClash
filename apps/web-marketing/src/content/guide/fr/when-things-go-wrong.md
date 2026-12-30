@@ -16,6 +16,20 @@ onglet **Matchs**, et cliquez sur la ligne du combat (**Marquer**, sur la même 
 tablette de score). Ou ouvrez **En direct**,
 dépliez la ligne d'une lice, et cliquez sur **Détail**.
 
+## L'arbitre principal change un score ou un résultat
+
+Les deux se font sur la tablette de la lice, dans **Actions du match**. Pas besoin d'un organisateur.
+
+- **« Créditez 2 points au rouge. »** **Corriger le score** ajoute des points à un côté, ou en retire. Cela marche
+  pendant le combat, et après, jusqu'à son verrouillage.
+- **« Le rouge gagne. »** **Décider du vainqueur** termine le combat pour le combattant que nomme l'arbitre
+  principal. Le score ne change pas. **En direct** montre alors la décision sous la lice, avec son motif, jusqu'à
+  ce que quelqu'un clique sur **Vu**. Les administrateurs et le propriétaire reçoivent aussi un message.
+- **La décision était une erreur.** La table touche **Rouvrir le match**, et vous êtes prévenu de nouveau. Vous
+  pouvez aussi cliquer sur **Annuler cet enregistrement** sur la page du combat (_Éditeur_ ou plus).
+
+[Référence de la tablette](/guide/pad-reference#corriger-le-score) dit quand chacune est ouverte.
+
 ## Un score est faux après la fin du combat
 
 - **Un échange est faux.** Sur la page du combat, cliquez sur **Invalider** à côté et donnez un

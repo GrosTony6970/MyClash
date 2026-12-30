@@ -29,12 +29,13 @@ deux minutes qui montre au marqueur la tablette sans wifi.
 ![La tablette de score : un combat de poule en pause à 0–0, avec le bouton Reprendre](../../../assets/guide/07-pad.png)
 
 - **Démarrer** lance le chrono ; **Pause** l'arrête ; **Reprendre** le relance. Les boutons d'échange ne marchent que chrono en pause : l'arbitre arrête, vous mettez en pause, saisissez l'échange, et reprenez.
-- Chaque combattant a des boutons **Touche propre** (+2, +1) et **Contre-frappe** (2-1, 1-1),
-  tels que le règlement du tournoi les définit.
+- Chaque combattant a des boutons **Touche propre** (+2, +1, ou un nom comme Tête +3) et **Contre-frappe** (2-1,
+  1-1), tels que le règlement du tournoi les définit.
 - **Double** enregistre une double touche, **Aucun échange** un échange sans touche valable.
 - **Annuler la dernière saisie** revient sur la dernière saisie, écrite à côté du bouton.
 - **Pénalité** ouvre la liste des pénalités de ce combattant : cherchez et donnez un carton.
-- **Terminer le match** quand le combat est fini. **Actions du match** ouvre les corrections.
+- **Terminer le match** quand le combat est fini. **Actions du match** ouvre les corrections. L'arbitre
+  principal peut y faire corriger le score ou décider du vainqueur.
 - Avant une finale, **Présenter les combattants** montre les deux combattants sur l'écran de la salle,
   étape par étape (voir [Les écrans dans la salle](/guide/venue-screens)).
 
@@ -46,7 +47,7 @@ tournoi.
 La barre en haut de la tablette affiche **EN LIGNE** en vert. Quand le réseau tombe, elle devient
 grise et indique que les échanges sont en attente sur la tablette. Continuez à marquer : les
 touches, les cartons et le chrono sont gardés sur la tablette et envoyés dès que le réseau
-revient. Seules les corrections (dans **Actions du match**) et la présentation d'une finale ont besoin
+revient. Seules la plupart des **Actions du match** et la présentation d'une finale ont besoin
 du réseau.
 
 ## Suivre toutes les lices

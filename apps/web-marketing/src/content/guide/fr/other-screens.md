@@ -19,6 +19,10 @@ Les chiffres de l'événement : combien de personnes ont combattu, combien de do
 et les meilleurs de chaque tournoi, et combien de combats chaque arbitre a tenus. Une bonne page pour votre discours de
 clôture. Elle est vide tant qu'aucun combat n'est marqué.
 
+Quand les boutons de la tablette portent des noms, **Touches propres par cible** dit combien de touches sont allées à la tête,
+au torse, etc., et qui en a mis le plus sur chacune. Les statistiques publiques le montrent aussi. Les contre-frappes et les
+combats par équipes n'y sont pas comptés.
+
 ![Les statistiques d'un événement](../../../assets/guide/42-statistics.png)
 
 ## Pénalités
@@ -74,7 +78,8 @@ Une copie de l'événement, à garder ou pour repartir d'elle.
 - **Structure et données de scoring** : tout ce qui précède, avec les combats, les touches, les cartons et les forfaits.
 
 **Télécharger l'archive** vous donne un fichier. Il y a aussi des tableaux séparés pour les combats, les touches et les
-classements, à ouvrir dans un tableur.
+classements, à ouvrir dans un tableur. Celui des touches donne le nom de la cible, quand le bouton en avait un. Il ne liste
+que les touches : ni les cartons, ni les corrections du score.
 
 **Ce fichier contient des données personnelles.** Gardez-le comme vous gardez votre liste d'adhérents.
 

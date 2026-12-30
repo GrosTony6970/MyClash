@@ -73,6 +73,7 @@ their pass for the welcome desk.
   - a referee was replaced because they fight, or MyClash could not check the referees after new names
     entered bouts;
   - a bracket could not fill itself;
+  - the head referee decided the winner of a bout at the table, or the table took that decision back;
   - a tournament is over but some fighters are exactly level: its final ranking waits for you.
 - Whoever asked for a correction after the event is told when the MyClash team answers.
 - Nothing else: photo reports, deletion requests and the like are not notified. Look at their pages.

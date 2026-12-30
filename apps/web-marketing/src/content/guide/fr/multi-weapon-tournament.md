@@ -84,6 +84,16 @@ combattant a ces boutons, à tout moment, même pendant le combat :
 - **Corriger** : une face mal saisie (14 pour 17) est corrigée. L'historique garde les deux, et la
   file se trie à nouveau. L'arme reste : changez-la avec l'un des trois boutons ci-dessus.
 
+## L'arbitre principal corrige les points
+
+Une équipe a perdu 2 points par erreur, ou une carte bonus en rend ? Le marqueur ouvre **Actions du match** sur la
+tablette, puis **Corriger le score**. Choisissez l'équipe et touchez **+** ou **−** : le nombre, ce sont les points
+qu'il _reste_ à cette équipe. **+2** rend donc deux points, et **−2** en retire deux. Aucun combattant ne gagne
+une touche.
+
+Si l'arbitre principal nomme directement le vainqueur, utilisez **Décider du vainqueur**, au même endroit. Les
+points restent tels quels, et les organisateurs sont prévenus.
+
 ## Ce que voient la tablette et le public
 
 L'arme appartient au numéro du combattant dans son équipe, pour ce combat. La tablette du

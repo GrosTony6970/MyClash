@@ -74,6 +74,7 @@ personne sans compte son pass pour l'accueil.
   - un arbitre a été remplacé parce qu'il combat, ou MyClash n'a pas pu vérifier les arbitres après
     l'arrivée de nouveaux noms dans des combats ;
   - un tableau n'a pas pu se remplir ;
+  - l'arbitre principal a décidé du vainqueur d'un combat à la table, ou la table a annulé cette décision ;
   - un tournoi est fini mais des combattants sont exactement à égalité : son classement final vous
     attend.
 - La personne qui a demandé une correction après l'événement est prévenue quand l'équipe MyClash

@@ -29,8 +29,8 @@ its formula and its tie-breakers filled in, and ranks its pools exactly like it 
 
 **1. Name it.** Fill in **Name** and **Description**. Leave **Version** at 1.0.0.
 
-**2. Set the targets.** Each target becomes a button on the scoring pad. Rename the first two **Head**, 3
-points, and **Torso**, 2 points. Click **Add target** for **Limb**, 1 point.
+**2. Set the targets.** Each target becomes a button on the scoring pad, with its name over its points. Rename
+the first two **Head**, 3 points, and **Torso**, 2 points. Click **Add target** for **Limb**, 1 point.
 
 ![Three targets: Head 3 points, Torso 2, Limb 1](../../../assets/guide/18-scoring-targets.png)
 
@@ -45,6 +45,18 @@ choose:
 ![The afterblow settings: a fixed value of 1, in Full mode](../../../assets/guide/18-scoring-afterblow.png)
 
 A hit to the head worth 3, with an afterblow worth 1, gives 3–1 in **Full** and 2–0 in **Deductive**.
+
+The afterblow also decides how many buttons the pad gets. With the three targets of the example:
+
+| Afterblow                   | Buttons on the pad                                                                           |
+| --------------------------- | -------------------------------------------------------------------------------------------- |
+| None                        | 3 clean hits: Head +3, Torso +2, Limb +1                                                     |
+| **Fixed value**             | the same 3, and 3 afterblows, one for each target of the first hit                           |
+| **Value of the target hit** | the same 3, and 9 afterblows: each first hit with each afterblow. "Torso Limb" names the two |
+
+Eight targets would give 64 afterblow buttons. Keep few targets if you count the afterblow at the value of the
+target hit, or hide the buttons you do not need ([The buttons of the
+pad](/en/guide/add-tournament#the-buttons-of-the-pad)).
 
 **4. Leave the constants alone.** **Constants** and **Double-hit penalty** hold numbers that your formula
 may use. They do nothing until you put them in the formula. The example does not need them.
@@ -74,6 +86,15 @@ tie-breaker**, choose **Double hits**, and click **Highest** to turn it into **L
 
 **7. Save** with **New ruleset**. It is ready at once. Pick it in a tournament, on **Match rules**, under
 **Ruleset**.
+
+## What MyClash records of a hit
+
+Each hit keeps its points **and the names on its button**. You read them again in the hit history, on the public
+page of the bout, in the statistics and in the table of the hits you download. So give two different names to
+two targets worth the same: with only +1 and +1, nobody can tell an arm from a leg afterwards.
+
+The rulesets MyClash ships record the points only: their buttons show **+2** and **+1**, with no name. You can
+name them for one tournament ([The buttons of the pad](/en/guide/add-tournament#the-buttons-of-the-pad)).
 
 ## The words of the formula
 

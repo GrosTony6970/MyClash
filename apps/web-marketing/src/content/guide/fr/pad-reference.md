@@ -84,8 +84,11 @@ bouton pilote l'écran de la salle (voir [Les écrans dans la salle](/guide/venu
 
 ## Marquer
 
-- Les boutons **Touche propre** et **Contre-frappe** viennent du règlement du tournoi : leurs
-  libellés et leurs valeurs sont ceux du règlement.
+- Les boutons **Touche propre** et **Contre-frappe** sont ceux du tournoi : son règlement les donne, et
+  l'organisateur peut les changer ([Les boutons de la
+  tablette](/guide/add-tournament#les-boutons-de-la-tablette)). Un bouton montre le nom de sa cible au-dessus de
+  ses points : **Tête +3**. Avec un règlement fourni par MyClash, il montre les points seuls.
+- Le nom est enregistré avec la touche, avec ou sans réseau. L'**Historique des échanges** le montre.
 - En poules et en rondes suisses, **Double** compte pour la limite affichée **Doubles** x/max. À la
   limite, le combat se termine comme le disent les réglages du tournoi : double défaite, nul, ou le
   score reste.
@@ -119,6 +122,8 @@ bouton pilote l'écran de la salle (voir [Les écrans dans la salle](/guide/venu
 **Actions du match** ouvre les corrections :
 
 - **Inverser les couleurs** et **Inverser les côtés** ;
+- **Corriger le score** : des points ajoutés à un côté, ou retirés, pour l'arbitre principal ;
+- **Décider du vainqueur** : l'arbitre principal dit qui gagne, et le score reste ;
 - **Ajouter du temps** et **Retirer du temps** ;
 - choisir un échange, puis **Corriger en aucun échange** pour l'annuler (avec une
   **Raison de correction**) ;
@@ -127,9 +132,42 @@ bouton pilote l'écran de la salle (voir [Les écrans dans la salle](/guide/venu
 - **Carton direct** : un carton hors de la liste des pénalités, avec sa raison ;
 - **Réinitialiser le match** : efface le combat ; tapez RESET MATCH pour confirmer.
 
-Tout ce qui est dans **Actions du match** demande le réseau, sauf le carton direct.
+Tout ce qui est dans **Actions du match** demande le réseau, sauf le carton direct, et **Corriger le score** tant
+que le combat est ouvert.
 
 ![Actions du match, ouvert](../../../assets/guide/13-pad-corrections.png)
+
+### Corriger le score
+
+L'arbitre principal vient à la table : « créditez 2 points au rouge ». Choisissez le combattant, ou l'équipe,
+puis touchez **+** ou **−**. La ligne du dessous montre le score avant et après, par exemple « Anna : 5 → 7 ».
+Touchez ensuite **Corriger le score**.
+
+- Pour mettre un score à une valeur, touchez jusqu'à ce que la ligne montre cette valeur.
+- Cela ne change que le score du combat. Ce n'est jamais une touche : aucune statistique de touches ne la compte,
+  et l'historique dit **Correction du score**.
+- Une erreur ? **Annuler la dernière saisie** la retire tant que c'est la dernière. Plus tard, saisissez les points
+  opposés.
+- **Tant que le combat est ouvert**, elle marche sans réseau, comme une touche. Mais pas avant **Démarrer**, ni
+  entre deux manches.
+- **Une fois le combat terminé**, elle demande le réseau, et la tablette doit avoir tout envoyé. Sur un combat fini
+  au temps, le combattant qui mène maintenant gagne tout de suite. Si les scores sont maintenant à égalité et qu'il
+  faut un vainqueur, le combat retourne sur la tablette.
+- MyClash la refuse quand un combat suivant a déjà été disputé à partir de ce résultat. Appelez un organisateur.
+
+### Décider du vainqueur
+
+L'arbitre principal nomme le vainqueur, quel que soit le score. Choisissez le vainqueur, tapez le motif, touchez
+le bouton au nom du vainqueur, puis confirmez.
+
+- Le score reste tel quel, et le combat se termine. Dans un tableau, c'est ce vainqueur qui passe.
+- Cela décide de tout le combat, pas d'une manche ni d'un duel.
+- Les organisateurs sont prévenus, dans leur salle de contrôle et par téléphone ou par email. Ils lisent le motif ;
+  le public, non.
+- Il faut le réseau. La tablette envoie d'abord ce qu'elle garde encore. Si une saisie de ce combat ne peut pas
+  partir, elle vous demande de la régler avant.
+- **Rouvrir le match** et **Réinitialiser le match** annulent la décision. La tablette le dit d'abord, et les
+  organisateurs sont prévenus de nouveau.
 
 ## Manches, prolongation et mort subite
 
@@ -178,10 +216,10 @@ touche : cela marche donc sans réseau. Les trois sortes de combat sont expliqu�
 | Un message rouge sur le compte                       | Le compte est désactivé, ou son rôle ne peut pas marquer. Rien n'est perdu : prévenez un organisateur.                            |
 | Touches non enregistrées, **Examiner**               | Le serveur a refusé une saisie : ouvrez **Examiner** pour la renvoyer ou l'abandonner. En attendant, le reste du combat patiente. |
 
-- _En attente sans réseau :_ les touches, les cartons, les réclamations, le chrono (démarrer,
-  pause, reprendre, terminer), les manches et la prolongation.
+- _En attente sans réseau :_ les touches, les cartons, les réclamations, les corrections du score d'un combat
+  ouvert, le chrono (démarrer, pause, reprendre, terminer), les manches et la prolongation.
 - _Demande le réseau :_ **Rouvrir le match**, **Réinitialiser** le chrono, déverrouiller un
-  combat, les forfaits, la présentation d'une finale, et tout ce qui est dans **Actions du match**
+  combat, les forfaits, décider du vainqueur, la présentation d'une finale, et le reste des **Actions du match**
   sauf le carton direct.
 - Un combat terminé hors ligne indique qu'il a été terminé sur la tablette et que le serveur ne
   l'a pas encore confirmé. Il ne peut pas être rouvert avant le retour du réseau.
