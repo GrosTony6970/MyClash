@@ -14,8 +14,15 @@ import {
   pointsCapRow,
   tfForkRow,
   tfV1Row,
-  VICTORIES,
+  wessexRow,
 } from '../../../../../../src/components/rulesets/scoring-page.fixtures';
+import {
+  builtInAsFormula,
+  DEFAULT_TARGETS,
+  Wessex_League,
+  Wessex_League_Doubles,
+  Wessex_League_Wins,
+} from '@myclash/rulesets';
 import OrgNewScoringRulesetPage from './page';
 
 /**
@@ -188,19 +195,51 @@ describe('a copy of Points cap (operator ruling 133)', () => {
       ],
     });
 
-    await pressVictories();
     await save();
 
     // The live preview's validate call is no save.
     const writes = page.saves.filter((s) => !s.path.endsWith('/validate'));
     expect(writes.map((s) => s.path)).toEqual(['/api/v1/organizations/org-1/custom-rulesets']);
     const create = writes[0]?.body;
-    expect(create?.['scoreFormula']).toEqual(VICTORIES);
-    expect(create?.['matchFormatDefaults']).toEqual({ timeLimitsSeconds: { pool: 120 } });
-    expect(create?.['tiebreakers']).toEqual([{ variable: 'victories', direction: 'desc' }]);
+    expect(create).toMatchObject(builtInAsFormula('Generic_PointsCap')!.formula);
+    // Points cap has no doubles limit: its copy says so, where a club ruleset has one.
+    expect(create?.['matchFormatDefaults']).toEqual({
+      timeLimitsSeconds: { pool: 120 },
+      maxDoubleHits: null,
+      scoringUnit: 'points',
+    });
     expect(create?.['targets']).toEqual([{ name: 'Hit', value: 1 }]);
     expect(create).not.toHaveProperty('baseCode');
   });
+});
+
+describe('a copy of a Wessex League ruleset (operator, 2026-12-30)', () => {
+  it.each([Wessex_League, Wessex_League_Doubles, Wessex_League_Wins])(
+    'opens $displayName written as a formula, and saves it with no press',
+    async (ruleset) => {
+      query.params = new URLSearchParams({ cloneFrom: 'rs-wessex' });
+      page = await openPenaltyPage(<OrgNewScoringRulesetPage />, {
+        ...ORG,
+        '/api/v1/organizations/org-1/custom-rulesets': [wessexRow(ruleset)],
+      });
+      const { formula, hasPoolDraws } = builtInAsFormula(ruleset.code)!;
+
+      await save();
+
+      const create = page.saves.find(
+        (s) => s.path === '/api/v1/organizations/org-1/custom-rulesets',
+      )?.body;
+      expect(create).toMatchObject({
+        ...formula,
+        name: `${ruleset.displayName} (copy)`,
+        hasPoolDraws,
+        targets: [...DEFAULT_TARGETS],
+        hasAfterblow: true,
+        afterblowMode: 'deductive',
+        matchFormatDefaults: null,
+      });
+    },
+  );
 });
 
 describe('a copy of a club’s formula ruleset', () => {

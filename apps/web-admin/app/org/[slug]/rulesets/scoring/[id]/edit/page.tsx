@@ -5,7 +5,6 @@ import { useEffect, useState } from 'react';
 import { DEFAULT_FORMULA_CONSTANTS } from '@myclash/rulesets';
 import type {
   BucketDiff,
-  DoublePenaltySpec,
   FormulaConstants,
   FormulaNode,
   RankingRule,
@@ -46,7 +45,8 @@ interface OrgCustomRulesetDetail {
   constants: Partial<FormulaConstants> | null;
   tiebreakers: Tiebreaker[];
   match_format_defaults: RulesetRowLike['match_format_defaults'];
-  double_penalty_formula: DoublePenaltySpec | null;
+  double_penalty_formula: RulesetRowLike['double_penalty_formula'];
+  has_pool_draws: boolean;
   targets: Target[] | null;
   has_afterblow: boolean | null;
   afterblow_mode: 'full' | 'deductive' | null;

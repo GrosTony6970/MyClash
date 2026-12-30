@@ -5,7 +5,7 @@
  * keeping the ruleset's own value is seen.
  */
 
-import { Generic_PointsCap } from '@myclash/rulesets';
+import { DEFAULT_TARGETS, Generic_PointsCap, type Ruleset } from '@myclash/rulesets';
 
 /** A score formula the form accepts as it is. */
 export const VICTORIES = { type: 'var', name: 'victories' };
@@ -35,6 +35,7 @@ function base(id: string, code: string): Record<string, unknown> {
     afterblow_mode: null,
     afterblow_valuation: null,
     afterblow_fixed_value: null,
+    has_pool_draws: true,
     tf_config: null,
     base_code: null,
     base_version: null,
@@ -103,6 +104,23 @@ export function pointsCapRow(tfConfig: Record<string, unknown> | null): Record<s
     systemRankingChain: Generic_PointsCap.rankingChain,
     systemStandingsColumns: Generic_PointsCap.standingsColumns,
     systemMetadata: Generic_PointsCap.metadata,
+  };
+}
+
+/** A Wessex League built-in's row, as migration 0372 writes it. */
+export function wessexRow(ruleset: Ruleset): Record<string, unknown> {
+  return {
+    ...base('rs-wessex', ruleset.code),
+    name: ruleset.displayName,
+    is_system: true,
+    owner_organization_id: null,
+    targets: [...DEFAULT_TARGETS],
+    has_afterblow: true,
+    afterblow_mode: 'deductive',
+    afterblow_valuation: 'fixed',
+    afterblow_fixed_value: 1,
+    systemRankingChain: ruleset.rankingChain,
+    systemMetadata: ruleset.metadata,
   };
 }
 

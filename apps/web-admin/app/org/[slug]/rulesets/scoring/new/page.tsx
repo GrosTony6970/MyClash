@@ -2,10 +2,15 @@
 
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { DEFAULT_FORMULA_CONSTANTS, DEFAULT_TARGETS, tfV1AsFormula } from '@myclash/rulesets';
+import {
+  builtInAsFormula,
+  DEFAULT_FORMULA_CONSTANTS,
+  DEFAULT_TARGETS,
+  tfV1AsFormula,
+} from '@myclash/rulesets';
 import type {
-  DoublePenaltySpec,
   FormulaConstants,
+  BuiltInAsFormula,
   FormulaNode,
   Target,
   Tiebreaker,
@@ -39,6 +44,7 @@ const BLANK_INITIAL: RulesetFormValue = {
   ownMatchFormat: {},
   ownCoded: {},
   doublePenaltyFormula: null,
+  hasPoolDraws: true,
   targets: [...DEFAULT_TARGETS],
   afterblow: DEFAULT_AFTERBLOW_GRAMMAR,
 };
@@ -58,7 +64,8 @@ interface OrgRulesetCatalogRow {
   /** `NOT NULL DEFAULT '[]'` (0038): a built-in's is empty, its ranking is code. */
   tiebreakers: Tiebreaker[];
   match_format_defaults: RulesetRowLike['match_format_defaults'];
-  double_penalty_formula: DoublePenaltySpec | null;
+  double_penalty_formula: RulesetRowLike['double_penalty_formula'];
+  has_pool_draws: boolean;
   targets: Target[] | null;
   has_afterblow: boolean | null;
   afterblow_mode: 'full' | 'deductive' | null;
@@ -89,6 +96,7 @@ function tfCopyInitial(row: OrgRulesetCatalogRow): RulesetFormValue {
     ownMatchFormat: rulesetFormInitial(row).ownMatchFormat,
     ownCoded: {},
     doublePenaltyFormula: formula.doublePenaltyFormula,
+    hasPoolDraws: true,
     targets: grammar.targets,
     afterblow: {
       hasAfterblow: grammar.hasAfterblow,
@@ -99,17 +107,41 @@ function tfCopyInitial(row: OrgRulesetCatalogRow): RulesetFormValue {
   };
 }
 
+/**
+ * A copy of any other built-in starts from it written as a formula too (operator, 2026-12-30), and ranks
+ * as it does until edited: `built-in-copies.parity.test.ts`. Its row holds no formula: its rules are code.
+ */
+function builtInCopyInitial(
+  row: OrgRulesetCatalogRow,
+  { formula, hasPoolDraws, targets, matchFormat }: BuiltInAsFormula,
+): RulesetFormValue {
+  const own = rulesetFormInitial(row);
+  return {
+    name: `${row.name} (copy)`,
+    description: row.description ?? '',
+    version: '1.0.0',
+    ...formula,
+    ownMatchFormat: { ...own.ownMatchFormat, ...matchFormat },
+    ownCoded: {},
+    hasPoolDraws,
+    targets: targets ?? own.targets,
+    afterblow: own.afterblow,
+  };
+}
+
 /** Build a fresh-create form value from a ruleset being cloned: copy the
  *  config, append "(copy)" to the name, reset the version. */
 function cloneInitial(row: OrgRulesetCatalogRow): RulesetFormValue {
   if (rulesetEditorKind(row.code, row.base_code) === 'tf') return tfCopyInitial(row);
+  const builtIn = builtInAsFormula(row.code);
+  if (builtIn) return builtInCopyInitial(row, builtIn);
   const formula =
     row.score_formula && 'type' in (row.score_formula as object)
       ? (row.score_formula as FormulaNode)
       : null;
   // The source's own values come from the same shared hydration the edit
   // pages use, so a copy carries what its source set and nothing filled in.
-  const { ownMatchFormat, ownCoded, doublePenaltyFormula, targets, afterblow } =
+  const { ownMatchFormat, ownCoded, doublePenaltyFormula, hasPoolDraws, targets, afterblow } =
     rulesetFormInitial(row);
   return {
     name: `${row.name} (copy)`,
@@ -117,12 +149,11 @@ function cloneInitial(row: OrgRulesetCatalogRow): RulesetFormValue {
     version: '1.0.0',
     scoreFormula: formula,
     constants: { ...DEFAULT_FORMULA_CONSTANTS, ...(row.constants ?? {}) },
-    // A built-in's row holds no tie-breakers of its own (its ranking is code): a copy of Points
-    // cap starts from a blank create's.
-    tiebreakers: row.is_system ? BLANK_INITIAL.tiebreakers : row.tiebreakers,
+    tiebreakers: row.tiebreakers,
     ownMatchFormat,
     ownCoded,
     doublePenaltyFormula,
+    hasPoolDraws,
     targets,
     afterblow,
   };

@@ -7,12 +7,14 @@ import {
   FEDERAL_DOUBLE_PENALTY_AST,
   isDoublePenaltyAst,
   type DoublePenaltySpec,
+  type FormulaDoublePenalty,
   type FormulaNode,
 } from '@myclash/rulesets';
 import { HelpTooltip } from '@myclash/ui';
 import { useI18n } from '@myclash/next-i18n/client';
 import { rulesetHelp } from './rulesetHelp';
 import { FormulaEditor } from './FormulaEditor';
+import { SelectField } from './RulesetFormFields';
 
 interface Props {
   value: DoublePenaltySpec | null;
@@ -20,6 +22,8 @@ interface Props {
   disabled?: boolean;
   /** The "modified" badge and Reset beside the heading, on a TF v1 ruleset. */
   affordance?: ReactNode;
+  /** What the section asks after the rule. */
+  children?: ReactNode;
 }
 
 const NONE = '__none__';
@@ -35,7 +39,7 @@ const CUSTOM = '__custom__';
  * cannot reference stats that are meaningless in it. Keys stay available as
  * presets because `n` (max(0,n)) and `0` cannot be expressed as an AST.
  */
-export function DoublePenaltyEditor({ value, onChange, disabled, affordance }: Props) {
+export function DoublePenaltyEditor({ value, onChange, disabled, affordance, children }: Props) {
   const { t } = useI18n();
   const isAst = value != null && isDoublePenaltyAst(value);
   const selection = value == null ? NONE : isAst ? CUSTOM : value;
@@ -71,7 +75,47 @@ export function DoublePenaltyEditor({ value, onChange, disabled, affordance }: P
           />
         </div>
       )}
+      {children}
     </div>
+  );
+}
+
+/**
+ * The same section of a club formula, which may also count the doubles bout by bout. TF v1 counts them
+ * over the pool, so its editor does not ask.
+ */
+export function ClubDoublePenaltyEditor({
+  value,
+  onChange,
+  disabled,
+}: {
+  value: FormulaDoublePenalty | null;
+  onChange: (next: FormulaDoublePenalty | null) => void;
+  disabled?: boolean;
+}) {
+  const { t } = useI18n();
+  const perBout = typeof value === 'object' && value !== null && 'perBout' in value;
+  const rule = perBout ? value.perBout : value;
+  const store = (next: DoublePenaltySpec | null, byBout: boolean) =>
+    onChange(next !== null && byBout ? { perBout: next } : next);
+  return (
+    <DoublePenaltyEditor value={rule} onChange={(next) => store(next, perBout)} disabled={disabled}>
+      {rule !== null && (
+        <div className="mt-3">
+          <SelectField
+            label={t('admin.rulesets.doublesCounted')}
+            value={perBout ? 'bout' : 'pool'}
+            options={[
+              { value: 'pool', label: t('admin.rulesets.doublesOverPool') },
+              { value: 'bout', label: t('admin.rulesets.doublesPerBout') },
+            ]}
+            onChange={(next) => store(rule, next === 'bout')}
+            disabled={disabled}
+          />
+          <p className="mt-1 text-xs text-muted">{t('admin.rulesets.doublesCountedHelp')}</p>
+        </div>
+      )}
+    </DoublePenaltyEditor>
   );
 }
 
@@ -96,7 +140,7 @@ function PresetSelect({
       <option value={NONE}>{t('admin.rulesets.doublePenaltyNone')}</option>
       {DOUBLE_PENALTY_FORMULA_KEYS.map((key) => (
         <option key={key} value={key}>
-          {key}
+          {key === 'floor(n/2)' ? t('admin.rulesets.doublePenaltyEverySecond') : key}
         </option>
       ))}
       <option value={CUSTOM}>{t('admin.rulesets.doublePenaltyCustom')}</option>

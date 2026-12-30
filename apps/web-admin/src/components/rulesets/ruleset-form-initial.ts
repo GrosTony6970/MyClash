@@ -17,7 +17,12 @@
  * Pure: no React, no I/O.
  */
 
-import { DEFAULT_TARGETS, type DoublePenaltySpec, type Target } from '@myclash/rulesets';
+import {
+  DEFAULT_TARGETS,
+  type DoublePenaltySpec,
+  type FormulaDoublePenalty,
+  type Target,
+} from '@myclash/rulesets';
 import { DEFAULT_AFTERBLOW_GRAMMAR, type AfterblowGrammar } from './AfterblowGrammarEditor';
 import { rulesetEditorKind } from './ruleset-kind';
 import type { OwnCoded, OwnMatchFormat } from './ruleset-own-values';
@@ -27,7 +32,9 @@ export interface RulesetRowLike {
   /** Set on a coded fork: the built-in coded engine it reuses (e.g. 'TF_v1'). */
   base_code?: string | null;
   match_format_defaults: OwnMatchFormat | null;
-  double_penalty_formula: DoublePenaltySpec | null;
+  double_penalty_formula: FormulaDoublePenalty | null;
+  /** False: no draws in its Pools (migration 0373). */
+  has_pool_draws?: boolean;
   /** The grammar columns (migrations 0143/0145). Null on a row predating them. */
   targets?: Target[] | null;
   has_afterblow?: boolean | null;
@@ -69,7 +76,8 @@ export function rulesetFormInitial(row: RulesetRowLike): {
   ownMatchFormat: OwnMatchFormat;
   ownCoded: OwnCoded;
   /** A club formula ruleset's own double penalty (a TF v1 ruleset's is in `ownCoded`). */
-  doublePenaltyFormula: DoublePenaltySpec | null;
+  doublePenaltyFormula: FormulaDoublePenalty | null;
+  hasPoolDraws: boolean;
   targets: Target[];
   afterblow: AfterblowGrammar;
 } {
@@ -83,6 +91,7 @@ export function rulesetFormInitial(row: RulesetRowLike): {
     ownMatchFormat: { ...(ownFormat ?? {}) },
     ownCoded: isCoded ? initialOwnCoded(tfCfg) : {},
     doublePenaltyFormula: kind === 'formula' ? (row.double_penalty_formula ?? null) : null,
+    hasPoolDraws: row.has_pool_draws !== false,
     targets: initialTargets(row, isCoded),
     afterblow: {
       // TF_v1's afterblow grammar is federal and lives in code, not the row —

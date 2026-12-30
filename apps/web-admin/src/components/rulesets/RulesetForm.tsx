@@ -8,7 +8,7 @@ import {
   type FormulaNode,
   type RankingRule,
   type RulesetMetadata,
-  type DoublePenaltySpec,
+  type FormulaDoublePenalty,
   type Target,
   type Tiebreaker,
 } from '@myclash/rulesets';
@@ -20,7 +20,7 @@ import { rankingKeyLabel } from './ranking-key-label';
 import { RulesetPreviewPanel } from './RulesetPreviewPanel';
 import { FormulaEditor } from './FormulaEditor';
 import { TargetsEditor } from './TargetsEditor';
-import { DoublePenaltyEditor } from './DoublePenaltyEditor';
+import { ClubDoublePenaltyEditor, DoublePenaltyEditor } from './DoublePenaltyEditor';
 import {
   AfterblowGrammarEditor,
   DEFAULT_AFTERBLOW_GRAMMAR,
@@ -28,7 +28,7 @@ import {
 } from './AfterblowGrammarEditor';
 import { TiebreakersEditor } from './TiebreakersEditor';
 import { EDITOR_SECTIONS, rulesetEditorKind } from './ruleset-kind';
-import { NumberField, SectionAffordance } from './RulesetFormFields';
+import { CheckField, NumberField, SectionAffordance } from './RulesetFormFields';
 import { RulesetMatchFormatBox } from './RulesetMatchFormatBox';
 import {
   acceptsWinBonus,
@@ -55,7 +55,9 @@ export interface RulesetFormValue {
   /** A TF v1 ruleset's own win bonus and double penalty. Ignored for a formula ruleset. */
   ownCoded: OwnCoded;
   /** A formula ruleset's own double penalty. */
-  doublePenaltyFormula: DoublePenaltySpec | null;
+  doublePenaltyFormula: FormulaDoublePenalty | null;
+  /** Whether a Pool bout can end in a draw. Asked of a formula ruleset only: a built-in's is its code. */
+  hasPoolDraws: boolean;
   /** Named targets — the grammar half of the ruleset, authorable for every
    *  ruleset but Points cap (its single hit is code). For TF_v1, when the list
    *  changed, the caller also mirrors the
@@ -72,7 +74,8 @@ export type RulesetSubmitValue = {
   version: string;
 } & FormulaConfig & {
     matchFormatDefaults: OwnMatchFormat | null;
-    doublePenaltyFormula: DoublePenaltySpec | null;
+    doublePenaltyFormula: FormulaDoublePenalty | null;
+    hasPoolDraws: boolean;
     targets: Target[];
     /** Set for a TF v1 ruleset only. */
     ownCoded?: OwnCoded;
@@ -133,9 +136,10 @@ export function RulesetForm({
   const [constants, setConstants] = useState<FormulaConstants>(initial.constants);
   const [tiebreakers, setTiebreakers] = useState<Tiebreaker[]>(initial.tiebreakers);
   const [ownMatchFormat, setOwnMatchFormat] = useState<OwnMatchFormat>(initial.ownMatchFormat);
-  const [doublePenaltyFormula, setDoublePenaltyFormula] = useState<DoublePenaltySpec | null>(
+  const [doublePenaltyFormula, setDoublePenaltyFormula] = useState<FormulaDoublePenalty | null>(
     initial.doublePenaltyFormula,
   );
+  const [hasPoolDraws, setHasPoolDraws] = useState(initial.hasPoolDraws);
   const [ownCoded, setOwnCoded] = useState<OwnCoded>(initial.ownCoded);
   // The fields whose typed value cannot be saved (an empty box, a value the engine refuses).
   const [invalidFields, setInvalidFields] = useState<Record<string, boolean>>({});
@@ -185,6 +189,7 @@ export function RulesetForm({
       tiebreakers,
       matchFormatDefaults: storedOwn(ownMatchFormat),
       doublePenaltyFormula,
+      hasPoolDraws,
       targets,
       // AfterblowGrammar's keys are exactly the API's grammar fields, so a
       // flat spread lands them where grammarColumns() reads them.
@@ -361,7 +366,7 @@ export function RulesetForm({
         />
       )}
       {sections.formula && (
-        <DoublePenaltyEditor
+        <ClubDoublePenaltyEditor
           value={doublePenaltyFormula}
           onChange={setDoublePenaltyFormula}
           disabled={disabled}
@@ -377,6 +382,17 @@ export function RulesetForm({
         hasVenues={sections.venues}
         disabled={disabled}
       />
+      {sections.formula && (
+        <div className="rounded-md border border-border bg-surface p-5 shadow-sm">
+          <CheckField
+            label={t('admin.rulesets.poolDraws')}
+            hint={t('admin.rulesets.poolDrawsHelp')}
+            checked={hasPoolDraws}
+            onChange={setHasPoolDraws}
+            disabled={disabled}
+          />
+        </div>
+      )}
 
       {sections.formula && (
         <div>

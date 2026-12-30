@@ -1354,6 +1354,15 @@ export const admin = {
       'An optional penalty for double hits, referenced by the score formula as “doublePenalty”. Pick a preset or author your own.',
     doublePenaltyNone: 'No double-hit penalty',
     doublePenaltyCustom: 'Custom formula…',
+    doublePenaltyEverySecond: 'floor(n/2): every second double costs 1',
+    doublesCounted: 'Count the doubles',
+    doublesOverPool: 'Over the whole pool',
+    doublesPerBout: 'Bout by bout',
+    doublesCountedHelp:
+      'Bout by bout, the rule runs on the doubles of each bout, and the results are added. With “every second double costs 1”, one double in each of three bouts costs nothing, and three doubles in one bout cost 1.',
+    poolDraws: 'Pool bouts can end in a draw',
+    poolDrawsHelp:
+      'Untick it for a ruleset with no draws. A new tournament then plays sudden death when a pool bout is level at time, and refuses the settings that record a draw.',
     scoreEquals: 'Score =',
     // The operator between two terms: "hits received + double penalty at least 1".
     atLeast: 'at least',
@@ -1370,7 +1379,7 @@ export const admin = {
     },
     tiebreakersTitle: 'Tie-breakers',
     tiebreakersHelp:
-      'Applied in order when fighters have the same score. Highest = larger values rank higher.',
+      'Applied in order when fighters have the same score. Highest = larger values rank higher. Points scored, conceded and difference are the points on the board, cards and forfeits included.',
     tiebreakersEmpty: 'No tie-breakers configured.',
     deepHelp: {
       targets:
@@ -1420,6 +1429,8 @@ export const admin = {
     rankingKey_doubles: 'Doubles received',
     rankingKey_hitsGiven: 'Hits given',
     rankingKey_hitsReceived: 'Hits received',
+    rankingKey_hitsFor: 'Hits for',
+    rankingKey_hitsAgainst: 'Hits against',
     rankingKey_hitDiff: 'Hit difference',
     preview: 'Preview',
     saving: 'Saving...',
@@ -1460,9 +1471,16 @@ export const admin = {
       ties: 'Ties',
       losses: 'Losses',
       doubleHits: 'Double hits',
-      hitsGiven: 'Hits given',
+      hitsGiven: 'Points from hits',
       hitsReceived: 'Hits received',
       pointsReceived: 'Points received',
+      hitsFor: 'Hits for',
+      hitsAgainst: 'Hits against',
+      hitDifference: 'Hit difference',
+      // The last three are tie-breakers only: the points on the board.
+      pointsScored: 'Points scored',
+      pointsConceded: 'Points conceded',
+      pointsDifference: 'Points difference',
       pointsPerVictory: 'Points per victory',
       pointsPerTie: 'Points per tie',
       pointsPerLoss: 'Points per loss',
@@ -1482,6 +1500,10 @@ export const admin = {
         'How many times the fighter was hit. A deep hit counts once, whatever it is worth. An afterblow counts as a hit on the fighter who struck first, but not in a Tournament scored by venues.',
       pointsReceived:
         "The points the opponents' hits scored on the fighter, by the value of each target. A deep hit worth 2 adds 2. Scored by venues, a clean hit is 1 and an afterblow counts for nothing.",
+      hitsFor:
+        'How many times the fighter struck first. Each hit counts once, whatever it is worth, and a double counts for nobody.',
+      hitsAgainst: 'How many times the opponents struck first, counted the same way.',
+      hitDifference: 'Hits for, minus hits against.',
       pointsPerVictory:
         'A number from Constants, the same for every fighter. Multiply Victories by it to give each win its weight.',
       pointsPerTie: 'A number from Constants, the same for every fighter, for each draw.',

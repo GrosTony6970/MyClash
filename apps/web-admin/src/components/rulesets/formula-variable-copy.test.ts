@@ -8,7 +8,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { en, fr } from '@myclash/i18n';
-import { FORMULA_VARIABLE_KEYS } from '@myclash/rulesets';
+import { FORMULA_VARIABLE_KEYS, TIEBREAK_VARIABLES } from '@myclash/rulesets';
 
 function resolve(tree: unknown, path: string): unknown {
   return path.split('.').reduce<unknown>((cursor, part) => {
@@ -18,6 +18,12 @@ function resolve(tree: unknown, path: string): unknown {
 }
 
 describe('formula variable copy', () => {
+  it.each(TIEBREAK_VARIABLES)('the tie-breaker %s has a label in EN and FR', (variable) => {
+    for (const tree of [en, fr]) {
+      expect(typeof resolve(tree, `admin.rulesets.variables.${variable}`)).toBe('string');
+    }
+  });
+
   it.each(FORMULA_VARIABLE_KEYS)('%s has a label and a meaning in EN and FR', (variable) => {
     for (const tree of [en, fr]) {
       expect(typeof resolve(tree, `admin.rulesets.variables.${variable}`)).toBe('string');

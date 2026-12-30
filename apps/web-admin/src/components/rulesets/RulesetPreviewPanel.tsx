@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import type {
-  DoublePenaltySpec,
   FormulaConstants,
+  FormulaDoublePenalty,
   FormulaNode,
   Target,
   Tiebreaker,
@@ -46,7 +46,7 @@ export function RulesetPreviewPanel({
   scoreFormula: FormulaNode | null;
   constants: FormulaConstants;
   tiebreakers: Tiebreaker[];
-  doublePenaltyFormula: DoublePenaltySpec | null;
+  doublePenaltyFormula: FormulaDoublePenalty | null;
   targets: Target[];
 }) {
   const { t } = useI18n();

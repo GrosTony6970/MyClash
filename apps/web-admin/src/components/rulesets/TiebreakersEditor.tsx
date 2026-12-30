@@ -1,7 +1,7 @@
 'use client';
 
 import { TIEBREAK_VARIABLES } from '@myclash/rulesets';
-import type { RankingRule, Tiebreaker, VariableKey } from '@myclash/rulesets';
+import type { RankingRule, Tiebreaker } from '@myclash/rulesets';
 import { useI18n } from '@myclash/next-i18n/client';
 import { rankingKeyLabel } from './ranking-key-label';
 
@@ -79,7 +79,9 @@ export function TiebreakersEditor({ value, onChange, disabled, systemFallback }:
 
               <select
                 value={tb.variable}
-                onChange={(e) => update(idx, { variable: e.target.value as VariableKey })}
+                onChange={(e) =>
+                  update(idx, { variable: e.target.value as Tiebreaker['variable'] })
+                }
                 disabled={disabled}
                 className="rounded-md border border-border px-2 py-1 text-sm"
               >

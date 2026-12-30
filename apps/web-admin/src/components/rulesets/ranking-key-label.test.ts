@@ -4,7 +4,7 @@ import {
   BUILT_IN_RULESETS,
   DEFAULT_FORMULA_CONSTANTS,
   EDITION_2026_10,
-  FORMULA_VARIABLE_KEYS,
+  TIEBREAK_VARIABLES,
   createFormulaRuleset,
 } from '@myclash/rulesets';
 import { rankingKeyLabel, rankingKeyLabelKey } from './ranking-key-label';
@@ -29,7 +29,7 @@ function everyRankingKey(): string[] {
     {
       scoreFormula: { type: 'var', name: 'victories' },
       constants: DEFAULT_FORMULA_CONSTANTS,
-      tiebreakers: FORMULA_VARIABLE_KEYS.map((variable) => ({ variable, direction: 'desc' })),
+      tiebreakers: TIEBREAK_VARIABLES.map((variable) => ({ variable, direction: 'desc' })),
     },
     EDITION_2026_10,
   );

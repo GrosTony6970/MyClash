@@ -50,6 +50,7 @@ export default function NewRulesetPage() {
           ownMatchFormat: {},
           ownCoded: {},
           doublePenaltyFormula: null,
+          hasPoolDraws: true,
           targets: [...DEFAULT_TARGETS],
           afterblow: DEFAULT_AFTERBLOW_GRAMMAR,
         }}

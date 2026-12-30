@@ -1349,6 +1349,15 @@ export const admin = {
       'Une pénalité facultative pour les doubles touches, référencée dans la formule de score sous « doublePenalty ». Choisissez un préréglage ou composez la vôtre.',
     doublePenaltyNone: 'Aucune pénalité de double touche',
     doublePenaltyCustom: 'Formule personnalisée…',
+    doublePenaltyEverySecond: 'floor(n/2) : un double sur deux coûte 1',
+    doublesCounted: 'Compter les doubles',
+    doublesOverPool: 'Sur toute la poule',
+    doublesPerBout: 'Combat par combat',
+    doublesCountedHelp:
+      'Combat par combat, la règle s’applique aux doubles de chaque combat, et les résultats s’additionnent. Avec « un double sur deux coûte 1 », un double dans chacun de trois combats ne coûte rien, et trois doubles dans un seul combat coûtent 1.',
+    poolDraws: 'Un combat de poule peut finir sur une égalité',
+    poolDrawsHelp:
+      'Décochez pour un règlement sans égalité. Un nouveau tournoi joue alors la mort subite quand un combat de poule est à égalité à la fin du temps, et refuse les réglages qui enregistrent une égalité.',
     scoreEquals: 'Score =',
     atLeast: 'au moins',
     formulaHelp:
@@ -1364,7 +1373,7 @@ export const admin = {
     },
     tiebreakersTitle: 'Tie-breakers',
     tiebreakersHelp:
-      "Appliqués dans l'ordre quand les combattants ont le même score. Plus haut = les plus grandes valeurs sont mieux classées.",
+      "Appliqués dans l'ordre quand les combattants ont le même score. Plus haut = les plus grandes valeurs sont mieux classées. Les points marqués, encaissés et leur différence sont ceux du tableau, cartons et forfaits compris.",
     tiebreakersEmpty: 'Aucun tie-breaker configuré.',
     deepHelp: {
       targets:
@@ -1414,6 +1423,8 @@ export const admin = {
     rankingKey_doubles: 'Doubles reçus',
     rankingKey_hitsGiven: 'Touches données',
     rankingKey_hitsReceived: 'Touches reçues',
+    rankingKey_hitsFor: 'Touches pour',
+    rankingKey_hitsAgainst: 'Touches contre',
     rankingKey_hitDiff: 'Différence de touches',
     preview: 'Aperçu',
     saving: 'Enregistrement...',
@@ -1456,9 +1467,15 @@ export const admin = {
       ties: 'Égalités',
       losses: 'Défaites',
       doubleHits: 'Doubles',
-      hitsGiven: 'Touches données',
+      hitsGiven: 'Points des touches',
       hitsReceived: 'Touches reçues',
       pointsReceived: 'Points reçus',
+      hitsFor: 'Touches pour',
+      hitsAgainst: 'Touches contre',
+      hitDifference: 'Différence de touches',
+      pointsScored: 'Points marqués',
+      pointsConceded: 'Points encaissés',
+      pointsDifference: 'Différence de points',
       pointsPerVictory: 'Points par victoire',
       pointsPerTie: 'Points par égalité',
       pointsPerLoss: 'Points par défaite',
@@ -1478,6 +1495,11 @@ export const admin = {
         'Le nombre de fois où le combattant a été touché. Une touche profonde compte une fois, quelle que soit sa valeur. Une contre-frappe compte comme une touche sur le combattant qui a frappé en premier, sauf dans un tournoi compté en venues.',
       pointsReceived:
         'Les points marqués sur le combattant par les touches adverses, selon la valeur de chaque cible. Une touche profonde qui vaut 2 ajoute 2. En mode venues, une touche nette vaut 1 et une contre-frappe ne compte pas.',
+      hitsFor:
+        'Le nombre de fois où le combattant a touché en premier. Chaque touche compte une fois, quelle que soit sa valeur, et un double ne compte pour personne.',
+      hitsAgainst:
+        'Le nombre de fois où les adversaires ont touché en premier, compté de la même façon.',
+      hitDifference: 'Les touches pour, moins les touches contre.',
       pointsPerVictory:
         'Un nombre fixé dans Constantes, le même pour tous. Multipliez les Victoires par ce nombre pour donner son poids à chaque victoire.',
       pointsPerTie: 'Un nombre fixé dans Constantes, le même pour tous, pour chaque égalité.',
