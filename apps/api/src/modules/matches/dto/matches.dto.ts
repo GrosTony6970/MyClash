@@ -47,7 +47,7 @@ const updateMatchStatusSchema = z
   .strict();
 export class UpdateMatchStatusDto extends createZodDto(updateMatchStatusSchema) {}
 
-const createExchangeSchema = z
+export const createExchangeSchema = z
   .object({
     /**
      * Client-generated UUID for idempotency.

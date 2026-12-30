@@ -114,6 +114,41 @@ describe('the buttons of the Scoring pad tab', () => {
   });
 });
 
+describe('the points of a button the pad could not send', () => {
+  const alerts = () =>
+    [...document.body.querySelectorAll('[role="alert"]')].map((a) => a.textContent);
+
+  it.each([
+    ['Button 1: Point value', '12', '3', 'Point value: a whole number from 1 to 10.'],
+    ['Button 1: Point value', '0', '3', 'Point value: a whole number from 1 to 10.'],
+    ['Button 1: Attacker point', '1.5', '2', 'Attacker point: a whole number from 1 to 10.'],
+    ['Button 1: Defender point', '11', '1', 'Defender point: a whole number from 0 to 10.'],
+  ])(
+    '%s at %s: says why, and saves nothing until it is put right',
+    async (field, bad, good, why) => {
+      opened = await open();
+      await act(async () => named('Button 2: On pad').click());
+      await act(async () => type(named(field), bad));
+      expect(alerts()).toEqual([why]);
+      await tap('Save changes');
+      expect(opened.saved).toEqual([]);
+
+      await act(async () => type(named(field), good));
+      expect(alerts()).toEqual([]);
+      await tap('Save changes');
+      expect(opened.saved).toHaveLength(1);
+    },
+  );
+
+  it('takes an afterblow worth 0', async () => {
+    opened = await open();
+    await act(async () => type(named('Button 1: Defender point'), '0'));
+    expect(alerts()).toEqual([]);
+    await tap('Save changes');
+    expect(opened.saved).toHaveLength(1);
+  });
+});
+
 describe('the afterblow mode above the afterblow buttons (B7)', () => {
   it.each([
     ['full', 'Afterblow mode: Full.', 'Afterblow mode: Deductive.'],

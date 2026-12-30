@@ -1637,6 +1637,7 @@ export const organizer = {
       buttonValueHeader: 'Valeur du point',
       afterblowAttackerHeader: 'Point attaquant',
       afterblowDefenderHeader: 'Point défenseur',
+      buttonPointsInvalid: '{column} : un nombre entier de {min} à {max}.',
       buttonOnPadHeader: 'Sur la tablette',
       afterblowModeNoteFull: 'Mode contre-frappe : Complet. Le défenseur marque ses points.',
       afterblowModeNoteDeductive:

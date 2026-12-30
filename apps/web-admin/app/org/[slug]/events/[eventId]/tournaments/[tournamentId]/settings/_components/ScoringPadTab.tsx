@@ -3,7 +3,12 @@
 import { useI18n } from '@myclash/next-i18n/client';
 import { statusLabel } from '@myclash/ui';
 import { TOURNAMENT_SIDE_COLORS } from '@myclash/types';
-import { DISPLAY_FORM, protestLimitValid, type DisplayState } from '../../../_shared/display-form';
+import {
+  buttonsValid,
+  DISPLAY_FORM,
+  protestLimitValid,
+  type DisplayState,
+} from '../../../_shared/display-form';
 import { DisplayPreview } from '../../../_shared/DisplayPreview';
 import { ProtestLimitFields } from '../../../_shared/ProtestLimitFields';
 import { RulesFormState } from '../../../_shared/RulesFormState';
@@ -51,8 +56,9 @@ export function ScoringPadTab({
           <button
             type="button"
             onClick={() => {
-              // A protest limit the API would refuse blocks the Save (`ProtestLimitFields` says why).
-              if (protestLimitValid(data.protestLimit)) void rules.saveTab();
+              // A protest limit or a button the API would refuse blocks the Save: the field says why.
+              if (protestLimitValid(data.protestLimit) && buttonsValid(data.buttons))
+                void rules.saveTab();
             }}
             disabled={saving || readOnly}
             title={readOnlyWhy}

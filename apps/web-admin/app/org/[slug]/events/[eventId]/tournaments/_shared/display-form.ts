@@ -5,6 +5,7 @@
  * `Afterblow` button over the pad's +2/+1 and 2-1/1-1, and a Save wrote them.
  */
 
+import { MAX_AUTHORED_TARGET_VALUE } from '@myclash/rulesets';
 import { protestRulesOf, type TournamentScoringConfig } from '@myclash/types';
 import type { RulesFormSpec } from './useEffectiveRules';
 
@@ -58,6 +59,25 @@ export function displayForm(scoring: TournamentScoringConfig): DisplayState {
  * is a button and not a form submit.
  */
 export const protestLimitValid = (limit: string): boolean => /^\d*$/.test(limit.trim());
+
+/** The points a button may give, by its column: what the server takes of a hit (`scoring-config.schema.ts`). */
+export const BUTTON_POINTS = {
+  value: { min: 1, max: MAX_AUTHORED_TARGET_VALUE },
+  attackerPts: { min: 1, max: MAX_AUTHORED_TARGET_VALUE },
+  defenderPts: { min: 0, max: MAX_AUTHORED_TARGET_VALUE },
+} as const;
+
+export const pointsValid = (column: keyof typeof BUTTON_POINTS, points: number): boolean =>
+  Number.isInteger(points) &&
+  points >= BUTTON_POINTS[column].min &&
+  points <= BUTTON_POINTS[column].max;
+
+/** Every button gives points the pad can send. The Save asks it first, as `protestLimitValid`. */
+export const buttonsValid = ({ clean, afterblow }: DisplayState['buttons']): boolean =>
+  clean.every((b) => pointsValid('value', b.value)) &&
+  afterblow.every(
+    (b) => pointsValid('attackerPts', b.attackerPts) && pointsValid('defenderPts', b.defenderPts),
+  );
 
 /**
  * The PATCH body of the whole form; `patchOf` keeps only what changed. The limit is sent as a

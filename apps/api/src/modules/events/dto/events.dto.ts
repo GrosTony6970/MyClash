@@ -20,6 +20,7 @@ import { ARMOURY_COUNT_MAX, ARMOURY_NAME_MAX, ARMOURY_TYPES_MAX } from '@myclash
 import { teamRulesSchema } from '../../teams/composition/team-rules.schema';
 import { tournamentFormatSchema } from '../tournament-format';
 import { settingsAuditSchema } from './rules-audit.schema';
+import { tournamentScoringConfigSchema } from './scoring-config.schema';
 import { countryCodeSchema } from '../../../common/country-code';
 
 /**
@@ -414,7 +415,7 @@ export const createTournamentSchema = z
     rulesetVersion: z.string().optional(),
     rulesetConfig: tournamentRulesetConfigSchema.optional(),
     lockConfig: tournamentLockConfigSchema.optional(),
-    scoringConfig: z.record(z.string(), z.unknown()).optional(),
+    scoringConfig: tournamentScoringConfigSchema.optional(),
     penaltyRulesetId: z.uuid().optional(),
     /** The organiser's changes of the penalty ruleset's forfeit rules (ruling 65). */
     forfeitRules: ForfeitRulesPatchSchema.optional(),
@@ -464,7 +465,7 @@ export const updateTournamentSchema = z
     weapon: z.string().nullish(),
     status: z.enum(['draft', 'published', 'running', 'completed', 'archived']).optional(),
     // Tournament scoring configuration (afterblow mode + button config)
-    scoringConfig: z.record(z.string(), z.unknown()).optional(),
+    scoringConfig: tournamentScoringConfigSchema.optional(),
     // Tournament ruleset configuration, including shared match format settings
     rulesetConfig: tournamentRulesetConfigSchema.optional(),
     // Tournament match lock and auto-lock configuration

@@ -2,9 +2,13 @@
 
 import type { ReactNode } from 'react';
 import { useI18n } from '@myclash/next-i18n/client';
+import { BUTTON_POINTS, pointsValid } from '../../../_shared/display-form';
 
 /** The keys of a button that hold its points: one for a clean button, two for an afterblow. */
-type PointsKey<B> = { [K in keyof B]: B[K] extends number ? K : never }[keyof B];
+type PointsKey<B> = {
+  [K in keyof B]: B[K] extends number ? K : never;
+}[keyof B] &
+  keyof typeof BUTTON_POINTS;
 
 interface Props<B> {
   legend: string;
@@ -100,35 +104,78 @@ function ButtonRow<B extends { label: string; visible: boolean }>({
 }) {
   const { t } = useI18n();
   return (
-    <div className="flex items-center gap-2">
-      <input
-        aria-label={t('organizer.fieldNames.buttonName', { n })}
-        value={button.label}
-        onChange={(e) => onChange({ label: e.target.value } as Partial<B>)}
-        className="min-w-0 flex-1 rounded-md border border-border px-3 py-2 text-sm"
-        placeholder={t('admin.orgTournaments.buttonLabelPlaceholder')}
-      />
-      {points.map(({ key, header }) => (
+    <div className="space-y-1">
+      <div className="flex items-center gap-2">
         <input
-          key={String(key)}
-          type="number"
-          aria-label={t('organizer.fieldNames.buttonColumn', { n, column: header })}
-          value={button[key] as number}
-          onChange={(e) => onChange({ [key]: Number(e.target.value) } as Partial<B>)}
-          className="w-16 rounded-md border border-border px-3 py-2 text-sm"
+          aria-label={t('organizer.fieldNames.buttonName', { n })}
+          maxLength={40}
+          value={button.label}
+          onChange={(e) => onChange({ label: e.target.value } as Partial<B>)}
+          className="min-w-0 flex-1 rounded-md border border-border px-3 py-2 text-sm"
+          placeholder={t('admin.orgTournaments.buttonLabelPlaceholder')}
         />
-      ))}
-      <span className="flex w-14 justify-center">
-        <input
-          type="checkbox"
-          aria-label={t('organizer.fieldNames.buttonColumn', { n, column: onPad })}
-          checked={button.visible}
-          onChange={(e) => onChange({ visible: e.target.checked } as Partial<B>)}
-        />
-      </span>
-      <button type="button" onClick={onRemove} className="w-14 text-xs text-danger hover:underline">
-        {t('admin.orgTournaments.remove')}
-      </button>
+        <PointsFields n={n} button={button} points={points} onChange={onChange} />
+        <span className="flex w-14 justify-center">
+          <input
+            type="checkbox"
+            aria-label={t('organizer.fieldNames.buttonColumn', { n, column: onPad })}
+            checked={button.visible}
+            onChange={(e) => onChange({ visible: e.target.checked } as Partial<B>)}
+          />
+        </span>
+        <button
+          type="button"
+          onClick={onRemove}
+          className="w-14 text-xs text-danger hover:underline"
+        >
+          {t('admin.orgTournaments.remove')}
+        </button>
+      </div>
+      <RefusedPoints button={button} points={points} />
     </div>
   );
+}
+
+/** A button's points, one field per column. */
+function PointsFields<B>({
+  n,
+  button,
+  points,
+  onChange,
+}: {
+  n: number;
+  button: B;
+  points: Props<B>['points'];
+  onChange: (change: Partial<B>) => void;
+}) {
+  const { t } = useI18n();
+  return points.map(({ key, header }) => (
+    <input
+      key={String(key)}
+      type="number"
+      min={BUTTON_POINTS[key].min}
+      max={BUTTON_POINTS[key].max}
+      step={1}
+      aria-invalid={!pointsValid(key, button[key] as number)}
+      aria-label={t('organizer.fieldNames.buttonColumn', { n, column: header })}
+      value={button[key] as number}
+      onChange={(e) => onChange({ [key]: Number(e.target.value) } as Partial<B>)}
+      className="w-16 rounded-md border border-border px-3 py-2 text-sm"
+    />
+  ));
+}
+
+/** Why the Save waits: one line for each field whose points the server would refuse. */
+function RefusedPoints<B>({ button, points }: { button: B; points: Props<B>['points'] }) {
+  const { t } = useI18n();
+  return points
+    .filter(({ key }) => !pointsValid(key, button[key] as number))
+    .map(({ key, header }) => (
+      <p key={String(key)} role="alert" className="text-[11px] text-danger">
+        {t('organizer.tournaments.settings.buttonPointsInvalid', {
+          column: header,
+          ...BUTTON_POINTS[key],
+        })}
+      </p>
+    ));
 }

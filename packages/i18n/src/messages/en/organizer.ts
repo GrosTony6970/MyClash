@@ -1641,6 +1641,7 @@ export const organizer = {
       buttonValueHeader: 'Point value',
       afterblowAttackerHeader: 'Attacker point',
       afterblowDefenderHeader: 'Defender point',
+      buttonPointsInvalid: '{column}: a whole number from {min} to {max}.',
       // The Scoring pad tab: the column that shows a button on the pad, and the afterblow mode in
       // force said above the afterblow buttons, with the way to the tab that sets it.
       buttonOnPadHeader: 'On pad',

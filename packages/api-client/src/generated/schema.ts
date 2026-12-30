@@ -13379,6 +13379,20 @@ export interface components {
         autoLockCompletedBrackets?: boolean;
       };
       scoringConfig?: {
+        buttons?: {
+          clean?: {
+            label: string;
+            value: number;
+            visible: boolean;
+          }[];
+          afterblow?: {
+            label: string;
+            attackerPts: number;
+            defenderPts: number;
+            visible: boolean;
+          }[];
+        };
+      } & {
         [key: string]: unknown;
       };
       /** Format: uuid */
@@ -13467,6 +13481,20 @@ export interface components {
       /** @enum {string} */
       status?: 'draft' | 'published' | 'running' | 'completed' | 'archived';
       scoringConfig?: {
+        buttons?: {
+          clean?: {
+            label: string;
+            value: number;
+            visible: boolean;
+          }[];
+          afterblow?: {
+            label: string;
+            attackerPts: number;
+            defenderPts: number;
+            visible: boolean;
+          }[];
+        };
+      } & {
         [key: string]: unknown;
       };
       rulesetConfig?: {
