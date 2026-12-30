@@ -23,6 +23,7 @@ const record: ActiveForfeitRecord = {
   forfeitingTeamId: null,
   fighterOutcome: null,
   autoCreated: false,
+  override: false,
 };
 
 const serverError = (error: unknown) => {
@@ -72,6 +73,7 @@ describe('the reads a Reset or a Reopen decides on', () => {
             forfeiting_team_id: 'team-a',
             fighter_outcome: null,
             auto_created: false,
+            reason: 'referee_decision',
             voided_at: null,
             replaced_at: null,
           },
@@ -90,10 +92,11 @@ describe('the reads a Reset or a Reopen decides on', () => {
         forfeitingTeamId: 'team-a',
         fighterOutcome: null,
         autoCreated: false,
+        override: true,
       },
     ]);
     expect(selectsFor(db.from, 'match_forfeits')).toEqual([
-      'id, match_id, forfeiting_registration_id, forfeiting_team_id, fighter_outcome, auto_created, matches(red_registration_id, red_team_id, blue_registration_id, blue_team_id)',
+      'id, match_id, forfeiting_registration_id, forfeiting_team_id, fighter_outcome, auto_created, reason, matches(red_registration_id, red_team_id, blue_registration_id, blue_team_id)',
     ]);
   });
 
@@ -115,6 +118,20 @@ describe('the reads a Reset or a Reopen decides on', () => {
     const records = await readActiveForfeits(db.service as never, ['m-1']);
 
     expect(records.map(({ id }) => id)).toEqual(kept);
+  });
+
+  // Paul lost by a referee's decision, then left the Tournament: his exit is not that record's.
+  it('of a Fighter who is out, takes back a decided result and refuses a forfeit', async () => {
+    const db = mockSupabase({
+      registrations: { rows: [{ id: 'reg-a', status: 'withdrawn' }] },
+      match_forfeits: { rows: [] },
+    });
+    const ask = (override: boolean) =>
+      assertForfeitsVoidableHere(db.service as never, [{ ...record, override }]);
+    await expect(ask(true)).resolves.toBeUndefined();
+    await expect(ask(false)).rejects.toMatchObject({
+      response: { code: 'forfeit_withdrew_fighter' },
+    });
   });
 
   it('reads that answer let a record of its bout alone through', async () => {

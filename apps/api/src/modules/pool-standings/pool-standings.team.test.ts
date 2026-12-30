@@ -164,7 +164,7 @@ describe('getPoolStandings — a Pool of teams', () => {
       'id, pool_id, status, red_registration_id, blue_registration_id, red_team_id, blue_team_id, red_score, blue_score, winner_registration_id, winner_team_id, end_reason, rounds_json, current_round',
     ]);
     expect(selectsFor(supabase.from, 'match_forfeits')).toEqual([
-      'match_id, forfeiting_registration_id, forfeiting_team_id, score_policy',
+      'match_id, forfeiting_registration_id, forfeiting_team_id, score_policy, reason',
     ]);
   });
 

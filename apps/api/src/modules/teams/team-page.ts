@@ -1,5 +1,4 @@
 import { runsRounds, seriesPlan } from '@myclash/rules';
-import { FORFEIT_REASONS } from '@myclash/rulesets';
 import { boutPoints } from '@myclash/types/series-board';
 import type {
   PublicTeam,
@@ -21,6 +20,7 @@ import {
   type ScorerNames,
 } from '../matches/team-scorers';
 import { matchFormatContext } from '../matches/time-limit-result';
+import { pointsPolicyOf } from '../matches/winner-decision';
 import { ownBoutSide } from '../persons/own-bout-side';
 import type { FighterSlugs } from './team-member-links';
 import type { TeamRoster } from './team-roster-read';
@@ -75,20 +75,16 @@ export const TEAM_BOUT_SELECT =
   'match_forfeits(score_policy, reason, voided_at, replaced_at)';
 
 /**
- * The `score_policy` of the bout's live forfeit (call 24), null when it has none. A forfeit only:
- * the table holds result overrides too, and an override never enters the points (call 25, the
- * standings' own filter, `FORFEIT_REASONS`). The archive's rankings report reads it too, over the
+ * The policy of the bout's live record its points are read by (`pointsPolicyOf`), null when it has
+ * none, or an override that states a score (calls 24 and 25). The archive's rankings report reads it too, over the
  * bout's records in the archive.
  */
 export function liveForfeitPolicy(row: Record<string, unknown>): string | null {
   const records = (row['match_forfeits'] ?? []) as Array<Record<string, unknown>>;
   const live = records.find(
-    (record) =>
-      record['voided_at'] == null &&
-      record['replaced_at'] == null &&
-      (FORFEIT_REASONS as readonly unknown[]).includes(record['reason']),
+    (record) => record['voided_at'] == null && record['replaced_at'] == null,
   );
-  return (live?.['score_policy'] as string | undefined) ?? null;
+  return live ? pointsPolicyOf(live) : null;
 }
 
 /**

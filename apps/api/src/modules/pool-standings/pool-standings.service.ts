@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { FORFEIT_REASONS, normalizeMatchFormatConfig } from '@myclash/rulesets';
+import { isOverrideReason, normalizeMatchFormatConfig } from '@myclash/rulesets';
 import type { StandingsColumn, RankingRule, Exchange, Ruleset } from '@myclash/rulesets';
 import { afterblowModeInForce } from '@myclash/types';
 import type { PoolStandingsRow } from '@myclash/types/pool-standings';
@@ -14,6 +14,7 @@ import { SupabaseService } from '../supabase/supabase.service';
 // Value import ON PURPOSE — `import type` erases the DI metadata Nest needs to
 // resolve the provider (see modules/matches/di-wiring.regression.test.ts).
 import { RulesetResolver } from '../matches/ruleset-resolver.service';
+import { pointsPolicyOf } from '../matches/winner-decision';
 import { normalizeRulesetVersion } from '../events/ruleset-defaults';
 import { databaseFailed } from '../../common/database-failed';
 import type { PoolRound, PoolTier } from '@myclash/types/tournament-format';
@@ -211,12 +212,8 @@ export class PoolStandingsService {
     if (completedMatchIds.length > 0) {
       const { data: ffRows, error: ffErr } = await this.supabase.service
         .from('match_forfeits')
-        .select('match_id, forfeiting_registration_id, forfeiting_team_id, score_policy')
+        .select('match_id, forfeiting_registration_id, forfeiting_team_id, score_policy, reason')
         .in('match_id', completedMatchIds)
-        // match_forfeits also holds result OVERRIDES, which are not forfeits:
-        // counting one would deduct an F from a fighter whose result was
-        // merely corrected.
-        .in('reason', FORFEIT_REASONS)
         .is('voided_at', null)
         // Nor one whose Fighter left the bout (`replaced_at`, ruling 1215).
         .is('replaced_at', null);
@@ -226,8 +223,13 @@ export class PoolStandingsService {
         forfeiting_registration_id: string | null;
         forfeiting_team_id: string | null;
         score_policy: string;
+        reason: string;
       }>) {
-        forfeitPolicyByMatch.set(r.match_id, r.score_policy);
+        const policy = pointsPolicyOf(r);
+        if (policy !== null) forfeitPolicyByMatch.set(r.match_id, policy);
+        // match_forfeits also holds result OVERRIDES, which are not forfeits: counting one would
+        // deduct an F from a fighter whose result was merely corrected, or decided.
+        if (isOverrideReason(r.reason)) continue;
         // The side that forfeited: a Registration or a team, exactly one
         // (`match_forfeits_forfeiting_one_kind`, 0282).
         const side = sideKey(r.forfeiting_registration_id, r.forfeiting_team_id);

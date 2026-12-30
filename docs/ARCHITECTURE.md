@@ -1820,7 +1820,26 @@ points to one side of a Match, or takes some, with no hit. It is an entry of the
   the bout lists them. "Who scored" puts them on a line of their own (`fromCorrections`), and the
   Recap's line and the TV's swap countdown count them.
 
-### 5.3b Protests
+### 5.3b Winner decisions
+
+The head referee says "red wins". A winner decision (rulings 2055 and 2056,
+`matches/winner-decision.ts`) is a result override, `match_forfeits` with the reason
+`referee_decision`, **with no scores of its own**: `score_policy` is `keep_current`, and the Match
+ends on the score it has. So the bracket, the standings, the HEMA Ratings file and the void read it as
+any override, and it counts as nobody's forfeit.
+
+- **Door**: `POST matches/:id/forfeit`, as every record. A scorekeeper or a piste PIN may send a
+  decision; typed scores, and the two other override reasons, stay an organiser's. `note` is the
+  reason and is required. Refused: a Match not started, a locked one, one another record holds
+  (`match_held_by_forfeit`), and a finished one whose result a later bout was fought from.
+- **Sent again**, the same decision answers its saved record and finishes a Match its first send left
+  in play (`decisionSentAgain`). Another winner is a conflict.
+- **A hit that arrives after it** is saved, and moves neither the score nor the winner (ruling 322).
+- **A series of duels**: an override adds nothing to the points of the Match, but a decision states no
+  score, so the hits of an open duel still count (`pointsPolicyOf`, `seriesPoints`).
+- **Taken back** by Re-open, by Reset, or by the organiser's Void.
+
+### 5.3c Protests
 
 A protest ("réclamation") is one tap on the scoring pad when a Fighter disputes the referee's
 call. It is its own entry of the Match, beside its Exchanges and cards, in the table

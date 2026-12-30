@@ -11,13 +11,13 @@ import {
   forfeitOutcomeOf,
   isBlackCardReason,
   isOverrideReason,
-  OVERRIDE_OUTCOME,
   type BlackCardEffect,
   type ForfeitOutcome,
   type ForfeitReason,
 } from '@myclash/rulesets';
 import { asksInPhase, isPoolOrSwissPhase, type ForfeitRules } from '@myclash/types/forfeit-rules';
 import { MATCH_ALREADY_CLOSED_CODE } from '@myclash/types/match-already-closed';
+import { MATCH_HELD_BY_FORFEIT_CODE } from '@myclash/types/match-held-by-forfeit';
 import { sideKey } from '@myclash/types/side-key';
 import { blackCardEffectOf } from '../penalties/card-rules-pin';
 import {
@@ -79,6 +79,9 @@ import { matchLocked } from './match-locked';
 import { matchNotFound, notASide } from './pad-refusals';
 import { isSideOfBout, sideKindsOf } from './named-side';
 import { clearVoidThenFail, stampForfeitVoided } from './forfeit-void';
+import { assertBoutStarted } from './bout-not-started';
+import type { CorrectionRefusalCode } from './correction-outcome';
+import { isSameDecision, isWinnerDecision, overrideOutcomeOf } from './winner-decision';
 import { ScoringService } from './scoring.service';
 import type { SideColumns } from './winner-columns';
 
@@ -93,6 +96,9 @@ type Row = Record<string, unknown>;
 
 /** The door a forfeit's after-write failures are reported under: the panel's, and a black card's. */
 const FORFEIT_DOOR = 'matches/forfeit';
+
+/** The pad's words for "a later bout was fought from this result" (`correction-outcome.ts`). */
+const LATER_BOUT_FOUGHT: CorrectionRefusalCode = 'correction_later_bout_fought';
 
 /** What a forfeit did to its Fighter at its time (`match_forfeits.fighter_outcome`, 0240). */
 type FighterOutcome = 'withdrawn' | 'disqualified' | null;
@@ -236,6 +242,11 @@ export class MatchForfeitsService {
     if (!match) throw matchNotFound();
 
     const side = forfeitingSideOf(dto);
+    if (isWinnerDecision(dto)) {
+      const saved = await this.decisionSentAgain(match, side, actor);
+      if (saved) return saved;
+      assertBoutStarted(match.status);
+    }
     const wasCompleted = match.status === 'completed';
     if (isClosedTo(match, dto)) {
       return this.pressOnClosedBout(match, { side, actor, byCard: inForce !== undefined });
@@ -261,7 +272,7 @@ export class MatchForfeitsService {
       : (inForce ?? (await this.handForfeitRules(phase.tournament_id, dto.reason, side)));
     const policy: ForfeitOutcome = rules
       ? forfeitOutcomeOf(rules.rules, dto.reason as ForfeitReason, phase.type)
-      : OVERRIDE_OUTCOME;
+      : overrideOutcomeOf(dto);
     const forfeitingSideId = side.id;
     const winnerSideId = winnerOf(match, forfeitingSideId, policy);
     // A team forfeits this Match only (call 1): no Fighter part.
@@ -358,6 +369,22 @@ export class MatchForfeitsService {
     if (side.kind === 'team') await this.handOnOrReported(matchId);
     else await this.settleFighterOf(forfeit, actor, phase);
     return { ...forfeit, downstream_match_ids: downstreamIds };
+  }
+
+  /**
+   * The same decision sent again: its answer was lost, or its send stopped before the bout was
+   * completed. It is repaired as a forfeit's retry is, and answered with its record. Asked before
+   * every refusal, a lock and a fought dependent among them: it writes only what its record decided.
+   */
+  private async decisionSentAgain(
+    match: Row,
+    side: ForfeitingSide,
+    actor: Actor,
+  ): Promise<Row | null> {
+    const { live } = await this.recordsOf(match);
+    if (!live || !isSameDecision(live, side.id)) return null;
+    await this.repairRetry(live, side, actor, match);
+    return live;
   }
 
   /**
@@ -662,13 +689,15 @@ export class MatchForfeitsService {
    * `match_forfeits_one_active_per_match` means a second row cannot be inserted
    * anyway, so the honest answer is a conflict that names the remedy — and
    * `GET /matches/:id/forfeit` plus the admin void button are what make that
-   * remedy reachable.
+   * remedy reachable. The one exception is the table's own decision (`decisionSentAgain`).
    */
   private repeatable(active: Row | null, dto: CreateMatchForfeitDto): Row | null {
     if (active && isOverrideReason(dto.reason)) {
-      throw new ConflictException(
-        'This match already has a forfeit or override on record. Void it before recording another.',
-      );
+      throw new ConflictException({
+        message:
+          'This match already has a forfeit or override on record. Void it before recording another.',
+        code: MATCH_HELD_BY_FORFEIT_CODE,
+      });
     }
     return active;
   }
@@ -1105,6 +1134,7 @@ export class MatchForfeitsService {
     await this.assertNoneStarted(
       downstreamIds,
       'Cannot override a result after a dependent match has started',
+      LATER_BOUT_FOUGHT,
     );
   }
 
@@ -1180,7 +1210,11 @@ export class MatchForfeitsService {
    * this used, and `started_at` cannot disagree with the status test on a row
    * this codebase can write. See the note in fought-match.ts.
    */
-  private async assertNoneStarted(matchIds: string[], message: string): Promise<void> {
+  private async assertNoneStarted(
+    matchIds: string[],
+    message: string,
+    code?: string,
+  ): Promise<void> {
     if (matchIds.length === 0) return;
     const { data, error } = await this.supabase.service
       .from('matches')
@@ -1195,7 +1229,7 @@ export class MatchForfeitsService {
         ((row as Row)['started_at'] as string | null) ?? null,
       ),
     );
-    if (started) throw new BadRequestException(message);
+    if (started) throw new BadRequestException(code ? { message, code } : message);
   }
 
   /**

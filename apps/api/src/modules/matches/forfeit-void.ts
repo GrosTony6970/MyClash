@@ -1,4 +1,5 @@
 import { ConflictException } from '@nestjs/common';
+import { isOverrideReason } from '@myclash/rulesets';
 import { databaseFailed } from '../../common/database-failed';
 import type { SupabaseService } from '../supabase/supabase.service';
 import { hasLeftItsBout, SIDES_OF_ITS_BOUT } from './forfeit-replaced';
@@ -57,6 +58,8 @@ export interface ActiveForfeitRecord {
   fighterOutcome: string | null;
   /** Written by the status reconcile because its Fighter was out, not by a person. */
   autoCreated: boolean;
+  /** A corrected or decided result: nobody forfeited, so it holds nobody out. */
+  override: boolean;
 }
 
 /** A read that failed decides nothing: a plain Error (a 5xx), never "no row". */
@@ -82,7 +85,7 @@ export async function readActiveForfeits(
   const result = await supabase
     .from('match_forfeits')
     .select(
-      `id, match_id, forfeiting_registration_id, forfeiting_team_id, fighter_outcome, auto_created, ${SIDES_OF_ITS_BOUT}`,
+      `id, match_id, forfeiting_registration_id, forfeiting_team_id, fighter_outcome, auto_created, reason, ${SIDES_OF_ITS_BOUT}`,
     )
     .in('match_id', [...matchIds])
     .is('voided_at', null)
@@ -97,6 +100,7 @@ export async function readActiveForfeits(
       forfeitingTeamId: (row['forfeiting_team_id'] as string | null) ?? null,
       fighterOutcome: (row['fighter_outcome'] as string | null) ?? null,
       autoCreated: row['auto_created'] === true,
+      override: isOverrideReason(String(row['reason'])),
     }));
 }
 
@@ -111,7 +115,7 @@ export async function readActiveForfeits(
  * 2. The record withdrew or disqualified its Fighter itself (`fighter_outcome`,
  *    0240). The status settle reads it as a cause, and this module settles
  *    nobody: voided here, the Fighter would stay out with no cause on record.
- * 3. A record a person wrote, whose Fighter is out: it may be what holds them
+ * 3. A forfeit a person recorded, whose Fighter is out (an override is none): it may be what holds them
  *    out with no outcome of its own ("disqualify after N" counts it; a black
  *    card forfeit's card is the cause). The plan's Reopen rule (slice B, §2.5).
  *
@@ -137,7 +141,7 @@ export async function assertForfeitsVoidableHere(
   // Reset touches one bout, so no Fighter has both kinds of record in one set.
   const out = await outRegistrationIds(
     supabase,
-    records.filter((record) => !record.autoCreated),
+    records.filter((record) => !record.autoCreated && !record.override),
   );
   const withChildren = await recordsWithLiveChildren(supabase, records);
 

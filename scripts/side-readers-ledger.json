@@ -1,5 +1,10 @@
 {
   "readers": {
+    "apps/api/src/modules/matches/winner-decision.ts": {
+      "verdict": "side-key",
+      "hits": 1,
+      "why": "compares the side a saved decision goes against with the one sent again, by `sideKey`"
+    },
     "apps/api/src/modules/score-corrections/score-corrections.service.ts": {
       "verdict": "side-key",
       "hits": 1,

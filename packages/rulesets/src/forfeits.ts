@@ -193,7 +193,8 @@ const FIGHTER_STATE = {
 /**
  * The forfeit of `reason` under `rules`.
  *
- * - An override states the result and nothing else: its scores are the caller's, and
+ * - An override states the result and nothing else: its scores are the caller's (or, for a winner
+ *   decision, the ones on the board: `winner-decision.ts` in the API), and
  *   `match_only` makes the Fighter continue with no status written, so correcting a result can
  *   never withdraw or disqualify anyone.
  * - A black card is a loss of 0 to `blackCardOpponentScore` (ruling 69). What it does to the

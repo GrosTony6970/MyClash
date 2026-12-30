@@ -50,7 +50,8 @@ function closedRounds(raw: unknown): Array<{ round: number; red: number; blue: n
  * bout's live forfeit record, null when it has none; an override is not a forfeit, and its readers
  * pass null for it (call 25). An override never enters the points (call 25): a row it wrote
  * (`end_reason` `'override'`) adds nothing, even while a duel was open, so the open duel's own
- * hits are not counted either, as under a `fixed_loss` forfeit.
+ * hits are not counted either, as under a `fixed_loss` forfeit. But a winner decision states no
+ * score (ruling 2055): its readers pass `keep_current`, and the open duel counts as it stood.
  */
 export function seriesPoints(row: SeriesBoardRow, forfeitPolicy: string | null): ColourPair {
   const closed = closedRounds(row.rounds_json);
@@ -59,7 +60,7 @@ export function seriesPoints(row: SeriesBoardRow, forfeitPolicy: string | null):
     sum.red += duel.red;
     sum.blue += duel.blue;
   }
-  if (row.end_reason === OVERRIDE) return sum;
+  if (row.end_reason === OVERRIDE && forfeitPolicy !== KEEP_CURRENT) return sum;
   const current = row.current_round ?? 1;
   const currentIsClosed = closed.some((duel) => duel.round === current);
   const rowIsADuel = !currentIsClosed || (forfeitPolicy !== null && forfeitPolicy !== KEEP_CURRENT);

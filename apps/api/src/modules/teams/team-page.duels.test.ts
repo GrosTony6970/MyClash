@@ -110,6 +110,17 @@ describe("teamBoutOf: a bout's points", () => {
     });
   });
 
+  it('a winner decision while duel 3 stands at 2–1 keeps its points: 10–8 (ruling 2055)', () => {
+    const decided = onPage({ ...CORRECTED_MID_DUEL, red_score: 2, blue_score: 1 }, DUELS_FORMAT, [
+      { ...CORRECTION, reason: 'referee_decision', score_policy: 'keep_current' },
+    ]);
+    expect(teamBoutOf(decided, 'team-lyon')).toMatchObject({
+      outcome: 'loss',
+      ownScore: 10,
+      opponentScore: 8,
+    });
+  });
+
   it('a forfeit at the break before duel 3, fixed_loss 0–10: its 0–10 is a duel of its own', () => {
     const atTheBreak = {
       ...LYON_PARIS,

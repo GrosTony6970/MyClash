@@ -30,6 +30,7 @@ import { MatchAuditService } from './match-audit.service';
 import { MatchCompletionService } from '../phases/match-completion.service';
 import { MatchForfeitsService } from './match-forfeits.service';
 import { MatchesService } from './matches.service';
+import { isWinnerDecision } from './winner-decision';
 import { SupabaseService } from '../supabase/supabase.service';
 // Value import, not `import type` — `import type` erases the DI metadata.
 import { OrganizationsService } from '../organizations/organizations.service';
@@ -246,16 +247,18 @@ export class MatchesController {
   @Post('matches/:id/forfeit')
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({
-    summary: 'Record a match forfeit (scorekeeper+) or a result override (organizer+)',
+    summary:
+      'Record a match forfeit or a winner decision (scorekeeper+), or a result override (organizer+)',
     description:
-      'The two halves of this route are gated differently ON PURPOSE. A forfeit is a referee action from the piste, so a scorekeeper or a staff PIN session records it. An override rewrites a finished result and is an organiser action — gated at the same role that can READ the record and VOID it, so the remedy the conflict response names is always available to whoever hit it.',
+      'The two halves of this route are gated differently ON PURPOSE. A forfeit is a referee action from the piste, so a scorekeeper or a staff PIN session records it. An override rewrites a finished result and is an organiser action — gated at the same role that can READ the record and VOID it, so the remedy the conflict response names is always available to whoever hit it. The table records a referee_decision with no scores too: it names the winner, keeps the score, and needs a note.',
   })
   async createForfeit(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: CreateMatchForfeitDto,
     @Req() req: FastifyRequest,
   ) {
-    const actor = isOverrideReason(dto.reason)
+    const organisersOwn = isOverrideReason(dto.reason) && !isWinnerDecision(dto);
+    const actor = organisersOwn
       ? await this.staff.authorizeMatchOrganizer(req, id)
       : await this.staff.authorizeMatchScoring(req, id);
     return this.forfeits.createForfeit(id, dto, actor);

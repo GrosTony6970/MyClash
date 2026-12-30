@@ -18,7 +18,7 @@ export const BOUT_NOT_STARTED = 'bout_not_started';
  * its own rules, and a row read with no status is not judged here. A 409 with a
  * code, so the pad holds the hit: the scorer sends it again or discards it.
  */
-function assertBoutStarted(status: unknown): void {
+export function assertBoutStarted(status: unknown): void {
   if (status !== 'scheduled') return;
   throw new ConflictException({
     message: 'This bout is not started, or it was reset. It takes a hit or a card once it runs.',

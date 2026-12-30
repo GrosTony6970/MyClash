@@ -1,6 +1,7 @@
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 import { ForfeitReasonSchema, isOverrideReason } from '@myclash/rulesets';
+import { isWinnerDecision } from '../winner-decision';
 import { hitTargetSchema } from './hit-target.schema';
 import { slotStampSchema } from './slot-stamp.schema';
 
@@ -160,7 +161,8 @@ const createMatchForfeitSchema = z
     /**
      * The real result, for an override only. A correction exists to state a
      * score the derivation got wrong, so it cannot come from the ruleset's
-     * per-reason policy.
+     * per-reason policy. A `referee_decision` may leave it out: the score then
+     * stays as it stands, and `note` says why (rulings 2055, 2056).
      */
     explicitScores: z
       .object({
@@ -188,7 +190,14 @@ const createMatchForfeitSchema = z
         message: 'canContinue is not accepted for a team forfeit',
       });
     }
-    if (override && !value.explicitScores) {
+    if (isWinnerDecision(value) && !value.note?.trim()) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['note'],
+        message: 'note is required for a decision with no scores: it is the reason',
+      });
+    }
+    if (override && !value.explicitScores && !isWinnerDecision(value)) {
       ctx.addIssue({
         code: 'custom',
         path: ['explicitScores'],

@@ -26,6 +26,22 @@ describe('CreateMatchForfeitDto', () => {
     expect(schema.safeParse({ forfeitingTeamId: TEAM, reason: 'voluntary' }).success).toBe(true);
   });
 
+  // Ruling 2055: "red wins", from the table. The score stays, so it is not asked for.
+  it('takes a referee decision with no scores, and asks why', () => {
+    const decision = { forfeitingRegistrationId: REG, reason: 'referee_decision' };
+    expect(paths({ ...decision, note: 'Two hits were not seen' })).toEqual([]);
+    expect(paths(decision)).toEqual([['note']]);
+    expect(paths({ ...decision, note: '   ' })).toEqual([['note']]);
+    const explicitScores = { forfeitingScore: 3, opponentScore: 5 };
+    expect(paths({ ...decision, explicitScores }), 'the organiser’s, as before').toEqual([]);
+  });
+
+  it.each(['admin_correction', 'technical_failure'])('still asks the scores of %s', (reason) => {
+    expect(paths({ forfeitingRegistrationId: REG, reason, note: 'x' })).toEqual([
+      ['explicitScores'],
+    ]);
+  });
+
   it('refuses both sides at once', () => {
     expect(
       paths({ forfeitingRegistrationId: REG, forfeitingTeamId: TEAM, reason: 'voluntary' }),

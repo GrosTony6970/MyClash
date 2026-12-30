@@ -1,4 +1,3 @@
-import { FORFEIT_REASONS } from '@myclash/rulesets';
 import { describe, expect, it } from 'vitest';
 import {
   filtersFor,
@@ -127,13 +126,25 @@ describe('a Pool of duel bouts: the points are the sum of the duels', () => {
       'id, pool_id, status, red_registration_id, blue_registration_id, red_team_id, blue_team_id, red_score, blue_score, winner_registration_id, winner_team_id, end_reason, rounds_json, current_round',
     ]);
     expect(selectsFor(supabase.from, 'match_forfeits')).toEqual([
-      'match_id, forfeiting_registration_id, forfeiting_team_id, score_policy',
+      'match_id, forfeiting_registration_id, forfeiting_team_id, score_policy, reason',
     ]);
-    // Forfeits only, live: an override is not a forfeit (call 25).
-    expect(filtersFor(supabase.from, 'match_forfeits', 'in')).toContainEqual([
-      'reason',
-      FORFEIT_REASONS,
+    expect(filtersFor(supabase.from, 'match_forfeits', 'is')).toEqual([
+      ['voided_at', null],
+      ['replaced_at', null],
     ]);
+  });
+
+  // Paris is given the Match while duel 3 stands at 2–1 (ruling 2055): the score stays, so do its points.
+  it('a winner decision keeps the points of the open duel, and is no forfeit of anybody', async () => {
+    const bout = { ...CORRECTED_MID_DUEL, red_score: 2, blue_score: 1 };
+    const decision = { ...CORRECTION, reason: 'referee_decision', score_policy: 'keep_current' };
+    const { statsOf } = standings(DUELS_FORMAT, TEAMS, [bout], [decision]);
+
+    expect(await statsOf('team-lyon')).toMatchObject({ ptsScored: 10, ptsConceded: 8, F: 0 });
+    const lost = standings(DUELS_FORMAT, TEAMS, [bout], [{ ...decision, reason: 'injury' }]);
+    expect(await lost.statsOf('team-lyon'), 'a forfeit is one').toMatchObject({ F: 1 });
+    const typed = standings(DUELS_FORMAT, TEAMS, [CORRECTED_MID_DUEL], [CORRECTION]);
+    expect(await typed.statsOf('team-lyon')).toMatchObject({ ptsScored: 8, ptsConceded: 7 });
   });
 
   it('a whole-Match forfeit in duel 3 adds the open duel, its 0–10: 8–17', async () => {
