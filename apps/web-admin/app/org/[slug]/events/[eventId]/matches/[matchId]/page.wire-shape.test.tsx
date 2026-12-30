@@ -44,6 +44,23 @@ describe('the bout page reads the API as it answers', () => {
     expect(text).toContain('F1+2');
   });
 
+  it('shows the targets a hit names', async () => {
+    const reads = boutReads(BOUT, null);
+    const hits = reads['/api/v1/matches/m1/exchanges'] as Record<string, unknown>[];
+    page = await openEventPage(<MatchDetailPage />, {
+      ...RUNNING_EVENT,
+      ...reads,
+      '/api/v1/matches/m1/exchanges': [
+        { ...hits[0], first_strike_target: 'Head' },
+        { ...hits[1], type: 'afterblow', first_strike_target: 'Torso', afterblow_target: 'Limb' },
+      ],
+    });
+    const text = document.body.textContent ?? '';
+
+    expect(text).toContain('Clean hit (Head) — Fighter 1 +2');
+    expect(text).toContain('Afterblow (Torso / Limb) — Fighter 1');
+  });
+
   it('shows why a hit was voided', async () => {
     page = await openEventPage(<MatchDetailPage />, { ...RUNNING_EVENT, ...boutReads(BOUT, null) });
 

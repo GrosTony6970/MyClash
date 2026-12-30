@@ -22,6 +22,7 @@ import { EventCrumb, OrgCrumb } from '@/components/Crumbs';
 import {
   Button,
   DuelPill,
+  hitTargets,
   Modal,
   sideColorsFor,
   useConfirm,
@@ -97,6 +98,8 @@ interface Exchange {
   occurredAt: string;
   first_striker_color: string | null;
   first_strike_value: number | null;
+  first_strike_target?: string | null;
+  afterblow_target?: string | null;
   no_exchange_reason: string | null;
   red_score_delta: number;
   blue_score_delta: number;
@@ -191,9 +194,14 @@ function exchangeLabel(ex: Exchange, t: Translator): string {
       : ex.first_striker_color === 'blue'
         ? t('organizer.matchDetail.blue')
         : '?';
+  const target = hitTargets(ex);
   switch (ex.type) {
-    case 'clean':
-      return t('organizer.matchDetail.exClean', { color, value: ex.first_strike_value ?? 0 });
+    case 'clean': {
+      const hit = { color, value: ex.first_strike_value ?? 0 };
+      return target
+        ? t('organizer.matchDetail.exCleanTarget', { ...hit, target })
+        : t('organizer.matchDetail.exClean', hit);
+    }
     case 'afterblow': {
       // Show the NETTED score impact (0 for the defender in deductive mode), not
       // the raw button values — the raw afterblow stays in the data + exports.
@@ -201,11 +209,10 @@ function exchangeLabel(ex: Exchange, t: Translator): string {
         ex.first_striker_color === 'red' ? ex.red_score_delta : ex.blue_score_delta;
       const defenderDelta =
         ex.first_striker_color === 'red' ? ex.blue_score_delta : ex.red_score_delta;
-      return t('organizer.matchDetail.exAfterblow', {
-        color,
-        striker: strikerDelta,
-        defender: defenderDelta,
-      });
+      const points = { color, striker: strikerDelta, defender: defenderDelta };
+      return target
+        ? t('organizer.matchDetail.exAfterblowTarget', { ...points, target })
+        : t('organizer.matchDetail.exAfterblow', points);
     }
     case 'double':
       return t('organizer.matchDetail.exDouble');

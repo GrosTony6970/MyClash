@@ -1753,6 +1753,8 @@ settings tabs, on the same fields.
 
 The `exchanges` table is the single source of truth. The match score is **always derived** from non-voided exchanges; never stored independently. This guarantees the score is consistent with the visible exchange list and statistics computations.
 
+A hit also holds the names of the targets its button showed (`first_strike_target`, `afterblow_target`, migration `0374`, ruling 2051); null when the button named none, as on a built-in ruleset. No ruleset reads them. A name never refuses a hit: the API cuts it at 40 characters and saves an empty one as null (`dto/hit-target.schema.ts`). An edited hit keeps them only while its type, striker and values stay the same.
+
 **Type meanings:**
 
 | `type`        | Meaning                                      | Score effect (TF_v1)                                                       |

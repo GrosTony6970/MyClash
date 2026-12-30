@@ -164,6 +164,13 @@ test('offline scoring works on a custom-ruleset bout and auto-syncs', async ({
     return Array.isArray(list) ? list.length : -1;
   };
 
+  /** The target of each hit the server holds, in the order of the bout. */
+  const serverTargets = async () => {
+    const res = await request.get(api(`matches/${match.id}/exchanges`));
+    const list = await json<Array<{ first_strike_target: string | null }>>(res);
+    return list.map((hit) => hit.first_strike_target);
+  };
+
   const outboxCount = (p: Page): Promise<number> =>
     p.evaluate(
       () =>
@@ -231,4 +238,6 @@ test('offline scoring works on a custom-ruleset bout and auto-syncs', async ({
   await expect.poll(() => outboxCount(page), { timeout: 20_000 }).toBe(0);
   await expect(bar).toHaveAttribute('data-pending', '0', { timeout: 15_000 });
   await expect.poll(serverExchangeCount, { timeout: 20_000 }).toBe(2);
+  // The hit scored with no network kept the name of its target (ruling 2051).
+  expect(await serverTargets()).toEqual(['Head', 'Head']);
 });

@@ -94,6 +94,23 @@ type MatchActor = {
 };
 
 /**
+ * The targets a corrected hit keeps: those of the hit it replaces while its blows stay the same. An
+ * edit names no target, so a hit given another striker, type or value is no longer the hit the
+ * button named.
+ */
+function keptTargets(original: Record<string, unknown>, dto: EditExchangeDto) {
+  const sameBlows =
+    original['type'] === dto.type &&
+    original['first_striker_color'] === (dto.firstStrikerColor ?? null) &&
+    original['first_strike_value'] === (dto.firstStrikeValue ?? null) &&
+    original['afterblow_value'] === (dto.afterblowValue ?? null);
+  return {
+    first_strike_target: sameBlows ? (original['first_strike_target'] ?? null) : null,
+    afterblow_target: sameBlows ? (original['afterblow_target'] ?? null) : null,
+  };
+}
+
+/**
  * The `exchanges` row that replaces an edited one, less what only the service
  * knows (its sequence, its netted deltas, who wrote it).
  */
@@ -112,6 +129,7 @@ function replacementExchange(original: Record<string, unknown>, dto: EditExchang
     first_strike_value: dto.firstStrikeValue ?? null,
     afterblow_value: dto.afterblowValue ?? null,
     no_exchange_reason: dto.noExchangeReason ?? null,
+    ...keptTargets(original, dto),
     // A correction changes the value, never who was on (ruling 1178).
     red_team_slot_id: original['red_team_slot_id'] ?? null,
     red_position: original['red_position'] ?? null,
@@ -599,6 +617,8 @@ export class MatchesService {
               first_striker_color: dto.firstStrikerColor ?? null,
               first_strike_value: dto.firstStrikeValue ?? null,
               afterblow_value: dto.afterblowValue ?? null,
+              first_strike_target: dto.firstStrikeTarget ?? null,
+              afterblow_target: dto.afterblowTarget ?? null,
               no_exchange_reason: dto.noExchangeReason ?? null,
               red_score_delta: redDelta,
               blue_score_delta: blueDelta,

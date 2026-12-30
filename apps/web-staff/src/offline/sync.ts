@@ -403,6 +403,8 @@ export class SyncEngine {
         afterblowValue: entry.afterblowValue ?? null,
         noExchangeReason: entry.noExchangeReason ?? null,
         clockTimeMs: clockOnWire(entry),
+        ...(entry.firstStrikeTarget ? { firstStrikeTarget: entry.firstStrikeTarget } : {}),
+        ...(entry.afterblowTarget ? { afterblowTarget: entry.afterblowTarget } : {}),
         ...(entry.redStamp ? { redStamp: entry.redStamp } : {}),
         ...(entry.blueStamp ? { blueStamp: entry.blueStamp } : {}),
       }),

@@ -20,7 +20,7 @@ const EDIT = {
   afterblowValue: 1,
 };
 
-async function replacementOf(stamps: Record<string, unknown>) {
+async function replacementOf(stamps: Record<string, unknown>, edit: object = EDIT) {
   const hit = {
     id: 'ex-1',
     match_id: 'm1',
@@ -45,7 +45,7 @@ async function replacementOf(stamps: Record<string, unknown>) {
     {} as never,
   );
 
-  await service.editExchange('ex-1', EDIT as never);
+  await service.editExchange('ex-1', edit as never);
 
   // The whole hit is read, its stamps with it.
   expect(selectsFor(db.from, 'exchanges')[0]).toBe('*');
@@ -90,5 +90,31 @@ describe('the edit of a hit keeps who was on', () => {
     expect(EditExchangeDto.schema.safeParse(EDIT).success).toBe(true);
     const stamped = { ...EDIT, [key]: { teamSlotId: null, position: 1 } };
     expect(EditExchangeDto.schema.safeParse(stamped).success).toBe(false);
+  });
+});
+
+describe('the targets of an edited hit (0374)', () => {
+  const HIT = {
+    type: 'afterblow',
+    first_striker_color: 'red',
+    first_strike_value: 2,
+    afterblow_value: 1,
+    first_strike_target: 'Head',
+    afterblow_target: 'Limb',
+  };
+  const NAMES = { first_strike_target: 'Head', afterblow_target: 'Limb' };
+  const NONE = { first_strike_target: null, afterblow_target: null };
+
+  it('are kept while its blows stay the same', async () => {
+    expect(await replacementOf(HIT)).toMatchObject(NAMES);
+  });
+
+  it.each([
+    ['another striker', { ...EDIT, firstStrikerColor: 'blue' }],
+    ['another value', { ...EDIT, firstStrikeValue: 3 }],
+    ['another afterblow', { ...EDIT, afterblowValue: 2 }],
+    ['no exchange', { type: 'no_exchange', noExchangeReason: 'other' }],
+  ])('are dropped with %s: the button never named that hit', async (_, edit) => {
+    expect(await replacementOf(HIT, edit)).toMatchObject(NONE);
   });
 });

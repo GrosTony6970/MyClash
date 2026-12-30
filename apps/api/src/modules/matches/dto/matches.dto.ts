@@ -1,6 +1,7 @@
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 import { ForfeitReasonSchema, isOverrideReason } from '@myclash/rulesets';
+import { hitTargetSchema } from './hit-target.schema';
 import { slotStampSchema } from './slot-stamp.schema';
 
 const createMatchSchema = z
@@ -90,6 +91,9 @@ export const createExchangeSchema = z
     // and a min of 1 would 400 the whole POST. The cap is raised to 10 so
     // configurable button point values pass.
     afterblowValue: z.number().int().min(0).max(10).nullable().optional(),
+    /** The targets the button named: the first hit's, and the afterblow's. */
+    firstStrikeTarget: hitTargetSchema,
+    afterblowTarget: hitTargetSchema,
     noExchangeReason: z.string().nullable().optional(),
     /** Who was on the piste for red, in a team bout; the same for blue. */
     redStamp: slotStampSchema,

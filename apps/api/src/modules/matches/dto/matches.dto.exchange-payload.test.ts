@@ -141,3 +141,33 @@ describe('CreateExchangeDto — the payloads the scoring pad actually sends', ()
     expect(schema.safeParse({ ...base, type: 'clean', name: 'Anna' }).success).toBe(false);
   });
 });
+
+/** A name never refuses a hit (0374): the pad would hold it, and the hit would hold its bout. */
+describe('the targets of a hit', () => {
+  const read = (firstStrikeTarget: unknown) => {
+    const parsed = schema.safeParse({
+      clientUuid: '3f0b6a52-7a0e-4a55-9b57-0c8f6f2d8a11',
+      sequence: 1,
+      type: 'clean',
+      occurredAt: '2026-12-30T10:00:00.000Z',
+      firstStrikeTarget,
+    });
+    return parsed.success ? parsed.data.firstStrikeTarget : 'refused';
+  };
+
+  it.each([
+    ['Head', 'Head'],
+    ['  Head ', 'Head'],
+    ['', null],
+    ['   ', null],
+    [null, null],
+    [undefined, undefined],
+    ['x'.repeat(41), 'x'.repeat(40)],
+    // Forty characters as the database counts them, not as JavaScript does.
+    ['🤺'.repeat(41), '🤺'.repeat(40)],
+    ['He\u0000ad', 'Head'],
+    ['Head\ud83e', 'Head'],
+  ])('reads %j as %j', (sent, saved) => {
+    expect(read(sent)).toBe(saved);
+  });
+});

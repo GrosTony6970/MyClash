@@ -236,6 +236,8 @@ export function pendingRowsForMatch(args: {
       first_striker_color: entry.firstStrikerColor ?? null,
       first_strike_value: entry.firstStrikeValue ?? null,
       afterblow_value: entry.afterblowValue ?? null,
+      first_strike_target: entry.firstStrikeTarget ?? null,
+      afterblow_target: entry.afterblowTarget ?? null,
       red_position: entry.redStamp?.position ?? null,
       blue_position: entry.blueStamp?.position ?? null,
       pending: true,

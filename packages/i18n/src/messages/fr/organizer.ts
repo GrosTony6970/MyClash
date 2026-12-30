@@ -4250,6 +4250,8 @@ export const organizer = {
     voidExchange: "Invalider l'échange",
     exClean: 'Touche propre — {color} +{value}',
     exAfterblow: 'Afterblow — {color} +{striker} / afterblow +{defender}',
+    exCleanTarget: 'Touche propre ({target}) — {color} +{value}',
+    exAfterblowTarget: 'Afterblow ({target}) — {color} +{striker} / afterblow +{defender}',
     exDouble: 'Double',
     exNoExchange: "Pas d'échange",
     exNoExchangeWithReason: "Pas d'échange ({reason})",

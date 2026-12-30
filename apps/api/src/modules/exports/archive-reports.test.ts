@@ -500,6 +500,30 @@ describe('order', () => {
   });
 });
 
+describe('the targets of a hit in the archive', () => {
+  it('stand each under its own column', () => {
+    const reports = buildTournamentReports(
+      { id: 't-1', name: 'Longsword' },
+      tables({
+        phases: [{ id: 'ph-1', tournament_id: 't-1', type: 'pool' }],
+        matches: [{ id: 'a', phase_id: 'ph-1' }],
+        exchanges: [
+          {
+            id: 'x1',
+            match_id: 'a',
+            sequence: 1,
+            first_strike_target: 'Head',
+            afterblow_target: 'Limb',
+          },
+        ],
+      }),
+    );
+    const [header, row] = reports.exchangesCsv.split('\n').map((line) => line.split(','));
+    expect(row![header!.indexOf('first_strike_target')]).toBe('Head');
+    expect(row![header!.indexOf('afterblow_target')]).toBe('Limb');
+  });
+});
+
 describe('a Tournament with no bout', () => {
   it('still emits every header row', () => {
     const reports = buildTournamentReports({ id: 't-1', name: 'Longsword' }, tables());

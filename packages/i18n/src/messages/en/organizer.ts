@@ -4298,6 +4298,8 @@ export const organizer = {
     voidExchange: 'Void exchange',
     exClean: 'Clean hit — {color} +{value}',
     exAfterblow: 'Afterblow — {color} +{striker} / afterblow +{defender}',
+    exCleanTarget: 'Clean hit ({target}) — {color} +{value}',
+    exAfterblowTarget: 'Afterblow ({target}) — {color} +{striker} / afterblow +{defender}',
     exDouble: 'Double',
     exNoExchange: 'No exchange',
     exNoExchangeWithReason: 'No exchange ({reason})',

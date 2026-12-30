@@ -1114,8 +1114,13 @@
     },
     "packages/ui/src/types/match-events.ts": {
       "verdict": "side-key",
-      "hits": 4,
-      "why": "a card and a protest row name their side by `registration_id` or `team_id` (`:141`-`:142`, `:193`-`:194`), read through `isRowOfSide`; the bout payload carries the side keys (`:241`-`:244`) and no Registration id beside them. The other hit is the scorer's Registration on a hit (`:79`)"
+      "hits": 2,
+      "why": "a card row names its side by `registration_id` or `team_id`, read through `isRowOfSide`; the bout payload carries the side keys and no Registration id beside them. The other hit is the scorer's Registration on a hit"
+    },
+    "packages/ui/src/types/match-protest.ts": {
+      "verdict": "side-key",
+      "hits": 2,
+      "why": "a protest row names its side by `registration_id` or `team_id`, read through `isRowOfSide`"
     },
     "packages/ui/src/utils/bout-flow.ts": {
       "verdict": "side-key",

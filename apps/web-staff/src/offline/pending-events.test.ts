@@ -147,6 +147,17 @@ describe('pendingRowsForMatch', () => {
     expect(row.defenderDelta).toBe(1);
   });
 
+  it('names the targets of a queued hit before it is sent', () => {
+    const named = map([
+      queued({ type: 'afterblow', firstStrikeTarget: 'Head', afterblowTarget: 'Limb' }),
+    ]).exchanges[0]!;
+    expect(named).toMatchObject({ first_strike_target: 'Head', afterblow_target: 'Limb' });
+    expect(map([queued({})]).exchanges[0]!).toMatchObject({
+      first_strike_target: null,
+      afterblow_target: null,
+    });
+  });
+
   /**
    * A venues bout prices a queued hit as the server will (`exchangeDeltas`): a
    * clean hit is one venue, worth 1, whatever button a stale pad still showed;

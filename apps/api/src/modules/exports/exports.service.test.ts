@@ -17,6 +17,8 @@ function hit(id: string, sequence: number, occurredAt = '2026-03-14T09:00:00+00:
     first_striker_color: 'red',
     first_strike_value: 1,
     afterblow_value: null,
+    first_strike_target: null,
+    afterblow_target: null,
     no_exchange_reason: null,
     clock_time_ms: 1000,
     voided: false,
@@ -109,6 +111,8 @@ describe('ExportsService — the full event CSV', () => {
       1,
       null,
       null,
+      null,
+      null,
       1000,
       'false',
       null,
@@ -123,6 +127,17 @@ describe('ExportsService — the full event CSV', () => {
     const rows = await service.generateFullCsvRows('event-1');
     expect(reads[0]!.select).toContain('tournaments!inner ( name, slug, weapon )');
     expect(rows[1]![1]).toMatch(/^SAB-/);
+  });
+
+  it('writes the targets a hit names, each under its own column (ruling 2051)', async () => {
+    const named = { ...hit('x1', 1), first_strike_target: 'Head', afterblow_target: 'Limb' };
+    const { service, reads } = pagedExchanges([[named]]);
+    const [header, row] = await service.generateFullCsvRows('event-1');
+    // The double answers the whole row: the two columns must be asked for by name.
+    expect(reads[0]!.select).toContain('first_strike_target, afterblow_target,');
+    const cell = (column: string) => row![(header as string[]).indexOf(column)];
+    expect(cell('first_strike_target')).toBe('Head');
+    expect(cell('afterblow_target')).toBe('Limb');
   });
 
   it('writes the hits in the order they were struck, whatever order the reads gave', async () => {

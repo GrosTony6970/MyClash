@@ -238,6 +238,7 @@ export class ExportsService {
           `
           id, type, sequence, occurred_at, clock_time_ms,
           first_striker_color, first_strike_value, afterblow_value,
+          first_strike_target, afterblow_target,
           no_exchange_reason, voided, voided_reason,
           matches!inner (
             id, match_number_label, status,

@@ -148,6 +148,8 @@ describe('a hit records who was on', () => {
       first_striker_color: 'red',
       first_strike_value: 2,
       afterblow_value: null,
+      first_strike_target: null,
+      afterblow_target: null,
       no_exchange_reason: null,
       red_score_delta: 2,
       blue_score_delta: 0,

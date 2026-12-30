@@ -276,6 +276,9 @@ export interface OutboxEntry {
   firstStrikerColor?: StrikerColor;
   firstStrikeValue?: number;
   afterblowValue?: number;
+  /** The targets the pressed button named (ruling 2051); absent when it named none. */
+  firstStrikeTarget?: string;
+  afterblowTarget?: string;
   noExchangeReason?: string;
   // ── Penalty only ───────────────────────────────────────────────────────────
   /** The side the card is against, or that protests: exactly one of the two (`queued-side.ts`).

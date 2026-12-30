@@ -72,6 +72,35 @@ describe('MatchesService.createExchange — the afterblow rule of a bout', () =>
     );
   });
 
+  it('saves the names of the two targets the button showed (rulings 2051, 2053)', async () => {
+    const { service, supabase } = setup();
+    const hit = {
+      clientUuid: 'uuid-ab',
+      sequence: 1,
+      type: 'afterblow' as const,
+      occurredAt: new Date().toISOString(),
+      firstStrikerColor: 'red' as const,
+      firstStrikeValue: 3,
+      afterblowValue: 1,
+    };
+    await service.createExchange('m1', {
+      ...hit,
+      firstStrikeTarget: 'Head',
+      afterblowTarget: 'Limb',
+    });
+    expect(writesTo(supabase, 'exchanges')[0]?.row).toMatchObject({
+      first_strike_target: 'Head',
+      afterblow_target: 'Limb',
+    });
+
+    const unnamed = setup();
+    await unnamed.service.createExchange('m1', hit);
+    expect(writesTo(unnamed.supabase, 'exchanges')[0]?.row).toMatchObject({
+      first_strike_target: null,
+      afterblow_target: null,
+    });
+  });
+
   it('writes no afterblow when its rule cannot be read: a failed read is not "no copy"', async () => {
     const { service, supabase } = setup();
     const from = supabase.from.getMockImplementation()!;

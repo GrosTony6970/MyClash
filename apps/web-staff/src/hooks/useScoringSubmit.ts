@@ -17,6 +17,8 @@ interface PendingExchange {
   firstStrikerColor?: ExchangeSide;
   firstStrikeValue?: number;
   afterblowValue?: number;
+  firstStrikeTarget?: string;
+  afterblowTarget?: string;
   noExchangeReason?: NoExchangeReason;
 }
 
@@ -119,7 +121,12 @@ export function useScoringSubmit({
 
   const submitClean = useCallback(
     (side: ExchangeSide, btn: CleanButton) => {
-      void submit({ type: 'clean', firstStrikerColor: side, firstStrikeValue: btn.value });
+      void submit({
+        type: 'clean',
+        firstStrikerColor: side,
+        firstStrikeValue: btn.value,
+        ...(btn.label ? { firstStrikeTarget: btn.label } : {}),
+      });
     },
     [submit],
   );
@@ -134,6 +141,8 @@ export function useScoringSubmit({
         firstStrikerColor: side,
         firstStrikeValue: btn.attackerPts,
         afterblowValue: btn.defenderPts,
+        ...(btn.label ? { firstStrikeTarget: btn.label } : {}),
+        ...(btn.defenderLabel ? { afterblowTarget: btn.defenderLabel } : {}),
       });
     },
     [submit],

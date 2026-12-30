@@ -59,6 +59,8 @@ const hit = (sequence: number, over: object = {}) => ({
   type: 'clean' as const,
   first_striker_color: 'red' as 'red' | 'blue',
   afterblow_value: null,
+  first_strike_target: null as string | null,
+  afterblow_target: null as string | null,
   no_exchange_reason: null,
   red_score_delta: 1,
   blue_score_delta: 0,
@@ -163,6 +165,14 @@ describe('a hit of the first minute that was corrected', () => {
     await open('completed', [VOIDED, ...THEN, between, last]);
     await everyHitInItsPlace();
     expect(host.textContent).toContain('2 voided exchanges');
+  });
+
+  it('a hit the channel brings says its target, as a read one does (ruling 2051)', async () => {
+    await open('running', [{ ...FIRST, first_strike_target: 'Head' }]);
+    const second = hit(2, { clock_time_ms: 40_000, first_strike_target: 'Torso', ...byMarc });
+    const live = { new: { ...second, occurred_at: second.occurred_at.replace('T', ' ') } };
+    await act(async () => wire.hits['INSERT']!(live));
+    expect(list()).toEqual(['#2 00:40 Marc Petit Torso +1', '#1 00:12 Léa Fontaine Head +1']);
   });
 
   it('during the bout goes to its place at once: the channel brings the void, then the new hit', async () => {

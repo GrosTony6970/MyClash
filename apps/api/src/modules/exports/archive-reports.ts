@@ -263,6 +263,8 @@ function exchangesRows(exchanges: ArchiveRow[]): ReportRows {
       'first_striker',
       'first_strike_value',
       'afterblow_value',
+      'first_strike_target',
+      'afterblow_target',
       'voided',
     ],
     ...exchanges.map((exchange) => [
@@ -273,6 +275,8 @@ function exchangesRows(exchanges: ArchiveRow[]): ReportRows {
       exchange['first_striker_color'],
       exchange['first_strike_value'],
       exchange['afterblow_value'],
+      exchange['first_strike_target'],
+      exchange['afterblow_target'],
       exchange['voided'] ? 'true' : 'false',
     ]),
   ];

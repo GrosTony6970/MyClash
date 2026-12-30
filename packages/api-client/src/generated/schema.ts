@@ -12682,6 +12682,8 @@ export interface components {
       firstStrikerColor?: 'red' | 'blue' | null;
       firstStrikeValue?: number | null;
       afterblowValue?: number | null;
+      firstStrikeTarget?: string | null;
+      afterblowTarget?: string | null;
       noExchangeReason?: string | null;
       redStamp?: {
         /** Format: uuid */

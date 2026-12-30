@@ -270,6 +270,7 @@ export {
   NO_EXCHANGE_REASONS,
   NO_EXCHANGE_REASON_KEYS,
 } from './utils/exchange-timeline';
+export { hitTargets } from './utils/hit-targets';
 export type {
   UnifiedEvent,
   BuildTimelineArgs,

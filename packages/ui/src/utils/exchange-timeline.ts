@@ -24,6 +24,7 @@ import type { TournamentScoringConfig } from '@myclash/types';
 import { formatMatchClock } from './format-match-clock';
 import { sideStyle } from './side-color';
 import { exchangeDeltaLabel, afterblowDefenderLabel } from './exchange-delta-label';
+import { hitTargets } from './hit-targets';
 import type { ExchangeRow, MatchProtest, Penalty, PenaltyCard } from '../types/match-events';
 
 export interface UnifiedEvent {
@@ -210,8 +211,8 @@ export function buildUnifiedTimeline({
             : e.type === 'afterblow'
               ? // Referee shorthand, identical in every locale we ship — kept
                 // as a literal so the row stays narrow on a 380px TV column.
-                'AB'
-              : t('scoring.lice.eventRowClean');
+                `AB ${hitTargets(e)}`.trim()
+              : hitTargets(e) || t('scoring.lice.eventRowClean');
       // Full-afterblow: the defender (the OTHER fighter) also scores, so surface
       // their points alongside the first striker's so the row shows both deltas.
       const opponentDelta = afterblowDefenderLabel(e.type, e.defenderDelta);
