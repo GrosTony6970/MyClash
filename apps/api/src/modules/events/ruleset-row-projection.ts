@@ -117,9 +117,9 @@ export function codedConfigFromRow(row: CustomRulesetConfigRow): Record<string, 
     }
   }
 
-  // A club formula's double-hit penalty is the ruleset's own: the scorer and the fingerprint read it
-  // there. Copied here it was read by nobody, and TF_v1's schema, which parses these settings, refuses
-  // one counted bout by bout.
+  // A club formula's double-hit penalty is the ruleset's own: the scorer, the fingerprint and a re-pin's
+  // lamp read it there. It is not copied here: TF_v1's schema, which parses these settings, refuses one
+  // counted bout by bout.
   return row.match_format_defaults ? { matchFormat: row.match_format_defaults } : {};
 }
 

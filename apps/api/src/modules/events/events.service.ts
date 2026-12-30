@@ -147,7 +147,7 @@ import { mayReadContactFields } from '../../common/auth/contact-fields';
 import { EntityLabelService } from '../entity-label/entity-label.service';
 import { TournamentCompletionService } from '../tournament-completion/tournament-completion.service';
 import { applyForfeitPatch, type ForfeitChanges } from '@myclash/types/forfeit-rules';
-import { scoringKindOf } from '../ruleset-hash/scoring-structure';
+import { scoringKindOf, scoringStructureOf } from '../ruleset-hash/scoring-structure';
 import { loadRulesetRepins } from './rules-change-notice';
 import { readWorkshopTotals } from './workshop-totals';
 import { entrantCountsOf, readRegistrationsOf, readTeamsOf } from './entrant-counts';
@@ -4294,24 +4294,23 @@ export class EventsService {
   }
 
   /** One side of a re-pin diff: the ruleset's resolved grammar carrying the
-   *  config the tournament actually runs with. */
+   *  config the tournament actually runs with, and the formula a club ruleset ranks by. */
   private async projectPinnedBuckets(pin: {
     code: string;
     version: string;
     config: Record<string, unknown>;
   }): Promise<RulesetBucketInputs> {
-    const grammar = await resolveRulesetGrammar(
-      this.supabase,
-      this.registry,
-      pin.code,
-      pin.version,
-    );
+    const [grammar, structure] = await Promise.all([
+      resolveRulesetGrammar(this.supabase, this.registry, pin.code, pin.version),
+      scoringStructureOf(this.supabase, this.registry, pin.code, pin.version),
+    ]);
     return projectRulesetBuckets({
       targets: grammar.targets,
       has_afterblow: grammar.hasAfterblow,
       afterblow_valuation: grammar.afterblowValuation,
       afterblow_fixed_value: grammar.afterblowFixedValue,
       tf_config: pin.config,
+      ...(structure.kind === 'formula' ? { formula: structure } : {}),
     });
   }
 

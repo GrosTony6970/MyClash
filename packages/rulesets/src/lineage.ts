@@ -41,6 +41,8 @@ export interface RulesetBucketInputs {
   // ranking — what a result is worth (both re-rank placings)
   winBonus: number | null;
   doublePenaltyFormula: unknown;
+  /** What a club formula ranks by (its score, constants, tie-breakers and penalty); null for an engine. */
+  formula: unknown;
 }
 
 export interface BucketDiff {
@@ -102,7 +104,8 @@ export function diffRulesetBuckets(
   const endConditions = statusOf(deepEqual(base.matchFormat, fork.matchFormat));
   const ranking = statusOf(
     base.winBonus === fork.winBonus &&
-      deepEqual(base.doublePenaltyFormula, fork.doublePenaltyFormula),
+      deepEqual(base.doublePenaltyFormula, fork.doublePenaltyFormula) &&
+      deepEqual(base.formula, fork.formula),
   );
   return { grammar, endConditions, ranking, rankingCompatible: ranking === 'unchanged' };
 }
@@ -121,6 +124,8 @@ export interface RulesetBucketRow {
   afterblow_valuation?: 'fixed' | 'weighted' | null;
   afterblow_fixed_value?: number | null;
   tf_config?: Record<string, unknown> | null;
+  /** Set for a club formula: it ranks by this, and by no win bonus or penalty of its settings. */
+  formula?: object;
 }
 
 /**
@@ -158,7 +163,8 @@ export function projectRulesetBuckets(row: RulesetBucketRow): RulesetBucketInput
     afterblowValuation: row.afterblow_valuation ?? null,
     afterblowFixedValue: row.afterblow_fixed_value ?? null,
     matchFormat: normalizeEndConditions(tf.matchFormat),
-    winBonus: tf.winBonus ?? null,
-    doublePenaltyFormula: tf.doublePenaltyFormula ?? null,
+    winBonus: row.formula ? null : (tf.winBonus ?? null),
+    doublePenaltyFormula: row.formula ? null : (tf.doublePenaltyFormula ?? null),
+    formula: row.formula ?? null,
   };
 }

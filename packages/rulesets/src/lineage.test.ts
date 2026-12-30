@@ -18,6 +18,7 @@ const BASE: RulesetBucketInputs = {
   matchFormat: { pointCap: 5, timeLimitsSeconds: { pool: 180, bracket: 180 } },
   winBonus: 3,
   doublePenaltyFormula: 'n*(n-1)/3',
+  formula: null,
 };
 
 const clone = (o: RulesetBucketInputs): RulesetBucketInputs => JSON.parse(JSON.stringify(o));
@@ -137,6 +138,7 @@ describe('projectRulesetBuckets', () => {
       matchFormat: normalizeMatchFormatConfig({}),
       winBonus: null,
       doublePenaltyFormula: null,
+      formula: null,
     });
   });
 
