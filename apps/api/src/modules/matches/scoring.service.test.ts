@@ -104,7 +104,7 @@ describe('ScoringService — best-of rounds', () => {
   let service: ScoringService;
   let lastUpdate: Record<string, unknown> | null;
 
-  // recompute fetches: matches → exchanges → match_penalties, then updates matches.
+  // recompute fetches: matches → exchanges → match_penalties → match_score_corrections, then updates matches.
   function wire(match: Record<string, unknown>, exchanges: unknown[], penalties: unknown[] = []) {
     lastUpdate = null;
     const updateChain = thenableResult({ id: 'm1' });
@@ -118,6 +118,8 @@ describe('ScoringService — best-of rounds', () => {
       .mockReturnValueOnce(thenableResult(match))
       .mockReturnValueOnce(thenableResult(exchanges))
       .mockReturnValueOnce(thenableResult(penalties))
+      // The score corrections: none.
+      .mockReturnValueOnce(thenableResult([]))
       .mockReturnValueOnce(updateChain);
   }
 
@@ -703,7 +705,8 @@ describe('ScoringService — best-of rounds', () => {
  * decision and the winner read the SAME score — the penalised one.
  *
  * The mock is the ordered sequence `wire()` uses, and it desyncs if a read is
- * added or reordered: matches → exchanges → match_penalties → update.
+ * added or reordered: matches → exchanges → match_penalties →
+ * match_score_corrections → update.
  */
 describe('ScoringService — a single fight, penalties included', () => {
   const fromMock = vi.fn();
@@ -745,6 +748,8 @@ describe('ScoringService — a single fight, penalties included', () => {
       .mockReturnValueOnce(thenableResult(match))
       .mockReturnValueOnce(thenableResult(exchanges))
       .mockReturnValueOnce(thenableResult(penalties))
+      // The score corrections: none.
+      .mockReturnValueOnce(thenableResult([]))
       .mockReturnValueOnce(updateChain);
   }
 

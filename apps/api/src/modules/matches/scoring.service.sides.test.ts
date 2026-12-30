@@ -104,6 +104,7 @@ function setup(
   const db = mockSupabase({
     matches: { rows: [bout] },
     exchanges: { rows: sheet },
+    match_score_corrections: { rows: [] },
     match_penalties: { rows: [] },
     match_forfeits: { rows: [] },
     match_events: { rows: [] },

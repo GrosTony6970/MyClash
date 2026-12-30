@@ -2,8 +2,9 @@ import type { Match as RulesetMatch } from '@myclash/rulesets';
 import { sideKey } from '@myclash/types/side-key';
 
 /**
- * What a set of cards gives each side of a bout: the one owner, read by the score
- * (`applyPenaltyDeltas`) and by "who scored" (its "from cards" line).
+ * What a set of cards, or of score corrections read as score rows (`score-rows.ts`), gives each side
+ * of a bout: the one owner, read by the score (`pointsBesideHits`) and by "who scored" (its "from
+ * cards" and "from corrections" lines).
  *
  * A card names a Fighter or a team (ADR-022): it is placed by the side key of its Registration or
  * team column, never by its Registration alone. Every card given counts: leaving out a voided card

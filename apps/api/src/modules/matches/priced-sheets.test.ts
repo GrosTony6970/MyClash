@@ -222,6 +222,40 @@ describe('the sheet', () => {
     ]);
   });
 
+  it('keeps the score corrections apart from the cards, and out of a round the limit wiped', async () => {
+    const bout = teamBout({
+      match_rules: tfRules(3),
+      current_round: 2,
+      rounds_json: [
+        { round: 1, redScore: 0, blueScore: 0, winnerColor: null, endReason: 'max_doubles' },
+      ],
+    });
+    const correction = (id: string, points: number, round: number) => ({
+      id,
+      match_id: BOUT,
+      registration_id: null,
+      team_id: LYON,
+      points,
+      round_number: round,
+      voided: false,
+    });
+    const t = setupSheets([bout], [], [teamCard('c1', LYON, -1, 2)], undefined, undefined, [
+      correction('k1', 4, 1),
+      correction('k2', 2, 2),
+    ]);
+
+    const [sheet] = await t.service.pricedSheets([BOUT]);
+
+    expect(sheet?.corrections).toEqual([
+      { round: 1, red: 0, blue: 0 },
+      { round: 2, red: 2, blue: 0 },
+    ]);
+    expect(sheet?.cards).toEqual([
+      { round: 1, red: 0, blue: 0 },
+      { round: 2, red: -1, blue: 0 },
+    ]);
+  });
+
   it('a single fight the doubles limit ended: its one round is zeroed', async () => {
     const t = setupSheets([teamBout({ end_reason: 'max_doubles_draw' })], []);
 

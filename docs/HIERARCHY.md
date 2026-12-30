@@ -24,9 +24,10 @@ Organization
                                      waiting list and roster
 ```
 
-**A Match holds more than Exchanges.** A card (`match_penalties`) and a Protest (`match_protests`)
-are entries of the Match beside its Exchanges, in one shared order. A Protest never reaches the
-score.
+**A Match holds more than Exchanges.** A card (`match_penalties`), a Score correction
+(`match_score_corrections`) and a Protest (`match_protests`) are entries of the Match beside its
+Exchanges, in one shared order. A card and a Score correction count in the score. A Protest never
+reaches it.
 
 **A League is not in this tree.** A League spans Events: it collects the results of Tournaments held
 at different Events, by different Organizations, into the standings of one season. It links to
@@ -115,6 +116,7 @@ A person registers once per **event**, then holds a registration per **tournamen
 | **Exchange**                 | The atomic scoring unit.                                                                                                                                                                                                                                                                      | "Clean hit, fighter A, head"             |
 | **Card**                     | A penalty given to a fighter in a Match, from the penalty list of the ruleset. An entry of the Match, in `match_penalties`.                                                                                                                                                                   | "Yellow card, blue, round 1"             |
 | **Protest**                  | One record that a fighter disputed the referee's call. An entry of the Match, in `match_protests`. Counted per fighter; never part of the score.                                                                                                                                              | "Red protests, 1 of 2"                   |
+| **Score correction**         | Points the head referee adds to one side of a Match, or takes from it, with no hit. An entry of the Match, in `match_score_corrections`. Part of the score of the Match; never a hit in a statistic.                                                                                          | "Red +2, by the head referee"            |
 | **Presentation**             | The steps on the big screen that introduce the two sides of a Match before its start. No part of the Match's record.                                                                                                                                                                          | "Red alone, blue alone, the VS"          |
 | **Round**                    | One of the N rounds of a best-of-N Match. Not a Swiss round, not a Pool round.                                                                                                                                                                                                                | "Round 2 of 3"                           |
 | **Forfeit**                  | A Match a fighter gives up or is removed from. The penalty ruleset says what it does to the score and to the fighter.                                                                                                                                                                         | "Injury, 0-X loss"                       |

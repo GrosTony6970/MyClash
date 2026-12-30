@@ -196,6 +196,8 @@ const EXPECTED_PUBLIC = [
   'GET /matches/:id/presentation',
   // A bout's protests, read as its cards are: a hidden bout answers [] (0276).
   'GET /matches/:id/protests',
+  // A bout's score corrections, read as its cards are: a hidden bout answers [] (0376).
+  'GET /matches/:id/score-corrections',
   'GET /matches/:id/summary',
   // Who scored for each team, asked once at the end of a team bout (slice 4, call 15): a hidden
   // bout, an unknown one and one that is not two teams answer 404; no Person and no id on the wire.

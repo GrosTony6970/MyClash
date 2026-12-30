@@ -1307,6 +1307,7 @@ describe('MatchesService', () => {
         ],
       },
       exchanges: { rows: [] },
+      match_score_corrections: { rows: [] },
       match_penalties: { rows: [] },
       match_protests: { rows: [] },
       match_lineups: { rows: [] },

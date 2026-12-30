@@ -13,6 +13,7 @@ type Internals = Record<string, (...args: unknown[]) => unknown>;
 async function bundle(matchIds: string[]) {
   const supabase = mockSupabase({
     match_events: { rows: [] },
+    match_score_corrections: { rows: [] },
     match_penalties: { rows: [] },
     match_protests: { rows: [] },
     match_forfeits: { rows: [] },

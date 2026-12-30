@@ -37,6 +37,7 @@ function setup(matches: unknown) {
   const db = mockSupabase({
     matches,
     exchanges: NOTHING,
+    match_score_corrections: { rows: [] },
     match_penalties: NOTHING,
     match_forfeits: NOTHING,
   } as never);

@@ -278,6 +278,13 @@ export interface NeighborTile {
   blueClub: string | null;
 }
 
+/** The entries of a Match's sheet with a void of their own, by table, as a refusal names them. */
+const SHEET_ENTRY = {
+  match_penalties: 'Penalty',
+  match_protests: 'Protest',
+  match_score_corrections: 'Score correction',
+} as const;
+
 @Injectable()
 export class StaffService {
   private readonly logger = new Logger(StaffService.name);
@@ -1178,10 +1185,10 @@ export class StaffService {
     );
   }
 
-  /** Who may void an entry of a Match's sheet (a card, a protest): who may score its Match. */
+  /** Who may void an entry of a Match's sheet: who may score its Match. */
   async authorizeEntryScoring(
     req: FastifyRequest,
-    table: 'match_penalties' | 'match_protests',
+    table: keyof typeof SHEET_ENTRY,
     entryId: string,
   ): Promise<ScoringActor> {
     const { data, error } = await this.supabase.service
@@ -1191,7 +1198,7 @@ export class StaffService {
       .maybeSingle();
     if (error) throw databaseFailed(`the read of ${table}`, error);
     if (!data) {
-      throw entryNotFound(table === 'match_penalties' ? 'Penalty' : 'Protest');
+      throw entryNotFound(SHEET_ENTRY[table]);
     }
     return this.authorizeMatchScoring(
       req,

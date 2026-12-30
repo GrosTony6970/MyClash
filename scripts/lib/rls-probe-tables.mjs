@@ -3,6 +3,9 @@
  * private columns, the tables only the API writes, and the organisation admin who tries the writes.
  * Every key is in packages/db/fixtures/rls-probe-seed.sql.
  */
+
+/** The seeded score correction, read as its bout is and written by the API alone (0376). */
+const CORRECTION = '5c000000-0000-4000-8000-00000000000a';
 /** Per table, the seeded keys anon must see and the ones it must not. Keys are in the seed file. */
 export const VERDICTS = [
   {
@@ -154,6 +157,7 @@ export const VERDICTS = [
     visible: ['b7000000-0000-4000-8000-00000000000a'],
     hidden: [],
   },
+  { table: 'match_score_corrections', key: 'id', visible: [CORRECTION], hidden: [] },
   // Who is on the piste is read with its bout: the draft team Tournament's is hidden (0296).
   {
     table: 'match_lineups',
@@ -298,15 +302,14 @@ export const VERDICTS = [
   },
 ];
 
-/**
- * Columns neither public role may read, even on a row its policy shows. A column rule, not a row rule:
- * the policy cannot hide one field, so the table grant is split per column (0205).
- */
+/** Columns neither public role may read, even on a row its policy shows: the grant is per column (0205). */
 export const PRIVATE_COLUMNS = [
+  // Who recorded a score correction (0376).
+  { table: 'match_score_corrections', column: 'by_user_id' },
+  { table: 'match_score_corrections', column: 'staff_account_id' },
   // The reasons an organiser confirmed over (W1): "attends a Workshop" names a private enrolment.
   { table: 'referee_assignments', column: 'conflicts_jsonb' },
-  // Who was in a Workshop's room, and when (0259, ruling 548): personal data, like the desk's
-  // arrivals, which nobody reads through PostgREST.
+  // Who was in a Workshop's room, and when (0259, ruling 548): personal data, like the arrivals.
   { table: 'workshop_enrollments', column: 'checked_in_at' },
   { table: 'workshop_enrollments', column: 'check_in_source' },
   // What a Workshop says about its instructor (0260, ruling 565): the public sees it through the
@@ -361,6 +364,7 @@ export const API_ONLY_WRITES = [
   { table: 'match_forfeits', key: 'id', row: 'f0f00000-0000-4000-8000-00000000000a' },
   // A protest, past the lock, the frozen results and the reset rule (0276).
   { table: 'match_protests', key: 'id', row: 'b7000000-0000-4000-8000-00000000000a' },
+  { table: 'match_score_corrections', key: 'id', row: CORRECTION },
   // A change of who is on, past the lock, the frozen results, the reset rule and "later tap wins" (0296).
   { table: 'match_lineups', key: 'id', row: '11e00000-0000-4000-8000-00000000000a' },
   // A team bout's declared orders, past the lock, the frozen results and the first pair (0301).

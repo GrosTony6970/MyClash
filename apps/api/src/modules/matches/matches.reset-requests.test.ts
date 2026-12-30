@@ -29,7 +29,6 @@ const FETCH_FAILED = { code: '', message: 'TypeError: fetch failed', details: ''
 function setup(status: string, over: Record<string, TableSeed> = {}) {
   const supabase = mockSupabase(
     ...withStampedRules({
-      // The reset reads the ruleset of the bout's Tournament before it writes.
       matches: {
         rows: [
           {
@@ -41,6 +40,7 @@ function setup(status: string, over: Record<string, TableSeed> = {}) {
         ],
       },
       exchanges: { rows: [] },
+      match_score_corrections: { rows: [] },
       match_penalties: { rows: [] },
       match_protests: { rows: [] },
       match_lineups: { rows: [] },
@@ -106,6 +106,7 @@ describe('a reset ends the requests that wait on its hits (ruling 260)', () => {
     expect(s.seen.atTelling).toEqual([
       'exchanges',
       'match_penalties',
+      'match_score_corrections',
       'match_protests',
       'match_lineups',
       'match_events',
@@ -156,6 +157,7 @@ describe('a reset ends the requests that wait on its hits (ruling 260)', () => {
     expect(s.supabase.writes.map((write) => write.table)).toEqual([
       'exchanges',
       'match_penalties',
+      'match_score_corrections',
       'match_protests',
       'match_lineups',
     ]);

@@ -9,7 +9,7 @@
 import { ConflictException } from '@nestjs/common';
 import type { CorrectionRefusalCode } from './correction-outcome';
 
-/** The rows a score is derived from: live exchanges and live cards. */
+/** The rows a score is derived from: live exchanges, and the live cards and score corrections. */
 export interface ScoreRows {
   rawRows: Record<string, unknown>[];
   penaltyRows: Record<string, unknown>[];
@@ -22,8 +22,10 @@ export interface ScoreChange {
   restoreExchangeIds?: string[];
   /** Exchanges about to be inserted, as `exchanges` rows. */
   addExchanges?: Record<string, unknown>[];
-  /** Cards about to be voided. */
-  dropPenaltyIds?: string[];
+  /** Cards or score corrections about to be voided. */
+  dropScoreRowIds?: string[];
+  /** Score corrections about to be inserted, as score rows (`asScoreRow`). */
+  addScoreRows?: Record<string, unknown>[];
 }
 
 /** The sheet as it would read once the change is in. `restored` are the rows of `restoreExchangeIds`. */
@@ -33,14 +35,17 @@ export function applyScoreChange(
   restored: Record<string, unknown>[],
 ): ScoreRows {
   const dropped = new Set(change.dropExchangeIds);
-  const droppedCards = new Set(change.dropPenaltyIds);
+  const droppedRows = new Set(change.dropScoreRowIds);
   return {
     rawRows: [
       ...rows.rawRows.filter((row) => !dropped.has(row['id'] as string)),
       ...restored,
       ...(change.addExchanges ?? []),
     ],
-    penaltyRows: rows.penaltyRows.filter((row) => !droppedCards.has(row['id'] as string)),
+    penaltyRows: [
+      ...rows.penaltyRows.filter((row) => !droppedRows.has(row['id'] as string)),
+      ...(change.addScoreRows ?? []),
+    ],
   };
 }
 

@@ -352,6 +352,7 @@ describe('subject table census', () => {
     // Recorded on the subject's own bout (0276): read by the bout, as its cards are.
     const supabase = mockSupabase({
       match_events: { rows: [] },
+      match_score_corrections: { rows: [] },
       match_penalties: { rows: [] },
       match_forfeits: { rows: [] },
       match_lineups: { rows: [] },

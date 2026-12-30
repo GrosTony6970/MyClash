@@ -111,7 +111,7 @@ describe('ScoringService.assertCorrectionLands — a closed round of a best-of s
     );
     // Without the card Blue leads 4-5.
     await expect(
-      service.assertCorrectionLands(BOUT, { dropPenaltyIds: ['card-1'] }),
+      service.assertCorrectionLands(BOUT, { dropScoreRowIds: ['card-1'] }),
     ).rejects.toEqual(refusal);
     // A void in round 2, the open round, is no closed round's business.
     await expect(

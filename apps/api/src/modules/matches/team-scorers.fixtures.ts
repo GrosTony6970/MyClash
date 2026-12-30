@@ -211,10 +211,12 @@ export function setupSheets(
   cards: Record<string, unknown>[] = [],
   teams: Record<string, unknown>[] = TEAMS,
   slots: Record<string, unknown>[] = SLOTS,
+  corrections: Record<string, unknown>[] = [],
 ) {
   const db = mockSupabase({
     matches: { rows: bouts },
     exchanges: { rows: sheet },
+    match_score_corrections: { rows: corrections },
     match_penalties: { rows: cards },
     teams: { rows: teams },
     team_slots: { rows: slots },

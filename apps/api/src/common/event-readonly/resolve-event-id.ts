@@ -87,6 +87,12 @@ const EVENT_OF: Readonly<Record<string, Read>> = {
     db.from('match_penalties').select('tournaments!inner(event_id)').eq('id', id).maybeSingle(),
   'match-protests': (db, id) =>
     db.from('match_protests').select('tournaments!inner(event_id)').eq('id', id).maybeSingle(),
+  'match-score-corrections': (db, id) =>
+    db
+      .from('match_score_corrections')
+      .select('tournaments!inner(event_id)')
+      .eq('id', id)
+      .maybeSingle(),
   'tournament-penalty-reviews': (db, id) =>
     db
       .from('tournament_penalty_reviews')

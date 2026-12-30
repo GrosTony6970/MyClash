@@ -479,6 +479,13 @@ const TABLES = {
     clientUuid: 'fresh',
     set: { staff_account_id: null },
   },
+  // A score correction is one too (0376); nothing points at one.
+  match_score_corrections: {
+    key: 'matchScoreCorrections',
+    collect: { event: BY_MATCH_SCORING, tournament: BY_MATCH_SCORING },
+    clientUuid: 'fresh',
+    set: { staff_account_id: null },
+  },
   // Who was on the piste (0296), the voided ones too; nothing points at one. The coverage test does
   // not ask for this table (it names no Event, Tournament or phase): its round trip does.
   match_lineups: {

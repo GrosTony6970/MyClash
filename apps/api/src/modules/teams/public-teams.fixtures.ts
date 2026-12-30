@@ -272,6 +272,7 @@ export function door({
     team_slots: { rows: lyon.team_slots },
     matches: { rows: bouts },
     exchanges: { rows: exchanges },
+    match_score_corrections: { rows: [] },
     match_penalties: { rows: CARDS },
     organization_members: {
       rows: [{ organization_id: 'org-a', user_id: MEMBER, role: 'read_only' }],

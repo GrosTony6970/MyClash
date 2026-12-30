@@ -51,7 +51,7 @@ async function boutRow(db: Database, matchId: string): Promise<BoutRow | null> {
 }
 
 /**
- * No hit and no card that is not voided, on the bout's whole sheet or in one
+ * No hit, no card and no score correction that is not voided, on the bout's whole sheet or in one
  * of its rounds. A failed read is not "nothing".
  */
 export async function nothingOnTheSheet(
@@ -59,7 +59,7 @@ export async function nothingOnTheSheet(
   matchId: string,
   round?: number,
 ): Promise<boolean> {
-  for (const table of ['exchanges', 'match_penalties'] as const) {
+  for (const table of ['exchanges', 'match_penalties', 'match_score_corrections'] as const) {
     const rows = db.from(table).select('id').eq('match_id', matchId).eq('voided', false);
     const { data, error } = await (
       round === undefined ? rows : rows.eq('round_number', round)

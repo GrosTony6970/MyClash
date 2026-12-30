@@ -67,6 +67,7 @@ function door(bout: SupabaseRow, picks: SupabaseRow[] = duelPicks(ID)) {
   const db = mockSupabase({
     matches: { rows: [bout] },
     exchanges: { rows: [] },
+    match_score_corrections: { rows: [] },
     match_penalties: { rows: [] },
     match_lineups: { rows: picks },
     teams: { rows: TEAMS },

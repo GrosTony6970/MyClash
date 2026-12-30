@@ -59,6 +59,7 @@ describe('a card on a team bout costs its team in a round too', () => {
     const db = mockSupabase({
       matches: { rows: [boutRow(TEAMS, 'running')] },
       exchanges: { rows: BLUE_LEADS },
+      match_score_corrections: { rows: [] },
       match_penalties: { rows: [teamCard('team-red', -1)] },
       match_events: { rows: [...RUNNING] },
     });

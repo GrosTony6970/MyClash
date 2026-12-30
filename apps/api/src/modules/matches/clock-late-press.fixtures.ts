@@ -81,6 +81,7 @@ export function setup(
     match_events: { rows },
     // The bout's sheet: its hits. No card.
     exchanges: { rows: sheet },
+    match_score_corrections: { rows: [] },
     match_penalties: { rows: [] },
   });
   const completion = { onMatchCompleted: vi.fn(), onMatchUncompleted: vi.fn() };

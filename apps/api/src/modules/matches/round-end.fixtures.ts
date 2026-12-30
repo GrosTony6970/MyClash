@@ -95,6 +95,7 @@ export function series(
   const db = mockSupabase({
     matches: { rows: bouts },
     exchanges: { rows: hits },
+    match_score_corrections: { rows: [] },
     match_penalties: { rows: [] },
     match_events: { rows },
   });

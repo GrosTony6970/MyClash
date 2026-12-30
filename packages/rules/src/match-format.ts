@@ -571,6 +571,20 @@ export function maxDoubleHitZeroesScores(config: MatchFormatConfig): boolean {
 }
 
 /**
+ * Whether these doubles wipe the board of a bout or a round: they reach the limit in force in its
+ * phase, and the organiser chose an outcome that sets the scores to zero. The one owner, for the
+ * scorer below, for what a score correction is then worth (none), and for the pad's live score.
+ */
+export function doublesLimitWipes(
+  match: Pick<Match, 'phaseType'>,
+  config: MatchFormatConfig,
+  doubles: number,
+): boolean {
+  const limit = getEffectiveMaxDoubles(match, config);
+  return limit !== null && doubles >= limit && maxDoubleHitZeroesScores(config);
+}
+
+/**
  * The `matches.end_reason` a ceiling-ended bout is recorded under.
  *
  * THE OUTCOME IS RESOLVED HERE, ONCE, AND TRAVELS AS THE REASON. Every reader
@@ -882,15 +896,10 @@ export function computeMatchFormatScore(
   // Whether reaching it WIPES the scores is the organiser's choice: under
   // `result_stands` the bout stops but the board stands, so there is nothing to
   // zero and the fighter who leads wins it.
-  const effectiveMaxDoubles = getEffectiveMaxDoubles(match, config);
   // Survivor's tally rides on the score only while survivor is in force (call 19).
   const survivor = sizes ? { survivor: pointsTaken(taken, sizes) } : {};
   const withPriced = priced ? { priced } : {};
-  if (
-    effectiveMaxDoubles !== null &&
-    doubles >= effectiveMaxDoubles &&
-    maxDoubleHitZeroesScores(config)
-  ) {
+  if (doublesLimitWipes(match, config, doubles)) {
     return {
       redScore: 0,
       blueScore: 0,

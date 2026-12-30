@@ -54,6 +54,11 @@ export interface CorrectionInput {
   laterBoutFought: boolean;
   /** The Tournament's own rules let this bout end level. */
   drawAllowed: boolean;
+  /**
+   * A score correction moved the score, not a hit or a card (ruling 2057): the head referee said
+   * what the score is, so a bout that ended on time names its result again at once.
+   */
+  scoreCorrected: boolean;
 }
 
 /**
@@ -95,12 +100,18 @@ export function endNoLongerHeld(
 }
 
 export function correctionOutcome(input: CorrectionInput): CorrectionOutcome {
-  const { bout, score, engine, staysFinished, laterBoutFought, drawAllowed } = input;
+  const { bout, score, engine, staysFinished, laterBoutFought, drawAllowed, scoreCorrected } =
+    input;
   if (bout.status !== 'completed') return { kind: 'unchanged' };
 
   // What a running Event has always done with a bout the engine no longer
   // ends: hand it back. An over Event has nobody to hand it to.
-  const backToTheReferee = !staysFinished && !engine.isOver;
+  // Unless a score correction leaves the clock's own end with an answer (ruling 2057): somebody
+  // leads, or the bout may end level. Time is up either way, and there is nothing to fight on for.
+  const leader = leadingColor(score);
+  const timeStillDecides =
+    scoreCorrected && bout.endReason === 'time_limit' && (leader !== null || drawAllowed);
+  const backToTheReferee = !staysFinished && !engine.isOver && !timeStillDecides;
 
   if (!DECIDED_ON_THE_BOARD.includes(bout.endReason ?? '')) {
     return backToTheReferee ? { kind: 'reopen' } : { kind: 'unchanged' };
@@ -108,7 +119,6 @@ export function correctionOutcome(input: CorrectionInput): CorrectionOutcome {
 
   // Decided as the End button decides: the engine's own answer while its end
   // condition holds, else whoever leads, and nobody when the board is level.
-  const leader = leadingColor(score);
   const winnerSideId = engine.isOver
     ? engine.winnerSideId
     : leader === 'red'

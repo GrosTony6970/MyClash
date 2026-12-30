@@ -76,6 +76,7 @@ export const SEEDED = [
   ['exchanges', 'id', 'ca5c0000-0000-4000-8000-000000000401'],
   ['match_penalties', 'id', 'ca5c0000-0000-4000-8000-000000000501'],
   ['match_protests', 'id', 'ca5c0000-0000-4000-8000-000000000521'],
+  ['match_score_corrections', 'id', 'ca5c0000-0000-4000-8000-000000000541'],
   ['match_forfeits', 'id', 'ca5c0000-0000-4000-8000-000000000601'],
   ['match_forfeits', 'id', 'ca5c0000-0000-4000-8000-000000000602'],
   ['global_persons', 'id', REFEREE],
@@ -98,6 +99,7 @@ export const SEEDED = [
   ['matches', 'id', TEAM_BOUT],
   ['match_forfeits', 'id', 'ca5c0000-0000-4000-8000-000000000c41'],
   ['match_protests', 'id', 'ca5c0000-0000-4000-8000-000000000c51'],
+  ['match_score_corrections', 'id', 'ca5c0000-0000-4000-8000-000000000c61'],
   // Who is on the piste for its red team (0296).
   ['match_lineups', 'id', LINEUP],
   // A place of its red team's declared order, naming the slot (0301).

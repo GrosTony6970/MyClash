@@ -1,5 +1,30 @@
 {
   "readers": {
+    "apps/api/src/modules/score-corrections/score-corrections.service.ts": {
+      "verdict": "side-key",
+      "hits": 1,
+      "why": "the public list's columns: both kinds of side, as stored; a new row's side is written with `cardSideColumns`"
+    },
+    "apps/api/src/modules/matches/score-rows.ts": {
+      "verdict": "side-key",
+      "hits": 1,
+      "why": "selects a score correction’s two side columns; `cardPoints` places the row by its side key"
+    },
+    "apps/api/src/modules/matches/sheet-entry.ts": {
+      "verdict": "side-key",
+      "hits": 2,
+      "why": "reads the bout a protest or a score correction is recorded on through `sideKindsOf`, with its team columns beside its Registrations"
+    },
+    "apps/api/src/modules/score-corrections/dto/score-corrections.dto.ts": {
+      "verdict": "side-key",
+      "hits": 3,
+      "why": "a new score correction names exactly one of `registrationId` and `teamId`"
+    },
+    "packages/db/migrations/0376_match_score_corrections.sql": {
+      "verdict": "side-key",
+      "hits": 5,
+      "why": "the table of the score corrections: one side exactly, a Registration or a team (`match_score_corrections_one_side`)"
+    },
     "apps/api/src/modules/checkin/next-bout-read.ts": {
       "verdict": "side-key",
       "hits": 6,
@@ -445,11 +470,6 @@
       "verdict": "side-key",
       "hits": 3,
       "why": "a protest body names exactly one of a Registration or a team (`:12`, `:14`, the refine at `:22`)"
-    },
-    "apps/api/src/modules/protests/protests.service.ts": {
-      "verdict": "side-key",
-      "hits": 2,
-      "why": "the protest door judges its side with `named-side.ts` against the bout's side keys and teams from `sideKindsOf` (`:173`), so a side still null on the bout is refused (`:146`-`:156`), and writes it in the column of its kind (`:95`); the two hits are the Registration columns of the bout's read (`:24`)"
     },
     "apps/api/src/modules/recap/cards-crew.ts": {
       "verdict": "side-key",
@@ -1241,7 +1261,7 @@
     },
     "scripts/lib/team-tables-probe.mjs": {
       "verdict": "no-side-read",
-      "hits": 12,
+      "hits": 11,
       "why": "probes the twin CHECKs of 0282 with rows that name both kinds; reads no side"
     },
     "scripts/lib/team-view-probe.mjs": {

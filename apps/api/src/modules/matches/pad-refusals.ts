@@ -5,6 +5,7 @@ import {
   EXCHANGE_NOT_FOUND_CODE,
   PENALTY_NOT_FOUND_CODE,
   PROTEST_NOT_FOUND_CODE,
+  SCORE_CORRECTION_NOT_FOUND_CODE,
 } from '@myclash/types/entry-not-found';
 import { LINEUP_NOT_A_SIDE_CODE } from '@myclash/types/lineup-not-a-side';
 import { MATCH_NOT_FOUND_CODE } from '@myclash/types/match-not-found';
@@ -31,6 +32,7 @@ const ENTRY_NOT_FOUND = {
   Exchange: EXCHANGE_NOT_FOUND_CODE,
   Penalty: PENALTY_NOT_FOUND_CODE,
   Protest: PROTEST_NOT_FOUND_CODE,
+  'Score correction': SCORE_CORRECTION_NOT_FOUND_CODE,
 } as const;
 
 /** An entry of a Match's sheet. */
@@ -45,7 +47,9 @@ export const alreadyVoided = (entry: SheetEntry) =>
   new BadRequestException({ message: `${entry} is already voided`, code: ALREADY_VOIDED_CODE });
 
 /** An entry or a press sent under an id the server holds for another one. */
-export const entryIdTaken = (entry: 'hit' | 'card' | 'protest' | 'press' | 'line-up' | 'orders') =>
+export const entryIdTaken = (
+  entry: 'hit' | 'card' | 'protest' | 'correction' | 'press' | 'line-up' | 'orders',
+) =>
   new BadRequestException({
     message: `This id is the id of another ${entry}`,
     code: ENTRY_ID_TAKEN_CODE,

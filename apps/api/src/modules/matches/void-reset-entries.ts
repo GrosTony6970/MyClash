@@ -2,10 +2,15 @@ import type { SupabaseService } from '../supabase/supabase.service';
 import { databaseFailed } from '../../common/database-failed';
 
 /** The tables a reset voids beside the hits, in this order. */
-const RESET_ENTRY_TABLES = ['match_penalties', 'match_protests', 'match_lineups'] as const;
+const RESET_ENTRY_TABLES = [
+  'match_penalties',
+  'match_score_corrections',
+  'match_protests',
+  'match_lineups',
+] as const;
 
 /**
- * What a reset voids beside the bout's hits: its cards, its protests (a bout fought again starts at
+ * What a reset voids beside the bout's hits: its cards, its score corrections, its protests (a bout fought again starts at
  * zero protests, the protest counter's design, call 3), and its line-ups (it starts with nobody on the
  * piste: the key on live rows frees turn 1 of each team, 0296).
  *
@@ -22,7 +27,11 @@ export async function voidResetEntries(
   for (const table of RESET_ENTRY_TABLES) {
     const { error } = await supabase
       .from(table)
-      .update({ voided: true, voided_reason: reason })
+      // A score correction keeps no reason: the public reads its table (0376).
+      .update({
+        voided: true,
+        ...(table !== 'match_score_corrections' && { voided_reason: reason }),
+      })
       .eq('match_id', matchId)
       .eq('voided', false);
     if (error) throw databaseFailed(`the write of ${table}`, error);

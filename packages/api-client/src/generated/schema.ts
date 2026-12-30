@@ -8754,6 +8754,41 @@ export interface paths {
     patch: operations['ProtestsController_voidProtest'];
     trace?: never;
   };
+  '/api/v1/matches/{id}/score-corrections': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List the score corrections of a match, voided ones included */
+    get: operations['ScoreCorrectionsController_list'];
+    put?: never;
+    /** Add points to one side of a match, or take some, with no hit */
+    post: operations['ScoreCorrectionsController_create'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/match-score-corrections/{id}/void': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** Void a score correction without deleting it */
+    patch: operations['ScoreCorrectionsController_void'];
+    trace?: never;
+  };
   '/api/v1/matches/{id}/lineups': {
     parameters: {
       query?: never;
@@ -14562,6 +14597,21 @@ export interface components {
     };
     VoidProtestDto: {
       reason?: string;
+    };
+    CreateScoreCorrectionDto: {
+      /** Format: uuid */
+      clientUuid: string;
+      sequence: number;
+      /** Format: uuid */
+      registrationId?: string;
+      /** Format: uuid */
+      teamId?: string;
+      points: number;
+      /** Format: date-time */
+      occurredAt: string;
+      /** Format: date-time */
+      sentAt?: string;
+      clockTimeMs?: number | null;
     };
     CreateLineupDto: {
       /** Format: uuid */
@@ -28196,6 +28246,67 @@ export interface operations {
         'application/json': components['schemas']['VoidProtestDto'];
       };
     };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  ScoreCorrectionsController_list: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  ScoreCorrectionsController_create: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CreateScoreCorrectionDto'];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  ScoreCorrectionsController_void: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
     responses: {
       200: {
         headers: {

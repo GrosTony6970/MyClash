@@ -37,7 +37,14 @@ describe('a team`s page', () => {
     expect(queriedTables(db.from).sort()).toEqual([
       ...['event_instructors', 'event_instructors', 'event_referees', 'event_referees'],
       ...['events', 'events', 'exchanges', 'exchanges', 'global_persons'],
-      ...['match_penalties', 'match_penalties', 'matches', 'matches', 'matches'],
+      ...[
+        'match_penalties',
+        'match_penalties',
+        'match_score_corrections',
+        'matches',
+        'matches',
+        'matches',
+      ],
       ...['persons', 'persons', 'registrations', 'registrations'],
       ...['team_slots', 'team_slots', 'team_slots', 'team_slots'],
       ...['teams', 'teams', 'tournaments', 'tournaments'],

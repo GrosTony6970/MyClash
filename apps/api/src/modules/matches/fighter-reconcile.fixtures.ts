@@ -153,6 +153,7 @@ export function anasTournament(seed: PoolSeed) {
         rows: seed.forfeits ?? [],
         returning: () => ({ id: `new-${++next}` }),
       },
+      match_score_corrections: { rows: [] },
       match_penalties: { rows: seed.cards ?? [] },
       tournament_penalty_reviews: { rows: seed.reviews ?? [] },
       swiss_entrants: { rows: seed.swissEntrants ?? [] },

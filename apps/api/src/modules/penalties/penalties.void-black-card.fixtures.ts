@@ -208,6 +208,7 @@ export function setup(seed: Seed = {}) {
   const path = seed.cardPath;
   const bouts = boutRows(seed, phaseOf(path, event));
   const db = mockSupabase({
+    match_score_corrections: { rows: [] },
     match_penalties: {
       rows: seed.cards ?? [blackCard()],
       ...stamped(path, () => 'card-new', { recorded_at: seed.sentAt ?? SENT_AT }),

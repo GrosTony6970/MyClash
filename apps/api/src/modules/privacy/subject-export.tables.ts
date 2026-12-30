@@ -10,8 +10,7 @@
  * `subject-export.coverage.test.ts` scans every migration for user-identifying
  * columns and fails CI until each table appears in exactly one of the two sets
  * below. Same anti-rot contract as ARCHIVE_COLLECTED_TABLES / _EXCLUDED_TABLES
- * in ../exports/archive.service.ts, for the same reason: nobody remembers to
- * update a list they are not forced to update.
+ * in ../exports/archive.service.ts: nobody updates a list they are not forced to.
  *
  * MAINTENANCE: a new table with a user_id / person_id / global_person_id column
  * fails the guard until you bucket it here. Buckets are a judgement about the
@@ -178,6 +177,11 @@ export const SUBJECT_EXPORT_TABLES: Readonly<Record<string, SubjectTableSpec>> =
     reaches: [{ column: 'by_user_id', reach: 'uid' }],
     file: 'protests.csv',
     note: 'by_user_id is who RECORDED the protest; protests made in the subject’s own matches are reached via matches.',
+  },
+  match_score_corrections: {
+    reaches: [{ column: 'by_user_id', reach: 'uid' }],
+    file: 'exchanges.csv',
+    note: 'by_user_id is who RECORDED the correction; the corrections of the subject’s own matches are reached via matches.',
   },
   match_lineups: {
     reaches: [{ column: 'by_user_id', reach: 'uid' }],
@@ -382,6 +386,7 @@ export const FILE_OF_MATCH_TABLE: Readonly<Record<string, string>> = {
   match_events: 'exchanges.csv',
   match_penalties: 'penalties.csv',
   match_protests: 'protests.csv',
+  match_score_corrections: 'exchanges.csv',
   match_lineups: 'exchanges.csv',
   match_orders: 'exchanges.csv',
   match_forfeits: 'matches.csv',

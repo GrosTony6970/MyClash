@@ -22,6 +22,7 @@ function input(over: Over = {}): CorrectionInput {
     staysFinished: true,
     laterBoutFought: false,
     drawAllowed: false,
+    scoreCorrected: false,
     ...rest,
   };
 }
@@ -289,6 +290,39 @@ describe('correctionOutcome — a bout a team out ended (survivor; ruling 1297)'
     expect(correctionOutcome(teamOut({ redScore: 14, blueScore: 14 }))).toEqual({
       kind: 'refuse',
       code: 'correction_leaves_bout_level',
+    });
+  });
+});
+
+/** Ruling 2057: the head referee said what the score is, and time is up either way. */
+describe('correctionOutcome — a score correction on a running Event', () => {
+  const corrected = (over: Over = {}) =>
+    correctionOutcome(input({ staysFinished: false, scoreCorrected: true, ...over }));
+
+  it('gives a bout ended on time its new winner, where a hit hands it back', () => {
+    expect(corrected()).toEqual({
+      kind: 'redecide',
+      winnerSideId: 'blue',
+      endReason: 'time_limit',
+    });
+    expect(corrected({ score: { redScore: 5, blueScore: 3 } })).toEqual({ kind: 'unchanged' });
+  });
+
+  it('is a draw where one is allowed, and goes back to the table where none is', () => {
+    const level = { score: { redScore: 4, blueScore: 4 } };
+    expect(corrected({ ...level, drawAllowed: true })).toEqual({
+      kind: 'redecide',
+      winnerSideId: null,
+      endReason: 'time_limit',
+    });
+    expect(corrected(level)).toEqual({ kind: 'reopen' });
+  });
+
+  it('hands back a bout that did not end on time, and refuses over a later fought bout', () => {
+    expect(corrected({ bout: { endReason: 'first_to_points' } })).toEqual({ kind: 'reopen' });
+    expect(corrected({ laterBoutFought: true })).toEqual({
+      kind: 'refuse',
+      code: 'correction_later_bout_fought',
     });
   });
 });

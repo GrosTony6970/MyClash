@@ -36,6 +36,7 @@ function setup(seed: {
   const db = mockSupabase({
     matches: seed.matches,
     exchanges: seed.exchanges ?? NOTHING,
+    match_score_corrections: { rows: [] },
     match_penalties: seed.cards ?? NOTHING,
   } as never);
   const recompute = vi.fn().mockResolvedValue(seed.counted ?? { redScore: 5, blueScore: 5 });
@@ -179,6 +180,7 @@ describe('countAtStart — the count must land', () => {
         { data: [], error: null },
         { data: [{ id: 'e1' }], error: null },
       ],
+      match_score_corrections: { rows: [] },
       match_penalties: NOTHING,
     } as never);
     const recompute = vi.fn().mockResolvedValue({ redScore: 5, blueScore: 5 });

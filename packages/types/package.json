@@ -162,6 +162,10 @@
       "types": "./dist/rules-change.d.ts",
       "default": "./dist/rules-change.js"
     },
+    "./score-correction": {
+      "types": "./dist/score-correction.d.ts",
+      "default": "./dist/score-correction.js"
+    },
     "./screen-board": {
       "types": "./dist/screen-board.d.ts",
       "default": "./dist/screen-board.js"

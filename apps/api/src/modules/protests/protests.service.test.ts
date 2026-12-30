@@ -205,7 +205,7 @@ describe('ProtestsService.createProtest', () => {
     await service.createProtest('m1', dto(), PAD);
     expect(selectsFor(db.from, 'matches')[0]).toBe(
       'id, status, red_registration_id, blue_registration_id, red_team_id, blue_team_id, ' +
-        'locked_at, current_round, ' +
+        'locked_at, current_round, awaiting_round_advance, ' +
         'phases!inner(tournament_id, tournaments!inner(events!inner(organization_id)))',
     );
     expect(filtersFor(db.from, 'matches', 'eq')[0]).toEqual(['id', 'm1']);

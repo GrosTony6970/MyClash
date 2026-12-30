@@ -92,7 +92,7 @@ import {
 } from './correction-preflight';
 import { winnerColumns, type SideColumns } from './winner-columns';
 import { sidesOf } from './bout-sides';
-import { cardPoints } from './card-points';
+import { pointsBesideHits, readScoreCorrections } from './score-rows';
 import { readPricedSheets, type PriceBout, type PricedSheet } from './priced-sheets';
 import { rowRound } from './sheet-round';
 
@@ -173,8 +173,10 @@ type FailedScoreWrite = 'report' | 'throw';
 /**
  * Whether a recompute judges a finished bout's result again (`judge`), keeps it (`keep`, 1206), or
  * judges it only when the sheet gives another score or end than the row holds (`judge-if-moved`).
+ * `score-corrected`: the same after a score correction, whose rule differs on a bout that ended on
+ * time (ruling 2057, `correctionOutcome`). A correction sent again moves nothing, so it judges nothing.
  */
-type ResultCheck = 'judge' | 'judge-if-moved' | 'keep';
+type ResultCheck = 'judge' | 'judge-if-moved' | 'keep' | 'score-corrected';
 
 /** A team side's `size`, from its embed in `MATCH_ROW_SELECT`; null when there is no team. */
 const teamSizeOf = (team: unknown): number | null =>
@@ -292,6 +294,17 @@ export class ScoringService {
   }
 
   /**
+   * The recompute after a score correction is added, sent again or undone (ruling 2057). Safe to
+   * repeat: a sheet that did not move keeps the result it gave.
+   */
+  async recomputeCorrectedScore(
+    matchId: string,
+    causedAt?: string,
+  ): Promise<{ redScore: number; blueScore: number }> {
+    return this.recompute(matchId, causedAt, 'score-corrected');
+  }
+
+  /**
    * `recomputeMatchScore`'s body; `result` says whether a finished bout's result is judged. A bout
    * that cannot be read is reported as a failed score write is, or a fault (`failed`).
    */
@@ -378,9 +391,12 @@ export class ScoringService {
       score.redScore !== bout.stored.redScore ||
       score.blueScore !== bout.stored.blueScore ||
       endNoLongerHeld(bout.stored.endReason, decision);
-    const judged = result === 'judge' || (result === 'judge-if-moved' && moved);
+    const scoreCorrected = result === 'score-corrected';
+    const judged = result === 'judge' || (result !== 'keep' && moved);
     const correction =
-      match.status === 'completed' && judged ? await this.correctionOrNone(bout, scored) : null;
+      match.status === 'completed' && judged
+        ? await this.correctionOrNone(bout, scored, scoreCorrected)
+        : null;
     const outcome = correction?.outcome ?? { kind: 'unchanged' };
     // The side effects of an un-completion run BEFORE the row write, because
     // `onMatchUncompleted` can REFUSE and there is no transaction to undo a
@@ -503,6 +519,19 @@ export class ScoringService {
    * does so is: a round already out of step with its sheet refuses nothing.
    */
   async assertCorrectionLands(matchId: string, change: ScoreChange): Promise<void> {
+    return this.assertLands(matchId, change, false);
+  }
+
+  /** The same question for a score correction, by the rule its recompute follows (ruling 2057). */
+  async assertScoreCorrectionLands(matchId: string, change: ScoreChange): Promise<void> {
+    return this.assertLands(matchId, change, true);
+  }
+
+  private async assertLands(
+    matchId: string,
+    change: ScoreChange,
+    scoreCorrected: boolean,
+  ): Promise<void> {
     const m = await this.loadMatchRow(matchId);
     const closed = this.parseRoundsJson(m?.['rounds_json']);
     if (!m || (m['status'] !== 'completed' && closed.length === 0)) return;
@@ -522,7 +551,7 @@ export class ScoringService {
     if (m['status'] !== 'completed') return;
 
     const scored = this.scoreSingleFight(bout, after);
-    const { outcome } = await this.correctionFor(bout, scored);
+    const { outcome } = await this.correctionFor(bout, scored, scoreCorrected);
     if (outcome.kind === 'refuse') throw correctionRefused(outcome.code);
   }
 
@@ -658,11 +687,11 @@ export class ScoringService {
     // score, and on a finished bout a wrong result with it.
     const unread = exchangesError ?? penaltiesError;
     if (unread) throw new Error(`Could not read the sheet of match ${matchId}: ${unread.message}`);
-    return this.boutOf(
-      m,
-      (exchangeRows ?? []) as Record<string, unknown>[],
-      (penaltyRows ?? []) as Record<string, unknown>[],
-    );
+    const corrections = await readScoreCorrections(this.supabase.service, matchId);
+    return this.boutOf(m, (exchangeRows ?? []) as Record<string, unknown>[], [
+      ...((penaltyRows ?? []) as Record<string, unknown>[]),
+      ...corrections,
+    ]);
   }
 
   /**
@@ -733,6 +762,7 @@ export class ScoringService {
       ruleset.computeMatchScore(match, exchanges, afterblowMode, config),
       match,
       rows.penaltyRows,
+      matchFormat,
     );
     const decision = ruleset.isMatchOver(match, score, config);
     return {
@@ -759,9 +789,10 @@ export class ScoringService {
   private async correctionOrNone(
     bout: LoadedBout,
     scored: SingleFightScore,
+    scoreCorrected: boolean,
   ): Promise<{ outcome: CorrectionOutcome; eventOver: boolean } | null> {
     try {
-      return await this.correctionFor(bout, scored);
+      return await this.correctionFor(bout, scored, scoreCorrected);
     } catch (err) {
       this.logger.warn(
         `Match ${bout.match.id} kept its result beside a new score: ${
@@ -782,6 +813,7 @@ export class ScoringService {
   private async correctionFor(
     bout: LoadedBout,
     scored: SingleFightScore,
+    scoreCorrected: boolean,
   ): Promise<{ outcome: CorrectionOutcome; eventOver: boolean }> {
     const { match, matchFormat, stored } = bout;
     const context = (await this.matchCompletion?.resultChangeContext(match.id)) ?? {
@@ -815,14 +847,15 @@ export class ScoringService {
       staysFinished: context.staysFinished,
       laterBoutFought: context.laterBoutFought,
       drawAllowed,
+      scoreCorrected,
     });
     return { outcome, eventOver: context.eventOver };
   }
 
   /**
-   * Add a set of cards to a score. The one owner, used by the single-fight path
-   * and — through the round scorer — by both best-of round-closing paths. What the
-   * cards give each side is `cardPoints`'s.
+   * Add a set of cards and score corrections to a score. The one owner, used by the single-fight
+   * path and — through the round scorer — by both best-of round-closing paths. What they give each
+   * side is `pointsBesideHits`'s.
    *
    * `doubles` is untouched on purpose: a card is not an exchange, so it can
    * never move a bout toward the doubles ceiling.
@@ -831,8 +864,9 @@ export class ScoringService {
     score: MatchScore,
     match: RulesetMatch,
     penaltyRows: Record<string, unknown>[],
+    matchFormat: MatchFormatConfig,
   ): MatchScore {
-    const cards = cardPoints(match, penaltyRows);
+    const cards = pointsBesideHits(match, penaltyRows, matchFormat, score.doubles);
     return {
       ...score,
       redScore: score.redScore + cards.red,
@@ -1011,6 +1045,7 @@ export class ScoringService {
           ruleset.computeMatchScore(m, exchanges, afterblowMode, config),
           match,
           roundPenalties,
+          matchFormat,
         ),
     );
   }
@@ -1570,9 +1605,10 @@ export class ScoringService {
       .eq('match_id', matchId)
       .eq('voided', false);
     if (cards.error) throw databaseFailed('the read of match_penalties', cards.error);
+    const corrections = await readScoreCorrections(this.supabase.service, matchId);
     return {
       rawRows: (hits.data ?? []) as Record<string, unknown>[],
-      penaltyRows: (cards.data ?? []) as Record<string, unknown>[],
+      penaltyRows: [...((cards.data ?? []) as Record<string, unknown>[]), ...corrections],
     };
   }
 

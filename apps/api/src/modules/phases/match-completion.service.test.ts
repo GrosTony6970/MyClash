@@ -285,6 +285,7 @@ function uncompleteSupabase(fixture: {
       match_forfeits: { rows: fixture.match_forfeits ?? [] },
       registrations: { rows: fixture.registrations ?? [] },
       exchanges: { rows: fixture.exchanges ?? [] },
+      match_score_corrections: { rows: [] },
       match_penalties: { rows: fixture.match_penalties ?? [] },
       match_protests: { rows: [] },
       match_lineups: { rows: [] },

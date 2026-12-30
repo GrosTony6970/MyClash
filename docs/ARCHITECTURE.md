@@ -1779,7 +1779,33 @@ For fighter F in event E:
 
 **Current implementation (migration 0128): computed on-read** via the `fighter_exchange_stats(tournament_id)` Postgres function, scoped to one tournament. (The original `mv_fighter_exchange_stats` materialized view was dropped: its refresh trigger only `pg_notify`'d a channel with no listener, so it served stale data; the on-read function is always fresh and nets afterblow points correctly for both scoring modes.)
 
-### 5.3a Protests
+### 5.3a Score corrections
+
+The head referee comes to the table: "credit red 2 points". A score correction (ruling 2054) adds
+points to one side of a Match, or takes some, with no hit. It is an entry of the Match, in
+`match_score_corrections` (migration `0376`): the columns of a protest, and `points`, from -100 to
+100 and never 0. It is no kind of Exchange, because the statistics add up the points of every row of
+`exchanges`. The public reads the table, so it holds no free text, not even why one was voided, and
+`anon` has no grant on the two columns that name the account (the 0205 pattern).
+
+- **In the score, never a hit.** The scorer reads the corrections as score rows beside the cards
+  (`matches/score-rows.ts`), so they count in the point cap, in their round and in every team
+  format. No ruleset and no statistic of hits reads them. One rule parts them from a card: a doubles
+  limit that sets the scores to zero takes them to zero too (`doublesLimitWipes`,
+  `@myclash/rules`), and a card stays.
+- **Asked before it is written** (ruling 226), unlike a new hit or card: `assertScoreCorrectionLands`
+  refuses a new winner once a later bout was fought from this result. Refused too: a Match not
+  started, one between two rounds, and one a forfeit or a result override holds.
+- **On a bout that ended on time** the side that now leads wins at once (ruling 2057,
+  `correctionOutcome`); level, it is a draw where the phase allows one, else the bout goes back to the
+  table. An undo follows the same rule. A cancelled hit, and a bout that falls back under its point
+  cap, go back to the table as before.
+- **Doors** (`apps/api/src/modules/score-corrections`), in the card's style:
+  `GET` and `POST matches/:id/score-corrections`, `PATCH match-score-corrections/:id/void`. A resend
+  is answered with its saved row before any refusal, and scores the Match again. A Match reset voids
+  them. The read rule and the live channel are those of a protest.
+
+### 5.3b Protests
 
 A protest ("réclamation") is one tap on the scoring pad when a Fighter disputes the referee's
 call. It is its own entry of the Match, beside its Exchanges and cards, in the table
@@ -3533,7 +3559,7 @@ label: the table and the filter of each binding decide what the screen hears.
 
 ### 9.2 Mechanism
 
-- **Read-side**: clients subscribe via Supabase Realtime. Postgres `LISTEN/NOTIFY` on row changes of the tables in the `supabase_realtime` publication (`matches`, `exchanges`, `match_events`, `match_penalties`, `match_protests`, `match_lineups`, `match_orders`) is bridged to clients with sub-second latency. RLS policies filter what each anonymous subscriber sees; the apps' live clients are anonymous, and a signed-in token's subscription answers "Error 401: Unauthorized" for itself since `0273` (it once froze every viewer's updates, ruling 822).
+- **Read-side**: clients subscribe via Supabase Realtime. Postgres `LISTEN/NOTIFY` on row changes of the tables in the `supabase_realtime` publication (`matches`, `exchanges`, `match_events`, `match_penalties`, `match_score_corrections`, `match_protests`, `match_lineups`, `match_orders`) is bridged to clients with sub-second latency. RLS policies filter what each anonymous subscriber sees; the apps' live clients are anonymous, and a signed-in token's subscription answers "Error 401: Unauthorized" for itself since `0273` (it once froze every viewer's updates, ruling 822).
 - **Who listens to `match_lineups`** (slice 2b). A line-up row reaches no screen as it is: it
   carries no name. So each binding reads again. The TV and the admin live board share
   `useLiveMatch` (`@myclash/ui`): a change re-reads `/display`, coalesced, and the payload says who
@@ -3637,7 +3663,7 @@ label: the table and the filter of each binding decide what the screen hears.
   Any other change of the bout reads nothing. A bout reopened into play shows no table until it is completed again.
   With two reads in flight, only the answer for the board on screen is kept. The server render
   reads it once when the bout is already completed.
-- **Write-side**: clients write through NestJS, which writes to Postgres in a transaction. The realtime broadcast is a side-effect of the row change, not a separate publish step. This makes "what's broadcast" and "what's persisted" trivially consistent. Only the API writes a Match and what is recorded on it (`matches`, `exchanges`, `match_events`, `match_penalties`, `match_forfeits`, `match_protests`, `match_lineups`, `match_orders`) and deletes a phase or a Registration (migrations `0238`, `0276`, `0296` and `0301`: no write policy and no write grant for anon or authenticated on the eight, no DELETE grant on `phases` and `registrations`).
+- **Write-side**: clients write through NestJS, which writes to Postgres in a transaction. The realtime broadcast is a side-effect of the row change, not a separate publish step. This makes "what's broadcast" and "what's persisted" trivially consistent. Only the API writes a Match and what is recorded on it (`matches`, `exchanges`, `match_events`, `match_penalties`, `match_forfeits`, `match_protests`, `match_score_corrections`, `match_lineups`, `match_orders`) and deletes a phase or a Registration (migrations `0238`, `0276`, `0296`, `0301` and `0376`: no write policy and no write grant for anon or authenticated on the nine, no DELETE grant on `phases` and `registrations`).
 
 ```mermaid
 sequenceDiagram

@@ -5240,6 +5240,7 @@ export const organizer = {
       exchanges: 'Échanges',
       matchPenalties: 'Pénalités',
       matchProtests: 'Réclamations',
+      matchScoreCorrections: 'Corrections de score',
       matchLineups: 'Compositions sur la piste',
       matchOrders: 'Ordres déclarés',
       armouryCalls: "Passages à l'armurerie",

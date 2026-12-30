@@ -41,6 +41,7 @@ import { PresentationModule } from './modules/presentation/presentation.module';
 import { RecapModule } from './modules/recap/recap.module';
 import { BoutWritesModule } from './modules/bout-writes/bout-writes.module';
 import { ProtestsModule } from './modules/protests/protests.module';
+import { ScoreCorrectionsModule } from './modules/score-corrections/score-corrections.module';
 import { LineupsModule } from './modules/lineups/lineups.module';
 import { OrdersModule } from './modules/orders/orders.module';
 import { ArmouryModule } from './modules/armoury/armoury.module';
@@ -108,6 +109,7 @@ import { throttlerOptions } from './common/throttling/throttler-options';
     LeaguesModule,
     PenaltiesModule,
     ProtestsModule,
+    ScoreCorrectionsModule,
     LineupsModule,
     OrdersModule,
     ArmouryModule,

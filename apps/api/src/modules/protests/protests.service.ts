@@ -1,25 +1,19 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { SupabaseService } from '../supabase/supabase.service';
 import { databaseFailed, sequenceTaken } from '../../common/database-failed';
 import { unreadable } from '../../common/log-reason';
 import { FrozenResultsGuard } from '../matches/frozen-results.guard';
 import { assertBoutTakes } from '../matches/bout-not-started';
 import { cardSideColumns } from '../penalties/card-side';
-import { matchLocked } from '../matches/match-locked';
+import { alreadyVoided, entryNotFound, notASide } from '../matches/pad-refusals';
+import { isSideOfBout, namedSideOf, type NamedSide } from '../matches/named-side';
 import {
-  alreadyVoided,
-  entryIdTaken,
-  entryNotFound,
-  matchNotFound,
-  notASide,
-} from '../matches/pad-refusals';
-import {
-  isSideOfBout,
-  namedSideOf,
-  sideKindsOf,
-  type BoutSideKinds,
-  type NamedSide,
-} from '../matches/named-side';
+  assertEntryNotLocked,
+  assertEntryScorer,
+  entryBoutOf,
+  savedEntryOf,
+  type EntryBout,
+} from '../matches/sheet-entry';
 import { checkedEntryStamp, insertKeepingWho, type EntryStamp } from '../matches/slot-stamps';
 import { OrganizationsService } from '../organizations/organizations.service';
 import type { ScoringActor } from '../staff/staff.service';
@@ -27,32 +21,11 @@ import type { CreateProtestDto, VoidProtestDto } from './dto/protests.dto';
 
 type Row = Record<string, unknown>;
 
-/**
- * The bout a protest is recorded on, and its club, in one read. Only what the doors below ask:
- * a protest does not read the card rules, the round's state or the score.
- */
-const BOUT_SELECT =
-  'id, status, red_registration_id, blue_registration_id, red_team_id, blue_team_id, ' +
-  'locked_at, current_round, ' +
-  'phases!inner(tournament_id, tournaments!inner(events!inner(organization_id)))';
-
-/** Its sides (`BoutSideKinds`): a Registration's or a team's key, null while not known. */
-interface Bout extends BoutSideKinds {
-  id: string;
-  status: string | null;
-  lockedAt: string | null;
-  currentRound: number;
-  tournamentId: string;
-  organizationId: string;
-}
-
-type BoutEmbed = Row & {
-  phases: { tournament_id: string; tournaments: { events: { organization_id: string } } };
-};
+const ENTRY = { table: 'match_protests', noun: 'protest' } as const;
 
 /** The row of a new protest of `side`. */
 function protestRow(
-  bout: Bout,
+  bout: EntryBout,
   dto: CreateProtestDto,
   side: NamedSide,
   actor: ScoringActor | undefined,
@@ -106,14 +79,14 @@ export class ProtestsService {
   }
 
   async createProtest(matchId: string, dto: CreateProtestDto, actor?: ScoringActor) {
-    const bout = await this.boutOf(matchId);
-    await this.assertScorer(bout, actor);
-    const saved = await this.savedProtestOf(matchId, dto.clientUuid);
+    const bout = await entryBoutOf(this.supabase.service, matchId);
+    await assertEntryScorer(this.orgs, bout, actor);
+    const saved = await savedEntryOf(this.supabase.service, ENTRY, matchId, dto.clientUuid);
     if (saved) return saved;
     // Every refusal AFTER the replay answer, as for a card: the pad reads a refusal as "never
     // taken" and holds a protest the server already has.
     await this.frozenResults.assertExchangeCreationAllowed(matchId, actor?.userId);
-    this.assertNotLocked(bout, actor);
+    assertEntryNotLocked(bout, actor);
     // The sides are not judged: protests are outside the operator's ruling of 2026-11-24, which
     // refuses a Start, a hit, a card and the colour swap of a bout waiting for a Fighter.
     await assertBoutTakes(
@@ -137,7 +110,7 @@ export class ProtestsService {
     // By the database's code, never its text (the plan's call 7).
     if (error?.code === '23505') {
       // Two sends of one tap at once: the second meets the first's row.
-      const raced = await this.savedProtestOf(matchId, dto.clientUuid);
+      const raced = await savedEntryOf(db, ENTRY, matchId, dto.clientUuid);
       if (raced) return raced;
       // A fresh `client_uuid`: the table's other unique key, UNIQUE(match_id, sequence). A 400
       // the pad cures by reading the sheet and sending once more (call 6).
@@ -157,9 +130,9 @@ export class ProtestsService {
     if (readError) throw databaseFailed('the read of match_protests', readError);
     if (!found) throw entryNotFound('Protest');
     const protest = found as Row;
-    const bout = await this.boutOf(protest['match_id'] as string);
-    this.assertNotLocked(bout, actor);
-    await this.assertScorer(bout, actor);
+    const bout = await entryBoutOf(this.supabase.service, protest['match_id'] as string);
+    assertEntryNotLocked(bout, actor);
+    await assertEntryScorer(this.orgs, bout, actor);
     if (protest['voided']) throw alreadyVoided('Protest');
     await this.frozenResults.assertResultMutationAllowed(bout.id, actor?.userId);
 
@@ -178,7 +151,7 @@ export class ProtestsService {
    * The side a protest names, judged by key and kind, as a card is. The sides are not judged as a
    * pair (above), so a side still null on the bout is refused here: no key equals null.
    */
-  private sideOf(bout: Bout, dto: CreateProtestDto) {
+  private sideOf(bout: EntryBout, dto: CreateProtestDto) {
     const side = namedSideOf(dto, 'protest');
     if (isSideOfBout(bout, side)) return side;
     throw notASide(
@@ -186,58 +159,5 @@ export class ProtestsService {
         ? 'A protest is made by one of the two teams of the Match'
         : 'A protest is made by one of the two Fighters of the Match',
     );
-  }
-
-  private async boutOf(matchId: string): Promise<Bout> {
-    const { data, error } = await this.supabase.service
-      .from('matches')
-      .select(BOUT_SELECT)
-      .eq('id', matchId)
-      .maybeSingle();
-    if (error) throw databaseFailed('the read of matches', error);
-    if (!data) throw matchNotFound();
-    const row = data as unknown as BoutEmbed;
-    return {
-      id: row['id'] as string,
-      status: (row['status'] as string | null) ?? null,
-      lockedAt: (row['locked_at'] as string | null) ?? null,
-      ...sideKindsOf(row),
-      currentRound: (row['current_round'] as number | null) ?? 1,
-      tournamentId: row.phases.tournament_id,
-      organizationId: row.phases.tournaments.events.organization_id,
-    };
-  }
-
-  /**
-   * A signed-in caller needs the club's scorekeeper role. A pad's staff session was checked on
-   * its piste by the route, and a super admin correcting an over Event needs no club role.
-   */
-  private async assertScorer(bout: Bout, actor?: ScoringActor): Promise<void> {
-    if (actor?.staffAccountId || actor?.correctsOverEvent) return;
-    if (!actor?.userId) throw new UnauthorizedException('Authentication required');
-    await this.orgs.assertOrgRole(bout.organizationId, actor.userId, 'scorekeeper');
-  }
-
-  private assertNotLocked(bout: Bout, actor?: ScoringActor): void {
-    if (bout.lockedAt && !actor?.canOverrideLocked) throw matchLocked();
-  }
-
-  /**
-   * The saved protest this pad id names, or null. A `client_uuid` is unique across every bout, so
-   * a row of another bout is no replay of this one: refused, as a card's is. A failed read is an
-   * error, never "not saved".
-   */
-  private async savedProtestOf(matchId: string, clientUuid: string): Promise<Row | null> {
-    const { data, error } = await this.supabase.service
-      .from('match_protests')
-      .select('*')
-      .eq('client_uuid', clientUuid)
-      .maybeSingle();
-    if (error) throw unreadable('the read of match_protests', error);
-    const stored = data as Row | null;
-    if (stored && stored['match_id'] !== matchId) {
-      throw entryIdTaken('protest');
-    }
-    return stored;
   }
 }

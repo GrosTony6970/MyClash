@@ -20,6 +20,7 @@ const TEAM_KEY_INDEXES = [
   ['match_forfeits', 'match_forfeits_forfeiting_team_id_idx', partial('forfeiting_team_id')],
   ['match_forfeits', 'match_forfeits_winner_team_id_idx', partial('winner_team_id')],
   ['match_protests', 'match_protests_team_id_idx', partial('team_id')],
+  ['match_score_corrections', 'match_score_corrections_team_id_idx', partial('team_id')],
   ['team_slots', 'team_slots_team_id_tournament_id_idx', '(team_id, tournament_id)'],
   ['match_lineups', 'match_lineups_team_id_idx', '(team_id)'],
   ['match_lineups', 'match_lineups_team_slot_id_idx', partial('team_slot_id')],

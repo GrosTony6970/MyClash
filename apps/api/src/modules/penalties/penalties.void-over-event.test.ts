@@ -21,6 +21,7 @@ const FROZEN = new ConflictException({
 
 function setup(eventStatus: string, lockedAt: string | null = null) {
   const db = mockSupabase({
+    match_score_corrections: { rows: [] },
     match_penalties: {
       rows: [{ id: 'card-1', match_id: 'm1', voided: false, client_uuid: 'card-uuid' }],
     },
@@ -98,7 +99,7 @@ describe('PenaltiesService.voidPenalty — an over Event', () => {
     await service.voidPenalty('card-1', { reason: 'wrong fighter' }, { userId: ORGANISER });
 
     expect(scoring.assertCorrectionLands).toHaveBeenCalledWith('m1', {
-      dropPenaltyIds: ['card-1'],
+      dropScoreRowIds: ['card-1'],
     });
     expect(askedWithWrites).toEqual([0]);
   });

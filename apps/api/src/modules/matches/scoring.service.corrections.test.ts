@@ -266,6 +266,7 @@ describe('ScoringService.recomputeMatchScore — a correction on a finished bout
       const db = mockSupabase({
         matches: { rows: [storedBout()] },
         exchanges: { rows: SHEET_3_4 },
+        match_score_corrections: { rows: [] },
         match_penalties: { rows: [] },
         [table]: { data: null, error: { message: 'connection reset' } },
       });

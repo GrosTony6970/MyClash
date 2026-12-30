@@ -123,6 +123,7 @@ function database(status: string, piste: string, round: number) {
     matches: { rows: [boutRow(round, ofEvent)] },
     match_events: { rows: timeline },
     exchanges: { rows: [HIT] },
+    match_score_corrections: { rows: [] },
     match_penalties: { rows: [] },
     events: { rows: [{ id: EVENT, ...ofEvent, end_date: '2026-10-03' }] },
     platform_roles: { rows: [] },

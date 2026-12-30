@@ -96,6 +96,7 @@ describe('the archived-Event lock, API-wide', () => {
       'PATCH match-forfeits/:id/void',
       'PATCH match-penalties/:id/void',
       'PATCH match-protests/:id/void',
+      'PATCH match-score-corrections/:id/void',
       'PATCH persons/:id',
       'PATCH tournament-penalty-reviews/:id',
       'POST admin/events/:eventId/leagues/recompute',
@@ -121,6 +122,7 @@ describe('the archived-Event lock, API-wide', () => {
       'POST matches/:id/protests',
       'POST matches/:id/rounds/advance',
       'POST matches/:id/rounds/end',
+      'POST matches/:id/score-corrections',
       'POST workshops/:id/feedback',
     ]);
   });
@@ -209,7 +211,10 @@ describe('the archived-Event lock, API-wide', () => {
     // 225: the organiser's text for the big screen `PUT persons/:id/presentation-text` (0369), placed by
     // its Person and not opted out, unlike the Person's own fields (222b): nothing is presented any more.
     // 226: a Fighter's seed `PATCH registrations/:id/seed`, placed by its entry as its status beside it.
-    expect(placed).toHaveLength(226);
+    // 228: a score correction's `POST matches/:id/score-corrections` and
+    // `PATCH match-score-corrections/:id/void` (0376), placed by their bout and opted out as a card's
+    // are.
+    expect(placed).toHaveLength(228);
     expect(LISTS.NAMED_OPEN).toHaveLength(0);
   });
 });

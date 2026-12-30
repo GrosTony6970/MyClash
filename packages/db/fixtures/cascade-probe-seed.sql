@@ -62,6 +62,10 @@ INSERT INTO match_protests (id, client_uuid, match_id, tournament_id, registrati
   ('ca5c0000-0000-4000-8000-000000000521', 'ca5c0000-0000-4000-8000-000000000531',
    'ca5c0000-0000-4000-8000-000000000301', 'ca5c0000-0000-4000-8000-0000000000f1',
    'ca5c0000-0000-4000-8000-000000000201', 2, '2026-10-01T10:01:30Z');
+INSERT INTO match_score_corrections (id, client_uuid, match_id, tournament_id, registration_id, points, sequence, occurred_at) VALUES
+  ('ca5c0000-0000-4000-8000-000000000541', 'ca5c0000-0000-4000-8000-000000000551',
+   'ca5c0000-0000-4000-8000-000000000301', 'ca5c0000-0000-4000-8000-0000000000f1',
+   'ca5c0000-0000-4000-8000-000000000201', 2, 3, '2026-10-01T10:01:40Z');
 INSERT INTO match_forfeits (id, match_id, tournament_id, forfeiting_registration_id, winner_registration_id,
                             reason, score_policy) VALUES
   ('ca5c0000-0000-4000-8000-000000000601', 'ca5c0000-0000-4000-8000-000000000301',
@@ -128,6 +132,10 @@ INSERT INTO match_protests (id, client_uuid, match_id, tournament_id, team_id, s
   ('ca5c0000-0000-4000-8000-000000000c51', 'ca5c0000-0000-4000-8000-000000000c52',
    'ca5c0000-0000-4000-8000-000000000c31', 'ca5c0000-0000-4000-8000-0000000000f2',
    'ca5c0000-0000-4000-8000-000000000c12', 1, '2026-10-01T11:00:00Z');
+INSERT INTO match_score_corrections (id, client_uuid, match_id, tournament_id, team_id, points, sequence, occurred_at) VALUES
+  ('ca5c0000-0000-4000-8000-000000000c61', 'ca5c0000-0000-4000-8000-000000000c62',
+   'ca5c0000-0000-4000-8000-000000000c31', 'ca5c0000-0000-4000-8000-0000000000f2',
+   'ca5c0000-0000-4000-8000-000000000c12', -2, 2, '2026-10-01T11:00:10Z');
 -- Who is on the piste for the red team: the seat its slot names (0296).
 INSERT INTO match_lineups (id, client_uuid, match_id, team_id, turn, position, team_slot_id, occurred_at) VALUES
   ('ca5c0000-0000-4000-8000-000000000c61', 'ca5c0000-0000-4000-8000-000000000c62',

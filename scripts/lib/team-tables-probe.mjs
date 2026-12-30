@@ -194,14 +194,14 @@ async function forfeit(sp, row) {
 /** A card or a protest of a team Match naming `side`. */
 async function sheetEntry(sp, table, side) {
   const matchId = await teamMatch(sp, await teamStage(sp));
-  const card = table === 'match_penalties' ? { card: 'yellow' } : {};
+  const own = { match_penalties: { card: 'yellow' }, match_score_corrections: { points: 1 } };
   const row = {
     client_uuid: crypto.randomUUID(),
     match_id: matchId,
     tournament_id: TEAM_TOURNAMENT,
     sequence: 1,
     occurred_at: new Date(),
-    ...card,
+    ...own[table],
     ...side,
   };
   await sp`INSERT INTO ${sp(table)} ${sp(row)}`;
@@ -218,6 +218,18 @@ async function bracketSlot(sp, side) {
   const { phase } = await teamStage(sp);
   await sp`INSERT INTO bracket_slots ${sp({ phase_id: phase, round: 1, position: 1, ...side })}`;
 }
+
+/** An entry of a bout's sheet names one side exactly: a Registration or a Team. */
+const ONE_SIDE = ['match_penalties', 'match_protests', 'match_score_corrections'].flatMap((table) =>
+  [
+    ['a Registration and a Team', { registration_id: REGISTRATION, team_id: TEAM }],
+    ['neither', {}],
+  ].map(([named, side]) => ({
+    what: `a row of ${table} for ${named}`,
+    refusedBy: `${table}_one_side`,
+    write: (sp) => sheetEntry(sp, table, side),
+  })),
+);
 
 /**
  * The team twins of the side links (0282). Postgres tests a row's checks in name order and reports
@@ -294,28 +306,11 @@ const TWIN_CASES = [
       });
     },
   },
+  ...ONE_SIDE,
   {
-    what: 'a card for a Registration and a Team',
-    refusedBy: 'match_penalties_one_side',
-    write: (sp) =>
-      sheetEntry(sp, 'match_penalties', { registration_id: REGISTRATION, team_id: TEAM }),
-  },
-  {
-    what: 'a protest for a Registration and a Team',
-    refusedBy: 'match_protests_one_side',
-    write: (sp) =>
-      sheetEntry(sp, 'match_protests', { registration_id: REGISTRATION, team_id: TEAM }),
-  },
-  {
-    what: 'a protest for neither',
-    refusedBy: 'match_protests_one_side',
-    write: (sp) => sheetEntry(sp, 'match_protests', {}),
-  },
-  {
-    // A yellow card, so `match_penalties_card_check`, first by name, holds.
-    what: 'a card for neither',
-    refusedBy: 'match_penalties_one_side',
-    write: (sp) => sheetEntry(sp, 'match_penalties', {}),
+    what: 'a score correction of 0 points',
+    refusedBy: 'match_score_corrections_points',
+    write: (sp) => sheetEntry(sp, 'match_score_corrections', { team_id: TEAM, points: 0 }),
   },
   {
     // A loss with its winner, so `match_forfeits_draw_has_no_winner`, first by name, holds, and

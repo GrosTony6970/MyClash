@@ -122,6 +122,12 @@ INSERT INTO match_protests
   ('b7000000-0000-4000-8000-00000000000a', 'b7000000-0000-4000-8000-0000000000c1',
    'dddddddd-0000-4000-8000-00000000000a', '77777777-0000-4000-8000-00000000000a',
    'cccccccc-0000-4000-8000-00000000000a', 2, '2026-10-01 10:00:30+00');
+-- A score correction on the same bout, read as its card is (0376).
+INSERT INTO match_score_corrections
+  (id, client_uuid, match_id, tournament_id, registration_id, points, sequence, occurred_at) VALUES
+  ('5c000000-0000-4000-8000-00000000000a', '5c000000-0000-4000-8000-0000000000c1',
+   'dddddddd-0000-4000-8000-00000000000a', '77777777-0000-4000-8000-00000000000a',
+   'cccccccc-0000-4000-8000-00000000000a', 2, 3, '2026-10-01 10:00:40+00');
 INSERT INTO match_forfeits
   (id, match_id, tournament_id, forfeiting_registration_id, winner_registration_id, reason,
    score_policy, voided_at) VALUES

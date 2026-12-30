@@ -110,11 +110,13 @@ function boutDb(
   sheet: Array<Record<string, unknown>>,
   cards: Array<Record<string, unknown>>,
   records: Array<Record<string, unknown>>,
+  corrections: Array<Record<string, unknown>>,
 ) {
   return mockSupabase({
     // A second bout: unscoped, the reads and the write would take it too.
     matches: { rows: [bout, storedBout({ id: 'm2' })] },
     exchanges: { rows: [...sheet, { ...hit(9, 'red', 3), match_id: 'm2' }] },
+    match_score_corrections: { rows: corrections },
     match_penalties: { rows: cards },
     // The second bout's record is live: it holds nothing of the first (ruling 322).
     match_forfeits: { rows: [...records, { id: 'f2', match_id: 'm2', voided_at: null }] },
@@ -127,8 +129,9 @@ export function setup(
   context: Record<string, boolean> = OVER_EVENT,
   cards: Array<Record<string, unknown>> = [],
   records: Array<Record<string, unknown>> = [],
+  corrections: Array<Record<string, unknown>> = [],
 ) {
-  const db = boutDb(bout, sheet, cards, records);
+  const db = boutDb(bout, sheet, cards, records, corrections);
   const writesWhenToldTheBracket: number[] = [];
   const matchCompletion = {
     onMatchCompleted: vi.fn().mockResolvedValue(undefined),

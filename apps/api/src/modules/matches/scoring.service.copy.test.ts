@@ -71,6 +71,7 @@ function setup(row: Record<string, unknown>, sheet: Array<Record<string, unknown
   const db = mockSupabase({
     matches: { rows: [row] },
     exchanges: { rows: sheet },
+    match_score_corrections: { rows: [] },
     match_penalties: { rows: [] },
     match_forfeits: { rows: [] },
     match_events: { rows: [] },

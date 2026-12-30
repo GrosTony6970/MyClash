@@ -12,10 +12,15 @@ import {
 import { voidResetEntries } from './void-reset-entries';
 
 /**
- * What a reset voids beside the hits: the cards, the protests, then the line-ups. A bout fought again
+ * What a reset voids beside the hits: the cards, the score corrections, the protests, then the line-ups. A bout fought again
  * starts with nobody on the piste, and the partial key frees turn 1 (0296).
  */
-const TABLES = ['match_penalties', 'match_protests', 'match_lineups'] as const;
+const TABLES = [
+  'match_penalties',
+  'match_score_corrections',
+  'match_protests',
+  'match_lineups',
+] as const;
 type Table = (typeof TABLES)[number];
 
 function resetting(over: Partial<Record<Table | 'match_orders', TableSeed>> = {}) {
@@ -36,9 +41,12 @@ describe('voidResetEntries', () => {
 
     expect(written(db)).toEqual(TABLES);
     for (const write of db.writes) {
-      expect(write).toMatchObject({
-        op: 'update',
-        row: { voided: true, voided_reason: 'replay the bout' },
+      const reason = { voided_reason: 'replay the bout' };
+      expect(write.op).toBe('update');
+      expect(write.row).toEqual({
+        voided: true,
+        // The table of the score corrections has no reason: the public reads it (0376).
+        ...(write.table !== 'match_score_corrections' && reason),
       });
       expect(scopedTo(write, 'match_id')).toBe('match-1');
       expect(scopedTo(write, 'voided')).toBe(false);

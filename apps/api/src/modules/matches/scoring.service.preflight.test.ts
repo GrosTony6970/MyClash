@@ -112,10 +112,10 @@ describe('ScoringService.assertCorrectionLands', () => {
     );
 
     await expect(
-      service.assertCorrectionLands(BOUT, { dropPenaltyIds: ['card-1'] }),
+      service.assertCorrectionLands(BOUT, { dropScoreRowIds: ['card-1'] }),
     ).rejects.toEqual(refusal('correction_later_bout_fought'));
     await expect(
-      service.assertCorrectionLands(BOUT, { dropPenaltyIds: ['another-card'] }),
+      service.assertCorrectionLands(BOUT, { dropScoreRowIds: ['another-card'] }),
     ).resolves.toBeUndefined();
   });
 
@@ -168,6 +168,7 @@ describe('ScoringService.assertCorrectionLands', () => {
         { data: SHEET_5_4, error: null },
         { data: null, error: { message: 'connection reset' } },
       ],
+      match_score_corrections: { rows: [] },
       match_penalties: { rows: [] },
     });
     const service = new ScoringService(db as never, builtInResolver(), {} as never, {} as never);

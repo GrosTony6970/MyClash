@@ -1265,7 +1265,7 @@ export class PenaltiesService {
     // super admin's, as a new card already is there.
     await this.frozenResults?.assertResultMutationAllowed(match.id, context?.userId);
     // BEFORE the write: a refusal must leave nothing behind (ruling 226).
-    await this.scoring?.assertCorrectionLands(match.id, { dropPenaltyIds: [penaltyId] });
+    await this.scoring?.assertCorrectionLands(match.id, { dropScoreRowIds: [penaltyId] });
     // Ruling 319: a black card's forfeit goes first, or the card stays.
     const { forfeits, frozenResults } = this;
     if (forfeits) {

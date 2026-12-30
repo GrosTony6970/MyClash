@@ -200,6 +200,7 @@ describe('the collection graph', () => {
         'exchanges',
         'match_penalties',
         'match_protests',
+        'match_score_corrections',
         'match_lineups',
         'match_orders',
         'armoury_calls',

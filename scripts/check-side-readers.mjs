@@ -92,7 +92,8 @@ export const SIDE_TOKENS = [
 const TOKENS = `(?<![A-Za-z0-9])(?:${SIDE_TOKENS.join('|')})`;
 const TOKEN_HITS = new RegExp(TOKENS, 'g');
 const BARE = /\b(?:registration_id|registrationId)\b/g;
-const BARE_CONTEXT = /pool_members|match_penalties|match_forfeits|match_protests|penalt|protest/i;
+const BARE_CONTEXT =
+  /pool_members|match_penalties|match_forfeits|match_protests|penalt|protest|score_?correction/i;
 // A Registration named in a value put into a side id: a side token, or any Registration id.
 const REGISTRATION_IN_VALUE = new RegExp(`${TOKENS}|registration_?id`, 'i');
 const VERDICTS = new Set(['side-key', 'individual-only', 'no-side-read', 'not-yet']);

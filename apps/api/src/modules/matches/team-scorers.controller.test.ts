@@ -104,6 +104,7 @@ function door() {
         ...EVERY_MEMBER,
       ],
     },
+    match_score_corrections: { rows: [] },
     match_penalties: { rows: [] },
     teams: { rows: TEAMS },
     team_slots: { rows: SLOTS },

@@ -5,6 +5,7 @@ import { databaseFailed } from '../../common/database-failed';
 import { readEveryRowOfListOrFault } from '../../common/read-every-row-in-chunks';
 import { cardPoints } from './card-points';
 import type { ClosedRound } from './closed-round-correction';
+import { isScoreCorrection, readScoreCorrectionsOf } from './score-rows';
 import { rowRound } from './sheet-round';
 
 /**
@@ -50,6 +51,8 @@ export interface PricedSheet {
   hits: PricedHit[];
   /** What the live cards add to each side, one entry per round of `rounds`. */
   cards: Array<{ round: number; red: number; blue: number }>;
+  /** The same for the live score corrections; nothing in a round the doubles limit wiped. */
+  corrections: Array<{ round: number; red: number; blue: number }>;
   /** The closed rounds, as the scorer reads `rounds_json`: a series of duels lists them. */
   closed: ClosedRound[];
 }
@@ -96,6 +99,7 @@ export async function readPricedSheets(
   const cards = await readEveryRowOfListOrFault<Row>('the read of match_penalties', ids, (piece) =>
     db.from('match_penalties').select(CARD_SELECT).in('match_id', piece).eq('voided', false),
   );
+  const corrections = await readScoreCorrectionsOf(db, ids);
   const sheets: PricedSheet[] = [];
   for (const bout of bouts) {
     const id = bout['id'] as string;
@@ -103,7 +107,7 @@ export async function readPricedSheets(
     const rawRows = exchanges
       .filter((row) => row['match_id'] === id)
       .sort((a, b) => (a['sequence'] as number) - (b['sequence'] as number));
-    const penaltyRows = cards.filter((row) => row['match_id'] === id);
+    const penaltyRows = [...cards, ...corrections].filter((row) => row['match_id'] === id);
     const priced = await price(bout, rawRows, penaltyRows);
     sheets.push(sheetOf(bout, rawRows, penaltyRows, priced));
   }
@@ -129,6 +133,15 @@ function sheetOf(bout: Row, rawRows: Row[], penaltyRows: Row[], scored: PricedBo
     };
   });
   const rounds = roundsOf(bout, closedRounds, [...rawRows, ...penaltyRows]);
+  /** What the rows `counts` keeps give each side, per round. */
+  const perRound = (counts: (row: Row, round: SheetRound) => boolean) =>
+    rounds.map((round) => ({
+      round: round.round,
+      ...cardPoints(
+        match,
+        penaltyRows.filter((row) => rowRound(row) === round.round && counts(row, round)),
+      ),
+    }));
   return {
     matchId: bout['id'] as string,
     redTeamId: bout['red_team_id'] as string,
@@ -139,13 +152,8 @@ function sheetOf(bout: Row, rawRows: Row[], penaltyRows: Row[], scored: PricedBo
       blue: Number(bout['blue_round_wins'] ?? 0),
     },
     hits,
-    cards: rounds.map(({ round }) => ({
-      round,
-      ...cardPoints(
-        match,
-        penaltyRows.filter((row) => rowRound(row) === round),
-      ),
-    })),
+    cards: perRound((row) => !isScoreCorrection(row)),
+    corrections: perRound((row, { zeroed }) => isScoreCorrection(row) && !zeroed),
     closed: closedRounds,
   };
 }

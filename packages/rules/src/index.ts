@@ -70,6 +70,7 @@ export {
   isDoubleLossBout,
   leadingColor,
   maxDoubleHitEndReason,
+  doublesLimitWipes,
   maxDoubleHitZeroesScores,
   pendingLevelStep,
   pointCapWinnerColor,

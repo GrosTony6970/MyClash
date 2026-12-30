@@ -327,6 +327,7 @@ describe('a voided venue', () => {
       staysFinished: true,
       laterBoutFought: false,
       drawAllowed: true,
+      scoreCorrected: false,
     });
 
     expect(outcome.kind).toBe('redecide');

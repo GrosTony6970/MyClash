@@ -117,6 +117,7 @@ const tablesOf = (setup: Setup) => ({
     rows: [{ ...CARDS, forfeit_rules: { ...CARDS.forfeit_rules, ...setup.forfeitRules } }],
   },
   penalty_ruleset_entries: { rows: [LEAVING] },
+  match_score_corrections: { rows: [] },
   match_penalties: { rows: setup.cards ?? [], returning: { id: 'card-new' } },
   match_forfeits: {
     rows: setup.forfeits ?? [],

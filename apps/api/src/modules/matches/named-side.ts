@@ -29,7 +29,7 @@ export interface NamedSide {
  */
 export function namedSideOf(
   fields: { registrationId?: string; teamId?: string },
-  noun: 'forfeit' | 'card' | 'protest',
+  noun: 'forfeit' | 'card' | 'protest' | 'correction',
 ): NamedSide {
   const { registrationId, teamId } = fields;
   if (teamId && !registrationId) return { kind: 'team', id: teamId };
